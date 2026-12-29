@@ -6,7 +6,6 @@ import type { BillRevisions } from "../api/floor-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
-import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
 import type { CancelItemChoice } from "./cancel-answers.js";
 import type { DishUnit } from "../widgets/dish-format.js";
@@ -54,7 +53,6 @@ export interface CancellingItem {
   visit: number;
   api: TillApi;
   consent: CancellationRead;
-  refundableTenders: RefundableTender[];
   busy: boolean;
   refusal: string;
   reasons?: AdjustmentReason[];

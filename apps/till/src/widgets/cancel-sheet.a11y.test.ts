@@ -90,21 +90,18 @@ describe.each(["light", "dark"] as const)("Cancel sheet accessibility (%s)", (th
   it("has no violations while asking a paid dish whether the kitchen started it", async () => {
     const { el } = await mount({
       consent: consent("settled", "not_started"),
-      refundAvailable: true,
     });
     expect(root(el).querySelectorAll("wt-answer-row[data-answer]")).toHaveLength(3);
     await expectNoA11yViolations(el);
   });
 
-  it("has no violations on a paid refund with free items, refunded at a till", async () => {
+  it("has no violations on a started paid dish with free items", async () => {
     const { el } = await mount({
       consent: consent("settled", "started", {
         withFree: [{ lineId: "w", name: "Agua", quantity: "1.000", refundAmount: "1.67" }],
       }),
-      refundAvailable: true,
-      refundAtTill: true,
     });
-    expect(root(el).querySelector("[data-refund-at-till]")).not.toBeNull();
+    expect(root(el).querySelectorAll("wt-answer-row[data-answer]")).toHaveLength(2);
     await expectNoA11yViolations(el);
   });
 

@@ -527,7 +527,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(bar.bottom).toBeCloseTo(innerHeight, 0);
   });
 
-  it.each(["bill", "cancellation", "payments"] as const)(
+  it.each(["bill", "cancellation"] as const)(
     "after a cancel the box no longer finds, asks and says nothing more once staff open table 7 before the %s read answers",
     async (held) => {
       const read = cancellationStubs().getCancellation;
@@ -551,7 +551,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
           context: { ...one.context, billStatus: "settled" as const, components },
         });
       });
-      const getRefundableTenders = vi.fn(() => answer("payments", []));
+      const getRefundableTenders = vi.fn();
       const el = await tableWithSentWine({
         getCancellation,
         getRefundableTenders,
@@ -575,7 +575,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
       release!();
       await flush(el, 8);
       expect(getCancellation).toHaveBeenCalledTimes(held === "bill" ? 1 : 2);
-      expect(getRefundableTenders).toHaveBeenCalledTimes(held === "payments" ? 1 : 0);
+      expect(getRefundableTenders).not.toHaveBeenCalled();
       expect(cancelSheet(el)).toBeNull();
       expect(banner(el)).toBeNull();
     },
@@ -1344,7 +1344,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     });
     emitCancelItem(el, { lineId: "line-1" });
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
-    await tapInSheet(el, '[data-answer="cancel.paid_still_charge"]');
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
     await expect
       .poll(() => sheetRefusal(stepSheet(el)))

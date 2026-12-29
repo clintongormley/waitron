@@ -9,17 +9,12 @@ import type { CancellationRead } from "./api/line-cancel-types.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { BillPaymentResult } from "./api/payments-api.js";
 import { isOrderGone } from "./state/counter-copies-read.js";
-import { decimal, sumDecimals } from "@waitron/shared";
 import type { TillApi } from "./api/client.js";
-import type { RefundLink } from "./api/line-cancel-types.js";
 import type { BillReaderStop } from "./state/bill-reader-stop.js";
 import type { BillEditConflict } from "./state/bill-edit-conflicts.js";
-import type { CancellingItem } from "./state/bill-windows.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./state/draft-sync.js";
 import type { WorkingOrderStore } from "./state/working-order.js";
-import { cancelRefundOf, type CancelItemChoice } from "./state/cancel-answers.js";
 import { trimQuantity } from "./widgets/dish-format.js";
-import type { GiveBackFill } from "./widgets/give-back-dialog.js";
 
 /** The most dishes one move request may name (`POST /api/working-orders/:id/lines/move-station`). */
 export const MOVE_STATION_MAX_LINES = 100;
@@ -171,27 +166,6 @@ export async function takeOverRemoteConflict(
   } finally {
     limit.done();
   }
-}
-
-export function cancelRefundFill(
-  open: CancellingItem,
-  choice: CancelItemChoice,
-  links: RefundLink[],
-): GiveBackFill | undefined {
-  const ids = open.lineIds ?? [open.lineId];
-  const dishes = choice.consent.context.components.filter((row) => ids.includes(row.lineId));
-  if (dishes.length === 0) return undefined;
-  const own = cancelRefundOf(
-    choice.consent,
-    open.lineIds !== undefined,
-    sumDecimals(dishes.map((row) => decimal(row.cancelledQuantity))),
-    choice.quantity,
-  );
-  if (own === undefined) return undefined;
-  return {
-    cancellationIds: links.map((link) => link.adjustmentId),
-    reasonId: choice.reasonId ?? "",
-  };
 }
 
 export function basketPayload(store: WorkingOrderStore): string {

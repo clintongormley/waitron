@@ -702,19 +702,10 @@ Quan una taula ha pagat un plat que no arribarà, cancel·la’l perquè l’est
 i el client puga recuperar els diners. Entre els plats enviats de la taula, toca el plat i tria
 **Cancel·la el plat**. En un compte pagat, només s’oferix per al que encara no s’ha servit.
 
-Si el plat s’ha enviat a la cuina i ningú l’ha marcat com a començat, tria la mateixa resposta
-que per a [un plat sense pagar](table-service.md#cancel-sent-dish). **Quants** només compta les racions
+Tria la mateixa resposta que per a [un plat sense pagar](table-service.md#cancel-sent-dish). **Quants** només compta les racions
 sense servir. Quan en lleves l’import, el compte queda obert perquè pugues ajustar els descomptes abans
 de tornar la diferència.
-
-Un plat de franc pot tornar amb l’últim plat pagat del compte: la resposta **Cancel·la i retorna**
-d’eixe plat el mostra aleshores en **També es retiren els plats de franc**, i l’import l’inclou.
-Si es cancel·la tot sol, un plat de franc no retorna res.
-
-**Cancel·la i retorna** només apareix quan este dispositiu pot retornar el pagament. Quan el client
-va pagar d’una manera que este dispositiu no accepta, el full diu **Este dispositiu no pot retornar
-este pagament.** Després de **Cancel·la i retorna**, la finestra **Devolució** del tiquet s’obri ja
-emplenada, com s’explica en [Retorna diners des d’un tiquet](table-service.md#give-money-back).
+Si lleves l’últim plat, s’obri **Devolució** amb tot l’import pagat.
 
 ## Tanca una taula pagada amb plats pendents {#finish-paid-table}
 
@@ -842,14 +833,6 @@ devolució en eixe datàfon. Fes-la, marca **He retornat … en l’altre datàf
 devolució**. Si no tens **Fes devolucions en efectiu**, un responsable o encarregat aprova el
 registre amb el seu PIN. Consulta
 [Retorna un pagament amb targeta en un datàfon separat](table-service.md#separate-terminal).
-
-Després de cancel·lar un plat des de la comanda amb **Cancel·la i retorna**, la finestra s’obri en
-**Plats**, emplenada amb els plats cancel·lats, el seu import i el motiu de la cancel·lació, si se’n
-va donar un. En un tiquet, l’aprovació de la cancel·lació cobrix eixos diners. En una factura
-completa a nom d’un client, l’aprovació de la cancel·lació no cobrix els diners que van en una
-correcció de factura o en una factura d’anul·lació, que necessiten **Emet rebuts i factures
-rectificatius**. Mantín la finestra oberta per a aprofitar-la: una que obris després des del tiquet
-no s’obri emplenada.
 
 Quan una devolució a la targeta espera la companyia de la targeta, tria **Comprova-ho de nou** per a
 preguntar-li per eixa devolució, i **Retorna la resta** quan la finestra ho oferisca. Si no pots

@@ -1,5 +1,4 @@
 import { finishRightLacking } from "./finish-right-lacking.js";
-import { compareDecimal, decimal } from "@waitron/shared";
 import {
   cancelRefusal,
   cancelSaid,
@@ -12,14 +11,12 @@ import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
-import type { CancellationRead, CancelItemRequest } from "../api/line-cancel-types.js";
+import type { CancelItemRequest } from "../api/line-cancel-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
-import type { RefundableTender } from "../api/tender-refund-types.js";
 import { codeMessage, refusalForDisplay } from "../i18n/codes.js";
 import { failedTillRead } from "../state/first-read.js";
 import { hasWholePortions } from "../state/adjust-target.js";
 import { isBillMoneyRefusal } from "../state/bill-payment.js";
-import { refundableMethod } from "../state/tender-refund.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import type { Adjusting, BillComposition, CancellingItem } from "../state/bill-windows.js";
 import { listedDiscountsOf } from "../state/cancel-below-paid.js";
@@ -27,13 +24,11 @@ import type { CounterError } from "../state/counter-error.js";
 import { checkWording } from "../state/discount-check-words.js";
 import { DRAFT_REFUSALS, limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
-import type { TenderRefundSession } from "../state/tender-refund.js";
 import type { Reread, SettlementDocument } from "../state/till-app-types.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
-import { cancelRefundFill, REASON_REFUSALS } from "../till-app-helpers.js";
+import { REASON_REFUSALS } from "../till-app-helpers.js";
 import { refusalField } from "../state/adjustment-refusal-field.js";
 import { cancelLeft, type CancelItemChoice } from "../state/cancel-answers.js";
-import type { GiveBackFill } from "../widgets/give-back-draft.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 
 export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "preparationStarted"> & {
@@ -74,8 +69,6 @@ interface ItemCancellationHost {
   readonly adjusting: Adjusting | null;
   readonly adjustOpening: boolean;
   readonly groupCommandBusy: boolean;
-  readonly tenderRefundSession: TenderRefundSession | undefined;
-  readonly updateComplete: Promise<boolean>;
   readonly billDiscounts: BillDiscountsController;
   errorKey: CounterError | undefined;
   cancelItemRead: CancellationOpening | undefined;
@@ -87,7 +80,6 @@ interface ItemCancellationHost {
   billCompositionUnchanged(composition: BillComposition): boolean;
   hasLeftOrder(billId: string, visit: number): boolean;
   hasLeftCounterOrder(billId: string, session: number): boolean;
-  refundMethodAllowed(row: RefundableTender): boolean;
   counterStillAdjustable(open: Pick<Adjusting, "orderId" | "revision">): boolean;
   resend<T>(
     send: (signal: AbortSignal) => Promise<T>,
@@ -106,12 +98,6 @@ interface ItemCancellationHost {
   releaseCounterOrder(billId: string): void;
   refreshHeldAfterSale(): Promise<void>;
   printOwedReceipt(billId: string): Promise<unknown> | undefined;
-  requestLeave(proceed: () => void | Promise<void>): void;
-  openHistoricalReceipt(
-    row: { saleId: string; workingOrderId: string; refundId: null },
-    cancellation: CancellingItem,
-    fill: GiveBackFill | undefined,
-  ): Promise<void>;
   refreshBillDraft(): Promise<void>;
 }
 
@@ -156,37 +142,6 @@ export class ItemCancellation {
       this.host.store.id === open.billId &&
       this.host.store.loadGeneration === open.load
     );
-  }
-
-  cancellationPaymentAvailable(row: RefundableTender): boolean {
-    return (
-      refundableMethod(row) &&
-      row.pendingRefundId === null &&
-      compareDecimal(decimal(row.appliedRemaining), decimal("0")) > 0
-    );
-  }
-
-  cancellationRefundAvailable(open: CancellingItem): boolean {
-    return (
-      open.consent.context.billStatus === "settled" &&
-      open.consent.saleId !== undefined &&
-      this.host.tenderRefundSession !== undefined &&
-      open.refundableTenders.some(
-        (row) => this.cancellationPaymentAvailable(row) && this.host.refundMethodAllowed(row),
-      )
-    );
-  }
-
-  async cancellationTenders(
-    api: TillApi,
-    consent: CancellationRead,
-    signal?: AbortSignal,
-  ): Promise<RefundableTender[]> {
-    return consent.context.billStatus === "settled" &&
-      consent.saleId !== undefined &&
-      this.host.tenderRefundSession !== undefined
-      ? api.getRefundableTenders(consent.saleId, { signal })
-      : [];
   }
 
   closeCancelItem(): void {
@@ -253,7 +208,6 @@ export class ItemCancellation {
           lineId,
           name: line?.name ?? recorded?.name ?? "",
           wholeLine: true,
-          refundableTenders: [],
           busy: false,
           refusal: "",
         };
@@ -263,12 +217,6 @@ export class ItemCancellation {
         signal: opening.controller.signal,
         ...lineIds,
       });
-      if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
-      const refundableTenders = await this.cancellationTenders(
-        opening.api,
-        consent,
-        opening.controller.signal,
-      );
       if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
       if (!this.host.billCompositionUnchanged(opening.bill)) return;
       if (consent.billId !== opening.billId) {
@@ -288,7 +236,6 @@ export class ItemCancellation {
         }),
         unit: line?.unitName ? line : recorded,
         consent,
-        refundableTenders,
         busy: false,
         refusal: "",
       };
@@ -328,8 +275,7 @@ export class ItemCancellation {
       else await this.#sendItemCancellation(open, choice);
       return;
     }
-    if (choice.outcome === "keep_charge" || choice.outcome === "refund")
-      await this.#sendItemCancellation(open, choice);
+    if (choice.outcome === "keep_charge") await this.#sendItemCancellation(open, choice);
   }
 
   async loadCancelReasons(event: Event): Promise<void> {
@@ -473,16 +419,11 @@ export class ItemCancellation {
     approver?: { personId: string; pin: string },
   ): Promise<void> {
     if (!this.#cancellationReady(open)) return;
-    if (choice.outcome === "refund" && !this.cancellationRefundAvailable(open)) return;
     const command: CancelItemRequest = {
       expectedEdit: open.counter?.expectedEdit ?? open.bill?.expectedEdits[0] ?? null,
       ...(open.lineIds === undefined ? {} : { lineIds: open.lineIds }),
       quantity: choice.quantity,
-      outcome: choice.outcome === "refund" ? "keep_charge" : choice.outcome,
-      ...(choice.outcome === "refund" ? { refundHandoff: true } : {}),
-      ...(choice.outcome === "refund" && choice.withFree !== undefined
-        ? { withFree: [...choice.withFree] }
-        : {}),
+      outcome: choice.outcome,
       ...(choice.preparationStarted === undefined
         ? {}
         : { preparationStarted: choice.preparationStarted }),
@@ -542,22 +483,6 @@ export class ItemCancellation {
       if (open.counter !== undefined) void this.host.returnCounterFocus(open);
       if (choice.outcome === "remove_charge" && open.bill && this.cancellationCurrent(open))
         await this.host.showChangedBill(open.bill, open.billId);
-      if (choice.outcome === "refund" && this.cancellationCurrent(open)) {
-        await this.host.updateComplete;
-        const fill = cancelRefundFill(open, choice, answer.refundLinks ?? []);
-        // Kitchen cancellation is committed before entering the independently retried refund flow.
-        this.host.requestLeave(() =>
-          this.host.openHistoricalReceipt(
-            {
-              saleId: open.consent.saleId!,
-              workingOrderId: open.billId,
-              refundId: null,
-            },
-            open,
-            fill,
-          ),
-        );
-      }
     } catch (error) {
       if (!this.itemCancellationShown(open)) return;
       await this.#refuseItemCancellation(
@@ -657,7 +582,6 @@ export class ItemCancellation {
         }),
         unit: line,
         consent,
-        refundableTenders: [],
         busy: false,
         refusal: reopen?.refusal ?? "",
       };
@@ -803,8 +727,6 @@ export class ItemCancellation {
           },
         );
         if (!this.itemCancellationShown(open)) return;
-        const refundableTenders = await this.cancellationTenders(open.api, consent, signal);
-        if (!this.itemCancellationShown(open)) return;
         this.closeCancelItem();
         if (
           consent.billId !== open.billId ||
@@ -820,7 +742,6 @@ export class ItemCancellation {
           ...row,
           id: ++this.host.cancelItems,
           consent,
-          refundableTenders,
           approval: undefined,
           busy: false,
           refusal: said,
@@ -839,18 +760,11 @@ export class ItemCancellation {
                 : { code };
         }
       }
-    } else if (
-      stage === "apply" &&
-      ((choice.outcome === "refund" && code === "authorization.not_permitted") ||
-        right !== undefined)
-    ) {
+    } else if (stage === "apply" && right !== undefined) {
       this.host.cancellingItem = { ...open, busy: true, refusal: "" };
       const limit = limited(TABLE_REQUEST_LIMIT_MS);
       try {
-        const authorizers =
-          right !== undefined
-            ? await open.api.listApprovers(right, { signal: limit.signal })
-            : await open.api.listRefundAuthorizers({ signal: limit.signal });
+        const authorizers = await open.api.listApprovers(right, { signal: limit.signal });
         if (!this.#cancellationReady(open)) return;
         this.host.cancellingItem = {
           ...open,

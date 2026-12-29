@@ -724,19 +724,10 @@ Cuando una mesa ha pagado un plato que no va a llegar, cancélalo para que la es
 prepararlo y el cliente pueda recuperar el dinero. Entre los platos enviados de la mesa, toca el plato
 y elige **Cancelar plato**. En una cuenta pagada solo se ofrece para lo que aún no se ha servido.
 
-Si el plato se ha enviado a cocina y nadie lo ha marcado como empezado, elige la misma respuesta
-que para [un plato sin pagar](table-service.md#cancel-sent-dish). **Cuántos** solo cuenta las raciones
+Elige la misma respuesta que para [un plato sin pagar](table-service.md#cancel-sent-dish). **Cuántos** solo cuenta las raciones
 sin servir. Al quitar el importe, la cuenta queda abierta para que puedas ajustar los descuentos antes
 de devolver la diferencia.
-
-Un plato por invitación puede volver con el último plato pagado de la cuenta: la respuesta
-**Cancelar y devolver** de ese plato lo muestra entonces en **Vuelve con él, por invitación** y el
-importe lo incluye. Cancelado solo, un plato por invitación no devuelve dinero.
-
-**Cancelar y devolver** solo aparece cuando este dispositivo puede devolver el pago. Si el cliente
-pagó de una forma que este dispositivo no acepta, la hoja dice **Este dispositivo no puede devolver
-este pago.** Después de **Cancelar y devolver**, la ventana **Devolución** del ticket se abre ya
-rellenada, como se explica en [Devolución desde un ticket](table-service.md#give-money-back).
+Si quitas el último plato, se abre **Devolución** con todo el importe pagado.
 
 ## Cerrar una mesa pagada con platos aún por llegar {#finish-paid-table}
 
@@ -862,13 +853,6 @@ datáfono. Hazlo, marca **He devuelto … en el datáfono aparte** y elige **Reg
 devolución**. Si no tienes **Dar devoluciones en efectivo**, un responsable o encargado aprueba
 registrarla con su PIN. Consulta
 [Devolver una tarjeta en un datáfono aparte](table-service.md#separate-terminal).
-
-Después de cancelar un plato desde el pedido con **Cancelar y devolver**, la ventana se abre en **Platos**, rellenada con los platos cancelados, su importe y el motivo de la cancelación, si se dio uno. En un
-ticket, la aprobación de la cancelación cubre ese dinero. En una factura completa a nombre de un cliente, la aprobación de la cancelación no
-cubre el dinero que va en una corrección de factura o una factura de anulación, que necesita **Emitir tickets y facturas
-rectificativos**.
-Mantén la ventana abierta para aprovecharla: una que abras después desde el ticket no viene
-rellenada.
 
 Cuando una devolución a tarjeta espera a la compañía de la tarjeta, elige **Comprobar de nuevo**
 para preguntarle por esa devolución, y **Devolver el resto** cuando la ventana lo ofrezca. Si no

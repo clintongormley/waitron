@@ -311,27 +311,19 @@ it.each(["en", "es"] as const)(
   },
 );
 
-it("says grams for a dish in Waitron's kilograms, and for one that comes back free with it", async () => {
+it("says grams for a dish in Waitron's kilograms on a paid bill", async () => {
   const unit = { unitName: { en: "kg" }, hardwareUnit: "kg" as const };
   const read = paid();
   read.context.components[0]!.quantity = "0.200";
   read.context.components[0]!.kitchenQuantity = "0.200";
-  read.withFree = [
-    { lineId: "cheese", name: "Cheese", quantity: "0.050", ...unit, refundAmount: "1.00" },
-  ];
   const { el } = await mount({
     consent: read,
     name: "Ham",
     wholeLine: true,
     unit,
-    refundAvailable: true,
   });
   expect(root(el).querySelector("[data-whole-quantity]")!.textContent!.trim()).toBe("200 g");
-  const refund = root(el).querySelector(answer("cancel_item.refund"))!;
-  expect(refund.getAttribute("description")).toBe(
-    "Comes back with it, given free: Cheese\u00a050\u00a0g",
-  );
-  await tap(el, answer("cancel_item.refund"));
+  await tap(el, answer("cancel.started_no_charge"));
   expect(sheet(el).backLabel).toContain("200 g");
 });
 
@@ -361,31 +353,17 @@ it("Back from the reasons returns to the answers", async () => {
   expect(events).toEqual([]);
 });
 
-it("the refund row sends a refund with the free items when it takes all", async () => {
-  const read: CancellationRead = {
-    ...paid(),
-    withFree: [
-      {
-        lineId: "water-1",
-        name: "Water",
-        quantity: "1.000",
-        unitName: { en: "l" },
-        refundAmount: "1.67",
-      },
-    ],
-  };
-  const { el, calls } = await mount({ consent: read, refundAvailable: true });
+it("removes all three paid portions with a reason and no payout", async () => {
+  const read = paid();
+  const { el, calls } = await mount({ consent: read });
   await stepCount(el, 1);
   await stepCount(el, 1);
-  expect(labels(el)).toEqual([t("cancel.paid_still_charge"), "Cancel and refund €11.67"]);
-  const row = root(el).querySelector(answer("cancel_item.refund"))!;
-  expect(row.getAttribute("description")).toBe(
-    "Comes back with it, given free: Water\u00a01\u00a0l",
-  );
-  await tap(el, answer("cancel_item.refund"));
-  await tap(el, "[data-no-reason]");
+  expect(labels(el)).toEqual([t("cancel.started_charge"), t("cancel.started_no_charge")]);
+  await tap(el, answer("cancel.started_no_charge"));
+  expect(root(el).querySelector("[data-no-reason]")).toBeNull();
+  await tap(el, '[data-reason="house"]');
   expect(calls).toEqual([
-    { lineId: "dish", quantity: "3", outcome: "refund", withFree: ["water-1"], consent: read },
+    { lineId: "dish", quantity: "3", outcome: "remove_charge", reasonId: "house", consent: read },
   ]);
 });
 
@@ -424,7 +402,7 @@ it("carries Not started yet and the chosen reason through paid removal", async (
   read.context.billStatus = "settled";
   read.saleId = "sale";
   read.refundValue = { quantity: "3.000", gross: "10.00" };
-  const { el, calls } = await mount({ consent: read, refundAvailable: true });
+  const { el, calls } = await mount({ consent: read });
   expect(root(el).querySelector("[data-sheet-question]")).toBeNull();
   expect(labels(el)).toEqual([
     t("table.sent_not_started"),
@@ -612,30 +590,10 @@ it("Remove in the below-paid statement sends remove-discount", async () => {
   expect(removed).toEqual([{ discountId: "d1", counter: false }]);
 });
 
-it("says when this device cannot refund the payment", async () => {
-  const { el } = await mount({ consent: paid(), refundAtTill: true });
-  expect(root(el).querySelector("[data-refund-at-till]")!.textContent).toBe(
-    t("cancel_item.refund_at_till"),
-  );
-});
-
-it("leaves the sheet's gap between the last answer's line and the refund statement", async () => {
-  const { el } = await mount({ consent: paid(), refundAtTill: true });
-  const rows = root(el).querySelectorAll("wt-answer-row");
-  const line = rows[rows.length - 1]!.getBoundingClientRect().bottom;
-  const text = document.createRange();
-  text.selectNodeContents(root(el).querySelector("[data-refund-at-till]")!);
-  const gap = text.getBoundingClientRect().top - line;
-  const space = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3"));
-  expect(space).toBeGreaterThan(0);
-  expect(gap).toBeGreaterThanOrEqual(space);
-});
-
 it("omits payout instructions when staff already said the kitchen started the paid dish", async () => {
   const { el } = await mount({
     consent: consent("settled"),
     preparationStarted: true,
-    refundAtTill: true,
   });
   expect(labels(el)).toEqual([t("cancel.started_charge"), t("cancel.started_no_charge")]);
   expect(root(el).querySelector("[data-refund-at-till]")).toBeNull();

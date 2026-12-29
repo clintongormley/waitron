@@ -1,6 +1,5 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatMoney } from "@waitron/shared";
 import type { FailedReadView } from "../state/first-read.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNoticeStyles } from "./first-read-notice.js";
@@ -17,8 +16,6 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
 import {
   cancelAnswers,
-  cancelAsksPreparation,
-  cancelCanRefund,
   cancelQuantityValue,
   cancelRemaining,
   consentKey,
@@ -34,7 +31,7 @@ import {
   type ApprovalAsked,
 } from "./approval-step.js";
 import { cancelBelowPaid, cancelBelowPaidStyles } from "./cancel-below-paid.js";
-import { dishQuantityText, quantityText, trimQuantity, type DishUnit } from "./dish-format.js";
+import { quantityText, trimQuantity, type DishUnit } from "./dish-format.js";
 import { voidReasons } from "./reason-picker.js";
 import {
   fewWordsStep,
@@ -92,8 +89,6 @@ export class TillCancelSheet extends LitElement {
   @property({ type: Boolean }) wholeLine = false;
   @property({ attribute: false }) unit?: DishUnit;
   @property({ attribute: false }) consent: CancellationRead | null = null;
-  @property({ type: Boolean }) refundAvailable = false;
-  @property({ type: Boolean }) refundAtTill = false;
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
   @property({ attribute: false }) reasonsFailure?: FailedReadView;
   @property({ type: Boolean }) reasonsLoading = false;
@@ -148,7 +143,6 @@ export class TillCancelSheet extends LitElement {
       lineIds: this.lineIds,
       wholeLine: this.wholeLine,
       consent: this.consent,
-      refundAvailable: this.refundAvailable,
       preparationStarted: this.preparationStarted,
     };
   }
@@ -160,9 +154,6 @@ export class TillCancelSheet extends LitElement {
         preparationStarted: null,
       })
     );
-  }
-  #paid(): boolean {
-    return this.consent?.context.billStatus === "settled";
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -284,11 +275,7 @@ export class TillCancelSheet extends LitElement {
     return t(key as StringKey);
   }
   #answerLabel(answer: CancelAnswer): string {
-    if (answer.choice.outcome !== "refund") return this.#words(answer.words);
-    const amount = answer.amount === undefined ? "" : formatMoney(answer.amount, currentLocale());
-    return t(answer.words as StringKey)
-      .replace("{amount}", () => amount)
-      .trim();
+    return this.#words(answer.words);
   }
   #named(answer: string): string {
     if (this.selected) return [answer, this.selected.summary].join(" · ");
@@ -323,7 +310,7 @@ export class TillCancelSheet extends LitElement {
     ></wt-count-row>`;
   }
   #answersStep() {
-    const { asksStarted, answers: available, remaining, freeServed } = this.#answers();
+    const { asksStarted, answers: available, remaining } = this.#answers();
     const answers = [...available];
     const removal = answers.find((a) => a.choice.outcome === "remove_charge");
     if (
@@ -337,38 +324,20 @@ export class TillCancelSheet extends LitElement {
         choice: { ...removal.choice, outcome: "keep_charge" },
       });
     }
-    const payout = this.#paid() && !cancelAsksPreparation(this.#facts());
     return html`${this.selected ? html`<p data-sheet-message>${this.selected.summary}</p>` : this.#quantityLine(remaining)}${
       answers.length === 0
         ? html`<p data-sheet-message data-unavailable>${t("cancel_item.unavailable")}</p>`
         : answers.map((answer, index) => {
-            const free = answer.free ?? [];
             return html`<wt-answer-row
               data-answer=${answer.words}
               .disabled=${this.paymentBlocked && answer.choice.outcome === "remove_charge"}
               ?data-sheet-start=${index === 0}
               label=${this.#answerLabel(answer)}
-              description=${
-                free.length > 0
-                  ? t("cancel_item.with_free").replace("{dishes}", () =>
-                      free
-                        .map((item) => dishQuantityText(item.name, item.quantity, item))
-                        .join(", "),
-                    )
-                  : ""
-              }
+              description=""
               chevron
               @click=${() => this.#pickAnswer(answer)}
             ></wt-answer-row>`;
           })
-    }${
-      payout && cancelCanRefund(this.#facts()) && freeServed
-        ? html`<p data-sheet-message data-free-served>${t("cancel_item.free_served")}</p>`
-        : nothing
-    }${
-      payout && this.refundAtTill
-        ? html`<p data-sheet-message data-refund-at-till>${t("cancel_item.refund_at_till")}</p>`
-        : nothing
     }`;
   }
 
@@ -454,10 +423,7 @@ export class TillCancelSheet extends LitElement {
                     this.noteAttempted = true;
                   },
                   note: this.note,
-                  confirm:
-                    step.answer.choice.outcome === "refund"
-                      ? this.#answerLabel(step.answer)
-                      : this.#confirm(),
+                  confirm: this.#confirm(),
                   busy: tapped?.kind === "few-words",
                   error: this.shownRefusalField === "note" ? this.shownRefusal : "",
                   input: (note) => {

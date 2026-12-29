@@ -770,19 +770,10 @@ Se nunha mesa pagaron un prato que non vai chegar, cancélao para que a estació
 preparalo e o cliente poida recuperar o diñeiro. Entre os pratos enviados da mesa, toca o prato
 e escolle **Cancela o prato**. Nunha conta pagada só podes facelo co que aínda non se serviu.
 
-Se o prato chegou á cociña e ninguén marcou o comezo da preparación, escolle a mesma resposta ca
-para [un prato sen pagar](table-service.md#cancel-sent-dish). **Cantos** só conta as racións sen servir.
+Escolle a mesma resposta ca para [un prato sen pagar](table-service.md#cancel-sent-dish). **Cantos** só conta as racións sen servir.
 Ao quitar o importe, a conta queda aberta para que poidas axustar os descontos antes de devolver
 a diferenza.
-
-Un prato de balde pode devolverse co último prato de pago da conta. Nese caso, en **Cancela e
-devolve** dese último prato verás o de balde en **Tamén se retiran os pratos de balde** e o importe inclúeo.
-Se cancelas só o prato de balde, non se devolve diñeiro.
-
-**Cancela e devolve** só aparece se este dispositivo pode devolver o pagamento. Se o cliente
-pagou dun xeito que o dispositivo non admite, a ficha indica **Este dispositivo non pode devolver
-este pagamento.** Ao escoller **Cancela e devolve**, ábrese a xanela **Devolución** do tícket cos
-datos xa cubertos, como se explica en [Devolver diñeiro desde un tícket](table-service.md#give-money-back).
+Se retiras o último prato, ábrese **Devolución** con todo o importe pagado.
 
 ## Rematar unha mesa pagada con pratos por servir {#finish-paid-table}
 
@@ -911,14 +902,6 @@ primeiro a devolución nese datáfono. Faina, marca **Devolvín … no outro dat
 **Rexistra a devolución**. Se non tes o permiso **Fai devolucións en efectivo**, unha persoa
 supervisora ou responsable autoriza o rexistro co seu PIN. Consulta
 [Devolver un pagamento con tarxeta noutro datáfono](table-service.md#separate-terminal).
-
-Despois de cancelar un prato desde o pedido con **Cancela e devolve**, a xanela ábrese en
-**Pratos** cos pratos cancelados, o seu importe e o motivo da cancelación, se o indicaches.
-Nun tícket, a autorización da cancelación cobre ese importe. Nunha factura completa a nome dun
-cliente, a autorización da cancelación non cobre o diñeiro que figure nunha corrección de factura
-ou nunha factura de anulación. Para iso fai falta o permiso **Emite tíckets e facturas
-rectificativas**. Mantén aberta a xanela para aproveitar os datos cubertos. Se a abres máis tarde
-desde o tícket, terás que cubrilos.
 
 Se unha devolución con tarxeta agarda pola compañía da tarxeta, escolle **Comproba de novo** para
 consultarlle esa devolución e **Devolve o resto** cando a xanela che dea esa opción. Se non podes

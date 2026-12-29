@@ -71,7 +71,6 @@ export async function readSelected(
     ...row,
     lineIds: row.lineIds,
     wholeLine: true,
-    refundAvailable: false,
     preparationStarted: false,
   }));
   const selected: SelectedCancel = {

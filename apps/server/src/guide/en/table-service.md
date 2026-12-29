@@ -695,18 +695,9 @@ When a table has paid for a dish that is not coming, cancel it so the station st
 the guest can have a refund. Among the table's sent dishes, tap the dish and choose **Cancel dish**.
 On a paid bill, it is offered only for what has not been served yet.
 
-If the dish went to the kitchen and nobody has marked it started, choose the same answer as for
-[an unpaid dish](table-service.md#cancel-sent-dish). **How many** only counts unserved portions.
+Choose the same answer as for [an unpaid dish](table-service.md#cancel-sent-dish). **How many** only counts unserved portions.
 Taking the charge off leaves the bill open so you can adjust discounts before you refund the difference.
-
-A dish given free can come back with the last paid dish on the bill: that dish's **Cancel and
-refund** answer then lists it under **Comes back with it, given free**, and the amount includes it.
-Cancelled on its own, a dish given free refunds nothing.
-
-**Cancel and refund** appears only when this device can refund the payment. When the guest paid in
-a way this device does not take, the sheet says **This device cannot refund this payment.** After
-**Cancel and refund**, the receipt's **Refund** window opens filled in, as described under
-[Refund from a receipt](table-service.md#give-money-back).
+If you remove the last dish, **Refund** opens for the whole amount paid.
 
 ## Finish a paid table with food still to come {#finish-paid-table}
 
@@ -834,12 +825,6 @@ first. Do so, tick **I have refunded … on the separate card terminal**, then c
 refund**. If you do not have **Give cash refunds**, a supervisor or manager approves recording it
 with their PIN. See
 [Refund a card payment on a separate terminal](table-service.md#separate-terminal).
-
-After you cancel a dish from the order with **Cancel and refund**, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason, if one was given. On a receipt, the
-cancel's approval covers that money. On a full
-invoice naming a customer, the cancel's approval does not cover money that goes on an invoice
-correction or a cancellation invoice, which needs **Issue corrective receipts and invoices**. Keep the window open to use it: one
-opened later from the receipt is not filled in.
 
 When a card refund waits for the card company, choose **Check again** to ask it about that refund,
 and **Refund the rest** when the window offers it. If you cannot give refunds yourself, a
