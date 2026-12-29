@@ -694,7 +694,7 @@ describe("mountStartAgainChoice", () => {
     expect(log).toHaveBeenCalledOnce();
   });
 
-  it("the log line names no person", async () => {
+  it("the log names only the moved folder, without its path or a person", async () => {
     const { app, log } = mounted({
       choose: () =>
         Promise.resolve({
@@ -709,8 +709,13 @@ describe("mountStartAgainChoice", () => {
     expect(log).toHaveBeenCalledOnce();
     const [level, event, fields] = log.mock.calls[0]! as [string, string, Record<string, unknown>];
     expect([level, event]).toEqual(["info", "recovery.start_again_choice"]);
-    expect(Object.keys(fields).sort()).toEqual(["attemptId", "choice", "units"]);
-    expect(fields).toEqual({ choice: "move", attemptId: ROUTE_SURVEY.attemptId, units: 2 });
+    expect(Object.keys(fields).sort()).toEqual(["attemptId", "choice", "folder", "units"]);
+    expect(fields).toEqual({
+      choice: "move",
+      attemptId: ROUTE_SURVEY.attemptId,
+      folder: "s1",
+      units: 2,
+    });
     expect(JSON.stringify(log.mock.calls)).not.toContain(FORM.password);
   });
 

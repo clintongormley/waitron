@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
@@ -285,6 +286,7 @@ export function mountStartAgainChoice(
       try {
         log?.("info", "recovery.start_again_choice", {
           choice: result.choice,
+          ...(result.choice === "move" ? { folder: basename(movedFolder(result.setAside)) } : {}),
           attemptId: deps.survey.attemptId,
           units: deps.survey.units.length,
         });
