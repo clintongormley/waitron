@@ -787,7 +787,6 @@ it("reports the live refusal for an adviser without exposing the adviser", async
   await expect(installCertificate(depsFor(v, server), bodyFor(v, file), NOW)).resolves.toEqual({
     outcome: "refused",
     reason: "aeat_refused",
-    details: { codigo: "4112", taxpayerNif: "89890001K" },
   });
   expect(server.requests()).toBe(1);
 });
