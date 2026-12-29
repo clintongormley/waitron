@@ -550,9 +550,9 @@ describe("on a full disk with a change waiting to be delivered", () => {
       .mockRejectedValueOnce(new Error("no clock"));
     const { app } = mount(suite.db, () => collectBoxHealth(suite.db, { ...readers(), system }));
     expect(await (await get(app, manager.cookie)).json()).toMatchObject({ system: row });
-    for (const _read of ["none", "failed"]) {
+    for (const read of ["none", "failed"]) {
       const response = await get(app, manager.cookie);
-      expect(response.status).toBe(200);
+      expect(response.status, read).toBe(200);
       expect(await response.json()).not.toHaveProperty("system");
     }
   });

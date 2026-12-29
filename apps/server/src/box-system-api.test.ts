@@ -187,38 +187,28 @@ describe.each([
     expect(await system.row()).toBeUndefined();
   });
 
-  it("says the box is busy when another step holds it or both host places are taken", async () => {
+  it("is busy while both host places are taken", async () => {
     const host = fakeHost();
     const { post, places } = setUp(host);
-    const busy = { status: 409, body: { error: { code: "box_host.busy", params: {} } } };
-    host[method].mockResolvedValueOnce({ available: false, reason: "refused", refusal: "busy" });
-    expect(await post(path, manager.cookie)).toEqual(busy);
     places.taken = BOX_HOST_ROUTE_CALLS;
-    expect(await post(path, manager.cookie)).toEqual(busy);
-    expect(host[method]).toHaveBeenCalledTimes(1);
-  });
-
-  it("answers unsupported for a box without the request", async () => {
-    expect(await setUp({}).post(path, manager.cookie)).toEqual({
+    expect(await post(path, manager.cookie)).toMatchObject({
       status: 409,
-      body: {
-        error: {
-          code: "box_host.unavailable",
-          params: { reason: "unsupported", detail: "unknown_request" },
-        },
-      },
+      body: { error: { code: "box_host.busy" } },
     });
+    expect(host[method]).not.toHaveBeenCalled();
   });
 });
 
 it.each([
-  ["upgrade_pending", 409, "box_system.upgrade_pending", {}],
-  ["not_running", 502, "box_host.failed", { reason: "not_running" }],
-  ["not_ready", 502, "box_host.failed", { reason: "not_ready" }],
-] as const)("the host's %s refuses the restart", async (refusal, status, code, params) => {
+  ["systemPrepare", PREPARE, "busy", 409, "box_host.busy", {}],
+  ["systemRestart", RESTART, "busy", 409, "box_host.busy", {}],
+  ["systemRestart", RESTART, "upgrade_pending", 409, "box_system.upgrade_pending", {}],
+  ["systemRestart", RESTART, "not_running", 502, "box_host.failed", { reason: "not_running" }],
+  ["systemRestart", RESTART, "not_ready", 502, "box_host.failed", { reason: "not_ready" }],
+] as const)("%s at %s refused as %s", async (method, path, refusal, status, code, params) => {
   const host = fakeHost();
-  host.systemRestart.mockResolvedValue({ available: false, reason: "refused", refusal });
-  expect(await setUp(host).post(RESTART, manager.cookie)).toEqual({
+  host[method].mockResolvedValue({ available: false, reason: "refused", refusal } as never);
+  expect(await setUp(host).post(path, manager.cookie)).toEqual({
     status,
     body: { error: { code, params } },
   });

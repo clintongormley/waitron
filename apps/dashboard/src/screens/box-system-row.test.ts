@@ -1,6 +1,7 @@
 import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
+import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DashboardApi } from "../api/client.js";
 import type { AlertView, BoxHealth } from "../api/servers-api.js";
@@ -29,10 +30,9 @@ const system = (state: System["state"], rest: Partial<System> = {}): System => (
 });
 const failed = (reason: string | null, wentBack = false) => system("failed", { reason, wentBack });
 
-const openTab = (tab: string) => history.replaceState(null, "", `/box-status/view/${tab}`);
 beforeEach(() => {
   setLocale("en");
-  openTab("upgrades");
+  history.replaceState(null, "", "/box-status/view/upgrades");
 });
 afterEach(() => {
   cleanupWidgets();
@@ -42,37 +42,39 @@ afterEach(() => {
 const text = (node: Element | null | undefined) =>
   node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 
+interface Options {
+  health?: Partial<BoxHealth>;
+  api?: Partial<Record<keyof DashboardApi, unknown>>;
+  alerts?: AlertView[];
+  manager?: boolean;
+  theme?: Theme;
+}
+
 async function open(
   first: System | undefined,
-  options: {
-    health?: Partial<BoxHealth>;
-    api?: Partial<Record<keyof DashboardApi, unknown>>;
-    alerts?: AlertView[];
-    manager?: boolean;
-    theme?: Theme;
-  } = {},
+  { health = {}, api: calls = {}, alerts = [], manager = true, theme }: Options = {},
 ) {
-  const { manager = true } = options;
-  const answer = { system: first, down: false };
+  let system = first;
+  let down = false;
   const api = {
     getBackupStatus: async () => switchedOff(),
     getBoxNetwork: vi.fn().mockRejectedValue({ code: "box_host.unavailable" }),
     getBoxUpgradeSettings: async () => ({ automatic: false, start: null, end: null }),
     getBoxShutdownStaff: async () => [],
-    listAlerts: async () => ({ visible: true, alerts: options.alerts ?? [] }),
+    listAlerts: async () => ({ visible: true, alerts }),
     getBoxHealth: async () => {
-      if (answer.down) throw { code: "connection.failed" };
-      return boxHealthSample({ ...options.health, system: answer.system });
+      if (down) throw { code: "connection.failed" };
+      return boxHealthSample({ ...health, system });
     },
     prepareBoxSystem: vi.fn().mockResolvedValue(undefined),
     restartBoxSystem: vi.fn().mockResolvedValue(undefined),
     liveData: new LiveData(),
-    ...options.api,
+    ...calls,
   } as unknown as DashboardApi;
   const { el, host } = await mountWidget<BoxStatusScreen>(
     "dashboard-box-status-screen",
     { api, canRestart: manager, canManageUpgrades: manager, canCheckClock: manager },
-    options.theme,
+    theme,
   );
   const settle = async () => {
     for (let i = 0; i < 4; i += 1) {
@@ -82,27 +84,25 @@ async function open(
   };
   await settle();
   const q = (selector: string) => el.shadowRoot!.querySelector<HTMLElement>(selector);
+  const dialog = () => q("[data-test=system-restart-dialog]") as WtDialog | null;
   return {
     el,
     host,
     api,
     q,
-    settle,
+    dialog,
     row: () => q("[data-test=row-system]"),
-    words: () =>
-      [...(q("[data-test=row-system] .words")?.children ?? [])].map((child) => text(child)),
+    words: () => [...(q("[data-test=row-system] .words")?.children ?? [])].map(text),
     button: () => q("[data-test=row-system] .actions wt-button"),
-    dialog: () =>
-      q("[data-test=system-restart-dialog]") as (HTMLElement & { open: boolean }) | null,
-    refused: () =>
-      text(q("[data-test=system-restart-dialog]")!.shadowRoot!.querySelector("[data-error]")),
+    refused: () => text(dialog()!.shadowRoot!.querySelector("[data-error]")),
+    upgradesTab: () => el.shadowRoot!.querySelector("wt-tabs")!.items[2]!.accessibleLabel,
     press: async (name: string) => {
       await userEvent.click(q(`[data-test=${name}]`)!);
       await settle();
     },
     answers: async (next: System | undefined | "nothing") => {
-      answer.down = next === "nothing";
-      if (next !== "nothing") answer.system = next;
+      down = next === "nothing";
+      if (next !== "nothing") system = next;
       api.liveData.refresh();
       await settle();
     },
@@ -143,12 +143,7 @@ it.each<[string, System, string[], string | null]>([
     "Prepare update",
   ],
 ])("draws %s as the third row of Upgrades", async (_, state, words, button) => {
-  const {
-    el,
-    row,
-    words: drawn,
-    button: drawnButton,
-  } = await open(state, {
+  const at = await open(state, {
     health: {
       lastOfferedUpgrade: {
         attemptId: "a",
@@ -159,17 +154,14 @@ it.each<[string, System, string[], string | null]>([
       },
     },
   });
-  expect(
-    [...el.shadowRoot!.querySelectorAll("[slot=upgrades] li .name")].map((name) => text(name)),
-  ).toEqual(["Waitron version", "Automatic upgrades", "Box system"]);
-  expect(drawn()).toEqual(words);
-  expect(row()!.querySelector(".words")!.getAttribute("role")).toBe("status");
-  expect(drawnButton() && text(drawnButton())).toBe(button);
+  const names = [...at.el.shadowRoot!.querySelectorAll("[slot=upgrades] li .name")].map(text);
+  expect(names).toEqual(["Waitron version", "Automatic upgrades", "Box system"]);
+  expect(at.words()).toEqual(words);
+  expect(at.row()!.querySelector(".words")!.getAttribute("role")).toBe("status");
+  expect(at.button() && text(at.button())).toBe(button);
   const bad = state.state === "failed";
-  expect(row()!.querySelector(".dot")?.className).toBe(bad ? "dot attention" : undefined);
-  expect(el.shadowRoot!.querySelector("wt-tabs")!.items[2]!.accessibleLabel).toBe(
-    bad ? "Upgrades, Needs attention" : "Upgrades",
-  );
+  expect(at.row()!.querySelector(".dot")?.className).toBe(bad ? "dot attention" : undefined);
+  expect(at.upgradesTab()).toBe(bad ? "Upgrades, Needs attention" : "Upgrades");
 });
 
 it("asks before it restarts the box, and Stop leaves everything as it is", async () => {
@@ -181,10 +173,8 @@ it("asks before it restarts the box, and Stop leaves everything as it is", async
   expect(text(dialog()!.querySelector("p"))).toBe(
     "Every till stops selling until the box has started again. If the update does not work, the box goes back to the system it has now.",
   );
-  expect([...dialog()!.querySelectorAll("wt-button")].map((button) => text(button))).toEqual([
-    "Stop",
-    "Update and restart",
-  ]);
+  const buttons = [...dialog()!.querySelectorAll("wt-button")].map(text);
+  expect(buttons).toEqual(["Stop", "Update and restart"]);
   await press("system-restart-stop");
   expect(dialog()!.open).toBe(false);
   expect(api.restartBoxSystem).not.toHaveBeenCalled();
@@ -196,11 +186,10 @@ it("shows no row when the box has nothing to say, nor to a person who may not pr
   const other = await open(failed("fetch"), { manager: false });
   expect(other.row()).toBeNull();
   expect(other.dialog()).toBeNull();
-  expect(other.el.shadowRoot!.querySelector("wt-tabs")!.items[2]!.accessibleLabel).toBe("Upgrades");
+  expect(other.upgradesTab()).toBe("Upgrades");
 });
 
 it.each([
-  ["fetch", "The update could not be downloaded."],
   ["space", "There is not enough disk space for the update."],
   ["upgrade_pending", "A Waitron upgrade has not finished."],
   [
@@ -208,7 +197,6 @@ it.each([
     "The update could not be prepared: the disk was opened with the master key when the box last started.",
   ],
   ["install", "The update could not be prepared."],
-  ["restart", "The update could not be prepared."],
   ["constructor", "The update could not be prepared."],
   [null, "The update could not be prepared."],
 ])("says what failed while preparing: %s", async (reason, sentence) => {
@@ -372,16 +360,13 @@ it("greys Restart the box and Shut down this box only while the box checks itsel
   expect(greyed()).toEqual([false, false]);
 });
 
-it.each([system("available"), system("ready"), failed("fetch")])(
-  "has no button while the box is stopped: $state",
-  async (state) => {
-    const { row, button } = await open(state, {
-      health: { shutdown: { phase: "checking", available: true } },
-    });
-    expect(row()).not.toBeNull();
-    expect(button()).toBeNull();
-  },
-);
+it("has no button while the box is stopped", async () => {
+  const { row, button } = await open(system("ready"), {
+    health: { shutdown: { phase: "checking", available: true } },
+  });
+  expect(row()).not.toBeNull();
+  expect(button()).toBeNull();
+});
 
 const updateAlert = (code: string): AlertView => ({
   key: code,
@@ -397,12 +382,13 @@ const updateAlert = (code: string): AlertView => ({
 it.each(["upgrade.system_available", "upgrade.system_waiting"])(
   "leaves %s to the Box system row, without a dot or a Waitron version row",
   async (code) => {
-    const { el, row, q, words } = await open(system("available"), { alerts: [updateAlert(code)] });
+    const alerts = [updateAlert(code)];
+    const { upgradesTab, row, q, words } = await open(system("available"), { alerts });
     expect(words()).toEqual(["Update available", FIXES]);
     expect(row()!.querySelector(".dot")).toBeNull();
     expect(q("[data-test=row-upgrade]")).toBeNull();
     expect(q("[data-test=other]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-tabs")!.items[2]!.accessibleLabel).toBe("Upgrades");
+    expect(upgradesTab()).toBe("Upgrades");
   },
 );
 

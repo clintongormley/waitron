@@ -3,7 +3,7 @@ import type { SystemReading } from "./box-host-client.js";
 import { systemRow } from "./box-system.js";
 
 const TESTED = "2026-12-25";
-const NOW = new Date("2026-12-29T12:00:00.000Z");
+const NOW = "2026-12-29T12:00:00.000Z";
 const CLOCK = { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] };
 const IDLE: SystemReading = {
   date: "2026-11-30",
@@ -14,73 +14,69 @@ const IDLE: SystemReading = {
   wentBack: false,
   at: null,
 };
-const row = (reading: object, now = NOW, tested = TESTED) =>
-  systemRow(
-    { ...IDLE, at: NOW.toISOString(), ...reading } as object as SystemReading,
-    tested,
-    now,
-    CLOCK,
-  );
+const LATER = "2027-01-20";
 const AVAILABLE = { state: "available", date: TESTED };
+const READY = { state: "ready", target: TESTED };
+const RESULT = { reason: "network", wentBack: true };
+const FAILED = { state: "failed", target: TESTED, ...RESULT };
+// 04:30 in Madrid, before the 05:00 cutover: still the venue's 28 December.
+const UPDATED = {
+  state: "updated",
+  date: TESTED,
+  target: TESTED,
+  at: "2026-12-29T03:30:00.000Z",
+};
+const LAST_MOMENT = "2026-12-30T03:59:59.999Z";
+const OVER = "2026-12-30T04:00:00.000Z";
 
 describe("systemRow", () => {
-  it("offers an update only when the release's date is later than the system's", () => {
-    expect(row({ date: "2026-12-24" })).toEqual(AVAILABLE);
-    expect(row({ date: TESTED })).toBeUndefined();
-    expect(row({ date: "2026-12-26" })).toBeUndefined();
-  });
-
-  it.each([
-    ["copy", 1],
-    ["fetch", 2],
-    ["install", 3],
-    ["key", 4],
-  ] as const)("counts the step %s as %i, for the day being prepared", (step, number) => {
-    expect(row({ state: "preparing", step, target: "2026-12-01" })).toEqual({
-      state: "preparing",
-      date: "2026-12-01",
-      step: number,
-    });
-  });
-
-  it.each(["restarting", "checking"] as const)("shows %s as it is", (state) => {
-    expect(row({ state, target: "2026-12-01" })).toEqual({ state, date: "2026-12-01" });
-  });
-
-  it("a ready copy of an older date reads as available", () => {
-    const ready = { state: "ready", target: TESTED } as const;
-    expect(row(ready)).toEqual({ state: "ready", date: TESTED });
-    expect(row({ ...ready, target: "2026-12-01" })).toEqual(AVAILABLE);
-    expect(row({ ...ready, date: TESTED })).toBeUndefined();
-  });
-
-  it("a failed trial's reason stays until the next prepare or a newer date", () => {
-    const failed = { state: "failed", target: TESTED, reason: "network", wentBack: true } as const;
-    const shown = { state: "failed", date: TESTED, reason: "network", wentBack: true };
-    expect(row(failed)).toEqual(shown);
-    expect(row(failed, new Date("2027-06-01T12:00:00.000Z"))).toEqual(shown);
-    expect(row({ ...failed, state: "preparing", step: "copy", reason: null })).toEqual({
-      state: "preparing",
-      date: TESTED,
-      step: 1,
-    });
-    expect(row(failed, NOW, "2027-01-20")).toEqual({ state: "available", date: "2027-01-20" });
-    expect(row({ ...failed, date: TESTED })).toBeUndefined();
-  });
-
-  it("updated ends with the next venue day", () => {
-    // 04:30 in Madrid, before the 05:00 cutover: still the venue's 28 December.
-    const at = "2026-12-29T03:30:00.000Z";
-    const updated = { state: "updated", date: TESTED, target: TESTED, at } as const;
-    const lastMoment = new Date("2026-12-30T03:59:59.999Z");
-    const over = new Date("2026-12-30T04:00:00.000Z");
-    expect(row(updated, lastMoment)).toEqual({ state: "updated", date: TESTED });
-    expect(row(updated, over)).toBeUndefined();
-    expect(row(updated, lastMoment, "2027-01-20")).toEqual({ state: "updated", date: TESTED });
-    expect(row(updated, over, "2027-01-20")).toEqual({ state: "available", date: "2027-01-20" });
-  });
-
-  it("does not call a system updated that is not the one the record names", () => {
-    expect(row({ state: "updated", target: TESTED, at: NOW.toISOString() })).toEqual(AVAILABLE);
+  it.each<[string, object, object | undefined, { now?: string; tested?: string }?]>([
+    ["offers a day later than the system's", { date: "2026-12-24" }, AVAILABLE],
+    ["offers nothing on the tested day", { date: TESTED }, undefined],
+    ["offers nothing to a later system", { date: "2026-12-26" }, undefined],
+    ...["copy", "fetch", "install", "key"].map((step, before): [string, object, object] => [
+      `counts the step ${step}, for the day being prepared`,
+      { state: "preparing", step, target: "2026-12-01" },
+      { state: "preparing", date: "2026-12-01", step: before + 1 },
+    ]),
+    ...["restarting", "checking"].map((state): [string, object, object] => [
+      `shows ${state} as it is`,
+      { state, target: "2026-12-01" },
+      { state, date: "2026-12-01" },
+    ]),
+    ["shows a ready copy", READY, { state: "ready", date: TESTED }],
+    ["offers over a ready copy of an older day", { ...READY, target: "2026-12-01" }, AVAILABLE],
+    ["drops a ready copy the system already has", { ...READY, date: TESTED }, undefined],
+    [
+      "keeps a failed trial's reason for months",
+      FAILED,
+      { state: "failed", date: TESTED, ...RESULT },
+      { now: "2027-06-01T12:00:00.000Z" },
+    ],
+    ["drops a failure for a newer day", FAILED, { ...AVAILABLE, date: LATER }, { tested: LATER }],
+    ["drops a failure the system got over", { ...FAILED, date: TESTED }, undefined],
+    [
+      "shows updated to the end of the next venue day, over a newer day too",
+      UPDATED,
+      { state: "updated", date: TESTED },
+      { now: LAST_MOMENT, tested: LATER },
+    ],
+    [
+      "shows updated on the tested day itself",
+      UPDATED,
+      { state: "updated", date: TESTED },
+      { now: LAST_MOMENT },
+    ],
+    ["then ends updated", UPDATED, undefined, { now: OVER }],
+    [
+      "then offers a newer day",
+      UPDATED,
+      { ...AVAILABLE, date: LATER },
+      { now: OVER, tested: LATER },
+    ],
+    ["offers when the record names another system", { ...UPDATED, date: IDLE.date }, AVAILABLE],
+  ])("%s", (_name, reading, expected, { now = NOW, tested = TESTED } = {}) => {
+    const full = { ...IDLE, at: NOW, ...reading } as object as SystemReading;
+    expect(systemRow(full, tested, new Date(now), CLOCK)).toEqual(expected);
   });
 });

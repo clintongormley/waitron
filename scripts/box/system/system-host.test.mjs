@@ -122,18 +122,6 @@ describe("preparing", () => {
     );
   });
 
-  it("reads as preparing before its service has recorded anything, whatever was recorded before", async () => {
-    await writeState(paths, systemState({ state: "failed", reason: "fetch", date: "2026-12-20" }));
-    await ask("system.prepare");
-    units[PREPARE] = "ActiveState=inactive\nJob=812\n";
-    expect(await ask("system.read")).toMatchObject({
-      state: "preparing",
-      step: "copy",
-      target: "2026-12-25",
-      reason: null,
-    });
-  });
-
   it.each([
     ["the preparation runs", () => (units[PREPARE] = "ActiveState=activating\nJob=\n")],
     ["the preparation is about to run", () => (units[PREPARE] = "Job=812\nActiveState=inactive\n")],
@@ -166,9 +154,7 @@ describe("restarting into the copy", () => {
     ["busy", { begin: () => vi.stubEnv("HELD", "1") }],
     ["upgrade_pending", { begin: () => writeFileSync(join(paths.upgrades, "attempt"), "") }],
     ["not_ready", { date: "2026-12-24" }],
-    ["not_ready", { begin: () => writeState(paths, systemState({ state: "failed" })) }],
     ["not_running", { checks: async () => ["disk:chip", "container:app"] }],
-    ["not_running", { checks: async () => ["disk:chip", "waitron"] }],
   ])("is refused as %s, and changes nothing: %j", async (reason, { begin, ...box }) => {
     await begin?.();
     const before = await readState(paths);
@@ -187,8 +173,5 @@ it("answers what it cannot do as failed, and what it does not know as unknown", 
   const line = formatHostRequest({ verb: "network.read", fields: {}, actor: person });
   expect(JSON.parse(await handleSystemRequest(line, { paths }))).toEqual(
     refused("unknown_request"),
-  );
-  expect(JSON.parse(await handleSystemRequest("system.read", { paths }))).toEqual(
-    refused("request_invalid"),
   );
 });

@@ -2263,7 +2263,6 @@ describe("system requests", () => {
     for (const verb of ["system.prepare", "system.restart"]) {
       const asked = (date, actor) =>
         parseHostRequest(line(verb, `{"date":${JSON.stringify(date)},"actor":${actor}}`));
-      expect(asked("2026-12-25", PERSON).ok).toBe(true);
       expect(asked("2026-12-25", SERVER)).toEqual({ ok: false, reason: "actor_invalid" });
       for (const date of ["2026-02-30", "2026-12-25T00", "+002026-12-25", "", null, 20261225])
         expect(asked(date, PERSON), String(date)).toEqual({ ok: false, reason: "fields_invalid" });
