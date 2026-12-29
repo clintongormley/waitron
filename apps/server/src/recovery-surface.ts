@@ -155,7 +155,7 @@ async function renderPage(
     : START_FAILURE_FRAME_WORDS[locale].triedAgain;
   const retry = text.retry
     ? `<form method="post" action="/recovery-api/retry" class="box-form">
-${state.triedAgain ? formLine(failure) : ""}<button type="submit"${state.triedSafeMode ? ' class="secondary"' : ""}>${escapeHtml(page.retry)}</button>
+${state.triedAgain ? formLine(failure) : ""}<button type="submit">${escapeHtml(page.retry)}</button>
 </form>\n`
     : "";
   return {

@@ -1,18 +1,19 @@
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { drain } from "@waitron/fiscal-verifactu";
-import { decodeRegistroRow, fromRegistroRow } from "@waitron/fiscal-verifactu/src/registro-row.js";
+import { expectRepeatedSales } from "@waitron/fiscal-verifactu/test/repeated-sales.js";
 import { openFreshManagementSession } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { checkChain } from "@waitron/verifactu";
 import { createFakeAeat } from "@waitron/verifactu/testing";
-import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { readFile, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { decodeConfigurationBundle } from "./configuration-transfer.js";
 import { BOOKINGS_CUSTOMERS } from "@waitron/bookings";
+import { afterFailure, readRecoveryState } from "./recovery-state.js";
+import * as alerts from "./alert-sources.js";
+import * as menuAlerts from "./customer-menu-alert.js";
 import * as copies from "./customer-copy-api.js";
 import * as cloud from "./cloud-client.js";
 import * as menu from "./customer-menu-public-view.js";
@@ -38,6 +39,8 @@ const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null)
 it.each([true, false, "damaged"] as const)(
   "safe mode belongs to this box (%s) and leaves saved modules on",
   async (saved) => {
+    using backups = vi.spyOn(alerts, "backupAlertSource");
+    using online = vi.spyOn(menuAlerts, "createCustomerMenuAlert");
     using copy = vi.spyOn(copies, "mountCustomerCopyApi");
     const own = saved === true;
     const { cfg } = await setupVenue(suite.db);
@@ -63,6 +66,8 @@ it.each([true, false, "damaged"] as const)(
         },
       },
       async (base) => {
+        expect.soft(backups.mock.calls[0]?.[0].safeMode).toBe(own);
+        expect.soft(online.mock.calls[0]?.[0].safeMode).toBe(own);
         expect(copy.mock.calls[0]?.[1].customerBookings).toBe(BOOKINGS_CUSTOMERS);
         const session = await fetch(base + "/management-api/session/me", {
           headers: { cookie: MANAGEMENT_COOKIE + "=" + token },
@@ -130,7 +135,15 @@ it.each([true, false, "damaged"] as const)(
           expect((await end(manager.token)).status).toBe(403);
           expect(await readFile(file, "utf8")).toBe(marker);
           expect(restart).not.toHaveBeenCalled();
+          expect((await readRecoveryState(dirname(file))).triedAgain).toBeUndefined();
           expect((await end(token)).status).toBe(202);
+          const failure = afterFailure(
+            await readRecoveryState(dirname(file)),
+            "unknown",
+            new Date(),
+          );
+          expect(failure.level).toBe("recovery");
+          expect(failure.triedSafeMode).toBeUndefined();
           expect(restart).toHaveBeenCalledExactlyOnceWith("restart");
         } else {
           expect((await end(token)).status).toBe(404);
@@ -218,20 +231,7 @@ it("keeps one cash sale series and chain through startup faults in ordering, boo
     },
     (base) => sell(base, false),
   );
-  const records = db
-    .all<Record<string, unknown>>(sql`select * from verifactu_records order by secuencia`)
-    .map((row) => fromRegistroRow(decodeRegistroRow(row)));
-  expect(records).toHaveLength(4);
-  expect(checkChain(records)).toEqual({ scope: "complete", issues: [] });
-  for (const [index, record] of records.entries()) {
-    expect(record).toEqual({
-      ...records[0],
-      IDFactura: { ...records[0]!.IDFactura, NumSerieFactura: `A/${index + 1}` },
-      FechaHoraHusoGenRegistro: record.FechaHoraHusoGenRegistro,
-      Encadenamiento: record.Encadenamiento,
-      Huella: record.Huella,
-    });
-  }
+  expectRepeatedSales(db, 4);
   const now = new Date();
   const client = createFakeAeat({ serverNow: now }).client();
   const result = await drain(

@@ -7,7 +7,7 @@ import { address } from "./start-failure-page.js";
 import { bottomText } from "./recovery-start-again.js";
 import { formLine } from "./guide-pages.js";
 import { escapeHtml as e } from "./html-page.js";
-import { endSafeMode, safeModeOwner } from "./safe-mode.js";
+import { clearSafeMode, safeModeOwner } from "./safe-mode.js";
 import { readStartFailureBox } from "./start-failure-box.js";
 import { causeUnknown } from "./start-failure-cause.js";
 import { SAFE_MODE_FILE, VENUE_FILE } from "@waitron/store";
@@ -57,11 +57,14 @@ export async function renderSafeModeRecovery(
 ): Promise<ChoiceDrawn> {
   const text = SAFE_MODE_RECOVERY_WORDS[view.locale];
   if (view.stopped || view.message?.kind === "notFinished" || !(await offered()))
-    return choiceClosed(view, text);
+    return choiceClosed(view, {
+      notFinished: bottomText({ kind: "failed" }, view.locale),
+      unavailable: bottomText({ kind: "notOffered" }, view.locale),
+    });
   const { locale, message } = view;
   const error =
     message?.kind === "moveUnavailable"
-      ? text.unavailable
+      ? bottomText({ kind: "notOffered" }, locale)
       : message
         ? bottomText(message, locale)
         : "";
@@ -110,7 +113,7 @@ export function mountSafeModeRecovery(
               retryStart("safe"),
             );
           } catch (error) {
-            await endSafeMode(deps.roots.stateDir);
+            await clearSafeMode(deps.roots.stateDir);
             throw error;
           }
           return "";

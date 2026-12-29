@@ -269,7 +269,7 @@ it("names the failed safe start until someone presses Try again", async () => {
   };
   const page = await failedPage(await readRecoveryState(f.stateDir));
   expect(page).toContain(formLine("Waitron did not start in safe mode either."));
-  expect(page).toContain('class="secondary">Try again');
+  expect(page).toContain('<button type="submit">Try again</button>');
   const retry = await failedPage(
     recoveryState.retryStart("pressed")(await readRecoveryState(f.stateDir)),
   );
@@ -319,7 +319,7 @@ it("does not create a missing node database while checking or refusing recovery"
   expect(await (await f.request()).text()).not.toContain('action="/recovery-api/safe-mode"');
   const response = await f.request("choice=move&password=administrator+password");
   expect(response.status).toBe(409);
-  expect(await response.text()).toContain("This recovery action is not available.");
+  expect(await response.text()).toContain("This choice is no longer offered. Nothing was changed.");
   await expect(stat(join(f.venueDir, "node.db"))).rejects.toMatchObject({ code: "ENOENT" });
   expect(f.restart).not.toHaveBeenCalled();
 });
@@ -336,7 +336,7 @@ it("undoes safe mode and explains the failure when the failed-start count cannot
     // The line sits 12 px above Try again only while the button is the form's own child.
     const tryAgain = '<form method="post" action="/recovery-api/retry" class="box-form">\n<button';
     for (const words of [
-      "Safe mode could not start. Waitron has not restarted.",
+      "Request unsuccessful, please try again.",
       recoveryFailureExpectedTextEs.safeMode,
     ])
       expect(html).toContain(`${formLine(words)}${tryAgain}`);
