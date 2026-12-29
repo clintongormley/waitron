@@ -112,10 +112,13 @@ async function withCounts<T extends TransferRow>(
   });
 }
 
-async function tableMove(tx: Transaction, tabId: string, tableId: string, operatorId: string) {
-  await refuseTakenOff(tx, [tableId]);
+async function refuseReopened(tx: Transaction, tabId: string) {
   if (await isReopenedIn(tx, null, tabId))
     throw new AppError("department_transfer.structure_unsupported", { tabId });
+}
+
+async function tableMove(tx: Transaction, tabId: string, tableId: string, operatorId: string) {
+  await refuseTakenOff(tx, [tableId]);
   const otherPartyId = await holderOf(tx, tableId);
   const bills = otherPartyId === null ? [] : await readPartyBillIds(tx, [otherPartyId]);
   const expectedEdits = [];
@@ -314,6 +317,7 @@ export function mountDepartmentTransferApi(
             receiver,
           );
           await checkZones(tx, receiver, [{ tableId }]);
+          await refuseReopened(tx, tabId);
           const command = await tableMove(tx, tabId, tableId, receiver.personId);
           const view = await previewBillMoveAllergy(tx, tabId, tableId, command, checkPaidCounter);
           return { ...view, expectedOtherPartyRevision: command.expectedOtherPartyRevision };
@@ -341,6 +345,7 @@ export function mountDepartmentTransferApi(
           tableId,
           zoneConfirmation,
         });
+        await refuseReopened(tx, accepted.tabId);
         if (tableId === null) return accepted;
 
         const { tabId } = accepted;

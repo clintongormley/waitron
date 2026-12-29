@@ -1027,6 +1027,15 @@ describe("department transfer till writes", () => {
     });
     expect(accepted.body).toMatchObject({ error: { code: "department_transfer.not_pending" } });
     expect((await state(f.tab)).tab!.departmentId).toBe(f.a);
+    const next = await pending(f);
+    const result = await post(f.desk.cookie, resolutionPath(next, "accept"), {
+      revision: reopened.tab!.revision,
+      zoneId: f.bz,
+    });
+    expect(result.body).toMatchObject({
+      error: { code: "department_transfer.structure_unsupported" },
+    });
+    expect((await state(f.tab)).tab!.departmentId).toBe(f.a);
   });
 
   it("returns to ordinary pickup after leaving a paid transfer's table", async () => {
@@ -1154,6 +1163,7 @@ describe("department transfer till writes", () => {
 
   it("keeps transferred pickup available after closing a reopened bill", async () => {
     const f = await paidCounter();
+    const deps = { ...v, admission: testTradingAdmission() };
     await inTx(v, (tx) => setZoneSalePolicyOverride(tx, f.bz, "orderStart", "counter"));
     const id = await pending(f);
     const revision = (await state(f.tab)).tab!.revision;
@@ -1168,19 +1178,8 @@ describe("department transfer till writes", () => {
         (row: { id: string }) => row.id === f.tab,
       );
     expect(await listed()).toBe(true);
-    await inTx(v, (tx) =>
-      reopenBill(tx, { ...v, admission: testTradingAdmission() }, v.cfg, f.tab, revision, operator),
-    );
-    await inTx(v, (tx) =>
-      closeReopenedBill(
-        tx,
-        { ...v, admission: testTradingAdmission() },
-        v.cfg,
-        f.tab,
-        "printed",
-        operator,
-      ),
-    );
+    await inTx(v, (tx) => reopenBill(tx, deps, v.cfg, f.tab, revision, operator));
+    await inTx(v, (tx) => closeReopenedBill(tx, deps, v.cfg, f.tab, "printed", operator));
     expect((await state(f.tab)).tab!.departmentId).toBe(f.a);
     expect(await listed()).toBe(true);
     const handover = await post(f.desk.cookie, `/api/orders/${f.tab}/collect`);
