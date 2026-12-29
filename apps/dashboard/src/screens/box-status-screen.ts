@@ -72,7 +72,11 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { guideHref } from "../help-guide.js";
 import "./upgrade-settings-dialog.js";
-import { restartAction, renderShutdownPauseActions } from "./box-shutdown-actions.js";
+import {
+  restartAction,
+  restartWindow,
+  renderShutdownPauseActions,
+} from "./box-shutdown-actions.js";
 import { renderShutdownStatus } from "./box-shutdown-status.js";
 import {
   renderBoxStatusAlertWords,
@@ -1115,36 +1119,17 @@ export class BoxStatusScreen extends LitElement {
 
   #renderRestartDialog(): TemplateResult | typeof nothing {
     if (!this.canRestart) return nothing;
-    return html`<wt-dialog
-      data-test="box-restart-dialog"
-      .open=${this.restartOpen}
-      .dismissible=${!this.restarting}
-      heading=${t("box_status.restart.question")}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        this.restartOpen = false;
-      }}
-    >
-      <p data-test="box-restart-what">${t("box_status.restart.what")}</p>
-      <wt-form-actions slot="footer" .error=${this.restartError}>
-        <wt-button
-          slot="cancel"
-          variant="secondary"
-          data-test="box-restart-stop"
-          ?disabled=${this.restarting}
-          @click=${() => (this.restartOpen = false)}
-          >${t("box_status.restart.stop")}</wt-button
-        >
-        <wt-button
-          variant="primary"
-          data-test="box-restart-confirm"
-          ?disabled=${this.restarting}
-          ?loading=${this.restarting}
-          @click=${() => void this.#restart()}
-          >${t("box_status.restart.confirm")}</wt-button
-        >
-      </wt-form-actions>
-    </wt-dialog>`;
+    return restartWindow({
+      name: "box-restart",
+      open: this.restartOpen,
+      busy: this.restarting,
+      error: this.restartError,
+      question: t("box_status.restart.question"),
+      what: t("box_status.restart.what"),
+      confirm: t("box_status.restart.confirm"),
+      stop: () => (this.restartOpen = false),
+      go: () => void this.#restart(),
+    });
   }
 
   async #openShutdown(): Promise<void> {
