@@ -22,6 +22,7 @@ import {
   startAgainMarkerFor,
   writeStartAgainMarker,
 } from "@waitron/provisioning";
+import { TLS_JOINED_FILE } from "@waitron/store";
 import { loadBoxEnv } from "./box-env.js";
 import { runEntry, startServerOrFirstSetupResolution } from "./node-entry.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
@@ -116,12 +117,12 @@ async function shown(app: Hono | undefined) {
   };
 }
 
-async function failedApp(roots: Roots, lastErrorCode: string) {
+async function failedApp(roots: Roots, lastErrorCode: string, environment = {}) {
   const refusedTriggers = { missing: ["a"], altered: [] };
   const why = lastErrorCode === MISSING ? { refused: true as const, refusedTriggers } : {};
   await writeRecoveryState(roots.stateDir, { ...roots.state, lastErrorCode, ...why });
   const deps = entryDeps(roots);
-  await runEntry(deps);
+  await runEntry({ ...deps, baseEnv: { ...deps.baseEnv, ...environment } });
   return deps.serveRecovery.mock.calls[0]![0];
 }
 const failedPage = async (roots: Roots, code: string) => shown(await failedApp(roots, code));
@@ -135,6 +136,8 @@ it.each([
   "restore.membership_invalid",
 ])("a main box opens setup when a later start reports %s", async (code) => {
   const app = await failedApp(await failedBox("production", true), code);
+  expect((await app.request("/recovery-api/status")).status).toBe(200);
+  expect(await (await app.request("/")).text()).toContain("/recovery-api/retry");
   const reply = await app.request("/setup-api/first-setup/status");
   expect(reply.status).toBe(200);
   expect(await reply.json()).toMatchObject({ resolution: true });
@@ -145,6 +148,7 @@ it("a main box with a spare can recover its data here", async () => {
     await failedBox("production", true, paired),
     "provisioning.database_unreachable",
   );
+  expect((await shown(app)).ways).toEqual(SWITCH);
   expect(await (await app.request("/setup-api/first-setup/status")).json()).toMatchObject({
     resolution: true,
     mayHaveSales: true,
@@ -158,16 +162,29 @@ it.each<[string, Arrange]>([
   ["an unfinished source", move(nodeId, other)],
   ["a source that stepped down", all(superseded, move(nodeId, other, "source_stepped_down"))],
 ])("%s stays on the failed-start page without setup", async (_, arrange) => {
-  const app = await failedApp(
-    await failedBox("production", true, arrange),
-    "server.config_invalid",
-  );
+  const roots = await failedBox("production", true, arrange);
+  for (const lostId of [false, true]) {
+    if (lostId) await writeFile(join(roots.stateDir, "trading.env"), "WAITRON_ENV=production\n");
+    const app = await failedApp(roots, "server.config_invalid");
+    expect((await app.request("/setup-api/first-setup/status")).status).toBe(404);
+    expect((await app.request("/recovery-api/status")).status).toBe(200);
+  }
+});
+
+it("a joined box with unreadable role data cannot open setup", async () => {
+  const roots = await failedBox("production", true, all(spare, mark(TLS_JOINED_FILE)));
+  await garbage(join(roots.venueDir, "node.db"));
+  // Operator TLS keeps a lone join mark from opening connection repair first.
+  const app = await failedApp(roots, "provisioning.database_unreachable", {
+    WAITRON_TLS_CERT_FILE: "/cert",
+    WAITRON_TLS_KEY_FILE: "/key",
+  });
   expect((await app.request("/setup-api/first-setup/status")).status).toBe(404);
   expect((await app.request("/recovery-api/status")).status).toBe(200);
 });
 
 it.each(["missing role", "damaged node database"])(
-  "a %s requires the other-box answer before either recovery choice can move the files",
+  "a %s requires the other-box answer before the shared recovery request moves the files",
   async (scenario) => {
     const roots = await failedBox("production", false);
     const nodeFile = join(roots.venueDir, "node.db");

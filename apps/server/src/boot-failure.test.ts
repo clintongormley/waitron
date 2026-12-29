@@ -55,14 +55,14 @@ describe("classifyBootFailure on the engine the box runs", () => {
     expect(classifyBootFailure(error)).toBe("provisioning.schema_mismatch");
   });
 
-  it("leaves a venue file that is not a database unknown", () => {
+  it("names a venue file that is not a database as unreachable", () => {
     const error = realSqliteError((dir) => {
       const file = join(dir, "venue.db");
       writeFileSync(file, "these bytes are not a database");
       new DatabaseSync(file).exec("select * from taxpayer");
     });
     expect(sqliteFailureOf(error)?.errcode).toBe(26);
-    expect(classifyBootFailure(error)).toBe("unknown");
+    expect(classifyBootFailure(error)).toBe("provisioning.database_unreachable");
   });
 
   it("leaves an ordinary SQL error unknown, though it carries the same result code", () => {
@@ -128,8 +128,8 @@ describe("classifyBootFailure", () => {
     ).toBe("migrations.apply_failed");
   });
 
-  it("pins the unreachable-database codes to SQLITE_CANTOPEN alone", () => {
-    expect(UNREACHABLE_RESULT_CODES).toEqual([14]);
+  it("pins the unreachable-database codes to SQLITE_CANTOPEN and SQLITE_NOTADB", () => {
+    expect(UNREACHABLE_RESULT_CODES).toEqual([14, 26]);
   });
 
   it("names every pinned result code as an unreachable database", () => {

@@ -574,6 +574,23 @@ async function runAdmittedEntry(
       baseEnv: deps.baseEnv,
       onFinished: async () => exit(0),
     };
+    const recovery = recoveryApp({
+      failedStart: choice,
+      restore: choice,
+      box: choice,
+      state,
+      ...(state.lastErrorCode !== "deployment.environment_mismatch" ? {} : { environment: choice }),
+      logDir,
+      knownSecrets: await boxSecrets(deps.baseEnv, deps.stateDir),
+      // The exit is the whole retry: Docker's restart policy performs the restart.
+      onRetry: async () => {
+        await persistState(deps, cleared);
+        exit(0);
+      },
+      freeSpace: () => lowestFreeBytes([deps.stateDir, deps.venueDir], deps.statfs),
+      log: deps.log,
+      reports,
+    });
     if (setupAfterFailure(state)) {
       const box = await readStartFailureBox(choice);
       // An unknown role still has to answer the other-box question before either move.
@@ -585,43 +602,20 @@ async function runAdmittedEntry(
           statfs: deps.statfs,
           reports,
         });
-        await deps.serveRecovery(app, transport);
-        void reports.keepSending(BOOT_INCOMPLETE);
-        return;
+        recovery.route("/", app);
       }
     }
-    await deps.serveRecovery(
-      recoveryApp({
-        failedStart: choice,
-        restore: choice,
-        box: choice,
-        state,
-        ...(state.lastErrorCode !== "deployment.environment_mismatch"
-          ? {}
-          : { environment: choice }),
-        logDir,
-        knownSecrets: await boxSecrets(deps.baseEnv, deps.stateDir),
-        // The exit is the whole retry: Docker's restart policy performs the restart.
-        onRetry: async () => {
-          await persistState(deps, cleared);
-          exit(0);
-        },
-        freeSpace: () => lowestFreeBytes([deps.stateDir, deps.venueDir], deps.statfs),
-        log: deps.log,
-        reports,
-      }),
-      {
-        stateDir: deps.stateDir,
-        port: httpPort,
-        httpHost: transport.httpHost,
-        log: deps.log,
-        landing: landingConfigFrom(deps.baseEnv, deps.stateDir, httpPort),
-        onRepaired: async () => {
-          exit(0);
-        },
-        operatorTls: transport.operatorTls,
+    await deps.serveRecovery(recovery, {
+      stateDir: deps.stateDir,
+      port: httpPort,
+      httpHost: transport.httpHost,
+      log: deps.log,
+      landing: landingConfigFrom(deps.baseEnv, deps.stateDir, httpPort),
+      onRepaired: async () => {
+        exit(0);
       },
-    );
+      operatorTls: transport.operatorTls,
+    });
     void reports.keepSending(BOOT_INCOMPLETE);
     return;
   }

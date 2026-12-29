@@ -5,6 +5,7 @@ import {
   type NodeDatabase,
 } from "@waitron/db";
 import {
+  box,
   readHandoverRestriction,
   readNodeModeRow,
   readOpenHandoverOperation,
@@ -20,7 +21,7 @@ import {
 } from "@waitron/store";
 import { join } from "node:path";
 import { loadBoxEnv } from "./box-env.js";
-import { fileExists } from "./box-tls-install.js";
+import { fileExists, joinedAnotherBox } from "./box-tls-install.js";
 import { isUnset } from "./env-value.js";
 import { isFenced } from "./membership-fence.js";
 import {
@@ -51,7 +52,17 @@ export const sellsElsewhere = (box?: StartFailureBox) =>
 export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise<StartFailureBox> {
   const { stateDir } = roots;
   const env = await loadBoxEnv(baseEnv, stateDir).catch(() => ({}));
-  const nodeId = readVariable(env, "WAITRON_NODE_ID");
+  const nodeId =
+    readVariable(env, "WAITRON_NODE_ID") ||
+    (await readRecoveryDatabase(
+      roots,
+      async (db) => {
+        const node = db as unknown as NodeDatabase;
+        const rows = await node.select({ id: box.nodeId }).from(box).limit(2);
+        return rows.length === 1 ? rows[0]!.id : undefined;
+      },
+      NODE_FILE,
+    ).catch(() => undefined));
   const named = readVariable(env, "WAITRON_ENV");
   const venue = await readVenue(roots, nodeId).catch(() => undefined);
   // Setup writes the variable, so an unset one tells nothing about a box that lost its settings.
@@ -73,6 +84,9 @@ export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise
     return empty ? "none" : "unknown";
   };
   const found = await which().catch(() => "unknown" as const);
+  // A join survives promotion, so it rules out starting over without proving a current role.
+  if (found === "unknown" && (await joinedAnotherBox(stateDir).catch(() => true)))
+    return { is: "none", practice: environment === "preproduction" };
   // Its chart, in the same file, may say that another box sells now.
   const is = found === "main" && !venue?.stamp ? "unknown" : found;
   return { is, practice: environment === "preproduction" };

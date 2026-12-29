@@ -5,15 +5,7 @@ import { freeBytes, type Statfs } from "./free-bytes.js";
 import type { MiddlewareHandler } from "hono";
 import { lowestFreeBytes } from "./start-space.js";
 
-/**
- * Result codes meaning the engine cannot open the venue file at all (SQLITE_CANTOPEN): a list, so
- * adding a code is a named decision rather than a widened pattern.
- *
- * Deliberately NOT here: SQLITE_NOTADB (26), `file is not a database`. Naming another code is a
- * product decision needing a registry entry and English and Spanish operator wording, so a corrupted
- * venue file reaches the page as `unknown`.
- */
-export const UNREACHABLE_RESULT_CODES: readonly number[] = [14];
+export const UNREACHABLE_RESULT_CODES: readonly number[] = [14, 26];
 
 /**
  * Matched on the MESSAGE because a missing table or column and an ordinary query mistake share
