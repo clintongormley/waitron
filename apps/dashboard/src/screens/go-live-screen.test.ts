@@ -4,7 +4,7 @@ import { EMPTY_REQUIRED, type WtButton } from "@waitron/ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
 import type { DashboardApi } from "../api/client.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
 import { goLivePage, noCertificate } from "./go-live-screen.test-support.js";
@@ -416,6 +416,39 @@ describe("stopped when the page opens", () => {
     expect(m.el.shadowRoot!.textContent).toContain("The box's time is wrong.");
   });
 
+  it("shows seconds and focuses the heading when the times disagree", async () => {
+    const { m } = await checkClock(31_000);
+    const times = [...m.el.shadowRoot!.querySelectorAll("strong")];
+    expect(times).toHaveLength(2);
+    for (const time of times) expect(time.textContent).toMatch(/\d+:\d+:\d+/);
+    expect(m.el.shadowRoot!.textContent).not.toContain("confirm them");
+    await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
+  });
+
+  it("keeps the clock refusal in the page language", async () => {
+    const { m } = await checkClock(31_000);
+    setLocale("es-ES");
+    await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(t("go_live.time_wrong")));
+  });
+
+  it("offers an administrator sign-in when the clock check refuses permission", async () => {
+    const signIn = vi.fn(async () => "stopped");
+    const refusal = refused("time_not_synchronised");
+    const m = await stopped(refusal, {
+      permissionContinuation: { signIn } as unknown as GoLiveScreen["permissionContinuation"],
+      api: {
+        getGoLivePage: async () => ({ refusal }),
+        goLiveClockChallenge: async () => {
+          throw { code: "authorization.not_permitted", params: { permission: "node.manage" } };
+        },
+      } as unknown as DashboardApi,
+    });
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(redLine(m)).toBe(cannot("Only an administrator can go live.")));
+    await userEvent.click(choice(m));
+    expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "node.manage" }));
+  });
+
   it("withdraws confirmation when both times are wrong", async () => {
     const { m, confirmGoLiveClock } = await checkClock(0);
     await userEvent.click(m.find("button.wrong"));
@@ -428,7 +461,7 @@ describe("stopped when the page opens", () => {
 
   it.each([
     ["same_machine", "This screen is the box itself"],
-    ["boot_unavailable", GENERAL],
+    ["boot_unavailable", "The box could not check its time."],
     ["differs", "The box's time is wrong."],
   ])("keeps the form closed after %s", async (result, message) => {
     const { m } = await checkClock(0, result);

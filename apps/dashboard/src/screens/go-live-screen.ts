@@ -134,7 +134,7 @@ export class GoLiveScreen extends LitElement {
   /** Why going live cannot start: above the form's buttons, or alone where there is no form. */
   @state() private refused?: GoLiveError;
   @state() private clocks?: { box: number; device: number };
-  @state() private clockError = "";
+  @state() private clockError?: () => string;
   @state() private understood = false;
   @state() private busy = false;
   /** The certificate's own field says what is wrong. */
@@ -232,7 +232,7 @@ export class GoLiveScreen extends LitElement {
     const generation = ++this.#generation;
     this.#empty();
     this.clocks = undefined;
-    this.clockError = "";
+    this.clockError = undefined;
     this.form = undefined;
     this.failedRead = undefined;
     this.refused = undefined;
@@ -355,7 +355,7 @@ export class GoLiveScreen extends LitElement {
     if (this.busy) return;
     const generation = this.#generation;
     this.busy = true;
-    this.clockError = "";
+    this.clockError = undefined;
     try {
       const { challengeId, boxAt } = await this.api.goLiveClockChallenge();
       if (generation !== this.#generation) return;
@@ -363,7 +363,8 @@ export class GoLiveScreen extends LitElement {
       this.clocks = { box: boxAt, device };
       // Go live uses the same 30 seconds as setup, not the minute allowed on Box status.
       if (Math.abs(boxAt - device) > 30_000) {
-        this.clockError = t("go_live.time_wrong");
+        this.clockError = () => t("go_live.time_wrong");
+        await this.#focusHeading();
         return;
       }
       if (!confirm) {
@@ -373,16 +374,29 @@ export class GoLiveScreen extends LitElement {
       const { result } = await this.api.confirmGoLiveClock(challengeId, device);
       if (generation !== this.#generation) return;
       if (result === "confirmed") return await this.#load();
-      this.clockError =
+      this.clockError = () =>
         result === "same_machine"
           ? t("box_status.clock.admin.set.refused.same_machine")
           : result === "differs"
             ? t("go_live.time_wrong")
-            : codeMessage("server.internal");
+            : result === "boot_unavailable"
+              ? this.#cause({
+                  code: "go_live.refused",
+                  params: { reason: "time_not_synchronised" },
+                }).text
+              : codeMessage("server.internal");
     } catch (error) {
       if (generation !== this.#generation || codeOf(error) === "management_session.proof_required")
         return;
-      this.clockError = this.#cause(asRefusal(error)).text;
+      const refusal = asRefusal(error);
+      if (this.#cause(refusal).action === "sign_in_administrator") {
+        this.form = undefined;
+        this.clocks = undefined;
+        this.refused = refusal;
+        await this.#focusHeading();
+        return;
+      }
+      this.clockError = () => this.#cause(refusal).text;
     } finally {
       if (generation === this.#generation) this.busy = false;
     }
@@ -393,15 +407,17 @@ export class GoLiveScreen extends LitElement {
     const words = (
       key: "box_time.check_again" | "box_time.both_wrong" | "box_time.correct_device",
     ) => boxTimeWord(currentLocale(), key);
-    return html`<p>${t("go_live.time_intro")}</p>
-      <p>${t("go_live.box_time")}<br /><strong>${boxStatusAbsoluteTime(box)}</strong></p>
-      <p>${t("go_live.device_time")}<br /><strong>${boxStatusAbsoluteTime(device)}</strong></p>
-      ${formMessage(this.clockError || t("go_live.time_needed"))}
+    return html`${confirm ? html`<p>${t("go_live.time_intro")}</p>` : nothing}
+      <p>${t("go_live.box_time")}<br /><strong>${boxStatusAbsoluteTime(box, true)}</strong></p>
+      <p>
+        ${t("go_live.device_time")}<br /><strong>${boxStatusAbsoluteTime(device, true)}</strong>
+      </p>
+      ${formMessage(this.clockError?.() || t("go_live.time_needed"))}
       <button
         class="wrong"
         ?disabled=${this.busy}
         @click=${() => {
-          this.clockError = words("box_time.correct_device");
+          this.clockError = () => words("box_time.correct_device");
         }}
       >
         ${words("box_time.both_wrong")}
@@ -426,7 +442,7 @@ export class GoLiveScreen extends LitElement {
 
   #refusal(error: GoLiveError) {
     const { text, action } = this.#cause(error);
-    return html`<wt-form-actions .error=${this.clockError || text} .stacked=${this.stacked}
+    return html`<wt-form-actions .error=${this.clockError?.() || text} .stacked=${this.stacked}
       >${this.#cancelButton()}${this.#action(action, "primary")}</wt-form-actions
     >`;
   }
@@ -439,7 +455,7 @@ export class GoLiveScreen extends LitElement {
     // Go live itself tries again.
     const way = cause?.action === "try_again" ? nothing : this.#action(cause?.action, "secondary");
     const text =
-      this.clockError || (this.fieldRefused ? t("go_live.not_started") : (cause?.text ?? ""));
+      this.clockError?.() || (this.fieldRefused ? t("go_live.not_started") : (cause?.text ?? ""));
     const link = html`<a href=${DETAILS}>${t("go_live.change")}</a>`;
     return html`<p>${t(certificate === null ? "go_live.lead_no_agency" : "go_live.lead")}</p>
       <p class="business"><strong>${legalName}</strong> ${t("venue_details.tax_id")} ${taxId}</p>
