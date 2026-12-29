@@ -1252,7 +1252,7 @@ describe("the host modules a box carries", () => {
       /^for file in ([\w/. -]+); do\n {2}install -D -m 0644 "\$repo\/scripts\/box\/\$file" "\$system_update\/\$file"\ndone$/m,
       "system-update file loop",
     ).split(" ");
-    const needed = new Set(["system/copy.sh"]);
+    const needed = new Set(["system/copy.sh", "system/docker-packages.txt"]);
     for (const file of ["system/update.mjs", "system/services.mjs", "system/system-host.mjs"])
       for (const module of importClosure(file)) needed.add(module);
     expect([...image].sort()).toEqual([...needed].sort());
@@ -1271,6 +1271,22 @@ describe("the host modules a box carries", () => {
     );
     expect(read("deploy/box/waitron-box.sh")).toContain(
       '\nSYSTEM_HOST="$HOST_DIR/box/system-update/system/system-host.mjs"\n',
+    );
+  });
+
+  it("the USB stick's Docker packages are the update's list", () => {
+    const list = "scripts/box/system/docker-packages.txt";
+    const pins = read(list).trimEnd().split("\n");
+    expect(pins.map((pin) => pin.split("=")[0])).toEqual([
+      "docker-ce",
+      "docker-ce-cli",
+      "containerd.io",
+      "docker-compose-plugin",
+      "docker-buildx-plugin",
+    ]);
+    for (const pin of pins) expect(pin).toMatch(/^[^=]+=(5:)?\d+\.\d+\.\d+-\d+~debian\.13~trixie$/);
+    expect(BUILD).toContain(
+      `\n  mapfile -t docker < "$repo/${list}"\n  packages=("\${docker[@]/#/--package=}")\nfi\n`,
     );
   });
 

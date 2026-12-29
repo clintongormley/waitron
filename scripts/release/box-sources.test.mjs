@@ -107,8 +107,8 @@ it("refuses to stage the host without its Node notice", () => {
 });
 
 it("supplies notices for the box recipe's Docker packages without requesting Debian sources", async () => {
-  const recipe = readFileSync(join(import.meta.dirname, "../../deploy/box/build.sh"), "utf8");
-  const pins = Array.from(recipe.matchAll(/--package='((?:docker-|containerd\.)[^=]+)=([^']+)'/g));
+  const versions = join(import.meta.dirname, "../box/system/docker-packages.txt");
+  const pins = Array.from(readFileSync(versions, "utf8").matchAll(/^([^=\n]+)=(.+)$/gm));
   expect(pins.length).toBeGreaterThan(0);
   put(
     inventory,

@@ -21,13 +21,8 @@ Components: stable
 Architectures: amd64
 Signed-By: /usr/share/keyrings/docker.asc
 EOF
-  packages=(
-    --package='docker-ce=5:29.9.3-1~debian.13~trixie'
-    --package='docker-ce-cli=5:29.9.3-1~debian.13~trixie'
-    --package='containerd.io=2.4.2-3~debian.13~trixie'
-    --package='docker-compose-plugin=5.7.0-1~debian.13~trixie'
-    --package='docker-buildx-plugin=0.39.0-1~debian.13~trixie'
-  )
+  mapfile -t docker < "$repo/scripts/box/system/docker-packages.txt"
+  packages=("${docker[@]/#/--package=}")
 fi
 cd "$output"
 # Read before the packages are fetched, so the box never claims a day whose fixes it lacks.
@@ -97,7 +92,7 @@ done
 install -D -m 0644 "$repo/scripts/box/upgrades/contracts.mjs" "$root/opt/waitron-host/box/upgrades/contracts.mjs"
 # The system update's own set, laid out as deploy/waitron.sh's install_upgrade_driver replaces it.
 system_update="$root/opt/waitron-host/box/.system-update.recipe/set"
-for file in system/update.mjs system/services.mjs system/system-host.mjs system/copy.sh system/start-record.mjs system/checks.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs host-protocol.mjs name-tag.mjs wifi-boot-copy.mjs wifi-record.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs; do
+for file in system/update.mjs system/services.mjs system/system-host.mjs system/copy.sh system/docker-packages.txt system/start-record.mjs system/checks.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs host-protocol.mjs name-tag.mjs wifi-boot-copy.mjs wifi-record.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs; do
   install -D -m 0644 "$repo/scripts/box/$file" "$system_update/$file"
 done
 ln -s .system-update.recipe/set "$root/opt/waitron-host/box/system-update"
