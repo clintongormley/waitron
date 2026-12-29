@@ -1,6 +1,6 @@
 import { type WtButton } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   dialogClosed,
   dialogMessageOf,
@@ -44,6 +44,8 @@ import {
   addDiscovered,
   typeField,
 } from "../testing/printers-screen.js";
+
+beforeAll(() => page.viewport(1280, 900));
 
 describe("Deleting a printer", () => {
   type Dialog = HTMLElementTagNameMap["wt-delete-dialog"];

@@ -168,35 +168,6 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: "checks the registered agreement refusal code and Spanish absence wording",
     findings: 5,
   },
-  "apps/dashboard/src/screens/printers-screen.assignments.test.ts": {
-    reason: DASHBOARD_WORDING,
-    findings: 8,
-  },
-  "apps/dashboard/src/screens/printers-screen.bluetooth.test.ts": {
-    reason: DASHBOARD_WORDING,
-    findings: 11,
-  },
-  "apps/dashboard/src/screens/printers-screen.calibration.test.ts": {
-    reason: DASHBOARD_WORDING,
-    findings: 4,
-  },
-  "apps/dashboard/src/screens/printers-screen.details.test.ts": {
-    reason: DASHBOARD_WORDING,
-    findings: 7,
-  },
-  "apps/dashboard/src/screens/printers-screen.office.test.ts": {
-    reason: DASHBOARD_WORDING,
-    findings: 14,
-  },
-  "apps/dashboard/src/screens/printers-screen.queue.test.ts": {
-    reason: DASHBOARD_WORDING,
-    findings: 20,
-  },
-  "apps/dashboard/src/screens/printers-screen.tables.test.ts": {
-    reason: DASHBOARD_WORDING,
-    findings: 7,
-  },
-  "apps/dashboard/src/screens/printers-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 5 },
   "apps/dashboard/src/screens/products-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 15 },
   "apps/dashboard/src/screens/profile-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 6 },
   "apps/dashboard/src/screens/recovery-pack-card.test.ts": {

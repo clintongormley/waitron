@@ -1,7 +1,7 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { type WtFormActions, WtCombobox } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeAll, afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget, readPanels } from "../widgets/test-helpers.js";
 import {
   chooseOption as pickOption,
@@ -71,6 +71,8 @@ import {
   checkBrowserClick,
   usedByStations,
 } from "../testing/printers-screen.js";
+
+beforeAll(() => page.viewport(1280, 900));
 
 describe("office printers in discovery", () => {
   beforeEach(() => {

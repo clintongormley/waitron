@@ -1,6 +1,6 @@
 import { type WtButton } from "@waitron/ui";
 import { page } from "vitest/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 import { mountWidget, readPanels } from "../widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -46,6 +46,8 @@ import {
   inputFocused,
   toggleSwitch,
 } from "../testing/printers-screen.js";
+
+beforeAll(() => page.viewport(1280, 900));
 
 describe("printers-screen Bluetooth pairing", () => {
   const ADDRESS = "00:11:22:33:44:55";

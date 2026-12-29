@@ -1,6 +1,16 @@
 import { WtCombobox } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type Mock } from "vitest";
+import {
+  beforeAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+  type Mock,
+} from "vitest";
 import {
   streamsOver,
   cleanupWidgets,
@@ -71,6 +81,8 @@ import {
   closeDetails,
   detailsOpen,
 } from "../testing/printers-screen.js";
+
+beforeAll(() => page.viewport(1280, 900));
 
 describe("printer configuration tabs", () => {
   it("keeps Add a printer beside the title on every tab and Add an agent inside its tab", async () => {
