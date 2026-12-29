@@ -164,6 +164,12 @@ export const refundedByReplacedBoxSql = (advance: SQL, before: SQL): SQL<number>
           where rb.destination_node_id = rr.node_id and rb.rowid > ra.rowid
             and rb.activated_at <= ${before})))`;
 
+/** The `before` with which {@link refundedByReplacedBoxSql} counts what a replaced box gave back and
+ * this box did not know of when it took over: when the refund came back, or was asked for where it
+ * came back waiting and completed here. */
+export const refundCameBackAt = sql`coalesce(
+  (select rt.returned_at from returned_rows rt where rt.row_id = rr.id), rr.created_at)`;
+
 /** Whether {@link advanceUsedElsewhereSql} finds one, while `bill` is reopened or its own receipt no
  * longer takes the advance off. */
 export function givenUpAdvanceSql(advance: SQL, bill: SQL): SQL<number> {

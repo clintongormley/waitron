@@ -352,6 +352,7 @@ it("names no more than this bill took off when the old box gave the whole paymen
   await creditOnOldBox(old, payments, "given_back");
   await returnedTo(now, old);
   expect(await said(now)).toEqual(["bill.advance_given_back 5.00 NS/1"]);
+  expect((await on(now).onAdvance.balance(billId)).payments[0]!.left).toBe("0.00");
 });
 
 it("says nothing of a part payment that is no booking's", async () => {
