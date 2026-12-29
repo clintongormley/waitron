@@ -69,7 +69,7 @@ it.each([false, true])(
   },
 );
 
-it("marks records appended after failure and during recovery, retaining the tail across cap and name boundaries", async () => {
+it("marks records appended after failure and during recovery, retaining the tail across the cap", async () => {
   const seeded = await seedPendingEnvios(suite.db, { count: 3 });
   const authority = createFakeAeat({ serverNow: at(0) });
   let fail = true;

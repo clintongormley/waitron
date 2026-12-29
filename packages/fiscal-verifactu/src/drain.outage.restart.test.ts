@@ -177,8 +177,8 @@ it("uses the production cap before inferring a pending outage", async () => {
   await seedPinnedChain(suite.db, seeded, {
     sifId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     firstSecuencia: 1,
-    rows: Array.from({ length: 1000 }, () => ({
-      nombreRazonEmisor: "Old business",
+    rows: Array.from({ length: 1000 }, (_, index) => ({
+      nombreRazonEmisor: index < 500 ? "Old business" : "New business",
       generadoEn: "2026-07-20T19:20:30+01:00",
     })),
   });

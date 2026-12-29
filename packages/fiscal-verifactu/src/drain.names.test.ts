@@ -221,8 +221,6 @@ describe("drain — the name in an envío's heading", () => {
     });
     const deps: DrainDeps = { ...depsFor([]), resolveClient };
     await drain(deps, NOW);
-    // Without this detail the drainer has to look the duplicate up.
-    aeat.dropRegistroDuplicadoDetail(seeded.facturaKeys[0]!);
     await suite.db.execute(sql`update verifactu_submissions set estado = 'pendiente'`);
     await saveLegalName(NEW);
 
@@ -252,6 +250,27 @@ describe("drain — the name in an envío's heading", () => {
     expect(sent[0]!.cabecera).toBe(NEW);
     expect(await estados(ids)).toEqual(["aceptado", "aceptado", "aceptado", "pendiente"]);
     expect(result.nextDueAt).not.toBeNull();
+  });
+
+  it("sends no short envío after a full one while due records wait behind an earlier one's retry", async () => {
+    const { seeded, ids } = await seedNamed([OLD, OLD, OLD, OLD]);
+    const behindARetry = await seedPinnedChain(suite.db, seeded, {
+      sifId: sortsLast("d1"),
+      firstSecuencia: 200,
+      rows: [0, 1, 2].map((minute) => ({
+        nombreRazonEmisor: OLD,
+        generadoEn: generatedAt(minute),
+      })),
+    });
+    await suite.db.execute(sql`update verifactu_submissions
+      set proximo_intento_en = '2026-07-21T01:00:00.000Z'
+      where registro_id = ${behindARetry.registroIds[0]!}`);
+
+    const result = await drain(depsFor([], 3), NOW);
+
+    expect(await estados(ids)).toEqual(["aceptado", "aceptado", "aceptado", "pendiente"]);
+    // The fake AEAT's first wait is 60 s.
+    expect(result.nextDueAt).toEqual(new Date(NOW.getTime() + 60_000));
   });
 
   it("before the wait, looks past a chain the environment guard refused", async () => {

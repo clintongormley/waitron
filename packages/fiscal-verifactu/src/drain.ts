@@ -279,7 +279,7 @@ async function drainDue(
     let claimed: {
       sendable: DueRow[];
       rawCount: number;
-      deferred: boolean;
+      deferred?: true;
       stopped?: true;
       incidentToken?: string | null;
     };
@@ -289,14 +289,14 @@ async function drainDue(
         claimed = await countOnCommit(db, result, async (tx, counts) => {
           // Read once this claim holds the write lock, so a stop raised while it waited claims nothing.
           if (signal?.aborted === true) {
-            return { sendable: [], rawCount: 0, deferred: false, stopped: true };
+            return { sendable: [], rawCount: 0, stopped: true };
           }
           flushedFailure = technicalFailures.get(db)?.get(environment);
           if (flushedFailure !== undefined) {
             await openTechnicalIncident(tx, environment, flushedFailure);
           }
           const c = await claimBatch(tx, now, environment, counts, blockedSifIds, maxPorEnvio);
-          // Queue counts include rows that a set-aside can exclude. Roll the
+          // Queue counts include rows of a refused chain and cancellations set aside. Roll the
           // claim back before committing attempt stamps unless the early send really fills the cap.
           const sendable = await setAsideRefusedCancellations(tx, c.sendable, now, counts);
           if (waitPending && sendable.length > 0 && sendable.length < maxPorEnvio) {
@@ -313,7 +313,6 @@ async function drainDue(
           return {
             sendable,
             rawCount: c.rawCount,
-            deferred: false,
             incidentToken,
           };
         });
