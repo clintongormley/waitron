@@ -5,7 +5,7 @@ const environmentCa = {
   detail:
     "El servidor aparta aquestes dades i obre la configuració, on pots recuperar des d’una còpia de seguretat o tornar a configurar.",
   unsent: "El servidor no envia a l’Agència Tributària factures de les dades apartades.",
-  wrong: "No s’ha pogut verificar la contrasenya de l’administrador. No s’ha mogut res.",
+  wrong: "No és la contrasenya de cap administrador.",
   unavailable: "No es poden apartar els fitxers en aquest servidor. No s’ha canviat res.",
 };
 export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
@@ -37,7 +37,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     detail:
       "The box sets this data aside and opens setup, where you can recover from backup or set up again.",
     unsent: "The box does not send invoices to the tax agency from the data it sets aside.",
-    wrong: "The administrator password could not be verified. Nothing was moved.",
+    wrong: "This is not an administrator's password.",
   },
   "eu-ES": {
     unavailable: "Ezin dira fitxategi hauek bereizi Waitron zerbitzari honetan. Ez da ezer aldatu.",
@@ -46,7 +46,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     detail:
       "Zerbitzariak datu hauek bereizi eta konfigurazioa irekiko du. Bertan, segurtasun-kopia batetik berreskuratu edo berriro konfiguratu ahal izango duzu.",
     unsent: "Zerbitzariak ez dio Zerga Agentziari bereizitako datuen fakturarik bidaltzen.",
-    wrong: "Ezin izan da administratzailearen pasahitza egiaztatu. Ez da ezer mugitu.",
+    wrong: "Ez da administratzaile baten pasahitza.",
   },
   "gl-ES": {
     unavailable: "Non se poden apartar estes ficheiros neste servidor. Non se cambiou nada.",
@@ -55,7 +55,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     detail:
       "O servidor aparta estes datos e abre a configuración, onde podes recuperar desde unha copia de seguridade ou configurar de novo.",
     unsent: "O servidor non envía á Axencia Tributaria facturas dos datos apartados.",
-    wrong: "Non se puido verificar o contrasinal de administrador. Non se moveu nada.",
+    wrong: "Non é o contrasinal de ningún administrador.",
   },
   "es-ES": {
     unavailable: "Estos archivos no se pueden apartar en este servidor. No se ha cambiado nada.",
@@ -64,7 +64,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     detail:
       "El servidor aparta estos datos y abre la configuración, donde puedes recuperar desde una copia de seguridad o configurar de nuevo.",
     unsent: "El servidor no envía a la AEAT facturas de los datos apartados.",
-    wrong: "No se ha podido verificar la contraseña de administrador. No se ha movido nada.",
+    wrong: "No es la contraseña de ningún administrador.",
   },
 };
 
@@ -73,8 +73,6 @@ const restoreCa = {
   stop: "Atura",
   after:
     "Es perdran totes les dades d’aquest servidor. Després s’obre la configuració, on pots tornar a recuperar des d’una còpia de seguretat.",
-  wrong:
-    "La contrasenya no correspon a cap administrador actiu de la còpia de seguretat seleccionada.",
   unavailable: "Ara no es pot descartar aquesta recuperació.",
   notFinished: "No s’ha pogut descartar del tot aquesta recuperació. El servidor continua aturat.",
 };
@@ -94,7 +92,6 @@ export const RESTORE_DISCARD_WORDS = {
     stop: "Stop",
     after:
       "All data on this box will be lost. The box then opens setup, where you can recover from backup again.",
-    wrong: "The password does not match an active administrator in the selected backup.",
     unavailable: "This recovery cannot be discarded now.",
     notFinished: "The recovery could not be discarded completely. The box remains stopped.",
   },
@@ -103,7 +100,6 @@ export const RESTORE_DISCARD_WORDS = {
     stop: "Gelditu",
     after:
       "Waitron zerbitzari honetako datu guztiak galduko dira. Ondoren, konfigurazioa irekiko da, eta bertan berriro berreskuratu ahal izango duzu segurtasun-kopia batetik.",
-    wrong: "Pasahitza ez dator bat hautatutako kopiako administratzaile aktibo batenarekin.",
     unavailable: "Orain ezin da berreskuratze hau baztertu.",
     notFinished:
       "Ezin izan da berreskuratze hau guztiz baztertu. Waitron zerbitzariak geldirik jarraitzen du.",
@@ -113,8 +109,6 @@ export const RESTORE_DISCARD_WORDS = {
     stop: "Detén",
     after:
       "Perderanse todos os datos deste servidor. Despois ábrese a configuración, onde podes volver recuperar desde unha copia de seguridade.",
-    wrong:
-      "O contrasinal non corresponde a ningún administrador activo da copia de seguridade escollida.",
     unavailable: "Agora non se pode descartar esta recuperación.",
     notFinished: "Non se puido descartar esta recuperación por completo. O servidor segue detido.",
   },
@@ -123,7 +117,6 @@ export const RESTORE_DISCARD_WORDS = {
     stop: "Parar",
     after:
       "Se perderán todos los datos de este servidor. Después se abre la configuración, donde puedes volver a recuperar desde una copia de seguridad.",
-    wrong: "La contraseña no coincide con la de un administrador activo de la copia seleccionada.",
     unavailable: "Ahora no se puede descartar esta recuperación.",
     notFinished:
       "No se ha podido descartar esta recuperación por completo. El servidor sigue detenido.",
@@ -137,7 +130,6 @@ const bookingsCa = {
     "Cal la contrasenya d’un administrador actiu. Un administrador sense contrasenya no pot fer servir aquesta acció.",
   move: "Desactiva Reserves i torna a iniciar",
   stop: "Atura",
-  wrong: "La contrasenya no correspon a cap administrador actiu.",
   unavailable: "Aquesta acció de recuperació no està disponible. Waitron no s’ha reiniciat.",
   notFinished: "La recuperació de Reserves no ha acabat. Waitron no s’ha reiniciat.",
 };
@@ -159,7 +151,6 @@ export const BOOKINGS_RECOVERY_WORDS = {
       "Use an active administrator's password; an administrator without a password cannot use this action.",
     move: "Switch Bookings off and start again",
     stop: "Stop",
-    wrong: "That password does not belong to an active administrator.",
     unavailable: "This recovery action is not available. Waitron has not restarted.",
     notFinished: "Bookings recovery did not finish. Waitron has not restarted.",
   },
@@ -170,7 +161,6 @@ export const BOOKINGS_RECOVERY_WORDS = {
       "Erabili administratzaile aktibo baten pasahitza. Pasahitzik gabeko administratzaile batek ezin du ekintza hau egin.",
     move: "Desaktibatu Erreserbak eta berrabiarazi",
     stop: "Gelditu",
-    wrong: "Pasahitz hori ez da administratzaile aktibo batena.",
     unavailable: "Berreskuratzeko ekintza hau ez dago erabilgarri. Waitron ez da berrabiarazi.",
     notFinished: "Erreserbak berreskuratzeko prozesua ez da amaitu. Waitron ez da berrabiarazi.",
   },
@@ -181,7 +171,6 @@ export const BOOKINGS_RECOVERY_WORDS = {
       "Cómpre o contrasinal dun administrador activo. Un administrador sen contrasinal non pode usar esta acción.",
     move: "Desactiva Reservas e volve iniciar",
     stop: "Detén",
-    wrong: "O contrasinal non pertence a ningún administrador activo.",
     unavailable: "Esta acción de recuperación non está dispoñible. Waitron non se reiniciou.",
     notFinished: "A recuperación de Reservas non rematou. Waitron non se reiniciou.",
   },
@@ -192,7 +181,6 @@ export const BOOKINGS_RECOVERY_WORDS = {
       "Usa la contraseña de un administrador activo; un administrador sin contraseña no puede usar esta acción.",
     move: "Desactivar Reservas y volver a arrancar",
     stop: "Parar",
-    wrong: "Esa contraseña no pertenece a un administrador activo.",
     unavailable: "Esta acción de recuperación no está disponible. Waitron no se ha reiniciado.",
     notFinished: "La recuperación de Reservas no ha terminado. Waitron no se ha reiniciado.",
   },

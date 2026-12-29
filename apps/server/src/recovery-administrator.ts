@@ -168,13 +168,13 @@ export function mountAdministratorChoice(
 export function administratorPasswordField(
   locale: SupportedLocale,
   message: StartAgainMessage | undefined,
-  wrong: string,
   id?: string,
 ): string {
   const shared = START_AGAIN_PAGE_WORDS[locale];
   const passwordId = id ?? "start-again-password";
   const errorId = id ? `${passwordId}-error` : "environment-password-error";
-  const passwordError = message?.kind === "wrongPassword" ? wrong : "";
+  const passwordError =
+    message?.kind === "wrongPassword" ? ENVIRONMENT_RECOVERY_WORDS[locale].wrong : "";
   const passwordMark = message?.kind === "passwordMissing" ? ' autofocus aria-invalid="true"' : "";
   return `<div class="field"><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} <span class="required">*</span></label>
 ${passwordInput(passwordError === "" ? passwordMark : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}
@@ -187,7 +187,6 @@ export function renderEnvironmentSection(input: {
   message?: StartAgainMessage;
   text?: {
     detail: string;
-    wrong: string;
     unavailable: string;
     move: string;
     stop: string;
@@ -230,7 +229,7 @@ export function renderEnvironmentSection(input: {
   if (!secure)
     return `${explanation}${error === "" ? `<p>${escapeHtml(shared.insecureForm)}</p>` : formLine(error)}`;
   return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
-${input.withoutPassword ? "" : administratorPasswordField(locale, message, text.wrong, input.passwordId)}
+${input.withoutPassword ? "" : administratorPasswordField(locale, message, input.passwordId)}
 ${error === "" ? "" : formLine(error)}
 <p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="keep" formnovalidate${input.focusStop && message === undefined ? " autofocus" : ""}>${escapeHtml(text.stop)}</button>
 <button class="${input.variant ?? "danger"}" type="submit" name="choice" value="move">${escapeHtml(text.move)}</button></p>

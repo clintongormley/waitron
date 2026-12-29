@@ -12,11 +12,7 @@ import {
 import { soldIn } from "./go-live-check.js";
 import { readStopped } from "./go-live-swap-start.js";
 import { formLine } from "./guide-pages.js";
-import {
-  BOOKINGS_RECOVERY_WORDS,
-  ENVIRONMENT_RECOVERY_WORDS,
-  GO_BACK_WORDS,
-} from "./i18n/recovery-actions.js";
+import { ENVIRONMENT_RECOVERY_WORDS, GO_BACK_WORDS } from "./i18n/recovery-actions.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import type { Logger } from "./logger.js";
 import {
@@ -64,7 +60,7 @@ export async function renderGoBack(
     ...view,
     path: PATH,
     passwordId: "go-back-password",
-    text: { ...shared, ...text, wrong: BOOKINGS_RECOVERY_WORDS[locale].wrong },
+    text: { ...shared, ...text },
     ...(packGiven ? { secureDetail: text.pack } : {}),
     focusStop: true,
   });

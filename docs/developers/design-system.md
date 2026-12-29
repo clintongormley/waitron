@@ -471,8 +471,8 @@ and add `box-button`. Leave the main action filled. Use `secondary` for an outli
 Use `recovery-actions` on a form or its button row to keep the buttons 12 px apart. Put Stop
 first so Enter in a password field selects it.
 
-On a failed-start page, use `administratorPasswordField(locale, message, wrong, id)` inside
-`box-form`. Pass the translated wrong-password sentence as `wrong`. Give the field an `id` if
+On a failed-start page, use `administratorPasswordField(locale, message, id)` inside
+`box-form`. Give the field an `id` if
 the default `start-again-password` is already in use. The field uses the styles in
 `start-failure-page.ts`.
 
