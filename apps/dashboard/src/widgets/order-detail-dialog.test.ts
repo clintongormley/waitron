@@ -1687,7 +1687,9 @@ it.each(["allowed", "own part", "sign in", "remount", "stop", "changed"])(
     await el.updateComplete;
     if (direct) expect(signIn).not.toHaveBeenCalled();
     else
-      expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "payment.take" }));
+      expect(signIn).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "permission_sign_in.take", permission: "payment.take" }),
+      );
     if (mode === "stop") {
       await expect.poll(() => button()?.hasAttribute("disabled")).toBe(false);
       expect(keepOrderOverpayment).not.toHaveBeenCalled();

@@ -32,7 +32,7 @@ vi.mock("@waitron/dashboard-modules", async (original) => ({
             html`<h1>Evidence</h1>
               <wt-button
                 data-test="sign-in"
-                @click=${() => void ctx.permissionContinuation!.signIn({ permission: "system.manage", signal: new AbortController().signal })}
+                @click=${() => void ctx.permissionContinuation!.signIn({ title: "permission_sign_in.cloud", permission: "system.manage", signal: new AbortController().signal })}
                 >Sign in</wt-button
               >`,
         };
@@ -62,7 +62,7 @@ afterEach(async () => {
 });
 
 describe.each(["light", "dark"] as const)("permission continuation in %s", (theme) => {
-  it.each(["en-GB", "es-ES"] as const)(
+  it.each(["en-GB", "es-ES", "gl-ES"] as const)(
     "%s has named controls, keyboard close/focus return and no axe violations at both widths",
     async (locale) => {
       setLocale(locale);
@@ -120,6 +120,8 @@ describe.each(["light", "dark"] as const)("permission continuation in %s", (them
         )!;
         await stop.updateComplete;
         expect(stop.shadowRoot!.querySelector("button")!.checkVisibility()).toBe(true);
+        const footer = stop.parentElement!.getBoundingClientRect();
+        expect(stop.getBoundingClientRect().right).toBeLessThan(footer.left + footer.width / 2);
         await expectNoA11yViolations(host);
         await page.screenshot({
           path: `__screenshots__/a1089-permission-${locale}-${theme}-${width}.png`,

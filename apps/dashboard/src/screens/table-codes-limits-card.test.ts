@@ -281,6 +281,7 @@ it.each([
   await first.signIn.click();
   expect(right.signIn).toHaveBeenCalledWith(
     expect.objectContaining({
+      title: "permission_sign_in.save",
       permission: "venue.configure",
       handOver: expect.objectContaining({ draft: first.el }),
     }),

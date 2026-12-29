@@ -902,6 +902,7 @@ export class FiscalFilingScreen extends LitElement {
     await signInInPlace(
       continuation,
       "fiscal.remedy",
+      "permission_sign_in.filing",
       carried && scope && { key: CARRIED_CASE, value: carried, draft: scope.id },
     );
     // Still on the page: no later page may reopen this case from the hand-over.

@@ -248,6 +248,7 @@ it.each(["allowed", "refused"] as const)(
       await vi.waitFor(() => expect(signInAgain).toHaveBeenCalledOnce());
       expect(signInAgain).toHaveBeenCalledWith({
         permission: "venue.configure",
+        title: "permission_sign_in.delete_menu",
         signal: expect.any(AbortSignal),
       });
       expect(signInAgain.mock.calls[0]![0].signal.aborted).toBe(false);

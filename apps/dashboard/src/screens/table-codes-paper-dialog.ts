@@ -271,7 +271,7 @@ export class TableCodesPaperDialog extends LitElement {
 
   async #signIn(continuation: DashboardPermissionContinuation, permission: string) {
     this.busy = true;
-    const outcome = await signInInPlace(continuation, permission, {
+    const outcome = await signInInPlace(continuation, permission, "permission_sign_in.save", {
       key: CARRIED_PAPER,
       value: this.#choice,
     });

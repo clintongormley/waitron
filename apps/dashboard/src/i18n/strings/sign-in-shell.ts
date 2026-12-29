@@ -232,11 +232,24 @@ export const catalanSignInAndShell = {
   "mode.live": "En servei",
   "options.title": "Opcions",
   "permission_sign_in.heading": "Inicia la sessió per fer aquesta acció",
-  "permission_sign_in.account_change": "En iniciar la sessió, canviaràs el compte del tauler.",
-  "permission_sign_in.explanation":
-    "En iniciar la sessió, canviaràs el compte del tauler. Després, torna a triar la font. L’acció no s’executarà automàticament.",
-  "permission_sign_in.stop_explanation":
-    "Amb «Atura» es tanca aquest inici de sessió. Si ja has enviat les dades d’inici de sessió, el compte del tauler encara pot canviar. El tauler comprovarà quina sessió està activa.",
+  "permission_sign_in.cloud": "Inicia la sessió com a administrador per canviar Waitron Cloud",
+  "permission_sign_in.certificate":
+    "Inicia la sessió com a administrador per comprovar aquest certificat",
+  "permission_sign_in.filing": "Inicia la sessió com a administrador per corregir aquest enviament",
+  "permission_sign_in.save": "Inicia la sessió com a responsable per desar aquest canvi",
+  "permission_sign_in.open_page": "Inicia la sessió com a responsable per obrir aquesta pàgina",
+  "permission_sign_in.take": "Inicia la sessió com a responsable per cobrar",
+  "permission_sign_in.refund": "Inicia la sessió com a responsable per retornar aquest pagament",
+  "permission_sign_in.delete_menu": "Inicia la sessió com a responsable per eliminar aquesta carta",
+  "permission_sign_in.devices": "Inicia la sessió com a responsable per veure aquests dispositius",
+  "permission_sign_in.refund_booking":
+    "Inicia la sessió com a responsable per retornar aquesta reserva",
+  "permission_sign_in.keep": "Inicia la sessió com a responsable per conservar aquest pagament",
+  "permission_sign_in.disk": "Inicia la sessió com a responsable per alliberar espai al disc",
+  "permission_sign_in.check_payment":
+    "Inicia la sessió com a responsable per comprovar aquest pagament",
+  "permission_sign_in.record_outcome":
+    "Inicia la sessió com a responsable per registrar el resultat",
   "permission_sign_in.stop": "Atura",
   "permission_sign_in.unresolved": "No s’ha confirmat el compte del tauler.",
   "permission_sign_in.read_again": "Torna a comprovar",
@@ -319,8 +332,24 @@ export const valencianSignInAndShell = {
   "disk_stop.open_box_status": "Obri Estat del servidor",
   "hours.mine": "Les meues hores",
   "permission_sign_in.heading": "Inicia la sessió per a fer esta acció",
-  "permission_sign_in.stop_explanation":
-    "Amb «Para» es tanca este inici de sessió. Si ja has enviat les dades d’inici de sessió, el compte del tauler encara pot canviar. El tauler comprovarà quina sessió està activa.",
+  "permission_sign_in.cloud": "Inicia la sessió com a administrador per a canviar Waitron Cloud",
+  "permission_sign_in.certificate":
+    "Inicia la sessió com a administrador per a comprovar este certificat",
+  "permission_sign_in.filing": "Inicia la sessió com a administrador per a corregir este enviament",
+  "permission_sign_in.save": "Inicia la sessió com a responsable per a guardar este canvi",
+  "permission_sign_in.open_page": "Inicia la sessió com a responsable per a obrir esta pàgina",
+  "permission_sign_in.take": "Inicia la sessió com a responsable per a cobrar",
+  "permission_sign_in.refund": "Inicia la sessió com a responsable per a tornar este pagament",
+  "permission_sign_in.delete_menu": "Inicia la sessió com a responsable per a eliminar esta carta",
+  "permission_sign_in.devices": "Inicia la sessió com a responsable per a vore estos dispositius",
+  "permission_sign_in.refund_booking":
+    "Inicia la sessió com a responsable per a tornar esta reserva",
+  "permission_sign_in.keep": "Inicia la sessió com a responsable per a conservar este pagament",
+  "permission_sign_in.disk": "Inicia la sessió com a responsable per a alliberar espai al disc",
+  "permission_sign_in.check_payment":
+    "Inicia la sessió com a responsable per a comprovar este pagament",
+  "permission_sign_in.record_outcome":
+    "Inicia la sessió com a responsable per a registrar el resultat",
   "permission_sign_in.stop": "Para",
   "permission_sign_in.unresolved": "No s’ha confirmat el compte del tauler.",
   "staff.add_passkey": "Afig una clau d’accés",

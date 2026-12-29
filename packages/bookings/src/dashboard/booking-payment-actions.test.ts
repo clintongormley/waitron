@@ -1227,6 +1227,9 @@ describe("signing in for a permission the choice was refused", () => {
       await vi.waitFor(() => expect(cancelBooking).toHaveBeenCalledTimes(2));
       expect(auth.signIn).toHaveBeenCalledOnce();
       expect(auth.signIn.mock.calls[0]![0].permission).toBe("sale.rectify");
+      expect(auth.signIn.mock.calls[0]![0].title).toBe(
+        deposit === "keep" ? "permission_sign_in.keep" : "permission_sign_in.refund_booking",
+      );
       expect(auth.signIn.mock.calls[0]![0].signal.aborted).toBe(false);
       expect(cancelBooking).toHaveBeenLastCalledWith("bk-acme", {
         payments: [S4_NAMED],

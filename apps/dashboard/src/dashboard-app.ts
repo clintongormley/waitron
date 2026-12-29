@@ -950,7 +950,6 @@ export class DashboardApp extends LitElement {
     },
   );
   @state() private diskStop: DiskStopResponse | null = null;
-  @state() private diskStopSignIn = false;
   readonly #diskStopQueries = new DashboardQueries(
     this,
     () => this.api,
@@ -2049,19 +2048,18 @@ export class DashboardApp extends LitElement {
   }
 
   #permissionDialog(): TemplateResult | typeof nothing {
-    if (!this.#permissionContinuation.open) return nothing;
+    const title = this.#permissionContinuation.title;
+    if (!this.#permissionContinuation.open || !title) return nothing;
     const generation = this.sessionGeneration;
     return html`<wt-dialog
       data-test="permission-sign-in"
       .open=${true}
-      .heading=${t(this.diskStopSignIn ? "disk_stop.sign_in_as_manager" : "permission_sign_in.heading")}
+      .heading=${t(title)}
       @wt-close=${(event: Event) => {
         if (event.target === event.currentTarget && generation === this.sessionGeneration)
           this.#permissionContinuation.stop();
       }}
     >
-      ${this.diskStopSignIn ? nothing : html`<p>${t(this.#permissionContinuation.explanationKey)}</p>`}
-      ${this.#permissionContinuation.resumesSettlement ? nothing : html`<p>${t("permission_sign_in.stop_explanation")}</p>`}
       <dashboard-login-screen
         .api=${this.api}
         .continuation=${true}
@@ -2075,9 +2073,10 @@ export class DashboardApp extends LitElement {
       <wt-form-actions slot="footer"
         ><wt-button
           variant="secondary"
+          slot="cancel"
           data-test="permission-stop"
           @click=${() => this.#permissionContinuation.stop()}
-          >${t("permission_sign_in.stop")}</wt-button
+          >${t("action.cancel")}</wt-button
         ></wt-form-actions
       >
     </wt-dialog>`;
@@ -2433,9 +2432,11 @@ export class DashboardApp extends LitElement {
   }
 
   async #signInForDiskStop(): Promise<void> {
-    this.diskStopSignIn = true;
-    const result = await signInInPlace(this.#permissionContinuation, "system.manage");
-    this.diskStopSignIn = false;
+    const result = await signInInPlace(
+      this.#permissionContinuation,
+      "system.manage",
+      "permission_sign_in.disk",
+    );
     if (result === "signed-in" && this.#canOpenScreen("box-status")) {
       this.#selectScreen("box-status", () => void this.#focusMain(), "disk");
     }

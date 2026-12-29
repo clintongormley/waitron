@@ -1118,6 +1118,7 @@ describe("a stuck refund action refused for a missing permission", () => {
 
     expect(signIn).toHaveBeenCalledExactlyOnceWith({
       permission: "sale.refund",
+      title: "permission_sign_in.check_payment",
       signal: expect.any(AbortSignal),
     });
     expect(signIn.mock.calls[0]![0].signal.aborted).toBe(false);
@@ -1126,7 +1127,7 @@ describe("a stuck refund action refused for a missing permission", () => {
 
   it("closes a refused recording and offers the same sign-in", async () => {
     const api = stubApi({ attestStuckBillRefund: vi.fn().mockRejectedValue(REFUSED) });
-    const { el } = await mountWith(api);
+    const { el, signIn } = await mountWith(api);
     q(el, "[data-test=attest-bill-refund-br-1]")!.click();
     await flush(el);
     await chooseOption(q(el, "[data-test=bill-attest-outcome]")!, "failed");
@@ -1140,7 +1141,10 @@ describe("a stuck refund action refused for a missing permission", () => {
     expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(
       codeMessage("authorization.not_permitted"),
     );
-    expect(q(el, "[data-test=bill-permission-sign-in]")).not.toBeNull();
+    q(el, "[data-test=bill-permission-sign-in]")!.click();
+    expect(signIn).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "permission_sign_in.record_outcome" }),
+    );
   });
 
   it("offers no sign-in for a refusal that names no permission", async () => {

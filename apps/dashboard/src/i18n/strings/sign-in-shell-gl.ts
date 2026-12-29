@@ -232,11 +232,22 @@ export const galicianSignInAndShell = {
   "mode.live": "En servizo",
   "options.title": "Opcións",
   "permission_sign_in.heading": "Inicia sesión para facer esta acción",
-  "permission_sign_in.account_change": "Ao iniciar sesión, cambiará a conta do panel.",
-  "permission_sign_in.explanation":
-    "Ao iniciar sesión, cambiará a conta do panel. Despois, volve escoller a orixe. A acción non se fará automaticamente.",
-  "permission_sign_in.stop_explanation":
-    "«Detén» pecha este inicio de sesión. Se xa enviaches os datos, a conta do panel aínda pode cambiar. O panel comprobará que sesión está activa.",
+  "permission_sign_in.cloud": "Inicia sesión como administrador para cambiar Waitron Cloud",
+  "permission_sign_in.certificate":
+    "Inicia sesión como administrador para comprobar este certificado",
+  "permission_sign_in.filing": "Inicia sesión como administrador para corrixir este envío",
+  "permission_sign_in.save": "Inicia sesión como responsable para gardar este cambio",
+  "permission_sign_in.open_page": "Inicia sesión como responsable para abrir esta páxina",
+  "permission_sign_in.take": "Inicia sesión como responsable para cobrar",
+  "permission_sign_in.refund": "Inicia sesión como responsable para devolver este pagamento",
+  "permission_sign_in.delete_menu": "Inicia sesión como responsable para eliminar esta carta",
+  "permission_sign_in.devices": "Inicia sesión como responsable para ver estes dispositivos",
+  "permission_sign_in.refund_booking": "Inicia sesión como responsable para devolver esta reserva",
+  "permission_sign_in.keep": "Inicia sesión como responsable para conservar este pagamento",
+  "permission_sign_in.disk": "Inicia sesión como responsable para liberar espazo no disco",
+  "permission_sign_in.check_payment":
+    "Inicia sesión como responsable para comprobar este pagamento",
+  "permission_sign_in.record_outcome": "Inicia sesión como responsable para rexistrar o resultado",
   "permission_sign_in.stop": "Detén",
   "permission_sign_in.unresolved": "Non se confirmou a conta do panel.",
   "permission_sign_in.read_again": "Volve comprobar",
