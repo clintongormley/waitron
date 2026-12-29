@@ -81,9 +81,14 @@ export class WtTopBar extends LitElement {
         white-space-collapse: preserve;
       }
 
-      .subtitle > :first-child {
+      .subtitle > * {
         overflow: hidden;
         text-overflow: ellipsis;
+      }
+
+      .subtitle > :last-child {
+        flex: none;
+        max-inline-size: 100%;
       }
 
       :host([wrap-heading]) header {
@@ -175,7 +180,7 @@ export class WtTopBar extends LitElement {
 
   @property() heading = "";
   @property() subtitle: string | null = "";
-  /** The end of `subtitle` kept whole when the rest is cut. */
+  /** The end of `subtitle`, cut only when it is too long by itself. */
   @property({ attribute: "subtitle-end" }) subtitleEnd = "";
   @property({ attribute: "back-label" }) backLabel: string | null = "";
   @property({ attribute: "back-accessible-label" }) backAccessibleLabel: string | null = null;
@@ -227,7 +232,7 @@ export class WtTopBar extends LitElement {
       <div class="back" part="back">${back}</div>
       <h2 part="heading">
         <span class="title"><slot name="title">${this.heading}</slot></span>
-        ${subtitle === "" ? nothing : html`<span class="subtitle" part="subtitle">${this.subtitleEnd ? html`<span>${subtitle.slice(0, -this.subtitleEnd.length)}</span><span>${this.subtitleEnd}</span>` : subtitle}</span>`}
+        ${subtitle === "" ? nothing : html`<span class="subtitle" part="subtitle">${this.subtitleEnd && subtitle.endsWith(this.subtitleEnd) ? html`<span>${subtitle.slice(0, -this.subtitleEnd.length)}</span><span>${this.subtitleEnd}</span>` : subtitle}</span>`}
       </h2>
       <div class="action"><slot name="action"></slot></div>
       ${
