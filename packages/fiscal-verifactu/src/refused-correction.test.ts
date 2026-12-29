@@ -496,7 +496,7 @@ describe("a bill whose refused document was replaced", () => {
 
   it("no longer counts the refusal while the full invoice made from it waits", async () => {
     const { replacement } = await replacedReceipt();
-    expect(await authorityHolds(await replacedFullInvoice(replacement))).toBe("unanswered");
+    expect(await authorityHolds(await replacedFullInvoice(replacement))).toBe("other");
   });
 
   const closeBill = (billId: string) =>
@@ -876,7 +876,7 @@ const oneOff = (billed: SaleId) =>
 it.each<[string, number | null, (billed: SaleId) => Promise<unknown>, string, string]>([
   ["refused for its customer", 1239, async () => {}, "nothing", "0.00"],
   ["accepted", null, async () => {}, "other", "10.00"],
-  ["unanswered", null, unanswered, "unanswered", "10.00"],
+  ["unanswered", null, unanswered, "other", "10.00"],
   ["refused, with a correction unanswered", 1239, oneOff, "waiting", "5.00"],
   ["refused for a future date", 1112, async () => {}, "other", "10.00"],
   ["refused as one AEAT may hold", 3000, async () => {}, "other", "10.00"],
@@ -902,7 +902,7 @@ it("does not take 0.00 held for a refusal when an accepted receipt was refunded 
 
 it("issues a receipt's correction again as replacing 0.00 when AEAT refused the receipt too", async () => {
   const billed = await invoice();
-  await refused(billed, 1243);
+  await refused(billed, 1239);
   const { record } = await repeat(await takeOff(billed, 1, TOMORROW));
   expect(record.importeRectificacion).toMatchObject({ BaseRectificada: "0.00" });
 });

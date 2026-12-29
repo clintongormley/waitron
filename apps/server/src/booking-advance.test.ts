@@ -1,5 +1,5 @@
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -19,8 +19,8 @@ import {
   taxpayer,
   tenders,
 } from "@waitron/db";
-import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { useVenueDb, type VenueDbOptions } from "@waitron/db/testing/venue-db.js";
+import { filedInvoiceOf, filedInvoiceXml } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ModuleRouteContext } from "@waitron/module";
@@ -30,16 +30,12 @@ import { createDepartment, createServiceZone } from "@waitron/venue-service";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { moduleCoreServices } from "./parties.js";
-import {
-  inTx,
-  provisionBillVenue,
-  send as sendAsTill,
-  type BillVenue,
-} from "./testing/bill-venue.js";
+import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import {
   adminTillCookie,
   CUSTOMER_TAX_ID,
   makeFullInvoice,
+  pressChange,
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
 import { filedDescriptions } from "./testing/department-description.js";
@@ -71,7 +67,7 @@ let app: Hono;
 let cookie: string;
 let emailWorks = true;
 
-useVenueDb({
+const bookingVenue: VenueDbOptions = {
   resetPerTest: false,
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
@@ -102,7 +98,7 @@ useVenueDb({
     );
     cookie = `${MANAGEMENT_COOKIE}=${session.token}`;
   },
-});
+};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -151,7 +147,6 @@ function payment(invoice: unknown, amount = "1000.00", submissionId: string = ra
     receivedOn: "2026-12-05",
     invoice,
     delivery: { medium: "email", recipient: "ana@example.com" },
-    purpose: "deposit",
     submissionId,
   };
 }
@@ -190,10 +185,26 @@ function written() {
     (select count(*) from verifactu_records) as records`);
 }
 
+const bookingLine = {
+  name: "Advance payment — booking for 14/12/2026, 40 guests",
+  quantity: 1000,
+  unitPrice: 90909,
+  vatRate: 1000,
+  lineTotal: 90909,
+  descriptions: expect.objectContaining({ "es-ES": LINE_ES }),
+  advanceRole: "payment_on_account",
+  lineGross: 100000,
+};
+
 async function storedSale(saleId: string) {
   const [sale] = await venue.db.select().from(sales).where(eq(sales.id, saleId));
   const lines = await venue.db
     .select({
+      name: saleLines.name,
+      quantity: saleLines.quantity,
+      unitPrice: saleLines.unitPrice,
+      vatRate: saleLines.vatRate,
+      lineTotal: saleLines.lineTotal,
       descriptions: saleLines.descriptions,
       advanceRole: saleLines.advanceRole,
       lineGross: saleLines.lineGross,
@@ -213,7 +224,26 @@ async function storedSale(saleId: string) {
   return { sale: sale!, lines, paid };
 }
 
+describe.each([
+  [{ kind: "ticket" }, "d31af5a5d14621710ef5b66eb029ccfd22d7912acdc6dda0fd37ee55995fce1a"],
+  [
+    { kind: "full", recipient: ACME },
+    "8af174add13cf0d9a01aefb25bc04b04ba4d9cf20048a17c61558bc00ddc05d0",
+  ],
+] as const)("preserves the filing XML for %j", (invoice, expected) => {
+  useVenueDb(bookingVenue);
+  it("matches the recorded XML hash", async () => {
+    const id = await booking(await tableIn());
+    const res = await record(id, payment(invoice));
+    expect(res.status).toBe(201);
+    const { saleId } = res.json as { saleId: string };
+    const xml = filedInvoiceXml(venue.db, saleId);
+    expect(createHash("sha256").update(xml).digest("hex")).toBe(expected);
+  });
+});
+
 describe("a booking payment (E1)", () => {
+  useVenueDb(bookingVenue);
   it("issues a full invoice to Acme SL: one dine-in line of 909.09 + 90.91, the day the money arrived as its operation date, from the dashboard, settled by one other tender, linked to the booking", async () => {
     const bookingId = await booking(await tableIn());
     const res = await record(bookingId, payment({ kind: "full", recipient: ACME }));
@@ -242,13 +272,7 @@ describe("a booking payment (E1)", () => {
       supplyDay: "2026-12-05",
       workingOrderId: null,
     });
-    expect(lines).toEqual([
-      {
-        descriptions: expect.objectContaining({ "es-ES": LINE_ES }),
-        advanceRole: "payment_on_account",
-        lineGross: 100000,
-      },
-    ]);
+    expect(lines).toEqual([bookingLine]);
     expect(paid).toEqual([
       {
         method: "other",
@@ -266,52 +290,6 @@ describe("a booking payment (E1)", () => {
     ).toEqual([{ advanceSaleId: saleId, by: venue.adminId }]);
   });
 
-  it("files a deposit and an advance payment that differ only in purpose as the same sale: lines, operation description and totals", async () => {
-    const bookingId = await booking(await tableIn());
-    const filedFor = async (purpose: "deposit" | "advance") => {
-      const res = await record(bookingId, { ...payment({ kind: "ticket" }), purpose });
-      expect(res.status).toBe(201);
-      const { saleId } = res.json as { saleId: string };
-      const [sale] = await venue.db
-        .select({
-          total: sales.total,
-          vatBreakdown: sales.vatBreakdown,
-          supplyDay: sales.supplyDay,
-          source: sales.source,
-        })
-        .from(sales)
-        .where(eq(sales.id, saleId));
-      const lines = await venue.db
-        .select({
-          name: saleLines.name,
-          descriptions: saleLines.descriptions,
-          quantity: saleLines.quantity,
-          unitPrice: saleLines.unitPrice,
-          vatRate: saleLines.vatRate,
-          lineTotal: saleLines.lineTotal,
-          lineGross: saleLines.lineGross,
-          advanceRole: saleLines.advanceRole,
-        })
-        .from(saleLines)
-        .where(eq(saleLines.saleId, saleId));
-      const invoice = { ...filedInvoiceOf(venue.db, saleId), number: null };
-      return {
-        sale,
-        lines,
-        invoice,
-        descriptions: filedDescriptions(venue, saleId),
-      };
-    };
-
-    const deposit = await filedFor("deposit");
-    const advance = await filedFor("advance");
-
-    expect(deposit.lines).toHaveLength(1);
-    expect(deposit.descriptions).toHaveLength(1);
-    expect(typeof deposit.descriptions[0]).toBe("string");
-    expect(advance).toEqual(deposit);
-  });
-
   it("issues a ticket with the same figures and no customer", async () => {
     const bookingId = await booking(await tableIn());
     const res = await record(bookingId, payment({ kind: "ticket" }));
@@ -327,8 +305,16 @@ describe("a booking payment (E1)", () => {
     expect(filed.breakdown).toEqual([
       expect.objectContaining({ rate: "10.00", base: "909.09", vat: "90.91" }),
     ]);
-    const { sale, paid } = await storedSale(saleId);
-    expect(sale).toMatchObject({ source: "dashboard", counterpartyTaxId: null });
+    const { sale, lines, paid } = await storedSale(saleId);
+    expect(lines).toEqual([bookingLine]);
+    expect(filedDescriptions(venue, saleId)).toEqual([LINE_ES]);
+    expect(sale).toMatchObject({
+      source: "dashboard",
+      counterpartyTaxId: null,
+      supplyDay: "2026-12-05",
+      total: 100000,
+      vatBreakdown: [{ base: "909.09", rate: "10.00", tax: "90.91" }],
+    });
     expect(paid.map((tender) => [tender.method, tender.amount])).toEqual([["other", 100000]]);
   });
 
@@ -433,7 +419,6 @@ describe("a booking payment (E1)", () => {
         kind: "full",
         waiting: true,
         left: "1000.00",
-        purpose: "deposit",
         outcome: null,
         correctiveGoes: "none",
         usedOn: null,
@@ -510,6 +495,7 @@ describe("a booking payment (E1)", () => {
 });
 
 describe("emailing a booking's receipt made a full invoice", () => {
+  useVenueDb(bookingVenue);
   it("queues the email for the full invoice the list shows, not the receipt it replaced", async () => {
     const bookingId = await booking(await tableIn());
     const saleId = await recordUndelivered(bookingId, { kind: "ticket" });
@@ -531,7 +517,6 @@ describe("emailing a booking's receipt made a full invoice", () => {
         kind: "full",
         waiting: true,
         left: "1000.00",
-        purpose: "deposit",
         outcome: null,
         correctiveGoes: "none",
         usedOn: null,
@@ -566,10 +551,9 @@ describe("emailing a booking's receipt made a full invoice", () => {
     const { invoiceSaleId } = await makeFullInvoice(venue.app, tillCookie, saleId);
     const before = written();
 
-    const moved = await sendAsTill(
+    const moved = await pressChange(
       venue.app,
       tillCookie,
-      "POST",
       `/api/transactions/${invoiceSaleId}/customer-change`,
       {
         submissionId: randomUUID(),
@@ -586,7 +570,7 @@ describe("emailing a booking's receipt made a full invoice", () => {
       status: 409,
       json: {
         code: "sale.reissue_not_admitted",
-        params: { saleId: invoiceSaleId, reason: "unanswered" },
+        params: { saleId: invoiceSaleId, reason: "is_advance" },
       },
     });
     expect(written()).toEqual(before);
@@ -594,6 +578,7 @@ describe("emailing a booking's receipt made a full invoice", () => {
 });
 
 describe("a booking payment on a booking that is not booked", () => {
+  useVenueDb(bookingVenue);
   it("refuses a seated booking and writes nothing", async () => {
     const bookingId = await booking(await tableIn());
     const seat = await send("POST", `/management-api/bookings/${bookingId}/seat`);
@@ -609,6 +594,7 @@ describe("a booking payment on a booking that is not booked", () => {
 });
 
 describe("a retried booking payment", () => {
+  useVenueDb(bookingVenue);
   it("answers an exact retry with the first payment and files nothing more", async () => {
     const bookingId = await booking(await tableIn());
     const body = payment({ kind: "full", recipient: ACME });
@@ -679,6 +665,7 @@ describe("a retried booking payment", () => {
 });
 
 describe("where booking money went", () => {
+  useVenueDb(bookingVenue);
   it("refuses an unavailable drawer without filing the payment", async () => {
     const id = await booking(null);
     const before = written();

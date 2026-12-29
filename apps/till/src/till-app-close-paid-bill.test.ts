@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page as browserPage, userEvent } from "vitest/browser";
 import type { TillApi } from "./api/client.js";
 import type { InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import type { PartyBill } from "./api/floor-api.js";
@@ -723,6 +723,48 @@ const givenBack = {
     }),
   ],
 };
+it.each([
+  [true, true],
+  [false, true],
+  [true, false],
+])("closes a table bill, empty %s, kept tip %s", async (empty, kept) => {
+  const { innerWidth, innerHeight } = window;
+  await browserPage.viewport(390, 844);
+  try {
+    const { el, api } = await openPaid({
+      smallScreen: true,
+      bill: { total: "0.00", ...(kept && { holdsMoney: true }) },
+      balance: !kept
+        ? givenBack
+        : {
+            ...givenBack,
+            tips: "1.00",
+            payments: [paymentOf({ applied: "0.00", tip: "1.00" })],
+          },
+      api: {
+        readCurrentOrders: vi.fn(async () => ({
+          ...NO_ORDERS,
+          ungrouped: empty ? [] : [row(tarta.id, "Cake", "1.000", { netAmount: "0.00" })],
+        })),
+        getTabLines: vi.fn(async () => ({
+          lines: empty ? [] : [{ ...tarta, unitPriceGross: "0.00" }],
+          revision: 0,
+        })),
+        ...(empty && { closeZeroBill: vi.fn(async () => undefined) }),
+      },
+    });
+    expect(tableOrder(el).shadowRoot!.querySelector("[data-menu-sheet]:not([hidden])")).toBeNull();
+    expect(words(el)).toEqual(empty ? ["Close bill"] : PAIR);
+    press(el, empty ? "close" : "print");
+    await expect.poll(() => vi.mocked(api.closeZeroBill).mock.calls.length).toBe(1);
+    expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyAfterPayment).toBe(
+      empty || undefined,
+    );
+  } finally {
+    await browserPage.viewport(innerWidth, innerHeight);
+  }
+});
+
 const FREE: Setup = { bill: free };
 const ADVANCE: Setup = { bill: toPaper, balance: advance, limit: "120.00" };
 const ORDINARY: Setup = { bill: toPaper, balance: ordinary };
@@ -1612,9 +1654,8 @@ describe("the customer box of a reopened bill", () => {
   const CORRECTED_INVOICE = ["Print corrected invoice", "Email corrected invoice"];
   const RECEIPT = { fullInvoice: false };
   const NEW = { ...RECEIPT, files: "new" as const };
-  const movedBefore = { code: "sale.reissue_not_admitted", reason: "already_moved" };
-  const ALREADY_MOVED =
-    "This invoice already replaces another invoice, or was replaced by one, so it cannot go to another customer.";
+  const isAdvance = { code: "sale.reissue_not_admitted", reason: "is_advance" };
+  const IS_ADVANCE = "This invoice is an advance payment, so it cannot go to another customer.";
   const FAILED = "Request unsuccessful, please try again.";
   const gone = { code: "sale.reissue_not_admitted", reason: "already_reissued" };
 
@@ -1975,7 +2016,7 @@ describe("the customer box of a reopened bill", () => {
     ["the read is refused", {}, inFlight, codeMessage("order.payment_in_flight")],
     ["the box does not answer", {}, lostAnswer, "The box did not answer."],
     ["its history is unsound", { offered: false, refusal: unsound }, null, FAILED],
-    ["the invoice moved before", { offered: false, refusal: movedBefore }, null, ALREADY_MOVED],
+    ["the invoice is an advance", { offered: false, refusal: isAdvance }, null, IS_ADVANCE],
     ["another till closed it", { reopened: undefined }, null, "Someone else changed this bill."],
   ])("says why on the red line, opening nothing, when %s", async (_, view, error, said) => {
     const readCustomerChange = vi.fn(async () => {
@@ -2036,7 +2077,7 @@ describe("the customer box of a reopened bill", () => {
 
   it.each([
     [lostAnswer, "The box did not answer."],
-    [movedBefore, ALREADY_MOVED],
+    [isAdvance, IS_ADVANCE],
   ])("says in Pay why the customer could not be read", async (error, said) => {
     const { el, api } = await openPay({});
     api.getFindBill.mockRejectedValueOnce(error);

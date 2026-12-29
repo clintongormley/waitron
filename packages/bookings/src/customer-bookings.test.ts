@@ -102,7 +102,7 @@ it("gives nothing for an order without one", async () => {
   expect(await inTx((tx) => BOOKINGS_CUSTOMERS.read(tx, []))).toEqual([]);
 });
 
-async function pay(bookingId: string, purpose: "deposit" | "advance", second = 0) {
+async function pay(bookingId: string, second = 0) {
   const { saleId } = await seedCashSale(suite.db);
   await suite.db.insert(bookingAdvances).values({
     createdAt: new Date(Date.UTC(2026, 11, 1, 10, 0, second)).toISOString(),
@@ -111,15 +111,14 @@ async function pay(bookingId: string, purpose: "deposit" | "advance", second = 0
     recordedBy: RECORDER,
     submissionId: randomUUID(),
     fingerprint: "seeded",
-    purpose,
   });
   return saleId;
 }
 
 it("finds a booking by its own id or by a payment's sale, once, and gives it its payments as Bookings lists them", async () => {
   const [paid, unpaid] = [await book(), await book({ bookingTime: "22:00:00" })];
-  const sales = [await pay(paid, "deposit"), await pay(paid, "advance", 1)];
-  await pay(await book(), "deposit");
+  const sales = [await pay(paid), await pay(paid, 1)];
+  await pay(await book());
   const { bookingAdvances: core } = fakeCore({ nodeId: randomUUID() });
   await inTx(async (tx) => {
     const ids = [unpaid, paid, sales[1]!, randomUUID()];
@@ -127,10 +126,7 @@ it("finds a booking by its own id or by a payment's sale, once, and gives it its
     expect(found.map(({ id }) => id)).toEqual([paid, unpaid]);
     expect(bookingOf).toEqual(new Map([[sales[1], paid]]));
     const given = await BOOKINGS_CUSTOMERS.withPayments(tx, found, core);
-    expect(given.map(({ payments }) => payments.map(({ purpose }) => purpose))).toEqual([
-      ["deposit", "advance"],
-      [],
-    ]);
+    expect(given.map(({ payments }) => payments.map(({ saleId }) => saleId))).toEqual([sales, []]);
     expect(await listBookings(tx, { date: "2026-12-14" }, core)).toEqual(
       expect.arrayContaining(given),
     );
@@ -149,7 +145,7 @@ it("gives the bookings still to come among those named, the soonest first", asyn
   const today = await book({ bookingDate: "2026-12-14" });
   const later = await book({ bookingDate: "2027-01-08" });
   const sooner = await book({ bookingDate: "2027-01-08", bookingTime: "13:00:00" });
-  const sale = await pay(later, "deposit");
+  const sale = await pay(later);
   const others = [
     await book({ bookingDate: "2026-12-13" }),
     await book({ status: "seated", tabId: await seatedOrder() }),
@@ -215,21 +211,21 @@ it("refuses to cancel one, and leaves the bill open", async () => {
   expect(bill!.status).toBe("open");
 });
 
-it("refuses to cancel once a deposit waits, also one paid since the window opened", async () => {
+it("refuses to cancel once an advance waits, also one paid since the window opened", async () => {
   const id = await book();
   const { bookingAdvances: core } = fakeCore({ nodeId: randomUUID() });
   const [seen] = await inTx(async (tx) =>
     BOOKINGS_CUSTOMERS.withPayments(tx, (await BOOKINGS_CUSTOMERS.find(tx, [id])).found, core),
   );
   expect(seen!.payments).toEqual([]);
-  await pay(id, "deposit");
+  await pay(id);
   await expect(cancel(id, core)).rejects.toMatchObject({ code: "booking.payments_changed" });
   expect((await stored(id)).status).toBe("booked");
 });
 
-it("cancels when its only deposit was refunded", async () => {
+it("cancels when its only advance was refunded", async () => {
   const id = await book();
-  const saleId = await pay(id, "deposit");
+  const saleId = await pay(id);
   const fake = fakeCore({ nodeId: randomUUID() });
   const core = fake.bookingAdvances;
   await inTx(async (tx) => {

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -175,7 +176,7 @@ async function listed(
 const winePaid = async () =>
   paid(await bills.seatedTakeaway(WINE, "Salad"), [["cash", "33.00"]], ["Salad"]);
 
-/** Takes the salad's 11.00 off: 5.00 goes back, and the 6.00 kept as a tip files the correction. */
+/** Takes the salad's 11.00 off: 5.00 goes back, and staff keep 6.00 as a tip before closing. */
 async function saladOffRestTipped(table: Awaited<ReturnType<typeof winePaid>>) {
   ok(await finish(table, ["Salad"]));
   await refundOverpaid(table.billId, "5.00");
@@ -188,6 +189,7 @@ async function saladOffRestTipped(table: Awaited<ReturnType<typeof winePaid>>) {
       { submissionId: randomUUID(), overpaid: "6.00" },
     ),
   );
+  ok(await pressClose(venue(), venue().cookie, table.billId));
   expect(await correctionsOf(table.billId)).toEqual([-1100]);
 }
 
@@ -266,6 +268,7 @@ describe("a refund a reopened bill's correction covers", () => {
     const table = await paidTable([[method, "28.90"]]);
     ok(await finish(table, [CROQUETTES]));
     await refundOverpaid(table.billId, "7.80", more);
+    ok(await pressClose(venue(), venue().cookie, table.billId));
 
     expect(await correctionsOf(table.billId)).toEqual([-780]);
     expect(await listed(table.billId)).toEqual([]);
@@ -279,6 +282,7 @@ describe("a refund a reopened bill's correction covers", () => {
     ok(await finish(table, [CROQUETTES]));
     await refundOverpaid(table.billId, "5.00");
     await refundOverpaid(table.billId, "2.80", { index: 1 });
+    ok(await pressClose(venue(), venue().cookie, table.billId));
 
     expect(await correctionsOf(table.billId)).toEqual([-780]);
     expect(await listed(table.billId)).toEqual([]);
@@ -293,6 +297,7 @@ describe("a refund a reopened bill's correction covers", () => {
     );
     ok(await finish(table, [CROQUETTES]));
     await refundOverpaid(table.billId, "7.80");
+    ok(await pressClose(venue(), venue().cookie, table.billId));
 
     expect(await correctionsOf(table.billId)).toEqual([-780]);
     expect(await bills.correctivesAgainst(invoiceSaleId)).toHaveLength(1);
@@ -314,6 +319,7 @@ describe("a refund a reopened bill's correction covers", () => {
     );
     ok(await finish(table, [CROQUETTES]));
     await refundOverpaid(table.billId, "7.80");
+    ok(await pressClose(venue(), venue().cookie, table.billId));
 
     expect(await bills.correctivesAgainst(invoiceSaleId)).toHaveLength(2);
     expect(await listed(table.billId)).toEqual([]);
@@ -337,7 +343,9 @@ describe("a refund a reopened bill's correction covers", () => {
     const nextMonth = [dayOf(later - DAY), dayOf(later + DAY)] as const;
     expect(await listed(table.billId, ...thisMonth)).toEqual([at10("1.00", "0.91", "0.09")]);
 
-    await refundOverpaid(table.billId, "2.00", { app: venue().appWith({ clock: clockAt(later) }) });
+    const app = venue().appWith({ clock: clockAt(later) });
+    await refundOverpaid(table.billId, "2.00", { app });
+    ok(await pressClose({ ...venue(), app }, venue().cookie, table.billId));
 
     expect(await correctionsOf(table.billId)).toEqual([-300]);
     expect(await listed(table.billId, ...thisMonth)).toEqual([]);
@@ -374,6 +382,7 @@ describe("a refund no correction covers", () => {
     const table = await paidTable();
     ok(await finish(table, [CROQUETTES]));
     await refundOverpaid(table.billId, "7.80");
+    ok(await pressClose(venue(), venue().cookie, table.billId));
     await amountUncorrected(table.billId, "5.00");
 
     expect(await correctionsOf(table.billId)).toEqual([-780]);
@@ -384,6 +393,7 @@ describe("a refund no correction covers", () => {
     const table = await winePaid();
     ok(await finish(table, ["Salad"]));
     await refundOverpaid(table.billId, "11.00");
+    ok(await pressClose(venue(), venue().cookie, table.billId));
     await amountUncorrected(table.billId, "5.00");
 
     expect(await listed(table.billId)).toEqual([at21("5.00", "4.13", "0.87")]);
@@ -401,6 +411,7 @@ describe("refunds that reach a payment on account", () => {
     const onAccount = payments.findIndex((payment) => payment.saleId === advanceId);
     await refundOverpaid(billId, "5.00", { index: 1 - onAccount });
     await refundOverpaid(billId, "4.00", { index: onAccount });
+    ok(await pressClose(venue(), venue().cookie, billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(await listed(billId)).toEqual([]);
 
@@ -415,6 +426,7 @@ describe("refunds that reach a payment on account", () => {
     ok(await reopenInPlace(venue(), billId));
     ok(await steps.discountDish(billId, "Salad bowl", "9.00"));
     await refundOverpaid(billId, "9.00", { index: 1 });
+    ok(await pressClose(venue(), venue().cookie, billId));
     expect(await listed(billId)).toEqual([]);
     await bills.giveBack(await bills.restId(billId), "12.00");
 
@@ -434,6 +446,7 @@ describe("refunds that reach a payment on account", () => {
     expect(await correctionsOf(billId)).toEqual([]);
     expect(await listed(billId)).toEqual([at10("1.00", "0.91", "0.09")]);
     await refundOverpaid(billId, "2.00", { index });
+    ok(await pressClose(venue(), venue().cookie, billId));
 
     expect(await correctionsOf(billId)).toEqual([-300]);
     expect(await listed(billId)).toEqual([]);
@@ -465,6 +478,7 @@ describe("on a bill the day close settled with money over", () => {
     const { overpaid } = await balanceOf(billId);
     expect(overpaid).toBe("11.70");
     await refundOverpaid(billId, "11.70");
+    ok(await pressClose(venue(), venue().cookie, billId));
 
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(await listed(billId)).toEqual([]);
@@ -475,6 +489,7 @@ describe("on a bill the day close settled with money over", () => {
     ok(await reopenInPlace(venue(), billId));
     ok(await steps.discountDish(billId, CROQUETTES, "7.80"));
     await refundOverpaid(billId, "24.50");
+    ok(await pressClose(venue(), venue().cookie, billId));
 
     expect(await correctionsOf(billId)).toEqual([-780]);
     expect(await listed(billId)).toEqual([]);
@@ -565,6 +580,7 @@ describe("on the box that took over, once the old one hands its records back", (
     const listedThere = before ?? (await takeOverNow());
     ok(await finish(table, [CROQUETTES]));
     await refundOverpaid(table.billId, "7.80");
+    ok(await pressClose(venue(), venue().cookie, table.billId));
     expect(await listed(table.billId)).toEqual([]);
 
     expect(await listedThere(table.billId)).toEqual([at10("7.80", "7.09", "0.71")]);
@@ -602,6 +618,7 @@ describe("on the box that took over, once the old one hands its records back", (
     const table = await paidTable();
     ok(await finish(table, [CROQUETTES]));
     await refundOverpaid(table.billId, "7.80");
+    ok(await pressClose(venue(), venue().cookie, table.billId));
     const listedThere = await takeOverNow();
     await amountUncorrected(table.billId, "5.00");
 

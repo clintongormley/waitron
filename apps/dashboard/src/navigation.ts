@@ -146,8 +146,6 @@ export function optionEditorPath(listId: string, labelId: string): string {
   return `${modifierListPath("options", listId)}/${optionEditor}/${encodePathSegment(labelId)}`;
 }
 
-export const clearedWay = { way: null, orderingZone: null };
-
 export const translationsNav = {
   screen: "translations",
   labelKey: "nav.translations" satisfies StringKey,
@@ -208,8 +206,8 @@ export function movedDashboardPage(screen: string | null) {
   }
 }
 
-export function boxStatusAddress(row?: "disk" | "clock" | "upgrade"): string {
-  const view = row === "upgrade" ? "upgrades" : "box";
+export function boxStatusAddress(row?: "disk" | "clock" | "upgrade" | "tax"): string {
+  const view = row === "upgrade" ? "upgrades" : row === "tax" ? "selling" : "box";
   return `/box-status/view/${view}${row ? "/row/" + row : ""}`;
 }
 
@@ -280,7 +278,6 @@ export const dashboardPath: UrlPathConfig = {
     "access-roles": { role: "role" },
     appearance: { theme: "theme", "theme-rename": "rename" },
     translations: { language: "language", view: "view" },
-    "ways-to-order": { way: "way", orderingZone: "zone" },
     courses: { course: "course", names: "names" },
     extras: { list: "list", view: "view" },
     options: { list: "list", [optionEditor]: optionEditor, view: "view" },

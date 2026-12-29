@@ -100,6 +100,9 @@ files:
 - [ ] Leave refunds waiting for the close out of what an advance has left (`refundableOf`, `apps/till/src/state/bill-payment.ts`). The server's `left` still counts them ([A2333](2026-12-24-c-a2333-second-advance-refund.md)).
 
 ## 3b · Before issue · 220 / 350 · Before A1950 PR 5
+
+> 29 December 2026 · The [guest advance refund plan](2026-12-29-f-advance-refund-3b.md) replaces this step.
+
 - [ ] Lift `bill.refund_of_advance` at `bill-refunds.ts:328–330` for Refund at Finish on open bills too. Test booking payments stay excluded. In `{advance-final,advance-corrections,close-of-day,till-app-parties-closing}.test.ts` edit €21 to €11 against €15 advanced. File nothing on edit. More dishes absorb €4 or Finish refunds it, leaving €11 deducted. Hold issue while pending in `bill-payment-settlement.ts`.
 - [ ] Retire `refuseBelowAdvances`, `allowBelowAdvances`, `bill_refund.excess_on_advance` and the refusal checks in all 26 test files matching `bill.below_advances`. Leaving bills below advances open overnight (`close-of-day.ts`, before pricing) is a stopgap until 3c lands. _26 December 2026 (A2397): the day close now closes them._
 

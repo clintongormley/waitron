@@ -98,7 +98,12 @@ const changeTo =
   (recipient: object) =>
   async ({ tabId }: Party) => {
     const path = `/api/transactions/${await fixture.saleOf(venue, tabId)}/customer-change`;
-    ok(await send(venue.app, adminCookie, "POST", path, { submissionId: randomUUID(), recipient }));
+    ok(
+      await fixture.pressChange(venue.app, adminCookie, path, {
+        submissionId: randomUUID(),
+        recipient,
+      }),
+    );
   };
 
 /** Moves the bill's invoice to Lighthouse. */

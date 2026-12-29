@@ -1,13 +1,12 @@
 # Sales
 
-When you review a past day, its Sales figures can change if a new entry is dated to that day.
 In **Drawer close history**, each finished close keeps the count and withdrawal you saved.
 
 If Sales loses its connection to the box, choose **Try again** once to reload the affected reports and drawer counts.
 
 **Overpaid** opens on **Not settled** and lists every bill still waiting, whatever dates you choose. Filter by **Status** to see **Kept as tip** for meals on the selected days, including who kept the tip and how much remains after refunds. Choose **All** to see both lists with separate totals.
 
-Open a closed bill in that list to keep the extra amount as a tip or refund some or all of it in cash, to a card or outside Waitron. Refund one card at a time. If you used a separate card terminal, make the refund on that terminal before you confirm it here. **Refund** also covers payments with their own receipt or invoice, such as a booking's, and the corrected document is printed or emailed, or listed under **Alerts** when it can be neither; keeping a tip covers only the rest. To give the whole amount back to the booking's customer, choose **Reopen bill** on a till before you press **Refund**. Settle an open bill in **Bills** on a till.
+Open a closed bill in that list to keep the extra amount as a tip or refund some or all of it in cash, to a card or outside Waitron. Refund one card at a time. If you used a separate card terminal, make the refund on that terminal before you confirm it here. You can also refund or keep the extra from a payment with its own receipt or invoice, such as a booking payment. Waitron prints or emails the corrected document. If neither is possible, you’ll find it under **Alerts**. To give the whole amount back to the booking's customer, choose **Reopen bill** on a till before you press **Refund**. Settle an open bill in **Bills** on a till.
 
 Under **Cash from**, check which drawer you’ll take the money from. The selected drawer opens when Waitron records the refund. This browser remembers the last drawer you used. If the money comes from elsewhere, choose **Outside Waitron** instead of **Cash**. Waitron then only records the refund, and no drawer opens.
 
@@ -65,8 +64,8 @@ Open **By department** on **Overview** for today or on **Sales & takings** for t
 day. The whole bill counts under the department on its invoice. If a Restaurant bill includes
 food and drinks, the full bill counts under Restaurant.
 
-Look under **Unallocated** for payments without an invoice. When you issue the invoice, reports
-that are still open update. **Cash** and **Card** include tips. **Bills closed** shows how many
+Before a bill has an invoice, its payments count under the bill’s own department. **Unallocated**
+shows payments on bills with no department. **Cash** and **Card** include tips. **Bills closed** shows how many
 bills closed and their total.
 
 ## Choose which categories to show {#category-report-mode}

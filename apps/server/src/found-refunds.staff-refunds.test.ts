@@ -1,13 +1,12 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
-import { incidents, refunds, withTransaction } from "@waitron/db";
+import { dayReports, incidents, refunds, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, recordedRefundRefs } from "@waitron/payments";
 import { decimal } from "@waitron/shared";
-import { tipOpenings } from "@waitron/workforce";
 import { getBillBalance } from "./bill-balance.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { storeFoundRefunds } from "./found-refunds.js";
@@ -52,7 +51,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
-  await venue().db.delete(tipOpenings);
+  await venue().db.delete(dayReports);
   vi.useRealTimers();
 });
 

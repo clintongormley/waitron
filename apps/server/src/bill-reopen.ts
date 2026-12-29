@@ -31,6 +31,7 @@ import { receivedOnEarlierDay } from "./trading-day.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { bumpRevisionKeepingPayment } from "./working-order-edit-state.js";
+import { VENUE_SERVICE } from "./modules.js";
 import "./errors.js";
 
 /** Who reopens: `attempts` counts an approver's wrong PINs. */
@@ -178,6 +179,7 @@ async function openCheckedBill(
     .update(workingOrders)
     .set({ status: "open", settledAt: null })
     .where(eq(workingOrders.id, billId));
+  await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
   await bumpRevisionKeepingPayment(tx, [billId]);
   if (bill.partyId !== null) await bumpPartyRevision(tx, bill.partyId);
   return { partyId: bill.partyId, authorizedBy };

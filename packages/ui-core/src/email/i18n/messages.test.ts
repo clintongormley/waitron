@@ -82,6 +82,36 @@ it.each(locales)("preserves the complete subject and plain message in %s", (loca
 });
 
 it.each([
+  [
+    "es-ES",
+    "Incluye ventas antiguas por 123,45 € sincronizadas desde el servidor anterior.",
+    /Incluye cambios antiguos por \S*30,00 € sincronizados desde el servidor anterior\./,
+  ],
+  [
+    "ca-ES",
+    "Inclou vendes antigues per 123,45 € sincronitzades des del servidor anterior.",
+    /Inclou canvis antics per \S*30,00 € sincronitzats des del servidor anterior\./,
+  ],
+  [
+    "gl-ES",
+    "Inclúe vendas antigas por 123,45 € sincronizadas desde o servidor anterior.",
+    /Inclúe cambios antigos por \S*30,00 € sincronizados desde o servidor anterior\./,
+  ],
+])("says in %s what an old box brought back that day", (locale, sales, changes) => {
+  const zero = { received: "0.00", deferredPayments: "0.00", gross: "0.00", tips: "0.00" };
+  const { text } = mail.dailyReportEmail(theme, {
+    sender: "Bar",
+    locale,
+    businessDay: "2026-12-24",
+    totals: { ...zero, billsClosed: { count: 0, total: "0.00" } },
+    salesUrl: "https://box.test/sales",
+    fromOldBox: { gross: "123.45", received: "-30.00" },
+  });
+  expect(text).toContain(sales);
+  expect(text).toMatch(changes);
+});
+
+it.each([
   [" Ana ", "Ana changed the bank account shown on deferred-payment invoices"],
   ["  ", "The bank account shown on deferred-payment invoices was changed"],
 ])("shows the previous and current accounts for editor %j", (editorName, start) => {

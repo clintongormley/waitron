@@ -72,7 +72,7 @@ export function stale(request: Settlement, balance: OrderMoney | null) {
   if ("refundId" in request) return false;
   return "target" in request
     ? changed(request.target, balance)
-    : request.overpaid !== ui.overpaidOf(balance);
+    : request.overpaid !== ui.keepableOverpaid(balance);
 }
 
 const offersFor = (balance: OrderMoney, kind: "overpaid" | "keptTip") =>
@@ -380,12 +380,12 @@ export function settlementButtons(
     (o) => o.available && (o.paymentId || o.shares?.length),
   );
   const amount = formatMoney(selected.amount, currentLocale());
-  const own = ui.overpaidOf(balance);
+  const tip = ui.keepableOverpaid(balance);
   return html`${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${busy} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
   ${
-    own
+    tip
       ? html`<wt-button data-keep-tip variant="secondary" .disabled=${busy} @click=${keep}
-          >${label("orders.detail.keep_tip", { amount: formatMoney(own, currentLocale()) })}</wt-button
+          >${label("orders.detail.keep_tip", { amount: formatMoney(tip, currentLocale()) })}</wt-button
         >`
       : nothing
   }`;
@@ -481,10 +481,25 @@ function refundLine(paymentMethod: string, refund: OrderRefundDto) {
 }
 
 export function orderPayments(detail: OrderDetailDto, date: (value: string) => string) {
+  // Refunds against this sale appear only on its tenders, even when the bill lists the payments.
+  const tenderRows = detail.tenders.map((tender) => {
+    if (tender.method === "deferred")
+      return html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>`;
+    const method = tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card");
+    if (detail.payments.length)
+      return tender.refunds?.map(
+        (refund) => html`<li>${method}${refundLine(tender.method, refund)}</li>`,
+      );
+    return html`<li>
+      ${method} ${money(tender.amount)} ·
+      ${label("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}
+    </li>`;
+  });
   return html`<section>
     <h3>${t("orders.detail.payments")}</h3>
     <ul>
-      ${detail.tenders.map((tender) => (tender.method === "deferred" ? html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>` : html`<li>${tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card")} ${money(tender.amount)} · ${label("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}</li>`))}${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${label("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${t("orders.detail.before_invoice")} · ${date(payment.createdAt)}${paymentNote(payment.note, currentLocale())}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
+      ${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${label("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${detail.row.saleId ? nothing : t("orders.detail.before_invoice") + " · "}${date(payment.createdAt)}${paymentNote(payment.note, currentLocale())}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
+      ${tenderRows}
     </ul>
   </section>`;
 }

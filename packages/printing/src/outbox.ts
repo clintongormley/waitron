@@ -6,7 +6,7 @@ import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { AppError } from "@waitron/shared";
 import { printJobs, isA4Printer, isReceiptPrinter, printers } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { MAX_DELIVERY_ATTEMPTS, PRINT_JOB_DAY_CLOSED } from "./runtime.js";
+import { MAX_DELIVERY_ATTEMPTS, NEVER_CONNECTED, PRINT_JOB_DAY_CLOSED } from "./runtime.js";
 import { PRINTER_DELETED } from "./printer-delete-jobs.js";
 
 /**
@@ -217,6 +217,10 @@ export async function resendPrintJob(
       .limit(1);
     if (reserved !== undefined) throw new AppError("print_job.not_resendable", { id: jobId });
   }
+  const mayHavePrinted =
+    job.receiptCopy === false &&
+    job.claimedAt !== null &&
+    !NEVER_CONNECTED.some((code) => code === job.lastDeliveryFailure);
   return insertPrintJob(
     tx,
     to?.printerId ?? job.printerId,
@@ -229,7 +233,9 @@ export async function resendPrintJob(
       tenderRefundId: job.tenderRefundId,
       printoutKind: job.printoutKind,
       pageLanguage: job.pageLanguage,
-      reprintDocument: job.reprintDocument,
+      reprintDocument: mayHavePrinted
+        ? { ...(job.reprintDocument as object | null), mayHavePrinted }
+        : job.reprintDocument,
     },
   );
 }

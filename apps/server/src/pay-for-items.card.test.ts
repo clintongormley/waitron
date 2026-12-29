@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -843,7 +844,7 @@ describe("A1515 pay for items on the card reader", () => {
     expect(await statusOf(venue, sourceId)).toBe("settled");
   });
 
-  it("completes the reader give-back while an advance correction holds the invoice", async () => {
+  it("waits for the advance correction to close before sending the reader give-back", async () => {
     const sourceId = await coffeeAndTorte();
     const advanceId = await advanceOn(sourceId);
     const path = `/api/working-orders/${sourceId}/payments`;
@@ -876,12 +877,18 @@ describe("A1515 pay for items on the card reader", () => {
       reason: "Paid more than the bill",
     };
 
+    const held = await send(venue.app, venue.cookie, "POST", refundPath, request);
+    expect(held.status).toBe(409);
+    expect(held.json).toMatchObject({ code: "advance.correction_open" });
+    expect(venue.card.refundCalls).toHaveLength(0);
+    expect(await invoiceCount(sourceId)).toBe(0);
+    await closeCorrection(correctionId);
     const given = await send(venue.app, venue.cookie, "POST", refundPath, request);
 
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     expect(given.json).toMatchObject({ refund: { state: "completed", appliedAmount: "5.00" } });
     expect(await invoiceCount(sourceId)).toBe(0);
-    await closeCorrection(correctionId);
+    expect((await pressClose(venue, venue.cookie, sourceId)).status).toBe(200);
     expect(await invoiceCount(sourceId)).toBe(1);
     const again = await send(venue.app, venue.cookie, "POST", refundPath, request);
     expect(again.json).toMatchObject({ refund: { state: "completed" } });

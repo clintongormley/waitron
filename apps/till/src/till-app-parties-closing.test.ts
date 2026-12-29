@@ -2879,7 +2879,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     it.each([
       ["its window is closed", 0, "7.80"],
       ["another till took 1.20 more off, opening no window", 120, "9.00"],
-    ])("keeps the table open, with Refund and no Keep, when %s", async (_, more, over) => {
+    ])("keeps the table open, with Refund and Keep, when %s", async (_, more, over) => {
       const { el } = await finished(oneBill(), { more });
       await choose(el, true);
       expect(refundWindow(el)).toBeNull();
@@ -2891,7 +2891,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         await expect.poll(() => refundWindow(el)).toBeNull();
       }
       expect(order.querySelector("[data-give-back]")?.textContent).toContain(over);
-      expect(order.querySelector("[data-keep-as-tip]")).toBeNull();
+      expect(order.querySelector("[data-keep-as-tip]")?.textContent?.trim()).toBe(
+        `Keep €${over} as tip`,
+      );
       expect(api.finishTable).toHaveBeenCalledTimes(2);
     });
 
@@ -4296,7 +4298,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     },
   );
 
-  it("puts the reason inside each Finish card when no payment can be refunded", async () => {
+  it("offers Keep alone without a refund explanation on each Finish card", async () => {
     const bills = [tabBill, checkBill].map((bill) => ({
       ...bill,
       hasPayments: true,
@@ -4326,15 +4328,16 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
     await openFinish(el);
     const sheet = () => el.shadowRoot!.querySelector("[data-finish-overpaid]");
-    await expect.poll(() => sheet()?.querySelectorAll("wt-card [role=status]").length).toBe(2);
+    await expect.poll(() => sheet()?.querySelectorAll("wt-card [data-keep-as-tip]").length).toBe(2);
     for (const { workingOrderId } of bills) {
       const card = sheet()!
         .querySelector(`[data-overpaid-bill="${workingOrderId}"]`)!
         .closest("wt-card")!;
-      expect(card.querySelector("[role=status]")!.textContent?.trim()).toBe(
-        "The extra was paid as an advance.",
+      expect(card.querySelector("[role=status]")).toBeNull();
+      expect(card.querySelector("[data-give-back]")).toBeNull();
+      expect(card.querySelector("[data-keep-as-tip]")?.textContent?.trim()).toBe(
+        "Keep €2.00 as tip",
       );
-      expect(card.querySelector(".bill-money-actions")).toBeNull();
     }
     expect(sheet()!.querySelector("wt-form-actions")!.error).toBe("");
     expect(

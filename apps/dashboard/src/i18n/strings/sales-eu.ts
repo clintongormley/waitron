@@ -25,6 +25,10 @@ export const basqueSales = {
   "sales.outside_partially_refunded": "Zati bat itzulita",
   "sales.outside_failed": "Huts egin du",
   "sales.cash_refunds": "Txartel bidezko ordainketen itzulketak eskudirutan",
+  "sales.old_box_sales":
+    "Aurreko Waitron zerbitzaritik sinkronizatutako salmenta zaharrak barne: {amount}",
+  "sales.old_box_changes":
+    "Aurreko Waitron zerbitzaritik sinkronizatutako aldaketa zaharrak barne: {amount}",
   "sales.overpaid_title": "Gehiegi ordaindutakoa",
   "sales.waiting": "Erabakitzeke",
   "sales.kept": "Eskupeko gisa utzita",

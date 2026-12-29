@@ -50,7 +50,7 @@ function run(i: DailyCloseInput) {
 }
 
 describe("computeDailyClose", () => {
-  it("groups takings and closed bills by recorded department, moving an uninvoiced payment out of Unallocated", async () => {
+  it("groups takings and closed bills by recorded department, moving the payment of a bill with no department out of Unallocated once invoiced", async () => {
     const [restaurant, bar] = await suite.db
       .insert(departments)
       .values([

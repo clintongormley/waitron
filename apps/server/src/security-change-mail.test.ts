@@ -71,7 +71,7 @@ async function deliver(venueLocale = "en-GB") {
 }
 
 it.each(["ca-ES", "ca-ES-valencia"])(
-  "keeps local %s security messages separate from Cloud",
+  "uses %s for both local and Cloud security messages",
   async (locale) => {
     await queue("password_changed", locale);
     const { composed } = await deliver("es-ES");
@@ -79,7 +79,7 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     expect(composed?.text).toContain(
       locale === "ca-ES" ? expected.password : expected.passwordValencia,
     );
-    expect(composed?.staffNotice?.locale).toBe("es-ES");
+    expect(composed?.staffNotice?.locale).toBe(locale);
   },
 );
 
@@ -170,21 +170,19 @@ it("cancels a notice with no current address", async () => {
 });
 
 it.each([
-  ["gl-ES", "en-GB", "en-GB", expected.gl.pin, expected.gl.pinText],
-  ["gl-ES", "es-ES", "es-ES", expected.gl.pin, expected.gl.pinText],
-  ["ca-ES-valencia", "en-GB", "en-GB", expected.pin, expected.pinText],
-  ["ca-ES-valencia", "es-ES", "es-ES", expected.pin, expected.pinText],
+  ["gl-ES", "en-GB", expected.gl.pin, expected.gl.pinText],
+  ["gl-ES", "es-ES", expected.gl.pin, expected.gl.pinText],
+  ["ca-ES-valencia", "en-GB", expected.pin, expected.pinText],
+  ["ca-ES-valencia", "es-ES", expected.pin, expected.pinText],
   [
     "en-GB",
     "es-ES",
-    "en-GB",
     "Your Waitron PIN was changed",
     "Alex has changed your PIN at Corner Bistro on 13 Nov 2026 13:00 CET.",
   ],
   [
     "es-ES",
     "en-GB",
-    "es-ES",
     SECURITY_CHANGE_EMAIL_WORDS.es.managerPin.subject,
     SECURITY_CHANGE_EMAIL_WORDS.es.managerPin.text(
       "Alex",
@@ -194,7 +192,7 @@ it.each([
   ],
 ])(
   "names the manager in %s at %s over SMTP and in Cloud's signed notice",
-  async (locale, venueLocale, cloudLocale, subject, text) => {
+  async (locale, venueLocale, subject, text) => {
     await queue("pin_changed_by_manager", locale, "Alex");
     const { send, composed } = await deliver(venueLocale);
     expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
@@ -206,7 +204,7 @@ it.each([
     expect(composed?.staffNotice).toEqual({
       class: "security_change",
       displayName: "Corner Bistro",
-      locale: cloudLocale,
+      locale,
       timeZone: "Europe/Madrid",
       expiresAt: "2026-11-14T12:00:00.000Z",
       facts: {
@@ -227,6 +225,7 @@ it("uses Galician for a local password notice", async () => {
 it("keeps the English date with the English PIN fallback", async () => {
   await queue("pin_changed_by_manager", "eu-ES", "Alex");
   const { composed } = await deliver("es-ES");
+  expect(composed?.staffNotice?.locale).toBe("en-GB");
   expect(composed?.text).toBe(
     "Alex has changed your PIN at Corner Bistro on 13 Nov 2026 13:00 CET.",
   );

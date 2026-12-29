@@ -69,9 +69,7 @@ reservas**, que los encargados tienen por defecto.
 
 En **Reservas**, busca la reserva y elige **Registrar un pago…** (en el menú de la fila en el
 móvil). Puedes registrar un pago mientras la reserva tenga el estado **Reservada**. Introduce el **Importe** y, en **Recibido el**, el día
-en que recibiste el dinero, que no puede ser posterior a hoy. Elige **Señal** para el dinero
-que garantiza la reserva, o **Pago a cuenta** para el dinero que se paga a cuenta de la comida;
-ninguno está elegido hasta que eliges uno.
+en que recibiste el dinero, que no puede ser posterior a hoy.
 
 En **Método de pago**, elige **Efectivo** y el cajón en el que guardaste el efectivo. Waitron lo abre si recibiste el pago hoy. Para una transferencia o si guardaste el efectivo en otro sitio, elige **Fuera de Waitron**. El recuento de caja no cambia. Puedes añadir la referencia de la transferencia en **Nota**. El dinero cobrado con un datáfono independiente se registra como **Fuera de Waitron**.
 
@@ -94,7 +92,7 @@ tenía cuando registraste el pago. Se rechaza un ticket por encima del
 límite de factura simplificada, y no se registra nada mientras el servidor espera a que se confirme
 su hora.
 
-La reserva muestra cada pago con su tipo, su número de factura, su importe, su método de pago y su fecha y, cuando ya
+La reserva muestra cada **Pago a cuenta** con su número de factura, su importe, su método de pago y su fecha y, cuando ya
 no está pendiente, qué pasó con él: se queda en el restaurante, se devolvió desde un cajón o fuera de Waitron, o se usó en
 una cuenta, con la parte devuelta desde allí, por ejemplo **8,00 € devueltos en efectivo** o
 **8,00 € devueltos fuera de Waitron**. Si tienes acceso a
@@ -117,7 +115,7 @@ opciones: elige una de nuevo para que inicie sesión alguien que los tenga, y Wa
 opción.
 
 Un pago pendiente tiene **Devolver…**, sea cual sea el estado de la reserva. En el móvil, está en
-el menú de la fila de la reserva, por ejemplo **Devolver la señal de 40,00 €…**. Abre un diálogo que dice
+el menú de la fila de la reserva, por ejemplo **Devolver el pago a cuenta de 40,00 €…**. Abre un diálogo que dice
 cuánto devolver al cliente. Devuelves todo lo que queda. Waitron rectifica a cero el ticket o la factura del pago en ese
 momento. **Devolver…** necesita **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
 

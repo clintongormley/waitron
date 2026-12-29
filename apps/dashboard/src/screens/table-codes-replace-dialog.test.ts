@@ -36,6 +36,19 @@ async function openPicked(options: Parameters<typeof openPaper>[0] = {}) {
   return opened;
 }
 
+it("limits Replace to the selected department", async () => {
+  const opened = await openReplace({
+    ...live(zone("Bar"), zone("Deli", { departmentId: "shop" }), zone("Terrace")),
+    departmentId: "restaurant",
+  });
+  expect(opened.zones().options.map(({ label }) => label)).toEqual(["All zones", "Bar", "Terrace"]);
+  opened.el.departmentId = "shop";
+  await opened.el.updateComplete;
+  expect(opened.modal()).toBeFalsy();
+  await userEvent.click(opened.pageButton("Replace codes…"));
+  await expect.poll(opened.chosen).toBe("Deli");
+});
+
 it("opens with no zone and no table chosen, and on the only zone when there is one", async () => {
   const opened = await openReplace({ lastSavedZoneId: "bar" });
   const { zones, chosen, pills, modal, button, choose } = opened;

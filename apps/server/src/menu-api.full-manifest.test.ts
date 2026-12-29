@@ -10,14 +10,12 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { createOptionList } from "@waitron/menu";
 import { routingCells } from "@waitron/venue-service";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
 import type { Logger } from "./logger.js";
 import { mountMenuApi } from "./menu-api.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { ALL_MODULES } from "./modules.js";
 import "./errors.js";
 import { systemClock } from "./till-backend.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
 /**
  * The menu routes over the FULL migration manifest, so venue-service's routing tables
@@ -197,35 +195,14 @@ interface Venue {
 
 /** Provision a venue as owner and seed the people and sessions this route fixture needs. */
 async function setupVenue(): Promise<Venue> {
-  await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "70000001K",
-        legalName: "Deli Test SL",
-        name: "Main dining room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  await provisionTestVenue(suite.db, {
+    taxId: "70000001K",
+    name: "Main dining room",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
 
   const { managerSid, staffSid } = await withTransaction(suite.db, async (tx) => {
     // Through the table definition, not raw SQL: `persons.id` and `persons.created_at` are

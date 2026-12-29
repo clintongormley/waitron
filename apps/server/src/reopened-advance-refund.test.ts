@@ -12,6 +12,7 @@ import { fiscalRecordCount, inTx, send, statusOf, type Answer } from "./testing/
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 let advanceVenue: AdvanceVenue;
@@ -27,6 +28,7 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
+const close = (billId: string) => pressClose(venue(), venue().cookie, billId);
 const steps = settledBillSteps(venue);
 const { pay, discountDish } = steps;
 const {
@@ -128,6 +130,8 @@ describe("a second refund of the same advance on a reopened bill", () => {
       expect(await balanceOf(billId)).toMatchObject({ overpaid: "8.00" });
       await press("8.00");
 
+      expect(await statusOf(venue(), billId)).toBe("open");
+      ok(await close(billId));
       expect(await statusOf(venue(), billId)).toBe("settled");
       expect(await balanceOf(billId)).toMatchObject({ overpaid: "0.00", outstanding: "0.00" });
       await correctedOnce(saleId, "8.00");
@@ -151,6 +155,8 @@ describe("a second refund of the same advance on a reopened bill", () => {
     ] as const)
       ok(await refund(billId, paymentId!, amount));
 
+    expect(await statusOf(venue(), billId)).toBe("open");
+    ok(await close(billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     await correctedOnce(sales[0]!, "4.00");
     await correctedOnce(sales[1]!, "7.00");
@@ -163,6 +169,8 @@ describe("a second refund of the same advance on a reopened bill", () => {
     ok(await refund(billId, paymentId, "12.00"));
     ok(await refund(billId, paymentId, "8.00"));
 
+    expect(await statusOf(venue(), billId)).toBe("open");
+    ok(await close(billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(await correctivesAgainst(saleId)).toHaveLength(1);
     expect(keptAndDeclared(billId)).toEqual({ kept: 500, declared: 500 });
@@ -184,6 +192,8 @@ describe("a second refund of the same advance on a reopened bill", () => {
     expect(await balanceOf(billId)).toMatchObject({ overpaid: "6.00" });
 
     ok(await refund(billId, paymentId, "6.00", { cashInstead: true }));
+    expect(await statusOf(venue(), billId)).toBe("open");
+    ok(await close(billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     await correctedOnce(saleId, "11.00");
     expect(keptAndDeclared(billId)).toEqual({ kept: 1600, declared: 1600 });
@@ -227,6 +237,8 @@ describe("a second refund of the same advance on a reopened bill", () => {
     expect(fiscalRecordCount(venue())).toBe(filed);
 
     await recover();
+    expect(await statusOf(venue(), billId)).toBe("open");
+    ok(await close(billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     await correctedOnce(saleId, "11.00");
     expect(keptAndDeclared(billId)).toEqual({ kept: 1600, declared: 1600 });
@@ -243,6 +255,8 @@ describe("a second refund of the same advance on a reopened bill", () => {
     await recover();
     expect(await statusOf(venue(), billId)).toBe("open");
     ok(await refund(billId, paymentId, "1.00"));
+    expect(await statusOf(venue(), billId)).toBe("open");
+    ok(await close(billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     await correctedOnce(saleId, "11.00");
     expect(keptAndDeclared(billId)).toEqual({ kept: 1600, declared: 1600 });
@@ -256,6 +270,7 @@ describe("a second refund of the same advance on a reopened bill", () => {
       .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
     try {
       ok(await refund(billId, paymentId, "6.00"));
+      expect(await close(billId)).toMatchObject({ json: { code: "clock.unconfirmed" } });
     } finally {
       refusal.mockRestore();
     }
@@ -265,6 +280,8 @@ describe("a second refund of the same advance on a reopened bill", () => {
     ]);
 
     await sweep();
+    expect(await statusOf(venue(), billId)).toBe("open");
+    ok(await close(billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     await correctedOnce(saleId, "11.00");
     expect(await refusedFilings(saleId)).toMatchObject([{ handled: expect.any(String) }]);
@@ -278,16 +295,22 @@ describe("a second refund of the same advance on a reopened bill", () => {
     const open = async () => (await refusedFilings(saleId)).filter((one) => one.handled === null);
     try {
       ok(await refund(billId, paymentId, "9.00"));
+      expect(await close(billId)).toMatchObject({ json: { code: "clock.unconfirmed" } });
       expect(await open()).toMatchObject([{ params: { moneyBack: "9.00" } }]);
 
       ok(await discountDish(billId, "Small plate", "3.00"));
       ok(await refund(billId, paymentId, "3.00"));
+      expect(await close(billId)).toMatchObject({ json: { code: "clock.unconfirmed" } });
       const named = await open();
       expect(named).toMatchObject([{ params: { moneyBack: "12.00" } }]);
 
       refusal.mockRejectedValue(new AppError("sale.correction_breakdown_invalid", {}));
       const asked = refusal.mock.calls.length;
       await sweep();
+      expect(refusal.mock.calls.length).toBe(asked);
+      expect(await close(billId)).toMatchObject({
+        json: { code: "sale.correction_breakdown_invalid" },
+      });
       expect(refusal.mock.calls.length).toBeGreaterThan(asked);
       expect(await open()).toEqual(named);
     } finally {
@@ -296,6 +319,8 @@ describe("a second refund of the same advance on a reopened bill", () => {
     expect(await refusedFilings(saleId)).toHaveLength(2);
 
     await sweep();
+    expect(await statusOf(venue(), billId)).toBe("open");
+    ok(await close(billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     await correctedOnce(saleId, "8.00");
     expect(keptAndDeclared(billId)).toEqual({ kept: 1300, declared: 1300 });

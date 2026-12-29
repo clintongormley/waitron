@@ -50,6 +50,13 @@ export const RIG_CASES = Object.freeze([
   "upgrade-manual",
   "upgrade-power-cut",
   "upgrade-goes-back",
+  "system-update-base",
+  "system-update-accept",
+  "system-update-stopped",
+  "system-update-power-cut",
+  "system-update-broken-copy",
+  "system-update-old-system",
+  "system-update-record",
 ]);
 
 const OPTIONS = /** @type {const} */ ({ "--case": "caseName", "--run-dir": "runDir" });

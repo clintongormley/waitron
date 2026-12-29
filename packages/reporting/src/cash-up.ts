@@ -1,7 +1,13 @@
 import { sql } from "drizzle-orm";
 import { receivedBeforeTip, type Transaction } from "@waitron/db";
 import { addDecimal, decimal, rawCentsToDecimal, readOrigin } from "@waitron/shared";
-import { businessDayRangeWindow, nodeScopeClause } from "./business-day.js";
+import {
+  arrivedOr,
+  businessDayRangeWindow,
+  countsIn,
+  nodeScopeClause,
+  saleCountsAt,
+} from "./business-day.js";
 import type {
   DailyCloseInput,
   DepartmentTakings,
@@ -25,15 +31,16 @@ export async function computeCashUp(tx: Transaction, input: DailyCloseInput) {
     tip: string;
     cash_for_card: string;
   }>(sql`
-    select m.source, m.device_id, m.method, h.receipt_department_id as department_id, d.name as department_name, d.active,
+    select m.source, m.device_id, m.method, d.id as department_id, d.name as department_name, d.active,
       cast(sum(m.amount) as text) as amount, cast(sum(m.tip) as text) as tip,
       cast(sum(m.cash_for_card) as text) as cash_for_card
     from (${cashMovements(input)}) m
     left join sales s on s.working_order_id = m.working_order_id
     left join sales h on h.id = coalesce(m.sale_id, s.id)
-    left join departments d on d.id = h.receipt_department_id
-    group by m.source, m.device_id, m.method, h.receipt_department_id
-    order by m.source, m.device_id, m.method, h.receipt_department_id
+    left join working_orders wo on wo.id = m.working_order_id
+    left join departments d on d.id = coalesce(h.receipt_department_id, wo.department_id)
+    group by m.source, m.device_id, m.method, d.id
+    order by m.source, m.device_id, m.method, d.id
   `);
   const origins = new Map<string, Omit<OriginCashUp, "cashTakings">>();
   const departments = new Map<string | null, DepartmentTakings>();
@@ -100,7 +107,7 @@ function addMethod(lines: TenderMethodLine[], line: TenderMethodLine): void {
 }
 
 /** When payment `bp` counts: when it was received. Where the close of day then issued its bill's sale,
- * which counts on the day the bill was opened, when it was asked for instead; not one with its own
+ * which then counts on the day the bill was opened, when it was asked for instead; not one with its own
  * receipt, whose sale is that receipt. Reopening a bill can carry its payments to a copy, so the sale
  * is looked for on the bills this one was reopened from too; a copy's own sale counts on the day the
  * copy was opened, so it moves no payment asked for before. Slow: ask only when needed. */
@@ -112,6 +119,7 @@ const COUNTED_AT = sql`case when exists (
     select 1 from bills join sales closed on closed.working_order_id = bills.id
       join working_orders opened on opened.id = bills.id
       where closed.source = 'business_day_close' and closed.issued_at >= bp.received_at
+        and ${saleCountsAt("closed")} < closed.issued_at
         and opened.trusted_opened_at <= bp.created_at
   ) and not exists (select 1 from bill_advances a where a.bill_payment_id = bp.id)
   then bp.created_at else bp.received_at end`;
@@ -127,12 +135,12 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
              when place.printer_id is null then 'outside_waitron'
              else 'cash' end as method,
         t.amount as amount, t.tip_amount as tip, s.id as sale_id, null as working_order_id,
-        0 as cash_for_card, t.id as payment_id, null as refund_id, t.settled_at as paid_at, s.operator_id as taker, t.settled_at as moved_at
+        0 as cash_for_card, t.id as payment_id, null as refund_id, t.settled_at as paid_at, s.operator_id as taker, ${arrivedOr(sql`t.id`, sql`t.settled_at`)} as moved_at
       from tenders t
       join sales s on s.id = t.sale_id
       left join advance_places place on place.advance_sale_id = s.id
       where t.bill_payment_id is null
-        and ${window(sql`t.settled_at`)}
+        and ${countsIn(window, sql`t.id`, sql`t.settled_at`)}
         ${nodeScopeClause(input.nodeIds)}
       union all
       select bp.source, bp.device_id, bp.method, ${receivedBeforeTip(sql`bp`)} + bp.tip,
@@ -146,9 +154,16 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
         and (${window(sql`bp.received_at`)} and ${window(sql`bp.created_at`)} or ${window(COUNTED_AT)})
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select bp.source, bp.device_id, bp.method, 0, k.amount, null, bp.working_order_id, 0, bp.id, null, k.kept_at, bp.requested_by, k.kept_at
+      select bp.source, bp.device_id,
+        case when bp.method <> 'booking_advance' then bp.method
+          when place.advance_sale_id is null then taken.method
+          when place.printer_id is null then 'outside_waitron' else 'cash' end,
+        0, k.amount, null, bp.working_order_id, 0, bp.id, null, k.kept_at, bp.requested_by, k.kept_at
       from bill_kept_tips k
       join bill_payments bp on bp.id = k.bill_payment_id
+      left join bill_advances booked on booked.bill_payment_id = bp.id and bp.method = 'booking_advance'
+      left join tenders taken on taken.sale_id = booked.advance_sale_id
+      left join advance_places place on place.advance_sale_id = booked.advance_sale_id
       join working_orders wo on wo.id = bp.working_order_id
       where bp.state = 'received'
         and ${window(sql`k.kept_at`)}
@@ -163,15 +178,17 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
         and ${window(sql`r.completed_at`)}
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, r.sale_id, bp.working_order_id,
+      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount,
+        case when bp.method = 'booking_advance' then null else r.sale_id end, bp.working_order_id,
         case when r.method = 'cash' and t.method = 'card' then r.applied_amount + r.tip_amount else 0 end,
-        coalesce(bp.id, t.id), r.id, coalesce(${COUNTED_AT}, t.settled_at), coalesce(bp.requested_by, original.operator_id), r.completed_at
+        coalesce(bp.id, t.id), r.id, coalesce(${COUNTED_AT}, t.settled_at), coalesce(bp.requested_by, original.operator_id), ${arrivedOr(sql`r.id`, sql`r.completed_at`)}
       from refunds r
       left join tenders t on t.id = r.tender_id
-      left join bill_payments bp on bp.id = t.bill_payment_id
+      left join bill_payments bp on bp.id = coalesce(t.bill_payment_id, case when r.kept_tip_amount > 0 then
+        (select a.bill_payment_id from bill_advances a where a.advance_sale_id = r.sale_id) end)
       left join sales original on original.id = r.sale_id
       where r.sale_id is not null and r.state = 'completed'
-        and ${window(sql`r.completed_at`)}
+        and ${countsIn(window, sql`r.id`, sql`r.completed_at`)}
         ${nodeScopeClause(input.nodeIds, sql`r.node_id`)}
   `;
 }

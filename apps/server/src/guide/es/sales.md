@@ -1,14 +1,13 @@
 # Ventas
 
-Al consultar un día anterior, las cifras de **Ventas** pueden cambiar si se registra un movimiento
-con esa fecha. En **Historial de cierres de caja**, cada cierre terminado conserva el recuento y la
-retirada que guardaste.
+En **Historial de cierres de caja**, cada cierre terminado conserva el recuento y la retirada que
+guardaste.
 
 Si Ventas pierde la conexión con el servidor, pulsa **Reintentar** una vez para volver a cargar los informes y recuentos de caja afectados.
 
 **Pagado de más** se abre en **Sin resolver** y muestra todas las cuentas pendientes, independientemente de las fechas que elijas. En **Estado**, elige **Dejado de propina** para ver quién dejó el importe de más como propina y cuánto queda tras las devoluciones en las cuentas de los días seleccionados. Elige **Todos** para ver ambos grupos con totales separados.
 
-Abre una cuenta cerrada de esa lista para dejar el importe pagado de más como propina o devolver una parte o todo en efectivo, a una tarjeta o fuera de Waitron. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí. **Devolver** también abarca los pagos con su propio ticket o factura, como el de una reserva, y el documento corregido se imprime o se envía por correo, o aparece en **Avisos** cuando no se puede hacer ninguna de las dos cosas; de propina solo se puede dejar el resto. Para devolver todo el importe al cliente de la reserva, elige **Reabrir cuenta** en una caja antes de pulsar **Devolver**. Una cuenta abierta se resuelve en **Cuentas** en una caja.
+Abre una cuenta cerrada de esa lista para dejar el importe pagado de más como propina o devolver una parte o todo en efectivo, a una tarjeta o fuera de Waitron. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí. También puedes devolver o dejar de propina lo que se pagó de más con un pago que tiene su propio ticket o factura, como el de una reserva. Waitron imprime el documento corregido o lo envía por correo. Si no puede hacer ninguna de las dos cosas, lo encontrarás en **Avisos**. Para devolver todo el importe al cliente de la reserva, elige **Reabrir cuenta** en una caja antes de pulsar **Devolver**. Una cuenta abierta se resuelve en **Cuentas** en una caja.
 
 En **Origen del efectivo**, comprueba de qué cajón vas a sacar el dinero. El cajón elegido se abre cuando Waitron registra la devolución. Este navegador recuerda el último cajón que usaste. Si el dinero viene de otro sitio, elige **Fuera de Waitron** en vez de **Efectivo**. Waitron solo registra entonces la devolución y no se abre ningún cajón.
 
@@ -68,8 +67,8 @@ recaudación** para el día de negocio seleccionado. La cuenta completa figura e
 de su factura. Si una cuenta de Restaurante incluye comida y bebida, todo su importe cuenta para
 Restaurante.
 
-Busca los pagos sin factura en **Sin asignar**. Cuando emitas la factura, se actualizan los
-informes que siguen abiertos. **Efectivo** y **Tarjeta** incluyen las propinas. **Cuentas cerradas**
+Mientras una cuenta no tiene factura, sus pagos cuentan en el departamento de la cuenta. En
+**Sin asignar** verás los pagos de cuentas sin departamento. **Efectivo** y **Tarjeta** incluyen las propinas. **Cuentas cerradas**
 muestra cuántas cuentas se cerraron y su importe total.
 
 ## Elige qué categorías mostrar {#category-report-mode}

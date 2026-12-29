@@ -18,29 +18,32 @@ their full text.
 
 ## A2011: every receipt or invoice Waitron issues is printed or emailed
 
-Whole-bill Pay offers receipt email before payment on a device without a printer. In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers.
+Whole-bill Pay offers receipt email before payment on a device without a printer. In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it.
 
 The owner lands this fiscal change. Not yet true on every path. A receipt's correction, cancellation
 receipt or credit that a till cannot print (it may not print receipts, has no receipt printer, or the
 print could not be queued) is emailed to the address its receipt was emailed to, else listed as not delivered
 (`deliverPartialCorrective`, `apps/server/src/partial-corrective.ts`; "where the correction a person's card leg
 files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue with neither a receipt printer
-nor email set up that alert never clears, as it has no "handled" button. On a till with no receipt printer, the Refund sheet offers
-print or email for the correction of a reopened bill and fills in the known address (#6981), and for a bill's first receipt that
-the refund issues (#7012); staff can also pick a receipt printer there (#7077). Left for part 3e: the same choice on
+nor email set up that alert never clears, as it has no "handled" button. On a till with no receipt printer, staff choose print or email at Close for the bill’s first receipt or
+correction after a refund. On a bill with a booking payment, Refund still offers the choice for the document
+it issues (#6981, #7012) and lets staff pick a receipt printer (#7077). Left for part 3e: the same choice on
 Close without paying; and an email choice for a receipt
 (`apps/server/src/give-back-plan.ts` refuses it). The
 first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26), but **Print again** gives a copy
-of a correction whose first print gave up; a receipt that
-never printed, is not listed and has no failed email still prints as a copy from Find a bill, and a listed document as a copy from the bill's own Reprint and
-the dashboard's Orders. A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
-arrive can hold two. The end-of-day close, and an unpaid departure or a Close without paying recorded on a
-device that cannot print, list their bill as not delivered when neither its department nor the venue has a receipt
-printer (`printOnDepartmentReceiptPrinter`, `apps/server/src/venue-print.ts`). At day close the guest can still owe money on that unprinted receipt.
-A full invoice made by **Change customer** cannot be printed on a till with no printer for full invoices
-(`invoicePrinterOffer`, `apps/server/src/reissue-credit-delivery.ts`). A guest's own receipt listed because its
-print failed or waits at a switched-off printer cannot be emailed from Find a bill (`isUndeliveredAdvance`,
-`apps/server/src/receipt-undelivered.ts`), nor can a guest's own full invoice whose print or email failed.
+of a receipt's correction whose first print gave up, and a document that is listed, or a receipt whose original still waits at a stuck printer,
+prints as a copy, marked DUPLICADO, from the bill's own Reprint and the dashboard's Orders. A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
+arrive can hold two. Neither an email nor **Print again** at another printer can replace a print being printed, one with a
+try that may have printed, on that print or on one it was sent again for, or, at a printer that is switched on, one queued
+under a minute ago (`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`):
+**Print again** then gives a copy, marked DUPLICADO, of a guest's own receipt, or of a bill's receipt with a failed
+delivery before; on any other bill's receipt, and on a guest's own with no failed delivery before that was opened on the
+till while its print was stuck, it says that the receipt is already waiting. So while its printer stays off, a receipt that stopped
+halfway cannot be emailed. A print that never connects gives up after its
+fifth try, about two minutes after the first, or a full invoice's after its first; from then on it no longer counts as waiting.
+Limit: a print that gave up, or whose printer was deleted, after stopping halfway can still be emailed as an original,
+so a guest whose paper did come out can hold two. **Print on another printer** in Print queue moves one that stopped
+halfway as an original too. A full invoice, or its corrective, printed again after stopping halfway comes out as an original.
 A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
 `apps/server/src/owed-receipts.ts`), except one an old box returns, which is listed as soon as its records are back,
 whatever its age. After a restore, a receipt printed since the backup is listed too, and printing it
@@ -48,32 +51,34 @@ gives a second original. A receipt emailed to a wrong address that accepted it c
 
 **Refund opened again after a lost answer** (left open by #7206). Another person, or the same one after signing out, is
 not told how the refund ended. On a receipt that also has a full invoice, lost cash is found only from the one staff
-had open, and a lost card part only from the receipt. If a refund made on a separate card terminal never reached the
-box, nothing says it is unrecorded.
+had open, and a lost card part only from the receipt. If a refund's whole request never reached the box, nothing says it is
+unrecorded.
 
-**A printer took a job and never answered.** List a receipt or invoice still marked as printing
-after a day at a switched-on printer. Let staff check the paper and choose **Print
+**A printer took a job and never answered.** List a receipt still marked as printing
+after a day at a switched-on printer; a minute after each claim the box can hand the job out again. A full invoice's claim ends as
+unknown after that minute instead (`expireInvoiceDeliveryClaims`). Let staff check the paper and choose **Print
 again** or **Mark handled**. Delivery alerts are ongoing. Only recorded incidents offer **Mark
 handled** (`apps/dashboard/src/widgets/alert-format.ts`, `incidentIdOf`).
 
 A receipt correction or cancellation is listed after its print gives up. The 10-minute retry does
 not print it again (`stillOwed`, `apps/server/src/owed-receipts.ts`).
 Accepted (watcher, 2026-12-22 01:26): while a booking's full invoice waits at a switched-off receipt
-printer it is listed, but Orders and Find a bill refuse to print or email it. **Print on another
+printer it is listed, but Orders and Find a bill refuse to print it. **Print on another
 printer** in Print queue moves it (`reprintJobOn`, `apps/server/src/print-job-reprint.ts`).
 Orders also refuses to print an ordinary full invoice while it waits on a switched-off printer
 (`invoice_delivery.active`). The dashboard's corrective remedy (`corrective-invoice`) is
 switched off and delivers nothing; switching it on must also deliver what it files.
-A reopened bill that closes by itself, by its closing button or by settling an overpayment, when it can neither email nor print, or when its print job cannot be saved,
-lists its correction as not delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reopen-close.ts`).
+When a reopened bill closes and Waitron cannot email, print or save its print job, it
+lists its correction as not delivered (`apps/server/src/bill-reopen-close.ts`).
 **Change customer** and **Make it a full invoice** no longer close a reopened bill: the new customer waits, and the close
 files and sends that customer's documents too, listing any it cannot send (A2369,
-`apps/server/src/waiting-customer-filing.ts`). The closing button's answer names only the document the customer keeps, so the till does not say that
-the dishes' correction or the credit was listed. After **Cancel dish** in Finish table, the bill stays open. **Refund** can deliver
-the correction when it settles the bill.
+`apps/server/src/waiting-customer-filing.ts`). The closing button's answer names only the document the customer keeps, so as the bill
+closes the till does not say that the dishes' correction or the credit was listed: **Alerts** lists it, and
+**Bills** says "Not delivered." on a receipt, or on a receipt's correction or credit. After **Cancel dish** in Finish
+table, the bill stays open. For bills with a booking payment, **Refund** can deliver the correction when it settles the bill.
 When a reopened bill's refund gives back money from a payment with its own receipt, closing the bill files two
 corrections: the payment's and the bill's. If neither can print, the till offers only the bill's to print or email. The
-payment's, which can be the one whose amount changed, is only in **Alerts**, and the till does not say so (seen on Finish
+payment's, which can be the one whose amount changed, is listed in **Alerts** and says "Not delivered." in **Bills**, where it can be emailed, but the till does not say so as the bill closes (seen on Finish
 table, 24 December 2026, A2353: `deliverPartialCorrective` lists the payment's, `readRefundReceipt` names only the
 bill's). Nor does the Refund window ask how to send a receipt first on such a bill (`correctionDue` was absent).
 Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-without-paying.ts`), Reopen to split
@@ -91,7 +96,7 @@ filing's receipt was for.
 When a document can be neither printed nor emailed and the write of its "not delivered" record also fails, the
 filing stands, only the box's log says so, no alert is raised, and the order lists the document without "Not
 delivered." (run with that write refused, for the correction of a ticket and of a full invoice; `recordReceiptUndelivered`, `sendFiledCorrective`; A2546's review, 29 December 2026).
-Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3b, 3f, 3l and 3m.
+Left open by A2011 parts 1, 2, 3a, 3b, 3f, 3l and 3m.
 
 ## Structured B2B invoices before the applicable 2027 or 2028 date
 
@@ -487,7 +492,7 @@ same customer by default, or, chosen on Pay, for another customer or a receipt. 
 by substitution when it leaves the invoice above zero (D1, built in A1642 PR 4), and cancelling or splitting a printed F1
 is built (A1643 PRs 2 and 3) by differences to zero, an R4 for a split and an R1 for a cancel, best guesses the
 adviser is to confirm (D4). Since A1643 PR 1a every corrective stores why it was issued
-(`sales.correction_reason`; on a full invoice "article_80" files an R1 and "other" an R4), and core credits a full invoice to zero when its caller states one of the two. Since A1643 PR 1b core also takes a whole credit of an invoice that already holds corrections, at what it stands at (`standingCredit`, `packages/core/src/standing-credit.ts`), and the papers, the tax office list and the till call a customer-naming corrective R4 when its stored reason is "other" and R1 otherwise. Since A1643 PR 4 core can restate a full invoice for the same customer with corrected details, an R4 by substitution (`recordCustomerCorrection`, `packages/core/src/record-customer-correction.ts`), and every later corrective of it names the corrected customer. Since A1643 PR 5a the till's server calls it: `POST /api/transactions/:saleId/customer-change` (`apps/server/src/customer-change.ts`) corrects a paid full invoice's customer details for the same customer (the same tax number, document type and issuing country) with one R4 "S"; a replacement of a refused full invoice names the customer as last corrected; and invoice lookup, Find a bill, order detail and the pay-later invoices export show the latest customer. Since A1643 PR 5b the same route moves a paid full invoice to another customer, or one holding a correction by differences to any customer or details other than its latest version's (else `sale.customer_unchanged`), with an R4 "I" credit to zero naming the old customer and a new F1 to the new one carrying the old one's day of operation, linked by one `sale_reissues` row (`recordCustomerReissue`, `packages/core/src/record-customer-reissue.ts`); the money stays on the old F1. Since A2559, an invoice AEAT refused and holds nothing of gets one R4 "S" to the new customer instead. Since A1643 PR 6 the till offers it: **Change customer** on a past full invoice in Find a bill opens a screen filled with the latest customer, says under the details whether the press corrects these details or issues a new invoice (to another customer, or on an invoice holding a correction by differences, which the route's read reports as `alwaysMoves`), asks for an in-place PIN where the person lacks the right, sends a move's new invoice only a way staff chose or the box works out without the old customer's address, and ends on the invoice the press left current (a move's new invoice), or, when that invoice cannot be opened, on the ticket still showing, whose Change customer reads again, with a line naming what was issued and how it was sent. On a reopened bill (A2369, 28 December 2026) the press issues nothing, that line is not shown, and the till opens the bill instead. Since A1643 PR 8b the same row also corrects or moves a full invoice nobody has paid yet, wherever its bill is; the bill still owes the same and a later payment settles the original invoice. Since A1964 Defer payment also closes such a bill once only its customer's details were corrected (an R4 "S" of total 0, stored reason "other"), on the original invoice and filing nothing; a correction that changes amounts, or one by differences, still refuses `deferred_close.ineligible` (`correction`). After the close the till opens the invoice's newest version, here the correction, which asks for the transfer under its own number, as a deferral corrected afterwards already did, while no paper of an earlier version asks for it, a print of the original still waiting included; the pay-later invoices export keeps the original's row, the correction under Corrected by. Since A1643 PR 8 the same row also moves a full invoice that took off a payment on account made as a receipt; a full invoice issued as an advance (a deposit), or one that took off an advance invoiced to a customer (a full invoice, or a receipt since made one), stays refused ([plan](../superpowers/plans/2026-11-28-substitution-2-full-invoice-changes.md) P17 and P18).)
+(`sales.correction_reason`; on a full invoice "article_80" files an R1 and "other" an R4), and core credits a full invoice to zero when its caller states one of the two. Since A1643 PR 1b core also takes a whole credit of an invoice that already holds corrections, at what it stands at (`standingCredit`, `packages/core/src/standing-credit.ts`), and the papers, the tax office list and the till call a customer-naming corrective R4 when its stored reason is "other" and R1 otherwise. Since A1643 PR 4 core can restate a full invoice for the same customer with corrected details, an R4 by substitution (`recordCustomerCorrection`, `packages/core/src/record-customer-correction.ts`), and every later corrective of it names the corrected customer. Since A1643 PR 5a the till's server calls it: `POST /api/transactions/:saleId/customer-change` (`apps/server/src/customer-change.ts`) corrects a paid full invoice's customer details for the same customer (the same tax number, document type and issuing country) with one R4 "S"; a replacement of a refused full invoice names the customer as last corrected; and invoice lookup, Find a bill, order detail and the pay-later invoices export show the latest customer. Since A1643 PR 5b the same route moves a paid full invoice to another customer, or one holding a correction by differences to any customer or details other than its latest version's (else `sale.customer_unchanged`), with an R4 "I" credit to zero naming the old customer and a new F1 to the new one carrying the old one's day of operation, linked by one `sale_reissues` row (`recordCustomerReissue`, `packages/core/src/record-customer-reissue.ts`); the money stays on the old F1. Since A2572 the invoice can be moved again, or back, and the money stays on the first sale ([limits](#a2572-a-later-change-of-customer-when-aeat-refused-the-one-before-28-december-2026)). Since A2559, an invoice AEAT refused and holds nothing of gets one R4 "S" to the new customer instead. Since A1643 PR 6 the till offers it: **Change customer** on a past full invoice in Find a bill opens a screen filled with the latest customer, says under the details whether the press corrects these details or issues a new invoice (to another customer, or on an invoice holding a correction by differences, which the route's read reports as `alwaysMoves`), asks for an in-place PIN where the person lacks the right, sends a move's new invoice only a way staff chose or the box works out without the old customer's address, and ends on the invoice the press left current (a move's new invoice), or, when that invoice cannot be opened, on the ticket still showing, whose Change customer reads again, with a line naming what was issued and how it was sent. On a reopened bill (A2369, 28 December 2026) the press issues nothing, that line is not shown, and the till opens the bill instead. Since A1643 PR 8b the same row also corrects or moves a full invoice nobody has paid yet, wherever its bill is; the bill still owes the same and a later payment settles the original invoice. Since A1964 Defer payment also closes such a bill once only its customer's details were corrected (an R4 "S" of total 0, stored reason "other"), on the original invoice and filing nothing; a correction that changes amounts, or one by differences, still refuses `deferred_close.ineligible` (`correction`). After the close the till opens the invoice's newest version, here the correction, which asks for the transfer under its own number, as a deferral corrected afterwards already did, while no paper of an earlier version asks for it, a print of the original still waiting included; the pay-later invoices export keeps the original's row, the correction under Corrected by. Since A1643 PR 8 the same row also moves a full invoice that took off a payment on account made as a receipt; a full invoice issued as an advance (a deposit), except a booking's issued as one from the start and not taken off yet, which can be moved once, or one that took off an advance invoiced to a customer (a full invoice, or a receipt since made one), stays refused ([plan](../superpowers/plans/2026-11-28-substitution-2-full-invoice-changes.md) P17 and P18).)
 
 The owner approved the historical-export fixture's current artifact
 refusal, including its could-not-open operator advice; provenance, HTTP400/domain-error,
@@ -875,8 +880,11 @@ case, both `fiscal.anulacion_retenida`, and holds nothing behind it. A record ac
 opens a filing case unless AEAT exempts the code (2004, 2009); a re-sent one AEAT answers as a
 duplicate (3000), and one the reconciliation sweep corrects (`reconcile`, run by the daily
 reconciliation sweep), are judged by the stored copy's own error, read from the duplicate detail or
-AEAT's consulta. What still holds later records: the wait behind an unknown answer. Refusals hold
-none, however many come in a row (owner, 2026-12-28, A2571).
+AEAT's consulta. What still holds later records: the wait behind an unknown answer or a whole sending AEAT
+refused. Refusals of single records hold none, however many come in a row (owner, 2026-12-28, A2571).
+When AEAT refuses a whole sending with a code that is not a technical fault of its own, the manager
+gets the alert at once and the email about a minute later; a refused certificate sends that email too
+(watcher, 2026-12-29, A2571).
 
 **2026-10-13, old-backup authentication:** the owner chose the verifier in the selected
 backup for cold restore; live takeover keeps the live verifier. The key name is now stored
@@ -1179,6 +1187,11 @@ review of #5763):
 €4.42 change. The [29 September question about replacing the invoice](../compliance/asesor-questions.md)
 is separate.
 
+**A receipt waiting to print at the backup can print twice (A2011; watcher, 29 December 2026).** Ana's €23.50 receipt
+was waiting to print when the backup was taken, and printed a minute later. The restored box prints the same receipt, with
+the same number, once more. So does the spare after an emergency switch. It stays that way: nothing is filed or counted
+twice, while the cure would keep back receipts guests still wait for and raise an alert for each.
+
 **What the alerts for two boxes' papers leave out (A2469, lane L's choice, cleared by the watcher, 27 December
 2026).** It replaces A2428's rule, which spoke only of a shared refund. When an old box's records come back after an
 emergency switch, Alerts now says "Receipt A/1 was corrected on more than one box." or "Two boxes issued A/1 and NS/1
@@ -1242,8 +1255,24 @@ stays open:
   last copy, closed once and reopened unchanged; a deposit's refund both boxes finished; a bill the old box
   closed and then made a full invoice.
 - When both boxes took the same 12.00 salad off a 37.00 bill, 12.00 is filed twice (A2469). The bill then
-  closes at 13.00 with 25.00 of food on it and offers 12.00 back again. Alerts says the receipt was corrected on more
-  than one box.
+  closes at 13.00 with 25.00 of food on it. Alerts says the receipt was corrected on more than one box.
+- Money given back on such a bill is counted once only when both boxes took the same line off whole, or when the
+  bill was open at a switch and nobody has changed it here since, except to close it, and it held no discount
+  (A2547). It is still offered twice when each box took the wine off a set menu by itself (4.00 of 24.00), when both
+  already held the same 5.00 discount, when each gave the same 5.00 discount by itself (which may be right), or when
+  the old box also added another of the dish both took off. When both took a plate off a 35.00 bill and added a 4.00
+  snack before the switch, the old box then took the wine off, and here the snack came off and 5.00 went back, 10.00
+  is due and 6.00 is offered; without the plate main offers 6.00 as well. With the wine off before the switch and the
+  snack on hold then, sent here after it and cancelled by the old box, 4.00 is due after 6.00 went back and 0.00 is
+  offered. With the wine off and a second plate added before the switch, the old box then cancelling one plate and this
+  box the other, 5.00 is due and 0.00 is offered. Find a bill still uses the old sum: it can list a bill with nothing left to give back, or 10.00 where 5.00
+  is left.
+- The closed bill's figures then do not add up on screen: 35.00 paid less 5.00 back shows a total of 25.00 and nothing
+  overpaid, and once reopened a total of 30.00. With a 22.00 deposit on 25.00 the total reads 17.00.
+- A 25.00 bill, 22.00 of it a deposit, paid at the switch and corrected only by the old box, says 5.00 can be kept
+  as a tip. Pressing it is refused: only the deposit's 2.00 can be kept. Refund offers all 5.00.
+- A deposit bill both boxes corrected, once reopened, owes nothing, is overpaid nothing and cannot be closed again
+  (`bill.changed_since_last_close`).
 - Once closed, it takes no goodwill refund, full invoice or customer change on the main box.
 - On a third box, a bill still reopened when it took over, which only the first box had corrected, stays refused.
 - **A deposit's money given back here after the old box's day close (A2539), to be settled before the first
@@ -1330,7 +1359,7 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - A bill staff cancelled while it held the guest's money closes, and the money is listed. Its card tip is listed
   with it and goes back in the same refund, so the day it was paid no longer counts it as a tip. An extra staff kept as a
   tip stays out. The box does this after the day has ended and before it saves that day's report, so the tips of a
-  day that has just ended can still go down (A2458 counts a day as written when it ends). Once the report of the
+  day that has just ended can still go down, as its sales can (A2458). Once the report of the
   day the tip was paid is saved, the tip stays a tip.
 - The table is freed once all its bills are done with.
 - One alert a night says how many bills the box closed, and **See the bills** opens them in Orders (the link and Orders:
@@ -1411,54 +1440,81 @@ refused (`sale.correction_breakdown_invalid`)._
   3.00 over in a booking's payment. The old box gives the 3.00 back, and the new box, which has not seen that
   refund, gives it back again: 4.00 is held and filed for a 7.00 meal, and the venue has lost 3.00. When the new
   box does see the old box's refund, it gives back nothing more of that payment, and what is left of it stays on
-  the Overpaid bills list until **Keep as tip** covers the whole extra._
+  the Overpaid bills list until you keep it as a tip. If the old box refunded 1.00 of the 3.00 and you keep
+  the remaining 2.00 as a tip on the new box, you cannot undo that tip there. The same restriction on
+  further refunds applies to the tip (A2576, `advance-extra-closed-bill.test.ts`)._
 - _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
   box itself reopens a printed or paid bill at the day close, to take off a dish never sent, it counts on the day of the
-  bill's receipt (A2397; the watcher, 27 December), so both are on one day. In either case the
+  bill's receipt (A2397; the watcher, 27 December), so both are on one day. Once the report of that day
+  is written, it counts on the day the box closes the bill (A2458, below). In every case the
   VAT return and the accountant's files count it on the day it was filed, usually the next morning. After
   the last night of a month or quarter it is therefore on the new period's list of corrections to earlier
   periods. A correction to an advance's own receipt counts on the day it was filed everywhere._
-- _**A day already emailed can change.** A reopened bill the day close leaves open one night and closes on a
-  later one takes its change off the day it was reopened, after that day's report was emailed. Ordinary
-  bills left open already do the same._
 - _**A bill that comes to less than its advances closes at the day close**, reopened or not: its receipt
   and corrections come to 0.00, the advances taking off no more than the meal
   ([A2397](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md)). The advance's own receipt
-  stays as it is until money goes back. The rest is on the Overpaid bills list. **Refund** there gives it
-  back and corrects the advance's receipt (A2546). Still to build: **Keep as tip**, refused for it, is to
-  cover the whole extra too (owner, 26 December 2026, 13:18). An advance cut to nothing can be taken
+  stays as it is until you refund the extra or keep it as a tip. Both correct the advance's receipt
+  (A2546 and A2576). You can refund part and keep the rest as a tip (owner, 26 December 2026, 13:18
+  and 13:19). The accountant has yet to confirm the correction for a tip. An advance cut to nothing can be taken
   off again: whole at any close, and in part only by the day close, where the bill then comes to exactly
   0.00. Not every bill of a few cents closes: four Sides discounted to 0.16 in all, with an advance of 0.08,
   reopened and cut by 0.12, stay open every night (`sale.correction_breakdown_invalid`)._
 
 **A finished day's figures stay as written (A2458; owner, 26 December: "each report should be immutable once
 written").** The daily report uses the day a thing is reported, and the bill's own list shows when it happened. The
-VAT return still counts each invoice in the period it belongs to. A day counts as written when it ends (the plan's
-reading, cleared by the watcher, as is the rule below). A card payment of the night before that is confirmed the
-next day, a bill reopened the next day and money given back the next day on a separate card terminal no longer change
-the old day's sales, money or bills closed, unless the box itself then closes the bill.
+VAT return still counts each invoice in the period it belongs to. A card payment of the night before that is confirmed
+the next day, a bill reopened the next day and money given back the next day on a separate card terminal do not change
+the old day's sales, money or bills closed.
 
-- A card payment confirmed after its day ended counts on the day it is confirmed. If the box then closes the bill, whose
-  sale counts on the day the bill was opened, the payment counts on the day it was asked for: beside the sale, unless that
-  was a day between the two. The report decides this as it is read (`packages/reporting/src/cash-up.ts`). A payment with its own receipt stays on that
-  receipt's day. A drawer's list still shows when the card was confirmed.
-- Still to build: a bill the box closes late can still change finished days. A €40.00 bill of 31 December has a €10.00
-  card confirmed on 1 January; the box closes it on 2 January. 31 December gains the €40.00 sale and the €10.00, and
-  1 January drops from €10.00 received to €0.00. A printed or paid bill does it too (A2397): a €40.00 bill of 31 December
-  holds a €10.00 dish never sent, and a card under way keeps it open until 2 January. The box then takes the dish off,
-  and 31 December drops from €40.00 to €30.00. The box closing a bill also puts the invoice number on the old day's
-  separate-terminal list. Moving the sale to the day the box closes the bill ends the need for the rule above.
-- Still to build: a sale filed under "No department" and records returned by an old box can still change a finished day.
-  After an emergency switch, a late return of a day-close receipt or its automatic correction can
-  change VAT for the finished day the receipt was issued.
-  So can Best sellers, when a bill is reopened again on a later day
+- A day's report is written once the day close has nothing left to close, or an hour after the day ended. The box saves
+  that moment (`day_reports`), whether or not the report is emailed; until then the day can still change.
+- A bill the box closes, or a dish it takes off a closed bill, counts on the bill's own day until that day's report is
+  written, and after that on the day the box does it. A €40.00 bill of 31 December that a card with no answer keeps
+  open, closed by the box at noon on 1 January, is a sale of 1 January. Its invoice keeps its own dates.
+- If the box was off when a day ended, the first report it writes after it starts closes that day too. The bills it
+  closes at that first look count on their own day (#3916); one a card still holds then counts on the day
+  the box closes it. The same is so after restoring a backup made before the report was written.
+- A card payment confirmed after its day ended counts on the day it is confirmed. If the box then closes the bill and the
+  sale counts on the day the bill was opened, the payment counts on the day it was asked for. A payment with its own
+  receipt stays on that receipt's day. A drawer's list still shows when the card was confirmed.
+- Money taken before its bill has a receipt counts under the bill's own department. Moving the bill to another
+  department's table on a later day still moves that money, and a renamed department shows its new name on old days.
+- The new day's report does not say that a sale comes from a bill of an earlier day.
+- A deposit is invoiced at the VAT rate of the day the guest paid, also when only the next day's check finds the card
+  payment, or, where only that is known, of the day the card was put to the reader. Its invoice is still dated the day it
+  is found ([Q71](../compliance/asesor-questions.md)), and the bill's own receipt takes the deposit off at that same rate.
+- Not cured: when the box's clock is set back after a report was written, a bill the box then closes at a time before
+  that moment still counts in that report. On the list of separate-terminal payments, a payment on a bill printed that
+  day and paid off later gains its invoice number, or the new order number when the bill is reopened as a copy; no amount
+  changes.
+- The adjustments report still goes by the day the bill was opened.
+- **What an old box hands back counts on the day it comes back** (the watcher, 28 December, 12:54). A sale, payment, tip,
+  refund, cancelling or closed bill has its arrival saved in `returned_rows`. The VAT return and the accountant's
+  workbook's invoices still go by the invoice's own date (the workbook's Tips sheet follows the daily report): a 30.00
+  receipt of 31 December that comes back on 2 January is in the last quarter's VAT return and in January's Sales &
+  takings. A tip is shared among the people who worked the day it was left. The arrival day's cash then includes money that went into a
+  drawer or the bank on the old day. The page, the download and the box's own email say how much came from the old box
+  (words: owner, 28 December, 14:07).
+- Not built: Waitron Cloud's daily email has the right totals but not the sentence about the old box. Adding it needs a
+  change in Cloud, which refuses facts it does not know.
+- Not cured: 10.00 the old box took towards a bill it never finished does not come back, so no report shows it.
+- Not cured, where each waiter keeps their own tips: a tip an old box hands back is shared among those who served here the
+  day it was left, or shows as **Not shared out** when nobody did, because the returned sale names no bill here (run,
+  28 December; by reading, the same before A2458).
+- Not cured, on days whose tips are shared: when a day's own tip and a returned one are both given back, a cent for each
+  arrival can stay with the wrong person. In the workbook's Tips sheet a returned tip has 0.00 hours beside it, though the
+  amount is right (both run, 28 December).
+- Not cured: with three boxes, a 30.00 bill of the first that reaches the third through a second one that never held it
+  counts 30.00 in sales and money received there, but not in **Bills closed** (run, 28 December).
+- Not cured: when this box's clock ran fast, wrote a day's report and is then put back before that day's end, what an old
+  box returns before that end counts on the written day (30.00, run, 28 December).
+- Best sellers can still change on a finished day when a bill is reopened again on a later day, or when an old box hands
+  back its own correction of a bill this box corrected too (one 1.00 croquette fewer, the money the same; run, 28 December)
   ([limit](dashboard.md#decisions-and-deliberate-limits)).
-- Still to build: a bill the day close closed at 0.00 with money left over leaves the count of closed bills of its
-  day when staff give that money back later, and joins a later day's (`packages/reporting/src/closed-bills.ts`). A refund
-  found at the card provider does not do this (A2396).
-- Still to build: a deposit charged before a VAT rate changes, and found only by the next day's check, is invoiced at the
-  new rate. The watcher (26 December, 16:42) wants the rate of the day the guest paid, which articles 75.Dos and 90.Dos
-  of the VAT law say.
+- A bill the day close closed at 0.00 with money left over stays in its own day's count of closed bills when staff give
+  that money back later (tried on 28 December: cash, card, only part of it, and a bill reopened the next day and closed
+  again). `packages/reporting/src/closed-bills.ts` still goes by the bill's closing time after such a refund, which in
+  those cases is on the same day. Not tried: a bill the box closes only after its day's report is written.
 
 **The recovery pack's paper-block check compares no venue id (owner, 2026-11-09).** The box's recovery key is what counts; the venue name printed on the sheet is for the person to check by eye, though the signed block still carries `recipientVenueId`. The owner's words: "There is only one venue so there is no point comparing the ID. We have the name on the sheet that the user can check, but the important bit for us is the recovery key." (2026-11-24: the node recovery pack this named was removed in A1323 PR 2c; the check itself, `verifyPaperBlockSnapshot`, remains and compares no venue id.)
 
@@ -2116,27 +2172,59 @@ leaves as it is, tried on 28 December 2026 with a pretend AEAT unless marked:
   corrects. Its case stays open until staff press Send the replacement, or Change customer again; the
   first leaves its alert open.
 - **AEAT accepts the invoice while the form is open** (after Send again). The form said an updated invoice; the
-  press files a credit and a new invoice, or, made from a receipt, is refused. AEAT holds 42.00 either way.
+  press files a credit and a new invoice. AEAT holds 42.00 either way.
 - **A customer waits on the reopened bill of a refused invoice, and the dishes' correction cannot name them.**
   Where it can, one R4 does: 30.00 refused, 9.50 off, 20.50 replacing 0.00. Where it cannot, a case stays
   open. Every dish cancelled: -30.00 if AEAT accepts the credit, 0.00 is right. 55.00 cut to 0.05:
   -54.95 if it accepts the difference, 0.05 is right. No answer yet when the bill closes: -9.50 if it accepts
   the later papers, or 0.00 if only the name was wrong and it refuses those naming the old one; 20.50 is right.
   Nor can it after a refund AEAT accepted (42.00 refused, 5.00 refunded, 12.00 off: -12.00), or on an invoice
-  from before a restore or an emergency switch (read in the code). On an invoice made from a receipt, with
-  another customer waiting, the bill does not close with no answer yet or after such a refund, nor at 0.05
-  (`already_moved`, read in the code). **Change customer** on the reopened bill refuses at once a change that could
+  from before a restore or an emergency switch (read in the code). **Change customer** on the reopened bill refuses at once a change that could
   not be issued then (A2369); a dish changed or an answer that comes afterwards can still lead to one of these.
 - **A printed bill split after AEAT refused its invoice:** both cases stay open.
-- **Pressed before any answer.** Paid as a full invoice and another number: 42.00, with two cases left
-  open. Only the name put right: 0.00 with a case open, until pressed again with some detail changed.
+- **Pressed before any answer.** Another number: 42.00, with two cases left open. Only the name put right: 0.00 with a case open, until pressed again with some detail changed.
 - **An invoice from before a restore or an emergency switch.** The rule is off, as the copy may not know
-  of a later acceptance: 42.00 with two cases open, or 0.00 with one open when made from a receipt.
-- **The receipt's -42.00 refused `1112`:** 42.00, but the customer is not put right.
+  of a later acceptance: 42.00 with two cases open (made from a receipt: read in the code).
 - **All 42.00 refunded on the refused invoice:** 0.00 is right, and both cases stay open.
-- **Another customer after the change** is refused, as after any move (`already_moved`).
 - **The accountant's list** keeps 42.00 beside the wrong number and 0.00 beside the right one (read in
   the code).
+
+### A2572: a later change of customer when AEAT refused the one before (28 December 2026)
+
+**Change customer** can be used again on the same invoice, or to go back to the first customer. A change
+to another customer files a credit of the invoice being left and a new invoice, also when AEAT refused papers
+of the change before. It files one updated invoice instead when AEAT has answered every document of the bill,
+refused at least one, and holds €0.00 in all (A2559's rule). When it has refused one document and still has
+to answer another, the change is refused (`customer_change.unanswered`), unless a customer already waits on the reopened
+bill, or the refusal is one the box cannot count on: `1112` on the invoice being left, `3000`, or a record from
+before a restore or an emergency switch. A document answered 1241, 1243, 1256 or 1288 counts as unanswered, as the
+box sends the same one again by itself (A2571). Correcting only the same customer's details files one updated invoice, as before, unless the invoice holds a correction by differences.
+The change never sends those refused papers again, because the box cannot know whether that would put the
+sum right or wrong. The box's own job can still send one of them (last point below). *Example, tried with a pretend AEAT:* a bill of €42.00 has a receipt AEAT
+accepted. The receipt is made a full invoice, which files a credit of -€42.00 (the first credit) and an
+invoice of €42.00, and AEAT refuses both. The customer is then changed, which files a second credit of
+-€42.00 and a new invoice of €42.00, and AEAT accepts the new invoice.
+
+- **AEAT refuses the second credit too**, as when the customer's number was wrong: it holds €84.00 and three
+  cases are open, the first credit, the invoice being left and its credit. **Send again** on the first
+  credit, and on no other, gives €42.00; the other two cases stay open.
+- **AEAT accepts the second credit**, as when the cause has gone: it already holds €42.00, with two cases
+  open. Sending only the first credit again gives €0.00. Send the first credit and the invoice filed with
+  it, both or neither: both give €42.00 and close the two cases.
+- **Staff cannot tell which to press.** The list of cases shows neither the amount nor the bill; the amount
+  is inside each case.
+- **After a date in the future (`1112`) one credit goes by itself.** The box issues a full invoice's refused
+  credit again under a new number (`apps/server/src/refused-correction-job.ts`). A full invoice is moved,
+  AEAT refuses both papers as dated in the future, and it is moved again: AEAT holds €42.00. The credit
+  issued again makes it €0.00, until staff press **Send the replacement** on the invoice's own case. The
+  button was pressed in the trial; the job was only read.
+
+The alert that too much was refunded (`bill.excess_refund`, `excessRefunds` in `apps/server/src/closed-bill-money.ts`)
+still names the bill's first invoice after a change of customer, a first one too; the alert of a refund found at
+the card provider names the last one (read in the code).
+
+When the first credit is a receipt's, refused as dated in the future, there may be no button at all:
+[€84.00 for a €42.00 bill](#a-4200-bill-can-end-at-8400-at-aeat-with-no-button-to-put-it-right).
 
 ### A1425 part 1: after a takeover (owner, 2026-11-08)
 
@@ -2514,6 +2602,21 @@ refused records' date was still in the future, in two cases, the second with the
 ## A1407. A full invoice AEAT refused for a future date is put right by a replacement R4, built 2026-11-15 and switched on 2026-12-01
 
 **A1407. A full invoice AEAT refused for a future date is put right by a replacement R4, built 2026-11-15 and switched on 2026-12-01.** The writer and the case dialog's **Send the replacement** (under its **Fix** heading) file an R4 "S" naming the same customer and the day the sale really happened (`FULL_INVOICE_REPLACEMENT_ON` in `packages/fiscal-verifactu/src/put-right.ts`, switched on by the owner, 2026-12-01: "Switch on + ask adviser (Recommended)"). AEAT's test service accepted such an R4 "S" in verifactu run 46607297856 (A1715). Find a bill names it a replacement corrective invoice, and the case dialog's Spanish button reads **Enviar la factura rectificativa**. Since A1770 (owner, 2026-12-01: "Email it like a full invoice") the replacement is delivered like any corrective full invoice from Find a bill (office printer, email, delivery tracking and alerts), and since A1770 PR 2 **Send the replacement** emails it by itself when the box can send email and the refused invoice went by email — or, if a corrective invoice was filed against it, the newest one did — to that same address, and its message says whether it is being emailed (since A2011 part 3a a receipt's replacement is emailed too, to an address the receipt or a copy of it was emailed to, with its own message when it is being emailed; since A2011 part 3l the replacement of a printed receipt or full invoice prints by itself, unless the receipt was also emailed or the invoice's newest corrective went by email, and the message says it was sent to the printer; a replacement of either kind that is neither emailed nor printed is recorded as undelivered, so the alert lists it until it is printed or emailed; a receipt's replacement filed before the receipt is made a full invoice leaves the alert then, as the full invoice's credit cancels it, and one filed afterwards stays). Whether the R4 "S" and R5 "S" replacements are the right documents is question 17 of the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md), added 2026-12-01. `computeVatReturn` counts a refused full invoice in its issue date's period unless it is replaced before that period ends. Since A1619 PR 2 the writer also takes the R4 of a full invoice that already holds a corrective by differences (an R1), at the invoice's whole amount, the R1 still counting. Since A1642 PR 4 a give-back that leaves a full invoice above zero files an R1 "S" instead; the date fix of an invoice holding one files the R4 "S" at the original's figures with 0.00 base and 0.00 VAT rectified, and a later give-back files an R1 "I" naming the R4, as for a receipt (the "replaces a full invoice a give-back restated" case in `packages/fiscal-verifactu/src/record-remedy-replacement.test.ts`). AEAT's test service has run that sequence for a receipt only (verifactu run 47515572009, case J). A simplified invoice refused for a future date is put right from the case dialog with a replacement R5 (Q37-FIX); the credit that cancelled a receipt made a full invoice only once AEAT holds that receipt and that full invoice (plan PR 6b). Since A1420 PR 2, refusals for a future date (`1112`) no longer hold the rest of a chain; a record refused for a future date should get its corrective at once, naming the refused invoice, which AEAT's developer FAQ §17 says resolves it (case 2.a) and AEAT's test service accepted for an R1 (verifactu run 37286368370). Clocks running behind are not listed for the owner. The invoices to correct are those AEAT refuses as dated in the future (`1112`); a wrong date AEAT accepts is not corrected (owner, 2026-11-10; A1420 D8; kept by the owner on 2026-11-18 over the date-corrective plan of question 8 of the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md)). Such a corrective goes in a corrective series apart from the tickets (owner, 2026-11-18), and when it moves VAT into or out of a period that has ended, that goes on the corrections workbook of the period it is made in (the VAT return screen's **Download corrections (XLSX)**). An enabled remedy takes the start gate first (A1420 R7). AEAT's `TimestampPresentacion` is read but not stored: kept with each record, it would prove the real time of most sales, and that part needs a column. Read, not run. [Findings](../compliance/research/2026-11-06-adviser-clock.md)
+
+## A €42.00 bill can end at €84.00 at AEAT with no button to put it right
+
+Left open by A2572 (28 December 2026); tried with a pretend AEAT. A receipt of €42.00 is accepted. It is made
+a full invoice, which files a credit of -€42.00 for the receipt and an invoice of €42.00. AEAT refuses the
+credit as dated in the future (`1112`) and the invoice for the customer's number (`1239`), so it holds €42.00.
+**Change customer** then files a credit for that invoice and a new invoice of €42.00 to the right customer.
+AEAT accepts the new invoice and refuses the credit, which names the wrong number. It holds €84.00.
+
+Only the receipt's credit, issued again, would make it €42.00. Fiscal filing offers that once AEAT holds both
+the receipt and the invoice made from it (`receiptAndInvoiceHeld`, `packages/fiscal-verifactu/src/put-right.ts`),
+and it never takes an invoice with a wrong number. The three cases and their alerts stay open.
+
+Both papers carry one clock reading, so a date in the future normally refuses both for the same reason, and
+the sum is then right after the change. Which code AEAT gives an invoice with both faults is not known.
 
 ## A bill's own replacement that AEAT refuses again for a future date has no fix
 

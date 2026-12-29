@@ -340,6 +340,21 @@ function cardOnlyApi() {
 }
 
 describe("the choice", () => {
+  it("leaves the result without a question when a refund leaves nothing left to choose", async () => {
+    const none = { available: false, reason: null };
+    const { el } = await mount(
+      withView({
+        extraPaid: "0.00",
+        ways: [],
+        choices: { dishes: none, goodwill: none, extra: none },
+      }),
+    );
+    el.billStatus = { said: "Refunded €8.00 in cash" };
+    await el.updateComplete;
+    expect(text(root(el).querySelector("[data-pending-status]"))).toBe(el.billStatus.said);
+    expect(root(el).querySelector("[data-what-for], [data-choice]")).toBeNull();
+  });
+
   it("offers Dishes, An amount and the extra paid on top, with its amount", async () => {
     const { el, api } = await mount();
     expect(api.readGiveBack).toHaveBeenCalledWith("sale-1", expect.anything());

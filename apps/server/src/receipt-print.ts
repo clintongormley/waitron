@@ -816,7 +816,7 @@ export async function refreshWaitingOriginals(
           status: "failed",
           attempts: MAX_DELIVERY_ATTEMPTS,
           lastError: RECEIPT_OUT_OF_DATE,
-          reprintDocument: null,
+          reprintDocument: sql`case when json_extract(${printJobs.reprintDocument}, '$.mayHavePrinted') then '{"mayHavePrinted":true}' end`,
           nextAttemptAt: null,
         })
         .where(and(eq(printJobs.id, job.id), waitingOriginal));
@@ -835,8 +835,8 @@ export async function refreshWaitingOriginals(
   }
 }
 
-/** An existing original returns "exists" unless a full invoice retry supplies personId.
- * No printer or layout returns "not_queued". */
+/** An existing original returns "exists" unless a full invoice retry supplies personId, or
+ * `exceptMoved` leaves it out. No printer or layout returns "not_queued". */
 export async function enqueueOriginalReceipt(
   tx: Transaction,
   cfg: OriginConfig,
@@ -849,6 +849,7 @@ export async function enqueueOriginalReceipt(
     language?: string;
     printerChosen?: boolean;
     retryInvoice?: boolean;
+    exceptMoved?: boolean;
   } = {},
 ): Promise<"exists" | "not_queued" | { jobId: string; receiptCopy: boolean }> {
   const { personId, requestKey, language, printerChosen } = options;
@@ -856,7 +857,7 @@ export async function enqueueOriginalReceipt(
   // The invoice reservation refuses a second active original.
   const retry =
     options.retryInvoice && printsAsFullInvoice(ticket.invoiceType) && personId !== undefined;
-  if (!retry && (await hasOriginalReceiptJob(tx, saleId))) return "exists";
+  if (!retry && (await hasOriginalReceiptJob(tx, saleId, options.exceptMoved))) return "exists";
   let duplicate = false;
   if (ticket.invoiceType !== "F1") {
     const emails = await tx

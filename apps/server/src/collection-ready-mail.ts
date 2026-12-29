@@ -186,7 +186,7 @@ export function collectionReadyMail(log?: Logger): MailKindOwner<ReadyNotice> {
         staffNotice: {
           class: "collection_ready",
           displayName,
-          locale: ready.menuLanguage,
+          locale: language === "ca-ES-valencia" ? language : ready.menuLanguage,
           timeZone,
           expiresAt: mail.notAfter,
           facts: { orderNumber },

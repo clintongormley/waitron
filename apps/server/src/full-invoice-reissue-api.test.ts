@@ -53,8 +53,12 @@ import { describeDepartmentOf, filedDescriptions } from "./testing/department-de
 import { createTable } from "./testing/live-table.js";
 import { openPartyTab } from "./testing/serve-line.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
-import type { InvoiceDeliveryStatus } from "./invoice-delivery-status.js";
+import {
+  readReceiptEmailDeliveries,
+  type InvoiceDeliveryStatus,
+} from "./invoice-delivery-status.js";
 import { printOwedTickets } from "./owed-receipts.js";
+import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
@@ -1410,6 +1414,91 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
         await neitherListed(documents);
       });
 
+      describe("while its print waits at a switched-off printer", () => {
+        const jobs = (...saleIds: string[]) =>
+          saleIds.flatMap((saleId) =>
+            venue.db.all<{ status: string; error: string | null }>(
+              sql`select status, last_error as error from print_jobs where sale_id = ${saleId}`,
+            ),
+          );
+
+        async function waitingHere(app: BillVenue["app"]) {
+          const documents = await made({ medium: "receipt" }, app);
+          switchedOff(receiptPrinterId());
+          return documents;
+        }
+
+        it.each<[string, (documents: Documents) => unknown]>([
+          ["both wait", () => undefined],
+          [
+            "its own print gave up and the credit's waits",
+            ({ invoice }) => {
+              gaveUp(invoice);
+              venue.db.run(sql`update invoice_deliveries set status = 'failed',
+                reported_at = created_at where sale_id = ${invoice}`);
+            },
+          ],
+        ])(
+          "emails it with its credit when %s, listing both only if the emails fail",
+          async (_, set) => {
+            const app = mailingApp();
+            const documents = await waitingHere(app);
+            const { invoice, credit } = documents;
+            await set(documents);
+            await bothListed(documents);
+            ok(await email(app, deliveries(invoice)));
+
+            expect(jobs(credit)).toEqual([{ status: "failed", error: "print_job.moved" }]);
+            expect(jobs(invoice)).toEqual([expect.objectContaining({ status: "failed" })]);
+            for (const saleId of [invoice, credit])
+              expect(attempts(saleId).at(-1)).toEqual(EMAILED[1]);
+            await neitherListed(documents);
+            await mailEnds(venue, "failed", invoice, credit);
+            await bothListed(documents);
+          },
+        );
+
+        it("refuses the email, ending neither print, while an agent prints the credit", async () => {
+          const app = mailingApp();
+          const { invoice, credit } = await waitingHere(app);
+          venue.db.run(sql`update print_jobs set status = 'printing', claimed_at = created_at
+            where sale_id = ${credit}`);
+          const before = [jobs(invoice, credit), attempts(invoice), attempts(credit)];
+          expect(await email(app, deliveries(invoice))).toMatchObject({
+            status: 409,
+            json: { code: "invoice_delivery.active" },
+          });
+
+          expect([jobs(invoice, credit), attempts(invoice), attempts(credit)]).toEqual(before);
+        });
+
+        it("emails it alone once the credit has printed", async () => {
+          const app = mailingApp();
+          const { invoice, credit } = await waitingHere(app);
+          printed(credit);
+          ok(await email(app, deliveries(invoice)));
+
+          expect(attempts(invoice).at(-1)).toEqual(EMAILED[1]);
+          expect(attempts(credit).filter(({ medium }) => medium === "email")).toEqual([]);
+        });
+      });
+
+      it("offers no email of a listed receipt once it is made a full invoice", async () => {
+        const { saleId } = await receipt();
+        await inTx(venue, (tx) => recordReceiptUndelivered(tx, saleId, null));
+        const read = () =>
+          inTx(venue, (tx) => readReceiptEmailDeliveries(tx, saleId, { emailAvailable: true }));
+        expect(await read()).toMatchObject({
+          undelivered: true,
+          actions: { email: { designation: "original" } },
+        });
+        expect((await write(saleId, request())).status).toBe(200);
+
+        const after = await read();
+        expect(after).toMatchObject({ actions: { email: null } });
+        expect(after).not.toHaveProperty("undelivered");
+      });
+
       it("prints it at the office and its credit on receipt paper, once however often the request is sent", async () => {
         const { till, ...documents } = await unsent();
         tillPrintsOn(till);
@@ -1566,24 +1655,35 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
           expect(jobsFor(documents.invoice)).toHaveLength(2);
         });
 
-        it("changes nothing for the full invoice Change customer files, made from no receipt", async () => {
+        it("prints the full invoice Change customer files there once, but not the old invoice's corrective", async () => {
           const till = receiptPrinterId();
           tillPrintsOn(null);
           const sold = await fixture.fullInvoice(venue, { cash: "37.00" });
           const moved = await moveTo({ venue }, sold.saleId);
           tillPrintsOn(till);
           noInvoicePrinter();
+          const [link] = venue.db.all<{ corrective: string }>(
+            sql`select credit_sale_id as corrective from sale_reissues where invoice_sale_id = ${moved}`,
+          );
+          const refused = { status: 409, json: { code: "invoice_delivery.printer_invalid" } };
 
-          expect(await read(moved)).toMatchObject({ actions: { print: null } });
-          expect(await print(moved, till)).toMatchObject({
-            status: 409,
-            json: { code: "invoice_delivery.printer_invalid" },
+          expect(await read(link!.corrective)).toMatchObject({ actions: { print: null } });
+          expect(await print(link!.corrective, till)).toMatchObject(refused);
+          expect(await read(moved)).toMatchObject({
+            actions: { print: { printers: [{ id: till }], designation: "original" } },
           });
           expect(await reprint(moved)).toMatchObject({
             status: 409,
             json: { code: "invoice_delivery.receipt_invalid" },
           });
           expect(jobsFor(moved)).toEqual([]);
+          ok(await print(moved, till));
+          printed(moved);
+
+          expect(jobsFor(moved, link!.corrective)).toEqual([{ saleId: moved, printerId: till }]);
+          expect(markings(moved)).toEqual(["original"]);
+          expect(await read(moved)).toMatchObject({ actions: { print: null } });
+          expect(await print(moved, till)).toMatchObject(refused);
         });
       });
 

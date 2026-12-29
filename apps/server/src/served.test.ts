@@ -34,11 +34,9 @@ import { VerifactuBackend, verifactuRecords } from "@waitron/fiscal-verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { hashPassword, hashPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
 import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import { deploymentEnvironment } from "./config.js";
-import { ALL_MODULES, VENUE_SERVICE } from "./modules.js";
+import { VENUE_SERVICE } from "./modules.js";
 import { createTable } from "./testing/live-table.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
@@ -60,6 +58,7 @@ import { cutParts, splitBill } from "./testing/bill-action-fixture.js";
 import { cancelLine, ensureOperator } from "./testing/cancel-line.js";
 import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
 import { counterFixtureOperator, deviceRequestCfg } from "./testing/session-device.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
 // What serving records, by quantity, on the lines of a party (spec §4, §12 item 5; plan D8, D18,
 // D19). Serving is an operational fact: it never touches a filed sale.
@@ -124,35 +123,14 @@ interface Venue {
 async function setupVenue(): Promise<Venue> {
   await withTransaction(suite.db, (tx) => ensureOperator(tx, ALEX));
   taxIds += 1;
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nifWithControlLetter(62_000_000 + taxIds),
-        legalName: "Servido SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: hashPin("1234"),
-          passwordHash: hashPassword("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: nifWithControlLetter(62_000_000 + taxIds),
+    legalName: "Servido SL",
+    admin: {
+      pinHash: hashPin("1234"),
+      passwordHash: hashPassword("dashPass123"),
+    },
+  });
   const cfg = await deviceRequestCfg(suite.db, {
     nodeId: brandNodeId(venue.nodeId),
     seriesId: brandSeriesId(venue.seriesIds[0]!),

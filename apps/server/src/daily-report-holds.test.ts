@@ -5,25 +5,32 @@ import { dirname, join } from "node:path";
 import { sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { openVenueDatabase, withTransaction } from "@waitron/db";
+import { openVenueDatabase, readVenueClock, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { findPaymentByBillPayment, recordRefund } from "@waitron/payments";
-import { computeVatReturn } from "@waitron/reporting";
+import {
+  computeTopSellers,
+  computeVatReturn,
+  servedValues,
+  tipMovements,
+} from "@waitron/reporting";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { decimal } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { completeBillPayment } from "./bill-payment-settlement.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
-import { closeOfDayJob } from "./close-of-day.js";
+import { closeOfDayJob, type CloseOfDayJobDeps } from "./close-of-day.js";
 import { mountReportApi } from "./report-api.js";
+import { seatedWithOneHeld } from "./testing/added-dish.js";
 import {
   provisionBillVenue,
   seatedWith,
   send,
   takeCashContribution,
+  takeContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
@@ -35,6 +42,8 @@ import {
   managementPayments,
 } from "./testing/later-sale-date-fixture.js";
 import { sentCounterOrder } from "./testing/exactly-paid-fixture.js";
+import { setTipsForTest } from "./testing/payment-settings.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import {
   billRevisionOf,
   printBill,
@@ -97,6 +106,13 @@ async function report(venue: BillVenue, businessDay: string) {
   vi.setSystemTime(now);
   return { page, text, vat };
 }
+
+const portions = (venue: BillVenue, day: string) =>
+  withTransaction(venue.db, async (tx) => {
+    const range = { fromBusinessDay: day, toBusinessDay: day, limit: 9 };
+    const sold = await computeTopSellers(tx, { ...(await readVenueClock(tx)), ...range });
+    return Object.fromEntries(sold.map(({ name, quantity }) => [name, Number(quantity)]));
+  });
 
 async function start(seat: typeof seatedWith = seatedWith) {
   vi.setSystemTime(new Date(EVENING));
@@ -559,20 +575,7 @@ it.each(["restart", "crash"])("a %s between a late card and the day close", asyn
   const venue = await openedAgain(first, how);
   await boxConfirms(venue, NOON, 0);
   expect(await threeDays(venue)).toEqual(["0.00 / 0.00", "0.00 / 10.00", "0.00 / 0.00"]);
-  const now = minuteAfter(NOON);
-  await closeOfDayJob({
-    admission: testTradingAdmission(),
-    db: venue.db,
-    backend: venue.backend,
-    clock: clockAtIso(now.toISOString()),
-    cfg: venue.cfg,
-    log: () => {},
-    selling: { mode: () => "primary", role: () => "primary", fenced: () => false },
-    clockUnconfirmed: () => false,
-    clockHoldsBegun: () => 0,
-    clockReleasedAt: () => null,
-    stuckBills: { current: [] },
-  }).pass({ now, signal: new AbortController().signal });
+  await lookAt(venue, minuteAfter(NOON).toISOString());
   expect(await threeDays(venue)).toEqual(["40.00 / 10.00", "0.00 / 0.00", "0.00 / 0.00"]);
   expect((await filedFor(venue, bill)).record).toEqual({ operationDate: null, issueDate: NEXT });
 });
@@ -631,4 +634,226 @@ it("a Counter order its late card paid is closed on the day of its sale when ano
   expect(outcome.kind).toBe("issued");
   expect.soft(figures(await report(venue, DAY))).toEqual(WHOLE);
   expect(figures(await report(venue, NEXT))).toEqual(NOTHING);
+});
+
+async function lookAt(venue: BillVenue, at: string, deps: Partial<CloseOfDayJobDeps> = {}) {
+  await closeOfDayJob({
+    admission: testTradingAdmission(),
+    db: venue.db,
+    backend: venue.backend,
+    clock: clockAtIso(at),
+    cfg: venue.cfg,
+    log: () => {},
+    selling: { mode: () => "primary", role: () => "primary", fenced: () => false },
+    clockUnconfirmed: () => false,
+    clockHoldsBegun: () => 0,
+    clockReleasedAt: () => null,
+    stuckBills: { current: [] },
+    ...deps,
+  }).pass({ now: new Date(at), signal: new AbortController().signal });
+}
+const [AT_0501, AT_0540, AT_0601] = ["04:01", "04:40", "05:01"].map((t) => `${NEXT}T${t}:00.000Z`);
+const [NEXT_0501, NEXT_0601] = ["04:01", "05:01"].map((t) => `${DAY_AFTER}T${t}:00.000Z`);
+const isClosed = (venue: BillVenue, bill: string) =>
+  venue.db.all(sql`select 1 from sales where working_order_id = ${bill}`).length === 1;
+
+it.each([
+  ["at 05:40, before the report", [AT_0501], AT_0540!, ["40.00", "0.00", "0.00"]],
+  ["at noon", [AT_0501, AT_0601], NOON, ["0.00", "40.00", "0.00"]],
+  ["a day later", [AT_0501, AT_0601], NEXT_0501!, ["0.00", "0.00", "40.00"]],
+  ["after its first look, off for a day", [NEXT_0601], NOON_AFTER, ["0.00", "0.00", "40.00"]],
+])("a bill a card with no answer held open, closed by the box %s", async (_n, looks, at, sales) => {
+  const { venue, bill } = await start();
+  await payOutside(venue, bill, "10.00");
+  const { paymentId } = await unanswered(venue, bill, 3000);
+  const before = await report(venue, DAY);
+  for (const look of looks) await lookAt(venue, look!);
+  expect(isClosed(venue, bill)).toBe(false);
+  await setProviderRow(venue, paymentId, NEVER_CHARGED);
+  await boxConfirms(venue, at, 0);
+  await lookAt(venue, at);
+  expect(isClosed(venue, bill)).toBe(true);
+  await lookAt(venue, "2027-01-03T05:01:00.000Z");
+  expect.soft(await threeDays(venue)).toEqual(sales.map((s, i) => `${s} / ${i ? 0 : 10}.00`));
+  if (at !== AT_0540) expect.soft(await report(venue, DAY)).toEqual(before);
+});
+
+it("a bill the box closes at its first look, two days later, counts on its own day", async () => {
+  const { venue, bill } = await start();
+  await takeCashContribution(venue, bill, "10.00");
+  await lookAt(venue, NOON_AFTER);
+  expect(await threeDays(venue)).toEqual(["40.00 / 10.00", "0.00 / 0.00", "0.00 / 0.00"]);
+});
+
+it("a late card stays on the day it was confirmed when the box closes its bill a day later", async () => {
+  const { venue, bill } = await start();
+  await capturedPending(venue, bill, 1000, { bill: CARD, card: CARD });
+  const { paymentId } = await unanswered(venue, bill, 3000);
+  await lookAt(venue, AT_0601!);
+  await boxConfirms(venue, NOON);
+  await setProviderRow(venue, paymentId, NEVER_CHARGED);
+  await boxConfirms(venue, NEXT_0501!, 0);
+  await lookAt(venue, NEXT_0501!);
+  expect(await threeDays(venue)).toEqual(["0.00 / 0.00", "0.00 / 10.00", "40.00 / 0.00"]);
+  expect((await filedFor(venue, bill)).record).toEqual({
+    operationDate: NEXT,
+    issueDate: DAY_AFTER,
+  });
+});
+
+it.each([
+  ["a table paid 45.00", seatedWith, "40.00"],
+  ["a Counter order paid 45.00", counterOrder, "40.00"],
+  ["a table given free", seatedWith, "0.00"],
+])(
+  "%s and closed by the box after its report counts as closed that day",
+  async (_n, seat, sold) => {
+    const { venue, bill } = await start(seat);
+    if (sold === "0.00") {
+      await serve(venue, partyOf(venue, bill), bill);
+      await settledBillSteps(() => venue).billDiscount(bill, "40.00");
+    } else {
+      await capturedPending(venue, bill, 4500, { bill: CARD, card: CARD });
+      await boxConfirms(venue, "2026-12-31T21:01:00.000Z");
+    }
+    const { paymentId } = await unanswered(venue, bill, 100);
+    const before = await report(venue, DAY);
+    await lookAt(venue, AT_0601!);
+    await setProviderRow(venue, paymentId, NEVER_CHARGED);
+    await boxConfirms(venue, NOON, 0);
+    await lookAt(venue, NOON);
+    expect.soft(await report(venue, DAY)).toEqual(before);
+    expect(figures(await report(venue, NEXT))).toEqual({
+      sales: sold,
+      received: "0.00",
+      bills: 1,
+    });
+  },
+);
+
+it.each([
+  ["at 05:01", NEXT_0501!, ["40.00", "-10.00", "0.00"], "cancelled"],
+  ["at noon, after the report", NOON_AFTER, ["40.00", "0.00", "-10.00"], "cancelled"],
+  ["at noon, a dish given free", NOON_AFTER, ["40.00", "0.00", "-10.00"], "free"],
+])(
+  "a bill reopened on 1 January that the box closes on 2 January %s",
+  async (_n, at, sales, how) => {
+    const { venue, bill, app } = await start();
+    await takeCashContribution(venue, bill, "40.00");
+    const opened = await reopenInPlace(venue, bill, { app, approver: approver(venue) });
+    expect(opened.status, JSON.stringify(opened.json)).toBe(200);
+    const change =
+      how === "free"
+        ? await settledBillSteps(() => venue).discountDish(bill, "Croquettes", "10.00", app)
+        : await cancelItemHttp(venue.db, app, venue.cookie, bill, 2);
+    expect(change.status, JSON.stringify(change.json)).toBe(200);
+    const { paymentId } = await unanswered(venue, bill, 100);
+    const before = await report(venue, NEXT);
+    if (at === NOON_AFTER) await lookAt(venue, NEXT_0601!);
+    await setProviderRow(venue, paymentId, NEVER_CHARGED);
+    await boxConfirms(venue, at, 0);
+    await lookAt(venue, at);
+    expect(venue.db.all(sql`select closed_how as how from bill_reopenings`)).toEqual([
+      { how: "day_close" },
+    ]);
+    expect((await threeDays(venue)).map((d) => d.split(" / ")[0])).toEqual(sales);
+    if (at !== NOON_AFTER) return;
+    expect(await report(venue, NEXT)).toEqual(before);
+    expect(await portions(venue, DAY_AFTER)).toEqual({ Croquettes: how === "free" ? 0 : -1 });
+  },
+);
+
+it("money taken before the receipt keeps its department", async () => {
+  const { venue, bill, app } = await start();
+  await setTipsForTest(venue.db, true);
+  await takeContribution(venue, bill, "10.00", { method: "card", tip: "1.00" });
+  const before = await report(venue, DAY);
+  expect(before.page).toMatchObject({ departmentTakings: [{ departmentName: "Main room" }] });
+  await withTransaction(venue.db, async (tx) => {
+    const day = { businessDay: DAY, ...(await readVenueClock(tx)) };
+    const [tip] = await tipMovements(tx, day);
+    expect(tip).toMatchObject({ tip: 100, departmentId: expect.any(String) as string });
+    expect([...(await servedValues(tx, day, tip!.departmentId)).keys()]).toEqual([bill]);
+  });
+  vi.setSystemTime(new Date(NOON));
+  await takeCashContribution({ ...venue, app }, bill, "30.00");
+  expect(await report(venue, DAY)).toEqual(before);
+});
+
+it("a printed bill the box closes after the report counts as closed that day", async () => {
+  const { venue, bill, app } = await start();
+  const party = partyOf(venue, bill);
+  const ticket = await printBill(venue, party, bill, true);
+  expect(ticket.status, JSON.stringify(ticket.json)).toBe(200);
+  await takeCashContribution(venue, bill, "20.00");
+  const opened = await reopenInPlace(venue, bill, { app, approver: approver(venue) });
+  expect(opened.status, JSON.stringify(opened.json)).toBe(200);
+  const less = await cancelItemHttp(venue.db, app, venue.cookie, bill, 2);
+  expect(less.status, JSON.stringify(less.json)).toBe(200);
+  const { paymentId } = await unanswered(venue, bill, 100);
+  await capturedPending(venue, bill, 1000, { bill: CARD, card: CARD });
+  await boxConfirms(venue, "2027-01-01T21:01:00.000Z");
+  const before = await report(venue, NEXT);
+  await lookAt(venue, NEXT_0601!);
+  await setProviderRow(venue, paymentId, NEVER_CHARGED);
+  await boxConfirms(venue, NOON_AFTER, 0);
+  await lookAt(venue, NOON_AFTER);
+  expect(venue.db.all(sql`select closed_how as how from bill_reopenings`)).toEqual([
+    { how: "day_close" },
+  ]);
+  expect.soft(await report(venue, NEXT)).toEqual(before);
+  expect(figures(await report(venue, DAY_AFTER))).toEqual({
+    sales: "-10.00",
+    received: "0.00",
+    bills: 1,
+  });
+});
+
+it.each([
+  ["paid", "30.00"],
+  ["printed", "5.00"],
+])(
+  "a dish never sent comes off a %s bill after the report, once a refund is answered",
+  async (how, amount) => {
+    const { venue, bill } = await start(
+      (v) => seatedWithOneHeld(v, ["Octopus"], "Croquettes") as never,
+    );
+    if (how === "printed")
+      expect((await printBill(venue, partyOf(venue, bill), bill, true)).status).toBe(200);
+    const payment = await takeContribution(venue, bill, amount, { method: "card" });
+    venue.db.run(sql`insert into refunds (id, submission_id, bill_payment_id, node_id, fingerprint,
+      applied_amount, reason, authorized_by, requested_by, source, device_id, method, manual, state, created_at)
+    select ${randomUUID()}, ${randomUUID()}, id, ${venue.cfg.nodeId}, 'under way', 500, 'error',
+      requested_by, requested_by, source, device_id, method, 1, 'pending', created_at
+    from bill_payments where id = ${payment}`);
+    await lookAt(venue, AT_0601!);
+    const before = await report(venue, DAY);
+    expect(before.page.vat.grossTotal).toBe("30.00");
+    venue.db.run(sql`update refunds set state = 'failed', failed_at = created_at`);
+    await lookAt(venue, NOON);
+    expect.soft(await report(venue, DAY)).toEqual(before);
+    expect((await threeDays(venue)).map((d) => d.split(" / ")[0])).toEqual([
+      "30.00",
+      "-10.00",
+      "0.00",
+    ]);
+    expect(await portions(venue, DAY)).toEqual({ Octopus: 1, Croquettes: 1 });
+    expect(await portions(venue, NEXT)).toEqual({ Croquettes: -1 });
+  },
+);
+
+let holdsBegun = 0;
+const mirror = { mode: () => "mirror", role: () => "mirror", fenced: () => false } as const;
+it.each<[string, Partial<CloseOfDayJobDeps>]>([
+  ["its time is no longer trusted", { clockHoldsBegun: () => holdsBegun++ }],
+  ["another box took over", { selling: mirror }],
+])("a day's report is not marked written when %s", async (_name, deps) => {
+  const { venue } = await start();
+  const written = () =>
+    venue.db.all(sql`select end_at as at, written_at as written from day_reports`);
+  const at = "2026-12-31T04:01:00.000Z";
+  await lookAt(venue, at, deps);
+  expect(written()).toEqual([]);
+  await lookAt(venue, at);
+  expect(written()).toEqual([{ at: "2026-12-31T04:00:00.000Z", written: at }]);
 });

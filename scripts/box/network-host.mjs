@@ -1,6 +1,5 @@
 import { Buffer } from "node:buffer";
 import { readFileSync, realpathSync } from "node:fs";
-import { isIP } from "node:net";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -9,6 +8,7 @@ import { parseHostRequest, formatHostReply, VERB_PERMISSION } from "./host-proto
 const NM = "org.freedesktop.NetworkManager";
 export { networkCommand } from "./network-manager.mjs";
 import {
+  networkAddresses,
   networkBus,
   networkCommand,
   networkDevices,
@@ -117,24 +117,7 @@ export async function handleNetworkRead(
       .filter((device) => device.type === 1)
       .sort((a, b) => Number(b.connected) - Number(a.connected) || a.name.localeCompare(b.name))[0];
     let address = null;
-    if (ethernet?.connected) {
-      const addresses = [];
-      for (const [path, version] of [
-        [ethernet.ip4, 4],
-        [ethernet.ip6, 6],
-      ]) {
-        if (path === "/") continue;
-        const [data] = await bus.get(path, `${NM}.IP${version}Config`, "AddressData");
-        addresses.push(
-          ...data
-            .map((entry) => entry.address.data)
-            .filter(
-              (value) => isIP(value) === version && !/^169\.254\.|^fe[89ab][0-9a-f]:/i.test(value),
-            ),
-        );
-      }
-      address = addresses[0] ?? null;
-    }
+    if (ethernet?.connected) address = (await networkAddresses(bus, ethernet))[0] ?? null;
     let connectedSsidHex = null,
       savedSsidHex = null;
     try {

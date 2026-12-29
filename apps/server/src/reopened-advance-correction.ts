@@ -28,10 +28,11 @@ export async function openReopenedAdvanceCorrection(
   deps: InvoiceCorrectionDeps,
   cfg: ActingConfig,
   saleId: SaleId,
-  ask: { submissionId: string; gross: Decimal; reason: string },
+  ask: { submissionId: string; gross: Decimal; reason: string; kept?: true },
   actor: { personId: string; authorization: Authorization },
 ): Promise<CorrectionRead> {
-  const [tenderId] = emergencyRefundTenders(tx, [saleId]);
+  // Keeping a tip moves no money, so another box's refund does not stop it.
+  const [tenderId] = ask.kept ? [] : emergencyRefundTenders(tx, [saleId]);
   if (tenderId !== undefined) throw new AppError("tender.refunded_on_another_box", { tenderId });
   const reading = deps.clock.now();
   const left = decimalToCents(ask.gross);
@@ -45,7 +46,7 @@ export async function openReopenedAdvanceCorrection(
     reading,
     saleId,
     correctionSelection(open ?? { lineIds: null, allocation: null }, back + left),
-    back,
+    ask.kept ? back + left : back,
   );
   const correction =
     open ??

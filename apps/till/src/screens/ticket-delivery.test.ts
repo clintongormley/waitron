@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 import type { TillSaleResult } from "../api/payments-api.js";
-import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js";
+import type { InvoiceDeliveryStatus } from "../api/invoice-delivery-api.js";
+import {
+  deliversAsFullInvoice,
+  receiptUndelivered,
+  standsAsFullInvoice,
+} from "./ticket-delivery.js";
 
 const corrects = { invoiceNumber: "F/1", issuedAt: "2026-10-14T21:30:00Z" };
 const cases: [
@@ -39,3 +44,10 @@ it.each(cases)(
     expect(standsAsFullInvoice(result)).toBe(stands);
   },
 );
+
+it("says a receipt was not delivered in Bills, not on Paid while its print waits", () => {
+  const deliveries = { undelivered: true } as InvoiceDeliveryStatus;
+  const says = (historical: boolean) =>
+    receiptUndelivered({ historical, result: { invoiceType: "F2" }, deliveries });
+  expect([says(true), says(false)]).toEqual([true, false]);
+});

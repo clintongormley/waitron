@@ -70,7 +70,13 @@ export function undecidedCentsSql(sale: SQL, bill: SQL) {
     + max(0, ${overpaidBeforeHeldSql(sale, bill)}))`;
 }
 
-export async function undecidedPayments(tx: Transaction, billId: string, liveExcess?: number) {
+/** The money a day close set aside that nobody has decided on, by payment, at most `most` cents. */
+export async function undecidedPayments(
+  tx: Transaction,
+  billId: string,
+  liveExcess?: number,
+  most = Infinity,
+) {
   const rows = await tx
     .select({
       row: billPayments,
@@ -97,6 +103,7 @@ export async function undecidedPayments(tx: Transaction, billId: string, liveExc
     from working_orders wo left join sales s on s.working_order_id = wo.id where wo.id = ${billId}`)
       )?.cents ?? 0,
     );
+  left = Math.min(left, most);
   return rows.flatMap(({ row, cents }) => {
     const share = Math.min(left, cents);
     if (share <= 0) return [];
@@ -554,17 +561,19 @@ export function excessRefunds(tx: Transaction) {
           where b.bill_payment_id = p.id and b.state = 'completed'), 0),
         sum(r.tip_amount) + coalesce((select sum(b.tip_amount) from refunds b
             where b.bill_payment_id = p.id and b.state = 'completed'), 0)
-        - max(t.tip_amount, coalesce(p.tip, t.tip_amount)
+        - max(t.tip_amount, coalesce(p.tip, advance.tip, t.tip_amount)
           + (select sum(unheard) from (select max(0, sum(o.kept_tip_amount)
               + coalesce((select sum(b.kept_tip_amount) from refunds b where b.bill_payment_id = p.id
                 and b.state = 'completed' and ${knownToRefunder(sql`b.created_at`)}), 0)
-              - coalesce((select sum(k.amount) from bill_kept_tips k where k.bill_payment_id = p.id
+              - coalesce((select sum(k.amount) from bill_kept_tips k where k.bill_payment_id = coalesce(p.id, advance.id)
                 and ${knownToRefunder(sql`k.kept_at`)}), 0)) as unheard
             from refunds o where o.sale_id = s.id and o.tender_id = t.id and o.state = 'completed'
             group by o.node_id)))) as excess
     from refunds r join tenders t on r.tender_id = t.id
     join sales s on s.id = t.sale_id join invoice_series i on i.id = s.series_id
     left join bill_payments p on p.id = t.bill_payment_id
+    left join bill_advances a on a.advance_sale_id = s.id and p.id is null
+    left join bill_payments advance on advance.id = a.bill_payment_id
     where r.state = 'completed'
     group by t.id having excess > 0 and not exists (select 1 from incidents a
       where a.code = 'bill.excess_refund' and a.sale_id = s.id

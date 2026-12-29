@@ -23,7 +23,7 @@ import {
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { enqueuePrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { enqueuePrintJob, MAX_DELIVERY_ATTEMPTS, PRINTER_DELETED } from "@waitron/printing";
 import { businessDayAt, businessDayBounds, deviceOrigin } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { completeBillPayment, issueIfFullyPaid } from "./bill-payment-settlement.js";
@@ -45,6 +45,7 @@ import {
   capturedPendingPayment,
   inTx,
   partyRevisionOf,
+  refundAsManager,
   refundCashAsManager,
   seatedWith,
   send,
@@ -203,6 +204,7 @@ const receiptsOf = (saleId: string) =>
       id: printJobs.id,
       printerId: printJobs.printerId,
       copy: printJobs.receiptCopy,
+      status: printJobs.status,
       payload: printJobs.payload,
     })
     .from(printJobs)
@@ -319,21 +321,22 @@ const closings: Record<string, Closing> = {
     first: { cash: "15.00" },
     act: async ({ tabId, paymentId }) => {
       await comp(tabId, 2);
-      await refundCashAsManager(venue, tabId, paymentId!, "3.00");
+      await pressed(tabId, await refundAsManager(venue, tabId, paymentId!, "3.00"));
     },
   },
   "giving card money back": {
     first: { reader: "15.00" },
     act: async ({ tabId, paymentId }) => {
       await comp(tabId, 2);
-      await refundCashAsManager(venue, tabId, paymentId!, "3.00");
+      await pressed(tabId, await refundAsManager(venue, tabId, paymentId!, "3.00"));
     },
   },
   "keeping the excess as a tip": {
     first: { card: "15.00" },
     act: async ({ tabId }) => {
       await comp(tabId, 2);
-      ok(
+      await pressed(
+        tabId,
         await post(`/api/working-orders/${tabId}/overpaid/keep-as-tip`, {
           submissionId: randomUUID(),
           overpaid: "3.00",
@@ -1063,20 +1066,165 @@ describe("a payer's own receipt", () => {
     expect(await mailsTo(saleId)).toBe(1);
   });
 
-  it.each(["failed", "unknown"] as const)(
-    "as a full invoice whose automatic email ended %s is neither tracked, emailed nor reprinted from Find a bill",
-    async (outcome) => {
+  it.each([
+    ["failed", "failed"],
+    ["unknown", "uncertain"],
+  ] as const)(
+    "as a full invoice whose automatic email ended %s is emailed once from Find a bill, and not reprinted",
+    async (outcome, alert) => {
       const saleId = await emailedByItself(outcome, true);
-      expect(ok(await read(saleId, "receipt")).json).not.toHaveProperty("deliveryTracked");
-      expect(ok(await read(saleId, "deliveries")).json).toMatchObject({ actions: { email: null } });
-      expect((await email(saleId)).json.code).toBe("invoice_delivery.corrective_only");
+      expect(await alertsOf(venue, saleId)).toEqual([alert]);
       expect(await post(`/api/transactions/${saleId}/reprint`, {})).toMatchObject({
         status: 409,
         json: { code: "invoice_delivery.receipt_invalid" },
       });
+      await emailedOnce(saleId);
+      expect((await email(saleId)).json.code).toBe("invoice_delivery.corrective_only");
+      expect(await mailsTo(saleId)).toBe(2);
       expect(await receiptsOf(saleId)).toEqual([]);
     },
   );
+
+  /** Emails the original from Find a bill, which offers it and refuses a second, until it is sent. */
+  async function emailedOnce(saleId: string) {
+    expect(ok(await read(saleId, "receipt")).json).toMatchObject({ deliveryTracked: true });
+    const offered = ok(await read(saleId, "deliveries")).json;
+    expect(offered).toMatchObject({ actions: { email: { designation: "original" } } });
+    const first = ok(await email(saleId));
+    expect(first.json).toMatchObject({ designation: "original", status: "queued" });
+    expect((await email(saleId)).json.code).toBe("invoice_delivery.active");
+    expect(await alertsOf(venue, saleId)).toEqual([]);
+    await mailEnds(venue, "sent", saleId);
+    const sent = ok(await read(saleId, "deliveries")).json;
+    expect(sent).toMatchObject({ originalCompleted: true, actions: { email: null } });
+    expect(await alertsOf(venue, saleId)).toEqual([]);
+  }
+
+  const own = async () => (await ownReceipt()).saleId;
+
+  /** The full invoice of a payment, whose print waits on the till's receipt printer. */
+  async function ownInvoice() {
+    const { tabId } = await seatedWith(venue, SALAD, TORTE);
+    await chooseFullInvoice(venue, tabId, { medium: "receipt", printerId });
+    await payPart(venue, tabId, { cash: "12.00" }, { ownReceipt: true });
+    return advanceOf(tabId);
+  }
+
+  async function gaveUp(saleId: string) {
+    await jobGaveUp((await receiptsOf(saleId))[0]!.id);
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({ status: "failed", reportedAt: new Date().toISOString() })
+      .where(eq(invoiceDeliveries.saleId, saleId));
+    return saleId;
+  }
+
+  it.each<[string, () => Promise<string>]>([
+    [
+      "is emailed at once when the printer was off before the guest paid",
+      () => printerSwitched(false).then(own),
+    ],
+    [
+      "is emailed while its print waits at a switched-off printer",
+      async () => {
+        const saleId = await printerSwitched(false).then(own);
+        expect((await owedPass()).queued).toContain(saleId);
+        expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
+        return saleId;
+      },
+    ],
+    ["is emailed once its print gave up", () => own().then(gaveUp)],
+    ["as a full invoice is emailed once its print gave up", () => ownInvoice().then(gaveUp)],
+  ])("%s, and never printed after", async (_, made) => {
+    const saleId = await made();
+    await emailedOnce(saleId);
+    expect((await email(saleId)).status).toBe(409);
+    expect(await mailsTo(saleId)).toBe(1);
+    expect(ok(await read(saleId, "receipt")).json).toMatchObject({ deliveryTracked: true });
+
+    const jobs = await receiptsOf(saleId);
+    expect(jobs.filter(({ status }) => status !== "failed")).toEqual([]);
+    await printerSwitched(true);
+    expect((await owedPass()).queued).not.toContain(saleId);
+    expect(await receiptsOf(saleId)).toEqual(jobs);
+  });
+
+  async function billReceipt() {
+    const { tabId } = await seatedWith(venue, SALAD);
+    await payPart(venue, tabId, { cash: "12.00" });
+    await owedPass();
+    return (await saleOf(tabId))!.id;
+  }
+
+  it.each([
+    ["a bill's receipt", billReceipt],
+    ["a payer's own receipt", own],
+    ["a payer's own full invoice", ownInvoice],
+  ])(
+    "%s whose email failed after ending its print is listed, and its next paper is the original",
+    async (_, made) => {
+      const saleId = await made();
+      const invoicePrinter = (invoicePrinterId: string | null) =>
+        venue.db.update(devices).set({ invoicePrinterId }).where(eq(devices.id, venue.deviceId));
+      onTestFinished(async () => void (await invoicePrinter(null)));
+      await invoicePrinter(printerId);
+      await printerSwitched(false);
+      expect(await receiptsOf(saleId)).toMatchObject([{ status: "queued", copy: false }]);
+      const [sale] = await venue.db.select().from(sales).where(eq(sales.id, saleId));
+      const request = { medium: "email", recipient: "ana@example.test", requestKey: randomUUID() };
+      ok(
+        sale!.workingOrderId === null
+          ? await email(saleId)
+          : await post(`/api/sales/${sale!.workingOrderId}/deliveries`, request),
+      );
+      await mailEnds(venue, "failed", saleId);
+      expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
+
+      await printerSwitched(true);
+      await owedPass();
+      expect(await receiptsOf(saleId)).toMatchObject([{ status: "failed" }]);
+      ok(
+        made === ownInvoice
+          ? await post(`/api/transactions/${saleId}/deliveries`, {
+              medium: "print",
+              requestKey: randomUUID(),
+              printerId,
+            })
+          : await post(`/api/transactions/${saleId}/reprint`, {}),
+      );
+      const [, paper, ...others] = await receiptsOf(saleId);
+      expect(others).toEqual([]);
+      expect(paper).toMatchObject({ status: "queued", copy: false });
+      expect(decodeTicket(paper!.payload!)).not.toContain("DUPLICADO");
+      await jobPrinted(paper!.id);
+      expect(await alertsOf(venue, saleId)).toEqual([]);
+    },
+  );
+
+  it("whose printer was deleted, and may have printed it, prints a copy after its email failed", async () => {
+    const saleId = await own().then(gaveUp);
+    await reportJob((await receiptsOf(saleId))[0]!.id, { lastError: PRINTER_DELETED });
+    ok(await email(saleId));
+    await mailEnds(venue, "failed", saleId);
+    ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+    expect((await receiptsOf(saleId)).map(({ copy }) => copy)).toEqual([false, true]);
+  });
+
+  it("whose print was never handed out can be emailed, and still prints a copy from Find a bill", async () => {
+    const saleId = await own();
+    const [waiting] = await receiptsOf(saleId);
+    await reportJob(waiting!.id, { createdAt: new Date(Date.now() - 120_000).toISOString() });
+    expect(ok(await read(saleId, "deliveries")).json).toMatchObject({
+      undelivered: true,
+      actions: { email: { designation: "original" } },
+    });
+    ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+    const prints = await receiptsOf(saleId);
+    expect(prints.map(({ status, copy }) => [status, copy])).toEqual([
+      ["queued", false],
+      ["queued", true],
+    ]);
+  });
 
   it("whose email failed prints as a copy once a copy of it has printed", async () => {
     const saleId = await emailedByItself("failed");

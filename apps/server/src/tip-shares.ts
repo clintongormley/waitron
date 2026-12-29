@@ -41,7 +41,7 @@ async function dateMovements(
   const refundedOrders = movements.flatMap((m) => (m.refundId && m.orderId ? [m.orderId] : []));
   const kept = await keptTipShares(tx, [...new Set(refundedOrders)]);
   return movements.flatMap((m) => {
-    const businessDay = businessDayAt(input, new Date(m.movedAt));
+    const businessDay = businessDayAt(input, new Date(m.paidAt ?? m.movedAt));
     if (!m.refundId) return [{ ...m, day: businessDay }];
     let remaining = m.tip;
     const parts = [];
@@ -227,7 +227,7 @@ export async function readDailyTips(
           choice?.method !== "own" || !tipServiceWeights(choice.personIds, credits, bill).size;
         const poolReturns = refunds.filter(pooled);
         if (poolReturns.length && choice && day) {
-          // A shared day was rounded once. Reverse the cumulative amount from that same pool.
+          // One pool per day left; each arrival was rounded once, so a cent per arrival can stay wrong.
           const key = JSON.stringify([day, departmentId]);
           let prior = returned.get(key);
           if (prior === undefined) {

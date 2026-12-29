@@ -16,7 +16,7 @@ import { subscribePageLanguage } from "../page-language.js";
 import { searchListWords } from "../i18n/search.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 import { CHEVRON_DOWN_PATH, CHECK_ICON_PATH } from "./wt-icon.js";
-import { PickedValues, pickedValuesStyles } from "./wt-combobox-picked-values.js";
+import { toggleChoice, PickedValues, pickedValuesStyles } from "./wt-combobox-picked-values.js";
 import { searchOptions } from "./wt-combobox-search.js";
 import {
   keepWordsWhole,
@@ -74,8 +74,10 @@ export interface ComboboxOption {
   /** The closed trigger's text when this option is chosen, and the row's text and what it is
    * matched on while something is searched for; `label` otherwise. */
   valueLabel?: string;
-  /** The single-choice row with value "" that restores inheritance. */
+  /** The row with value "" that restores inheritance. */
   inherited?: true;
+  /** In a multiple choice this value can only be selected on its own. */
+  exclusive?: true;
 }
 
 export type WtComboboxVariant = "filled" | "boxed";
@@ -483,7 +485,6 @@ export class WtCombobox extends LitElement {
   /** Reserve each option's closed text so the field's width stays independent of the choice. */
   @property({ type: Boolean, reflect: true, attribute: "stable-width" }) stableWidth = false;
   @property({ attribute: false }) values: string[] = [];
-  /** The closed field’s wording for the current set of choices. */
   @property({ attribute: "selected-values-label" }) selectedValuesLabel = "";
   @property() placeholder = "";
   @property({ attribute: "inherited-suffix" }) inheritedSuffix = "";
@@ -524,8 +525,6 @@ export class WtCombobox extends LitElement {
   @query(".search") private searchInput!: HTMLInputElement | null;
   @query(".list") private listbox!: HTMLElement;
 
-  // An unnamed combobox has no semantic id to give its trigger, so the label's `for` points at a
-  // generated one instead.
   private readonly generatedTriggerId = uniqueId("wt-combobox-trigger");
   private readonly labelId = uniqueId("wt-combobox-label");
   private readonly listboxId = uniqueId("wt-combobox-listbox");
@@ -542,7 +541,7 @@ export class WtCombobox extends LitElement {
     options: ComboboxOption[];
     language: string;
     preserve: boolean;
-    multiple: boolean;
+    canInherit: boolean;
     rows: ComboboxOption[];
   };
 
@@ -552,7 +551,7 @@ export class WtCombobox extends LitElement {
       this.order?.options === this.options &&
       this.order.language === language &&
       this.order.preserve === this.preserveOrder &&
-      this.order.multiple === this.multiple
+      this.order.canInherit === this.canInherit
     )
       return this.order.rows;
     const rows = [...this.options];
@@ -582,7 +581,7 @@ export class WtCombobox extends LitElement {
       options: this.options,
       language,
       preserve: this.preserveOrder,
-      multiple: this.multiple,
+      canInherit: this.canInherit,
       rows,
     };
     return rows;
@@ -636,7 +635,6 @@ export class WtCombobox extends LitElement {
     return !this.options.some((option) => this.foldedText(option) === query);
   }
 
-  /** Keyboard navigation counts the add row as the last row, after the filtered options. */
   private get rowCount(): number {
     return this.filteredOptions.length + (this.showAddRow ? 1 : 0);
   }
@@ -652,8 +650,12 @@ export class WtCombobox extends LitElement {
     return options.findIndex((option) => option.actionLabelForSearch);
   }
 
+  private get canInherit() {
+    return !this.multiple || this.showEmptyOption;
+  }
+
   private isInheritedOption(option: ComboboxOption | undefined): boolean {
-    return !this.multiple && option?.value === "" && option.inherited === true && !option.action;
+    return this.canInherit && option?.value === "" && option.inherited === true && !option.action;
   }
 
   private isSelected(option: ComboboxOption): boolean {
@@ -685,14 +687,10 @@ export class WtCombobox extends LitElement {
   // just after it closes can still reach its search box.
   private commitSelection(optionValue: string, sourceEvent: Event): void {
     if (this.disabled) return;
-    if (this.multiple && this.showEmptyOption && optionValue === "") {
-      if (this.values.length === 0) return;
-      this.values = [];
-      dispatchWtChange(this, sourceEvent, { values: this.values });
-    } else if (this.multiple) {
-      this.values = this.values.includes(optionValue)
-        ? this.values.filter((v) => v !== optionValue)
-        : [...this.values, optionValue];
+    if (this.multiple) {
+      const next = toggleChoice(this.values, optionValue, this.options, this.showEmptyOption);
+      if (next === this.values) return;
+      this.values = next;
       dispatchWtChange(this, sourceEvent, { values: this.values });
     } else {
       this.value = optionValue;

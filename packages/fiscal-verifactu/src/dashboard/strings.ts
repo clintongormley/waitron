@@ -4,77 +4,24 @@ import { gl } from "./strings-gl.js";
 import { makeT, registerCatalogue, registerCodeMessages } from "@waitron/dashboard-kit";
 
 const en = {
-  "aeat_certificate.diagnosis.title": "Diagnose connection",
-  "aeat_certificate.diagnosis.source": "Certificate to inspect",
-  "aeat_certificate.diagnosis.installed": "Installed certificate",
-  "aeat_certificate.diagnosis.candidate": "Selected replacement, not installed",
-  "aeat_certificate.diagnosis.confirm": "Use this certificate",
-  "aeat_certificate.diagnosis.inspect": "Read again",
-  "aeat_certificate.diagnosis.check": "Run check",
-  "aeat_certificate.diagnosis.again": "Check again",
-  "aeat_certificate.diagnosis.stop": "Stop",
-  "aeat_certificate.diagnosis.revision_changed":
-    "The installed certificate changed. Nothing was changed by this check.",
-  "aeat_certificate.diagnosis.reload_card": "Stop and reload saved card",
-  "aeat_certificate.diagnosis.edit": "Edit selected file",
-  "aeat_certificate.diagnosis.sign_in": "Sign in with permission to manage the system",
-  "aeat_certificate.diagnosis.authority":
-    "Sign in to inspect this certificate. Sign-in can change the dashboard account. You will need to choose the file and enter its password again.",
-  "aeat_certificate.diagnosis.missing_authority": "This account cannot inspect certificates.",
-  "aeat_certificate.diagnosis.unread": "Not yet read",
-  "aeat_certificate.diagnosis.environment": "Configured environment",
-  "aeat_certificate.diagnosis.destination": "Configured destination",
-  "aeat_certificate.diagnosis.kind": "Certificate file type",
-  "aeat_certificate.diagnosis.saved": "Saved installation record",
-  "aeat_certificate.diagnosis.unverified":
-    "This saved record has not been checked against the certificate file.",
-  "aeat_certificate.diagnosis.verified":
-    "The certificate file matches the saved installation record.",
-  "aeat_certificate.diagnosis.no_saved": "No saved installation record.",
-  "aeat_certificate.diagnosis.observed": "Observed",
-  "aeat_certificate.diagnosis.cause": "Cause",
-  "aeat_certificate.diagnosis.choices": "Available choices",
-  "aeat_certificate.diagnosis.cause_unknown": "The cause is not established. Nothing was changed.",
-  "aeat_certificate.diagnosis.http":
-    "The check received HTTP {status}. The cause is not established. Nothing was changed.",
-  "aeat_certificate.diagnosis.query":
-    "This query completed at {time} using the chosen certificate file. Nothing was installed. This does not establish whether a future filing will succeed.",
-  "aeat_certificate.diagnosis.repair": "Repair is not available in this panel.",
-  "aeat_certificate.diagnosis.intro":
-    "Opening this panel sends nothing to AEAT. Read again checks the chosen file without contacting AEAT. Run check sends AEAT one read-only request; it files nothing and installs nothing.",
-  "aeat_certificate.diagnosis.busy": "Checking the certificate file…",
-  "aeat_certificate.diagnosis.unavailable": "Request unsuccessful, please try again.",
-  "aeat_certificate.diagnosis.copy": "Copy evidence",
-  "aeat_certificate.diagnosis.copied": "Evidence copied.",
-  "aeat_certificate.diagnosis.copy_failed": "The browser could not copy the evidence.",
-  "aeat_certificate.diagnosis.preproduction": "Preproduction",
-  "aeat_certificate.diagnosis.production": "Production",
-  "aeat_certificate.diagnosis.no_candidate":
-    "Choose the replacement file and enter its password. The installed certificate is never used in its place.",
-  "aeat_certificate.diagnosis.local-ready":
-    "The chosen certificate file passed the local checks. No network query was sent.",
-  "aeat_certificate.diagnosis.local-finding":
-    "The local checks found a problem with the chosen certificate file.",
-  "aeat_certificate.diagnosis.other_taxpayer": "This certificate is for another tax ID.",
-  "aeat_certificate.diagnosis.name-lookup-failed": "The destination name could not be resolved.",
-  "aeat_certificate.diagnosis.connection-refused": "The connection was refused.",
-  "aeat_certificate.diagnosis.deadline-elapsed": "The check reached its time limit.",
-  "aeat_certificate.diagnosis.connection-closed":
-    "The connection closed before the check completed.",
-  "aeat_certificate.diagnosis.tls-protocol-failed": "The secure connection failed.",
-  "aeat_certificate.diagnosis.http-response": "An HTTP response was received.",
-  "aeat_certificate.diagnosis.soap-fault": "A structured SOAP refusal was received.",
-  "aeat_certificate.diagnosis.reply-unparseable": "The reply could not be read.",
-  "aeat_certificate.diagnosis.reply-too-large": "The reply exceeded the size limit.",
-  "aeat_certificate.diagnosis.cancelled": "The check was cancelled.",
-  "aeat_certificate.diagnosis.unknown": "The check did not establish an observation.",
+  "aeat_certificate.validate.title": "Validate certificate",
+  "aeat_certificate.validate.installed": "Installed certificate",
+  "aeat_certificate.validate.run": "Validate",
+  "aeat_certificate.validate.again": "Validate again",
+  "aeat_certificate.validate.valid": "Valid",
+  "aeat_certificate.validate.not_valid": "Not valid",
+  "aeat_certificate.validate.not_checked": "Could not be checked",
+  "aeat_certificate.validate.test_unreachable": "Waitron could not reach AEAT's test service.",
+  "aeat_certificate.validate.other_taxpayer": "This certificate is for another tax ID.",
+  "aeat_certificate.validate.revision_changed": "The installed certificate changed.",
+  "aeat_certificate.validate.sign_in": "Sign in with permission to manage the system",
+  "aeat_certificate.validate.authority":
+    "Sign in to validate this certificate. Sign-in can change the dashboard account.",
 
   "aeat_certificate.title": "AEAT certificate",
   "aeat_certificate.load_error": "The AEAT certificate could not be loaded.",
   "aeat_certificate.help_label": "Help: AEAT certificate",
   "aeat_certificate.help_guide": "AEAT certificate guide",
-  "aeat_certificate.help":
-    "Use Diagnose connection to check the certificate file or ask AEAT a read-only question.",
   "aeat_certificate.issued_to": "Issued to",
   "aeat_certificate.tax_id": "Tax ID",
   "aeat_certificate.type": "Type",
@@ -87,8 +34,7 @@ const en = {
   "aeat_certificate.does_not_match": "does not match the business",
   "aeat_certificate.no_tax_id": "not shown on the certificate",
   "aeat_certificate.days_left": "{days} days left",
-  "aeat_certificate.not_accepted_on":
-    "AEAT did not accept this certificate on {date}. Install a new one.",
+  "aeat_certificate.not_accepted_on": "AEAT did not accept this certificate on {date}.",
   "aeat_certificate.expires_tomorrow": "Expires tomorrow, {time}",
   "aeat_certificate.expires_today": "Expires today, {time}",
   "aeat_certificate.expired_on": "Expired on {date}",
@@ -166,12 +112,11 @@ const en = {
     "This certificate is for tax ID {nif}, not {taxpayerNif}.",
   "aeat_certificate.refused.unreachable": "Waitron could not reach AEAT.",
   "aeat_certificate.refused.closed":
-    "AEAT closed the connection, so it may have refused this certificate.",
+    "AEAT did not answer, so it may have refused this certificate.",
   "aeat_certificate.refused.not_accepted": "AEAT did not accept this certificate.",
   "aeat_certificate.refused.aeat_refused":
-    "AEAT refused this certificate for {taxpayerNif} ({codigo}).",
-  "aeat_certificate.refused.aeat_fault": "AEAT answered with an error: {faultCode} {faultReason}.",
-  "aeat_certificate.refused.aeat_http": "AEAT answered with HTTP error {status}.",
+    "This certificate cannot submit records for your tax ID.",
+  "aeat_certificate.refused.aeat_fault": "AEAT answered with an error.",
   "aeat_certificate.refused.check_failed": "Request unsuccessful, please try again.",
   "nav.fiscal_filing": "Fiscal filing",
   "fiscal_filing.title": "Fiscal filing",
@@ -460,81 +405,25 @@ const en = {
 export type AeatCertificateKey = keyof typeof en;
 
 const es: Record<AeatCertificateKey, string> = {
-  "aeat_certificate.diagnosis.title": "Diagnosticar conexión",
-  "aeat_certificate.diagnosis.source": "Certificado que se va a inspeccionar",
-  "aeat_certificate.diagnosis.installed": "Certificado instalado",
-  "aeat_certificate.diagnosis.candidate": "Sustitución elegida, sin instalar",
-  "aeat_certificate.diagnosis.confirm": "Usar este certificado",
-  "aeat_certificate.diagnosis.inspect": "Volver a leer",
-  "aeat_certificate.diagnosis.check": "Comprobar",
-  "aeat_certificate.diagnosis.again": "Comprobar de nuevo",
-  "aeat_certificate.diagnosis.stop": "Parar",
-  "aeat_certificate.diagnosis.revision_changed":
-    "El certificado instalado ha cambiado. Esta comprobación no ha cambiado nada.",
-  "aeat_certificate.diagnosis.reload_card": "Parar y recargar la ficha guardada",
-  "aeat_certificate.diagnosis.edit": "Cambiar archivo",
-  "aeat_certificate.diagnosis.sign_in": "Iniciar sesión con permiso para gestionar el sistema",
-  "aeat_certificate.diagnosis.authority":
-    "Inicia sesión para inspeccionar este certificado. Esto puede cambiar la cuenta del panel. Tendrás que elegir de nuevo el archivo e introducir su contraseña.",
-  "aeat_certificate.diagnosis.missing_authority": "Esta cuenta no puede inspeccionar certificados.",
-  "aeat_certificate.diagnosis.unread": "Aún no se ha leído",
-  "aeat_certificate.diagnosis.environment": "Entorno configurado",
-  "aeat_certificate.diagnosis.destination": "Destino configurado",
-  "aeat_certificate.diagnosis.kind": "Tipo de archivo del certificado",
-  "aeat_certificate.diagnosis.saved": "Registro de instalación guardado",
-  "aeat_certificate.diagnosis.unverified":
-    "Este registro guardado no se ha comprobado con el archivo del certificado.",
-  "aeat_certificate.diagnosis.verified":
-    "El archivo del certificado coincide con el registro de instalación guardado.",
-  "aeat_certificate.diagnosis.no_saved": "No hay un registro de instalación guardado.",
-  "aeat_certificate.diagnosis.observed": "Observado",
-  "aeat_certificate.diagnosis.cause": "Causa",
-  "aeat_certificate.diagnosis.choices": "Opciones",
-  "aeat_certificate.diagnosis.cause_unknown":
-    "No se ha determinado la causa. No se ha cambiado nada.",
-  "aeat_certificate.diagnosis.http":
-    "La comprobación recibió HTTP {status}. No se ha determinado la causa. No se ha cambiado nada.",
-  "aeat_certificate.diagnosis.query":
-    "Esta consulta terminó a las {time} con el archivo del certificado elegido. No se ha instalado nada. Esto no determina si un envío futuro tendrá éxito.",
-  "aeat_certificate.diagnosis.repair": "La reparación no está disponible en este panel.",
-  "aeat_certificate.diagnosis.intro":
-    "Abrir este panel no envía nada a la AEAT. Volver a leer comprueba el archivo elegido sin contactar con la AEAT. Comprobar envía una consulta de solo lectura a la AEAT; no registra facturas ni instala nada.",
-  "aeat_certificate.diagnosis.busy": "Comprobando el archivo del certificado…",
-  "aeat_certificate.diagnosis.unavailable":
-    "No se pudo completar la solicitud. Inténtalo de nuevo.",
-  "aeat_certificate.diagnosis.copy": "Copiar datos observados",
-  "aeat_certificate.diagnosis.copied": "Datos copiados.",
-  "aeat_certificate.diagnosis.copy_failed": "El navegador no ha podido copiar los datos.",
-  "aeat_certificate.diagnosis.preproduction": "Preproducción",
-  "aeat_certificate.diagnosis.production": "Producción",
-  "aeat_certificate.diagnosis.no_candidate":
-    "Elige el archivo de sustitución e introduce su contraseña. Nunca se sustituye por el certificado instalado.",
-  "aeat_certificate.diagnosis.local-ready":
-    "El archivo del certificado elegido ha pasado las comprobaciones locales. No se ha enviado ninguna consulta de red.",
-  "aeat_certificate.diagnosis.local-finding":
-    "Las comprobaciones locales han encontrado un problema con el archivo del certificado elegido.",
-  "aeat_certificate.diagnosis.other_taxpayer": "Este certificado es de otro NIF.",
-  "aeat_certificate.diagnosis.name-lookup-failed":
-    "No se ha podido resolver el nombre del destino.",
-  "aeat_certificate.diagnosis.connection-refused": "Se ha rechazado la conexión.",
-  "aeat_certificate.diagnosis.deadline-elapsed":
-    "La comprobación ha alcanzado su límite de tiempo.",
-  "aeat_certificate.diagnosis.connection-closed":
-    "La conexión se ha cerrado antes de terminar la comprobación.",
-  "aeat_certificate.diagnosis.tls-protocol-failed": "Ha fallado la conexión segura.",
-  "aeat_certificate.diagnosis.http-response": "Se ha recibido una respuesta HTTP.",
-  "aeat_certificate.diagnosis.soap-fault": "Se ha recibido un rechazo SOAP estructurado.",
-  "aeat_certificate.diagnosis.reply-unparseable": "No se ha podido leer la respuesta.",
-  "aeat_certificate.diagnosis.reply-too-large": "La respuesta superó el límite de tamaño.",
-  "aeat_certificate.diagnosis.cancelled": "Se ha cancelado la comprobación.",
-  "aeat_certificate.diagnosis.unknown": "La comprobación no ha establecido ninguna observación.",
+  "aeat_certificate.validate.title": "Validar certificado",
+  "aeat_certificate.validate.installed": "Certificado instalado",
+  "aeat_certificate.validate.run": "Validar",
+  "aeat_certificate.validate.again": "Validar de nuevo",
+  "aeat_certificate.validate.valid": "Válido",
+  "aeat_certificate.validate.not_valid": "No válido",
+  "aeat_certificate.validate.not_checked": "No se ha podido comprobar",
+  "aeat_certificate.validate.test_unreachable":
+    "Waitron no ha podido contactar con el servicio de pruebas de la AEAT.",
+  "aeat_certificate.validate.other_taxpayer": "Este certificado es de otro NIF.",
+  "aeat_certificate.validate.revision_changed": "El certificado instalado ha cambiado.",
+  "aeat_certificate.validate.sign_in": "Iniciar sesión con permiso para gestionar el sistema",
+  "aeat_certificate.validate.authority":
+    "Inicia sesión para validar este certificado. Esto puede cambiar la cuenta del panel.",
 
   "aeat_certificate.title": "Certificado de la AEAT",
   "aeat_certificate.load_error": "No se pudo cargar el certificado de la AEAT.",
   "aeat_certificate.help_label": "Ayuda: Certificado de la AEAT",
   "aeat_certificate.help_guide": "Guía del certificado de la AEAT",
-  "aeat_certificate.help":
-    "Usa Diagnosticar conexión para comprobar el archivo del certificado o enviar una consulta de solo lectura a la AEAT.",
   "aeat_certificate.issued_to": "Emitido a",
   "aeat_certificate.tax_id": "NIF",
   "aeat_certificate.type": "Tipo",
@@ -547,8 +436,7 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.does_not_match": "no coincide con el negocio",
   "aeat_certificate.no_tax_id": "no figura en el certificado",
   "aeat_certificate.days_left": "quedan {days} días",
-  "aeat_certificate.not_accepted_on":
-    "La AEAT no aceptó este certificado el {date}. Instala uno nuevo.",
+  "aeat_certificate.not_accepted_on": "La AEAT no aceptó este certificado el {date}.",
   "aeat_certificate.expires_tomorrow": "Caduca mañana a las {time}",
   "aeat_certificate.expires_today": "Caduca hoy a las {time}",
   "aeat_certificate.expired_on": "Caducó el {date}",
@@ -627,13 +515,11 @@ const es: Record<AeatCertificateKey, string> = {
     "Este certificado es del NIF {nif}, no del {taxpayerNif}.",
   "aeat_certificate.refused.unreachable": "Waitron no ha podido contactar con la AEAT.",
   "aeat_certificate.refused.closed":
-    "La AEAT ha cerrado la conexión, así que puede haber rechazado este certificado.",
+    "La AEAT no ha respondido y puede haber rechazado este certificado.",
   "aeat_certificate.refused.not_accepted": "La AEAT no ha aceptado este certificado.",
   "aeat_certificate.refused.aeat_refused":
-    "La AEAT ha rechazado este certificado para el NIF {taxpayerNif} ({codigo}).",
-  "aeat_certificate.refused.aeat_fault":
-    "La AEAT ha respondido con un error: {faultCode} {faultReason}.",
-  "aeat_certificate.refused.aeat_http": "La AEAT ha respondido con el error HTTP {status}.",
+    "Este certificado no permite enviar registros para tu NIF.",
+  "aeat_certificate.refused.aeat_fault": "La AEAT ha respondido con un error.",
   "aeat_certificate.refused.check_failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "nav.fiscal_filing": "Remisión a la AEAT",
   "fiscal_filing.title": "Remisión a la AEAT",

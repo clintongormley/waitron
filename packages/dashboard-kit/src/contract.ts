@@ -259,10 +259,11 @@ export interface TableCodesDevice {
 }
 
 export interface TableCodesZone {
+  departmentId: string;
   id: string;
   name: string;
   mode: TableOrderingMode;
-  /** The zone is paid before the order is sent, so its guests cannot order. */
+  phonePayment: boolean;
   paidBeforeSending: boolean;
   /** The tables on the zone's floor plan, not the codes a sheet prints. */
   tableCount: number;
@@ -272,10 +273,6 @@ export interface TableCodesZone {
   devices: readonly TableCodesDevice[];
   /** The one of `devices` chosen to accept them, kept while the zone is off; null is any till. */
   deviceId: string | null;
-  /** Save or Cancel there returns to this zone's window. */
-  settingsHref: string;
-  /** An existing plan links back to Table QR codes. Without one, open the department’s Floor plans tab. */
-  floorPlanHref: string;
 }
 
 export interface TableCodesView {
@@ -284,24 +281,37 @@ export interface TableCodesView {
   zones: readonly TableCodesZone[];
 }
 
-export interface TableCodesLimits {
-  dishes: number;
-  cents: number;
-  revision: number;
+export interface ZonePhoneSettings {
+  tableOrdering?: TableOrderingMode | null;
+  phonePayment?: boolean | null;
+  approveEveryOrder?: boolean | null;
+  orderDeviceIds?: string[] | null;
 }
 
-export interface TableCodesPayment {
-  /** The saved choice, kept while `card` or `email` is false. */
+export interface DepartmentPhone {
+  phoneOrders: boolean;
   phonePayment: boolean;
+  approveEveryOrder: boolean;
+  approvalDishes: number;
+  approvalCents: number;
+  orderDeviceIds: string[];
+}
+
+export interface DepartmentPhoneDraft {
+  attempted?: boolean;
+  refusal?: {
+    field: keyof DepartmentPhone | keyof ZonePhoneSettings;
+    zoneConflict?: boolean;
+    zoneId?: string;
+    message: string;
+  };
+  phone: DepartmentPhone;
+  zones: readonly (ZonePhoneSettings & { id: string; name: string; tablePayFirst: boolean })[];
+}
+
+export interface TableCodesAvailability {
   card: boolean;
   email: boolean;
-  /** The revision of all the payment settings, not of this choice alone. */
-  revision: number;
-}
-
-export interface TableCodesSettings {
-  limits: TableCodesLimits;
-  payment: TableCodesPayment;
 }
 
 export interface TableCodesTable {
@@ -319,8 +329,6 @@ export interface TableCodesPrinter {
 export interface TableCodesProvider {
   /** Publishes null on a failed read. The returned function stops the watch and its deliveries. */
   watch(publish: (view: TableCodesView | null, error?: unknown) => void): () => void;
-  /** Without `deviceId` the zone keeps the device it has; null is any till. */
-  save(zoneId: string, mode: TableOrderingMode, deviceId?: string | null): Promise<void>;
   /** Each zone's tables in number order; null when the box has no online address. */
   readCodes(
     zoneIds: readonly string[],
@@ -337,14 +345,9 @@ export interface TableCodesProvider {
   /** Ends the printed codes of the tables with these ids. */
   replace(tableIds: readonly string[]): Promise<void>;
   /** Publishes null on a failed read. The returned function stops the watch and its deliveries. */
-  watchSettings(
-    publish: (settings: TableCodesSettings | null, error?: unknown) => void,
+  watchAvailability(
+    publish: (availability: TableCodesAvailability | null, error?: unknown) => void,
   ): () => void;
-  readSettings(): Promise<TableCodesSettings>;
-  saveLimits(limits: TableCodesLimits): Promise<TableCodesLimits>;
-  savePayment(
-    payment: Pick<TableCodesPayment, "phonePayment" | "revision">,
-  ): Promise<TableCodesPayment>;
 }
 
 export interface MenuPeriodUsage {
@@ -378,7 +381,6 @@ export interface DashboardBookingPayment {
   waiting: boolean;
   /** What its correctives leave, while it is waiting. */
   left: string | null;
-  purpose: "deposit" | "advance";
   /** What a No-show, Cancel or Refund… recorded for it; `on` is `YYYY-MM-DD`. */
   outcome:
     | { kind: "kept"; on: string; place?: never }

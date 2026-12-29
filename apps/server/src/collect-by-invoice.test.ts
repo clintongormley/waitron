@@ -435,6 +435,7 @@ describe("collecting an invoice that carries a corrective invoice", () => {
     expect((await salesOf(billId))[0]!.settledAt).not.toBeNull();
     expect(await collectedAtOf(billId)).toBeNull();
     expect(await drawerAudit()).toEqual(before);
+    if (invoice === undefined) throw new Error("Expected an invoice for the closed bill");
     expect(invoice.tender).toEqual({ method: "unpaid" });
     expect(await statusOf(venue, billId)).toBe("settled");
     expect(fiscalRecordCount(venue, billId)).toBe(1);

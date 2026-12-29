@@ -9,7 +9,6 @@ const DEPOSIT: DashboardBookingPayment = {
   kind: "ticket",
   waiting: false,
   left: null,
-  purpose: "deposit",
   outcome: {
     kind: "given_back",
     on: "2026-11-19",

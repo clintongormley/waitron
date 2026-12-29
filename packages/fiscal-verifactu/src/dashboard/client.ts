@@ -1,9 +1,5 @@
 import type { DashboardRequest } from "@waitron/dashboard-kit";
-import {
-  parseCertificateDiagnosisResult,
-  type CertificateDiagnosisRequest,
-  type CertificateDiagnosisResult,
-} from "../certificate-diagnosis-contract.js";
+import type { CertificateValidation } from "../certificate-validate-types.js";
 
 export type CertificateKind = "sello" | "representante";
 
@@ -65,17 +61,12 @@ export class AeatCertificateClient {
     return this.#request<CertificateCardView>(PATH, "GET", undefined, { passive: true });
   }
 
-  async diagnose(
-    body: CertificateDiagnosisRequest,
-    signal: AbortSignal,
-  ): Promise<CertificateDiagnosisResult> {
-    return parseCertificateDiagnosisResult(
-      await this.#request(`${PATH}/diagnose`, "POST", body, {
-        signal,
-        timeLimitMs: 35_000,
-        sessionErrors: "caller",
-        activity: "none",
-      }),
+  validate(expectedRevision: string | null, signal: AbortSignal): Promise<CertificateValidation> {
+    return this.#request(
+      `${PATH}/validate`,
+      "POST",
+      { expectedRevision },
+      { signal, timeLimitMs: 45_000, activity: "none" },
     );
   }
 

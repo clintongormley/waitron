@@ -118,6 +118,7 @@ it.each(["send", "resolved", "moved"])(
         const regional = await owner.claim(suite.db, mail, now);
         if (!regional || !("prepared" in regional)) throw new Error("Missing regional reminder");
         const reminder = await owner.compose({ ...regional.prepared, count }, mail);
+        expect(reminder.staffNotice?.locale).toBe(regionalLocale);
         const { close } = regional.prepared;
         const april = await owner.compose(
           {
@@ -139,6 +140,7 @@ it.each(["send", "resolved", "moved"])(
       if (!galician || !("prepared" in galician)) throw new Error("Missing Galician reminder");
       expect(await owner.compose(galician.prepared, mail)).toMatchObject({
         ...galicianMonthly,
+        staffNotice: { locale: "gl-ES" },
         html: expect.stringContaining('<html lang="gl-ES">'),
       });
       const spanish = await owner.compose({ ...claim.prepared, language: "es" }, mail);

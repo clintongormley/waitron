@@ -228,7 +228,7 @@ export interface CustomerBooking {
   status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
 }
 
-export type CustomerBookingPayment = DescribedAdvance & { purpose: "deposit" | "advance" };
+export type CustomerBookingPayment = DescribedAdvance;
 
 export interface CustomerBookings {
   /**

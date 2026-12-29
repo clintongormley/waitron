@@ -112,7 +112,7 @@ async function foot(el: Dialog): Promise<string | null> {
   return words(await formMessageOf(find(el, "wt-form-actions")!));
 }
 
-/** Opens Record a payment with an amount and a kind of payment, so only the receipt is left. */
+/** Opens Record a payment with an amount, so only the receipt is left. */
 async function open(
   ways: PaymentDeliveryWays | (() => Promise<PaymentDeliveryWays>),
   amount = "40.00",
@@ -129,7 +129,6 @@ async function open(
   );
   await settle(el);
   if (amount !== "") {
-    await chooseOption(find(el, "wt-segmented-control", "[name=purpose]")!, "deposit");
     await change(el, "amount", amount);
   }
   return { el, host, sent, readPaymentDelivery };
@@ -295,15 +294,15 @@ describe("Record a payment: how the receipt goes", () => {
     expect(sent.map(({ delivery }) => delivery)).toEqual([{ medium: "print", printerId: "bar" }]);
   });
 
-  it("marks a missing kind of payment and a missing printer at the same press", async () => {
+  it("marks a missing amount and a missing printer at the same press", async () => {
     const { el, sent } = await open(NONE_CHOSEN, "");
-    await change(el, "amount", "40.00");
+    await change(el, "note", "Transfer");
     await press(el, record(el));
     expect(sent).toEqual([]);
-    expect(find(el, "wt-segmented-control", "[name=purpose]")!.invalid).toBe(true);
+    expect(find(el, "wt-price-input", "[name=amount]")!.invalid).toBe(true);
     expect(printer(el)!.error).toBe(EMPTY_REQUIRED);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.activeElement?.getAttribute("name")).toBe("purpose"),
+      expect(el.shadowRoot!.activeElement?.getAttribute("name")).toBe("amount"),
     );
   });
 
@@ -655,7 +654,6 @@ async function openOnScreen(first: PaymentDeliveryWays) {
   await screen.updateComplete;
   const el = screen.shadowRoot!.querySelector("dashboard-booking-payment-dialog")!;
   await settle(el);
-  await chooseOption(find(el, "wt-segmented-control", "[name=purpose]")!, "deposit");
   await change(el, "amount", "40.00");
   return { el, box, recordBookingPayment, readPaymentDelivery };
 }
@@ -728,7 +726,6 @@ describe("Record a payment: what the box refuses", () => {
       () => new Promise((resolve) => answers.push(() => resolve(NONE_CHOSEN))),
     );
     const enter = async () => {
-      await chooseOption(find(el, "wt-segmented-control", "[name=purpose]")!, "deposit");
       await change(el, "amount", "40.00");
       await change(el, "printer", "bar");
     };

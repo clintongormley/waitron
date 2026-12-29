@@ -110,11 +110,11 @@ export interface OrderInvoice extends OrderInvoiceReference {
 }
 
 /** A receipt made a full invoice, or a full invoice moved to another customer or invoiced again
- * with the same customer's corrected details. The credit belongs to the original. */
+ * with the same customer's corrected details. The credit cancels the document before it. */
 export interface OrderReissue {
-  /** Set when the sale was a full invoice moved to another customer. */
+  /** Set when a full invoice was moved to another customer. */
   moved?: true;
-  /** Set when the sale was a full invoice invoiced again to the same customer (`sameCustomer`). */
+  /** Set when a full invoice was invoiced again to the same customer (`sameCustomer`). */
   correctedDetails?: true;
   invoice: OrderInvoiceReference & { customer: string };
   credit: OrderInvoiceReference & { replacement: OrderInvoiceReference | null };
@@ -664,14 +664,13 @@ async function readReissues(tx: Transaction, saleId: string) {
       saleReissues.invoiceSaleId,
     );
   const pairs: OrderReissue[] = [];
-  for (const link of links) pairs.push(await readPair(tx, saleId, link));
+  for (const link of links) pairs.push(await readPair(tx, link));
   const reissue = pairs.pop() ?? null;
   return pairs.length ? { reissue, otherReissues: pairs } : { reissue };
 }
 
 async function readPair(
   tx: Transaction,
-  saleId: string,
   link: { creditId: string; invoiceId: string },
 ): Promise<OrderReissue> {
   const documents = await tx
@@ -688,17 +687,16 @@ async function readPair(
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .where(
       or(
-        inArray(sales.id, [saleId, link.creditId, link.invoiceId]),
+        inArray(sales.id, [link.creditId, link.invoiceId]),
         and(eq(sales.correctsSaleId, link.creditId), eq(sales.replacesOriginal, true)),
       ),
     );
-  const original = documents.find((document) => document.id === saleId)!;
   const credit = documents.find((document) => document.id === link.creditId)!;
   const invoice = documents.find((document) => document.id === link.invoiceId)!;
   const replacement = documents.find(
     (document) => document.correctsSaleId === link.creditId && document.replacesOriginal,
   );
-  const was = storedCounterparty(original);
+  const was = storedCounterparty(credit);
   // `sale_reissues_check_pair` (`packages/db/triggers/core.sql`) refuses a link whose invoice
   // names no customer.
   const now = storedCounterparty(invoice)!;

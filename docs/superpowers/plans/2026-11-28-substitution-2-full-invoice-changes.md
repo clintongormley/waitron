@@ -148,6 +148,12 @@ _2026-12-07, beside P11: PR 8's expansion (P14–P20) settles the third refusal.
 and one that took off a payment on account made as a receipt are admitted; the rest stay refused,
 with words that say only what failed. Those words supersede P11's next steps._
 
+_2026-12-28, beside P11: since A2572 the fourth refusal is gone, with its reason `already_moved` and its
+words. A full invoice already moved, or made from a receipt, can go to another customer again, or back to
+the first; the payment stays on the first sale. A payment on account's receipt made a full invoice stays
+refused (`is_advance`). A booking's payment on account issued as a full invoice from the start, not taken
+off yet, can be moved once, so P18's "stays refused" does not cover it._
+
 **The owner's 25 November answer** ("once we have issued a full invoice … keep with full invoices,
 and not switch back to receipts", CORRECT-FULL-INVOICE design §6, answer 2) and **option "b"** of 28
 November cover different things in this plan's reading: every document issued **against** a full
@@ -713,6 +719,7 @@ move none, and the new F1's correctives count against the old F1. No second link
 - `recordCustomerReissue(tx, backend, { origin, nodeId, originalSaleId, counterparty, recipientAddress, fullSeriesId, correctiveSeriesId, authz, clock, operatorId, locale, invoiceLocales, operationDescription }): Promise<{ creditSaleId; invoiceSaleId }>`.
   Refuses before anything is written: P11's cases, among them an original that is any link's
   `invoice_sale_id` (`sale.reissue_not_admitted`, reason `already_moved`, beside plan 3's reasons).
+  _(2026-12-28, A2572: no longer refused; see beside P11.)_
   Then, in one transaction: the credit through `recordCorrection` (`wholeInvoice`, `fullInvoice`,
   reason "other", Task 4's `standingCredit`); the new F1 through plan 3's `writeSale` with the standing
   lines un-negated, the credit's VAT split negated, the new customer, and `supply_day` the original's

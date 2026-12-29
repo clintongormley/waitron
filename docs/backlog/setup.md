@@ -154,13 +154,39 @@ private address opened. The outside name signed by the box produced `NET::ERR_CE
 the same outside name opened under the unrestricted test control. iOS remains untested.
 [Device result](https://github.com/clintongormley/waitron/pull/4407)
 
+## A running business changes its tax ID
+
+The owner, 29 December 2026: "it should be possible to change the tax ID of a running business, I would
+imagine, no? it may be something we have to deal with at some stage." **Not started until the owner asks.**
+
+*Example:* Ana runs her bar in her own name and forms a company. The bar, its staff and its guests stay the
+same; its tax ID changes.
+
+**What we know**
+
+- One database holds one taxpayer, so today the new tax ID needs a new venue on a fresh database
+  (`deploy/README.md` → _Moving to a new tax ID_).
+- Invoices already issued stay with the old tax ID, in the old database.
+- The menus, tables, printers and staff can come over in a configuration export; staff arrive suspended,
+  with no PIN or password (`packages/db/src/configuration-transfer.ts`,
+  `packages/identity/src/configuration-transfer.ts`, the same page of `deploy/README.md`).
+- Bookings do not come over: that module exports nothing (`packages/composition/src/modules.ts`).
+
+**What we do not know**
+
+- Whether bookings, advance payments and gift money already taken may move to the new taxpayer, and
+  with which papers. Nobody has asked an adviser.
+- Whether the change can happen on the same box without a new venue.
+- What a bill still open at the moment of the change becomes.
+
 ## Loose ends left by A496 (moving to a new tax ID).
 
 - How long, and in what form, an old taxpayer's database must be kept. Not checked;
   `deploy/README.md` → _Moving to a new tax ID_ says so.
 - The new-tax-ID procedure cannot tell the operator when the old box has sent its last sales to
   AEAT. Step 3 of `deploy/README.md` → _Moving to a new tax ID_ keeps the box on so it can; the
-  only signal it names is the delay alert (`fiscal.submission_delayed`), raised after four hours.
+  only signal it names is the delay alert (`fiscal.submission_delayed`), raised after four hours,
+  or at once when AEAT refuses a whole sending with a code that is not a technical fault of its own.
 - A change of country cannot import a configuration. Setup refuses an export whose country
   differs from the new venue's (`provision`, `apps/server/src/boot-setup.ts`); importing across
   countries needs its own design.
@@ -176,18 +202,12 @@ the same outside name opened under the unrestricted test control. iOS remains un
   on real Spanish systems (left open by C42, #837).
   [Detail](#the-certificate-export-help-has-never-been-followed-on-a-real-machine)
 
-## A start on a full ext4 disk is not tried
+## Full-disk starts with ZFS, snapshots or compression
 
-A1127 measured the room a lock, the emptying and the Start-again flow need on a 32 MiB HFS+ image,
-and CI runs the real-disk cases on Linux tmpfs mounts of 32 MiB (48 MiB for `start-from-spare.e2e.test.ts`).
-On the Lenovo box (Debian 13, kernel 6.12, image `eca67e9dcd`, read on 2026-11-20 from inside the
-server's container) the state, `logs` and backups volumes are all on the root ext4 filesystem (one
-device number, 4 KiB blocks); the spare file holds 8 MiB in exactly 8 MiB of blocks; and ext4 keeps
-5% of the disk (about 11.3 GiB there) for root, which the server, running as user 10001, cannot use
-and which the free space it reads (`bavail`) already leaves out. Not tried: whether a start fits in
-the spare's 8 MiB on a full ext4 disk, with its journal (a run on a small throwaway ext4 filesystem,
-not the box's own disk), and copy-on-write filesystems with snapshots or compression (btrfs, zfs).
-Detail: A1127's design, "Open, not measured".
+Does releasing the 8 MiB spare leave enough writable space to start the server and finish
+**Start again** on a full ZFS disk, or with snapshots or compression enabled?
+The [A2607 measurements](../developers/testing-guide.md#full-disk-starts-on-ext4-and-btrfs)
+cover fresh ext4 and btrfs filesystems without snapshots or compression.
 
 ## A1186. The setup tour offers Waitron Cloud's level-2 trial (owner, 2026-10-29).
 

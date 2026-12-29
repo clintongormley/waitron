@@ -4,7 +4,7 @@ import { VenueServiceApi, type TableCodeSheet } from "./client.js";
 import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import { printTableCodes, tableLabels } from "./table-codes-print.js";
 
-it("saves only the chosen area's mode and requests its sheet separately from replacing the codes of some tables", async () => {
+it("reads the areas and requests a sheet separately from replacing the codes of some tables", async () => {
   const areas = [{ id: "room", name: "Dining room", mode: "off", tablePayFirst: false }];
   const sheet = {
     venueName: "Garden",
@@ -17,14 +17,12 @@ it("saves only the chosen area's mode and requests its sheet separately from rep
   const fetchImpl = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json(areas))
-    .mockResolvedValueOnce(empty())
     .mockResolvedValueOnce(Response.json(sheet))
     .mockResolvedValueOnce(empty())
     .mockResolvedValueOnce(Response.json(printers))
     .mockResolvedValueOnce(Response.json({ queued: 2 }, { status: 202 }));
   const api = new VenueServiceApi(createRequest({ fetchImpl }));
   expect(await api.tableOrderingAreas()).toEqual(areas);
-  await api.saveTableOrdering("room", "on");
   expect(await api.tableCodeSheet("room")).toEqual(sheet);
   await api.replaceTableCodes(["table-door", "table-2"]);
   expect(await api.tableCodePrinters()).toEqual(printers);
@@ -33,7 +31,6 @@ it("saves only the chosen area's mode and requests its sheet separately from rep
     fetchImpl.mock.calls.map(([url, options]) => [url, options?.method, options?.body]),
   ).toEqual([
     ["/management-api/venue-service/table-ordering", "GET", undefined],
-    ["/management-api/venue-service/table-ordering/room", "PUT", '{"mode":"on"}'],
     ["/management-api/zones/room/table-codes", "POST", undefined],
     ["/management-api/table-codes/replace", "POST", '{"tables":["table-door","table-2"]}'],
     ["/management-api/table-codes/printers", "GET", undefined],

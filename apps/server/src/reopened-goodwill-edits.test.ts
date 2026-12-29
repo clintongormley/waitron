@@ -292,6 +292,8 @@ describe("a 37.00 bill, 10.00 paid in advance, 12.00 given back, 2.00 of its adv
     expect(await state(tabId)).toEqual(before);
 
     ok(await giveExtraBack(tabId, "cash", "1.00"));
+    expect(await statusOf(venue(), tabId)).toBe("open");
+    ok(await print(tabId));
     expect(await statusOf(venue(), tabId)).toBe("settled");
     expect(waitingCorrections(tabId)).toBe(0);
     const left = (await viewOf(saleId)).lines.find(({ descriptions }) =>
@@ -349,6 +351,8 @@ describe("cancelling the Salad bowl of a reopened 26.00 bill, the 6.00 Soup left
 
     expect((await balanceOf(tabId)).overpaid).toBe("20.00");
     ok(await giveExtraBack(tabId, "cash", "20.00"));
+    expect(await statusOf(venue(), tabId)).toBe("open");
+    ok(await print(tabId));
     expect(await statusOf(venue(), tabId)).toBe("settled");
     expect(filed(tabId)).toEqual(["22.00", "-20.00"]);
     expect(kept(tabId)).toBe("6.00");
@@ -362,6 +366,8 @@ describe("cancelling the Salad bowl of a reopened 26.00 bill, the 6.00 Soup left
     expect((await balanceOf(tabId)).overpaid).toBe("20.00");
     ok(await giveExtraBack(tabId, "cash", "16.00"));
     ok(await giveExtraBack(tabId, "advance", "4.00"));
+    expect(await statusOf(venue(), tabId)).toBe("open");
+    ok(await print(tabId));
     expect(await statusOf(venue(), tabId)).toBe("settled");
     expect(kept(tabId)).toBe("6.00");
   });

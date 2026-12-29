@@ -59,8 +59,7 @@ import {
 import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
 import { receiptPrinterLookup, usedReceiptLookup } from "./staged-invoice-printer.js";
 import { departments } from "@waitron/venue-service";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import {
   decimal,
   deviceOrigin,
@@ -83,7 +82,6 @@ import {
   type BillPaymentRequest,
 } from "./testing/bill-payment-fixture.js";
 import { deploymentEnvironment } from "./config.js";
-import { ALL_MODULES } from "./modules.js";
 import { readReceiptIssuer } from "./receipt-issuer.js";
 import { createTable } from "./testing/live-table.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
@@ -158,36 +156,16 @@ async function provision(db: typeof suite.db): Promise<Venue> {
     environment: deploymentEnvironment(process.env),
     deploymentEnvironment: deploymentEnvironment(process.env),
   });
-  const provisioned = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "62000001M",
-        legalName: "Payments SL",
-        taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
-        name: "Dining room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: hashPin("1234"),
-          passwordHash: hashPassword("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db, modules: ALL_MODULES },
-  );
+  const provisioned = await provisionTestVenue(db, {
+    taxId: "62000001M",
+    legalName: "Payments SL",
+    taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
+    name: "Dining room",
+    admin: {
+      pinHash: hashPin("1234"),
+      passwordHash: hashPassword("dashPass123"),
+    },
+  });
   const cfg = await deviceRequestCfg(db, {
     nodeId: brandNodeId(provisioned.nodeId),
     seriesId: brandSeriesId(provisioned.seriesIds[0]!),
@@ -640,18 +618,6 @@ describe("the writers with no route of their own", () => {
         revision: order!.revision,
       });
 
-    if (ownReceipt) {
-      await expect(save()).rejects.toMatchObject({
-        code: "bill.below_advances",
-        params: { workingOrderId: billId, advances: "25.00", excess: "4.00" },
-      });
-      expect(await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
-        status: "open",
-        total: "46.00",
-        outstanding: "21.00",
-      });
-      return;
-    }
     expect(await save()).toBe(order!.revision + 1);
     expect(await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
       status: "open",

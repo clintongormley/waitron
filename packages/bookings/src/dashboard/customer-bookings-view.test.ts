@@ -245,7 +245,7 @@ describe("opening a booking by its id", () => {
     ]);
     expect(facts().querySelector("wt-dialog")!.heading).toBe("Booking");
     expect([...facts().querySelectorAll('[part="booking-payment-line"]')].map(text)).toEqual([
-      "Deposit: Receipt S/2 · €30.00 · outside Waitron · 5 Nov 2026",
+      "Advance payment: Receipt S/2 · €30.00 · outside Waitron · 5 Nov 2026",
       "Refunded from Bar drawer · 19 Nov 2026",
     ]);
     expect(facts().querySelector("a")!.getAttribute("href")).toBe("/invoices/2026-11-05/s-2");

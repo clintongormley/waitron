@@ -1,3 +1,7 @@
+import { hasBookingPayment } from "./bill-payment-method.js";
+import { eq } from "drizzle-orm";
+import { refundsOfPayments } from "./closed-bill-money.js";
+import { readKeeps } from "./kept-tip-shares.js";
 import {
   adjustmentLines,
   coveredBySetMenu,
@@ -12,6 +16,7 @@ import {
   type WorkedBillDiscount,
 } from "@waitron/adjustments";
 import {
+  billPayments,
   insertInChunks,
   recordActivity,
   type AdjustmentSplit,
@@ -424,28 +429,56 @@ function fitted(
   return lines.filter(({ reduction }) => reduction !== 0);
 }
 
+export async function returnedOrKept(
+  tx: Transaction,
+  billId: string,
+  since: string,
+): Promise<boolean> {
+  const payments = await tx
+    .select({ id: billPayments.id, method: billPayments.method, state: billPayments.state })
+    .from(billPayments)
+    .where(eq(billPayments.workingOrderId, billId));
+  if (hasBookingPayment(payments)) return false;
+  const tips = await readKeeps(tx, [billId]);
+  if (tips.some(({ keptAt }) => keptAt >= since)) return true;
+  const refunds = await refundsOfPayments(
+    tx,
+    payments.map(({ id }) => id),
+  );
+  return refunds.some(
+    ({ state, completedAt }) =>
+      state === "completed" && completedAt !== null && completedAt >= since,
+  );
+}
+
 /**
- * Writes every discount held on `billId` into its lines and records it, and deletes the bill's
- * pending rows (plan A1621 D5): the bill's discounts are worked out once, as its shown total works
- * them out, and each is written with exactly those figures, one record over every line and part it
- * covers. `asked`: a discount that no longer holds refuses `adjustment.no_longer_applies` before
- * anything is written. Otherwise it is written as it stands, with a `discount.written_as_it_stood`
- * activity entry (D20). A discount whose set menu is gone takes nothing off, so it is not recorded;
- * the record a receipt had of it no longer counts ({@link recordDiscountTakenOff}). `discounts` are
- * the bill's when read earlier in this transaction, with nothing since writing its lines or held
- * discounts.
+ * Close must record the discount as it stands once money has gone back or become a tip.
+ * Removing the discount first could leave the guest owing money again.
  */
 export async function crystalliseBillDiscounts(
   tx: Transaction,
   cfg: TradingContext,
   billId: string,
-  options: { asked: boolean; discounts?: BillDiscounts },
+  options: { asked: boolean; discounts?: BillDiscounts; closing?: { reopenedAt?: string } },
 ): Promise<void> {
   const { bill, worked } = options.discounts ?? (await readHeldBillDiscounts(tx, billId));
   if (bill === undefined) return;
   const { input } = bill;
   const standing = notHolding(bill, worked.discounts);
-  if (options.asked) refuseStanding(billId, standing);
+  if (
+    options.asked &&
+    standing.length > 0 &&
+    (!options.closing ||
+      !(await returnedOrKept(
+        tx,
+        billId,
+        standing.reduce(
+          (latest, { held }) => (held.givenAt > latest ? held.givenAt : latest),
+          options.closing.reopenedAt ?? "",
+        ),
+      )))
+  )
+    refuseStanding(billId, standing);
   await withPlacedOrderOpenForDiscounts(tx, billId, async () => {
     const discountOf = new Map(input.discounts.map((discount) => [discount.id, discount]));
     // Before any price changes, so a split made while writing copies no pending row to its part.

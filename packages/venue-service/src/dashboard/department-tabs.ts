@@ -6,6 +6,7 @@ export type DepartmentTab =
   | "collection"
   | "service"
   | "tables"
+  | "phone"
   | "periods"
   | "floor-plans"
   | "receipt"
@@ -14,6 +15,7 @@ export function offeredDepartmentTabs(
   model: VenueServiceView | undefined,
   departmentId: string,
   receipts = false,
+  phone = false,
 ): DepartmentTab[] {
   const zones = model?.zones.filter(
     (zone) => zone.departmentId === departmentId && zone.active !== false,
@@ -24,6 +26,7 @@ export function offeredDepartmentTabs(
   return [
     "details",
     ...(tables ? (["tables"] as const) : []),
+    ...(tables && phone && model?.phoneByDepartment?.[departmentId] ? (["phone"] as const) : []),
     ...(counters ? (["service"] as const) : []),
     ...(counters && collection.available ? (["collection"] as const) : []),
     "periods",
@@ -36,3 +39,23 @@ export function offeredDepartmentTabs(
 export function departmentPath(departmentId: string, tab: DepartmentTab) {
   return `/venue-operations/department/${encodePathSegment(departmentId)}${tab === "details" ? "" : `/view/${tab}`}`;
 }
+
+export const fieldTab = {
+  zones: "details",
+  phone: "phone",
+  name: "details",
+  tradingName: "details",
+  estimatedMargin: "details",
+  operationDescription: "details",
+  paidWhen: "service",
+  collectionNumber: "service",
+  dining: "service",
+  diningStartsAs: "service",
+  noOrderWarnMinutes: "tables",
+  quietWarnMinutes: "tables",
+  needsClearing: "tables",
+  lateSendNeedsManager: "details",
+  transfers: "transfers",
+  receivingProfileId: "transfers",
+  destinationDepartmentIds: "transfers",
+} satisfies Record<string, DepartmentTab>;

@@ -175,6 +175,21 @@ describe("the staff notices an open till keeps", () => {
     expect(reason).not.toContain(en["table.first_online"]);
   });
 
+  it("explains why an ordinary repeat order needs approval when every order does", async () => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const client = new TillApi("", async () => Response.json([{ ...waiting, reasons: ["every"] }]));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    pastEarlyPress();
+    await userEvent.click(
+      strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+    );
+    const reason = el.shadowRoot!.querySelector("wt-dialog")?.textContent;
+    expect(reason).toContain("Every online order at this table needs approval");
+    expect(reason).not.toContain(en["table.first_online"]);
+  });
+
   it("forgets a locked Review when the table leaves the waiting list", async () => {
     const read = vi.fn().mockResolvedValue({ ...withNotices([]), waitingTables: ["Table 12"] });
     const { el, api } = await mountAtPin(read);

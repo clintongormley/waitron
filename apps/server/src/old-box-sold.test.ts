@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { sql } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { markIncidentHandled } from "@waitron/core";
@@ -227,6 +228,8 @@ const handBack: Step = async (box, id) => {
   const { payments } = await on(box).onAdvance.balance(id);
   const given = await on(box).settled.refund(id, payments[0]!.id, "30.00", { overpaid: true });
   expect(given.status, JSON.stringify(given.json)).toBe(200);
+  const closed = await pressClose(box.venue, box.venue.cookie, id);
+  expect(closed.status, JSON.stringify(closed.json)).toBe(200);
 };
 const cash30 = pay("30.00");
 const cashThenBack: Step = async (box, id) => (await cash30(box, id), await handBack(box, id));

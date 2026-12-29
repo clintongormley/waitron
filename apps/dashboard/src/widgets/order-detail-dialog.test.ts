@@ -260,7 +260,19 @@ it("names the box on a bill the day close left unpaid", async () => {
 it("shows the bill's items, invoices, payments, party, departure and copies", async () => {
   setLocale("en-GB");
   const api = {
-    getOrder: vi.fn().mockResolvedValue(detail),
+    getOrder: vi.fn().mockResolvedValue({
+      ...detail,
+      tenders: [
+        {
+          ...detail.tenders[0]!,
+          refunds: [{ ...detail.payments[0]!.refunds[0]!, method: "cash", reason: "Cold soup" }],
+        },
+      ],
+      payments: [
+        ...detail.payments,
+        { ...detail.payments[0]!, method: "cash", applied: "10.00", tip: "1.00", refunds: [] },
+      ],
+    }),
     liveData: new LiveData(),
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
@@ -286,6 +298,11 @@ it("shows the bill's items, invoices, payments, party, departure and copies", as
     "Bar printer",
   ])
     expect(words).toContain(value);
+  expect(
+    [...el.shadowRoot!.querySelectorAll("li")].some(
+      (row) => row.textContent?.includes("Cash") && row.textContent.includes("Cold soup"),
+    ),
+  ).toBe(true);
   expect(api.getOrder).toHaveBeenCalledWith("bill-1");
 });
 
@@ -652,6 +669,29 @@ it("keeps the historical declaration block off an unsent line", async () => {
   });
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
   expect(el.shadowRoot!.querySelector("[data-sent-nutrition]")).toBeNull();
+});
+
+it("keeps the deferred amount on a reopened bill beside its actual payment", async () => {
+  setLocale("en-GB");
+  const order = {
+    ...detail,
+    row: { ...detail.row, status: "open" },
+    tenders: [{ method: "deferred", amount: "25.00", tip: "0.00" }],
+  };
+  const api = {
+    liveData: new LiveData(),
+    getOrder: async () => order,
+    getOrderMoney: async () => ({ ...paidOrder().balance, received: "30.00", payments: [] }),
+  } as unknown as DashboardApi;
+  vi.spyOn(api, "getOrderMoney");
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
+  expect(api.getOrderMoney).not.toHaveBeenCalled();
+  expect(el.shadowRoot!.textContent).toContain("Deferred payment €25.00");
+  expect(el.shadowRoot!.textContent).toContain("Card €5.00");
 });
 
 it("names a deferred closure as still to be paid, with no card and no tip", async () => {
@@ -1516,6 +1556,78 @@ it("says who closed a party when the closer was not recorded", async () => {
   expect(el.shadowRoot!.textContent).toContain(`14:00 by ${t("orders.staff_unknown")}`);
 });
 
+it.each(["ready", "pending refund", "failed read"])(
+  "shows a reopened bill's payments once without settlement controls: %s",
+  async (mode) => {
+    setLocale("en-GB");
+    const { balance } = paidOrder();
+    const cash = { ...balance.payments[0]!, method: "cash", applied: "4.30" };
+    const payments = mode === "failed read" ? [cash, { ...cash, id: "second" }] : [cash];
+    let resolve!: (value: unknown) => void;
+    const read = new Promise((done) => {
+      resolve = done;
+    });
+    const api = {
+      liveData: new LiveData(),
+      getOrder: async () => ({
+        ...detail,
+        row: { ...detail.row, status: "open", total: "2.50" },
+        tenders: payments.map(() => ({ method: "cash", amount: "4.30", tip: "0.00" })),
+        payments,
+      }),
+      getOrderMoney: async () => {
+        if (mode === "failed read") throw new Error();
+        return read;
+      },
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api,
+      orderId: "bill-1",
+      permissionContinuation: {
+        takeHandOver: () => undefined,
+      } as unknown as import("@waitron/dashboard-kit").DashboardPermissionContinuation,
+    });
+    const root = el.shadowRoot!;
+    await expect.poll(() => root.textContent).toContain("Soup");
+    const cashRows = () =>
+      [...root.querySelectorAll("li")].filter((row) => row.textContent?.includes("Cash"));
+    expect.soft(cashRows()).toHaveLength(payments.length);
+    expect(root.textContent).not.toContain("Paid before the invoice");
+    if (mode === "failed read") {
+      await expect.poll(() => root.querySelector("[data-first-read-failed]")).not.toBeNull();
+      expect(cashRows()).toHaveLength(2);
+      return;
+    }
+    const pending = {
+      id: "pending",
+      state: "pending",
+      appliedAmount: "1.80",
+      tipAmount: "0.00",
+      createdAt: detail.row.at,
+    };
+    resolve({
+      ...balance,
+      total: "2.50",
+      received: "4.30",
+      overpaid: "1.80",
+      payments:
+        mode === "ready"
+          ? payments
+          : [{ ...balance.payments[0], applied: "4.30", refunds: [pending] }],
+    });
+    await expect
+      .poll(() => root.querySelector("[data-pay-overpaid]")?.textContent)
+      .toContain("1.80");
+    if (mode === "ready") {
+      const rows = root.querySelectorAll("wt-menu-row[data-history]");
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.shadowRoot!.textContent).toContain("4.30");
+    } else expect(root.querySelector("[data-refund-state=pending]")).not.toBeNull();
+    expect(root.querySelector("[data-keep-tip], [data-refund-card]")).toBeNull();
+    expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");
+  },
+);
+
 it("starts a paid bill with its balance and one payment history and clears both on switching orders", async () => {
   setLocale("en-GB");
   const api = {
@@ -1523,7 +1635,7 @@ it("starts a paid bill with its balance and one payment history and clears both 
     getOrder: async (id: string) =>
       id === "bill-1"
         ? { ...detail, timeZone: "Europe/Madrid", row: { ...detail.row, status: "paid" } }
-        : { ...detail, timeZone: "Europe/Madrid", row: { ...detail.row, id } },
+        : { ...detail, timeZone: "Europe/Madrid", row: { ...detail.row, id, saleId: null } },
     getOrderMoney: async (id: string) => {
       const { balance } = paidOrder();
       const card = balance.payments[0]!;
@@ -1592,6 +1704,7 @@ it("starts a paid bill with its balance and one payment history and clears both 
   expect(root.textContent).not.toContain("Wrong card");
   el.orderId = "bill-2";
   await expect.poll(() => root.textContent).toContain("Wrong card");
+  expect(root.textContent).toContain("Paid before the invoice");
   expect(root.querySelector("[data-pay-balance], [data-history]")).toBeNull();
 });
 
@@ -1628,19 +1741,31 @@ it("clears a failed balance read when a kept tip arrives without a new order rea
   expect(failure()).toBeNull();
 });
 
-it.each(["allowed", "own part", "sign in", "remount", "stop", "changed"])(
+it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "changed"])(
   "keeps the displayed excess once with payment.take: %s",
   async (mode) => {
     setLocale("en");
-    const direct = mode === "allowed" || mode === "own part";
+    const direct = mode === "allowed" || mode === "own part" || mode === "advance";
     const balance = {
       ...paidOrder().balance,
-      ...(mode === "own part" && { overpaid: "9.00", overpaidInAdvances: "4.00" }),
+      ...(mode === "own part" && {
+        overpaid: "9.00",
+        overpaidInAdvances: "4.00",
+        keepAsTip: "5.00",
+      }),
+      ...(mode === "advance" && { overpaidInAdvances: "5.00", keepAsTip: "5.00" }),
       payments: [],
       refundDestinations: undefined,
     };
     const inAdvances = mode === "own part" ? "4.00" : "0.00";
-    const settled = { ...balance, received: "30.00", tips: "5.00", overpaid: inAdvances };
+    const settled = {
+      ...balance,
+      received: "30.00",
+      tips: "5.00",
+      overpaid: inAdvances,
+      overpaidInAdvances: inAdvances,
+      keepAsTip: "0.00",
+    };
     const keepOrderOverpayment = vi.fn(async () => {
       if (mode === "changed") throw Object.assign(new Error(), { code: "bill.overpaid_changed" });
       return settled;

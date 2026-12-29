@@ -15,8 +15,6 @@ import {
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { hashPassword, hashPin } from "@waitron/identity";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
 import type { VenueResult } from "@waitron/provisioning";
 import { recordSale, settleSale } from "@waitron/core";
 import { associatePaymentWithSale, insertCapturedPayment } from "@waitron/payments";
@@ -29,7 +27,6 @@ import {
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
 import { deploymentEnvironment } from "./config.js";
-import { ALL_MODULES } from "./modules.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
 import { readTenderBlock } from "./till-sale.js";
@@ -41,6 +38,7 @@ import "./errors.js";
 import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
 import { deviceRequestCfg } from "./testing/session-device.js";
 import type { TradingContext } from "./trading-context.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
 // The whole manifest is migrated because the seed runs the real provisioning plan and `recordSale`.
 // Each case seeds its own sale under its own working-order id, which `sales_working_order_id_key`
@@ -104,35 +102,14 @@ beforeAll(async () => {
     deploymentEnvironment: deploymentEnvironment(process.env),
   });
 
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nextNif(),
-        legalName: "Deli Tender SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: hashPin("1234"),
-          passwordHash: hashPassword("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: nextNif(),
+    legalName: "Deli Tender SL",
+    admin: {
+      pinHash: hashPin("1234"),
+      passwordHash: hashPassword("dashPass123"),
+    },
+  });
 
   seriesId = brandSeriesId(venue.seriesIds[0]!);
 

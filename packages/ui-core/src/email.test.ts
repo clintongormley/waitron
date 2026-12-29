@@ -193,6 +193,37 @@ it("puts missing orders and the remaining count between the daily total and rows
   }
 });
 
+it("says under the total and the payments received what an old box brought back that day", () => {
+  const report = (locale: string, fromOldBox?: { gross: string; received: string }) =>
+    dailyReportEmail(WAITRON_DEFAULTS, {
+      sender: "Main room",
+      locale,
+      businessDay: "2026-12-24",
+      salesUrl: "https://box.test/report",
+      totals: {
+        billsClosed: { count: 14, total: "623.45" },
+        gross: "623.45",
+        received: "623.45",
+        tips: "0.00",
+        deferredPayments: "0.00",
+      },
+      stuckOrders: { numbers: [42], more: 0 },
+      fromOldBox,
+    });
+  const { text, html } = report("en-GB", { gross: "123.45", received: "-30.00" });
+  const sales = "Includes older sales of €123.45 synced from the old box.";
+  const changes = /Includes older changes of \S*€30\.00 synced from the old box\./;
+  expect(text).toContain(`€623.45\n\n${sales}\n\nThe box could not close order 42`);
+  expect(text.split("\n").find((_, i, all) => all[i - 1]?.startsWith("Payments received"))).toMatch(
+    changes,
+  );
+  expect(html).toContain(`${sales}<br><br>The box could not close order 42`);
+  expect(html).toMatch(
+    /<tr><td colspan="2" style="padding:0 0 10px">Includes older changes[^<]*<\/td><\/tr>/,
+  );
+  expect(report("en-GB", { gross: "0.00", received: "0.00" })).toEqual(report("en-GB"));
+});
+
 it("distinguishes a certificate due today from one already expired on the same date", () => {
   const date = "2026-10-25";
   expect(certificateReminderEmail("en", { stage: "due", date, daysLeft: 0 }).subject).toBe(

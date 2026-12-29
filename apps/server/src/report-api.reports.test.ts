@@ -1,7 +1,7 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
@@ -285,6 +285,16 @@ interface PeriodBody {
 }
 
 describe("mountReportApi — /reports/daily-close", () => {
+  it("says what an old box handed back that day", async () => {
+    const sums = { base: "30.00", tax: "0.00", total: "30.00", tenderAmount: "30.00" };
+    await seedDay(suite.db, 9, { ...SEED.day2, ...sums, issuedAt: "2026-06-14T12:00:00Z" });
+    suite.db.run(sql`insert into returned_rows select id, '2026-06-15T12:00:00.000Z' from
+      (select id, issued_at as at from sales union all select id, settled_at from tenders)
+      where at > '2026-06-14'`);
+    const res = await get(mountApp(), "/management-api/reports/daily-close?businessDay=2026-06-15");
+    expect((await res.json()).fromOldBox).toEqual({ gross: "30.00", received: "30.00" });
+  });
+
   it("downloads the named business day for a supervisor", async () => {
     const path = `/management-api/reports/daily-close?businessDay=${DAY1}&download=true`;
     const app = mountApp();
@@ -345,6 +355,7 @@ describe("mountReportApi — /reports/daily-close", () => {
     const body = (await res.json()) as DailyCloseBody;
 
     expect(body.businessDay).toBe(DAY1);
+    expect(body).not.toHaveProperty("fromOldBox");
     // Only DAY1's 21% sale — DAY2 (10%) must not leak in.
     expect(body.vat.byRate).toEqual([{ rate: "21.00", base: "100.00", tax: "21.00" }]);
     expect(body.vat.grossTotal).toBe("121.00");

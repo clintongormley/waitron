@@ -68,11 +68,8 @@ import { SimulatorPaymentProvider } from "@waitron/payments";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { loginWithPin } from "@waitron/identity";
 import { fixturePinHash, fixturePasswordHash } from "./testing/known-secret-hashes.js";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
 import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import { deploymentEnvironment } from "./config.js";
-import { ALL_MODULES } from "./modules.js";
 import { mountTillApi } from "./till-api.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
@@ -83,6 +80,7 @@ import { DEVICE_COOKIE } from "./device-session.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
 // A till sells from each menu's PUBLISHED version, driven over HTTP to a genuine chained record:
 // the version a basket asserts, the availability the server overlays, and `/api/menu-state`.
@@ -158,35 +156,14 @@ beforeEach(async () => {
  * Lunch is NOT published; `publish` does that.
  */
 async function setupLunch(): Promise<Lunch> {
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nextNif(),
-        legalName: "Lunch Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: nextNif(),
+    legalName: "Lunch Test SL",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
 
   const cfg: TradingContext = {
     nodeId: brandNodeId(venue.nodeId),

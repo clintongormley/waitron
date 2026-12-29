@@ -1,6 +1,12 @@
-import { sql } from "drizzle-orm";
-import { receivedBeforeTip, tenders, type Transaction } from "@waitron/db";
-import { tendersOfPayments } from "./bill-payment-tenders.js";
+import { eq, sql } from "drizzle-orm";
+import {
+  billPayments,
+  billAdvances,
+  receivedBeforeTip,
+  tenders,
+  type Transaction,
+} from "@waitron/db";
+import { tenderOfPayment, tendersOfPayments } from "./bill-payment-tenders.js";
 
 export type RefundParent =
   { kind: "payment" } | { kind: "tender"; saleId: string; tenderId: string };
@@ -15,13 +21,14 @@ export async function refundParentOf(
   const [tender] = keptTip
     ? await tx
         .select({ saleId: tenders.saleId, tenderId: tenders.id })
-        .from(tenders)
+        .from(billPayments)
+        .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
+        .innerJoin(tenders, tenderOfPayment)
         .where(
-          sql`${tenders.billPaymentId} = ${paymentId} and ${tenders.amount} >= (
-      select ${receivedBeforeTip(sql`bp`)} + bp.tip - coalesce((
+          sql`${billPayments.id} = ${paymentId} and ${tenders.amount} >= (
+      ${receivedBeforeTip(sql`bill_payments`)} + ${billPayments.tip} - coalesce((
         select sum(r.applied_amount + r.tip_amount) from refunds r
-        where r.bill_payment_id = bp.id and r.state = 'completed'), 0)
-      from bill_payments bp where bp.id = ${paymentId})`,
+        where r.bill_payment_id = ${billPayments.id} and r.state = 'completed'), 0))`,
         )
     : await tendersOfPayments(tx, [paymentId]);
   return tender === undefined

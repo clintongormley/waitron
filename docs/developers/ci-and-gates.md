@@ -2259,7 +2259,7 @@ file-progress line. An unset or empty selector emits no detail lines. Existing f
 start/end lines still feed the outer deadline's unfinished-file report.
 
 The dashboard shard selects A1230's three unfinished files and sets `DEBUG=pw:api`
-for Playwright's API log. The Till job traces both parties files, line detail, wide order screen
+for Playwright's API log. The Till job traces all `till-app-parties*` files, line detail, wide order screen
 and the unsaved refund dialog and enables the same browser-call log. The GitHub-hosted group
 containing the wide order-screen file also logs Vitest viewport requests and replies. The
 watcher kept tracing on when relaying the owner’s nine-group choice on 4 December 2026.
@@ -4002,6 +4002,12 @@ document choice and readers took 90.6, 79.7, 71.2, 44.5, 109.8 and 48.7 seconds 
 initial weights of 65.1, 57.3, 51.2, 32, 79 and 35 seconds are estimates until a coverage run
 measures the separate files.
 
+The 29 December 2026 split of `till-app-parties.test.ts` divided its 180.2 seconds in
+proportion to file times from a local Chromium run with two workers. Bills, current orders,
+edits, kitchen, tables and the cases at the original path took 22.853, 23.204, 14.856,
+18.454, 10.923 and 12.140 seconds respectively. The initial estimates were 40.2, 40.8,
+26.1, 32.5, 19.2 and 21.4 seconds.
+
 The A2137 split of `till-app.test.ts` divided its 297.8 seconds in proportion to the nine local
 Chromium file times from `pnpm exec vitest run src/till-app.test.ts
 src/till-app-{sale-documents,held-orders,screens,counter-pay,list-refresh,unsaved,find-bill,refund}.test.ts
@@ -4352,7 +4358,8 @@ In A1509 diagnostic run `43061661754`, flushing alone left lookup timed out; swi
 the runner's resolver let the unchanged HTTP-source acquisition save its set.
 
 Every `apt-get update` and `apt-get install` in a workflow, in `deploy/Dockerfile`, in
-`deploy/waitron.sh` and in the bench's CA probe image (`bench/sqlite-failover/src/probes/linux-binaries.ts`)
+`deploy/waitron.sh` and in the bench's CA probe image (`bench/sqlite-failover/src/probes/linux-binaries.ts`),
+and every apt-get download in `scripts/box/system/copy.sh`,
 runs under an outer `timeout`, and runs again when it stalls or exits non-zero (in the workflow, the
 update and the install run again together), because apt's own read timeout did not end a wait on a
 mirror sending a byte every 5 s. A workflow's `playwright install --with-deps` runs apt itself,
@@ -4415,6 +4422,9 @@ The limits chosen:
   because Docker's packages are large enough that a slow box link can take more than 300 s to fetch.
   The script stops with a message after the third failed attempt, or before the first when neither
   timeout command is installed.
+- In `scripts/box/system/copy.sh`, `download` makes three attempts, each under `timeout`: 300 s for
+  the lists and 1800 s for the packages. The apt-get steps without internet run once, each under a
+  limit.
 
 The same probe with the bound, run 2026-10-08 in the same containers. If the bound did nothing, the
 trickling case would print nothing more after its `Get:1` line until an outside limit killed it, as

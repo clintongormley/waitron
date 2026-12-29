@@ -7,8 +7,7 @@ import { readNodeMembership, withTransaction, writeNodeMembership } from "@waitr
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { loadKeyRing, type KeyRing } from "@waitron/credentials";
 import {
   generateNodeKeyPair,
@@ -16,7 +15,6 @@ import {
   type MembershipNode,
   type SignedMembershipDocument,
 } from "@waitron/membership";
-import { ALL_MODULES } from "./modules.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { mountBoxRetireApi } from "./box-retire.js";
 import { mountManagementApi } from "./management-api.js";
@@ -25,7 +23,6 @@ import { tableSnapshot } from "./testing/table-snapshot.js";
 
 // Exercise route authorization, refusal-to-status mapping and success responses over a migrated
 // venue database. Retirement semantics are covered by retire.test.ts.
-const LOCALE = "es-ES";
 const PASSWORD = "correct horse"; // ≥ MIN_PASSWORD_LENGTH; the seeded manager's dashboard password.
 const MANAGER_EMAIL = "manager@x.com";
 
@@ -49,35 +46,13 @@ const NIF = "72000001K";
 
 /** Provision a venue as owner and seed the people and sessions this route fixture needs. */
 async function setupVenue(): Promise<{ nodeId: string }> {
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: NIF,
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: NIF,
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
 
   await withTransaction(suite.db, async (tx) => {
     // Through the table definition, not raw SQL: `persons.id` and `persons.created_at` are

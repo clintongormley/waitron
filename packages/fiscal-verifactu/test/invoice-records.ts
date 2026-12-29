@@ -1,6 +1,12 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { withTransaction, type Database } from "@waitron/db";
-import { validate, type EnvioRegistro, type ValidationIssue } from "@waitron/verifactu";
+import {
+  serializeEnvio,
+  validate,
+  type RegistroAlta,
+  type EnvioRegistro,
+  type ValidationIssue,
+} from "@waitron/verifactu";
 import { openFilingCase } from "../src/filing-cases.js";
 import type { IdentityChangeView, InvoiceIdView } from "../src/filing-overview-types.js";
 import { decodeRegistroRow, fromRegistroRow, type RegistroRow } from "../src/registro-row.js";
@@ -11,6 +17,14 @@ import { seedPendingEnvios } from "./drain-fixtures.js";
 
 /** English names for fiscal tables and AEAT's invoice fields, for suites outside this package. */
 export const invoiceRecords = verifactuRecords;
+
+export function filedInvoiceXml(db: Database, saleId: string): string {
+  const [row] = db.all<RegistroRow>(sql`select * from verifactu_records where sale_id = ${saleId}`);
+  return serializeEnvio(
+    { ObligadoEmision: { NombreRazon: row!.nombre_razon_emisor, NIF: row!.id_emisor_factura } },
+    [{ RegistroAlta: fromRegistroRow(decodeRegistroRow(row!)) as RegistroAlta }],
+  );
+}
 
 export function recordInvoiceNumber(row: typeof verifactuRecords.$inferSelect): string {
   return row.numSerieFactura;

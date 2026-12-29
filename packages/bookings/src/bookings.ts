@@ -21,12 +21,12 @@ import type {
   DescribedAdvance,
   IssueBookingAdvanceRequest,
 } from "@waitron/module";
-import { bookingAdvances, type BookingAdvancePurpose } from "./schema/booking-advances.js";
+import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
 export type Booking = InferSelectModel<typeof bookings>;
 
-export type BookingPayment = DescribedAdvance & { purpose: BookingAdvancePurpose };
+export type BookingPayment = DescribedAdvance;
 
 /** `tableName` is the assigned table's current label, or a removed table's kept name. */
 export type ListedBooking = Booking & { tableName: string | null; payments: BookingPayment[] };
@@ -153,7 +153,6 @@ export async function withPayments<T extends { id: string }>(
           .select({
             bookingId: bookingAdvances.bookingId,
             saleId: bookingAdvances.advanceSaleId,
-            purpose: bookingAdvances.purpose,
           })
           .from(bookingAdvances)
           .where(
@@ -172,10 +171,7 @@ export async function withPayments<T extends { id: string }>(
         );
   const payments = new Map<string, BookingPayment[]>();
   links.forEach((link, i) => {
-    payments.set(link.bookingId, [
-      ...(payments.get(link.bookingId) ?? []),
-      { ...described[i]!, purpose: link.purpose },
-    ]);
+    payments.set(link.bookingId, [...(payments.get(link.bookingId) ?? []), described[i]!]);
   });
   return rows.map((row) => ({ ...row, payments: payments.get(row.id) ?? [] }));
 }
@@ -207,8 +203,6 @@ export interface RecordBookingAdvanceInput {
   invoice: IssueBookingAdvanceRequest["invoice"];
   /** Absent or null: no way was chosen. */
   delivery?: BookingDocumentDelivery | null;
-  /** Shown on the dashboard only: core is never told it, so it files nothing differently. */
-  purpose: BookingAdvancePurpose;
   recordedBy: string;
   /** One per opening of the dashboard's Record a payment, kept across its retries. */
   submissionId: string;
@@ -242,7 +236,6 @@ function advanceFingerprint(id: string, input: RecordBookingAdvanceInput): strin
         input.receivedOn,
         invoice.kind,
         recipient,
-        input.purpose,
         way,
       ]),
     )
@@ -313,7 +306,6 @@ export async function recordBookingAdvance(
     recordedBy: input.recordedBy,
     submissionId: input.submissionId,
     fingerprint,
-    purpose: input.purpose,
   });
   return { saleId };
 }

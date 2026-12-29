@@ -75,7 +75,7 @@ import {
   refuseMovedParty,
   runServiceCommand,
 } from "./parties.js";
-import { movePaidBillToCounter } from "./move-paid-bill.js";
+import { movePaidBillToCounter, paidPartyChange } from "./move-paid-bill.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { clearGroups, refuseHeldLeavingParty } from "./working-order-transfer.js";
 import { lateUnsentDishes } from "./working-order-late-send.js";
@@ -102,6 +102,7 @@ export interface OtherPartyRead {
 }
 
 export interface MoveBillOptions extends OtherPartyRead {
+  paidTransfer?: true;
   placement?: ParkPlacement;
   zoneConfirmation?: ClosedZoneConfirmation;
   submissionId?: string;
@@ -113,7 +114,7 @@ export interface MoveBillOptions extends OtherPartyRead {
   partyId?: string | null;
   operatorId: string;
   /** Checks the device again, and `finishing`'s zone when that party's table is to finish. Without
-   * it a paid bill is refused. */
+   * it a move from a paid table to Counter is refused. */
   recheckDevice?: (finishing: string | null) => Promise<void>;
 }
 
@@ -145,6 +146,7 @@ export async function previewBillMoveAllergy(
   billId: string,
   tableId: string,
   options: MoveBillOptions,
+  checkPaid?: (tx: Transaction, tabId: string) => Promise<void>,
 ): Promise<AllergyMoveRead> {
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId, status: workingOrders.status })
@@ -152,7 +154,11 @@ export async function previewBillMoveAllergy(
     .where(eq(workingOrders.id, billId));
   if (bill === undefined || bill.status === "abandoned")
     throw new AppError("tab.not_open", { tabId: billId });
-  if (bill.status === "settled") throw new AppError("bill.paid", { workingOrderId: billId });
+  if (bill.status === "settled") {
+    if (!checkPaid || bill.partyId !== null)
+      throw new AppError("bill.paid", { workingOrderId: billId });
+    await checkPaid(tx, billId);
+  }
   if (bill.partyId !== null) await refuseMovedParty(tx, bill.partyId);
   if (options.partyId !== null)
     throw new AppError("management.request_invalid", { field: "partyId" });
@@ -245,11 +251,16 @@ async function moveBillOnce(
   const destination = await resolveDestination(tx, path.partyId, to, options);
 
   if (path.status === "abandoned") throw new AppError("tab.not_open", { tabId: billId });
-  const paid = path.status === "settled";
-  if (paid && (destination.kind !== "counter" || path.partyId === null || options.placement))
+  const seatingPaid =
+    options.paidTransfer &&
+    path.partyId === null &&
+    destination.kind !== "counter" &&
+    !options.placement;
+  const toCounter = path.status === "settled" && !seatingPaid;
+  if (toCounter && (destination.kind !== "counter" || path.partyId === null || options.placement))
     throw new AppError("bill.paid", { workingOrderId: billId });
   await refuseReopenedBills(tx, [billId]);
-  if (paid) return movePaidBillToCounter(tx, cfg, billId, path.partyId!, options, attendance);
+  if (toCounter) return movePaidBillToCounter(tx, cfg, billId, path.partyId!, options, attendance);
   if (path.partyId === null) await refuseLeftUnpaid(tx, billId);
   const { placement } = options;
   let parked: Awaited<ReturnType<typeof readEditableOrder>>["parents"] = [];
@@ -331,8 +342,9 @@ async function moveBillOnce(
       destination.kind === "counter" ? "refuse" : "keep",
       { keepWaiting: destination.kind !== "counter" },
     ));
-  const before =
+  const sent =
     fromDishSplit === undefined ? await readSentWork(tx, billId) : fromDishSplit.kitchenBefore;
+  const before = path.status === "settled" ? await workStillToCome(tx, sent) : sent;
 
   let result: MoveBillResult;
   let held: string[] = [];
@@ -368,6 +380,11 @@ async function moveBillOnce(
     );
     await enqueueKitchenAllergyChanges(tx, cfg, changes);
   };
+  const arrival = (partyId: string) => ({
+    paidTransfer: path.status === "settled",
+    beforeSend: () => recordAllergy(partyId),
+    zoneConfirmation: options.zoneConfirmation,
+  });
   if (destination.kind === "party" && placement?.targetBillId !== undefined) {
     const { partyId } = destination;
     const { targetBillId: target, lines } = placement;
@@ -524,10 +541,7 @@ async function moveBillOnce(
       : undefined;
     // Adopting the table zone fires unsent bill lines. Only the draft should hold these dishes.
     if (placed) await replacePark(tx, billId, destination.zoneId);
-    await takeIntoParty(tx, cfg, billId, partyId, destination.zoneId, {
-      beforeSend: () => recordAllergy(partyId),
-      zoneConfirmation: options.zoneConfirmation,
-    });
+    await takeIntoParty(tx, cfg, billId, partyId, destination.zoneId, arrival(partyId));
     await VENUE_SERVICE.allocateBillNumber(tx, billId, partyId);
     await moveBillDraftsToParty(tx, billId, partyId, expectedEdit);
     if (placed) {
@@ -574,10 +588,7 @@ async function moveBillOnce(
     if (fromDishSplit === undefined)
       await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "combine", [billId]);
     await moveAllergies(partyId);
-    await takeIntoParty(tx, cfg, billId, partyId, zoneId, {
-      beforeSend: () => recordAllergy(partyId),
-      zoneConfirmation: options.zoneConfirmation,
-    });
+    await takeIntoParty(tx, cfg, billId, partyId, zoneId, arrival(partyId));
     ({ held } = await groupArrivingDishes(
       tx,
       cfg,
@@ -795,11 +806,6 @@ async function counterLabel(tx: Transaction, party: SourceParty): Promise<string
  */
 const movedRevision = sql`${workingOrders.revision} + 1`;
 
-/**
- * The bill joins the party: no longer delivered to a table, its revision moved on, and, while it is
- * open or presented, its service context taking `zoneId`, so a till limited to that zone may take
- * its payment.
- */
 export async function takeIntoParty(
   tx: Transaction,
   cfg: TradingContext,
@@ -807,6 +813,7 @@ export async function takeIntoParty(
   partyId: string,
   zoneId: string | null,
   options: {
+    paidTransfer?: boolean;
     beforeSend?: () => Promise<void>;
     zoneConfirmation?: ClosedZoneConfirmation;
     checkedZoneId?: string;
@@ -818,8 +825,9 @@ export async function takeIntoParty(
       partyId,
       unplaced: sql`case when ${workingOrders.status} = 'open' then 0 else ${workingOrders.unplaced} end`,
       billNumber: sql`case when ${workingOrders.partyId} is ${partyId} then ${workingOrders.billNumber} else null end`,
-      deliveryTableId: null,
-      revision: movedRevision,
+      ...(options.paidTransfer
+        ? paidPartyChange
+        : { deliveryTableId: null, revision: movedRevision }),
     })
     .where(eq(workingOrders.id, billId))
     .returning({ status: workingOrders.status });

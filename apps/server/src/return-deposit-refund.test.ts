@@ -17,6 +17,7 @@ import {
   takeOverOnCopy,
 } from "./testing/taken-over-box.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 const main = useVenueDb({
@@ -123,6 +124,8 @@ it.each([
       await giveDeposit();
     }
 
+    expect(isOpen(now, billId)).toBe(true);
+    ok(await pressClose(now.venue, now.venue.cookie, billId));
     const filed = () =>
       [saleId, depositId].map((id) => onAdvance.correctionsAgainst(id).map((row) => row.change));
     const expected = [[-cents(table.rest)], [-cents(over)]];
@@ -183,6 +186,10 @@ it.each([
     ok(await onAdvance.refundAdvance(billId, depositIds[n]!, card));
 
   expect(isOpen(now, billId)).toBe(true);
+  expect(await pressClose(now.venue, now.venue.cookie, billId)).toMatchObject({
+    status: 400,
+    json: { code: "sale.correction_breakdown_invalid" },
+  });
   expect(await onAdvance.close(billId)).toMatchObject({
     status: 400,
     json: { code: "sale.correction_breakdown_invalid" },

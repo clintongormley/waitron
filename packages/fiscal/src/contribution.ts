@@ -55,36 +55,6 @@ export interface FiscalCertificateAnswer {
   readonly details?: Readonly<Record<string, string | number>>;
 }
 
-export type FiscalCertificateJson =
-  | null
-  | boolean
-  | number
-  | string
-  | readonly FiscalCertificateJson[]
-  | { readonly [key: string]: FiscalCertificateJson };
-
-export type FiscalCertificateDiagnosisChildResult =
-  | { outcome: "completed"; value: FiscalCertificateJson }
-  | {
-      outcome: "interrupted";
-      reason: "deadline" | "cancelled" | "unavailable";
-      lastProgress: FiscalCertificateJson | null;
-    };
-
-export interface FiscalCertificateDiagnosisDeps {
-  readonly db: Database;
-  readonly ring: KeyRing;
-  readonly nodeId: string;
-  readonly environment: DeploymentEnvironment;
-  readonly signal: AbortSignal;
-  clock(): Date;
-  authorize(tx: Transaction): Promise<{ personId: string; expiresAt: string }>;
-  runChild(
-    input: FiscalCertificateJson,
-    signal: AbortSignal,
-  ): Promise<FiscalCertificateDiagnosisChildResult>;
-}
-
 export interface FiscalCertificateReminder {
   subject: string;
   text: string;
@@ -97,16 +67,6 @@ export interface FiscalCertificateReminder {
 }
 
 export interface FiscalCertificateSeat {
-  diagnose?(
-    deps: FiscalCertificateDiagnosisDeps,
-    body: unknown,
-    now: Date,
-  ): Promise<FiscalCertificateJson>;
-  diagnoseInChild?(
-    input: FiscalCertificateJson,
-    signal: AbortSignal,
-    report: (progress: FiscalCertificateJson) => void,
-  ): Promise<FiscalCertificateJson>;
   /** The card, as JSON of which the host reads only `revision`: it tells one certificate from another,
    * and is null when none is held. One transaction; `authorize` runs first in it.
    * When `authorize` is null, for a caller that let the person in, nothing is locked or written. */
@@ -119,6 +79,20 @@ export interface FiscalCertificateSeat {
     },
     now: Date,
   ): Promise<Readonly<Record<string, unknown>> & { readonly revision?: string | null }>;
+  /** Says whose certificate a file holds, as JSON the host passes on unread. It asks the authority
+   * nothing and writes nothing. `authorize` runs before the file is opened. Aborting `signal`
+   * rejects. */
+  readFile?(
+    deps: {
+      db: Database;
+      nodeId: string;
+      environment: DeploymentEnvironment;
+      signal: AbortSignal;
+      authorize(tx: Transaction): Promise<unknown>;
+    },
+    body: unknown,
+    now: Date,
+  ): Promise<Readonly<Record<string, unknown>>>;
   /** Every check, then one write; a refusal is an answer, not a throw. Throws only for the request
    * itself. `authorize` runs in the read before anything leaves the box, and again in the write. */
   install(
@@ -135,6 +109,21 @@ export interface FiscalCertificateSeat {
     body: unknown,
     now: Date,
   ): Promise<FiscalCertificateAnswer>;
+  /** Checks the stored certificate and writes nothing. `authorize` runs before the check and after
+   * it, `clock` once the authority accepts. Aborting `signal` before the second `authorize` rejects. */
+  validate?(
+    deps: {
+      db: Database;
+      ring: KeyRing;
+      nodeId: string;
+      environment: DeploymentEnvironment;
+      signal: AbortSignal;
+      authorize(tx: Transaction): Promise<unknown>;
+      clock(): Date;
+    },
+    body: unknown,
+    now: Date,
+  ): Promise<{ readonly reason: string; readonly date?: string; readonly unrecorded?: true }>;
   /** Remembers that the authority did not accept a certificate, for the card to say. */
   refusal?: {
     /** Names the certificate of the newest install that `nodeId` finds, or null; `mark` takes it. */

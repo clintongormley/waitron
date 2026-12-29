@@ -30,7 +30,7 @@ import { specDeps } from "./testing/set-menu-spec-fixture.js";
 import { overridePinAttempts } from "./till-request-fields.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { readOrderRevision } from "./working-order-context.js";
-import { changeCustomer } from "./customer-change.js";
+import { changeCustomer, readCustomerChange } from "./customer-change.js";
 import { checkAccess } from "./tender-refund-authorization.js";
 import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
 import { repeatRefused } from "./testing/customer-fix.js";
@@ -581,16 +581,14 @@ async function moveToLighthouse(invoice: SaleId) {
   const { cfg } = current.spec.venue;
   const { sessionId, personId } = await manager();
   const session = { deviceId: cfg.origin.deviceId!, sessionId, personId };
-  const { invoiceSaleId } = await run(async (tx) =>
-    changeCustomer(
-      tx,
-      { ...specDeps(current.spec), log: () => {} },
-      cfg,
-      { saleId: invoice, contactId: invoice },
-      { recipient: LIGHTHOUSE },
-      { device: await checkAccess(tx, session, invoice), personId, authz: { sessionId } },
-    ),
-  );
+  const { invoiceSaleId } = await run(async (tx) => {
+    const deps = { ...specDeps(current.spec), log: () => {} };
+    const ids = { saleId: invoice, contactId: invoice };
+    const device = await checkAccess(tx, session, invoice);
+    const { latestNumber: shownNumber } = await readCustomerChange(tx, deps, cfg, device, ids);
+    const ask = { recipient: LIGHTHOUSE, shownNumber };
+    return changeCustomer(tx, deps, cfg, ids, ask, { device, personId, authz: { sessionId } });
+  });
   return saleId(invoiceSaleId!);
 }
 

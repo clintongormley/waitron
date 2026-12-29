@@ -7,7 +7,6 @@ import {
   printJobs,
   receiptReprints,
   receiptRollColumns,
-  saleReissues,
   sales,
   withTransaction,
   type Transaction,
@@ -36,14 +35,15 @@ import {
   retryEmailDelivery,
   switchToReceipt,
 } from "./invoice-delivery-actions.js";
-import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
-import { owesFirstPaper } from "./owed-receipts.js";
+import { readInvoiceDeliveryState, readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
+import { originalsEmailMayEnd, owesFirstPaper } from "./owed-receipts.js";
+import { reprintJobOn } from "./print-job-reprint.js";
 import {
   deliveryTracked,
-  isUndeliveredAdvance,
   listedCorrection,
   owesRecordedAdvance,
   owesUndeliveredAdvance,
+  recordReceiptUndelivered,
 } from "./receipt-undelivered.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
@@ -59,10 +59,12 @@ import {
 } from "./receipt-print.js";
 import {
   invoicePrinterOffer,
+  isReissue,
   owesInvoiceMadeFromReceipt,
   printOwedCredit,
 } from "./reissue-credit-delivery.js";
 import { requestCfg } from "./request-config.js";
+import { isPartPayment } from "./tender-refund-reservation.js";
 import { requireRecipient } from "./till-request-fields.js";
 import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -75,18 +77,13 @@ import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { withEmailFailure } from "./unsent-email-cause.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
-/** Whether full invoice `sale` is a corrective or was made from a receipt: the full invoices Find a
- * bill may email. */
+/** Whether full invoice `sale` is a corrective or one {@link isReissue} names, which Find a bill may
+ * email however it went out before. */
 async function emailsFromFindABill(
   tx: Transaction,
   sale: { id: string; correctsSaleId: string | null },
 ): Promise<boolean> {
-  if (sale.correctsSaleId !== null) return true;
-  const [reissue] = await tx
-    .select({ id: saleReissues.id })
-    .from(saleReissues)
-    .where(eq(saleReissues.invoiceSaleId, sale.id));
-  return reissue !== undefined;
+  return sale.correctsSaleId !== null || (await isReissue(tx, sale.id));
 }
 async function deliveryRequested(
   tx: Transaction,
@@ -139,12 +136,16 @@ export function mountTransactionReceiptApi(
    * `requestKey` of a delivery already made passes, so its repeat is answered once it has gone. */
   async function emailableSale(
     tx: Transaction,
-    session: Parameters<typeof checkZones>[1],
+    session: Parameters<typeof checkZones>[1] & { personId: string },
     id: string,
     requestKey: string,
   ): Promise<string> {
     const sale = await orderlessSale(tx, session, id);
-    if (await owesUndeliveredAdvance(tx, id)) return id;
+    if (await owesUndeliveredAdvance(tx, id)) {
+      // Keeps it tracked once this email ends whatever print it had.
+      await recordReceiptUndelivered(tx, id, session.personId);
+      return id;
+    }
     if ((await listedCorrection(tx, id))?.owed) return id;
     if (await deliveryRequested(tx, id, requestKey)) return id;
     if (!deliversAsFullInvoice(sale))
@@ -173,7 +174,7 @@ export function mountTransactionReceiptApi(
   ) {
     const state = await readInvoiceDeliveryState(tx, id, {
       includeSimplifiedEmail:
-        (await isUndeliveredAdvance(tx, id)) || (await listedCorrection(tx, id)) !== null,
+        (await isPartPayment(tx, id)) || (await listedCorrection(tx, id)) !== null,
       emailAvailable: options.withEmail
         ? async (sale) =>
             canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, await readEmailTransport(tx))
@@ -251,7 +252,7 @@ export function mountTransactionReceiptApi(
         const state = await invoiceState(tx, session, id);
         if (state.receipt.status === "not_queued")
           throw new AppError("print_job.not_found", { id });
-        if (!state.receipt.canRetry)
+        if (!state.receipt.canRetry || !state.stands)
           throw new AppError("print_job.not_resendable", { id: state.receipt.jobId });
         if (state.receiptPrinterWithdrawn)
           throw new AppError("invoice_delivery.printer_invalid", {});
@@ -467,6 +468,20 @@ export function mountTransactionReceiptApi(
             ? own
             : await offeredReceiptPrinter(tx, session.device, printerId);
         if (printer === undefined) throw new AppError("receipt.no_printer", {});
+        const [stuck] = await originalsEmailMayEnd(tx, [id]);
+        if (stuck !== undefined) {
+          const { stuckPrinterId } = await readReceiptEmailDeliveries(tx, id, {
+            emailAvailable: false,
+          });
+          if (stuckPrinterId !== undefined && stuckPrinterId !== printer.id) {
+            const layOut = saleReceiptLayout(deps.backend, cfg);
+            await reprintJobOn(tx, layOut, stuck, printer.id, session.personId, undefined, {
+              // No agent holds the print, so its printer counts as out of reach even if an agent sees it.
+              seen: () => false,
+            });
+            return;
+          }
+        }
         let copy: { jobId: string } | undefined;
         if (ticket.invoiceType === "R1" || ticket.invoiceType === "R4") {
           await expireInvoiceDeliveryClaims(tx);
@@ -505,6 +520,7 @@ export function mountTransactionReceiptApi(
             printers: async () => printer,
             personId: session.personId,
             language,
+            exceptMoved: true,
           });
           if (original === "not_queued") return;
           if (original !== "exists") {

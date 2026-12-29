@@ -25,7 +25,7 @@ import {
 import { type Run } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
-import { checkZones, inScope, readZoneScope } from "./zone-access.js";
+import { checkKitchenOrderZone, checkZones, inScope, readZoneScope } from "./zone-access.js";
 import { readOrderStateCounts, type OrderStateCounts } from "./order-state-counts.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
 import { holderOf, partyRevision } from "./parties.js";
@@ -35,6 +35,7 @@ import { isReopenedIn } from "./reopened-party-guard.js";
 import { sendingCfg } from "./made-here.js";
 import { requestCfg } from "./request-config.js";
 import { refuseTakenOff } from "./floor-today-table.js";
+import { checkPaidCounter } from "./move-paid-bill.js";
 import "./errors.js";
 
 function uuid(value: unknown, field: string): string {
@@ -97,8 +98,10 @@ async function withCounts<T extends TransferRow>(
       tx,
       rows.map((row) => row.tabId),
     );
+    const paid = await VENUE_SERVICE.paidTransferDestinations(tx, [...zones.keys()]);
     visible = (row) =>
-      row.currentDepartmentId === viewer.departmentId && inScope(scope, zones.get(row.tabId));
+      row.currentDepartmentId === viewer.departmentId &&
+      inScope(scope, paid.get(row.tabId)?.zoneId ?? zones.get(row.tabId));
   }
   const counts = await readOrderStateCounts(tx, [
     ...new Set(rows.filter(visible).map((row) => row.tabId)),
@@ -109,10 +112,13 @@ async function withCounts<T extends TransferRow>(
   });
 }
 
-async function tableMove(tx: Transaction, tabId: string, tableId: string, operatorId: string) {
-  await refuseTakenOff(tx, [tableId]);
+async function refuseReopened(tx: Transaction, tabId: string) {
   if (await isReopenedIn(tx, null, tabId))
     throw new AppError("department_transfer.structure_unsupported", { tabId });
+}
+
+async function tableMove(tx: Transaction, tabId: string, tableId: string, operatorId: string) {
+  await refuseTakenOff(tx, [tableId]);
   const otherPartyId = await holderOf(tx, tableId);
   const bills = otherPartyId === null ? [] : await readPartyBillIds(tx, [otherPartyId]);
   const expectedEdits = [];
@@ -167,9 +173,11 @@ export function mountDepartmentTransferApi(
         const sender = await monitoringActor(tx, session);
         if (sender === null) return [];
         const rows = await VENUE_SERVICE.listSentDepartmentTransfers(tx, tabId, sender);
-        const context = await VENUE_SERVICE.getOrderContext(tx, tabId);
+        const context =
+          (await VENUE_SERVICE.paidTransferDestinations(tx, [tabId])).get(tabId) ??
+          (await VENUE_SERVICE.getOrderContext(tx, tabId));
         if (context.departmentId === sender.departmentId)
-          await checkZones(tx, sender, [{ orderId: tabId }]);
+          await checkKitchenOrderZone(tx, sender, tabId);
         // Resolution remains visible to the source after responsibility moves; `withCounts` then sends no counts.
         return withCounts(tx, rows, sender);
       });
@@ -206,7 +214,8 @@ export function mountDepartmentTransferApi(
           })
           .from(workingOrders)
           .where(eq(workingOrders.id, request.tabId));
-        if (tab === undefined || (tab.status !== "open" && tab.status !== "placed"))
+        if (tab?.status === "settled") await checkPaidCounter(tx, tab.id);
+        else if (tab === undefined || (tab.status !== "open" && tab.status !== "placed"))
           throw new AppError("department_transfer.tab_unavailable", { tabId: request.tabId });
         const storedLines = await tx
           .select({
@@ -269,8 +278,14 @@ export function mountDepartmentTransferApi(
       const destinationId = uuid(body.destinationDepartmentId, "destinationDepartmentId");
       const result = await withTransaction(deps.db, async (tx) => {
         const sender = await actor(tx, session);
-        await checkZones(tx, sender, [{ orderId: tabId }]);
-        return VENUE_SERVICE.requestDepartmentTransfer(tx, tabId, destinationId, sender);
+        await checkKitchenOrderZone(tx, sender, tabId);
+        return VENUE_SERVICE.requestDepartmentTransfer(
+          tx,
+          tabId,
+          destinationId,
+          sender,
+          checkPaidCounter,
+        );
       });
       return c.json(result);
     }),
@@ -282,7 +297,7 @@ export function mountDepartmentTransferApi(
       const result = await withTransaction(deps.db, async (tx) => {
         const sender = await actor(tx, session);
         const request = await VENUE_SERVICE.readDepartmentTransfer(tx, requestId, sender);
-        await checkZones(tx, sender, [{ orderId: request.tabId }]);
+        await checkKitchenOrderZone(tx, sender, request.tabId);
         return VENUE_SERVICE.withdrawDepartmentTransfer(tx, requestId, sender);
       });
       return c.json(result);
@@ -302,8 +317,9 @@ export function mountDepartmentTransferApi(
             receiver,
           );
           await checkZones(tx, receiver, [{ tableId }]);
+          await refuseReopened(tx, tabId);
           const command = await tableMove(tx, tabId, tableId, receiver.personId);
-          const view = await previewBillMoveAllergy(tx, tabId, tableId, command);
+          const view = await previewBillMoveAllergy(tx, tabId, tableId, command, checkPaidCounter);
           return { ...view, expectedOtherPartyRevision: command.expectedOtherPartyRevision };
         }),
       );
@@ -323,11 +339,13 @@ export function mountDepartmentTransferApi(
         await checkZones(tx, receiver, [{ zoneId }]);
         const zoneConfirmation = parseClosedZoneConfirmation(body.closedZoneId, receiver.personId);
         const accepted = await VENUE_SERVICE.acceptDepartmentTransfer(tx, requestId, receiver, {
+          checkPaid: checkPaidCounter,
           tabRevision,
           zoneId,
           tableId,
           zoneConfirmation,
         });
+        await refuseReopened(tx, accepted.tabId);
         if (tableId === null) return accepted;
 
         const { tabId } = accepted;
@@ -348,7 +366,7 @@ export function mountDepartmentTransferApi(
           sendingCfg(requestCfg(deps.cfg, session), c, session.device),
           tabId,
           { tableId },
-          { ...move, zoneConfirmation },
+          { ...move, zoneConfirmation, paidTransfer: true },
           deps.attendance === undefined
             ? undefined
             : { recorder: deps.attendance, clock: deps.clock },

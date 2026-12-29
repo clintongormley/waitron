@@ -102,7 +102,7 @@ it("draws the design's answer to bo li, each row a link to the visit itself", as
     ["Li Bo 655 010 204", "Booking · 2 guests", "Sat 2 Jan 14:00", "Booked", "—"],
     [
       "Bo Li 612 345 678",
-      "Booking · 4 guestsDeposit: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",
+      "Booking · 4 guestsAdvance payment: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",
       "Fri 8 Jan 21:00",
       "Booked",
       "—",

@@ -219,6 +219,9 @@ describe.each([
 
     expect(await giveBack(bill, payment, extra, "none")).toMatchObject({ status: 200 });
 
+    expect(steps.stateOf(bill)).toEqual(REOPENED);
+    const answer = await close(bill, "print");
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(filed(bill)).toEqual([paid, `-${extra}`]);
     expect(fiscalRecordCount(venue())).toBe(records + 1);
     expect(steps.stateOf(bill)).toEqual(CLOSED);
@@ -233,6 +236,8 @@ describe.each([
       json: { refund: { state: "completed" } },
     });
 
+    expect(steps.stateOf(bill)).toEqual(REOPENED);
+    expect(await close(bill, "print")).toMatchObject({ status: 200 });
     expect(filed(bill)).toEqual([paid, `-${extra}`]);
     expect(steps.stateOf(bill)).toEqual(CLOSED);
   });
@@ -248,6 +253,8 @@ describe.each([
 
     await learnAnswer();
 
+    expect(steps.stateOf(bill)).toEqual(REOPENED);
+    expect(await close(bill, "print")).toMatchObject({ status: 200 });
     expect(filed(bill)).toEqual([paid, `-${extra}`]);
     expect(steps.stateOf(bill)).toEqual(CLOSED);
   });
@@ -257,6 +264,8 @@ describe.each([
 
     expect(await keepAsTip(bill, extra)).toMatchObject({ status: 200 });
 
+    expect(steps.stateOf(bill)).toEqual(REOPENED);
+    expect(await close(bill, "print")).toMatchObject({ status: 200 });
     expect(filed(bill)).toEqual([paid, `-${extra}`]);
     expect(steps.stateOf(bill)).toEqual(CLOSED);
   });
@@ -281,6 +290,7 @@ describe("a card payment taken on the reopened bill and given back once its set 
 
     expect(await giveBack(bill, card, "25.00")).toMatchObject({ status: 200 });
 
+    expect(await close(bill, "print")).toMatchObject({ status: 200 });
     expect(filed(bill)).toEqual(["17.30", "-9.30"]);
     expect(steps.stateOf(bill)).toEqual(CLOSED);
   });
@@ -294,6 +304,7 @@ describe("a card payment taken on the reopened bill and given back once its set 
 
     await learnAnswer();
 
+    expect(await close(bill, "print")).toMatchObject({ status: 200 });
     expect(filed(bill)).toEqual(["17.30", "-9.30"]);
     expect(steps.stateOf(bill)).toEqual(CLOSED);
   });
@@ -353,6 +364,7 @@ describe("cancelling a dish of a discounted set menu, 1.00 already given back on
 
     expect(await owes(bill)).toBe("-3.30");
     expect(await giveBack(bill, payment, "3.30", "none")).toMatchObject({ status: 200 });
+    expect(await close(bill, "print")).toMatchObject({ status: 200 });
     expect(filed(bill)).toEqual(["17.30", "-1.00", "-3.30"]);
     expect(steps.stateOf(bill)).toEqual(CLOSED);
   });

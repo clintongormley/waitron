@@ -84,6 +84,11 @@ kill "$(cat /run/a950-port.pid)"
 
 const app =
   "$(docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml ps -q app)";
+const openHours = `hour=$(date -u +%-H)
+revision=$(jq .revision /opt/waitron.upgrade-settings.json 2>/dev/null || echo 0)
+settings=$(printf '{"revision":%d,"automatic":true,"start":"%02d:00","end":"%02d:00"}' "$revision" $(((hour + 21) % 24)) $(((hour + 20) % 24)))
+${cli} save-upgrade-settings /opt/waitron "$settings" | jq -e .ok
+`;
 const offeredStage = `
 systemctl disable --now waitron-upgrade.timer
 ${run(`import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync('/var/lib/docker/volumes/waitron_state/_data/venue/venue.db'); try { if(db.prepare("update working_orders set status='abandoned' where status='open'").run().changes!==1) throw Error('expected one open order'); } finally {db.close()}`)}
@@ -111,10 +116,7 @@ printf '%s' ${quote(`#!/bin/bash
 exec cat "$A950_OFFER"
 `)} >/opt/waitron-host/a950-bin/curl
 chmod 700 /opt/waitron-host/a950-bin/curl
-hour=$(date -u +%-H)
-settings=$(printf '{"revision":0,"automatic":true,"start":"%02d:00","end":"%02d:00"}' $(((hour + 21) % 24)) $(((hour + 20) % 24)))
-${cli} save-upgrade-settings /opt/waitron "$settings" | jq -e .ok
-`;
+${openHours}`;
 const opened = `
 healthy() { docker inspect $(docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml ps -q app print-agent) | jq -e 'length==2 and all(.[]; .State.Health.Status=="healthy")'; }
 for attempt in $(seq 1 360); do if healthy; then break; fi; sleep 5; done
@@ -371,6 +373,8 @@ echo A950_OPENED_AGAIN_OK
   throw new Error("Unknown upgrade rehearsal mode");
 }
 
-export function upgradeUnit(payload) {
-  return `[Unit]\nRequires=docker.service\nAfter=docker.service NetworkManager.service\nFailureAction=poweroff-force\n[Service]\nType=oneshot\nStandardOutput=tty\nStandardError=tty\nTTYPath=/dev/ttyS0\nExecStart=/bin/bash -ec 'printf %%s ${Buffer.from(payload).toString("base64")} | base64 -d | bash -e'\nTimeoutStartSec=6000\n`;
+export function upgradeUnit(payload, seconds = 6000) {
+  return `[Unit]\nRequires=docker.service\nAfter=docker.service NetworkManager.service\nFailureAction=poweroff-force\n[Service]\nType=oneshot\nStandardOutput=tty\nStandardError=tty\nTTYPath=/dev/ttyS0\nExecStart=/bin/bash -ec 'printf %%s ${Buffer.from(payload).toString("base64")} | base64 -d | bash -e'\nTimeoutStartSec=${seconds}\n`;
 }
+
+export { app, applyOffered, compare, openHours, opened, run, start, traced };

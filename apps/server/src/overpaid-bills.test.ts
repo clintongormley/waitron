@@ -38,7 +38,7 @@ import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { closeBillOnNextDay, managementPayments } from "./testing/later-sale-date-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { storeCash } from "./testing/exactly-paid-fixture.js";
+import { pressClose, storeCash } from "./testing/exactly-paid-fixture.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -315,6 +315,7 @@ it.each<[string, () => Promise<PaidBill>, string, "refund" | "keep"]>([
     expectOk(
       settle === "keep" ? await keepAsTip(billId, over) : await refund(billId, payments[0]!, over),
     );
+    if (settle === "keep") expectOk(await pressClose(venue, venue.cookie, billId));
     expect(await shown(billId)).toEqual(nowhere("0.00", settle === "keep" ? [over] : []));
   },
 );
@@ -413,7 +414,7 @@ it("keeps listing the whole extra while its card refund is still waiting", async
   expect(await shown(billId)).toEqual(everywhere("9.00"));
 });
 
-it("lists an extra that lies only in an advance until it is refunded, and refuses to keep it", async () => {
+it("lists an extra that lies only in an advance until it is refunded, and refuses a stale amount", async () => {
   const party = await seatedWith(venue, "Soup", "Hake");
   const billId = party.tabId;
   const advance = await takeContribution(venue, billId, "15.00", { ownReceipt: true });
@@ -423,9 +424,9 @@ it("lists an extra that lies only in an advance until it is refunded, and refuse
   nextDay();
   expect(await shown(billId)).toEqual(everywhere("9.00"));
 
-  expect(await keepAsTip(billId, "9.00")).toMatchObject({
+  expect(await keepAsTip(billId, "9.01")).toMatchObject({
     status: 409,
-    json: { code: "bill.below_advances" },
+    json: { code: "bill.overpaid_changed" },
   });
   expect(await shown(billId)).toEqual(everywhere("9.00"));
   expectOk(await refund(billId, advance, "9.00"));
@@ -444,9 +445,9 @@ it.each(["refunded", "kept as a tip"])(
     nextDay();
     expect(await shown(billId)).toEqual(everywhere("20.00"));
 
-    expect(await keepAsTip(billId, "20.00")).toMatchObject({
+    expect(await keepAsTip(billId, "20.01")).toMatchObject({
       status: 409,
-      json: { code: "bill.below_advances" },
+      json: { code: "bill.overpaid_changed" },
     });
     expectOk(await refund(billId, advance, "10.00"));
     expect(await shown(billId)).toEqual(everywhere("10.00"));
@@ -455,6 +456,7 @@ it.each(["refunded", "kept as a tip"])(
         ? await refund(billId, cash, "10.00")
         : await keepAsTip(billId, "10.00"),
     );
+    if (cashPart === "kept as a tip") expectOk(await pressClose(venue, venue.cookie, billId));
     expect(await shown(billId)).toEqual(nowhere("0.00", cashPart === "refunded" ? [] : ["10.00"]));
   },
 );
@@ -577,6 +579,7 @@ it("finds a kept tip by the calendar day it was kept, before the business day tu
   at("2027-01-13T02:00:00.000Z");
   const { billId } = await hakePaidApart();
   expectOk(await keepAsTip(billId, "9.00"));
+  expectOk(await pressClose(venue, venue.cookie, billId));
   nextDay();
   const tip = [{ workingOrderId: billId, type: "tip", businessDay: undefined }];
   expect(await listedFor(custom("2027-01-12"), billId)).toEqual([]);
@@ -740,6 +743,7 @@ it("lists what an advance holds over its bill, with cash held beside it, and dro
 
   expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
   expectOk(await refund(billId, advance!, "8.00"));
+  expectOk(await pressClose(venue, venue.cookie, billId));
   expect(venue.db.all(sql`select status from working_orders where id = ${billId}`)).toEqual([
     { status: "settled" },
   ]);

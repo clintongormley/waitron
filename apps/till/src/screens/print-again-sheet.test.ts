@@ -18,6 +18,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
+import type { InvoiceDeliveryStatus } from "../api/invoice-delivery-api.js";
 import {
   PrintAgainSheet,
   foundPrintAgainView,
@@ -368,8 +369,12 @@ it("leaves out the device's own printer while it is switched off", () => {
 function foundView(
   role: RoleEquipment | undefined,
   read: Partial<{ failed: boolean }> = {},
-  designation: "original" | "duplicate" = "duplicate",
-  ticket: Partial<{ receiptCopiesOnly: boolean; result: { invoiceType: "F2" | "R1" } }> = {},
+  designation: "original" | "duplicate" | null = "duplicate",
+  ticket: Partial<{
+    receiptCopiesOnly: boolean;
+    result: { invoiceType: "F1" | "F2" | "R1" };
+    deliveries: InvoiceDeliveryStatus;
+  }> = {},
 ) {
   const opened = vi.fn();
   const view = foundPrintAgainView(
@@ -418,6 +423,39 @@ it("offers a bill's original no other receipt printer when the device has none a
   );
 });
 
+const deliveryOf = (status: "queued" | "sending" | "failed") =>
+  ({ current: { status }, actions: { print: null } }) as unknown as InvoiceDeliveryStatus;
+const own = { receiptCopiesOnly: true };
+
+it.each([
+  ["a bill's receipt that is queued", {}, "queued"],
+  ["a bill's receipt that is being sent", {}, "sending"],
+  ["a guest's own receipt that prints nothing", own, "queued"],
+] as const)("says %s is already waiting", async (_, ticket, status) => {
+  const { view } = foundView(roleOf("receipt", bar, [bar]), {}, null, {
+    ...ticket,
+    deliveries: deliveryOf(status),
+  });
+  const { root, button } = await opened(view);
+  expect(button().hasAttribute("disabled")).toBe(true);
+  expect(root.querySelector(".print-again-content .note")!.textContent!.trim()).toBe(
+    "This receipt is already waiting for delivery.",
+  );
+});
+
+it.each([
+  ["a bill's receipt that prints a copy", "duplicate", {}, "queued"],
+  ["a bill's receipt whose delivery failed", null, {}, "failed"],
+  ["a guest's own receipt that prints a copy", "duplicate", own, "queued"],
+  ["a full invoice", null, { result: { invoiceType: "F1" } }, "queued"],
+] as const)("does not say %s is already waiting", (_, designation, ticket, status) => {
+  const { view } = foundView(roleOf("receipt", bar, [bar]), {}, designation, {
+    ...ticket,
+    deliveries: deliveryOf(status),
+  });
+  expect(view.note).toBe(nothing);
+});
+
 it("offers an orderless corrective invoice's original, which goes by the route that takes a printer, every usable receipt printer", async () => {
   const { root, box, button } = await opened(
     foundView(roleOf("receipt", null, [bar]), {}, "original", {
@@ -448,15 +486,22 @@ it.each([
   expect(root.querySelector(".print-again-content")!.textContent).toContain(words);
 });
 
-it("says the printers could not be read, and Retry reads them again", async () => {
-  const { view, opened: read } = foundView(undefined, { failed: true });
-  const { root } = await opened(view);
-  const notice = root.querySelector("[data-test=receipt-printers-unread]")!;
-  expect(notice.textContent).toContain("The receipt printers could not be loaded.");
-  read.mockClear();
-  await userEvent.click(notice.querySelector("wt-button")!);
-  expect(read).toHaveBeenCalledOnce();
-});
+const stuckAtBar = { deliveries: { ...deliveryOf("queued"), stuckPrinterId: "bar" } };
+it.each([
+  ["a copy", "duplicate", {}],
+  ["an original stuck at a printer", "original", stuckAtBar],
+] as const)(
+  "says for %s the printers could not be read, and Retry reads them again",
+  async (_, designation, ticket) => {
+    const { view, opened: read } = foundView(undefined, { failed: true }, designation, ticket);
+    const { root } = await opened(view);
+    const notice = root.querySelector("[data-test=receipt-printers-unread]")!;
+    expect(notice.textContent).toContain("The receipt printers could not be loaded.");
+    read.mockClear();
+    await userEvent.click(notice.querySelector("wt-button")!);
+    expect(read).toHaveBeenCalledOnce();
+  },
+);
 
 it("draws Print as the filled primary button with its printer icon, in both themes", async () => {
   for (const theme of ["light", "dark"] as const) {

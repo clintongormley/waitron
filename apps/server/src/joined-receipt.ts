@@ -1,7 +1,12 @@
 import { readKitchenLanguage } from "./kitchen-language.js";
-import { and, eq, gt, isNull, lte } from "drizzle-orm";
+import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
 import { printJobs, type Transaction } from "@waitron/db";
-import { enqueuePrintJob, PRINT_RETRY_MAX_WAIT_MS, type EscSetting } from "@waitron/printing";
+import {
+  enqueuePrintJob,
+  PRINT_JOB_MOVED,
+  PRINT_RETRY_MAX_WAIT_MS,
+  type EscSetting,
+} from "@waitron/printing";
 import { formatOrderNumberSlip, type CollectionBag } from "./order-number-slip.js";
 import type { PrintJobDocument } from "./print-job-document.js";
 
@@ -72,11 +77,17 @@ export async function joinCollectionNumber(
   return joined;
 }
 
-export async function hasOriginalReceiptJob(tx: Transaction, saleId: string): Promise<boolean> {
+/** With `exceptMoved`, a print `endMovedPrintJob` ended does not count. */
+export async function hasOriginalReceiptJob(
+  tx: Transaction,
+  saleId: string,
+  exceptMoved = false,
+): Promise<boolean> {
+  const counted = exceptMoved ? sql`${printJobs.lastError} is not ${PRINT_JOB_MOVED}` : undefined;
   const [original] = await tx
     .select({ id: printJobs.id })
     .from(printJobs)
-    .where(and(eq(printJobs.saleId, saleId), eq(printJobs.receiptCopy, false)))
+    .where(and(eq(printJobs.saleId, saleId), eq(printJobs.receiptCopy, false), counted))
     .limit(1);
   return original !== undefined;
 }

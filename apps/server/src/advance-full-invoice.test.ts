@@ -41,6 +41,7 @@ import {
 } from "./testing/full-invoice-give-back.js";
 import { openedCorrection } from "./testing/invoice-correction.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { moveTo } from "./testing/moved-deferred-invoice.js";
 import { storedAndFiledFigures } from "./testing/stored-and-filed-figures.js";
 import {
   linkPaymentsOnAccount,
@@ -464,6 +465,21 @@ describe("an advance made a full invoice: the receipt note, the heading and the 
       expect(byId.get(saleId), saleId).toMatchObject({
         advance: { paidBy: "cash", takenOffBy: final },
       });
+  });
+
+  it("the workbook says on every invoice of a table's bill moved to another customer what it takes off", async () => {
+    const billId = await seated("Tasting menu");
+    const { invoiceNumber } = await advanceFacts(await advanceOn19November(billId));
+    await payRest(billId, "90.00");
+    const receipt = await restId(billId);
+    const { invoiceSaleId } = await swappedOn25November(receipt);
+    const bill = [receipt, invoiceSaleId, await moveTo({ venue: venue() }, invoiceSaleId)];
+
+    const invoices = await inTx(venue(), (tx) => readAccountantInvoices(tx, { saleIds: bill }));
+
+    expect(new Map(invoices.map(({ id, takesOff }) => [id, takesOff]))).toEqual(
+      new Map(bill.map((id) => [id, [invoiceNumber]])),
+    );
   });
 
   it("read in three batches, the receipt's, the full invoice's and the table invoice's, the table invoice takes off the full invoice once", async () => {

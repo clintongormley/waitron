@@ -403,7 +403,7 @@ describe("installCertificate's live check", () => {
     expect(await state()).toEqual(before);
   });
 
-  it("passes AEAT's fault through with its details", async () => {
+  it("answers AEAT's fault with its reason alone", async () => {
     const v = await venue();
     const server = await serve({ status: 500, body: SOAP_FAULT_BODY });
     const before = await state();
@@ -412,18 +412,17 @@ describe("installCertificate's live check", () => {
     ).resolves.toEqual({
       outcome: "refused",
       reason: "aeat_fault",
-      details: { faultCode: "env:Client", faultReason: "Test fault" },
     });
     expect(await state()).toEqual(before);
   });
 
-  it("passes AEAT's HTTP refusal through with its status", async () => {
+  it("answers AEAT's HTTP refusal with its reason alone", async () => {
     const v = await venue();
     const server = await serve({ status: 403, body: "<html>forbidden</html>" });
     const before = await state();
     await expect(
       installCertificate(depsFor(v, server), bodyFor(v, candidate), NOW),
-    ).resolves.toEqual({ outcome: "refused", reason: "aeat_http", details: { status: 403 } });
+    ).resolves.toEqual({ outcome: "refused", reason: "aeat_http" });
     expect(await state()).toEqual(before);
   });
 });
@@ -788,7 +787,6 @@ it("reports the live refusal for an adviser without exposing the adviser", async
   await expect(installCertificate(depsFor(v, server), bodyFor(v, file), NOW)).resolves.toEqual({
     outcome: "refused",
     reason: "aeat_refused",
-    details: { codigo: "4112", taxpayerNif: "89890001K" },
   });
   expect(server.requests()).toBe(1);
 });

@@ -397,8 +397,8 @@ nothing the wizard asks: not the name, not new-venue-or-spare (A947), not the fi
 
 > **2026-12-26 (A2412):** the installer now leaves room for a second system. `@rootfs` below is now
 > `@rootfs-a`, and a sixth part, `@opt`, is mounted at `/opt` and is meant to be shared by both
-> systems. The kernel and startup image are in `/boot/a`. `@rootfs-b` and `/boot/b` are not made yet:
-> the update command will make them. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
+> systems. The kernel and startup image are in `/boot/a`. The installer does not make `@rootfs-b`
+> and `/boot/b`: the first system update makes them (built 2026-12-29). [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
 
 **My call**, built so A950 can snapshot the venue without the operating system and roll back one
 without the other. Two words used below: a **LUKS2 container** is the standard Linux format for an
@@ -608,8 +608,8 @@ the disk unlocked for good. Only Box status then says that the disk is not locke
 > **2026-12-26 (A2412):** the plan updates a second copy of the system and works out that copy's disk
 > key before the restart, so it uses no temporary seal. Built so far: the disk check accepts one chip
 > key for each of two systems, the start menu can start the other system once, and the code that
-> replaces the other system's key is written. Not built: the update command, which makes the copy and
-> calls that code. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
+> replaces the other system's key is written. **2026-12-29:** the update that makes the copy
+> and calls that code is built; the button that starts it is not. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
 
 A new kernel, startup image or boot loader changes registers 8 and 9 (P36), and a change to the
 firmware's certificate lists changes register 7 (P43) — including Microsoft's 2026 certificate
@@ -942,6 +942,9 @@ is checked in slice 6 and set before it ships; the card says how for anyone else
 installer once with Secure Boot off and once with no virtual TPM, and expects both refusals.
 
 ## 8. The box's operating system
+
+> **2026-12-29 (A2412):** the update of a second copy, called "planned, not built" below, is built;
+> the button that starts it is not. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
 
 > **2026-12-26 (A2412):** Debian's signed start files are copied into the image, not installed as
 > packages, so `apt` on a box does not replace them. The menu starts the kernel and startup image in
@@ -1525,6 +1528,10 @@ under `/usr/share/doc` on the box rather than in `/app/third-party/`. A940's lis
 with it.
 
 ## 14. Updates after install
+
+> **2026-12-29 (A2412):** Debian's fixes reach a box installed from the stick through an update of a
+> second copy of its system, which a person starts, not through `unattended-upgrades`.
+> [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
 
 A950 designs how a box upgrades; this design says only where it learns a release exists.
 

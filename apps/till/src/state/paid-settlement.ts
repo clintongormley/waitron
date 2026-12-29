@@ -19,13 +19,13 @@ import type { BillPaying } from "./table-pay-quote.js";
 import type { PaidTicketContext, SettlementDocument, SettlementNext } from "./till-app-types.js";
 
 // After Back or a reload there is no local payment result to finish the reader's check.
-export function checkedFoundBill(
+export function checkedSettledBill(
   open: BillPaying | null,
   balance: BillBalance,
   payment: BillPaymentView,
   taken: BillPaying["taken"],
 ) {
-  if (taken?.paymentId === payment.id || !open?.found || open.balance !== balance) return null;
+  if (taken?.paymentId === payment.id || open?.balance !== balance) return null;
   return payment.state === "received" && moneyIn(balance) ? open : null;
 }
 

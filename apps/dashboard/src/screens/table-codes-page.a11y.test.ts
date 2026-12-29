@@ -1,13 +1,10 @@
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { TableCodesAddress, TableCodesZone } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import {
-  holding,
-  lostRight,
-  NOT_PERMITTED,
   openPaper,
+  phoneDefaults,
   paperWindow,
   readPrinters,
   words,
@@ -22,7 +19,6 @@ afterEach(async () => {
 type Options = NonNullable<Parameters<typeof openPaper>[0]>;
 type Opened = Awaited<ReturnType<typeof openPaper>>;
 
-const ZONE = "dashboard-table-codes-zone-dialog";
 const PAPER = "dashboard-table-codes-paper-dialog";
 
 const FAILED = { code: "server.internal" };
@@ -36,8 +32,6 @@ const zones = (list: TableCodesZone[], address: TableCodesAddress = "ready"): Op
     return () => {};
   },
 });
-const table = ({ root }: Opened) => root.querySelector("wt-data-table")!.shadowRoot!;
-
 const shows = (tag: string, text: string) => (opened: Opened) =>
   expect
     .poll(() => {
@@ -48,18 +42,6 @@ const shows = (tag: string, text: string) => (opened: Opened) =>
 const press = (tag: string, label: string) => async (opened: Opened) => {
   await expect.poll(() => opened.paper(tag).button(label)?.disabled).toBe(false);
   await opened.paper(tag).press(label);
-};
-const choose = (label: string) => async (opened: Opened) => {
-  const control = opened.paper(ZONE).modal()!.querySelector("wt-segmented-control")!;
-  const options = [...control.shadowRoot!.querySelectorAll("button")];
-  await userEvent.click(options.find((option) => words(option) === label)!);
-};
-const devices = (opened: Opened) =>
-  opened.paper(ZONE).modal()!.querySelector("wt-combobox")!.shadowRoot!;
-const pickCounter = async (opened: Opened) => {
-  const list = () => opened.paper(ZONE).modal()!.querySelector("wt-combobox");
-  await expect.poll(list).toBeTruthy();
-  await chooseOption(list()!, "counter");
 };
 const open = (label: string) => (opened: Opened) => userEvent.click(opened.pageButton(label));
 const print = open("Print codes…");
@@ -74,14 +56,10 @@ const printers = async (opened: Opened) => {
   await expect.poll(opened.paper(PAPER).menu).toBeTruthy();
   await userEvent.click(opened.paper(PAPER).modal()!.querySelector("wt-row-actions")!);
 };
-const field = (name: string) => page.getByRole("textbox", { name });
-const type = (name: string, value: string) => () => field(name).fill(value);
-const reads = (text: string) => () => expect.element(page.getByText(text)).toBeVisible();
-
 const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
   "while the zones load": [
     { watch: () => () => {} },
-    (opened) => expect.poll(() => table(opened).querySelector("wt-placeholder")).toBeTruthy(),
+    (opened) => expect.poll(() => opened.root.querySelector("[data-test=loading]")).toBeTruthy(),
   ],
   "after a failed read": [
     {
@@ -92,16 +70,12 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     },
     (opened) =>
       expect
-        .poll(() =>
-          words(
-            opened.root.querySelector("wt-data-table")!.shadowRoot!.querySelector("[role=alert]")!,
-          ),
-        )
+        .poll(() => opened.root.querySelector(".read-failure")?.textContent)
         .toContain("could not be loaded"),
   ],
   "with no zones": [
     zones([]),
-    (opened) => expect(opened.root.querySelector("[slot=empty-action]")).toBeTruthy(),
+    (opened) => expect(opened.root.querySelector("wt-disclosure")).toBeNull(),
   ],
   "with every kind of zone": [
     zones([
@@ -110,7 +84,19 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
       zone("Garden", { mode: "off", tableCount: 0 }),
       zone("Kiosk", { paidBeforeSending: true }),
     ]),
-    (opened) => expect.poll(() => table(opened).querySelectorAll("tbody tr").length).toBe(4),
+    async ({ el, root }) => {
+      el.phoneDraft = {
+        phone: phoneDefaults,
+        zones: ["Bar", "Terrace", "Garden", "Kiosk"].map((name) => ({
+          id: name.toLowerCase(),
+          name,
+          tablePayFirst: name === "Kiosk",
+          tableOrdering: name === "Bar" ? "on" : "off",
+        })),
+      };
+      await el.updateComplete;
+      expect(root.querySelectorAll("wt-disclosure")).toHaveLength(4);
+    },
   ],
   "without Cloud": [
     zones([zone("Bar"), zone("Terrace", { mode: "off" })], "disconnected"),
@@ -120,63 +106,33 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     zones([zone("Bar")], "disconnected"),
     async (opened) => {
       await page.viewport(1280, 800);
-      await expect
-        .poll(() => words(table(opened).querySelectorAll("tbody td")[1]!))
-        .toBe("Needs Cloud");
+      expect(opened.pageButton("Connect to Cloud")).toBeTruthy();
     },
   ],
-  "in the window of a zone that is off": [
-    { zoneId: "garden" },
-    shows(ZONE, "Codes on these tables only open the menu."),
-  ],
-  "with a refused save": [
-    { zoneId: "garden", save: refuse },
-    choose("On"),
-    pickCounter,
-    press(ZONE, "Save"),
-    (opened) => expect.poll(() => opened.paper(ZONE).refusal()).toBeTruthy(),
-  ],
-  "with the right to save lost": [
+  "with SumUp and email missing": [
     {
-      zoneId: "garden",
-      save: async () => {
-        throw NOT_PERMITTED;
+      watchAvailability(publish) {
+        publish({ card: false, email: false });
+        return () => {};
       },
-      permissionContinuation: lostRight(false).continuation,
     },
-    choose("On"),
-    pickCounter,
-    press(ZONE, "Save"),
-    shows(ZONE, "Sign in for this action"),
-  ],
-  "with the list of devices open": [
-    { zoneId: "garden" },
-    choose("On"),
-    async (opened) => {
-      await expect
-        .poll(() => opened.paper(ZONE).modal()!.querySelector("wt-combobox"))
-        .toBeTruthy();
-      await userEvent.click(devices(opened).querySelector(".field")!);
-      await expect.poll(() => devices(opened).querySelectorAll("[role=option]").length).toBe(3);
+    ({ pageButton }) => {
+      expect(pageButton("Connect SumUp")).toBeTruthy();
+      expect(pageButton("Set up email")).toBeTruthy();
     },
   ],
-  "with no device chosen": [
-    { zoneId: "garden" },
-    choose("On"),
-    press(ZONE, "Save"),
-    async (opened) => {
-      const trigger = () => devices(opened).querySelector(".trigger")!;
-      await expect.poll(() => trigger().getAttribute("aria-invalid")).toBe("true");
-      expect(trigger().getAttribute("aria-required")).toBe("true");
-      expect(devices(opened).querySelector("[data-error]")).toBeNull();
+  "with both limits missing": [
+    {},
+    async ({ el, root }) => {
+      el.phoneDraft = {
+        phone: { ...phoneDefaults, approvalDishes: 0, approvalCents: 0 },
+        zones: [],
+        attempted: true,
+      };
+      await el.updateComplete;
+      expect(root.querySelector("wt-number-stepper")?.error).toBeTruthy();
+      expect(root.querySelector("wt-price-input")?.error).toBeTruthy();
     },
-  ],
-  "in the window of a zone paid first": [
-    { zoneId: "kiosk" },
-    ({ root }) =>
-      expect
-        .poll(() => words(root.querySelector(ZONE)!.shadowRoot!.querySelector("wt-modal")!))
-        .toContain("Kiosk is paid before the order is sent."),
   ],
   "while the Print window loads": [
     { readCodes: never, lastSavedZoneId: "bar" },
@@ -226,38 +182,6 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     pickBar2,
     press(PAPER, "Replace 1 code"),
     (opened) => expect.poll(() => opened.paper(PAPER).refusal()).toBeTruthy(),
-  ],
-  "with the card for every zone": [
-    holding({ phonePayment: true }),
-    reads("Guests can pay from their phones"),
-  ],
-  "with SumUp and email missing": [
-    holding({ card: false, email: false }),
-    reads("Connect SumUp"),
-    reads("Set up email"),
-  ],
-  "with both limits refused": [
-    holding(),
-    type("Dishes and drinks", "0"),
-    type("Amount", "0"),
-    () => userEvent.tab(),
-    reads("Enter a whole number of at least 1."),
-    reads("Enter an amount above 0 with up to two decimals."),
-  ],
-  "with the limits not saved": [
-    { ...holding(), saveLimits: refuse },
-    type("Dishes and drinks", "30"),
-    () => userEvent.keyboard("{Enter}"),
-    reads("Request unsuccessful, please try again."),
-  ],
-  "with the card's settings not read": [
-    {
-      watchSettings(publish) {
-        publish(null, FAILED);
-        return () => {};
-      },
-    },
-    reads("These settings could not be loaded."),
   ],
 };
 

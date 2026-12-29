@@ -46,7 +46,7 @@ import {
 import { startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
-import { startFreshRounds } from "./owed-receipts.js";
+import { originalsEmailMayEnd, startFreshRounds } from "./owed-receipts.js";
 import { createPairingMode } from "./pairing-mode.js";
 import { mountPrintApi } from "./print-api.js";
 import {
@@ -1313,6 +1313,30 @@ describe("a payment after the ticket was issued", () => {
     expect(decodeTicket(slip!.payload)).toContain("4567");
     expect((await originalOf(bill.saleId)).reprintDocument).toBeNull();
     await expectOutOfDate(stale);
+  });
+
+  it.each([
+    ["may have printed", { mayHavePrinted: true }],
+    ["never printed", null],
+  ])("a resend that cannot be laid out again still says the receipt %s", async (_, mark) => {
+    const bill = await billPrintedByPrintTheBill();
+    const { id } = await originalOf(bill.saleId);
+    const input = { orderNumber: 4567, language: "en" };
+    await venue.db
+      .update(printJobs)
+      .set({ reprintDocument: { version: 1, builder: "collection_ticket", input, ...mark } })
+      .where(eq(printJobs.id, id));
+    await payWhileLayoutFails(bill);
+    const retried = await retryOriginal(bill);
+    const jobId = retried.json.jobId as string;
+    const [resent] = await venue.db.select().from(printJobs).where(eq(printJobs.id, jobId));
+    expect(resent!.reprintDocument).toEqual(mark);
+    await venue.db
+      .update(printJobs)
+      .set({ createdAt: new Date(Date.now() - 120_000).toISOString() })
+      .where(eq(printJobs.id, jobId));
+    const stuck = await withTransaction(venue.db, (tx) => originalsEmailMayEnd(tx, [bill.saleId]));
+    expect(stuck).toEqual(mark === null ? [jobId] : []);
   });
 
   it("an original that cannot be laid out again never prints without a payment taken before it", async () => {

@@ -66,7 +66,7 @@ export function awaitsReceipt(status: PartyBill["status"], issued: string | unde
 }
 
 /** All a listed bill is overpaid, its advances' part too, or null: what a screen shows, while
- * Refund offers {@link refundableOverpaid} and Keep as tip {@link overpaidOf}. */
+ * Refund offers {@link refundableOverpaid} and Keep as tip the amount the box allows. */
 export function wholeOverpaidOf(bill: Pick<PartyBill, "overpaid" | "wholeOverpaid">) {
   return bill.wholeOverpaid ?? overpaidOf(bill);
 }
@@ -251,7 +251,30 @@ export function paymentsHoldMoney(
   });
 }
 
-/** The zero-total close can reuse the bill's history once all its money has gone back. */
+export function mayHoldOnlyTip(bill: PartyBill): boolean {
+  return (
+    !!bill.holdsMoney &&
+    awaitsReceipt(bill.status, bill.invoiceNumber) &&
+    !bill.cancelled &&
+    isZeroDecimal(decimal(bill.total)) &&
+    isZeroDecimal(decimal(bill.outstanding)) &&
+    reservedOf(bill) === null &&
+    overpaidOf(bill) === null
+  );
+}
+
+export function tipOrFullyRefunded(balance: BillBalance | null | undefined): boolean {
+  return (
+    !!balance &&
+    isZeroDecimal(decimal(balance.total)) &&
+    isZeroDecimal(decimal(balance.received)) &&
+    (compareDecimal(decimal(balance.tips), decimal("0")) > 0 ||
+      (balance.payments.some((p) => p.state === "received") &&
+        !paymentsHoldMoney(balance.payments))) &&
+    !balance.payments.some((p) => p.state === "pending")
+  );
+}
+
 export function canCloseRefundedZeroBill(bill: PartyBill, balance: BillBalance | null): boolean {
   if (
     !awaitsReceipt(bill.status, bill.invoiceNumber) ||
@@ -265,14 +288,13 @@ export function canCloseRefundedZeroBill(bill: PartyBill, balance: BillBalance |
     awaitsReceipt(balance.status, balance.saleId) &&
     isZeroDecimal(decimal(balance.total)) &&
     isZeroDecimal(decimal(balance.outstanding)) &&
-    !paymentsHoldMoney(balance.payments) &&
+    (!paymentsHoldMoney(balance.payments) || tipOrFullyRefunded(balance)) &&
     !balance.payments.some((payment) =>
       payment.refunds.some((refund) => refund.state === "pending"),
     )
   );
 }
 
-/** A bill {@link awaitsReceipt} names that no refund or money still held keeps open. */
 export function mayClosePaid(bill: PartyBill, balance: BillBalance | null): boolean {
   return (
     awaitsReceipt(bill.status, bill.invoiceNumber) &&

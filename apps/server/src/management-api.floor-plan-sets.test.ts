@@ -1,5 +1,4 @@
-import { setPhonePaymentForTest, setTipsForTest } from "./testing/payment-settings.js";
-import { readPaymentsSettings } from "@waitron/payments";
+import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
@@ -21,8 +20,7 @@ import { seedPerson, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { nodeId } from "@waitron/shared";
 import { createDepartment, createServiceZone, addFloorPlanSet } from "@waitron/venue-service";
 import type { SavedLayout, ZonePlanSave } from "./floor-plan.js";
@@ -54,35 +52,13 @@ const customerMenuStatus =
 const noopLog: Logger = () => {};
 
 async function provisionVenue(): Promise<TradingContext> {
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "75000001K",
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: ["es-ES"],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: "75000001K",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   await withTransaction(suite.db, async (tx) => {
     for (const [displayName, email, role] of [
       ["The Manager", MANAGER_EMAIL, "manager"],
@@ -532,82 +508,29 @@ it("prints one area's table codes and replaces only the chosen tables' codes wit
   ]);
 });
 
-it("lets only venue managers change table approval limits and protects newer edits", async () => {
-  const url = "/management-api/table-codes/approval";
-  const get = (cookie = managerCookie) => app.request(url, { headers: { cookie } });
-  const put = (body: unknown, cookie = managerCookie) =>
-    app.request(url, {
-      method: "PUT",
-      headers: { cookie, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  const edit = { dishes: 18, cents: 12550, revision: 0 };
-  expect((await get(staffCookie)).status).toBe(403);
-  expect((await put(edit, staffCookie)).status).toBe(403);
-  const initial = await get();
-  expect(initial.headers.get("cache-control")).toBe("no-store");
-  expect(await initial.json()).toEqual({ dishes: 40, cents: 40000, revision: 0 });
-  for (const invalid of [
-    null,
-    { ...edit, revision: -1 },
-    { ...edit, dishes: 0 },
-    { ...edit, cents: 1.5 },
-    { ...edit, extra: true },
-  ]) {
-    expect((await put(invalid)).status).toBe(400);
-  }
-  const saved = await put(edit);
-  expect(saved.status).toBe(200);
-  expect(await saved.json()).toEqual({ ...edit, revision: 1 });
-  const stale = await put({ ...edit, dishes: 50 });
-  expect(stale.status).toBe(409);
-  expect(await stale.json()).toMatchObject({ error: { code: "settings.out_of_date" } });
-  expect(await (await get()).json()).toEqual({ ...edit, revision: 1 });
+it.each(["approval", "payment"])("has no venue-wide table %s setting", async (setting) => {
+  const url = "/management-api/table-codes/" + setting;
+  const headers = { cookie: managerCookie, "content-type": "application/json" };
+  expect.soft((await app.request(url, { headers })).status).toBe(404);
+  const choice = setting === "approval" ? { dishes: 18, cents: 12550 } : { phonePayment: false };
+  const body = JSON.stringify({ ...choice, revision: 0 });
+  expect((await app.request(url, { method: "PUT", headers, body })).status).toBe(404);
 });
 
-it("requires venue configuration, a connected card account and receipt email to enable phone payment", async () => {
-  const url = "/management-api/table-codes/payment";
-  const get = (cookie = managerCookie) => app.request(url, { headers: { cookie } });
-  const put = (phonePayment: unknown, revision: number, cookie = managerCookie) =>
-    app.request(url, {
-      method: "PUT",
-      headers: { cookie, "content-type": "application/json" },
-      body: JSON.stringify({ phonePayment, revision }),
-    });
+it("shows only venue managers whether card payment and receipt email are available", async () => {
+  const get = (cookie = managerCookie) =>
+    app.request("/management-api/table-codes/availability", { headers: { cookie } });
   expect((await get(staffCookie)).status).toBe(403);
   const initial = await get();
-  expect(initial.status).toBe(200);
-  const state = (await initial.json()) as { revision: number };
-  expect(state).toMatchObject({ phonePayment: false, card: false, email: true });
-  expect((await put(true, state.revision)).status).toBe(409);
+  expect(initial.headers.get("cache-control")).toBe("no-store");
+  expect(await initial.json()).toEqual({ card: false, email: true });
   await setPhonePaymentForTest(suite.db, false, TOTP_KEY_RING);
-  await setTipsForTest(suite.db, true);
-  const { revision } = await readPaymentsSettings(suite.db);
-  expect((await put(true, revision, staffCookie)).status).toBe(403);
-  expect((await put("false", revision)).status).toBe(400);
-  expect((await put(true, -1)).status).toBe(400);
-  invoiceEmailAvailable.mockResolvedValue(false);
-  expect((await put(true, revision)).status).toBe(409);
-  invoiceEmailAvailable.mockResolvedValue(true);
-  const saved = await put(true, revision);
-  expect(saved.status).toBe(200);
-  expect(await saved.json()).toMatchObject({
-    phonePayment: true,
-    revision: revision + 1,
-    card: true,
-    email: true,
-  });
-  expect((await readPaymentsSettings(suite.db)).doc.tipsEnabled).toBe(true);
-  const stale = await put(false, revision);
-  expect(stale.status).toBe(409);
-  expect(await stale.json()).toMatchObject({ error: { code: "settings.out_of_date" } });
-  invoiceEmailAvailable.mockResolvedValue(false);
-  expect(await (await get()).json()).toMatchObject({ phonePayment: true, email: false });
-  invoiceEmailAvailable.mockRejectedValue(new Error("Missing mail key"));
-  expect(await (await get()).json()).toMatchObject({ phonePayment: true, email: false });
-  expect((await put(false, revision + 1)).status).toBe(200);
-  invoiceEmailAvailable.mockResolvedValue(true);
-  expect(await (await get()).json()).toMatchObject({ phonePayment: false, email: true });
+  expect(await (await get()).json()).toEqual({ card: true, email: true });
+  invoiceEmailAvailable.mockResolvedValueOnce(false);
+  expect(await (await get()).json()).toEqual({ card: true, email: false });
+  invoiceEmailAvailable.mockRejectedValueOnce(new Error("Missing mail key"));
+  expect(await (await get()).json()).toEqual({ card: true, email: false });
+  expect(await (await get()).json()).toEqual({ card: true, email: true });
 });
 
 describe("/management-api/table-codes, on receipt printers", () => {

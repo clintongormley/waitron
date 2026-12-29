@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -159,6 +160,7 @@ describe("money given back on a bill the day close left below its advances", () 
 
     await refund(bill, null, "5.00");
     await refund(bill, advance!, "20.00");
+    ok(await pressClose(venue(), venue().cookie, bill));
 
     expect(onAdvance.filedByRate(bill)).toEqual({});
     expect(billOf(bill).status).toBe("settled");
@@ -179,6 +181,7 @@ describe("money given back on a bill the day close left below its advances", () 
     await refund(bill, null, "5.00");
     await refund(bill, paid[which]!, amount);
     await refund(bill, paid[1 - which]!, rest);
+    ok(await pressClose(venue(), venue().cookie, bill));
 
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 900 });
     expect(billOf(bill).status).toBe("settled");
@@ -194,6 +197,7 @@ describe("money given back on a bill the day close left below its advances", () 
 
     await refund(bill, null, "5.00");
     await refund(bill, advance!, "20.00");
+    ok(await pressClose(venue(), venue().cookie, bill));
 
     expect(onAdvance.filedByRate(bill)).toEqual({});
     expect(billOf(bill).status).toBe("settled");
@@ -218,6 +222,7 @@ describe("money given back on a bill the day close left below its advances", () 
 
     await reopen(bill);
     await refund(bill, second!, "10.00");
+    ok(await pressClose(venue(), venue().cookie, bill));
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 600 });
     expect(billOf(bill).status).toBe("settled");
     expect(await listed(bill)).toEqual([]);
@@ -256,6 +261,7 @@ describe("an advance a closed bill no longer takes off, but whose money still pa
     await refund(bill, null, "5.00");
     await refund(bill, second!, "10.00");
     await refund(bill, first!, "1.00");
+    ok(await pressClose(venue(), venue().cookie, bill));
 
     expect(await paying(bill)).toEqual([
       { saleId: first, advance: { standing: true } },
@@ -309,6 +315,7 @@ describe("a bill raised again after the day close took an advance off for nothin
     noon(15);
     await reopen(bill);
     await refund(bill, second!, "1.00");
+    ok(await pressClose(venue(), venue().cookie, bill));
     expect(billOf(bill).status).toBe("settled");
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 900 });
     expect(await listed(bill)).toEqual([]);
@@ -330,6 +337,7 @@ describe("a bill raised again after the day close took an advance off for nothin
     noon(15);
     await reopen(bill);
     await refund(bill, advance!, "4.00");
+    ok(await pressClose(venue(), venue().cookie, bill));
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 1600 });
     expect(await listed(bill)).toEqual([]);
   });
@@ -438,6 +446,42 @@ describe("a booking's payment the bill took only part of, cut and then needed ag
     expect(billOf(billId).status).toBe("settled");
     return billId;
   }
+
+  it.each(["open", "closed"])(
+    "keeps only the guest's excess when the bill is %s",
+    async (state) => {
+      const bill = await keptDifference(null, "950.00");
+      await reopen(bill);
+      ok(await settled.billDiscount(bill, "50.00"));
+      if (state === "closed") expect(await dayClose(13)).toBeNull();
+      const { app, cookie } = venue();
+      const before = await onAdvance.balance(bill);
+      expect(before.overpaid).toBe("50.00");
+      if (state === "closed") expect(before).toMatchObject({ keepAsTip: "0.00" });
+      const result = await send(
+        app,
+        cookie,
+        "POST",
+        `/api/working-orders/${bill}/overpaid/keep-as-tip`,
+        { submissionId: randomUUID(), overpaid: "50.00" },
+      );
+      if (state === "closed") {
+        expect(result).toMatchObject({ status: 409 });
+        expect((await onAdvance.balance(bill)).tips).toBe("0.00");
+      } else {
+        ok(result);
+        const { payments } = await onAdvance.balance(bill);
+        expect(payments.find((p) => p.method === "booking_advance")).toMatchObject({
+          applied: "50.00",
+          tip: "0.00",
+        });
+        expect(payments.find((p) => p.method === "cash")).toMatchObject({
+          applied: "20.00",
+          tip: "50.00",
+        });
+      }
+    },
+  );
 
   it.each([
     ["20.00", "970.00", { "10.00": 109000 }],
@@ -573,6 +617,7 @@ it("opens a closed bill at all it is overpaid, offering all of it", async () => 
     total: "16.00",
     overpaid: "12.00",
     overpaidInAdvances: "4.00",
+    keepAsTip: "12.00",
     refundDestinations: {
       overpaid: [
         { method: "cash", maximum: "12.00" },
@@ -584,15 +629,16 @@ it("opens a closed bill at all it is overpaid, offering all of it", async () => 
   const { billExtra } = (await send(app, cookie, "GET", giveBack)).json;
   expect(billExtra).toMatchObject({ held: "3.00", overpaid: "12.00" });
   expect(billExtra).toMatchObject({ inAdvances: true });
-  expect(await keep("12.00")).toMatchObject({ json: { code: "bill.below_advances" } });
-  ok(await keep("8.00"));
+  expect(await keep("8.00")).toMatchObject({
+    json: { code: "bill.overpaid_changed", params: { overpaid: "12.00" } },
+  });
+  expect(await listed(bill)).toEqual([1200]);
+  ok(await keep("12.00"));
   const opened = await onAdvance.balance(bill);
-  expect(opened).toMatchObject({ outstanding: "0.00", overpaid: "4.00" });
-  expect(opened.refundDestinations!.overpaid.map(({ maximum }) => maximum)).toEqual([
-    "4.00",
-    "4.00",
-  ]);
-  expect(await inTableList()).toEqual([undefined, "4.00"]);
+  expect(opened).toMatchObject({ outstanding: "0.00", overpaid: "0.00", tips: "12.00" });
+  expect(opened.refundDestinations!.overpaid).toEqual([]);
+  expect(await inTableList()).toEqual([undefined, undefined]);
+  expect(advances.keptAndDeclared(bill)).toEqual({ kept: 1600, declared: 1600 });
 });
 
 it("keeps a bill closed at 0.00 on its own day, also once paid more and refunded", async () => {

@@ -21,6 +21,7 @@ export function tablePayments(
       const row = rows[index]!;
       const message =
         error?.field === "tablePayFirst" && error.index === index ? error.message : "";
+      const conflict = message && error?.zoneConflict;
       return html`<div>
         <wt-switch
           name="tablePayFirst"
@@ -28,7 +29,8 @@ export function tablePayments(
           .checked=${row.orderStart === "table" && row.tablePayFirst === true}
           ?disabled=${disabled || row.orderStart !== "table"}
           .description=${message ? `${message} ${hint}` : hint}
-          aria-invalid=${message ? "true" : nothing}
+          ?data-zone-conflict=${conflict}
+          aria-invalid=${message && !conflict ? "true" : nothing}
           @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
             event.stopPropagation();
             change(
@@ -38,7 +40,7 @@ export function tablePayments(
             );
           }}
         ></wt-switch>
-        ${message ? html`<p class="error" data-field-error="tablePayFirst">${message}</p>` : nothing}
+        ${conflict ? html`<p class="hint">${message}</p>` : message ? html`<p class="error" data-field-error="tablePayFirst">${message}</p>` : nothing}
       </div>`;
     })}
   </section>`;

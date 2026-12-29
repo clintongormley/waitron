@@ -473,8 +473,10 @@ export const saleSettlements = table(
 
 /**
  * A receipt made a full invoice, or a full invoice reissued by Change customer
- * (`recordCustomerReissue`): the original, the credit that cancels it and the new full invoice, one
- * row each. `sale_reissues_check_pair` (`triggers/core.sql`) refuses any other three.
+ * (`recordCustomerReissue`), one row each time: the bill's first sale, which keeps the payments; the
+ * credit, which cancels that sale or the invoice of an earlier row; and the new full invoice.
+ * `sale_reissues_check_pair` (`triggers/core.sql`) refuses any other three, and one box cancelling
+ * a document twice.
  */
 export const saleReissues = table(
   "sale_reissues",

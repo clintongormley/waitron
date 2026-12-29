@@ -1,7 +1,6 @@
 import { roleMembershipEmail } from "@waitron/ui-core/email";
 import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { MailLogo } from "./mail-brand.js";
-import { mailPreference } from "./manager-email-recipients.js";
 import { shownRoleName } from "@waitron/shared";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
@@ -68,7 +67,7 @@ export function roleMembershipMail(deps: {
         staffNotice: {
           class: "role_membership_changed",
           displayName: words.venue,
-          locale: cloudEmailLocale(mailPreference(deps.venueLocale, words.locale).language),
+          locale: cloudEmailLocale(words.locale),
           timeZone,
           expiresAt: mail.notAfter,
           facts: {

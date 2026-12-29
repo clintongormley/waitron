@@ -213,7 +213,9 @@ export class WtHelpTooltip extends LitElement {
     // only the text is the tooltip. The box stays one element in both shapes: a removed popover
     // closes without a toggle event, which would leave `open` and the document listeners behind.
     const guide = this.guideHref !== "" && this.guideLabel !== "";
-    const describedBy = guide ? this.textId : this.tooltipId;
+    // Any element counts as text: it may draw its words in its own shadow root.
+    const hasText = this.childElementCount > 0 || this.textContent.trim() !== "";
+    const describedBy = !guide ? this.tooltipId : hasText ? this.textId : nothing;
     return html`
       <button
         type="button"
@@ -233,7 +235,9 @@ export class WtHelpTooltip extends LitElement {
       >
         ${
           guide
-            ? html`<div id=${this.textId} role="tooltip"><slot></slot></div>
+            ? html`<div id=${this.textId} role="tooltip" ?hidden=${!hasText}>
+                  <slot @slotchange=${() => this.requestUpdate()}></slot>
+                </div>
                 <a
                   part="guide"
                   href=${this.guideHref}

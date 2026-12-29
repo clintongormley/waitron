@@ -192,6 +192,9 @@ const zone = (id: string, serviceMode: ServiceZoneSummary["serviceMode"]): Servi
 let api: TillApi;
 function stubApi(overrides: Record<string, unknown> = {}): TillApi {
   return idleLiveReadFor({
+    getBillBalance: vi.fn(async (workingOrderId: string) =>
+      balanceOf({ workingOrderId, total: "0.00", outstanding: "0.00" }),
+    ),
     getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["look-zone"])),
     getContentLanguages: vi
       .fn()
@@ -5847,10 +5850,21 @@ describe("department transfers across operator lifetimes", () => {
     expect(pendingCount(el)?.textContent).toContain("0");
   });
 
-  it("accepts from the actual shell with a menu zone and reloads its durable pending count", async () => {
+  async function openPhoneAcceptance() {
     const viewport = [innerWidth, innerHeight] as const;
     onTestFinished(() => page.viewport(...viewport));
     await page.viewport(390, 844);
+    const listed = {
+      ...request,
+      summary: {
+        orderNumber: 12,
+        tabLabel: "Lunch",
+        counter: true as const,
+        sourceDepartmentName: "Deli",
+        destinationDepartmentName: "Restaurant",
+      },
+      counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
+    };
     const desk = transfers();
     let accepted = false;
     const menu = zoneOffers({ menus: [defaultMenu], products: [coffee] }, "terrace", "table_tab");
@@ -5874,9 +5888,9 @@ describe("department transfers across operator lifetimes", () => {
       listIncomingDepartmentTransfers: vi.fn(async () => ({
         receiving: true,
         count: accepted ? 0 : 1,
-        requests: accepted ? [] : [request],
+        requests: accepted ? [] : [listed],
       })),
-      getDepartmentTransfer: vi.fn().mockResolvedValue(currentDetail),
+      getDepartmentTransfer: vi.fn().mockResolvedValue({ ...currentDetail, request: listed }),
       acceptDepartmentTransfer: accept,
     });
     await signIn(el);
@@ -5908,6 +5922,24 @@ describe("department transfers across operator lifetimes", () => {
         "terrace",
       ),
     );
+    return { el, accept, status };
+  }
+
+  it("keeps the Spanish table refusal above the phone buttons", async () => {
+    const { el, accept } = await openPhoneAcceptance();
+    const root = transferRoot(el)!;
+    const code = "department_transfer.table_required";
+    accept.mockRejectedValueOnce({ code, field: "tableId" });
+    const save = root.querySelector("[data-save-transfer]")!;
+    await userEvent.click(save.shadowRoot!.querySelector("button")!);
+    const table = root.querySelector("[name=tableId]")!;
+    await expect.poll(() => table.shadowRoot!.textContent).toContain(codeMessage(code));
+    const rect = (el: Element) => el.getBoundingClientRect();
+    await expect.poll(() => rect(table).bottom <= rect(save.parentElement!).top).toBe(true);
+  });
+
+  it("accepts from the actual shell with a menu zone and reloads its durable pending count", async () => {
+    const { el, accept, status } = await openPhoneAcceptance();
     transferRoot(el)!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
     await vi.waitFor(() =>
       expect(accept).toHaveBeenCalledWith(
@@ -5938,6 +5970,74 @@ describe("department transfers across operator lifetimes", () => {
     const c = await openNamedCounter(el);
     await flush(el);
     expect(transferAction(c)).toBeNull();
+  });
+
+  it("transfers the displayed paid Counter bill and refreshes pickup after acceptance", async () => {
+    const desk = transfers();
+    const paid = {
+      id: "paid-tab",
+      label: "Ana's lunch",
+      items: [],
+      orderNumber: 11,
+      zoneId: "zone-counter",
+      status: "settled",
+      collectedAt: null,
+      total: "7.80",
+      openedAt: request.createdAt,
+      settledAt: request.createdAt,
+      readyAt: null,
+      counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
+      canHandOver: false,
+      serviceMode: null,
+      movableDishes: [],
+    };
+    const waiting = vi.fn().mockResolvedValue([paid]);
+    const sent = vi.fn().mockResolvedValue({ requests: [] });
+    const row = { ...request, tabId: paid.id };
+    const send = vi.fn(async () => {
+      sent.mockResolvedValue({ requests: [row] });
+      return row;
+    });
+    const { el } = await mountApp({
+      ...desk.calls,
+      listCounterWaiting: waiting,
+      getTabLines: vi.fn().mockResolvedValue({ settled: true, transferableFood: true, lines: [] }),
+      listDepartmentSentTransfers: sent,
+      listDepartmentTransferDestinations: vi
+        .fn()
+        .mockResolvedValue({ destinations: [{ id: "restaurant", name: "Restaurant" }] }),
+      requestDepartmentTransfer: send,
+    });
+    await signIn(el);
+    const c = counter(el)!;
+    await vi.waitFor(() => expect(c.counterWaiting).toHaveLength(1));
+    emit(c, "open-paid-order", { id: paid.id });
+    await flush(el);
+    const action = () => c.shadowRoot!.querySelector<HTMLElement>('[data-action="transfers"]');
+    await vi.waitFor(() => expect(action()).not.toBeNull());
+    const menu = action()!.closest("wt-row-actions")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(action()!);
+    await flush(el);
+    expect(transferRoot(el)?.textContent).toContain(paid.label);
+    transferRoot(el)!.querySelector<HTMLElement>("[data-request-transfer]")!.click();
+    await vi.waitFor(() =>
+      expect(transferRoot(el)?.querySelector("[name=destinationDepartmentId]")).toBeTruthy(),
+    );
+    emit(transferRoot(el)!.querySelector("[name=destinationDepartmentId]")!, "wt-change", {
+      value: "restaurant",
+    });
+    await flush(el);
+    transferRoot(el)!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith(paid.id, "restaurant"));
+    await vi.waitFor(() => expect(action()).toBeNull());
+    waiting.mockResolvedValue([]);
+    sent.mockResolvedValue({
+      requests: [{ ...row, status: "accepted", currentDepartmentId: "restaurant" }],
+    });
+    desk.refresh();
+    await vi.waitFor(() => expect(c.counterWaiting).toHaveLength(0));
+    expect(transferRoot(el)?.querySelector("[data-request-transfer]")).toBeNull();
   });
 
   it("requests the selected source tab from the actual shell and reloads its durable sender status", async () => {

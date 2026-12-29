@@ -10,7 +10,7 @@ import {
   readVenue,
   type Transaction,
 } from "@waitron/db";
-import { computeDailyClose, resolveVenueClock } from "@waitron/reporting";
+import { computeDailyClose, resolveVenueClock, type OldBoxFigures } from "@waitron/reporting";
 import { businessDayAt, nodeId, type OutputLanguage } from "@waitron/shared";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { type OutsideMail, readStaffEmailRecipients } from "./manager-email-recipients.js";
@@ -50,11 +50,11 @@ export interface DailyReportFacts {
 
 interface PreparedReport {
   logo: MailLogo | null;
-  language: "en" | "es";
   localLanguage: OutputLanguage;
   venue: string;
   timeZone: string;
   stuckOrders: number[];
+  fromOldBox?: OldBoxFigures;
   facts: DailyReportFacts;
 }
 
@@ -102,7 +102,6 @@ export function dailyReportMail(
         prepared: {
           logo: await readNoticeLogo(tx),
           timeZone: clock.timeZone,
-          language: recipient.language,
           localLanguage: recipient.localLanguage,
           venue: (await readVenue(tx)).name,
           stuckOrders:
@@ -111,6 +110,7 @@ export function dailyReportMail(
                   .filter((row) => businessDayAt(clock, new Date(row.openedAt)) === businessDay)
                   .map((row) => row.orderNumber)
               : [],
+          fromOldBox: close.fromOldBox,
           facts: {
             businessDay,
             salesUrl: new URL(
@@ -126,26 +126,26 @@ export function dailyReportMail(
         },
       };
     },
-    async compose({ logo, language, localLanguage, venue, timeZone, stuckOrders, facts }, mail) {
+    async compose(prepared, mail) {
+      const { logo, localLanguage, venue, timeZone, stuckOrders, facts } = prepared;
       const orders = [...stuckOrders].sort((a, b) => a - b);
       const numbers = orders.slice(0, 4);
       const more = orders.length - numbers.length;
       const report = numbers.length ? { ...facts, stuckOrders: { numbers, more } } : facts;
       const image = await noticeImage(logo);
+      const locale = cloudEmailLocale(localLanguage);
       return {
         ...dailyReportEmail(SERVER_THEME_DEFAULTS, {
           ...report,
+          fromOldBox: prepared.fromOldBox,
           sender: venue,
-          locale:
-            localLanguage === "en" || localLanguage === "es"
-              ? cloudEmailLocale(localLanguage)
-              : localLanguage,
+          locale,
           logo: image?.size,
         }),
         staffNotice: {
           class: "daily_report",
           displayName: venue,
-          locale: cloudEmailLocale(language),
+          locale,
           timeZone,
           expiresAt: mail.notAfter,
           facts: report,

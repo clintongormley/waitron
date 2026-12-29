@@ -1,6 +1,6 @@
 import { and, count, desc, eq, isNotNull, isNull, min, sql, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { firstOfRepeatsSql, originalIsReceipt, saleReissues, type Transaction } from "@waitron/db";
+import { firstOfRepeatsSql, linkFromReceipt, saleReissues, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
@@ -374,14 +374,14 @@ function openCaseList(tx: Transaction, limit: number | null) {
       creditReissue,
       and(
         eq(creditReissue.creditSaleId, verifactuRecords.saleId),
-        originalIsReceipt(creditReissue.originalSaleId),
+        linkFromReceipt(creditReissue.creditSaleId),
       ),
     )
     .leftJoin(
       madeFrom,
       and(
         eq(madeFrom.invoiceSaleId, verifactuRecords.saleId),
-        originalIsReceipt(madeFrom.originalSaleId),
+        linkFromReceipt(madeFrom.creditSaleId),
       ),
     )
     .where(openCase)

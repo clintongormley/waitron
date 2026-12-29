@@ -27,7 +27,8 @@ import {
   checkCorrectionLeg,
   linkRefundToCorrection,
   readCorrectionRow,
-  refuseWhileCorrectionOpen,
+  openCorrectionOf,
+  correctionOpenRefusal,
   type CorrectionRead,
 } from "./invoice-correction-legs.js";
 import { readCorrectableNow } from "./invoice-corrections.js";
@@ -140,6 +141,18 @@ export function assertRefundReplay(
     throw new AppError("submission.id_reused", { submissionId });
 }
 
+/** The bill payment of the tender `tenderId`; a booking's is the one that took it off a bill. */
+async function billPaymentOf(tx: Transaction, tenderId: string) {
+  const [tender] = await tx
+    .select({
+      paymentId: sql<string | null>`coalesce(${tenders.billPaymentId}, (select a.bill_payment_id
+        from bill_advances a where a.advance_sale_id = ${tenders.saleId}))`,
+    })
+    .from(tenders)
+    .where(eq(tenders.id, tenderId));
+  return tender?.paymentId;
+}
+
 export async function insertRefundReservation(
   tx: Transaction,
   cfg: SaleOriginConfig | CustomerRequestConfig,
@@ -149,14 +162,8 @@ export async function insertRefundReservation(
   >,
 ) {
   const tip = fields.tipAmount ?? 0;
-  let paymentId = fields.billPaymentId;
-  if (tip && fields.tenderId) {
-    const [tender] = await tx
-      .select({ paymentId: tenders.billPaymentId })
-      .from(tenders)
-      .where(eq(tenders.id, fields.tenderId));
-    paymentId = tender?.paymentId;
-  }
+  const paymentId =
+    tip && fields.tenderId ? await billPaymentOf(tx, fields.tenderId) : fields.billPaymentId;
   const keptTipAmount = tip && paymentId ? Math.min(tip, await remainingKeptTip(tx, paymentId)) : 0;
   const [refund] = await tx
     .insert(refunds)
@@ -245,8 +252,16 @@ export async function reserveTenderRefund(
   if (money) throw new AppError("tender.refunded_elsewhere", { money });
   // A correction's legs on its own invoice meet the refusal opening one would now; a leg on an
   // advance its invoice took off is checked by checkCorrectionLeg.
-  if (correctionLink === undefined) await refuseWhileCorrectionOpen(tx, saleId);
-  else if (
+  if (correctionLink === undefined) {
+    const open = await openCorrectionOf(tx, saleId);
+    if (open !== undefined) {
+      // A kept tip can predate the waiting correction. A tip added at payment cannot go back here.
+      const payment =
+        appliedAmount === 0 && tipAmount > 0 ? await billPaymentOf(tx, tenderId) : undefined;
+      if (!payment || tipAmount > (await remainingKeptTip(tx, payment)))
+        throw correctionOpenRefusal(saleId, open);
+    }
+  } else if (
     !reopenedAdvance &&
     (correctionRead?.correction ?? (await readCorrectionRow(tx, correctionLink.id)))
       .originalSaleId === saleId

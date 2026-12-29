@@ -1,3 +1,4 @@
+import { departmentTransferStyles } from "./department-transfer-styles.js";
 import { transferChoices } from "./transfer-choices.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
@@ -11,7 +12,7 @@ import { lineProductName } from "./product-name.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { orderLabel } from "./order-label.js";
 import { formatRecentMinute, staffPresentationName } from "@waitron/shared";
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -109,57 +110,7 @@ export class TillDepartmentTransfers extends LitElement {
     FirstListRead.styles,
     orderCountStyles,
     ...firstReadNoticeStyles,
-    css`
-      :host {
-        display: block;
-      }
-      .notices {
-        padding: var(--wt-space-3) var(--wt-space-4);
-        border-bottom: 1px solid var(--wt-color-border);
-      }
-      ul {
-        list-style: none;
-        padding: 0;
-        margin: 0;
-      }
-      li {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-3);
-        padding: var(--wt-space-3) 0;
-      }
-      .description {
-        flex: 1;
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-      h3 {
-        font-size: var(--wt-font-size-md);
-        margin: var(--wt-space-4) 0 var(--wt-space-2);
-      }
-      p {
-        margin: var(--wt-space-2) 0;
-      }
-      section > [role="status"] {
-        margin-block-end: var(--wt-space-3);
-      }
-      section > .first-read-notice {
-        margin-block-start: var(--wt-space-4);
-      }
-      [data-refresh-detail] {
-        --wt-tap-min: var(--wt-form-actions-button-height, inherit);
-        --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
-      }
-      .choices {
-        margin-block-end: var(--wt-space-2);
-        --wt-form-actions-in-place: true;
-      }
-      .fields {
-        display: grid;
-        gap: var(--wt-space-3);
-      }
-    `,
+    departmentTransferStyles,
   ];
 
   @property({ attribute: false }) api!: TillApi;
@@ -184,6 +135,7 @@ export class TillDepartmentTransfers extends LitElement {
   @state() private requested?: DepartmentTransfer;
   @state() private destinations: { id: string; name: string }[] = [];
   @state() private zoneId = "";
+  #pickupRefused = false;
   @state() private tableId = "";
   @state() private reason = "";
   @state() private tables: TableState[] = [];
@@ -230,6 +182,7 @@ export class TillDepartmentTransfers extends LitElement {
     this.zoneId = "";
     this.destinationDepartmentId = "";
     this.destinations = [];
+    this.#pickupRefused = false;
     this.tableId = "";
     this.reason = "";
     this.tables = [];
@@ -283,6 +236,14 @@ export class TillDepartmentTransfers extends LitElement {
     });
     this.#scope?.commit(this.#draft());
     if (action !== "decline") void this.#loadChoices();
+    if (action === "accept" && this.detail?.tab.status === "settled")
+      requestAnimationFrame(() => requestAnimationFrame(() => this.#showActions()));
+  }
+
+  #showActions() {
+    this.renderRoot
+      .querySelector("[data-transfer-actions]")
+      ?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
 
   async #loadChoices(): Promise<void> {
@@ -355,11 +316,21 @@ export class TillDepartmentTransfers extends LitElement {
         : !this.reason.trim();
   }
 
-  #validTable(): boolean {
+  #tableRequired(): boolean {
+    if (this.#pickupRefused) return true;
     return (
-      this.tableId === "" ||
-      this.tables.some((table) => table.id === this.tableId && table.zoneId === this.zoneId)
+      this.detail?.tab.status === "settled" &&
+      !this.serviceZones.some(
+        (zone) =>
+          zone.departmentId === this.detail!.request.destinationDepartmentId &&
+          zone.serviceMode !== "table_tab",
+      )
     );
+  }
+
+  #validTable(): boolean {
+    if (!this.tableId) return !this.#tableRequired();
+    return this.tables.some((table) => table.id === this.tableId && table.zoneId === this.zoneId);
   }
 
   #change(
@@ -505,8 +476,24 @@ export class TillDepartmentTransfers extends LitElement {
             ? ["zoneId", "tableId"].includes(field)
             : field === "reason")
       ) {
-        this.fieldRefusal = { field, message };
-        void this.updateComplete.then(() => focusFirstInvalid(this.renderRoot));
+        if (
+          field === "tableId" &&
+          asRefusal(error)?.refused === "department_transfer.table_required"
+        )
+          this.#pickupRefused = true;
+        const refusal = { field, message };
+        this.fieldRefusal = refusal;
+        void this.updateComplete.then(async () => {
+          await focusFirstInvalid(this.renderRoot);
+          if (field === "tableId") {
+            // The new message can make the buttons sticky. Let the row measure its bottom gap first.
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            );
+            if (this.fieldRefusal !== refusal) return;
+            this.#showActions();
+          }
+        });
       } else this.actionError = message;
     } finally {
       if (this.#write === identity) {
@@ -535,11 +522,16 @@ export class TillDepartmentTransfers extends LitElement {
       changed.has("api") ||
       (this.action === "request" && (changed.has("currentTabId") || !this.#canRequest())) ||
       (changed.has("open") && !this.open) ||
-      (this.selected !== undefined && this.snapshot.receivingAllowed !== true) ||
-      (this.selected !== undefined &&
-        !this.snapshot.incoming.some((row) => row.id === this.selected))
+      (this.selected !== undefined && this.snapshot.receivingAllowed !== true)
     ) {
       this.#clearDetail();
+    } else if (
+      this.selected !== undefined &&
+      (!this.#saving || this.allergy?.busy === false) &&
+      !this.snapshot.incoming.some((row) => row.id === this.selected)
+    ) {
+      this.#clearDetail();
+      this.actionError = codeMessage("department_transfer.not_pending");
     }
     const entry = this.entry;
     if (
@@ -772,9 +764,15 @@ export class TillDepartmentTransfers extends LitElement {
           ? EMPTY_REQUIRED
           : t("department_transfer.choose_zone")
         : refusal("zoneId");
+    const paid = this.detail?.tab.status === "settled";
+    const required = this.#tableRequired();
+    const noTable = t("department_transfer.no_table");
+    const label = paid ? `${noTable}: ${t("tab.counter")}` : noTable;
     const tableError =
       this.attempted && !this.#validTable()
-        ? t("department_transfer.choose_table")
+        ? this.tableId
+          ? t("department_transfer.choose_table")
+          : refusal("tableId") || EMPTY_REQUIRED
         : refusal("tableId");
     const reasonError = this.attempted && !this.reason.trim() ? EMPTY_REQUIRED : refusal("reason");
     const destinationError =
@@ -816,11 +814,13 @@ export class TillDepartmentTransfers extends LitElement {
                 ></wt-combobox>
                 <wt-combobox
                   name="tableId"
+                  ?required=${required}
+                  ?show-empty-option=${paid && !required}
                   search="never"
-                  .label=${t("department_transfer.table")}
+                  .label=${required ? t("department_transfer.destination_table") : t("department_transfer.table")}
                   .value=${this.tableId}
                   .options=${[
-                    { value: "", label: t("department_transfer.no_table") },
+                    ...(required ? [] : [{ value: "", label }]),
                     ...this.tables
                       .filter((table) => table.zoneId === this.zoneId)
                       .sort((a, b) => inNumberOrder(shownName(a), shownName(b)))

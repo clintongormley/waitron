@@ -114,6 +114,10 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
   }
   const giveBack = async ({ venue, billId, paid }: Bill, amount = "12.00") =>
     ok(await refundAsManager(venue, billId, paid, amount, { overpaid: true }));
+  const giveBackAndClose = async (bill: Bill, amount?: string) => {
+    await giveBack(bill, amount);
+    ok(await pressClose(bill.venue, bill.venue.cookie, bill.billId));
+  };
   const isOpen = (box: BillVenue, billId: string) => reopeningsOf(box, billId).at(-1) === null;
   const reopenIfClosed = async (box: BillVenue, billId: string) => {
     if (!isOpen(box, billId)) ok(await reopenInPlace(box, billId));
@@ -246,10 +250,10 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
 
   /** What the old box did after the last copy, which shows the bill open with the salad off. */
   const AFTER: Record<string, [(bill: Bill) => Promise<unknown>, string[], number]> = {
-    "gave the 12.00 back": [(bill) => giveBack(bill), ["-12.00"], 25],
+    "gave the 12.00 back": [(bill) => giveBackAndClose(bill), ["-12.00"], 25],
     "gave it back, then sold a beer": [
       async (bill) => {
-        await giveBack(bill);
+        await giveBackAndClose(bill);
         await reopenIfClosed(bill.venue, bill.billId);
         await order(bill.venue, bill.billId, "Small beer");
         await sale.payPart(bill.venue, bill.billId, { cash: "3.00" });
@@ -456,7 +460,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     });
 
     it("closes by the button that takes 0.00, filing nothing over the old box's correction", async () => {
-      const { bill, spare } = await backAfter(giveBack);
+      const { bill, spare } = await backAfter(giveBackAndClose);
 
       for (let press = 1; press <= 2; press++) {
         const answer = await pressClose(spare, spare.cookie, bill.billId);
@@ -504,7 +508,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     it.each(["print", "unchanged"])("closes a full invoice by %s, files nothing", async (how) => {
       const bill = await paid37("invoice");
       await takeOff(bill.venue, bill.billId);
-      const spare = await switched(bill, () => giveBack(bill));
+      const spare = await switched(bill, () => giveBackAndClose(bill));
       await comesBack(bill.venue, spare);
       await answerNotPaid(spare, bill.billId);
       const before = corrections(spare);
@@ -519,7 +523,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     it("prints a copy of a full invoice's correction whose original the old box printed", async () => {
       const bill = await paid37("invoice");
       await takeOff(bill.venue, bill.billId);
-      const spare = await switched(bill, () => giveBack(bill));
+      const spare = await switched(bill, () => giveBackAndClose(bill));
       const id = await withoutPaper(bill.venue, bill);
       bill.venue.db.run(sql`insert into print_jobs
         (id, printer_id, payload, receipt_copy, sale_id, status, created_at)
@@ -561,7 +565,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       const { venue } = await sold("receipt");
       const bill = await paidTable(venue, "25.00", "Steak");
       await takeOff(venue, bill.billId, 1);
-      const spare = await switched(bill, () => giveBack(bill, "25.00"));
+      const spare = await switched(bill, () => giveBackAndClose(bill, "25.00"));
       await comesBack(venue, spare);
       await answerNotPaid(spare, bill.billId);
       ok(await printReopened(spare, bill.billId));
@@ -574,7 +578,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       await takeOff(bill.venue, bill.billId);
       const reason = await inTx(bill.venue, (tx) => cancel.reasonIdOf(tx, cancel.COMP_BILL_REASON));
       await holdTenPercent(bill.venue, reason, bill.billId);
-      const spare = await switched(bill, () => giveBack(bill, "14.50"));
+      const spare = await switched(bill, () => giveBackAndClose(bill, "14.50"));
       await comesBack(bill.venue, spare);
       await answerNotPaid(spare, bill.billId);
       await closesFilingNothing(spare, bill, ["-14.50"], 22.5);
@@ -604,7 +608,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       const { bill } = await withDeposit();
       const { venue, billId } = bill;
       await takeOff(venue, billId);
-      const spare = await switched(bill, () => giveBack(bill, "11.00"));
+      const spare = await switched(bill, () => giveBackAndClose(bill, "11.00"));
       await comesBack(venue, spare);
       const before = corrections(spare);
       expect(before).toEqual(["old -11.00", "old 0.00"]);
@@ -671,7 +675,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     it("files nothing more when both boxes had corrected it, at a total of 13.00 that is wrong", async () => {
       const bill = await paid37();
       await takeOff(bill.venue, bill.billId);
-      const spare = await switched(bill, () => giveBack(bill));
+      const spare = await switched(bill, () => giveBackAndClose(bill));
       await answerNotPaid(spare, bill.billId);
       ok(await printReopened(spare, bill.billId));
       await comesBack(bill.venue, spare);
@@ -724,12 +728,12 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     const LATER = {
       "took the salad off": async (bill: Bill) => {
         await takeOff(bill.venue, bill.billId);
-        await giveBack(bill);
+        await giveBackAndClose(bill);
       },
       "gave 5.00 back": (bill: Bill) => goodwill(bill),
       "took the salad off, then sold a beer": async (bill: Bill) => {
         await takeOff(bill.venue, bill.billId);
-        await giveBack(bill);
+        await giveBackAndClose(bill);
         await reopenIfClosed(bill.venue, bill.billId);
         await order(bill.venue, bill.billId, "Small beer");
         await sale.payPart(bill.venue, bill.billId, { cash: "3.00" });
@@ -775,7 +779,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
           threeHoursAhead(bill.venue, async () => {
             await reopenIfClosed(bill.venue, bill.billId);
             if (!at.endsWith("off")) await cancelLine(bill.venue, bill.billId, 2);
-            await giveBack(bill);
+            await giveBackAndClose(bill);
             await reopenIfClosed(bill.venue, bill.billId);
             await order(bill.venue, bill.billId, "Small beer");
             await sale.payPart(bill.venue, bill.billId, { cash: "3.00" });

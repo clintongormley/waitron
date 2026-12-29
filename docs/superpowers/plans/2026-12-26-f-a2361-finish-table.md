@@ -1,5 +1,7 @@
 # A2361 · Finish table gives the same refund in any tap order
 
+**29 December 2026.** See [one Cancel at a table](2026-12-29-f-a2361-printed-unpaid.md) for printed and never-printed unpaid bills with a set-menu discount.
+
 ## Reuse search
 
 On `34d453484a`, searched `apps/{server,till}/src` for `removePortions|previewFinish|readFinishMoney|expectedRefunds|dishRefund`.

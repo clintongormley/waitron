@@ -165,6 +165,17 @@ describe("fiscalSubmissionSource", () => {
   });
 });
 
+it("offers Box status, where Retry now is, only while AEAT's refusal of a sending shows", async () => {
+  await seedWaiting(suite.db, await seedIdentity(suite.db), hoursAgo(5), "enviando");
+  const screen = () =>
+    withTransaction(suite.db, async (tx) =>
+      (await fiscalSubmissionDelayedSource.read({ tx, now: NOW })).map((alert) => alert.screen),
+    );
+  expect(await screen()).toEqual([undefined]);
+  await suite.db.execute(sql`update verifactu_submissions set codigo_error = '4107'`);
+  expect(await screen()).toEqual(["box-status"]);
+});
+
 it("warns managers for a refused record but not delays or accepted records with errors", async () => {
   const id = await seedIdentity(suite.db);
   const warning = () => withTransaction(suite.db, (tx) => needsAttention(tx, nodeId(id.nodeId)));

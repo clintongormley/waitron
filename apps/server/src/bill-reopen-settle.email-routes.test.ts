@@ -20,7 +20,7 @@ import {
   type Answer,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelItemsRequest, cancelReasonId } from "./testing/cancel-line.js";
-import { changeThenPress } from "./testing/exactly-paid-fixture.js";
+import { changeThenPress, pressClose } from "./testing/exactly-paid-fixture.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
@@ -153,7 +153,7 @@ const PRESSES: [string, (bill: Bill) => Promise<Answer>][] = [
     },
   ],
   [
-    "resolving a stuck card refund on the dashboard",
+    "pressing Close after resolving a stuck card refund on the dashboard",
     async ({ tabId, cardId }) => {
       ok(await discountDish(tabId, "Octopus", "9.50"));
       venue().card.scriptNextRefund({
@@ -163,7 +163,9 @@ const PRESSES: [string, (bill: Bill) => Promise<Answer>][] = [
       ok(await refund(tabId, cardId, "9.50", { overpaid: true, submissionId: randomUUID() }));
       const [pending] = tenderRefundsOf(tabId);
       const path = `/management-api/payments/tender-refunds/${pending!.id}/resolve`;
-      return send(dashboard.app, dashboard.cookie, "POST", path, {});
+      return changeThenPress({ ...venue(), app: till() }, tabId, () =>
+        send(dashboard.app, dashboard.cookie, "POST", path, {}),
+      );
     },
   ],
   [
@@ -209,6 +211,8 @@ describe("a reopened bill whose last receipt was emailed", () => {
   });
 });
 
+const closeAtTill = (id: string) => pressClose({ ...venue(), app: till() }, venue().cookie, id);
+
 describe("a paid bill whose receipt was emailed", () => {
   it("has the corrected receipt after cancelling and then refunding emailed at a till with no printer", async () => {
     const bill = await settledCardBill();
@@ -229,6 +233,7 @@ describe("a paid bill whose receipt was emailed", () => {
         submissionId: randomUUID(),
       }),
     );
+    ok(await closeAtTill(bill.tabId));
     const corrections = correctivesOf(saleId);
     expect(corrections).toHaveLength(1);
     const [corrective] = corrections;
@@ -263,9 +268,12 @@ describe("Refund after cancellation in Finish table", () => {
     const press = () => refund(bill.tabId, paid, "30.00", extra);
     const returned = await press();
     ok(returned);
+    expect(returned.json.receipt).toBeUndefined();
+    const closed = await closeAtTill(bill.tabId);
+    ok(closed);
     const [corrective] = correctivesOf(saleId);
     const receipt = listed ? { way: "listed", saleId: corrective!.id } : { way: "printed" };
-    expect(returned.json.receipt).toEqual(receipt);
+    expect(closed.json.correction).toMatchObject(receipt);
     expect(await inTx(venue(), (tx) => readClosingCorrection(tx, bill.tabId))).toMatchObject({
       fullInvoice: full,
       saleId: corrective!.id,
@@ -294,9 +302,10 @@ describe("Refund after cancellation in Finish table", () => {
     await takeTheTillsPrinter(venue());
     const extra = { overpaid: true as const, app: till(), submissionId: randomUUID() };
     const press = () => refund(bill.tabId, paid, discounted ? "9.50" : "30.00", extra);
-    const first = (await press()).json.receipt;
+    ok(await press());
+    const first = (await closeAtTill(bill.tabId)).json.correction;
     const { id: saleId } = correctivesOf(own)[0]!;
-    expect(first).toEqual({ way: "listed", saleId });
+    expect(first).toMatchObject({ way: "listed", saleId });
     const { id: receiptPrinterId } = await receiptPrinter(venue());
     const { db, deviceId, cookie } = venue();
     await db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, deviceId));

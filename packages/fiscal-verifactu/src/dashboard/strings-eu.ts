@@ -1,75 +1,25 @@
 import type { AeatCertificateKey } from "./strings.js";
 
 export const eu: Record<AeatCertificateKey, string> = {
-  "aeat_certificate.diagnosis.title": "Egin konexioaren diagnostikoa",
-  "aeat_certificate.diagnosis.source": "Aztertu beharreko ziurtagiria",
-  "aeat_certificate.diagnosis.installed": "Instalatutako ziurtagiria",
-  "aeat_certificate.diagnosis.candidate": "Ordezko ziurtagiria hautatuta, instalatu gabe",
-  "aeat_certificate.diagnosis.confirm": "Erabili ziurtagiri hau",
-  "aeat_certificate.diagnosis.inspect": "Irakurri berriro",
-  "aeat_certificate.diagnosis.check": "Egiaztatu",
-  "aeat_certificate.diagnosis.again": "Egiaztatu berriro",
-  "aeat_certificate.diagnosis.stop": "Gelditu",
-  "aeat_certificate.diagnosis.revision_changed":
-    "Instalatutako ziurtagiria aldatu egin da. Egiaztapen honek ez du ezer aldatu.",
-  "aeat_certificate.diagnosis.reload_card": "Gelditu eta kargatu berriro gordetako fitxa",
-  "aeat_certificate.diagnosis.edit": "Aldatu hautatutako fitxategia",
-  "aeat_certificate.diagnosis.sign_in": "Hasi saioa sistema kudeatzeko baimenarekin",
-  "aeat_certificate.diagnosis.authority":
-    "Hasi saioa ziurtagiri hau aztertzeko. Saioa hastean, kontrol-paneleko kontua alda daiteke. Berriro aukeratu beharko duzu fitxategia eta berriro sartu haren pasahitza.",
-  "aeat_certificate.diagnosis.missing_authority": "Kontu honek ezin ditu ziurtagiriak aztertu.",
-  "aeat_certificate.diagnosis.unread": "Oraindik irakurri gabe",
-  "aeat_certificate.diagnosis.environment": "Konfiguratutako ingurunea",
-  "aeat_certificate.diagnosis.destination": "Konfiguratutako helmuga",
-  "aeat_certificate.diagnosis.kind": "Ziurtagiriaren fitxategi mota",
-  "aeat_certificate.diagnosis.saved": "Instalazioaren erregistro gordea",
-  "aeat_certificate.diagnosis.unverified":
-    "Oraindik ez da egiaztatu gordetako erregistro hau ziurtagiriaren fitxategiarekin bat datorren.",
-  "aeat_certificate.diagnosis.verified":
-    "Ziurtagiriaren fitxategia bat dator gordetako instalazio-erregistroarekin.",
-  "aeat_certificate.diagnosis.no_saved": "Ez dago instalazio-erregistrorik gordeta.",
-  "aeat_certificate.diagnosis.observed": "Behatutakoa",
-  "aeat_certificate.diagnosis.cause": "Arrazoia",
-  "aeat_certificate.diagnosis.choices": "Aukerak",
-  "aeat_certificate.diagnosis.cause_unknown": "Ez da arrazoia zehaztu. Ez da ezer aldatu.",
-  "aeat_certificate.diagnosis.http":
-    "Egiaztapenean HTTP {status} jaso da. Ez da arrazoia zehaztu. Ez da ezer aldatu.",
-  "aeat_certificate.diagnosis.query":
-    "Hautatutako ziurtagiriaren fitxategiarekin egindako kontsulta amaitu da ({time}). Ez da ezer instalatu. Horrek ez du bermatzen hurrengo bidalketa ondo joango denik.",
-  "aeat_certificate.diagnosis.repair": "Panel honetan ezin da konponketarik egin.",
-  "aeat_certificate.diagnosis.intro":
-    "Panel hau irekitzean ez zaio ezer bidaltzen AEATri. «Irakurri berriro» aukerak hautatutako fitxategia egiaztatzen du AEATrekin harremanetan jarri gabe. «Egiaztatu» aukerak irakurtzeko soilik den kontsulta bat bidaltzen dio AEATri. Ez du erregistrorik bidaltzen eta ez du ezer instalatzen.",
-  "aeat_certificate.diagnosis.busy": "Ziurtagiriaren fitxategia egiaztatzen…",
-  "aeat_certificate.diagnosis.unavailable": "Eragiketak huts egin du, saiatu berriro.",
-  "aeat_certificate.diagnosis.copy": "Kopiatu behatutako datuak",
-  "aeat_certificate.diagnosis.copied": "Datuak kopiatu dira.",
-  "aeat_certificate.diagnosis.copy_failed": "Nabigatzaileak ezin izan ditu datuak kopiatu.",
-  "aeat_certificate.diagnosis.preproduction": "Aurreprodukzioa",
-  "aeat_certificate.diagnosis.production": "Produkzioa",
-  "aeat_certificate.diagnosis.no_candidate":
-    "Aukeratu ordezko fitxategia eta sartu haren pasahitza. Instalatutako ziurtagiria ez da inoiz haren ordez erabiliko.",
-  "aeat_certificate.diagnosis.local-ready":
-    "Hautatutako ziurtagiriaren fitxategiak tokiko egiaztapenak gainditu ditu. Ez da kontsultarik bidali sare bidez.",
-  "aeat_certificate.diagnosis.local-finding":
-    "Tokiko egiaztapenek arazo bat aurkitu dute hautatutako ziurtagiriaren fitxategian.",
-  "aeat_certificate.diagnosis.other_taxpayer": "Ziurtagiri hau beste IFZ batena da.",
-  "aeat_certificate.diagnosis.name-lookup-failed": "Ezin izan da helmugaren izena ebatzi.",
-  "aeat_certificate.diagnosis.connection-refused": "Konexioa ukatu da.",
-  "aeat_certificate.diagnosis.deadline-elapsed": "Egiaztatzeko denbora agortu da.",
-  "aeat_certificate.diagnosis.connection-closed": "Konexioa itxi da egiaztapena amaitu aurretik.",
-  "aeat_certificate.diagnosis.tls-protocol-failed": "Konexio seguruak huts egin du.",
-  "aeat_certificate.diagnosis.http-response": "HTTP erantzun bat jaso da.",
-  "aeat_certificate.diagnosis.soap-fault": "SOAP bidezko ezespen egituratu bat jaso da.",
-  "aeat_certificate.diagnosis.reply-unparseable": "Ezin izan da erantzuna irakurri.",
-  "aeat_certificate.diagnosis.reply-too-large": "Erantzunak tamaina-muga gainditu du.",
-  "aeat_certificate.diagnosis.cancelled": "Egiaztapena bertan behera utzi da.",
-  "aeat_certificate.diagnosis.unknown": "Egiaztapenak ez du emaitza zehatzik eman.",
+  "aeat_certificate.validate.title": "Balioztatu ziurtagiria",
+  "aeat_certificate.validate.installed": "Instalatutako ziurtagiria",
+  "aeat_certificate.validate.run": "Balioztatu",
+  "aeat_certificate.validate.again": "Balioztatu berriro",
+  "aeat_certificate.validate.valid": "Baliozkoa",
+  "aeat_certificate.validate.not_valid": "Ez da baliozkoa",
+  "aeat_certificate.validate.not_checked": "Ezin izan da egiaztatu",
+  "aeat_certificate.validate.test_unreachable":
+    "Waitron ezin izan da AEATren proba-zerbitzuarekin harremanetan jarri.",
+  "aeat_certificate.validate.other_taxpayer": "Ziurtagiri hau beste IFZ batena da.",
+  "aeat_certificate.validate.revision_changed": "Instalatutako ziurtagiria aldatu egin da.",
+  "aeat_certificate.validate.sign_in": "Hasi saioa sistema kudeatzeko baimenarekin",
+  "aeat_certificate.validate.authority":
+    "Hasi saioa ziurtagiri hau balioztatzeko. Saioa hastean, kontrol-paneleko kontua alda daiteke.",
+
   "aeat_certificate.title": "AEATren ziurtagiria",
   "aeat_certificate.load_error": "Ezin izan da AEATren ziurtagiria kargatu.",
   "aeat_certificate.help_label": "Laguntza: AEATren ziurtagiria",
   "aeat_certificate.help_guide": "AEATren ziurtagiriaren gida",
-  "aeat_certificate.help":
-    "Erabili «Egin konexioaren diagnostikoa» ziurtagiriaren fitxategia egiaztatzeko edo AEATri irakurtzeko soilik den kontsulta bat bidaltzeko.",
   "aeat_certificate.issued_to": "Titularra",
   "aeat_certificate.tax_id": "IFZ",
   "aeat_certificate.type": "Mota",
@@ -165,13 +115,11 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Ziurtagiri honen IFZa {nif} da, eta ez {taxpayerNif}.",
   "aeat_certificate.refused.unreachable": "Waitron ezin izan da AEATrekin harremanetan jarri.",
   "aeat_certificate.refused.closed":
-    "AEATk konexioa itxi du. Baliteke ziurtagiri hau baztertu izana.",
+    "AEATk ez du erantzun. Baliteke ziurtagiri hau baztertu izana.",
   "aeat_certificate.refused.not_accepted": "AEATk ez du ziurtagiri hau onartu.",
   "aeat_certificate.refused.aeat_refused":
-    "AEATk ziurtagiri hau baztertu du {taxpayerNif} IFZrako ({codigo}).",
-  "aeat_certificate.refused.aeat_fault":
-    "AEATk errore batekin erantzun du: {faultCode} {faultReason}.",
-  "aeat_certificate.refused.aeat_http": "AEATk HTTP {status} errorearekin erantzun du.",
+    "Ziurtagiri honekin ezin dira zure IFZri dagozkion erregistroak aurkeztu.",
+  "aeat_certificate.refused.aeat_fault": "AEATk errore batekin erantzun du.",
   "aeat_certificate.refused.check_failed": "Eragiketak huts egin du, saiatu berriro.",
   "nav.fiscal_filing": "AEATri bidaltzea",
   "fiscal_filing.title": "AEATri bidaltzea",

@@ -177,7 +177,6 @@ import {
   setStationToday,
   stationStates,
   STARTER_SEASON_NAMES,
-  TABLE_APPROVAL_SETTINGS,
 } from "@waitron/venue-service";
 import { decimal, nodeId, seriesId, deviceOrigin } from "@waitron/shared";
 import { moduleCoreServices } from "./parties.js";
@@ -6556,13 +6555,7 @@ it("A725 transfers station and department choices", async () => {
     db: suite.db,
     modules: ALL_MODULES,
   });
-  const doc = { dishes: 19, cents: 24500 };
   await withTransaction(suite.db, async (tx) => {
-    await saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-      doc,
-      expectedRevision: 0,
-      personId: null,
-    });
     const department = await createDepartment(tx, {
       name: "Receipt department",
     });
@@ -6578,7 +6571,13 @@ it("A725 transfers station and department choices", async () => {
     });
     await tx
       .update(departments)
-      .set({ printTradingName: false, phoneOrders: true, approvalDishes: 12, approvalCents: 15500 })
+      .set({
+        printTradingName: false,
+        phoneOrders: true,
+        phonePayment: true,
+        approvalDishes: 12,
+        approvalCents: 15500,
+      })
       .where(eq(departments.id, department.id));
     await tx
       .update(floorZones)
@@ -6611,14 +6610,18 @@ it("A725 transfers station and department choices", async () => {
     modules: ALL_MODULES,
     beforeCommit: async (tx) => importConfigurationTables(tx, decoded, ALL_MODULES, versions),
   });
-  expect((await readSettings(targetSuite.db, TABLE_APPROVAL_SETTINGS)).doc).toEqual(doc);
   expect(
     await targetSuite.db
       .select()
       .from(departments)
       .where(eq(departments.name, "Receipt department"))
       .get(),
-  ).toMatchObject({ phoneOrders: true, approvalDishes: 12, approvalCents: 15500 });
+  ).toMatchObject({
+    phoneOrders: true,
+    phonePayment: true,
+    approvalDishes: 12,
+    approvalCents: 15500,
+  });
   const modes = await targetSuite.db.execute(sql`
     select z.name, d.print_trading_name as trading_name, z.collection_number as zone_collection
     from floor_zones z

@@ -16,7 +16,8 @@ import {
   till,
 } from "../test/bill-pay-app.js";
 import { billRow, transactionRow } from "../test/find-bill-fixtures.js";
-import { ACME, changeView } from "../test/customer-change-screen.js";
+import { ACME, changeView, confirmButton, fill } from "../test/customer-change-screen.js";
+import { invoiceMessage } from "../test/invoice-screen.js";
 import { setLocale } from "./i18n/t.js";
 import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -152,6 +153,40 @@ describe("Change customer from Find a bill", () => {
     expect(screen).not.toBeNull();
     expect(screen.change.saleId).toBe("invoice-7");
     expect(screen.backLabel).toBe("FF-0007");
+  });
+
+  it("says another till changed the invoice first, and after Back opens with that till's customer", async () => {
+    const { el, tile, readCustomerChange } = await openInvoice([
+      ...till.capabilities,
+      "take-orders",
+    ]);
+    const changeCustomer = vi.fn().mockRejectedValue({ code: "bill.changed", status: 409 });
+    Object.assign(el.api, { changeCustomer });
+    const screen = () => el.shadowRoot!.querySelector("till-customer-change-screen")!;
+    const press = async () => {
+      await vi.waitFor(() => expect(tile()).not.toBeNull());
+      tile()!.click();
+      await flush(el);
+      await screen().updateComplete;
+      await fill(screen(), "legalName", "Third Catering SL");
+      confirmButton(screen()).click();
+    };
+    await press();
+    await vi.waitFor(() =>
+      expect(invoiceMessage(screen())).toBe("Someone else changed this bill."),
+    );
+    const customer = { ...ACME, legalName: "Other SL" };
+    readCustomerChange.mockResolvedValue(changeView({ customer, latestNumber: "FF-0008" }));
+
+    emit(screen(), "customer-change-cancel");
+
+    await vi.waitFor(() => expect((tile() as { hint?: string } | null)?.hint).toBe("Other SL"));
+    await press();
+    await vi.waitFor(() => expect(changeCustomer).toHaveBeenCalledTimes(2));
+    expect(changeCustomer.mock.calls.map(([, sent]) => sent.latestNumber)).toEqual([
+      "R/1",
+      "FF-0008",
+    ]);
   });
 
   /** Opens FF-0007, its Change customer row read by sale from `customers`, and files `detail`. */

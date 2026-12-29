@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { collectionCancellation } from "./partial-corrective.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { returnedCollection } from "./testing/returned-collection.js";
@@ -1670,7 +1671,7 @@ it.each([
   expect(message.html).toContain(label + " &amp; " + order!.orderNumber);
 });
 
-it("keeps Valencian in Ready on the box while Cloud still gets Catalan", async () => {
+it("keeps Valencian in Ready on the box and through Cloud", async () => {
   const { rows, pass } = await collectionSender();
   await pass(30000);
   const message = await collectionReadyMail().compose(
@@ -1684,7 +1685,10 @@ it("keeps Valencian in Ready on the box while Cloud still gets Catalan", async (
     (await rows())[0]!,
   );
   expect(message.html).toContain('<html lang="ca-ES-valencia">');
-  expect(message.staffNotice).toMatchObject({ locale: "ca", facts: { orderNumber: 42 } });
+  expect(message.staffNotice).toMatchObject({
+    locale: "ca-ES-valencia",
+    facts: { orderNumber: 42 },
+  });
 });
 
 it("shows the Ready number and venue without an order link in Galician", async () => {
@@ -1803,10 +1807,10 @@ it("retries Ready when the connection failed before handing over the message", a
   ]);
 });
 
-it("routes Ready through paid Cloud in the saved guest language", async () => {
+it.each(["gl", "ca-ES-valencia"])("sends Ready to Cloud in %s", async (language) => {
   const { pass, recipient, id, due } = await collectionSender();
   await inTx(venue, (tx) =>
-    tx.update(collectionSchedule).set({ language: "gl" }).where(eq(collectionSchedule.orderId, id)),
+    tx.update(collectionSchedule).set({ language }).where(eq(collectionSchedule.orderId, id)),
   );
   const sendCloudEmail = vi
     .fn<NonNullable<MailSenderDeps["sendCloudEmail"]>>()
@@ -1830,7 +1834,7 @@ it("routes Ready through paid Cloud in the saved guest language", async () => {
     expect.objectContaining({
       recipient,
       class: "collection_ready",
-      locale: "gl",
+      locale: language,
       facts: { orderNumber: expect.any(Number) },
     }),
     expect.anything(),
@@ -2686,6 +2690,7 @@ const takeDishOff = async (
   expect(
     await refundAsManager(venue, id, paymentId, "25.00", { overpaid: true, ...how }),
   ).toMatchObject({ status: 200 });
+  expect(await pressClose(venue, venue.cookie, id)).toMatchObject({ status: 200 });
 };
 
 it.each<{

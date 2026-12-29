@@ -44,66 +44,33 @@ On a Preparation box you can install it at any time; practice sales are never se
 
 If the certificate details fail to load after you install it, select **Try again** to read the saved certificate without installing it again.
 
-If replacing a certificate fails with an HTTP error or an unexpected check failure, the current
-certificate stays installed. Check the internet connection, or choose another file in the
-certificate window. Select **Save** to check again. Select **Cancel** to stop without replacing
-the current certificate.
-An HTTP status alone does not tell you whether waiting will help.
+If AEAT answers with an error, or the check fails unexpectedly, while you replace a certificate, the
+current one stays installed. Choose another file in the certificate window, or select **Save** to
+check again. Select **Cancel** to stop without replacing the current certificate.
 
 If the card says AEAT did not accept the certificate, fiscal records wait. Install a new
 certificate.
 
-## Find out what a check observed {#diagnosis}
+## Validate the installed certificate {#validate}
 
-When repeating Save does not explain the failure, open **Diagnose connection** from the certificate
-card in **Venue settings → Business**, or after a refused install. Opening the panel sends no query.
-It keeps **Observed**, **Cause** and **Available choices** separate: an HTTP status or a closed
-connection alone does not establish why the request failed. When the check finds what is wrong with
-the file, the panel says so and leaves out **Cause**.
+When a certificate is installed, its card in **Venue settings → Business** has
+**Validate certificate**. Select it, then select **Validate**. Waitron checks the dates and the tax ID
+on the certificate. If they are right, it asks AEAT.
 
-## Choose what you inspect {#diagnosis-source}
+You get one of three answers:
 
-Choose **Installed certificate** to inspect the certificate file stored on this box, or
-**Selected replacement, not installed** for the file and password you choose here.
-Select **Use this certificate**, then select **Read again**. This checks the chosen certificate file locally
-without a network query. It does not substitute the installed certificate for a replacement file.
-If no certificate is installed, the panel asks directly for the file and its password.
+- **Valid**: AEAT accepted the certificate.
+- **Not valid**: the certificate has expired, is not valid yet, is for another tax ID, was not
+  accepted by AEAT, or cannot submit records for your tax ID. Select **Replace certificate** to
+  install another one.
+- **Could not be checked**: Waitron could not read the certificate file, could not reach AEAT, or got
+  an error from AEAT. If AEAT did not answer at all, it may have refused the certificate.
 
-The **Saved installation record** describes a past installation. Its type and installation time
-are not verified current facts until the panel says that the certificate file matches that record.
-After a successful local inspection, you can see the configured environment, destination and
-certificate file type.
+The window says which reason applies. If **Validate again** is shown, select it to
+repeat the check.
 
-## Sign in at the action {#diagnosis-authority}
+If you can read the card but cannot manage the system, select
+**Sign in with permission to manage the system**. This can change the dashboard account.
 
-If you can read the card but cannot manage the system, use **Sign in with permission to manage the
-system**, or **Stop**. Sign-in can change the dashboard account. After any account or permission
-change, choose your file and enter its password again, select **Use this certificate** and **Read again**.
-Sign-in does not resume a check or Save for you.
-
-## Read the result within its limits {#diagnosis-results}
-
-After local inspection succeeds, **Run check** sends one read-only query using that certificate file.
-It files no invoice and installs nothing. **Check again** is another explicit attempt; the panel
-does not retry automatically. A completed query describes that attempt, not a promise that a later
-filing will succeed. [Box status explains the waiting records](box-status.md#retry-now).
-
-The check allows 30 seconds for opening the file, connecting and reading the reply, then up to two
-seconds for cleanup. An oversized reply, a timeout, an unreadable reply and an HTTP response are
-different observations. If the browser loses the answer, the result is unavailable; no remote
-cause has been established. You can select **Read again** for a new local inspection or **Stop**.
-
-If the installed certificate changed meanwhile, select **Stop and reload saved card**. This closes
-diagnosis and makes an ordinary signed-in card read. Reopen diagnosis, select **Use this certificate** and
-inspect again before running another check. **Read again** cannot reuse the old revision.
-
-## Stop, copy or choose a replacement {#diagnosis-stop}
-
-**Stop**, or Escape, cancels the attempt and closes the panel. Diagnosis leaves the installed
-certificate and fiscal records unchanged. **Copy evidence** copies a limited diagnostic summary
-when you choose it; it excludes the file, password and certificate identity details.
-
-Use **Install certificate**, **Replace certificate** or **Edit selected file** to return to the separate editor.
-Only that editor's **Save** can install a certificate, after running its own checks.
-This panel cannot repair the box's network configuration or a persistent external refusal.
-Its evidence can help you choose your next step, but another identical check is not a repair.
+**Valid** describes the certificate at that moment and does not promise that a later filing will
+succeed. [Box status explains the waiting records](box-status.md#retry-now).

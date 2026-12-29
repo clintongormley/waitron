@@ -4658,7 +4658,6 @@ describe("dashboard-app", () => {
                   issuedOn: "2026-12-08",
                   total: "1000.00",
                   kind: "full",
-                  purpose: "deposit",
                   waiting: true,
                   left: "1000.00",
                   outcome: null,
@@ -10180,6 +10179,47 @@ describe("alerts in the shell", () => {
     expect(box.shadowRoot!.activeElement).toBe(name);
     expect(scroll).toHaveBeenCalled();
     expect(location.pathname).toBe("/box-status/view/box/row/disk");
+  });
+
+  it("opens Box status at the Tax agency row from the alert that AEAT refused a sending", async () => {
+    const api = alertsApi({
+      getMe: vi.fn().mockResolvedValue({
+        ...meResponse,
+        sessionDefault: "en-GB",
+        onboardingIntent: "live",
+        permissions: ["fiscal.view", "system.manage", "venue.view"],
+      }),
+      getBoxNetwork: vi.fn().mockRejectedValue({ code: "box_host.unavailable" }),
+      getBoxHealth: vi.fn().mockResolvedValue(
+        boxHealthSample({
+          outbox: { lastAcceptedAt: null, waiting: 2, awaitingCertificate: false },
+        }),
+      ),
+      listAlerts: vi.fn().mockResolvedValue({
+        visible: true,
+        alerts: [
+          {
+            key: "fiscal.submission_delayed",
+            kind: "ongoing",
+            code: "fiscal.submission_delayed",
+            params: { count: 2, hours: 0, refused: true, codigo: "4107", mensaje: "NIF unknown" },
+            severity: "error",
+            since: "2026-09-14T12:00:00.000Z",
+            area: "fiscal",
+            screen: "box-status",
+          },
+        ],
+      }),
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
+    await flush(el);
+    firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!.click();
+    await flush(el);
+    expect(location.pathname).toBe("/box-status/view/selling/row/tax");
+    const box = el.shadowRoot!.querySelector("dashboard-box-status-screen")!;
+    const name = box.shadowRoot!.querySelector<HTMLElement>("[data-test=row-tax] .name")!;
+    expect(name.textContent!.trim()).toBe("Tax agency");
+    await expect.poll(() => box.shadowRoot!.activeElement).toBe(name);
   });
 
   it("does not open the Alerts screen for a staff session", async () => {

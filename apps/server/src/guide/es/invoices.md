@@ -34,6 +34,8 @@ automáticamente cuando esté listo. Mientras tanto puedes usar otras páginas d
 abierto. Si la descarga no empieza, un aviso te la ofrece. El archivo queda entonces en el servidor
 durante una hora.
 
+Si el servidor no puede preparar el archivo, verás el motivo bajo el enlace a la guía en Facturas.
+
 ## Dar a un inspector su propio acceso {#inspector-sign-in}
 
 Un inspector puede tener su propio acceso cuando el correo del servidor está configurado

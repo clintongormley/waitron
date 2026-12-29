@@ -866,20 +866,14 @@ describe("Pay for items of every dish", () => {
 });
 
 describe("Pay for items of a bill with advances, in the preview as in the payment", () => {
-  const belowAdvances = (bill: Bill, advances: string) => ({
-    code: "bill.below_advances",
-    params: { workingOrderId: bill.tabId, advances },
-  });
-
-  it("refuses Hake out of a Daily, whose Soup alone is below the advances", async () => {
+  it("takes Hake out of a Daily, whose Soup alone is below the advances", async () => {
     const bill = await seatedBill("Soup", "Hake");
     await advance(bill, "10.00");
 
-    await refusesBoth(
-      bill,
-      [{ lineId: await specLineId(spec, bill.tabId, "Hake") }],
-      belowAdvances(bill, "10.00"),
-    );
+    const picks = [{ lineId: await specLineId(spec, bill.tabId, "Hake") }];
+    expect(await preview(bill, picks)).toBe("14.00");
+    expect(await totalOf(await pay(bill, picks, "14.00"))).toBe("14.00");
+    expect(await totalOf(bill.tabId)).toBe("6.00");
   });
 
   it("takes Hake out of a Daily at all the bill owed, its Soup then covering the advances", async () => {
@@ -894,16 +888,15 @@ describe("Pay for items of a bill with advances, in the preview as in the paymen
     expect(await totalOf(bill.tabId)).toBe("6.00");
   });
 
-  it("refuses a Daily chosen with its dishes when the rest is below the advances", async () => {
+  it("takes a Daily chosen with its dishes when the rest is below the advances", async () => {
     const bill = await seatedBill("Soup", "Hake");
     await sendWater(bill);
     await advance(bill, "3.00");
 
-    await refusesBoth(
-      bill,
-      [{ lineId: await specLineId(spec, bill.tabId, "Daily menu") }],
-      belowAdvances(bill, "3.00"),
-    );
+    const picks = [{ lineId: await specLineId(spec, bill.tabId, "Daily menu") }];
+    expect(await preview(bill, picks)).toBe("14.00");
+    expect(await totalOf(await pay(bill, picks, "14.00"))).toBe("14.00");
+    expect(await totalOf(bill.tabId)).toBe("2.00");
   });
 
   it("takes a Daily chosen with its dishes when the rest covers the advances", async () => {
@@ -938,15 +931,14 @@ describe("Pay for items of a bill with advances, in the preview as in the paymen
     ]);
   });
 
-  it("refuses one of two Soups when the other, in a Daily, leaves less than the advances", async () => {
+  it("takes one of two Soups when the other, in a Daily, leaves less than the advances", async () => {
     const bill = await soupsWithBread();
     await advance(bill, "18.00");
 
-    await refusesBoth(
-      bill,
-      [{ lineId: await specLineId(spec, bill.tabId, "Soup"), quantity: "1" }],
-      belowAdvances(bill, "18.00"),
-    );
+    const picks = [{ lineId: await specLineId(spec, bill.tabId, "Soup"), quantity: "1" }];
+    expect(await preview(bill, picks)).toBe("7.50");
+    expect(await totalOf(await pay(bill, picks, "7.50"))).toBe("7.50");
+    expect(await totalOf(bill.tabId)).toBe("17.50");
   });
 
   it("takes one of two Soups when the other, in a Daily, leaves the advances", async () => {

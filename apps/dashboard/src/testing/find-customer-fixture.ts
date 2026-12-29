@@ -44,7 +44,6 @@ const DEPOSIT: DashboardBookingPayment = {
   kind: "ticket",
   waiting: true,
   left: "40.00",
-  purpose: "deposit",
   outcome: null,
   correctiveGoes: "email",
   place: "outside_waitron" as const,

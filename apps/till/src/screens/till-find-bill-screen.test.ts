@@ -4994,7 +4994,7 @@ it.each(decisionCases)(
             saleId: "sale-1",
             total: "10.00",
             overpaid: partial ? "3.00" : inAdvances ? "9.00" : "5.00",
-            ...(inAdvances && { overpaidInAdvances: inAdvances }),
+            ...(inAdvances && { overpaidInAdvances: inAdvances, keepAsTip: "9.00" }),
             refundDestinations: inAdvances !== "9.00" && {
               keptTip: [],
               overpaid: partial
@@ -5122,7 +5122,7 @@ it.each(decisionCases)(
       if (back) {
         const [id, way, how] = back;
         const buttons = [...sheet()!.querySelectorAll(".tip-actions wt-button")].map(words);
-        expect(buttons).toEqual(["Refund €9.00", "Keep €5.00 as tip"]);
+        expect(buttons).toEqual(["Refund €9.00", "Keep €9.00 as tip"]);
         const steps = [".tip-actions wt-button", `[data-way=${way}]`, "[data-refund-continue]"];
         for (const css of steps) {
           pastEarlyPress();
@@ -5136,11 +5136,16 @@ it.each(decisionCases)(
         return;
       }
       expect([...sheet()!.querySelectorAll(".tip-actions wt-button")].map(words)).toEqual(
-        inAdvances === "4.00" ? ["Refund €5.00", "Keep €5.00 as tip"] : [],
+        inAdvances === "4.00" ? ["Refund €5.00", "Keep €9.00 as tip"] : ["Keep €9.00 as tip"],
       );
       return;
     }
-    if (label === "no permission" || label === "on account") {
+    if (label === "on account") {
+      expect(words(keepButton()!)).toBe("Keep €5.00 as tip");
+      expect(words(sheet())).toContain("Refund €5.00");
+      return;
+    }
+    if (label === "no permission") {
       expect(keepButton()).toBeNull();
       expect(words(sheet())).toContain("Refund €5.00");
       return;

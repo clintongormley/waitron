@@ -9,6 +9,7 @@ import {
   subtractDecimal,
   type Decimal,
 } from "@waitron/shared";
+import { takenOffTwice } from "./closed-money-counted-once.js";
 import { readBillAdvances } from "./bill-advances.js";
 import { advancesTakenOff, readBillFigures } from "./bill-payment-rows.js";
 import {
@@ -21,9 +22,10 @@ import {
   owedAfterDeferred,
 } from "./closed-bill-money.js";
 
-/** A reopened bill's price after advances and give-backs, or the total
- * left by the other box's returned corrections. `kept` includes a deferred payment, and a lower
- * total comes off that part first. Negative owed means overpaid. */
+/** A reopened bill's price after advances and give-backs, or the total left by the other box's
+ * returned corrections, what both boxes took off counted once ({@link takenOffTwice}) unless that
+ * money has gone back twice. `kept` includes a deferred payment, and a lower total comes off that
+ * part first. Negative owed means overpaid. */
 export interface ReopenedBillMoney {
   /** Apply the difference to the whole meal so its deposit stays in the displayed total. */
   returnedAdjustment?: number;
@@ -44,14 +46,18 @@ type SaleMoney = {
 };
 
 export function waitingAdvanceRefundSql(bill: SQL): SQL {
-  return sql`(select coalesce(sum(r.applied_amount), 0)
+  return sql`((select coalesce(sum(r.applied_amount), 0)
           from bill_payments p
           join bill_advances a on a.bill_payment_id = p.id
           join invoice_corrections c on c.original_sale_id = a.advance_sale_id
           join invoice_correction_refunds l on l.invoice_correction_id = c.id
           join refunds r on r.id = l.tender_refund_id
           where p.working_order_id = ${bill} and c.state = 'open'
-            and +r.state = 'completed')`;
+            and +r.state = 'completed')
+      + (select coalesce(sum(k.amount), 0) from bill_payments kp
+          join bill_kept_tips k on k.bill_payment_id = kp.id
+          join invoice_corrections kc on kc.id = k.invoice_correction_id and kc.state = 'open'
+          where kp.working_order_id = ${bill}))`;
 }
 
 /** What each of these bills that has issued a sale has kept on it, and given back off it, in
@@ -157,12 +163,16 @@ async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sa
   )
     return;
 
-  const total = invoicedCents(tx, sale.own);
+  const invoiced = invoicedCents(tx, sale.own);
+  const once = invoiced + ((await takenOffTwice(tx, [billId])).get(billId) ?? 0);
+  // Counting once only stops money going back again. It never asks for money already given back.
+  const received = sale.kept - sale.deferred - sale.advanceReturned;
+  const total = Math.min(once, Math.max(invoiced, received));
   if (useClose) return total;
 
   // A change of price alone leaves the same dishes. Compare with the price before the
   // corrections that came back.
-  if (decimalToCents(liveDue) - sale.givenBack === total - returned.deltaCents) return total;
+  if (decimalToCents(liveDue) - sale.givenBack === invoiced - returned.deltaCents) return total;
 }
 
 function moneyAt(

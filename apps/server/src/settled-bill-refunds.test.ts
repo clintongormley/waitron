@@ -1,3 +1,4 @@
+import { changeThenPress, pressClose } from "./testing/exactly-paid-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -189,12 +190,14 @@ describe("a refund of what a reopened bill was overpaid", () => {
     await reopenedWithDiscount(tabId);
     const capture = await inTx(venue, (tx) => findPaymentByBillPayment(tx, cardId));
 
-    const answer = await refund(tabId, cardId, "9.50", { overpaid: true });
+    const answer = await changeThenPress(venue, tabId, () =>
+      refund(tabId, cardId, "9.50", { overpaid: true }),
+    );
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(answer.json).toMatchObject({
       refund: { paymentId: cardId, state: "completed", appliedAmount: "9.50" },
-      balance: { status: "settled", total: "20.50", outstanding: "0.00", overpaid: "0.00" },
+      balance: { status: "open", total: "20.50", outstanding: "0.00", overpaid: "0.00" },
     });
     const rows = tenderRefundsOf(tabId);
     expect(rows).toEqual([
@@ -239,7 +242,7 @@ describe("a refund of what a reopened bill was overpaid", () => {
 });
 
 describe("a cash refund through a tender on a reopened bill", () => {
-  it("gives back the €9.50 a discount left a reopened cash bill overpaid, and the bill closes, filing one substitution", async () => {
+  it("gives back the €9.50 a discount left a reopened cash bill overpaid, then Close files one substitution", async () => {
     const party = await seatedWith(venue, "Octopus", "Croquettes");
     const cashId = await pay(party.tabId, "cash", "30.00");
     expect(await statusOf(venue, party.tabId)).toBe("settled");
@@ -257,6 +260,8 @@ describe("a cash refund through a tender on a reopened bill", () => {
         applied_amount: 950,
       }),
     ]);
+    expect(fiscalRecordCount(venue)).toBe(filed);
+    expect(await pressClose(venue, venue.cookie, party.tabId)).toMatchObject({ status: 200 });
     expect(fiscalRecordCount(venue)).toBe(filed + 1);
     expect(
       venue.db.all(

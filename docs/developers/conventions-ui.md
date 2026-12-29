@@ -1080,7 +1080,7 @@ build-header lines in `apps/server/src/boot.test.ts`, the "build updates" cases 
 refused device" cases, and the local-copy case among its "department transfers across operator
 lifetimes" cases, and the box-update cases in `apps/till/src/till-app-bill-payments.test.ts`,
 `apps/till/src/till-app-drafts.test.ts`, `apps/till/src/till-app-adjustments.test.ts`,
-`apps/till/src/till-app-counter-move-station.test.ts`, `apps/till/src/till-app-parties.test.ts`
+`apps/till/src/till-app-counter-move-station.test.ts`, `apps/till/src/till-app-parties-edits.test.ts`
 and `apps/till/src/till-app-screens.test.ts` (a kitchen display's dish move), `apps/till/src/till-app-sale-documents.test.ts`
 (a held order's receipt language) and `apps/till/src/till-app-refund.test.ts` (the receipt's Refund). No test
 checks the wiring in either app's `main.ts`. It was run once instead, on 2026-10-11, on the demo
@@ -1343,14 +1343,15 @@ calibration. Deleting a Bluetooth printer asks each box that reports it paired t
 the delete commits. A printer unpaired outside Waitron stays listed. Guards: `packages/printing/src/printers.test.ts`
 (matching/settings), `apps/server/src/printer-delete.db.test.ts` and
 `printer-delete-history.test.ts` (assignments/history), `apps/server/src/print-api.test.ts`
-(discovery and routes), `apps/dashboard/src/screens/printers-screen.test.ts` (staff controls).
+(discovery and routes), `apps/dashboard/src/screens/printers-screen.assignments.test.ts` (Delete) and
+`printers-screen.details.test.ts` (Add again).
 
 For an A4 printer, Delete hides the retained row,
 clears device and profile invoice-printer choices, and ends queued or sending A4 deliveries.
 Add matches host, port and resource path, retaining the name and refreshing capabilities and
 agent; it restores neither assignments nor ended deliveries. Guards: `apps/server/src/page-printers.test.ts`
 (assignments/history/restoration), `page-printers-api.test.ts` (routes), and dashboard
-`printers-screen.test.ts` (Delete/Add and confirmation).
+`printers-screen.office.test.ts` (Delete/Add and confirmation).
 
 For a paired card reader whose provider can unpair and is connected,
 Delete switches the reader off, asks the provider to remove it, then takes it off the list. A
@@ -2735,6 +2736,13 @@ The retry is laid out again from the sale and still unmarked (`reprintJobOn`,
 `apps/server/src/print-job-reprint.ts`). An original still waiting on a disabled printer, or on a
 USB or Bluetooth printer no agent sees, may be moved to another printer the same way; the move ends it on its own printer
 in the transaction that queues the reprint.
+An email of the original ends such a print too, at a disabled printer or when it was asked for over
+a minute ago and was never handed to an agent or could not connect, unless a try may have printed: it
+failed for a reason other than not connecting, or was never reported (`originalsEmailMayEnd`,
+`apps/server/src/owed-receipts.ts`). `claimPrintJobs` marks the job for an earlier such try, and
+`resendPrintJob` the job it queues. If that email then fails, a receipt's next `/reprint` is the original.
+For a receipt that stands, `/reprint` on another printer moves such a print there, still as the original;
+where a try may have printed, it prints a marked copy.
 
 For retries, the dashboard combines `canResendPrintJob`, or a waiting job's `stuck`, with a
 sale-wide reservation read in `print-jobs-routes.ts` that skips the job itself. For a completed thermal

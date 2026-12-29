@@ -790,36 +790,27 @@ it("moves Water onto a part-paid bill that regroups below the plain contribution
   });
 });
 
-it("refuses merging into a bill whose regrouping would fall below its advance", async () => {
-  const into = await partPaidSpecial(true);
-  const from = await partyBill(into);
-  await sendWater(from);
-  const intoBefore = await grouping(into.tabId);
-  const fromBefore = await grouping(from.tabId);
-  const command = await commandFor(venue, into.partyId);
-
-  await expect(
-    inTx(venue, (tx) => mergeBills(tx, venue.cfg, into.tabId, from.tabId, command)),
-  ).rejects.toMatchObject({
-    code: "bill.below_advances",
-    params: { workingOrderId: into.tabId, advances: "18.00", excess: "2.00" },
-  });
-
-  expect(await grouping(into.tabId)).toEqual(intoBefore);
-  expect(await grouping(from.tabId)).toEqual(fromBefore);
-});
-
-it("refuses sending Water to a bill whose regrouping would fall below its advance", async () => {
-  const bill = await partPaidSpecial(true);
-  const before = await grouping(bill.tabId);
-
-  await expect(sendWater(bill)).rejects.toMatchObject({
-    code: "bill.below_advances",
-    params: { workingOrderId: bill.tabId, advances: "18.00", excess: "2.00" },
-  });
-
-  expect(await grouping(bill.tabId)).toEqual(before);
-});
+it.each(["merge", "send"])(
+  "%s leaves the regrouped bill overpaid by its advance",
+  async (action) => {
+    const bill = await partPaidSpecial(true);
+    if (action === "merge") {
+      const from = await partyBill(bill);
+      await sendWater(from);
+      const command = await commandFor(venue, bill.partyId);
+      await inTx(venue, (tx) => mergeBills(tx, venue.cfg, bill.tabId, from.tabId, command));
+    } else await sendWater(bill);
+    expect(await grouping(bill.tabId)).toMatchObject({ total: 1600 });
+    expect(
+      await inTx(venue, (tx) => readBillBalance(tx, bill.tabId, { now: new Date() })),
+    ).toMatchObject({
+      status: "open",
+      total: "16.00",
+      received: "18.00",
+      overpaid: "2.00",
+    });
+  },
+);
 
 it("rolls back Water when regrouping would leave a phone reservation uncovered", async () => {
   const bill = await seated();

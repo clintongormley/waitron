@@ -13,6 +13,8 @@ import {
 } from "../state/department-transfer-monitor.js";
 import { transferLocalCopy, type TransferEntry } from "../widgets/department-transfers.js";
 
+type PaidSource = { paidId: string; label: string };
+
 interface Options {
   host: { api: TillApi; isConnected: boolean; requestUpdate(): void };
   store: WorkingOrderStore;
@@ -40,7 +42,7 @@ export class TillDepartmentTransferFlow {
   #api?: TillApi;
   #read = 0;
   snapshot?: TransferSnapshot;
-  #queue: boolean | TransferEntry = false;
+  #queue: boolean | TransferEntry | PaidSource = false;
   readonly #copies: { label: string; lines: OrderLine[] }[] = [];
   get hasCopies() {
     return this.#copies.length > 0;
@@ -81,7 +83,15 @@ export class TillDepartmentTransferFlow {
             row.currentDepartmentId !== row.sourceDepartmentId &&
             !previous?.sent.some((old) => old.id === row.id && old.status === "accepted"),
         );
-        for (const row of accepted) this.#options.sourceTransferred(row.tabId);
+        for (const row of accepted) {
+          this.#options.sourceTransferred(row.tabId);
+          if (
+            typeof this.#queue === "object" &&
+            "paidId" in this.#queue &&
+            this.#queue.paidId === row.tabId
+          )
+            this.#queue = false;
+        }
         const received = previous?.incoming.some(
           (old) => !next.incoming.some((row) => row.id === old.id),
         );
@@ -149,7 +159,7 @@ export class TillDepartmentTransferFlow {
         this.currentTabId !== undefined)
     );
   }
-  readonly open = (event: CustomEvent<TransferEntry | null>) => {
+  readonly open = (event: CustomEvent<TransferEntry | PaidSource | null>) => {
     this.#queue = event.detail ?? true;
     this.#options.host.requestUpdate();
   };
@@ -163,11 +173,13 @@ export class TillDepartmentTransferFlow {
       : nothing;
   }
   renderQueue() {
+    const source = typeof this.#queue === "object" ? this.#queue : undefined;
+    const paid = source && "paidId" in source ? source : undefined;
     return this.snapshot === undefined
       ? nothing
       : html`<till-department-transfers
-          .currentTabId=${this.currentTabId}
-          .currentTabLabel=${this.#options.counterBillName() ?? ""}
+          .currentTabId=${paid?.paidId ?? this.currentTabId}
+          .currentTabLabel=${paid?.label ?? this.#options.counterBillName() ?? ""}
           .serviceZones=${this.#options.serviceZones()}
           @transfer-changed=${() => this.#monitor?.refresh()}
           @refresh-transfers=${() => this.#monitor?.refresh()}
@@ -175,7 +187,7 @@ export class TillDepartmentTransferFlow {
           .snapshot=${this.snapshot}
           .showLateSendPrompt=${this.#options.presentLateSend}
           .open=${this.#queue !== false}
-          .entry=${typeof this.#queue === "object" ? this.#queue : undefined}
+          .entry=${source && "requestId" in source ? source : undefined}
           @close-transfers=${() => {
             this.#queue = false;
             this.#options.host.requestUpdate();

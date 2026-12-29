@@ -4,7 +4,6 @@ import type {
   TableCodesView,
 } from "@waitron/dashboard-kit";
 import { compareLabels } from "@waitron/shared";
-import { encodePathSegment } from "@waitron/ui";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
 import { joinPlacedRanges, zoneOwnHours } from "../zone-own-hours.js";
 import { VenueServiceApi } from "./client.js";
@@ -12,10 +11,6 @@ import { browserToday } from "./hours-view.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { ModelWatches } from "./model-watch.js";
 import { printTableCodes } from "./table-codes-print.js";
-import { layoutPath } from "./zone-paths.js";
-import { departmentPath } from "./department-tabs.js";
-
-const PAGE = "/ways-to-order/way/tables";
 
 type Day = OpeningHoursMonth["days"][number];
 
@@ -65,25 +60,22 @@ async function readView(api: VenueServiceApi, request: DashboardRequest): Promis
   );
   return {
     ...address,
-    zones: areas.flatMap(({ id, name, mode, tablePayFirst, devices, deviceId }) => {
+    zones: areas.flatMap(({ id, name, mode, tablePayFirst, phonePayment, devices, deviceId }) => {
       // A zone added between the two reads is listed by the next one.
       const place = placed.get(id);
       if (!place) return [];
       const { department, tableCount } = place;
-      const plan = department.sets.find(({ isDefault }) => isDefault);
       return {
         id,
+        departmentId: department.id,
         name,
         mode,
         paidBeforeSending: tablePayFirst,
+        phonePayment,
         tableCount,
         hours: zoneHours(day, department.id, id),
         devices,
         deviceId,
-        settingsHref: `${departmentPath(department.id, "tables")}?back=${encodeURIComponent(`${PAGE}/zone/${encodePathSegment(id)}`)}`,
-        floorPlanHref: plan
-          ? layoutPath(plan.id, id, PAGE)
-          : departmentPath(department.id, "floor-plans"),
       };
     }),
   };
@@ -114,10 +106,6 @@ export const tableCodes: NonNullable<DashboardContribution["tableCodes"]> = {
           stop();
         };
       },
-      async save(zoneId, mode, deviceId) {
-        await api.saveTableOrdering(zoneId, mode, deviceId);
-        watches.reread(["floor_zones"]);
-      },
       async readCodes(zoneIds) {
         const sheets = await Promise.all(zoneIds.map((id) => api.tableCodeSheet(id)));
         if (sheets.some(({ origin }) => !origin)) return null;
@@ -132,26 +120,15 @@ export const tableCodes: NonNullable<DashboardContribution["tableCodes"]> = {
       readPrinters: () => api.tableCodePrinters(),
       printOn: async (id, tableIds) => (await api.printTableCodesOn(id, tableIds)).queued,
       replace: (tableIds) => api.replaceTableCodes(tableIds),
-      watchSettings: (publish) =>
+      watchAvailability: (publish) =>
         watches.watch(
-          "venue-service:table-codes-settings",
-          QUERY_DEPENDENCIES["table-codes-settings"],
-          () => api.tableCodesSettings(),
+          "venue-service:table-codes-availability",
+          QUERY_DEPENDENCIES["table-codes-availability"],
+          () => api.tableCodesAvailability(),
           publish,
           (error) => publish(null, error),
           () => {},
         ),
-      readSettings: () => api.tableCodesSettings(),
-      async saveLimits(limits) {
-        const saved = await api.saveTableCodesLimits(limits);
-        watches.reread(["settings.table_approval"]);
-        return saved;
-      },
-      async savePayment(payment) {
-        const saved = await api.saveTableCodesPayment(payment);
-        watches.reread(["settings.payments"]);
-        return saved;
-      },
     };
   },
 };

@@ -406,43 +406,42 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     expect(await rowsOf(billId)).toEqual(before);
   });
 
-  it("refuses taking the bill below its advances", async () => {
+  it("moves a whole dish leaving the advance on the source bill", async () => {
     const { partyId, billId } = await seatedBill(
       { product: "salad" },
       { product: "beer", quantity: "4" },
     );
     await receive(billId, "15.00", true);
     const picks = [{ lineId: await lineOf(billId, "salad") }];
-    const refusal = {
-      code: "bill.below_advances",
-      params: { workingOrderId: billId, advances: "15.00", excess: "5.00" },
-    };
-
-    await expect(preview(billId, picks)).rejects.toMatchObject(refusal);
-    await expect(payFor(partyId, billId, picks)).rejects.toMatchObject(refusal);
+    expect(await preview(billId, picks)).toBe("10.00");
     expect(await billsNaming(billId)).toEqual([]);
+    const moved = await payFor(partyId, billId, picks);
+    expect(await dishesOf(moved.billId)).toEqual([["salad", "1.000", "10.00"]]);
+    expect(await inTx(v, (tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
+      status: "open",
+      total: "10.00",
+      received: "15.00",
+      overpaid: "5.00",
+    });
   });
 
-  it("refuses a part of a line only when the rest is below the bill's advances", async () => {
+  it.each([
+    ["2", "5.00", "0.00"],
+    ["3", "7.50", "0.50"],
+  ])("moves %s beers and keeps the advance on the bill", async (quantity, price, overpaid) => {
     const { partyId, billId } = await seatedBill(
       { product: "soup" },
       { product: "beer", quantity: "4" },
     );
     await receive(billId, "9.00", true);
-    const beer = await lineOf(billId, "beer");
-    const refusal = {
-      code: "bill.below_advances",
-      params: { workingOrderId: billId, advances: "9.00" },
-    };
-
-    const three = [{ lineId: beer, quantity: "3" }];
-    await expect(preview(billId, three)).rejects.toMatchObject(refusal);
-    await expect(payFor(partyId, billId, three)).rejects.toMatchObject(refusal);
-    const two = [{ lineId: beer, quantity: "2" }];
-    expect(await preview(billId, two)).toBe("5.00");
-    const moved = await payFor(partyId, billId, two);
-
-    expect(await dishesOf(moved.billId)).toEqual([["beer", "2.000", "5.00"]]);
+    const picks = [{ lineId: await lineOf(billId, "beer"), quantity }];
+    expect(await preview(billId, picks)).toBe(price);
+    const moved = await payFor(partyId, billId, picks);
+    expect(await dishesOf(moved.billId)).toEqual([["beer", quantity + ".000", price]]);
+    expect(await inTx(v, (tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
+      received: "9.00",
+      overpaid,
+    });
   });
 
   it("refuses choosing a set menu that is everything on the bill, moving nothing", async () => {

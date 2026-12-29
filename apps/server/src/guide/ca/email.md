@@ -66,6 +66,7 @@ Després del tancament automàtic, el missatge mostra els totals de l’última 
 Si un compte no es pot tancar, el missatge surt igualment, més o menys una hora després del final
 de la jornada. Pot ser que els totals no incloguin una part d’aquest compte o el compte sencer.
 **Avisos** indica el compte fins que es tanca, i el missatge no es torna a enviar.
+Aleshores el compte figura en el dia en què el tanca el servidor.
 Obre l’enllaç i tria **Descarrega l’informe diari** per desar l’informe complet del servidor.
 També pots rebre aquest missatge després d’un reinici del servidor.
 
@@ -85,7 +86,8 @@ connectat i no té cap servidor de correu.
 Quan iniciïs sessió al tauler, escriu a **Contrasenya** la contrasenya temporal de la invitació.
 Obre el tauler des d’una xarxa que tingui accés al servidor. Si el teu nom apareix a la llista
 d’inici de sessió d’una caixa aparellada, tria’l i introdueix les sis xifres de la invitació per
-definir el PIN. La invitació de Cloud omet els rols i l’enllaç opcional de privacitat del local.
+definir el PIN. La invitació de Cloud només mostra els teus rols integrats
+i no inclou l’enllaç opcional de privacitat del local.
 Si demanes una altra contrasenya temporal, fes servir el missatge més recent. Un missatge anterior
 pot arribar més tard.
 

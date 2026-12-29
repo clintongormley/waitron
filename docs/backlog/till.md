@@ -31,14 +31,14 @@ refund windows, including an open correction.
 On a till with no drawer, when it cannot take the cash from another, Cash is offered for money in a waiter's float and then refused. The box knows which cash is in a float
 (`billPayments.waiterFloatId`) and could mark it, so the till greys Cash (A2456).
 Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be
-overpaid. Offer Refund and Keep as tip when cancelling. The server still needs to connect refunds to the
-[advance corrections](../superpowers/plans/2026-12-08-f-overpaid-advance-correction.md)
-and deliver both receipts. Find a bill
+overpaid. Offer Refund and Keep as tip when cancelling. Before first issue, Refund corrects a [guest’s advance](../superpowers/plans/2026-12-29-f-advance-refund-3b.md) and issues the paid bill if the dishes have been sent and some of the advance remains. After a full refund on a free meal, staff close the bill.
+If a card refund succeeds but the bill needs customer details, the correction waits with a filing alert until staff add the customer and filing runs again.
+Find a bill
 keeps one results list with an Overpaid filter (owner, 7 December 2026).
 Owner, 20 December 2026: The Overpaid filter lists kept tips as Tip rows.
 The owner can refund a tip in cash, to the card or outside Waitron from there the next morning. In cash or outside Waitron, a kept tip needs Give cash refunds
 whatever the day. See [§13](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md#13-keep-as-tip-on-every-bill-20-december-2026).
-Remove the last-dish and below-advance refusals. PR 4c
+Remove the last-dish refusal. Booking payments still limit edits before issue. PR 4c
 (#4998) is set aside. The party bills read measures a bill's `overpaid` against its total, even
 on a printed bill a correction has changed since: the till's bill heading and switcher then show
 the wrong "Overpaid" figure, and the cancel prompt's "paid €X" (`paidOn`) leaves the overpayment
@@ -46,30 +46,14 @@ out (A1938 review). The party's total on the floor (table card and the "bills ch
 notice) adds up each bill's `outstanding`, which a correction does not change, so a printed bill
 credited after printing counts at its old amount there
 (`apps/server/src/working-order-table-state.ts`, and the till's own sum in `state/till-table-reads.ts`).
-It also leaves out what a refund left owing on a settled or reopened bill, which the party bills
+It also leaves out what a refund left owing on a settled bill, which the party bills
 read does count.
 A reopened bill can come to less than an advance on it, and is then listed. Refund clears it, and
 offers the advance when the other payments cannot cover the extra (`refundDestinations`,
-`apps/server/src/bill-balance.ts`). Keep as tip is refused (`bill.below_advances`) while part of the
-extra lies in the advance. The day close closes such a bill (A2397), and Refund on the closed bill
-then covers the advance's part too (A2546). Still to build: Keep as tip for the whole extra (owner,
-26 December 2026, 13:18).
+`apps/server/src/bill-balance.ts`). Keep as tip includes the guest’s advance and the booking payment.
+The day close closes such a bill (A2397), and Refund on the closed bill then covers the advance’s part too (A2546).
 [Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
 [earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
-
-## A2037. One look for each kind of error (owner, 2026-12-13)
-
-Where there is a row of buttons
-(every form, window, sheet, sign-in step, box page and the till's order screen), a refusal is the
-red line above the buttons, restyled bold with the warning sign. The floating red box is only for places
-with no buttons (lists, an item gone, the floor map, the boards). Replaces A1976's box on the order
-screen and in windows. Parts 1 (the shared red line: forms, the till's windows, the table's and the
-Counter's order screens and the box pages' forms) and 2 (a wrong PIN) of the spec's suggested parts are done.
-Part 4 still needs a decision on where to show a refused Download of a month's invoices or a backup
-file. The Dashboard still shows it in the file's notice
-(`apps/dashboard/src/widgets/download-notice.ts`).
-Spec and full inventory:
-`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.
 
 ## A1569. Dish information and sold-out wording on the till
 
@@ -107,8 +91,6 @@ be a separate job in which the database and the server accept a wider range. Par
 redesign of the table screens.
 
 ## Before guests can order at a table or for collection (A508 and A509)
-
-Before switching on collection (A2280), add the cancellation and card refund to corrective receipt emails sent through Waitron Cloud (D784). Only the venue’s own mail server includes them today (A2493).
 
 On the test menu, guests seated by staff can review the total and send dishes to the kitchen.
 Show the cheaper set price on View order. With two sets available it showed €19.50 for Soup and Sirloin and €16 for hake until opening the basket brought them down to the till’s €18 and €14 (A2496, 27 December 2026).
@@ -385,22 +367,6 @@ Printer identity is separate from the till route inventory.
 - **A1013. Online booking for customers (owner, 2026-10-22).** Needs remote access (A951). Backlog
   only, not queued to a lane.
   [Detail](till.md#a1013-online-booking-for-customers-owner-2026-10-22)
-
-## A Counter order sent to a table becomes that table's bill
-
-**Owner, 2026-12-10 15:57.** Choosing a table in a department transfer's destination table picker
-attaches the bill to that table: a free table gets a new party, and a seated table's party gains the
-bill. The bill keeps its payments; a paid bill shows as paid with food still to serve, its receipt
-kept and nothing left to pay. These orders then follow the floor's ordinary kitchen states, and the
-Key's "Or dishes to deliver" note on Not sent (`floor.key_unsent_detail`) goes in the same change.
-Open and placed bills now join the table on acceptance. Fully paid Counter orders with food
-still to serve remain. Show Transfers beside Note and keep the destination table optional
-(owner, 15 Dec 11:04, “Transfers; table optional”). Check free item reporting with lane L
-before changing where a paid bill belongs. See
-[the A1974 plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md#a-counter-order-sent-to-a-table-owner-10-dec-1557-if-it-comes-to-a1974).
-
-The transfer’s destination table picker stays (owner, 2026-12-01; see Decisions and deliberate
-limits).
 
 ## Bundle: For the owner's redesign of the table screens and review of the device screens
 
@@ -1100,7 +1066,7 @@ Send button, and after a tick the selection foot's Send these, Move and bin, at 
 case measures the replacement held-group controls, Fire confirmation and Move earlier/later.
 Its twice-pressed Fire/Move cases use scripted clicks.
 
-The native sent rows integration cases in `apps/till/src/till-app-parties.test.ts` double-click an
+The native sent rows integration cases in `apps/till/src/till-app-parties-current-orders.test.ts` double-click an
 opened dish's Serve 1 and a group's Serve all, and press group Fire's confirmation then Fire again,
 on till and phone while the API reply waits. They check one
 request, disabled service controls and no premature display change, then the accepted snapshot.
@@ -1630,6 +1596,12 @@ The record below is what A436 decided.
 The station shows who moved a dish when a cook is signed in. The pass and the other kitchen
 actions use their existing attribution. A kitchen profile starts with no automatic sign-out.
 The manager can set an idle timeout on the profile.
+
+### A Counter order sent to a table becomes that table's bill
+
+Choosing a table adds a separate bill there and keeps its payments (owner, 10 December 2026,
+15:57). For a paid Counter order, keep **Transfers** beside **Kitchen note** and the destination
+table optional (owner, 15 December 2026, 11:04, “Transfers; table optional”).
 
 ## A737–A740: the counter till redesigned (owner, 2026-10-15)
 

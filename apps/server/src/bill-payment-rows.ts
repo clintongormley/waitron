@@ -201,6 +201,21 @@ export async function readHeld(
 export async function readOnePaymentMoney(tx: Transaction, row: PaymentRow): Promise<PaymentMoney> {
   return moneyOf([row], await completedRefundsOf(tx, [row]), new Map())[0]!;
 }
+// A reader payment can arrive after its row was written. Compare the highest rowid
+// at receipt in that case, and the payment's own rowid for immediate payments.
+export async function receivedBefore(
+  tx: Transaction,
+  payment: PaymentRow,
+): Promise<(row: PaymentRow) => boolean> {
+  const rows = await tx
+    .select({ id: billPayments.id, written: sql<number>`${billPayments}.rowid` })
+    .from(billPayments)
+    .where(eq(billPayments.workingOrderId, payment.workingOrderId));
+  const written = new Map(rows.map(({ id, written }) => [id, written]));
+  const own = written.get(payment.id)!;
+  return (row) => row.state === "received" && (row.receivedAfterRow ?? written.get(row.id)!) < own;
+}
+
 /** The bill's payments, oldest first, the refunds that name them (not those given back through a
  * tender: `refundsOfPayments`), oldest first, and those of them that paid an advance. */
 export async function readPaymentsAndRefunds(
@@ -434,8 +449,13 @@ export async function readPaymentsByBill(
     const { state, workingOrderId: bill } = payment.row;
     if (HOLDING_STATES.includes(state)) holding.add(bill);
     if (holdsMoney([payment])) holdingMoney.add(bill);
-    if (state === "received")
-      received.set(bill, addDecimal(received.get(bill) ?? ZERO, payment.netApplied));
+    if (state === "received") {
+      const waiting = money.advances.payments.get(payment.row.id)?.waitingTip ?? ZERO;
+      received.set(
+        bill,
+        addDecimal(received.get(bill) ?? ZERO, subtractDecimal(payment.netApplied, waiting)),
+      );
+    }
     if (isReserved(payment))
       reserved.set(
         bill,

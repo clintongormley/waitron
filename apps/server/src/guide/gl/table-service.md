@@ -202,7 +202,7 @@ aplicación de SumUp, compróbao tamén alí. Nesta vista só aparece se SumUp o
 día da devolución. Aínda non se probou este caso con SumUp.
 
 Se a comprobación de pagamentos de cada noite atopa unha devolución feita na aplicación do teu provedor de tarxetas que Waitron non tiña,
-**Avisos** do panel de control indica o provedor, o importe e o tícket, por exemplo **SumUp devolveu 26,70 € do tícket A/118.**
+**Avisos** do panel de control indica o provedor, o importe e o tícket ou a factura completa, por exemplo **SumUp devolveu 26,70 € do tícket A/118.**
 Se o cliente aínda debe ese diñeiro e a conta mostra **Cobra**, cóbrao aí: na mesa se segue aberta ou, se non, no tícket, en **Contas**.
 
 ## Escoller os documentos despois de cobrar {#settlement-document}
@@ -238,7 +238,7 @@ enderezo, xa non podes repetir o envío a ese enderezo.
 Desde **Pagado** podes volver atrás, cobrar a seguinte conta ou comezar outra venda. Se se abre
 **Documento para o cliente**, preme **Feito**. Ao saír, o servidor solicita os tíckets pendentes.
 Se a impresora está apagada ou avariada, o tícket imprímese en canto volve funcionar. Se ao día
-seguinte aínda non se imprimiu, imprímeo desde a venda. Se ao saír o punto de venda di **Non se puido imprimir o tícket.**, o servidor rexeitou a impresión ou non respondeu; a conta segue pechada e o servidor imprime o tícket por si só uns dez minutos despois do cobro. Non volvas cobrar.
+seguinte aínda non se imprimiu, imprímeo desde a venda. Para entregalo antes, ábreo en **Contas** e escolle **Imprime de novo**, se aparece outra impresora, ou **Envía por correo electrónico**, se se ofrece. Se ao saír o punto de venda di **Non se puido imprimir o tícket.**, o servidor rexeitou a impresión ou non respondeu; a conta segue pechada e o servidor imprime o tícket por si só uns dez minutos despois do cobro. Non volvas cobrar.
 
 Se o dispositivo non ten impresora de tíckets, escolle unha ou envía o correo antes de pechar.
 Se non o fas, o tícket figura como non entregado no panel de control. Se o dispositivo pasa a ter
@@ -306,8 +306,7 @@ non mostra o nome. Ata que a conta se peche, podes corrixir os datos ou indicar 
 ou de novo **⋮** → **Factura completa**. Se ao final o tícket debe seguir sendo tícket, abre os datos do mesmo xeito
 e escolle **Usa un tícket**. Só se emite o último que escolliches.
 
-Todo se emite cando pechas a conta cos seus botóns ou con **Pecha a mesa**, ou cando un pagamento, unha
-devolución ou os cartos de máis que se deixan de propina a deixan pagada xusto
+Todo se emite cando pechas a conta cos seus botóns ou con **Pecha a mesa**, ou cando un pagamento cobre o saldo pendente
 ([Pechar unha conta sen nada por pagar](table-service.md#close-paid-bill)). Se ninguén a pecha, Waitron
 normalmente emíteo todo ao rematar o día de traballo. Se antes cancelas todos os pratos, só se emite a corrección a cero
 e o novo cliente non recibe factura.
@@ -438,7 +437,7 @@ efectivo ou ata 2 € á tarxeta. Para devolver cartos en efectivo cómpre o per
 en efectivo** ou o PIN de quen o teña, mesmo no día do pagamento. Tamén para **Fóra de Waitron**, se envías ti a propina. No historial quedan tanto
 a propina orixinal como a devolución.
 
-Abre unha fila **Pago de máis** para devolver o importe de máis ou deixalo de propina. **Devolve** tamén abrangue os pagamentos con tícket ou factura propios, como o dunha reserva, e o documento corrixido imprímese ou envíase por correo, ou aparece en **Avisos** cando non se pode facer ningunha das dúas cousas; de propina só se pode deixar o resto. Para devolver todo o importe ao cliente da reserva, escolle **Reabre a conta** antes de premer **Devolve**.
+Abre unha fila **Pago de máis** para devolver o importe de máis ou deixalo de propina. Tamén podes devolver ou deixar de propina o que se pagou de máis cun pagamento que ten tícket ou factura propios, como o dunha reserva. Waitron imprime o documento corrixido ou envíao por correo. Se non pode facer ningunha das dúas cousas, atoparalo en **Avisos**. Para devolver todo o importe ao cliente da reserva, escolle **Reabre a conta** antes de premer **Devolve**.
 
 Se a lista non carga, escolle **Téntao de novo**. Mantéñense a busca e as datas que escolliches.
 
@@ -478,8 +477,10 @@ varios idiomas para a copia, en **Idioma** aparece de entrada o do tícket.
 Preme **Imprime en {printer}**. Co botón ou xesto de retroceso do navegador pechas a ficha e
 deixas o tícket aberto. O que escollas só vale para esa impresión. A impresora do dispositivo
 segue a ser a mesma. Se aínda non se imprimiu o orixinal, imprímese agora. Se xa se imprimiu,
-sae unha copia. O tícket orixinal dunha conta só se imprime na impresora de tíckets deste
-dispositivo. As dúas versións da factura completa conservan os datos rexistrados do cliente.
+sae unha copia. O tícket orixinal dunha conta normalmente só se imprime na impresora de tíckets deste
+dispositivo. Se pasado un minuto ningunha impresora recolleu o orixinal dun
+tícket, ou non se pode conectar coa súa, a ficha mostra as demais impresoras de tíckets. O orixinal sae entón pola
+que escollas, e xa non pola primeira. As dúas versións da factura completa conservan os datos rexistrados do cliente.
 
 Se hai dúbidas de se xa se imprimiu unha factura completa vinculada a unha conta, ábrea en **Contas** e comproba primeiro a impresora de oficina que se indica. Se a factura non saíu,
 escolle **Volve imprimir**. Na xanela verás o que sucede a continuación. Para enviala a outra
@@ -506,13 +507,19 @@ impresora A4 para o formato de factura ou, unha vez rematada a impresión do ori
 tíckets para unha copia compacta.
 
 Desde aí tamén podes enviar por correo unha corrección de factura, unha factura de anulación ou
-unha factura completa feita a partir dun tícket. Escolle **Envía por correo electrónico** ou,
+unha factura completa feita a partir dun tícket ou emitida por un cambio de cliente. Escolle **Envía por correo electrónico** ou,
 se fallou o envío, **Volve enviar o correo**, agás se o servidor de correo rexeitou o enderezo.
-Se unha corrección de factura, unha factura de anulación ou unha factura completa feita a partir dun
-tícket aínda non chegou ao cliente, tamén podes enviala á impresora de tíckets. Mentres agarda na cola da impresora de oficina ou do correo,
+Se un destes documentos aínda non chegou ao cliente, tamén podes envialo á impresora de tíckets. Mentres agarda na cola da impresora de oficina ou do correo,
 preme **Imprime en {printer}**, onde verás o nome da impresora de tíckets. Se falla a impresión,
 comproba o destino que indica **Volve tentar imprimir o orixinal** ou escolle a impresora de
 tíckets que se indica.
+
+Se o correo está configurado, desde **Contas** tamén podes enviar por correo un tícket ou unha factura
+completa que non chegou ao cliente, incluídos os propios dun comensal, se alí se ofrece o envío por
+correo. Tamén podes facelo se o documento aínda agarda por unha impresora de tíckets desactivada ou
+se, pasado un minuto, ningunha impresora de tíckets o recolleu ou non se pode conectar coa súa. O
+correo cancela a impresión pendente, así que non sairá máis tarde. **Contas** mostra **Non se entregou.**
+nun tícket así, agás se fallou a súa impresión. Tamén pode aparecer en **Avisos** do panel de control. Se a impresión pendente xa puido saír, non se ofrece o correo.
 
 Se o punto de venda avisa de que a impresora de oficina quedou sen papel, ponlle papel e agarda pola
 factura. Se o punto de venda se bloquea, o aviso pode seguir na pantalla de inicio de sesión. Se hai
@@ -522,7 +529,7 @@ dúbidas sobre se saíu a factura, comproba a impresora antes de volver enviala.
 
 No aviso de entrega dunha factura completa, escolle **Vai a Pedidos** para abrila. Os demais
 avisos de facturas non teñen botón, nin tampouco o dunha factura completa feita a partir dun
-tícket ou emitida con **Emite a factura nova**. Se un indica que a factura non chegou ao cliente, ábrea
+tícket ou emitida por un cambio de cliente. Se un indica que a factura non chegou ao cliente, ábrea
 en **Contas** nun punto de venda para imprimila ou enviala por correo electrónico.
 
 Tamén recibes un aviso se fallou o envío dun tícket por correo ou pode que non chegase, se non
@@ -535,14 +542,14 @@ O tícket ou a factura completa do pagamento dunha reserva, e a corrección que 
 ou enviar por correo, ou agardan por unha impresora desactivada. Se é o pagamento, **Vai a Pedidos** ábreo e alí podes
 imprimilo, agás que sexa unha factura completa que aínda agarda pola súa impresora. Unha factura
 completa, ou a súa corrección, que agarda por unha impresora de tíckets desactivada imprímese cando
-volves activala. Tamén podes escoller **Imprime noutra impresora** na
+volves activala. Tamén podes enviala por correo desde **Contas** nun
+punto de venda, se se ofrece, ou escoller **Imprime noutra impresora** na
 [Cola de impresión](printers.md#print-queue).
 
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación
 ou de abono dun tícket non teñen botón. Abre o documento en **Contas**
 nun punto de venda para imprimilo ou envialo por correo. Cada aviso desaparece cando o documento se imprime
-ou se envía por correo ou, se agardaba por unha impresora desactivada, cando volves activala ou o envías a outra desde a
-Cola de impresión.
+ou se envía por correo ou, se agardaba por unha impresora desactivada, cando volves activala ou o envías a outra.
 
 Tamén recibes un aviso se un día despois de emitir un tícket aínda non se pode imprimir ou se
 a súa impresora está desactivada ou se eliminou.
@@ -554,7 +561,7 @@ Os avisos desaparecen en canto configuras o correo, mesmo antes de que Waitron e
 
 Se escolles **Dar por pagado** e non se pode imprimir o tícket nin envialo por correo, tamén
 recibes un aviso de entrega. Se a impresora está desactivada, o tícket queda na cola. O aviso
-desaparece cando volves activala.
+desaparece cando volves activala, ou imprimes o tícket noutra ou o envías por correo desde **Contas** nun punto de venda.
 
 Para buscar unha conta anterior, escolle **Calquera data** ou un intervalo no selector de data
 **Apertura**. Abre **Filtros** para limitar os resultados por **Estado**, **Só con abono**,
@@ -693,9 +700,9 @@ ou **Envía por correo**. Se o último tícket se enviou por correo e non se imp
 aparece escrito. Se o tícket non se imprime nin se envía, aparece en **Avisos** do panel de control.
 Se este punto de venda non ten impresora de tíckets, preme a icona de pagamento sen contacto na parte superior da xanela de devolución e escolle unha.
 
-Se un cambio deixase o total da conta por debaixo da suma dos pagamentos con tícket ou factura
-de seu, [devolve a diferenza neses documentos](table-service.md#give-money-back) antes de volver
-tentar o cambio.
+Se reduces o importe dunha conta aberta, pode que un cliente que xa pagou pagase de máis.
+Escolle **Devolve** na conta ou deixa a diferenza de propina. Se ese pagamento ten tícket
+ou factura de seu, Waitron corríxeo.
 
 Se o provedor da tarxeta aínda non pode devolver o pagamento, neste intento non se devolveu
 diñeiro. Podes pechar a xanela e iniciar outra devolución máis tarde.
@@ -986,6 +993,8 @@ Toca **Xa vou** ao lado de **Chamando** para avisar os clientes.
 
 Se aínda non sentastes o grupo ou a mesa supera o límite de pratos ou de importe en dez minutos,
 o pedido en liña agarda a túa confirmación.
+Se a caixa indica que cómpre aprobar todos os pedidos en liña desa mesa, revisa cada pedido, aínda que só sexa unha bebida máis.
+
 Toca **Revisa** no aviso ou na lista de tarefas dunha pantalla ampla.
 No plano, mantén premida a mesa e toca **Revisa**.
 Comproba a mesa, os pratos, as alerxias e o total. Toca **Acepta** para aprobar o pedido.
@@ -1555,7 +1564,8 @@ Se o servidor emite un tícket ao peche da xornada sen o nome de ninguén do per
 En **Grupo**, se a mesa se pechou ao final da xornada, verás **ao pechar a xornada** despois da hora de peche. Se a pechou alguén do persoal, verás o seu nome. Verás **En liña** cando un pedido desde o móbil sente o grupo.
 
 Para atopar unha conta emitida ao rematar o día, escolle o día en que se abriu en **Vendas e
-cobramentos**. Para declarar os impostos, usa a [declaración do IVE (modelo 303)](invoices.md#vat-return).
+cobramentos**. Se un pagamento ou unha devolución a mantivo aberta ata que o informe dese día estivo listo,
+escolle o día en que a pechou o servidor. Para declarar os impostos, usa a [declaración do IVE (modelo 303)](invoices.md#vat-return).
 As datas das facturas poden situar a conta noutro período.
 
 Se o pagamento consta como non cobrado, podes tentalo de novo. Se falta confirmar o resultado,
@@ -1755,11 +1765,15 @@ Escolle o **Departamento de destino** e preme **Garda**. O teu departamento segu
 conta ata que a acepten no outro. Para retirar unha solicitude pendente, abre **Máis** (☰) na
 lista do Mostrador e escolle **Traspasos entre departamentos → Retira a solicitude**.
 
+Tamén podes traspasar un pedido de Mostrador xa pagado se enviaches todos os pratos
+e aínda quedan pratos de cociña por servir. A conta segue pagada. Se deixas a mesa en branco,
+o pedido pasa ao Mostrador do departamento de destino. Se non ten mostrador, escolle unha mesa.
+
 Para revisar unha conta entrante, toca **Acepta o traspaso** en **Mesas** ou na cola do
 **Mostrador**. Tamén podes abrir **Traspasos entre departamentos** e escoller **Mostra a conta
 actual** a carón da solicitude entrante. Revisa **Produtos do pedido** e **Traballo pendente na
 estación**. Escolle **Acepta o traspaso**. Confirma ou escolle a **Zona de destino** e, se cómpre,
-unha **Mesa de destino (opcional)**. Toca **Garda**. Se escolles unha mesa, confirma as alerxias
+unha **Mesa de destino**. Toca **Garda**. Se escolles unha mesa, confirma as alerxias
 cando cho pidan. O pedido pasa a ser unha conta nesa mesa e conserva os pagamentos. Se a mesa
 xa tiña unha conta, a nova queda á parte.
 
@@ -2539,8 +2553,7 @@ Nunha mesa, se unha conta volve estar aberta e o seu tícket ou a súa factura s
 **Imprime o tícket corrixido** e **Envía o tícket corrixido**, ou **Imprime a factura corrixida** e
 **Envía a factura corrixida**. Fai antes todos os cambios: un só documento corrixido recolle todos os
 cambios de pratos e descontos.
-Se non cambiou nada, **Pecha sen cambios** pecha a conta sen emitir nada. Se un pagamento, unha
-devolución ou os cartos de máis que se deixan de propina deixan a conta pagada xusto, péchase soa.
+Se non cambiou nada, **Pecha sen cambios** pecha a conta sen emitir nada. Un pagamento que cobre o saldo pendente pecha a conta.
 
 Se nesa conta hai [un novo cliente](table-service.md#full-invoice) que agarda a súa factura, os botóns son
 **Imprime a factura** e **Envía a factura**. Ao pechar a conta emítese a factura nova e corríxese ou anúlase
@@ -2553,7 +2566,12 @@ a súa mesa a outra nin mover os seus comensais a outra zona.
 
 Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás nun mostrador que cobra antes de
 enviar, onde tamén envían os pratos. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha
-devolución en curso nin nunha conta de 0,00 € que só ten unha propina.
+devolución en curso. Se a conta non ten pratos despois de devolver todos os cartos ou deixar unha propina, **Pecha a conta**
+péchaa sen tícket.
+
+Se non queda nada por pagar despois de devolver os cartos de máis ou deixalos de propina, pecha a conta.
+Ao pechala, escolle como entregar o tícket ou a factura. Se descontaches o pagamento dunha reserva, a conta
+péchase soa ao devolver todo o exceso ou deixalo de propina.
 
 ## Descontar o pagamento dunha reserva {#booking-payment}
 

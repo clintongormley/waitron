@@ -149,18 +149,28 @@ export function refundChoices(
       ? (cashPayoutRefusal(reason.code) ?? codeMessage(reason.code))
       : "";
   const error = refusalLines(errors, refusal);
+  const finished =
+    billStatus?.said &&
+    !extra &&
+    !options.pending &&
+    checkAgain === null &&
+    shown.every((purpose) => !view.choices[purpose].available && !view.choices[purpose].reason);
   return {
     body: html`${status ? html`<p data-pending-status role="status">${status}</p>` : nothing}
-      ${payers ? html`<p role="status" data-refund-payers>${payers}</p>` : nothing}
-      <p class="heading" data-what-for>${t("give_back.what_for")}</p>
-      <div>${rows}</div>
-      ${bill && tip ? html`<p data-held-tip>${tip.label} <span>${tip.hint}</span></p>` : nothing}
-      ${bill?.pending ? html`<p role="status">${codeMessage("bill.refund_in_progress")}</p>` : nothing}
-      ${
-        checkAgain === null
-          ? html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>`
-          : nothing
-      }`,
+    ${payers ? html`<p role="status" data-refund-payers>${payers}</p>` : nothing}
+    ${
+      finished
+        ? nothing
+        : html`<p class="heading" data-what-for>${t("give_back.what_for")}</p>
+            <div>${rows}</div>`
+    }
+    ${bill && tip ? html`<p data-held-tip>${tip.label} <span>${tip.hint}</span></p>` : nothing}
+    ${bill?.pending ? html`<p role="status">${codeMessage("bill.refund_in_progress")}</p>` : nothing}
+    ${
+      checkAgain === null
+        ? html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>`
+        : nothing
+    }`,
     footer:
       checkAgain === null
         ? undefined

@@ -124,6 +124,10 @@ export interface InvoiceDeliveryStatus {
     email: { designation: "original" | "duplicate" } | null;
   };
   history: InvoiceDeliveryAttempt[];
+  /** Only on a receipt that stands and is recorded as not delivered or has a stuck print. */
+  undelivered?: true;
+  /** The printer an `undelivered` receipt's original print waits at; absent when none waits. */
+  stuckPrinterId?: string;
 }
 
 export class InvoiceDeliveryApi extends CustomerChangeApi {

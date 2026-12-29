@@ -205,7 +205,6 @@ describe("booking change interests", () => {
             recordedBy: personId,
             submissionId: randomUUID(),
             fingerprint: "seeded",
-            purpose: "deposit",
           })
           .returning({ id: bookingAdvances.id }),
       );

@@ -159,7 +159,10 @@ export async function closeReopenedBill(
     );
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const change = (await holdsADish(tx, billId))
-    ? await changeSinceLastClose(tx, deps, cfg, billId, { asked: sources.asked })
+    ? await changeSinceLastClose(tx, deps, cfg, billId, {
+        asked: sources.asked,
+        closing: { reopenedAt: reopening.reopenedAt },
+      })
     : null;
   const customer = (await readWaitingCustomers(tx, [billId])).get(billId);
   const changed = change === null || change.changed || customer !== undefined;

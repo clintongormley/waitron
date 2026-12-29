@@ -67,6 +67,7 @@ Después del cierre automático, el correo muestra los totales del último día 
 Si una cuenta no se puede cerrar, el correo sale igualmente, más o menos una hora después de terminar el
 día. Puede que los totales no incluyan una parte de esa cuenta o la cuenta entera.
 **Avisos** indica la cuenta hasta que se cierre, y el correo no se vuelve a enviar.
+La cuenta figura entonces en el día en que la cierra el servidor.
 Abre el enlace y pulsa **Descargar informe diario** para guardar el informe completo del servidor.
 También puedes recibir este correo tras un reinicio del servidor.
 
@@ -88,8 +89,8 @@ si el servidor está conectado y no tiene un servidor de correo.
 Introduce la contraseña temporal de la invitación en **Contraseña** al iniciar sesión en el panel.
 Abre el panel desde una red que pueda acceder al servidor. Si tu nombre aparece en la lista de
 inicio de sesión de una caja vinculada, elígelo e introduce los seis dígitos de la invitación para
-configurar tu PIN. La invitación de Cloud omite
-tus roles y el enlace opcional de privacidad del local. Si solicitas otra contraseña temporal, usa la del
+configurar tu PIN. La invitación de Cloud solo muestra tus roles integrados
+y no incluye el enlace opcional de privacidad del local. Si solicitas otra contraseña temporal, usa la del
 correo más reciente. Un mensaje anterior aún puede llegar después.
 Si dependes del correo de Cloud y deja de estar disponible, restablece Cloud. Fuera de
 Demostración, también puedes añadir un servidor de correo en **Sistema → Correo**. Si los ajustes

@@ -57,18 +57,29 @@ beforeEach(() => {
 afterEach(cleanupWidgets);
 
 const answers = (value: unknown) => vi.fn().mockResolvedValue(value);
-const cashPaid = paymentOf({ applied: "130.00", tendered: "130.00" });
-const keyed = cardPaymentOf({ entry: "manual", applied: "130.00" });
+const cashPaid = paymentOf({ applied: "120.00", tendered: "120.00" });
+const keyed = cardPaymentOf({ entry: "manual", applied: "120.00" });
 const offer = { method: "cash", maximum: "10.00", available: true, reason: null } as const;
 const cashOffer = (over: object) => ({ ...offer, ...over });
 const cardOffer = { ...cashOffer({ paymentId: keyed.id }), method: "card" as const };
+// A mixed bill still issues its document at Refund.
+const booking = paymentOf({
+  id: "booking",
+  submissionId: "booking-1",
+  method: "booking_advance",
+  applied: "10.00",
+  tendered: null,
+  change: null,
+  hasTicket: true,
+  saleId: "booking-sale",
+});
 const over = (payments: BillPaymentView[], offers: object[], extra = "10.00") =>
   balanceOf({
     saleId: "sale-1",
     received: "130.00",
     outstanding: `-${extra}`,
     overpaid: extra,
-    payments,
+    payments: [...payments, booking],
     refundDestinations: { keptTip: [], overpaid: offers as never },
   });
 const cashOverpaid = () => over([cashPaid], [cashOffer({ paymentId: cashPaid.id })]);
@@ -224,7 +235,7 @@ it.each(["shown", "late"])(
 );
 
 it("sends the same choice with every part of a Cash refund", async () => {
-  const first = { ...cashPaid, id: "first", applied: "65.00" };
+  const first = { ...cashPaid, id: "first", applied: "55.00" };
   const second = { ...cashPaid, id: "second", applied: "65.00" };
   const shares = [
     { paymentId: first.id, amount: "6.00" },
@@ -263,8 +274,8 @@ it("says what SumUp already refunded when the box refuses Cash for it", async ()
 });
 
 describe("a window opened before SumUp showed one of two cards returned", () => {
-  const first = { ...keyed, id: "first", entry: "reader" as const, applied: "65.00" };
-  const second = { ...first, id: "second" };
+  const first = { ...keyed, id: "first", entry: "reader" as const, applied: "55.00" };
+  const second = { ...first, id: "second", applied: "65.00" };
   const card = (paymentId: string, maximum: string) => ({ ...cardOffer, paymentId, maximum });
   const cards = [card(first.id, "8.00"), card(second.id, "1.00")];
   const shares = [
@@ -336,7 +347,7 @@ it("resends the same refund under a corrected address after a lost answer", asyn
   await expect.poll(() => sent.at(-1)!.request).toEqual({ ...lost, receipt: toEva });
 });
 
-const readerPaid = cardPaymentOf({ id: "reader-1", applied: "130.00" });
+const readerPaid = cardPaymentOf({ id: "reader-1", applied: "120.00" });
 const paidOver = (payment: BillPaymentView, saleId: string | undefined) => ({
   ...over([payment], [{ ...offer, method: payment.method, paymentId: payment.id }]),
   saleId,
@@ -357,7 +368,7 @@ function losingBox(
           status: "settled",
           received: "120.00",
           outstanding: "0.00",
-          payments: [{ ...payment, refunds: [...refunds] }],
+          payments: [{ ...payment, refunds: [...refunds] }, booking],
         });
   const box = {
     online: false,
@@ -421,6 +432,11 @@ async function expectRefundMade(el: TillApp, place: "bill" | "payments", says: s
     await expect.poll(() => inDialog(el, "[data-payment-refunded]")).not.toBeNull();
 }
 
+const ordinaryCard = (refunds: BillRefundView[] = []) => {
+  const payment = { ...readerPaid, applied: "130.00", refunds };
+  return { ...paidOver(payment, "sale-1"), payments: [payment] };
+};
+
 const lostCases = [
   { place: "bill", payment: cashPaid, says: "Refunded €10.00 in cash." },
   { place: "bill", payment: readerPaid, says: "Refunded €10.00 to the card." },
@@ -444,14 +460,14 @@ it.each(lostCases)(
 it.each(["bill", "payments"] as const)(
   "says what SumUp already refunded when the answers saying so were lost (%s)",
   async (place) => {
-    const getBillBalance = answers(paidOver(readerPaid, "sale-1"));
+    const getBillBalance = answers(ordinaryCard());
     const { el } = await openApp({
       getBillBalance,
       refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
         const { refund } = refunded(request, paymentId);
         const failed = { ...refund, state: "failed" as const, completedAt: null };
         const refunds = [{ ...failed, returned: "130.00" }];
-        getBillBalance.mockResolvedValue(paidOver({ ...readerPaid, refunds }, "sale-1"));
+        getBillBalance.mockResolvedValue(ordinaryCard(refunds));
         throw new TypeError("Failed to fetch");
       },
     });
@@ -465,10 +481,10 @@ it.each(["bill", "payments"] as const)(
 );
 
 it("says what SumUp already refunded once a refund listed as waiting is found returned", async () => {
-  const getBillBalance = answers(paidOver(readerPaid, "sale-1"));
+  const getBillBalance = answers(ordinaryCard());
   const lists = (request: BillRefundRequest, change: Partial<BillRefundView>) => {
     const refund = { ...refunded(request, readerPaid.id).refund, completedAt: null, ...change };
-    getBillBalance.mockResolvedValue(paidOver({ ...readerPaid, refunds: [refund] }, "sale-1"));
+    getBillBalance.mockResolvedValue(ordinaryCard([refund]));
   };
   const { el } = await openApp({
     getBillBalance,
@@ -612,7 +628,7 @@ it.each(["bill", "payments"] as const)(
 );
 
 it("goes on to the second cash part once the first, its answers lost, is found made", async () => {
-  const first = { ...cashPaid, id: "first", applied: "65.00" };
+  const first = { ...cashPaid, id: "first", applied: "55.00" };
   const second = { ...cashPaid, id: "second", applied: "65.00" };
   const shares = [
     { paymentId: first.id, amount: "6.00" },
@@ -1075,7 +1091,10 @@ it("offers Try again when the balance after a part refund at the Counter cannot 
     refundBillPayment: (request: BillRefundRequest, id: string) => {
       getBillBalance.mockRejectedValue(new TypeError("offline"));
       const { refund } = refunded(request, id);
-      Object.assign(left, { received: "126.00", payments: [{ ...cashPaid, refunds: [refund] }] });
+      Object.assign(left, {
+        received: "126.00",
+        payments: [{ ...cashPaid, refunds: [refund] }, booking],
+      });
       return { refund, balance: left };
     },
   });
@@ -1121,7 +1140,7 @@ it.each([
   expect(toast(el)).toBe("");
 });
 
-const reader = cardPaymentOf({ applied: "130.00" });
+const reader = cardPaymentOf({ applied: "120.00" });
 const cardRefunds = (states: readonly BillRefundView["state"][], left?: object) => ({
   refundBillPayment: (request: BillRefundRequest, id: string) => {
     const { refund, balance } = refunded(request, id);
@@ -1200,10 +1219,28 @@ it.each([
   },
 );
 
+const ordinary = {
+  ...cashOverpaid(),
+  payments: [paymentOf({ applied: "130.00", tendered: "130.00" })],
+};
+const staysOpen = (request: BillRefundRequest, id: string) =>
+  refunded(request, id, { status: "open", received: "120.00", outstanding: "0.00" });
 const customer = { taxId: "B12345678", legalName: "Ana SL" };
 const boxEmails = { refundBillPayment: answering({ way: "emailed", recipient: ana }) };
 const fullInvoice = answers([{ ...overpaidBill(), invoiceType: "F1", recipient: customer }]);
 it.each([
+  [
+    "will issue its first receipt at Close",
+    { getBillBalance: answers({ ...ordinary, saleId: undefined }), refundBillPayment: staysOpen },
+  ],
+  [
+    "will correct its receipt at Close",
+    {
+      getBillBalance: answers(ordinary),
+      getInvoiceDeliveryOptions: answers(known),
+      refundBillPayment: staysOpen,
+    },
+  ],
   ["holds a full invoice", { getPartyBills: fullInvoice }],
   ["holds a full invoice the box emails", { getPartyBills: fullInvoice, ...boxEmails }],
   ["has no dish left", { getBillBalance: answers({ ...noReceipt(), total: "0.00" }) }],
@@ -1217,7 +1254,9 @@ it.each([
     ...before,
     payments: before.payments.map((payment) => ({
       ...payment,
-      refunds: sent.map(({ request }) => refunded(request, payment.id).refund),
+      refunds: sent
+        .filter(({ paymentId }) => paymentId === payment.id)
+        .map(({ request }) => refunded(request, payment.id).refund),
     })),
   }));
   await refundAndClose(el);

@@ -3,10 +3,7 @@ import { userEvent } from "vitest/browser";
 import type {
   DashboardHandOver,
   DashboardPermissionContinuation,
-  TableCodesLimits,
-  TableCodesPayment,
   TableCodesProvider,
-  TableCodesSettings,
   TableCodesZone,
 } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget, type Theme } from "../widgets/test-helpers.js";
@@ -15,35 +12,27 @@ import "./table-codes-page.js";
 
 export const words = (element: Element) => element.textContent!.replace(/\s+/g, " ").trim();
 
+export const phoneDefaults = {
+  phoneOrders: true,
+  phonePayment: false,
+  approveEveryOrder: false,
+  approvalDishes: 20,
+  approvalCents: 15000,
+  orderDeviceIds: [],
+};
+
 export const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCodesZone => ({
   id: name.toLowerCase(),
+  departmentId: "restaurant",
   name,
   mode: "on",
   paidBeforeSending: false,
+  phonePayment: false,
   tableCount: 3,
   hours: [],
   devices: [],
   deviceId: null,
-  settingsHref: "/venue-operations",
-  floorPlanHref: "/floor-plans",
   ...more,
-});
-
-export const settings = (
-  payment: Partial<TableCodesPayment> = {},
-  limits: Partial<TableCodesLimits> = {},
-): TableCodesSettings => ({
-  limits: { dishes: 40, cents: 40000, revision: 0, ...limits },
-  payment: { phonePayment: false, card: true, email: true, revision: 0, ...payment },
-});
-
-export const holding = (
-  payment?: Partial<TableCodesPayment>,
-): Pick<TableCodesProvider, "watchSettings"> => ({
-  watchSettings(publish) {
-    publish(settings(payment));
-    return () => {};
-  },
 });
 
 /** A zone's tables as the box answers them: table 2 of Bar has the id `bar-2`. */
@@ -60,16 +49,16 @@ export const readPrinters: TableCodesProvider["readPrinters"] = async () => [
 /** The page with Bar and Terrace on, Garden off and Kiosk paid first, over a box holding `codes`. */
 export async function openPaper({
   codes = { bar: ["1", "2", "3"], terrace: ["20", "21"] } as Record<string, string[]>,
+  departmentId = "restaurant",
   lastSavedZoneId = null as string | null,
   permissionContinuation = undefined as DashboardPermissionContinuation | undefined,
-  zoneId = null as string | null,
   theme = undefined as Theme | undefined,
   ...calls
 }: Partial<TableCodesProvider> & {
   codes?: Record<string, string[]>;
+  departmentId?: string;
   lastSavedZoneId?: string | null;
   permissionContinuation?: DashboardPermissionContinuation;
-  zoneId?: string | null;
   theme?: Theme;
 } = {}) {
   const provider: TableCodesProvider = {
@@ -89,25 +78,25 @@ export async function openPaper({
       publish({ address: "ready", zones });
       return () => {};
     },
-    save: async () => {},
     readCodes: async (ids) => ids.map((id) => tablesOf(id, codes[id])),
     print: async () => "printed",
     readPrinters: async () => [],
     printOn: async (_, tables) => tables.length,
     replace: async () => {},
-    ...holding(),
-    readSettings: async () => settings(),
-    saveLimits: async (limits) => limits,
-    savePayment: async (payment) => ({ card: true, email: true, ...payment }),
+    watchAvailability(publish) {
+      publish({ card: true, email: true });
+      return () => {};
+    },
     ...calls,
   };
   const { el, host } = await mountWidget<TableCodesPage>(
     "dashboard-table-codes-page",
     {
       provider,
+      departmentId,
+      phoneDraft: { phone: phoneDefaults, zones: [] },
       lastSavedZoneId,
       permissionContinuation,
-      zoneId,
     },
     theme,
   );

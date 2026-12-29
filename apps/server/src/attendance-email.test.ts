@@ -126,6 +126,12 @@ it.each([
   ["ca-ES-valencia", "l’eixida"],
 ] as const)("names missing starts and both missing times in %s", (regionalLocale, finish) => {
   const reminder = { ...message, regionalLocale };
+  expect(
+    attendanceReminderMessage(reminder, {
+      timeZone: "Europe/Madrid",
+      expiresAt: "2026-01-09T12:00:00Z",
+    }).staffNotice?.locale,
+  ).toBe(regionalLocale);
   const eleventh = attendanceReminderMessage({ ...reminder, businessDay: "2026-01-11" });
   expect(eleventh.text).toContain("A Madrid, l’11 de gen. 2026");
   expect(attendanceReminderMessage({ ...reminder, missingKinds: ["in"] }).text).toContain(

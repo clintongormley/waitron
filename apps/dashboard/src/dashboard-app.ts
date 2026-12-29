@@ -26,7 +26,6 @@ import {
 import {
   boxStatusAddress,
   clearedDayAddress,
-  clearedWay,
   dashboardPath,
   invoicePreviewHref,
   movedDashboardPage,
@@ -95,12 +94,7 @@ import "@waitron/ui/src/components/wt-venue-logo.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { currentLocale, pickLocale, setLocale, t, fill } from "./i18n/t.js";
 import { codeOf, codeMessage } from "./i18n/codes.js";
-import {
-  applyVenueTheme,
-  DialogEntryHistory,
-  readVenueTheme,
-  setContentLanguages,
-} from "@waitron/ui";
+import { applyVenueTheme, readVenueTheme, setContentLanguages } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
 import { DashboardQueries } from "./api/query-controller.js";
 import { createSessionEpoch, type SessionEpoch } from "./session-signals.js";
@@ -165,7 +159,7 @@ import { UnitsAddress } from "./screens/units-address.js";
 import "./screens/units-screen.js";
 import { CoursesAddress } from "./screens/courses-address.js";
 import { StaffAddress } from "./screens/staff-address.js";
-import "./screens/ways-to-order.js";
+import "./screens/ways-to-order-dialog.js";
 import "./screens/table-codes-page.js";
 import "./screens/courses-screen.js";
 import "./screens/department-receipt-editor.js";
@@ -245,7 +239,6 @@ const CORE_SCREENS = [
   "options",
   "menus",
   "set-menus",
-  "ways-to-order",
   "courses",
   "units",
   "appearance",
@@ -307,7 +300,6 @@ const navPageKey = (page: NavPage) => navKey(page.screen, page.calendarView);
 const navKey = (screen: ScreenId, calendarView?: string): string =>
   calendarView === undefined ? screen : `${screen}-${calendarView}`;
 
-const ways: NavItem = { screen: "ways-to-order", labelKey: "nav.ways", order: 10 };
 const NAV_GROUPS: NavGroup[] = [
   overviewNav,
   {
@@ -378,12 +370,6 @@ const NAV_GROUPS: NavGroup[] = [
       { screen: "courses", labelKey: "nav.courses", order: 70, requiresPermission: "venue.view" },
       { screen: "units", labelKey: "nav.units", order: 80 },
     ],
-  },
-  {
-    id: "online",
-    headerKey: "nav.group.online",
-    icon: "section-service",
-    items: [ways],
   },
   {
     id: "operations",
@@ -665,6 +651,10 @@ export class DashboardApp extends LitElement {
         --wt-floating-refusal-position: relative;
         max-width: 100%;
       }
+      .toast-stack [slot="message"] > wt-button {
+        margin-block-start: var(--wt-space-3);
+      }
+      .toast-stack > :is(wt-banner, wt-toast[open]:not([held])) ~ wt-banner,
       .toast-stack > wt-banner ~ wt-toast[open],
       .toast-stack > wt-toast[open]:not([held]) ~ wt-toast[open] {
         margin-block-start: var(--wt-space-2);
@@ -963,7 +953,7 @@ export class DashboardApp extends LitElement {
   );
   readonly #monthNotice = new MonthDownloadNotice(
     this,
-    (toast, close) => this.#closeToast(toast, close),
+    (toast, close, options) => this.#closeToast(toast, close, options),
     (close) => this.#spaceStep(close),
   );
   readonly #venueThemeQueries = new DashboardQueries(
@@ -1468,11 +1458,11 @@ export class DashboardApp extends LitElement {
   }
 
   /** Runs `close`; focus that was inside `toast` goes back to where it was before the toast. */
-  #closeToast(toast: Element | null, close: () => void): void {
+  #closeToast(toast: Element | null, close: () => void, options?: FocusOptions): void {
     const hadFocus = toast?.matches(":focus-within") === true;
     close();
     const previous = this.#focusBeforeToast;
-    if (hadFocus && previous?.isConnected) previous.focus();
+    if (hadFocus && previous?.isConnected) previous.focus(options);
   }
 
   #watchDiskStop(): void {
@@ -1628,7 +1618,8 @@ export class DashboardApp extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
-    if (this.saveRefusal || this.#saveLayout) this.#watchSavePlacement();
+    if (this.#saveLayout || this.renderRoot.querySelector(".toast-stack > wt-banner"))
+      this.#watchSavePlacement();
     if (changed.has("stripPanel")) {
       this.#stopWatchingStripAnchor?.();
       const parts = this.#stripPanelParts();
@@ -1666,7 +1657,7 @@ export class DashboardApp extends LitElement {
   }
 
   #onShellFocusIn(event: FocusEvent): void {
-    if ((event.target as Element).closest(".toast-stack > wt-toast")) return;
+    if ((event.target as Element).closest(".toast-stack > :is(wt-toast, wt-banner)")) return;
     const deepest = event.composedPath()[0];
     if (deepest instanceof HTMLElement) this.#focusBeforeToast = deepest;
   }
@@ -1899,14 +1890,21 @@ export class DashboardApp extends LitElement {
     this.#searchDestinations();
   }
 
-  #renderPanel = (panel: string, subject: { id: string; name: string }) =>
-    panel === "department-receipt" && this.#sessionPermissions.includes("venue.configure")
+  #renderPanel = (panel: string, subject: { id: string; name: string }) => {
+    if (panel === "department-phone" && this.#tableCodes)
+      return html`<dashboard-table-codes-page
+        .provider=${this.#tableCodes}
+        .departmentId=${subject.id}
+        .permissionContinuation=${this.#permissionContinuation}
+      ></dashboard-table-codes-page>`;
+    return panel === "department-receipt" && this.#sessionPermissions.includes("venue.configure")
       ? html`<dashboard-department-receipt-editor
           .api=${this.api}
           .venueCountry=${this.#venueCountry}
           .subject=${subject}
         ></dashboard-department-receipt-editor>`
       : null;
+  };
 
   /** Gathered before any module's screens are created, because each module gets its own `ctx`. */
   #calendarViews(enabled: readonly string[]): CalendarViewEntry[] {
@@ -2322,23 +2320,21 @@ export class DashboardApp extends LitElement {
     const stack = this.renderRoot.querySelector<HTMLElement>(".toast-stack");
     const main = this.renderRoot.querySelector("main");
     const screen = main?.querySelector(".body > *");
-    if (
-      this.saveRefusal &&
-      this.#saveLayout?.screen === screen &&
-      this.#saveLayout?.stack === stack
-    )
+    const floating = stack?.querySelector("wt-banner");
+    if (floating && this.#saveLayout?.screen === screen && this.#saveLayout?.stack === stack)
       return;
     this.#saveLayout?.disconnect();
     this.#saveLayout = undefined;
     if (!stack) return;
-    if (!this.saveRefusal) {
+    if (!floating) {
       stack.style.removeProperty("margin-block-start");
       return;
     }
     if (!main || !screen) return;
     const place = () => {
       const root = screen.shadowRoot;
-      const title = root?.querySelector("h1");
+      const backup = root?.querySelector("dashboard-backup-front")?.shadowRoot;
+      const title = root?.querySelector("h1") ?? backup?.querySelector("h1");
       const heading = title?.closest("header, .heading, .page-heading") ?? title;
       const tabs = root?.querySelector("wt-tabs")?.shadowRoot?.querySelector('[part="tab-row"]');
       const list = root?.querySelector("dashboard-staff-list")?.shadowRoot ?? root;
@@ -2358,6 +2354,7 @@ export class DashboardApp extends LitElement {
       }
       const controls = [
         heading,
+        (backup ?? root)?.querySelector("[data-test=backup-admin-sign-in]"),
         tabs,
         panel?.shadowRoot?.querySelector(".foot"),
         ...(screen.matches("dashboard-overview-screen")
@@ -2708,8 +2705,6 @@ export class DashboardApp extends LitElement {
             : this.#writeScreenUrl(destination, false, removeQuery);
         case "venue-operations":
           return this.#writeNavigationPath("/venue-operations", removeQuery);
-        case "ways-to-order":
-          return this.#url.write({ dashboard: destination, ...clearedWay }, false, removeQuery);
         case "products":
           return this.#url.write(
             { dashboard: destination, "rename-folder": null, "folder-color": null },
@@ -2804,7 +2799,6 @@ export class DashboardApp extends LitElement {
   }
 
   #mayOpen(item: AccessRule): boolean {
-    if (item === ways) return !!this.#tableCodes;
     if (item.everyone) return !this.#confinedToInvoices();
     return mayOpenRule(this.#sessionPermissions, item);
   }
@@ -2963,7 +2957,6 @@ export class DashboardApp extends LitElement {
   readonly #coursesAddress = new CoursesAddress(this.#url);
   readonly #staffAddress = new StaffAddress(this.#url);
   readonly #accessRoleAddress = new AccessRoleAddress(this.#url);
-  readonly #orderingZone = new DialogEntryHistory(this.#url, "orderingZone");
 
   #departingViewQuery(destination: ScreenId): readonly string[] {
     return destination === this.screen
@@ -3063,7 +3056,6 @@ export class DashboardApp extends LitElement {
     this.#writeCurrentUrl(true);
     this.drawerOpen = false;
     this.#historyNavigationCount++;
-    if (this.screen === "ways-to-order") this.requestUpdate();
     diag.record("info", "nav", { screen: this.screen });
   };
 
@@ -3721,11 +3713,15 @@ export class DashboardApp extends LitElement {
         return html`<dashboard-tax-office-screen
           .api=${this.api}
           .startDownload=${this.startDownload}
+          .refusalLine=${this.#monthNotice.watchLine}
           .monthFile=${this.#monthNotice.monthFile}
           .settledFile=${this.#monthNotice.settled}
           .canOpenBackups=${this.#canOpenScreen("backup")}
           @admin-sign-in=${() => void this.#onLogout("backup")}
-          @wt-alert-go-to=${this.#onAlertGoTo}
+          @wt-alert-go-to=${(event: CustomEvent<AlertDestination>) => {
+            this.#monthNotice.dismissRefusal();
+            this.#onAlertGoTo(event);
+          }}
         ></dashboard-tax-office-screen>`;
       case "orders":
         return html`<dashboard-orders-screen
@@ -3802,18 +3798,6 @@ export class DashboardApp extends LitElement {
           .api=${this.api}
           .address=${this.#unitsAddress}
         ></dashboard-units-screen>`;
-      case "ways-to-order":
-        if (this.#tableCodes && this.#url.read("way") === "tables")
-          return html`<dashboard-table-codes-page
-            .provider=${this.#tableCodes}
-            .address=${this.#url}
-            .zoneId=${this.#url.read("orderingZone")}
-            .zoneEntry=${this.#orderingZone}
-            .permissionContinuation=${this.#permissionContinuation}
-          ></dashboard-table-codes-page>`;
-        return html`<dashboard-ways-to-order
-          .tableCodes=${this.#tableCodes}
-        ></dashboard-ways-to-order>`;
       case "courses":
         return html`<dashboard-courses-screen
           .api=${this.api}

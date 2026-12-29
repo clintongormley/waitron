@@ -1337,6 +1337,17 @@ export const ALERT_MESSAGES: Readonly<
         "gl-ES":
           "A Axencia Tributaria (AEAT) respondeu ao rexistro fiscal pendente máis antigo cun erro técnico propio (código {codigo}). Leva {hours} horas á espera e o servidor segue enviándoo. Rexistros fiscais pendentes: {count}.",
       },
+      refused: {
+        mode: "replace",
+        en: "The tax agency (AEAT) refused a whole sending of fiscal records: “{mensaje}” (code {codigo}). Sales continue. Fiscal records waiting: {count}.",
+        es: "La AEAT ha rechazado un envío completo de registros fiscales: «{mensaje}» (código {codigo}). Las ventas continúan. Registros fiscales pendientes: {count}.",
+        "ca-ES":
+          "L’Agència Tributària (AEAT) ha rebutjat un enviament complet de registres fiscals: «{mensaje}» (codi {codigo}). Les vendes continuen. Registres fiscals pendents: {count}.",
+        "eu-ES":
+          "Zerga Agentziak (AEAT) zerga-erregistroen bidalketa oso bat baztertu du: «{mensaje}» ({codigo} kodea). Salmentek aurrera jarraitzen dute. Zain dauden zerga-erregistroak: {count}.",
+        "gl-ES":
+          "A Axencia Tributaria (AEAT) rexeitou un envío completo de rexistros fiscais: «{mensaje}» (código {codigo}). As vendas continúan. Rexistros fiscais pendentes: {count}.",
+      },
     },
   },
   "fiscal.filing_cases_open": {
@@ -1587,6 +1598,17 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": `Hai máis dunha hora que se lle devolveron {moneyBack:money} a un cliente, pero a devolución segue sen rematar e aínda non se emitiu o seu documento. Nun punto de venda, abre «Contas», escolle a devolución en «Abertas». Devolve o resto, ou preme «Para aquí» ou «Remata». Se ningunha destas opcións está dispoñible, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "invoice_correction.filing_refused": {
+    variants: {
+      tipOnly: {
+        mode: "replace",
+        en: "The correction could not be issued.",
+        es: "No se ha podido emitir la rectificación.",
+        "ca-ES": "No s’ha pogut emetre la rectificació.",
+        "ca-ES-valencia": "No s’ha pogut emetre la rectificació.",
+        "gl-ES": "Non se puido emitir a rectificación.",
+        "eu-ES": "Ezin izan da zuzenketa egin.",
+      },
+    },
     en: `{moneyBack:money} was refunded to a customer, but the document for it could not be issued. Do not refund it again. On a till, open Bills, choose the refund under Open. If it offers Finish, press it. If not, follow what it says, then press Check again there.${MORE_EN}`,
     es: `Se devolvieron {moneyBack:money} a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Cuentas, elige la devolución en Abiertas. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
     "ca-ES": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornis a retornar els diners. En una caixa, obre «Comptes», tria la devolució a «Obertes». Si apareix «Acaba», prem-lo. Si no, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,

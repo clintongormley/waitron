@@ -14,16 +14,14 @@ import {
 import type { NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
 import type { Counterparty, FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { authorize, type AuthzInput } from "@waitron/identity";
-import { sameCustomer } from "@waitron/country-packs";
 import { refuseCreditCorrection, requireTaxpayerDomicile } from "./correction-eligibility.js";
 import { readCorrectionAdmission } from "./correction-history.js";
-import { correctionTargetFor, latestVersionOf } from "./correction-target.js";
+import { correctionTargetFor } from "./correction-target.js";
 import {
   checkedCounterparty,
   customerOfVersion,
   requireRecipientAddress,
   sameStoredCustomer,
-  storedCounterparty,
   storedCustomerOf,
 } from "./counterparty.js";
 import { recordApprovedCorrection } from "./record-correction.js";
@@ -64,15 +62,17 @@ export interface RecordCustomerReissueInput {
 interface AdmittedMove<Approval> extends StandingCreditRead {
   approval: Approval;
   original: NonNullable<Awaited<ReturnType<typeof readSale>>>;
-  originalId: SaleId;
+  /** The bill's first sale. */
+  rootId: SaleId;
   target: SaleId;
 }
 
 /**
  * Invoices a full invoice again: an R4 credit to zero of what the invoice still stands at,
  * naming its customer; a full invoice to `counterparty` for the same lines and amount,
- * carrying the original's day of operation; and the `sale_reissues` row linking the three. Neither
- * document moves money: the original keeps its payments. Refused, with nothing written, as
+ * carrying the original's day of operation; and the `sale_reissues` row linking the two to the
+ * bill's first sale, which keeps the payments: neither document moves money. A later move credits
+ * the invoice of the move before it. Refused, with nothing written, as
  * {@link previewCustomerReissue} refuses, with a session that does not hold `sale.rectify`
  * (`authorization.not_permitted`) refused before anything about the invoice's customer; then a
  * missing address or a customer the country pack refuses (`counterparty.invalid`); then the
@@ -106,8 +106,7 @@ export async function recordCustomerReissue(
     checkedCounterparty(backend, input.counterparty),
     input.recipientAddress,
   );
-  // Compared as `writeSale` stores the new invoice's customer, so a move that changes nothing
-  // files nothing and leaves the invoice's one move unused.
+  // Compared as `writeSale` stores the new invoice's customer.
   if (sameStoredCustomer(customer, await customerOfVersion(tx, admitted.latest)))
     throw new AppError("sale.customer_unchanged", { saleId: admitted.target });
   const clock = oneReadingOf(input.clock);
@@ -155,7 +154,7 @@ export async function recordCustomerReissue(
     ...(facts === undefined ? {} : { receipt: facts }),
   });
   await tx.insert(saleReissues).values({
-    originalSaleId: admitted.originalId,
+    originalSaleId: admitted.rootId,
     creditSaleId: credit.saleId,
     invoiceSaleId: invoice.saleId,
   });
@@ -176,12 +175,11 @@ export async function previewCustomerReissue(
 /**
  * Refused in this order: an unknown sale; a credit or a credit's replacement; whatever `approve`
  * refuses, asked for the invoice's correction target; a sale naming nobody
- * (`sale.correction_unsupported`); a corrective other than a replacement (`is_corrective`); a full
- * invoice that is a link's new invoice, its original's included, or that now names another customer
- * than its original (`already_moved`; `unanswered` while the authority has still to answer); a voided one;
- * one with a give-back open; one with a card refund pending; one that took off an advance
- * naming a customer, or a receipt since made a full invoice (`advance_taken_off`); one issued as an
- * advance, taken off or not (`is_advance`);
+ * (`sale.correction_unsupported`); a corrective other than a replacement (`is_corrective`); a
+ * voided one; one with a give-back open; one with a card refund pending; one that took off an
+ * advance naming a customer, or a receipt since made a full invoice (`advance_taken_off`); an
+ * advance a bill holds or took off, or one already invoiced again (`is_advance`), so a booking's
+ * payment on account, not taken off yet, issued as a full invoice from the start can be moved once;
  * what the regime does not admit a correction of; one standing at zero (`nothing_left`); no
  * registered business address (`fiscal.taxpayer_domicile_missing`).
  */
@@ -210,23 +208,17 @@ async function admitCustomerReissue<Approval>(
   const originalId = brandSaleId(original.id);
   const either = [originalId, target];
 
-  const [moved] = await tx
-    .select({ id: saleReissues.id })
+  // The bill's first sale, which keeps the payments.
+  const [link] = await tx
+    .select({ rootId: saleReissues.originalSaleId })
     .from(saleReissues)
     .where(eq(saleReissues.invoiceSaleId, originalId));
-  // `sale_reissues` holds a credit to the original's own customer.
-  const named = storedCounterparty(await customerOfVersion(tx, await latestVersionOf(tx, target)))!;
-  if (
-    moved !== undefined ||
-    !sameCustomer(named, storedCounterparty(await customerOfVersion(tx, originalId))!)
-  ) {
-    const unanswered = (await backend.authorityHolds?.(tx, target, nodeId)) === "unanswered";
-    throw refusal(saleId, unanswered ? "unanswered" : "already_moved");
-  }
+  const rootId = brandSaleId(link?.rootId ?? originalId);
+  const bill = [rootId, ...either];
 
   if (await anyVoided(tx, either)) throw refusal(saleId, "voided");
 
-  const moving = await moneyMoving(tx, either, originalId);
+  const moving = await moneyMoving(tx, bill, rootId);
   if (moving !== null) throw refusal(saleId, moving);
 
   // Admitted only where every advance taken off is a receipt never made a full invoice (decisions
@@ -247,12 +239,23 @@ async function admitCustomerReissue<Approval>(
   const [takenOff] = await tx
     .select({ id: saleLines.id })
     .from(saleLines)
-    .where(inArray(saleLines.deductsSaleId, either));
+    .where(inArray(saleLines.deductsSaleId, bill));
   const [asAdvance] = await tx
     .select({ id: billAdvances.id })
     .from(billAdvances)
-    .where(inArray(billAdvances.advanceSaleId, either));
-  if (takenOff !== undefined || asAdvance !== undefined) throw refusal(saleId, "is_advance");
+    .where(inArray(billAdvances.advanceSaleId, bill));
+  // A booking's payment has no `bill_advances` row until a bill takes it off.
+  const [onAccount] =
+    link === undefined
+      ? []
+      : await tx
+          .select({ id: saleLines.id })
+          .from(saleLines)
+          .where(
+            and(eq(saleLines.saleId, rootId), eq(saleLines.advanceRole, "payment_on_account")),
+          );
+  if (takenOff !== undefined || asAdvance !== undefined || onAccount !== undefined)
+    throw refusal(saleId, "is_advance");
 
   const admission = await readCorrectionAdmission(tx, backend, target, nodeId);
   if (!admission.eligible)
@@ -262,5 +265,5 @@ async function admitCustomerReissue<Approval>(
   if (compareDecimal(read.credit.total, decimal("0.00")) >= 0)
     throw refusal(saleId, "nothing_left");
   await requireTaxpayerDomicile(tx);
-  return { ...read, approval, original, originalId, target };
+  return { ...read, approval, original, rootId, target };
 }

@@ -19,7 +19,12 @@ import type {
   VerifactuClient,
   RegistroAlta,
 } from "@waitron/verifactu";
-import { reportSampleFault, type DrainClient } from "./aeat-transport.js";
+import {
+  refusedSending,
+  reportSampleFault,
+  type DrainClient,
+  type SendingRefusal,
+} from "./aeat-transport.js";
 import {
   certificateNotAccepted,
   clearCertificateRefusal,
@@ -30,11 +35,11 @@ import type { FacturaParams, LineaParams, Operacion } from "./errors.js";
 import {
   openAcceptedWithErrorsCase,
   openFilingCase,
-  type FilingCase,
   type FilingCaseCause,
 } from "./filing-cases.js";
 import { keepAnswerBeforeClearing } from "./history.js";
 import { altasOfIdentity, currentAltaRefused, identityOf } from "./refused-current-alta.js";
+import { closePutRightCases } from "./refused-versions.js";
 import { decodeRegistroRow, fromRegistroRow, toAeatDate } from "./registro-row.js";
 import type { Entorno, RegistroRow } from "./registro-row.js";
 import { AGENCY_FAULT_CODES, letsLaterRecordsGo } from "./sent-again.js";
@@ -126,6 +131,8 @@ export interface DrainDeps {
 type DueRow = RegistroRow & {
   technical_incidence: number;
   intentos: number;
+  codigo_error: string | null;
+  mensaje_error: string | null;
   /** The business's name as saved now; `nombre_razon_emisor` is the name at issue. */
   taxpayer_name: string;
 };
@@ -396,7 +403,10 @@ async function drainDue(
           ...failure,
           ids: [...new Set([...failure.ids, ...batch.map((row) => row.id)])],
         });
-        await backoffBatch(tx, batch, now, counts);
+        const refusal = refusedSending(error);
+        // AEAT reads a sending only once it has accepted the certificate.
+        if (refusal !== null) await clearCertificateRefusal(tx);
+        await backoffBatch(tx, batch, now, counts, refused === null ? refusal : "certificate");
       });
       forgetTechnicalFailure(db, environment, failure);
       break;
@@ -614,7 +624,8 @@ async function claimBatch(
           and not ${letsLaterRecordsGo("earlier", "prior", retryDue(sql`earlier.proximo_intento_en`, now))})
       group by prior.sif_id
     ), candidate as materialized (
-      select r.id, r.sif_id, r.secuencia, e.intentos, e.technical_incidence
+      select r.id, r.sif_id, r.secuencia, e.intentos, e.technical_incidence,
+        e.codigo_error, e.mensaje_error
       from verifactu_submissions e
       join verifactu_records r on r.id = e.registro_id
       where e.estado = 'pendiente' and ${retryDue(sql`e.proximo_intento_en`, now)}
@@ -627,7 +638,7 @@ async function claimBatch(
           where holding.sif_id = r.sif_id and holding.secuencia < r.secuencia
         )
     )
-    select r.*, c.intentos, c.technical_incidence,
+    select r.*, c.intentos, c.technical_incidence, c.codigo_error, c.mensaje_error,
       (select legal_name from taxpayer) as taxpayer_name
     from candidate c
     join verifactu_records r on r.id = c.id
@@ -793,15 +804,26 @@ async function setAside(
 /**
  * Backs a failed batch off: `enviando` -> `pendiente`, `incidencia = true`, and each row's own
  * `proximo_intento_en` pushed out by `backoffMs(row.intentos)`. The whole batch is treated as
- * "retry later": there is no persisted response to read per-line outcomes from.
+ * "retry later": there is no persisted response to read per-line outcomes from. `refusal` is AEAT's
+ * reason for refusing the whole batch, if it gave one, or that it refused the certificate.
  */
 async function backoffBatch(
   tx: Transaction,
   batch: DueRow[],
   now: Date,
   result: CommittedCounts,
+  refusal: SendingRefusal | "certificate" | null,
 ): Promise<void> {
-  for (const row of batch) await waitAndSendAgain(tx, row, now, result);
+  for (const row of batch) {
+    const answer = refusal === "certificate" ? null : (refusal ?? refusalBefore(row));
+    await waitAndSendAgain(tx, row, now, result, { csv: undefined, ...answer });
+  }
+}
+
+/** The refusal of a whole sending that `row` still carries: a try with no answer does not end it. */
+function refusalBefore(row: DueRow): SendingRefusal | null {
+  if (row.codigo_error === null || AGENCY_FAULT_CODES.includes(row.codigo_error)) return null;
+  return { codigoError: Number(row.codigo_error), mensajeError: row.mensaje_error ?? "" };
 }
 
 /** Puts a sent record back to be sent again. With no `answer`, what AEAT did with it is unknown:
@@ -1243,10 +1265,12 @@ async function settleAcceptedWithErrors(
     result,
   );
   await openAcceptedWithErrorsCase(tx, { registroId: row.id, ...original, csv, now });
+  await closePutRightCases(tx, now, row.id);
   result.recordsAccepted += 1;
 }
 
-/** The case a person decides, opened in the same transaction as the outcome. */
+/** Opens the record's case in the same transaction as the outcome, and ends it at once where another
+ * box already put the record right. */
 async function openCase(
   tx: Transaction,
   row: DueRow,
@@ -1254,8 +1278,8 @@ async function openCase(
   linea: RespuestaLinea,
   csv: string | null,
   now: Date,
-): Promise<FilingCase> {
-  return openFilingCase(tx, {
+): Promise<void> {
+  await openFilingCase(tx, {
     registroId: row.id,
     cause,
     evidence: {
@@ -1265,6 +1289,7 @@ async function openCase(
     },
     now,
   });
+  await closePutRightCases(tx, now, row.id);
 }
 
 type UnknownAnswer = Omit<ErrorParams["fiscal.estado_desconocido"], "registroId" | "csv">;

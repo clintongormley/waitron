@@ -4,7 +4,7 @@ import type { BillRevisions } from "../api/floor-api.js";
 import type { MealEndUnservedDish } from "../api/meal-end-types.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { ItemsInvoice } from "../api/item-payment-types.js";
-import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
+import type { AllocationPreview, BillBalance, ZeroCloseResult } from "../api/payments-api.js";
 import type { StoredInvoice } from "./held-invoice.js";
 import type * as PayDialog from "../widgets/bill-pay-dialog.js";
 import { t } from "../i18n/t.js";
@@ -100,8 +100,8 @@ export function counterZeroPay(
   available: () => boolean,
   current: () => BillPaying | null,
   show: (pay: BillPaying) => void,
-  send: () => ReturnType<TillApi["closeZeroBill"]>,
-  paid: (receipt: Awaited<ReturnType<TillApi["closeZeroBill"]>>) => Promise<void>,
+  send: () => Promise<ZeroCloseResult>,
+  paid: (receipt: ZeroCloseResult) => Promise<void>,
   reread: () => Promise<BillBalance | undefined>,
 ): (() => Promise<void>) | undefined {
   const eligible = ({ counterPayPanel, balance }: BillPaying) =>

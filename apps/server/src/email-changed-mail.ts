@@ -1,7 +1,6 @@
 import { emailChanged } from "@waitron/ui-core/email";
 import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { MailLogo } from "./mail-brand.js";
-import { mailPreference } from "./manager-email-recipients.js";
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
@@ -51,7 +50,7 @@ export function emailChangedMail(deps: {
         staffNotice: {
           class: "email_changed",
           displayName: words.venue,
-          locale: cloudEmailLocale(mailPreference(deps.venueLocale, words.locale).language),
+          locale: cloudEmailLocale(words.locale),
           timeZone,
           expiresAt: mail.notAfter,
           facts: { editorName: cloudNoticeLabel(words.editorName), at: words.at },

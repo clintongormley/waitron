@@ -60,6 +60,7 @@ export const basqueShifts = {
   "department_transfer.accept": "Onartu eskualdaketa",
   "department_transfer.decline": "Baztertu eskualdaketa",
   "department_transfer.zone": "Helmugako eremua",
+  "department_transfer.destination_table": "Helmugako mahaia",
   "department_transfer.table": "Helmugako mahaia (aukerakoa)",
   "department_transfer.no_table": "Mahairik gabe",
   "department_transfer.reason": "Baztertzeko arrazoia",

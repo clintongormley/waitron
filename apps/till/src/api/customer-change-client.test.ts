@@ -25,6 +25,7 @@ it("sends a change of customer as the box reads it", async () => {
   const request = {
     submissionId: "7f0c3c1e-8a0f-4d55-9a57-0d2b8f6f4a10",
     recipient: { taxId: "B12345674", legalName: "Acme", address: "Calle 1", countryCode: "ES" },
+    latestNumber: "F/7",
     correctiveDelivery: { medium: "print" as const, printerId: "pp-1", byDefault: true as const },
     override: { personId: "boss", pin: "1234" },
   };
@@ -36,6 +37,7 @@ it("sends a change of customer as the box reads it", async () => {
     body: JSON.stringify({
       submissionId: "7f0c3c1e-8a0f-4d55-9a57-0d2b8f6f4a10",
       recipient: { taxId: "B12345674", legalName: "Acme", address: "Calle 1", countryCode: "ES" },
+      latestNumber: "F/7",
       correctiveDelivery: { medium: "print", printerId: "pp-1", byDefault: true },
       override: { personId: "boss", pin: "1234" },
     }),

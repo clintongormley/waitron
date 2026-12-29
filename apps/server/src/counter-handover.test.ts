@@ -1,3 +1,4 @@
+import { canTransferPaidCounter, checkPaidCounter } from "./move-paid-bill.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { closeZeroBill } from "./bill-payments.js";
 import { getBillBalance } from "./bill-balance.js";
@@ -17,7 +18,17 @@ import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { devices, invoiceSeries, ticketItems, workingOrderLines, workingOrders } from "@waitron/db";
+import {
+  billPayments,
+  collectionSchedule,
+  refunds,
+  tenders,
+  devices,
+  invoiceSeries,
+  ticketItems,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
 import { recordCorrection } from "@waitron/core";
 import { loginWithPin } from "@waitron/identity";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
@@ -39,6 +50,7 @@ import {
   tabWith,
 } from "./testing/bill-venue.js";
 import {
+  billRefundFields,
   payFreshCounterInCash,
   paySavedBillInCash,
   takeBillPayment,
@@ -349,6 +361,7 @@ async function closeCreditedBill(id: string) {
     },
     operator,
   );
+  if (invoice === undefined) throw new Error("Expected an invoice for the closed bill");
   return invoice;
 }
 
@@ -936,6 +949,64 @@ describe("GET /api/orders/counter-waiting", () => {
     });
   });
 
+  it.each(["pending", "completed"] as const)(
+    "blocks a paid Counter transfer with a %s card refund and food still to serve",
+    async (state) => {
+      const id = await placed("ticket_then_pay", TORTE);
+      await collectByCard(id);
+      await inTx(venue, async (tx) => {
+        expect(await canTransferPaidCounter(tx, id)).toBe(true);
+        const [payment] = await tx
+          .select()
+          .from(billPayments)
+          .where(eq(billPayments.workingOrderId, id));
+        const [tender] = await tx
+          .select()
+          .from(tenders)
+          .where(eq(tenders.billPaymentId, payment!.id));
+        await tx.insert(refunds).values({
+          saleId: tender!.saleId,
+          tenderId: tender!.id,
+          ...billRefundFields(tx, venue.cfg.nodeId, payment!.id),
+          submissionId: randomUUID(),
+          fingerprint: "refund",
+          appliedAmount: 100,
+          reason: "error",
+          authorizedBy: venue.operatorId,
+          requestedBy: venue.operatorId,
+          source: venue.cfg.origin.source,
+          deviceId: venue.cfg.origin.deviceId,
+          state,
+          completedAt: state === "completed" ? new Date().toISOString() : null,
+        });
+        expect(await canTransferPaidCounter(tx, id)).toBe(false);
+        await expect(checkPaidCounter(tx, id)).rejects.toMatchObject({
+          code:
+            state === "pending" ? "bill.refund_in_progress" : "department_transfer.tab_unavailable",
+        });
+      });
+    },
+  );
+
+  it("keeps a scheduled collection out of paid Counter transfers", async () => {
+    const id = await placed("ticket_then_pay", TORTE);
+    await collectCash(id);
+    const wanted = new Date(Date.now() + 3600000).toISOString();
+    await inTx(venue, async (tx) => {
+      expect(await canTransferPaidCounter(tx, id)).toBe(true);
+      await tx.insert(collectionSchedule).values({
+        orderId: id,
+        wantedAt: wanted,
+        countedAt: wanted,
+        prepareAt: wanted,
+        name: "Guest",
+        email: "guest@example.test",
+        language: "en",
+      });
+      expect(await canTransferPaidCounter(tx, id)).toBe(false);
+    });
+  });
+
   it("marks a counter order closed as a deferred payment, and only that one, while it waits for handover", async () => {
     const kit = deferredCloseKit(venue, zones.ticket_then_pay);
     const deferredBill = await placed("issued", TORTE);
@@ -950,6 +1021,10 @@ describe("GET /api/orders/counter-waiting", () => {
       canHandOver: true,
     });
     expect(rows.find((row) => row.id === paid)).not.toHaveProperty("closedDeferred");
+    await inTx(venue, async (tx) => {
+      expect(await canTransferPaidCounter(tx, deferredBill)).toBe(false);
+      expect(await canTransferPaidCounter(tx, paid)).toBe(true);
+    });
   });
 
   it("lists sent-not-paid, handed-over-not-paid and paid-not-handed-over counter orders, with what can be handed over now", async () => {

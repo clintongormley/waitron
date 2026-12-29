@@ -30,9 +30,6 @@ import {
   type CertificateRefusal,
 } from "./certificate-fields.js";
 
-import "./certificate-diagnosis.js";
-import type { DiagnosisCandidate } from "./certificate-diagnosis-state.js";
-
 /** The conflict, and the request primitive's codes for a POST whose reply was lost, which may have
  * committed. */
 const VAULT_MAY_HAVE_CHANGED = new Set([
@@ -60,7 +57,7 @@ const REFUSAL_KEYS: Record<string, AeatCertificateKey> = {
   not_accepted: "aeat_certificate.refused.not_accepted",
   aeat_refused: "aeat_certificate.refused.aeat_refused",
   aeat_fault: "aeat_certificate.refused.aeat_fault",
-  aeat_http: "aeat_certificate.refused.aeat_http",
+  aeat_http: "aeat_certificate.refused.aeat_fault",
   check_failed: "aeat_certificate.refused.check_failed",
 };
 
@@ -74,8 +71,6 @@ export function refusalText(reason: string, details: Record<string, string | num
 function refusalOf(answer: InstallAnswerView): CertificateRefusal {
   const details = { ...answer.details };
   if (typeof details.date === "string") details.date = calendarDay(details.date);
-  if (typeof details.faultReason === "string")
-    details.faultReason = details.faultReason.replace(/[.\s]+$/, "");
   return { field: answer.field, message: refusalText(answer.reason, details) };
 }
 
@@ -105,8 +100,6 @@ export class AeatCertificateDialog extends LitElement {
   @property({ attribute: false }) revision: string | null = null;
   @property({ attribute: false }) savedCard?: CertificateCardView;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
-  @state() private diagnosing = false;
-  #diagnosisCandidate: DiagnosisCandidate | null = null;
   #sourceGeneration = 0;
   #unsubscribeAccount?: () => void;
   readonly #fields = new CertificateFields();
@@ -139,7 +132,6 @@ export class AeatCertificateDialog extends LitElement {
       if (snapshot.accountGeneration === generation) return;
       generation = snapshot.accountGeneration;
       this.#sourceGeneration++;
-      this.#diagnosisCandidate = null;
       this.#fields.clear();
       this.refusal = undefined;
       this.feedback.reset();
@@ -152,7 +144,6 @@ export class AeatCertificateDialog extends LitElement {
     this.#sourceGeneration++;
     this.#unsubscribeLocale?.();
     this.#unsubscribeAccount?.();
-    this.#diagnosisCandidate = null;
     this.#fields.clear();
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -167,18 +158,12 @@ export class AeatCertificateDialog extends LitElement {
   #changed(field: CertificateField): void {
     if (this.refusal?.field === field) this.refusal = undefined;
     this.#sourceGeneration++;
-    if (this.diagnosing) this.#diagnosisCandidate = this.#candidate();
     this.#scope?.changed();
     this.requestUpdate();
   }
 
-  #candidate(): DiagnosisCandidate | null {
-    const { file, passphrase } = this.#fields.draft;
-    return file ? { file, passphrase, sourceGeneration: this.#sourceGeneration } : null;
-  }
-
   async #save(): Promise<void> {
-    if (this.busy || this.diagnosing || saveActionState(this.#scope).unchanged) return;
+    if (this.busy || saveActionState(this.#scope).unchanged) return;
     this.feedback.press();
     this.refusal = undefined;
     if (this.#fields.failsOwnChecks) {
@@ -247,7 +232,6 @@ export class AeatCertificateDialog extends LitElement {
       .dismissible=${!this.busy}
       .beforeClose=${this.#beforeClose}
       @keydown=${(event: KeyboardEvent) => {
-        if (this.diagnosing) return;
         submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=certificate-save]"));
       }}
     >
@@ -258,33 +242,19 @@ export class AeatCertificateDialog extends LitElement {
             : html`<p data-test="certificate-intro">${t("aeat_certificate.dialog.intro")}</p>`
         }
         ${this.#fields.render({
-          busy: this.busy || this.diagnosing,
+          busy: this.busy,
           pressed: this.feedback.attempted,
           refusal: this.refusal,
           changed: (field) => this.#changed(field),
         })}
         ${exportGuidesView()}
-        ${
-          this.refusal
-            ? html`<wt-button
-                data-test="editor-diagnose"
-                variant="secondary"
-                ?disabled=${this.busy || this.diagnosing}
-                @click=${() => {
-                  this.#diagnosisCandidate = this.#candidate();
-                  this.diagnosing = true;
-                }}
-                >${t("aeat_certificate.diagnosis.title")}</wt-button
-              >`
-            : nothing
-        }
       </div>
       <wt-form-actions slot="footer" .error=${this.#bottom()}>
         <wt-button
           slot="cancel"
           variant="secondary"
           data-test="certificate-cancel"
-          ?disabled=${this.busy || this.diagnosing}
+          ?disabled=${this.busy}
           @click=${() => void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel")}
           >${t("aeat_certificate.dialog.cancel")}</wt-button
         >
@@ -294,7 +264,6 @@ export class AeatCertificateDialog extends LitElement {
           ?disabled=${
             action.unchanged ||
             this.busy ||
-            this.diagnosing ||
             (this.feedback.attempted && this.#fields.failsOwnChecks)
           }
           @click=${() => void this.#save()}
@@ -303,29 +272,6 @@ export class AeatCertificateDialog extends LitElement {
           )}</wt-button
         >
       </wt-form-actions>
-      ${
-        this.diagnosing
-          ? html`<dashboard-aeat-certificate-diagnosis
-              .client=${this.client}
-              .savedCard=${this.savedCard ?? { filing: true, revision: this.revision, timeZone: "UTC", installed: null }}
-              .permissionContinuation=${this.permissionContinuation}
-              .candidate=${this.#diagnosisCandidate}
-              source="candidate"
-              .fromEditor=${true}
-              @diagnosis-edit=${(event: Event) => event.stopPropagation()}
-              @wt-close=${(event: Event) => {
-                event.stopPropagation();
-                this.diagnosing = false;
-                this.#diagnosisCandidate = null;
-                void this.updateComplete.then(() =>
-                  this.shadowRoot
-                    ?.querySelector<HTMLElement>("[data-test=editor-diagnose]")
-                    ?.focus(),
-                );
-              }}
-            ></dashboard-aeat-certificate-diagnosis>`
-          : nothing
-      }
     </wt-modal>`;
   }
 }

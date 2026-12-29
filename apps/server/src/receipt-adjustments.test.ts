@@ -120,6 +120,7 @@ async function payCash(billId: string, amount: string) {
     },
     operator,
   );
+  if (invoice === undefined) throw new Error("Expected an invoice for the closed bill");
   return invoice;
 }
 

@@ -69,11 +69,11 @@ it.each([
   expect(bootHasOrderingCycle(serial)).toBe(expected);
 });
 
-it.each(["upgrade-manual", "upgrade-power-cut", "upgrade-goes-back"])(
-  "requires a source-state fixture before %s",
+it.each(["upgrade-manual", "upgrade-power-cut", "upgrade-goes-back", "system-update-accept"])(
+  "requires its fixture before %s",
   (caseName) => {
     const env = { ...process.env };
-    delete env.B3_UPGRADE_STATE;
+    for (const name of ["B3_UPGRADE_STATE", "B3_SYSTEM_BASE", "B3_SYSTEM_FROM"]) delete env[name];
     const result = spawnSync(
       process.execPath,
       [
@@ -86,7 +86,11 @@ it.each(["upgrade-manual", "upgrade-power-cut", "upgrade-goes-back"])(
       { env, encoding: "utf8", timeout: 5000 },
     );
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("B3_UPGRADE_STATE must be set");
+    expect(result.stderr).toContain(
+      caseName === "system-update-accept"
+        ? "B3_SYSTEM_BASE and B3_SYSTEM_DATE"
+        : "B3_UPGRADE_STATE must be set",
+    );
   },
 );
 

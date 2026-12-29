@@ -1,4 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { keepableOverpaid } from "@waitron/ui";
 import { decimal, formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -14,11 +15,7 @@ import {
 } from "../state/bill-state.js";
 import { liveRefundPayments } from "../screens/till-bill-refund.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import {
-  excessCanBeTip,
-  overpaidActions,
-  overpaidChoiceReason,
-} from "../screens/bill-money-notice.js";
+import { overpaidActions, overpaidChoiceReason } from "../screens/bill-money-notice.js";
 import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
 import { refundOutcomeLine } from "./payment-taken.js";
 import { trackDialog } from "./track-dialog.js";
@@ -126,6 +123,7 @@ export function finishOverpaidBlocks(
     if (excess === null) return [];
     const payments = balance === undefined ? [] : liveRefundPayments(balance, waiting !== "");
     const refund = payments.length > 0;
+    const tip = balance && options.takesPayment ? keepableOverpaid(balance) : null;
     const label = billNumberLabel(bill);
     const whole = balance?.overpaid ?? bill.wholeOverpaid ?? excess;
     return [
@@ -135,16 +133,16 @@ export function finishOverpaidBlocks(
           bill: label,
           amount: formatMoney(decimal(whole), currentLocale()),
         }),
-        excess,
-        status: balance === undefined ? "" : waiting || overpaidChoiceReason(balance, payments),
+        excess: tip ?? excess,
+        status:
+          balance === undefined
+            ? ""
+            : waiting || (tip ? "" : overpaidChoiceReason(balance, payments)),
         waiting: waiting !== "",
         busy: options.disabled || waiting !== "",
         refund: refund ? options.ask(id, excess, "refund") : undefined,
         refundable: refundableOverpaid(balance ?? null),
-        keep:
-          refund && options.takesPayment && excessCanBeTip(balance!, excess)
-            ? options.ask(id, excess, "keep")
-            : undefined,
+        keep: tip ? options.ask(id, tip, "keep") : undefined,
       },
     ];
   });

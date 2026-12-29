@@ -149,6 +149,8 @@ function closed(dialog: AeatCertificateDialog): Promise<Event> {
   return new Promise((resolve) => dialog.addEventListener("wt-close", resolve, { once: true }));
 }
 
+const CLOSED = "AEAT did not answer, so it may have refused this certificate.";
+
 describe("dashboard-aeat-certificate-dialog", () => {
   it("opens from the card with the two required fields and the guides under them", async () => {
     const { dialog } = await open({});
@@ -462,12 +464,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "bottom",
       "Waitron could not reach AEAT.",
     ],
-    [
-      "E5 closed",
-      { outcome: "refused", reason: "closed" },
-      "bottom",
-      "AEAT closed the connection, so it may have refused this certificate.",
-    ],
+    ["E5 closed", { outcome: "refused", reason: "closed" }, "bottom", CLOSED],
     [
       "AEAT's refusal page",
       { outcome: "refused", reason: "not_accepted" },
@@ -479,36 +476,24 @@ describe("dashboard-aeat-certificate-dialog", () => {
       {
         outcome: "refused",
         reason: "aeat_refused",
-        details: { codigo: "4112", taxpayerNif: "B12345678" },
       },
       "bottom",
-      "AEAT refused this certificate for B12345678 (4112).",
+      "This certificate cannot submit records for your tax ID.",
     ],
     [
       "a SOAP fault",
       {
         outcome: "refused",
         reason: "aeat_fault",
-        details: { faultCode: "env:Client", faultReason: "Codigo[4102]." },
       },
       "bottom",
-      "AEAT answered with an error: env:Client Codigo[4102].",
-    ],
-    [
-      "a SOAP fault whose reason has no full stop",
-      {
-        outcome: "refused",
-        reason: "aeat_fault",
-        details: { faultCode: "env:Client", faultReason: "Codigo[4102]" },
-      },
-      "bottom",
-      "AEAT answered with an error: env:Client Codigo[4102].",
+      "AEAT answered with an error.",
     ],
     [
       "an HTTP error",
-      { outcome: "refused", reason: "aeat_http", details: { status: 503 } },
+      { outcome: "refused", reason: "aeat_http" },
       "bottom",
-      "AEAT answered with HTTP error 503.",
+      "AEAT answered with an error.",
     ],
     [
       "anything else",
@@ -565,9 +550,9 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(passField(dialog).error).toBe("");
     expect(actions(dialog).error).toBe("");
     await press(dialog);
-    await vi.waitFor(() => expect(actions(dialog).error).toContain("AEAT closed the connection"));
+    await vi.waitFor(() => expect(actions(dialog).error).toBe(CLOSED));
     await type(dialog, "cert pass 10");
-    expect(actions(dialog).error).toContain("AEAT closed the connection");
+    expect(actions(dialog).error).toBe(CLOSED);
     await press(dialog);
     await vi.waitFor(() =>
       expect(fileField(dialog).error).toBe("This certificate is already installed."),
@@ -720,9 +705,8 @@ describe("dashboard-aeat-certificate-dialog", () => {
       {
         outcome: "refused",
         reason: "aeat_refused",
-        details: { codigo: "4112", taxpayerNif: "B12345678" },
       },
-      "La AEAT ha rechazado este certificado para el NIF B12345678 (4112).",
+      "Este certificado no permite enviar registros para tu NIF.",
     ],
   ] satisfies Array<[InstallAnswerView, string]>)(
     "says AEAT's refusal in Spanish (%o)",
@@ -905,7 +889,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
 
 describe("certificate check self-service choices", () => {
   const refusals: Array<[string, InstallAnswerView]> = [
-    ["HTTP 403", { outcome: "refused", reason: "aeat_http", details: { status: 403 } }],
+    ["an HTTP error", { outcome: "refused", reason: "aeat_http" }],
     ["unexpected failure", { outcome: "refused", reason: "check_failed" }],
     ["unknown reason", { outcome: "refused", reason: "future_reason" }],
   ];
@@ -943,8 +927,8 @@ describe("certificate check self-service choices", () => {
         const sentence =
           refusal.reason === "aeat_http"
             ? language === "en"
-              ? "AEAT answered with HTTP error 403."
-              : "La AEAT ha respondido con el error HTTP 403."
+              ? "AEAT answered with an error."
+              : "La AEAT ha respondido con un error."
             : fallback;
         await vi.waitFor(() => expect(actions(dialog).error).toBe(sentence));
         expect(text(save(dialog))).toBe(t("aeat_certificate.dialog.save"));

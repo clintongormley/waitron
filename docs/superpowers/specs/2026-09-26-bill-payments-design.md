@@ -1079,7 +1079,8 @@ moved, an invoice issued the NEXT day would add the €50.00 retroactively to a 
 
 (2026-12-26, A2458: `received_at` is now the day a card payment is reported. One confirmed after its
 business day ended counts when it is confirmed. If the day close then issues its bill's sale, it
-counts by `created_at`, the day the card was asked for. See `docs/backlog/fiscal.md`.)
+counts by `created_at`, the day the card was asked for; from 2026-12-28, only while that sale counts
+on the day the bill was opened. See `docs/backlog/fiscal.md`.)
 
 - **No double counting:** a tender with `bill_payment_id` set is NOT counted; its money was counted
   when the bill payment was received. Issuing the invoice therefore changes no day's cash-up.

@@ -4,10 +4,10 @@ import type { TableCodesProvider } from "@waitron/dashboard-kit";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import {
   live,
-  settings,
   lostRight,
   NOT_PERMITTED,
   openPaper,
+  phoneDefaults,
   paperWindow,
   readPrinters,
   tablesOf,
@@ -30,6 +30,75 @@ async function openPrint(options: Parameters<typeof openPaper>[0] = {}) {
   await expect.poll(() => printing.modal()?.heading).toBe("Print codes");
   return printing;
 }
+
+it("withdraws department Print and Replace until pay-first guests can pay again", async () => {
+  let update!: Parameters<TableCodesProvider["watchAvailability"]>[0];
+  const { el, pageButton } = await openPaper({
+    ...live(zone("Bar", { paidBeforeSending: true, phonePayment: true })),
+    departmentId: "restaurant",
+    watchAvailability(publish) {
+      update = publish;
+      return () => {};
+    },
+  });
+  el.phoneDraft = { phone: { ...phoneDefaults, phonePayment: true }, zones: [] };
+  await el.updateComplete;
+  expect.soft(el.shadowRoot!.querySelector('[data-test="loading"]')).toBeTruthy();
+  update({ card: true, email: false });
+  await el.updateComplete;
+  expect(pageButton("Set up email").getAttribute("href")).toBe("/email");
+  const actions = () => ["Print codes…", "Replace codes…"].filter((label) => pageButton(label));
+  expect(actions()).toEqual([]);
+  update({ card: true, email: true });
+  await el.updateComplete;
+  expect(actions()).toEqual(["Print codes…", "Replace codes…"]);
+  expect(actions().map((label) => pageButton(label).variant)).toEqual(["secondary", "secondary"]);
+  expect(pageButton("Set up email")).toBeUndefined();
+  update({ card: false, email: true });
+  await el.updateComplete;
+  expect(actions()).toEqual([]);
+  expect(pageButton("Connect SumUp")).toBeTruthy();
+});
+
+it.each([true, false])("retries availability (pay first %s)", async (payFirst) => {
+  let offline = true;
+  const { root, pageButton } = await openPaper({
+    ...live(zone("Bar", { paidBeforeSending: payFirst, phonePayment: true })),
+    departmentId: "restaurant",
+    watchAvailability(publish) {
+      if (offline) publish(null, { code: payFirst ? "connection.failed" : "unexpected" });
+      else publish({ card: true, email: true });
+      return () => {};
+    },
+  });
+  expect(Boolean(pageButton("Print codes…"))).toBe(!payFirst);
+  expect(root.querySelector(".read-failure")?.textContent).toContain(
+    payFirst ? "Can't reach the box." : "These settings could not be loaded.",
+  );
+  offline = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => pageButton("Print codes…")).toBeTruthy();
+  expect(root.querySelector(".read-failure, wt-data-table")).toBeNull();
+});
+
+it("prints only this department’s eligible zones, including pay-first where phones can pay", async () => {
+  const print = vi.fn<Print>(async () => "printed");
+  const { zones, press, buttons } = await openPrint({
+    ...live(
+      zone("Bar", { paidBeforeSending: true, phonePayment: true }),
+      zone("Terrace", { paidBeforeSending: true, phonePayment: false }),
+      zone("Garden"),
+      zone("Deli", { departmentId: "shop" }),
+    ),
+    departmentId: "restaurant",
+    codes: { bar: ["1"], terrace: ["2"], garden: ["3"] },
+    print,
+  });
+  expect(zones().options.map(({ label }) => label)).toEqual(["All zones", "Bar", "Garden"]);
+  await expect.poll(buttons).toContain("Print 2 codes");
+  await press("Print 2 codes");
+  await expect.poll(() => print.mock.calls).toEqual([[[{ zoneId: "bar" }, { zoneId: "garden" }]]]);
+});
 
 it("prints every zone that is on, asking for each once, and stays open", async () => {
   const print = vi.fn<Print>(async () => "printed");
@@ -206,10 +275,10 @@ it("prints the new codes when they change between opening and printing", async (
 });
 
 it("restores Print after sign-in when payment settings arrive after the pay-first zone", async () => {
-  let answer!: Parameters<TableCodesProvider["watchSettings"]>[0];
+  let answer!: Parameters<TableCodesProvider["watchAvailability"]>[0];
   const opened = await openPaper({
-    ...live(zone("Bar", { paidBeforeSending: true })),
-    watchSettings(publish) {
+    ...live(zone("Bar", { paidBeforeSending: true, phonePayment: true })),
+    watchAvailability(publish) {
       answer ??= publish;
       return () => {};
     },
@@ -223,7 +292,7 @@ it("restores Print after sign-in when payment settings arrive after the pay-firs
   });
   answer(null, { code: "connection.failed" });
   await opened.el.updateComplete;
-  answer(settings({ phonePayment: true }));
+  answer({ card: true, email: true });
   await expect.poll(paperWindow(opened).pills).toEqual(["All", "1", "2*", "3"]);
 });
 

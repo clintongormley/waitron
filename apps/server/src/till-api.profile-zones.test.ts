@@ -243,7 +243,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/dead-ends/draft                               | body party             | refuses POST /api/dead-ends/draft                    |
  * | POST /api/dead-ends/order                               | body order; body zone  | refuses POST /api/dead-ends/order (order), (zone)    |
  * | PUT  /api/working-orders/:id/make-at                    | order                  | refuses PUT .../make-at                              |
- * | GET  /api/working-orders/:id/lines                      | order                  | refuses GET /api/working-orders/:id/lines            |
+ * | GET  /api/working-orders/:id/lines                      | order or paid transfer’s current serving zone | refuses GET /api/working-orders/:id/lines and department-transfer-api.test.ts paid cases |
  * | POST /api/working-orders/:id/lines/move-station         | recorded or pickup zone | refuses POST .../lines/move-station                  |
  * | PUT  /api/working-orders/:id/lines/:lineNo              | order                  | refuses PUT .../lines/:lineNo                        |
  * | PATCH /api/working-orders/:id/lines/:lineNo/course      | order                  | refuses PATCH .../lines/:lineNo/course               |

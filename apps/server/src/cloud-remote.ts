@@ -211,7 +211,6 @@ const outsideScreens = new Set([
   "vat-return",
   "venue-operations",
   "venue-settings",
-  "ways-to-order",
 ]);
 
 function outsidePage(path: string): boolean {

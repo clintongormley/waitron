@@ -1,3 +1,4 @@
+import { balanceOf } from "../test/bill-pay-app.js";
 import { chooseRoom, navigate } from "../test/floor-navigation.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -110,6 +111,9 @@ async function venue(
         capabilities: ["take-orders", "hand-over-orders"],
       })),
       getDeviceIdentity: vi.fn(async () => ({ deviceId: "phone", formFactor: "pos" })),
+      getBillBalance: vi.fn(async (workingOrderId: string) =>
+        balanceOf({ workingOrderId, total: "0.00", outstanding: "0.00" }),
+      ),
       getDeviceZones: vi.fn(async () => named),
       listZones: vi.fn(async () => [
         ...zones,

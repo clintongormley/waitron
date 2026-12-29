@@ -29,7 +29,7 @@ import {
   offeredDepartmentTabs,
   offersReceiptEditor,
   type DepartmentTab,
-  type ReceiptEditorPanel,
+  type DepartmentEditorPanel,
 } from "./department-settings.js";
 import "./department-dialogs.js";
 import type { DepartmentDialog } from "./department-dialogs.js";
@@ -43,6 +43,7 @@ type View =
   | "collection"
   | "service"
   | "tables"
+  | "phone"
   | "transfers"
   | "periods"
   | "floor-plans"
@@ -61,6 +62,7 @@ const tabOf = (view: View | null): DepartmentTab | undefined =>
         view === "collection" ||
         view === "service" ||
         view === "tables" ||
+        view === "phone" ||
         view === "transfers" ||
         view === "receipt"
       ? view
@@ -228,17 +230,29 @@ export class VenueDepartmentsShell extends LitElement {
     }
   }
   #replacingTab = false;
-  /** The open department's receipt editor and offered tabs, as of the latest update. */
-  #offer?: { receiptEditor: ReceiptEditorPanel; tabs: DepartmentTab[] };
+  #offer?: {
+    receiptEditor: DepartmentEditorPanel;
+    phoneEditor: DepartmentEditorPanel;
+    tabs: DepartmentTab[];
+  };
   #offerFor(department?: { id: string; name: string }) {
     if (!department) return undefined;
     const receiptEditor = this.renderPanel?.("department-receipt", {
       id: department.id,
       name: department.name,
     });
+    const phoneEditor = this.model.phoneByDepartment?.[department.id]
+      ? this.renderPanel?.("department-phone", department)
+      : null;
     return {
       receiptEditor,
-      tabs: offeredDepartmentTabs(this.model, department.id, offersReceiptEditor(receiptEditor)),
+      phoneEditor,
+      tabs: offeredDepartmentTabs(
+        this.model,
+        department.id,
+        offersReceiptEditor(receiptEditor),
+        phoneEditor != null,
+      ),
     };
   }
   #openDepartment() {
@@ -483,6 +497,7 @@ export class VenueDepartmentsShell extends LitElement {
       view === "floor-plans" ||
       view === "periods" ||
       view === "tables" ||
+      view === "phone" ||
       view === "transfers"
         ? view
         : "settings";
@@ -703,6 +718,7 @@ export class VenueDepartmentsShell extends LitElement {
               .refreshing=${this.busy}
               .tab=${tabOf(this.view) ?? "details"}
               .receiptEditor=${this.#offer?.receiptEditor}
+              .phoneEditor=${this.#offer?.phoneEditor}
               @department-tab-change=${this.#tabChange}
               @closed=${this.#editorClosed}
               @show-departments=${this.#editorClosed}

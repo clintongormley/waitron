@@ -11,7 +11,7 @@ export async function seedRefundableSale(
   db: Database,
   venue: SeededVenue,
   input: {
-    method: "cash" | "card";
+    method: "cash" | "card" | "other";
     applied: string;
     tip: string;
     at: string;
@@ -63,13 +63,14 @@ export async function seedTenderRefund(
     state: "pending" | "completed" | "failed";
     createdAt: string;
     at: string | null;
+    keptTip?: string;
     payout?: "cash" | "card" | "outside_waitron";
     origin?: SeededVenue;
     source?: "device" | "demo_seed";
   },
 ) {
   const origin = input.origin ?? target.venue;
-  const method = input.payout ?? target.method;
+  const method = input.payout ?? (target.method === "other" ? "outside_waitron" : target.method);
   const [row] = await db
     .insert(refunds)
     .values({
@@ -85,6 +86,7 @@ export async function seedTenderRefund(
       }),
       appliedAmount: stringToCents(input.applied),
       tipAmount: stringToCents(input.tip),
+      keptTipAmount: stringToCents(input.keptTip ?? "0.00"),
       method,
       manual: method === "card",
       source: input.source ?? "device",

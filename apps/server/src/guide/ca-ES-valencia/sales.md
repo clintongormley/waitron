@@ -1,15 +1,14 @@
 # Vendes
 
-Les xifres de vendes d’un dia anterior poden canviar si es registra un moviment amb la data
-d’eixe dia. En **Historial de tancaments de calaix**, cada tancament acabat conserva el recompte
-i la retirada que vas guardar.
+En **Historial de tancaments de calaix**, cada tancament acabat conserva el recompte i la retirada
+que vas guardar.
 
 Si no es carrega un informe, tria **Torna-ho a provar**. Si tampoc es carreguen els recomptes,
 tria **Torna-ho a provar** en **Historial de tancaments de calaix** per a tornar-los a consultar.
 
 **Pagat de més** s’obre a **Pendent de resoldre** i mostra tots els comptes pendents, siguen quines siguen les dates que tries. A **Estat**, tria **Deixat de propina** per vore qui va deixar l’import de més com a propina i quant en queda després de les devolucions als comptes dels dies seleccionats. Tria **Tots** per vore tots dos grups amb totals separats.
 
-Obri un compte tancat de la llista per a conservar l’import pagat de més com a propina o retornar-ne una part o tot en efectiu, a una targeta o fora de Waitron. Fes la devolució a una targeta cada vegada. Si vas usar un datàfon independent, fes la devolució en eixe datàfon abans de confirmar-la ací. **Retorna** també inclou els pagaments amb tiquet o factura propis, com el d’una reserva, i el document corregit s’imprimix o s’envia per correu, o apareix en **Avisos** quan no es pot fer cap de les dues coses; com a propina només es pot conservar la resta. Per a retornar tot l’import al client de la reserva, tria **Reobri el compte** en una caixa abans de prémer **Retorna**. Un compte obert es resol en **Comptes** en una caixa.
+Obri un compte tancat de la llista per a conservar l’import pagat de més com a propina o retornar-ne una part o tot en efectiu, a una targeta o fora de Waitron. Fes la devolució a una targeta cada vegada. Si vas usar un datàfon independent, fes la devolució en eixe datàfon abans de confirmar-la ací. També pots retornar o conservar com a propina el que es va pagar de més amb un pagament que té tiquet o factura propis, com el d’una reserva. Waitron imprimix el document corregit o l’envia per correu. Si no pot fer cap de les dues coses, el trobaràs en **Avisos**. Per a retornar tot l’import al client de la reserva, tria **Reobri el compte** en una caixa abans de prémer **Retorna**. Un compte obert es resol en **Comptes** en una caixa.
 
 A **Origen de l’efectiu**, comprova de quin calaix trauràs els diners. El calaix triat s’obri quan Waitron registra la devolució. Este navegador recorda l’últim calaix que vas usar. Si els diners venen d’un altre lloc, tria **Fora de Waitron** en lloc d’**Efectiu**. Waitron només registra llavors la devolució i no s’obri cap calaix.
 
@@ -73,8 +72,8 @@ Obri **Per departament** en **Visió general** per a consultar les dades de hui 
 per a consultar les de la jornada seleccionada. Tot el compte s’assigna al departament que consta
 en la factura. Si un compte de Restaurant inclou menjar i beguda, tot l’import compta per a Restaurant.
 
-Busca els pagaments sense factura en **Sense assignar**. Quan emets la factura, s’actualitzen els
-informes que continuen oberts. **Efectiu** i **Targeta** inclouen les propines. **Comptes tancats**
+Mentres un compte no té factura, els seus pagaments compten en el departament del compte. En
+**Sense assignar** veuràs els pagaments de comptes sense departament. **Efectiu** i **Targeta** inclouen les propines. **Comptes tancats**
 mostra quants comptes es van tancar i l’import total.
 
 ## Tria quines categories vols vore {#category-report-mode}

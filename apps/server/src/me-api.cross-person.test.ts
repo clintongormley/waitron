@@ -9,13 +9,11 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession, webauthnCredentials } from "@waitron/identity";
 import { shifts, rosterVersions } from "@waitron/workforce";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import type { VenueResult } from "@waitron/provisioning";
 import type { Logger } from "./logger.js";
 import { mountMeApi } from "./me-api.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { ALL_MODULES } from "./modules.js";
 import "./errors.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 
@@ -24,7 +22,6 @@ import { TOTP_KEY_RING } from "./testing/authenticator.js";
  * record. The requester is the session's person, never a body field, and the person the body names
  * is left untouched. `me-api.test.ts` pins the same property for the locale route.
  */
-const LOCALE = "es-ES";
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
@@ -140,35 +137,13 @@ describe("your profile", () => {
 });
 
 async function setupVenue(): Promise<VenueResult> {
-  return applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "74000001K",
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  return provisionTestVenue(suite.db, {
+    taxId: "74000001K",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
 }
 
 /** Through the table definition: `$defaultFn` generators are never reached by a raw insert. */

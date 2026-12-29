@@ -51,15 +51,11 @@ describe("customerChangeRefusal", () => {
         "This invoice is an advance payment, so it cannot go to another customer.",
       ],
       [
-        refused("sale.reissue_not_admitted", { reason: "already_moved" }),
-        "This invoice already replaces another invoice, or was replaced by one, so it cannot go to another customer.",
-      ],
-      [
         refused("sale.reissue_not_admitted", { reason: "correction_open" }),
         "A refund on this invoice is still under way.",
       ],
       [
-        refused("sale.reissue_not_admitted", { reason: "unanswered" }),
+        refused("customer_change.unanswered"),
         "The tax agency has not answered about this invoice yet.",
       ],
       [
@@ -118,13 +114,12 @@ describe("customerChangeRefusal", () => {
     const reasons = [
       ["advance_taken_off", "customer_change.advance_taken_off"],
       ["is_advance", "customer_change.is_advance"],
-      ["already_moved", "customer_change.already_moved"],
     ] as const;
     for (const [reason, key] of reasons)
       expect(customerChangeRefusal(refused("sale.reissue_not_admitted", { reason })).message).toBe(
         es[key],
       );
-    expect(new Set(reasons.map(([, key]) => es[key])).size).toBe(3);
+    expect(new Set(reasons.map(([, key]) => es[key])).size).toBe(2);
   });
 });
 

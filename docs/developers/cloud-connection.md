@@ -574,7 +574,7 @@ has no SSH support feature.
 
 ### Choose a short address before printing table codes
 
-On **Table QR codes**, the Dashboard offers the link when a zone can take orders and the
+On a department’s **Online table orders** tab, the Dashboard offers the link when a zone can take orders and the
 address is ready. The box supplies it only when the remote configuration has
 `showAddressReminder: true` and `publicAddressUrl` matches
 `/account/remote-access/<venueId>#public-address` on the paired Cloud origin.

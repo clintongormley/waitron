@@ -1,11 +1,19 @@
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import { serve } from "@hono/node-server";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { withTransaction, type Transaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { endManagementSession, persons, startManagementSession } from "@waitron/identity";
+import {
+  dashboardSessions,
+  endManagementSession,
+  persons,
+  startManagementSession,
+} from "@waitron/identity";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
 import { loadKeyRing } from "@waitron/credentials";
@@ -13,6 +21,7 @@ import type { FiscalCertificateAnswer, FiscalCertificateSeat } from "@waitron/fi
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import type { Logger } from "./logger.js";
+import { outsideManagement } from "./cloud-remote-management.js";
 import { ALL_MODULES } from "./modules.js";
 import {
   mountFiscalCertificateApi,
@@ -97,7 +106,7 @@ async function setupVenue(): Promise<Record<Role, Signed>> {
 const PASSPHRASE = "s3cret-passphrase-value";
 const FILE = Buffer.alloc(64, 7).toString("base64");
 
-interface FakeSeat extends Pick<FiscalCertificateSeat, "read" | "install"> {
+interface FakeSeat extends Pick<FiscalCertificateSeat, "read" | "install" | "validate"> {
   calls: string[];
   bodies: unknown[];
   authorizedAs: string[];
@@ -473,5 +482,236 @@ describe("POST /management-api/fiscal-certificate", () => {
     const everything = [...texts, ...logs.map((line) => JSON.stringify(line))].join("\n");
     expect(everything).not.toContain(PASSPHRASE);
     expect(everything).not.toContain(FILE);
+  });
+});
+
+describe("POST /management-api/fiscal-certificate/validate", () => {
+  const validatePath = `${path}/validate`;
+  const body = JSON.stringify({ expectedRevision: "r-1" });
+  const validate = (app: Hono, cookie?: string) =>
+    app.request(validatePath, {
+      method: "POST",
+      headers: { ...(cookie === undefined ? {} : { cookie }), "Content-Type": "application/json" },
+      body,
+    });
+
+  function validating(between: () => Promise<void> = async () => {}) {
+    const seat = fakeSeat();
+    seat.validate = async (deps, received) => {
+      seat.bodies.push(received);
+      await deps.db.withWriteLock(() => deps.authorize(deps.db));
+      seat.calls.push("asked");
+      await between();
+      await deps.db.withWriteLock(() => deps.authorize(deps.db));
+      seat.calls.push("answered");
+      return { reason: "expired", date: deps.clock().toISOString().slice(0, 10) };
+    };
+    return seat;
+  }
+
+  it.each([{ filing: true }, { filing: false, practice: true }])(
+    "answers a manager with no fresh sign-in, on a box with %j, and does not count as use of the session",
+    async (options) => {
+      const venue = await setupVenue();
+      await withTransaction(suite.db, (tx) =>
+        setFreshManagementSignIn(tx, venue.manager.token, false),
+      );
+      const sessions = () => suite.db.select().from(dashboardSessions);
+      const before = await sessions();
+      const seat = validating();
+      const asked = vi.spyOn(seat, "validate");
+      const response = await validate(mount(seat, options), venue.manager.cookie);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ reason: "expired", date: "2026-10-18" });
+      expect(seat.bodies).toEqual([{ expectedRevision: "r-1" }]);
+      expect(asked.mock.calls[0]![0].nodeId).toBe("node-1");
+      expect(await sessions()).toEqual(before);
+    },
+  );
+
+  it.each([
+    ["no session", 401, "management_session.required"],
+    ["no permission", 403, "authorization.not_permitted"],
+    ["a box that may not use one", 409, "fiscal.certificate_not_used"],
+  ] as const)("refuses %s before anything is asked", async (mode, status, code) => {
+    const venue = await setupVenue();
+    const seat = validating();
+    const { cookie } = mode === "no permission" ? venue.supervisor : venue.manager;
+    const response = await validate(
+      mount(seat, { filing: mode !== "a box that may not use one" }),
+      mode === "no session" ? undefined : cookie,
+    );
+    expect(response.status).toBe(status);
+    expect(await response.json()).toMatchObject({ error: { code } });
+    expect(seat.calls).toEqual([]);
+  });
+
+  it("gives no answer when the session ends while AEAT is asked", async () => {
+    const venue = await setupVenue();
+    const seat = validating(async () => {
+      await withTransaction(suite.db, (tx) =>
+        endManagementSession(tx, venue.manager.token, "signed_out"),
+      );
+    });
+    const response = await validate(mount(seat), venue.manager.cookie);
+    expect(response.status).toBe(401);
+    expect(seat.calls).toEqual(["asked"]);
+  });
+
+  it.each([
+    [new AppError("fiscal.certificate_request_invalid", { field: "body" }), 400],
+    [new AppError("fiscal.certificate_changed", {}), 409],
+    [new AppError("credentials.missing", { purpose: "fiscal.aeat" }), 409],
+    [new Error("socket"), 500],
+  ])("answers the seat's %s with its status", async (error, status) => {
+    const venue = await setupVenue();
+    const app = mount(validating(() => Promise.reject(error)));
+    expect((await validate(app, venue.manager.cookie)).status).toBe(status);
+  });
+
+  it("stops the check when the browser goes away", async () => {
+    const venue = await setupVenue();
+    const seat = fakeSeat();
+    const lines: string[] = [];
+    let asked!: () => void;
+    const waiting = new Promise<void>((resolve) => (asked = resolve));
+    let stopped!: () => void;
+    const stop = new Promise<void>((resolve) => (stopped = resolve));
+    seat.validate = async ({ signal }) => {
+      asked();
+      await once(signal, "abort");
+      stopped();
+      throw signal.reason;
+    };
+    const app = mount(seat, { log: (_level, event) => void lines.push(event) });
+    const statuses: number[] = [];
+    const server = serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: async (request) => {
+        const response = await app.fetch(request);
+        statuses.push(response.status);
+        return response;
+      },
+    });
+    try {
+      if (!server.listening) await once(server, "listening");
+      const { port } = server.address() as AddressInfo;
+      const browser = new AbortController();
+      const request = fetch(`http://127.0.0.1:${port}${validatePath}`, {
+        method: "POST",
+        headers: { cookie: venue.manager.cookie, "Content-Type": "application/json" },
+        body,
+        signal: browser.signal,
+      });
+      await waiting;
+      browser.abort();
+      await expect(request).rejects.toMatchObject({ name: "AbortError" });
+      await stop;
+      await expect.poll(() => statuses).toEqual([499]);
+      expect(lines).toEqual([]);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it("works from outside the venue", () => {
+    expect(outsideManagement("POST", validatePath)).toBe(true);
+  });
+});
+
+describe("POST /management-api/fiscal-certificate/read", () => {
+  const readPath = `${path}/read`;
+  const body = JSON.stringify({ pfxBase64: FILE, passphrase: PASSPHRASE });
+  const request = (cookie?: string, sent = body): RequestInit => ({
+    method: "POST",
+    headers: { ...(cookie === undefined ? {} : { cookie }), "Content-Type": "application/json" },
+    body: sent,
+  });
+
+  type ReadFile = NonNullable<FiscalCertificateSeat["readFile"]>;
+  function reading(open: (deps: Parameters<ReadFile>[0]) => Promise<void> = async () => {}) {
+    const readFile = vi.fn<ReadFile>(async (deps, _body, now) => {
+      await deps.db.withWriteLock(() => deps.authorize(deps.db));
+      seat.calls.push("opened");
+      await open(deps);
+      return { outcome: "read", at: now.toISOString() };
+    });
+    const seat = { ...fakeSeat(), readFile };
+    return seat;
+  }
+
+  it.each([{ filing: true }, { filing: false, practice: true }])(
+    "answers a manager on a box with %j, and does not count as use of the session",
+    async (options) => {
+      const venue = await setupVenue();
+      const sessions = () => suite.db.select().from(dashboardSessions);
+      const before = await sessions();
+      const seat = reading();
+      const response = await mount(seat, options).request(readPath, request(venue.manager.cookie));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ outcome: "read", at: "2026-10-18T10:00:00.000Z" });
+      expect(seat.readFile.mock.calls[0]).toMatchObject([
+        { nodeId: "node-1", environment: "preproduction" },
+        { pfxBase64: FILE, passphrase: PASSPHRASE },
+        {},
+      ]);
+      expect(await sessions()).toEqual(before);
+    },
+  );
+
+  it.each([
+    ["no session", 401, "management_session.required"],
+    ["no permission", 403, "authorization.not_permitted"],
+    ["an old sign-in", 400, "management_session.proof_required"],
+    ["a demo or spare box", 409, "fiscal.certificate_not_used"],
+  ] as const)("refuses %s before the file is opened", async (mode, status, code) => {
+    const venue = await setupVenue();
+    if (mode === "an old sign-in")
+      await withTransaction(suite.db, (tx) =>
+        setFreshManagementSignIn(tx, venue.manager.token, false),
+      );
+    const seat = reading();
+    const { cookie } = mode === "no permission" ? venue.supervisor : venue.manager;
+    const response = await mount(seat, { filing: mode !== "a demo or spare box" }).request(
+      readPath,
+      request(mode === "no session" ? undefined : cookie),
+    );
+    expect(response.status).toBe(status);
+    expect(await response.json()).toMatchObject({ error: { code } });
+    expect(seat.calls).toEqual([]);
+  });
+
+  it("refuses a request over 200 000 bytes before the seat sees it", async () => {
+    const venue = await setupVenue();
+    const seat = reading();
+    const big = JSON.stringify({ pfxBase64: "A".repeat(200_001), passphrase: PASSPHRASE });
+    const response = await mount(seat).request(readPath, request(venue.manager.cookie, big));
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({
+      error: { code: "fiscal.certificate_too_large", params: {} },
+    });
+    expect(seat.readFile).not.toHaveBeenCalled();
+  });
+
+  it("answers 499 and logs nothing when the browser leaves", async () => {
+    const venue = await setupVenue();
+    const browser = new AbortController();
+    const seat = reading(async ({ signal }) => {
+      browser.abort();
+      signal.throwIfAborted();
+    });
+    const lines: string[] = [];
+    const app = mount(seat, { log: (_level, event) => void lines.push(event) });
+    const response = await app.request(readPath, {
+      ...request(venue.manager.cookie),
+      signal: browser.signal,
+    });
+    expect(response.status).toBe(499);
+    expect(lines).toEqual([]);
+  });
+
+  it("works from outside the venue", () => {
+    expect(outsideManagement("POST", readPath)).toBe(true);
   });
 });

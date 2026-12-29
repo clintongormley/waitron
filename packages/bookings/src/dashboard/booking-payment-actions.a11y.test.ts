@@ -27,7 +27,6 @@ const booking: Booking = {
       kind: "ticket",
       waiting: true,
       left: "40.00",
-      purpose: "deposit" as const,
       outcome: null,
       correctiveGoes: "none" as const,
       place: "outside_waitron" as const,
@@ -44,7 +43,7 @@ describe.each(["light", "dark"] as const)("Booking payment confirmations (%s)", 
     [1280, "No-show", "Refund €40.00…"],
     [390, "Cancel booking", "Refund €40.00…"],
     [1280, "Cancel", "Refund €40.00…"],
-    [390, "Refund €40.00 deposit…", "Record €40.00 refunded"],
+    [390, "Refund €40.00 advance payment…", "Record €40.00 refunded"],
     [1280, "Refund…", "Record €40.00 refunded"],
   ])("asks accessibly at %i px after %s", async (width, control, choice) => {
     await page.viewport(width, 900);

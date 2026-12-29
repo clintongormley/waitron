@@ -13,6 +13,9 @@ import {
   devices,
   finishDrawerClose,
   outgoingMail,
+  readVenueClock,
+  returnedRows,
+  sales,
   saveDrawerCount,
   saveSettings,
   withTransaction,
@@ -26,7 +29,7 @@ import { payments } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { createPrinter } from "@waitron/printing";
 import { seedSale, seedTender } from "@waitron/reporting/test/fixtures.js";
-import { decimal, deviceId, nodeId } from "@waitron/shared";
+import { businessDayAt, decimal, deviceId, nodeId } from "@waitron/shared";
 import { createDepartment } from "@waitron/venue-service";
 import { dailyReportMail, queueDailyReportMail } from "./daily-report-mail.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
@@ -110,6 +113,14 @@ it.each([
     await queueDailyReportMail(tx, businessDay, now);
   });
   const { deps, sent } = mailPass(venue.cfg.nodeId);
+  const [report] = await suite.db
+    .select()
+    .from(outgoingMail)
+    .where(eq(outgoingMail.kind, "daily_report"));
+  const owner = deps.owners[0]!;
+  const claim = await owner.claim(suite.db, report!, now);
+  if (!claim || !("prepared" in claim)) throw new Error("Missing regional report");
+  expect((await owner.compose(claim.prepared, report!)).staffNotice?.locale).toBe(locale);
   await runMailPass(deps);
   expect(sent).toEqual([
     {
@@ -119,6 +130,36 @@ it.each([
     },
   ]);
 });
+it("says in the box's own email, not in Waitron Cloud's, what an old box brought back that day", async () => {
+  const venue = await provisionBillVenue(suite.db);
+  await recordSyntheticInvoice(suite.db, venue.cfg.nodeId, {
+    full: false,
+    operationDescription: "Coffee sale",
+    quantity: "1.5",
+  });
+  const [mail] = await withTransaction(suite.db, async (tx) => {
+    const [sale] = await tx.select({ rowId: sales.id }).from(sales);
+    await tx.insert(returnedRows).values({ ...sale!, returnedAt: now.toISOString() });
+    const [manager] = await seedPersons(tx, [
+      { displayName: "Alex", email: "alex@example.test", role: "supervisor", locale: "en-GB" },
+    ]);
+    await saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
+      doc: { enabled: true, recipientIds: [manager!.id] },
+      expectedRevision: 0,
+      personId: null,
+    });
+    await queueDailyReportMail(tx, businessDayAt(await readVenueClock(tx), now), now);
+    return tx.select().from(outgoingMail);
+  });
+  const [owner] = mailPass(venue.cfg.nodeId).deps.owners;
+  const claim = await owner!.claim(suite.db, mail!, now);
+  if (!claim || !("prepared" in claim)) throw new Error("The report was not claimed");
+  const { text, staffNotice } = await owner!.compose(claim.prepared, mail!);
+  expect(text).toContain("Includes older sales of €1.50 synced from the old box.");
+  expect(JSON.stringify(staffNotice)).toContain('"gross":"1.50"');
+  expect(JSON.stringify(staffNotice)).not.toContain("fromOldBox");
+});
+
 it("queues a report once per day and recipient and rechecks each recipient at send time", async () => {
   const venue = await provisionBillVenue(suite.db);
   await recordSyntheticInvoice(suite.db, venue.cfg.nodeId, {

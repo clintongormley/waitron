@@ -66,8 +66,6 @@ export const basqueSettlement = {
     "Faktura honetan bezero bati fakturatutako aurrerakina kendu da. Ezin da beste bezero baten izenean jarri.",
   "customer_change.is_advance":
     "Aurrerakin baten faktura da. Ezin da beste bezero baten izenean jarri.",
-  "customer_change.already_moved":
-    "Faktura honek beste bat ordezkatu du edo beste batek ordezkatu du hau. Ezin da beste bezero baten izenean jarri.",
   "customer_change.reissue":
     "Aurreko bezeroaren faktura ({old}) baliogabetu eta datu hauekin faktura berria jaulkiko da.",
   "customer_change.invoice_heading": "Faktura berria",
@@ -398,9 +396,7 @@ export const basqueSettlement = {
   "found_booking.notes": "Oharrak",
   "found_booking.change": "Aldatu erreserba",
   "found_booking.cancel": "Utzi erreserba bertan behera",
-  "found_booking.has_deposit": "Erreserba honek {amount} ditu berme gisa.",
   "found_booking.has_advance": "Erreserba honetan {amount} ordaindu dira aldez aurretik.",
-  "found_booking.has_paid": "Erreserba honetan {amount} ordaindu dira.",
   "found_booking.closed": "Ezin da jada erreserba hau aldatu.",
   "found_booking.load_failed": "Ezin izan da erreserba kargatu.",
   "profile.title": "Gailu honen profila",

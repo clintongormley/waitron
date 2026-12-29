@@ -17,8 +17,7 @@ import { jobOrigin } from "@waitron/shared";
 import { WorkforceBackend } from "@waitron/workforce";
 import { readShutdownStaff } from "./admin-shutdown-duties.js";
 
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import type { StreamView } from "@waitron/stream";
 import { createHealthState } from "./health.js";
 import { readDestinationStatus, type BackupStatus } from "./backup-status.js";
@@ -27,7 +26,6 @@ import { buildBackupBackend } from "./backup-backends.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { mountManagementApi } from "./management-api.js";
 import { mountMeApi } from "./me-api.js";
-import { ALL_MODULES } from "./modules.js";
 import { FIXTURE_CERT_PEM } from "./testing/tls-fixture.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 import { createAdminShutdown } from "./admin-shutdown.js";
@@ -36,7 +34,6 @@ import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js"
 
 // Exercise box-status authorization and the composed status read over a manager login. The full
 // manifest is migrated because the route composes cells several modules own.
-const LOCALE = "es-ES";
 const PASSWORD = "correct horse"; // ≥ MIN_PASSWORD_LENGTH; the seeded manager's dashboard password.
 const MANAGER_EMAIL = "manager@x.com";
 
@@ -57,35 +54,13 @@ function setupVenue(): Promise<{ nodeId: string; managerId: string }> {
 
 /** Provision a venue as owner and seed the people and sessions this route fixture needs. */
 async function provisionVenue(): Promise<{ nodeId: string; managerId: string }> {
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: NIF,
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: NIF,
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
 
   const managerId = await withTransaction(suite.db, async (tx) => {
     // Through the table definition, not raw SQL: `persons.id` and `persons.created_at` are

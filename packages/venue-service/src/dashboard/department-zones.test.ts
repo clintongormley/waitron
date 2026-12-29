@@ -1,6 +1,13 @@
 import { expect, it } from "vitest";
-import { zonesModel } from "../testing/department-zones-fixture.js";
-import { departmentZones, refreshZones, zoneChanges, zoneRefusal } from "./department-zones.js";
+import { phoneDefaults, zonesModel } from "../testing/department-zones-fixture.js";
+import {
+  departmentPhoneChanges,
+  refreshPhone,
+  departmentZones,
+  refreshZones,
+  zoneChanges,
+  zoneRefusal,
+} from "./department-zones.js";
 
 it("keeps typed names and new rows when a saved zone is deleted, taking fresh untouched settings", () => {
   const saved = departmentZones(zonesModel, "d1");
@@ -99,4 +106,107 @@ it("names the waiting collections at the refused change to Table", () => {
     field: "orderStart",
     message: "Terrace has online orders that have not been collected: #47 · Sam, #52 · Lee.",
   });
+});
+
+it("keeps local phone overrides through a refresh and sends only the edited choices", () => {
+  const model = structuredClone(zonesModel);
+  const zone = model.zones.find((row) => row.id === "z3")!;
+  const original = {
+    tableOrdering: "on",
+    phonePayment: true,
+    approveEveryOrder: null,
+    orderDeviceIds: ["bar", "hall"],
+  } as const;
+  Object.assign(zone, original);
+  const saved = departmentZones(model, "d1");
+  expect(saved[1]).toMatchObject(original);
+  const draft = structuredClone(saved);
+  draft[1]!.orderDeviceIds = ["hall", "bar"];
+  expect(zoneChanges(draft, saved)).toEqual([]);
+  draft[1]!.orderDeviceIds = [];
+  draft[1]!.phonePayment = null;
+  draft[1]!.approveEveryOrder = false;
+  zone.tableOrdering = "off";
+  const fresh = departmentZones(model, "d1");
+  const merged = refreshZones(draft, saved, fresh);
+  expect(merged[1]).toMatchObject({ tableOrdering: "off", orderDeviceIds: [] });
+  const { input } = zoneChanges(merged, fresh)[0]!;
+  expect(input).toMatchObject({ orderDeviceIds: [], phonePayment: null, approveEveryOrder: false });
+  expect(input).not.toHaveProperty("tableOrdering");
+});
+
+it("distinguishes restoring inheritance from Any till, leaving overrides alone on rename", () => {
+  const model = structuredClone(zonesModel);
+  const zone = model.zones.find((row) => row.id === "z3")!;
+  zone.orderDeviceIds = [];
+  const saved = departmentZones(model, "d1");
+  const draft = structuredClone(saved);
+  draft[1]!.orderDeviceIds = null;
+  expect(zoneChanges(draft, saved)[0]?.input).toHaveProperty("orderDeviceIds", null);
+  draft[1]!.orderDeviceIds = [];
+  draft[1]!.name = "Garden";
+  expect(zoneChanges(draft, saved)[0]!.input).not.toHaveProperty("orderDeviceIds");
+  draft[1]!.orderDeviceIds = null;
+  expect(zoneChanges(draft, saved)[0]!.input).toHaveProperty("orderDeviceIds", null);
+});
+
+it("keeps department phone edits across a refresh without overwriting fresh limits or reordering tills", () => {
+  const saved = {
+    ...phoneDefaults,
+    phonePayment: true,
+    approvalCents: 15500,
+    orderDeviceIds: ["bar", "patio"],
+  };
+  const edits = { phoneOrders: true, phonePayment: false };
+  const draft = { ...saved, ...edits, orderDeviceIds: ["patio", "bar"] };
+  const fresh = { ...saved, approvalDishes: 20, approvalCents: 18000, approveEveryOrder: true };
+  const incomplete = { ...saved, approvalDishes: 0 };
+  expect(departmentPhoneChanges(incomplete, saved)).toEqual({ approvalDishes: 0 });
+  expect(departmentPhoneChanges({ ...incomplete, approveEveryOrder: true }, saved)).toEqual({
+    approveEveryOrder: true,
+  });
+  expect(departmentPhoneChanges(draft, saved)).toEqual(edits);
+  expect(refreshPhone(draft, saved, fresh)).toEqual({ ...fresh, ...edits });
+  expect(departmentPhoneChanges({ ...saved, orderDeviceIds: [] }, saved)).toEqual({
+    orderDeviceIds: [],
+  });
+  expect(departmentPhoneChanges(saved, fresh)).toEqual({
+    approvalDishes: 12,
+    approvalCents: 15500,
+    approveEveryOrder: false,
+  });
+});
+
+it("saves a switch to counter service without submitting the table's pending phone choices", () => {
+  const saved = departmentZones(zonesModel, "d1");
+  const draft = structuredClone(saved);
+  Object.assign(draft[1]!, {
+    tableOrdering: "on",
+    phonePayment: true,
+    approveEveryOrder: true,
+    orderDeviceIds: ["hall"],
+    orderStart: "counter",
+  });
+  const input = {
+    id: "z3",
+    name: "Same",
+    orderStart: "counter",
+    paidWhen: "prepay",
+    collectionNumber: "none",
+  };
+  expect(zoneChanges(draft, saved)).toEqual([{ index: 1, input }]);
+});
+
+it("drops pending phone edits when another manager changes the zone to counter service", () => {
+  const model = structuredClone(zonesModel);
+  const saved = departmentZones(model, "d1");
+  const draft = structuredClone(saved);
+  draft[1]!.phonePayment = true;
+  draft[1]!.orderDeviceIds = ["hall"];
+  draft[2]!.name = "Garden";
+  model.salePolicies.zones.find((row) => row.zoneId === "z3")!.orderStart = "counter";
+  const fresh = departmentZones(model, "d1");
+  const merged = refreshZones(draft, saved, fresh);
+  expect(merged[1]).toEqual(fresh[1]);
+  expect(zoneChanges(merged, fresh).map(({ input }) => input.name)).toEqual(["Garden"]);
 });

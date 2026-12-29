@@ -44,14 +44,12 @@ import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
 import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import { createDepartment, createServiceZone } from "@waitron/venue-service";
 import { cancelItemForTest } from "./testing/cancel-line.js";
 import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { deploymentEnvironment } from "./config.js";
-import { ALL_MODULES, VENUE_SERVICE } from "./modules.js";
+import { VENUE_SERVICE } from "./modules.js";
 import { submitDraft, type Draft, type DraftLineInput } from "./order-drafts.js";
 import { reorderHeldGroups } from "./order-group-edits.js";
 import { bumpGroupReady } from "./order-group-readiness.js";
@@ -85,6 +83,7 @@ import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hash
 import { createCourse } from "./kitchen.js";
 import { deleteCourse } from "./course-delete.js";
 import { insertPartyBill } from "./parties.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
 // The release reminder (spec §4 "Remind staff to release the next group"; plan D11), its snooze,
 // and the Current orders read a waiter serves from (spec §4; D8, D18, D19).
@@ -151,35 +150,14 @@ interface Venue {
 async function setupVenue(): Promise<Venue> {
   for (const id of [ALEX, MIA]) await seedPerson(suite.db, { id, displayName: id });
   taxIds += 1;
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nifWithControlLetter(63_000_000 + taxIds),
-        legalName: "Orders Ltd",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: nifWithControlLetter(63_000_000 + taxIds),
+    legalName: "Orders Ltd",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   const cfg = await deviceRequestCfg(suite.db, {
     nodeId: brandNodeId(venue.nodeId),
     seriesId: brandSeriesId(venue.seriesIds[0]!),

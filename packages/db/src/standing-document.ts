@@ -5,7 +5,8 @@ import { sql, type SQL } from "drizzle-orm";
 export const newestVersionFirst = sql`(select max(taken.rowid) from handover_activations taken
   where taken.source_node_id = version.node_id) desc nulls first, version.rowid desc`;
 
-/** The document to act on when a return brought another issue of the same original. */
+/** The document to act on when `original` has several: a bill's invoice moved more than once, or
+ * another issue a return brought. */
 export function standingDocumentId(
   original: SQL,
   action: "invoice" | "replacement",

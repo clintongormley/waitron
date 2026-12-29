@@ -35,6 +35,8 @@ automaticamente cando estea listo. Mentres tanto podes usar outras páxinas do p
 aberto. Se a descarga non comeza, un aviso ofrécecha. O ficheiro queda entón no servidor durante
 unha hora.
 
+Se o servidor non pode preparar o ficheiro, verás o motivo baixo a ligazón á guía en Facturas.
+
 ## Dálle unha conta propia a quen faga a inspección {#inspector-sign-in}
 
 Se configuraches o [correo electrónico](email.md#set-up) do servidor, podes darlle unha conta

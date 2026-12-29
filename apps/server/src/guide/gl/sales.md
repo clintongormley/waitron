@@ -1,13 +1,12 @@
 # Vendas
 
-As cifras de Vendas dun día pasado poden cambiar se se rexistra un movemento con data dese día.
 No **Historial de peches de caixón**, cada peche rematado conserva o reconto e a retirada que gardaches.
 
 Se Vendas perde a conexión co servidor, escolle **Téntao de novo** unha vez para volver cargar os informes e os recontos de caixón afectados.
 
 **Pago de máis** ábrese en **Sen resolver** e mostra todas as contas pendentes, sexan cales sexan as datas que elixas. En **Estado**, escolle **Deixado de propina** para ver quen deixou o importe de máis como propina e canto queda tras as devolucións nas contas dos días seleccionados. Escolle **Todos** para ver os dous grupos con totais separados.
 
-Abre unha conta pechada da lista para deixar o importe pagado de máis como propina ou devolver unha parte ou todo en efectivo, a unha tarxeta ou fóra de Waitron. Fai a devolución a unha tarxeta de cada vez. Se usaches un datáfono independente, fai a devolución nese datáfono antes de confirmala aquí. **Devolve** tamén abrangue os pagamentos con tícket ou factura propios, como o dunha reserva, e o documento corrixido imprímese ou envíase por correo, ou aparece en **Avisos** cando non se pode facer ningunha das dúas cousas; de propina só se pode deixar o resto. Para devolver todo o importe ao cliente da reserva, escolle **Reabre a conta** nun punto de venda antes de premer **Devolve**. Unha conta aberta resólvese en **Contas** nun punto de venda.
+Abre unha conta pechada da lista para deixar o importe pagado de máis como propina ou devolver unha parte ou todo en efectivo, a unha tarxeta ou fóra de Waitron. Fai a devolución a unha tarxeta de cada vez. Se usaches un datáfono independente, fai a devolución nese datáfono antes de confirmala aquí. Tamén podes devolver ou deixar de propina o que se pagou de máis cun pagamento que ten tícket ou factura propios, como o dunha reserva. Waitron imprime o documento corrixido ou envíao por correo. Se non pode facer ningunha das dúas cousas, atoparalo en **Avisos**. Para devolver todo o importe ao cliente da reserva, escolle **Reabre a conta** nun punto de venda antes de premer **Devolve**. Unha conta aberta resólvese en **Contas** nun punto de venda.
 
 En **Orixe do efectivo**, comproba de que caixón vas sacar os cartos. O caixón escollido ábrese cando Waitron rexistra a devolución. Este navegador lembra o último caixón que usaches. Se os cartos veñen doutro sitio, escolle **Fóra de Waitron** en vez de **Efectivo**. Waitron só rexistra entón a devolución e non se abre ningún caixón.
 
@@ -65,8 +64,8 @@ Abre **Por departamento** en **Resumo** para ver os cobramentos de hoxe ou en **
 para ver os da xornada seleccionada. A conta enteira atribúese ao departamento que figura na factura.
 Se unha conta de Restaurante inclúe comida e bebida, todo o importe conta para Restaurante.
 
-En **Sen asignar** verás os pagamentos sen factura. Cando emites a factura, actualízanse os informes
-que seguen abertos. **Efectivo** e **Tarxeta** inclúen as propinas. **Contas pechadas** amosa cantas
+Mentres unha conta non ten factura, os seus pagamentos contan no departamento da conta. En
+**Sen asignar** verás os pagamentos de contas sen departamento. **Efectivo** e **Tarxeta** inclúen as propinas. **Contas pechadas** amosa cantas
 contas se pecharon e o importe total.
 
 ## Escolle que categorías ver {#category-report-mode}

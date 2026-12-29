@@ -67,6 +67,17 @@ describe.each(["light", "dark"] as const)("wt-help-tooltip a11y (%s theme)", (th
     expect(badge.shadowRoot!.querySelector("a[part=guide]")).not.toBeNull();
     await expectNoA11yViolations(host, { enable: ["target-size"] });
   });
+
+  test("box open with a guide link and no text", async () => {
+    const badge = (await mountThemed(
+      '<wt-help-tooltip aria-label="Help: AEAT certificate" guide-href="/guide/aeat" guide-label="AEAT certificate guide">\n</wt-help-tooltip>',
+      theme,
+    )) as WtHelpTooltip;
+    badge.shadowRoot!.querySelector("button")!.click();
+    await badge.updateComplete;
+    expect(badge.shadowRoot!.querySelector("a[part=guide]")).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
 });
 
 // wt-input and wt-textarea live in packages/ui-core, which cannot load wt-help-tooltip.

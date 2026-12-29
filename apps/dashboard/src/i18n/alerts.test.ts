@@ -2211,6 +2211,12 @@ describe("a money back left unfinished", () => {
 });
 
 describe("a correction whose automatic filing was refused", () => {
+  it("reports the failed correction for a tip alone without claiming a refund", () => {
+    expect(alertMessage("invoice_correction.filing_refused", { moneyBack: "0.00" }, "en")).toBe(
+      "The correction could not be issued.",
+    );
+  });
+
   it("says how much went back, without the refusal's code, and what to press whether or not Finish is offered", () => {
     const params = {
       correctionId: "c1",
@@ -2365,6 +2371,19 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"])(
     const text = alertMessage("fiscal.submission_delayed", params, locale);
     expect(text).toMatch(/\b1243\b.*\b7\b.*\b1\b/);
     expect(text).not.toMatch(/certifi|ziurtagiri/i);
+  },
+);
+
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"])(
+  "names AEAT's code and words, and not the certificate, when AEAT refused a whole sending (%s)",
+  (locale) => {
+    const refusal = { refused: true, codigo: "4107", mensaje: "El NIF no está identificado." };
+    const params = { count: 3, hours: 0, ...refusal };
+    const text = alertMessage("fiscal.submission_delayed", params, locale);
+    expect(text).toMatch(/[“«]El NIF no está identificado\.[”»].*\b4107\b.*\b3\b/);
+    expect(text).not.toMatch(/certifi|ziurtagiri/i);
+    const one = alertMessage("fiscal.submission_delayed", { ...params, count: 1 }, locale);
+    expect(one).toBe(text.replace("3", "1"));
   },
 );
 

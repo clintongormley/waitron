@@ -1,3 +1,5 @@
+import { readPaymentRows } from "./bill-payment-rows.js";
+import { hasBookingPayment } from "./bill-payment-method.js";
 import { isDeviceConfig } from "./trading-context.js";
 import { openAlert } from "./correction-incidents.js";
 import { and, eq, notExists, sql } from "drizzle-orm";
@@ -168,7 +170,7 @@ export async function fileCorrectionAutomatically(
 ): Promise<boolean> {
   const row = await readCorrectionRow(deps.db, correctionId);
   const {
-    money: { completed, pendingRefundId },
+    money: { completed, kept, pendingRefundId },
     refunds: legs,
   } = await readCorrectionLegs(deps.db, correctionId);
   if (row.state !== "open" || pendingRefundId !== null || completed < row.gross) return false;
@@ -197,6 +199,8 @@ export async function fileCorrectionAutomatically(
         !(await isReopenedIn(tx, null, advance.workingOrderId))
       )
         return false;
+      const { rows } = await readPaymentRows(tx, [advance.workingOrderId]);
+      if (!hasBookingPayment(rows)) return false;
       const result = await settleReopenedBill(
         tx,
         deps,
@@ -252,7 +256,7 @@ export async function fileCorrectionAutomatically(
   const refused = refusal;
   await withTransaction(deps.db, async (tx) => {
     if ((await readCorrectionRow(tx, correctionId)).state === "open")
-      await recordFilingRefusal(tx, row, completed, refused, deps.clock.now().instant);
+      await recordFilingRefusal(tx, row, completed - kept, refused, deps.clock.now().instant);
   });
   return false;
 }

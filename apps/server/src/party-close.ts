@@ -15,7 +15,7 @@ import { inArray, eq, and, isNull, sql } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { readPartyBillIds, requireBillEditors } from "./bill-editing.js";
 import { refuseBillHoldingMoney, readHeld, fundsOf, readBillFigures } from "./bill-payment-rows.js";
-import { closedBillMoney } from "./closed-bill-money.js";
+import { closedMoneyCountedOnce } from "./closed-money-counted-once.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type BillEditExpected, discardPartyDrafts } from "./order-drafts.js";
@@ -259,7 +259,7 @@ export async function readFamilyOwing(
   const bills = await readFamilyBills(tx, family);
   if (await familyOwesBeforeSettlement(tx, bills))
     return { bills, owes: true, settledOverpaid: false };
-  const money = await closedBillMoney(
+  const money = await closedMoneyCountedOnce(
     tx,
     bills
       .filter((bill) => bill.status === "settled" && !bill.leftUnpaid && bill.id !== paidInFull)

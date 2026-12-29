@@ -50,8 +50,6 @@ import {
   type PaymentMove,
   type PaymentRefund,
   type AdvanceExcess,
-  advanceExcesses,
-  closedBillMoney,
   failedRefundReturned,
   heldInAdvances,
   paymentMove,
@@ -60,6 +58,7 @@ import {
   tenderedPayments,
   undecidedPayments,
 } from "./closed-bill-money.js";
+import { advanceExcessesOnce, closedMoneyCountedOnce } from "./closed-money-counted-once.js";
 import { cardSaleMoment, type CardTiming } from "./sale-day.js";
 import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
 import { billStaffNames, readKeeps } from "./kept-tip-shares.js";
@@ -173,7 +172,7 @@ export interface BillBalance {
   cancelled?: true;
   total: Decimal;
   /** The net applied of the received payments; on a settled or reopened bill, the total less what
-   * it owes ({@link closedBillMoney}, {@link reopenedMoneyAt}). */
+   * it owes ({@link closedMoneyCountedOnce}, {@link reopenedMoneyAt}). */
   received: Decimal;
   /** Pending amounts still held against the bill, including cards counted as paid. */
   reserved: Decimal;
@@ -184,6 +183,8 @@ export interface BillBalance {
   overpaid: Decimal;
   /** The part of `overpaid` a closed bill's advances hold, neither given back nor kept as a tip. */
   overpaidInAdvances?: Decimal;
+  /** When advances hold part of the excess, Keep can differ from both Refund and the total. */
+  keepAsTip?: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;
   refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
@@ -243,6 +244,22 @@ export function excessShares(
   return moves;
 }
 
+export function advancesForTip(
+  excesses: readonly AdvanceExcess[],
+  payments: ReadonlyMap<string, AdvancePaymentMoney>,
+) {
+  return excesses.filter(
+    ({ paymentId, held }) => held > 0 && payments.get(paymentId)?.keptPart === false,
+  );
+}
+
+export function byBooking(advances: PaymentMoney[]) {
+  return {
+    booked: advances.filter(({ row }) => row.method === "booking_advance"),
+    guests: advances.filter(({ row }) => row.method !== "booking_advance"),
+  };
+}
+
 export function overpaidShares(
   sources: PaymentMoney[],
   refunds: PaymentRefund[],
@@ -278,6 +295,7 @@ async function refundDestinations(
   mealExtra: number,
   undecided: Awaited<ReturnType<typeof undecidedPayments>>,
   reopened: boolean,
+  beforeIssue: boolean,
   excesses: readonly AdvanceExcess[],
 ): Promise<BillBalance["refundDestinations"]> {
   if (refunds.some((r) => r.state === "pending")) return undefined;
@@ -287,11 +305,10 @@ async function refundDestinations(
     ({ row }) => row.state === "received" && !(advanced.has(row.id) && elsewhere(row.id)),
   );
   const advances = payable.filter(({ row }) => advanced.has(row.id));
-  const booked = advances.filter(({ row }) => row.method === "booking_advance");
-  const guests = advances.filter(({ row }) => row.method !== "booking_advance");
+  const { booked, guests } = byBooking(advances);
   let sources = payable.filter(({ row }) => !advanced.has(row.id));
   const kept = new Map<string, number>();
-  if (sources.some(({ row }) => row.tip > 0)) {
+  if (payable.some(({ row }) => row.tip > 0)) {
     for (const { paymentId, remaining } of await keptTipShares(tx, [workingOrderId]))
       kept.set(paymentId, (kept.get(paymentId) ?? 0) + remaining);
   }
@@ -300,20 +317,24 @@ async function refundDestinations(
   const short =
     undecided.reduce((sum, { cents }) => sum + cents, mealExtra) -
     [...applied.values()].reduce((sum, cents) => sum + cents, 0);
-  if (reopened && short > 0) {
+  if ((reopened || beforeIssue) && short > 0) {
     let back = excessShares(guests, refunds, centsToDecimal(mealExtra));
     // One payment holds the whole excess; the day close's extra stays with its own payment.
     if (back.length === 1 && back[0]!.cents === mealExtra)
       applied = new Map(undecided.map(({ row, cents }) => [row.id, cents]));
     else back = excessShares(guests, refunds, centsToDecimal(short));
     const left = short - back.reduce((sum, { cents }) => sum + cents, 0);
-    if (left > 0) back = [...back, ...excessShares(booked, refunds, centsToDecimal(left))];
+    if (reopened && left > 0)
+      back = [...back, ...excessShares(booked, refunds, centsToDecimal(left))];
     for (const { row, cents } of back) applied.set(row.id, cents);
     sources = [...sources, ...guests, ...booked];
   } else if (excesses.length) {
     for (const { paymentId, held } of excesses) applied.set(paymentId, held);
     // Money with no receipt of its own goes back first, so fewer receipts are corrected.
     sources = [...sources, ...guests, ...booked];
+  }
+  for (const payment of advances) {
+    if (kept.has(payment.row.id) && !sources.includes(payment)) sources.push(payment);
   }
   for (const { row } of sources) {
     const card = cards.get(row.id);
@@ -613,7 +634,11 @@ export async function readBillBalance(
     rows.filter((row) => row.method === "card").map((row) => row.id),
   );
   const { meal, due, issued } = await readBillFigures(tx, workingOrderId, advances, total);
-  const excesses = advanced.size ? advanceExcesses(tx, workingOrderId) : [];
+  const closed =
+    order.status === "settled"
+      ? (await closedMoneyCountedOnce(tx, [workingOrderId])).get(workingOrderId)
+      : undefined;
+  const excesses = advanced.size ? await advanceExcessesOnce(tx, workingOrderId, closed?.most) : [];
   const inAdvances = heldInAdvances(excesses);
   const inAdvance = centsToDecimal(inAdvances);
   // The total follows the receipts, so a refund whose correction is still to be filed leaves it.
@@ -633,10 +658,7 @@ export async function readBillBalance(
       : addDecimal(meal, centsToDecimal(reopened.returnedAdjustment));
   const funds = fundsOf(workingOrderId, totalAtPay, current);
   const alreadyRefunded = reopened && money(centsToDecimal(reopened.handedBack));
-  const owed =
-    order.status === "settled"
-      ? (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed
-      : reopened?.owed;
+  const owed = (closed ?? reopened)?.owed;
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
@@ -647,6 +669,7 @@ export async function readBillBalance(
           tx,
           workingOrderId,
           order.status === "open" ? liveExcess : undefined,
+          closed?.own,
         )
       : [];
   const heldTotal = undecided.reduce((sum, move) => sum + move.cents, 0);
@@ -716,6 +739,7 @@ export async function readBillBalance(
     order.status === "abandoned" ? 0 : mealExtra,
     undecided,
     reopened !== undefined,
+    issued === undefined && (order.status === "open" || order.status === "placed"),
     excesses,
   );
   return {
@@ -738,7 +762,13 @@ export async function readBillBalance(
     reserved: money(funds.reserved),
     outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
     overpaid: addDecimal(overpaid, inAdvance),
-    ...(inAdvances && { overpaidInAdvances: inAdvance }),
+    ...(inAdvances && {
+      overpaidInAdvances: inAdvance,
+      keepAsTip: addDecimal(
+        overpaid,
+        centsToDecimal(heldInAdvances(advancesForTip(excesses, advances.payments))),
+      ),
+    }),
     tips: money(sumDecimals(tipsHeld(current))),
     ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),

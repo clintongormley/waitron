@@ -129,9 +129,7 @@ export const catalanFindBill = {
   "found_booking.notes": "Notes",
   "found_booking.change": "Canvia la reserva",
   "found_booking.cancel": "Cancel·la la reserva",
-  "found_booking.has_deposit": "Aquesta reserva té un senyal de {amount}.",
   "found_booking.has_advance": "Aquesta reserva té un pagament a compte de {amount}.",
-  "found_booking.has_paid": "Aquesta reserva té {amount} pagats.",
   "found_booking.closed": "Aquesta reserva ja no es pot canviar.",
   "found_booking.load_failed": "No s’ha pogut carregar la reserva.",
   "find_page.card_digits": "Targeta ··{last4}",
@@ -230,9 +228,7 @@ export const catalanFindBill = {
 
 export const valencianFindBill = {
   "find_page.coming_up": "Pròximes",
-  "found_booking.has_deposit": "Esta reserva té un senyal de {amount}.",
   "found_booking.has_advance": "Esta reserva té un pagament a compte de {amount}.",
-  "found_booking.has_paid": "Esta reserva té {amount} pagats.",
   "found_booking.closed": "Esta reserva ja no es pot canviar.",
   "find_bill.receipt_gone": "Este tiquet ja no està disponible.",
   "find_page.today": "Hui",

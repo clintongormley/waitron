@@ -1,3 +1,4 @@
+import { issueAfterGuestCorrection } from "./guest-advance-refund.js";
 import type { ActingConfig } from "./acting-person.js";
 import { isDeviceConfig } from "./trading-context.js";
 import { handleCorrectionAlerts } from "./correction-incidents.js";
@@ -125,7 +126,7 @@ export interface InvoiceCorrectionView {
   gross: string;
   moneyBack: string;
   pending: string;
-  /** gross − moneyBack − pending. */
+  /** gross less money returned, kept as a tip or pending. */
   left: string;
   /** What the provider showed returned by a refund this box has no record of, when that covers `left`. */
   returned?: string;
@@ -554,7 +555,7 @@ function summaryFrom(row: InvoiceCorrectionRow, { refunds, money }: CorrectionLe
     state: row.state,
     // A reopened bill's advance can have given back more than its first refund asked.
     gross: centsToDecimal(Math.max(row.gross, back + pending)),
-    moneyBack: centsToDecimal(back),
+    moneyBack: centsToDecimal(back - money.kept),
     pending: centsToDecimal(pending),
     left: centsToDecimal(correctionLeft(row, money)),
     reason: row.reason,
@@ -680,7 +681,7 @@ export async function fileCorrectionIn(
     const advance = await billOfAdvance(tx, correction.originalSaleId);
     if (advance) await refuseReopenedBills(tx, [advance.workingOrderId]);
   }
-  const { completed, legs } = await readSettledMoney(tx, correction);
+  const { completed, kept, legs } = await readSettledMoney(tx, correction);
   if (completed === 0) throw new AppError("invoice_correction.nothing_back", { correctionId });
   const saleId = correction.originalSaleId as SaleId;
   const paying = await correctionPaymentSales(tx, saleId);
@@ -732,10 +733,10 @@ export async function fileCorrectionIn(
   if (filed.length !== 1)
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
   await handleCorrectionAlerts(tx, correction, clock.now().instant);
-  if (correction.requestedBy !== null)
+  if (correction.requestedBy !== null && completed > kept)
     await recordGivenBackOnBill(tx, saleId, {
       correctiveSaleId,
-      amount: completed,
+      amount: completed - kept,
       recordedBy: correction.requestedBy,
     });
   const deliveryCfg = askedAt === null ? cfg : { ...cfg, origin: askedAt };
@@ -754,6 +755,8 @@ export async function fileCorrectionIn(
       requestedBy: correction.requestedBy,
       authorizedBy: correction.authorizedBy,
     });
+  if (isDeviceConfig(deliveryCfg) && correction.requestedBy !== null)
+    await issueAfterGuestCorrection(tx, deps, deliveryCfg, saleId, correction.requestedBy);
   return correctiveSaleId;
 }
 
@@ -818,29 +821,29 @@ export async function closeInvoiceCorrection(
   await handleCorrectionAlerts(tx, correction, deps.clock.now().instant);
   // Refused when issuing the table's invoice is refused (`clock.unconfirmed`, say); retrying once
   // that cause clears issues it.
-  if (isDeviceConfig(cfg))
-    await issueAdvanceBill(tx, deps, cfg, correction.originalSaleId, actor.personId);
+  if (isDeviceConfig(cfg)) await issueAdvanceBill(tx, deps, cfg, correction, actor.personId);
   return readInvoiceCorrection(tx, deps.backend, cfg, correctionId);
 }
 
 /**
- * When `saleId` is an advance, issues the invoice of the bill its payment is on if that bill is
+ * When the corrected sale is an advance, issues the invoice of the bill its payment is on if that bill is
  * paid off: a payment taken while the advance's correction was open issued none, and its money
  * has already moved, so the invoice is issued as that payment's completion would have issued it
  * ({@link issueHeldBill}). A bill copied from the old box that staff have not answered stays held
  * until they answer (`answerCopiedBill`).
- * Filing needs no such step: it raises what the bill owes by the money given back.
  */
 async function issueAdvanceBill(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,
   cfg: DeviceRequestConfig,
-  saleId: string,
+  correction: InvoiceCorrectionRow,
   operatorId: string,
 ): Promise<void> {
-  const advance = await billOfAdvance(tx, saleId);
+  const advance = await billOfAdvance(tx, correction.originalSaleId);
   if (advance === undefined) return;
-  await issueHeldBill(tx, deps, cfg, advance.workingOrderId, operatorId);
+  await issueHeldBill(tx, deps, cfg, advance.workingOrderId, operatorId, {
+    endingCorrection: true,
+  });
 }
 
 /** The money `correction`'s refunds have given back, and its completed refunds in order; refused

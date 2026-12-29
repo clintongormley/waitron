@@ -44,6 +44,7 @@ export interface OrderFoot {
 }
 
 type ClosingFoot = ReturnType<PaidBillClose["buttons"]> & {
+  readonly emptyAfterPayment?: boolean;
   readonly invoice?: ClosingInvoice | null;
   /** True while the screen's own checks run: the invoice's choices then ignore a press. */
   checking?(): boolean;
@@ -264,7 +265,7 @@ function closingButtons(closes: ClosingFoot, busy: boolean): TemplateResult {
   const off = busy || closes.waiting;
   const document = closes.correction ?? (closes.invoice ? "new" : "receipt");
   return html`${
-    ways.length === 0 && document !== "unchanged"
+    ways.length === 0 && !closes.emptyAfterPayment && document !== "unchanged"
       ? html`<p slot="message" data-receipt-no-way>${t(NO_WAY[document])}</p>`
       : nothing
   }${(ways.length === 0 ? (["close"] as const) : ways).map(

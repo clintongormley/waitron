@@ -25,6 +25,10 @@ export const catalanSales = {
   "sales.outside_partially_refunded": "Retornat parcialment",
   "sales.outside_failed": "Ha fallat",
   "sales.cash_refunds": "Devolucions en efectiu de pagaments amb targeta",
+  "sales.old_box_sales":
+    "Inclou vendes antigues per {amount} sincronitzades des del servidor anterior",
+  "sales.old_box_changes":
+    "Inclou canvis antics per {amount} sincronitzats des del servidor anterior",
   "sales.overpaid_title": "Pagat de més",
   "sales.waiting": "Pendent de resoldre",
   "sales.kept": "Deixat de propina",

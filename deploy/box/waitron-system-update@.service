@@ -1,0 +1,13 @@
+[Unit]
+Description=Update a copy of the box's system (%i)
+RequiresMountsFor=/opt /boot/efi /var/lib/waitron-host
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/node /opt/waitron-host/box/system-update/system/update.mjs %i
+# Longer than all the time limits in copy.sh together.
+TimeoutStartSec=4h
+PrivateMounts=yes
+Nice=10
+IOSchedulingClass=idle
+LimitCORE=0

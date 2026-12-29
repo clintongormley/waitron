@@ -1,5 +1,16 @@
 # Table QR codes: the Dashboard screen (A2373)
 
+**29 December 2026 · [A2523, slice 3b](../plans/2026-12-27-d-a2523-department-page.md).**
+On **Online table orders** and **Table service**, show a phone ordering restriction
+in secondary text under the affected switch or choice. Keep the reason available
+to screen readers. Reserve red for mistakes such as an empty limit.
+The owner wrote “the "patio takes orders
+from phones" shouldn't be red - it's not an error” (29 December 2026, 14:49,
+relayed in Lane E’s questions for #7729).
+
+The department form saves phone ordering for each zone. The separate table ordering
+write route described below has retired.
+
 **27 December 2026 · [A2517](../plans/2026-12-27-a2517-table-orders.md).** Choose **Off** or **On**.
 With **On**, choose where to accept orders. The first order at a free table waits for staff.
 So does an order from a new phone when the party has paid but is still waiting for food.

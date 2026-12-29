@@ -160,11 +160,14 @@ export const CLOCK_CORRECTED_EMAIL_WORDS = {
   en: {
     subject: "{venue}: the box's clock was set",
     admin: "The box's clock was set from {person}'s device: {step}, from {before} to {after}.",
+    unnamedAdmin: "The box's clock was set from a device: {step}, from {before} to {after}.",
     setup:
       "The box's clock was set from the device showing the setup or restore page{person}: {step}, from {before} to {after}.",
     setupPerson: ", by {name}",
     staff:
       "The box's clock was set from the time on {till}, confirmed by {person}, a staff member: {step}, from {before} to {after}.",
+    unnamedStaff:
+      "The box's clock was set from the time on {till}, confirmed by a staff member: {step}, from {before} to {after}.",
     unverifiedSubject: "{venue}: the box could not confirm it set its clock",
     unverified:
       "The box tried to set its clock but could not confirm the change took. Its clock read {before} before and {after} after ({step}).",
@@ -178,11 +181,15 @@ export const CLOCK_CORRECTED_EMAIL_WORDS = {
     subject: "{venue}: s’ha ajustat l’hora del servidor",
     admin:
       "S’ha ajustat el rellotge del servidor amb l’hora del dispositiu de {person}. {step}, de {before} a {after}.",
+    unnamedAdmin:
+      "S’ha ajustat el rellotge del servidor amb l’hora d’un dispositiu. {step}, de {before} a {after}.",
     setup:
       "S’ha ajustat el rellotge del servidor des del dispositiu que mostrava la pàgina de configuració o restauració{person}. {step}, de {before} a {after}.",
     setupPerson: ", per part de {name}",
     staff:
       "S’ha ajustat el rellotge del servidor amb l’hora de {till}, confirmada per {person}, membre del personal. {step}, de {before} a {after}.",
+    unnamedStaff:
+      "S’ha ajustat el rellotge del servidor amb l’hora de {till}, confirmada per un membre del personal. {step}, de {before} a {after}.",
     unverifiedSubject: "{venue}: el servidor no ha pogut confirmar l’ajust del rellotge",
     unverified:
       "El servidor ha intentat ajustar el rellotge però no ha pogut confirmar el canvi. Abans marcava {before} i després, {after}. {step}.",
@@ -196,11 +203,15 @@ export const CLOCK_CORRECTED_EMAIL_WORDS = {
     subject: "{venue}: axustouse o reloxo do servidor",
     admin:
       "Axustouse o reloxo do servidor coa hora do dispositivo de {person}. O reloxo {step}, de {before} a {after}.",
+    unnamedAdmin:
+      "Axustouse o reloxo do servidor coa hora dun dispositivo. O reloxo {step}, de {before} a {after}.",
     setup:
       "Axustouse o reloxo do servidor coa hora do dispositivo que amosaba a páxina de configuración ou restauración{person}. O reloxo {step}, de {before} a {after}.",
     setupPerson: ", por {name}",
     staff:
       "Axustouse o reloxo do servidor coa hora {till}, confirmada por {person}, membro do persoal. O reloxo {step}, de {before} a {after}.",
+    unnamedStaff:
+      "Axustouse o reloxo do servidor coa hora {till}, confirmada por un membro do persoal. O reloxo {step}, de {before} a {after}.",
     unverifiedSubject: "{venue}: o servidor non puido confirmar o axuste do reloxo",
     unverified:
       "O servidor tentou axustar o reloxo pero non puido confirmar o cambio. Antes marcaba {before} e despois {after} ({step}).",
@@ -214,11 +225,15 @@ export const CLOCK_CORRECTED_EMAIL_WORDS = {
     subject: "{venue}: se puso la hora del servidor",
     admin:
       "El reloj del servidor se puso con la hora del dispositivo de {person}: {step}, de {before} a {after}.",
+    unnamedAdmin:
+      "El reloj del servidor se puso con la hora de un dispositivo: {step}, de {before} a {after}.",
     setup:
       "El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración{person}: {step}, de {before} a {after}.",
     setupPerson: ", por {name}",
     staff:
       "El reloj del servidor se puso con la hora de {till}, confirmada por {person}, miembro del personal: {step}, de {before} a {after}.",
+    unnamedStaff:
+      "El reloj del servidor se puso con la hora de {till}, confirmada por un miembro del personal: {step}, de {before} a {after}.",
     unverifiedSubject: "{venue}: el servidor no pudo confirmar que puso en hora su reloj",
     unverified:
       "El servidor intentó poner en hora su reloj, pero no ha podido confirmar que el cambio se aplicara. Su reloj marcaba {before} antes y {after} después ({step}).",

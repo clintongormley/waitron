@@ -2,6 +2,7 @@ import "./errors.js";
 import { and, eq, ne, not, sql } from "drizzle-orm";
 import {
   billAdvances,
+  billKeptTips,
   invoiceCorrectionRefunds,
   invoiceCorrections,
   refunds,
@@ -130,8 +131,18 @@ export async function authorizeAdvanceRefund(
       ),
     )
     .orderBy(sql`${refunds}.rowid`);
-  const back = standing.reduce((sum, refund) => sum + refund.amount, 0);
-  const last = standing.at(-1);
+  const kept = await tx
+    .select({ authorizedBy: billKeptTips.keptBy, amount: billKeptTips.amount })
+    .from(billKeptTips)
+    .where(
+      and(
+        eq(billKeptTips.invoiceCorrectionId, invoiceCorrectionId),
+        eq(billKeptTips.billPaymentId, billPaymentId),
+      ),
+    )
+    .orderBy(sql`${billKeptTips}.rowid`);
+  const back = [...standing, ...kept].reduce((sum, part) => sum + part.amount, 0);
+  const last = kept.at(-1) ?? standing.at(-1);
   if (
     last === undefined ||
     request.authorizedBy === null ||

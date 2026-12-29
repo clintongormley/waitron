@@ -1,13 +1,14 @@
-import { and, eq, isNotNull } from "drizzle-orm";
-import { saleReissues, sales, type Transaction } from "@waitron/db";
+import { and, eq, isNotNull, ne } from "drizzle-orm";
+import { printJobs, saleReissues, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { enqueuePrintJob, type EscSetting } from "@waitron/printing";
-import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { enqueuePrintJob, originalPrintDoneOrTrying, type EscSetting } from "@waitron/printing";
+import { AppError, saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { readReceiptEmailDeliveries, type PrinterOffer } from "./invoice-delivery-status.js";
-import { deliverOwedEarlier, owedEarlierOf } from "./owed-earlier-documents.js";
+import { deliverOwedEarlier, endPrintsForEmail, owedEarlierOf } from "./owed-earlier-documents.js";
 import { requireReceiptBytes, resolveInvoicePrinter } from "./receipt-print.js";
+import { correctionSaleOf } from "./sale-payments.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
@@ -24,19 +25,28 @@ async function creditOf(tx: Transaction, invoiceSaleId: string): Promise<SaleId 
   return credit && brandSaleId(credit.id);
 }
 
+/** Whether `saleId` is the full invoice Make a full invoice or Change customer filed. */
+export async function isReissue(tx: Transaction, saleId: string): Promise<boolean> {
+  const id = brandSaleId(saleId);
+  return (await correctionSaleOf(tx, id)) !== id;
+}
+
 /** Whether `saleId` is a full invoice made from a receipt whose original has not gone out. */
 export async function owesInvoiceMadeFromReceipt(
   tx: Transaction,
   saleId: string,
 ): Promise<boolean> {
-  if ((await creditOf(tx, saleId)) === undefined) return false;
+  return (await creditOf(tx, saleId)) !== undefined && (await originalOwed(tx, saleId));
+}
+
+async function originalOwed(tx: Transaction, saleId: string): Promise<boolean> {
   const status = await readReceiptEmailDeliveries(tx, saleId, { emailAvailable: false });
   return !status.originalCompleted;
 }
 
 /**
  * The printer `cfg`'s device prints full invoices on; when it has none, its receipt printer for a
- * full invoice made from a receipt, while that invoice's original has not gone out.
+ * full invoice {@link isReissue} names, while that invoice's original has not gone out.
  */
 export function invoicePrinterOffer(
   tx: Transaction,
@@ -45,7 +55,7 @@ export function invoicePrinterOffer(
   return async ({ id }) => {
     const printer = await resolveInvoicePrinter(tx, cfg.origin);
     if (printer !== undefined) return [printer];
-    if (!(await owesInvoiceMadeFromReceipt(tx, id))) return [];
+    if (!(await isReissue(tx, id)) || !(await originalOwed(tx, id))) return [];
     return (await readInvoicePrinterChoices(tx, cfg.origin))
       .filter(({ own }) => own === "receipt")
       .map(({ id, name, kind }) => ({ id, name, kind }));
@@ -60,16 +70,27 @@ async function owedCreditOf(tx: Transaction, invoiceSaleId: string): Promise<Sal
 }
 
 /** Emails the credit owed with full invoice `invoiceSaleId`, whose original goes to the same
- * address. */
+ * address, ending the credit's stuck print. Once a print of either was ended
+ * (`printEnded`: the invoice's), a credit that cannot go too refuses the request. */
 export async function emailOwedCredit(
   tx: Transaction,
   invoiceSaleId: string,
   request: { requestKey: string; personId: string; recipient: string },
+  printEnded = false,
 ): Promise<void> {
-  const owed = await owedCreditOf(tx, invoiceSaleId);
-  await deliverOwedEarlier(tx, owed, request.personId, (creditId) =>
-    reserveInvoiceDelivery(tx, creditId, { ...request, medium: "email" }),
-  );
+  const credit = await creditOf(tx, invoiceSaleId);
+  if (credit === undefined) return;
+  const email = (creditId: SaleId) =>
+    reserveInvoiceDelivery(tx, creditId, { ...request, medium: "email" });
+  const creditEnded = await endPrintsForEmail(tx, credit);
+  const owed = creditEnded ? [credit] : await owedCreditOf(tx, invoiceSaleId);
+  if (!creditEnded && !printEnded) return deliverOwedEarlier(tx, owed, request.personId, email);
+  for (const creditId of owed) await email(creditId);
+  const [printing] = await tx
+    .select({ id: printJobs.id })
+    .from(printJobs)
+    .where(and(originalPrintDoneOrTrying(credit), ne(printJobs.status, "done")));
+  if (printing !== undefined) throw new AppError("invoice_delivery.active", {});
 }
 
 /** Prints the original of the credit owed with full invoice `invoiceSaleId`, whose original prints,

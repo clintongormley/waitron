@@ -1,3 +1,4 @@
+import { canTransferPaidCounter } from "./move-paid-bill.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { withTransaction, workingOrders, workingOrderLines } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
@@ -38,7 +39,9 @@ import { bumpRevisionKeepingPayment, type OrderLinePatch } from "./working-order
 import { updateOrderLine } from "./working-order-held-write.js";
 import { unsentDishLines } from "./working-order-kitchen-fire.js";
 import { setLineCourse, sendLines } from "./working-order-kitchen-service.js";
-import { checkKitchenOrderZone, checkZones } from "./zone-access.js";
+import { VENUE_SERVICE } from "./modules.js";
+import { orderWatchZones } from "./watch-zones.js";
+import { checkKitchenOrderZone, checkZones, readZoneScope } from "./zone-access.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
@@ -126,22 +129,38 @@ export function mountTillOrderLineRoutes(
       const id = requireTabParam(c.req.param("id"));
       const tab = await deps.db.withWriteLock(async () => {
         const tx = deps.db;
-        await checkZones(tx, session, [{ orderId: id }]);
-        const lines = await readTabLines(tx, id);
         const [order] = await tx
           .select({
+            id: workingOrders.id,
+            deliveryTableId: workingOrders.deliveryTableId,
             revision: workingOrders.revision,
             status: workingOrders.status,
             partyId: workingOrders.partyId,
           })
           .from(workingOrders)
           .where(eq(workingOrders.id, id));
+        // Only the dishes follow a paid transfer. Money stays in the sale's zone.
+        const servingZone =
+          order?.status === "settled" &&
+          order.deliveryTableId === null &&
+          (await VENUE_SERVICE.paidTransferDestinations(tx, [order.id])).has(order.id)
+            ? (await orderWatchZones(tx, [order])).get(order.id)
+            : null;
+        if (
+          !servingZone ||
+          (await readZoneScope(tx, session.device.deviceProfileId))?.has(servingZone) === false
+        )
+          await checkZones(tx, session, [{ orderId: id }]);
+        const lines = await readTabLines(tx, id);
         // The paid Counter has no table party to supply the menu groups for its dishes.
         const menus =
           order?.status === "settled" && order.partyId === null
             ? await readBillSetMenus(tx, id)
             : undefined;
         return {
+          ...(order?.status === "settled" && order.partyId === null
+            ? { transferableFood: await canTransferPaidCounter(tx, id) }
+            : {}),
           ...(menus?.setMenus.length ? { setMenus: menus } : {}),
           lines,
           revision: order!.revision,

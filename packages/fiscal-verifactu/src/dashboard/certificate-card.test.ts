@@ -112,7 +112,8 @@ describe("dashboard-aeat-certificate-card", () => {
     expect(text(card, "h2")).toBe("AEAT certificate");
     const help = card.shadowRoot!.querySelector("wt-help-tooltip")!;
     expect(help.ariaLabel).toBe("Help: AEAT certificate");
-    expect(help.guideHref).toBe("/help/en/aeat-certificate#diagnosis");
+    expect(help.guideHref).toBe("/help/en/aeat-certificate#validate");
+    expect(help.textContent.trim()).toBe("");
     expect(rows(card)).toEqual({
       "Issued to": "BAR LUCÍA S.L.",
       "Tax ID": "B12345674 · matches the business",
@@ -208,7 +209,7 @@ describe("dashboard-aeat-certificate-card", () => {
     const status = card.shadowRoot!.querySelector("[data-test=certificate-status]")!;
     expect(status.getAttribute("data-stage")).toBe("not-accepted");
     expect(text(card, "[data-test=certificate-status]")).toBe(
-      "AEAT did not accept this certificate on 12 Oct 2026. Install a new one.",
+      "AEAT did not accept this certificate on 12 Oct 2026.",
     );
     expect(text(card, "[data-test=valid-until]")).toBe("1 Nov 2026");
     expect(button(card)?.getAttribute("variant")).toBe("primary");
@@ -216,7 +217,7 @@ describe("dashboard-aeat-certificate-card", () => {
     setLocale("es");
     const spanish = await mount(async () => refused);
     expect(text(spanish.card, "[data-test=certificate-status]")).toBe(
-      "La AEAT no aceptó este certificado el 12 oct 2026. Instala uno nuevo.",
+      "La AEAT no aceptó este certificado el 12 oct 2026.",
     );
     expect(text(spanish.card, "[data-test=valid-until]")).toBe("1 nov 2026");
   });
@@ -224,7 +225,7 @@ describe("dashboard-aeat-certificate-card", () => {
   it("shows the refusal for a certificate with no expiry stage", async () => {
     const { card } = await mount(async () => view({ notAcceptedAt: "2026-10-11T22:30:00.000Z" }));
     expect(text(card, "[data-test=certificate-status]")).toBe(
-      "AEAT did not accept this certificate on 12 Oct 2026. Install a new one.",
+      "AEAT did not accept this certificate on 12 Oct 2026.",
     );
     expect(button(card)?.getAttribute("variant")).toBe("primary");
   });
@@ -314,13 +315,14 @@ describe("dashboard-aeat-certificate-card", () => {
     );
     expect(card.shadowRoot!.querySelector("dl")).toBeNull();
     expect(button(card)).toBeNull();
-    expect(card.shadowRoot!.querySelector("[data-test=certificate-diagnose]")).toBeNull();
+    expect(card.shadowRoot!.querySelector("[data-test=certificate-validate]")).toBeNull();
     expect(card.shadowRoot!.querySelector("wt-help-tooltip")).toBeNull();
   });
 
   it('shows "Installed: not recorded" with Replace certificate when the vault has one but no row', async () => {
     const { card } = await mount(async () => view(null, { revision: "rev-1" }));
     expect(rows(card)).toEqual({ Installed: "not recorded" });
+    expect(text(card, "[data-test=certificate-validate]")).toBe("Validate certificate");
     expect(button(card)?.textContent?.trim()).toBe("Replace certificate");
   });
 
@@ -465,7 +467,7 @@ describe("dashboard-aeat-certificate-card", () => {
     expect(text(card, "h2")).toBe("Certificado de la AEAT");
     expect(rows(card)["Válido hasta"]).toBe("3 oct 2027 · quedan 350 días");
     expect(card.shadowRoot!.querySelector("wt-help-tooltip")!.guideHref).toBe(
-      "/help/es/aeat-certificate#diagnosis",
+      "/help/es/aeat-certificate#validate",
     );
   });
 
@@ -519,11 +521,11 @@ describe("the certificate card on a Preparation box", () => {
     );
   const words = (card: AeatCertificateCard) => card.shadowRoot!.textContent;
 
-  it("says none is installed, and offers Install certificate and Diagnose connection", async () => {
+  it("says none is installed, and offers Install certificate alone", async () => {
     const { card } = await mount(async () => practice(null));
     expect(text(card, "[data-test=certificate-message]")).toBe("No certificate installed.");
     expect(button(card)?.textContent?.trim()).toBe("Install certificate");
-    expect(text(card, "[data-test=certificate-diagnose]")).toBe("Diagnose connection");
+    expect(card.shadowRoot!.querySelector("[data-test=certificate-validate]")).toBeNull();
     expect(words(card)).not.toContain("iscal records");
   });
 

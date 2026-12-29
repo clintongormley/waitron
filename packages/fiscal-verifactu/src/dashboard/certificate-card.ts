@@ -19,8 +19,7 @@ import { t, type AeatCertificateKey } from "./strings.js";
 import { day, time } from "./dates.js";
 import { agencyAnswer } from "./agency-test.js";
 import "./certificate-dialog.js";
-import "./certificate-diagnosis.js";
-import { consumeDiagnosisReturn } from "./certificate-diagnosis-state.js";
+import { VALIDATE_WINDOW } from "./certificate-validate.js";
 import { guideHref } from "./help-guide.js";
 
 type Installed = NonNullable<CertificateCardView["installed"]>;
@@ -202,8 +201,7 @@ export class AeatCertificateCard extends LitElement {
   @property({ attribute: false }) readOnly = false;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
-  @state() private diagnosing = false;
-  #diagnosisSource: "installed" | "candidate" = "installed";
+  @state() private validating = false;
   @state() private card?: CertificateCardView;
   @state() private loadError?: ReturnType<typeof readFailure>;
   readonly #firstRead = new FirstListRead(this, () => !this.card && !this.loadError, {
@@ -222,13 +220,7 @@ export class AeatCertificateCard extends LitElement {
     super.connectedCallback();
     document.addEventListener("venue-identity-changed", this.#refresh);
     this.#unsubscribeLocale = subscribeLocale(() => this.requestUpdate());
-    if (this.permissionContinuation) {
-      const source = consumeDiagnosisReturn(this.permissionContinuation);
-      if (source !== undefined) {
-        this.#diagnosisSource = source;
-        this.diagnosing = true;
-      }
-    }
+    if (this.permissionContinuation?.takeHandOver(VALIDATE_WINDOW)) this.validating = true;
     void this.#load();
   }
 
@@ -246,7 +238,7 @@ export class AeatCertificateCard extends LitElement {
       const card = await this.client.read();
       if (generation !== this.#generation) return;
       this.card = card;
-      if (!card.filing) this.diagnosing = false;
+      if (!card.filing || card.revision === null) this.validating = false;
       this.#setLoadError(undefined);
     } catch (error) {
       if (generation === this.#generation)
@@ -373,6 +365,14 @@ export class AeatCertificateCard extends LitElement {
       </dl>`;
   }
 
+  async #back(name: string): Promise<HTMLElement | null | undefined> {
+    this.validating = false;
+    await this.updateComplete;
+    const button = this.shadowRoot?.querySelector<HTMLElement>(`[data-test=${name}]`);
+    button?.focus();
+    return button;
+  }
+
   #windows(card: CertificateCardView | undefined): TemplateResult {
     return html`${
       this.dialog === undefined
@@ -400,31 +400,19 @@ export class AeatCertificateCard extends LitElement {
           ></dashboard-aeat-certificate-dialog>`
     }
     ${
-      this.diagnosing && card?.filing
-        ? html`<dashboard-aeat-certificate-diagnosis
+      this.validating && card !== undefined
+        ? html`<dashboard-aeat-certificate-validate
             .client=${this.client}
-            .savedCard=${card}
-            .source=${this.#diagnosisSource}
+            .card=${card}
             .readOnly=${this.readOnly}
             .permissionContinuation=${this.permissionContinuation}
-            @diagnosis-reload-card=${(event: Event) => {
-              event.stopPropagation();
-              void this.#load();
-            }}
-            @diagnosis-edit=${(event: Event) => {
-              event.stopPropagation();
-              if (!this.readOnly && card.filing) this.dialog = { revision: card.revision };
-            }}
+            @aeat-certificate-changed=${this.#refresh}
+            @aeat-certificate-replace=${async () => (await this.#back("certificate-action"))?.click()}
             @wt-close=${(event: Event) => {
               event.stopPropagation();
-              this.diagnosing = false;
-              void this.updateComplete.then(() =>
-                this.shadowRoot
-                  ?.querySelector<HTMLElement>("[data-test=certificate-diagnose]")
-                  ?.focus(),
-              );
+              void this.#back("certificate-validate");
             }}
-          ></dashboard-aeat-certificate-diagnosis>`
+          ></dashboard-aeat-certificate-validate>`
         : nothing
     }`;
   }
@@ -451,8 +439,7 @@ export class AeatCertificateCard extends LitElement {
                   aria-label=${t("aeat_certificate.help_label")}
                   guide-href=${guideHref("aeat-certificate")}
                   guide-label=${t("aeat_certificate.help_guide")}
-                  >${t("aeat_certificate.help")}</wt-help-tooltip
-                >`
+                ></wt-help-tooltip>`
               : nothing
           }
         </div>
@@ -461,15 +448,14 @@ export class AeatCertificateCard extends LitElement {
             ? html`<div class="actions">
                 ${this.#action(card!)}
                 ${
-                  filing
+                  filing && card!.revision !== null
                     ? html`<wt-button
-                        data-test="certificate-diagnose"
+                        data-test="certificate-validate"
                         variant="secondary"
                         @click=${() => {
-                          this.#diagnosisSource = "installed";
-                          this.diagnosing = true;
+                          this.validating = true;
                         }}
-                        >${t("aeat_certificate.diagnosis.title")}</wt-button
+                        >${t("aeat_certificate.validate.title")}</wt-button
                       >`
                     : nothing
                 }

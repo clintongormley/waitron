@@ -106,11 +106,11 @@ test.each([
 ] as const)("keeps a gap between the header's two buttons %s", async (_name, width, wrapped) => {
   const el = await card("light", view({}));
   host.style.width = width;
-  const [action, diagnose] = [
+  const [action, validate] = [
     "wt-button[data-test=certificate-action]",
-    "wt-button[data-test=certificate-diagnose]",
+    "wt-button[data-test=certificate-validate]",
   ].map((selector) => el.shadowRoot!.querySelector(selector)!.getBoundingClientRect());
-  expect(diagnose!.top >= action!.bottom).toBe(wrapped);
-  const gap = wrapped ? diagnose!.top - action!.bottom : diagnose!.left - action!.right;
+  expect(validate!.top >= action!.bottom).toBe(wrapped);
+  const gap = wrapped ? validate!.top - action!.bottom : validate!.left - action!.right;
   expect(gap).toBeGreaterThanOrEqual(4);
 });

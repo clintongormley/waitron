@@ -35,7 +35,7 @@ export interface DepartmentTransferDetail {
   tab: {
     id: string;
     revision: number;
-    status: "open" | "placed";
+    status: "open" | "placed" | "settled";
     label: string | null;
     orderNumber: number;
     deliveryTableId: string | null;

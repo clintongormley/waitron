@@ -22,7 +22,9 @@ import {
   invoicePrintDestination,
   originalEmailEnded,
   receiptEmailUnknown,
+  receiptUndelivered,
   receiptWentOutSince,
+  ticketDeliveryWords,
 } from "./ticket-delivery.js";
 import { billBalanceStyles } from "../widgets/bill-pay-dialog-styles.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
@@ -605,11 +607,7 @@ export class TillTicketView extends LitElement {
     const status = this.deliveries;
     const mayHaveArrived = this.#mayHaveArrived;
     const receipt = !deliversAsFullInvoice(this.result);
-    const words =
-      status?.current && !receiptWentOutSince(this)
-        ? deliveryWords(status.current, mayHaveArrived, this.autoRefreshDelivery, receipt)
-        : undefined;
-    const lateAttempt = status?.history.some((attempt) => attempt.lateSuccess) === true;
+    const words = ticketDeliveryWords(this, mayHaveArrived, this.autoRefreshDelivery);
     const currentStatus = status?.current?.status;
     // A confirmed handover resolves doubt even if the delivery read predates it.
     const doubtAnswered =
@@ -650,7 +648,7 @@ export class TillTicketView extends LitElement {
             </p>`
       }
       ${
-        lateAttempt
+        status?.history.some((attempt) => attempt.lateSuccess)
           ? html`<p role="status" data-test="delivery-late-success">
               ${t("invoice.delivery_late_success")}
             </p>`
@@ -777,6 +775,7 @@ export class TillTicketView extends LitElement {
       !this.#handoverConfirmed &&
       (this.#mayHaveArrived ||
         (failedReceipt && !failedButSuperseded) ||
+        receiptUndelivered(this) ||
         attempt?.status === "failed" ||
         attempt?.status === "unknown" ||
         attempt?.printerHold != null ||

@@ -15,6 +15,7 @@ import type { FiscalDutyDeps, FiscalDutyLog } from "@waitron/fiscal";
 import { watchedClient } from "./unreadable-reply.js";
 import { openCertificate } from "./certificate-open.js";
 import type { Identity } from "./certificate-open-answer.js";
+import { AGENCY_SENDING_FAULT_CODES } from "./sent-again.js";
 import { createSecureContext, getCACertificates, type SecureContext } from "node:tls";
 import "./errors.js";
 
@@ -290,6 +291,25 @@ export function aeatClientResolver(deps: TransportDeps, log?: FiscalDutyLog): Cl
   };
 }
 
+const CODED_FAULT = /^Codigo\[(\d+)\]\.(.*)$/s;
+const isServerFault = (faultCode: string) => /(?:^|:)(Server|Receiver)(?:[.]|$)/.test(faultCode);
+
+export interface SendingRefusal {
+  codigoError: number;
+  mensajeError: string;
+}
+
+/** AEAT's code and words when it refused a whole sending for anything but a fault of its own. */
+export function refusedSending(error: unknown): SendingRefusal | null {
+  if (!(error instanceof VerifactuTransportError) || error.kind !== "soap" || error.cause)
+    return null;
+  if (!error.faultCode || isServerFault(error.faultCode)) return null;
+  const [, codigo, mensaje] = CODED_FAULT.exec(error.faultReason ?? "") ?? [];
+  if (codigo === undefined || AGENCY_SENDING_FAULT_CODES.includes(String(Number(codigo))))
+    return null;
+  return { codigoError: Number(codigo), mensajeError: mensaje!.trim() };
+}
+
 export function reportSampleFault(
   sample: NonNullable<FiscalDutyDeps["setupSample"]>,
   error: unknown,
@@ -297,7 +317,7 @@ export function reportSampleFault(
   if (!(error instanceof VerifactuTransportError) || error.kind !== "soap" || error.cause) return;
   const reason = error.faultReason;
   if (!reason || !error.faultCode) return;
-  if (/(?:^|:)(Server|Receiver)(?:[.]|$)/.test(error.faultCode)) return sample.unavailable();
-  const match = /^Codigo\[(\d+)\]\.(.*)$/s.exec(reason);
+  if (isServerFault(error.faultCode)) return sample.unavailable();
+  const match = CODED_FAULT.exec(reason);
   sample.refused(match?.[1] ?? error.faultCode, match?.[2] ?? reason);
 }

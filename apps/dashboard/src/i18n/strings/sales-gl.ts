@@ -35,6 +35,10 @@ export const galicianSales = {
   "sales.outside_partially_refunded": "Devolto en parte",
   "sales.outside_failed": "Fallou",
   "sales.cash_refunds": "Devolucións en efectivo de pagamentos con tarxeta",
+  "sales.old_box_sales":
+    "Inclúe vendas antigas por {amount} sincronizadas desde o servidor anterior",
+  "sales.old_box_changes":
+    "Inclúe cambios antigos por {amount} sincronizados desde o servidor anterior",
   "sales.overpaid_title": "Pago de máis",
   "sales.waiting": "Sen resolver",
   "sales.kept": "Deixado de propina",

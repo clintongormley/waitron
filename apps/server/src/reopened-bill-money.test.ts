@@ -162,6 +162,8 @@ async function sendFlan(partyId: string, billId: string) {
   );
 }
 
+const close = (bill: string) => pressClose(venue(), venue().cookie, bill);
+
 /** Keep as tip, as a till showing the bill paid `overpaid` over its total asks to keep it all. */
 const keepAsTip = (billId: string, overpaid: string) =>
   send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/overpaid/keep-as-tip`, {
@@ -288,6 +290,7 @@ describe("the money on a reopened bill", () => {
     const { partyId, tabId, cardId } = await settledCardBill();
     await reopenedWithDiscount(tabId);
     ok(await refund(tabId, cardId, "9.50", { overpaid: true }));
+    ok(await close(tabId));
     expect(await statusOf(venue(), tabId)).toBe("settled");
 
     ok(await reopenInPlace(venue(), tabId));
@@ -308,6 +311,7 @@ describe("the money on a reopened bill", () => {
     await reopenedWithDiscount(tabId);
     const given = await refund(tabId, cardId, "9.50", { overpaid: true });
     expect(given.json).toMatchObject({ refund: { state: "completed" } });
+    ok(await close(tabId));
     ok(await reopenInPlace(venue(), tabId));
     await sendFlan(partyId, tabId);
 
@@ -336,6 +340,7 @@ describe("the money on a reopened bill", () => {
     const { partyId, tabId, cardId } = await settledCardBill();
     await reopenedWithDiscount(tabId);
     ok(await keepAsTip(tabId, "9.50"));
+    ok(await close(tabId));
     expect(await partyBillOf(partyId, tabId)).toMatchObject({ keptTip: "9.50" });
     ok(await refund(tabId, cardId, "0.00", { tip: "3.00" }));
     expect(await partyBillOf(partyId, tabId)).toMatchObject({ keptTip: "6.50" });
@@ -343,7 +348,7 @@ describe("the money on a reopened bill", () => {
     expect(await partyBillOf(partyId, tabId)).not.toHaveProperty("keptTip");
   });
 
-  it("keeps nothing when the extra includes a receipted advance", async () => {
+  it("requires the whole extra including the receipted advance", async () => {
     const id = await seated("Salad bowl");
     await advance(id, "10.00");
     await pay(id, "cash", "5.00");
@@ -352,11 +357,13 @@ describe("the money on a reopened bill", () => {
       where working_order_id = ${id}`);
     const before = await balanceOf(id);
     expect(before).toMatchObject({ total: "6.00", overpaid: "9.00" });
-    expect(await keepAsTip(id, "9.00")).toMatchObject({
+    expect(await keepAsTip(id, "5.00")).toMatchObject({
       status: 409,
-      json: { code: "bill.below_advances", params: { advances: "10.00", excess: "4.00" } },
+      json: { code: "bill.overpaid_changed", params: { overpaid: "9.00" } },
     });
     expect(await balanceOf(id)).toEqual(before);
+    ok(await keepAsTip(id, "9.00"));
+    expect(await balanceOf(id)).toMatchObject({ total: "6.00", overpaid: "0.00", tips: "9.00" });
   });
 
   it("keeps as a tip only the €4.50 really overpaid after €5 went back to the first card", async () => {
@@ -470,6 +477,7 @@ describe("the money on a reopened bill", () => {
       json: { code: "bill.overpaid_changed", params: { overpaid: "5.00" } },
     });
     ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    ok(await close(billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect.soft(await balanceOf(billId)).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
     expect(
@@ -493,6 +501,7 @@ describe("the money on a reopened bill", () => {
     const first = (await balanceOf(bill)).payments.find((p) => p.saleId === deposit)!.id;
     ok(await refund(bill, later, "5.00", { overpaid: true }));
     ok(await refund(bill, first, "4.00", { overpaid: true }));
+    ok(await close(bill));
     expect(await statusOf(venue(), bill)).toBe("settled");
     return { bill, deposit, invoice, first };
   }
@@ -546,6 +555,7 @@ describe("the money on a reopened bill", () => {
     const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
     ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
     ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    ok(await close(billId));
     const filed = fiscalRecordCount(venue());
     ok(await reopenInPlace(venue(), billId));
     expect
@@ -663,6 +673,7 @@ describe("the money on a reopened bill", () => {
     const request = { submissionId: randomUUID(), overpaid: true } as const;
     ok(await refund(bill, first, "3.00", request));
     ok(await refund(bill, first, "3.00", request));
+    ok(await close(bill));
     expect(await balanceOf(bill)).toMatchObject({ overpaid: "0.00", received: "11.00" });
     expect(fiscalRecordCount(venue())).toBe(filed + (when === "before" ? 1 : 0));
     expect(await statusOf(venue(), bill)).toBe("settled");
@@ -716,6 +727,7 @@ describe("the money on a reopened bill", () => {
     expect(await balanceOf(billId)).toMatchObject({ overpaid: "10.00" });
     ok(await refund(billId, cashId, "5.00", { overpaid: true }));
     ok(await refund(billId, paymentId, "5.00", { overpaid: true }));
+    ok(await close(billId));
     expect(await balanceOf(billId)).toMatchObject({ received: "11.00", overpaid: "0.00" });
     expect(await statusOf(venue(), billId)).toBe("settled");
   });
@@ -795,6 +807,7 @@ describe("the money on a reopened bill", () => {
           }),
         );
       }
+      ok(await close(billId));
       expect(await statusOf(venue(), billId)).toBe("settled");
       await sweep();
       expect(fiscalRecordCount(venue())).toBe(filed + 2);
@@ -820,6 +833,7 @@ describe("the money on a reopened bill", () => {
       .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
     try {
       ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+      expect((await close(billId)).json).toMatchObject({ code: "clock.unconfirmed" });
       expect(refusal).toHaveBeenCalledTimes(2);
     } finally {
       refusal.mockRestore();
@@ -854,6 +868,8 @@ describe("the money on a reopened bill", () => {
       .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
     try {
       await sweep();
+      expect(retry).not.toHaveBeenCalled();
+      expect((await close(billId)).json).toMatchObject({ code: "clock.unconfirmed" });
       expect(retry).toHaveBeenCalledTimes(2);
     } finally {
       retry.mockRestore();
@@ -862,6 +878,8 @@ describe("the money on a reopened bill", () => {
     expect(fiscalRecordCount(venue())).toBe(filed);
     expect(await db.$count(refunds)).toBe(before + 2);
     await Promise.all([sweep(), sweep()]);
+    expect(await statusOf(venue(), billId)).toBe("open");
+    ok(await close(billId));
     await sweep();
     expect.soft(await open()).toBe(0);
     expect(await statusOf(venue(), billId)).toBe("settled");
@@ -898,6 +916,7 @@ describe("the money on a reopened bill", () => {
       const request = { app, submissionId: randomUUID(), overpaid: true as const };
       ok(await refund(billId, paymentId, "4.00", request));
       ok(await refund(billId, paymentId, "4.00", request));
+      ok(await pressClose({ ...venue(), app }, venue().cookie, billId));
       await sweep();
       for (const original of [saleId, invoice]) {
         const corrections = await venue()
@@ -947,6 +966,7 @@ describe("the money on a reopened bill", () => {
       json: { code: "bill.overpaid_changed", params: { overpaid: "9.00" } },
     });
     ok(await refund(billId, paymentId, "9.00", request));
+    ok(await close(billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     const [credit] = await correctivesAgainst(saleId);
     expect(await filedAs(credit!.id)).toMatchObject({ kind: "R5 S", total: "11.00" });
@@ -984,6 +1004,7 @@ describe("the money on a reopened bill", () => {
       const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
       ok(await refund(billId, cashId, "5.00", { overpaid: true }));
       ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+      ok(await close(billId));
 
       const words = await caption(saleId);
       const original = printed(await readTicket(invoice), true);
@@ -1023,9 +1044,11 @@ describe("the money on a reopened bill", () => {
     const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
     ok(await refund(billId, cashId, "5.00", { overpaid: true }));
     ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    ok(await close(billId));
     ok(await reopenInPlace(venue(), billId));
     await cancelDish(billId, 2);
     ok(await refund(billId, paymentId, "6.00", { overpaid: true }));
+    ok(await close(billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     for (const original of [saleId, invoice]) {
       const corrections = await correctivesAgainst(original);
@@ -1053,9 +1076,11 @@ describe("the money on a reopened bill", () => {
     const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
     ok(await refund(billId, cashId, "5.00", { overpaid: true }));
     ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    ok(await close(billId));
     ok(await reopenInPlace(venue(), billId));
     await cancelDish(billId, 2);
     ok(await refund(billId, paymentId, "6.00", { overpaid: true }));
+    ok(await close(billId));
 
     const paper = async (id: string) => {
       const ticket = await readTicket(id);
@@ -1097,6 +1122,7 @@ describe("the money on a reopened bill", () => {
     const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
     ok(await refund(billId, cashId, "5.00", { overpaid: true }));
     ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    ok(await close(billId));
     const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
     const { invoiceSaleId } = await makeFullInvoice(venue().app, cookie, invoice);
     const ticket = await readTicket(invoiceSaleId);
@@ -1118,6 +1144,7 @@ describe("the money on a reopened bill", () => {
     expect(await balanceOf(billId)).toMatchObject({ overpaid: "25.00" });
     ok(await refund(billId, cashId, "5.00", { overpaid: true }));
     ok(await refund(billId, paymentId, "20.00", { overpaid: true }));
+    ok(await close(billId));
     await sweep();
     expect(await statusOf(venue(), billId)).toBe("settled");
     for (const original of [saleId, invoice])
@@ -1157,6 +1184,7 @@ describe("the money on a reopened bill", () => {
     if (cashId) ok(await refund(billId, cashId, "5.00", { overpaid: true }));
     const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
     ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    ok(await close(billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     const rows = await venue()
       .db.select({ split: sales.vatBreakdown })
@@ -1182,6 +1210,7 @@ describe("the money on a reopened bill", () => {
     const second = { overpaid: true as const, submissionId: randomUUID() };
     const other = { ...venue(), cookie: venue().cookie2 };
     ok(await refundAsManager(other, billId, cashId, "5.00", second));
+    ok(await pressClose(other, other.cookie, billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(await moneyOf(billId)).toEqual({ due: 0, kept: 0, owed: 0 });
     expect(
@@ -1246,6 +1275,7 @@ describe("the money on a reopened bill", () => {
     );
 
     ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    ok(await close(billId));
 
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(await moneyOf(billId)).toEqual({ due: 0, kept: 0, owed: 0 });

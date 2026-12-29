@@ -13,7 +13,7 @@ export const galicianOverview = {
   "reports.inactive": "Inactivo",
   "reports.departments_empty": "Non hai cobramentos neste día.",
   "reports.department_note":
-    "Cada conta queda no departamento que figura na factura. Os pagamentos sen factura aparecen como «Sen asignar» ata que se emita a factura. Os informes anteriores que sigan abertos tamén se actualizan. Os importes en efectivo e con tarxeta inclúen as propinas.",
+    "Cada conta queda no departamento que figura na factura ou, se aínda non a ten, no seu. Os importes en efectivo e con tarxeta inclúen as propinas.",
   "overview.title": "Hoxe dunha ollada",
   "overview.sales_failed": "Non se puideron cargar as vendas.",
   "overview.overdue_failed": "Non se puideron cargar os pedidos que tardan de máis.",

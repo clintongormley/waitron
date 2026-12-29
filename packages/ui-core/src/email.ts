@@ -4,7 +4,7 @@ import { formatAbsoluteDate } from "@waitron/shared/src/date-time.js";
 import { conjunctionList } from "@waitron/shared/src/list.js";
 import { formatMoney } from "@waitron/shared/src/money-format.js";
 import { moneySpacing } from "@waitron/shared/src/number-format.js";
-import { REPORT_MAIL_WORDS } from "./email/i18n/daily-report.js";
+import { oldBoxSentence, REPORT_MAIL_WORDS } from "./email/i18n/daily-report.js";
 import { shownRoleName as sharedRoleName } from "@waitron/shared/src/i18n/person-list-labels.js";
 import { ACCOUNT_EMAIL_WORDS } from "./email/i18n/account-email.js";
 import { mailTime } from "./email/mail-time.js";
@@ -22,7 +22,8 @@ type Email = {
   subtitle?: string;
   opening?: { title: string; sentence: string };
   body?: string;
-  rows?: readonly (readonly [label: string, value: string])[];
+  /** A row of one text is a sentence about the row above it. */
+  rows?: readonly (readonly [label: string, value: string] | readonly [sentence: string])[];
   language: string;
   logo?: { width: number; height: number };
   badge?: string;
@@ -55,7 +56,7 @@ export function renderEmail({ light, dark }: WaitronDefaults, mail: Email) {
       ...(mail.deadline ? [mail.deadline] : []),
     ].join("\n"),
     mail.body,
-    mail.rows?.map(([label, value]) => label + "  " + value).join("\n"),
+    mail.rows?.map((row) => row.join("  ")).join("\n"),
     action && action.label + ":\n" + action.url,
     notice?.map((part) => (typeof part === "string" ? part : part.label)).join(""),
   ]
@@ -74,9 +75,10 @@ export function renderEmail({ light, dark }: WaitronDefaults, mail: Email) {
   };
   const border = `border-top:1px solid ${light["--wt-color-border"]}`;
   const rows = mail.rows
-    ?.map(
-      ([label, value]) =>
-        `<tr><th scope="row" class="fact" style="${border};overflow-wrap:normal;text-align:left;font-weight:400;padding:10px 12px 10px 0">${escape(label)}</th><td class="fact" style="${border};text-align:right;font-weight:600;font-variant-numeric:tabular-nums;padding:10px 0">${escape(value)}</td></tr>`,
+    ?.map(([label, value]) =>
+      value === undefined
+        ? `<tr><td colspan="2" style="padding:0 0 10px">${escape(label)}</td></tr>`
+        : `<tr><th scope="row" class="fact" style="${border};overflow-wrap:normal;text-align:left;font-weight:400;padding:10px 12px 10px 0">${escape(label)}</th><td class="fact" style="${border};text-align:right;font-weight:600;font-variant-numeric:tabular-nums;padding:10px 0">${escape(value)}</td></tr>`,
     )
     .join("");
   const html = `<!doctype html><html lang="${escape(mail.language)}"><head>
@@ -271,7 +273,7 @@ export * from "./email/box-alert.js";
 export * from "./email/i18n/box-emails.js";
 
 export { certificateReminderEmail } from "./email/i18n/certificate-reminder.js";
-export { REPORT_MAIL_WORDS };
+export { oldBoxSentence, REPORT_MAIL_WORDS };
 
 export function dailyReportEmail(
   defaults: WaitronDefaults,
@@ -283,6 +285,7 @@ export function dailyReportEmail(
     salesUrl,
     logo,
     stuckOrders,
+    fromOldBox,
   }: {
     sender: string;
     locale: string;
@@ -297,6 +300,7 @@ export function dailyReportEmail(
     salesUrl: string;
     logo?: Email["logo"];
     stuckOrders?: { numbers: readonly number[]; more: number };
+    fromOldBox?: { gross: string; received: string };
   },
 ) {
   const localLanguage = mailLanguage(locale);
@@ -306,6 +310,12 @@ export function dailyReportEmail(
   if (more) names.push(copy.more(more));
   const money = (amount: string) => moneySpacing(formatMoney(amount, localLanguage), localLanguage);
   const day = formatAbsoluteDate(businessDay, localLanguage);
+  const oldBox = (amount?: string) =>
+    oldBoxSentence(copy, amount, money).map((words) => `${words}.`);
+  const stuck =
+    names.length > 1
+      ? [copy.stuckOrders(conjunctionList(names, localLanguage === "en" ? "en-GB" : localLanguage))]
+      : numbers.map(copy.stuckOrder);
 
   return {
     subject: `${copy.mailTitle} · ${day}`,
@@ -316,15 +326,11 @@ export function dailyReportEmail(
       subtitle: day,
       ...(logo && { logo }),
       highlight: { label: copy.gross, value: money(totals.gross) },
-      body:
-        names.length > 1
-          ? copy.stuckOrders(
-              conjunctionList(names, localLanguage === "en" ? "en-GB" : localLanguage),
-            )
-          : numbers.map(copy.stuckOrder).join(""),
+      body: [...oldBox(fromOldBox?.gross), ...stuck].join("\n\n"),
       rows: [
         [copy.billsClosed, `${totals.billsClosed.count} · ${money(totals.billsClosed.total)}`],
         [copy.received, money(totals.received)],
+        ...oldBox(fromOldBox?.received).map((words) => [words] as const),
         [copy.tips, money(totals.tips)],
         [copy.deferred, money(totals.deferredPayments)],
       ],

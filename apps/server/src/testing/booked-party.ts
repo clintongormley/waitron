@@ -163,7 +163,6 @@ export async function issueBookingPayment(
       recordedBy: venue.adminId,
       submissionId: randomUUID(),
       fingerprint: "seeded",
-      purpose: "deposit",
     });
     return issued;
   });

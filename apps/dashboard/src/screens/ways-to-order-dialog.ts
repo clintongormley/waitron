@@ -27,10 +27,8 @@ import {
   FormFeedback,
   saveActionState,
   submitOnEnter,
-  type LeaveReason,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -165,7 +163,7 @@ export class CollectionDialog extends LitElement {
       this.failure = view ? undefined : { error };
       if (!view) return;
       this.#latest = view;
-      if (!this.draft) this.show(view, this);
+      if (!this.draft) this.#show(view);
       else if (!this.saving && !this.#leave?.scope.isDirty()) this.#apply(view);
     });
   }
@@ -187,15 +185,13 @@ export class CollectionDialog extends LitElement {
   @state() private error = "";
   readonly #feedback = new FormFeedback(this);
   #view!: EditorView;
-  #opener!: HTMLElement;
   #leave?: ReturnType<typeof draftScopeFor<Draft>>;
 
-  show(view: CollectionView, opener: HTMLElement) {
+  #show(view: CollectionView) {
     if (this.draft) return;
     this.#feedback.reset();
     this.taken = false;
     this.#view = view;
-    this.#opener = opener;
     this.draft = this.#draft(view);
     this.#leave = draftScopeFor(this, {
       id: this,
@@ -244,12 +240,6 @@ export class CollectionDialog extends LitElement {
     this.#close();
     super.disconnectedCallback();
   }
-  readonly #beforeClose = async (reason: LeaveReason) => {
-    const leave = this.#leave?.coordinator;
-    return (
-      !leave || (await leave.request({ scopes: [this], reason, proceed() {} })) === "proceeded"
-    );
-  };
   #edit(patch: Partial<Draft>) {
     if (!this.draft || this.saving) return;
     if ("address" in patch || "enabled" in patch) this.taken = false;
@@ -306,16 +296,14 @@ export class CollectionDialog extends LitElement {
       await this.save(doc, this.#view.revision);
       if (scope !== this.#leave?.scope) return;
       scope.commit(d);
-      if (this.provider) {
-        this.saving = false;
-        if (!this.#latest || this.#latest.revision <= this.#view.revision)
-          this.#latest = {
-            ...this.#view,
-            doc,
-            hoursPending: !!this.#view.hoursPending || saved.zoneId !== doc.zoneId,
-          };
-        this.#apply(this.#latest);
-      } else this.renderRoot.querySelector("wt-dialog")?.closeAfter("saved");
+      this.saving = false;
+      if (!this.#latest || this.#latest.revision <= this.#view.revision)
+        this.#latest = {
+          ...this.#view,
+          doc,
+          hoursPending: !!this.#view.hoursPending || saved.zoneId !== doc.zoneId,
+        };
+      this.#apply(this.#latest);
     } catch (error) {
       if (scope !== this.#leave?.scope) return;
       const code = codeOf(error);
@@ -369,12 +357,12 @@ export class CollectionDialog extends LitElement {
     const invalid = this.#shownErrors(this.draft);
     const action = saveActionState(this.#leave?.scope);
     return html`
-      <wt-form-actions slot=${this.provider ? "" : "footer"} .error=${this.error}>
+      <wt-form-actions .error=${this.error}>
         <wt-button
           slot="cancel"
           variant="secondary"
           ?disabled=${this.saving}
-          @click=${this.cancelPage ?? (() => (this.provider ? this.#apply(this.#latest ?? this.#view) : void this.renderRoot.querySelector("wt-dialog")?.requestClose("cancel")))}
+          @click=${this.cancelPage ?? (() => this.#apply(this.#latest ?? this.#view))}
           >${t("action.cancel")}</wt-button
         >
         <wt-button
@@ -510,22 +498,7 @@ export class CollectionDialog extends LitElement {
         !d.enabled,
       )}
     `;
-    if (this.provider) return html`${notice}${fields}`;
-    return html`<wt-dialog
-      open
-      form-width
-      heading=${t("collection.title")}
-      .opener=${this.#opener}
-      .dismissible=${!this.saving}
-      .beforeClose=${this.#beforeClose}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        this.#close();
-        this.dispatchEvent(new Event("closed"));
-      }}
-    >
-      ${fields}
-    </wt-dialog>`;
+    return html`${notice}${fields}`;
   }
 }
 declare global {

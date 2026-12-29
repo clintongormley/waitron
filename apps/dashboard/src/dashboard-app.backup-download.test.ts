@@ -74,18 +74,29 @@ async function settle(el: DashboardApp): Promise<void> {
 }
 const toast = (el: DashboardApp) =>
   el.shadowRoot!.querySelector<WtToast>("wt-toast[data-test=backup-download-toast]");
-const action = (el: DashboardApp) => toast(el)?.querySelector<HTMLElement>("[slot=action]");
+const refusal = (el: DashboardApp) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+    "wt-banner[data-test=backup-download-toast]",
+  );
+const action = (el: DashboardApp) =>
+  (refusal(el) ?? toast(el))?.querySelector<HTMLElement>("[slot=action]");
 const shut = (el: DashboardApp) =>
   toast(el)!.shadowRoot!.querySelector<HTMLButtonElement>("button.close")!;
 /** What a person sees of the notice; null while there is none. */
 const notice = (el: DashboardApp) =>
-  toast(el)?.open
+  refusal(el)
     ? {
-        says: toast(el)!.shadowRoot!.querySelector(".message")!.textContent,
-        tone: toast(el)!.tone,
+        says: refusal(el)!.message,
+        tone: refusal(el)!.tone,
         button: action(el)?.textContent?.trim(),
       }
-    : null;
+    : toast(el)?.open
+      ? {
+          says: toast(el)!.shadowRoot!.querySelector(".message")!.textContent,
+          tone: toast(el)!.tone,
+          button: action(el)?.textContent?.trim(),
+        }
+      : null;
 const READY_NOTICE = { says: READY, tone: "info", button: "Download (1.2\u00a0GB)" };
 
 const initialUrl = location.href;
@@ -354,6 +365,7 @@ it.each([
   // One is refused while the tab was loading again.
   const { el, shows } = await mount(cause === "over_limit" ? view : making());
   if (cause !== "over_limit") await shows(view);
+  expect(refusal(el)?.variant).toBe("floating-dismissible");
   expect(notice(el)).toEqual({ says, tone: "error", button: "Go to Backups" });
   expect(pressedHere("f1")).toBe(false);
   action(el)!.click();
@@ -386,6 +398,10 @@ it.each([
     await shows(refused("unknown"));
     const says = "The backup file could not be prepared.";
     expect(notice(el)).toEqual({ says, tone: "error", button: undefined });
+    const heading = backupFront(el)!.querySelector("h1")!;
+    await expect
+      .poll(() => refusal(el)!.getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(heading.getBoundingClientRect().bottom);
     await shows(next);
     expect(notice(el)).toBeNull();
   },

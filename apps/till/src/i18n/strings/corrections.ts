@@ -172,6 +172,7 @@ export const catalanCorrections = {
   "give_back.rest":
     "Queden pendents de retornar {amount} fins que respongui el proveïdor de la targeta.",
   "give_back.check_again": "Comprova-ho de nou",
+  "give_back.reopened_tip": "El compte continua obert. No s’ha emès la correcció.",
   "give_back.reopened_bill": "El compte continua obert. No s’ha emès el document de devolució.",
   "give_back.pending_unanswered": "El proveïdor de la targeta encara no ha respost.",
   "give_back.send_rest": "Retorna la resta",
@@ -308,8 +309,6 @@ export const catalanCorrections = {
     "No es pot canviar el client perquè la factura descompta un pagament a compte facturat a un client.",
   "customer_change.is_advance":
     "No es pot canviar el client perquè la factura correspon a un pagament a compte.",
-  "customer_change.already_moved":
-    "No es pot canviar el client perquè la factura substitueix una altra factura o una altra ja l’ha substituït.",
   "customer_change.reissue":
     "S’anul·la la factura de {old} i se n’emet una de nova amb aquestes dades.",
   "customer_change.invoice_heading": "Factura nova",
@@ -470,6 +469,7 @@ export const catalanCorrections = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCorrections = {
+  "give_back.reopened_tip": "El compte continua obert. No s’ha emés la correcció.",
   "give_back.reopened_bill": "El compte continua obert. No s’ha emés el document de devolució.",
   "bill_pay.balance": billMoneyWords("ca-ES-valencia")["bill_pay.balance"],
   "give_back.drawer_unavailable": billMoneyWords("ca-ES-valencia")["give_back.drawer_unavailable"],
@@ -590,8 +590,6 @@ export const valencianCorrections = {
   "customer_change.email_failed_no_receipt_contact":
     "No s’ha pogut enviar el correu perquè el tiquet d’este compte no té cap adreça de contacte.",
   "customer_change.print_document": "Imprimix {number}",
-  "customer_change.already_moved":
-    "No es pot canviar el client perquè la factura substituïx una altra factura o una altra ja l’ha substituït.",
   "customer_change.reissue":
     "S’anul·la la factura de {old} i se n’emet una de nova amb estes dades.",
   "customer_change.invoice_printed_a4": "Factura nova: s’imprimix en A4 · {printer}",

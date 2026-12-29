@@ -386,7 +386,7 @@ describe("the public cancellation read and command", () => {
     await payCash(p.billId, "26.00");
     return p;
   }
-  it("reopens a paid bill once for one portion and corrects once at refund", async () => {
+  it("reopens a paid bill once for one portion and corrects once at Close after the refund", async () => {
     const p = await paidFixture();
     const body = await bodyFor(p, { quantity: "1" });
     const before = await frozen();
@@ -1712,25 +1712,28 @@ describe("a cancel that leaves the bill paid in full", () => {
     };
   }
 
-  it("allows keeping only the quantity whose removal would undercut a guest receipt", async () => {
+  it("removes an unstarted dish below a guest advance without keeping its charge", async () => {
     const p = await fixture("fire");
     await contribute(p.billId, "10.00", true);
-    const before = await frozen();
+    const before = await everything();
     const body = await bodyFor(p, { reasonId: undefined });
-    expect(await post(p, body)).toMatchObject({
-      status: 409,
-      json: { code: "bill.below_advances", params: { advances: "10.00" } },
-    });
     const keep = { ...body, outcome: "keep_charge" };
-    expect(await post(p, { ...keep, quantity: "1" })).toMatchObject({
-      status: 400,
-      json: { code: "management.request_invalid", params: { field: "outcome" } },
-    });
-    expect(await frozen()).toEqual(before);
-    const answer = await post(p, keep);
+    for (const request of [{ ...keep, quantity: "1" }, keep]) {
+      expect(await post(p, request)).toMatchObject({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field: "outcome" } },
+      });
+    }
+    expect(await everything()).toEqual(before);
+    const answer = await post(p, body);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await rowsOf(venue, p.billId)).toEqual([p.parent, p.extra, p.water]);
-    expect(await post(p, keep)).toEqual(answer);
+    expect(await rowsOf(venue, p.billId)).toEqual([p.water]);
+    const after = await everything();
+    expect(after.bills.find((bill) => bill.id === p.billId)?.status).toBe("open");
+    expect(after.payments).toEqual(before.payments);
+    expect(after.records).toBe(before.records);
+    expect(await post(p, body)).toEqual(answer);
+    expect(await everything()).toEqual(after);
   });
 
   it("takes a not-started dish off without asking, leaves the bill open for the button, and replays", async () => {

@@ -342,30 +342,31 @@ describe("cancelling several sent dishes of one bill", () => {
     );
   });
 
-  it("rechecks the whole selection against a guest receipt before keeping unstarted charges", async () => {
+  it("removes two unstarted dishes below a guest advance without keeping their charges", async () => {
     const { billId, ids, partyId } = await sent(["Pizza", "Burger", "Water"]);
     await contribute(billId, "10.00", true);
     const before = await everything();
     const selected = ids.slice(0, 2);
-    expect(await post(await ask(billId, selected))).toMatchObject({
-      status: 409,
-      json: { code: "bill.below_advances", params: { advances: "10.00" } },
-    });
-    const keep = { outcome: "keep_charge" };
-    expect(await post(await ask(billId, [ids[0]!], keep))).toMatchObject({
-      status: 400,
-      json: { code: "management.request_invalid", params: { field: "outcome" } },
-    });
+    for (const dishes of [[ids[0]!], selected]) {
+      expect(await post(await ask(billId, dishes, { outcome: "keep_charge" }))).toMatchObject({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field: "outcome" } },
+      });
+    }
     expect(await everything()).toEqual(before);
-    const answer = await post(await ask(billId, selected, keep));
+    const answer = await post(await ask(billId, selected));
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(await stateOf({ billId, partyId })).toMatchObject({
-      dishes: ["Pizza", "Burger", "Water"],
-      records: [{ chargeKept: true }, { chargeKept: true }],
+      status: "open",
+      dishes: ["Water"],
+      records: [],
     });
+    const after = await everything();
+    expect(after.payments).toEqual(before.payments);
+    expect(after.records).toBe(before.records);
   });
 
-  it("reopens a paid bill once for two removals and corrects once at refund", async () => {
+  it("reopens a paid bill once for two removals and corrects once at Close after the refund", async () => {
     const bill = await sent(["Pizza", "Burger", "Water"]);
     await start(...bill.ids);
     expect((await cashPayment(venue, venue.cookie.staff, bill.billId, "23.00")).status).toBe(200);

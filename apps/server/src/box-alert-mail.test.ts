@@ -249,6 +249,24 @@ const cloudCases = [
   },
 ] as const;
 
+it("keeps the manager's Galician on a Cloud backup alert", async () => {
+  await suite.db
+    .update(persons)
+    .set(withFoldedPersonChanges({ locale: "gl-ES" }))
+    .where(eq(persons.id, personId));
+  await queue("backup.overdue", { incident: false, params: overdue });
+  const [mail] = await suite.db.select().from(outgoingMail);
+  const owner = boxAlertMail({
+    previousEpisodeMailIds: new Set(),
+    venueLanguage: "en",
+    managementOrigin: "https://waitron.local",
+    log,
+  });
+  const claim = await owner.claim(suite.db, mail!, now);
+  if (!claim || !("prepared" in claim)) throw new Error("Missing backup alert");
+  expect((await owner.compose(claim.prepared, mail!)).staffNotice?.locale).toBe("gl-ES");
+});
+
 it.each([...cloudCases, ...paidCases])(
   "sends only the Cloud facts for $code",
   async ({ code, params, facts }) => {

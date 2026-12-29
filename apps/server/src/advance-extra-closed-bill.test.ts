@@ -1,12 +1,20 @@
+import { reissue } from "./testing/reissued-receipt.js";
+import { openAlert } from "./correction-incidents.js";
+import { AppError, saleId as brandSaleId } from "@waitron/shared";
+import { listHeldOrders } from "./working-order-held-read.js";
+import { listTablesWithState } from "./working-order-table-state.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { startManagementSession } from "@waitron/identity";
+import { hashSessionToken, startManagementSession, tillSessions } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { computeDailyClose } from "@waitron/reporting";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { listAccountantExport } from "./accountant-export.js";
+import { readDailyTips } from "./tip-shares.js";
 import type { BillBalance } from "./bill-balance.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
@@ -15,18 +23,23 @@ import type { OrderDetail } from "./orders-detail.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
+import { readFindBill } from "./find-bill-bills.js";
+import { listOpenInvoiceCorrections } from "./invoice-corrections.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { ACME, bookedParty } from "./testing/booked-party.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
+import { seedSessionDevice, sessionCookieForTest } from "./testing/session-device.js";
+import { personHolding } from "./testing/session-holding.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { takeOver } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
-import { chooseVenuePrinters, receiptPrinter } from "./testing/venue-printing.js";
+import { chooseVenuePrinters, drawerJobs, receiptPrinter } from "./testing/venue-printing.js";
 import "./errors.js";
 
 /** Runs once the card's answer is stored and before the request that asked files the correction. */
@@ -53,7 +66,7 @@ useVenueDb({
   },
 });
 const venue = () => advanceVenue.venue;
-const { settled, advances, onAdvance, receipts, billOf } = dayCloseReopenedSteps(
+const { settled, advances, onAdvance, receipts, billOf, partyOf } = dayCloseReopenedSteps(
   () => advanceVenue,
 );
 
@@ -110,7 +123,7 @@ const takeOff = async (bill: string, advanceSaleId: string) =>
     ),
   );
 
-async function closedOver({ invoice, guest = "cash" }: Paid = {}): Promise<Closed> {
+async function paidBooking({ invoice, guest = "cash" }: Paid = {}): Promise<Closed> {
   const ownInvoice = invoice === "full" && { invoiceType: "F1", recipient: ACME };
   const { billId: bill, advanceSaleId: acme } = await bookedParty(
     { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Small plate") },
@@ -123,10 +136,16 @@ async function closedOver({ invoice, guest = "cash" }: Paid = {}): Promise<Close
     guest === "own receipt" && (await advances.cardDeposit(bill, "5.00", "reader", ownInvoice));
   await takeOff(bill, acme);
   if (guest === "cash") await settled.pay(bill, "cash", "5.00");
-  await closeBelow(bill, async () =>
-    ok(await settled.billDiscount(bill, guest === "none" ? "3.00" : "8.00")),
-  );
   return { bill, acme, ...(early && { guest: early }) };
+}
+
+async function closedOver(paid: Paid = {}): Promise<Closed> {
+  const made = await paidBooking(paid);
+  const { bill } = made;
+  await closeBelow(bill, async () =>
+    ok(await settled.billDiscount(bill, paid.guest === "none" ? "3.00" : "8.00")),
+  );
+  return made;
 }
 
 async function dashboard(method: string, path: string, body?: unknown) {
@@ -191,6 +210,37 @@ const tillRefund = async (bill: string, sale: string | null, amount: string, how
   const payment = (await onAdvance.balance(bill)).payments.find((p) => (p.saleId ?? null) === sale);
   return settled.refund(bill, payment!.id, amount, { overpaid: true, ...how });
 };
+
+const keepOnTill = (bill: string, overpaid: string) =>
+  send(venue().app, venue().cookie, "POST", `/api/working-orders/${bill}/overpaid/keep-as-tip`, {
+    submissionId: randomUUID(),
+    overpaid,
+  });
+
+async function undoTip(
+  bill: string,
+  sale: string,
+  tipAmount: string,
+  how: object = { outside: true },
+  app = venue().app,
+) {
+  const payment = (await moneyOf(bill)).payments.find((p) => p.saleId === sale)!;
+  return send(
+    app,
+    venue().cookie,
+    "POST",
+    `/api/working-orders/${bill}/payments/${payment.id}/refunds`,
+    {
+      submissionId: randomUUID(),
+      appliedAmount: "0.00",
+      tipAmount,
+      keptTip: true,
+      reason: "Tip",
+      override: settled.ADMIN_PIN(),
+      ...how,
+    },
+  );
+}
 
 const listed = (bill: string) =>
   inTx(venue(), async (tx) =>
@@ -327,7 +377,7 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     expect(corrected(closed.acme)).toEqual([-300]);
   });
 
-  it("keeps 5.00 as a tip and no more, then gives back Acme's 3.00", async () => {
+  it("keeps the whole extra across cash and Acme’s invoice only once", async () => {
     const made = await closedOver();
     const keep = (overpaid: string) =>
       dashboard("POST", `${made.bill}/overpaid/keep-as-tip`, {
@@ -338,12 +388,408 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
       overpaid: "8.00",
       overpaidInAdvances: "3.00",
     });
-    expect(await keep("8.00")).toMatchObject({ json: { code: "bill.below_advances" } });
-    ok(await keep("5.00"));
-    ok(await press(made.bill, "cash", "3.00"));
-
-    expect(await moneyOf(made.bill)).toMatchObject({ overpaid: "0.00", tips: "5.00" });
+    expect(await keep("8.01")).toMatchObject({ json: { code: "bill.overpaid_changed" } });
+    ok(await keep("8.00"));
+    expect((await keep("8.00")).status).toBe(409);
+    expect(await moneyOf(made.bill)).toMatchObject({ overpaid: "0.00", tips: "8.00" });
+    expect(corrected(made.acme)).toEqual([-300]);
     expect(await figures(made)).toEqual(settledAt(700));
+  });
+
+  it.each(["full", "ticket"] as const)(
+    "corrects the booking %s for the tip left after a partial refund",
+    async (invoice) => {
+      const { bill, acme } = await closedOver({ guest: "none", invoice });
+      ok(await reopen(bill));
+      ok(await settled.billDiscount(bill, "1.00"));
+      await dayClose(14);
+      ok(await tillRefund(bill, acme, "3.00", { outside: true }));
+      expect(await listed(bill)).toEqual([100]);
+      await venuePrinters();
+      const drawers = await drawerJobs(venue());
+      ok(await keepOnTill(bill, "1.00"));
+      expect(await drawerJobs(venue())).toBe(drawers);
+      expect(await wentOut(acme)).toEqual({ printed: [tillPrinter()], emailed: [], alerts: [] });
+      expect(
+        venue().db.all(
+          sql`select outcome, amount from advance_outcomes where advance_sale_id = ${acme}`,
+        ),
+      ).toEqual([{ outcome: "given_back", amount: 300 }]);
+      const book = await inTx(venue(), (tx) =>
+        listAccountantExport(tx, { from: "2027-01-14", to: "2027-01-14" }),
+      );
+      expect(
+        receipts.correctivesOf(acme).map(({ id }) => {
+          const row = book.invoices.find((invoiceRow) => invoiceRow.id === id)!;
+          return [row.total, row.bookingPayment?.refunded];
+        }),
+      ).toEqual([
+        ["-3.00", "3.00"],
+        ["-1.00", undefined],
+      ]);
+      expect(await listed(bill)).toEqual([]);
+      expect(corrected(acme)).toEqual([-300, -100]);
+      expect(await figures({ bill, acme })).toEqual({
+        total: 600,
+        held: 600,
+        filed: 600,
+        acme: 600,
+      });
+      expect(await moneyOf(bill)).toMatchObject({ tips: "1.00", overpaid: "0.00" });
+    },
+  );
+
+  it.each([false, true])(
+    "reprints the original guest advance when Keep triggers the first close (reissued %s)",
+    async (full) => {
+      const bill = await advances.seated("Small plate", "Small plate");
+      const guest = await advances.advance(bill, "9.00");
+      const paper = full ? (await reissue(venue(), brandSaleId(guest))).invoiceSaleId : guest;
+      const original = await advances.readTicket(paper);
+      expect(original.payments).toMatchObject([{ amount: "9.00", tip: "0.00" }]);
+      venue().db.run(sql`update working_order_lines set unit_price_gross = 300, line_total = 300
+      where working_order_id = ${bill}`);
+      ok(await keepOnTill(bill, "3.00"));
+      expect((await advances.readTicket(paper)).payments).toEqual(original.payments);
+    },
+  );
+
+  it("closes a reopened booking bill without asking for the tip again", async () => {
+    const { bill, acme } = await closedOver({ guest: "none" });
+    ok(await reopen(bill));
+    ok(await keepOnTill(bill, "3.00"));
+    expect(await onAdvance.balance(bill)).toMatchObject({
+      received: "7.00",
+      outstanding: "0.00",
+      tips: "3.00",
+      overpaid: "0.00",
+    });
+    expect(billOf(bill).status).toBe("settled");
+    expect(corrected(acme)).toEqual([-300]);
+    expect(await figures({ bill, acme })).toEqual(settledAt(700));
+  });
+
+  it.each(["0.00", "2.00"])(
+    "a filing refusal reports only the %s returned before Keep",
+    async (back) => {
+      const { bill, acme } = await paidBooking({ guest: "none" });
+      ok(await reopen(bill));
+      ok(await settled.billDiscount(bill, "5.00"));
+      if (back === "2.00") ok(await tillRefund(bill, acme, back, { outside: true }));
+      const refusal = vi
+        .spyOn(venue().backend, "recordCorrection")
+        .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+      try {
+        ok(await keepOnTill(bill, back === "2.00" ? "3.00" : "5.00"));
+        expect(
+          await openAlert(venue().db, "invoice_correction.filing_refused", acme),
+        ).toMatchObject([{ params: { moneyBack: back } }]);
+      } finally {
+        refusal.mockRestore();
+      }
+    },
+  );
+
+  it.each([
+    ["booking", "4.00"],
+    ["booking", "6.00"],
+    ["cash", "4.00"],
+  ])(
+    "shows the new dish's full price due on a reopened %s bill after refunding %s",
+    async (source, back) => {
+      const { bill, acme } =
+        source === "booking"
+          ? await paidBooking({ guest: "none" })
+          : { bill: await advances.seated("Small plate", "Small plate"), acme: null };
+      if (acme === null) await settled.pay(bill, "cash", "10.00");
+      ok(await reopen(bill));
+      ok(await settled.billDiscount(bill, back));
+      const party = partyOf(bill);
+      const dish = await receipts.draft(party, bill, advanceVenue.offerFor("Small plate"));
+      ok(await tillRefund(bill, acme, back, acme === null ? {} : { outside: true }));
+
+      ok(await receipts.submit(party, bill, dish));
+      const held = await listHeldOrders({ db: venue().db });
+      expect.soft(held.find((row) => row.id === bill)?.outstanding).toBe("5.00");
+      const floor = await inTx(venue(), (tx) => listTablesWithState(tx));
+      expect.soft(floor.find((row) => row.party?.id === party)?.party?.outstanding).toBe("5.00");
+    },
+  );
+
+  it("accepts a new dish costing less than the tip kept on a reopened booking", async () => {
+    const { bill, acme } = await paidBooking({ guest: "none" });
+    ok(await reopen(bill));
+    ok(await settled.billDiscount(bill, "6.00"));
+    const party = partyOf(bill);
+    const dish = await receipts.draft(party, bill, advanceVenue.offerFor("Small plate"));
+    ok(await keepOnTill(bill, "6.00"));
+    ok(await receipts.submit(party, bill, dish));
+    expect(await onAdvance.balance(bill)).toMatchObject({ outstanding: "5.00" });
+    await settled.pay(bill, "cash", "5.00");
+    expect(corrected(acme)).toEqual([-600]);
+    expect(await figures({ bill, acme })).toEqual({ total: 900, held: 900, filed: 900, acme: 400 });
+  });
+
+  it("waits for the reopened bill to close after a new dish before filing the booking correction", async () => {
+    const { bill, acme } = await paidBooking({ guest: "none" });
+    ok(await reopen(bill));
+    ok(await settled.billDiscount(bill, "4.00"));
+    const party = partyOf(bill);
+    const dish = await receipts.draft(party, bill, advanceVenue.offerFor("Small plate"));
+    ok(await keepOnTill(bill, "4.00"));
+    expect(corrected(acme)).toEqual([]);
+    expect(await onAdvance.balance(bill)).toMatchObject({
+      received: "6.00",
+      outstanding: "0.00",
+      tips: "4.00",
+      overpaid: "0.00",
+    });
+    expect(await inTx(venue(), (tx) => readFindBill(tx, bill))).toMatchObject({ paid: "6.00" });
+    const open = await inTx(venue(), (tx) => listOpenInvoiceCorrections(tx));
+    expect(open.find((row) => row.saleId === acme)).toMatchObject({
+      moneyBack: "0.00",
+      left: "0.00",
+    });
+    ok(await receipts.submit(party, bill, dish));
+    expect(await onAdvance.balance(bill)).toMatchObject({ outstanding: "5.00" });
+    const held = await listHeldOrders({ db: venue().db });
+    expect.soft(held.find((row) => row.id === bill)?.outstanding).toBe("5.00");
+    const floor = await inTx(venue(), (tx) => listTablesWithState(tx));
+    expect.soft(floor.find((row) => row.party?.id === party)?.party?.outstanding).toBe("5.00");
+    await settled.pay(bill, "cash", "5.00");
+    expect(corrected(acme)).toEqual([-400]);
+    expect(await figures({ bill, acme })).toEqual({
+      total: 1100,
+      held: 1100,
+      filed: 1100,
+      acme: 600,
+    });
+  });
+
+  it.each(["Keep", "Refund"])("settles only once when Keep races %s", async (other) => {
+    const { bill, acme } = await closedOver({ guest: "none" });
+    const request =
+      other === "Keep"
+        ? ([
+            `${bill}/overpaid/keep-as-tip`,
+            { submissionId: randomUUID(), overpaid: "3.00" },
+          ] as const)
+        : await pressOf(bill, "outside_waitron", "3.00");
+    const replies = await Promise.all([
+      keepOnTill(bill, "3.00"),
+      dashboard("POST", request[0], request[1]),
+    ]);
+    expect(replies.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(corrected(acme)).toEqual([-300]);
+    expect(await moneyOf(bill)).toMatchObject({
+      overpaid: "0.00",
+      tips: other === "Refund" && replies[1].status === 200 ? "0.00" : "3.00",
+    });
+  });
+
+  it("rolls back a kept tip when its correction cannot be filed and lets the till retry", async () => {
+    const { bill, acme } = await closedOver({ guest: "none" });
+    const { db } = venue();
+    db.run(
+      sql`create trigger refuse_correction before insert on sales when new.corrects_sale_id is not null begin select raise(abort,'refused'); end`,
+    );
+    try {
+      expect((await keepOnTill(bill, "3.00")).status).toBe(500);
+    } finally {
+      db.run(sql`drop trigger refuse_correction`);
+    }
+    expect(await moneyOf(bill)).toMatchObject({ overpaid: "3.00", tips: "0.00" });
+    expect(corrected(acme)).toEqual([]);
+    ok(await keepOnTill(bill, "3.00"));
+    expect(corrected(acme)).toEqual([-300]);
+  });
+
+  it("shares the return with the staff of the day the booking tip was kept", async () => {
+    const { bill, acme } = await closedOver({ guest: "none" });
+    at(21);
+    ok(await keepOnTill(bill, "3.00"));
+    at(22);
+    ok(await undoTip(bill, acme, "3.00"));
+    at(23);
+    await inTx(venue(), async (tx) => {
+      const input = {
+        businessDay: "2027-01-21",
+        timeZone: "Europe/Madrid",
+        dayCutover: "05:00",
+        cutoverChanges: [],
+      };
+      const days = await readDailyTips(tx, input, null, "2027-01-22");
+      expect
+        .soft(
+          days.map((row) => [
+            row.businessDay,
+            row.day,
+            [...row.shares.values()].reduce((a, b) => a + b, 0),
+          ]),
+        )
+        .toEqual([
+          ["2027-01-21", "2027-01-21", 300],
+          ["2027-01-22", "2027-01-21", -300],
+        ]);
+      const { cash } = await computeDailyClose(tx, input);
+      expect
+        .soft(cash.byOrigin.flatMap((row) => row.byMethod))
+        .toMatchObject([{ method: "outside_waitron", amount: "0.00", tip: "3.00" }]);
+      const book = await listAccountantExport(tx, { from: "2027-01-22", to: "2027-01-22" });
+      expect(book.refundsWithoutCorrective).toMatchObject([
+        { saleId: acme, amount: "0.00", tip: "3.00" },
+      ]);
+    });
+  });
+
+  it("reprints the guest's early receipt without the tip kept later", async () => {
+    const { bill, guest } = await closedOver({ guest: "own receipt" });
+    const original = await advances.readTicket(guest!);
+    expect(original.payments).toMatchObject([{ amount: "5.00", tip: "0.00" }]);
+    ok(await keepOnTill(bill, "8.00"));
+    expect(corrected(guest!)).toEqual([-500]);
+    expect((await advances.readTicket(guest!)).payments).toEqual(original.payments);
+  });
+
+  it("returns a booking tip the next morning without correcting the meal again", async () => {
+    const { bill, acme } = await closedOver({ guest: "none" });
+    ok(await keepOnTill(bill, "3.00"));
+    const payments = `/api/transactions/${acme}/refundable-tenders`;
+    expect.soft((await send(venue().app, venue().cookie, "GET", payments)).json).toEqual([]);
+    expect(await advances.viewOf(acme)).toMatchObject({
+      extraPaid: "0.00",
+      choices: { extra: { available: false } },
+      refundDestinations: { extra: [], goodwill: [] },
+    });
+    expect((await moneyOf(bill)).refundDestinations?.keptTip ?? []).toContainEqual(
+      expect.objectContaining({ method: "outside_waitron", maximum: "3.00" }),
+    );
+    await dayClose(14);
+    ok(await undoTip(bill, acme, "3.00"));
+    expect(await undoTip(bill, acme, "3.00")).toMatchObject({
+      status: 422,
+      json: { code: "bill.refund_exceeds_payment", params: { tip: "0.00" } },
+    });
+    expect(await moneyOf(bill)).toMatchObject({ tips: "0.00", overpaid: "0.00" });
+    expect(corrected(acme)).toEqual([-300]);
+    expect(await figures({ bill, acme })).toEqual(settledAt(700));
+  });
+
+  it("returns a booking tip while its correction waits for closing", async () => {
+    const { bill, acme } = await paidBooking({ guest: "none" });
+    ok(await reopen(bill));
+    ok(await settled.billDiscount(bill, "3.00"));
+    await receipts.draft(partyOf(bill), bill, advanceVenue.offerFor("Small plate"));
+    ok(await keepOnTill(bill, "3.00"));
+    expect(billOf(bill).status).toBe("open");
+    ok(await undoTip(bill, acme, "1.00"));
+    expect(corrected(acme)).toEqual([]);
+    await dayClose(14);
+    expect(corrected(acme)).toEqual([-300]);
+    expect(await moneyOf(bill)).toMatchObject({ tips: "2.00", overpaid: "0.00" });
+  });
+
+  it("returns an earlier booking tip while a later correction waits", async () => {
+    const { bill, acme } = await paidBooking({ guest: "none" });
+    ok(await reopen(bill));
+    ok(await settled.billDiscount(bill, "3.00"));
+    ok(await keepOnTill(bill, "3.00"));
+    ok(await reopen(bill));
+    await receipts.draft(partyOf(bill), bill, advanceVenue.offerFor("Small plate"));
+    ok(await settled.billDiscount(bill, "2.00"));
+    ok(await tillRefund(bill, acme, "2.00", { outside: true }));
+    expect(billOf(bill).status).toBe("open");
+    expect(corrected(acme)).toEqual([-300]);
+    ok(await undoTip(bill, acme, "3.00"));
+    expect((await moneyOf(bill)).tips).toBe("0.00");
+    await dayClose(14);
+    expect(corrected(acme)).toEqual([-300, -200]);
+    expect(await figures({ bill, acme })).toEqual({ total: 500, held: 500, filed: 500, acme: 500 });
+  });
+
+  it("records only the refund as given back when one correction includes a kept tip", async () => {
+    const { bill, acme } = await paidBooking({ guest: "none" });
+    ok(await reopen(bill));
+    await receipts.draft(partyOf(bill), bill, advanceVenue.offerFor("Small plate"));
+    ok(await settled.billDiscount(bill, "5.00"));
+    ok(await tillRefund(bill, acme, "2.00", { outside: true }));
+    ok(await keepOnTill(bill, "3.00"));
+    expect(corrected(acme)).toEqual([]);
+    await dayClose(14);
+    expect(corrected(acme)).toEqual([-500]);
+    expect(
+      venue().db.all(
+        sql`select outcome, amount from advance_outcomes where advance_sale_id = ${acme}`,
+      ),
+    ).toEqual([{ outcome: "given_back", amount: 200 }]);
+  });
+
+  it("keeps the original card tip out of a refund while the correction waits", async () => {
+    const bill = await advances.seated("Small plate", "Small plate");
+    ok(
+      await advances.cash(bill, "5.00", {
+        method: "card",
+        entry: "reader",
+        tendered: undefined,
+        ownReceipt: true,
+        addedTip: "2.00",
+        tip: "2.00",
+      }),
+    );
+    const [guest] = await advances.advancesOf(bill);
+    await settled.pay(bill, "cash", "5.00");
+    ok(await reopen(bill));
+    ok(await settled.billDiscount(bill, "8.00"));
+    await receipts.draft(partyOf(bill), bill, advanceVenue.offerFor("Small plate"));
+    ok(await keepOnTill(bill, "8.00"));
+    const tooMuch = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/transactions/${guest}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: await advances.tenderOf(guest!),
+        appliedAmount: "0.00",
+        tipAmount: "3.01",
+        reason: "Tip",
+        override: settled.ADMIN_PIN(),
+      },
+    );
+    expect(tooMuch.json).toMatchObject({ code: "invoice_correction.already_open" });
+    ok(await undoTip(bill, guest!, "3.00", {}));
+    expect((await onAdvance.balance(bill)).tips).toBe("7.00");
+  });
+
+  it("returns a guest tip to the reader card after closing a cash and card bill with a kept tip", async () => {
+    const bill = await advances.seated("Small plate", "Small plate");
+    const guest = await advances.cardDeposit(bill, "5.00", "reader");
+    await settled.pay(bill, "cash", "5.00");
+    ok(await reopen(bill));
+    ok(await settled.billDiscount(bill, "8.00"));
+    ok(await keepOnTill(bill, "8.00"));
+    expect(billOf(bill).status).toBe("open");
+    ok(await pressClose(venue(), venue().cookie, bill));
+    expect(billOf(bill).status).toBe("settled");
+    expect(await advances.viewOf(guest)).toMatchObject({ extraPaid: "3.00" });
+    ok(await undoTip(bill, guest, "1.00", {}));
+    expect(await onAdvance.balance(bill)).toMatchObject({ tips: "7.00", overpaid: "0.00" });
+    expect(corrected(guest)).toEqual([-300]);
+    expect(advances.keptAndDeclared(bill)).toMatchObject({ kept: 200, declared: 200 });
+  });
+
+  it("allows another discount and refund after keeping a booking tip", async () => {
+    const { bill, acme } = await closedOver({ guest: "none" });
+    ok(await tillRefund(bill, acme, "2.00", { outside: true }));
+    ok(await keepOnTill(bill, "1.00"));
+    await dayClose(14);
+    ok(await reopen(bill));
+    ok(await settled.billDiscount(bill, "2.00"));
+    ok(await tillRefund(bill, acme, "2.00", { outside: true }));
+    if (billOf(bill).status !== "settled") ok(await onAdvance.close(bill));
+    ok(await undoTip(bill, acme, "1.00"));
+    expect(corrected(acme)).toEqual([-200, -100, -200]);
+    expect(await figures({ bill, acme })).toEqual({ total: 500, held: 500, filed: 500, acme: 500 });
   });
 
   it("gives back a sum and files it once, sent twice or by two people", async () => {
@@ -364,7 +810,7 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     expect(corrected(made.acme)).toEqual([-300]);
   });
 
-  it("leaves two rates right, by rate, at once and in four parts", async () => {
+  it("leaves two rates right after one refund, four refunds or Keep", async () => {
     const rates = (bill: string) => {
       const sums: Record<string, number[]> = {};
       const own = sql`select id from sales where working_order_id = ${bill}
@@ -378,7 +824,7 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
         }
       return sums;
     };
-    for (const parts of [["47.37"], ["3.33", "0.01", "7.77", "36.26"]]) {
+    for (const parts of [["47.37"], ["3.33", "0.01", "7.77", "36.26"], null]) {
       at(12);
       const { billId, advanceSaleId } = await bookedParty(advanceVenue, "Set dinner", {
         dishes: ["Wine", "Salad bowl", "Wine box"],
@@ -393,7 +839,8 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
       });
       expect(rates(billId)).toEqual({ "10.00": [3852, 386], "21.00": [631, 132] });
 
-      for (const part of parts) ok(await press(billId, "cash", part));
+      if (!parts) ok(await keepOnTill(billId, "47.37"));
+      else for (const part of parts) ok(await press(billId, "cash", part));
 
       expect(rates(billId)).toEqual({ "10.00": [-1, 1], "21.00": [631, 132] });
       expect(await figures({ bill: billId, acme: advanceSaleId })).toEqual({
@@ -463,6 +910,36 @@ describe("Refund on the till on a closed bill below its booking's payment", () =
     expect(await extra(waiting.bill)).toMatchObject({
       billExtra: { overpaid: "8.00", pending: true },
     });
+  });
+
+  it("requires Take payments alone to keep a booking tip without an approval PIN", async () => {
+    const { bill, acme } = await closedOver({ guest: "none" });
+    const { db, app } = venue();
+    async function keepWith(permission: string) {
+      const token = randomUUID();
+      await db.insert(tillSessions).values({
+        deviceId: await seedSessionDevice(db),
+        personId: await personHolding(db, [permission]),
+        tokenHash: hashSessionToken(token),
+      });
+      return send(
+        app,
+        await sessionCookieForTest(db, token),
+        "POST",
+        `/api/working-orders/${bill}/overpaid/keep-as-tip`,
+        {
+          submissionId: randomUUID(),
+          overpaid: "3.00",
+        },
+      );
+    }
+    expect(await keepWith("sale.refund")).toMatchObject({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
+    expect(corrected(acme)).toEqual([]);
+    ok(await keepWith("payment.take"));
+    expect(corrected(acme)).toEqual([-300]);
   });
 
   it("lets a waiter with no PIN give a guest's early payment back only to its card", async () => {
@@ -721,3 +1198,50 @@ describe("a closed bill copied to another box", () => {
     );
   });
 });
+
+describe.each(["partly refunded", "untouched", "kept"] as const)(
+  "a booking payment %s before an emergency switch",
+  (prior) => {
+    let original: AdvanceVenue;
+    useVenueDb({
+      resetPerTest: false,
+      migrations: migrationOptionsFor(manifestSets(), null),
+      timeoutMs: 60000,
+      setup: async (db) => {
+        original = advanceVenue;
+        advanceVenue = await provisionDayCloseVenue(db);
+      },
+    });
+    afterAll(() => {
+      advanceVenue = original;
+    });
+
+    it("keeps the excess once and only returns tips on payments the old box never refunded", async () => {
+      const { bill, acme } = await closedOver({ guest: "none" });
+      const partial = prior === "partly refunded";
+      const tip = partial ? "2.00" : "3.00";
+      if (partial) ok(await tillRefund(bill, acme, "1.00", { outside: true }));
+      if (prior === "kept") ok(await keepOnTill(bill, tip));
+      await takeOver(venue(), { scenario: "emergency", standard: true });
+      if (prior !== "kept") {
+        const balance = await moneyOf(bill);
+        expect(balance).toMatchObject({ overpaid: tip, keepAsTip: tip });
+        if (partial) expect(balance.refundDestinations?.overpaid ?? []).toEqual([]);
+        ok(
+          await dashboard("POST", `${bill}/overpaid/keep-as-tip`, {
+            submissionId: randomUUID(),
+            overpaid: tip,
+          }),
+        );
+      }
+      expect(await listed(bill)).toEqual([]);
+      const balance = await moneyOf(bill);
+      expect(balance).toMatchObject({ tips: tip, overpaid: "0.00" });
+      const undo = await undoTip(bill, acme, tip, { outside: true }, venue().appWith({}));
+      if (partial) expect(undo).toMatchObject({ json: { code: "tender.refunded_on_another_box" } });
+      else ok(undo);
+      expect((await moneyOf(bill)).tips).toBe(partial ? tip : "0.00");
+      expect(corrected(acme)).toEqual(partial ? [-100, -200] : [-300]);
+    });
+  },
+);

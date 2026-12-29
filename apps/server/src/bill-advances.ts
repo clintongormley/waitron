@@ -1,13 +1,14 @@
+import { hasInvoice } from "./sent-order-open.js";
 import { refundableOf } from "./bill-balance.js";
 import { advancesTakenOff, readPaymentRows } from "./bill-payment-rows.js";
 import { refundsOfPayments } from "./closed-bill-money.js";
-import { reopenedMoneyAt } from "./reopened-bill-money.js";
+import { reopenedMoneyAt, waitingAdvanceRefundSql } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { deliverCustomerReceipt, type CustomerPaymentConfig } from "./bill-payment-customer.js";
 import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { paymentStaffId } from "./request-config.js";
 import "./errors.js";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   billAdvances,
@@ -47,6 +48,7 @@ import { enqueueOriginalReceipt, type PrinterLookup } from "./receipt-print.js";
 import { recordUndeliveredUnlessPrintable } from "./receipt-undelivered.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { optionalDocument } from "./optional-document.js";
+import { cardSaleMoment } from "./sale-day.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { reserveStagedInvoiceDelivery } from "./invoice-choice-delivery.js";
@@ -120,7 +122,7 @@ export async function issueAdvance(
   const tip = centsToDecimal(payment.tip);
   const receivedAt = new Date(payment.receivedAt!);
   const card = await findPaymentByBillPayment(tx, payment.id);
-  const movedAt = new Date(card?.settledAt ?? receivedAt);
+  const movedAt = new Date((card && cardSaleMoment(card)) ?? receivedAt);
 
   const clock = await prepareIssueClock(tx, cfg, deps.clock);
   const reading = clock.now();
@@ -261,6 +263,8 @@ export interface AdvancePaymentMoney {
   /** What is left of its advance: the advance's total plus its correctives; once they bring it to
    * zero, what its payment took less the refunds filed corrections gave back from it. */
   left: Decimal;
+  /** Still part of the issued advance until the correction is filed. */
+  waitingTip?: Decimal;
   /** The tips, in cents, of the completed `refunds` against its tender on the advance. */
   tipGivenBack: number;
   /** The applied amounts, in cents, of those refunds that are no leg of a Correct invoice: what
@@ -292,6 +296,10 @@ export async function readBillAdvances(
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billAdvances.billPaymentId,
       applied: billPayments.applied,
+      kept: keptOfPaymentSql,
+      waitingTip: sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k
+        join invoice_corrections c on c.id = k.invoice_correction_id
+        where k.bill_payment_id = ${billPayments}.id and c.state = 'open')`.mapWith(Number),
       method: billPayments.method,
       saleId: sales.id,
       code: invoiceSeries.code,
@@ -379,6 +387,7 @@ export async function readBillAdvances(
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       keptPart: tookLessThanPaid(advance),
+      ...(advance.waitingTip > 0 && { waitingTip: centsToDecimal(advance.waitingTip) }),
       ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
       ticket: {
         invoiceNumber,
@@ -400,30 +409,36 @@ export async function readBillAdvances(
   return { credits, payments };
 }
 
-/** A booking payment taken off under Keep the difference credits only its payment's `applied`, at
- * its one rate; every other advance credits its own figures. */
+// A tip reduces applied immediately. Its correction reduces the receipt on filing.
+// Only Keep the difference caps the credit below the receipt’s remaining amount.
 function keptCredit(
-  advance: { method: string; applied: number },
+  advance: { method: string; applied: number; kept: number },
   own: { groups: AdvanceGroup[]; gross: Decimal },
 ): { groups: AdvanceGroup[]; gross: Decimal } {
-  const applied = centsToDecimal(advance.applied);
+  const applied = centsToDecimal(advance.applied + advance.kept);
   if (advance.method !== "booking_advance" || compareDecimal(applied, own.gross) >= 0) return own;
   const rate = own.groups[0]!.rate;
   return { groups: [{ rate, ...splitGross(applied, rate) }], gross: applied };
 }
 
+/** The tips staff kept from the payment of the query, in cents: a bill took them off with the rest. */
+export const keptOfPaymentSql =
+  sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k where k.bill_payment_id = ${billPayments}.id)`.mapWith(
+    Number,
+  );
+
 /** Whether Keep the difference took a booking's payment off its bill for less than it paid. */
 export function tookLessThanPaid(advance: {
   method: BillPaymentMethod;
   applied: number;
+  /** {@link keptOfPaymentSql}. */
+  kept: number;
   total: number;
 }): boolean {
-  return advance.method === "booking_advance" && advance.applied < advance.total;
+  return advance.method === "booking_advance" && advance.applied + advance.kept < advance.total;
 }
 
-/** Refuses an edit leaving a reopened bill overpaid by more than its payments, but a booking's that
- * kept the difference, can still give back. Any edit but a cancellation or discount of a reopened
- * bill must also leave the original bill enough to cover its advances. */
+/** Only a reopened bill counts a refund before its correction is filed. */
 export async function refuseBelowAdvances(
   tx: Transaction,
   billId: string,
@@ -434,6 +449,9 @@ export async function refuseBelowAdvances(
   const credits = advances.credits.get(billId);
   if (credits === undefined) return;
   const remaining = await left();
+  let waiting = sumDecimals(
+    [...advances.payments.values()].map((payment) => payment.waitingTip ?? ZERO),
+  );
   if (await isReopenedIn(tx, null, billId)) {
     const { rows } = await readPaymentRows(tx, [billId]);
     const isKept = (row: { id: string }) => advances.payments.get(row.id)?.keptPart === true;
@@ -460,8 +478,20 @@ export async function refuseBelowAdvances(
         });
     }
     if (edit === "adjustment") return;
+    const row = await tx.get<{ cents: number }>(
+      sql`select ${waitingAdvanceRefundSql(sql`${billId}`)} as cents`,
+    );
+    waiting = centsToDecimal(row.cents);
   }
-  const credited = sumDecimals(credits.map((credit) => credit.gross));
+  const guests = await guestAdvancesBeforeIssue(tx, billId);
+  const protectedCredits =
+    guests.size === 0 || (await advanceWithOpenCorrection(tx, billId))
+      ? credits
+      : credits.filter((credit) => !guests.has(credit.saleId));
+  const credited = subtractDecimal(
+    sumDecimals(protectedCredits.map((credit) => credit.gross)),
+    waiting,
+  );
   const excess = subtractDecimal(credited, remaining);
   if (compareDecimal(excess, ZERO) <= 0) return;
   throw new AppError("bill.below_advances", {
@@ -469,6 +499,24 @@ export async function refuseBelowAdvances(
     advances: money(credited),
     excess: money(excess),
   });
+}
+
+// Reopening a printed bill can move the payment to a new order. Its advance stays on the original.
+export async function guestAdvancesBeforeIssue(tx: Transaction, billId: string) {
+  if (await hasInvoice(tx, billId)) return new Set<string>();
+  const guests = await tx
+    .select({ id: billAdvances.advanceSaleId })
+    .from(billAdvances)
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .where(
+      and(
+        eq(billAdvances.workingOrderId, billId),
+        eq(billPayments.workingOrderId, billId),
+        ne(billPayments.method, "booking_advance"),
+        eq(billPayments.state, "received"),
+      ),
+    );
+  return new Set(guests.map((row) => row.id));
 }
 
 /** The payment of the advance `saleId` and the bill it is on; undefined when `saleId` is no advance. */

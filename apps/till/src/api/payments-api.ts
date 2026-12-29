@@ -534,6 +534,7 @@ export interface BillBalance {
    * Optional only so the many test balances need not name it; absent reads as zero. */
   overpaid?: string;
   overpaidInAdvances?: string;
+  keepAsTip?: string;
   /** The net tips of the received payments. */
   tips: string;
   payments: BillPaymentView[];

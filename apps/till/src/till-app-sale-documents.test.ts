@@ -1529,7 +1529,7 @@ describe("till-app", () => {
       expect(deliveryLine(el)).toBeUndefined();
       await pass(el, 5_000);
       expect(getInvoiceDeliveries.mock.calls).toEqual([[id], [id]]);
-      expect(deliveryLine(el)).toBe("No entregada.");
+      expect(deliveryLine(el)).toBe("No se ha entregado.");
     });
 
     it("prints on A4 once per press under a new request key, holding the actions until the status is read again", async () => {
@@ -1561,7 +1561,7 @@ describe("till-app", () => {
       release();
       await flush(el);
       expect(part(el, "print-invoice")!.hasAttribute("disabled")).toBe(false);
-      expect(deliveryLine(el)).toBe("No entregada.");
+      expect(deliveryLine(el)).toBe("No se ha entregado.");
       expect(part(el, "print-invoice")!.textContent!.trim()).toBe("Volver a enviar a Office");
       emit(ticket(el)!, "print-invoice");
       await flush(el);

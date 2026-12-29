@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import * as invoice from "./testing/full-invoice-give-back.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import type { GiveBackView } from "./give-back-read.js";
@@ -476,6 +477,7 @@ it("shows a later goodwill refund separately from the cancelled dish", async () 
   const refund = await refundAsManager(venue, tabId, payment, "20.00", { overpaid: true });
   expect(refund.status, JSON.stringify(refund.json)).toBe(200);
 
+  expect((await pressClose(venue, cookie, tabId)).status).toBe(200);
   const saleId = await invoice.saleOf(venue, tabId);
   const reason = await withTransaction(db, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
   const body = await invoice.giveBackBody(

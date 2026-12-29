@@ -19,6 +19,7 @@ import {
   type Answer,
 } from "./testing/bill-venue.js";
 import { GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import * as sale from "./testing/full-invoice-give-back.js";
 import { moveTo } from "./testing/moved-deferred-invoice.js";
@@ -55,6 +56,12 @@ const recover = ({ venue: { db, backend, clock, cfg, pool } }: AdvanceVenue) =>
     cfg,
     refundProviderFor: (n) => pool.get(n),
   });
+const close = async (b: AdvanceVenue, id: string) =>
+  must(await pressClose(b.venue, b.venue.cookie, id));
+const recoverAndClose = async (b: AdvanceVenue, id: string) => {
+  await recover(b);
+  await close(b, id);
+};
 const cash = (b: AdvanceVenue, id: string, a: string) =>
   post(b, `/api/working-orders/${id}/payments`, {
     submissionId: randomUUID(),
@@ -141,7 +148,8 @@ async function payForDish(b: AdvanceVenue, id: string, partyId: string, method: 
 async function dishOffAndBack(b: AdvanceVenue, id: string) {
   if (!isOpen(b, id)) await on(b).reopen(id);
   await on(b).onAdvance.cancel(id, "Croquettes");
-  return say(await on(b).settled.refund(id, payId(b, id), "10.00", { overpaid: true }));
+  must(await on(b).settled.refund(id, payId(b, id), "10.00", { overpaid: true }));
+  await close(b, id);
 }
 async function goodwill(b: AdvanceVenue, id: string, amount: string) {
   const { venue } = b;
@@ -256,7 +264,8 @@ const invoice37 = async (old: AdvanceVenue) => {
 };
 const saladBack = async (b: AdvanceVenue, id: string) => {
   await off(b, id, "House salad");
-  return say(await on(b).settled.refund(id, payId(b, id), "12.00", { overpaid: true }));
+  must(await on(b).settled.refund(id, payId(b, id), "12.00", { overpaid: true }));
+  await close(b, id);
 };
 async function advanceBack(b: AdvanceVenue, id: string) {
   await on(b).advances.cash(id, "5.00");
@@ -273,6 +282,7 @@ async function advanceBack(b: AdvanceVenue, id: string) {
     );
     out.push(p ? say(await on(b).settled.refund(id, p.id, amount, { overpaid: true })) : "none");
   }
+  await close(b, id);
   return out;
 }
 const stopHere = async (b: AdvanceVenue) => {
@@ -290,8 +300,8 @@ const cases: Record<string, Case> = {
       must(await refundTheCard(old, id, "20.00"));
       return id;
     },
-    there: recover,
-    here: recover,
+    there: recoverAndClose,
+    here: close,
     held: "-15.00",
   },
   "the same, this box's refund only finishes once the records are back": {
@@ -301,7 +311,7 @@ const cases: Record<string, Case> = {
       must(await refundTheCard(old, id, "20.00"));
       return id;
     },
-    there: recover,
+    there: recoverAndClose,
     here: async () => "not checked yet",
     held: "5.00",
     late: true,

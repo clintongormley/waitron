@@ -214,10 +214,11 @@ describe("what the file holds", () => {
     );
     const { name, phone } = MARCY;
     const booked = { name, phone, date: venueToday(), time: "21:00:00", partySize: 4 };
-    const payments = [{ total: "5.00", purpose: "deposit", note: "Transfer 34" }];
+    const payments = [{ total: "5.00", note: "Transfer 34" }];
     const booking = { ...booked, status: "booked", staffNotes: "Nut allergy", payments };
     const nothingElse = { orders: [], onlinePayments: [], receipts: [] };
     expect(customer).toMatchObject({ bookings: [booking], ...nothingElse });
+    expect(customer).not.toHaveProperty("bookings.0.payments.0.purpose");
     expect(names).toEqual(["README.txt", "customer.json"]);
     expect(readme).toContain(`Prepared for ${MARCY.name}`);
     expect(readme).toContain("staffNotes");

@@ -1,0 +1,11 @@
+[Unit]
+Description=Record how the trial of an updated system ended
+RequiresMountsFor=/boot /opt
+ConditionPathExists=!/run/waitron-trial
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/node /opt/waitron-host/box/system-update/system/services.mjs settle
+
+[Install]
+WantedBy=multi-user.target

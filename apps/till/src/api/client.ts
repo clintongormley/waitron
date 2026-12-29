@@ -156,6 +156,18 @@ type WholeBillTender = Omit<
   receipt?: RefundReceiptChoice;
 };
 
+type ZeroTender = { sent?: boolean; emptyAfterPayment?: true } & Pick<
+  WholeBillTender,
+  | "method"
+  | "entry"
+  | "expectedEdit"
+  | "dining"
+  | "shownInvoice"
+  | "receiptLanguage"
+  | "revision"
+  | "receipt"
+>;
+
 type CounterPaymentEdit = {
   revision: number;
   label?: string;
@@ -204,7 +216,7 @@ type WholeBillResult =
   | {
       outcome: "settled";
       balance: BillBalance;
-      invoice: TillSaleResult;
+      invoice?: TillSaleResult;
       correction?: ClosingCorrection;
     };
 
@@ -427,31 +439,21 @@ export class TillApi extends FindBillApi {
   }
 
   /** `sent` names a sent Counter order, which the box holds as placed. */
-  async closeZeroBill(
+  closeZeroBill(
     id: string,
-    {
-      sent,
-      ...bill
-    }: { sent?: boolean } & Pick<
-      WholeBillTender,
-      | "method"
-      | "entry"
-      | "expectedEdit"
-      | "dining"
-      | "shownInvoice"
-      | "receiptLanguage"
-      | "revision"
-      | "receipt"
-    >,
-  ): Promise<ZeroCloseResult> {
+    bill: ZeroTender & { emptyAfterPayment?: never },
+  ): Promise<ZeroCloseResult>;
+  closeZeroBill(id: string, bill: ZeroTender): Promise<ZeroCloseResult | undefined>;
+  async closeZeroBill(id: string, { sent, emptyAfterPayment, ...bill }: ZeroTender) {
     const result = await this.#payWholeBill(
       id,
       sent ? "placed" : "open",
       { ...bill, ...(bill.method === "cash" ? { tendered: "0.00" } : {}) },
       "0.00",
       undefined,
-      { closeZero: true },
+      { closeZero: true, emptyAfterPayment },
     );
+    if (emptyAfterPayment && result.outcome === "settled" && result.invoice === undefined) return;
     if (result.invoice === undefined) throw { code: "bill.payments_received", workingOrderId: id };
     const correction = result.outcome === "settled" ? result.correction : undefined;
     return { ...result.invoice, ...(correction && { correction }) };
@@ -554,8 +556,10 @@ export class TillApi extends FindBillApi {
       if (result.outcome === "unknown") return { outcome: "timeout", pending: true };
       const captureWarning = result.balance.captureWarning;
       const facts = captureWarning === undefined ? {} : { captureWarning };
-      if (result.outcome === "settled")
+      if (result.outcome === "settled") {
+        if (!result.invoice) throw { code: "bill.payments_received", workingOrderId: id };
         return { ...facts, outcome: "captured", ticket: result.invoice };
+      }
       const slipPaymentId = result.payment?.state === "received" ? result.payment.id : undefined;
       const slip = slipPaymentId === undefined ? {} : { slipPaymentId };
       if (result.invoice !== undefined)
@@ -720,6 +724,7 @@ export class TillApi extends FindBillApi {
       onSubmission?: (id: string, checking?: boolean) => void;
       checkSubmissionId?: string;
       closeZero?: true;
+      emptyAfterPayment?: true | undefined;
       directCounter?: true;
       owed?: string;
     } = {},
@@ -782,7 +787,9 @@ export class TillApi extends FindBillApi {
       !pending.needsZoneAnswer
         ? pending.request.submissionId
         : undefined) ??
-      (earlier?.entry === "reader" && !matched?.needsZoneAnswer ? earlier.submissionId : undefined);
+      (!options.emptyAfterPayment && earlier?.entry === "reader" && !matched?.needsZoneAnswer
+        ? earlier.submissionId
+        : undefined);
     if (checkId !== undefined) {
       options.onSubmission?.(checkId, true);
       const checked = await this.checkBillReaderPayment(id, checkId);
@@ -813,11 +820,12 @@ export class TillApi extends FindBillApi {
       const settled = balance.status === "settled";
       // Sent when it names a receipt: the box answers what became of the correction, filing nothing.
       // A send of its own that got no answer may be what settled it.
-      if (settled && !tender.receipt && (options.owed === undefined || pending !== undefined))
+      const replay = settled && (tender.receipt || options.emptyAfterPayment);
+      if (settled && !replay && (options.owed === undefined || pending !== undefined))
         return { outcome: "settled", balance, invoice: await this.getFiledTicket(id) };
       if (options.owed !== undefined && balance.status !== status)
         throw { code: "bill.allocation_changed", workingOrderId: id };
-      if (balance.status !== status && !(settled && tender.receipt))
+      if (balance.status !== status && !replay)
         throw {
           code: status === "placed" ? "working_order.not_placed" : "working_order.not_open",
           workingOrderId: id,

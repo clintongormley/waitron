@@ -173,7 +173,7 @@ export const QUERY_DEPENDENCIES = {
     "device_profiles",
     "device_approved_profiles",
   ],
-  "table-codes-settings": ["settings.table_approval", "settings.payments", "settings.modules"],
+  "table-codes-availability": ["settings.payments", "settings.modules"],
   "menu-period-usage": [
     "settings.collection",
     "floor_zones",

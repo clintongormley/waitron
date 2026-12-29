@@ -22,6 +22,17 @@ CREATE TABLE `day_cutover_changes` (
 	CONSTRAINT "day_cutover_changes_time_ck" CHECK(length("day_cutover_changes"."day_cutover") = 8 and "day_cutover_changes"."day_cutover" glob '[0-2][0-9]:[0-5][0-9]:00' and substr("day_cutover_changes"."day_cutover", 1, 2) <= '23')
 );
 --> statement-breakpoint
+CREATE TABLE `day_reports` (
+	`end_at` text PRIMARY KEY NOT NULL,
+	`written_at` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `returned_rows` (
+	`row_id` text PRIMARY KEY NOT NULL,
+	`returned_at` text NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX `returned_rows_returned_at_idx` ON `returned_rows` (`returned_at`);--> statement-breakpoint
 CREATE TABLE `settings` (
 	`module` text PRIMARY KEY NOT NULL,
 	`version` integer NOT NULL,
@@ -3709,8 +3720,10 @@ BEGIN
          AND node_id <> new.node_id));
 END;
 --> statement-breakpoint
--- The original is never a corrective: a replacement's reissue is recorded against the sale it
--- replaces.
+-- The original is the sale first invoiced again, never a corrective: every later move names it too, and so does
+-- the move of a replacement. A full invoice's credit names the customer on the newest version of the
+-- document it corrects, its own box's first; one issued by a box now taken over, on any version, since
+-- another box's rename may be one it never saw.
 CREATE TRIGGER sale_reissues_check_pair
 BEFORE INSERT ON sale_reissues
 FOR EACH ROW
@@ -3728,30 +3741,47 @@ BEGIN
           SELECT 1 FROM sales WHERE id = new.original_sale_id AND corrects_sale_id IS NULL
             AND counterparty_tax_id IS NULL AND credits_sale_id IS NULL))
       OR exists (
-        SELECT 1 FROM sales o JOIN sales c ON c.id = new.credit_sale_id
-        WHERE o.id = new.original_sale_id AND o.corrects_sale_id IS NULL
+        SELECT 1 FROM sales c JOIN sales named ON named.id = c.corrects_sale_id
+        JOIN sales o ON o.id = iif(named.replaces_original = 1, named.corrects_sale_id, named.id)
+        JOIN sales latest ON latest.id = (
+          SELECT version.id FROM sales version
+          WHERE version.id = named.id
+            OR (version.corrects_sale_id = named.id AND version.restates_sale_id IS NOT NULL)
+          ORDER BY (version.counterparty_tax_id, version.counterparty_identifier_type,
+              version.counterparty_identifier_country_code) IS (c.counterparty_tax_id,
+              c.counterparty_identifier_type, c.counterparty_identifier_country_code)
+            AND EXISTS (SELECT 1 FROM handover_activations a WHERE a.source_node_id = c.node_id
+              AND NOT EXISTS (SELECT 1 FROM handover_activations b
+                              WHERE b.destination_node_id = c.node_id AND b.rowid > a.rowid)) DESC,
+            version.node_id <> c.node_id,
+            (SELECT max(taken.rowid) FROM handover_activations taken
+              WHERE taken.source_node_id = version.node_id) DESC NULLS FIRST,
+            version.rowid DESC LIMIT 1)
+        WHERE c.id = new.credit_sale_id AND o.corrects_sale_id IS NULL
           AND o.credits_sale_id IS NULL AND o.counterparty_tax_id IS NOT NULL
-          AND NOT exists (SELECT 1 FROM sale_reissues WHERE invoice_sale_id = o.id)
+          AND coalesce((SELECT original_sale_id FROM sale_reissues WHERE invoice_sale_id = o.id), o.id)
+            = new.original_sale_id
           AND c.correction_reason = 'other' AND c.replaces_original = 0
           AND c.restates_sale_id IS NULL AND c.total < 0
           AND (SELECT total FROM sales WHERE id = new.invoice_sale_id) = -c.total
-          AND (c.corrects_sale_id = o.id
-            OR c.corrects_sale_id IN (SELECT r.id FROM sales r
-              WHERE r.corrects_sale_id = o.id AND r.replaces_original = 1))
-          AND c.counterparty_tax_id = o.counterparty_tax_id
-          AND c.counterparty_identifier_type IS o.counterparty_identifier_type
-          AND c.counterparty_identifier_country_code IS o.counterparty_identifier_country_code));
+          AND c.counterparty_tax_id = latest.counterparty_tax_id
+          AND c.counterparty_identifier_type IS latest.counterparty_identifier_type
+          AND c.counterparty_identifier_country_code IS latest.counterparty_identifier_country_code));
   SELECT raise(abort, 'only a taken-over box can return another reissue')
-  WHERE EXISTS (SELECT 1 FROM sale_reissues WHERE original_sale_id = new.original_sale_id
-                  AND credit_sale_id <> new.credit_sale_id)
-    AND NOT EXISTS (
-      SELECT 1 FROM sales c JOIN sales i ON i.node_id = c.node_id
-      JOIN handover_activations a ON a.source_node_id = c.node_id
-      WHERE c.id = new.credit_sale_id AND i.id = new.invoice_sale_id
-        AND NOT EXISTS (SELECT 1 FROM handover_activations b
-                        WHERE b.destination_node_id = c.node_id AND b.rowid > a.rowid)
-        AND NOT EXISTS (SELECT 1 FROM sale_reissues r JOIN sales prior ON prior.id = r.invoice_sale_id
-                        WHERE r.original_sale_id = new.original_sale_id AND prior.node_id = c.node_id));
+  WHERE EXISTS (
+    SELECT 1 FROM sales c JOIN sales i ON i.id = new.invoice_sale_id
+    LEFT JOIN sales cr ON cr.id = c.corrects_sale_id AND cr.replaces_original = 1
+    JOIN sale_reissues link ON link.original_sale_id = new.original_sale_id
+      AND link.credit_sale_id <> c.id
+    JOIN sales prior ON prior.id = link.credit_sale_id
+    LEFT JOIN sales pr ON pr.id = prior.corrects_sale_id AND pr.replaces_original = 1
+    WHERE c.id = new.credit_sale_id
+      AND coalesce(prior.credits_sale_id, pr.corrects_sale_id, prior.corrects_sale_id)
+        = coalesce(c.credits_sale_id, cr.corrects_sale_id, c.corrects_sale_id)
+      AND (prior.node_id = c.node_id OR i.node_id <> c.node_id OR NOT EXISTS (
+        SELECT 1 FROM handover_activations a WHERE a.source_node_id = c.node_id
+          AND NOT EXISTS (SELECT 1 FROM handover_activations b
+                          WHERE b.destination_node_id = c.node_id AND b.rowid > a.rowid))));
 END;
 --> statement-breakpoint
 CREATE TRIGGER working_order_lines_require_open_parent_delete

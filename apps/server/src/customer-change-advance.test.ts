@@ -8,7 +8,11 @@ import { listAccountantExport } from "./accountant-export.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
-import { adminTillCookie, chooseFullInvoice } from "./testing/full-invoice-give-back.js";
+import {
+  adminTillCookie,
+  chooseFullInvoice,
+  pressChange,
+} from "./testing/full-invoice-give-back.js";
 import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import "./errors.js";
@@ -46,10 +50,9 @@ async function tastingMenuBill(deposit?: string): Promise<string> {
 
 /** Moves the full invoice `saleId` to Lighthouse; the new invoice's sale. */
 async function moved(saleId: string): Promise<string> {
-  const answer = await send(
+  const answer = await pressChange(
     venue().app,
     adminCookie,
-    "POST",
     `/api/transactions/${saleId}/customer-change`,
     { submissionId: randomUUID(), recipient: LIGHTHOUSE },
   );

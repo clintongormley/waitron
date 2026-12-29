@@ -154,10 +154,11 @@ async function openBox(
         payments: [cardPaymentOf({ applied: total })],
       });
     }),
-    closeZeroBill: vi.fn(async (id: string) => {
+    closeZeroBill: vi.fn(async (id: string, billRequest: { emptyAfterPayment?: true }) => {
       log.push(`close ${id}`);
       const bill = billFor(id);
       bill.status = "settled";
+      if (billRequest.emptyAfterPayment) return undefined;
       return { ...invoiceOf(bill.total), invoiceType: bill.invoiceType };
     }),
     printReceipt: vi.fn(async (id: string) => void log.push(`print ${id}`)),
@@ -850,6 +851,75 @@ describe("still refuses", () => {
   });
 });
 
+it("Finish closes an empty refunded bill without printing", async () => {
+  const refunded = balanceOf({ total: "0.00", outstanding: "0.00", payments: [givenBack] });
+  const { el, log } = await openBox([{ ...first, total: "0.00" }], {
+    api: {
+      getBillBalance: vi.fn().mockResolvedValue(refunded),
+      getTabLines: vi.fn(async () => ({ lines: [], revision: 0, receiptTradingName: null })),
+    },
+  });
+  await expect.poll(() => rowsOf(el)).toEqual([["Bill 1 · €0.00", "Close bill", false]]);
+  await finish(el);
+  await expect.poll(() => log).toEqual(["close wo-4", "finish"]);
+});
+
+it("Finish finds the free dish on another bill holding only a tip", async () => {
+  const { el, log } = await openBox([already, { ...second, total: "0.00", holdsMoney: true }], {
+    api: {
+      getBillBalance: vi.fn(async (id: string) =>
+        balanceOf({
+          workingOrderId: id,
+          total: "0.00",
+          outstanding: "0.00",
+          tips: "5.00",
+          payments: [paymentOf({ applied: "0.00", tip: "5.00" })],
+        }),
+      ),
+    },
+  });
+  await finish(el);
+  await expect.poll(() => log).toEqual(["close wo-5", "print wo-5", "finish"]);
+});
+
+it.each([true, false])("Finish closes a bill after Keep as tip, empty %s", async (empty) => {
+  const { el, api, box, log } = await openBox([
+    { ...first, total: "0.00", overpaid: "5.00", holdsMoney: true },
+  ]);
+  vi.mocked(api.keepOverpaidAsTip).mockImplementation(async (id) => {
+    Object.assign(box.billFor(id), { overpaid: "0.00" });
+    const balance = balanceOf({
+      workingOrderId: id,
+      total: "0.00",
+      outstanding: "0.00",
+      tips: "5.00",
+      payments: [paymentOf({ applied: "0.00", tip: "5.00" })],
+    });
+    vi.mocked(api.getBillBalance).mockResolvedValue(balance);
+    return balance;
+  });
+  if (empty) {
+    vi.mocked(api.getTabLines).mockResolvedValue({
+      lines: [],
+      revision: 0,
+      receiptTradingName: null,
+    });
+  }
+  const keep = () =>
+    sheet(el)?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-keep-as-tip]");
+  await expect.poll(() => keep()?.disabled).toBe(false);
+  keep()!.click();
+  await expect
+    .poll(() => rowsOf(el))
+    .toEqual([["Bill 1 · €0.00", empty ? "Close bill" : "Receipt to print", false]]);
+  expect(log).toEqual([]);
+  await finish(el);
+  await expect
+    .poll(() => log)
+    .toEqual(empty ? ["close wo-4", "finish"] : ["close wo-4", "print wo-4", "finish"]);
+  expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyAfterPayment).toBe(empty || undefined);
+});
+
 it("settles an overpaid bill as before, and closes the paid one beside it on Finish", async () => {
   const over: Row = { ...second, overpaid: "5.00" };
   const { el, api, box, log } = await openBox([first, over]);
@@ -879,7 +949,7 @@ it("settles an overpaid bill as before, and closes the paid one beside it on Fin
   await expect.poll(() => log).toEqual(["print wo-5", "close wo-4", "print wo-4", "finish"]);
 });
 
-it("names all a bill is overpaid, offers only the part its advance does not hold, and ticks neither", async () => {
+it("keeps the eligible advance with ordinary money and leaves the protected part unticked", async () => {
   const over: Row = { ...already, total: "16.00", overpaid: "5.00", wholeOverpaid: "9.00" };
   const inAdvance: Row = { ...second, status: "settled", total: "3.00", wholeOverpaid: "17.00" };
   let kept = false;
@@ -892,8 +962,9 @@ it("names all a bill is overpaid, offers only the part its advance does not hold
           total: "16.00",
           received: "25.00",
           outstanding: "0.00",
-          overpaid: kept ? "4.00" : "9.00",
-          overpaidInAdvances: "4.00",
+          overpaid: kept ? "2.00" : "9.00",
+          overpaidInAdvances: kept ? "2.00" : "4.00",
+          keepAsTip: kept ? "0.00" : "7.00",
           payments: [cardPaymentOf({ applied: "25.00" })],
         }),
       ),
@@ -901,7 +972,7 @@ it("names all a bill is overpaid, offers only the part its advance does not hold
   });
   vi.mocked(api.keepOverpaidAsTip).mockImplementation(async (id: string) => {
     kept = true;
-    const left = { overpaid: undefined, wholeOverpaid: "4.00", keptTip: "5.00" };
+    const left = { overpaid: undefined, wholeOverpaid: "2.00", keptTip: "7.00" };
     Object.assign(box.billFor(id), left);
     return api.getBillBalance(id);
   });
@@ -912,7 +983,7 @@ it("names all a bill is overpaid, offers only the part its advance does not hold
   expect(text(block.querySelector("p"))).toBe("Bill 3 is overpaid by €9.00.");
   expect([...block.querySelectorAll("wt-button")].map(text)).toEqual([
     "Refund €5.00",
-    "Keep €5.00 as tip",
+    "Keep €7.00 as tip",
   ]);
   expect(rowsOf(el)).toEqual([["Bill 2 · €3.00", "€17.00 overpaid", false]]);
 
@@ -921,8 +992,14 @@ it("names all a bill is overpaid, offers only the part its advance does not hold
     .poll(() => rowsOf(el))
     .toEqual([
       ["Bill 2 · €3.00", "€17.00 overpaid", false],
-      ["Bill 3 · €16.00", "€4.00 overpaid", false],
+      ["Bill 3 · €16.00", "€2.00 overpaid", false],
     ]);
+  expect(api.keepOverpaidAsTip).toHaveBeenCalledWith(
+    "wo-9",
+    expect.any(String),
+    { overpaid: "7.00" },
+    expect.anything(),
+  );
   await finish(el);
   await expect.poll(() => log).toEqual(["print wo-9", "finish"]);
 });

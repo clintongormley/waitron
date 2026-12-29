@@ -114,9 +114,9 @@ export type FiledFigures =
   | { readable: true; newest: FiledVersionFigures; newestAnswered: FiledVersionFigures | null }
   | { readable: false };
 
-/** Of an invoice's documents, `unanswered`: one waits for its answer; `waiting`: and another was
- * refused; `nothing`: one was refused, all are answered, and 0.00 is held in all; `other`: the rest. */
-export type AuthorityHolds = "nothing" | "waiting" | "unanswered" | "other";
+/** Of an invoice's documents, `waiting`: one waits for its answer and another was refused;
+ * `nothing`: one was refused, all are answered, and 0.00 is held in all; `other`: the rest. */
+export type AuthorityHolds = "nothing" | "waiting" | "other";
 
 /** The words a regime prints above and under its verification QR, in the regime's own wording. */
 export interface ReceiptQrText {

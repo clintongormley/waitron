@@ -412,10 +412,9 @@ it("keeps the guests when a full invoice changes customer", async () => {
   await giveBack.chooseFullInvoice(venue, tabId);
   await payInCash(venue, tabId, "12.00");
   const original = await giveBack.saleOf(venue, tabId);
-  const changed = await send(
+  const changed = await giveBack.pressChange(
     venue.app,
     adminCookie,
-    "POST",
     `/api/transactions/${original}/customer-change`,
     {
       submissionId: randomUUID(),

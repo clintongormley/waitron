@@ -102,6 +102,7 @@ export interface ErrorParams {
    */
   "management.request_invalid": {
     field: string;
+    zoneId?: string;
     reason?: "tableOrdering" | "cancelled" | "collected" | "pending" | "refunded";
   };
   /** The box's disk is full, so a write was refused. `restartDeletesLogs` says restarting the box

@@ -1,3 +1,5 @@
+import { cancelItemHttp } from "./testing/cancel-line.js";
+import { takeContribution, refundAsManager, statusOf } from "./testing/bill-venue.js";
 import { returnMoney } from "./return-money-alert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -1508,6 +1510,22 @@ describe("a whole credit of the rest's invoice (ruling L9)", () => {
       ),
     ).toHaveLength(1);
   });
+});
+
+it("Discard leaves the bill open when Refund balanced it before the correction", async () => {
+  const v = venue();
+  const bill = await seated("Tasting menu", "Side");
+  const sale = await advance(bill, "30.00");
+  const paid = await takeContribution(v, bill, "95.00");
+  expect((await cancelItemHttp(v.db, v.app, v.cookie, bill, 2)).status).toBe(200);
+  expect((await refundAsManager(v, bill, paid, "5.00")).status).toBe(200);
+  expect(await statusOf(v, bill)).toBe("open");
+  const id = openedId(await open(sale, "30.00", [{ rate: "10.00", base: "27.27", tax: "2.73" }]));
+  const url = `/api/invoice-corrections/${id}/close`;
+  const result = await send(v.app, adminCookie, "POST", url, { override: supervisor() });
+  expect(result).toMatchObject({ status: 200, json: { state: "discarded" } });
+  expect(await statusOf(v, bill)).toBe("open");
+  expect(await v.db.$count(sales, eq(sales.workingOrderId, bill))).toBe(0);
 });
 
 describe("the rest's invoice Discard issues after a card paid the bill off", () => {

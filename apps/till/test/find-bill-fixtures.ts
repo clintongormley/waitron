@@ -119,7 +119,6 @@ export const waitingDeposit = (patch: Partial<FoundBookingPayment> = {}): FoundB
   issuedOn: "2026-12-07",
   total: "40.00",
   kind: "ticket",
-  purpose: "deposit",
   waiting: true,
   left: "40.00",
   outcome: null,

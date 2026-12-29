@@ -155,7 +155,10 @@ export class CustomerChangeFlow {
     this.close();
     // Also when left: an earlier press that got no answer may have reached the box.
     if (origin !== undefined) return void origin.hold(async () => {}).then(() => origin.focus());
-    if (outcome === undefined) return this.#deps.focusTicket();
+    if (outcome === undefined) {
+      this.#deps.readOffer();
+      return this.#deps.focusTicket();
+    }
     if (!("corrective" in outcome)) {
       void this.#deps.openBill().then((opened) => {
         if (opened || this.#deps.receipt() !== from) return;

@@ -5,9 +5,11 @@ import {
   cameBackSql,
   closedReopeningSql,
   correctivesOf,
+  documentCancelledBy,
   earliestOfRepeats,
   firstOfRepeatsSql,
-  originalIsReceipt,
+  linkFromReceipt,
+  movedOn,
   ownCorrectivesOf,
 } from "./correctives-of.js";
 import { triggerRaised } from "./constraint-target.js";
@@ -312,7 +314,7 @@ describe("ownCorrectivesOf", () => {
   });
 });
 
-describe("originalIsReceipt", () => {
+describe("linkFromReceipt", () => {
   it("holds for a receipt made a full invoice, never for a full invoice moved to another customer", async () => {
     const sell = await seller();
     const receipt = await sell(900);
@@ -330,7 +332,7 @@ describe("originalIsReceipt", () => {
 
     const result = await suite.db.execute<{ id: string; fromReceipt: number }>(
       sql`select ri.invoice_sale_id as id,
-            ${originalIsReceipt(sql`ri.original_sale_id`)} as fromReceipt
+            ${linkFromReceipt(sql`ri.credit_sale_id`)} as fromReceipt
           from sale_reissues ri`,
     );
 
@@ -338,6 +340,74 @@ describe("originalIsReceipt", () => {
       [fromReceipt]: 1,
       [moved]: 0,
     });
+  });
+});
+
+describe("a receipt made a full invoice, replaced, and moved to another customer twice", () => {
+  async function movedTwice() {
+    const sell = await seller();
+    const cancel = (correctsSaleId: string, customer: typeof CUSTOMER) =>
+      sell(-900, { ...customer, correctsSaleId, correctionReason: "other" });
+    const receipt = await sell(900);
+    const receiptCredit = await sell(-900, { creditsSaleId: receipt });
+    const first = await sell(900, CUSTOMER);
+    await reissue(receipt, receiptCredit, first);
+    const replacement = await sell(900, {
+      ...CUSTOMER,
+      correctsSaleId: first,
+      replacesOriginal: true,
+    });
+    const firstCredit = await cancel(replacement, CUSTOMER);
+    const second = await sell(900, OTHER_CUSTOMER);
+    await reissue(receipt, firstCredit, second);
+    const secondCredit = await cancel(second, OTHER_CUSTOMER);
+    const third = await sell(900, CUSTOMER);
+    await reissue(receipt, secondCredit, third);
+    return { sell, receipt, first, second, third };
+  }
+
+  it("names the document each credit cancelled, for a replacement its invoice, and says only the first link was made from the receipt", async () => {
+    const bill = await movedTwice();
+
+    const { rows } = await suite.db.execute<Record<"id" | "cancelled" | "fromReceipt", unknown>>(
+      sql`select link.invoice_sale_id as id, ${documentCancelledBy(sql`link.credit_sale_id`)} as cancelled,
+            ${linkFromReceipt(sql`link.credit_sale_id`)} as fromReceipt
+          from sale_reissues link order by link.rowid`,
+    );
+
+    expect(rows).toEqual([
+      { id: bill.first, cancelled: bill.receipt, fromReceipt: 1 },
+      { id: bill.second, cancelled: bill.first, fromReceipt: 0 },
+      { id: bill.third, cancelled: bill.second, fromReceipt: 0 },
+    ]);
+  });
+
+  it("says every document but the last was moved on, and none of an unmoved, corrected bill", async () => {
+    const bill = await movedTwice();
+    const unmoved = await bill.sell(900, CUSTOMER);
+    const cancel = { correctsSaleId: unmoved, correctionReason: "other" as const };
+    await bill.sell(-900, { ...CUSTOMER, ...cancel });
+
+    const { rows } = await suite.db.execute<{ id: string; moved: number }>(
+      sql`select s.id, ${movedOn(sql`s.id`)} as moved from sales s
+          where s.corrects_sale_id is null and s.credits_sale_id is null`,
+    );
+
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.moved]))).toEqual({
+      [bill.receipt]: 1,
+      [bill.first]: 1,
+      [bill.second]: 1,
+      [bill.third]: 0,
+      [unmoved]: 0,
+    });
+  });
+
+  it("counts a give-back on each invoice against the receipt, and none of the credits", async () => {
+    const bill = await movedTwice();
+    const middle = await bill.sell(-200, { ...OTHER_CUSTOMER, correctsSaleId: bill.second });
+    const last = await bill.sell(-300, { ...CUSTOMER, correctsSaleId: bill.third });
+
+    expect(await correctives(bill.receipt)).toEqual([middle, last]);
   });
 });
 

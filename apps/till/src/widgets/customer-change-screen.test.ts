@@ -188,6 +188,7 @@ describe("Change customer screen", () => {
       "sale-1",
       {
         submissionId: change.submissionId,
+        latestNumber: "F/7",
         recipient: {
           taxId: "B12345674",
           legalName: "Acme Catering SL",
@@ -224,6 +225,7 @@ describe("Change customer screen", () => {
       "sale-1",
       {
         submissionId: change.submissionId,
+        latestNumber: "F/7",
         recipient: { ...ACME, legalName: "Acme Catering SL" },
         correctiveDelivery: { medium: "print", printerId: "pp-1", byDefault: true },
       },
@@ -264,6 +266,7 @@ describe("Change customer screen", () => {
       "sale-1",
       {
         submissionId: change.submissionId,
+        latestNumber: "F/7",
         recipient: { ...ACME, taxId: OTHER_TAX_ID, legalName: "Other SL" },
       },
       LIMITED,

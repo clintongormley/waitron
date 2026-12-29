@@ -163,23 +163,17 @@ function heldMoney(payments: readonly BookingPayment[]): string {
   return formatMoney(sumOf(payments.map((p) => p.left!)), currentLocale());
 }
 
-/**
- * What the guest paid, named once by its kind; both kinds together name none. After a partial
- * correction it names what the documents read and what is left of it.
- */
 function paidLine(payments: readonly BookingPayment[], name: string): string {
-  const kinds = new Set(payments.map((p) => p.purpose));
-  const kind = kinds.size > 1 ? "mixed" : kinds.has("advance") ? "advance" : "deposit";
   const left = sumOf(payments.map((p) => p.left!));
   const paid = sumOf(payments.map((p) => p.total));
   const locale = currentLocale();
   if (compareDecimal(left, paid) < 0)
-    return tf(`payment.paid_${kind}_left`, {
+    return tf("payment.paid_advance_left", {
       name,
       paid: formatMoney(paid, locale),
       left: formatMoney(left, locale),
     });
-  return tf(`payment.paid_${kind}`, { name, amount: formatMoney(left, locale) });
+  return tf("payment.paid_advance", { name, amount: formatMoney(left, locale) });
 }
 
 /** The correctives `answer` says could not be emailed, among those the confirmation showing
@@ -621,7 +615,7 @@ export class BookingPaymentActions extends LitElement {
     const amount = heldMoney(waiting);
     const refund = shown.action === "refund";
     const heading = refund
-      ? t(`payment.refund_heading_${shown.payment.purpose}`)
+      ? t("payment.refund_heading_advance")
       : tf(shown.action === "no_show" ? "payment.no_show_heading" : "payment.cancel_heading", {
           name,
         });

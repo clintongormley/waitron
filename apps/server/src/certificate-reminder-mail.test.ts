@@ -213,7 +213,7 @@ it.each([
     {
       class: "certificate_reminder",
       displayName: "Madrid",
-      locale: "es-ES",
+      locale,
       timeZone: "Europe/Madrid",
       recipient: "admin@example.test",
       expiresAt,

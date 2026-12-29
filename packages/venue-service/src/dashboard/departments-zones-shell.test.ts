@@ -9,7 +9,7 @@ import { html } from "lit";
 import { applyTokens, NavigationGuard } from "@waitron/ui";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { VenueServiceApi } from "./client.js";
-import { zonesModel } from "../testing/department-zones-fixture.js";
+import { phoneDefaults, zonesModel } from "../testing/department-zones-fixture.js";
 import "./venue-departments-shell.js";
 const initial = location.href;
 const shells: HTMLElementTagNameMap["venue-departments-shell"][] = [];
@@ -38,7 +38,10 @@ async function mount(
             ? { receivingProfileId: null, destinationDepartmentIds: [], profiles: [] }
             : { tables: [] }) as DashboardRequest),
   );
-  shell.renderPanel = (_panel, subject) => html`<p data-test="receipt-panel">${subject?.id}</p>`;
+  shell.renderPanel = (panel, subject) =>
+    panel === "department-phone"
+      ? html`<p data-test="phone-panel">${subject.id}</p>`
+      : html`<p data-test="receipt-panel">${subject?.id}</p>`;
   shells.push(shell);
   document.body.append(shell);
   await shell.updateComplete;
@@ -488,4 +491,18 @@ it("Details keeps Add zone without an empty table for a department with no zones
   const list = form.shadowRoot!.querySelector("department-zone-rows")!;
   expect(list.shadowRoot!.querySelector("[data-test=add-zone]")).not.toBeNull();
   expect(list.shadowRoot!.querySelector("wt-data-table")).toBeNull();
+});
+
+it("opens the phone tab by address and removes it when the panel is withdrawn", async () => {
+  const model = structuredClone(zonesModel);
+  model.phoneByDepartment = { d1: phoneDefaults };
+  const shell = await mount("/venue-operations/department/d1/view/phone", undefined, model);
+  const form = await departmentSettings(shell);
+  expect(form.tab).toBe("phone");
+  expect(form.shadowRoot!.querySelector("[slot=phone] [data-test=phone-panel]")?.textContent).toBe(
+    "d1",
+  );
+  shell.renderPanel = undefined;
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
+  expect(form.offeredTabs).not.toContain("phone");
 });

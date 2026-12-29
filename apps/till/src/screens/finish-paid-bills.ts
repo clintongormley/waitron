@@ -11,6 +11,8 @@ import {
   emptyOpenBill,
   finishBlocker,
   overpaidOf,
+  tipOrFullyRefunded,
+  mayHoldOnlyTip,
   owing,
   paidOpenBill,
   shownBills,
@@ -21,6 +23,8 @@ import {
   documentToPrinter,
   unsentOf,
 } from "../state/close-paid-bill.js";
+import { withinLimit } from "../state/write-answer.js";
+import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { CounterError } from "../state/counter-error.js";
 import type { TillApp } from "../till-app.js";
 import { errorText } from "../widgets/counter-error-message.js";
@@ -34,7 +38,10 @@ import { deliversAsFullInvoice } from "./ticket-delivery.js";
 
 type PaidBillsApp = TillApp["viewOptions"];
 /** Each bill's balance, with what a reopened one is due when closed. */
-type Balances = Map<string, (BillBalance & { delivery?: InvoiceDeliveryOptions }) | undefined>;
+type Balances = Map<
+  string,
+  (BillBalance & { delivery?: InvoiceDeliveryOptions; emptyAfterPayment?: true }) | undefined
+>;
 
 const hasDishes = (app: PaidBillsApp, bill: PartyBill) =>
   !emptyOpenBill(bill, hasSentDishes(app.currentOrders(), bill.workingOrderId) ? 1 : 0, 0);
@@ -87,12 +94,14 @@ export async function showChangedBill(
 export function paidOpenBills(
   app: PaidBillsApp,
   bills: readonly PartyBill[],
-  balances: Balances = new Map(),
+  balances?: Balances,
 ): PartyBill[] {
   return bills.filter((bill) => {
     const id = bill.workingOrderId;
+    // A held tip and a payment still in flight look alike until the balance arrives.
+    if (!balances && mayHoldOnlyTip(bill)) return true;
     return (
-      paidOpenBill(bill, balances.get(id), {
+      paidOpenBill(bill, balances?.get(id), {
         dishes: hasDishes(app, bill),
         unsent: hasUnsent(app, id),
       }) &&
@@ -109,7 +118,23 @@ export async function readBalances(api: TillApi, bills: readonly PartyBill[]): P
       readRefundBalance(api, id),
       reopened ? readInvoiceDeliveryOptions(api, id) : null,
     ]);
-    return [id, balance && { ...balance, ...(delivery && { delivery }) }] as const;
+    let emptyAfterPayment = false;
+    if (!reopened && balance && tipOrFullyRefunded(balance)) {
+      const tab = await withinLimit(
+        (signal) => api.getTabLines(id, { signal }),
+        READ_LIMIT_MS,
+      ).catch(() => undefined);
+      if (!tab || tab.revision !== balance.revision) return [id, undefined] as const;
+      emptyAfterPayment = tab.lines.length === 0;
+    }
+    return [
+      id,
+      balance && {
+        ...balance,
+        ...(delivery && { delivery }),
+        ...(emptyAfterPayment && { emptyAfterPayment: true as const }),
+      },
+    ] as const;
   });
   return new Map(await Promise.all(read));
 }
@@ -164,6 +189,8 @@ export function paidBillRows(app: PaidBillsApp, bills: readonly PartyBill[], bal
   const till = tablePaidBillTill(app);
   return bills.map((bill) => {
     const id = bill.workingOrderId;
+    if (balances.get(id)?.emptyAfterPayment)
+      return { label: billNumberLabel(bill), total: bill.total, words: t("deferred_close.close") };
     const delivery = balances.get(id)?.delivery;
     const correction = correctionOf(till, id, delivery);
     const what =
@@ -186,6 +213,7 @@ export function paidBillRows(app: PaidBillsApp, bills: readonly PartyBill[], bal
 export async function closePaidBills(
   app: PaidBillsApp,
   bills: readonly PartyBill[],
+  balances: Balances,
   current: () => boolean,
   undelivered: Undelivered[],
   unanswered: Set<string>,
@@ -200,6 +228,7 @@ export async function closePaidBills(
       { requestUpdate: () => {} },
       {
         ...tablePaidBillTill(app),
+        emptyAfterPayment: () => !!balances.get(id)?.emptyAfterPayment,
         shows: () => true,
         say: (error) => (said = error),
         refused: async (billId, cause) => {
@@ -210,6 +239,7 @@ export async function closePaidBills(
         },
         closed: (_, ticket, failed) => {
           closed = true;
+          if (!ticket) return;
           const full = ticket.correction?.fullInvoice ?? deliversAsFullInvoice(ticket);
           if (failed || said !== undefined)
             undelivered.push({ session, full: full && unsentOf(ticket), why: failed?.reason });

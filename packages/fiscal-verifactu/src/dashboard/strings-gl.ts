@@ -1,78 +1,25 @@
 import type { AeatCertificateKey } from "./strings.js";
 
 export const gl: Record<AeatCertificateKey, string> = {
-  "aeat_certificate.diagnosis.title": "Diagnostica a conexión",
-  "aeat_certificate.diagnosis.source": "Certificado que se vai comprobar",
-  "aeat_certificate.diagnosis.installed": "Certificado instalado",
-  "aeat_certificate.diagnosis.candidate": "Substituto seleccionado, sen instalar",
-  "aeat_certificate.diagnosis.confirm": "Usa este certificado",
-  "aeat_certificate.diagnosis.inspect": "Volve ler",
-  "aeat_certificate.diagnosis.check": "Executa a comprobación",
-  "aeat_certificate.diagnosis.again": "Comproba de novo",
-  "aeat_certificate.diagnosis.stop": "Detén",
-  "aeat_certificate.diagnosis.revision_changed":
-    "O certificado instalado cambiou. Esta comprobación non modificou nada.",
-  "aeat_certificate.diagnosis.reload_card": "Detén e volve cargar a ficha gardada",
-  "aeat_certificate.diagnosis.edit": "Edita o ficheiro seleccionado",
-  "aeat_certificate.diagnosis.sign_in": "Inicia sesión con permiso para xestionar o sistema",
-  "aeat_certificate.diagnosis.authority":
-    "Inicia sesión para comprobar este certificado. Pode cambiar a conta do panel. Terás que volver escoller o ficheiro e introducir o seu contrasinal.",
-  "aeat_certificate.diagnosis.missing_authority":
-    "Esta conta non ten permiso para comprobar certificados.",
-  "aeat_certificate.diagnosis.unread": "Sen ler",
-  "aeat_certificate.diagnosis.environment": "Contorno configurado",
-  "aeat_certificate.diagnosis.destination": "Destino configurado",
-  "aeat_certificate.diagnosis.kind": "Tipo de ficheiro do certificado",
-  "aeat_certificate.diagnosis.saved": "Rexistro da instalación gardado",
-  "aeat_certificate.diagnosis.unverified":
-    "Aínda non se contrastou este rexistro co ficheiro do certificado.",
-  "aeat_certificate.diagnosis.verified":
-    "O ficheiro do certificado coincide co rexistro da instalación.",
-  "aeat_certificate.diagnosis.no_saved": "Non hai ningún rexistro da instalación gardado.",
-  "aeat_certificate.diagnosis.observed": "Resultado observado",
-  "aeat_certificate.diagnosis.cause": "Causa",
-  "aeat_certificate.diagnosis.choices": "Opcións dispoñibles",
-  "aeat_certificate.diagnosis.cause_unknown": "Non se determinou a causa. Non se modificou nada.",
-  "aeat_certificate.diagnosis.http":
-    "A comprobación recibiu o código HTTP {status}. Non se determinou a causa. Non se modificou nada.",
-  "aeat_certificate.diagnosis.query":
-    "A consulta co ficheiro do certificado escollido rematou ({time}). Non se instalou nada. Este resultado non garante que se acepte un envío futuro.",
-  "aeat_certificate.diagnosis.repair": "Este panel non permite facer reparacións.",
-  "aeat_certificate.diagnosis.intro":
-    "Ao abrir este panel non se envía nada á AEAT. «Volve ler» comproba o ficheiro escollido sen contactar coa AEAT. «Executa a comprobación» fai unha única consulta de só lectura á AEAT. Non envía rexistros nin instala nada.",
-  "aeat_certificate.diagnosis.busy": "Comprobando o ficheiro do certificado…",
-  "aeat_certificate.diagnosis.unavailable": "Non se puido completar a solicitude. Téntao de novo.",
-  "aeat_certificate.diagnosis.copy": "Copia os datos da comprobación",
-  "aeat_certificate.diagnosis.copied": "Copiáronse os datos da comprobación.",
-  "aeat_certificate.diagnosis.copy_failed":
-    "O navegador non puido copiar os datos da comprobación.",
-  "aeat_certificate.diagnosis.preproduction": "Preprodución",
-  "aeat_certificate.diagnosis.production": "Produción",
-  "aeat_certificate.diagnosis.no_candidate":
-    "Escolle o ficheiro de substitución e introduce o seu contrasinal. Nunca se usa o certificado instalado no seu lugar.",
-  "aeat_certificate.diagnosis.local-ready":
-    "O ficheiro do certificado escollido superou as comprobacións locais. Non se enviou ningunha consulta pola rede.",
-  "aeat_certificate.diagnosis.local-finding":
-    "As comprobacións locais detectaron un problema co ficheiro do certificado escollido.",
-  "aeat_certificate.diagnosis.other_taxpayer": "Este certificado corresponde a outro NIF.",
-  "aeat_certificate.diagnosis.name-lookup-failed": "Non se puido resolver o nome do destino.",
-  "aeat_certificate.diagnosis.connection-refused": "Rexeitouse a conexión.",
-  "aeat_certificate.diagnosis.deadline-elapsed": "Esgotouse o tempo da comprobación.",
-  "aeat_certificate.diagnosis.connection-closed":
-    "A conexión pechouse antes de rematar a comprobación.",
-  "aeat_certificate.diagnosis.tls-protocol-failed": "Fallou a conexión segura.",
-  "aeat_certificate.diagnosis.http-response": "Recibiuse unha resposta HTTP.",
-  "aeat_certificate.diagnosis.soap-fault": "Recibiuse un rexeitamento estruturado de SOAP.",
-  "aeat_certificate.diagnosis.reply-unparseable": "Non se puido ler a resposta.",
-  "aeat_certificate.diagnosis.reply-too-large": "A resposta superou o tamaño máximo.",
-  "aeat_certificate.diagnosis.cancelled": "Cancelouse a comprobación.",
-  "aeat_certificate.diagnosis.unknown": "A comprobación non deu un resultado concluínte.",
+  "aeat_certificate.validate.title": "Valida o certificado",
+  "aeat_certificate.validate.installed": "Certificado instalado",
+  "aeat_certificate.validate.run": "Valida",
+  "aeat_certificate.validate.again": "Valida de novo",
+  "aeat_certificate.validate.valid": "Válido",
+  "aeat_certificate.validate.not_valid": "Non válido",
+  "aeat_certificate.validate.not_checked": "Non se puido comprobar",
+  "aeat_certificate.validate.test_unreachable":
+    "Waitron non puido contactar co servizo de probas da AEAT.",
+  "aeat_certificate.validate.other_taxpayer": "Este certificado corresponde a outro NIF.",
+  "aeat_certificate.validate.revision_changed": "O certificado instalado cambiou.",
+  "aeat_certificate.validate.sign_in": "Inicia sesión con permiso para xestionar o sistema",
+  "aeat_certificate.validate.authority":
+    "Inicia sesión para validar este certificado. Pode cambiar a conta do panel.",
+
   "aeat_certificate.title": "Certificado da AEAT",
   "aeat_certificate.load_error": "Non se puido cargar o certificado da AEAT.",
   "aeat_certificate.help_label": "Axuda sobre o certificado da AEAT",
   "aeat_certificate.help_guide": "Guía do certificado da AEAT",
-  "aeat_certificate.help":
-    "«Diagnostica a conexión» permite comprobar o ficheiro do certificado ou facer unha consulta de só lectura á AEAT.",
   "aeat_certificate.issued_to": "Emitido a nome de",
   "aeat_certificate.tax_id": "NIF",
   "aeat_certificate.type": "Tipo",
@@ -166,12 +113,11 @@ export const gl: Record<AeatCertificateKey, string> = {
     "Este certificado corresponde ao NIF {nif} e non ao {taxpayerNif}.",
   "aeat_certificate.refused.unreachable": "Waitron non puido contactar coa AEAT.",
   "aeat_certificate.refused.closed":
-    "A AEAT pechou a conexión. É posible que rexeitase este certificado.",
+    "A AEAT non respondeu. É posible que rexeitase este certificado.",
   "aeat_certificate.refused.not_accepted": "A AEAT non aceptou este certificado.",
   "aeat_certificate.refused.aeat_refused":
-    "A AEAT rexeitou este certificado para o NIF {taxpayerNif} ({codigo}).",
-  "aeat_certificate.refused.aeat_fault": "A AEAT respondeu cun erro {faultCode} {faultReason}.",
-  "aeat_certificate.refused.aeat_http": "A AEAT respondeu co erro HTTP {status}.",
+    "Este certificado non permite enviar rexistros para o teu NIF.",
+  "aeat_certificate.refused.aeat_fault": "A AEAT respondeu cun erro.",
   "aeat_certificate.refused.check_failed": "Non se puido completar a solicitude. Téntao de novo.",
   "nav.fiscal_filing": "Envío á AEAT",
   "fiscal_filing.title": "Envío á AEAT",

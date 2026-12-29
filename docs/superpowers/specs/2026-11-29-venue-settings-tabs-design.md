@@ -2,6 +2,9 @@
 
 Status: approved by the owner on 2026-11-29, from the mock-ups below. Backlog entry A1666.
 
+_2026-12-29 (A2595): **Validate certificate** replaced Diagnose connection. It shows only when a
+certificate is installed, and the words in §7 are gone._
+
 ## 1. Why
 
 An Impeccable critique of the dashboard's Venue settings page on 2026-11-29 scored it 25 out of 40

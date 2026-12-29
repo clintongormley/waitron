@@ -24,7 +24,6 @@ interface Stopper {
 
 /** What `bootServer` has started by the time it returns; a duty a box did not start is undefined. */
 export interface BackgroundDutyHandles {
-  certificateDiagnosis: Stopper | undefined;
   unsubscribeFromChanges: () => unknown;
   jobRunner: Pick<JobRunner, "signalStepdown" | "stopJobs" | "stopServices">;
   liveEvents: { close(): unknown };
@@ -61,8 +60,6 @@ export function backgroundDuties(h: BackgroundDutyHandles): BackgroundDuties {
       reason:
         "stops every job on the runner together; each job's own stepdown mark is in job-catalogue.ts",
     },
-
-    { name: "certificateDiagnosis", close: () => h.certificateDiagnosis?.stop(), atStepdown: true },
     {
       name: "unsubscribeFromChanges",
       close: h.unsubscribeFromChanges,

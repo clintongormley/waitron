@@ -80,11 +80,16 @@ Three parts:
 installation to keep up with security updates."
 
 - **Update Debian on a second copy of the system**, so that a bad update can go back to the old one.
-  Built: the disk has room for two systems, and starts through Debian's signed files; the code
-  that works out and changes the second system's disk key is written. Open, in the
-  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the update itself with its
-  trial start (PR B2), the first to use that code, then the button on Box status for managers and administrators (PR C). Both
-  wait for part of the installer for real machines (B3-REAL).
+  Built: the disk has room for two systems, and starts through Debian's signed files;
+  the box updates the second system, tries it once and returns to the old one if a check fails. On
+  2026-12-29 the emulator showed an update that is kept, from `a` to `b` and from `b` to a new `a`,
+  and the return to the old system: when Waitron did not start, when the copy's key, disk entry or
+  kernel was broken, and after a power cut. The box's time limits were three times longer there,
+  because the emulator is slow. Open, in the
+  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the button on Box status for
+  managers and administrators (PR C), without which nobody can start an update; and an update in the
+  emulator on a disk that is not locked, which was never run. A restaurant also needs the installer
+  for real machines (B3-REAL).
 - **Update Docker itself**, before the first restaurant. The update above leaves Docker at the
   version the box was installed with.
 - **Update a spare box's system too**, before the first restaurant with two boxes. PR B2 updates only
@@ -111,10 +116,6 @@ read that anybody who steals its disk can read everything on it.
   the answer before anything is downloaded or erased. Nothing opens the page yet.
 - **Open:** connecting that page to the installer, the phone and the writer. A restaurant also needs
   the installer for real machines (B3-REAL).
-- **Open:** the update of the box's own system (A2412, PR B2) is planned around the chip opening the
-  disk. On a disk marked as not locked it must skip the chip key and the chip check, and copy the
-  option `rd.waitron.not-locked` to the other system's `start.cfg`. Without the option, a computer
-  with no chip restarts for ever.
 
 <a id="automatic-upgrades-that-can-be-undone-until-the-first-order"></a>
 
@@ -545,7 +546,7 @@ The [development rehearsal](../../bench/box-installer/README.md) covers installa
 retaining the recovery key, virtual chip unlock and reaching Prepare without Demo.
 This remains a disposable development image, with no theft-protection or release-readiness
 claim. **2026-12-26 (A2412):** the disk now has room for two systems, and starts through
-Debian's signed files; the command that updates the second system is open ([A2412](#a2412-security-fixes-for-the-boxs-own-system)).
+Debian's signed files; the button that starts an update of the second system is open ([A2412](#a2412-security-fixes-for-the-boxs-own-system)).
 Secure Boot on physical machines, parent experiments (b) and (i), failure/recovery screens, key sheets,
 update resealing and real stick/box/Android checks remain release gates. On the physical box, also check that
 a network read finishes inside its shipped limit of 3 seconds, a Wi-Fi scan, join and forget inside 12 seconds
@@ -1272,15 +1273,6 @@ client. No screen calls them yet.
 
 — Box status scans, joins and confirms forgetting saved Wi-Fi; release gates remain; design approved with changes; [six-slice plan](../superpowers/plans/2026-10-26-b3-usb-installer.md). The owner authorised the build on 2026-11-01, one pull request at a time; (#2370) adds three host libraries under `scripts/box/`. PR 2 (#2423, [plan](../superpowers/plans/2026-11-03-b3-2-preboot-logic.md)) adds the preboot unlock gate with the proposed 2/4/8/16/32/60-second wait, the locked-mode redirect decision and the Wi-Fi record reader under `scripts/box/`. PR 3 (#2426, [plan](../superpowers/plans/2026-11-03-b3-3-installer-policy.md)) adds the installer's decisions and its network fallback decisions under `scripts/box/`. PR 4 (#2430, [plan](../superpowers/plans/2026-11-03-b3-4-name-tag-wifi-copy.md)) defines the name tag (a LUKS2 token of Waitron's own type), its decoder, the finder and a write plan, and the Wi-Fi boot copy's writer and its write-or-why-not decision, under `scripts/box/`. PR 5 (#2432, [plan](../superpowers/plans/2026-11-03-b3-5-wifi-publication.md)) adds the Wi-Fi boot copy's publisher under `scripts/box/`: it writes the copy through a flushed staging file, removes it on every "no copy" answer, refuses an unverified boot mount or an unsafe folder or file name with no write, and reports the copy's state. PR 6 (#2433, [plan](../superpowers/plans/2026-11-03-b3-6-disk-key-letters.md)) adds the disk recovery key's conversion between 32 bytes and systemd's 64 letters, and reading a typed key back, under `scripts/box/`. PR 7 (#2474, [plan](../superpowers/plans/2026-11-05-b3-7-host-protocol.md)) adds the box host protocol under `scripts/box/`, whose request writer and reply reader PR 8's client calls (its answer function is called by nothing yet): seven of B3's requests as checked one-line requests with an ids-only actor, their checked replies, and an answer function that calls injected adapters and never puts a Wi-Fi password in a reply, a log entry or another adapter's argument; the clock requests stay on slice 9b's shell handler. PR 8 (#2495, [plan](../superpowers/plans/2026-11-06-b3-8-host-client.md)) adds the server's client for those seven requests in `apps/server/src/box-host-client.ts`, called by nothing until PR 9: typed answers, never a throw, and a box with only the clock handler read as not taking them. PR 9 ([plan](../superpowers/plans/2026-11-06-b3-9-host-routes.md)) builds it in `boot.ts` and answers six of those requests through routes behind `system.manage`, with the signed-in person as the actor; the development name-tag duty is now bound. The [host network read](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-12-b3-19-network-status.md) connects the protected API to the installed NetworkManager. Installed host scan/join and restart-persistent boot-copy publication are implemented by [Wi-Fi host slice 1](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-14-b3-wifi-host.md). [Wi-Fi host slice 2a](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-14-b3-wifi-host-reconcile.md) adds forget and reconciles the boot copy at startup and after operations. [Wi-Fi host slice 2b](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-15-b3-wifi-host-monitor.md) observes outside NetworkManager changes through the existing worker. [Box status controls](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-15-b3-wifi-controls.md) scan, join and confirm Forget through that API. Real adapter/restart/power-cut qualification remains open. The [development recipe](../../bench/box-installer/README.md) installs LUKS2 with five btrfs areas, retains its recovery key and seals to a virtual TPM. Its first disk boot requests a restart with Docker stopped; two subsequent chip-unlocked boots must remove the empty password and reach setup. The rig independently tests the retained key. Setup offers Prepare/Live/existing and refuses Demo. It returns through the firmware's one-time boot choice after 15 seconds; keys pause it until 120 seconds without typing. `existing-stick` completes Prepare, waits for the server's startup counter to clear, then requires a continuous USB-to-disk return, unchanged target hash before installed startup, unchanged chip seal and `/health`. Signed boot/Secure Boot, other-stick and missing-container checks, failure/recovery screens, key sheets, update resealing and physical-device qualification remain release gates. This development cut claims no theft protection. No setup codes: the owner closed W60's first-claim concern. Remaining mode work: no same-box re-setup of Live/restored production venues, and installed-box choices bound to deployment state. Explicit production setup now refuses Demo/Prepare at the route. Every sheet repeats the disk key. Owner ~13:45/~14:00 answers settle locked redirects and the minimal unencrypted normal Wi-Fi copy, with theft/password-change guidance and cable/local fallback; no recovery SSID/hotspot. Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure holds the affected trust design/release for requalification. Build/API and hardware gates remain.
 
-## Bundle: Finish the clock work: a check at every start and every change
-
-1 entry, size L. Its text is unchanged from the index it came from (backlog review, 2026-11-06).
-
-- **A798-B. Build "degraded but trading": what the box does, and tells staff, when a part fails but
-  it can still sell.**
-  Design revision 7 (2026-10-24).
-  [Detail](box.md#a798-b-build-degraded-but-trading-what-the-box-does-and-tells-staff-when-a-part-fails-but-it-can-still-sell)
-
 ## Bundle: Qualify clock confirmation through remote access
 
 1 entry, size M. Its text is unchanged from the index it came from (backlog review, 2026-11-06).
@@ -1605,7 +1597,21 @@ The owner approved [#2524](https://github.com/clintongormley/waitron/pull/2524) 
   A box with internet whose time service cannot keep its clock right still shows `clock.sync_off`.
   On 28 December 2026 the owner retired the warning about the time in filing replies
   ([A2586, part 3](../superpowers/plans/2026-12-28-i-a2586-box-status.md#pr-3--retire-only-the-tax-agency-clock-warning)).
+
 **A798-B clock, disk and printer decisions.**
+
+On 18 November 2026 the owner kept A1420 D8 (see A1407). The owner chose to correct
+only sales AEAT refused as future-dated and leave accepted dates unchanged. For a wrong
+time on the right day, the owner's answer on leaving it unchanged was “yes probably, tbc”.
+The details were still for the adviser to confirm.
+
+Question 8 on the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md) covers
+the dating questions
+[Q51](../compliance/asesor-questions.md#q51-a-chain-whose-record-times-step-back-once-when-the-boxs-clock-is-confirmed-added-2026-10-21-revised-2026-10-24),
+[Q52](../compliance/asesor-questions.md#q52-sales-recorded-under-a-restart-whose-clock-later-proved-wrong-added-2026-10-21)
+and [Q60](../compliance/asesor-questions.md#q60-sales-dated-later-than-the-real-time-by-a-clock-that-ran-ahead-added-2026-10-24).
+The sheet left out [Q61](../compliance/asesor-questions.md#q61-a-system-that-corrects-its-own-clock-from-a-tills-clock-when-it-has-no-internet-added-2026-11-01)
+on setting the box's clock from a till in slice 9b.
 
 The owner's four answers: no reserved
   space on the disk (2026-10-28, A1127: the box now keeps an 8 MiB spare file, released by a start on a nearly full disk, by a start emptying a discarded backup recovery and by the setup repair page's Start again (`waitron.sh reset` also deletes it); a release leaves a marker that holds the till stop until the spare is written back; a trading server never releases it. See [conventions-data.md, "The box's spare file"](../developers/conventions-data.md#the-boxs-spare-file)), a warning and an email at 2 GB free; when a printer stops, every till and
@@ -2056,23 +2062,6 @@ Whatever their browser sends counts:
   verifies or sees move the clock by more than a second. A scripted request from any staff member
   signed in on an enrolled till during such a stop can set any time from 28-10-2024 to 2100, with
   that person named ([Q61](../compliance/asesor-questions.md#q61-a-system-that-corrects-its-own-clock-from-a-tills-clock-when-it-has-no-internet-added-2026-11-01)). Left open by A798-B slice 9 (#2025).
-
-## A798-B. Build "degraded but trading": what the box does, and tells staff, when a part fails but it can still sell.
-
-Design revision 7 (2026-10-24); every owner question answered except one the slice 9b outline
-  keeps for when 9b is planned. The remaining build follows the design's §8 slices:
-  [plan](../superpowers/plans/2026-10-21-a798-b-degraded-trading-build.md),
-  [design](../superpowers/specs/2026-10-19-a798-degraded-trading-design.md).
-
-Of the two slices from those answers, 9b, the box sets its own clock from a confirmed source and watches its time service ([plan](https://github.com/clintongormley/waitron/blob/cb1aeeb7b2/docs/superpowers/plans/2026-10-24-a798-9b-box-sets-its-clock.md)), built (#2331). 9c, a clock check at every start and after every change of the clock, with selling stopped while it waits ([outline](https://github.com/clintongormley/waitron/blob/c32dca8d56/docs/superpowers/plans/2026-10-24-a798-9c-clock-check-at-start-and-change.md)), is not built: the owner decided against it on 2026-11-21 (Decisions and deliberate limits, "A798 slice 9c is not built"). Asesor questions; of these, question 8 of the
-  [19 November sheet](../compliance/2026-11-19-adviser-meeting.md) covers the dating ones; the owner's answers
-  (owner, 2026-11-18; the adviser is still to confirm the details): only a sale AEAT refused as dated in the future is corrected, since the owner kept A1420 D8 (a wrong date AEAT accepts is not corrected) on 2026-11-18, as A1407 in the backlog describes;
-  a wrong time on the right day is not corrected, "yes probably, tbc". Q61 was not on that sheet:
-  [Q51](../compliance/asesor-questions.md#q51-a-chain-whose-record-times-step-back-once-when-the-boxs-clock-is-confirmed-added-2026-10-21-revised-2026-10-24),
-  [Q52](../compliance/asesor-questions.md#q52-sales-recorded-under-a-restart-whose-clock-later-proved-wrong-added-2026-10-21),
-  [Q60](../compliance/asesor-questions.md#q60-sales-dated-later-than-the-real-time-by-a-clock-that-ran-ahead-added-2026-10-24)
-  and, from slice 9b,
-  [Q61](../compliance/asesor-questions.md#q61-a-system-that-corrects-its-own-clock-from-a-tills-clock-when-it-has-no-internet-added-2026-11-01).
 
 ## A1323. One master key for the venue
 

@@ -1,3 +1,4 @@
+import { keepableOverpaid } from "@waitron/ui";
 import type { TableServiceActions } from "./table-service-actions.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import type { CancelCreditHost } from "./cancel-credit.js";
@@ -91,7 +92,6 @@ interface OverpaidFinish {
   balances: Awaited<ReturnType<typeof readBalances>>;
   activity?: "reading" | "settling" | "closing";
   refunding: boolean;
-  /** What the refund just made says, until the next one is asked for. */
   refunded?: string;
   error: string | TemplateResult;
   retry: boolean;
@@ -319,7 +319,7 @@ export class FinishTable {
       !this.#overpaidCurrent(open) ||
       open.activity !== undefined ||
       open.retry ||
-      overpaidOf(open.balances.get(id) ?? null) !== excess
+      (action === "keep" ? keepableOverpaid : overpaidOf)(open.balances.get(id) ?? null) !== excess
     )
       return;
     open.error = "";
@@ -442,6 +442,7 @@ export class FinishTable {
       const { refusal, unanswered } = await closePaidBills(
         this.host.viewOptions,
         bills,
+        open.balances,
         () => this.#overpaid === open && this.#overpaidCurrent(open),
         this.#undelivered,
         this.#unanswered,

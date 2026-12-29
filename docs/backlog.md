@@ -108,7 +108,6 @@ and run [the till's physical power-cut test before go-live](backlog/architecture
 **4. Handover bundles.** A760 lifted the hold (#2539). Keep this build order.
 A446’s pre-bill is unscheduled (owner, 2026-11-17).
 
-- [Finish the clock work: a check at every start and every change](backlog/box.md#bundle-finish-the-clock-work-a-check-at-every-start-and-every-change)
 - [Remaining setup and failover gaps](backlog/replication-cloud.md#bundle-remaining-setup-and-failover-gaps)
 - [Everything needing a third box or a Cloud peer](backlog/replication-cloud.md#bundle-everything-needing-a-third-box-or-a-cloud-peer)
 - [Get ready for A1308's history rewrite (A1306 and CI's concurrency groups)](backlog/ci.md#bundle-get-ready-for-a1308s-history-rewrite-a1306-and-cis-concurrency-groups)
@@ -154,15 +153,10 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   At the Counter, an order list asked for before a save and arriving after it can briefly show the older amount
   on Pay, or the closing buttons, on a part-paid order (small).
   [Plan](superpowers/plans/2026-12-24-n-a2369-close-button.md)
-- **A2361. Check Reopen then Cancel on printed, unpaid bills** (fiscal, the owner lands it).
-  In the review, cancelling Soup and Sirloin left €22 unpaid on the printed €14 bill, against
-  €7 on the paid one. [Example](superpowers/plans/2026-12-26-f-a2361-finish-table.md#till-pr--owner-lands).
-
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
-  it). In **Bills**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011
-  parts 1, 2, 3a, 3b, 3f, 3l and 3m. Check delivery after **Back** during a card payment at a table,
-  and after **Check again** at the Counter with and without **Back**.
-  Cover a late receipt request that fails again on the next sign-in.
+  it). In **Bills**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Left open by A2011
+  parts 1, 2, 3a, 3b, 3f, 3l and 3m. After **Back** at a table, if nobody presses **Check again**,
+  the receipt comes about ten minutes later or is listed, and the email address typed is lost.
   [Detail](backlog/fiscal.md#a2011-every-receipt-or-invoice-waitron-issues-is-printed-or-emailed)
 
 - **Make `packages/provisioning`'s tests regime-agnostic** (fiscal; the owner lands it): point the
@@ -179,9 +173,9 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   distinct serving-node and data-node contexts, including practice marking. The A1156 review's
   print-delivery override survived the reprint-only controls; existing delivery/PDF suites remain.
 
-- **A1089: repair persistent AEAT certificate-check failures in the app.** Read-only
-  diagnosis distinguishes saved facts, current material and observed query results, with
-  sign-in, Stop and explicit copy at the action. It does not repair network/configuration
+- **A1089: repair persistent AEAT certificate-check failures in the app.** **Validate
+  certificate** says whether the installed certificate is valid, not valid and why, or could not
+  be checked and why, with sign-in at the action. It does not repair network/configuration
   problems or a persistent external refusal. Design the applicable repair choices without
   treating an HTTP status, another check or a completed query as proof of the cause.
   Keep the installed certificate until a replacement passes its checks.
@@ -221,7 +215,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **A447. A part payment whose payer wants a receipt is an advance.** Fiscal: the owner lands it.
   [Detail](backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance).
 
-- **A2178. Take a booking's deposit or advance payment on Waitron's card reader, then offer Refund to card on No-show, Cancel and Refund** (owner, 2026-12-20: "Build now, card later"). Fiscal: the owner lands it.
+- **A2178. Take a booking's advance payment on Waitron's card reader, then offer Refund to card on No-show, Cancel and Refund** (owner, 2026-12-20: "Build now, card later"). Fiscal: the owner lands it.
   A booking payment recorded outside Waitron says **Other** on the receipt and emailed document, as in Bills.
 
 - **A448. Whether a customer's email address alone satisfies TRLGDCU art. 63.3 for an emailed full invoice.**
@@ -297,6 +291,10 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   over both on a corrected receipt (A1642 PR 3; watcher, 2026-12-05 04:21).
   [Detail](backlog/fiscal.md#correcting-a-paid-invoice-what-a802-left-open)
 
+- **A €42.00 bill can end at €84.00 at AEAT with no button to put it right** (left open by A2572). A receipt's
+  credit is refused as dated in the future, its full invoice for the customer's number, and the customer is
+  then changed. [Detail](backlog/fiscal.md#a-4200-bill-can-end-at-8400-at-aeat-with-no-button-to-put-it-right)
+
 - **Probe a replacement R5 "S" for a refused receipt, with the real day as its date of operation and after the refused original's date has passed, on AEAT's test service (go-live; watcher, 2026-11-14 18:22).** It needs a `live-aeat` mode in the `verifactu` repo, which needs the owner's approval, by
   A985's precedent. Left open by Q37-FIX. [Detail](backlog/fiscal.md#probe-a-replacement-r5-s-for-a-refused-receipt-with-the-real-day-as-its-date-of-operation-and-after-the-refused-originals-date-has-passed-on-aeats-test-service-go-live-watcher-2026-11-14-1822)
 
@@ -338,15 +336,17 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 
 _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
+- **A running business changes its tax ID**, for example when a self-employed owner forms a company. Today
+  it needs a new venue on a fresh database. Not started until the owner asks (owner, 2026-12-29).
+  [Detail](backlog/setup.md#a-running-business-changes-its-tax-id)
 - **Loose ends left by A496 (moving to a new tax ID).**
   [Detail](backlog/setup.md#loose-ends-left-by-a496-moving-to-a-new-tax-id)
 
 - **`restoreFromArtifact` has no production caller.** Only tests call it since A1131bc slice 4;
   decide whether they should place archives through `runStagedRestore`, then delete it.
   [Detail](backlog/setup.md#restorefromartifact-has-no-production-caller)
-- **A start on a full ext4 disk is not tried.** The spare file's room is measured on HFS+ and
-  Linux tmpfs; the box's ext4 is measured only for what it allocates. Left open by A1127.
-  [Detail](backlog/setup.md#a-start-on-a-full-ext4-disk-is-not-tried)
+- **Full-disk starts with ZFS, snapshots or compression.** Left open by A2607.
+  [Detail](backlog/setup.md#full-disk-starts-with-zfs-snapshots-or-compression)
 
 - **Starter courses for Italy.** When its country pack is built, add the four courses and settle
   their firing defaults. [Detail](backlog/setup.md#starter-courses-for-italy)
@@ -399,8 +399,9 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 ### Service periods, opening hours and departments
 
-- **A2523. Manage each department on one page.** Put online ordering on the
-  department’s tabs.
+- **A2523. Show the ordering tabs when guests can order.** Show Online table
+  orders and Online collection on the department page only when guests can
+  use the corresponding service.
   [Plan](superpowers/plans/2026-12-27-d-a2523-department-page.md)
 
 - **A1512. Send the venue's opening hours to Google (owner, 2026-11-11; was SP19).** The hours and
@@ -436,10 +437,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 ### The till, devices and table service
 
-- **A Counter order sent to a table becomes that table's bill (owner, 2026-12-10).** Paid
-  orders with food still to serve remain.
-  [Detail](backlog/till.md#a-counter-order-sent-to-a-table-becomes-that-tables-bill).
-
 - **A2084. Order first, place it later, and one bar on every till screen — open.**
   Let staff confirm late counter rounds after the menu period ends. Decide how to add
   dishes to a held named order and whether to send its held dishes too.
@@ -448,10 +445,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Simplify the order screens. See the remaining layout and wording checks in the
   [plan and detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
-- **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). [Print agent setup](superpowers/plans/2026-12-20-a2126-print-refusals.md). Part 4 still needs a placement for a refused download of a month's invoices or a backup file. Show refusals
-  above the buttons and reserve the floating red box for places with no buttons.
-  [Detail](backlog/till.md#a2037-one-look-for-each-kind-of-error-owner-2026-12-13)
-
 - **Till and handheld redesign, passes 1 and 2 (TILL-REDESIGN-1) — open.** Finish turning
   tables, undo, the layout banner and moving deliveries with their bills. Check late card
   replies and finish payment by item, guest shares, Counter controls and the remaining
@@ -459,10 +452,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Rebuild the rest on the simpler design (owner, 2
-  December 2026). The server still needs to connect refunds to advance corrections and deliver both
-  receipts. A card should be able to take back the whole tip up to the amount still paid on
+  December 2026). A card should be able to take back the whole tip up to the amount still paid on
   that card.
-  Remove the last-dish and below-advance refusals.
+  Remove the last-dish refusal. Booking payments still limit edits before issue.
   After A2468, recheck Keep as tip and day close when staff chose Not paid and removed a dish after a switch (A2497).
   When staff choose Not paid and the card is on the old box's receipt, the bill's payment list still lets staff refund that card, in cash, to the card or outside Waitron. Decide whether to refuse that (A2497).
   Keep the [Cash from choice](superpowers/plans/2026-12-26-f-a2448-cash-from.md) on unassigned tills when changing refunds (owner, 26 December 2026).
@@ -670,7 +662,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **Regional languages (C125).** Staff can choose Catalan, Valencian and Galician in Setup, Dashboard
   and the till. Help follows the selected language. Check [remaining wording and delivery](backlog/languages.md#bundle-regional-languages)
-  with speakers, on a box and on 58 and 80 mm paper. D784 still needs Cloud to use the shared email templates and the box to send the chosen language.
+  with speakers, on a box and on 58 and 80 mm paper.
   The offline custody tool has its own language choice. Demo names and hours workbook fields
   still need separate checks.
   Galician groups thousands with a space in amounts, the Orders, Staff and Handover intervals page ranges,
@@ -829,7 +821,6 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   [Earlier detail](backlog/box.md#2026-10-23-a799-build-authority-and-history-selection).
   [Detail](backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart)
 
-- **Finish the clock work: a check at every start and every change** (1 entry, size L, waits for another entry). Holds A798. [Detail](backlog/box.md#bundle-finish-the-clock-work-a-check-at-every-start-and-every-change)
 
 - **Try the search by guest, phone and email on the spare box before the first restaurant (A2374)** (size S, needs a physical box). After five years of trade its list may take 420 MB. [Figures](backlog/box.md#b3-the-bootable-usb-installer)
 
@@ -960,8 +951,7 @@ Not in any track until the standalone primary is done.
   2026-10-29).** Part of A1018 and Cloud's P6. The hosted start still waits for Cloud's launcher, part 4's declaration and activation, and year-sized timing qualification.
   [Detail](backlog/replication-cloud.md#a1188-someone-at-the-venue-can-start-the-venue-in-the-cloud-when-the-box-has-died-owner-2026-10-29)
 
-- **Remaining setup and failover gaps** (bundle of 4, size M). Membership trust still needs a
-  decision when an optional peer refuses and the returning box cannot read verified proof of removal.
+- **Remaining setup and failover gaps** (bundle of 4, size M). A returning box can pass the startup check without learning it was removed.
   [Detail](backlog/replication-cloud.md#bundle-remaining-setup-and-failover-gaps)
 
 **The on-prem mirror.** Two local boxes with failover are built and checked on real boxes; this
@@ -1076,8 +1066,10 @@ changeover. See the [testing guide](developers/testing-guide.md#a-recent-timesta
 
 - **A668-5. Remaining captured root-test failures.** [Detail](backlog/ci.md#a668-5-normal-push-recurrence-2026-10-16).
 
-- **Test-helper debt:** `provisionTestVenue(db, overrides)` for `apps/server`'s sixty-odd suites and a
-  shared `useFiscalMirrorPair()` for the two-clone fiscal suites.
+- **Test-helper debt:** Move the remaining server suites with matching setup to
+  `provisionTestVenue(db, overrides)` in `apps/server/src/testing/provision-test-venue.ts`.
+  Ask before changing fiscal paths, configuration transfers, first setup or suites with custom module sets.
+  Add a shared `useFiscalMirrorPair()` for the two-clone fiscal suites.
 
 - **What the stream pause test's last-restore fix (A387, #1398) left open:** a local Linux run
   keeps the machine's own loopback and can still meet the stall (how often was not measured), and a

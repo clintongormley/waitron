@@ -315,7 +315,8 @@ export interface OrderDeliveries {
       designation: OrderDeliveryAttempt["designation"];
     } | null;
     receiptInstead: { deliveryId: string } | null;
-    /** Offered while nothing is on its way and the server can send invoice email now. */
+    /** Offered while nothing but a stuck receipt print is on its way and the server can send invoice
+     * email now. */
     email: { designation: OrderDeliveryAttempt["designation"] } | null;
   };
   /** Newest first, the current attempt included. */

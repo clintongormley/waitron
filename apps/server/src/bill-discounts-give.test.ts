@@ -332,7 +332,7 @@ describe("Give a different discount (plan A1621 D22)", () => {
     expect(await shown(fish)).toBe("29.23");
   });
 
-  it("refuses replacing a held 10% with 25% on a bill with a 40.00 advance, the 10% still held", async () => {
+  it("replaces a held 10% with 25% leaving a 40.00 advance above the new total", async () => {
     const billId = await bill([{ name: "Steak" }, { name: "Steak" }]);
     await give(billId, tenPercent);
     const [ten] = await held(billId);
@@ -355,18 +355,15 @@ describe("Give a different discount (plan A1621 D22)", () => {
     );
     expect(paid.status).toBe(200);
 
-    const refused = await give(billId, {
+    const saved = await give(billId, {
       action: "discount_percent",
       percentBp: 2500,
       replacesDiscountId: ten!.id,
     });
 
-    expect(refused.json).toMatchObject({
-      code: "bill.below_advances",
-      params: { workingOrderId: billId, advances: "40.00", excess: "2.50" },
-    });
-    expect(await held(billId)).toEqual([ten]);
-    expect(await shown(billId)).toBe("45.00");
+    expect(saved.status).toBe(200);
+    expect(await held(billId)).toMatchObject([{ percentBp: 2500 }]);
+    expect(await shown(billId)).toBe("37.50");
   });
 
   it("keeps a replacement where the discount it replaces stood: 10% then 5.00 off a 50.00 bill", async () => {

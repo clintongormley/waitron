@@ -1,3 +1,4 @@
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { refundAdjustmentCash } from "./testing/full-invoice-give-back.js";
 import { correctionUnavailable } from "./testing/correction-unavailable.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -551,6 +552,7 @@ describe("cancellation does not authorize a refund", () => {
         },
       );
       expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+      await expectClosedByButton(venue, venue.cookie.manager, b.billId, kept);
     }
     const paid = tipped ? await paidTender(b) : await pay(b, "37.00");
     return { paid, burger: await cancel(b, await todayLine(venue, b.billId, 1), "1") };

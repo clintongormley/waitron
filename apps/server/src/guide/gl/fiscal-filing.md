@@ -89,6 +89,23 @@ de venda.
 Se a AEAT responde cun erro técnico propio, non se abre ningún caso e non hai que facer nada: o
 servidor volve enviar o rexistro por si só.
 
+Cando a AEAT rexeita todo o que envía o servidor por calquera outro motivo, en **Avisos** normalmente
+verás o código e a mensaxe da AEAT. As vendas continúan e o servidor volve tentalo polo menos cada hora. A
+solución depende da causa:
+
+- **A AEAT non recoñece o NIF (4104 ou 4107):** comproba **Nome ou razón social** en **Axustes do
+  local → Negocio**. Se non é o nome que ten a AEAT, escolle **Cambia** ao seu lado e corríxeo. Se o
+  é, só a AEAT pode resolvelo.
+- **O certificado non permite enviar en nome deste negocio (4112):** instala outro en **Axustes do
+  local → Negocio** ou rexistra na AEAT o apoderamento do seu titular.
+- **A AEAT suspendeu o acceso do negocio (4141):** só a AEAT pode resolvelo.
+  Escribe ao enderezo de correo que aparece na súa mensaxe.
+- **Calquera outro código:** normalmente ninguén do local pode resolvelo. Teno que corrixir Waitron.
+  Usa **Informa dun problema** e despois **Envía a Waitron Cloud** para avisar a Waitron.
+
+Despois, os rexistros saen no seguinte intento, ou antes con **Téntao de novo agora** en
+[Estado do servidor](box-status.md#retry-now).
+
 Cando dúas facturas ou máis que ofrecen **Envía de novo** foron rexeitadas co mesmo código, unha liña
 enriba da lista di cantas son, cun só botón, por exemplo **Envía 200 de novo**. Un administrador
 prémeo, e outra vez na ventá, para envialas todas.

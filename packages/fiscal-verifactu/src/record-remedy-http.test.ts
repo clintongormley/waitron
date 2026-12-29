@@ -254,6 +254,10 @@ it.each([
   "corrects an accepted-with-errors case on a record of the former main this box took back, under %s",
   async (_label, policy) => {
     const decision = await acceptedDescriptionDecision();
+    const params = { registroId: decision.registroId as string, codigo: 2000, mensaje: "" };
+    const error = new AppError("fiscal.aceptado_con_errores", params);
+    const found = { origin: jobOrigin("fiscal_filing"), severity: "warning" as const, error };
+    await withTransaction(suite.db, (tx) => recordIncident(tx, { ...found, detectedAt: NOW }));
     generationNode = (await seedNode(suite.db, "Current main")).nodeId;
     const before = await snapshot();
     const res = await sendUnder(policy, decision, true, async () => node.nodeId);
@@ -280,6 +284,7 @@ it.each([
         backend.filedOperationDescription(tx, brandSaleId(original.saleId)),
       ),
     ).toBe("Corrected restaurant service");
+    expect(await suite.db.select().from(incidents)).toMatchObject([{ acknowledgedBy: personId }]);
   },
 );
 

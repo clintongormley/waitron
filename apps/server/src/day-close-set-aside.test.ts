@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { billKeptTips, readVenueClock } from "@waitron/db";
+import { billKeptTips, dayReports, readVenueClock } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimalToCents, nodeId as brandNodeId, saleId as brandSaleId } from "@waitron/shared";
-import { tipOpenings } from "@waitron/workforce";
 import { readBillBalance } from "./bill-balance.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readDailySalesFigures } from "./daily-sales-figures.js";
@@ -48,7 +47,7 @@ const at = (instant: string) => vi.setSystemTime(new Date(instant));
 beforeEach(() => at("2027-01-12T12:00:00.000Z"));
 afterEach(async () => {
   await inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
-  await venue().db.delete(tipOpenings);
+  await venue().db.delete(dayReports);
   vi.useRealTimers();
 });
 

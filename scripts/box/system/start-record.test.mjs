@@ -138,7 +138,7 @@ describe("the start record", () => {
   });
 
   it("refuses a command whose hash is not that of its text", async () => {
-    edit("record-a.bin", (record) => record.replace("--set=root b2d9", "--set=root b2d8"));
+    edit("record-a.bin", (record) => record.replace("--set=root 6fd9", "--set=root 6fd8"));
     await expect(otherSystemRegisters(start("a"))).rejects.toMatchObject(refusal("changed"));
   });
 

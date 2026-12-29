@@ -9,7 +9,8 @@ Only the company identifier is compared locally with the venue’s tax ID.
 below describe the earlier setup path. 2026-11-27 update: setup also refuses a certificate whose
 tax ID is not the venue's (`other_taxpayer`, SETUP-CERT-FIRST piece 1). 2026-12-29 update (A2580): a Preparation box may install
 a certificate, and the card, the window's title and six refusals are worded differently; the current
-words are in `packages/fiscal-verifactu/src/dashboard/strings.ts`.
+words are in `packages/fiscal-verifactu/src/dashboard/strings.ts`. A2595 (same day) took the tax ID, AEAT's
+codes and its own text out of the sentences for AEAT's refusals and errors.
 
 Date: 2026-10-18, revised the same day after a fresh-context claims review (§10 lists what it
 changed). Status: **waiting on the owner's answers to three questions (§9)**. Nothing is built.

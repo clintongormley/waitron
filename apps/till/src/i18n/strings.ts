@@ -343,6 +343,7 @@ export const en = {
   "give_back.pending": "{amount} is waiting for the card company's answer.",
   "give_back.rest": "{amount} is not refunded yet: it follows when the card company answers.",
   "give_back.check_again": "Check again",
+  "give_back.reopened_tip": "The bill is still open. The correction has not been issued.",
   "give_back.reopened_bill": "The bill is still open. The refund document has not been issued.",
   "give_back.pending_unanswered": "The card company has not answered yet.",
   "give_back.send_rest": "Refund the rest",
@@ -442,8 +443,6 @@ export const en = {
     "This invoice took off an advance payment invoiced to a customer, so it cannot go to another customer.",
   "customer_change.is_advance":
     "This invoice is an advance payment, so it cannot go to another customer.",
-  "customer_change.already_moved":
-    "This invoice already replaces another invoice, or was replaced by one, so it cannot go to another customer.",
   "customer_change.reissue":
     "This cancels the invoice to {old} and issues a new invoice with these details.",
   "customer_change.invoice_heading": "New invoice",
@@ -571,6 +570,7 @@ export const en = {
   "department_transfer.accept_from": "Accept transfer · from {department}",
   "department_transfer.decline": "Decline transfer",
   "department_transfer.zone": "Destination zone",
+  "department_transfer.destination_table": "Destination table",
   "department_transfer.table": "Destination table (optional)",
   "department_transfer.no_table": "No table",
   "department_transfer.reason": "Reason for declining",
@@ -1144,9 +1144,7 @@ export const en = {
   "found_booking.notes": "Notes",
   "found_booking.change": "Change booking",
   "found_booking.cancel": "Cancel booking",
-  "found_booking.has_deposit": "This booking has a {amount} deposit.",
   "found_booking.has_advance": "This booking has a {amount} advance payment.",
-  "found_booking.has_paid": "This booking has {amount} paid.",
   "found_booking.closed": "This booking can no longer be changed.",
   "found_booking.load_failed": "The booking could not be loaded.",
   "find_page.order_number": "No. {number}",
@@ -2286,6 +2284,7 @@ export const en = {
   "table.edit_conflicts": "Unsent orders are holding up this change.",
   "table.move_dish_conflicts": "The dishes haven't moved.",
   "table.first_online": "First online order",
+  "table.every_online": "Every online order at this table needs approval",
   "table.paid_table": "Order at a table that has paid",
   "table.more_item": "1 item sent in 10 minutes, {now} more now",
   "table.more_items": "{before} items sent in 10 minutes, {now} more now",
@@ -2923,7 +2922,7 @@ export const en = {
   "bill_refund.no_eligible_payment": "No payment on this bill can be refunded.",
   "bill_refund.tip_on_advance":
     "Part of the overpayment has its own receipt and cannot be kept as a tip.",
-  "bill_refund.excess_on_advance": "The extra was paid as an advance.",
+  "bill_refund.excess_on_advance": "The extra was an advance payment.",
   "bill_refund.overpaid_title": "Refund {amount} overpaid on {bill}",
   "bill_refund.table_bill": "{bill}",
   "bill_refund.choose_payment": "Refund a different payment instead",
@@ -3535,6 +3534,7 @@ export const es: Record<StringKey, string> = {
   "give_back.rest":
     "{amount} aún no se han devuelto: se devuelven cuando responda la compañía de la tarjeta.",
   "give_back.check_again": "Comprobar de nuevo",
+  "give_back.reopened_tip": "La cuenta sigue abierta. No se ha emitido la corrección.",
   "give_back.reopened_bill":
     "La cuenta sigue abierta. No se ha emitido el documento de devolución.",
   "give_back.pending_unanswered": "La compañía de la tarjeta aún no ha respondido.",
@@ -3632,8 +3632,6 @@ export const es: Record<StringKey, string> = {
     "Esta factura descontó un pago a cuenta facturado a un cliente, así que no puede pasar a otro cliente.",
   "customer_change.is_advance":
     "Esta factura es un pago a cuenta, así que no puede pasar a otro cliente.",
-  "customer_change.already_moved":
-    "Esta factura ya sustituye a otra factura, o fue sustituida por otra, así que no puede pasar a otro cliente.",
   "customer_change.reissue":
     "Esto anula la factura a {old} y emite una factura nueva con estos datos.",
   "customer_change.invoice_heading": "Factura nueva",
@@ -3767,6 +3765,7 @@ export const es: Record<StringKey, string> = {
   "department_transfer.accept_from": "Aceptar traspaso · de {department}",
   "department_transfer.decline": "Rechazar traspaso",
   "department_transfer.zone": "Zona de destino",
+  "department_transfer.destination_table": "Mesa de destino",
   "department_transfer.table": "Mesa de destino (opcional)",
   "department_transfer.no_table": "Sin mesa",
   "department_transfer.reason": "Motivo del rechazo",
@@ -3976,7 +3975,7 @@ export const es: Record<StringKey, string> = {
   "invoice.delivery_sent_a4": "Impresa en A4.",
   "invoice.delivery_sent_email": "Enviada por correo electrónico.",
   "invoice.delivery_email_address": "Última dirección de correo: {address}",
-  "invoice.delivery_failed": "No entregada.",
+  "invoice.delivery_failed": "No se ha entregado.",
   "invoice.delivery_unknown": "Puede que no se haya entregado.",
   "invoice.delivery_unknown_held": "Puede que aún se imprima.",
   "invoice.delivery_late_success": "Un intento de entrega se completó al final.",
@@ -4340,9 +4339,7 @@ export const es: Record<StringKey, string> = {
   "found_booking.notes": "Notas",
   "found_booking.change": "Cambiar reserva",
   "found_booking.cancel": "Cancelar reserva",
-  "found_booking.has_deposit": "Esta reserva tiene una señal de {amount}.",
   "found_booking.has_advance": "Esta reserva tiene un pago a cuenta de {amount}.",
-  "found_booking.has_paid": "Esta reserva tiene {amount} pagados.",
   "found_booking.closed": "Esta reserva ya no se puede cambiar.",
   "found_booking.load_failed": "No se pudo cargar la reserva.",
   "find_page.order_number": "N.º {number}",
@@ -5471,6 +5468,7 @@ export const es: Record<StringKey, string> = {
   "table.edit_conflicts": "Hay pedidos sin enviar que impiden el cambio.",
   "table.move_dish_conflicts": "Los platos siguen en su cuenta.",
   "table.first_online": "Primer pedido en línea",
+  "table.every_online": "Todos los pedidos en línea de esta mesa necesitan aprobación",
   "table.paid_table": "Pedido en una mesa ya pagada",
   "table.more_item": "1 artículo enviado en 10 minutos, {now} más ahora",
   "table.more_items": "{before} artículos enviados en 10 minutos, {now} más ahora",
@@ -6114,7 +6112,7 @@ export const es: Record<StringKey, string> = {
   "bill_refund.no_eligible_payment": "Ningún pago de esta cuenta se puede devolver.",
   "bill_refund.tip_on_advance":
     "Parte de lo pagado de más tiene su propio ticket y no se puede dejar de propina.",
-  "bill_refund.excess_on_advance": "Lo pagado de más fue un anticipo.",
+  "bill_refund.excess_on_advance": "Lo pagado de más fue un pago a cuenta.",
   "bill_refund.overpaid_title": "Devolver {amount} pagados de más en {bill}",
   "bill_refund.table_bill": "la {bill}",
   "bill_refund.choose_payment": "Devolver otro pago",

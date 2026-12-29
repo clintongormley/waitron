@@ -24,13 +24,10 @@ import {
   webauthnCredentials,
   startManagementSession,
 } from "@waitron/identity";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
 import { openBreakGlassVenue, runBreakGlassReset } from "./break-glass-command.js";
-import { ALL_MODULES } from "./modules.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
 // `useVenueDb` empties the data after every test, so each case provisions its own venue.
-const LOCALE = "es-ES";
 const OLD_PASSWORD = "dashPass123";
 const NEW_PASSWORD = "brandNewSecret";
 const NIF = "73000001K";
@@ -42,35 +39,13 @@ const suite = useVenueDb({
 
 /** Provisioning seeds exactly one admin with the given password. */
 async function setupVenue(adminPassword: string = OLD_PASSWORD): Promise<{ adminId: string }> {
-  await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: NIF,
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash(adminPassword),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  await provisionTestVenue(suite.db, {
+    taxId: NIF,
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash(adminPassword),
+    },
+  });
   return { adminId: await readSoleAdminId() };
 }
 

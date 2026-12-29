@@ -391,6 +391,50 @@ describe("ending it", () => {
     },
   );
 
+  it("does not offer to cancel a tip awaiting the reopened bill's close", async () => {
+    const { el } = await mount({
+      ...ALL_BACK,
+      moneyBack: "0.00",
+      fileNow: null,
+      reopenedBill: true,
+    });
+    expect(shown(el, "cancel")).toBe(false);
+    expect(shown(el, "check")).toBe(true);
+  });
+
+  it("names a tip while waiting and after Check again finds the bill closed", async () => {
+    const { el, api } = await mount();
+    const named = vi.fn();
+    el.addEventListener("give-back-busy", (event) =>
+      named((event as CustomEvent<UnderWayNow>).detail.title),
+    );
+    el.correction = { ...OPEN, left: "0.00", reopenedBill: true };
+    await el.updateComplete;
+    expect(named).toHaveBeenLastCalledWith("bill_pay.tip");
+    expect(text(root(el))).toContain("€6.05 kept as tip");
+    expect(text(root(el))).toContain("The bill is still open. The correction has not been issued.");
+    expect(text(root(el))).not.toMatch(/refund/i);
+
+    api.getInvoiceCorrection.mockResolvedValue({
+      ...OPEN,
+      state: "filed",
+      left: "0.00",
+      correctiveSaleId: "corrective-1",
+    });
+    press(el, "check");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+    expect(root(el).querySelector("[data-completed]")).toBeNull();
+    expect(named).toHaveBeenLastCalledWith("bill_pay.tip");
+    expect(text(root(el))).toContain("€6.05 kept as tip");
+    expect(text(root(el))).not.toMatch(/refund/i);
+  });
+
+  it("separates the kept tip from the total refunded on a reopened bill", async () => {
+    const { el } = await mount({ ...OPEN, moneyBack: "2.00", left: "0.00", reopenedBill: true });
+    expect(text(root(el))).toContain("€2.00 refunded so far, of €2.00.");
+    expect(text(root(el))).toContain("€4.05 kept as tip");
+  });
+
   it("draws Stop here as an outlined button, and Finish as the main one once all is back", async () => {
     expect(variant((await mount(FILING)).el, "stop")).toBe("secondary");
     expect(variant((await mount(ALL_BACK)).el, "finish")).toBe("primary");

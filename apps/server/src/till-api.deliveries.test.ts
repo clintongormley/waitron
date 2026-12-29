@@ -34,14 +34,13 @@ import {
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 
-import { planVenue } from "@waitron/provisioning";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import {
   MAX_DELIVERY_ATTEMPTS,
   columnsFor,
   createPrinter,
   enqueuePrintJob,
 } from "@waitron/printing";
+import type { PrintSendFailureCode } from "@waitron/print-agent";
 import { recordSale } from "@waitron/core";
 import {
   CAPABILITY_FLAGS,
@@ -59,7 +58,6 @@ import {
 import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
 import { deploymentEnvironment } from "./config.js";
 import { readSettledTicket } from "./till-sale.js";
-import { ALL_MODULES } from "./modules.js";
 import { mountTillApi } from "./till-api.js";
 import { mountDeviceApi } from "./device-api.js";
 import { createPairingMode } from "./pairing-mode.js";
@@ -70,6 +68,7 @@ import { createOpenOrder } from "./working-order-open.js";
 import { decodeTicket, opensDrawer, printedLines } from "./testing/decode-ticket.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { claimJobs, printNextJob } from "./testing/venue-printing.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readInvoiceDeliveries } from "./invoice-delivery-status.js";
 import {
@@ -85,6 +84,8 @@ import { claimInvoiceReceipt } from "./invoice-print.js";
 import { invoiceMail } from "./invoice-mail.js";
 import { runMailPass } from "./mail-sender.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
+import { recordReceiptUndelivered } from "./receipt-undelivered.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
 const LOCALE = "es-ES";
 const suite = useVenueDb({
@@ -146,35 +147,14 @@ const NO_EMAIL = NO_DRAWER.filter((flag) => !EMAILS.some((action) => action === 
 
 async function venue(): Promise<Venue> {
   nifCounter += 1;
-  const result = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nifWithControlLetter(65_000_000 + nifCounter),
-        legalName: "Deli Invoices SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const result = await provisionTestVenue(suite.db, {
+    taxId: nifWithControlLetter(65_000_000 + nifCounter),
+    legalName: "Deli Invoices SL",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   const cfg: TradingContext = {
     nodeId: brandNodeId(result.nodeId),
     locale: LOCALE,
@@ -2210,6 +2190,167 @@ describe("a receipt original that failed before an email original was sent", () 
       body: { error: { code: "print_job.not_resendable", params: { id: original } } },
     });
     expect(await jobsOf(saleId)).toEqual(jobs);
+  });
+});
+
+describe("a receipt whose first print waits", () => {
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+  /** Its first try failed as `reason`, and it is still tried again. */
+  const failedAs = (reason: PrintSendFailureCode) => () => ({
+    createdAt: ago(120_000),
+    status: "failed" as const,
+    attempts: 1,
+    claimedAt: ago(90_000),
+    lastDeliveryFailure: reason,
+    lastDeliveryFailureAt: ago(90_000),
+  });
+
+  /** A bill's receipt whose original print waits on a network printer of its own. */
+  async function waitingReceipt(set: () => Partial<typeof printJobs.$inferInsert>, active = true) {
+    const v = await venue();
+    const printer = await withTransaction(suite.db, (tx) =>
+      createPrinter(tx, { name: "Bar", transport: "network_tcp", host: "192.0.2.30", port: 9100 }),
+    );
+    const { orderId, saleId } = await invoice(v, false);
+    const switchTo = (on: boolean) =>
+      suite.db.update(printers).set({ active: on }).where(eq(printers.id, printer.id));
+    await receiptOriginal({ ...v, receiptPrinterId: printer.id }, saleId, set());
+    await switchTo(active);
+    const read = async () =>
+      (await send(v, "GET", `/api/sales/${orderId}/deliveries?medium=email`)).body!;
+    const claim = () => claimJobs(suite, v.agentId, printer.id);
+    return { v, printerId: printer.id, orderId, saleId, switchTo, read, claim };
+  }
+
+  it.each([
+    ["at a switched-off printer", () => ({}), false],
+    ["at a printer it was never handed to", () => ({ createdAt: ago(120_000) }), true],
+    ["at a printer with no power", failedAs("print_job.could_not_connect"), true],
+    ["at a printer that refuses to connect", failedAs("print_job.connection_refused"), true],
+  ])(
+    "emails a bill's receipt waiting %s, and the printer prints nothing once back on",
+    async (_, set, active) => {
+      const { v, orderId, saleId, switchTo, read, claim } = await waitingReceipt(set, active);
+      v.email.transport = false;
+      expect(await read()).toMatchObject({ undelivered: true, actions: { email: null } });
+      v.email.transport = true;
+      expect(await read()).toMatchObject({
+        undelivered: true,
+        actions: { email: { designation: "original" } },
+      });
+
+      expect(await emailIt(v, orderId)).toMatchObject({
+        status: 200,
+        body: { medium: "email", designation: "original", status: "queued" },
+      });
+      expect(await jobsOf(saleId)).toEqual([
+        expect.objectContaining({ status: "failed", lastError: "print_job.moved" }),
+      ]);
+      await switchTo(true);
+      expect(await claim()).toEqual([]);
+      const after = await read();
+      expect(after).toMatchObject({ actions: { email: null } });
+      expect(after).not.toHaveProperty("undelivered");
+      expect(await emailIt(v, orderId)).toEqual(refusal(409, "invoice_delivery.active"));
+    },
+  );
+
+  it.each<[string, () => Partial<typeof printJobs.$inferInsert>]>([
+    ["was queued seconds ago", () => ({ createdAt: ago(5_000) })],
+    ["was handed out before", () => ({ createdAt: ago(120_000), claimedAt: ago(90_000) })],
+    [
+      "failed once and is tried again",
+      () => ({ createdAt: ago(120_000), status: "failed", attempts: 1 }),
+    ],
+    ["stopped halfway", failedAs("print_job.stopped_answering")],
+    ["failed for an unknown reason", failedAs("print_job.delivery_failed")],
+    [
+      "was queued seconds ago and could not connect",
+      () => ({ ...failedAs("print_job.could_not_connect")(), createdAt: ago(5_000) }),
+    ],
+  ])("neither offers nor accepts the email of one whose print %s", async (_, set) => {
+    const { v, orderId, saleId, read } = await waitingReceipt(set);
+    const status = await read();
+    expect(status).toMatchObject({ actions: { email: null } });
+    expect(status).not.toHaveProperty("undelivered");
+    const jobs = await jobsOf(saleId);
+
+    expect(await emailIt(v, orderId)).toEqual(refusal(409, "invoice_delivery.active"));
+    expect(await jobsOf(saleId)).toEqual(jobs);
+  });
+
+  it.each([
+    ["never handed out", () => ({ createdAt: ago(120_000) })],
+    ["that could not connect", failedAs("print_job.could_not_connect")],
+  ])(
+    "refuses the email, leaving a print %s alone, when an agent takes it after the offer was read",
+    async (_, set) => {
+      const { v, orderId, saleId, read, claim } = await waitingReceipt(set);
+      expect(await read()).toMatchObject({ actions: { email: { designation: "original" } } });
+      expect(await claim()).toHaveLength(1);
+      const jobs = await jobsOf(saleId);
+      expect(jobs).toEqual([expect.objectContaining({ status: "printing" })]);
+      expect(await read()).not.toHaveProperty("undelivered");
+
+      expect(await emailIt(v, orderId)).toEqual(refusal(409, "invoice_delivery.active"));
+      expect(await jobsOf(saleId)).toEqual(jobs);
+      expect(await deliveryRows(saleId)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["the try before could not connect either", "print_job.could_not_connect", true],
+    ["the try before stopped halfway", "print_job.stopped_answering", false],
+    ["an agent took it before and never reported", undefined, false],
+  ] as const)(
+    "offers the email of one that could not connect only if none of its tries may have printed: %s",
+    async (_, first, offered) => {
+      const { v, printerId, read, claim } = await waitingReceipt(() => ({
+        createdAt: ago(300_000),
+      }));
+      const fails = (error: string) =>
+        printNextJob(suite, v.agentId, printerId, () => ({ status: "failed", error }));
+      if (first) await fails(first);
+      else expect(await claim()).toHaveLength(1);
+      await suite.db.update(printJobs).set({ claimedAt: ago(90_000), nextAttemptAt: null });
+      await fails("print_job.could_not_connect");
+      expect((await read()).undelivered).toBe(offered || undefined);
+    },
+  );
+
+  it("leaves a copy waiting at a switched-off printer when the receipt is emailed", async () => {
+    const { v, printerId, orderId, saleId, switchTo } = await waitingReceipt(() => ({}));
+    const copy = await withTransaction(suite.db, (tx) =>
+      enqueuePrintJob(tx, printerId, new Uint8Array([27, 64]), null, { saleId, receiptCopy: true }),
+    );
+    await switchTo(false);
+    expect((await emailIt(v, orderId)).status).toBe(200);
+    expect(await jobsOf(saleId)).toEqual([
+      expect.objectContaining({ status: "failed", receiptCopy: false }),
+      expect.objectContaining({ id: copy.jobId, status: "queued" }),
+    ]);
+  });
+
+  it("says a receipt recorded as not delivered is undelivered until its email is asked for", async () => {
+    const v = await venue();
+    const record = (saleId: string) =>
+      withTransaction(suite.db, (tx) => recordReceiptUndelivered(tx, saleId, null));
+    const { orderId, saleId } = await invoice(v, false);
+    const read = async () =>
+      (await send(v, "GET", `/api/sales/${orderId}/deliveries?medium=email`)).body;
+    expect(await read()).not.toHaveProperty("undelivered");
+    await record(saleId);
+    expect(await read()).toMatchObject({ undelivered: true });
+    expect((await emailIt(v, orderId)).status).toBe(200);
+    expect(await read()).not.toHaveProperty("undelivered");
+    await emailWorkerPass("throws");
+    expect(await read()).toMatchObject({ current: { status: "unknown" } });
+    expect(await read()).not.toHaveProperty("undelivered");
+
+    const full = await invoice(v);
+    await record(full.saleId);
+    expect((await readStatus(v, full.orderId)).body).not.toHaveProperty("undelivered");
   });
 });
 

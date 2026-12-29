@@ -45,6 +45,7 @@ import {
   chooseFullInvoice,
   CUSTOMER_TAX_ID,
   giveBackBody,
+  pressChange,
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
@@ -282,10 +283,9 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
         (select coalesce(max(invoice_number), 0) from sales) as numbers`)[0];
     const before = written();
 
-    const moved = await send(
+    const moved = await pressChange(
       venue().app,
       adminCookie,
-      "POST",
       `/api/transactions/${advanceId}/customer-change`,
       {
         submissionId: randomUUID(),

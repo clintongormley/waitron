@@ -47,11 +47,9 @@ import { departments, setDepartmentSalePolicyField } from "@waitron/venue-servic
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { recordCorrection } from "@waitron/core";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { deploymentEnvironment } from "./config.js";
 import { DEVICE_COOKIE } from "./device-session.js";
-import { ALL_MODULES } from "./modules.js";
 import { mountTillApi } from "./till-api.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
@@ -126,33 +124,18 @@ async function venueWith(
   invoiceLocales: string[],
   place: typeof BARCELONA,
 ): Promise<Venue> {
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "66000001Y",
-        legalName: "Idiomes SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales,
-        addressLine1: "Carrer 1",
-        addressLine2: null,
-        ...place,
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Admin",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(db, {
+    taxId: "66000001Y",
+    legalName: "Idiomes SL",
+    invoiceLocales,
+    addressLine1: "Carrer 1",
+    ...place,
+    admin: {
+      displayName: "Admin",
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   // Built the way boot builds it, from the variables the box sets.
   const cfg = await deviceRequestCfg(suite.db, {
     ...loadNodeIdentity({

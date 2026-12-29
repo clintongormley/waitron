@@ -81,8 +81,6 @@ export const galicianCorrections = {
   "close_without_paying.total_unpaid": "Sen pagar",
   "customer_change.advance_taken_off":
     "Non se pode cambiar o cliente porque a factura desconta un pagamento a conta facturado a un cliente.",
-  "customer_change.already_moved":
-    "Non se pode cambiar o cliente porque esta factura substitúe outra ou xa foi substituída.",
   "customer_change.confirm_other": "Emite a factura nova",
   "customer_change.confirm_same": "Emite a factura actualizada",
   "customer_change.done_cancels": "A factura {corrective} anula a {old}.",
@@ -206,6 +204,7 @@ export const galicianCorrections = {
     "A factura de anulación está a imprimirse en papel de tícket en lugar de papel A4.",
   "give_back.changed_while_checking": "A devolución cambiou mentres se comprobaba.",
   "give_back.check_again": "Comproba de novo",
+  "give_back.reopened_tip": "A conta segue aberta. Non se emitiu a corrección.",
   "give_back.reopened_bill": "A conta segue aberta. Non se emitiu o documento de devolución.",
   "give_back.corrective_change": "Cambia",
   "give_back.corrective_done_emailed":
@@ -345,7 +344,7 @@ export const galicianCorrections = {
   "invoice.delivery_email": "Correo electrónico",
   "invoice.delivery_email_address": "Último enderezo de correo: {address}",
   "invoice.delivery_error": "Non se puido enviar a factura.",
-  "invoice.delivery_failed": "Sen entregar.",
+  "invoice.delivery_failed": "Non se entregou.",
   "invoice.delivery_held": "Á espera na impresora de oficina ({reason}).",
   "invoice.delivery_late_check": "Pode que a factura xa se entregase.",
   "invoice.delivery_late_success": "Un intento de entrega completouse finalmente.",

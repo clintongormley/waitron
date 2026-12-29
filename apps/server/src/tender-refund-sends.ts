@@ -41,7 +41,11 @@ import { correctionOfLeg } from "./tender-refund-reservation.js";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { billOfAdvance } from "./bill-advances.js";
 import { closeInvoiceCorrection } from "./invoice-corrections.js";
-import { openCorrectionOf, readCorrectionMoney } from "./invoice-correction-legs.js";
+import {
+  openCorrectionOf,
+  readCorrectionRow,
+  readCorrectionMoney,
+} from "./invoice-correction-legs.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { failedRefundReturned } from "./closed-bill-money.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
@@ -340,7 +344,8 @@ async function recordOutcomeIn(
       const holdsItsBill =
         advance !== undefined &&
         (await readCorrectionMoney(tx, id)).completed === 0 &&
-        ((await isReopenedIn(tx, null, advance.workingOrderId)) ||
+        ((await readCorrectionRow(tx, id)).submissionId === refund.submissionId ||
+          (await isReopenedIn(tx, null, advance.workingOrderId)) ||
           (await advancesTakenOff(tx, [refund.saleId])).has(refund.saleId));
       if (holdsItsBill) {
         await closeInvoiceCorrection(tx, deps, storedActingConfig(deps.cfg, refund), id, {
@@ -368,11 +373,6 @@ async function recordOutcomeIn(
   return saved!;
 }
 
-/** A completed refund of a bill payment can leave an overpaid bill owing exactly what
- * it holds: its invoice is issued then, under the device and person that asked for the refund,
- * dated by the latest acceptance as a card payment completed later is. The provider has already
- * given the money back, so an advance's open correction leaves the invoice waiting, as it does for
- * a card payment, rather than undoing the refund's outcome; closing that correction issues it. */
 async function issueAfterBillRefund(tx: Transaction, deps: TenderRefundDeps, refund: RefundRow) {
   const [parent] = await tx
     .select({ workingOrderId: billPayments.workingOrderId })

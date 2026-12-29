@@ -415,6 +415,7 @@ export async function priceForIssuance(
   id: string,
   options: {
     asked: boolean;
+    closing?: { reopenedAt: string };
     offSaleToo?: true;
     advances?: BillAdvances;
     discounts?: BillDiscounts;

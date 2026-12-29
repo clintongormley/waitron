@@ -87,8 +87,7 @@ import {
   departments,
   setProfileServiceAccess,
 } from "@waitron/venue-service";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import {
   basisPointsToDecimal,
   centsToDecimal,
@@ -102,7 +101,6 @@ import { deploymentEnvironment } from "./config.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import type { Logger } from "./logger.js";
 import { mountRequestId } from "./request-id.js";
-import { ALL_MODULES } from "./modules.js";
 import { createTable } from "./testing/live-table.js";
 import { printedLines, withoutRules } from "./testing/decode-ticket.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
@@ -248,36 +246,16 @@ async function provision(db: typeof suite.db): Promise<Venue> {
     environment: deploymentEnvironment(process.env),
     deploymentEnvironment: deploymentEnvironment(process.env),
   });
-  const provisioned = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "61000001E",
-        legalName: "Accounts SL",
-        taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
-        name: "Dining room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db, modules: ALL_MODULES },
-  );
+  const provisioned = await provisionTestVenue(db, {
+    taxId: "61000001E",
+    legalName: "Accounts SL",
+    taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
+    name: "Dining room",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   const cfg: OriginConfig = {
     origin: jobOrigin("dashboard"),
     nodeId: brandNodeId(provisioned.nodeId),
@@ -5715,7 +5693,7 @@ describe("giving back the excess from a reduction", () => {
     return { billId, paymentId };
   }
 
-  it("giving back the excess after splitting off €30.00 issues the original bill once", async () => {
+  it("Close after giving back the excess after splitting off €30.00 issues the original bill once", async () => {
     const { billId, paymentId } = await sixtyHoldingFifty();
 
     const moved = await splitOff(billId, [2, 3]);
@@ -5725,11 +5703,9 @@ describe("giving back the excess from a reduction", () => {
     expect(await statusOf(billId)).toBe("open");
     expect(fiscalRecordCount(billId)).toBe(0);
 
-    expect(
-      (await refund(billId, paymentId, { appliedAmount: "20.00", tipAmount: "0.00" })).status,
-    ).toBe(200);
-    expect(await statusOf(billId)).toBe("settled");
-    expect(fiscalRecordCount(billId)).toBe(1);
+    const given = await refund(billId, paymentId, { appliedAmount: "20.00", tipAmount: "0.00" });
+    expect(given.status).toBe(200);
+    await closedByButton(billId, given);
     const [sale] = await saleOf(billId);
     expect(sale!.total).toBe(3000);
     expect(await tendersOf(sale!.id)).toMatchObject([
@@ -5737,7 +5713,7 @@ describe("giving back the excess from a reduction", () => {
     ]);
   });
 
-  it("giving back €10.00 after a €20.00 void issues the €40.00 invoice with no tip", async () => {
+  it("Close after giving back €10.00 on a €20.00 void issues the €40.00 invoice with no tip", async () => {
     const { billId, paymentId } = await sixtyHoldingFifty();
 
     const voided = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2);
@@ -5745,12 +5721,10 @@ describe("giving back the excess from a reduction", () => {
     expect(await lineTotals(billId)).toEqual(["30.00", "10.00"]);
     expect(fiscalRecordCount(billId)).toBe(0);
 
-    expect(
-      (await refund(billId, paymentId, { appliedAmount: "10.00", tipAmount: "0.00" })).status,
-    ).toBe(200);
+    const given = await refund(billId, paymentId, { appliedAmount: "10.00", tipAmount: "0.00" });
+    expect(given.status).toBe(200);
+    await closedByButton(billId, given);
     const jobsBefore = new Set((await documentJobs()).map((job) => job.id));
-    expect(await statusOf(billId)).toBe("settled");
-    expect(fiscalRecordCount(billId)).toBe(1);
     const [sale] = await saleOf(billId);
     expect(sale!.total).toBe(4000);
     expect(await tendersOf(sale!.id)).toEqual([

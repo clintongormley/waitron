@@ -151,6 +151,37 @@ describe("the certificate routes with the real Veri*Factu seat", () => {
     expect(everything).not.toContain(pfxBase64);
   });
 
+  it("reads a file through the route and logs no file, passphrase, name or tax ID", async () => {
+    const v = await venue();
+    const read = async (candidate: { pfx: Buffer; passphrase: string }) => {
+      const response = await v.app.request(`${path}/read`, {
+        method: "POST",
+        headers: { cookie: v.cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pfxBase64: candidate.pfx.toString("base64"),
+          passphrase: candidate.passphrase,
+        }),
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const holder = { kind: "company", legalName: "WAITRON SL", taxId: "89890001K" };
+    expect(await read(installed)).toEqual({
+      outcome: "read",
+      holder,
+      validUntil: "2030-01-01T00:00:00.000Z",
+      fingerprint: installed.fingerprint,
+      installed: true,
+      nameDiffers: false,
+    });
+    const expired = authority.issue({ notAfter: new Date("2026-10-01T10:00:00Z") });
+    expect(await read(expired)).toMatchObject({ outcome: "refused", reason: "expired", holder });
+    expect(await read({ ...installed, passphrase: "not-it" })).toMatchObject({
+      reason: "passphrase_wrong",
+    });
+    expect(v.logged).toEqual([]);
+  });
+
   it("GET through the route shows the setup-installed certificate with the installer null", async () => {
     const v = await venue();
     const response = await v.app.request(path, { headers: { cookie: v.cookie } });

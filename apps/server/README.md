@@ -365,7 +365,7 @@ Preproduction fiscal submission is off by default. A dedicated integration targe
 `WAITRON_FISCAL_TEST_SUBMISSIONS=enabled`; a Demo or Prepare installation still refuses to drain even
 with that switch present. Production always runs the fiscal drain. On a Demo or Prepare box, or a
 preproduction box without that switch, the dashboard leaves out the records-waiting alert
-(`fiscal.submission_delayed`); the stopped, filing-case and repeated-refusal alerts still show.
+(`fiscal.submission_delayed`); the filing-case alert still shows.
 
 On a Demo or Prepare box, the till uses the local card simulator for card payments on orders.
 
@@ -457,26 +457,49 @@ under `fiscal.aeat` and records the install, unless the vault changed after the 
 is refused with `fiscal.certificate_changed` (409). The next filing pass reads the new certificate,
 so no restart is needed.
 
+`POST /management-api/fiscal-certificate/read` says whose certificate a file holds
+(`readCertificateFile`, `packages/fiscal-verifactu/src/certificate-read.ts`). No screen calls it yet.
+The body carries `pfxBase64` and `passphrase`. It needs `system.manage` and a sign-in from the last
+15 minutes, as an install does, and checks both before it opens the file. It does not count as use of
+the session. A box that may not use a certificate refuses it with `fiscal.certificate_not_used`
+(409). It asks AEAT nothing and saves nothing.
+
+The answer has `outcome: "read"`, the `holder`, `validUntil`, the `fingerprint`, `installed` (whether
+the newest install record names this certificate) and `nameDiffers`. The `holder` has a `kind`,
+`company` or `person`, and a `legalName` and `taxId`, each null when the certificate does not give
+one. Both are null for a person whose certificate gives no valid personal tax ID. `nameDiffers` is
+false when there is no name. A person's certificate that represents a company is the company's.
+`nameDiffers` compares the
+holder's name with the saved legal name, ignoring capitals, accents, dots, commas and spaces. Checks
+1 to 3 above are refused as an install refuses them. Check 5 is made only in production; elsewhere
+another company's file is read. A refused file that could be opened still answers `holder` and
+`validUntil`.
+
 `waitron-credentials set --purpose fiscal.aeat` still writes the certificate, but it stores the
 file as given, so a file exported by macOS (40-bit RC2, or a `security` export under a passphrase outside ASCII, which plain Node cannot open) must be
 installed through the dashboard or setup instead, and it records no install. The dashboard card, the certificate alerts and the reminder emails read the latest install
 record, so after a write from the command line they go on describing the previous certificate. Use
 the dashboard unless you have no other way in.
 
-On a box that may use a certificate, you can open **Diagnose connection** from the card or after a refused install.
-**Read again** checks the chosen certificate file locally. **Run check** sends one read-only query. Both use
-`POST /management-api/fiscal-certificate/diagnose`, mounted only when the seat supplies both
-diagnostic methods and boot supplies its runner. This route requires `system.manage` and a box that
-may use a certificate, checks authority before admission and before releasing evidence, and does not update
-the session's last-seen stamp. The ordinary card GET remains a separate read.
+On a box that may use a certificate, **Validate certificate** on the card checks the certificate
+already installed (`validateCertificate`, `packages/fiscal-verifactu/src/certificate-validate.ts`).
+`POST /management-api/fiscal-certificate/validate` takes `expectedRevision` and needs `system.manage`,
+with no fresh sign-in. It checks the dates and the tax ID and, when those pass, sends AEAT the same read-only query as
+an install, to the address for the stored type. When AEAT accepts, it checks the dates once more. It opens the stored file as filing does, without
+rewriting an old one, so a file that filing cannot open is answered `unreadable`.
 
-The diagnostic child has 30 seconds for opening, connecting and reading, a 1 MiB reply cap and two
-seconds for cleanup. Stop, disconnect and session expiry cancel the attempt. The runner keeps
-admission until the recorded child exits; a second attempt is refused rather than queued.
-Diagnosis does not install material, drain fiscal records or repair network settings. Copy returns
-a fixed diagnostic summary without raw errors, certificate subjects or secret material. An HTTP
-status or a completed query does not establish the cause of a refusal or a later filing's outcome.
-Use the separate editor's Save to install; it still runs its own checks.
+The answer is a `reason`, with a `date` for `expired` and `not_yet_valid`, and `unrecorded: true` when
+the newest install record names another certificate than the one checked. It never carries a tax ID,
+AEAT's own text or an HTTP status. The check writes nothing, holds no database lock while AEAT answers
+and stops when the browser goes away. Permission and revision are checked before and after it: a
+certificate replaced meanwhile is refused with `fiscal.certificate_changed`, and a box with none stored
+answers `credentials.missing` (both 409). The check does not extend the session.
+
+After `waitron-credentials set`, the check uses the certificate just written, while the card still
+names the previous one, because that command records no install. The window names it too, except
+while it shows an answer with `unrecorded: true`, when it says "not recorded" in its place. A failed
+check (`check_failed`) shows no answer, and a file that cannot be opened is `unreadable` without
+`unrecorded`, so the window goes on naming the previous certificate after either.
 
 To check a real certificate against AEAT without installing it,
 run the operator harness `src/aeat-certificate-check.preprod.test.ts`. It sends one read-only

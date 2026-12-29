@@ -31,7 +31,7 @@ import {
 import type { RefundProviderFor } from "./bill-refunds.js";
 import { filedLineUnit, type StaffUnit } from "./staff-unit-names.js";
 import { freeAndPortionsByLine, correctionTargetLines } from "./cancelled-lines.js";
-import { advanceExcesses, closedBillMoney } from "./closed-bill-money.js";
+import { advanceExcessesOnce, closedMoneyCountedOnce } from "./closed-money-counted-once.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import {
   earlierPaymentHolding,
@@ -472,7 +472,7 @@ function overpaidFirst(
 }
 
 /** What the receipt `saleId`'s bill, closed, was paid over what it owes, in cents, read by
- * {@link closedBillMoney} as Finish table reads it; 0 for a bill not settled or not overpaid. */
+ * {@link closedMoneyCountedOnce} as Finish table reads it; 0 for a bill not settled or not overpaid. */
 async function closedOverpaidCents(
   tx: Transaction,
   saleId: SaleId,
@@ -487,9 +487,10 @@ async function closedOverpaidCents(
     .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
     .where(eq(sales.id, saleId));
   if (bill?.status !== "settled") return { overpaid: 0 };
-  const overpaid = Math.max(0, -((await closedBillMoney(tx, [bill.id])).get(bill.id)?.owed ?? 0));
+  const closed = (await closedMoneyCountedOnce(tx, [bill.id])).get(bill.id);
+  const overpaid = Math.max(0, -(closed?.owed ?? 0));
   if (!includeHeld) return { overpaid };
-  const inAdvances = advanceExcesses(tx, bill.id).length > 0;
+  const inAdvances = (await advanceExcessesOnce(tx, bill.id, closed?.most)).length > 0;
   if (bill.source !== "business_day_close" && !inAdvances) return { overpaid };
   const balance = await readBillBalance(tx, bill.id, { now: null });
   if (!(balance.dayClosed || inAdvances) || balance.saleId !== saleId) return { overpaid };
@@ -631,6 +632,9 @@ export async function readFacts(
 ): Promise<GiveBackFacts> {
   await refuseCreditCorrection(tx, saleId);
   const correctable = await readCorrectableNow(tx, deps.backend, cfg, reading, saleId, () => false);
+  // A booking tip goes back through the bill's Refund, never through its advance invoice.
+  for (const tender of correctable.tenders)
+    if (tender.method === "other") tender.tipRemaining = ZERO;
   const openCorrectionId = await openCorrectionOf(tx, saleId);
   let unchecked: Promise<boolean> | undefined;
   const recordsUnchecked = () => (unchecked ??= recordsNeedChecking(tx, deps.backend, cfg.nodeId));

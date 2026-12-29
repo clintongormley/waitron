@@ -26,8 +26,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPassword, hashPin, registerModulePermissions } from "@waitron/identity";
 import { createCategory, createProduct, readContentLanguages } from "@waitron/menu";
 import { stationStates } from "@waitron/venue-service";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import type { VenueResult } from "@waitron/provisioning";
 import {
   configureZone,
@@ -37,7 +36,6 @@ import {
 } from "@waitron/venue-service";
 import { nodeId as brandNodeId } from "@waitron/shared";
 import type { Logger } from "./logger.js";
-import { ALL_MODULES } from "./modules.js";
 import { createTable, switchOff } from "./testing/live-table.js";
 
 import { mountManagementApi } from "./management-api.js";
@@ -120,35 +118,13 @@ function unique(base: string): string {
 }
 
 async function setupVenue(): Promise<{ venue: VenueResult; managerId: string; staffId: string }> {
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nextNif(),
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: hashPin("1234"),
-          passwordHash: hashPassword("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: nextNif(),
+    admin: {
+      pinHash: hashPin("1234"),
+      passwordHash: hashPassword("dashPass123"),
+    },
+  });
 
   // Through the table definition: `persons.id` and `persons.created_at` are `$defaultFn`
   // generators, which a raw SQL insert never reaches.

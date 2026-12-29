@@ -300,7 +300,6 @@ import { paidMailReaders, paidMailResume, type PaidMailRetryDeps } from "./paid-
 import { SERVER_SETTINGS_KEYS } from "./mail-settings.js";
 import { mountEmailSettingsApi } from "./email-settings-api.js";
 import { mountFiscalCertificateApi } from "./fiscal-certificate-api.js";
-import { createCertificateDiagnosisRunner } from "./fiscal-certificate-diagnosis-runner.js";
 import { createMailpitClient } from "./mailpit-client.js";
 import { mountSetupCloudResult } from "./setup-cloud-result.js";
 import { createSetupOperationStore } from "./setup-operation.js";
@@ -2532,12 +2531,6 @@ async function bootServer(
     },
     log,
   );
-  const certificateDiagnosis =
-    enabledFiscal.certificate?.diagnose !== undefined &&
-    enabledFiscal.certificate.diagnoseInChild !== undefined
-      ? createCertificateDiagnosisRunner({ fiscalId: enabledFiscal.id })
-      : undefined;
-  if (certificateDiagnosis) undoOnFailure.push(() => certificateDiagnosis.stop());
   if (enabledFiscal.certificate !== undefined) {
     mountFiscalCertificateApi(
       app,
@@ -2545,7 +2538,6 @@ async function bootServer(
         db,
         ring,
         seat: enabledFiscal.certificate,
-        diagnosisRunner: certificateDiagnosis,
         nodeId: tradingContext.nodeId,
         environment: config.environment,
         filing: filesRecords,
@@ -4251,7 +4243,6 @@ async function bootServer(
   undoOnFailure.splice(undoOnFailure.indexOf(stopJobRunner), 1);
   undoOnFailure.push(stopJobRunner);
   const duties = backgroundDuties({
-    certificateDiagnosis,
     unsubscribeFromChanges,
     jobRunner,
     liveEvents,

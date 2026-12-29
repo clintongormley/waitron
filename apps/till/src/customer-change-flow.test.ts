@@ -75,6 +75,7 @@ describe("CustomerChangeFlow", () => {
     expect(screen()).toBeNull();
     expect(deps.openInvoice).not.toHaveBeenCalled();
     expect(deps.focusTicket).toHaveBeenCalledOnce();
+    expect(deps.readOffer).toHaveBeenCalledOnce();
     opener.start({ saleId: "sale-1", view: changeView() });
     opener.close();
     expect(screen()).toBeNull();

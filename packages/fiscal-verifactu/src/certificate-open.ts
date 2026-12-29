@@ -37,7 +37,7 @@ const OUTPUT_MAX_BYTES = 8192 + Math.ceil(CERTIFICATE_MAX_BYTES / 3) * 4;
 export async function openCertificate(
   pfx: Buffer,
   passphrase: string,
-  options: { rewriteOld?: boolean; prepare?: boolean } = {},
+  options: { rewriteOld?: boolean; prepare?: boolean; signal?: AbortSignal } = {},
 ): Promise<RewrittenResult | { ok: false; reason: "too_large" | "unavailable" }> {
   const refused = certificateSizeRefusal(pfx, passphrase);
   if (refused !== undefined) return refused;
@@ -54,6 +54,8 @@ export async function openCertificate(
       {
         stdio: ["pipe", "pipe", "ignore"],
         env: { PATH: process.env.PATH, LANG: process.env.LANG, TZ: process.env.TZ },
+        signal: options.signal,
+        killSignal: "SIGKILL",
       },
     );
     let output = "";

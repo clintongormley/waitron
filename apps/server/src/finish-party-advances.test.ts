@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -335,6 +336,10 @@ describe("Finish with a dish never served", () => {
       );
       try {
         ok(await giveBack());
+        expect(await pressClose(venue(), venue().cookie, billId)).toMatchObject({
+          status: 409,
+          json: { code: "fiscal.fingerprint_mismatch" },
+        });
         expect(record).toHaveBeenCalledOnce();
       } finally {
         record.mockRestore();
@@ -403,6 +408,7 @@ describe("Finish with a dish never served", () => {
     ok(await retry());
     ok(await retry());
     expect(v.card.refundCalls).toHaveLength(calls + 2);
+    ok(await pressClose(venue(), venue().cookie, billId));
     await closedHolding(billId, 2110);
     expect(await corrections(billId)).toEqual(["R5 S 21.10"]);
   });
@@ -434,6 +440,7 @@ describe("Finish with a dish never served", () => {
       json: { refund: { state: "completed" } },
     });
     expect(card.refundCalls).toHaveLength(before + 1);
+    ok(await pressClose(venue(), venue().cookie, billId));
     await closedHolding(billId, 2110);
     expect(await day.correctionsOf(billId)).toMatchObject([{ total: -780, leaves: 2110 }]);
   });
@@ -474,6 +481,7 @@ describe("Finish with a dish never served", () => {
       });
       await press(billId, pays, offer);
     }
+    ok(await pressClose(venue(), venue().cookie, billId));
     expect(await balanceOf(billId)).toMatchObject({ status: "settled", overpaid: "0.00" });
     expect(bills.keptAndDeclared(billId)).toEqual({ kept, declared: kept });
     expect(await corrections(billId)).toEqual(filed);
@@ -496,6 +504,7 @@ describe("Finish with a dish never served", () => {
     expect(await balanceOf(billId)).toMatchObject({ overpaid: "10.80" });
     expect(fiscalRecordCount(venue())).toBe(filed);
     await press(billId, pays, "cash: 10.80 of cash 28.90");
+    ok(await pressClose(venue(), venue().cookie, billId));
     await closedHolding(billId, 1810);
     expect(fiscalRecordCount(venue())).toBe(filed + 1);
   });
@@ -531,6 +540,7 @@ describe("Finish with a dish never served", () => {
 
     await press(plain.billId, ["cash 28.90"], "cash: 7.80 of cash 28.90");
     await press(onAccount.billId, ["own cash 26.70", "cash 2.20"], "cash: 7.80 of own cash 26.70");
+    for (const id of billIds) ok(await pressClose(venue(), venue().cookie, id));
     expect((await finish(partyId, billIds, [])).json).toEqual({ state: "closed" });
     for (const billId of billIds)
       expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2110, declared: 2110 });
@@ -544,6 +554,7 @@ describe("Finish with a dish never served", () => {
     ok(await serve(venue(), { partyId }, billId, "Salad"));
     ok(await finish(partyId, [billId], ["Bottle of wine"]));
     await press(billId, pays, "cash: 13.00 of cash 13.00 + 9.00 of own cash 15.00");
+    ok(await pressClose(venue(), venue().cookie, billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 1100, declared: 1100 });
     expect(await bills.integrityIssues()).toEqual([]);
@@ -565,6 +576,7 @@ describe("Finish with a dish never served", () => {
         json: { state: "open", changedBillIds: [id] },
       });
       await press(id, pays, `cash: ${overpaid} of cash 20.60`);
+      ok(await pressClose(venue(), venue().cookie, id));
       expect(bills.keptAndDeclared(id)).toEqual({ kept, declared: kept });
 
       const filed = fiscalRecordCount(venue());
@@ -586,6 +598,7 @@ describe("Finish with a dish never served", () => {
     ok(await serve(venue(), { partyId }, billId, "Snack"));
     ok(await finish(partyId, [billId], ["Wine"]));
     await press(billId, pays, "cash: 10.00 of own cash 13.48");
+    ok(await pressClose(venue(), venue().cookie, billId));
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 400, declared: 400 });
 
     const filed = fiscalRecordCount(venue());
@@ -596,6 +609,7 @@ describe("Finish with a dish never served", () => {
     ok(await reopenInPlace(venue(), billId));
     ok(await steps.discountDish(billId, "Snack", "0.01"));
     await press(billId, pays, "cash: 0.01 of cash 0.02");
+    ok(await pressClose(venue(), venue().cookie, billId));
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 399, declared: 399 });
     expect(await bills.integrityIssues()).toEqual([]);
@@ -620,7 +634,19 @@ describe("Finish with a dish never served", () => {
       const moved = { ...one!, base: by(one!.base, cents / 100), tax: by(one!.tax, -cents / 100) };
       return { ...invoice, priced: { ...invoice.priced, vatBreakdown: [moved, ...others] } };
     });
-    await press(billId, pays, "cash: 7.80 of own cash 26.70").finally(() => wrong.mockReset());
+    try {
+      await press(billId, pays, "cash: 7.80 of own cash 26.70");
+      expect(await statusOf(venue(), billId)).toBe("open");
+      expect(fiscalRecordCount(venue())).toBe(filed);
+      const closed = await pressClose(venue(), venue().cookie, billId);
+      if (files) ok(closed);
+      else {
+        expect(closed.status).toBe(400);
+        expect(closed.json).toMatchObject({ code: "sale.correction_breakdown_invalid" });
+      }
+    } finally {
+      wrong.mockReset();
+    }
     expect(fiscalRecordCount(venue()) > filed).toBe(files);
     expect(await statusOf(venue(), billId)).toBe(files ? "settled" : "open");
     const [advance] = await bills.advancesOf(billId);
@@ -629,6 +655,10 @@ describe("Finish with a dish never served", () => {
       files ? [] : ["invoice_correction.filing_refused"],
     );
     await bills.sweep();
+    if (!files) {
+      expect(await statusOf(venue(), billId)).toBe("open");
+      ok(await pressClose(venue(), venue().cookie, billId));
+    }
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2110, declared: 2110 });
   });
 
@@ -642,6 +672,7 @@ describe("Finish with a dish never served", () => {
     });
     expect((await balanceOf(billId)).overpaid).toBe("2.20");
     await press(billId, pays, "cash: 2.20 of own cash 21.10");
+    ok(await pressClose(venue(), venue().cookie, billId));
     const filed = fiscalRecordCount(venue());
     ok(await reopenInPlace(venue(), billId));
     await steps.closeReopenedByPrint(billId);
@@ -662,6 +693,7 @@ describe("Finish with a dish never served", () => {
       ok(await reopenInPlace(venue(), billId));
       ok(await steps.discountDish(billId, name, amount));
       await press(billId, pays, `cash: ${amount} of ${from}`);
+      ok(await pressClose(venue(), venue().cookie, billId));
       expect(await statusOf(venue(), billId)).toBe("settled");
     }
     expect(await reopenInPlace(venue(), billId)).toMatchObject({
@@ -775,6 +807,7 @@ describe("Finish with a dish never served", () => {
       code: "bill.overpaid_changed",
       params: { workingOrderId: billId, overpaid: "0.00" },
     });
+    ok(await pressClose(venue(), venue().cookie, billId));
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2110, declared: 2110 });
   });
 });
@@ -943,6 +976,7 @@ describe("a refund of a booking's payment", () => {
         });
         try {
           ok(await giveBack());
+          ok(await pressClose(v, v.cookie, billId));
         } finally {
           check.mockRestore();
         }
@@ -965,6 +999,8 @@ describe("a refund of a booking's payment", () => {
           ok(await refund(billId, booking!.id, "2.00"));
         }
       }
+      if (source !== "booking" && !afterClose && route !== "Order while records need checking")
+        ok(await pressClose(v, v.cookie, billId));
       await closedHolding(billId, 1650);
       ok(await giveBack());
       expect(await corrections(billId)).toEqual(filed);
@@ -1032,6 +1068,7 @@ describe("a refund of a booking's payment", () => {
     );
     expect(fiscalRecordCount(v)).toBe(before);
     ok(await refund(billId, payment, "6.00"));
+    ok(await pressClose(venue(), venue().cookie, billId));
     expect(fiscalRecordCount(v)).toBe(before + 1);
     expect((await bills.backOutFiled(invoiceSaleId, [])).table).toEqual([
       { kind: "R1 S", total: "16.50", names: [await bills.numberOf(invoiceSaleId)] },
@@ -1055,6 +1092,7 @@ describe("a refund of a booking's payment", () => {
       }),
     );
     ok(await refund(billId, payment, "6.00"));
+    ok(await pressClose(venue(), venue().cookie, billId));
     const filed = fiscalRecordCount(v);
     for (const reopen of [false, true]) {
       if (reopen) {
@@ -1093,6 +1131,7 @@ describe("a refund of a booking's payment", () => {
       );
       expect(await balanceOf(billId)).toMatchObject({ overpaid: "6.00" });
       ok(await refund(billId, payment, "6.00"));
+      ok(await pressClose(venue(), venue().cookie, billId));
       await closedHolding(billId, kept);
     }
     expect(await correctiveBreakdowns(sale)).toEqual([[["10.00", "5.45", "0.55"], wine], [wine]]);
@@ -1725,6 +1764,7 @@ describe("a refund of a booking's payment", () => {
           expect(again.json).toMatchObject({ replayed: true, refund: refunded.json.refund });
           expect(await untouched()).toEqual(before);
         }
+        if (at === "reopened") ok(await pressClose(venue(), venue().cookie, billId));
         if (over) await closedHolding(billId, 2090);
         documents.push(
           at === "open" ? fiscalRecordCount(venue(), billId) : await corrections(billId),
@@ -1916,6 +1956,7 @@ describe("Finish on a bill an earlier reopening closed again", () => {
         `outside_waitron: ${overpaid} of cash ${paid}`,
       ]);
       await press(billId, [`cash ${paid}`], back);
+      ok(await pressClose(venue(), venue().cookie, billId));
       expect(bills.keptAndDeclared(billId)).toEqual({ kept: 0, declared: 0 });
     },
   );
@@ -1961,6 +2002,7 @@ describe("the ways offered to give an excess back", () => {
     const { billId } = await offered(pays, "7.80", PAELLA);
     const [onAccount] = (await balanceOf(billId)).payments;
     ok(await refund(billId, onAccount!.id, "7.80"));
+    ok(await pressClose(venue(), venue().cookie, billId));
     await bills.giveBack(await bills.restId(billId), "12.00");
     await bills.sweep();
     ok(await reopenInPlace(venue(), billId));
@@ -1983,6 +2025,7 @@ describe("the ways offered to give an excess back", () => {
     ok(await reopenInPlace(venue(), billId));
     ok(await steps.discountDish(billId, PAELLA, "12.00"));
     await press(billId, pays, "cash: 0.20 of cash 9.00 + 12.00 of own cash 19.00");
+    ok(await pressClose(venue(), venue().cookie, billId));
     expect(await balanceOf(billId)).toMatchObject({ status: "settled", overpaid: "0.00" });
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 1580, declared: 1580 });
   });

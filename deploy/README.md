@@ -62,7 +62,8 @@ sudo bash waitron.sh install
 ```
 
 `install` installs Docker Engine and the compose plugin if they are missing (Debian and Ubuntu only;
-on anything else it says so and exits 2) and enables the daemon at boot. It then fetches `compose.yml`
+on anything else it says so and exits 2), except on a box installed from the USB stick, where it stops
+and installs nothing, and enables the daemon at boot. It then fetches `compose.yml`
 from the ref you are installing, replacing your local copy only after the download succeeds and
 printing a line to say so. It removes an old `.env.example` from the box and keeps `.env`.
 Read `deploy/.env.example` in the repository at the installed ref. The running image
@@ -225,7 +226,8 @@ plain `install` on a box with neither AppArmor nor systemd writes no `deploy/.en
 and idempotent, and running it again later to update the box does nothing destructive, apart from deleting the
 images it ran before (see Updating and operating).
 
-It finishes by printing a setup address and QR code, also shown on an attached monitor:
+It finishes by printing a setup address and, where the `qrencode` program is installed, its QR code,
+also shown on an attached monitor:
 `http://waitron.local/setup/trust`. Open that guide on the device you will use, install this box's
 connection certificate, then continue to the secure site. The guide covers common operating systems
 and browsers, and walks through removing any old certificate first and fully quitting the browser.
@@ -242,6 +244,9 @@ connection carrying the box's default route; when there is no default route, or 
 has no address, they are every address except loopback and those on connections whose names start
 `docker`, `br-`, `veth`, `virbr`, `cni`, `flannel` or `cali`. When the box's addresses cannot be
 read, nothing is printed there. The QR code always stays `http://waitron.local/setup/trust`.
+On a host with apt, a first install or one with `--reset` adds `qrencode` if it is missing; if apt
+cannot install it, `install` says so and carries on without the QR code. A box installed from the USB
+stick does not add it, and nor does running `install` again on an existing box.
 
 A browser may upgrade HTTP to HTTPS before the guide opens. Both listeners serve the guide and
 certificate downloads at matching paths, but HTTPS can still show a certificate warning. Use the
@@ -350,7 +355,8 @@ and confirmation pass, it wipes the box as `reset` does and installs. On a host 
 installs the `libatomic1` package when it is missing, because the host runtime needs it, and, on a
 host that also has systemd, the `bluez` package when it is missing, so the print agent can find
 Bluetooth printers. The current installer also installs missing Realtek firmware on Debian, as
-described above. On a host without apt, install the library that provides `libatomic.so.1` before upgrading, and BlueZ if the
+described above. On a box installed from the USB stick, an upgrade installs no Debian packages.
+On a host without apt, install the library that provides `libatomic.so.1` before upgrading, and BlueZ if the
 box uses Bluetooth printers.
 
 An upgrade, by hand or offered, is refused from a Go live until the live restaurant has opened:
@@ -374,7 +380,10 @@ not open, the command and `status` say "The new version is installed but did not
 cannot be put back." Restore
 and Keep then only try to open the new version again. Install and reset refuse while
 an attempt is held; an install stopped before it recorded anything, such as with Ctrl-C, holds
-nothing, and the next install, reset or offered upgrade goes ahead. On an unfinished setup, Keep continues setup; choose Restore before
+nothing, and the next install, reset or offered upgrade goes ahead. Install and reset also refuse while a box
+installed from the USB stick is trying an updated copy of its Debian system; an offered upgrade then
+waits with the reason `system-update-trial`. A checked upgrade forgets a copy that is prepared but
+not yet tried, so it must be prepared again. On an unfinished setup, Keep continues setup; choose Restore before
 using `--reset install` instead.
 
 The USB recipe installs the script at `/opt/waitron-host/waitron.sh`. Status, Restore and
@@ -969,7 +978,8 @@ on a fresh database. Its menus, layouts, staff and settings can come from the ol
    Configuration export. Note the passphrase.
 3. Leave the old box and its backups as they are, and do not reset it (see
    [Resetting a box](#resetting-a-box)). Keep it switched on and online so it can send its last sales
-   to AEAT; its dashboard raises an alert once a sale has waited four hours to be sent.
+   to AEAT; its dashboard raises an alert once a sale has waited four hours to be sent, or at
+   once when AEAT refuses a whole sending with a code that is not a technical fault of its own.
 4. In the new box's setup wizard, choose **Start a new restaurant**, then on Import a configuration load the export with
    its passphrase. On Whose restaurant is this?, choose New tax ID, then enter the new taxpayer's
    tax ID, legal name, registered business address and AEAT certificate.

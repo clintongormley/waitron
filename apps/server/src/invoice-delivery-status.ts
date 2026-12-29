@@ -16,6 +16,7 @@ import { AppError } from "@waitron/shared";
 import type { InvoiceDelivery } from "./invoice-delivery.js";
 import { type OriginalReceiptPrint, readOriginalReceiptPrints } from "./receipt-print.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
+import { listableDocument, originalsEmailMayEnd } from "./owed-receipts.js";
 import type { PageTestPages } from "./page-test-pages.js";
 
 export const invoiceDeliveryAttemptColumns = {
@@ -84,6 +85,11 @@ export interface OfferedPrinter {
 export interface InvoiceDeliveryStatus {
   current: InvoiceDeliveryAttempt | null;
   originalCompleted: boolean;
+  /** A receipt that stands, whose original has gone out no way: recorded as not delivered, or with
+   * a print {@link originalsEmailMayEnd} names, and nothing else under way or of unknown outcome. */
+  undelivered?: true;
+  /** The printer an `undelivered` receipt's original print waits at; absent when none waits. */
+  stuckPrinterId?: string;
   /**
    * The printer of the original that was sent, else of the newest original attempt; null when that
    * attempt was an email, or there is none.
@@ -152,6 +158,8 @@ export interface InvoiceDeliveryState {
    * `printers`, so it may not be sent there again.
    */
   receiptPrinterWithdrawn: boolean;
+  /** What {@link listableDocument} says of the sale. */
+  stands: boolean;
   /** How the original went out (see {@link originalWent}). */
   original: OriginalWay | null;
 }
@@ -265,6 +273,7 @@ async function readStates(
     .select({
       id: sales.id,
       counterpartyTaxId: sales.counterpartyTaxId,
+      stands: sql<number>`${listableDocument(tx, sales.id)}`,
     })
     .from(sales)
     .where(inArray(sales.id, ids));
@@ -300,6 +309,7 @@ async function readStates(
       ),
     );
   const receipts = await readOriginalReceiptPrints(tx, ids);
+  const waiting = new Set(await originalsEmailMayEnd(tx, ids));
   const rowsOf = bySale(rows);
   const jobsOf = bySale(jobs);
   const sendingHolds =
@@ -331,11 +341,13 @@ async function readStates(
     const status = deliveryStatus(
       saleRows,
       saleJobs,
+      waiting,
       receipt,
       original,
       withdrawn,
       printers,
       emailable,
+      { full, stands: sale.stands === 1 },
       options.includeInvoiceRecipientEmail === true,
       options.offerA4Retry === true,
     );
@@ -352,6 +364,7 @@ async function readStates(
       printers,
       receipt,
       receiptPrinterWithdrawn: withdrawn,
+      stands: sale.stands === 1,
       original,
     });
   }
@@ -460,11 +473,13 @@ function originalWent(
 function deliveryStatus(
   rows: InvoiceDeliveryAttemptRow[],
   jobs: OriginalJob[],
+  waiting: ReadonlySet<string>,
   receipt: OriginalReceiptPrint,
   original: OriginalWay | null,
   receiptWithdrawn: boolean,
   printers: OfferedPrinter[],
-  emailAvailable: boolean,
+  emailable: boolean,
+  document: { full: boolean; stands: boolean },
   includeInvoiceRecipientEmail: boolean,
   offerA4Retry: boolean,
 ): InvoiceDeliveryStatus {
@@ -494,9 +509,22 @@ function deliveryStatus(
   const originalCompleted =
     receipt.status === "done" ||
     rows.some((row) => row.designation === "original" && row.status === "sent");
-  // The same rule `reserveInvoiceDelivery` refuses a new attempt by.
-  const busy =
-    rows.some((row) => row.status === "queued" || row.status === "sending") || jobs.some(inFlight);
+  const emailAvailable = emailable && (document.stands || originalCompleted);
+  // The same rule `reserveInvoiceDelivery` refuses a new attempt by; an email first ends `waiting`.
+  const underWay = [
+    ...rows.filter((row) => row.status === "queued" || row.status === "sending"),
+    ...jobs.filter(inFlight).map(({ id }) => ({ printJobId: id })),
+  ];
+  const busy = underWay.length > 0;
+  const emailBusy = underWay.some(({ printJobId }) => !waiting.has(printJobId ?? ""));
+  const undelivered =
+    !document.full &&
+    document.stands &&
+    !originalCompleted &&
+    !emailBusy &&
+    !rows.some((row) => row.designation === "original" && row.status === "unknown") &&
+    (busy || rows.some((row) => row.medium === "receipt" && row.printJobId === null));
+  const stuckPrinterId = undelivered ? jobs.find(inFlight)?.printerId : undefined;
   const receiptRetryable = receipt.status !== "not_queued" && receipt.canRetry && !receiptWithdrawn;
   const latest = rows[0];
   const canRetryOriginal =
@@ -530,6 +558,8 @@ function deliveryStatus(
   return {
     current,
     originalCompleted,
+    ...(undelivered ? { undelivered } : {}),
+    ...(stuckPrinterId === undefined ? {} : { stuckPrinterId }),
     originalPrinterId: original?.printerId ?? null,
     actions: {
       retryOriginal: retryMedium === null ? null : { medium: retryMedium },
@@ -543,7 +573,7 @@ function deliveryStatus(
         (receipt.status === "not_queued" || receiptRetryable)
           ? { deliveryId: latest.id }
           : null,
-      email: emailAvailable && !busy ? { designation } : null,
+      email: emailAvailable && !emailBusy ? { designation } : null,
     },
     history,
   };

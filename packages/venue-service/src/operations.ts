@@ -835,6 +835,7 @@ export async function checkTableOrdering(
   throw new AppError("management.request_invalid", {
     field: "tablePayFirst",
     reason: "tableOrdering",
+    zoneId,
   });
 }
 

@@ -3,6 +3,7 @@ import {
   billPayments,
   incidents,
   sales,
+  standingDocumentId,
   withTransaction,
   type Database,
   type refunds,
@@ -113,7 +114,8 @@ export async function raisePendingRefundUnresolved(
   });
 }
 
-/** Its open alert is the mark that nobody has decided what a refund found at the provider was for. */
+/** Its open alert is the mark that nobody has decided what a refund found at the provider was for.
+ * The money stays on a bill's first sale; the alert names the invoice the bill stands on when raised. */
 export function raiseRefundFound(
   tx: Transaction,
   refund: RefundRow,
@@ -124,7 +126,8 @@ export function raiseRefundFound(
   const { order, code, number, receipt } = tx.get<Row>(sql`
     select o.order_number as "order", i.code, s.invoice_number as number,
       s.counterparty_tax_id is null as receipt
-    from working_orders o left join sales s on s.id = ${refund.saleId}
+    from working_orders o left join sales s
+      on s.id = coalesce(${standingDocumentId(sql`${refund.saleId}`, "invoice")}, ${refund.saleId})
     left join invoice_series i on i.id = s.series_id where o.id = ${orderId}`)!;
   return recordIncidentOnce(tx, {
     origin: jobOrigin("payment_check"),

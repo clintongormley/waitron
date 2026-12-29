@@ -947,7 +947,8 @@ clock on 50 ms each time. The code is readable as `advanceFakeTimersWhilePending
 `dist/context.js`; a click runs the minified copy in `dist/locators-*.js`. So a test of an exact
 cutoff can pass when the click is quick and fail when it is slow. On 27 December 2026 "retries only
 the current seated basket after editing during a busy spell"
-(`apps/customer-menu/src/customer-menu-app.test.ts`) failed in
+(now in `apps/customer-menu/src/customer-menu-table-order.test.ts`, then in
+`customer-menu-app.test.ts`) failed in
 [CI](https://github.com/clintongormley/waitron/actions/runs/52107497781/job/161133874487), where the
 click on "Increase Roast pepper" took 51 ms. With Chromium slowed twelve times
 (`Emulation.setCPUThrottlingRate`) it failed the same way in 20 of 20 runs, and passed 20 of 20 with
@@ -2032,11 +2033,44 @@ repository; the plan names each and how it ran.
   on the holder file at 8 KiB, 4874 at 16 to 48 KiB, every one recorded `unknown` before this slice.
   The 8 KiB result did not repeat in the real-disk file (above).
 
-**Weaker than its name.** The file runs on HFS+ on a Mac and on tmpfs in CI, never on the box's
-ext4 under Docker, and never as the image's own user. ext4 with 1 KiB blocks opened the database
+**Weaker than its name.** The file runs on HFS+ on a Mac and on tmpfs in CI, never on the installer’s
+btrfs volumes under Docker, and never as the image's own user. ext4 with 1 KiB blocks opened the database
 with 16 KiB free where tmpfs refused it at 24 KiB (F6, F11), so the rows that leave a few KiB are
 written for HFS+ and tmpfs. Every fill is one filler file; a real box fills with Docker images, the
 Litestream folder and backups, and none of that was reproduced.
+
+### Full-disk starts on ext4 and btrfs
+
+On 29 December 2026, releasing the 8 MiB spare let the server start with tills stopped on
+both formats. **Start again** preserved the saved files in both the ordinary recovery and the
+crashed setup case. Without a spare, both startup paths showed the full-disk page.
+
+The Lenovo checked on 20 November used ext4 for state, logs and backups. The installer puts
+state and backups on `@volumes` and logs on `@logs` on the same btrfs filesystem
+(`deploy/box/install-dev.sh:93–111,132–133` and `deploy/compose.yml:41–44,201–204`).
+
+Lane H ran five cases from `apps/server/src/start-from-spare.e2e.test.ts` and
+`start-again-full-disk.e2e.test.ts` as user 10001 in Docker (`node:26`). All five passed on
+each format. Each suite used its own disposable image.
+
+- **ext4** at `7d6bc17a42` used 60 MiB, a journal, 4 KiB blocks and 5% reserved for root.
+  Each fill left zero bytes available to the server user. The figures below are free space
+  readings. The run did not measure how many more bytes a write could use.
+- **btrfs** at `1e0145e3eb` used 128 MiB with the installer’s two mounts. The test data went
+  under `@volumes`. A temporary change let the test helper accept just those two larger mounts.
+  Each fill refused a one-byte write. A separate run filled the disk again after each check
+  to measure how many more bytes it accepted.
+
+| After releasing the spare | ext4 bytes reported available | btrfs bytes written on the second fill |
+| --- | ---: | ---: |
+| Server start | 7,712,768 | 7,643,136 |
+| Start again | 8,290,304 | 8,323,072 |
+| Start again after a setup crash | 8,323,072 | 8,355,840 |
+
+After boot, btrfs reported 8,388,608 bytes available. The second fill wrote 745,472 fewer
+bytes. During shutdown after that fill the test worker died with `SIGBUS`. That run does
+not establish the cause or whether a serving box would stop. Lane H kept the mount and run
+logs in `~/waitron-campaign-h/receipts/a2607/`.
 
 ## A sale can wait behind Litestream's own checkpoint
 
@@ -2156,7 +2190,7 @@ When a failure appears only sometimes, keep the failed attempt instead of replac
 successful rerun. You can repeat one command with a fresh log for each attempt:
 
 ```bash
-node scripts/repeat-test.mjs 10 60 -- pnpm --filter @waitron/server exec vitest run src/fiscal-certificate-diagnosis-process.test.ts --reporter=default --silent=false
+node scripts/repeat-test.mjs 10 60 -- pnpm --filter @waitron/server exec vitest run src/certificate-open.bundle.test.ts --reporter=default --silent=false
 ```
 
 The first two arguments are the attempt count and each attempt's limit in seconds. The tool
@@ -2168,7 +2202,7 @@ also captures the existing wrapper's snapshot before termination.
 To investigate under a chosen load, put its command before the test command:
 
 ```bash
-node scripts/repeat-test.mjs 10 60 --load node -e 'const { Worker } = require("node:worker_threads"); for (let i = 0; i < 2; i++) new Worker("for (;;) {}", { eval: true });' -- pnpm --filter @waitron/server exec vitest run src/fiscal-certificate-diagnosis-process.test.ts --reporter=default --silent=false
+node scripts/repeat-test.mjs 10 60 --load node -e 'const { Worker } = require("node:worker_threads"); for (let i = 0; i < 2; i++) new Worker("for (;;) {}", { eval: true });' -- pnpm --filter @waitron/server exec vitest run src/certificate-open.bundle.test.ts --reporter=default --silent=false
 ```
 
 Measure memory headroom and check other running tests before adding load. An early load exit
@@ -2212,6 +2246,8 @@ that sample; it does not explain the older interruption.
 
 ## A child’s exit can precede its readable output
 
+**29 December 2026 (A2595):** the certificate diagnosis tests named here were removed with their engine.
+
 A1257 reproduced the unavailable result reported in main run `41195102945`
 by pausing a real child's pipe until after its exit event. The former exit handler
 discarded both successful results and last-progress frames in that experiment.
@@ -2219,11 +2255,11 @@ The historical run did not record its pipe ordering.
 The runner tests retain those two delayed-output cases and controlled checks for
 pipe end, close, cancellation, late messages and a pipe that outlives the child.
 Child evidence is delivered only after the recorded process exits; pipe draining
-stays within the existing total attempt budget. Run the server's
-`fiscal-certificate-diagnosis-runner.test.ts`
-and `fiscal-certificate-diagnosis-process.test.ts` together.
+stays within the existing total attempt budget.
 
 ## Real-process tests need time to observe child exit
+
+**29 December 2026 (A2595):** the certificate diagnosis tests named here were removed with their engine.
 
 The certificate process suite uses production's 2,000 ms cleanup allowance. Its exact timer
 ordering remains covered by the controlled-timer suite.
@@ -2257,6 +2293,8 @@ and 43717151594 (#3342), `~/waitron-campaign-l/ci-logs/pr3342-run43717151594-att
 
 ## Compile a process-lifetime fixture before starting its cleanup clock
 
+**29 December 2026 (A2595):** the certificate diagnosis tests named here were removed with their engine.
+
 **12 November 2026:** The two naturally exiting process cases now use a 2,000 ms cleanup
 allowance and a controlled 300 ms delay after the dispatch channel closes. Both fail with
 200 ms and pass with 2,000 ms. The cache-housekeeping case keeps its 200 ms allowance, so its
@@ -2282,10 +2320,6 @@ With the source fixture it received `interrupted`/`unavailable` after a valid re
 `SIGTERM`; the standalone fixture completes. The original result, process-death, admission,
 cancellation, output-held and deadline assertions keep their existing bounds.
 
-Run it together with `fiscal-certificate-diagnosis-runner.test.ts` and
-`fiscal-certificate-diagnosis-bundle.test.ts`. The runner suite still launches the source fixture through `tsx`; this change does not
-qualify AEAT or alter the production runner.
-
 **28 December 2026 (A2574):** loading counts against a child's whole time limit too. Two recovery
 cases, in `hour-recovery-placement-1.test.ts` and `hour-recovery-placement-3.test.ts`, started a
 child that loaded about 1,500 source files through `tsx`, which took 3.5 to 5.8 s on a Mac.
@@ -2299,15 +2333,6 @@ A test that gives a real file copy a short deadline also measures the machine ru
 Use controlled `setTimeout` and `clearTimeout` callbacks when checking cancellation and settlement
 ordering. Keep the filesystem real, wait for the destination result, then advance the timer.
 Keep real-time deadline coverage in tests that check cancellation itself.
-
-A1257's one-millisecond certificate startup case kept that same work budget for
-its subsequent no-child admission check. Main run `41032398364` refused that
-second check from the runner's elapsed-work guard. A controlled monotonic-clock
-probe reproduced the refusal by advancing two milliseconds during the second
-attempt, then accepted the same `"next"` result with a fixed clock. The startup
-case now keeps the real clock through child termination and its elapsed-time
-assertion, then fixes only the follow-up check's clock. Its original assertions
-and deadline values remain unchanged.
 
 A1035 reproduced the folder failure from main run `39976326621` with 150 ms of synchronous work
 after both destinations started. Each had its own 100 ms timer: both fired at about 150 ms,
@@ -2610,7 +2635,7 @@ reopening").
 
 The printer modal close test stalled on its own paused `requestAnimationFrame`; asserting the
 native dialog's closed state avoids mixing that clock with the browser's queued close event
-(`apps/dashboard/src/screens/printers-screen.test.ts`, "closing Add printer…").
+(`apps/dashboard/src/screens/printers-screen.discovery.test.ts`, "closing Add printer…").
 In [the 5 December mutation run](https://github.com/clintongormley/waitron/actions/runs/47481990867), the UI mutation setup's `afterEach` waited on a fake timer. Moving the table test's restore into its own `afterEach` passed all 606 cases in the isolated dry run.
 `packages/ui-core` has the same hook since 26 December 2026 (D780).
 

@@ -821,7 +821,7 @@ Use [`typedMoney()`](../../packages/ui/src/bill-money/amount-field.ts) for amoun
 
 Use [`paymentStatusText(locale, paid, stopRequested)`](../../packages/ui/src/bill-money/part-paid.ts) for the status text. Pass `true` for the last argument once the server accepts a stop request. A confirmed payment takes precedence.
 
-Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Bills, View payments and the closed receipt. Overpaid shows all of `overpaid`. Use `refundableOverpaid(balance)` for what a Refund button names, which is the box’s own cash offer once `overpaidInAdvances` is set, and `overpaidOf(balance)` for what a Keep as tip button names, which leaves out `overpaidInAdvances`. For guest orders, pass the translated “To be returned” as the third argument to `billPayBalance` to replace “Overpaid”.
+Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Bills, View payments and the closed receipt. Overpaid shows all of `overpaid`. Use `refundableOverpaid(balance)` for what a Refund button names, which is the box’s own cash offer once `overpaidInAdvances` is set, and `keepableOverpaid(balance)` for what a Keep as tip button names. The box includes eligible advances in this amount, so it can exceed the refund available. For guest orders, pass the translated “To be returned” as the third argument to `billPayBalance` to replace “Overpaid”.
 On the table, use [`paidOnBill(balance)`](../../apps/till/src/state/bill-payment.ts), `tipRow(balance)` and `alreadyRefundedRow(balance)` for the same figures.
 On the till, import the two rows, `billPayBalance` and `paymentHistory` from [`bill-payments-list.ts`](../../apps/till/src/widgets/bill-payments-list.ts). These functions supply the till’s language.
 On a cancelled bill, Overpaid includes the remaining tip. Leave out the separate Tip line.
@@ -1193,7 +1193,9 @@ What each element sends, and what its code does not show at a glance:
   press on **Download**, call the press memory's `remember(id)` with the file's id. Set `requestEnds`
   to `true` if the box stops reporting `fileRequestedByYou` when a download breaks off. If the box
   refuses the read with `node.operation_page_required`, the notice stops reading until the next
-  `watch(true)`.
+  `watch(true)`. For Invoices, pass `MonthDownloadNotice.watchLine` to the screen as `refusalLine`.
+  While the reason is visible, `lineVisible` hides the floating refusal. Backups dismisses its
+  refusal notice when the page shows the reason, even if you leave the page later.
 - `wt-notice`: the host takes `role="status"` unless given a role, hides itself (`hidden`) when its
   time is up and paints no colour of its own. `wt-notice-gone` — `{}`, not `wt-close`, which a dialog
   around it sends.
@@ -1290,6 +1292,7 @@ What each element sends, and what its code does not show at a glance:
   those buttons still wins. The main group fills the room the Cancel group leaves, so a button
   in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui` or `@waitron/ui-core`). `wt-form-error` — `{ message }`.
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".
+  With a guide link and no text, the box holds the link alone and the button has no description.
   `wt-guide-open` — `{ href }`, cancelable, so an app can show the guide its own way.
 - `wt-menu-row`: a leading `wt-icon` sits 14 px before the label. Use the `leading` slot for decorative content before the label, for example
   `wt-initials` in a person row. Use `description` for a short muted second line under the label.
@@ -1329,6 +1332,9 @@ What each element sends, and what its code does not show at a glance:
   button is too narrow for both. Its window is `wt-modal class="pairing-dialog" size="standard"`.
   While it is open, give the window behind it `class="pairing-underlay"`, which hides it and its
   scrim.
+- `answerView(answer)`: pass the result of `certificateAnswer(answer, practice)`, or `null` before
+  there is an answer, and keep it on the page so that screen readers announce the change. Add
+  `answerStyles` to the window.
 - `wt-tabs`: the arrows move focus without selecting, because selecting can add a history entry or
   ask to leave unsaved changes. `wt-tab-change` carries `{ value }`. Set `leading` and add a
   decorative node to `leading-<key>` for a leading icon or station dot. The strip marks that node with
@@ -3128,6 +3134,11 @@ available, move to the Inherit row with the arrow keys and press Enter, or click
 trigger shows the arrow unless `inTable` is set and adds `inheritedSuffix` to the accessible
 description if supplied.
 
+For multiple choices, add `show-empty-option` to use the same Inherit row. Choosing it
+clears `values`. Give **Any till** its own nonempty value and set `exclusive: true` on
+that option. Choosing it clears the named tills. Choosing a named till clears **Any till**.
+Clearing the last choice restores inheritance.
+
 In a `wt-segmented-control`, give the empty-string Inherit button a localised label without the
 followed choice's name. It shows the arrow. While Inherit is selected, the followed button
 stays unchecked and gets a ring. The group description says the followed value and the
@@ -3569,7 +3580,7 @@ announce each change yourself, as **Going live** does.
 ### A booking's payments
 
 Import `paymentLines(payments, locale, href?, showNotes?)` from `@waitron/ui/src/booking-payment-line.js`. It
-draws a line for each payment and, under it, what became of the payment once it is used, kept or
+labels each payment **Advance payment** and shows, under it, what became of the payment once it is used, kept or
 refunded, in its own words for the locale. `href(payment)` returns the document's address and makes
 its number a link. Leave it out for plain text, as the till does. Pass `true` for `showNotes` on
 the Dashboard to show `payment.note` and `payment.outcome.note` under their respective lines.
@@ -4007,4 +4018,4 @@ and Spanish, including with Verdana. Their data offers no floor plan.
 
 Use `invoiceEmail` from `@waitron/ui-core/email` for a receipt or invoice. Pass the theme defaults, then the sender, locale, invoice number, invoice type and decimal total. Set `practice` and `duplicate` separately so the practice mark comes first. For a cancelled collection order, pass the order number and refund amount in `cancellation`. The amount going back on the card can differ from the signed total on the correction. Attach the PDF separately.
 
-Pass the light and dark defaults to `renderEmail` from `@waitron/ui-core/email` with the sender and title. Pass `opening` with a `title` and `sentence` to introduce a corrective receipt after the sender in both formats. Include `highlight` for a labelled total or code. Omit it for warnings and test messages. Pass `rows` as pairs of labels and values for report figures and bank details. Use `body` for the text before the button. Set `subtitle` for a line below the title, such as the roles in an invitation. Set `deadline` for the expiry below the code and above the button. The result contains HTML and plain text. Set `language` to the document language and `noticeLanguage` for a translated privacy notice. Both versions use the same facts in the same order. Use the badge for a practice document or a copy, the action for the order link and the final notice for the issuer’s privacy wording and contacts. Pass the display width and height in `logo` only when you attach the white-backed PNG with content ID `logo@waitron`.
+Pass the light and dark defaults to `renderEmail` from `@waitron/ui-core/email` with the sender and title. Pass `opening` with a `title` and `sentence` to introduce a corrective receipt after the sender in both formats. Include `highlight` for a labelled total or code. Omit it for warnings and test messages. Pass `rows` as pairs of labels and values for report figures and bank details. A row with one text and no value is a sentence about the row above it: it runs across both columns, with no line above it. Use `body` for the text before the button. Set `subtitle` for a line below the title, such as the roles in an invitation. Set `deadline` for the expiry below the code and above the button. The result contains HTML and plain text. Set `language` to the document language and `noticeLanguage` for a translated privacy notice. Both versions use the same facts in the same order. Use the badge for a practice document or a copy, the action for the order link and the final notice for the issuer’s privacy wording and contacts. Pass the display width and height in `logo` only when you attach the white-backed PNG with content ID `logo@waitron`.

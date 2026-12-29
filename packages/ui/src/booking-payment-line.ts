@@ -14,7 +14,6 @@ export interface BookingPaymentFacts {
     | "outside_waitron"
     | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   kind: "ticket" | "full";
-  purpose: "deposit" | "advance";
   invoiceNumber: string;
   total: string;
   issuedOn: string;
@@ -120,7 +119,7 @@ export function paymentLine(
   const said = words(locale);
   const printer = typeof payment.place === "object" ? payment.place.name : "";
   const parts: Record<string, string | TemplateResult> = {
-    purpose: said[`payment.purpose_${payment.purpose}`],
+    purpose: said["payment.purpose_advance"],
     kind: said[payment.kind === "full" ? "payment.full_invoice" : "payment.receipt"],
     number: href
       ? html`<a href=${href} part="table-text-link">${payment.invoiceNumber}</a>`

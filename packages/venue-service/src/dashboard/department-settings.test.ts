@@ -1,3 +1,4 @@
+import { phoneDefaults } from "../testing/department-zones-fixture.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { html } from "lit";
@@ -2285,12 +2286,17 @@ it.each([
     const view = structuredClone(model);
     view.salePolicies.zones[1]!.orderStart = "table";
     view.salePolicies.zones[2]!.tablePayFirst = initial;
+    view.phoneByDepartment = { d1: phoneDefaults };
     const { el, writes } = await mount(view, {
       code,
       params: initial
         ? { zoneIndex: 0, tableName: null, orderNumber: 47 }
-        : { zoneIndex: 0, field: "tablePayFirst", reason: "tableOrdering" },
+        : { zoneIndex: 0, zoneId: "z3", field: "tablePayFirst", reason: "tableOrdering" },
     });
+    const editor = document.createElement("input");
+    el.phoneEditor = html`${editor}`;
+    await el.updateComplete;
+    phoneEdit(editor, { phone: { phoneOrders: true } });
     await selectDepartmentTab(el, "tables");
     const controls = [
       ...shownPanel(el).querySelectorAll<HTMLElementTagNameMap["wt-switch"]>(
@@ -2307,16 +2313,143 @@ it.each([
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]!.body).toMatchObject({ zones: [{ id: "z3", tablePayFirst: !initial }] });
     expect(el.tab).toBe("tables");
-    expect(
-      strip(el)
-        .items.filter((item) => item.marked)
-        .map((item) => item.key),
-    ).toEqual(["tables"]);
+    const marked = strip(el)
+      .items.filter((item) => item.marked)
+      .map((item) => item.key);
+    expect.soft(marked).toEqual(initial ? ["tables"] : []);
     expect(controls[0]!.hasAttribute("aria-invalid")).toBe(false);
-    expect(controls[1]!.getAttribute("aria-invalid")).toBe("true");
+    expect.soft(controls[1]!.getAttribute("aria-invalid")).toBe(initial ? "true" : null);
+    await expect.poll(() => input.matches(":focus")).toBe(true);
+    expect(input).toHaveAccessibleDescription(
+      message + " Dishes go to the kitchen once the bill is paid.",
+    );
+    if (!initial) {
+      const line = controls[1]!.nextElementSibling!;
+      const label = controls[1]!.shadowRoot!.querySelector("label")!;
+      expect(line.getBoundingClientRect().left).toBe(label.getBoundingClientRect().left);
+      expect(getComputedStyle(line).color).toBe(
+        getComputedStyle(line.closest("section")!.querySelector("h2 + .hint")!).color,
+      );
+      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBeFalsy();
+    }
     expect(shownPanel(el).textContent).toContain(message);
+    phoneEdit(editor, { phone: { phoneOrders: false } });
     await userEvent.click(input);
     expect(el.hasUnsavedChanges).toBe(false);
     expect(shownPanel(el).textContent).not.toContain(message);
+  },
+);
+
+function phoneEdit(editor: HTMLElement, detail: object) {
+  editor.dispatchEvent(new CustomEvent("department-phone-change", { detail, bubbles: true }));
+}
+
+const choices = ["phonePayment", "orderDeviceIds"];
+it.each([
+  ...[...choices, "phoneOrders"].map((field) => ({ field, zoneIndex: undefined })),
+  ...[...choices, "tableOrdering"].map((field) => ({ field, zoneIndex: 0 })),
+])("returns a refused phone choice to the right control %j", async ({ zoneIndex, field }) => {
+  const conflict = field !== "orderDeviceIds";
+  const params = conflict
+    ? { field: "tablePayFirst", reason: "tableOrdering", zoneId: "z3", zoneIndex }
+    : { field, zoneIndex };
+  const phoneByDepartment = { d1: { ...phoneDefaults, phonePayment: true } };
+  const { el } = await mount(
+    { ...structuredClone(model), phoneByDepartment },
+    { code: "management.request_invalid", params },
+  );
+  const editor = document.createElement("div");
+  el.phoneEditor = html`${editor}`;
+  await el.updateComplete;
+  const choose = (value: unknown) => {
+    const edit = { [field]: value };
+    phoneEdit(editor, zoneIndex === undefined ? { phone: edit } : { zones: { z3: edit } });
+  };
+  choose(!conflict ? ["hall"] : field === "tableOrdering" ? "on" : field === "phoneOrders");
+  await el.updateComplete;
+  save(el).click();
+  await expect.poll(() => el.tab).toBe("phone");
+  expect(strip(el).items.some((item) => item.marked)).toBe(!conflict);
+  if (conflict) expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBeFalsy();
+  expect(editor).toHaveProperty("phoneDraft.refusal", {
+    ...(conflict ? { zoneConflict: true } : {}),
+    field,
+    zoneId: zoneIndex === undefined ? undefined : "z3",
+    message: conflict
+      ? "Same takes orders from phones and is paid before sending."
+      : VENUE_SERVICE_STRINGS.en["venue.field_refused"],
+  });
+  choose(!conflict ? ["bar"] : field === "tableOrdering" ? "off" : field === "phonePayment");
+  await el.updateComplete;
+  expect(editor).toHaveProperty("phoneDraft.refusal", undefined);
+});
+
+it.each([true, false])(
+  "saves phone choices only while the panel remains available (%s)",
+  async (available) => {
+    const phone = { ...phoneDefaults, approveEveryOrder: available };
+    const phoneByDepartment = { d1: phone };
+    const { el, writes } = await mount({ ...structuredClone(model), phoneByDepartment });
+    expect(el.offeredTabs).not.toContain("phone");
+    const editor = document.createElement("input");
+    el.phoneEditor = html`${editor}`;
+    await el.updateComplete;
+    expect(el.offeredTabs.slice(0, 4)).toEqual(["details", "tables", "phone", "service"]);
+    await change(el, "name", "Garden");
+    await selectDepartmentTab(el, "phone");
+    const limits = (approvalDishes: number, approvalCents: number) =>
+      phoneEdit(editor, { phone: { approvalDishes, approvalCents } });
+    expect(editor).toHaveProperty("phoneDraft", {
+      phone,
+      zones: [expect.objectContaining({ id: "z3", name: "Same", tablePayFirst: false })],
+    });
+    phoneEdit(editor, {
+      phone: { phoneOrders: true },
+      zones: { z3: { orderDeviceIds: ["hall"], approveEveryOrder: false } },
+    });
+    await el.updateComplete;
+    expect(editor).toHaveProperty("phoneDraft", {
+      phone: { ...phone, phoneOrders: true },
+      zones: [expect.objectContaining({ id: "z3", orderDeviceIds: ["hall"] })],
+    });
+    for (const [dishes, cents] of [
+      [0, 4205],
+      [13, 0],
+      [0, 0],
+    ] as const) {
+      limits(dishes, cents);
+      await el.updateComplete;
+      save(el).click();
+      await el.updateComplete;
+      expect(writes).toHaveLength(0);
+      expect(save(el).disabled).toBe(true);
+      const count = dishes || cents ? "1 field is" : "2 fields are";
+      expect(await bottom(el)).toContain(count + " not valid.");
+    }
+    limits(13, 4205);
+    await el.updateComplete;
+    if (!available) {
+      el.phoneEditor = null;
+      await el.updateComplete;
+      expect(el.tab).toBe("details");
+      expect(editor.isConnected).toBe(false);
+    }
+    if (available)
+      editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    else save(el).click();
+    await expect.poll(() => writes.length).toBe(1);
+    const body = writes[0]!.body;
+    expect(body).toMatchObject({ name: "Garden" });
+    if (available)
+      expect(body).toMatchObject({
+        phoneOrders: true,
+        approvalDishes: 13,
+        approvalCents: 4205,
+        zones: [{ id: "z3", orderDeviceIds: ["hall"] }],
+      });
+    else {
+      expect(body).not.toHaveProperty("phoneOrders");
+      expect(body).not.toHaveProperty("zones");
+    }
   },
 );

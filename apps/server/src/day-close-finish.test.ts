@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { DAY_CLOSE_REASON, listAdjustmentReasons } from "@waitron/adjustments";
 import {
   collectionSchedule,
+  dayReports,
   readVenueClock,
   ticketItems,
   withTransaction,
@@ -14,7 +15,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError, businessDayAt } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
-import { tipOpenings } from "@waitron/workforce";
 import { readBillBalance } from "./bill-balance.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig } from "./close-of-day.js";
@@ -81,7 +81,7 @@ const { settled, receipts, ok, nextDayClose, reopen, reopeningOf, moveToNewBill 
 afterEach(async () => {
   await inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
   // Each test closes the same day, which a venue reports once.
-  await venue().db.delete(tipOpenings);
+  await venue().db.delete(dayReports);
 });
 
 const job = async (emailing = false) =>

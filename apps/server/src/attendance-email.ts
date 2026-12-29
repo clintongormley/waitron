@@ -36,7 +36,7 @@ export function attendanceReminderMessage(
       staffNotice: {
         class: "attendance_question",
         displayName: venueName,
-        locale: cloudEmailLocale(locale),
+        locale: cloudEmailLocale(regionalLocale ?? locale),
         ...cloud,
         facts: { businessDay, missing },
       },

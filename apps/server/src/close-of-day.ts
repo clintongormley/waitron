@@ -2,6 +2,7 @@ import { and, eq, exists, gt, inArray, isNotNull, isNull, lt, not, or, sql } fro
 import { withIssuanceTransaction } from "@waitron/core";
 import {
   billPayments,
+  dayReports,
   nowIso,
   parties,
   readSettings,
@@ -41,7 +42,6 @@ import { advancesTakenOff, readBillFigures, readHeld, stillOwedOf } from "./bill
 import { CANCELLED } from "./cancelled-bill.js";
 import { issuedBillStanding, overpaidBy } from "./bill-payment-money.js";
 import { queueDailyReportMail } from "./daily-report-mail.js";
-import { tipOpenings } from "@waitron/workforce";
 import { saveTipOpenings } from "./tip-shares.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -809,18 +809,19 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       try {
         const { doc } = await readSettings(deps.db, DAILY_REPORT_MAIL_SETTINGS);
         const businessDay = businessDayAt(venueClock, new Date(queriedDayStart - 1));
-        const saved = await deps.db
-          .select({ day: tipOpenings.businessDay })
-          .from(tipOpenings)
-          .where(eq(tipOpenings.businessDay, businessDay))
-          .get();
-        if (saved && !doc.enabled) return end();
+        const endAt = dayStartedAt.toISOString();
+        const written = (await deps.db.$count(dayReports, eq(dayReports.endAt, endAt))) > 0;
+        if (written && !doc.enabled) return end();
         await withTransaction(deps.db, async (tx) => {
           if (stopBeforeBill(holds, signal) !== undefined) {
             queryAgain = true;
             return;
           }
-          if (!saved) await saveTipOpenings(tx, venueClock, businessDay);
+          if (!written) {
+            await saveTipOpenings(tx, venueClock, businessDay);
+            const writtenAt = deps.clock.now().instant.toISOString();
+            await tx.insert(dayReports).values({ endAt, writtenAt }).onConflictDoNothing();
+          }
           if (doc.enabled) await queueDailyReportMail(tx, businessDay, reading, unfinished);
         });
       } catch (error) {

@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -13,8 +14,6 @@ import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
-// One refund window (plan Task 2c.2): a card refund through a tender that completes after its
-// request has answered runs the settle check, at the till that asked for it.
 let v: ReopenedSettleVenue;
 
 useVenueDb({
@@ -31,7 +30,7 @@ const { settledCardBill, reopenedWithDiscount, tenderRefundsOf } = settledBillSt
 const { ownSale, correctivesOf, reopeningsOf, printersOf } = reopenedSettleSteps(() => v);
 
 describe("a card refund through a tender completing in the background", () => {
-  it("closes the reopened bill it settles and prints the correction at the till that asked", async () => {
+  it("leaves the bill open until Close prints the correction at the second till", async () => {
     const { tabId, cardId } = await settledCardBill();
     const saleId = await ownSale(tabId);
     await reopenedWithDiscount(tabId);
@@ -63,6 +62,9 @@ describe("a card refund through a tender completing in the background", () => {
     );
 
     expect(resolved.state).toBe("completed");
+    expect(await statusOf(venue(), tabId)).toBe("open");
+    expect(correctivesOf(saleId)).toEqual([]);
+    expect(await pressClose(venue(), venue().cookie2, tabId)).toMatchObject({ status: 200 });
     const [corrective] = correctivesOf(saleId);
     expect(corrective).toMatchObject({ restatesSaleId: saleId, restated: 2050 });
     expect(await reopeningsOf(tabId)).toEqual([

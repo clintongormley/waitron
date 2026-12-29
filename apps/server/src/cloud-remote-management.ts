@@ -49,8 +49,8 @@ roster roster/breaches sections/:id sections/:id/members session/me session/me/p
 staff-roster staff/:id/personal-data/export staff/page staffing/areas staffing/month staffing/rota
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles
 staffing/staff-roles/:staffRoleId/empty-devices stations stations/:id/delete-impact
-stations/:sid/printers stations/pass-coverage still-to-do swaps table-codes/address table-codes/approval
-table-codes/payment table-codes/printers tables tax-office/invoices
+stations/:sid/printers stations/pass-coverage still-to-do swaps table-codes/address table-codes/availability
+table-codes/printers tables tax-office/invoices
 tax-office/invoices/:saleId/preview tax-office/month-download tax-office/month-download/:id/file
 theme-logo-print themes themes/:id/fonts/:file units units/:id units/:id/attached-extras-count
 units/:id/delete-impact units/:id/extra-usage units/:id/products venue-defaults venue-details
@@ -87,7 +87,8 @@ cloud/replacement/prepare cloud/replacement/reissue cloud/revoke cloud/sign-in/r
 cloud/sign-in/start cloud/start content-suggestions/jobs courses customers/copy customers/find
 device-profiles device-profiles/:id/copy diagnostics/verbosity email/failures/:messageId/retry
 email/failures/resume email/settings/test
-fiscal-certificate fiscal-certificate/diagnose fiscal-outbox/retry fiscal-records/remedy
+fiscal-certificate fiscal-certificate/read fiscal-certificate/validate
+fiscal-outbox/retry fiscal-records/remedy
 folders/delete folders/move images me/attendance/commands me/schedule/absences me/schedule/swaps
 me/schedule/swaps/:swapId/accept menus menus/:id/customer-style menus/:id/delete
 menus/:id/duplicate menus/:id/patch menus/:id/publications
@@ -145,7 +146,7 @@ products/availability products/takeaway-vat sections/:id/members/:memberId/folde
 sections/:id/members/:memberId/position session/me/locale session/me/password session/me/pin
 session/me/profile staff/:id staff/:id/access-roles staffing/people/:personId/staff-roles
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles/:staffRoleId
-staffing/staff-roles/:staffRoleId/holders still-to-do table-codes/approval table-codes/payment theme-in-use
+staffing/staff-roles/:staffRoleId/holders still-to-do theme-in-use
 themes/:id venue-default-menu venue-defaults venue-details/bank-account
 venue-details/business-day-start venue-details/legal-name venue-details/registered-address
 venue-details/tax-id
@@ -153,7 +154,7 @@ venue-languages venue-printers venue-privacy venue-service/collection
 venue-service/departments/:departmentId/settings venue-service/departments/:departmentId/transfers
 venue-service/departments/:id/receipt venue-service/holiday-area venue-service/routing/cell
 venue-service/seasons venue-service/seasons/:seasonId/weeks venue-service/special-days/:id
-venue-service/table-ordering/:zoneId venue-service/zones/:zoneId
+venue-service/zones/:zoneId
 venue-service/zones/:zoneId/service-settings venue-service/zones/:zoneId/settings
 `,
 );

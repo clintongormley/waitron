@@ -59,6 +59,7 @@ import {
   requireEditableOrder,
   type UpdateHeldOrderRequest,
 } from "./working-order-edit-state.js";
+import { kitchenFoodToCome } from "./move-paid-bill.js";
 import { readPriceAfterRefunds } from "./working-order-counter-total.js";
 import { matchBasketLines } from "./working-order-held-write.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
@@ -481,6 +482,7 @@ async function handOver(
   const [order] = await tx
     .select({
       status: workingOrders.status,
+      partyId: workingOrders.partyId,
       releasedAt: collectionSchedule.releasedAt,
       cancelledAt: collectionSchedule.cancelledAt,
       collectedAt: workingOrders.collectedAt,
@@ -488,7 +490,13 @@ async function handOver(
     .from(workingOrders)
     .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
     .where(eq(workingOrders.id, id));
-  if (order?.status !== "settled" || order.cancelledAt !== null) {
+  if (
+    order?.status !== "settled" ||
+    order.cancelledAt !== null ||
+    (order.partyId !== null &&
+      (await VENUE_SERVICE.paidTransferDestinations(tx, [id])).has(id) &&
+      (await kitchenFoodToCome(tx, id)))
+  ) {
     throw new AppError("working_order.not_settled", { workingOrderId: id });
   }
   // Refused here, before the trigger that allows `collected_at` only NULL → non-null refuses it
@@ -522,6 +530,7 @@ async function handOver(
     .update(workingOrders)
     .set({ collectedAt: nowIso() })
     .where(and(eq(workingOrders.id, id), isNull(workingOrders.collectedAt)));
+  await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [id]);
   await captureKitchenActivity(tx, attendance, attendance?.personId, [id]);
 }
 

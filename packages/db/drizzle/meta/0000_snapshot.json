@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "bfe0db37-1e60-4a93-98d0-6680caaf990c",
+  "id": "ced78549-cb54-4222-8fc5-b7d53c97fc2b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -161,6 +161,62 @@
           "value": "length(\"day_cutover_changes\".\"day_cutover\") = 8 and \"day_cutover_changes\".\"day_cutover\" glob '[0-2][0-9]:[0-5][0-9]:00' and substr(\"day_cutover_changes\".\"day_cutover\", 1, 2) <= '23'"
         }
       }
+    },
+    "day_reports": {
+      "name": "day_reports",
+      "columns": {
+        "end_at": {
+          "name": "end_at",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "written_at": {
+          "name": "written_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "returned_rows": {
+      "name": "returned_rows",
+      "columns": {
+        "row_id": {
+          "name": "row_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "returned_at": {
+          "name": "returned_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "returned_rows_returned_at_idx": {
+          "name": "returned_rows_returned_at_idx",
+          "columns": [
+            "returned_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "settings": {
       "name": "settings",

@@ -606,12 +606,7 @@ describe("other ways a bill owing nothing is paid", () => {
 
       expect(answer).toEqual({
         status: 409,
-        json: ownReceipt
-          ? {
-              code: "bill.below_advances",
-              params: { workingOrderId: id, advances: "5.00", excess: "2.00" },
-            }
-          : { code: "bill.payments_received", params: { workingOrderId: id } },
+        json: { code: "bill.payments_received", params: { workingOrderId: id } },
       });
       expect(await before()).toEqual(saved);
       expect(await balance()).toEqual(payments);

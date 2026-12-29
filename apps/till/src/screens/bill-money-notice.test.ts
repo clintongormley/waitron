@@ -94,27 +94,49 @@ describe("bill money notices", () => {
 
   it("shows what the advances of a closed bill with no dish left hold, and offers none of it", () => {
     const closed = { status: "settled", total: "0.00", received: "0.00" } as const;
-    overpaid({ balance: balance({ ...closed, overpaid: "20.00", overpaidInAdvances: "20.00" }) });
+    overpaid({
+      balance: balance({
+        ...closed,
+        overpaid: "20.00",
+        overpaidInAdvances: "20.00",
+        keepAsTip: "0.00",
+      }),
+    });
     expect(text(host.querySelector("dl"))).toContain("Overpaid €20.00");
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
   });
 
-  it("refunds a closed bill's whole extra and keeps only what its advances do not hold", () => {
+  it("keeps an advance even when no refund is available after a switch", () => {
+    const asked = overpaid({
+      balance: balance({
+        status: "settled",
+        overpaidInAdvances: "5.00",
+        keepAsTip: "5.00",
+        payments: [{ ...card("15.00"), hasTicket: true }],
+      }),
+    });
+    expect(host.querySelector("[data-give-back]")).toBeNull();
+    expect(host.querySelector("[role=status]")).toBeNull();
+    host.querySelector<HTMLElement>("[data-keep-as-tip]")?.click();
+    expect(asked).toEqual(["keep 5.00 as tip"]);
+  });
+
+  it("offers the whole extra including advances on the bill and in Finish", () => {
     const cash = { method: "cash", maximum: "8.00", available: true, reason: null } as const;
     const closed = balance({
-      ...{ status: "settled", overpaid: "8.00", overpaidInAdvances: "3.00" },
+      ...{ status: "settled", overpaid: "8.00", overpaidInAdvances: "3.00", keepAsTip: "8.00" },
       refundDestinations: { overpaid: [{ ...cash, paymentId: card("15.00").id }], keptTip: [] },
     });
     const buttons = () => [...host.querySelectorAll("wt-button")].map(text).slice(0, 2);
     const asked = overpaid({ balance: closed });
-    expect(buttons()).toEqual(["Refund €8.00", "Keep €5.00 as tip"]);
+    expect(buttons()).toEqual(["Refund €8.00", "Keep €8.00 as tip"]);
     host.querySelectorAll<HTMLElement>("wt-button").forEach((button) => button.click());
-    expect(asked.slice(0, 2)).toEqual(["give back 8.00", "keep 5.00 as tip"]);
+    expect(asked.slice(0, 2)).toEqual(["give back 8.00", "keep 8.00 as tip"]);
     const options = { takesPayment: true, disabled: false, ask: () => () => {} };
     const bill = { workingOrderId: "wo-4", billNumber: 1 } as PartyBill;
     const { blocks } = finishOverpaidBlocks([bill], new Map([["wo-4", closed]]), options);
     render(overpaidSettlementBlock(blocks[0]!), host);
-    expect(buttons()).toEqual(["Refund €8.00", "Keep €5.00 as tip"]);
+    expect(buttons()).toEqual(["Refund €8.00", "Keep €8.00 as tip"]);
   });
 
   it("shows earlier goodwill above net Paid on a reopened table", () => {
@@ -183,6 +205,28 @@ describe("bill money notices", () => {
     expect(asked).toEqual(["keep 5.00 as tip"]);
   });
 
+  it("offers both actions on a guest advance before the bill has its own receipt", () => {
+    const own = { ...paymentOf({ applied: "50.00", tendered: "50.00" }), hasTicket: true as const };
+    const asked = overpaid({
+      balance: balance({
+        refundDestinations: {
+          overpaid: [
+            { method: "cash", paymentId: own.id, maximum: "10.00", available: true, reason: null },
+          ],
+          keptTip: [],
+        },
+        payments: [own],
+        total: "40.00",
+        received: "50.00",
+        outstanding: "-10.00",
+        overpaid: "10.00",
+      }),
+    });
+    host.querySelector<HTMLElement>("[data-give-back]")!.click();
+    host.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
+    expect(asked).toEqual(["give back 10.00", "keep 10.00 as tip"]);
+  });
+
   it("offers both actions on a bill paid over its total in cash only", () => {
     overpaid({
       balance: balance({ payments: [paymentOf({ applied: "15.00", tendered: "15.00" })] }),
@@ -192,7 +236,7 @@ describe("bill money notices", () => {
   });
 
   it.each([
-    { account: "26.70", ordinary: "2.20", overpaid: "7.80", kept: false },
+    { account: "26.70", ordinary: "2.20", overpaid: "7.80", kept: true },
     { account: "20.00", ordinary: "8.90", overpaid: "7.80", kept: true },
     { account: "20.00", ordinary: "7.80", overpaid: "7.80", kept: true },
   ])(

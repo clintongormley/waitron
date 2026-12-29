@@ -16,19 +16,16 @@ import {
   startManagementSession,
   type BuiltInRoleKey,
 } from "@waitron/identity";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { createLogger, type Logger } from "./logger.js";
 import { mountRequestId } from "./request-id.js";
 import { createLogReader, type LogEvent, type LogReader } from "./log-file.js";
-import { ALL_MODULES } from "./modules.js";
 import { createVerbosityController } from "./verbosity.js";
 import { mountDiagnosticsApi } from "./diagnostics-api.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import "./errors.js";
 
 // Exercise diagnostics permission gates, verbosity and limit clamping through the real route.
-const LOCALE = "es-ES";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -56,35 +53,13 @@ interface Venue {
 /** Provision a venue as owner and seed the people and sessions this route fixture needs. */
 async function setupVenue(): Promise<Venue> {
   const taxId = nextNif();
-  await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId,
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  await provisionTestVenue(suite.db, {
+    taxId,
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
 
   const { managerSid, staffSid, supervisorSid } = await withTransaction(suite.db, async (tx) => {
     // Through the table definition: `persons.id` and `created_at` are NOT NULL `$defaultFn`

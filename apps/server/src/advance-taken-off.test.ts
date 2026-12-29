@@ -17,6 +17,7 @@ import {
   adminTillCookie,
   CUSTOMER_TAX_ID,
   makeFullInvoice,
+  pressChange,
 } from "./testing/full-invoice-give-back.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
@@ -239,10 +240,9 @@ describe("correctives a deposit still gets after the table's ticket took it off,
       (await inTx(venue(), (tx) => advancesTakenOff(tx, [advanceId]))).get(advanceId),
     ).toMatchObject({ saleId });
 
-    const changed = await send(
+    const changed = await pressChange(
       venue().app,
       adminCookie,
-      "POST",
       `/api/transactions/${invoiceSaleId}/customer-change`,
       {
         submissionId: randomUUID(),

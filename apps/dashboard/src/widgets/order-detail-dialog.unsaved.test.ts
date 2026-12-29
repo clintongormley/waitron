@@ -1074,6 +1074,30 @@ it("sends the chosen drawer after it has gone, clears it when refused, then send
   }
 });
 
+it.each([true, false])(
+  "clears refund controls when the bill reopens (lost reply: %s)",
+  async (lost) => {
+    const { el, root, refundOrderOverpayment } = await openCardRefund();
+    const error = () => root.querySelector("wt-form-actions")?.error;
+    if (lost) {
+      refundOrderOverpayment.mockRejectedValueOnce(new Error());
+      root.querySelector<HTMLElement>("[data-send-card]")!.click();
+      await expect.poll(error).toBe("The box did not answer.");
+    }
+    const order = await el.api.getOrder("bill-1");
+    vi.spyOn(el.api, "getOrder").mockResolvedValue({
+      ...order,
+      row: { ...order.row, status: "open", saleId: "sale-1" },
+    });
+    el.api.liveData.invalidate([{ type: "working_orders" }]);
+    await expect.poll(() => root.querySelector("[data-send-card], [data-refund-card]")).toBeNull();
+    await expect
+      .poll(() => root.querySelector("wt-form-actions")?.textContent)
+      .not.toContain("Check again");
+    expect(error()).toBe("");
+  },
+);
+
 it("reports a withdrawn drawer when checking an unanswered refund", async () => {
   const { root, el, refundOrderOverpayment } = await openCardRefund("cash", false, false, true);
   refundOrderOverpayment

@@ -10,14 +10,12 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { hashPassword, hashPin, persons, webauthnCredentials } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { planVenue } from "@waitron/provisioning";
-import { applyHistoricalTestVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mountManagementApi } from "./management-api.js";
 import { mountMeApi } from "./me-api.js";
-import { ALL_MODULES } from "./modules.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 
 // Only the authenticator's cryptographic answer is synthetic; routes, cookies and rights stay real.
@@ -89,35 +87,19 @@ function held<T>() {
 }
 
 async function fixture() {
-  const venue = await applyHistoricalTestVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "89899101K",
-        legalName: "Test venue",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        name: "Main",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: ["en-GB"],
-        addressLine1: "One Road",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        admin: {
-          displayName: "Owner",
-          pinHash: hashPin("1234"),
-          passwordHash: hashPassword(password),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: "89899101K",
+    legalName: "Test venue",
+    name: "Main",
+    invoiceLocales: ["en-GB"],
+    addressLine1: "One Road",
+    admin: {
+      displayName: "Owner",
+      pinHash: hashPin("1234"),
+      passwordHash: hashPassword(password),
+      email: "owner@example.test",
+    },
+  });
   await withTransaction(suite.db, async (tx) => {
     await seedPersons(tx, {
       displayName: "Viewer",

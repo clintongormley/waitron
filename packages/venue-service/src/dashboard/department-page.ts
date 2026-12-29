@@ -6,7 +6,7 @@ import type { VenueServiceApi, VenueServiceModel, VenueServiceView } from "./cli
 import { t } from "./strings.js";
 import { parentLink, parentLinkStyles } from "@waitron/ui/src/parent-link.js";
 import "./department-settings.js";
-import { type DepartmentTab, type ReceiptEditorPanel } from "./department-settings.js";
+import { type DepartmentTab, type DepartmentEditorPanel } from "./department-settings.js";
 
 export function departmentHeading(name: string, back: () => void) {
   const label = t("nav.departments_zones");
@@ -50,7 +50,8 @@ export class DepartmentPage extends LitElement {
   @property() departmentId = "";
   @property({ type: Boolean }) refreshing = false;
   @property() tab: DepartmentTab = "details";
-  @property({ attribute: false }) receiptEditor: ReceiptEditorPanel;
+  @property({ attribute: false }) phoneEditor: DepartmentEditorPanel;
+  @property({ attribute: false }) receiptEditor: DepartmentEditorPanel;
   @state() private dismissed = false;
   private shownDepartment = "";
   readonly #publishSaved = (answer: VenueServiceModel): void => {
@@ -134,6 +135,7 @@ export class DepartmentPage extends LitElement {
             .refreshing=${this.refreshing}
             .tab=${this.tab}
             .receiptEditor=${this.receiptEditor}
+            .phoneEditor=${this.phoneEditor}
             @saved=${this.saved}
             @department-receipt-saved=${this.saved}
             @department-receipt-cancel=${(event: Event) => {

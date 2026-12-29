@@ -26,7 +26,7 @@ import {
   takeContribution,
   tendersOfBill,
 } from "./testing/bill-venue.js";
-import { changeThenPress } from "./testing/exactly-paid-fixture.js";
+import { changeThenPress, pressClose } from "./testing/exactly-paid-fixture.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { adminTillCookie, ask, giveBackBody } from "./testing/full-invoice-give-back.js";
@@ -57,8 +57,6 @@ import {
 } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
-// One refund window (plan Task 2c.2, spec §2.3): a reopened bill closes by itself once money
-// settles it; after a change by staff, the button closes it.
 let v: ReopenedSettleVenue;
 
 useVenueDb({
@@ -180,7 +178,7 @@ function refusingCorrections(refusal: () => Error): FiscalBackend {
 }
 
 describe("a reopened bill closes once it is settled", () => {
-  it("closes by the refund of a discount, filing one substitution, printing it at the refunding till, settled again", async () => {
+  it("closes by hand after refunding a discount, filing one substitution, printing it at the refunding till, settled again", async () => {
     const { tabId, cardId, saleId } = await reopenedCardBill();
     ok(await discountDish(tabId, "Octopus", "9.50"));
     const filed = fiscalRecordCount(venue());
@@ -190,6 +188,8 @@ describe("a reopened bill closes once it is settled", () => {
         overpaid: true,
       }),
     );
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    ok(await pressClose(venue(), venue().cookie2, tabId));
 
     const correctives = correctivesOf(saleId);
     expect(correctives).toEqual([expect.objectContaining({ restatesSaleId: saleId })]);
@@ -345,7 +345,7 @@ describe("a reopened bill closes once it is settled", () => {
     expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
   });
 
-  it("closes nothing while a card refund is pending at the provider, and closes once it completes", async () => {
+  it("closes nothing while a card refund is pending at the provider, and closes by hand after it completes", async () => {
     const { tabId, cardId } = await settledCardBill();
     await reopenedWithDiscount(tabId);
     const submissionId = randomUUID();
@@ -364,6 +364,8 @@ describe("a reopened bill closes once it is settled", () => {
       status: 200,
       json: { refund: { state: "completed" } },
     });
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    ok(await pressClose(venue(), venue().cookie, tabId));
 
     expect(await reopeningsOf(tabId)).toEqual([
       { closedHow: "printed", correctiveSaleId: expect.any(String) },

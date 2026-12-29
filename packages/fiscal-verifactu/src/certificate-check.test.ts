@@ -1,3 +1,4 @@
+import { getEventListeners } from "node:events";
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { Agent, fetch as undiciFetch } from "undici";
@@ -69,7 +70,10 @@ function noCertificateTransportTo(origin: string): CheckTransport {
   };
 }
 
-function check(transport: CheckTransport, extra: { now?: Date; timeoutMs?: number } = {}) {
+function check(
+  transport: CheckTransport,
+  extra: { now?: Date; timeoutMs?: number; signal?: AbortSignal } = {},
+) {
   return checkWithAuthority({
     material: materialOf(candidate),
     taxpayer,
@@ -77,6 +81,7 @@ function check(transport: CheckTransport, extra: { now?: Date; timeoutMs?: numbe
     now: extra.now ?? NOW,
     transport,
     ...(extra.timeoutMs === undefined ? {} : { timeoutMs: extra.timeoutMs }),
+    ...(extra.signal === undefined ? {} : { signal: extra.signal }),
   });
 }
 
@@ -167,14 +172,15 @@ describe("checkWithAuthority", () => {
     });
   });
 
-  it("reports unreachable for a name that does not resolve", async () => {
+  const LOST = ["ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"];
+  it.each(LOST)("reports unreachable on %s", async (code) => {
     const transport: CheckTransport = {
       endpointFor: () => "https://nowhere.invalid",
       fetchFor: () => ({
         fetch: (() =>
           Promise.reject(
             new TypeError("fetch failed", {
-              cause: Object.assign(new Error("getaddrinfo"), { code: "ENOTFOUND" }),
+              cause: Object.assign(new Error("no connection"), { code }),
             }),
           )) as typeof globalThis.fetch,
         close: () => Promise.resolve(),
@@ -211,7 +217,7 @@ describe("checkWithAuthority", () => {
   const faultBody = (faultstring: string) =>
     `<?xml version="1.0"?><env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body><env:Fault><faultcode>env:Client</faultcode><faultstring>${faultstring}</faultstring></env:Fault></env:Body></env:Envelope>`;
 
-  it("reports aeat_refused with AEAT's number and the venue's tax number for a 4112 fault", async () => {
+  it("reports aeat_refused for a 4112 fault", async () => {
     const server = await serve({
       status: 200,
       body: faultBody("Codigo[4112].El titular del certificado debe ser Obligado Emisión."),
@@ -219,7 +225,6 @@ describe("checkWithAuthority", () => {
     await expect(check(transportTo(server.origin))).resolves.toEqual({
       ok: false,
       reason: "aeat_refused",
-      details: { codigo: "4112", taxpayerNif: "89890001K" },
     });
   });
 
@@ -384,4 +389,23 @@ describe("checkWithAuthority", () => {
     };
     await expect(check(transport)).resolves.toEqual({ ok: true, endpoint: server.origin });
   });
+
+  it("ends a question already asked when it is stopped, and leaves no listener behind", async () => {
+    const controller = new AbortController();
+    const server = await serve({
+      status: 200,
+      body: SIN_DATOS_BODY,
+      hold: new Promise(() => {}),
+      onRequest: () => controller.abort(),
+    });
+    await expect(
+      check(transportTo(server.origin), { signal: controller.signal }),
+    ).resolves.toMatchObject({ ok: false });
+    const answered = await serve({ status: 200, body: SIN_DATOS_BODY });
+    const { signal } = new AbortController();
+    await expect(check(transportTo(answered.origin), { signal })).resolves.toMatchObject({
+      ok: true,
+    });
+    expect(getEventListeners(signal, "abort")).toEqual([]);
+  }, 10_000);
 });

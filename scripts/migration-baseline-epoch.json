@@ -4,8 +4,8 @@
     {
       "name": "core",
       "tag": "0000_baseline",
-      "when": 1798547568481,
-      "sha256": "aa1c309c3fec7e71326ef28dcb386812eb60faf87259186845216d6c57656d36"
+      "when": 1798555380517,
+      "sha256": "9d004d92ec4c52dce47c82fe07de5297c0b10d385aeca53f8de1d06326c89905"
     },
     {
       "name": "node",
@@ -34,8 +34,8 @@
     {
       "name": "bookings",
       "tag": "0000_baseline",
-      "when": 1797794367688,
-      "sha256": "f78b9ee491bc9d97c41f6fc0ddf13c6c74bb2167966666db4fcfc2e8facd3874"
+      "when": 1798550668642,
+      "sha256": "9ee7c90bb6173c61518ae71fe7cf6ef7264519100cb83187bab6e8ece75728c4"
     },
     {
       "name": "fiscal-verifactu",

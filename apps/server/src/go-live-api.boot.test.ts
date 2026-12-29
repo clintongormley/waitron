@@ -491,6 +491,7 @@ it("opens the page with practice's own details, and asks what a press would", LO
     expect(Object.keys(got.body).sort()).toEqual(["certificate", "legalName", "stripe", "taxId"]);
     // The host adds `filing` to the card and, on a practice box, `practice`.
     const { certificate } = got.body as { certificate: object };
+    expect(certificate).not.toHaveProperty("practice");
     expect({ ...certificate, filing: card.filing, practice: true }).toEqual(card);
     expect(held.asks).toEqual(["time", "cloud"]);
   });

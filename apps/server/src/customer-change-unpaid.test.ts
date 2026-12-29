@@ -119,7 +119,7 @@ const read = (saleId: string) =>
   send(venue.app, adminCookie, "GET", `/api/transactions/${saleId}/customer-change`);
 
 const changeTo = (saleId: string, recipient: typeof HARBOUR) =>
-  send(venue.app, adminCookie, "POST", `/api/transactions/${saleId}/customer-change`, {
+  fixture.pressChange(venue.app, adminCookie, `/api/transactions/${saleId}/customer-change`, {
     submissionId: randomUUID(),
     recipient,
   });

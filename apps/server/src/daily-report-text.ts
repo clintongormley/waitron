@@ -1,3 +1,4 @@
+import { oldBoxSentence } from "@waitron/ui-core/email";
 import { persons, readVenue, waiterFloats, type Transaction } from "@waitron/db";
 import { and, asc, eq, gte, isNull, lt, or } from "drizzle-orm";
 import {
@@ -47,7 +48,7 @@ export async function renderDailyReportText(
     .orderBy(asc(persons.displayName));
   const copy = DAILY_REPORT_EMAIL_WORDS[language];
   const {
-    close: { vat, counts, departmentTakings },
+    close: { vat, counts, departmentTakings, fromOldBox },
     cash,
     closureSummary,
     topSellers,
@@ -67,6 +68,7 @@ export async function renderDailyReportText(
     subject,
     "",
     `${copy.received}  ${money(closureSummary.received)}`,
+    ...oldBoxSentence(copy, fromOldBox?.received, money),
     `${copy.deferred}  ${money(closureSummary.deferredPayments)}`,
     `${copy.tips}  ${money(cash.tipTotal)}`,
     `${copy.billsClosed}  ${closureSummary.billsClosed.count} · ${money(closureSummary.billsClosed.total)}`,
@@ -92,6 +94,7 @@ export async function renderDailyReportText(
     ...vat.byRate.map(({ rate, base, tax }) => `${percent(rate)}  ${money(base)}  ${money(tax)}`),
     `${copy.base}  ${money(vat.baseTotal)}  |  ${copy.tax}  ${money(vat.taxTotal)}`,
     `${copy.gross}  ${money(vat.grossTotal)}`,
+    ...oldBoxSentence(copy, fromOldBox?.gross, money),
     ...(drawerCloses.length === 0
       ? []
       : [

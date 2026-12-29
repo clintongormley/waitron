@@ -10,9 +10,9 @@ const BOX = dirname(fileURLToPath(import.meta.url));
 const SPAWN_TIMEOUT_MS = 20_000;
 vi.setConfig({ testTimeout: SPAWN_TIMEOUT_MS + 10_000 });
 
-// The USB drive module's set sits behind a link, box/storage, that build.sh makes and waitron.sh's
-// install_storage_modules renames over to switch sets. A module whose entry check compares the
-// path as typed answers nothing when started through it.
+// The USB drive module's set and the system update's set sit behind links, box/storage and
+// box/system-update, that build.sh makes and waitron.sh renames over to switch sets. A module whose
+// entry check compares the path as typed answers nothing when started through it.
 describe("a host module run through a linked folder", () => {
   let scratch;
   let linked;
@@ -81,6 +81,8 @@ describe("host module entry checks", () => {
         "network-change.mjs",
         "network-host.mjs",
         "storage-host.mjs",
+        join("system", "services.mjs"),
+        join("system", "update.mjs"),
         join("upgrades", "cli.mjs"),
       ]),
     );
@@ -101,6 +103,8 @@ it.each([
   "network-host.mjs",
   "network-change.mjs",
   "storage-host.mjs",
+  "system/update.mjs",
+  "system/services.mjs",
 ])("%s loads under the system Node without built-in SQLite", (module) => {
   const child = spawnSync(
     process.execPath,

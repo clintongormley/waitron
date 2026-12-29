@@ -580,6 +580,206 @@ describe("sale_reissues — the pair check on a full invoice moved to another cu
     );
     expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
   });
+
+  const BETA = OTHER_CUSTOMER;
+  const GAMMA = {
+    counterpartyTaxId: "B77777777",
+    counterpartyLegalName: "Gamma Hotels SL",
+    counterpartyCountryCode: "ES",
+  };
+  type Customer = typeof BETA;
+
+  /** The link of a move that cancels `from`, naming `leaving`, and invoices `to`; not yet stored. */
+  async function move(
+    root: string,
+    from: string,
+    leaving: Customer,
+    to: Customer,
+    issuer = nodeId,
+  ): Promise<{ receipt: string; credit: string; invoice: string }> {
+    const credit = await insertSale({
+      ...leaving,
+      nodeId: issuer,
+      total: -600,
+      correctsSaleId: from,
+      correctionReason: "other",
+    });
+    return { receipt: root, credit, invoice: await insertSale({ ...to, nodeId: issuer }) };
+  }
+
+  /** Corrects in place the customer that `invoice`, or its version `restates`, names. */
+  function rename(invoice: string, to: Customer, issuer = nodeId, restates = invoice) {
+    return insertSale({
+      ...to,
+      nodeId: issuer,
+      total: 0,
+      correctsSaleId: invoice,
+      correctionReason: "other",
+      restatesSaleId: restates,
+      restatedTotal: 600,
+      restatedVatBreakdown: [],
+    });
+  }
+
+  async function expectRefused(
+    row: { receipt: string; credit: string; invoice: string },
+    words: string,
+  ): Promise<void> {
+    const error = await captureError(() => insertReissue(row));
+    expect(triggerRaised(error, words)).toBe(true);
+  }
+
+  it.each([
+    ["a full invoice", movedTriple, OTHER_CUSTOMER],
+    ["a receipt's full invoice", wellFormedTriple, CUSTOMER],
+  ])("accepts each later move of %s, linked to the first sale", async (_, firstMove, named) => {
+    const first = await firstMove();
+    expect(insertReissue(first)).toHaveLength(1);
+    const second = await move(first.receipt, first.invoice, named, GAMMA);
+    expect(insertReissue(second)).toHaveLength(1);
+    const third = await move(first.receipt, second.invoice, GAMMA, CUSTOMER);
+    expect(insertReissue(third)).toHaveLength(1);
+  });
+
+  it.each([
+    ["invoice", "invoice"],
+    ["invoice", "replacement"],
+    ["replacement", "invoice"],
+  ] as const)(
+    "refuses one box cancelling a moved invoice twice: its %s, then its %s",
+    async (once, again) => {
+      const root = await insertSale(CUSTOMER);
+      const first = await move(root, root, CUSTOMER, BETA);
+      insertReissue(first);
+      const { invoice } = first;
+      const replacement = await insertSale({
+        ...BETA,
+        correctsSaleId: invoice,
+        replacesOriginal: true,
+      });
+      const ids = { invoice, replacement };
+      expect(insertReissue(await move(root, ids[once], BETA, GAMMA))).toHaveLength(1);
+      await expectRefused(await move(root, ids[again], BETA, CUSTOMER), RETURNED_REISSUE_REFUSAL);
+    },
+  );
+
+  it("refuses a later move that credits another bill's moved invoice", async () => {
+    const root = await insertSale(CUSTOMER);
+    insertReissue(await move(root, root, CUSTOMER, BETA));
+    const otherRoot = await insertSale(CUSTOMER);
+    const other = await move(otherRoot, otherRoot, CUSTOMER, BETA);
+    insertReissue(other);
+    await expectRefused(await move(root, other.invoice, BETA, GAMMA), PAIR_REFUSAL);
+  });
+
+  it("refuses a later move whose credit names the first customer, or whose amounts differ", async () => {
+    const root = await insertSale(CUSTOMER);
+    const first = await move(root, root, CUSTOMER, BETA);
+    insertReissue(first);
+    await expectRefused(await move(root, first.invoice, CUSTOMER, GAMMA), PAIR_REFUSAL);
+    const larger = await insertSale({ ...GAMMA, total: 900 });
+    const second = await move(root, first.invoice, BETA, GAMMA);
+    await expectRefused({ ...second, invoice: larger }, PAIR_REFUSAL);
+  });
+
+  it("admits a second cancel of a moved invoice from a taken-over box only, and once", async () => {
+    const old = await seedNode(suite.db);
+    const root = await insertSale({ ...CUSTOMER, nodeId: old });
+    const first = await move(root, root, CUSTOMER, BETA, old);
+    insertReissue(first);
+    insertReissue(await move(root, first.invoice, BETA, GAMMA));
+    const returned = await move(root, first.invoice, BETA, CUSTOMER, old);
+    await expectRefused(returned, RETURNED_REISSUE_REFUSAL);
+    await takeOver(old, nodeId);
+    expect(insertReissue(returned)).toHaveLength(1);
+    await expectRefused(
+      await move(root, first.invoice, BETA, CUSTOMER, old),
+      RETURNED_REISSUE_REFUSAL,
+    );
+    const onwards = await move(root, returned.invoice, CUSTOMER, GAMMA, old);
+    expect(insertReissue(onwards)).toHaveLength(1);
+  });
+
+  it("asks a move's credit for the customer the invoice names now, first move or later", async () => {
+    const root = await insertSale(CUSTOMER);
+    const renamed = await rename(root, GAMMA);
+    await rename(root, BETA, nodeId, renamed);
+    await expectRefused(await move(root, root, CUSTOMER, GAMMA), PAIR_REFUSAL);
+    await expectRefused(await move(root, root, GAMMA, CUSTOMER), PAIR_REFUSAL);
+    const first = await move(root, root, BETA, CUSTOMER);
+    expect(insertReissue(first)).toHaveLength(1);
+    await rename(first.invoice, GAMMA);
+    await expectRefused(await move(root, first.invoice, CUSTOMER, BETA), PAIR_REFUSAL);
+    expect(insertReissue(await move(root, first.invoice, GAMMA, BETA))).toHaveLength(1);
+  });
+
+  it("accepts a returned move that names its own box's rename, whatever this box renamed since", async () => {
+    const old = await seedNode(suite.db);
+    const root = await insertSale({ ...CUSTOMER, nodeId: old });
+    await takeOver(old, nodeId);
+    await rename(root, CUSTOMER);
+    await rename(root, BETA, old);
+    expect(insertReissue(await move(root, root, BETA, GAMMA, old))).toHaveLength(1);
+  });
+
+  it("refuses a taken-over box's credit naming a customer only another invoice names", async () => {
+    const old = await seedNode(suite.db);
+    const root = await insertSale({ ...CUSTOMER, nodeId: old });
+    await rename(await insertSale({ ...BETA, nodeId: old }), GAMMA, old);
+    await takeOver(old, nodeId);
+    for (const elsewhere of [BETA, GAMMA])
+      await expectRefused(await move(root, root, elsewhere, CUSTOMER, old), PAIR_REFUSAL);
+    expect(insertReissue(await move(root, root, CUSTOMER, BETA, old))).toHaveLength(1);
+  });
+
+  it.each([
+    ["first", "the rename"],
+    ["first", "the move"],
+    ["later", "the rename"],
+    ["later", "the move"],
+  ])(
+    "a third box stores one old box's rename and another's %s move, %s first",
+    async (nth, order) => {
+      const boxA = await seedNode(suite.db);
+      const boxB = await seedNode(suite.db);
+      const root = await insertSale({ ...CUSTOMER, nodeId: boxA });
+      let cancelled = root;
+      if (nth === "later") {
+        const before = await move(root, root, CUSTOMER, CUSTOMER, boxA);
+        insertReissue(before);
+        cancelled = before.invoice;
+      }
+      await takeOver(boxA, boxB);
+      await takeOver(boxB, nodeId);
+      if (order === "the rename") await rename(cancelled, BETA, boxA);
+      await expectRefused(await move(root, cancelled, GAMMA, CUSTOMER, boxB), PAIR_REFUSAL);
+      expect(insertReissue(await move(root, cancelled, CUSTOMER, GAMMA, boxB))).toHaveLength(1);
+      if (order === "the move") await rename(cancelled, BETA, boxA);
+    },
+  );
+
+  it("asks a box serving again for the newest version, as before it was taken over", async () => {
+    const other = await seedNode(suite.db);
+    const root = await insertSale(CUSTOMER);
+    await takeOver(nodeId, other);
+    await rename(root, BETA, other);
+    await takeOver(other, nodeId);
+    await rename(root, GAMMA);
+    await expectRefused(await move(root, root, CUSTOMER, BETA), PAIR_REFUSAL);
+    expect(insertReissue(await move(root, root, GAMMA, BETA))).toHaveLength(1);
+  });
+
+  it("asks a move for the serving box's rename where its own box made none", async () => {
+    const old = await seedNode(suite.db);
+    const serving = await seedNode(suite.db);
+    const root = await insertSale({ ...CUSTOMER, nodeId: old });
+    await takeOver(old, serving);
+    await rename(root, GAMMA, serving);
+    await rename(root, BETA, old);
+    await takeOver(serving, nodeId);
+    await expectRefused(await move(root, root, BETA, CUSTOMER), PAIR_REFUSAL);
+    expect(insertReissue(await move(root, root, GAMMA, CUSTOMER))).toHaveLength(1);
+  });
 });
 
 describe("sale_reissues — immutability", () => {

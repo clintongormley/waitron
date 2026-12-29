@@ -1328,14 +1328,15 @@ describe("the foot of an open bill with nothing left to pay", () => {
       ...settledUp,
       total: "0.00",
       received: "0.00",
+      tips: tip,
       payments: [card({ state: "received", tip, refunds: [givenBack] })] as never,
     },
   });
 
-  it("closes a bill at 0.00 once its payment is given back, but not while its tip is kept", async () => {
+  it("closes a bill at 0.00 once its payment is given back, including when its tip is kept", async () => {
     expect(feet((await mountPaid(afterRefund("0.00"))).el)).toEqual(PAIR);
     const kept = feet((await mountPaid(afterRefund("2.00"))).el);
-    expect(kept.filter((foot) => PAIR.includes(foot!))).toEqual([]);
+    expect(kept).toEqual(PAIR);
   });
 
   it.each<[string, Partial<TillTableOrderScreen>]>([

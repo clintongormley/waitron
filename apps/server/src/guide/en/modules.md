@@ -68,9 +68,7 @@ You need **Manage bookings**, which managers have by default.
 In **Bookings**, find the booking and choose **Record a payment…** (in its row menu on a phone).
 You can record a payment while the booking is **Booked**.
 Enter the **Amount** and, in **Received
-on**, the day you received the money, which cannot be after today. Choose **Deposit** for money that
-holds the booking, or **Advance payment** for money paid towards the meal; neither is chosen until
-you pick one.
+on**, the day you received the money, which cannot be after today.
 
 In **Payment method**, choose **Cash** and the drawer you put the cash in. Waitron opens it for payments received today. For a transfer or cash kept elsewhere, choose **Outside Waitron**. This leaves the cash count unchanged. You can add a transfer reference in **Note**. Money taken on a separate card machine is **Outside Waitron**.
 
@@ -91,7 +89,7 @@ If the booking later moves, the line keeps the date it had when you recorded the
 above the simplified-invoice limit is refused, and nothing is recorded
 while the box waits for its time to be confirmed.
 
-The booking lists each payment with its kind, invoice number, amount, payment method and date and, once it is no
+The booking lists each **Advance payment** with its invoice number, amount, payment method and date and, once it is no
 longer waiting, what became of it: kept by the restaurant, refunded from a drawer or outside Waitron, or used on a bill, with
 any part refunded from there, for example **€8.00 refunded in cash** or **€8.00 refunded
 outside Waitron**. If you have access to **Invoices**,
@@ -113,7 +111,7 @@ permission as well as **Manage bookings**. Without them, the dialog says so and 
 choose one again to sign in as someone who has them, and Waitron then makes that choice.
 
 A payment still waiting has **Refund…**, whatever the booking's status. On a phone, it is in the
-booking's row menu, for example **Refund €40.00 deposit…**. It opens a dialog that says
+booking's row menu, for example **Refund €40.00 advance payment…**. It opens a dialog that says
 how much to refund to the guest. You refund the whole amount left. Waitron corrects the payment's receipt or invoice to zero straight away. **Refund…** needs
 **Manage bookings** and **Issue corrective receipts and invoices**.
 

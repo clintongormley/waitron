@@ -1288,6 +1288,33 @@ describe("A803 split: the route", () => {
     expect(lineIdsOf(billIds[0]!)).toEqual([]);
   });
 
+  it("a loose pick leaves the guest advance on the source bill", async () => {
+    const { anna, second } = await annaWith(TORTE, "Small beer");
+    const paid = await pay(anna.tabId, {
+      kind: "contribution",
+      amount: "18.00",
+      tendered: "18.00",
+      applied: "18.00",
+      ownReceipt: true,
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+
+    const [dish, beer] = lineIdsOf(anna.tabId);
+    const answer = await post(
+      `/api/parties/${anna.partyId}/split-table`,
+      splitting(anna.partyId, second, {
+        wholeBillIds: [],
+        loose: [{ billId: anna.tabId, lineIds: [dish] }],
+      }),
+    );
+    expect(answer.status).toBe(200);
+    expect(lineIdsOf(anna.tabId)).toEqual([beer]);
+    expect(lineIdsOf((answer.json.billIds as string[])[0]!)).toEqual([dish]);
+    expect(
+      await send(venue.app, venue.cookie, "GET", `/api/working-orders/${anna.tabId}/payments`),
+    ).toMatchObject({ status: 200, json: { total: "3.00", received: "18.00", overpaid: "15.00" } });
+  });
+
   describe("a loose refusal answers its code's status, moving nothing", () => {
     async function refusal(
       anna: { partyId: string; tabId: string },
@@ -1325,30 +1352,6 @@ describe("A803 split: the route", () => {
 
       expect(answer.status).toBe(400);
       expect(answer.json).toMatchObject({ code: "tab.line_not_found" });
-    });
-
-    it("a loose pick below an advance gives its shortfall, with nothing moved", async () => {
-      const { anna, second } = await annaWith(TORTE, "Small beer");
-      const paid = await pay(anna.tabId, {
-        kind: "contribution",
-        amount: "18.00",
-        tendered: "18.00",
-        applied: "18.00",
-        ownReceipt: true,
-      });
-      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-
-      const answer = await refusal(anna, second, lineIdsOf(anna.tabId)[0]!);
-
-      expect(answer.status).toBe(409);
-      expect(answer.json).toEqual({
-        code: "bill.below_advances",
-        params: {
-          workingOrderId: anna.tabId,
-          advances: "18.00",
-          excess: "15.00",
-        },
-      });
     });
 
     it("an extra's id: 400 tab.transfer_modifier_line", async () => {

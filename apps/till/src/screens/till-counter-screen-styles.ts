@@ -191,6 +191,10 @@ export const counterScreenStyles = [
       grid-column: 2;
       grid-row: 3;
     }
+    .basket-cell > .bill-money-actions {
+      padding-block: var(--wt-space-2);
+    }
+    .basket-cell > .bill-money-actions,
     .basket-cell > .bill-order-totals {
       padding-inline: var(--wt-space-3);
     }

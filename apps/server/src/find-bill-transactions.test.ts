@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { correctionReasonFor } from "@waitron/db/testing/seed.js";
@@ -1927,6 +1928,7 @@ it("finds one kept tip across two payments without an invoice, within zone and s
     status: 200,
   });
   expect(await post("overpaid/keep-as-tip", { overpaid: "5.00" })).toMatchObject({ status: 200 });
+  expect(await pressClose(venue, venue.cookie, tabId)).toMatchObject({ status: 200 });
   await inTx(venue, (tx) =>
     tx.update(payments).set({ cardLast4: "0091" }).where(eq(payments.workingOrderId, tabId)),
   );
@@ -2072,7 +2074,6 @@ async function tippedAndOverpaid() {
       status: 200,
     });
   await takeContribution(venue, tabId, "30.00");
-  // An order not yet sent stops Keep as tip from closing the bill.
   await inTx(venue, (tx) =>
     saveDraftForTest(tx, partyId, venue.operatorId, {
       billId: tabId,
@@ -2126,6 +2127,7 @@ it("finds a kept tip by who kept it and its amount together, and no other person
     const path = `/api/working-orders/${tabId}/overpaid/keep-as-tip`;
     const body = { submissionId: randomUUID(), overpaid: amount };
     expect(await send(venue.app, cookie, "POST", path, body)).toMatchObject({ status: 200 });
+    expect(await pressClose(venue, cookie, tabId)).toMatchObject({ status: 200 });
     return `tip:${tabId}`;
   };
   const wanted = await kept("5.00", venue.supervisorTill);

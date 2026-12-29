@@ -307,11 +307,15 @@ files:
 
 - [ ] Show `table-codes-page` after Table service. Keep print/replace and Cloud, SumUp and email checks. Test hidden access, department defaults, By zone overrides, errors opening the right tab and section, and Every hiding limits. In `wt-combobox` test Any till and named tills clearing each other. Update both shared component guides.
 
-<details><summary>Added lines · 400-850 product, 250-550 tests</summary>
+**28 December 2026, watcher at 23:15.** Count test helpers within the 820 added test lines. Cover both switches with First and Every, orders below and above the limit, and adjacent zones with inherited and overridden choices.
+
+**29 December 2026, watcher at 00:01 and 00:06.** Keep limits visible and checked when a table zone uses First even if the department uses Every. Show only inherited tills that serve the zone. Name the affected zone beside a refused phone choice. Retire the single-zone write. The picture corrections allow 145 additional product lines. The route checks moved from the old write add 36 lines and remove 32, so 32 may count above 820.
+
+<details><summary>Added lines · 400-995 product, 250-852 tests</summary>
 
 Land-check:
-product: 400-850
-tests: 250-550
+product: 400-995
+tests: 250-852
 files:
 - apps/dashboard/src/screens/table-codes*
 - apps/dashboard/src/dashboard-app*

@@ -51,8 +51,8 @@ import {
 } from "@waitron/identity";
 import { mediaImages, uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue, savePrivacyContact } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
+import { savePrivacyContact } from "@waitron/provisioning";
 import { WorkforceBackend } from "@waitron/workforce";
 import { AppError, jobOrigin, nodeId as brandNodeId } from "@waitron/shared";
 import type { Logger } from "./logger.js";
@@ -65,7 +65,6 @@ import type { TradingContext } from "./trading-context.js";
 import type { exchangeGoogleCode } from "./google-oidc.js";
 import { mountManagementApi, type MountedManagementApi } from "./management-api.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
-import { ALL_MODULES } from "./modules.js";
 import {
   ACCOUNT_ACTION_GLOBAL_RATE_MAX,
   createAccountActionRateLimiter,
@@ -123,35 +122,13 @@ async function removeManagerPersonAdmin(tx: Transaction): Promise<void> {
 let venueCfg: TradingContext | undefined;
 
 async function setupVenue(): Promise<{ managerId: string; staffId: string }> {
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nextNif(),
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: nextNif(),
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   builtIns = await withTransaction(suite.db, ensureBuiltInRoles);
   venueCfg = {
     nodeId: brandNodeId(venue.nodeId),

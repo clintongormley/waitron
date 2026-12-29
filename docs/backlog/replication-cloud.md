@@ -259,7 +259,8 @@ signed in, and it passed (the dated block in
 [A947 design](../superpowers/specs/2026-10-21-a947-two-box-failover-design.md) §11). The owner's
 2026-10-21 request, “For go live I want one box with failover to another local box”, is that
 design's target. A second box is a choice for later venues (the owner's answer to question 4 of
-that design).
+that design). The November runs showed the old box standing down. They did not measure
+which box sent the first live filing.
 
 - **A waiting or restricted box can serve a certificate issued before its address changed.**
   If you open the carry-on page over HTTPS at the new IP address, the browser may warn that the
@@ -279,9 +280,8 @@ that design).
 - **Main box address updates outside an active backup pair.** A main without an active backup
   stream still leaves its former address in the list. When an active pair exists, other boxes still
   need to receive the new address.
-- **Restore restart and promotion.** A persistent wiped-state marker and in-process mirror
-  promotion remain open. In-process promotion will need to complete any deferred first start or
-  raise its failure alert. Role repair from a committed chart is tested by `promoted-role.test.ts`.
+- **Restart after a wipe.** Check how the box recognises an interrupted wipe on restart
+  and whether it needs a permanent record of the wipe.
 - **Fiscal-certificate distribution.** The old distribution design was reverted. The spare gets
   the shared ring at join, but later ring changes, restore onto Cloud and the dormant certificate's
   protection still need the [distribution work](#fiscal-certificate-distribution).
@@ -290,10 +290,7 @@ that design).
   [provider cancellation ownership](payments.md#decisions-and-deliberate-limits) (A764).
 - **Carry-in qualification.** Measure the installation reservation cost of a bundle fetch and
   qualify provision/adopt serialization on one box. Verify that node identity is established
-  before signing. The old returned-primary and one-more-filing-pass risks need start/fencing
-  qualification against today's A947 start checks; they are not established by the sequential
-  handover test. The design says slice 5a decides the role before the first filing pass; this
-  remains unqualified on two started boxes.
+  before signing.
 
 The streaming and stored-primary-key decisions remain under
 [Decisions and deliberate limits](#decisions-and-deliberate-limits).
@@ -510,13 +507,10 @@ the reports and its paper; no later correction is worked out from them. What sta
 - Where the bill itself is not on this box, the correction keeps no lines: the daily VAT counts it,
   Top sellers and category sales still count the dish taken off. So does one whose lines were left out
   of a large return, or that an older box sent, and Overpaid then shows only part of what is owed.
-- A returned day-close correction of a bill reopened on a later day counts on the day its receipt was
-  issued; the old box counts it on the reopening's.
-- The new box counts a returned day-close receipt in daily VAT on the day it was issued. The old
-  box can count it on the earlier day the bill opened, even in another reporting period. A late
-  return can change a day already read or emailed (A2458). A part payment taken before the copy
-  can stay on the earlier day even when the sale counts later. **Bills closed** still leaves out
-  returned day-close receipts.
+- The new box counts what the old box returns on the day it comes back, except a refund still under way, which counts
+  when this box hears its answer (A2458, in [fiscal.md](fiscal.md#decisions-and-deliberate-limits)); the old box counts
+  it on its own days. A part payment
+  taken before the copy stays on the earlier day even though the sale counts later.
 - Money the second box gives back after a third box's last copy is not known to the third, whose
   Overpaid list still shows it (run on a first version of A2530, 27 December 2026).
 - A dish the old box took off after the last copy leaves the Overpaid list between **Reopen bill** and
@@ -688,11 +682,11 @@ Slice 3.
 
 ## Bundle: Remaining setup and failover gaps
 
-- **Setup replay, incomplete adoption and membership trust.** Qualify trust in a stale chart and
-  decide what the spare should show when the main box removes it before its first copy.
+- **Setup replay, incomplete adoption and membership trust.** Check which replies a box can
+  trust when its list is out of date. If an optional peer refuses the request without proof of removal, the returning box can log the refusal and continue without showing a waiting page.
   [Detail](replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust)
-- **Replication, membership & failover residuals.** The setup-wizard choice, carry-in qualification,
-  retirement, re-admission, restore/promotion, certificates and payment qualification remain.
+- **Replication, membership & failover residuals.** Check simultaneous setup and joining,
+  retirement and rejoining, restart after a wipe, address changes, certificates and payments.
   [Detail](replication-cloud.md#replication-membership--failover--residuals-afterwards)
 - **SQLite slice 2 Task 9a.** Restore fencing, membership trust and term handling.
   [Detail](replication-cloud.md#loose-ends-left-by-sqlite-slice-2-task-9a)
@@ -748,6 +742,9 @@ new dashboard alert in the rehearsal. The spare had no chart in either read. The
 starts on the full boot path (`postChartToSource` in `apps/server/src/boot.ts`, source read).
 `spare-join.test.ts` checks that a successful storage probe also leaves a removed link gone, with
 no spare row and no copy restart.
+
+On 29 December 2026, the pending status above is historical. A1735 added the message that
+the join ended (#4864) and the option to start again (#4870).
 
 **A spare can retry from its placed copy when the signed digest identifies it.** Opening with a
 different SQLite version can prevent that match. A damaged retained file can also stop the start
@@ -1189,7 +1186,6 @@ Receipts in
 - [Restore fencing when the cloud peer does not answer](#a-restored-box-whose-cloud-peer-does-not-answer-during-its-first-start-signs-the-next-term-and-removes-the-marker).
 - The pointer's term is taken without checking its signature, as the supervisor already does, so
   whoever can write the bucket can push a restored box's term up (never down).
-- A sell-only local secondary that is not fenced runs the first start and signs the next term.
 - [Trust in the restored copy’s own keys](#the-restored-membership-rows-check-assertrestoredmembershipvalid-678-trusts-the-keys-the-restored-copy-holds).
 - [Signature checks on a mirror, fenced or adopting start](#a-mirror-fenced-or-adopting-start-does-not-check-the-held-rows-signature).
 

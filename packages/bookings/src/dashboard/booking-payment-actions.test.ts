@@ -27,7 +27,6 @@ const S4: BookingPayment = {
   kind: "ticket",
   waiting: true,
   left: "40.00",
-  purpose: "deposit" as const,
   outcome: null,
   correctiveGoes: "none" as const,
   place: "outside_waitron" as const,
@@ -138,14 +137,16 @@ describe("closing a booking that holds a waiting payment", () => {
     expect(api.markNoShow).toHaveBeenCalledWith("bk-acme", { payments: [] });
   });
 
-  it("no-show with one names the guest and the deposit, and offers Keep and Refund, then Back", async () => {
+  it("no-show with one names the guest and the advance payment, and offers Keep and Refund, then Back", async () => {
     const api = stubApi([ACME]);
     const el = await mount(api);
     await click(el, "no-show-bk-acme");
     const open = openDialog(el)!;
     expect(open).not.toBeNull();
     expect(open.heading).toBe("Mark Acme SL as a no-show?");
-    expect(open.textContent!.replace(/\s+/g, " ")).toContain("Acme SL paid a €40.00 deposit.");
+    expect(open.textContent!.replace(/\s+/g, " ")).toContain(
+      "Acme SL made a €40.00 advance payment.",
+    );
     expect(buttonNames(el)).toEqual(["Keep €40.00", "Refund €40.00…", "Back"]);
     expect(api.markNoShow).not.toHaveBeenCalled();
 
@@ -171,7 +172,7 @@ describe("closing a booking that holds a waiting payment", () => {
       text.replace("{name}", "Acme SL").replace("{amount}", formatMoney("40.00", "es"));
     expect(openDialog(el)!.heading).toBe(fill(es["payment.no_show_heading"]));
     expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
-      fill(es["payment.paid_deposit"]).replace(/\s+/g, " "),
+      fill(es["payment.paid_advance"]).replace(/\s+/g, " "),
     );
     expect(es["action.back"]).toBe("Volver");
     expect(buttonNames(el)).toEqual([
@@ -218,59 +219,44 @@ describe("closing a booking that holds a waiting payment", () => {
     invoiceNumber: "S/6",
     total: "20.00",
     left: "20.00",
-    purpose: "advance",
   };
 
-  it.each([
-    [[{ ...S4, purpose: "advance" as const }], "Acme SL made a €40.00 advance payment."],
-    [[S4, { ...ADVANCE, purpose: "deposit" as const }], "Acme SL paid a €60.00 deposit."],
-    [[S4, ADVANCE], "Acme SL paid €60.00."],
-  ])("names what the guest paid by its kind (%#)", async (payments, sentence) => {
-    const el = await mount(stubApi([{ ...ACME, payments }]));
+  it("adds the booking's advances for Keep and Refund", async () => {
+    const el = await mount(stubApi([{ ...ACME, payments: [S4, ADVANCE] }]));
     await click(el, "cancel-bk-acme");
-    const text = openDialog(el)!.textContent!.replace(/\s+/g, " ");
-    expect(text).toContain(sentence);
-    expect(buttonNames(el)).toEqual([
-      `Keep ${/€\d+\.\d\d/.exec(sentence)![0]}`,
-      `Refund ${/€\d+\.\d\d/.exec(sentence)![0]}…`,
-      "Back",
-    ]);
+    expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
+      "Acme SL made a €60.00 advance payment.",
+    );
+    expect(buttonNames(el)).toEqual(["Keep €60.00", "Refund €60.00…", "Back"]);
   });
 
   it("counts what a partly corrected payment still holds, not what it first took", async () => {
     const el = await mount(stubApi([{ ...ACME, payments: [{ ...S4, left: "25.00" }] }]));
     await click(el, "no-show-bk-acme");
     const text = openDialog(el)!.textContent!.replace(/\s+/g, " ");
-    expect(text).toContain("Acme SL paid a €40.00 deposit; €25.00 of it is left.");
-    expect(text).not.toContain("paid a €25.00");
+    expect(text).toContain("Acme SL made a €40.00 advance payment; €25.00 of it is left.");
+    expect(text).not.toContain("made a €25.00");
     expect(buttonNames(el)).toEqual(["Keep €25.00", "Refund €25.00…", "Back"]);
   });
 
-  it.each([
-    [
-      [{ ...S4, purpose: "advance" as const, left: "25.00" }],
-      "Acme SL made a €40.00 advance payment; €25.00 of it is left.",
-    ],
-    [[{ ...S4, left: "25.00" }, ADVANCE], "Acme SL paid €60.00; €45.00 of it is left."],
-  ])("names what a partly corrected payment leaves by its kind (%#)", async (payments, line) => {
-    const el = await mount(stubApi([{ ...ACME, payments }]));
-    await click(el, "no-show-bk-acme");
-    expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(line);
-  });
-
-  it("names a partly corrected payment's two amounts in the venue's language", async () => {
-    setLocale("es");
-    const el = await mount(stubApi([{ ...ACME, payments: [{ ...S4, left: "25.00" }] }]));
-    await click(el, "no-show-bk-acme");
-    const sentence = BOOKINGS_STRINGS.es["payment.paid_deposit_left"]
-      .replace("{name}", "Acme SL")
-      .replace("{paid}", formatMoney("40.00", "es"))
-      .replace("{left}", formatMoney("25.00", "es"));
-    expect(sentence).not.toContain("{");
-    expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
-      sentence.replace(/\s+/g, " "),
-    );
-  });
+  it.each(["en", "es", "gl-ES", "ca-ES", "ca-ES-valencia", "eu-ES"] as const)(
+    "names the total paid and the balance after a correction in %s",
+    async (locale) => {
+      setLocale(locale);
+      const payments = [S4, { ...ADVANCE, total: "25.00" }];
+      const el = await mount(stubApi([{ ...ACME, payments }]));
+      await click(el, "no-show-bk-acme");
+      const words = { ...BOOKINGS_STRINGS["ca-ES"], ...BOOKINGS_STRINGS[locale] };
+      const sentence = words["payment.paid_advance_left"]
+        .replace("{name}", "Acme SL")
+        .replace("{paid}", formatMoney("65.00", locale))
+        .replace("{left}", formatMoney("60.00", locale));
+      expect(sentence).not.toContain("{");
+      expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
+        sentence.replace(/\s+/g, " "),
+      );
+    },
+  );
 
   const BAR = { kind: "print", printer: "Bar receipts" } as const;
   const bar = { id: "bar", name: "Bar", opening: "done" as const };
@@ -388,7 +374,7 @@ describe("closing a booking that holds a waiting payment", () => {
       expect(openDialog(el)!.heading).toBe("Cancel Acme SL's booking?");
       expect(buttonNames(el)).toEqual(["Keep €40.00", "Refund €40.00…", "Back"]);
       expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
-        "Acme SL paid a €40.00 deposit.",
+        "Acme SL made a €40.00 advance payment.",
       );
       expect(api.cancelBooking).not.toHaveBeenCalled();
       await press(el, name);
@@ -494,7 +480,7 @@ describe("sending a choice", () => {
     const el = await mount(api);
     await click(el, "cancel-bk-acme");
     const text = openDialog(el)!.textContent!.replace(/\s+/g, " ");
-    expect(text).toContain("Acme SL paid a €40.00 deposit.");
+    expect(text).toContain("Acme SL made a €40.00 advance payment.");
     expect(text).not.toContain("€80.00");
     await press(el, "Keep €40.00");
     expect(api.cancelBooking).toHaveBeenCalledWith("bk-acme", {
@@ -526,7 +512,6 @@ describe("sending a choice", () => {
     invoiceNumber: "S/5",
     total: "60.00",
     left: "60.00",
-    purpose: "deposit" as const,
     outcome: null,
     correctiveGoes: "none" as const,
     place: "outside_waitron" as const,
@@ -575,7 +560,7 @@ describe("sending a choice", () => {
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await vi.waitFor(() =>
       expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
-        "Acme SL paid a €60.00 deposit.",
+        "Acme SL made a €60.00 advance payment.",
       ),
     );
     expect(openDialog(el)!.textContent).not.toContain("€40.00");
@@ -601,7 +586,7 @@ describe("sending a choice", () => {
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await flush(el);
     expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
-      "Acme SL paid a €40.00 deposit.",
+      "Acme SL made a €40.00 advance payment.",
     );
     expect(openDialog(el)!.textContent).not.toContain("€60.00");
     expect(await message(el)).toBe(changedWords);
@@ -715,7 +700,7 @@ describe("sending a choice", () => {
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await flush(el);
     expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
-      "Acme SL paid a €40.00 deposit.",
+      "Acme SL made a €40.00 advance payment.",
     );
     expect(openDialog(el)!.textContent).not.toContain("€60.00");
   });

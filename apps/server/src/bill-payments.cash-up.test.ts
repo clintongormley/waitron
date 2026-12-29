@@ -1,3 +1,4 @@
+import { readBillEditState } from "./bill-editing.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -16,6 +17,7 @@ import {
 import {
   strandedPending,
   paymentRows,
+  partyRevisionOf,
   provisionBillVenue,
   seatedWith,
   send,
@@ -119,6 +121,28 @@ function dailyClose(businessDay: string) {
 }
 
 describe("the cash-up counts money on the day it is reported and the device it moves on (bill payments design §9a)", () => {
+  it("counts both days of a fully refunded empty bill after Finish", async () => {
+    const { tabId: id, partyId } = await seatedWith(venue, "Octopus");
+    const payment = paymentIdOf(await cashContribution("2026-03-01", venue.cookie, id, "5.00"));
+    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1)).status).toBe(200);
+    expect((await cashRefund("2026-03-02", venue.cookie, id, payment, "5.00")).status).toBe(200);
+    expect(
+      await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/finish`, {
+        expectedPartyRevision: await partyRevisionOf(venue, id),
+        expectedEdits: [await readBillEditState(venue.db, id)],
+      }),
+    ).toMatchObject({ status: 200 });
+    for (const [day, amount] of [
+      ["2026-03-01", "5.00"],
+      ["2026-03-02", "-5.00"],
+    ] as const) {
+      expect((await dailyClose(day)).cash).toMatchObject({
+        tenderTotal: amount,
+        byOrigin: [{ deviceId: venue.deviceId, cashTakings: amount }],
+      });
+    }
+  });
+
   it("counts a smaller charge confirmed the next day on that day and leaves the difference owed", async () => {
     const billId = await tabWith(venue, "Seafood rice");
     const id = await strandedPending(venue, billId, 3500, 200);

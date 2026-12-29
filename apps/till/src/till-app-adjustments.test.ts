@@ -4625,6 +4625,87 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
       expect(api.previewAdjustment).toHaveBeenCalledOnce();
     });
 
+    it("comes off once with Enter when the box takes off exactly that and says nothing more", async () => {
+      const el = await typed("amount");
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => sheet(el)).toBeNull();
+      expect(applied()).toEqual([
+        {
+          orderId: "wo-4",
+          command: {
+            ...ask,
+            action: "discount_amount",
+            amount: "5",
+            submissionId: expect.any(String),
+          },
+        },
+      ]);
+    });
+
+    it.each([
+      {
+        kind: "amount" as const,
+        read: { reduction: "4.99", billTotal: { before: "30.00", after: "25.01" } },
+        off: "−\u2060€4.99",
+      },
+      { kind: "percent" as const, read: {}, off: "−\u2060€5.00" },
+    ])("with Enter, waits on $kind showing $off, then a second Enter takes it off", async (row) => {
+      const el = await typed(row.kind, {
+        previewAdjustment: vi.fn().mockResolvedValue({ ...exact, ...row.read }),
+      });
+      await userEvent.keyboard("{Enter}");
+      await flush(el, 6);
+      expect(inSheet(el, "[data-discount-off]")!.textContent).toBe(row.off);
+      expect(applied()).toEqual([]);
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => applied().length).toBe(1);
+    });
+
+    it("is applied once when Enter is held or pressed again, or the button follows it at once", async () => {
+      let asked!: (value: typeof exact) => void;
+      let sent!: (value: unknown) => void;
+      const el = await typed("amount", {
+        previewAdjustment: vi.fn(() => new Promise((resolve) => (asked = resolve))),
+        applyAdjustment: vi.fn(() => new Promise((resolve) => (sent = resolve))),
+      });
+      const confirm = confirmSheet(el);
+      const input = inSheet(el, 'wt-price-input[name="amount"]')!.shadowRoot!.querySelector(
+        "input",
+      )!;
+      const enter = (repeat = false) =>
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Enter",
+            repeat,
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+          }),
+        );
+      const again = async () => {
+        enter(true);
+        enter();
+        confirm.click();
+        await flush(el);
+        enter(true);
+        enter();
+        confirm.click();
+      };
+      pastEarlyPress();
+      enter();
+      await again();
+      expect(api.previewAdjustment).toHaveBeenCalledOnce();
+      asked(exact);
+      await expect.poll(() => applied().length).toBe(1);
+      await again();
+      sent({ adjustmentIds: ["a-1"], revision: 7, party: { id: "v1", revision: 4 } });
+      await expect.poll(() => sheet(el)).toBeNull();
+      await again();
+      await flush(el, 6);
+      expect(applied()).toHaveLength(1);
+      expect(api.previewAdjustment).toHaveBeenCalledOnce();
+    });
+
     it("sends the same submission again when its answer is lost, never a second discount", async () => {
       const applyAdjustment = vi
         .fn()

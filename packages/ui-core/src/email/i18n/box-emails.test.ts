@@ -169,6 +169,7 @@ it.each([
     "till West, confirmed by Ana, a staff member: moved forward",
   ],
   [{ source: "staff", direction: "back" }, "a till, confirmed by Ana, a staff member: moved back"],
+  [{ source: "setup", person: "  " }, "setup or restore page:"],
   [{ source: "setup" }, "setup or restore page, by Ana"],
   [{ source: "setup", person: undefined }, "setup or restore page:"],
   [{ source: "staff", unverified: true }, "could not confirm the change"],
@@ -176,6 +177,25 @@ it.each([
   expect(
     boxEmailMessage("clock.corrected", "en", "Bar", { person: "Ana", ...params }).text,
   ).toContain(phrase);
+});
+
+it.each([
+  ["en", "set from a device:", "till West, confirmed by a staff member:"],
+  ["es", "de un dispositivo:", "la caja West, confirmada por un miembro del personal:"],
+  ["ca-ES", "d’un dispositiu.", "la caixa West, confirmada per un membre del personal."],
+  ["ca-ES-valencia", "d’un dispositiu.", "la caixa West, confirmada per un membre del personal."],
+  ["gl-ES", "dun dispositivo.", "do punto de venda West, confirmada por un membro do persoal."],
+] as const)("describes an unnamed clock correction in %s", (language, admin, staff) => {
+  expect(boxEmailMessage("clock.corrected", language, "Bar", { source: "admin" }).text).toContain(
+    admin,
+  );
+  expect(
+    boxEmailMessage("clock.corrected", language, "Bar", {
+      source: "staff",
+      device: "West",
+      person: "  ",
+    }).text,
+  ).toContain(staff);
 });
 
 it("names the person who set the clock during setup in both regional versions", () => {

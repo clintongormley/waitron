@@ -449,6 +449,8 @@ copies do not carry it. Q13(d), Q49 and Q50, on tips and service charges, were a
   accepted two such late records without a warning, 28 and 29 December. The hold after three refusals
   in a row is gone too: only the wait behind an unknown answer remains. Neither is in the Spanish
   text, which was already sent.)*
+  *(2026-12-29, A2571: records also wait while AEAT refuses the whole sending. This is not in the
+  Spanish text already sent either.)*
 
 **Review list: read, and correct only where we are wrong.**
 
@@ -1641,7 +1643,10 @@ its invoice is issued. On the server:
   invoiced sales, and does not count it again when the invoice is issued (owner decision 2026-09-26,
   design §9a). (2026-12-26, A2458: a card payment confirmed after its business day ended counts on
   the day it is confirmed. If the day close then issues its bill's invoice, which the daily report
-  counts on the day the bill was opened, it counts on the day the card was asked for.)
+  counts on the day the bill was opened, it counts on the day the card was asked for. 2026-12-28: the
+  daily report counts such an invoice on the day the bill was opened only until that day's report is
+  written, and after that on the day it is issued. Money an old box hands back after an emergency
+  switch counts on the day it comes back; the VAT return keeps the invoice's date.)
 
 What waits for this answer: printing the invoice before anyone pays, and correcting it if the table
 then splits (design §10).
@@ -2400,6 +2405,13 @@ gone or may still arrive, and so does a correction printed after a refund (`owes
 **Source update, 2026-12-25 (A2392).** For (d), a receipt or correction whose email failed also prints
 as the original the first time staff print it from **Find a bill**, though it was never recorded as
 not delivered. When the box never learned whether the email arrived, it prints **DUPLICADO**, except for a full invoice.
+
+**Source update, 2026-12-29 (A2011).** For (d), when a receipt's original waits at a switched-off
+printer, or after a minute no printer has taken it or its printer cannot be reached, printing it from **Find a bill** on another printer
+moves the original there, unmarked, and ends the waiting print. If one of its
+tries, or of the print it was sent again for, failed for a reason other than not connecting, or was never reported, the first paper may be out, so a
+paper staff ask for meanwhile says **DUPLICADO** and the receipt cannot be emailed while that print waits. The dashboard's Print queue can still move it to another printer, unmarked. Once such a print has given up, or its printer was deleted,
+an email of it is still an original. A full invoice, or its corrective, printed again after stopping halfway comes out as an original too.
 
 > **(a)** En un establecimiento de hostelería que expide **facturas simplificadas**, cuando varios
 > clientes comparten mesa y desean cada uno su propio justificante, ¿es conforme a derecho expedir una
@@ -3850,12 +3862,17 @@ unknown, a later record not yet sent waits, and goes with that retry or after th
 *(2026-12-28, A2571: the hold after three refusals in a row with one code is gone, by the owner's
 decision.)*
 
+*(2026-12-29, A2571: records also wait while AEAT refuses the whole sending, for example because it
+does not recognise the business's tax number (4107) or its certificate may not send for the business
+(4112). They are tried again at up to hourly intervals, with the later ones, until AEAT accepts; that
+can last days.)*
+
 *(2026-12-28, A2571: when AEAT answers with a technical error of its own, 1241, 1243, 1256 or 1288,
 Waitron sends the same record again, unchanged, after a minute and then at up to hourly intervals,
 and goes on sending the later ones. That record can so reach AEAT after its successors.
 AEAT's test service accepted two such late records without a warning, 28 and 29 December.)*
 
-After a refusal, Waitron keeps sending the later records (design D2), however many come in a row.
+After AEAT refuses single records, Waitron keeps sending the later ones (design D2), however many come in a row.
 Since 2026-10-12 that includes a duplicate refusal (3000) where AEAT holds a different or cancelled
 record under that invoice number and date: the owner dropped the hold there after AEAT's test
 service accepted, without a warning, a later record after a conflict over changed contents (none
@@ -3866,12 +3883,16 @@ admissible). Only a remedy that is switched off sets `SinRegistroPrevio` (Q40(c)
 
 > Cada registro de facturación lleva la huella del registro anterior de su cadena. Cuando un
 > registro no puede darse por resuelto, nuestro SIF retiene sin remitir los registros posteriores
-> de esa cadena en un solo caso: mientras se desconoce la respuesta de la AEAT a un registro
-> anterior y está pendiente su reenvío. Se remiten junto con ese reenvío o tras su respuesta.
+> de esa cadena en dos casos. El primero, mientras se desconoce la respuesta de la AEAT a un
+> registro anterior y está pendiente su reenvío: se remiten junto con ese reenvío o tras su
+> respuesta. El segundo, mientras la AEAT rechaza el envío completo, por ejemplo porque no identifica
+> el NIF del obligado (4107) o porque el titular del certificado no está facultado (4112): los
+> registros rechazados se vuelven a enviar al menos cada hora, junto con los posteriores, hasta que la
+> AEAT acepte el envío, lo que puede durar días.
 >
-> Tras uno o varios rechazos seguidos, seguimos remitiendo los posteriores, también tras un
-> rechazo por duplicado (error 3000) cuando la AEAT conserva con ese número y fecha otro registro
-> distinto o uno anulado (Q35, Q39). Una anulación de una factura que la AEAT rechazó no se remite
+> Cuando la AEAT rechaza registros sueltos, uno o varios seguidos, seguimos remitiendo los
+> posteriores, también tras un rechazo por duplicado (error 3000) cuando la AEAT conserva con ese
+> número y fecha otro registro distinto o uno anulado (Q35, Q39). Una anulación de una factura que la AEAT rechazó no se remite
 > (Q40): queda apartada sola, sin retener nada detrás, y abre un caso para que una persona la
 > resuelva junto con la original.
 >
@@ -3882,8 +3903,8 @@ admissible). Only a remedy that is switched off sets `SinRegistroPrevio` (Q40(c)
 >
 > **(a)** La FAQ de desarrolladores, §5, dice que «no pueden quedar RF generados sin remitir a la
 > AEAT», y la OM, art. 16.4, exige reintentar al menos cada hora el envío de los registros
-> pendientes de remitir. ¿Es admisible retener los registros posteriores en ese caso?
-> ¿Influye que la espera sea breve?
+> pendientes de remitir. ¿Es admisible retener los registros posteriores en esos casos?
+> ¿Influye cuánto dure la espera?
 >
 > **(b)** Si deben remitirse, ¿es correcto hacerlo en su orden, encadenados a un registro que la
 > AEAT rechazó o no recibió, o debe tratarse la cadena de otra forma?
@@ -3898,7 +3919,8 @@ admissible). Only a remedy that is switched off sets `SinRegistroPrevio` (Q40(c)
 **Proposed interim treatment (owner, 2026-10-06; revised 2026-10-12):** keep the wait behind an
 unknown answer; keep sending after a duplicate conflict and after a cancellation of a refused
 invoice, which is set aside with its own case. Each held record stays unchanged. A technical error
-of AEAT's own holds nothing (2026-12-28, A2571).
+of AEAT's own holds nothing (2026-12-28, A2571). The wait while AEAT refuses the whole sending already
+existed, but this treatment did not name it (2026-12-29, A2571).
 
 **Observed in AEAT's preproduction environment (W41s-1, 2026-10-05; W41s-1c, 2026-10-12).** Records
 chained to a record refused with 1161 were `Correcto` in the same envío, in a later envío and as
@@ -4423,6 +4445,23 @@ and (e).
 
 **Proposed interim treatment:** build the revised treatment above (plan
 `docs/superpowers/plans/2026-12-08-one-refund-window.md`, Task 2b.5).
+
+This records a question; no enquiry has been sent.
+
+---
+
+### Q71. A deposit paid on the last day of a quarter and found the next day (added 2026-12-28)
+
+**Why we ask.** A guest pays a €10.00 deposit by card on 31 December, and the box learns of it only on 1 January. Waitron
+invoices it at the VAT rate of 31 December, from articles 75.Dos and 90.Dos of the VAT law (tax is due when
+the money is collected, at the rate then in force). The invoice is dated 1 January, gives no operation date, and its VAT is in the
+first quarter's return.
+
+> Un cliente paga con tarjeta un anticipo de 10,00 € el 31 de diciembre, y el sistema no lo sabe hasta el 1 de enero.
+> Emitimos la factura el 1 de enero, al tipo de IVA vigente el 31 de diciembre. ¿Debe llevar el 31 de diciembre como
+> fecha de operación, y declararse su IVA en el cuarto trimestre?
+
+**Proposed interim treatment:** the rate of the day of payment; the dates as they are today.
 
 This records a question; no enquiry has been sent.
 

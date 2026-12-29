@@ -38,6 +38,7 @@ import {
   resolveReceiptPrinter,
   saleReceiptLayout,
 } from "./receipt-print.js";
+import { endPrintsForEmail } from "./owed-earlier-documents.js";
 import { emailOwedCredit, printOwedCredit } from "./reissue-credit-delivery.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readSettledTicket } from "./till-sale.js";
@@ -159,8 +160,9 @@ export async function requestPrintDelivery(
   return rowAttempt(row);
 }
 
-/** Emails the invoice, and with an original a credit owed with it. `transport` is asked only for a
- * new request, so a replay is answered even when it would throw. */
+/** Emails the invoice, ending its stuck original print ({@link endPrintsForEmail}), and with an
+ * original a credit owed with it. `transport` is asked only for a new request, so a replay is
+ * answered even when it would throw. */
 export async function requestEmailDelivery(
   tx: Transaction,
   saleId: string,
@@ -189,13 +191,14 @@ export async function requestEmailDelivery(
         : {},
     );
   }
+  const printEnded = await endPrintsForEmail(tx, saleId);
   const row = await reserveInvoiceDelivery(tx, saleId, {
     requestKey: request.requestKey,
     personId: request.personId,
     medium: "email",
     recipient: request.recipient,
   });
-  if (row.designation === "original") await emailOwedCredit(tx, saleId, request);
+  if (row.designation === "original") await emailOwedCredit(tx, saleId, request, printEnded);
   return rowAttempt(row);
 }
 

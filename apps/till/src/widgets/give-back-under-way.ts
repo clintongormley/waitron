@@ -1,6 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
+import { compareDecimal, decimal, subtractDecimal } from "@waitron/shared";
 import { UPRIGHT_PHONE } from "./chooser-styles.js";
 import { terminalNotice } from "@waitron/ui/src/bill-money/terminal-notice.js";
 import {
@@ -44,11 +44,14 @@ import {
   lostParts,
   refundResult,
   sumOf,
+  money,
+  waitingAmounts,
+  withEarlier,
   type EarlierPress,
   type RefundEnding,
   type RefundFoot,
 } from "./give-back-result.js";
-import { currentLocale, elsewhereText, t } from "../i18n/t.js";
+import { currentLocale, elsewhereText, fill, t } from "../i18n/t.js";
 import { codeMessage, giveBackFilingMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { TillApi } from "../api/client.js";
@@ -84,8 +87,7 @@ export type GiveBackUnderWayApi = Pick<
 
 type Override = { personId: string; pin: string };
 type Step = () => Promise<void>;
-/** The detail of `give-back-busy`, which always carries `foot`; the window has none before it.
- * `title` is set once the correction has ended, though a part of it may still be lost. */
+/** The detail of `give-back-busy`, which always carries `foot`; the window has none before it. */
 export interface UnderWayNow {
   busy: boolean;
   held: boolean;
@@ -212,7 +214,11 @@ export class TillGiveBackUnderWay extends LitElement {
   override updated(changed: PropertyValues): void {
     const held = this.#held();
     const ended = this.current.state !== "open";
-    const lost = this.#endedLost ? "give_back.title" : undefined;
+    const openTitle = this.#endedLost
+      ? "give_back.title"
+      : waitingAmounts(this.current, this.earlier).tipOnly
+        ? "bill_pay.tip"
+        : undefined;
     if (
       ["busy", "current", "message", "refused", "terminal", "lostCard", "receiptPrinter"].some(
         (key) => changed.has(key),
@@ -232,7 +238,7 @@ export class TillGiveBackUnderWay extends LitElement {
           detail: {
             busy: this.busy,
             held,
-            title: ended ? this.#ending(this.current).title : lost,
+            title: ended ? this.#ending(this.current).title : openTitle,
             foot: this.#foot(),
           },
           bubbles: true,
@@ -269,9 +275,6 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   #last4(tenderId: string): string | null {
     return this.tenders.find((row) => row.tenderId === tenderId)?.last4 ?? null;
-  }
-  #money(value: string): string {
-    return formatMoney(value, currentLocale());
   }
   /** The sale whose payments this correction gives back to, which every card refund here is saved
    * under and, unless its payment is a deposit's (`paidOn`), sent to: for a receipt's full invoice
@@ -714,14 +717,14 @@ export class TillGiveBackUnderWay extends LitElement {
     const choosing = !saved && selected?.id === "cash";
     const refund =
       selected &&
-      html`${rest && positive(rest) && !this.current.returned ? html`<p slot=${this.lostCard ? "message" : "above"} data-remainder>${t("give_back.uw_left").replace("{amount}", this.#money(rest))}</p>` : nothing}<wt-button
+      html`${rest && positive(rest) && !this.current.returned ? html`<p slot=${this.lostCard ? "message" : "above"} data-remainder>${t("give_back.uw_left").replace("{amount}", money(rest))}</p>` : nothing}<wt-button
           variant=${this.lostCard === null ? "primary" : "secondary"}
           data-choice="refund"
           ${ignoreEarlyPress()}
           .loading=${choosing && this.#drawer.loading}
           .disabled=${this.busy || (barred && saved === null) || (choosing && this.#drawer.blocked())}
           @click=${selected.send}
-          >${refundText(this.#money(selected.most))}</wt-button
+          >${refundText(money(selected.most))}</wt-button
         >`;
     return {
       refund,
@@ -744,7 +747,7 @@ export class TillGiveBackUnderWay extends LitElement {
       `,
     };
   }
-  #endChoices(correction: InvoiceCorrectionView) {
+  #endChoices(correction: InvoiceCorrectionView, tipOnly: boolean) {
     const { fileNow, left } = correction;
     const nothingBack = !positive(correction.moneyBack) && !positive(correction.pending);
     const split = fileNow !== null && "vatBreakdown" in fileNow ? fileNow.vatBreakdown : null;
@@ -764,7 +767,9 @@ export class TillGiveBackUnderWay extends LitElement {
           })
         : "";
     const lines = [
-      correction.reopenedBill ? t("give_back.reopened_bill") : "",
+      correction.reopenedBill
+        ? t(tipOnly ? "give_back.reopened_tip" : "give_back.reopened_bill")
+        : "",
       // The red line above the foot's buttons already says it.
       waits === this.message ? "" : waits,
       finishes && closes ? t("give_back.uw_finish_unrecorded") : "",
@@ -778,7 +783,7 @@ export class TillGiveBackUnderWay extends LitElement {
             // Without a split, Finish closes it unrecorded; like Stop here, it gives no more back.
             stop || split === null
               ? t("give_back.uw_stop_hint").replace("{amount}", () =>
-                  this.#withEarlier(correction.moneyBack),
+                  withEarlier(correction.moneyBack, this.earlier),
                 )
               : "",
             end(split),
@@ -787,7 +792,7 @@ export class TillGiveBackUnderWay extends LitElement {
         : nothing
     }
     ${
-      nothingBack && this.lostCard === null && cashKnown
+      nothingBack && !correction.reopenedBill && this.lostCard === null && cashKnown
         ? this.#choice(
             "cancel",
             t("give_back.uw_cancel"),
@@ -798,11 +803,6 @@ export class TillGiveBackUnderWay extends LitElement {
           )
         : nothing
     }`;
-  }
-  /** `amounts` of this correction with what the press that left it under way gave back besides. */
-  #withEarlier(...amounts: string[]): string {
-    const given = this.earlier?.given ?? [];
-    return this.#money(sumOf([...amounts, ...given.map(({ amount }) => amount)]));
   }
   #nothingEarlier(): boolean {
     return !this.current.returned && (this.earlier?.given.length ?? 0) === 0;
@@ -904,13 +904,18 @@ export class TillGiveBackUnderWay extends LitElement {
     const none =
       !positive(correction.moneyBack) && !positive(pending) && !this.earlier?.given.length;
     const outcomes = answers.filter(({ state }) => state !== "pending");
-    return html`<p data-back role="status" ?hidden=${said && none && !payout.refund}>
-        ${t("give_back.uw_back")
-          .replace("{back}", () => this.#withEarlier(correction.moneyBack))
-          .replace("{gross}", () => this.#withEarlier(correction.gross))}
-      </p>
+    const amounts = waitingAmounts(correction, this.earlier);
+    return html`<div class="body-step">
+      ${
+        amounts.tipOnly
+          ? nothing
+          : html`<p data-back role="status" ?hidden=${said && none && !payout.refund}>
+              ${fill(t("give_back.uw_back"), { back: withEarlier(correction.moneyBack, this.earlier), gross: withEarlier(amounts.refund, this.earlier) })}
+            </p>`
+      }
+      ${positive(amounts.kept) ? html`<p role="status">${fill(t("table.kept_as_tip"), { amount: money(amounts.kept) })}</p>` : nothing}
       ${this.earlier?.collectionCancelled ? cancellationLines(told ? "0.00" : left, told ? "" : correction.returned).map((line) => html`<p role="status">${line}</p>`) : nothing}
-      ${this.earlier?.collectionCancelled || told || !(said || payout.showLeft) ? nothing : html`<p data-left>${said || t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>`}
+      ${amounts.tipOnly || this.earlier?.collectionCancelled || told || !(said || payout.showLeft) ? nothing : html`<p data-left>${said || t("give_back.uw_left").replace("{amount}", () => money(left))}</p>`}
       ${
         this.cashGiven === null
           ? nothing
@@ -921,7 +926,7 @@ export class TillGiveBackUnderWay extends LitElement {
       ${
         positive(pending)
           ? html`<p data-pending>
-              ${t("give_back.pending").replace("{amount}", () => this.#money(pending))}
+              ${t("give_back.pending").replace("{amount}", () => money(pending))}
             </p>`
           : nothing
       }
@@ -937,7 +942,8 @@ export class TillGiveBackUnderWay extends LitElement {
           ? nothing
           : html`<p data-cash-unknown role="status">${t("give_back.uw_unknown")}</p>`
       }
-      ${payout.body} ${this.#endChoices(correction)}`;
+      ${payout.body} ${this.#endChoices(correction, amounts.tipOnly)}
+    </div>`;
   }
   #terminalNeeds(): GiveBackRight[] {
     return this.permissions.includes("sale.refund") ? [] : ["sale.refund"];
@@ -960,9 +966,7 @@ export class TillGiveBackUnderWay extends LitElement {
   #body() {
     if (this.terminal !== null) return this.#terminalStep(this.terminal).body;
     if (this.#endedLost) return lostParts(this.#lostParts());
-    return this.current.state === "open"
-      ? html`<div class="body-step">${this.#open()}</div>`
-      : refundResult(this.#ending(this.current));
+    return this.current.state === "open" ? this.#open() : refundResult(this.#ending(this.current));
   }
   override render() {
     return html`<div class="body-step" data-under-way>

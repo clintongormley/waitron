@@ -166,6 +166,7 @@ refresh_self() {
 #    is the test, because the v1 docker-compose binary cannot run this compose file.
 ensure_docker() {
   if ! docker compose version >/dev/null 2>&1; then
+    if has_two_systems; then die "Docker or its Compose part does not answer" 2; fi
     [ -r /etc/os-release ] || die "no /etc/os-release — install Docker Engine and the compose plugin first" 2
     # shellcheck disable=SC1091
     . /etc/os-release
@@ -186,9 +187,6 @@ ensure_docker() {
       "$(dpkg --print-architecture)" "$distro" "$codename" | as_root tee /etc/apt/sources.list.d/docker.list >/dev/null
     apt_get update
     apt_get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-  fi
-  if ! command -v qrencode >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
-    apt_get install -y --no-install-recommends qrencode
   fi
   if command -v systemctl >/dev/null 2>&1; then as_root systemctl enable --now docker; fi
 }
@@ -257,10 +255,14 @@ load_print_agent_apparmor() {
   rm -f "$tmp"
 }
 
+# On a box with two systems, only a system update changes the Debian packages, and only in its copy.
+has_two_systems() { [ -e "${WAITRON_TEST_HOST_ROOT:-}/etc/waitron-system" ]; }
+adds_packages() { ! has_two_systems && command -v apt-get >/dev/null 2>&1; }
+
 # A minimal Debian install has no BlueZ, so the print agent finds no Bluetooth printer. Bluetooth is
 # optional: apt_get's die is kept inside a subshell, and a failure warns and the install carries on.
 ensure_bluez() {
-  command -v apt-get >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1 || return 0
+  adds_packages && command -v systemctl >/dev/null 2>&1 || return 0
   [ "$(dpkg-query -W -f '${db:Status-Status}' bluez 2>/dev/null)" != installed ] || return 0
   if ! (apt_get update && apt_get install -y --no-install-recommends bluez); then
     echo "waitron.sh: carrying on without Bluetooth: could not install BlueZ, the Linux Bluetooth service, so Bluetooth printers will not be found until it is installed; install the bluez package and re-run this command" >&2
@@ -269,9 +271,16 @@ ensure_bluez() {
   as_root systemctl enable --now bluetooth || true
 }
 
+# Optional, so apt_get's die is kept inside a subshell. cmd_checked_install leaves this out on purpose.
+ensure_qrencode() {
+  adds_packages && ! command -v qrencode >/dev/null 2>&1 || return 0
+  (apt_get update && apt_get install -y --no-install-recommends qrencode) \
+    || echo "waitron.sh: carrying on without the QR code: could not install qrencode, so the setup addresses are printed without it" >&2
+}
+
 ensure_realtek_firmware() {
   local os_release="${WAITRON_TEST_HOST_ROOT:-}/etc/os-release"
-  command -v apt-get >/dev/null 2>&1 && [ -r "$os_release" ] || return 0
+  adds_packages && [ -r "$os_release" ] || return 0
   if ! (unset ID; . "$os_release" && [ "${ID:-}" = debian ]); then
     return 0
   fi
@@ -411,6 +420,10 @@ BOX_GID=10001
 BOX_STORAGE_MODULES="storage-host.mjs host-protocol.mjs name-tag.mjs upgrades/contracts.mjs wifi-boot-copy.mjs disk-key.mjs wifi-record.mjs"
 # A link to the folder holding the set, kept apart from the modules other host code imports.
 BOX_STORAGE="$WAITRON_HOST_DIR/box/storage"
+# What a system update and its trial need. An upgrade reads this list in the new version's
+# waitron.sh, not here, so a file added later still reaches an older box.
+BOX_SYSTEM_UPDATE_FILES="system/update.mjs system/services.mjs system/copy.sh system/start-record.mjs system/checks.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs"
+BOX_SYSTEM_UPDATE="$WAITRON_HOST_DIR/box/system-update"
 # systemd's PATH for a service (systemd-path search-binaries-default, systemd 257 on Debian 13).
 SERVICE_PATH_DIRS="/usr/local/sbin /usr/local/bin /usr/sbin /usr/bin"
 box_group_refusal() {
@@ -1043,7 +1056,10 @@ say_not_opened() (
   echo "The new version is installed but did not open. The old version cannot be put back."
 )
 
+system_trial_open() { grep -qs '"state":"trial"' "${WAITRON_DIR}.system-update.json"; }
+
 refuse_pending_upgrade() {
+  if system_trial_open; then die "this box is checking a system update; nothing was refreshed or reset"; fi
   if say_not_opened >&2; then die "nothing was refreshed or reset"; fi
   if upgrade_pending; then
     die "upgrade pending — run 'waitron.sh status', then choose restore or keep (only restore if the producer changes); nothing was refreshed or reset"
@@ -1093,6 +1109,7 @@ cmd_check_upgrade_offer() (
     || defer_upgrade_offer upgrade-lock-unavailable
   flock -n 9 || defer_upgrade_offer upgrade-busy
   if upgrade_pending; then defer_upgrade_offer upgrade-pending; fi
+  if system_trial_open; then defer_upgrade_offer system-update-trial; fi
   current="$(installed_app_ref)" && is_release_tag "$current" \
     || defer_upgrade_offer installed-version-unavailable
   result="$(upgrade_cli "$verb" "${current#v}" "$RELEASE_TRUST" "$offer")" || status=$?
@@ -1127,7 +1144,7 @@ cmd_upgrade_choice() (
 )
 
 fetch_upgrade_driver() {
-  local sha="$1" stage="$2" file
+  local sha="$1" stage="$2" file files
   fetch "$RAW_BASE/$sha/deploy/waitron.sh" "$stage/waitron.sh" || return 1
   for file in bootstrap.sh cli.mjs host.mjs transaction.mjs copy.mjs candidate.mjs; do
     fetch "$RAW_BASE/$sha/scripts/box/upgrades/$file" "$stage/$file" || return 1
@@ -1135,6 +1152,13 @@ fetch_upgrade_driver() {
   for file in upgrade-restart.sh waitron-app.service waitron-upgrade-recovery.service; do
     fetch "$RAW_BASE/$sha/deploy/box/$file" "$stage/$file" || return 1
   done
+  if has_two_systems; then
+    files="$(sed -nE 's/^BOX_SYSTEM_UPDATE_FILES="(.*)"$/\1/p' "$stage/waitron.sh")"
+    for file in $files; do
+      mkdir -p "$(dirname "$stage/system-update/$file")" || return 1
+      fetch "$RAW_BASE/$sha/scripts/box/$file" "$stage/system-update/$file" || return 1
+    done
+  fi
   # A checked install can target a release whose driver cannot run the timer.
   if grep -Eq '^[[:blank:]]+check-upgrade-window[[:blank:]]*\)' "$stage/waitron.sh"; then
     for file in waitron-upgrade.service waitron-upgrade.timer; do
@@ -1158,20 +1182,24 @@ fetch_release_trust() {
     && fetch "$RAW_BASE/$sha/scripts/box/upgrades/contracts.mjs" "$stage/upgrades/contracts.mjs"
 }
 
-install_release_trust() {
-  local stage="$1" active old
-  active="$(mktemp -d "$WAITRON_HOST_DIR/.release-trust.XXXXXX")"
-  # Rename the link itself so the verifier and keys switch together.
-  if ! { mv -- "$stage/release-trust" "$active/trust" \
-      && ln -s -- "${active##*/}/trust" "$stage/release-trust.link" \
+# Renames the link itself, so all the files behind it change together.
+switch_set() {
+  local from="$1" link="$2" active old
+  active="$(mktemp -d "${link%/*}/.${link##*/}.XXXXXX")" || return 1
+  if ! { mv -- "$from" "$active/set" \
+      && ln -s -- "${active##*/}/set" "$from.link" \
       && "$HOST_NODE" -e 'require("node:fs").renameSync(process.argv[1], process.argv[2])' \
-        "$stage/release-trust.link" "$RELEASE_TRUST"; }; then
+        "$from.link" "$link"; }; then
     rm -rf -- "$active"
-    die 'could not activate the new release trust'
+    return 1
   fi
-  for old in "$WAITRON_HOST_DIR"/.release-trust.*; do
+  for old in "${link%/*}/.${link##*/}".*; do
     [ "$old" = "$active" ] || rm -rf -- "$old"
   done
+}
+
+install_release_trust() {
+  switch_set "$1/release-trust" "$RELEASE_TRUST" || die 'could not activate the new release trust'
   echo 'waitron.sh: loaded the release verifier and both public keys' >&2
 }
 
@@ -1181,6 +1209,9 @@ install_upgrade_driver() {
   for file in "$stage/"*.mjs; do
     install -m 0644 "$file" "$WAITRON_HOST_DIR/box/upgrades/${file##*/}"
   done
+  if [ -d "$stage/system-update" ]; then
+    switch_set "$stage/system-update" "$BOX_SYSTEM_UPDATE" || die 'could not renew the system-update files'
+  fi
   install -m 0755 "$stage/bootstrap.sh" "$WAITRON_HOST_DIR/box/upgrades/bootstrap.sh"
   install -m 0755 "$stage/waitron.sh" "$WAITRON_HOST_DIR/waitron.sh"
   as_root install -d -m 0755 "$BOX_LIB_DIR" "$BOX_UNIT_DIR"
@@ -1208,7 +1239,7 @@ install_upgrade_driver() {
 
 # Node's own Linux build loads libatomic.so.1, which a minimal Debian install does not have.
 ensure_host_node_libraries() {
-  command -v apt-get >/dev/null 2>&1 || return 0
+  adds_packages || return 0
   [ "$(dpkg-query -W -f '${db:Status-Status}' libatomic1 2>/dev/null)" != installed ] || return 0
   apt_get update
   apt_get install -y --no-install-recommends libatomic1
@@ -1233,7 +1264,7 @@ cmd_checked_install() (
     if [[ "$preferred" =~ ^[0-9a-f]{40}$ ]] && fetch_upgrade_driver "$preferred" "$stage"; then
       sha="$preferred"; source="registry revision"
     else
-      rm -f -- "$stage/"*
+      rm -rf -- "$stage/"*
       source="resolved Git fallback"
       fetch_upgrade_driver "$sha" "$stage" || die 'could not download one complete upgrade driver'
     fi
@@ -1290,6 +1321,7 @@ cmd_checked_install() (
     fi
   fi
   if [ "$trust_ready" -eq 1 ]; then refuse_legacy_release_trust; fi
+  rm -f -- "${WAITRON_DIR}.system-update.json"
   install_upgrade_driver "$stage"
   if [ "$trust_ready" -eq 1 ]; then
     install_release_trust "$stage"
@@ -1453,6 +1485,7 @@ cmd_install() (
   fetch_box_files "$source_ref"
   load_print_agent_apparmor "$source_ref"
   ensure_bluez
+  ensure_qrencode
   ensure_realtek_firmware
   disable_bluetooth_autopair
   enable_time_sync

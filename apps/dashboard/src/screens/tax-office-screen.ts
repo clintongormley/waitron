@@ -1,3 +1,4 @@
+import { ref } from "lit/directives/ref.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -153,8 +154,9 @@ export class TaxOfficeScreen extends LitElement {
       .month-file p {
         margin: 0;
       }
-      .month-file.failed p {
-        color: var(--wt-color-danger);
+      .notice:has(.form-message) {
+        flex-direction: column;
+        align-items: flex-start;
       }
       wt-data-table + [data-first-read-failed] {
         margin-top: var(--wt-space-3);
@@ -204,7 +206,7 @@ export class TaxOfficeScreen extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) startDownload: StartDownload = startBrowserDownload;
-  /** The person's own month file on the server, as the app shell last read it. */
+  @property({ attribute: false }) refusalLine?: (line?: Element) => void;
   @property({ attribute: false }) monthFile: MonthDownloadDto = { status: "none" };
   /** The file that has no line here, though the box prepares or holds it. */
   @property({ attribute: false }) settledFile: string | null = null;
@@ -542,21 +544,16 @@ export class TaxOfficeScreen extends LitElement {
     if (file.status === "none" || file.id === this.settledFile) return nothing;
     const month = monthName(file.month);
     if (file.status !== "ready") {
-      const stopped = file.status === "failed" ? file.refusal : null;
-      return html`<div
-        class="notice month-file ${file.status}"
-        data-test="month-file"
-        role="status"
-      >
-        <p>
-          ${
-            stopped !== null
-              ? codeMessage(stopped.code, currentLocale(), stopped.params)
-              : file.status === "building"
-                ? t("backup.download.leave")
-                : fill("tax_office.notice_failed", { month })
-          }
-        </p>
+      if (file.status === "building")
+        return html`<div class="notice month-file" data-test="month-file" role="status">
+          <p>${t("backup.download.leave")}</p>
+        </div>`;
+      const stopped = file.refusal;
+      const reason = stopped
+        ? codeMessage(stopped.code, currentLocale(), stopped.params)
+        : fill("tax_office.notice_failed", { month });
+      return html`<div class="notice month-file failed" data-test="month-file">
+        <div ${this.refusalLine ? ref(this.refusalLine) : nothing}>${formMessage(reason)}</div>
         ${stopped === null ? nothing : this.#spaceNextStep()}
       </div>`;
     }

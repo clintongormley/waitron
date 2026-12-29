@@ -27,6 +27,7 @@ import {
   openPage,
   resolvedDates,
 } from "../test/find-bill-fixtures.js";
+import type { WtChoiceTile, WtCombobox } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { formatClockTime, formatMoney, formatRecentMinute } from "@waitron/shared";
@@ -38,7 +39,7 @@ import {
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
-import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillApi } from "./api/client.js";
 import type { HeldOrderSummary } from "./api/orders-api.js";
@@ -1520,6 +1521,143 @@ describe("A737 Find a bill page", () => {
       await vi.waitFor(() => expect(button()).toBeNull());
       expect(root.querySelector('[data-test="delivery-status"]')?.textContent).toBe(
         t("paid.receipt_emailed"),
+      );
+    });
+    const waitingPrint = { ...wentNoWay, id: null, status: "queued", at: null };
+    const printedLate = { ...wentNoWay, lateSuccess: true };
+    const no = "invoice.delivery_failed";
+    const doubt = "invoice.delivery_unknown";
+    const queued = { status: "queued", jobId: "j1", canRetry: false };
+    const failedOnce = { status: "failed", jobId: "j1", canRetry: false };
+    const gaveUp = { status: "failed", jobId: "j1", canRetry: true };
+    const notQueued = { status: "not_queued" };
+    const openUndelivered = async (
+      workingOrderId: string | null,
+      current: object,
+      print: object,
+      email: boolean,
+      undelivered: boolean,
+      others: (typeof BAR_PRINTER)[] = [],
+      own: typeof BAR_PRINTER | null = BAR_PRINTER,
+    ) => {
+      const status = {
+        ...delivery(current, email),
+        originalCompleted: false,
+        ...(undelivered ? { undelivered } : {}),
+        ...(undelivered && (print === queued || print === failedOnce)
+          ? { stuckPrinterId: BAR_PRINTER.id }
+          : {}),
+      };
+      const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+      const { el, view } = await open({
+        getDeviceEquipment: vi.fn().mockResolvedValue({
+          roles: [roleOf("receipt", own, [BAR_PRINTER, ...others])],
+        }),
+        getTransactionReceipt: vi.fn().mockResolvedValue({
+          ...saleResult,
+          invoiceType: "F2",
+          ...(workingOrderId ? { workingOrderId } : { deliveryTracked: true }),
+        }),
+        getTransactionReceiptPrint: vi.fn().mockResolvedValue(print),
+        getReceiptPrintStatus: vi.fn().mockResolvedValue(print),
+        getTransactionDeliveries: vi.fn().mockResolvedValue(status),
+        getReceiptEmailDeliveries: vi.fn().mockResolvedValue(status),
+        reprintTransaction,
+      });
+      emit(view, "find-transaction-open", {
+        row: transactionRow({ saleId: "sale-9", workingOrderId }),
+      });
+      await vi.waitFor(() =>
+        expect(
+          ticket(el)?.shadowRoot!.querySelector('[data-test="original-delivery"]'),
+        ).toBeTruthy(),
+      );
+      const root = ticket(el)!.shadowRoot!;
+      return {
+        el,
+        root,
+        box: root.querySelector('[data-test="original-delivery"]')!,
+        reprintTransaction,
+      };
+    };
+    const payersOwn = null;
+    describe.each([true, false])("the box can email: %s", (email) => {
+      it.each([
+        ["a payer's own receipt waiting at a stuck printer", payersOwn, waitingPrint, queued],
+        ["a bill's receipt waiting at a stuck printer", "bill-7", waitingPrint, queued],
+        ["a listed bill's receipt", "bill-7", wentNoWay, notQueued],
+        ["a listed receipt the printer spoke for late", "bill-7", printedLate, notQueued, doubt],
+      ] as const)(
+        "says so in amber on %s",
+        async (_, workingOrderId, current, print, words: typeof no | typeof doubt = no) => {
+          const { box } = await openUndelivered(workingOrderId, current, print, email, true);
+          expect(box.querySelector('[data-test="delivery-status"]')?.textContent).toBe(t(words));
+          expect(box.hasAttribute("data-warning")).toBe(true);
+          expect(box.querySelector('[data-test="email-invoice"]') !== null).toBe(email);
+        },
+      );
+    });
+    it.each([
+      ["whose print was queued seconds ago", waitingPrint, queued],
+      ["since made a full invoice", wentNoWay, notQueued],
+    ])("draws no delivery section for a receipt %s", async (_, current, print) => {
+      const { box } = await openUndelivered("bill-7", current, print, false, false);
+      expect(box.getBoundingClientRect().height).toBe(0);
+    });
+    it("says only that the print failed on an undelivered receipt whose print gave up", async () => {
+      const { box } = await openUndelivered("bill-7", wentNoWay, gaveUp, false, true);
+      expect(box.hasAttribute("data-warning")).toBe(true);
+      expect(box.textContent).toContain(t("invoice.print_failed"));
+      expect(box.textContent).not.toContain(t(no));
+    });
+    const terrace = { ...BAR_PRINTER, id: "terrace", name: "Terrace" };
+    const patio = { ...BAR_PRINTER, id: "patio", name: "Patio" };
+    it.each([
+      ["one whose email and first try failed", "bill-7", BAR_PRINTER, refusedEmail, failedOnce],
+      ["one whose email failed", "bill-7", BAR_PRINTER, refusedEmail, queued],
+      ["a bill's receipt", "bill-7", BAR_PRINTER, waitingPrint, queued],
+      ["a payer's own receipt", payersOwn, BAR_PRINTER, waitingPrint, queued],
+      ["a receipt sent elsewhere", "bill-7", terrace, waitingPrint, queued, "Terrace", "Patio"],
+      ["a receipt from a phone", "bill-7", null, waitingPrint, queued],
+    ] as const)(
+      "Print again moves %s from a stuck printer, which it never lists, to another",
+      async (_, bill, own, current, print, first: string = "Patio", second: string = "Terrace") => {
+        const others = [terrace, patio];
+        const opened = await openUndelivered(bill, current, print, false, true, others, own);
+        const { el, root, reprintTransaction } = opened;
+        const row = root.querySelector<WtChoiceTile>("[data-test=reprint]")!;
+        await vi.waitFor(() => expect(row.hint).toBe(first));
+        await userEvent.click(row);
+        await flush(el);
+        const box = root.querySelector<WtCombobox>("wt-combobox[name=printerId]")!;
+        expect(box.options.map(({ label }) => label)).toEqual([first, second]);
+        const sheet = root.querySelector(".print-again-content")!;
+        expect(sheet.textContent).not.toContain(t("paid.receipt_active"));
+        const button = root.querySelector<HTMLElement>("[data-print-again]")!;
+        expect(button.textContent!.trim()).toBe(fill(t("invoice.print_on"), { printer: first }));
+        await userEvent.click(button);
+        await vi.waitFor(() => expect(reprintTransaction).toHaveBeenCalledOnce());
+        expect(reprintTransaction).toHaveBeenCalledWith("sale-9", undefined, first.toLowerCase());
+      },
+    );
+    it.each([
+      ["a bill's receipt", "bill-7", true, []],
+      ["a payer's own receipt", payersOwn, true, []],
+      ["a receipt queued seconds ago", "bill-7", false, [patio]],
+    ])("offers no copy of %s whose first paper still waits", async (_, bill, stuck, others) => {
+      const opened = await openUndelivered(bill, waitingPrint, queued, false, stuck, others);
+      const { el, root } = opened;
+      const row = root.querySelector<WtChoiceTile>("[data-test=reprint]")!;
+      await userEvent.click(row);
+      await flush(el);
+      expect(row.hint).toBe("");
+      expect(root.querySelector("wt-combobox[name=printerId]")).toBeNull();
+      const note = root.querySelector(".print-again-content .note p")!;
+      expect(note.textContent).toBe(t("paid.receipt_active"));
+      const button = root.querySelector(".print-again-content wt-form-actions wt-button")!;
+      expect(button.getBoundingClientRect().top - note.getBoundingClientRect().bottom).toBeCloseTo(
+        12,
+        1,
       );
     });
     it.each([

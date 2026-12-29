@@ -14,6 +14,7 @@ import {
   REOPENED_BILL_PAYMENT_REFUSAL,
   RETURNED_ISSUE_REFUSAL,
   RETURNED_REISSUE_REFUSAL,
+  returnedRows,
   returnedSaleBills,
   saleReissues,
   triggerRaised,
@@ -27,7 +28,7 @@ import { refundFigure, paymentFigures } from "./handover-return-figures.js";
 import { checkFiscalChains } from "./handover-chain-check.js";
 import type { ChainRange } from "./handover-unreturned.js";
 import { openFilingCase, openAcceptedWithErrorsCase } from "./filing-cases.js";
-import { closeRefusedCases } from "./refused-versions.js";
+import { closePutRightCases } from "./refused-versions.js";
 import { AppError } from "@waitron/shared";
 import { CLOCK_BEHIND_MARGIN_MS } from "./clock-behind.js";
 import "./errors.js";
@@ -224,6 +225,12 @@ async function insertRow(tx: Transaction, table: string, row: ReturnRow) {
       entries.map(([, value]) => sql`${value}`),
       sql`, `,
     )})`);
+}
+
+/** Inserts a row, and in `returned_rows` when it arrived. */
+async function insertReturned(tx: Transaction, now: Date, table: string, row: ReturnRow) {
+  await insertRow(tx, table, row);
+  await tx.insert(returnedRows).values({ rowId: String(row.id), returnedAt: now.toISOString() });
 }
 
 function held(tx: Transaction, table: string, id: ReturnRow[string], key = "id") {
@@ -469,7 +476,7 @@ async function storeBatch(
         });
       }
       const { paper, ...stored } = withoutLines(sale);
-      await insertRow(tx, "sales", { ...stored, working_order_id: null });
+      await insertReturned(tx, now, "sales", { ...stored, working_order_id: null });
       if (paper) await storePaper(tx, { ...JSON.parse(String(paper)), saleId: sale.id });
       const billId = kept(tx, "working_orders", sale.working_order_id);
       if (billId !== null)
@@ -507,7 +514,9 @@ async function storeBatch(
         } else if (!existing && !(await matchedHere(paymentTx, refund))) {
           for (const id of refundStaffIds(refund))
             await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
-          await insertRow(paymentTx, "refunds", refund);
+          // A refund still under way counts when this box hears its answer.
+          if (refund.state === "completed") await insertReturned(paymentTx, now, "refunds", refund);
+          else await insertRow(paymentTx, "refunds", refund);
         }
       }
     };
@@ -569,14 +578,18 @@ async function storeBatch(
       await inSavepoint(async (paymentTx) => {
         for (const tender of returned.tenders.filter((row) => row.sale_id === sale.id)) {
           if (!held(paymentTx, "tenders", tender.id))
-            await insertRow(paymentTx, "tenders", {
+            await insertReturned(paymentTx, now, "tenders", {
               ...tender,
               bill_payment_id: kept(paymentTx, "bill_payments", tender.bill_payment_id),
             });
         }
         for (const settlement of returned.settlements.filter((row) => row.sale_id === sale.id)) {
-          if (!held(paymentTx, "sale_settlements", settlement.id))
-            await insertRow(paymentTx, "sale_settlements", settlement);
+          if (!held(paymentTx, "sale_settlements", settlement.id)) {
+            // Only an invoice sold on a bill closes one: a deposit's or a correction's does not.
+            const closesBill = sale.working_order_id !== null && sale.corrects_sale_id === null;
+            if (closesBill) await insertReturned(paymentTx, now, "sale_settlements", settlement);
+            else await insertRow(paymentTx, "sale_settlements", settlement);
+          }
         }
         for (const capture of returned.captures.filter((row) => row.sale_id === sale.id)) {
           const order = returned.orders.find((row) => row.id === capture.working_order_id)!;
@@ -709,11 +722,6 @@ async function storeBatch(
         evidence: { codigo: null, mensaje: null, csv: null },
         now,
       });
-    // The old box put this case right with the record just stored.
-    const putRight = tx.all<{ id: string }>(sql`select registro_id as id
-      from verifactu_submissions where registro_id = ${record.corrects_registro_id}
-        and case_opened_at is not null and case_resolved_at is null`);
-    await closeRefusedCases(tx, putRight, String(record.id), now, "returned-correction");
   }
   const cancelledHereToo = new Set<ReturnRow>();
   for (const row of returned.voids) {
@@ -724,7 +732,7 @@ async function storeBatch(
       try {
         await inSavepoint(async (voidTx) => {
           await restoreStaff(voidTx, returned.staff, row.voided_by, now.toISOString());
-          await insertRow(voidTx, "sale_voids", row);
+          await insertReturned(voidTx, now, "sale_voids", row);
         });
       } catch (error) {
         if (!refusalOn(error, UNIQUE_VIOLATION, { table: "sale_voids", columns: ["sale_id"] }))
@@ -779,6 +787,8 @@ async function storeBatch(
     const reason = await storeReturnedLines(tx, sale, insertRow);
     if (reason) owner.skippedLines?.(String(sale.id), reason);
   }
+  // After the reissues, which join a receipt to the full invoice made from it.
+  if (inserted) await closePutRightCases(tx, now);
   if (inserted && (await checkFiscalChains(liveBackupQuery(tx))) !== "ok")
     throw new AppError("fiscal.return_invalid", { reason: "chain verification failed" });
   let missing = saleRowsDiffer && !others;

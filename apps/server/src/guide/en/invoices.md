@@ -32,6 +32,8 @@ a spreadsheet of those invoices. The file downloads by itself when ready. You ca
 Dashboard pages meanwhile, but keep the Dashboard open. If the download does not start, a notice
 offers it. The file then stays on the box for an hour.
 
+If the box cannot prepare the file, you see the reason below the guide link on Invoices.
+
 ## Give an inspector their own sign-in {#inspector-sign-in}
 
 An inspector can have their own sign-in when the box's email is set up

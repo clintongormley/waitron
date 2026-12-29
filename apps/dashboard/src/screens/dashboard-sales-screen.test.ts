@@ -19,6 +19,7 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import { today } from "../date-utils.js";
 import { SalesScreen } from "./dashboard-sales-screen.js";
 import type { WtButton } from "@waitron/ui";
+import { formatMoney } from "@waitron/shared";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -870,6 +871,28 @@ describe("dashboard-sales-screen", () => {
     expect(
       reportRoot(root, "tender").querySelector("[data-row-key=device-1-cash]")?.textContent,
     ).toContain("€80.00");
+  });
+
+  it("says under each total what of it an old box brought back that day", async () => {
+    setLocale("en-GB");
+    const shown = async (fromOldBox?: DailyCloseDto["fromOldBox"]) => {
+      const api = stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, fromOldBox }) });
+      const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+      await flush(el);
+      return ["received", "gross"].map((part) => {
+        const line = el.shadowRoot!.querySelector(`[data-test=old-box-${part}]`);
+        const above = line?.previousElementSibling;
+        return line && [line.textContent?.trim(), above?.localName, above?.textContent];
+      });
+    };
+    const sales = "Includes older sales of €123.45 synced from the old box";
+    const changes = `Includes older changes of ${formatMoney("-30.00", "en-GB")} synced from the old box`;
+    const [received, gross] = await shown({ received: "123.45", gross: "-30.00" });
+    expect(received?.slice(0, 2)).toEqual([sales, "wt-data-table"]);
+    expect(gross?.[0]).toBe(changes);
+    expect(gross?.[2]).toContain("Gross total");
+    expect(await shown({ received: "0.00", gross: "0.00" })).toEqual([null, null]);
+    expect(await shown()).toEqual([null, null]);
   });
 
   it("keeps the venue warning while new dates load and clears it on a settled report", async () => {

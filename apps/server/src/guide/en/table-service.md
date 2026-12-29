@@ -183,7 +183,7 @@ If you refund an older payment in SumUp’s app, check it there too: this view f
 lists it on the refund day. That path has not yet been tested with SumUp.
 
 If the payment check that runs each night finds a refund made in your card provider’s app that Waitron did not have, **Alerts**
-on the dashboard names the provider, the amount and the receipt, for example **SumUp refunded €26.70 on receipt A/118.**
+on the dashboard names the provider, the amount and the receipt or full invoice, for example **SumUp refunded €26.70 on receipt A/118.**
 If the guest still owes that money and the bill shows **Pay**, take it there: at the table while it is open, otherwise on the receipt in **Bills**.
 
 ## Choose documents after paying {#settlement-document}
@@ -214,7 +214,7 @@ has refused the address.
 
 Go back, pay the next bill or start a new sale from **Paid**. If the **Customer document**
 window opens, press **Done**. The box requests any receipt still owed when you leave. If the printer is switched off or not working, it prints by itself when it is back; if it has
-not printed by the next day, print it from the sale. If the till says **Receipt could not print.** after you leave, the box refused the print or did not answer; the bill stays closed, and the box prints the receipt by itself about ten minutes after the payment. Do not take the payment again. If the device has no receipt printer, choose one
+not printed by the next day, print it from the sale. To give it sooner, open it in **Bills** and choose **Print again**, if it lists another printer, or **Send by email**, if it is offered. If the till says **Receipt could not print.** after you leave, the box refused the print or did not answer; the bill stays closed, and the box prints the receipt by itself about ten minutes after the payment. Do not take the payment again. If the device has no receipt printer, choose one
 or send the email before closing; otherwise the dashboard lists the receipt as not delivered, and it prints if the device gets one within a day, unless you have printed it from **Orders** by then. You close the table separately.
 If the guest already has a receipt, print a copy only if they ask for another one.
 For a document later, open the sale in **Bills** and choose **Print again**.
@@ -271,8 +271,7 @@ Until the bill closes, you can correct the details or name another customer: cho
 **Full invoice** again. If the receipt should stay a receipt after all, open the details in the same way and
 choose **Receipt instead**. Only your last choice is issued.
 
-Everything is issued when you close the bill with its buttons or with **Finish table**, or when a payment, a
-refund or extra money kept as a tip leaves it paid exactly
+Everything is issued when you close the bill with its buttons or with **Finish table**, or when a payment covers the balance
 ([Close a bill with nothing left to pay](table-service.md#close-paid-bill)). If nobody closes it, Waitron
 normally issues everything at the end of the business day. If you cancel every dish first, only the correction to
 zero is issued, and the new customer gets no invoice.
@@ -393,7 +392,7 @@ If the tip was €3 in cash and €2 by card, you can refund up to €5 in cash 
 A cash refund needs **Give cash refunds** or the PIN of someone who has it, even on the same day. So does **Outside Waitron**, for a tip you send back yourself.
 The original tip and the refund both stay in the history.
 
-Open an **Overpaid** row to refund the extra or keep it as a tip. **Refund** also covers payments with their own receipt or invoice, such as a booking's, and the corrected document is printed or emailed, or listed under **Alerts** when it can be neither; keeping a tip covers only the rest. To give the whole amount back to the booking's customer, choose **Reopen bill** before you press **Refund**.
+Open an **Overpaid** row to refund the extra or keep it as a tip. You can also refund or keep the extra from a payment with its own receipt or invoice, such as a booking payment. Waitron prints or emails the corrected document. If neither is possible, you’ll find it under **Alerts**. To give the whole amount back to the booking's customer, choose **Reopen bill** before you press **Refund**.
 
 If the list fails to load, choose **Try again**. Your search and date choice stay in place.
 
@@ -430,7 +429,7 @@ more than one language is offered for a copy, **Language** starts on the receipt
 Press **Print on {printer}**. Your browser's Back button or gesture closes the sheet
 and keeps the receipt open. Your choices apply to that print only: this device's
 printer stays the same. If the original has not printed, it prints; otherwise a copy prints. On a
-bill, the original receipt prints only on this device's receipt printer. Both versions of a full invoice keep the recorded customer details.
+bill, the original receipt normally prints only on this device's receipt printer. If, after a minute, no printer has taken a receipt's original or its printer cannot be reached, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
 
 If a full invoice linked to a bill may have printed, open it in **Bills**
 and check the named office printer first. If it did not print, choose **Print it again**. The
@@ -453,12 +452,18 @@ available; cancelling, changing the document or printer, and **Back** print noth
 For an older full invoice with no bill, an invoice correction or a cancellation invoice, open it in **Bills** and choose
 **Print again**, then an A4 printer for the invoice layout or, once an original has completed, a
 receipt printer for a compact copy.
-An invoice correction, a cancellation invoice or a full invoice made from a receipt can also go by email from there: choose
-**Send by email**, or **Send the email again** after a failed one, unless the mail server refused the
-address. An invoice correction, a cancellation invoice or a full invoice made from a receipt that has not
-reached its customer can also go to the receipt printer. While it is still queued for the office
+An invoice correction, a cancellation invoice, or a full invoice made from a receipt or issued when the customer was changed
+can also go by email from there: choose **Send by email**, or **Send the email
+again** after a failed one, unless the mail server refused the address. If one of these has not
+reached its customer, it can also go to the receipt printer. While it is still queued for the office
 printer or email, press **Print on {printer} instead**, which names the receipt printer. If printing
 fails, check the destination named by **Retry original** or choose the named receipt printer instead.
+
+If email is set up, you can also email a receipt or full invoice that did not reach its customer, a
+guest's own included, from **Bills**, if sending by email is offered there. That covers one still waiting for
+a receipt printer that is switched off, or one that, after a minute, no receipt printer has taken or whose printer cannot be reached. The email cancels the waiting print, so it does not
+come out later. **Bills** says **Not delivered.** on such a receipt, unless its print failed. It may
+also be listed under **Alerts** on the dashboard. If a waiting print may already have come out, email is not offered.
 
 If the till says the office printer is out of paper, add paper and wait for the invoice. The notice
 can stay on the sign-in screen if the till locks. If the invoice may have printed, check the printer
@@ -467,8 +472,7 @@ before sending it again.
 ## Print from dashboard Orders {#dashboard-documents}
 
 From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. Other invoice
-alerts have no button, and neither does one for a full invoice made from a receipt or issued with
-**Issue new invoice**: when one says the invoice has not reached its customer, open it in **Bills** on a till to print it or send it by email. A receipt has an alert too when its email failed or
+alerts have no button, and neither does one for a full invoice made from a receipt or issued when the customer was changed: when one says the invoice has not reached its customer, open it in **Bills** on a till to print it or send it by email. A receipt has an alert too when its email failed or
 may not have arrived, when there was no printer for it, when the printer
 could not print the receipt of a bill left unpaid, or when a bill still open at the end of the
 business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it.
@@ -476,12 +480,12 @@ A booking payment's receipt or full invoice, and the correction that **No-show**
 **Refund…** issues for it, have an alert too when they could not be printed or emailed, or are waiting for a printer that is switched off.
 For the payment, **Go to Orders** opens it, where you can print it, unless it is a full invoice still
 waiting for its printer. A full invoice, or its correction, that is waiting for a switched-off receipt
-printer prints once you switch that printer back on. You can also choose **Print on another printer** in
-[Print queue](printers.md#print-queue).
+printer prints once you switch that printer back on. You can also email it from **Bills** on a till, if that is offered, or choose
+**Print on another printer** in [Print queue](printers.md#print-queue).
 An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Bills** on a till to print or email it. Each alert goes once its document
 is printed or emailed or, if it was waiting for a switched-off printer, once you switch that printer back on or move the
-print in Print queue.
+print to another printer.
 
 You also get an alert if a receipt still fails to print a day after issue, or if its printer
 is switched off or has been deleted.
@@ -493,7 +497,7 @@ even before Waitron sends the messages.
 
 If you use **Count as paid** and the receipt cannot print or go by email, you also get a delivery
 alert. If the printer is switched off, the receipt waits in the queue. The alert clears when you
-switch the printer back on.
+switch the printer back on, or print the receipt on another printer or email it from **Bills** on a till.
 
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
 Open **Filters** to narrow the results by **Status**, **Only credited**,
@@ -622,9 +626,9 @@ When the refund window offers both, choose **Print receipt** or **Email receipt*
 in. If the receipt is neither printed nor emailed, **Alerts** on the dashboard lists it.
 If this till has no receipt printer, press the contactless icon at the top of the refund window and choose one.
 
-If an edit would leave the bill below the total of payments with their own receipts or invoices,
-[refund the shortfall on those documents](table-service.md#give-money-back) before trying the edit
-again.
+If you lower an open bill, a guest who paid earlier may have paid too much.
+Choose **Refund** on the bill or keep the extra as a tip. If that payment has its own
+receipt or invoice, Waitron corrects it.
 
 If the card provider cannot refund the payment yet, this attempt refunded no money.
 You can close the window and start a new refund later.
@@ -897,6 +901,8 @@ Tap **On my way** beside **Calling** to tell the guests you’re coming.
 
 An online order waits for you if staff haven’t seated the party yet or the table exceeds
 its ten-minute limit for dishes or spending.
+If the till says every online order at this table needs approval, review each new order, even a single extra drink.
+
 Tap **Review** in the alert or in the jobs list on a wide screen.
 On the map, press and hold the table and tap **Review**.
 Check the table, dishes, allergies and total. Tap **Accept** to approve the order.
@@ -1442,6 +1448,7 @@ If the box issues a receipt at day end without a staff name, **View details** in
 Under **Party**, a table finished at day end says **when the day closed** after the closing time. If a member of staff finished it, you’ll see their name. You’ll see **Online** when a phone order seats the guests.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
+If a payment or refund kept it open until that day’s report was ready, choose the day the box closed it.
 For tax reporting, use [VAT return (modelo 303)](invoices.md#vat-return). The dates recorded on invoices can place a
 bill in a different period.
 
@@ -1640,6 +1647,10 @@ Open a saved bill on **Counter**, then choose **⋮ → Transfers → Request tr
 **Destination department** and choose **Save**. Your department remains responsible until the
 receiving desk accepts. To withdraw a pending request, open **More** (☰) on the Counter
 list. Choose **Department transfers → Withdraw request**.
+
+You can also transfer a paid Counter order once you’ve sent all the dishes and the kitchen
+still has food for you to serve. The bill stays paid. If you leave the table blank, the order
+goes to the receiving department’s Counter. If it has no counter, choose a table.
 
 To review an incoming bill, tap **Accept transfer** on **Tables** or in the **Counter** queue. You can
 also open **Department transfers** and choose **View current tab** beside the incoming request. Check
@@ -2346,8 +2357,7 @@ If this device has no printer assigned for the document, the print button closes
 At a table, a bill that is open again while its receipt or invoice still stands has **Print corrected
 receipt** and **Email corrected receipt** instead, or **Print corrected invoice** and **Email corrected
 invoice**. Make every change first: one corrected document covers every change to the dishes and discounts. If nothing has changed,
-**Close, no changes** closes the bill without issuing anything. If a payment, a refund or extra
-money kept as a tip leaves the bill paid exactly, it closes by itself.
+**Close, no changes** closes the bill without issuing anything. A payment that covers the balance closes the bill.
 
 If that bill has [a new customer](table-service.md#full-invoice) waiting for an invoice, the buttons say
 **Print invoice** and **Email invoice**. Closing the bill issues the new invoice and corrects or cancels the
@@ -2360,7 +2370,11 @@ table into another, or move its guests to another zone.
 
 You do not see these buttons while the bill has unsent dishes, except at a Counter that takes payment
 before sending, where they also send the dishes. Nor do you see them while a card payment or refund is
-under way, or on a €0.00 bill that holds only a tip.
+under way. If the bill has no dishes after a full refund or a kept tip, **Close bill** closes it without a receipt.
+
+After a refund or **Keep as tip**, close the bill yourself if nothing is left to pay. Choose how to
+send the receipt or invoice when you close. If you took a booking’s payment off the bill, the bill
+still closes automatically when the refund or tip clears the extra.
 
 ## Take off a booking's payment {#booking-payment}
 

@@ -54,6 +54,7 @@ export abstract class DownloadNotice<V extends FileView> {
   /** The last answer this sign-in. */
   protected file?: V;
   protected notice: Notice<V> | null = null;
+  protected lineVisible = false;
   protected shownRefusal = "";
   /** The notice's Download being answered. */
   #saving: object | null = null;
@@ -76,7 +77,11 @@ export abstract class DownloadNotice<V extends FileView> {
    * Backups, if not already there, which runs what it is given as it leaves. */
   constructor(
     protected readonly shell: Shell,
-    private readonly closeToast: (toast: Element | null, close: () => void) => void,
+    private readonly closeToast: (
+      toast: Element | null,
+      close: () => void,
+      options?: FocusOptions,
+    ) => void,
     private readonly spaceStep: (close: () => void) => TemplateResult | typeof nothing,
   ) {
     this.#queries = new DashboardQueries(
@@ -175,11 +180,15 @@ export abstract class DownloadNotice<V extends FileView> {
     this.replace({ kind: "ready", file });
   }
 
-  protected replace(next: Notice<V> | null): void {
-    this.closeToast(this.shell.renderRoot.querySelector(`[data-test=${this.toast}]`), () => {
-      this.notice = next;
-      this.shell.requestUpdate();
-    });
+  protected replace(next: Notice<V> | null, options?: FocusOptions): void {
+    this.closeToast(
+      this.shell.renderRoot.querySelector(`[data-test=${this.toast}]`),
+      () => {
+        this.notice = next;
+        this.shell.requestUpdate();
+      },
+      options,
+    );
   }
 
   async #save(file: Ready<V>): Promise<void> {
@@ -219,12 +228,34 @@ export abstract class DownloadNotice<V extends FileView> {
 
   view(): TemplateResult {
     const notice = this.notice;
+    if (notice && notice.kind !== "ready") {
+      if (notice.kind === "refused" && this.lineVisible) return html``;
+      const action = this.#action();
+      const message = this.#message();
+      return html`<wt-banner
+        data-test=${this.toast}
+        variant="floating-dismissible"
+        tone="error"
+        holds=${action === nothing ? "sentence" : "parts"}
+        .message=${message}
+        .closeLabel=${t("action.close")}
+        @wt-close=${() => this.replace(null)}
+        >${
+          action === nothing
+            ? nothing
+            : html`<div slot="message">
+                <div>${message}</div>
+                ${action}
+              </div>`
+        }</wt-banner
+      >`;
+    }
     return html`<wt-toast
       data-test=${this.toast}
       .open=${notice !== null}
       .message=${this.#message()}
       .duration=${0}
-      tone=${notice === null || notice.kind === "ready" ? "info" : "error"}
+      tone="info"
       close-label=${t("action.close")}
       @wt-close=${(event: Event) => {
         if (event.target === event.currentTarget) this.replace(null);

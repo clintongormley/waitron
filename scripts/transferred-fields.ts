@@ -123,7 +123,7 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
  * and is not listed. */
 export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
   "a record of what happened, which a new venue starts without": columns(`
-    incidents invoice_deliveries reconciliation_runs`),
+    day_reports incidents invoice_deliveries reconciliation_runs returned_rows`),
   "the fiscal declaration and invoice names, which belong to one installation": columns(`
     declaraciones_responsables invoice_series`),
   "a booking, a visit, or an open bill or order": columns(`
@@ -239,7 +239,6 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
     ...all("moves", "a choice", "preparationMinutes intervalMinutes limit"),
   },
   collection_pause: all("stays", "a pause is working state", "paused until"),
-  table_approval: all("moves", "the restaurant’s order limits", "dishes cents"),
   menu: {
     ...all("moves", "a choice", "defaultTakeawayVatRate defaultColor"),
     starterUnitsCreated: ["moves", "the units move"],
@@ -248,7 +247,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
   workforce: { closeGraceDays: ["moves", "a choice"] },
   payments: {
     providers: ["box", "card providers are connected again on a new box"],
-    ...all("moves", "a choice", "phonePayment tipsEnabled tipRates"),
+    ...all("moves", "a choice", "tipsEnabled tipRates"),
     otherCardMachines: ["moves", "standalone machines need no connection"],
   },
   mail: { from: ["box", "the mail server is set up again on a new box"] },

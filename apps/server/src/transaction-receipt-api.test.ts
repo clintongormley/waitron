@@ -1,9 +1,10 @@
 import { insertA4Printer, setPrinterListsForTest } from "@waitron/db/testing/printers.js";
 import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
-import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import {
+  billAdvances,
   billPayments,
   deviceProfiles,
   floorZones,
@@ -34,7 +35,10 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { departments, setProfileServiceAccess, writeKitchenNote } from "@waitron/venue-service";
 import { setTakeawayVatRate } from "@waitron/menu";
-import { inTx, send } from "./testing/bill-venue.js";
+import { startFreshRounds } from "./owed-receipts.js";
+import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import { payPart } from "./testing/full-invoice-give-back.js";
+import { TORTE } from "./testing/venue-dessert.js";
 import {
   billlessSale,
   collect,
@@ -50,6 +54,7 @@ import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { addPrintAgent, printNextJob } from "./testing/venue-printing.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { createPairingMode } from "./pairing-mode.js";
 import { mountPrintApi } from "./print-api.js";
@@ -1888,6 +1893,38 @@ it("emails a correction whose email failed again to the same address", async () 
     }),
   ).toMatchObject({ status: 200, json: { designation: "original", status: "queued" } });
 });
+it.each([
+  ["correction", () => refundCorrection(null)],
+  [
+    "credit",
+    async () => (await seedReissuedReceipt(venue, await parked(venue, "Small beer"))).credit.saleId,
+  ],
+] as const)(
+  "emails a %s waiting at a switched-off printer, and prints its original once that email failed",
+  async (_, made) => {
+    const app = await emailingApp();
+    const id = await made();
+    await originalPrint(id, "queued");
+    const switched = (active: boolean) =>
+      venue.db.update(printers).set({ active }).where(eq(printers.id, venue.printerId));
+    await switched(false);
+    const path = deliveriesPath(id);
+    expect((await get(id)).json).toMatchObject({ deliveryTracked: true });
+    const offered = await send(app, venue.cookie, "GET", path);
+    expect(offered.json.actions).toMatchObject({ email: { designation: "original" } });
+    expect((await send(app, venue.cookie, "POST", path, emailTo())).status).toBe(200);
+    expect(await alertsOf(venue, id)).toEqual([]);
+    const ended = { status: "failed", lastError: "print_job.moved" };
+    const printsOf = async () => (await jobs()).prints.filter((job) => job.saleId === id);
+    expect(await printsOf()).toMatchObject([ended]);
+
+    await mailEnds(venue, "failed", id);
+    await switched(true);
+    expect(await alertsOf(venue, id)).toEqual(["failed"]);
+    expect((await reprint(id)).status).toBe(200);
+    expect(await printsOf()).toMatchObject([ended, { status: "queued", receiptCopy: false }]);
+  },
+);
 it("emails a listed credit of a receipt made a full invoice", async () => {
   const app = await emailingApp();
   const { credit } = await seedReissuedReceipt(venue, await parked(venue, "Small beer"));
@@ -2372,4 +2409,342 @@ it("reprints a comped ticket eaten here with its comp", async () => {
     { gross: "12.00", listGross: undefined, adjustments: undefined },
     { gross: "0.00", listGross: "3.00", adjustments: [{ kind: "comp", amount: "3.00" }] },
   ]);
+});
+
+describe("a receipt whose original is stuck at a printer", () => {
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const setJob = (id: string, values: Partial<typeof printJobs.$inferInsert>) =>
+    inTx(venue, (tx) => tx.update(printJobs).set(values).where(eq(printJobs.id, id)));
+  const switched = (active: boolean) =>
+    inTx(venue, (tx) =>
+      tx.update(printers).set({ active }).where(eq(printers.id, venue.printerId)),
+    );
+  const at = (printerId: string) => (printerId === venue.printerId ? "old" : "bar");
+  /** Each paper as its printer, its state and, as printed on it, whether it is a copy. */
+  const papersOf = async (saleId: string) =>
+    (await jobs()).prints
+      .filter((job) => job.saleId === saleId)
+      .map(({ printerId, status, payload, receiptCopy }) => {
+        // `originalPrint` queues a single byte, which is no ticket.
+        const marked = payload!.length > 1 && decodeTicket(payload).includes("DUPLICADO");
+        expect(marked).toBe(receiptCopy);
+        return `${at(printerId)} ${status} ${marked ? "DUPLICADO" : "original"}`;
+      });
+  const MOVED = ["old failed original", "bar queued original"];
+  const readState = async (saleId: string) =>
+    (await send(venue.app, venue.cookie, "GET", deliveriesPath(saleId))).json;
+
+  async function paidBill() {
+    const order = await placedIssuedBill(venue, "Small beer");
+    expect((await collect(venue, order, "3.00")).status).toBe(200);
+    return (await saleOf(order)).id;
+  }
+  async function guestsOwn() {
+    const { tabId } = await seatedWith(venue, "House salad", TORTE);
+    await payPart(venue, tabId, { cash: "12.00" }, { ownReceipt: true });
+    return (await inTx(venue, (tx) => tx.select().from(billAdvances)))[0]!.advanceSaleId;
+  }
+  const reissued = async () => seedReissuedReceipt(venue, await parked(venue, "Small beer"));
+
+  /** The sale, its original asked for minutes ago at the device's own printer and not collected,
+   * and Print again on another printer the device may use. */
+  async function stuck(made: () => Promise<string> = guestsOwn, minutes = 2) {
+    const bar = await listedReceiptPrinter();
+    const saleId = await made();
+    const printed = (await jobs()).prints.find((job) => job.saleId === saleId);
+    const jobId = printed?.id ?? (await originalPrint(saleId, "queued"));
+    await setJob(jobId, { createdAt: minutesAgo(minutes) });
+    const press = async () => (await reprint(saleId, { printerId: bar })).status;
+    return { bar, saleId, jobId, press };
+  }
+
+  /** What the till reads of the receipt when the box can send email, and the press that emails it. */
+  async function offeredEmail(saleId: string) {
+    const app = await emailingApp();
+    const call = (method: "GET" | "POST", body?: unknown) =>
+      send(app, venue.cookie, method, deliveriesPath(saleId), body);
+    const state = (await call("GET")).json as {
+      stuckPrinterId?: string;
+      undelivered?: boolean;
+      actions?: { email: { designation: string } | null };
+    };
+    const offered = state.actions?.email?.designation === "original";
+    return { state, offered, send: () => call("POST", emailTo()) };
+  }
+
+  it.each([
+    ["a bill's receipt", paidBill],
+    ["a guest's own receipt", guestsOwn],
+    ["a correction", () => refundCorrection(null)],
+    ["a credit", async () => (await reissued()).credit.saleId],
+  ])("moves %s to the chosen printer once, filing nothing", async (_, made) => {
+    const { saleId, press } = await stuck(made);
+    const filed = async () => ({
+      ...(await snapshot()),
+      series: await inTx(venue, (tx) => tx.select().from(invoiceSeries).orderBy(invoiceSeries.id)),
+      drawers: (await jobs()).drawers,
+    });
+    const before = await filed();
+    expect(await press()).toBe(200);
+    expect(await papersOf(saleId)).toEqual(MOVED);
+    expect(await press()).toBe(200);
+    expect(await papersOf(saleId)).toEqual([...MOVED, "bar queued DUPLICADO"]);
+    expect(await filed()).toEqual(before);
+  });
+
+  it.each(["before", "after"])(
+    "never prints at the old printer, switched on just %s the press",
+    async (when) => {
+      const { bar, saleId, press } = await stuck();
+      // No agent claims from the venue's own cloud_poll printer.
+      const claimable = { transport: "network_tcp", host: "10.0.8.2", pollId: null } as const;
+      await inTx(venue, (tx) =>
+        tx.update(printers).set(claimable).where(eq(printers.id, venue.printerId)),
+      );
+      await switched(false);
+      expect(await readState(saleId)).toMatchObject({ undelivered: true });
+      if (when === "before") await switched(true);
+      expect(await press()).toBe(200);
+      if (when === "after") await switched(true);
+      const [agent] = await inTx(venue, (tx) =>
+        tx.insert(printAgents).values({ name: "Agent", tokenHash: "x" }).returning(),
+      );
+      for (const printerId of [venue.printerId, bar])
+        await inTx(venue, (tx) =>
+          claimInvoicePrintJobs(tx, agent!.id, { visibleKeys: [], printerId }),
+        );
+      expect(await papersOf(saleId)).toEqual(["old failed original", "bar printing original"]);
+    },
+  );
+
+  it("still reads how a guest's own receipt goes out once its original has moved", async () => {
+    const { saleId, press } = await stuck();
+    expect(await press()).toBe(200);
+    const read = (path: string) => send(venue.app, venue.cookie, "GET", path);
+    const state = await read(deliveriesPath(saleId));
+    expect(state).toMatchObject({ status: 200, json: { current: { status: "queued" } } });
+    expect(state.json).not.toHaveProperty("undelivered");
+    expect(await read(`/api/transactions/${saleId}/receipt-print`)).toMatchObject({
+      status: 200,
+      json: { status: "queued" },
+    });
+  });
+
+  it("does not retry a guest's own receipt that gave up once a full invoice has replaced it", async () => {
+    const { saleId, jobId } = await stuck();
+    await setJob(jobId, { status: "failed", attempts: MAX_DELIVERY_ATTEMPTS });
+    const path = `/api/transactions/${saleId}/receipt-print`;
+    const credit = await projectionInvoice({ creditsSaleId: saleId, total: -1200 });
+    const invoice = await projectionInvoice({
+      counterpartyTaxId: "B00000000",
+      counterpartyLegalName: "Stored recipient",
+    });
+    const reissue = { originalSaleId: saleId, creditSaleId: credit.id, invoiceSaleId: invoice.id };
+    await inTx(venue, (tx) => tx.insert(saleReissues).values(reissue));
+    expect(await send(venue.app, venue.cookie, "POST", `${path}/retry`, {})).toMatchObject({
+      status: 409,
+      json: { code: "print_job.not_resendable" },
+    });
+    expect(await papersOf(saleId)).toEqual(["old failed original"]);
+  });
+
+  it("prints one original when Print is pressed three times at once", async () => {
+    const { saleId, press } = await stuck();
+    expect(await Promise.all([press(), press(), press()])).toEqual([200, 200, 200]);
+    const copy = "bar queued DUPLICADO";
+    expect(await papersOf(saleId)).toEqual([...MOVED, copy, copy]);
+  });
+
+  it.each([
+    ["is being printed", { status: "printing", claimedAt: minutesAgo(0) }, 2, guestsOwn],
+    ["was queued just now", { status: "queued" }, 0, guestsOwn],
+    ["failed once at a printer that is on", { status: "failed", attempts: 1 }, 2, guestsOwn],
+    [
+      "a full invoice has replaced",
+      { status: "queued" },
+      2,
+      async () => (await reissued()).receipt.saleId,
+    ],
+  ] as const)("prints a copy of one that %s, ending nothing", async (_, values, minutes, made) => {
+    const { saleId, jobId, press } = await stuck(made, minutes);
+    await setJob(jobId, values);
+    expect(await press()).toBe(200);
+    expect(await papersOf(saleId)).toEqual([
+      `old ${values.status} original`,
+      "bar queued DUPLICADO",
+    ]);
+  });
+
+  const COPIED = ["old failed original", "bar queued DUPLICADO"];
+  describe.each(["off", "on"])("at a printer switched %s", (power) => {
+    it.each([
+      ["moves the original", "could_not_connect", MOVED],
+      ["moves the original", "connection_refused", MOVED],
+      ["prints a copy", "stopped_answering", COPIED],
+      ["prints a copy", "delivery_failed", COPIED],
+      ["prints a copy", "could_not_connect", COPIED, { mayHavePrinted: true }],
+    ] as const)("%s after %s", async (_, reason, papers, reprintDocument?: object) => {
+      const { saleId, jobId, press } = await stuck();
+      await setJob(jobId, {
+        status: "failed",
+        attempts: 1,
+        lastDeliveryFailure: `print_job.${reason}`,
+        lastDeliveryFailureAt: minutesAgo(1),
+        reprintDocument,
+      });
+      await switched(power === "on");
+      const moves = papers === MOVED;
+      const email = await offeredEmail(saleId);
+      expect(email.state.stuckPrinterId).toBe(moves ? venue.printerId : undefined);
+      expect(email.state.undelivered).toBe(moves || undefined);
+      expect(email.offered).toBe(moves);
+      const original = async () => (await jobs()).prints.find(({ id }) => id === jobId);
+      const before = await original();
+      if (!moves) expect(await email.send()).toMatchObject(NOT_EMAILED);
+      expect(await press()).toBe(200);
+      expect(await papersOf(saleId)).toEqual(papers);
+      if (papers === COPIED) expect(await original()).toEqual(before);
+    });
+  });
+
+  const agentPrinter = () =>
+    inTx(venue, (tx) =>
+      tx
+        .update(printers)
+        .set({ transport: "network_tcp", host: "10.0.8.2", pollId: null })
+        .where(eq(printers.id, venue.printerId)),
+    );
+  const triedAs = (agentId: string, reason: string) =>
+    printNextJob(venue, agentId, venue.printerId, () => ({
+      status: "failed",
+      error: `print_job.${reason}`,
+    }));
+  const aMinutePasses = () =>
+    inTx(venue, (tx) => tx.update(printJobs).set({ createdAt: minutesAgo(2) }));
+  const retryOriginal = async (saleId: string) => {
+    const path = `/api/transactions/${saleId}/receipt-print/retry`;
+    expect((await send(venue.app, venue.cookie, "POST", path, {})).status).toBe(200);
+  };
+  const AGAIN = [
+    ["Retry original", retryOriginal],
+    [
+      "the box's own round",
+      async () => {
+        const layOut = saleReceiptLayout(venue.backend, venue.cfg);
+        const later = new Date(Date.now() + 20 * 60_000);
+        const { nodeId } = venue.cfg;
+        const { resent } = await startFreshRounds(venue.db, layOut, nodeId, later, () => {});
+        expect(resent).toHaveLength(1);
+      },
+    ],
+  ] as const;
+
+  describe.each(AGAIN)("given up and sent again by %s", (_, again) => {
+    describe.each(["on, and nobody collects", "off"])("its printer %s", (power) => {
+      it.each([
+        ["only the fifth try stopped halfway", "could_not_connect", "stopped_answering", false],
+        ["an earlier try stopped halfway", "stopped_answering", "could_not_connect", false],
+        ["no try connected", "could_not_connect", "connection_refused", true],
+      ] as const)("moves or emails the original only if %s", async (_, fourth, fifth, moves) => {
+        const { saleId, jobId, press } = await stuck();
+        await agentPrinter();
+        await setJob(jobId, {
+          status: "failed",
+          attempts: 4,
+          claimedAt: minutesAgo(1),
+          lastDeliveryFailure: `print_job.${fourth}`,
+          lastDeliveryFailureAt: minutesAgo(1),
+        });
+        expect(await triedAs(await addPrintAgent(venue), fifth)).toBe(jobId);
+        await again(saleId);
+        await aMinutePasses();
+        await switched(power !== "off");
+
+        const email = await offeredEmail(saleId);
+        expect(email.offered).toBe(moves);
+        if (!moves) expect(await email.send()).toMatchObject(NOT_EMAILED);
+        expect(await press()).toBe(200);
+        expect(await papersOf(saleId)).toEqual(
+          moves
+            ? ["old failed original", ...MOVED]
+            : ["old failed original", "old queued original", "bar queued DUPLICADO"],
+        );
+      });
+    });
+  });
+
+  it.each([
+    ["stopped halfway", "off", "stopped_answering", false],
+    ["stopped halfway", "on", "stopped_answering", false],
+    ["did not connect", "off", "could_not_connect", true],
+    ["did not connect", "on", "could_not_connect", true],
+  ] as const)(
+    "after Retry of a full invoice that %s, its printer %s, emails it only if no paper may be out",
+    async (_, power, reason, offered) => {
+      const app = await emailingApp();
+      await agentPrinter();
+      const { saleId } = (await reissued()).fullInvoice;
+      const profileId = await profile();
+      const { printerId } = venue;
+      await inTx(venue, (tx) => listInvoicePrinter(tx, { profileId, printerId, isDefault: true }));
+      const print = { medium: "print", printerId, requestKey: randomUUID() };
+      const path = deliveriesPath(saleId);
+      expect((await send(app, venue.cookie, "POST", path, print)).status).toBe(200);
+      await triedAs(await addPrintAgent(venue), reason);
+      await retryOriginal(saleId);
+      await aMinutePasses();
+      await switched(power === "on");
+
+      const email = await offeredEmail(saleId);
+      expect(email.offered).toBe(offered);
+      const papers = await papersOf(saleId);
+      expect(await email.send()).toMatchObject({ status: offered ? 200 : 409 });
+      expect(await papersOf(saleId)).toEqual(
+        offered ? ["old failed original", "old failed original"] : papers,
+      );
+    },
+  );
+
+  it.each(["queued", "done"] as const)(
+    "moves the original though a copy at the old printer is %s",
+    async (status) => {
+      const { saleId, jobId, press } = await stuck(guestsOwn, 0);
+      expect((await reprint(saleId)).status).toBe(200);
+      await setJob((await jobs()).prints.at(-1)!.id, { status });
+      await setJob(jobId, { createdAt: minutesAgo(2) });
+      expect(await press()).toBe(200);
+      expect(await papersOf(saleId)).toEqual([MOVED[0], `old ${status} DUPLICADO`, MOVED[1]]);
+    },
+  );
+
+  it("leaves one original when an email is asked for afterwards", async () => {
+    const app = await emailingApp();
+    const { saleId, press } = await stuck();
+    expect(await press()).toBe(200);
+    const email = () => send(app, venue.cookie, "POST", deliveriesPath(saleId), emailTo());
+    expect(await email()).toMatchObject(NOT_EMAILED);
+    await setJob((await jobs()).prints.at(-1)!.id, { createdAt: minutesAgo(2) });
+    expect((await email()).json).toMatchObject({ designation: "original", status: "queued" });
+    expect(await papersOf(saleId)).toEqual([MOVED[0], "bar failed original"]);
+  });
+
+  it.each([
+    ["is queued", "on", { status: "queued" }],
+    ["failed once, at a printer switched off", "off", { status: "failed", attempts: 1 }],
+  ] as const)(
+    "names the stuck printer when the email failed and the print %s, and moves it",
+    async (_, power, values) => {
+      const { saleId, jobId, press } = await stuck(() => refundCorrection("email failed"));
+      await setJob(jobId, values);
+      await switched(power === "on");
+      expect(await readState(saleId)).toMatchObject({
+        current: { medium: "email", status: "failed" },
+        undelivered: true,
+        originalPrinterId: null,
+        stuckPrinterId: venue.printerId,
+      });
+      expect(await press()).toBe(200);
+      expect(await papersOf(saleId)).toEqual(MOVED);
+    },
+  );
 });

@@ -3,6 +3,7 @@ import { tableExists, type Transaction } from "@waitron/db";
 import { formatInvoiceNumber } from "@waitron/core";
 import { rawCentsToDecimal, type Decimal } from "@waitron/shared";
 import type { PaymentState } from "@waitron/payments";
+import { saleCountsAt } from "@waitron/reporting";
 
 export interface OutsidePayment {
   id: string;
@@ -21,7 +22,7 @@ export interface OutsidePayment {
 }
 
 /** With `end`, a day's end, the list says what was so by then: an invoice is named, and money given
- * back counted, only when it counts before it. A day-close invoice counts when its order opened. */
+ * back counted, only when it counts before it. */
 export async function listOutsidePayments(
   tx: Transaction,
   window: (column: SQL) => SQL,
@@ -47,9 +48,7 @@ export async function listOutsidePayments(
           ${byEnd(sql`r.created_at`)}) as text) as refunded
     from payments p
     join working_orders wo on wo.id = p.working_order_id
-    left join sales s on s.id = p.sale_id ${byEnd(sql`case s.source when 'business_day_close'
-      then (select o.trusted_opened_at from working_orders o where o.id = s.working_order_id)
-      else s.issued_at end`)}
+    left join sales s on s.id = p.sale_id ${byEnd(saleCountsAt("s"))}
     left join invoice_series series on series.id = s.series_id
     where p.provider = 'manual' and ${window(sql`p.settled_at`)}
       ${nodeIds === undefined ? sql`` : sql`and ${inArray(sql`p.node_id`, nodeIds)}`}

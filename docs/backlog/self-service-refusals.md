@@ -44,7 +44,7 @@ referrals, not completed recovery experiments.
 | --- | --- |
 | [Sign-in](#sign-in), #2054 | Referral reworked: retry remains available and explicit/autofill refusal views explain password entry and emailed reset. Authenticated account-access recovery when no offered method works remains open below. |
 | [Public connection](#tls-repair), #2055 | Referral reworked in #2064: read-only Check again and Stop, applicable HTTPS/device choices, pending actions and no-JavaScript guidance are covered in its dated addendum. Authenticated certificate replacement and linked-layout repair remain open. |
-| [Certificate](#certificate), #2056 | Referral reworked: file changes, another check with Save and Cancel are explained. Persistent connection/configuration diagnosis and its repair choice remain open below. |
+| [Certificate](#certificate), #2056 | Referral reworked: file changes, another check with Save and Cancel are explained. Repair of persistent connection/configuration failures remains open below. |
 | [Backup key](#backup-key), #2058 | Referral reworked: retain both key records and stop changing keys; the page states its diagnostic limit. Authenticated inspection and correction of effective configuration remain open below. |
 | [Setup state](#setup-state) | Offer a next step and any required authentication. A1042's S7l change is in; since 2026-11-16 the `attempt_invalid` words name reload, Reconnect, a new tab, Start again and Recover from backup instead of support; the repair page can still refuse Start again (A1159). |
 | [Setup readiness](#setup-readiness) | Explain the missing capability or refused source and offer an applicable source/image/recovery choice. Replace administrator referrals in repeated status failures too. |
@@ -621,16 +621,16 @@ Route: Existing: installer-certificate mode already directs the reader to the in
 
 ### Certificate HTTP refusal
 
-Message: `aeat_certificate.refused.aeat_http`. Fix: [certificate](#certificate).
+Message: `aeat_certificate.refused.aeat_fault`, which since 2026-12-29 also covers an HTTP error (`aeat_http`). Fix: [certificate](#certificate).
 
 | Language | Current words |
 | --- | --- |
-| EN | AEAT answered with HTTP error {status}. The current certificate is unchanged. Try again later. |
-| ES | La AEAT ha respondido con el error HTTP {status}. El certificado actual no cambia. Vuelve a intentarlo más tarde. |
+| EN | AEAT answered with an error. |
+| ES | La AEAT ha respondido con un error. |
 
-Wording: `packages/fiscal-verifactu/src/dashboard/strings.ts:80`, `packages/fiscal-verifactu/src/dashboard/strings.ts:166`.
+Wording: `packages/fiscal-verifactu/src/dashboard/strings.ts`.
 
-State: certificate-check.ts:33 groups every VerifactuTransportError of kind http by status. This branch does not restrict the number to a temporary response. Bug-only: no, the response is external. The specific provider remedy is unverified; do not infer it solely from the number.
+State: `classify` in certificate-check.ts groups every VerifactuTransportError of kind http by status. This branch does not restrict the number to a temporary response. Bug-only: no, the response is external. The specific provider remedy is unverified; do not infer it solely from the number.
 
 Route: Existing: the installed certificate stays unchanged. Missing: distinguish a retryable response from a persistent refusal using verified response evidence, then name the applicable certificate/connection/administrator step.
 
@@ -1090,10 +1090,10 @@ on a check refusal. The dialog already requires `system.manage` for replacement;
 introduce no action with additional rights. The guide also explains the unsaved-changes question
 when cancelling. Certificate classification, checking and installation are unchanged.
 
-**Still open: persistent AEAT connection/configuration diagnosis.** The dialog has no diagnostic
-workflow that distinguishes an operator-correctable connection/configuration failure from a
-Waitron fault, or offers its corresponding repair. Build that workflow with any needed sign-in
-at the action. Changing the file/type, retrying or cancelling does not establish that every
+**Still open: repair of persistent AEAT connection/configuration failures.** **Validate
+certificate** says why the installed certificate failed its check, where the cause is recognised.
+Neither it nor the replacement dialog offers a repair of the connection or its configuration.
+Build that repair with any needed sign-in at the action. Changing the file/type, retrying or cancelling does not establish that every
 persistent refusal has a repair. The wording change does not qualify that missing workflow.
 
 **2026-11-01 review qualification:** the replacement-dialog cases now check the Spanish
@@ -1129,9 +1129,13 @@ child exit. Whole-branch review and current-head CI remain pending; persistent
 network/configuration and external-refusal repair remain open. The audit and
 proposal below retain their original publication state._
 
+_2026-12-29 update (A2595): **Validate certificate** replaces the diagnosis panel and its engine. It checks only the
+installed certificate and answers Valid, Not valid and why, or Could not be checked and why. Repair of
+persistent network, configuration and external-refusal failures remains open._
+
 The [proposed diagnostic cut](../superpowers/specs/2026-10-28-a1089-aeat-certificate-diagnosis-design.md)
-separates observed failures from unproved causes. It awaits the owner's choice between a partial
-evidence-first workflow and designing complete recovery first. Persistent repair stays open.
+separates observed failures from unproved causes. It was built, then replaced by **Validate
+certificate** (A2595). Persistent repair stays open.
 
 ### tls-repair
 

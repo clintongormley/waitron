@@ -238,7 +238,7 @@ export function boxAlertMail(
           staffNotice: {
             class: "box_alert",
             displayName: words.venue,
-            locale: cloudEmailLocale(words.language),
+            locale: cloudEmailLocale(language),
             timeZone: words.timeZone,
             expiresAt: mail.notAfter,
             facts,

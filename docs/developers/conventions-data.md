@@ -309,6 +309,10 @@ mounts modules without naming one, exactly as generic provisioning does not.
 **What the guard does not see.** `scripts/module-seams.test.ts` blanks comments then reads text; the
 shared reader guesses whether `/` opens a regular expression, and import-like strings can still
 match.
+`scripts/fiscal-regime-imports.test.ts` also reads `packages/fiscal/src`, `packages/dashboard-kit/src`
+and `apps/server/src`, and there sees side-effect and dynamic imports. It does not blank comments,
+misses indirect imports, and does not read `packages/provisioning/src`, so neither guard sees a
+side-effect or dynamic import there.
 
 ### Modules can describe staff shifts
 
@@ -1362,7 +1366,7 @@ columns hold the figures it files, and are empty when it files by differences.
 `scripts/corrective-sums.test.ts` holds the rule, and is weaker than its name. It reads non-test
 `.ts` files under `apps/*/src` and `packages/*/src`, leaving out `testing/` folders, one LINE at a
 time, and flags an SQL equality on `corrects_sale_id`, a Drizzle `eq(` or `inArray(` whose
-first argument is a `correctsSaleId` column, and a line containing `ownCorrectivesOf(`. Everything
+first argument is a `correctsSaleId` column, and a line containing `ownCorrectivesOf(` or `ownCorrectivesOfAny(`. Everything
 else passes it: a comparison split across lines, a column reached through an alias the pattern does
 not spell, an `in (…)` list, a column wrapped in a function call, as in `c.id = coalesce(s.restates_sale_id, s.corrects_sale_id)`, `ownCorrectivesOf` imported under another name or passed without being called on that
 line, any other helper it does not recognise, and SQL outside those folders. The `sale_settlements_check_coverage` trigger in
@@ -4204,9 +4208,16 @@ escapes it; and `spareReleased` is not guarded at all (it changes nothing).
 Start-again flow 64 KiB; a 16 KiB spare released on a full disk was enough for the emptying and a
 4 KiB one was not. 8 MiB stays under `FULL_DISK_BYTES`, so a disk whose spare was just released still
 reads as full to `fullDiskFailure`. Random bytes written out, never `truncate`: on a 32 MiB APFS image
-a file truncated to 4 MiB took 4096 bytes. ext4 and copy-on-write filesystems are not measured (the
-backlog holds that). (2026-11-04, A1131bc slice 4: the emptying is deleted; the size still covers
-the start's lock.)
+a file truncated to 4 MiB took 4096 bytes. See the
+[ext4 and btrfs measurements](testing-guide.md#full-disk-starts-on-ext4-and-btrfs)
+for startup and **Start again** after the emptying step was removed in `14d632cbb3`.
+
+**Closing on a full btrfs disk (A2609, 29 December 2026).** At `177b7dc705`, we filled five
+btrfs images and five ext4 images after two cash sales on each. All ten servers answered new
+sale and order requests with HTTP 507 `storage.disk_full`. Only on shutdown did all five btrfs
+workers die with `SIGBUS` while accessing SQLite’s shared memory file (`venue.db-shm`). All five
+ext4 workers closed cleanly. After recovery, all ten confirmed btrfs sales retained their invoice
+series, number and fiscal record hash. We keep the 8 MiB startup spare and leave copy-on-write on.
 
 **Why no lock is taken to delete or write it.** It is in neither a venue folder nor
 `<state>/scratch/backup`, and a lock taken to delete it would need the room it exists to give. A
@@ -5643,6 +5654,9 @@ A record AEAT answered with a technical fault of its own (`AGENCY_FAULT_CODES`,
 `packages/fiscal-verifactu/src/sent-again.ts`) stays `pendiente` with that code and, until its next try
 is due, holds back no later record. An unknown answer clears the code, and the
 record holds its place again. Guard: `packages/fiscal-verifactu/src/sent-again.test.ts`.
+A waiting record can also carry AEAT's code for refusing its whole sending (`refusedSending`,
+`packages/fiscal-verifactu/src/aeat-transport.ts`). That code holds back later records. A dropped line
+does not clear it; a restart in the middle of a sending does. Guard: `packages/fiscal-verifactu/src/drain.sending-refused.test.ts`.
 
 The due count also includes pending rows the claim leaves out, such as those of a chain the
 environment guard refused, or a cancellation being set aside. Before the sending wait expires, the
@@ -6737,7 +6751,7 @@ minutes of the first press.
 Cases: `apps/server/src/guest-visit.test.ts` ("a pass survives a restart, a restored copy and a new
 box id", "a pass from practice is refused on live, also after new guests sit there"),
 `apps/server/src/collection-key.test.ts` ("refuses an order key signed in practice on live") and
-`apps/customer-menu/src/customer-menu-app.test.ts` ("an unanswered practice order is not sent to
+`apps/customer-menu/src/customer-menu-collection-and-changes.test.ts` ("an unanswered practice order is not sent to
 live").
 
 ### While the box's clock reads more than a minute earlier than the latest fiscal record, no record is written and no route takes or gives back new money
@@ -8180,7 +8194,7 @@ Certificate admission uses a dedicated child with a ten-second deadline and the 
 returning certificate details, a local file refusal, or an unavailable check. Passwords travel on stdin, outside
 arguments and logs; the parent waits for child closure after a forced stop. The ordinary and
 hostile-MAC-cost cases in `certificate-open.test.ts` exercise the source entry;
-`fiscal-certificate-diagnosis-bundle.test.ts` opens through the built host and sibling child.
+`apps/server/src/certificate-open.bundle.test.ts` opens through the built host and sibling child.
 A launch failure, deadline or unusable child reply refuses sealing before its transaction; setup
 and renewal offer a retry without marking a bad field. The fiscal backup check in
 `backup-verification-certificates.ts` compares installation rows and checks credential presence.
@@ -8189,13 +8203,13 @@ For Dashboard installation and filing connections the child can return a private
 certificate chain on its output pipe. The box keeps the checked key in memory after installation
 commits. Filing and reconciliation share an opening per database and credential revision. A new
 revision replaces the previous entry and a missing row clears it on the next read. An existing
-client keeps its certificate. The diagnosis process still makes its own connection.
+client keeps its certificate.
 See `certificate-install.concurrency.test.ts` for a sale committed during opening and a
 replacement between two passes, and `aeat-transport.test.ts` for a retry after a local failure.
 
 The source loader must resolve from the owning module, independently of the command's working
 directory: provisioning's CLI has no direct `tsx` dependency. Its settings and CLI tests exercise
-that source caller; the diagnosis-bundle suite also runs the declared provisioning build and
+that source caller; `certificate-open.bundle.test.ts` also runs the declared provisioning build and
 opens through a bundled validation host beside its outputs. Passing only the fiscal package's
 source test would miss a missing child in the provisioning build.
 

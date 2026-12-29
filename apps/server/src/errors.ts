@@ -125,8 +125,6 @@ declare module "@waitron/shared" {
     "fiscal.correction_issued_again": { number: string; newNumber: string };
     "fiscal.certificate_not_used": Record<string, never>;
     "fiscal.certificate_too_large": Record<string, never>;
-    "fiscal.certificate_diagnosis_busy": Record<string, never>;
-    "fiscal.certificate_diagnosis_unavailable": Record<string, never>;
     "cloud.owner_recovery_admin_required": Record<string, never>;
     "cloud.owner_recovery_not_available": Record<string, never>;
     "cloud.address_lookup_expired": Record<string, never>;
@@ -901,7 +899,7 @@ declare module "@waitron/shared" {
     "advance.party_bill_open": { workingOrderId: string };
     /** A refund of the advance `saleId` after the invoice `finalSaleId` took it off, unless it can
      * correct both (`refuseUncorrectableAdvance`), or it gives back no more than the advance holds over
-     * its closed bill (`advanceExcesses`). `invoiceNumber` is `finalSaleId`'s own number, or
+     * its closed bill (`advanceExcessesOnce`). `invoiceNumber` is `finalSaleId`'s own number, or
      * that of the full invoice it was since made; its own payments still hold `finalMoneyLeft`.
      * While its bill is not fully paid, that is what has been paid on it so far, and `reopenBill`
      * marks a table's bill, `finalNotFullyPaid` any other with something paid on it. */
@@ -924,7 +922,7 @@ declare module "@waitron/shared" {
      * its payment returned by a refund this box has no record of. */
     "bill.collection_refunded_elsewhere": { orderId: string; orderNumber: number; amount: string };
     /** An incident: the card provider returned `amount` of a payment, and nobody has decided what it
-     * was for. `foundRefundId` is the refund stored for it; a payment on a receipt names it. */
+     * was for. `foundRefundId` is the refund stored for it; `invoice` names a printed bill's receipt or full invoice. */
     "bill.refund_found": {
       foundRefundId: string;
       provider: string;

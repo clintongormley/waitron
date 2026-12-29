@@ -72,6 +72,7 @@ Tras o peche automático, o correo amosa os totais da última xornada comercial 
 Se unha conta non se pode pechar, o correo sae igualmente, máis ou menos unha hora despois de rematar a
 xornada. Pode que os totais non inclúan unha parte desa conta ou a conta enteira.
 **Avisos** indica a conta ata que se peche, e o correo non se volve enviar.
+A conta figura entón no día en que a pecha o servidor.
 Abre a ligazón e escolle **Descarga o informe diario** para gardar o informe completo
 desde o servidor. Tamén podes recibir esta mensaxe despois de que o servidor se reinicie.
 
@@ -93,8 +94,8 @@ de Cloud se o servidor está conectado e non ten servidor de correo.
 Ao iniciar sesión no panel, escribe en **Contrasinal** o contrasinal temporal da invitación.
 Abre o panel nunha rede con acceso ao servidor. Se o teu nome aparece na lista de inicio
 de sesión dun punto de venda emparellado, escólleo e introduce as seis cifras da invitación
-para definir o PIN. A invitación de Cloud omite os teus roles e a ligazón opcional de privacidade
-do local. Se solicitas outro contrasinal temporal, usa a mensaxe máis recente.
+para definir o PIN. A invitación de Cloud só mostra os teus roles predefinidos
+e non inclúe a ligazón opcional de privacidade do local. Se solicitas outro contrasinal temporal, usa a mensaxe máis recente.
 Unha mensaxe anterior pode chegar máis tarde.
 
 Se dependes do correo de Cloud e deixa de estar dispoñible, restablece Cloud.

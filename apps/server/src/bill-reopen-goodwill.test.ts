@@ -658,12 +658,13 @@ describe("cutting a dish below its goodwill on a reopened bill with an advance",
     await expectCutRefused(tabId, "Salad bowl", "17.00");
   });
 
-  it("allows a cut that leaves the goodwill, while the advance's correction waits, and closes once the money is back", async () => {
+  it("allows a cut that leaves the goodwill, while the advance's correction waits, and closes by hand after the refund", async () => {
     const { tabId, saleId, advanceId } = await waitingCorrection();
 
     ok(await discountDish(tabId, "Soup bowl", "2.00"));
 
     ok(await refundAdvance(tabId, advanceId, "4.00"));
+    ok(await close(tabId, "print"));
     expect(await statusOf(venue(), tabId)).toBe("settled");
     expect(await correctionTotals(advanceId)).toEqual(["-5.00"]);
     expect(await correctionTotals(saleId)).toEqual(["-10.00", "0.00"]);
@@ -993,7 +994,7 @@ describe("what a bill reopened after a refund owes", () => {
       expect(await statusOf(venue(), tabId)).toBe("open");
     });
 
-    it("is overpaid by a €10.00 discount, and closes once the €10.00 goes back", async () => {
+    it("is overpaid by a €10.00 discount, and closes by hand after the €10.00 goes back", async () => {
       const { tabId, cardId, saleId } = await reopened();
 
       ok(await discountDish(tabId, "Octopus", "10.00"));
@@ -1002,6 +1003,7 @@ describe("what a bill reopened after a refund owes", () => {
       expect(await moneyOf(tabId)).toMatchObject({ owed: -1000 });
       expect(await balanceOf(tabId)).toMatchObject({ outstanding: "-10.00", overpaid: "10.00" });
       ok(await refund(tabId, cardId, "10.00", { overpaid: true }));
+      ok(await close(tabId, "print"));
       expect(await statusOf(venue(), tabId)).toBe("settled");
       expect(await correctionTotals(saleId)).toEqual([`-${money(given)}`, "-10.00"]);
       expect(await closedMoneyOf(tabId)).toEqual({ kept: 2000 - given, owed: 0 });
@@ -1042,6 +1044,7 @@ describe("what a bill reopened after a refund owes", () => {
     ok(await discountDish(billId, "Bread basket", "0.40"));
     const [onAccount] = (await balanceOf(billId)).payments;
     ok(await refund(billId, onAccount!.id, "0.40", { overpaid: true }));
+    ok(await close(billId, "print"));
     ok(await reopenInPlace(venue(), billId));
     await expectAddsUp(billId, "20.00", "0.00");
 

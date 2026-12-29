@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 import { COLLECTION_SETTINGS } from "./collection-settings.js";
 import { GUEST_MAIL_SETTINGS, guestMessage } from "./guest-mail-settings.js";
-import { TABLE_APPROVAL_SETTINGS } from "./table-approval-settings.js";
 
 const mail = {
   ready: { en: "{venue}: order {number} is ready" },
@@ -35,24 +34,6 @@ it("fills a guest email's details in the guest's language, and writes none in an
   const details = { venue: "Garden", number: "12", amount: "€8.50" };
   expect(guestMessage(mail.receipt, "en", details)).toBe("Order 12, €8.50, from Garden");
   expect(guestMessage(mail.receipt, "fr", details)).toBeUndefined();
-});
-
-it.each([
-  [null, "doc"],
-  [{ dishes: 0, cents: 100 }, "dishes"],
-  [{ dishes: "5", cents: 100 }, "dishes"],
-  [{ dishes: 5, cents: 0 }, "cents"],
-  [{ dishes: 5, cents: 10.5 }, "cents"],
-  [{ dishes: 5 }, "cents"],
-  [{ dishes: 5, cents: 100, minutes: 3 }, "minutes"],
-])("refuses table order limits %j, naming the field", (value, field) => {
-  expect(TABLE_APPROVAL_SETTINGS.parse(value)).toEqual({ ok: false, field });
-});
-
-it("accepts one dish and one cent, and starts at 40 dishes and 400.00", () => {
-  const least = { dishes: 1, cents: 1 };
-  expect(TABLE_APPROVAL_SETTINGS.parse(least)).toEqual({ ok: true, doc: least });
-  expect(TABLE_APPROVAL_SETTINGS.defaults()).toEqual({ dishes: 40, cents: 40000 });
 });
 
 const department = "01234567-0123-4567-8123-0123456789ab";

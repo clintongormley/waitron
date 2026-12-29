@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
  * Weaker than its name: it reads TEXT, line by line, in non-test `.ts` files under `apps/*\/src`
  * and `packages/*\/src` (`testing/` folders left out). It flags an SQL equality on
  * `corrects_sale_id`, a Drizzle `eq(`/`inArray(` whose first argument is a `correctsSaleId`
- * column, and a call to `ownCorrectivesOf(`. A sum built any other way passes it: a column renamed
+ * column, and a call to `ownCorrectivesOf(` or `ownCorrectivesOfAny(`. A sum built any other way passes it: a column renamed
  * through an alias in a `sql` template, a comparison split across lines, an `in (…)` list, a column
  * wrapped in a function call, as in `c.id = coalesce(s.restates_sale_id, s.corrects_sale_id)`, `ownCorrectivesOf` under
  * another name, any other helper it does not recognise, or SQL outside those folders, such as the `sale_settlements_check_coverage` trigger in `packages/db/triggers/core.sql`.
@@ -21,8 +21,8 @@ const repoRoot = join(import.meta.dirname, "..");
 
 const SQL_EQUALITY = /\bcorrects_sale_id\s*=(?!=)|=\s*[\w$]+\.corrects_sale_id\b/;
 const DRIZZLE_MATCH = /\b(?:eq|inArray)\(\s*[\w$.]+\.correctsSaleId\s*,/;
-/** `ownCorrectivesOf` leaves out a receipt's full-invoice correctives, so it is no sum of what a sale owes. */
-const OWN_CORRECTIVES = /\bownCorrectivesOf\(/;
+/** `ownCorrectivesOf`, and `ownCorrectivesOfAny` over several documents, leave out a receipt's full-invoice correctives, so neither is a sum of what a sale owes. */
+const OWN_CORRECTIVES = /\bownCorrectivesOf(?:Any)?\(/;
 
 /**
  * The lines that may match, each by file, a fragment of the line and how many lines it matches,
@@ -41,6 +41,13 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     fragment: "on correctives_of_ir.corrects_sale_id = correctives_of_ri.invoice_sale_id",
     lines: 1,
     reason: "the helper itself: a full invoice's replacement",
+  },
+  {
+    file: "packages/db/src/correctives-of.ts",
+    fragment: "on cancelled_r.id = cancelled_k.corrects_sale_id",
+    lines: 1,
+    reason:
+      "finds the replacement a link's credit corrects, to name the invoice it cancelled; it sums nothing",
   },
   {
     file: "apps/server/src/orders-list.ts",
@@ -87,6 +94,18 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     fragment: ".where(eq(sales.correctsSaleId, invoice.id))",
     lines: 1,
     reason: "a receipt with ANY corrective, its replacement included, is credited, never cancelled",
+  },
+  {
+    file: "packages/fiscal-verifactu/src/refused-versions.ts",
+    fragment: "join sales s on s.corrects_sale_id = invoice.id",
+    lines: 1,
+    reason: "finds the paper that put a refusal right; it adds up no money",
+  },
+  {
+    file: "packages/fiscal-verifactu/src/refused-versions.ts",
+    fragment: "(s.replaces_original = 1 and s.corrects_sale_id = r.sale_id)",
+    lines: 1,
+    reason: "finds the replacement that put a refusal right; it adds up no money",
   },
   {
     file: "packages/reporting/src/vat-movements.ts",
@@ -225,16 +244,22 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   {
     file: "apps/server/src/sale-payments.ts",
     fragment: "ownCorrectivesOf(",
-    lines: 2,
+    lines: 1,
+    reason: "ownCorrectivesOfAny building on it",
+  },
+  {
+    file: "apps/server/src/sale-payments.ts",
+    fragment: "ownCorrectivesOfAny(",
+    lines: 3,
     reason:
-      "a link's full invoice lists the refunds filed against its original before it, and the deposits the original backed out before the link; later ones print on its own correctives",
+      "the helper itself; and a link's full invoice lists the refunds filed against each document before it, and the deposits those backed out; later ones print on its own correctives",
   },
   {
     file: "apps/server/src/bill-reopen-change.ts",
-    fragment: "ownCorrectivesOf(",
+    fragment: "ownCorrectivesOfAny(",
     lines: 1,
     reason:
-      "finds the money given back on the bill's own receipt before it was reissued, row by row, to keep it at the close",
+      "finds the money given back on each document before the bill's standing invoice, row by row, to keep it at the close",
   },
   {
     file: "apps/server/src/customer-search-visits.ts",

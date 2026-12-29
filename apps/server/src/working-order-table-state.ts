@@ -31,6 +31,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import { type UnsentDraft, readUnsentDrafts } from "./order-drafts.js";
 import { type ReleaseReminder, readReleaseReminders } from "./order-group-reads.js";
 import { type FamilyBill, readBillsOfParties } from "./parties.js";
+import { withReopenedMoney } from "./party-bill-reopen.js";
 import { readTableWarnings } from "./table-warnings.js";
 import {
   worstFloorWait,
@@ -464,6 +465,12 @@ async function readSeatedParties(
   const partyIds = [...new Set(members.map((member) => member.partyId))];
   const labels = await partyTableLabels(tx, partyIds);
   const bills = await readBillsOfParties(tx, partyIds, log, off);
+  const open = [...bills.values()].flat().filter((bill) => bill.status === "open");
+  const owed = new Map(
+    (await withReopenedMoney(tx, open, new Set(open.map((bill) => bill.workingOrderId)))).map(
+      (bill) => [bill.workingOrderId, bill.outstanding],
+    ),
+  );
   const unsentDrafts = await readUnsentDrafts(tx, partyIds, bills);
   const reminders = await readReleaseReminders(tx, partyIds, { includeNaturalDue: true });
   const notes = await VENUE_SERVICE.readKitchenNotes(
@@ -504,7 +511,9 @@ async function readSeatedParties(
       openingBillId: openingBillOf(own),
       outstanding: toScale(
         sumDecimals(
-          own.filter((bill) => !bill.leftUnpaid).map((bill) => decimal(bill.outstanding)),
+          own
+            .filter((bill) => !bill.leftUnpaid)
+            .map((bill) => decimal(owed.get(bill.workingOrderId) ?? bill.outstanding)),
         ),
         MONEY_SCALE,
       ),
