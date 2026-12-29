@@ -44,7 +44,8 @@ export async function recoverTenderRefunds(
     await closeReturnedRefundCorrected(deps.db, now).catch(failed);
     await raiseCorrectedTwice(deps.db, now).catch(failed);
     await raiseExcessRefunds(deps.db, now).catch(failed);
-    await raiseAdvancesElsewhere(deps.db, now).catch(failed);
+    await raiseAdvancesElsewhere(deps.db, now, "bill.advance_used_twice").catch(failed);
+    await raiseAdvancesElsewhere(deps.db, now, "bill.advance_given_back").catch(failed);
     await sweepInvoiceCorrections(deps, now, { fileSettled }).catch(failed);
     return failures;
   };

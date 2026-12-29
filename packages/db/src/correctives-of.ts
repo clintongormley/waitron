@@ -116,12 +116,18 @@ export function closedReopeningSql(c: SQL): SQL<number> {
 }
 
 /** What the receipt `sale` and its correctives still take off for the advance `advance`, in cents: 0 or less. */
-export const standingDeduction = (
-  sale: SQL,
-  advance: SQL,
-) => sql`(select coalesce(sum(tn.line_gross), 0)
+export const standingDeduction = (sale: SQL, advance: SQL) => sql`(
+  select coalesce(sum(tn.line_gross), 0)
   from sale_lines tn join sales tc on tc.id = tn.sale_id where tn.deducts_sale_id = ${advance}
     and (tc.id = ${sale} or ${correctivesOf(sql`tc`, sale)}))`;
+
+/** Whether the box `node` is not known to have sent only part of its records back after its latest switch. */
+export const returnWholeSql = (node: SQL): SQL<number> => sql<number>`
+        coalesce((select max(whole) from (select count(*) = hb.batch_count as whole
+          from handover_activations ha join handover_return_batches hb on hb.operation_id = ha.operation_id
+          where ha.source_node_id = ${node} and not exists (select 1 from handover_activations hn
+            where hn.source_node_id = ha.source_node_id and hn.rowid > ha.rowid)
+          group by hb.operation_id, hb.inventory)), 1)`;
 
 /** The receipt of another bill than `bill` that still takes the advance `advance` off, null for none. Two
  * boxes can each have used one booking payment. None counts once a receipt of `bill` came back too: the
@@ -144,22 +150,19 @@ export function advanceUsedElsewhereSql(advance: SQL, bill: SQL): SQL<string | n
           join sales tw on tw.working_order_id = tb.working_order_id where tb.sale_id = te.id
             and tw.total + coalesce((select sum(tz.total) from sales tz
               where ${correctivesOf(sql`tz`, sql`tw.id`)}), 0) > 0)
-        and coalesce((select max(whole) from (select count(*) = hb.batch_count as whole
-          from handover_activations ha join handover_return_batches hb on hb.operation_id = ha.operation_id
-          where ha.source_node_id = te.node_id and not exists (select 1 from handover_activations hn
-            where hn.source_node_id = ha.source_node_id and hn.rowid > ha.rowid)
-          group by hb.operation_id, hb.inventory)), 1)
+        and ${returnWholeSql(sql`te.node_id`)}
         and ${standingDeduction(sql`te.id`, advance)} < 0 limit 1)`;
 }
 
-/** What boxes replaced by the moment `before`, and not switched back to since, refunded of `advance`,
- * in cents. */
+/** What boxes replaced by the moment `before`, and not switched back to by then, have refunded of
+ * `advance`, in cents. A refund that failed or still waits does not count. */
 export const refundedByReplacedBoxSql = (advance: SQL, before: SQL): SQL<number> => sql<number>`(
   select coalesce(sum(rr.applied_amount), 0) from refunds rr where rr.sale_id = ${advance}
-    and exists (select 1 from handover_activations ra
+    and rr.state = 'completed' and exists (select 1 from handover_activations ra
       where ra.source_node_id = rr.node_id and ra.activated_at <= ${before}
         and not exists (select 1 from handover_activations rb
-          where rb.destination_node_id = rr.node_id and rb.rowid > ra.rowid)))`;
+          where rb.destination_node_id = rr.node_id and rb.rowid > ra.rowid
+            and rb.activated_at <= ${before})))`;
 
 /** Whether {@link advanceUsedElsewhereSql} finds one, while `bill` is reopened or its own receipt no
  * longer takes the advance off. */
