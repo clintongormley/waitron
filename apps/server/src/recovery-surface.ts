@@ -301,7 +301,7 @@ export function recoveryApp(given: RecoveryDeps) {
       setup: once(async () => (start && deps.setup ? setupPasswords(start) : undefined)),
       unsent: once(async () =>
         deps.environment && (await boxEnvironment(deps.environment)) === "preproduction"
-          ? unsentOnDisk(deps.environment.roots)
+          ? unsentOnDisk(deps.environment.roots, deps.log)
           : undefined,
       ),
       bookings: once(async () => {
@@ -378,17 +378,19 @@ export function recoveryApp(given: RecoveryDeps) {
         state: { ...deps.state, lastErrorCode: "setup.environment_move_unfinished" },
       });
     if (await elsewhere()) return renderPage(deps, locale, around);
-    const count = await offers.unsent();
-    const words = ENVIRONMENT_RECOVERY_WORDS[locale];
-    const warning = count
-      ? lineOf(
-          count === 1
-            ? words.unsentOne
-            : words.unsentMany.replace("{count}", formatDecimalNumber(count, locale, 0)),
-        )
-      : "";
-    return renderPage(deps, locale, { ...around, section: warning });
+    return renderPage(deps, locale, { ...around, section: await unsentWarning(view) });
   };
+  async function unsentWarning({ offers, locale }: View) {
+    const count = await offers.unsent();
+    if (!count) return "";
+    const words = ENVIRONMENT_RECOVERY_WORDS[locale];
+    if (count === "unknown") return lineOf(words.unsentUnknown);
+    return lineOf(
+      count === 1
+        ? words.unsentOne
+        : words.unsentMany.replace("{count}", formatDecimalNumber(count, locale, 0)),
+    );
+  }
   const choicePage =
     (name: (locale: SupportedLocale) => string, render: (view: View) => Promise<ChoiceDrawn>) =>
     async (view: View): Promise<BoxMessage> => {
@@ -440,12 +442,14 @@ export function recoveryApp(given: RecoveryDeps) {
     const choice = environmentChoices(view.locale)[view.recover ? 0 : 1];
     return {
       title: choice.name,
-      body: renderEnvironmentSection({
-        ...view,
-        path: "/recovery-api/environment/start-again" + (view.recover ? "?recover" : ""),
-        text: { ...ENVIRONMENT_RECOVERY_WORDS[view.locale], ...choice },
-        focusStop: true,
-      }),
+      body:
+        (await unsentWarning(view)) +
+        renderEnvironmentSection({
+          ...view,
+          path: "/recovery-api/environment/start-again" + (view.recover ? "?recover" : ""),
+          text: { ...ENVIRONMENT_RECOVERY_WORDS[view.locale], ...choice },
+          focusStop: true,
+        }),
     };
   };
   const pages: Record<string, (view: View) => Promise<BoxMessage>> = {};

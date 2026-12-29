@@ -5,8 +5,12 @@ const environmentCa = {
   detail: "Només si no hi ha cap còpia de seguretat. Es perdran totes les dades.",
   recoverTitle: "Recupera des d’una còpia de seguretat",
   recover: "Recupera",
-  unsentOne: "1 factura no s’ha enviat a l’Agència Tributària.",
-  unsentMany: "{count} factures no s’han enviat a l’Agència Tributària.",
+  unsentOne:
+    "En aquest servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
+  unsentMany:
+    "En aquest servidor hi ha {count} registres de facturació que no s’han enviat a l’Agència Tributària.",
+  unsentUnknown:
+    "El servidor no envia a l’Agència Tributària registres de facturació de les dades apartades.",
   wrong: "No és la contrasenya de cap administrador.",
   unavailable: "No es poden apartar els fitxers en aquest servidor. No s’ha canviat res.",
 };
@@ -18,6 +22,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
       stop: string;
       recoverTitle: string;
       recover: string;
+      unsentUnknown: string;
       unsentOne: string;
       unsentMany: string;
       detail: string;
@@ -29,6 +34,10 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
   "ca-ES": environmentCa,
   "ca-ES-valencia": {
     ...environmentCa,
+    unsentOne:
+      "En este servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
+    unsentMany:
+      "En este servidor hi ha {count} registres de facturació que no s’han enviat a l’Agència Tributària.",
     stop: "Para",
     unavailable: "No es poden apartar els fitxers en este servidor. No s’ha canviat res.",
   },
@@ -39,8 +48,10 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     detail: "Only if there is no backup. All data will be lost.",
     recoverTitle: "Recover from backup",
     recover: "Recover",
-    unsentOne: "1 invoice has not been sent to the tax agency.",
-    unsentMany: "{count} invoices have not been sent to the tax agency.",
+    unsentOne: "1 invoice record on this box has not been sent to the tax agency.",
+    unsentMany: "{count} invoice records on this box have not been sent to the tax agency.",
+    unsentUnknown:
+      "The box does not send invoice records to the tax agency from the data it sets aside.",
     wrong: "This is not an administrator's password.",
   },
   "eu-ES": {
@@ -50,8 +61,12 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     detail: "Babeskopiarik ez badago soilik. Datu guztiak galduko dira.",
     recoverTitle: "Berreskuratu babeskopia batetik",
     recover: "Berreskuratu",
-    unsentOne: "Faktura 1 ez zaio Zerga Agentziari bidali.",
-    unsentMany: "{count} faktura ez zaizkio Zerga Agentziari bidali.",
+    unsentOne:
+      "Waitron zerbitzari honetan, fakturazio-erregistro bat ez zaio bidali Zerga Agentziari.",
+    unsentMany:
+      "Waitron zerbitzari honetan, {count} fakturazio-erregistro ez zaizkio bidali Zerga Agentziari.",
+    unsentUnknown:
+      "Zerbitzariak ez dio Zerga Agentziari bereizitako datuen fakturazio-erregistrorik bidaltzen.",
     wrong: "Ez da administratzaile baten pasahitza.",
   },
   "gl-ES": {
@@ -61,8 +76,12 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     detail: "Só se non hai copia de seguridade. Perderanse todos os datos.",
     recoverTitle: "Recuperar desde unha copia de seguridade",
     recover: "Recuperar",
-    unsentOne: "Hai 1 factura sen enviar á AEAT.",
-    unsentMany: "Hai {count} facturas sen enviar á AEAT.",
+    unsentOne:
+      "Neste servidor hai 1 rexistro de facturación que non se enviou á Axencia Tributaria.",
+    unsentMany:
+      "Neste servidor hai {count} rexistros de facturación que non se enviaron á Axencia Tributaria.",
+    unsentUnknown:
+      "O servidor non envía á Axencia Tributaria rexistros de facturación dos datos apartados.",
     wrong: "Non é o contrasinal de ningún administrador.",
   },
   "es-ES": {
@@ -72,8 +91,12 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     detail: "Solo si no hay copia de seguridad. Se perderán todos los datos.",
     recoverTitle: "Recuperar desde una copia de seguridad",
     recover: "Recuperar",
-    unsentOne: "Hay 1 factura sin enviar a la AEAT.",
-    unsentMany: "Hay {count} facturas sin enviar a la AEAT.",
+    unsentOne:
+      "En este servidor hay 1 registro de facturación que no se ha enviado a la Agencia Tributaria.",
+    unsentMany:
+      "En este servidor hay {count} registros de facturación que no se han enviado a la Agencia Tributaria.",
+    unsentUnknown:
+      "El servidor no envía a la Agencia Tributaria registros de facturación de los datos apartados.",
     wrong: "No es la contraseña de ningún administrador.",
   },
 };

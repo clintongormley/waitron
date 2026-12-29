@@ -141,11 +141,14 @@ export async function recoveryOutbox(db: Database) {
   return fiscalSlot(enabledModules(ALL_MODULES, await readModuleConfig(db)), null).outbox;
 }
 
-export async function unsentOnDisk(roots: Roots) {
+export async function unsentOnDisk(roots: Roots, log?: Logger) {
   return readRecoveryDatabase(roots, async (db) => {
     if ((await readDeploymentEnvironment(db)) !== "production") return;
     return (await recoveryOutbox(db))?.countUnsent(db);
-  }).catch(() => undefined);
+  }).catch(() => {
+    log?.("warn", "recovery.unsent_count_failed");
+    return "unknown" as const;
+  });
 }
 
 async function mismatch(roots: Roots, baseEnv: NodeJS.ProcessEnv): Promise<AppError | undefined> {

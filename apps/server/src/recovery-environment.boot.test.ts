@@ -384,27 +384,55 @@ it("offers the password and safe Stop in English and Spanish only over HTTPS", a
 
 describe("unsent invoices on the wrong box", () => {
   const venue = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+  async function openPages(stamp: DeploymentEnvironment, count: number) {
+    await writeModuleConfig(
+      venue.db,
+      selectFiscalModule(ALL_MODULES, "verifactu", { overrides: new Map() }),
+      null,
+    );
+    if (count) await seedPendingSubmissions(venue.db, { count });
+    const f = await recoveryFixture("admin", "active", venue.db, true, stamp);
+    f.baseEnv.WAITRON_ENV = stamp === "production" ? "preproduction" : "production";
+    const app = await f.boot();
+    const pages = async () =>
+      Promise.all(
+        ["/", "/?set-up", "/?recover"].map(async (route) =>
+          (
+            await app.request(
+              "https://box.test" + route,
+              { headers: { "Accept-Language": "en-GB" } },
+              { incoming: { socket: new TLSSocket(new Socket()).destroy() } },
+            )
+          ).text(),
+        ),
+      );
+    return { f, pages };
+  }
+  it("warns before either choice and logs when pending records cannot be counted", async () => {
+    const { f, pages } = await openPages("production", 2);
+    await filesystem.rename(join(f.venueDir, "venue.db"), join(f.venueDir, "venue.saved"));
+    for (const page of await pages())
+      expect(page).toContain(
+        "The box does not send invoice records to the tax agency from the data it sets aside.",
+      );
+    expect(f.log).toHaveBeenCalledWith("warn", "recovery.unsent_count_failed");
+  });
   it.each([
-    ["production", 1, "1 invoice has not been sent to the tax agency."],
-    ["production", 2, "2 invoices have not been sent to the tax agency."],
+    ["production", 1, "1 invoice record on this box has not been sent to the tax agency."],
+    ["production", 2, "2 invoice records on this box have not been sent to the tax agency."],
     ["production", 0, ""],
     ["preproduction", 2, ""],
   ] as const)(
     "shows only a positive real count for %s with %i pending",
     async (stamp, count, line) => {
-      await writeModuleConfig(
-        venue.db,
-        selectFiscalModule(ALL_MODULES, "verifactu", { overrides: new Map() }),
-        null,
-      );
-      if (count) await seedPendingSubmissions(venue.db, { count });
-      const f = await recoveryFixture("admin", "active", venue.db, true, stamp);
-      f.baseEnv.WAITRON_ENV = stamp === "production" ? "preproduction" : "production";
-      const app = await f.boot();
-      const html = (await reportAndPage(app)).page.body;
-      expect(html).toContain("This box cannot use this restaurant");
-      if (line) expect(html).toContain('<p class="line">' + line + "</p>");
-      else expect(html).not.toContain("been sent to the tax agency");
+      const { f, pages } = await openPages(stamp, count);
+      const html = await pages();
+      expect(html[0]).toContain("This box cannot use this restaurant");
+      expect(html[1]).toContain('name="password"');
+      for (const page of html) {
+        if (line) expect(page).toContain('<p class="line">' + line + "</p>");
+        else expect(page).not.toContain("invoice record");
+      }
       expect(await readFile(join(f.venueDir, "venue.db"))).toEqual(f.original);
     },
   );
