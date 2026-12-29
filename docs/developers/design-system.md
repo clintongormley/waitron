@@ -3575,6 +3575,10 @@ value never pushes the page sideways. The value can be text or markup. Name a st
 
 ### A booking's payments
 
+While you wait for a card payment to be confirmed, use `pendingCardLine(amount, createdAt, locale, timeZone)`
+from the same module as `paymentLines`. Pass the time the payment started and the restaurant’s time zone
+so a late payment shows the right date. Show **No answer yet** and **Check again** below the line.
+
 Import `paymentLines(payments, locale, href?, showNotes?)` from `@waitron/ui/src/booking-payment-line.js`. It
 labels each payment **Advance payment** and shows, under it, what became of the payment once it is used, kept or
 refunded, in its own words for the locale. `href(payment)` returns the document's address and makes

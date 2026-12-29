@@ -242,7 +242,9 @@ export interface CustomerBookings {
   pendingReaderPayment(
     tx: Transaction,
     id: string,
-  ): Promise<{ billId: string; submissionId: string; amount: Decimal } | undefined>;
+  ): Promise<
+    { billId: string; submissionId: string; amount: Decimal; createdAt: string } | undefined
+  >;
   /**
    * The bookings whose guests were seated on exactly these orders, the earliest first. It checks no
    * permission and follows no link between orders.

@@ -185,7 +185,12 @@ export interface FoundBooking extends UpcomingBooking {
   tableId: string | null;
   status: string;
   payments: FoundBookingPayment[];
-  pendingReaderPayment?: { billId: string; submissionId: string; amount: string };
+  pendingReaderPayment?: {
+    createdAt: string;
+    billId: string;
+    submissionId: string;
+    amount: string;
+  };
 }
 /** `bookingTime` is `HH:MM`; a field left out stays as it is. The box refuses a date or a time
  * without the other. */

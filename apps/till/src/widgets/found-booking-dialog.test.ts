@@ -54,16 +54,23 @@ async function opened(
           : [],
       );
     }
+    if (path === "/api/working-orders/bill/payments")
+      return json({ payments: [{ submissionId: "attempt", state: "declined" }] });
     if (init?.method === "GET") {
       box.reads++;
       if (box.down) return refuse("server.internal", 500);
       return json({ booking: box.booking, authorizers });
     }
-    box.writes.push({ method: init!.method!, path, body: JSON.parse(String(init!.body)) });
+    box.writes.push({
+      method: init!.method!,
+      path,
+      body: JSON.parse(String(init!.body ?? "null")),
+    });
     return (await answers.shift()?.()) ?? new Response(null, { status: 204 });
   });
   const { el } = await mountWidget<TillFoundBookingDialog>("till-found-booking-dialog", {
     api: new TillApi("", fetcher),
+    timeZone: "Europe/Madrid",
     bookingId: "booking-1",
   });
   const closed: boolean[] = [];
@@ -464,4 +471,52 @@ it.each([1180, 390])("draws its three buttons in their order at %i px", async (w
     expect(change.right).toBeCloseTo(row.right, 0);
     expect(change.left - cancel.right).toBeGreaterThan(48);
   }
+});
+
+it("checks an unanswered advance instead of cancelling the booking or charging again", async () => {
+  const { el, box } = await opened(
+    {
+      pendingReaderPayment: {
+        billId: "bill",
+        submissionId: "attempt",
+        amount: "10.00",
+        createdAt: "2026-12-26T23:10:00Z",
+      },
+    },
+    [() => json({ billId: "bill" })],
+  );
+  expect(button(el, "cancel").unavailable).toBe(true);
+  await press(el, "cancel");
+  expect(refusal(el)).toBe("The earlier card payment of €10.00 has no answer yet.");
+  expect(words(el.shadowRoot!.querySelector('[part="booking-payment-line"]'))).toContain(
+    "Advance payment: €10.00 · card · 27 Dec 2026",
+  );
+  expect(words(el.shadowRoot!.querySelector(".body"))).toContain("No answer yet");
+  box.booking = foundBooking();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await vi.waitFor(() => expect(button(el, "cancel").unavailable).toBe(false));
+  expect(refusal(el)).toBe("");
+  expect(el.shadowRoot!.querySelector("wt-menu-row")).toBeNull();
+  expect(box.writes).toEqual([
+    { method: "POST", path: "/api/working-orders/bill/payments/attempt/check", body: null },
+  ]);
+});
+
+it("keeps Check again available when the refreshed booking cannot be read", async () => {
+  const { el, box } = await opened(
+    {
+      pendingReaderPayment: {
+        billId: "bill",
+        submissionId: "attempt",
+        amount: "10.00",
+        createdAt: "2026-12-26T23:10:00Z",
+      },
+    },
+    [() => json({ outcome: "pending" })],
+  );
+  box.down = true;
+  await page.getByRole("button", { name: "Check again" }).click();
+  await vi.waitFor(() => expect(refusal(el)).toBe(codeMessage("server.internal")));
+  expect(button(el, "cancel").unavailable).toBe(true);
+  expect(el.shadowRoot!.querySelector("wt-menu-row")!.disabled).toBe(false);
 });

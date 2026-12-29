@@ -389,6 +389,7 @@ it("checks a pending booking charge twice through the bill and shows one advance
   expect.soft((await read(id)).json.booking).toHaveProperty("pendingReaderPayment", {
     billId: order.id,
     submissionId,
+    createdAt: payment!.createdAt,
     amount: "40.00",
   });
   expect((await read(await book())).json.booking).not.toHaveProperty("pendingReaderPayment");
