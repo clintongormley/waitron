@@ -277,6 +277,7 @@ export const catalanSignInAndShell = {
   "mode.safe.message":
     "Waitron està en mode segur, sense lectors de targetes, reserves, comandes en línia ni Waitron Cloud.",
   "mode.safe.end": "Acaba el mode segur",
+  "mode.safe.read_only": "No es pot acabar el mode segur en un servidor de només lectura.",
   "mode.safe.question": "Vols acabar el mode segur?",
   "mode.safe.again": "Si Waitron no arrenca, el pots tornar a iniciar en mode segur.",
   "update.message": "Waitron s’ha actualitzat.",

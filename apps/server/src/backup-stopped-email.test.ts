@@ -338,6 +338,20 @@ describe("when a backup has stopped", () => {
     );
   });
 
+  it("keeps a Cloud failure and its waiting email while safe mode pauses backups", async () => {
+    ids = ["cloud", "bucket"];
+    mailUp = false;
+    await run({ cloud: "fails" });
+    await on(3 * DAY);
+    const saved = async () => (await readSettings(suite.db, BACKUP_WATCH)).doc.places.cloud;
+    const before = await saved();
+    expect(before?.told).toHaveLength(1);
+    await start(true);
+    await run({ bucket: "ok" });
+    expect.soft(await saved()).toEqual(before);
+    expect((await rows()).some((row) => row.finishedAt === null)).toBe(true);
+  });
+
   it("in safe mode emails only about the restaurant's own storage", async () => {
     ids = ["bucket", "cloud"];
     await start(true);

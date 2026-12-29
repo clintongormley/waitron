@@ -1600,6 +1600,7 @@ export const en = {
   "mode.safe.message":
     "Waitron is in safe mode, without card readers, bookings, online orders or Waitron Cloud.",
   "mode.safe.end": "End safe mode",
+  "mode.safe.read_only": "You can’t end safe mode on a read-only box.",
   "mode.safe.question": "End safe mode?",
   "mode.safe.again": "If Waitron does not start, you can start it in safe mode again.",
   "update.message": "Waitron was updated.",
@@ -7239,6 +7240,7 @@ export const es: Record<StringKey, string> = {
   "mode.safe.message":
     "Waitron está en modo seguro, sin lectores de tarjetas, reservas, pedidos en línea ni Waitron Cloud.",
   "mode.safe.end": "Terminar el modo seguro",
+  "mode.safe.read_only": "No se puede terminar el modo seguro en un servidor de solo lectura.",
   "mode.safe.question": "¿Terminar el modo seguro?",
   "mode.safe.again": "Si Waitron no arranca, puedes volver a arrancarlo en modo seguro.",
   "update.message": "Waitron se ha actualizado.",

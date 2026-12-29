@@ -10687,38 +10687,52 @@ describe("dashboard-app: safe mode", () => {
     expect(endSafeMode).not.toHaveBeenCalled();
   });
 
-  it("warns before restarting and lets an administrator stop, retry and end safe mode", async () => {
-    const { el, root, bar, endSafeMode } = await mount(true);
-    expect(bar?.closest(".banner-row")).toBeTruthy();
-    expect(bar?.getAttribute("tone")).toBe("warning");
-    expect(bar?.getAttribute("message")).toBe(t("mode.safe.message"));
-    const ask = async () => {
-      bar!.shadowRoot!.querySelector("wt-button")!.click();
+  it.each([true, false])(
+    "lets an administrator stop, retry and see the box back (safe mode %s)",
+    async (safeMode) => {
+      const { el, root, bar, endSafeMode, getMe } = await mount(true);
+      expect(bar?.closest(".banner-row")).toBeTruthy();
+      expect(bar?.getAttribute("tone")).toBe("warning");
+      expect(bar?.getAttribute("message")).toBe(t("mode.safe.message"));
+      const ask = async () => {
+        bar!.shadowRoot!.querySelector("wt-button")!.click();
+        await flush(el);
+        expect(root.querySelector("[data-test=box-restart-what]")?.textContent).toBe(
+          t("box_status.restart.what"),
+        );
+      };
+      await ask();
+      root.querySelector<HTMLElement>("[data-test=box-restart-stop]")!.click();
       await flush(el);
-      expect(root.querySelector("[data-test=box-restart-what]")?.textContent).toBe(
-        t("box_status.restart.what"),
+      expect(endSafeMode).not.toHaveBeenCalled();
+      await ask();
+      const confirm = () =>
+        root.querySelector<HTMLElement>("[data-test=box-restart-confirm]")!.click();
+      endSafeMode.mockRejectedValueOnce({ code: "node.read_only" });
+      confirm();
+      await flush(el);
+      expect(
+        root.querySelector("[data-test=box-restart-dialog]")?.shadowRoot?.textContent,
+      ).toContain(t("mode.safe.read_only"));
+      confirm();
+      await flush(el);
+      expect(endSafeMode).toHaveBeenCalledTimes(2);
+      expect(root.querySelector("[data-test=safe-mode]")?.getAttribute("message")).toBe(
+        t("box_status.restart.done"),
       );
-    };
-    await ask();
-    root.querySelector<HTMLElement>("[data-test=box-restart-stop]")!.click();
-    await flush(el);
-    expect(endSafeMode).not.toHaveBeenCalled();
-    await ask();
-    const confirm = () =>
-      root.querySelector<HTMLElement>("[data-test=box-restart-confirm]")!.click();
-    endSafeMode.mockRejectedValueOnce({ code: "node.read_only" });
-    confirm();
-    await flush(el);
-    expect(root.querySelector("[data-test=box-restart-dialog]")?.shadowRoot?.textContent).toContain(
-      t("box_status.restart.read_only"),
-    );
-    confirm();
-    await flush(el);
-    expect(endSafeMode).toHaveBeenCalledTimes(2);
-    expect(root.querySelector("[data-test=safe-mode]")?.getAttribute("message")).toBe(
-      t("box_status.restart.done"),
-    );
-  });
+      getMe.mockRejectedValueOnce({ code: "connection.failed" }).mockResolvedValue({
+        ...meResponse,
+        permissions: [...meResponse.permissions, "node.manage"],
+        safeMode,
+      });
+      await expect
+        .poll(() => root.querySelector("[data-test=safe-mode]")?.getAttribute("message"), {
+          timeout: 7000,
+        })
+        .toBe(safeMode ? t("mode.safe.message") : undefined);
+      expect(overview(el)).not.toBeNull();
+    },
+  );
 });
 
 describe("dashboard-app: build updates", () => {

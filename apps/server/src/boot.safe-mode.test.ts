@@ -12,6 +12,8 @@ import { readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { decodeConfigurationBundle } from "./configuration-transfer.js";
+import { BOOKINGS_CUSTOMERS } from "@waitron/bookings";
+import * as copies from "./customer-copy-api.js";
 import * as cloud from "./cloud-client.js";
 import * as menu from "./customer-menu-public-view.js";
 import { ALL_MODULES } from "./modules.js";
@@ -36,6 +38,7 @@ const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null)
 it.each([true, false, "damaged"] as const)(
   "safe mode belongs to this box (%s) and leaves saved modules on",
   async (saved) => {
+    using copy = vi.spyOn(copies, "mountCustomerCopyApi");
     const own = saved === true;
     const { cfg } = await setupVenue(suite.db);
     const { token } = await openFreshManagementSession(suite.db, "admin");
@@ -60,6 +63,7 @@ it.each([true, false, "damaged"] as const)(
         },
       },
       async (base) => {
+        expect(copy.mock.calls[0]?.[1].customerBookings).toBe(BOOKINGS_CUSTOMERS);
         const session = await fetch(base + "/management-api/session/me", {
           headers: { cookie: MANAGEMENT_COOKIE + "=" + token },
         });

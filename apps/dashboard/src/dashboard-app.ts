@@ -115,6 +115,7 @@ import type { StringKey } from "./i18n/strings.js";
 // kit's untyped resolver: a module's label keys are not in the app's `StringKey` union.
 import {
   CALENDAR_OWN_VIEW_IDS,
+  isUnreachableReadError,
   contributedScreens,
   registerCatalogue,
   signInInPlace,
@@ -1354,6 +1355,10 @@ export class DashboardApp extends LitElement {
       if (!this.isConnected || generation !== this.sessionGeneration || read !== this.#sessionRead)
         return;
       const code = codeOf(error);
+      if (this.safeEnd === "done" && isUnreachableReadError(error)) {
+        this.#afterSafeRestart();
+        return;
+      }
       if (
         wasAuthenticated ||
         code === "management_session.expired" ||
@@ -1416,7 +1421,8 @@ export class DashboardApp extends LitElement {
     // A plain field: redraw so the screens given a permission see the change.
     this.requestUpdate();
     this.onboardingIntent = me.onboardingIntent;
-    if (!me.safeMode || !me.permissions.includes("node.manage")) this.safeEnd = "idle";
+    if (this.safeEnd === "done" || !me.safeMode || !me.permissions.includes("node.manage"))
+      this.safeEnd = "idle";
     this.safeMode = me.safeMode === true;
     this.simulatedCardPayments = me.simulatedCardPayments;
     this.#venueLocale = me.venueLocale;
@@ -2399,15 +2405,21 @@ export class DashboardApp extends LitElement {
     this.safeEnd = "confirm";
   }
 
+  #afterSafeRestart(): void {
+    setTimeout(() => {
+      if (this.isConnected && this.safeEnd === "done") void this.#probeSession();
+    }, 2000);
+  }
+
   async #endSafeMode(): Promise<void> {
     this.safeEnd = "busy";
     try {
       await this.api.endSafeMode();
       this.safeEnd = "done";
+      this.#afterSafeRestart();
     } catch (error) {
       const code = codeOf(error);
-      this.safeError =
-        code === "node.read_only" ? t("box_status.restart.read_only") : codeMessage(code);
+      this.safeError = code === "node.read_only" ? t("mode.safe.read_only") : codeMessage(code);
       this.safeEnd = "confirm";
     }
   }

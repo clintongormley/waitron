@@ -275,6 +275,7 @@ export const galicianSignInAndShell = {
   "mode.safe.message":
     "Waitron está en modo seguro, sen lectores de tarxetas, reservas, pedidos en liña nin Waitron Cloud.",
   "mode.safe.end": "Rematar o modo seguro",
+  "mode.safe.read_only": "Non se pode rematar o modo seguro nun servidor de só lectura.",
   "mode.safe.question": "Rematar o modo seguro?",
   "mode.safe.again": "Se Waitron non arranca, podes volver arrincalo en modo seguro.",
   "update.message": "Waitron actualizouse.",

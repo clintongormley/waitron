@@ -2741,7 +2741,7 @@ async function bootServer(
     app,
     {
       ...documentDeps,
-      customerBookings: enabledCustomerBookings(running),
+      customerBookings: enabledCustomerBookings(enabledAtStart),
       bookingAdvances: routeCtx.core.bookingAdvances,
       now,
     },
