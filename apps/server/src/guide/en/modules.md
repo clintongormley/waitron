@@ -61,8 +61,8 @@ An administrator without a password cannot use that recovery action.
 
 When a company pays for its booking before the day, record the payment against
 the booking. Waitron issues the company its receipt or full invoice straight away and prints or
-emails it, as you choose. On the night staff add the payment to the table's bill instead of
-charging it again ([Use a booking payment on a bill](table-service.md#booking-payment)).
+emails it, as you choose. When you seat the party from its booking, Waitron adds the payment to the bill
+([Use a booking payment on a bill](table-service.md#booking-payment)).
 You need **Manage bookings**, which managers have by default.
 
 In **Bookings**, find the booking and choose **Record a payment…** (in its row menu on a phone).
@@ -131,8 +131,7 @@ original's, shows the money you kept, less its VAT, under **Kept as compensation
 under **VAT the customer could ask back (EUR)**, or the money you refunded under **Refunded to the
 customer (EUR)**.
 
-When a bill uses the payment of a **Booked** or **Seated** booking, and none of the booking's
-other payments is still waiting, the booking becomes **Completed** by itself.
+Closing the bill completes the booking. To refund the payment, use the bill on the till.
 
 ## Turn Payments or Spanish workforce rules on or off {#module-state}
 

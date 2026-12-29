@@ -2502,10 +2502,7 @@ Al cerrarla, elige cómo entregar el ticket o la factura.
 
 ## Usar el pago de una reserva en una cuenta {#booking-payment}
 
-A veces una empresa paga su reserva antes del día, por transferencia. Un encargado registra ese
-pago en la reserva ([Registrar el pago de una reserva](modules.md#booking-payment-record)) y
-Waitron emite en ese momento el ticket o la factura completa a la empresa. La noche de la reserva el
-dinero ya ha llegado, así que no se vuelve a cobrar: añades el pago a la cuenta de la mesa.
+Antes de sentar al grupo desde la reserva, comprueba cuánto ha pagado. Waitron añade el pago a la cuenta automáticamente. Si los comensales piden por el móvil por un importe de 17,50 € y ya han pagado 10,00 €, el móvil les pide 7,50 €.
 
 Mientras el pago de una reserva está pendiente, **Cobrar** lo muestra arriba, en **Poner el pago de una reserva en esta cuenta**.
 Lista los pagos de las reservas de hoy y de ayer que están reservadas o sentadas y que
@@ -2530,8 +2527,7 @@ Supón que la empresa pagó 10,00 € al reservar.
 Añadir el pago no mueve efectivo, así que no vuelve a contar en el cierre de caja del día.
 Si otro terminal ya ha usado el pago, Waitron rechaza el segundo intento.
 
-Cuando ningún otro pago de la reserva sigue pendiente, la reserva pasa a **Completada** por sí sola
-([Registrar el pago de una reserva](modules.md#booking-payment-record)).
+Si se van sin pedir, elige **Cerrar mesa** para devolver el pago o dejarlo de propina.
 
 **Devolver parte del pago.** Cuando la empresa pagó más de lo que llegó a la mesa, puedes devolver
 la diferencia en efectivo, o elegir **Fuera de Waitron** si la envías tú, por ejemplo por

@@ -2382,10 +2382,7 @@ send the receipt or invoice when you close.
 
 ## Use a booking payment on a bill {#booking-payment}
 
-A company sometimes pays for its booking before the day, by bank transfer. A manager records that
-payment against the booking ([Record a booking's payment](modules.md#booking-payment-record)), and
-Waitron issues the company its receipt or full invoice there and then. On the night the money is
-already in, so instead of charging it again you add the payment to the table's bill.
+Before you seat the party from its booking, check the amount already paid. Waitron adds it to the bill automatically. If the guests order €17.50 on their phone and have already paid €10.00, the phone asks for €7.50.
 
 While a booking's payment is waiting, **Pay** shows **Put a booking payment on this bill** at the top. It lists the
 payments of today's and yesterday's bookings that are booked or seated and that no bill has used
@@ -2409,8 +2406,7 @@ Suppose the company paid €10.00 when it booked.
 Adding the payment moves no cash, so it doesn’t count again in the day’s cash-up. If another
 till has already used it, Waitron refuses to add it again.
 
-When none of the booking's other payments is still waiting, the booking becomes **Completed** by
-itself ([Record a booking's payment](modules.md#booking-payment-record)).
+If the guests leave without ordering, choose **Finish table** to refund the payment or keep it as a tip.
 
 **Refund part of the payment.** When the company paid for more than came to the table, you can
 refund the difference in cash, or choose **Outside Waitron** when you send it back yourself, for example

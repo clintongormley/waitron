@@ -62,8 +62,7 @@ Un administrador sin contraseña no puede usar esa acción de recuperación.
 
 Cuando una empresa paga su reserva antes del día, registra el pago en la
 reserva. Waitron emite en ese momento el ticket o la factura completa a la empresa y lo imprime o lo
-envía por correo, según elijas. La noche de la reserva el personal añade el pago a la cuenta de
-la mesa en lugar de volver a cobrarlo
+envía por correo, según elijas. Cuando sientas al grupo desde la reserva, Waitron añade el pago a la cuenta
 ([Usar el pago de una reserva en una cuenta](table-service.md#booking-payment)). Necesitas **Gestionar
 reservas**, que los encargados tienen por defecto.
 
@@ -134,8 +133,7 @@ no la del original, muestra el dinero que te quedas, sin su IVA, en **Retenido c
 (EUR)**, ese IVA en **IVA que el cliente podría reclamar (EUR)**, o el dinero que devolviste en
 **Devuelto al cliente (EUR)**.
 
-Cuando una cuenta usa el pago de una reserva **Reservada** o **Sentada**, y ningún otro pago
-de la reserva sigue pendiente, la reserva pasa a **Completada** por sí sola.
+Al cerrar la cuenta, se completa la reserva. Para devolver el pago, abre la cuenta en el terminal.
 
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}
 
