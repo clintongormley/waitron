@@ -2257,37 +2257,34 @@ describe("restoreFromStream (the command line's whole path)", () => {
   });
 
   // #642: the operator sees whose copy this is before anything changes.
-  it.each(["production", "preproduction"])(
-    "shows the restored venue and that it is %s, and changes nothing when the operator does not confirm it",
-    async (environment) => {
-      const venueDir = await fresh("waitron-stream-venue-");
-      await writeFile(join(venueDir, "venue.db"), "the box's own database");
-      const restoreGeneration = async (args: RestoreGenerationArgs) => {
-        await copyFixture(args);
-        const copy = new DatabaseSync(args.outPath);
-        copy.prepare("insert into deployment values (1, ?, 0)").run(environment);
-        copy.close();
-      };
-      const deps = await prepareDeps(await bucket(), { restoreGeneration });
-      const seen: unknown[] = [];
-      await expect(
-        restoreFromStream({
-          ...deps,
-          venueDir,
-          stagingDir: join(deps.stateDir, "scratch/restore"),
-          environment: "preproduction",
-          modules: [],
-          confirmVenue: (...shown) => {
-            seen.push(shown);
-            return false;
-          },
-        }),
-      ).rejects.toMatchObject({ code: "restore.stream_venue_unconfirmed", params: VENUE });
-      expect(seen).toEqual([[VENUE, environment]]);
-      expect(await readFile(join(venueDir, "venue.db"), "utf8")).toBe("the box's own database");
-      await expectStateUntouched(deps.stateDir);
-    },
-  );
+  it.each(["production", "preproduction"])("shows whose %s copy it is", async (stamp) => {
+    const venueDir = await fresh("waitron-stream-venue-");
+    await writeFile(join(venueDir, "venue.db"), "the box's own database");
+    const restoreGeneration = async (args: RestoreGenerationArgs) => {
+      await copyFixture(args);
+      const copy = new DatabaseSync(args.outPath);
+      copy.prepare("insert into deployment values (1, ?, 0)").run(stamp);
+      copy.close();
+    };
+    const deps = await prepareDeps(await bucket(), { restoreGeneration });
+    const seen: unknown[] = [];
+    await expect(
+      restoreFromStream({
+        ...deps,
+        venueDir,
+        stagingDir: join(deps.stateDir, "scratch/restore"),
+        environment: "preproduction",
+        modules: [],
+        confirmVenue: (...shown) => {
+          seen.push(shown);
+          return false;
+        },
+      }),
+    ).rejects.toMatchObject({ code: "restore.stream_venue_unconfirmed", params: VENUE });
+    expect(seen).toEqual([[VENUE, stamp]]);
+    expect(await readFile(join(venueDir, "venue.db"), "utf8")).toBe("the box's own database");
+    await expectStateUntouched(deps.stateDir);
+  });
 });
 
 describe("stageStreamRestore (the setup wizard's path)", () => {

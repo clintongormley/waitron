@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readdir, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   readCurrentMasterKey,
@@ -9,13 +9,8 @@ import {
 } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
-import {
-  DISK_ROOT_DIR,
-  GO_LIVE_NEW_DIR,
-  GO_LIVE_PRACTICE_DIR,
-  GO_LIVE_SWAP_FILE,
-} from "@waitron/store";
-import { currentDiskKeyId, pruneDiskRoots } from "./disk-root.js";
+import { GO_LIVE_NEW_DIR, GO_LIVE_PRACTICE_DIR, GO_LIVE_SWAP_FILE } from "@waitron/store";
+import { currentDiskKeyId, oldDiskRoots, pruneDiskRoots } from "./disk-root.js";
 import { errnoOf } from "./errno.js";
 import { removeFileDurable, syncFolderHolding } from "./fs-atomic.js";
 import { keepOnlySlot, slotLeft, type DiskSlotDeps } from "./go-live-discard.js";
@@ -49,34 +44,28 @@ async function keyShownToNobody(live: Database): Promise<boolean> {
 }
 
 /** False when the old slots or key files are still there. */
-function keepCurrentKey(deps: GoLiveCleanupDeps): Promise<boolean> {
+function keepCurrentKey(deps: GoLiveCleanupDeps, noneLeft = async () => false): Promise<boolean> {
   const { stateDir, live, nodeId, log } = deps;
   const prune = (keyId: string) => pruneDiskRoots(stateDir, keyId);
-  return keepOnlySlot(live, nodeId, deps, prune, () => keyShownToNobody(live)).catch(
-    (error: unknown) => {
-      slotLeft(log, errorCode(error));
-      return false;
-    },
-  );
-}
-
-/** One more try, at a start, to remove what an earlier removal left. Undefined while `disk-root/`
- * holds no file but the current key's. The disk host removes nothing when that key has no slot. */
-export async function leftDiskKeyJob(deps: GoLiveCleanupDeps): Promise<JobDefinition | undefined> {
-  const left = async () => {
-    const current = await currentDiskKeyId(deps.live);
-    const names = await readdir(join(deps.stateDir, DISK_ROOT_DIR));
-    return names.some((name) => name !== current);
-  };
-  const found = await left().catch((error: unknown) => {
-    if (errnoOf(error) !== "ENOENT") slotLeft(deps.log, errorCode(error));
+  const leave = async () => (await keyShownToNobody(live)) || (await noneLeft());
+  return keepOnlySlot(live, nodeId, deps, prune, leave).catch((error: unknown) => {
+    slotLeft(log, errorCode(error));
     return false;
   });
+}
+
+/** One more try, at a start, to remove what an earlier removal left. It asks nothing of the disk
+ * host, which removes nothing when the current key has no slot, while no other key's file is left. */
+export function leftDiskKeyJob(deps: GoLiveCleanupDeps): JobDefinition {
+  const noneLeft = async () => {
+    const current = await currentDiskKeyId(deps.live);
+    return (await oldDiskRoots(deps.stateDir, current)).length === 0;
+  };
   const pass = async () => {
-    await keepCurrentKey(deps);
+    await keepCurrentKey(deps, noneLeft);
     return { nextDueAt: null, finished: true } as const;
   };
-  return found ? { ...goLiveCleanupJob(deps), pass } : undefined;
+  return { ...goLiveCleanupJob(deps), pass };
 }
 
 /** Deletes the practice restaurant of a box whose live one has opened, and then the swap file. */

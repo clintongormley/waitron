@@ -154,7 +154,7 @@ export class GoLiveScreen extends LitElement {
   @state() private run?: GoLiveView;
   /** The run failed, or the person may no longer follow one that may go on. */
   @state() private ended?: Exclude<GoLiveEnded, { live: true }>;
-  /** The page opened on the failure, and nothing stops Go live any more. */
+  /** The page opened on the failure, whose own action no longer helps. */
   @state() private mayStart = false;
   /** The restaurant is live: "live" at the end of the run, "again" when opened later. */
   @state() private live?: "live" | "again";
@@ -349,10 +349,9 @@ export class GoLiveScreen extends LitElement {
     if (!ended.stopped) {
       const page = await this.api.getGoLivePage(true).catch(() => undefined);
       if (generation !== this.#generation) return;
-      if (page && "legalName" in page) {
-        this.#known = page;
-        this.mayStart = opened;
-      }
+      if (page && "legalName" in page) this.#known = page;
+      const now = page && "refusal" in page ? this.#cause(page.refusal).action : undefined;
+      this.mayStart = opened && !!page && now !== this.#cause(ended.failed, "failed").action;
     }
     this.#failure = { error: ended.failed, certificate: this.#known?.certificate };
     this.ended = ended;

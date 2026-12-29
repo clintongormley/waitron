@@ -740,7 +740,7 @@ async function runBucketRestore(
             }
           : {}),
         confirmVenue: (venue, environment) => {
-          const mode = environment === "production" ? "Live" : "Preparation or demo";
+          const mode = environment === "production" ? "Live" : "Preparation, demo or development";
           deps.out(
             `the copy in the bucket is: ${venue.legalName}, tax id ${venue.taxId}, venue ${venue.venueName}${environment === null ? "" : `, mode ${mode}`}`,
           );

@@ -3912,10 +3912,7 @@ async function bootServer(
   };
   // Ahead of every listener that takes a sale.
   if (await openGoLiveSwap(config.stateDir, node.nodeId)) jobRunner.add(goLiveCleanupJob(cleanup));
-  else if (!fencedOrMirror) {
-    const leftKeys = await leftDiskKeyJob(cleanup);
-    if (leftKeys) jobRunner.add(leftKeys);
-  }
+  else if (!fencedOrMirror && cleanup.writeDiskMasterSlot) jobRunner.add(leftDiskKeyJob(cleanup));
 
   const staffConfigured = !isMirror && config.staff !== undefined;
   if (staffConfigured && existsSync(join(config.stateDir, CLOUD_STAFF_CERT_FILE)))

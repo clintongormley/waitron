@@ -126,6 +126,7 @@ describe("a run that failed", () => {
     ["opened again", noRoom, { refusal: noRoom }, FULL, SEE],
     ["opened again", noRoom, LOST, FULL, SEE],
     ["opened again", noRoom, goLivePage, FULL, AGAIN],
+    ["opened again", noRoom, { refusal: refused("another_box") }, FULL, AGAIN],
     ["ended closed", full.error!, goLivePage, FULL, "Free up space"],
     ["opened again closed", full.error!, goLivePage, FULL, "Free up space"],
     ["opened again closed", unknown, goLivePage, GENERAL, undefined],

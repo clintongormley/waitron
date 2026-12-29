@@ -348,9 +348,11 @@ it("still ends after the box handed over", async () => {
 
 /** A later start's one try, on a box that is in no swap. */
 async function nextStart() {
-  const job = await leftDiskKeyJob(deps);
-  await job?.pass({ now: new Date(), signal: new AbortController().signal });
-  return job !== undefined;
+  const asked = vi.fn(deps.writeDiskMasterSlot!);
+  const job = leftDiskKeyJob({ ...deps, writeDiskMasterSlot: asked });
+  const context = { now: new Date(), signal: new AbortController().signal };
+  expect(await job.pass(context)).toEqual({ nextDueAt: null, finished: true });
+  return asked.mock.calls.length > 0;
 }
 
 it("removes at a later start the old key that the disk would not give up", async () => {
@@ -368,7 +370,12 @@ it("removes at a later start the old key that the disk would not give up", async
   expect(await nextStart()).toBe(true);
   expect(host.slots).toEqual([slot]);
   expect(await keyFiles()).toEqual([keyOf(slot)]);
+  log.mockClear();
+  await writeFile(at("disk-root/.DS_Store"), "");
   expect(await nextStart()).toBe(false);
+  await rm(at("disk-root"), { recursive: true });
+  expect(await nextStart()).toBe(false);
+  expect(log).not.toHaveBeenCalled();
 });
 
 it.each<[string, () => Promise<unknown>]>([
