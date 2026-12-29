@@ -213,7 +213,7 @@ ha rebutjat l’adreça.
 
 Torna enrere, cobra el compte següent o comença una venda nova des de **Cobrat**. Si s’obre
 la finestra **Document per al client**, prem **Fet**. Quan en surts, el servidor sol·licita el tiquet que encara cal lliurar. Si la impressora està apagada o no funciona, el tiquet s’imprimeix tot sol quan torna a funcionar. Si l’endemà encara no
-s’ha imprès, imprimeix-lo des de la venda. Si en sortir la caixa diu **No s’ha pogut imprimir el tiquet.**, el servidor ha rebutjat la impressió o no ha respost; el compte continua tancat i el servidor imprimeix el tiquet tot sol uns deu minuts després del cobrament. No tornis a cobrar. Si el dispositiu no té impressora de tiquets, tria’n una
+s’ha imprès, imprimeix-lo des de la venda. Per enviar-lo abans, obre’l a **Comptes** i tria **Envia per correu electrònic**, si s’ofereix. Si en sortir la caixa diu **No s’ha pogut imprimir el tiquet.**, el servidor ha rebutjat la impressió o no ha respost; el compte continua tancat i el servidor imprimeix el tiquet tot sol uns deu minuts després del cobrament. No tornis a cobrar. Si el dispositiu no té impressora de tiquets, tria’n una
 o envia el correu abans de tancar. Si no ho fas, el tauler mostra el tiquet com a pendent de lliurament. S’imprimeix si el dispositiu rep una impressora en un dia, tret que ja l’hagis imprès des de **Comandes**. La taula es tanca per separat.
 Si el client ja té un tiquet, imprimeix-ne una còpia només si te la demana.
 Per obtenir el document més tard, obre la venda a **Comptes** i tria **Torna a imprimir**.
@@ -459,7 +459,7 @@ Si el correu està configurat, des de **Comptes** també pots enviar per correu 
 completa que no hagi arribat al client, inclosos els propis d’un comensal. També ho pots fer si el document encara
 espera una impressora desactivada o, al cap d’un minut, una que no està connectada. El correu
 cancel·la la impressió pendent, de manera que no sortirà més tard. **Comptes** mostra **No s’ha lliurat.** en un tiquet
-així, tret que n’hagi fallat la impressió.
+així, tret que n’hagi fallat la impressió. També pot aparèixer a **Avisos** del tauler.
 
 Si la caixa indica que no hi ha paper a la impressora d’oficina, posa-n’hi i espera la factura. L’avís
 pot quedar a la pantalla d’inici de sessió si la caixa es bloqueja. Si és possible que ja s’hagi imprès la factura, comprova la impressora

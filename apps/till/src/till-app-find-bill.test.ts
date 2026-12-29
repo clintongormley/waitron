@@ -1620,6 +1620,9 @@ describe("A737 Find a bill page", () => {
       await userEvent.click(root.querySelector<HTMLElement>("[data-test=reprint]")!);
       await flush(el);
       expect(root.querySelector("wt-combobox[name=printerId]")).toBeNull();
+      expect(root.querySelector(".print-again-content .note")?.textContent?.trim()).toBe(
+        t("paid.receipt_active"),
+      );
     });
     it.each([
       ["may have arrived", "unknown", true],

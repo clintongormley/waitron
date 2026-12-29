@@ -225,7 +225,7 @@ describe("the full invoice's delivery status", () => {
       "an attempt that failed",
       attempt({ status: "failed", failureCode: "printer_refused" }),
       "Not delivered.",
-      "No entregada.",
+      "No se ha entregado.",
     ],
     [
       "an attempt that may not have arrived",

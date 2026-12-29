@@ -215,7 +215,7 @@ ha rebutjat l’adreça.
 
 Torna arrere, cobra el compte següent o comença una venda nova des de **Cobrat**. Si s’obri la finestra **Document per al client**,
 prem **Fet**. El servidor sol·licita qualsevol tiquet pendent quan ixes. Si la impressora està apagada o no funciona, el tiquet s’imprimix tot sol quan torna a funcionar; si l’endemà
-encara no s’ha imprés, imprimix-lo des de la venda. Si en eixir la caixa diu **No s’ha pogut imprimir el tiquet.**, el servidor ha rebutjat la impressió o no ha respost; el compte continua tancat i el servidor imprimix el tiquet tot sol uns deu minuts després del cobrament. No tornes a cobrar. Si el dispositiu no té impressora de tiquets, tria’n una
+encara no s’ha imprés, imprimix-lo des de la venda. Per a enviar-lo abans, obri’l en **Comptes** i tria **Envia per correu electrònic**, si s’oferix. Si en eixir la caixa diu **No s’ha pogut imprimir el tiquet.**, el servidor ha rebutjat la impressió o no ha respost; el compte continua tancat i el servidor imprimix el tiquet tot sol uns deu minuts després del cobrament. No tornes a cobrar. Si el dispositiu no té impressora de tiquets, tria’n una
 o envia el correu abans de tancar; si no, el tauler mostra el tiquet com a no lliurat, i s’imprimix si el dispositiu en té una en el termini d’un dia, tret que ja l’hages imprés des de **Comandes**. La taula la tanques a banda.
 Si el client ja té un tiquet, imprimix-ne una còpia només si en demana un altre.
 Per a un document més tard, obri la venda en **Comptes** i tria **Torna a imprimir**.
@@ -460,7 +460,7 @@ Si el correu està configurat, des de **Comptes** també pots enviar per correu 
 completa que no haja arribat al client, inclosos els propis d’un comensal. També ho pots fer si el document encara
 espera una impressora desactivada o, al cap d’un minut, una que no està connectada. El correu
 cancel·la la impressió pendent, de manera que no eixirà més tard. **Comptes** mostra **No s’ha lliurat.** en un tiquet
-així, llevat que n’haja fallat la impressió.
+així, llevat que n’haja fallat la impressió. També pot aparéixer en **Avisos** del tauler.
 
 Si la caixa diu que la impressora d’oficina s’ha quedat sense paper, posa-hi paper i espera la factura. L’avís
 pot quedar-se en la pantalla d’inici de sessió si la caixa es bloqueja. Si és possible que la factura s’haja imprés, comprova la impressora

@@ -1063,8 +1063,8 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     [{ medium: "email", status: "sending" }, "Sending the invoice.", "Enviando la factura."],
     [{ status: "sent" }, "Printed on A4.", "Impresa en A4."],
     [{ medium: "email", status: "sent" }, "Sent by email.", "Enviada por correo electrónico."],
-    [{ status: "failed" }, "Not delivered.", "No entregada."],
-    [{ medium: "email", status: "failed" }, "Not delivered.", "No entregada."],
+    [{ status: "failed" }, "Not delivered.", "No se ha entregado."],
+    [{ medium: "email", status: "failed" }, "Not delivered.", "No se ha entregado."],
     [{ status: "unknown" }, "May not have been delivered.", "Puede que no se haya entregado."],
     [
       { medium: "email", status: "unknown" },

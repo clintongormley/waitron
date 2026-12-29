@@ -38,7 +38,7 @@ arrive can hold two. A print queued under a minute ago at a printer that is swit
 A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
 `apps/server/src/owed-receipts.ts`), except one an old box returns, which is listed as soon as its records are back,
 whatever its age. After a restore, a receipt printed since the backup is listed too, and printing it
-gives a second original; one waiting to print at the backup prints again by itself. A receipt emailed to a wrong address that accepted it can only be printed, as a copy.
+gives a second original. A receipt emailed to a wrong address that accepted it can only be printed, as a copy.
 
 **Refund opened again after a lost answer** (left open by #7206). Another person, or the same one after signing out, is
 not told how the refund ended. On a receipt that also has a full invoice, lost cash is found only from the one staff
@@ -62,9 +62,10 @@ A reopened bill that closes by itself, by its closing button or by settling an o
 lists its correction as not delivered (`apps/server/src/bill-reopen-close.ts`).
 **Change customer** and **Make it a full invoice** no longer close a reopened bill: the new customer waits, and the close
 files and sends that customer's documents too, listing any it cannot send (A2369,
-`apps/server/src/waiting-customer-filing.ts`). The closing button's answer names only the document the customer keeps, so the till does not say that
-the dishes' correction or the credit was listed. After **Cancel dish** in Finish table, the bill stays open. **Refund** can deliver
-the correction when it settles the bill.
+`apps/server/src/waiting-customer-filing.ts`). The closing button's answer names only the document the customer keeps, so as the bill
+closes the till does not say that the dishes' correction or the credit was listed: **Alerts** lists it, and
+**Bills** says "Not delivered." on a receipt, or on a receipt's correction or credit. After **Cancel dish** in Finish
+table, the bill stays open. **Refund** can deliver the correction when it settles the bill.
 When a reopened bill's refund gives back money from a payment with its own receipt, closing the bill files two
 corrections: the payment's and the bill's. If neither can print, the till offers only the bill's to print or email. The
 payment's, which can be the one whose amount changed, is listed in **Alerts** and says "Not delivered." in **Bills**, where it can be emailed, but the till does not say so as the bill closes (seen on Finish
@@ -1178,6 +1179,11 @@ review of #5763):
 2026. After a €2.42 credit, the original and copy showed €18 total and €15.58 cash or €20 cash with
 €4.42 change. The [29 September question about replacing the invoice](../compliance/asesor-questions.md)
 is separate.
+
+**A receipt waiting to print at the backup can print twice (A2011; watcher, 29 December 2026).** Ana's €23.50 receipt
+was waiting to print when the backup was taken, and printed a minute later. The restored box prints the same receipt, with
+the same number, once more. So does the spare after an emergency switch. It stays that way: nothing is filed or counted
+twice, while the cure would keep back receipts guests still wait for and raise an alert for each.
 
 **What the alerts for two boxes' papers leave out (A2469, lane L's choice, cleared by the watcher, 27 December
 2026).** It replaces A2428's rule, which spoke only of a shared refund. When an old box's records come back after an
