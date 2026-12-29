@@ -1,7 +1,7 @@
 import type { Logger } from "./logger.js";
 import type { CanonicalValue } from "@waitron/membership";
 import { recordIncidentOnce } from "@waitron/core";
-import { incidents, type Transaction } from "@waitron/db";
+import { incidents, tipUsedSql, type Transaction } from "@waitron/db";
 import { AppError, jobOrigin } from "@waitron/shared";
 import { eq, sql } from "drizzle-orm";
 import { readReceiptOrder, tableNames } from "./receipt-order.js";
@@ -34,14 +34,14 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
         where r.sale_id = a.advance_sale_id and r.state = 'completed') as refundedCents
       from unreturned b left join bill_advances a on a.bill_payment_id = b.id
       left join sales s on s.id = a.advance_sale_id left join invoice_series i on i.id = s.series_id
-    where not b.receipted or b.held > 0
+    where (not b.receipted or b.held > 0) and not ${tipUsedSql(sql`b`)}
     union all
     select r.id, b.working_order_id, r.applied_amount + r.tip_amount, r.tip_amount, r.method,
       coalesce(r.completed_at, r.sent_at, r.created_at), 1, r.state = 'pending', null, null
       from refunds r left join tenders t on t.id = r.tender_id
       left join bill_advances a on a.advance_sale_id = r.sale_id
       join unreturned b on b.id = coalesce(r.bill_payment_id, t.bill_payment_id, a.bill_payment_id)
-      where (not b.receipted or ((b.held > 0 or r.kept_tip_amount > 0)
+      where not ${tipUsedSql(sql`r`)} and (not b.receipted or ((b.held > 0 or r.kept_tip_amount > 0)
           and r.bill_payment_id = b.id and r.sale_id is null))
         and ((r.state = 'completed' and r.method in ('cash','card','outside_waitron'))
           or (r.state = 'pending' and r.method = 'card'))
