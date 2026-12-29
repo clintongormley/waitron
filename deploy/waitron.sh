@@ -1133,6 +1133,7 @@ cmd_upgrade_choice() (
   flock -n 9 || die "another host operation is running"
   local result
   result="$(upgrade_cli "$1")"
+  if [ "$1" = keep ] && [ "$result" != null ]; then echo "Health was not checked." >&2; fi
   printf '%s\n' "$result"
   if [ "$result" != null ] && ! upgrade_pending && [ -f "$BOX_UNIT_DIR/waitron-app.service" ]; then
     flock -u 9
@@ -1351,7 +1352,8 @@ cmd_checked_install() (
     [ -z "$result" ] || printf '%s\n' "$result"
   fi
   if [ "$mode" = manual ] && grep -qs '"phase":"awaiting-choice"' "${WAITRON_DIR}.upgrades"/*/attempt.json; then
-    echo "waitron.sh restore | waitron.sh keep (only during setup or with an unusable copy, without a producer change)" >&2
+    echo "waitron.sh restore" >&2
+    grep -qs '"copied":true' "${WAITRON_DIR}.upgrades"/*/attempt.json && echo "waitron.sh keep (only during setup or with an unusable copy, without a producer change)" >&2
   fi
   [ "$status" -eq 0 ] || { say_opening_unfinished >&2 || true; exit "$status"; }
   trap 'rm -rf -- "$stage"' EXIT

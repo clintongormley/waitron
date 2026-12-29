@@ -698,8 +698,12 @@ export async function runUpgradeCli(
 }
 
 async function clearFinishedOffer(boxDirectory, marker) {
-  if (marker?.phase === "committed" && offeredUpgradeOutcome(marker) !== "deferred-at-stop")
-    await recordWaiting(boxDirectory, undefined, undefined);
+  if (marker?.phase !== "committed" || offeredUpgradeOutcome(marker) === "deferred-at-stop") return;
+  await recordWaiting(boxDirectory, undefined, undefined);
+  const { mode, target, versions, finishedAt, failure, notOpened } = marker;
+  if (mode !== "manual" || target !== "candidate" || !finishedAt || failure || notOpened) return;
+  if (versions && (await wentBack(boxDirectory, versions.toVersion)))
+    await fs.rm(upgradeResultPath(boxDirectory), { force: true });
 }
 
 export async function runUpgradeCliMain(args, { stdout, stderr, run } = process) {

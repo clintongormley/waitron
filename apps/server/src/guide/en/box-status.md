@@ -108,7 +108,6 @@ If you don’t use printers or card readers, choose **Mark as not needed** on th
 
 Check **Waitron version** to see when the attempt finished and whether your box installed
 the offered version or went back to the previous one.
-Before the first upgrade, this row shows only while there is a warning about one or your permission is in effect.
 If you receive an email about an upgrade
 that rolled back, open **System → Box status → Upgrades** and check this row.
 

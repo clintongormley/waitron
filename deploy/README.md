@@ -803,8 +803,9 @@ status** for the most recent completed offered upgrade or rollback.
 After a rollback, including a manual upgrade from a numbered release to a stable release
 that reached the candidate checks,
 the box defers that version with `version-returned` and waits for a newer one. An
-upgrade cut off once Waitron is closing, or about to, also counts as a rollback if its checks had not ended.
-You can still install the version by hand. The box remembers only the latest result, so an older version
+automatic upgrade interrupted as Waitron closes also counts as a rollback if its checks had not ended.
+A manual upgrade counts only after the copy is complete. If you retry that version by hand and it opens
+successfully, the box clears the rollback warning for that version. The box remembers only the latest result, so an older version
 that failed gets one more attempt if you offer it again. It keeps that result in
 `/opt/waitron.upgrade-result.json`. Beside it, `/opt/waitron.upgrade-waiting.json` holds the offered
 version the box has not installed, the first night it saw one, why it is waiting and, for an unconfirmed

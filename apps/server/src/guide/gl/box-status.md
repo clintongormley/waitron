@@ -113,7 +113,6 @@ Se non usas impresoras ou lectores de tarxetas, escolle **Marca como non necesar
 
 En **Versión de Waitron** ves cando rematou o intento e se o servidor instalou a versión
 ofrecida ou volveu á anterior.
-Antes da primeira actualización, esta fila só aparece mentres hai un aviso sobre unha ou o permiso segue vixente.
 Se recibes un correo sobre unha actualización que se desfixo,
 abre **Sistema → Estado do servidor → Actualizacións** e consulta esta fila.
 

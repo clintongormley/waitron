@@ -116,7 +116,6 @@ Si no uses impressores o lectors de targetes, tria **Marca com a no necessari** 
 
 Consulta **Versió de Waitron** per a saber quan ha acabat l’intent i si el servidor ha
 instal·lat la versió oferta o ha tornat a l’anterior.
-Abans de la primera actualització, esta fila només apareix mentres hi ha un avís sobre una actualització o el permís continua vigent.
 Si reps un correu que t’avisa que s’ha
 tornat a la versió anterior, obri **Sistema → Estat del servidor → Actualitzacions** i comprova esta fila.
 

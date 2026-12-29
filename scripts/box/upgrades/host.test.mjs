@@ -3128,11 +3128,8 @@ describe("a chosen version that does not open", () => {
   it("restores a configured box after a failed manual test sale", async () => {
     const box = await night();
     box.docker.refuseSale = true;
-    expect(await box.applyByHand()).toMatchObject({
-      target: "old",
-      restored: true,
-      failure: "sale refused",
-    });
+    const result = await box.applyByHand();
+    expect(result).toMatchObject({ target: "old", restored: true, failure: "sale refused" });
     expect(box.docker.app).toMatchObject(oldAgain);
     expect(await box.attempts()).toEqual([]);
   });
@@ -3164,10 +3161,7 @@ describe("a chosen version that does not open", () => {
     expect(box.docker.app).toMatchObject(opensAgain);
   });
 
-  it.each([
-    ["crash", crashes],
-    ["hang", hangs],
-  ])("goes back by hand after a %s and skips the same release overnight", async (_, opening) => {
+  it.each([crashes, hangs])("rolls back and skips the release overnight (%s)", async (opening) => {
     const box = await night();
     if (opening === crashes) box.docker.app.health = "unhealthy";
     box.docker.opening = opening;
@@ -3205,7 +3199,6 @@ describe("a chosen version that does not open", () => {
     },
   );
 
-  /** The box as it is after a power cut while the new version was opening. */
   it("requires a terminal to keep a failed manual upgrade after losing the copy", async () => {
     const box = await cutWhileOpening();
     const directory = await box.attempt();
@@ -3218,6 +3211,7 @@ describe("a chosen version that does not open", () => {
     await expect(box.recover("keep")).rejects.toThrow("Keep was not confirmed.");
   });
 
+  /** The box as it is after a power cut while the new version was opening. */
   async function cutWhileOpening() {
     const box = await night();
     box.docker.opening = () => (box.docker.down = () => true);
@@ -3892,8 +3886,10 @@ describe("a chosen version that does not open", () => {
       });
       expect(box.docker.app).toMatchObject(oldAgain);
       expect(await box.attempts()).toEqual([]);
+      expect(await box.result()).toBe("rolled-back");
       box.docker.opening = () => {};
       expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate" });
+      await expect(box.result()).rejects.toMatchObject({ code: "ENOENT" });
     });
   });
 });
