@@ -76,7 +76,7 @@ it("keeps typed details until the person chooses the other company, then locks i
     await name.updateComplete;
     await userEvent.fill(name.shadowRoot!.querySelector("input")!, "Typed");
     expect(name.value).toBe("Typed");
-    expect(name.helpText).toBe("Currently saved: Example");
+    expect(name.helpText).toBe("");
     const id = host.querySelectorAll("wt-input")[1]!;
     expect(id.value).toBe(saved.taxId);
     expect(id.disabled).toBe(false);
@@ -88,6 +88,7 @@ it("keeps typed details until the person chooses the other company, then locks i
     expect(id.value).toBe(read.holder.taxId);
     expect(id.disabled).toBe(true);
     expect(id.required).toBe(false);
+    expect(id.helpText).toBe("");
     expect(host.textContent).toContain("The tax ID changes from B12345674 to B00000000.");
     expect(host.querySelector("wt-button")).toBeNull();
     expect(host.textContent).not.toContain("another tax ID");

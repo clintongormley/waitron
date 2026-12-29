@@ -185,7 +185,7 @@ it.each(["Cancel", "Escape"])("%s stops an unfinished read", async (action) => {
   expect(root.querySelector("wt-file-input")!.files[0]?.name).toBe("bar-lucia-2026.p12");
   expect(root.querySelector("wt-input")!.value).toBe("secret");
   await advance();
-  await vi.waitFor(() => expect(root.querySelector("dl")).not.toBeNull());
+  await vi.waitFor(() => expect(root.querySelector("[name=validUntil]")).not.toBeNull());
   expect(install).toHaveBeenCalledTimes(2);
 });
 
@@ -206,7 +206,9 @@ it("after a successful install nothing is asked", async () => {
   const advance = () =>
     userEvent.click(dialog.shadowRoot!.querySelector("[data-test=certificate-save]")!);
   await advance();
-  await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector("dl")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(dialog.shadowRoot!.querySelector("[name=validUntil]")).not.toBeNull(),
+  );
   await advance();
   await vi.waitFor(() =>
     expect(dialog.shadowRoot!.querySelector("[role=status]")?.textContent).toContain("Valid"),

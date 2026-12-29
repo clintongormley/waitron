@@ -17,7 +17,7 @@ it.each([
   ["aeat_refused", "danger Not valid", "This certificate cannot submit records for your tax ID."],
   ["unreadable", UNCHECKED, "Waitron cannot read this certificate file."],
   ["unreachable", UNCHECKED, "Waitron could not reach AEAT."],
-  ["closed", UNCHECKED, "AEAT did not answer, so it may have refused this certificate."],
+  ["closed", UNCHECKED, "AEAT did not answer."],
   ["aeat_fault", UNCHECKED, "AEAT answered with an error."],
   ["aeat_http", UNCHECKED, "AEAT answered with an error."],
 ])("answers %s", (reason, dotAndWord, sentence) => {
@@ -29,7 +29,7 @@ it.each([
 it("names AEAT's test service in Preparation, and only there", () => {
   const said = (reason: string) => certificateAnswer({ reason }, true)?.sentence;
   expect(said("unreachable")).toBe("Waitron could not reach AEAT's test service.");
-  expect(said("closed")).toBe("AEAT did not answer, so it may have refused this certificate.");
+  expect(said("closed")).toBe("AEAT did not answer.");
 });
 
 it.each(["check_failed", "future_reason", "constructor", "expired", "not_yet_valid"])(
