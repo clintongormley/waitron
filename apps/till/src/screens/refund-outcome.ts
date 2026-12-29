@@ -23,6 +23,7 @@ import {
   refundLeftToSay,
   refundNow,
   type RefundNotice,
+  type RepaidPart,
 } from "../widgets/payment-taken.js";
 import { missingRefundRight } from "../widgets/refund-payout.js";
 import { payoutParts } from "@waitron/ui";
@@ -301,6 +302,19 @@ export function refundParts(open: BillRefunding, purpose: "approval" | "send") {
     else delete share.cashInstead;
     return { paymentId: payment.id, payment, request: share };
   });
+}
+
+/** What each payment gives back of all that was asked, the first repaid first. */
+export function repaidParts(open: BillRefunding): RepaidPart[] {
+  const { outside, appliedAmount } = open.asked!;
+  const { payments, refundDestinations } = open.live?.balance ?? {};
+  const offer = refundDestinations?.overpaid.find(({ method }) => method === "outside_waitron");
+  return outside && offer
+    ? payoutParts(payments!, offer, appliedAmount, "as-offered")
+    : refundParts(open, "approval").map(({ payment, request }) => ({
+        payment,
+        amount: request.appliedAmount,
+      }));
 }
 
 export function refundApproval(sending: BillRefunding, permissions: readonly string[]) {

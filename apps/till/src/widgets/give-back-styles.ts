@@ -1,3 +1,4 @@
+import { dotPartStyles } from "@waitron/ui/src/dot-parts.js";
 import { css, unsafeCSS } from "lit";
 import { fieldFeedbackStyles, refundStepStyles, wayLinesStyles } from "@waitron/ui";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
@@ -84,6 +85,7 @@ export const giveBackStyles = css`
 
   ${wayLinesStyles}
   ${refundResultStyles}
+  ${dotPartStyles}
 `;
 
 export const giveBackDialogStyles = css`

@@ -1,4 +1,4 @@
-import { EMPTY_REQUIRED, wayLines } from "@waitron/ui";
+import { EMPTY_REQUIRED, payerAmounts, wayLines } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -13,6 +13,7 @@ import type {
 } from "../api/give-back-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
+import type { RepaidPart } from "./payment-taken.js";
 import type { StringKey } from "../i18n/strings.js";
 import { REASON_MAX, moneyPlus, typedMoney } from "../state/bill-payment.js";
 import { money, sumOf, refusalLines, refundFoot, type RefundFoot } from "./give-back-result.js";
@@ -102,6 +103,13 @@ function tippedExtra(view: GiveBackView) {
   return { label, hint, detail, title: detail ? `${label} · ${other}` : label };
 }
 
+/** What the receipt says of a refund of its bill's extra. */
+export interface ReceiptRefundStatus {
+  error?: string;
+  said?: string;
+  repaid?: RepaidPart[];
+}
+
 /** What the refund is for. Check again, while a card refund waits, is pinned with any refusal. */
 export function refundChoices(
   view: GiveBackView,
@@ -110,7 +118,7 @@ export function refundChoices(
     choose: (purpose: GiveBackPurpose) => void;
     refundBill: (id: string, excess: string) => void;
     waitText: (reason: GiveBackWaitReason) => string;
-    billStatus?: string | { error: string };
+    billStatus?: ReceiptRefundStatus;
     pending: string;
     sent: SendRefusal | null;
     message: string;
@@ -131,14 +139,15 @@ export function refundChoices(
     return choiceRow(purpose, hint, view.choices[purpose], choose, parts?.detail, parts?.label);
   });
   const errors = refusalLines(
-    typeof billStatus === "object" ? billStatus.error : "",
+    billStatus?.error,
     options.message,
     reasons.map((r) => (r ? options.waitText(r) : "")),
   );
   const recovery = recoveryLinkOf(
     options.sent ?? reasons.find((r) => recoveryText(r ?? null)) ?? null,
   );
-  const status = options.pending || (typeof billStatus === "string" ? billStatus : "");
+  const status = options.pending || billStatus?.said;
+  const payers = payerAmounts(billStatus?.repaid ?? [], currentLocale());
   const checkAgain =
     view.billExtra?.pending || view.ways.some((way) => way.pending) ? options.check : null;
   const reason = bill?.destinations.find((offer) => offer.reason)?.reason;
@@ -149,6 +158,7 @@ export function refundChoices(
   const error = refusalLines(errors, refusal);
   return {
     body: html`${status ? html`<p data-pending-status role="status">${status}</p>` : nothing}
+      ${payers ? html`<p role="status" data-refund-payers>${payers}</p>` : nothing}
       <p class="heading" data-what-for>${t("give_back.what_for")}</p>
       <div>${rows}</div>
       ${bill && tip ? html`<p data-held-tip>${tip.label} <span>${tip.hint}</span></p>` : nothing}

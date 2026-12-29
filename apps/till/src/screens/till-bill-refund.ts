@@ -63,6 +63,7 @@ import {
   refundApproval,
   refundParts,
   refundReceiptOf,
+  repaidParts,
   refundReceiptRequest,
   rereadAfterRefusal,
   stillUnanswered,
@@ -775,7 +776,15 @@ export class BillRefunds {
           payment: parts[1]!.payment,
           suggested: remaining,
           asked: { ...parts[1]!.request, appliedAmount: remaining },
-          live: { ...now.live!, balance: result.balance, cashReturned: returned },
+          live: {
+            ...now.live!,
+            balance: result.balance,
+            cashReturned: returned,
+            repaid: [
+              ...(now.live!.repaid ?? []),
+              { payment: part.payment, amount: result.refund.appliedAmount },
+            ],
+          },
         };
       }
     });
@@ -883,6 +892,8 @@ export class BillRefunds {
     if (split) refunded.amount = open.asked!.appliedAmount;
     if (refunded.method === "cash" && returned !== "0.00" && refunded.state === "completed")
       refunded.amount = moneyPlus(returned, refunded.amount);
+    if (refunded.state === "completed")
+      refunded.repaid = [...(open.live?.repaid ?? []), ...repaidParts(open)];
     const did = refundedText(refunded);
     const unsent = (closes?: Promise<boolean>) =>
       undeliveredDocument(open, prior, delivered, did, this.app, this.actions, closes);

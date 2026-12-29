@@ -335,6 +335,7 @@ import "./widgets/payments-paused-dialog.js";
 import { BillRefunds } from "./screens/till-bill-refund.js";
 import { refundFromRefusal, type BillRefundRefusal } from "./screens/refund-from-refusal.js";
 import { withoutDrawer } from "./widgets/refund-payout.js";
+import type { ReceiptRefundStatus } from "./widgets/give-back-form.js";
 import { shownRefundOutcome, type BillRefundOutcome } from "./screens/refund-outcome.js";
 import type { ShellAffordance } from "./widgets/till-shell.js";
 import type { StoredLines } from "./widgets/basket.js";
@@ -1591,7 +1592,7 @@ export class TillApp extends TillStartup {
   /** Whether the receipt offers Give money back: read when its payments or windows change. */
   @state() private giveBackOffered = false;
   @state() private givingBack: GivingBack | null = null;
-  @state() private receiptRefundStatus?: string | { error: string };
+  @state() private receiptRefundStatus?: ReceiptRefundStatus;
   @state() private givingBackHeld: object | null = null;
   @state() private findBillError?: FoundBillError;
   readonly #handOver = new CounterHandOver({
@@ -4274,7 +4275,9 @@ export class TillApp extends TillStartup {
       set refundedOn(value: BillRefundOutcome | undefined) {
         if (app.givingBack) {
           app.receiptRefundStatus =
-            value?.notice.state === "pending" ? undefined : shownRefundOutcome(value, null);
+            value?.notice.state === "pending"
+              ? undefined
+              : { said: shownRefundOutcome(value, null), repaid: value?.notice.repaid };
         } else app.refundedOn = value;
       },
       takesCash: app.#takesCash.bind(app),
