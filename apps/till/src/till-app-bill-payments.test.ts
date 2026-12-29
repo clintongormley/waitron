@@ -7702,9 +7702,17 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(sent()[1]!.submissionId).not.toBe(sent()[0]!.submissionId);
   });
 
-  it.each(["phone", "wide till"])(
-    "on a %s, opens Paid and asks for one print when Check again finds a table's card approved after Back",
-    async (device) => {
+  it.each([
+    ["phone", "a table's card"],
+    ["wide till", "a table's card"],
+    ["phone", "the card for a dish added to a reopened bill whose new customer waits"],
+  ])(
+    "on a %s, opens Paid and asks for one print when Check again finds %s approved after Back",
+    async (device, card) => {
+      const waits = card !== "a table's card";
+      const [applied, before] = waits ? ["20.00", "100.00"] : ["120.00", "0.00"];
+      const earlier = waits ? [paymentOf({ applied: before, tendered: before })] : [];
+      const issued = { ...invoiceOf("120.00"), invoiceType: waits ? "F1" : "F2" } as const;
       // Holds the till's own recheck, so that only the press asks.
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
       onTestFinished(() => void vi.useRealTimers());
@@ -7714,25 +7722,38 @@ describe("till-app: a bill payment on the card reader", () => {
       }
       const answer = (state: "pending" | "received") => {
         const { submissionId } = sent()[0]!;
-        const payment = cardPaymentOf({ submissionId, applied: "120.00", tip: "0.00", state });
+        const payment = cardPaymentOf({ id: "late", submissionId, applied, tip: "0.00", state });
         const held =
           state === "pending"
-            ? ({ reserved: "120.00" } as const)
+            ? ({ received: before, reserved: applied } as const)
             : ({ received: "120.00", status: "settled" } as const);
-        const balance = balanceOf({ outstanding: "0.00", ...held, payments: [payment] });
+        const balance = balanceOf({
+          outstanding: "0.00",
+          ...held,
+          payments: [...earlier, payment],
+        });
         return { outcome: state === "pending" ? "timeout" : state, payment, balance };
       };
       const printReceipt = vi.fn().mockResolvedValue(undefined);
       const { el } = await mountApp({
         ...withReader,
         smallScreen: device === "phone",
-        previewBillPayment: vi.fn().mockResolvedValue(wholeCard),
+        previewBillPayment: vi.fn().mockResolvedValue({ ...wholeCard, applied, charged: applied }),
         takeBillPayment: vi.fn(async () => answer("pending")),
         checkBillReaderPayment: vi.fn(async () => answer("received")),
         getBillBalance: vi.fn(async () =>
-          sent().length === 0 ? balanceOf() : answer("pending").balance,
+          sent().length === 0
+            ? balanceOf({ received: before, outstanding: applied, payments: earlier })
+            : answer("pending").balance,
         ),
-        getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("120.00")),
+        ...(waits && {
+          getPartyBills: vi
+            .fn()
+            .mockResolvedValue([
+              billOf({ outstanding: applied, hasPayments: true, reopened: true }),
+            ]),
+        }),
+        getFiledTicket: vi.fn().mockResolvedValue(issued),
         printReceipt,
       });
       await openTable(el);

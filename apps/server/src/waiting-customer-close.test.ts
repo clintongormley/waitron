@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { readWaitingCustomers, type WaitingCustomer } from "@waitron/core";
-import { invoiceDeliveries, invoiceSeries, printAgents, printJobs, sales } from "@waitron/db";
+import {
+  billPayments,
+  invoiceDeliveries,
+  invoiceSeries,
+  printAgents,
+  printJobs,
+  sales,
+} from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -22,6 +29,7 @@ import { readClosingCorrection } from "./refund-receipt-way.js";
 import { paidUncorrected } from "./day-close-reopened.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import {
+  capturedPendingPayment,
   inTx,
   partyRevisionOf,
   seatedWith,
@@ -703,6 +711,30 @@ describe("where a reopened bill's documents go when it closes with a customer wa
         files: "new",
         way: "listed",
       });
+    },
+  );
+
+  it.each(Object.keys(CHANGES) as Change[])(
+    "prints each document once when Check again finds the added dish's card charged, and none at the till's own ask: %s",
+    async (change) => {
+      const { tabId, partyId } = await waitingOn(change);
+      await receipts.sendDish(partyId, tabId);
+      const id = await capturedPendingPayment(venue(), tabId, 500);
+      const [payment] = await venue()
+        .db.select({ submissionId: billPayments.submissionId })
+        .from(billPayments)
+        .where(eq(billPayments.id, id));
+      const post = (path: string, body: object) =>
+        okd(send(venue().app, venue().cookie, "POST", path, body));
+      const before = lastSaleRowid(venue());
+      const check = `/api/working-orders/${tabId}/payments/${payment!.submissionId}/check`;
+      await post(check, {});
+      const filed = [dishes(change, 500, 3500), ...customerDocuments(change, 3500)];
+      expect(await filedSince(before)).toEqual(filed);
+      expect(await wentSince(before)).toEqual(filed.map(() => "till"));
+
+      await post(`/api/sales/${tabId}/receipt`, { ifOwed: true });
+      expect(await wentSince(before)).toEqual(filed.map(() => "till"));
     },
   );
 
