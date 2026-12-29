@@ -160,6 +160,7 @@ export class TillCounterScreen extends LitElement {
   @property() selectedServiceZoneId = "";
   @property({ type: Boolean }) canDefer = false;
   @property({ type: Boolean }) paymentUnconfirmed = false;
+  @property({ attribute: false }) sentTransfers?: DepartmentTransfer[];
   @property({ type: Boolean }) canTransfer = false;
   @property({ type: Boolean }) counterFloor = false;
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];

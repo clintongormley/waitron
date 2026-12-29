@@ -1,3 +1,4 @@
+import { transferableFood } from "./move-paid-bill.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { withTransaction, workingOrders, workingOrderLines } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
@@ -157,6 +158,9 @@ export function mountTillOrderLineRoutes(
             ? await readBillSetMenus(tx, id)
             : undefined;
         return {
+          ...(order?.status === "settled" && order.partyId === null
+            ? { transferableFood: await transferableFood(tx, id) }
+            : {}),
           ...(menus?.setMenus.length ? { setMenus: menus } : {}),
           lines,
           revision: order!.revision,

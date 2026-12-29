@@ -926,6 +926,38 @@ describe("department transfer till writes", () => {
     );
   });
 
+  it("uses the first counter for paid pickup only within the receiving profile", async () => {
+    const f = await paidCounter();
+    const counter = await inTx(v, (tx) =>
+      createServiceZone(tx, { name: randomUUID(), departmentId: f.b, orderStart: "counter" }),
+    );
+    const id = await pending(f);
+    const bill = (await state(f.tab)).tab!;
+    const accept = () =>
+      post(f.desk.cookie, resolutionPath(id, "accept"), {
+        revision: bill.revision,
+        zoneId: f.bz,
+        tableId: null,
+      });
+    expect((await accept()).body).toMatchObject({
+      error: { code: "department_transfer.destination_invalid" },
+    });
+    await inTx(v, (tx) =>
+      setProfileServiceScope(tx, f.deskProfile, {
+        departmentId: f.b,
+        allowedZoneIds: [f.bz, counter.id],
+        startingZoneId: f.bz,
+      }),
+    );
+    expect((await accept()).body).toMatchObject({
+      status: "accepted",
+      destinationZoneId: counter.id,
+    });
+    expect(await inTx(v, async (tx) => (await orderWatchZones(tx, [bill])).get(f.tab))).toBe(
+      counter.id,
+    );
+  });
+
   it("moves paid pickup and onward transfer rights without moving the sale", async () => {
     const f = await paidCounter();
     await inTx(v, async (tx) => {
@@ -2316,6 +2348,9 @@ describe("human transfer identities", () => {
       f.tab,
       "100.00",
     );
+    const dishes = async () =>
+      (await get(f.source.cookie, `/api/working-orders/${f.tab}/lines`)).body;
+    expect(await dishes()).toMatchObject({ settled: true, transferableFood: false });
     expect((await state(f.tab)).tab!.status).toBe("settled");
     expect(
       (await post(f.source.cookie, requestPath(f.tab), { destinationDepartmentId: f.b })).body,
@@ -2324,12 +2359,14 @@ describe("human transfer identities", () => {
       .update(ticketItems)
       .set({ requestedAt: new Date().toISOString(), firedAt: new Date().toISOString() })
       .where(eq(ticketItems.id, heldId));
+    expect(await dishes()).toMatchObject({ transferableFood: true });
     const id = await pending(f);
     const before = await state(f.tab);
     await suite.db
       .update(workingOrderLines)
       .set({ servedQuantity: 1000 })
       .where(eq(workingOrderLines.workingOrderId, f.tab));
+    expect(await dishes()).toMatchObject({ transferableFood: false });
     const result = await post(f.desk.cookie, resolutionPath(id, "accept"), {
       revision: before.tab!.revision,
       zoneId: f.bz,

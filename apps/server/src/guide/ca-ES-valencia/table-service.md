@@ -1746,6 +1746,10 @@ el **Departament de destinació** i tria **Guarda**. El teu departament continua
 fins que el taulell que el rep l’accepte. Per a retirar una sol·licitud pendent, obri **Més** (☰) en
 la llista del Taulell. Tria **Traspassos entre departaments → Retira la sol·licitud**.
 
+També pots traspassar una comanda del Taulell ja pagada si has enviat tots els plats
+i encara queden plats de cuina per servir. El compte continua pagat. Si deixes la taula en blanc,
+la comanda passa al Taulell del departament de destinació. Si no té taulell, tria una taula.
+
 Per a revisar un compte entrant, toca **Accepta el traspàs** en **Taules** o en la cua del
 **Taulell**. També pots obrir **Traspassos entre departaments** i triar **Mostra el compte actual** al
 costat de la sol·licitud entrant. Comprova **Productes demanats** i **Feina pendent a l’estació** i

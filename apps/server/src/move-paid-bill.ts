@@ -1,3 +1,4 @@
+import { heldDishes } from "./day-close-held.js";
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
@@ -109,3 +110,7 @@ export const paidPartyChange = {
   allergyAnsweredBy: null,
   allergyAnsweredByCustomer: false,
 };
+
+export async function transferableFood(tx: Transaction, billId: string) {
+  return (await kitchenFoodToCome(tx, billId)) && (await heldDishes(tx, billId)).size === 0;
+}

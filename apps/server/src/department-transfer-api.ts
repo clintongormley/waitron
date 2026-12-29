@@ -36,9 +36,8 @@ import { isReopenedIn } from "./reopened-party-guard.js";
 import { sendingCfg } from "./made-here.js";
 import { requestCfg } from "./request-config.js";
 import { refuseTakenOff } from "./floor-today-table.js";
-import { heldDishes } from "./day-close-held.js";
 import { closedBillMoney } from "./closed-bill-money.js";
-import { kitchenFoodToCome } from "./move-paid-bill.js";
+import { transferableFood } from "./move-paid-bill.js";
 import { refusePendingPartPayment, refuseRefundInProgress } from "./working-order-edit-state.js";
 import "./errors.js";
 
@@ -53,8 +52,7 @@ async function checkPaidCounter(tx: Transaction, tabId: string) {
     collection ||
     (await readDeferredBillIds(tx, [tabId])).has(tabId) ||
     (await closedBillMoney(tx, [tabId])).get(tabId)?.owed !== 0 ||
-    !(await kitchenFoodToCome(tx, tabId)) ||
-    (await heldDishes(tx, tabId)).size > 0
+    !(await transferableFood(tx, tabId))
   )
     throw new AppError("department_transfer.tab_unavailable", { tabId });
 }

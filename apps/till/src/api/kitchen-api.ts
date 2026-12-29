@@ -458,6 +458,7 @@ export interface PassReleaseResult {
 }
 /** `GET /api/working-orders/:id/lines`: an open, presented or paid bill's lines. */
 export interface TabLines {
+  transferableFood?: boolean;
   /** Groups included dishes under their menu price on a paid Counter order. */
   setMenus?: BillSetMenuState;
   lines: TabLine[];

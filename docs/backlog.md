@@ -444,10 +444,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 ### The till, devices and table service
 
-- **A Counter order sent to a table becomes that table's bill (owner, 2026-12-10).** Paid
-  orders with food still to serve remain.
-  [Detail](backlog/till.md#a-counter-order-sent-to-a-table-becomes-that-tables-bill).
-
 - **A2084. Order first, place it later, and one bar on every till screen — open.**
   Let staff confirm late counter rounds after the menu period ends. Decide how to add
   dishes to a held named order and whether to send its held dishes too.
