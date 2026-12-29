@@ -5,7 +5,7 @@ import { DashboardApi } from "../api/client.js";
 import type { GoLiveView } from "../api/servers-api.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { packApi } from "./go-live-pack.test-support.js";
+import { LOST, packApi } from "./go-live-pack.test-support.js";
 import type { GoLiveEnded } from "./go-live-progress.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
 import {
@@ -19,7 +19,6 @@ import "./go-live-screen.js";
 type Continuation = GoLiveScreen["permissionContinuation"];
 const GENERAL = "Request unsuccessful, please try again.";
 const FULL = "Going live failed because the box does not have enough free space.";
-const LOST = { code: "connection.failed" };
 const NO_RIGHT = { code: "authorization.not_permitted", params: {}, status: 403 };
 const refused = (reason: string, params = {}) => ({
   code: "go_live.refused",
@@ -39,7 +38,6 @@ beforeEach(() => {
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 });
 afterEach(() => {
-  vi.useRealTimers();
   cleanupWidgets();
   vi.restoreAllMocks();
   setLocale("es-ES");
@@ -52,8 +50,9 @@ interface Box {
   todo: string[] | typeof LOST;
 }
 
-async function mount(run: Box["run"], props: Partial<GoLiveScreen> = {}) {
-  const box: Box = { run, page: goLivePage, todo: ["pack"] };
+type Props = Partial<GoLiveScreen>;
+async function mount(run: Box["run"], props: Props = {}, page: object = goLivePage) {
+  const box: Box = { run, page, todo: ["pack"] };
   const answer = async <T extends object>(now: T) => {
     if ("code" in now) throw now;
     return now as Exclude<T, { code: string }>;
@@ -105,90 +104,77 @@ async function mount(run: Box["run"], props: Partial<GoLiveScreen> = {}) {
   };
 }
 
-describe("a run that failed, with Preparation open", () => {
-  it("says why, leads back to Preparation, and Start again reads the page afresh", async () => {
-    const m = await mount(goLiveChecking);
-    await m.end({ failed: refused("details_changed", { field: "address" }), stopped: false });
-    await m.headed();
-    expect(m.line()).toBe("Going live failed because somebody changed the restaurant's address.");
-    expect(m.buttons()).toEqual(["secondary Go back to Preparation", "primary Start again"]);
-    expect(m.back_().href).toBe("/overview");
-    m.box.run = goLiveIdle;
-    await userEvent.click(m.main());
-    await vi.waitFor(() => expect(m.find("[data-test=go-live]")).not.toBeNull());
-    expect(m.api.cancelBoxShutdown).not.toHaveBeenCalled();
-    expect(m.find("vf-go-live-certificate").shadowRoot!.querySelector(".another")).toBeNull();
-  });
-
+describe("a run that failed", () => {
+  const address = refused("details_changed", { field: "address" });
+  const changed = "Going live failed because somebody changed the restaurant's address.";
+  const noRoom = refused("space_low", { freeable: null });
+  const unknown = { code: "server.internal", params: {} };
+  const AGAIN = "Start again";
+  const SEE = "See what takes up space";
+  const BAD = "Cannot be used for tax ID B12345674";
+  const TAX_ID = "Going live failed because this certificate cannot be used for tax ID B12345674.";
+  const renewed = { ...goLivePage, certificate: { ...goLivePage.certificate, revision: "2" } };
   it.each([
-    ["ended", "1", "Cannot be used for tax ID B12345674"],
-    ["opened again", "1", "Cannot be used for tax ID B12345674"],
-    ["opened again", "2", undefined],
+    ["ended", address, goLivePage, changed, AGAIN],
+    // The page did not start the run, and still names its tax ID.
+    ["ended", agency, goLivePage, TAX_ID, AGAIN, BAD],
+    ["opened again", agency, goLivePage, TAX_ID, AGAIN, BAD],
+    ["opened again", agency, goLivePage, TAX_ID, AGAIN, undefined, renewed],
+    // No empty tax ID when the page cannot say which it is.
+    ["ended", agency, LOST, GENERAL, AGAIN, BAD],
+    ["ended", noRoom, goLivePage, FULL, SEE],
+    ["opened again", noRoom, { refusal: noRoom }, FULL, SEE],
+    ["opened again", noRoom, LOST, FULL, SEE],
+    ["opened again", noRoom, goLivePage, FULL, AGAIN],
+    ["ended closed", full.error!, goLivePage, FULL, "Free up space"],
+    ["opened again closed", full.error!, goLivePage, FULL, "Free up space"],
+    ["opened again closed", unknown, goLivePage, GENERAL, undefined],
   ])(
-    "names the tax ID of a run it did not start, and after the tax agency's 4112 asks for another than certificate 1: %s, %s",
-    async (how, revision, bad) => {
-      const m = await mount(how === "ended" ? goLiveChecking : failed(agency));
-      if (how === "ended") await m.end({ failed: agency, stopped: false });
-      await vi.waitFor(() =>
-        expect(m.line()).toMatch(/failed because this certificate .* for tax ID B12345674\.$/),
+    "says why, and leads back and to what stops it, or to the form: %s, %o, %o",
+    async (how, error, page, line, way, bad?: string, then: object = goLivePage) => {
+      const closed = how.endsWith("closed");
+      const ended = how.startsWith("ended");
+      const m = await mount(ended ? goLiveChecking : failed(error, closed), {}, page);
+      if (ended) await m.end({ failed: error, stopped: closed });
+      await vi.waitFor(() => expect(m.line()).toBe(line));
+      await m.headed();
+      const back = "Go back to Preparation";
+      expect(m.buttons()).toEqual(
+        way ? [`secondary ${back}`, `primary ${way}`] : [`primary ${back}`],
       );
-      m.box.run = failed(agency);
-      m.box.page = { ...goLivePage, certificate: { ...goLivePage.certificate, revision } };
+      expect(m.back_().href || undefined).toBe(closed ? undefined : "/overview");
+      if (closed) expect(m.api.getGoLivePage).not.toHaveBeenCalled();
+      expect(m.api.cancelBoxShutdown).not.toHaveBeenCalled();
+      if (way !== AGAIN) return expect(m.main().href || undefined).toBe(way && "/box-status");
+      // The box counts what can be freed only after it says that the run failed.
+      const counted = refused("space_low", { freeable: 5e6 });
+      Object.assign(m.box, { run: failed(error === noRoom ? counted : error), page: then });
       await userEvent.click(m.main());
       await vi.waitFor(() => expect(m.find("vf-go-live-certificate")).not.toBeNull());
       const part = m.find("vf-go-live-certificate").shadowRoot!;
-      expect(part.querySelector("wt-file-input") !== null).toBe(bad !== undefined);
+      expect(part.querySelector(".another wt-file-input") !== null).toBe(bad !== undefined);
+      expect(part.querySelector(".another") !== null).toBe(bad !== undefined);
       expect(part.querySelector(".bad")?.textContent).toBe(bad);
-    },
-  );
-
-  it("names no empty tax ID when the page cannot say which it is", async () => {
-    const m = await mount(goLiveChecking);
-    m.box.page = LOST;
-    await m.end({ failed: agency, stopped: false });
-    expect(m.line()).toBe(GENERAL);
-    expect(m.buttons()).toEqual(["secondary Go back to Preparation", "primary Start again"]);
-  });
-});
-
-describe("a run that failed, with Preparation still closed", () => {
-  it.each(["ended", "opened again"])(
-    "never shows the form, and leads back or to space: %s",
-    async (how) => {
-      const m = await mount(how === "ended" ? goLiveChecking : full);
-      if (how === "ended") await m.end({ failed: full.error!, stopped: true });
+      if (error !== noRoom) return;
+      m.el.sessionKey = "another person";
       await vi.waitFor(() => expect(m.line()).toBe(FULL));
-      await m.headed();
-      expect(m.buttons()).toEqual(["secondary Go back to Preparation", "primary Free up space"]);
-      expect(m.main().href).toBe("/box-status");
-      expect(m.api.getGoLivePage).not.toHaveBeenCalled();
-      expect(m.api.cancelBoxShutdown).not.toHaveBeenCalled();
-      expect(m.back_().href).toBeFalsy();
     },
   );
-
-  it("offers only the way back for another cause, and one press goes back", async () => {
-    const m = await mount(failed({ code: "server.internal", params: {} }, true));
-    await vi.waitFor(() => expect(m.buttons()).toEqual(["primary Go back to Preparation"]));
-    expect(m.line()).toBe(GENERAL);
-    m.back_().click();
-    m.back_().click();
-    await vi.waitFor(() => expect(m.back).toHaveBeenCalledTimes(1));
-    expect(m.api.cancelBoxShutdown).toHaveBeenCalledTimes(1);
-  });
 
   it.each([
     [{ code: "server.internal", status: 500 }, GENERAL],
     [NO_RIGHT, "You don't have permission to do that."],
-  ])("says that the way back was refused, and keeps its button: %o", async (error, line) => {
+  ])("says that the way back was refused, and then goes back once: %o", async (error, line) => {
     const m = await mount(full);
     m.api.cancelBoxShutdown.mockRejectedValueOnce(error);
     await vi.waitFor(() => expect(m.line()).toBe(FULL));
     await userEvent.click(m.back_());
     await vi.waitFor(() => expect(m.line()).toBe(line));
     expect(m.back).not.toHaveBeenCalled();
-    await userEvent.click(m.back_());
+    m.back_().click();
+    m.back_().click();
     await vi.waitFor(() => expect(m.back).toHaveBeenCalledTimes(1));
+    expect(m.api.cancelBoxShutdown).toHaveBeenCalledTimes(2);
   });
 
   it.each([
@@ -248,6 +234,8 @@ describe("a press whose answer is lost", () => {
     ["the connection drops", goLiveIdle, goLiveChecking, dropped, "steps"],
     ["it drops within the answer", goLiveIdle, goLiveChecking, answered(cut, 202), "steps"],
     ["the answer is cut short", goLiveIdle, goLiveChecking, answered('{"status":', 202), "steps"],
+    ["the answer is empty", goLiveIdle, goLiveChecking, answered("", 202), "steps"],
+    ["the answer is null", goLiveIdle, goLiveChecking, answered("null", 202), "steps"],
     ["a gateway answers", goLiveIdle, goLiveChecking, answered("Bad gateway", 502), "steps"],
     ["somebody else had pressed", goLiveIdle, goLiveChecking, answered(running, 409), "steps"],
     ["the run has failed already", goLiveIdle, another, dropped, other],
@@ -258,14 +246,17 @@ describe("a press whose answer is lost", () => {
     const drawn = () => (m.progress() ? "steps" : (m.pack()?.opened ?? m.line()));
     await vi.waitFor(() => expect(drawn()).toBe(shown));
     if (shown !== "steps") expect(m.api.getGoLivePage).toHaveBeenLastCalledWith(true);
+    if (shown === other) expect(m.main().href).toBe("/servers");
     expect(m.api.goLive).toHaveBeenCalledTimes(1);
   });
 
   it.each([goLiveIdle, cancelled])(
     "keeps the form when none began, and says that the press did not work: %o",
     async (view) => {
-      const m = await lost(view, view, goLivePage);
-      await vi.waitFor(() => expect(m.line()).toBe(GENERAL));
+      const m = await lost(view, LOST, goLivePage);
+      await vi.waitFor(() => expect(m.line()).toBe("Can't reach the box."));
+      m.box.run = view;
+      await vi.waitFor(() => expect(m.line()).toBe(GENERAL), 5_000);
       const button = m.find<WtButton>("[data-test=go-live]");
       expect([button.loading, button.disabled]).toEqual([false, false]);
       expect(m.find<HTMLInputElement>("input[name=understand]").checked).toBe(true);
@@ -285,6 +276,11 @@ describe("a press whose answer is lost", () => {
     m.box.run = run;
     await vi.waitFor(() => expect(page.assign.mock.lastCall?.[0]).toBe(opened), 5_000);
     if (!opened) await vi.waitFor(() => expect(m.progress()).not.toBeNull(), 5_000);
+    else {
+      await new Promise((done) => setTimeout(done, 2_500));
+      expect(page.assign).toHaveBeenCalledTimes(1);
+      expect(m.find<WtButton>("[data-test=go-live]").loading).toBe(true);
+    }
     expect(m.api.goLive).toHaveBeenCalledTimes(1);
   });
 });

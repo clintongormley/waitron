@@ -4,6 +4,8 @@ import { userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import type { GoLivePack } from "./go-live-pack.js";
+import { LOST, button, packApi, press, shownKey } from "./go-live-pack.test-support.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
 import { goLiveApi, goLivePage } from "./go-live-screen.test-support.js";
 import "./go-live-screen.js";
@@ -11,13 +13,20 @@ import "./go-live-screen.js";
 class GoLiveLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   api!: DashboardApi;
+  pack?: ReturnType<typeof packApi>;
   override render() {
     const copy = { heading: "?", message: "", keepLabel: "Keep", discardLabel: "Discard" };
-    return html`<dashboard-go-live .api=${this.api}></dashboard-go-live>${this.leave.render(copy)}`;
+    const page = this.pack
+      ? html`<dashboard-go-live-pack .api=${this.pack}></dashboard-go-live-pack>`
+      : html`<dashboard-go-live .api=${this.api}></dashboard-go-live>`;
+    return html`${page}${this.leave.render(copy)}`;
   }
 }
 customElements.define("go-live-leave-test-app", GoLiveLeaveApp);
-afterEach(cleanupWidgets);
+afterEach(() => {
+  cleanupWidgets();
+  vi.restoreAllMocks();
+});
 
 async function open() {
   const { el: app } = await mountWidget<GoLiveLeaveApp>("go-live-leave-test-app", {
@@ -30,17 +39,22 @@ async function open() {
   return { app, coordinator: app.leave.coordinator, screen, root, tick };
 }
 
-it("asks before leaving once something is filled in, and empties the form on Discard", async () => {
-  const { app, coordinator, tick } = await open();
-  expect(coordinator.isDirty()).toBe(false);
-  await userEvent.click(tick);
-  expect(coordinator.isDirty()).toBe(true);
+async function discard(app: GoLiveLeaveApp) {
+  const { coordinator } = app.leave;
   const leaving = coordinator.request({ scopes: "all", reason: "navigation", proceed() {} });
   await vi.waitFor(() => expect(coordinator.isAsking()).toBe(true));
   await app.updateComplete;
   const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
   await userEvent.click(question.shadowRoot!.querySelector("[data-choice=discard]")!);
   expect(await leaving).toBe("proceeded");
+}
+
+it("asks before leaving once something is filled in, and empties the form on Discard", async () => {
+  const { app, coordinator, tick } = await open();
+  expect(coordinator.isDirty()).toBe(false);
+  await userEvent.click(tick);
+  expect(coordinator.isDirty()).toBe(true);
+  await discard(app);
   await vi.waitFor(() => expect(tick.checked).toBe(false));
 });
 
@@ -55,9 +69,51 @@ it("empties the form on Cancel without a question, and then says so", async () =
   await vi.waitFor(() => expect(tick.checked).toBe(false));
 });
 
-it("leaves without a question once going live started", async () => {
-  const { coordinator, root, tick } = await open();
+const lost = async () => Promise.reject(LOST);
+const stopped = { refusal: { code: "cloud.unavailable", params: {} } };
+const failedStart = {
+  getGoLive: async () => Promise.reject({ ...LOST, status: 404 }),
+  getRecoveryStatus: async () => ({ failures: 3, level: "" }),
+};
+it.each([
+  ["once going live started", {}, [], 0],
+  ["for the page of a failed start", { goLive: lost, ...failedStart }, [false], 0],
+  ["by Cancel once refused", { goLive: lost, getGoLivePage: async () => stopped }, [], 1],
+])("leaves without a question %s", async (_when, then, dirty, cancels) => {
+  const { coordinator, screen, root, tick } = await open();
+  const assign = vi.fn(() => coordinator.isDirty());
+  screen.page = { assign };
+  const cancelled = vi.fn();
+  screen.addEventListener("go-live-cancelled", cancelled);
+  Object.assign(screen.api, then);
   await userEvent.click(tick);
+  expect(coordinator.isDirty()).toBe(true);
   await userEvent.click(root.querySelector("[data-test=go-live]")!);
   await vi.waitFor(() => expect(coordinator.isDirty()).toBe(false));
+  expect(assign.mock.results.map(({ value }) => value)).toEqual(dirty);
+  if (cancels) await userEvent.click(root.querySelector("[slot=cancel]")!);
+  expect(cancelled).toHaveBeenCalledTimes(cancels);
+});
+
+const browserAsks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+it("has the browser ask before leaving only while a shown pack is unused, and Discard forgets it", async () => {
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const { el: app } = await mountWidget<GoLiveLeaveApp>("go-live-leave-test-app", {
+    pack: packApi(),
+  });
+  const el = app.shadowRoot!.querySelector<GoLivePack>("dashboard-go-live-pack")!;
+  const make = async () => {
+    expect(browserAsks()).toBe(false);
+    await press(el, "make-pack");
+    await expect.poll(() => shownKey(el)).toBeTruthy();
+    expect(browserAsks()).toBe(true);
+  };
+  await make();
+  await discard(app);
+  await expect.poll(() => shownKey(el)).toBeUndefined();
+  await make();
+  await press(el, "download");
+  await expect.poll(() => button(el, "to-dashboard")).not.toBeNull();
+  expect(browserAsks()).toBe(false);
 });

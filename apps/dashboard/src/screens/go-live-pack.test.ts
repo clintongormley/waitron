@@ -54,10 +54,11 @@ const refusal = (el: Element) => el.shadowRoot!.querySelector("wt-form-actions")
 const LIVE =
   "Casa Delgado S.L. is live ✓Done: Certificate checked ✓Done: New invoice numbers ready ✓Done: Live restaurant set up ✓Done: Box restarted Next: recovery pack";
 
-it("says the restaurant is live, with one way on", async () => {
+it("says the restaurant is live, with one way on, and sends the box's own screen to the phone", async () => {
   const { el, api } = await open();
   expect(words(el)).toBe(LIVE);
   expect(el.shadowRoot!.activeElement).toBe(heading(el));
+  pressOnBox(button(el, "make-pack")!);
   expect(api.makeRecoveryPack).not.toHaveBeenCalled();
 });
 
@@ -100,6 +101,18 @@ it("keeps a pack nobody could confirm, and reports its use once the box took it"
   const { el } = await shown(api);
   expect(words(el)).toContain("This browser could not confirm it.");
   expect(button(el, "to-dashboard")).toBeNull();
+  const message = () => el.shadowRoot!.querySelector("[data-test=not-known]");
+  const first = message();
+  let answer!: (error: unknown) => void;
+  api.getRecoveryPackStatus.mockImplementationOnce(() => new Promise((_done, no) => (answer = no)));
+  await press(el, "retry-pack");
+  await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBe(2);
+  expect(message()).toBe(first);
+  answer(LOST);
+  // Drawn anew with the answer, so it is announced again.
+  await expect.poll(message).not.toBe(first);
+  expect(message()).not.toBeNull();
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(heading(el));
   await press(el, "download");
   expect(button(el, "to-dashboard")!.variant).toBe("secondary");
   api.reportSetupPackUse.mockClear();
@@ -199,10 +212,4 @@ it("forgets the key when it leaves the page", async () => {
   expect(shownKey(el)).toBeUndefined();
   expect(button(el, "make-pack")).not.toBeNull();
   expect(revoked).toHaveBeenCalledTimes(1);
-});
-
-it("sends the box's own screen to the phone", async () => {
-  const { el, api } = await open();
-  pressOnBox(button(el, "make-pack")!);
-  expect(api.makeRecoveryPack).not.toHaveBeenCalled();
 });

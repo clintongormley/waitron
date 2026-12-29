@@ -2,12 +2,17 @@ import { afterEach, expect, it, vi } from "vitest";
 import { registerIcons, type WtButton } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import type { GoLivePack } from "./go-live-pack.js";
+import { LOST, button, packApi, press } from "./go-live-pack.test-support.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
 import { goLiveApi, goLiveIdle, goLivePage, noCertificate } from "./go-live-screen.test-support.js";
 import "./go-live-screen.js";
 
 registerIcons(DASHBOARD_ICONS);
-afterEach(cleanupWidgets);
+afterEach(() => {
+  cleanupWidgets();
+  vi.restoreAllMocks();
+});
 
 const { certificate } = goLivePage;
 const expired = {
@@ -48,4 +53,27 @@ for (const theme of ["light", "dark"] as const) {
     await vi.waitFor(() => expect(find("[data-test=back]")).not.toBeNull());
     await expectNoA11yViolations(host);
   });
+
+  it.each([
+    ["live", "live", [], []],
+    ["opened again", "again", [], ["make-pack"]],
+    ["saved", "live", [], ["make-pack", "download"]],
+    ["not confirmed", "live", ["markRecoveryPackReceived", "getRecoveryPackStatus"], ["make-pack"]],
+    ["not made", "again", ["makeRecoveryPack"], ["make-pack", "make-pack"]],
+  ] as const)(
+    `has no accessibility violations on the pack page: %s, in ${theme}`,
+    async (_state, opened, failing, presses) => {
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      const api = packApi();
+      for (const call of failing) api[call].mockRejectedValue(LOST);
+      const props = { api, name: "Casa Delgado S.L.", opened };
+      const { el, host } = await mountWidget<GoLivePack>("dashboard-go-live-pack", props, theme);
+      for (const name of presses) {
+        await expect.poll(() => button(el, name)).not.toBeNull();
+        await press(el, name);
+      }
+      await expect.poll(() => button(el, "make-pack")?.loading ?? false).toBe(false);
+      await expectNoA11yViolations(host);
+    },
+  );
 }

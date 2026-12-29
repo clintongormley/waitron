@@ -5,7 +5,6 @@ import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import type { GoLiveProgress } from "./go-live-progress.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
 import {
   goLiveApi,
@@ -265,8 +264,8 @@ describe("the press", () => {
 });
 
 describe("while it runs", () => {
-  const progress = ({ find }: Mounted) => find<GoLiveProgress>("dashboard-go-live-progress");
-  const drawn = (m: Mounted) => progress(m)?.shadowRoot?.querySelector("[data-state=working]");
+  const drawn = ({ find }: Mounted) =>
+    find("dashboard-go-live-progress")?.shadowRoot?.querySelector("[data-state=working]");
   const waiting = { ...goLiveChecking, step: "waiting" as const, remainingMs: 38_000 };
 
   it("takes the form's place after the press, and the heading says so and has the focus", async () => {

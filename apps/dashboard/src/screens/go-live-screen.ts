@@ -61,6 +61,10 @@ const GO_BACK = "go-live.back";
 const ASK_AGAIN_MS = 2_000;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** The box fills in `freeable` only after it has said that the run failed. */
+const failureKey = (error?: object) =>
+  JSON.stringify(error, (key, value: unknown) => (key === "freeable" ? undefined : value));
+
 const asRefusal = (error: unknown): GoLiveError => ({
   code: codeOf(error),
   params: paramsOf(error) ?? {},
@@ -68,7 +72,8 @@ const asRefusal = (error: unknown): GoLiveError => ({
 
 /** Going live on the same box, from the form to the recovery pack. It has no address: nothing opens it
  * yet. Emits `go-live-cancelled` when the person goes back to Preparation, with the form empty, and
- * `go-live-done` when they go to the live Dashboard. */
+ * `go-live-done` when they go to the live Dashboard. From the pack page its detail is the report of
+ * the pack's use, if one was sent; a full page load meanwhile drops the report's second try. */
 @customElement("dashboard-go-live")
 export class GoLiveScreen extends LitElement {
   static override styles = [
@@ -149,6 +154,8 @@ export class GoLiveScreen extends LitElement {
   @state() private run?: GoLiveView;
   /** The run failed, or the person may no longer follow one that may go on. */
   @state() private ended?: Exclude<GoLiveEnded, { live: true }>;
+  /** The page opened on the failure, and nothing stops Go live any more. */
+  @state() private mayStart = false;
   /** The restaurant is live: "live" at the end of the run, "again" when opened later. */
   @state() private live?: "live" | "again";
   /** Cancel and the button beside it do not fit on one line. */
@@ -264,9 +271,9 @@ export class GoLiveScreen extends LitElement {
       if (run.status === "running" || run.status === "saved") return this.#follow(run);
       const stopped = run.shutdown.goLive === true;
       const failed = run.error ?? UNKNOWN;
-      const told = JSON.stringify(failed) === JSON.stringify(this.#failure?.error);
+      const told = failureKey(failed) === failureKey(this.#failure?.error);
       if (stopped || (run.status === "failed" && !told)) {
-        await this.#fail({ failed, stopped });
+        await this.#fail({ failed, stopped }, !pressed);
         if (stopped && this.permissionContinuation?.takeHandOver(GO_BACK)) await this.#goBack();
         return;
       }
@@ -287,6 +294,8 @@ export class GoLiveScreen extends LitElement {
         if (generation !== this.#generation) return;
         if (over) {
           this.#generation++;
+          // What is typed is given up, so the browser asks nothing.
+          this.#scope?.commit(true);
           return this.page.assign("/");
         }
         await pause(ASK_AGAIN_MS);
@@ -332,14 +341,18 @@ export class GoLiveScreen extends LitElement {
     await this.#focusHeading();
   }
 
-  async #fail(ended: Extract<GoLiveEnded, { failed: unknown }>): Promise<void> {
+  async #fail(ended: Extract<GoLiveEnded, { failed: unknown }>, opened = false): Promise<void> {
     const generation = this.#generation;
     this.#dropForm();
     this.refused = undefined;
+    this.mayStart = false;
     if (!ended.stopped) {
       const page = await this.api.getGoLivePage(true).catch(() => undefined);
       if (generation !== this.#generation) return;
-      if (page && "legalName" in page) this.#known = page;
+      if (page && "legalName" in page) {
+        this.#known = page;
+        this.mayStart = opened;
+      }
     }
     this.#failure = { error: ended.failed, certificate: this.#known?.certificate };
     this.ended = ended;
@@ -407,6 +420,8 @@ export class GoLiveScreen extends LitElement {
         ...(aeatCert === undefined ? {} : { aeatCert }),
       });
       if (generation !== this.#generation) return;
+      // An answer cut off before its first letter reads as no body.
+      if (!run) throw UNKNOWN;
       this.#follow(run);
       await this.#focusHeading();
     } catch (error) {
@@ -416,7 +431,10 @@ export class GoLiveScreen extends LitElement {
       if (running || (!cancelled && !answeredByBox(error))) {
         await this.#read(true);
         if (generation !== this.#generation) return;
-        if (!this.form) return await this.#focusHeading();
+        if (!this.form) {
+          this.#dropForm();
+          return await this.#focusHeading();
+        }
         this.unreachable = this.busy = false;
         this.refused = asRefusal(error);
         return;
@@ -493,7 +511,8 @@ export class GoLiveScreen extends LitElement {
   #ended(ended: Exclude<GoLiveEnded, { live: true }>) {
     if ("refused" in ended) return this.#refusal(lostTheRight());
     const { failed, stopped } = ended;
-    const { text, action } = this.#cause(failed, "failed");
+    const { text, action: own } = this.#cause(failed, "failed");
+    const action = this.mayStart ? "start_again" : own;
     // While the box is stopped no other page can save anything.
     const helps = !stopped || action === "free_space" || action === "see_space";
     const way = helps ? this.#action(action, "primary") : nothing;
