@@ -31,7 +31,13 @@ import {
   type GiveBackPart,
   type GiveBackRequest,
 } from "./give-back-plan.js";
-import { readFacts, reasonOf, type GiveBackDeps, type WaitReason } from "./give-back-read.js";
+import {
+  OUTSIDE_WAITRON,
+  readFacts,
+  reasonOf,
+  type GiveBackDeps,
+  type WaitReason,
+} from "./give-back-read.js";
 import { perDatabase } from "./live-in-process.js";
 import { correctionSelection, readCorrectionLegs } from "./invoice-correction-legs.js";
 import {
@@ -50,6 +56,7 @@ import {
 } from "./partial-corrective.js";
 import { moneyCents } from "./tender-refund-reservation.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
+import { parseOutsideNote } from "./till-request-fields.js";
 import "./errors.js";
 
 export type GiveBackWriteDeps = GiveBackDeps & InvoiceCorrectionEndDeps;
@@ -157,6 +164,7 @@ export interface GiveBackWrite {
   request: GiveBackRequest;
   reasonId: string;
   note: string | null;
+  outsideNote?: string;
   ids: GiveBackSubmissionIds;
   expected: ComparablePart[];
   /** The refunds the press knows of: those its window had read (`GiveBackView.refundIds`) and, for a
@@ -195,6 +203,7 @@ export function parseGiveBackWrite(body: Record<string, unknown>): GiveBackWrite
     request,
     reasonId,
     note: note === null || note.trim() === "" ? null : note.trim(),
+    ...parseOutsideNote(body, request.way === OUTSIDE_WAITRON),
     ids,
     expected: comparablePartsOf(body.expected),
     refundsSeen: sortedIds(body.refundsSeen, "refundsSeen"),

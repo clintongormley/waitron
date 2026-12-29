@@ -28,7 +28,10 @@ import { BAR_PRINTER, devicesWith, noPrinter, roleOf } from "../../test/pay-equi
 import type { RefundReceiptOffer } from "./bill-refund-delivery.js";
 
 afterEach(cleanupWidgets);
-beforeEach(() => setLocale("en"));
+beforeEach(() => {
+  localStorage.clear();
+  setLocale("en");
+});
 afterEach(() => setLocale("en"));
 
 function paymentOf(over: Partial<BillPaymentView> = {}): BillPaymentView {
@@ -861,6 +864,37 @@ describe("the overpaid refund's main button names only the amount", () => {
   });
 });
 
+const paidBy = ["booking_advance", "card"] as const;
+it.each(paidBy)("opens again on the way an unanswered refund of a %s went", async (method) => {
+  const way = method === "card" ? "pay-1" : "cash";
+  const inDoubt = { key: '["","pay-1"]', request: {}, unconfirmed: true } as never;
+  const el = await mount({ payment: paymentOf({ method }), takesCash: true, inDoubt });
+  const tiles = [...root(el).querySelectorAll("wt-choice-tile")];
+  expect(tiles.filter(({ selected }) => selected).map(({ dataset }) => dataset.way)).toEqual([way]);
+});
+
+it("keeps the note while another way is chosen, and sends it only with Outside Waitron", async () => {
+  const el = await mount({ takesCash: true });
+  const sent = capture<RefundAsk>(el, "bill-refund-continue");
+  const press = async (way: string) => {
+    await click(el, `[data-way="${way}"]`);
+    await click(el, "[data-refund-continue]");
+    return sent.at(-1);
+  };
+  await choose(el, "twice");
+  expect(await press("outside_waitron")).not.toHaveProperty("outsideNote");
+  field(el, "outside-note")!.focus();
+  await userEvent.keyboard(" 12 ");
+  expect(field(el, "amount")!.value).toBe("50.00");
+  expect(await press("cash")).not.toHaveProperty("outsideNote");
+  expect(field(el, "outside-note")).toBeNull();
+  expect(await press("outside_waitron")).toMatchObject({ outside: true, outsideNote: "12" });
+  el.payment = { ...el.payment, id: "another" };
+  await el.updateComplete;
+  await click(el, '[data-way="outside_waitron"]');
+  expect(field(el, "outside-note")!.value).toBe("");
+});
+
 describe.each(["en", "es"] as const)("A803 refund wording (%s)", (locale) => {
   it("names the refund and its amount on the rendered controls", async () => {
     setLocale(locale);
@@ -1427,7 +1461,7 @@ describe("till-bill-refund-dialog: the server's refusals", () => {
     expect(actions(el).error).toBe(codeMessage("bill.refund_exceeds_payment"));
   });
 
-  it("says a refund that got no answer may have been made, and who can approve could not be read", async () => {
+  it("says a refund that got no answer may have succeeded, and who can approve could not be read", async () => {
     const el = await mount();
     el.refusal = { code: "network" };
     await el.updateComplete;
@@ -1936,6 +1970,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     const el = await mount({
       payment: acme,
       takesCash: true,
+      drawerApi: { refundDrawers: async () => [{ id: "bar", name: "Bar" }] },
       suggested: "8.00",
       overpaid: { ...named, payments, destinations },
     });
@@ -1947,6 +1982,23 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     expect(outside.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       ways.getBoundingClientRect().bottom + 1,
     );
+
+    ways.scrollTop = 0;
+    button(el, '[data-way="cash"]').focus();
+    el.requestUpdate();
+    await settled(el);
+    expect(ways.scrollTop).toBe(0);
+
+    ways.scrollTop = ways.scrollHeight;
+    button(el, '[data-way="cash"]').click();
+    await expect.poll(() => field(el, "drawer")).not.toBeNull();
+    await settled(el);
+    const view = ways.getBoundingClientRect();
+    for (const part of ['[data-way="cash"]', "[name=drawer]"]) {
+      const { top, bottom } = button(el, part).getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(view.top - 1);
+      expect(bottom).toBeLessThanOrEqual(view.bottom + 1);
+    }
   });
   it("keeps a refund choice reachable above the keys sideways", async () => {
     await pageAt(844, 390);

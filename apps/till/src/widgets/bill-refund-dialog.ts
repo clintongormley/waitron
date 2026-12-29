@@ -53,7 +53,7 @@ import { pressIfEnabled } from "../state/pad-keys.js";
 import { clockTime, currentLocale, fill, refusedOnBill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView, RefundDestination } from "../api/payments-api.js";
-import { BillRefundWays } from "./bill-refund-ways.js";
+import { BillRefundWays, maybeRefunded } from "./bill-refund-ways.js";
 import {
   cashPayoutRefusal,
   leftToRefund,
@@ -71,6 +71,7 @@ import {
   type DialogRefusal,
   type RefundAsk,
   type RefundPress,
+  type RefundSubmission,
 } from "../state/bill-payment.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 import { billRefundCompactStyles } from "./bill-refund-compact.js";
@@ -101,6 +102,7 @@ type RefundDraft = {
   amount: string | null;
   reasonId: string;
   note: string;
+  outsideNote: string;
   way: RefundDestination["method"];
   receipt: RefundDeliveryDraft;
 };
@@ -261,7 +263,14 @@ export class TillBillRefundDialog extends LitElement {
     "terminalRefund"
   >;
   @property({ attribute: false }) drawerApi?: DrawerRead;
-  @property({ attribute: false }) drawerLocked = false;
+  /** The refund this window repeats that no answer has come back for: its drawer or note stays as
+   * sent. */
+  @property({ attribute: false }) unanswered?: RefundAsk;
+  /** The refund of this money, sent from any window, without an answer, until
+   * the bill lists it or the box refuses it. */
+  @property({ attribute: false }) inDoubt?: RefundSubmission;
+  /** The bill lists the refund that got no answer: the window no longer says it may have succeeded. */
+  @property({ attribute: false }) listed?: boolean;
   readonly #drawer = new RefundDrawer(this, () => {
     if (this.shownRefusal?.code === "waiter_float.refund_at_till") this.shownRefusal = null;
   });
@@ -319,6 +328,7 @@ export class TillBillRefundDialog extends LitElement {
       if (payment) this.#emit("bill-refund-payment", payment);
       this.#scope?.changed();
     },
+    () => this.#scope?.changed(),
   );
   readonly #delivery = new BillRefundDelivery(
     this,
@@ -365,6 +375,7 @@ export class TillBillRefundDialog extends LitElement {
       amount: this.typedAmountValue,
       reasonId: this.reasonId,
       note: this.note,
+      outsideNote: this.#ways.note,
       way: this.#ways.way,
       receipt: this.#delivery.draft,
     };
@@ -381,6 +392,7 @@ export class TillBillRefundDialog extends LitElement {
       amount: amount === opened ? null : amount,
       reasonId: value.reasonId,
       note: value.note.trim(),
+      outsideNote: value.outsideNote.trim(),
       way: value.way,
       receipt: this.#delivery.recipient(value.receipt),
     });
@@ -446,6 +458,8 @@ export class TillBillRefundDialog extends LitElement {
       this.#feedback.reset();
       this.active = true;
     }
+    const sent = changed.get("unanswered");
+    if (!switched && sent?.outside && !this.unanswered) this.#ways.note = sent.outsideNote ?? "";
     const stale = changed.has("refusal") && this.refusal?.code === "drawer.assignment_changed";
     if (switched || stale || changed.has("drawerApi") || changed.has("takesCash"))
       void this.#drawer.load(this.takesCash ? this.drawerApi : undefined, stale);
@@ -484,6 +498,7 @@ export class TillBillRefundDialog extends LitElement {
         this.reasonId = value.reasonId;
         this.note = value.note;
         this.#ways.way = value.way;
+        this.#ways.note = value.outsideNote;
         this.#delivery.draft = value.receipt;
         this.requestUpdate();
       },
@@ -656,9 +671,9 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #bottomMessage(): string {
-    if (this.shownRefusal !== null && this.#refusalField() === null)
-      return this.#refusalText(this.shownRefusal);
-    return this.#cash() ? this.#drawer.error : "";
+    const refusal = this.listed && this.shownRefusal?.code === "network" ? null : this.shownRefusal;
+    if (refusal !== null && this.#refusalField() === null) return this.#refusalText(refusal);
+    return (this.#cash() && this.#drawer.error) || maybeRefunded(this.inDoubt);
   }
 
   #changed(...fields: Field[]): void {
@@ -869,7 +884,10 @@ export class TillBillRefundDialog extends LitElement {
         });
     const amount = this.#amountEntry(errors.get("amount"));
     this.#drawer.uncounted = this.#ways.uncounted(giving ?? this.#most());
-    const drawer = this.#drawer.field(this.busy || this.drawerLocked, this.#feedback.attempted);
+    const drawer = this.#drawer.field(
+      this.busy || !!this.unanswered?.drawer,
+      this.#feedback.attempted,
+    );
     const fields = html`${this.overpaid ? amount.field : nothing} ${reason}
     ${this.#ways.render(giving ?? this.#most(), drawer)} ${this.#delivery.render()}
     ${this.overpaid?.destinations ? nothing : this.#nextStep()}

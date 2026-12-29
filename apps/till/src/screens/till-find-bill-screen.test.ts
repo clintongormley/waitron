@@ -3919,6 +3919,76 @@ it.each([640, 844, 800])("shows the amount and keys, unmoved, at %i px high", as
   expect(await places()).toEqual(opened);
 });
 
+it.each(
+  // 785 stands for 800 on a till whose text takes a little more room.
+  [640, 844, 800, 785].flatMap((height) =>
+    (["outside_waitron", "cash"] as const).map((way) => [height, way] as const),
+  ),
+)(
+  "shows the amount, keys and chosen way of a refund opened again after no answer, at %i px high by %s",
+  async (height, way) => {
+    onTestFinished(resetPage);
+    await pageAt([800, 785].includes(height) ? 1280 : 390, height);
+    const held = [{ paymentId: "card", amount: "5.00" }];
+    const ways = ["cash", "card", "outside_waitron"].map((each) => offer(each, "5.00", byCard));
+    const lost = () => {
+      throw new TypeError("disconnected");
+    };
+    const given = { payments: [{}], destinations: ways };
+    const rest = ["cash", held, lost, false, [bar], "", given] as Parameters<typeof refundKeptTip>;
+    const { sheet, refund } = await refundKeptTip(...rest);
+    const find = (selector: string) => sheet().querySelector<HTMLElement>(selector);
+    const press = async (button: () => HTMLElement | null) => {
+      await vi.waitFor(() => expect(button()).toBeTruthy());
+      pastEarlyPress();
+      button()!.click();
+    };
+    const fieldOf = { cash: "[name=drawer]", outside_waitron: "[name=outside-note]", card: "" };
+    const fits = async (chosen: "cash" | "outside_waitron") => {
+      await vi.waitFor(() => expect(find(fieldOf[chosen])).toBeTruthy());
+      await slidIn(slideOf(sheet()).sheet);
+      await measured();
+      const body = sheet().shadowRoot!.querySelector("[part=rows]")!;
+      const inside = (outer: Element, inner: Element) => {
+        const [a, b] = [outer, inner].map((each) => each.getBoundingClientRect());
+        return [b!.top - a!.top, a!.bottom - b!.bottom].every((room) => room > -0.5);
+      };
+      const list = find("[data-how]")!;
+      expect({
+        amount: inside(body, amountField(sheet())!),
+        keys: inside(body, find("till-numeric-pad")!),
+        way: inside(list, find(`[data-way=${chosen}]`)!),
+        field: inside(list, find(fieldOf[chosen])!),
+        // The empty line in the foot goes before the list scrolls.
+        scrolls: list.scrollHeight > list.clientHeight + 1,
+      }).toEqual({ amount: true, keys: true, way: true, field: true, scrolls: height === 640 });
+    };
+    await press(() => find(`[data-way=${way}]`));
+    await vi.waitFor(() => expect(find(fieldOf[way])).toBeTruthy());
+    await press(refund);
+    const pin = () => sheet().parentNode!.querySelector("till-supervisor-override-dialog");
+    await vi.waitFor(() => expect(pin() ?? find("[data-close]")).toBeTruthy());
+    const detail = { personId: "manager", pin: "1234" };
+    pin()?.dispatchEvent(new CustomEvent("override-confirm", { detail }));
+    await press(() => find("[data-close]"));
+    await press(refund);
+    await vi.waitFor(() =>
+      expect(sheet().querySelector("wt-form-actions")!.error).toContain("got no answer"),
+    );
+    await fits(way);
+    const other = way === "cash" ? "outside_waitron" : "cash";
+    find(`[data-way=${other}]`)!.click();
+    await fits(other);
+    // Scrolled by hand, the list stays, also when another way takes the focus before its press.
+    const list = find("[data-how]")!;
+    list.scrollTop = other === "cash" ? list.scrollHeight : 0;
+    const byHand = list.scrollTop;
+    find(`[data-way=${way}]`)!.focus();
+    await measured();
+    expect(list.scrollTop).toBe(byHand);
+  },
+);
+
 const one = { card: "5.00" };
 const two = { card: "2.00", cash: "3.00" };
 it.each([
@@ -4032,6 +4102,86 @@ it.each([
   expect([ids.length, new Set(ids).size, held.refunds.length]).toEqual(
     saved ? [2, 2, 2] : [2, 1, 1],
   );
+});
+
+it.each([
+  ["Send again", "TX1", "[data-send-again]"],
+  ["the window's own form", "TX1", "[data-close]"],
+  ["the window's own form, with no note", "", "[data-close]"],
+  ["the window's own form, after a wrong PIN for 2.00", "TX1", "[data-close]", "pin.invalid"],
+  ["the window's own form, after a handover", "TX1", "[data-close]", "handover.stepping_down"],
+  ["the window's own form, after no right", "TX1", "[data-close]", "authorization.not_permitted"],
+])("sends a kept tip's note unchanged from %s, then shows it", async (_, note, next, bad?) => {
+  const held = { paymentId: "card", amount: "5.00", refunds: [] as object[] };
+  const sent: { submissionId: string; outsideNote?: string; tipAmount?: string }[] = [];
+  const answer = (_paymentId: string, request: (typeof sent)[number]) => {
+    if (sent.push(request) === 1) throw new TypeError("disconnected");
+    if (bad && sent.length === 2) return json({ error: { code: bad } }, 401);
+    held.refunds.push({ ...completedTip, note: request.outsideNote });
+    return json({ refund: { state: "completed" } });
+  };
+  const way = { paymentId: "card", maximum: "5.00", available: true };
+  const destinations = ["cash", "outside_waitron"].map((method) => ({ ...way, method }));
+  const given = { destinations, payments: [held] };
+  const rest = [false, null, "", given] as const;
+  const { sheet, refund } = await refundKeptTip("outside_waitron", [held], answer, ...rest);
+  const choose = (method: string) =>
+    userEvent.click(sheet().querySelector<HTMLElement>(`[data-way="${method}"]`)!);
+  const said = () => sheet().querySelector("wt-form-actions")!.error;
+  const unsure = "The refund got no answer, so it may have succeeded.";
+  const press = async (find: () => Element | null) => {
+    await vi.waitFor(() => expect(find()).toBeTruthy());
+    pastEarlyPress();
+    await userEvent.click(find()!);
+  };
+  const send = async (find: () => Element | null) => {
+    await press(find);
+    const pin = () => sheet().parentNode!.querySelector("till-supervisor-override-dialog");
+    await vi.waitFor(() => expect(pin()).toBeTruthy());
+    const detail = { personId: "manager", pin: "1234" };
+    const confirm = () => pin()!.dispatchEvent(new CustomEvent("override-confirm", { detail }));
+    const again = bad === "pin.invalid" && sent.length === 1;
+    confirm();
+    if (!again) return;
+    await vi.waitFor(() => expect(pin()).toMatchObject({ error: { code: bad } }));
+    expect(field()).toMatchObject({ value: note, disabled: true });
+    confirm();
+  };
+  const field = () => sheet().querySelector("wt-input[name=outside-note]");
+  const reopened = async () => {
+    await press(refund);
+    await vi.waitFor(() => expect(field()).toMatchObject({ value: note, disabled: true }));
+    expect(said() === unsure).toBe(sent.length === 1);
+    await choose("cash");
+    expect([field(), said() === unsure]).toEqual([null, sent.length === 1]);
+    await choose("outside_waitron");
+    const change = new CustomEvent("wt-change", { detail: { value: "2" } });
+    if (bad && sent.length === 1) amountField(sheet())!.dispatchEvent(change);
+    await send(() => sheet().querySelector("[data-refund-continue]"));
+  };
+  await choose("outside_waitron");
+  await userEvent.click(field()!);
+  await userEvent.keyboard("Left");
+  sheet().dispatchEvent(new CustomEvent("wt-step-sheet-back"));
+  await press(refund);
+  await vi.waitFor(() => expect([field(), said()]).toEqual([null, ""]));
+  await choose("outside_waitron");
+  await vi.waitFor(() => expect(field()).toHaveProperty("value", ""));
+  await userEvent.click(field()!);
+  if (note) await userEvent.keyboard(` ${note} `);
+  await send(refund);
+  if (next === "[data-close]") {
+    await press(() => sheet().querySelector(next));
+    await reopened();
+    if (bad && bad !== "pin.invalid") await reopened();
+  } else await send(() => sheet().querySelector(next));
+  const rows = () =>
+    [...sheet().querySelectorAll("wt-menu-row")].map((row) => row.description).join();
+  await vi.waitFor(() => expect(rows()).toContain("22:42"));
+  expect(rows().includes("Note: TX1")).toBe(!!note);
+  expect(sent.map((s) => s.outsideNote ?? "")).toEqual(Array(bad ? 3 : 2).fill(note));
+  if (bad) expect(sent[1]).toMatchObject({ tipAmount: "2.00" });
+  if (bad !== "pin.invalid") expect(sent.at(-1)).toEqual(sent[0]);
 });
 
 it.each([

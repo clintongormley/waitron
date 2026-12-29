@@ -73,6 +73,7 @@ import {
   moneyField,
   overridePinAttempts,
   parseClosedZoneConfirmation,
+  parseOutsideNote,
   parseOverrideField,
   requireRevision,
   submissionIdOf,
@@ -863,6 +864,7 @@ export function mountBillPaymentsApi(
         (keepDifference || (refundDifference !== "cash" && refundDifference !== OUTSIDE_WAITRON))
       )
         throw invalid("refundDifference");
+      const outsideNote = parseOutsideNote(body, refundDifference === OUTSIDE_WAITRON);
       const { drawer } = body;
       if (drawer !== undefined && typeof drawer !== "string") throw invalid("drawer");
       if (refundDifference === "cash") assertTakesTender(session.device, "cash");
@@ -895,6 +897,7 @@ export function mountBillPaymentsApi(
                   submissionId,
                   keepDifference,
                   ...(refundDifference === undefined ? {} : { refundDifference }),
+                  ...outsideNote,
                   ...(drawer === undefined ? {} : { drawer }),
                   requireDrawer:
                     refundDifference === "cash" &&

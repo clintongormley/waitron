@@ -30,6 +30,7 @@ import {
   chooseInvoiceFromTableMenu,
   openTableMenu,
 } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
+import { directBillRefund } from "./screens/till-bill-refund.js";
 import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
 import type { TillFindBillDialog } from "./widgets/find-bill-dialog.js";
 import {
@@ -9774,12 +9775,13 @@ describe("till-app: giving back a bill payment", () => {
     el: TillApp,
     payment: BillPaymentView,
     reason = "Charged twice",
+    way = payment.method === "card" && payment.id,
   ): Promise<void> {
     await openTable(el);
     await openDialog(el, "rest");
     await press(el, `[data-payment-refund="${payment.id}"]`);
     await chooseRefundReason(el, reason, () => {
-      if (payment.method === "card") inRefund(el, `[data-way="${payment.id}"]`)!.click();
+      if (way) inRefund(el, `[data-way="${way}"]`)!.click();
     });
   }
 
@@ -11620,6 +11622,58 @@ describe("till-app: giving back a bill payment", () => {
     );
   });
 
+  it.each([true, false])(
+    "opens an overpaid bill on the card its unanswered refund went to (unanswered %s)",
+    (unconfirmed) => {
+      const cards = ["pay-1", "pay-2"].map((id) => ({ ...readerCard, id }));
+      const pay = {
+        balance: { ...holding(cards[0]!), overpaid: "20.00", payments: cards },
+        refusal: null,
+      } as unknown as Parameters<typeof directBillRefund>[1];
+      const order = { surface: "table", billId: "wo-1", visit: 1 } as const;
+      const key = '["wo-1","pay-2"]';
+      const sent = { submissionId: "s", key, request: {} as never, unconfirmed };
+      expect(directBillRefund(1, pay, order, () => true, undefined, sent)).toMatchObject({
+        payment: { id: unconfirmed ? "pay-2" : "pay-1" },
+      });
+    },
+  );
+
+  it("opens an overpaid bill on the unanswered refund's card only until the box refuses it", async () => {
+    const payments = ["pay-1", "pay-2"].map((id) => ({ ...readerCard, id }));
+    const way = { maximum: "30.00", available: true, reason: null };
+    const overpaid = payments.map(({ id }) => ({ ...way, method: "card" as const, paymentId: id }));
+    const refundDestinations = { keptTip: [], overpaid };
+    const over = { received: "150.00", outstanding: "-30.00", overpaid: "30.00" };
+    const refundBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([billOf({ ...over, hasPayments: true })]),
+      getBillBalance: vi.fn(async () => balanceOf({ ...over, payments, refundDestinations })),
+      refundBillPayment,
+      ...refundReasons(),
+    });
+    const order = await openTable(el);
+    const opensOn = async (id: string) => {
+      order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
+      await expect.poll(() => refundDialog(el)).not.toBeNull();
+      await expect.poll(() => inRefund(el, `[data-way="${id}"]`)).toHaveProperty("selected", true);
+    };
+    const sendAndClose = async (error: string) => {
+      inRefund(el, "[data-refund-continue]")!.click();
+      const said = () => inRefund(el, "wt-form-actions")!.error;
+      await expect.poll(said, { timeout: 5_000 }).toBe(error);
+      inRefund(el, "[data-refund-close]")!.click();
+      await expect.poll(() => refundDialog(el)).toBeNull();
+    };
+    await opensOn("pay-1");
+    inRefund(el, '[data-way="pay-2"]')!.click();
+    await sendAndClose(t("bill_refund.unconfirmed"));
+    await opensOn("pay-2");
+    refundBillPayment.mockRejectedValue({ code: "bill.refund_in_progress", status: 409 });
+    await sendAndClose(codeMessage("bill.refund_in_progress"));
+    await opensOn("pay-1");
+  });
+
   it("sends a refund that got no answer again under the same submission id", async () => {
     const refundBillPayment = vi
       .fn()
@@ -11647,7 +11701,7 @@ describe("till-app: giving back a bill payment", () => {
   });
 
   it.each([true, false])(
-    "says a refund that never got an answer may have been made, and gives the same id to the same refund again (chosen drawer %s)",
+    "says a refund that never got an answer may have succeeded, and gives the same id to the same refund again (chosen drawer %s)",
     async (chosen) => {
       const refundBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
       const key = "waitron-dashboard-document-printer:drawer";
@@ -11674,6 +11728,98 @@ describe("till-app: giving back a bill payment", () => {
 
       const ids = new Set(refunds().map(({ request }) => request.submissionId));
       expect(ids.size).toBe(1);
+      if (!chosen) return;
+      inRefund(el, "[data-refund-close]")!.click();
+      await expect.poll(() => refundDialog(el)).toBeNull();
+      await press(el, '[data-payment-refund="pay-1"]');
+      await expect
+        .poll(() => inRefund(el, "wt-combobox[name=drawer]")?.hasAttribute("disabled"))
+        .toBe(false);
+    },
+  );
+
+  it.each([
+    ["", "a payment"],
+    ["TX1", "a payment"],
+    ["", "an overpaid bill"],
+    ["TX1", "an overpaid bill"],
+  ])(
+    "sends the note %j through the PIN, and locks it while that refund of %s has no answer, also reopened",
+    async (typed, of) => {
+      const shares = ["pay-1", "pay-2"].map((paymentId) => ({ paymentId, amount: "15.00" }));
+      const payments = shares.map(({ paymentId: id }) => ({ ...cashPaid, id }));
+      const way = { method: "outside_waitron" as const, shares, available: true, reason: null };
+      const cash = { ...way, method: "cash" as const, maximum: "30.00" };
+      const refundDestinations = { keptTip: [], overpaid: [cash, { ...way, maximum: "30.00" }] };
+      const excess = { received: "150.00", outstanding: "-30.00", overpaid: "30.00" };
+      const over = of === "an overpaid bill" && { ...excess, refundDestinations };
+      const owed = { received: "100.00", outstanding: "20.00", ...over };
+      const { el } = await mountApp({
+        getPartyBills: vi.fn().mockResolvedValue([billOf({ ...owed, hasPayments: true })]),
+        getBillBalance: vi.fn(async () => balanceOf({ ...owed, payments })),
+        listApprovers: vi.fn().mockResolvedValue(manager),
+        refundBillPayment: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+        ...refundReasons(),
+      });
+      const order = await openTable(el);
+      if (!over) await openDialog(el, "rest");
+      const note = () => inRefund(el, "[name=outside-note]");
+      const said = () => inRefund(el, "wt-form-actions")!.error;
+      const unsure = "The refund got no answer, so it may have succeeded.";
+      const opened = () => [!!note(), said()];
+      const open = async (doubt = false, id = "pay-1") => {
+        if (over) order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
+        else await press(el, `[data-payment-refund="${id}"]`);
+        await expect.poll(() => refundDialog(el)).not.toBeNull();
+        await expect.poll(opened).toEqual(doubt ? [true, unsure] : [false, ""]);
+        inRefund(el, '[data-way="cash"]')!.click();
+        await expect.poll(opened).toEqual([false, doubt ? unsure : ""]);
+        inRefund(el, '[data-way="outside_waitron"]')!.click();
+        await expect.poll(note).not.toBeNull();
+      };
+      const close = async () => {
+        inRefund(el, "[data-refund-close]")!.click();
+        await expect.poll(() => refundDialog(el)).toBeNull();
+      };
+      const send = async (calls: number, disabled = true) => {
+        if (over) inRefund(el, "[data-refund-continue]")!.click();
+        else await chooseRefundReason(el, "Charged twice");
+        await expect.poll(() => approval(el)).not.toBeNull();
+        emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "1234" });
+        await expect.poll(() => refunds().length, { timeout: 5_000 }).toBe(calls);
+        await expect.poll(() => approval(el), { timeout: 5_000 }).toBeNull();
+        await expect.poll(note).toMatchObject({ disabled, value: typed });
+      };
+      await open();
+      expect(note()).toMatchObject({ disabled: false, value: "" });
+      emit(note()!, "wt-change", { value: typed });
+      await send(3);
+      await send(6);
+      await close();
+      if (!over) {
+        await open(false, "pay-2");
+        expect(note()).toMatchObject({ disabled: false, value: "" });
+        await close();
+      }
+      await open(true);
+      expect(note()).toMatchObject({ disabled: true, value: typed });
+      await send(9);
+      const refused = { code: "bill.refund_in_progress", status: 409 };
+      vi.mocked(api.refundBillPayment).mockRejectedValueOnce(refused);
+      await send(10, false);
+      expect(said()).toBe(codeMessage("bill.refund_in_progress"));
+      inRefund(el, '[data-way="cash"]')!.click();
+      await expect.poll(opened).toEqual([false, ""]);
+      inRefund(el, '[data-way="outside_waitron"]')!.click();
+      await send(13);
+      const { outsideNote, submissionId } = refunds()[0]!.request;
+      expect(outsideNote).toBe(typed || undefined);
+      for (const { request } of refunds()) expect(request).toEqual(refunds()[0]!.request);
+      payments[0]!.refunds = [refundOf({ submissionId, appliedAmount: "15.00" })];
+      await close();
+      if (!over) await closeBillPay(el).then(() => openDialog(el, "rest"));
+      await open();
+      expect(note()).toMatchObject({ disabled: false, value: "" });
     },
   );
 
@@ -11681,6 +11827,7 @@ describe("till-app: giving back a bill payment", () => {
     ["a new number once the bill lists the first", true, true],
     ["the first one's number while the bill does not list it", false, true],
     ["the first one's number when the bill lists it only behind the open window", true, false],
+    ["the first one's number when the bill lists it behind the window that sent it", true, null],
   ])("after a lost answer, sends the same part refund with %s", async (_, saved, payClosed) => {
     const stream = liveReadFixture();
     let again = false;
@@ -11724,21 +11871,26 @@ describe("till-app: giving back a bill payment", () => {
       .toBe(t("bill_refund.unconfirmed"));
     if (payClosed) offline = false;
     again = true;
-    inRefund(el, "[data-refund-close]")!.click();
-    await expect.poll(() => refundDialog(el)).toBeNull();
-    if (payClosed) {
-      await closeBillPay(el);
-      await openDialog(el, "rest");
+    if (payClosed !== null) {
+      inRefund(el, "[data-refund-close]")!.click();
+      await expect.poll(() => refundDialog(el)).toBeNull();
+      if (payClosed) {
+        await closeBillPay(el);
+        await openDialog(el, "rest");
+      }
+      await press(el, '[data-payment-refund="pay-1"]');
     }
-    await press(el, '[data-payment-refund="pay-1"]');
     if (!payClosed) {
+      expect(inRefund(el, "wt-form-actions")!.error).toBe(t("bill_refund.unconfirmed"));
       offline = false;
       stream.event("change", '[{"type":"bill_payments"}]');
       await expect.poll(() => dialog(el)!.balance!.payments[0]!.refunds).toHaveLength(1);
       await expect
         .poll(() => inRefund(el, "[data-refunded]")?.textContent)
         .toMatch(/€10.00 refunded.*09:10/);
-      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "50.00" });
+      expect(inRefund(el, "wt-form-actions")!.error).toBe("");
+      const value = payClosed === null ? "10.00" : "50.00";
+      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value });
     }
     await refundTen();
     await expect.poll(() => refundDialog(el)).toBeNull();
@@ -11954,10 +12106,10 @@ describe("till-app: giving back a bill payment", () => {
   );
 
   const refundUnconfirmedWords = (locale: string) =>
-    locale === "es-ES" ? /puede que se haya hecho/ : /may have been made/;
+    locale === "es-ES" ? /puede que se haya completado/ : /may have succeeded/;
 
   it.each(["en-GB", "es-ES"])(
-    "says a refund may have been made when its resend after no answer is refused by a box handing over, in %s",
+    "says a refund may have succeeded when its resend after no answer is refused by a box handing over, in %s",
     async (locale) => {
       const refundBillPayment = vi
         .fn()
@@ -11981,7 +12133,7 @@ describe("till-app: giving back a bill payment", () => {
   );
 
   it.each(["en-GB", "es-ES"])(
-    "says a refund that got no answer may have been made through a wrong PIN and a box handing over, in %s",
+    "says a refund that got no answer may have succeeded through a wrong PIN and a box handing over, in %s",
     async (locale) => {
       const withPin = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
       const el = await askRefund(
@@ -12300,23 +12452,26 @@ describe("till-app: giving back a bill payment", () => {
     expect(withPin).not.toHaveBeenCalled();
   });
 
-  it("shows the box-update bar instead of reloading while a refund still waits for the server after an idle sign-out", async () => {
+  it("shows the box-update bar instead of reloading while a refund still waits for the server after an idle sign-out, and locks its note once the answer is lost", async () => {
     const reload = vi.fn();
+    let lose!: (error: unknown) => void;
     const activity = idleActivity();
     api = stubApi({
       getPartyBills: vi.fn().mockResolvedValue([partly]),
       getBillBalance: vi.fn().mockResolvedValue(holding(cashPaid)),
       listApprovers: vi.fn().mockResolvedValue(manager),
       ...refundReasons(),
-      refundBillPayment: vi.fn(() => new Promise(() => {})),
+      refundBillPayment: vi.fn(() => new Promise((_, reject) => (lose = reject))),
     });
     const { el } = await mountWidget<TillApp>("till-app", {
       api,
       sessionActivity: activity as never,
       reload,
     });
-    await signInAndAskRefund(el, cashPaid);
-    expect(api.refundBillPayment).toHaveBeenCalledOnce();
+    const asked = [cashPaid, "Charged twice", "outside_waitron"] as const;
+    await signInAndAskRefund(el, ...asked);
+    emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "1234" });
+    await expect.poll(refunds).toHaveLength(1);
 
     await signOutIdle(el, activity);
     expect(refundDialog(el)).toBeNull();
@@ -12326,6 +12481,10 @@ describe("till-app: giving back a bill payment", () => {
 
     expect(reload).not.toHaveBeenCalled();
     expect(updateBar(el)).not.toBeNull();
+    lose(new TypeError("Failed to fetch"));
+    await signInAndAskRefund(el, ...asked);
+    await expect.poll(() => inRefund(el, "[name=outside-note]")).toHaveProperty("disabled", true);
+    expect(refunds()).toHaveLength(1);
   });
 });
 
@@ -13166,7 +13325,7 @@ describe("a payment refused over another bill its dishes came from", () => {
   });
 });
 
-it("a payment that may have been made is said of the bill being paid, though its resend was refused over another", async () => {
+it("a payment that may have succeeded is said of the bill being paid, though its resend was refused over another", async () => {
   const { el } = await mountApp({
     getPartyBills: vi
       .fn()

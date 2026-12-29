@@ -138,6 +138,17 @@ it.each([
 });
 
 it.each([
+  ["en-GB", "The refund got no answer, so it may have succeeded."],
+  ["es-ES", "La devolución no obtuvo respuesta, así que puede que se haya completado."],
+  ["ca-ES", "No hi ha hagut resposta i pot ser que la devolució s’hagi completat."],
+  ["ca-ES-valencia", "No hi ha hagut resposta i pot ser que la devolució s’haja completat."],
+  ["gl-ES", "Non houbo resposta e pode que se completase a devolución."],
+  ["eu-ES", "Itzulketak ez du erantzunik jaso. Baliteke gauzatu izana."],
+])("says a refund without an answer may have succeeded in %s", (locale, sentence) => {
+  expect(t("bill_refund.unconfirmed", locale)).toBe(sentence);
+});
+
+it.each([
   ["en-GB", "No size matches the active allergen filter."],
   ["es-ES", "Ningún tamaño cumple el filtro de alérgenos activo."],
 ])("says why no size is available in %s", (locale, sentence) => {

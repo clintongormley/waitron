@@ -111,6 +111,7 @@ export interface BillRefundRequest {
   cashInstead?: boolean;
   /** Some means Waitron has no part in gave the money back. */
   outside?: true;
+  outsideNote?: string;
 }
 
 export interface BillRefundResult {
@@ -485,7 +486,7 @@ export async function refundPayment(
         }
 
         if (earlier.refund !== undefined) {
-          assertRefundReplay(earlier.refund, print, req.submissionId);
+          assertRefundReplay(earlier.refund, print, req.submissionId, req.outsideNote);
           if (earlier.refund.state === "pending") {
             await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
             toFile = advanceCorrectionId;
@@ -746,6 +747,7 @@ export async function refundPayment(
           appliedAmount: applied,
           tipAmount: tip,
           reason: tenderRefundReason(req, cfg.locale),
+          note: req.outsideNote,
           authorizedBy: approver!.authorizedBy,
           requestedBy: operator.personId,
           createdAt: reading.instant.toISOString(),
@@ -960,7 +962,7 @@ async function refundThroughTender(
       reason: tenderRefundReason(req, cfg.locale),
       ...(req.manualConfirmed === undefined ? {} : { manualConfirmed: req.manualConfirmed }),
       ...(cashInstead ? { cashInstead: true as const } : {}),
-      ...(req.outside ? { outside: true as const } : {}),
+      ...(req.outside ? { outside: true as const, outsideNote: req.outsideNote } : {}),
       ...(req.drawer === undefined ? {} : { drawer: req.drawer }),
     },
     { requestedBy: by.requestedBy, authorizedBy: by.authorizedBy },

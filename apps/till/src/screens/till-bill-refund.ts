@@ -1,5 +1,6 @@
 import { payoutParts, rememberRefundDrawer } from "@waitron/ui";
 import { refundSubmissions } from "../widgets/refund-payout.js";
+import { refundedCard } from "../widgets/bill-refund-ways.js";
 import { refusalForDisplay } from "../i18n/codes.js";
 import type { PrintBillHost } from "./print-bill.js";
 import { focusAfterRefundApproval, focusAfterRefundView } from "./bill-refund-focus.js";
@@ -53,6 +54,7 @@ import { refundReceiptOffer } from "../widgets/bill-refund-delivery.js";
 import { readInvoiceDeliveryOptions } from "./invoice-details-view.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import {
+  billRefunding,
   deliverAfterRefund,
   keepPayers,
   readRefundAuthorizers,
@@ -67,6 +69,7 @@ import {
   refundReceiptRequest,
   rereadAfterRefusal,
   stillUnanswered,
+  unansweredOf,
   undeliveredDocument,
   type BillRefundOutcome,
 } from "./refund-outcome.js";
@@ -140,34 +143,6 @@ export async function readRefundBalance(
   return balance?.workingOrderId === billId ? balance : undefined;
 }
 
-export function billRefunding(
-  id: number,
-  order: PayingOrder & { id?: number },
-  payment: BillPaymentView,
-  suggested: string | null,
-  live?: BillRefunding["live"],
-  most?: string,
-): BillRefunding {
-  return {
-    surface: order.surface,
-    billId: order.billId,
-    visit: order.visit,
-    found: order.found,
-    most,
-    id,
-    payId: order.id,
-    live,
-    payment,
-    suggested,
-    terminal: false,
-    asked: null,
-    refusal: null,
-    busy: false,
-    reasons: null,
-    reasonsLoading: false,
-  };
-}
-
 export function refundBalance(open: BillRefunding, paying: BillPaying | null): BillBalance | null {
   return open.live?.balance ?? (paying?.id === open.payId ? paying?.balance : null) ?? null;
 }
@@ -178,6 +153,7 @@ export function directBillRefund(
   order: PayingOrder,
   current: () => boolean,
   most?: string,
+  sent?: RefundSubmission | null,
 ): BillRefunding | { error: CounterError } {
   const { balance, refusal } = pay;
   if (refusal?.code === "network") return { error: "bill_pay.unconfirmed" };
@@ -190,9 +166,10 @@ export function directBillRefund(
     return { error: { code: "bill.refund_in_progress" } };
   if (refundableOverpaid(balance) === null) return { error: { code: "bill.not_overpaid" } };
   const payments = liveRefundPayments(balance);
-  const source = balance.refundDestinations?.overpaid.find(
-    (offer) => offer.available && offer.paymentId,
-  )?.paymentId;
+  const source =
+    refundedCard(payments, sent) ??
+    balance.refundDestinations?.overpaid.find((offer) => offer.available && offer.paymentId)
+      ?.paymentId;
   const payment = source === undefined ? payments[0] : payments.find((p) => p.id === source);
   if (payment === undefined) return { error: liveRefundRefusal(balance) };
   return billRefunding(
@@ -221,8 +198,7 @@ export function chooseRefundPayment(
   };
 }
 
-export function renderBillRefunding(view: {
-  drawerLocked: boolean;
+type RefundingView = ReturnType<typeof unansweredOf> & {
   api: TillApi;
   open: BillRefunding;
   balance: BillBalance | null;
@@ -245,7 +221,8 @@ export function renderBillRefunding(view: {
   close: () => void;
   approve: (event: Event) => void;
   cancelApproval: () => void;
-}) {
+};
+export function renderBillRefunding(view: RefundingView) {
   const { open, balance, billLabel } = view;
   const excess = excessUpTo(balance, open.most);
   const excessOnly = issuedRefund(balance);
@@ -271,7 +248,8 @@ export function renderBillRefunding(view: {
   return html`<till-bill-refund-dialog
       .noticeApi=${view.api}
       .drawerApi=${view.api}
-      .drawerLocked=${view.drawerLocked}
+      .unanswered=${view.unanswered}
+      .inDoubt=${view.inDoubt}
       .billId=${open.billId}
       .panelInset=${view.panelInset}
       .previous=${view.previous ?? null}
@@ -294,6 +272,7 @@ export function renderBillRefunding(view: {
       @pay-equipment-nfc=${view.deviceSheet.askNfc}
       .terminal=${open.terminal}
       .refusal=${open.refusal}
+      .listed=${view.listed}
       .busy=${open.busy}
       .reasons=${open.reasons}
       .reasonsLoading=${open.reasonsLoading}
@@ -388,7 +367,7 @@ export class BillRefunds {
   #refundSends = 0;
   /** What a window over the payments list was sent from. It stays shown while the refund's outcome
    * is unknown: under a newer balance the next press would be another refund, with its own id. */
-  #sentFrom: { id: number; balance: BillBalance | null } | null = null;
+  #sentFrom: { id: number; key: string; balance: BillBalance | null } | null = null;
 
   #balanceOf(open: BillRefunding): BillBalance | null {
     return !open.live && this.#sentFrom?.id === open.id
@@ -428,6 +407,7 @@ export class BillRefunds {
     if (open === null || open.live?.current() === false) return leavingSheet(nothing);
     const pending = this.#unansweredRefund;
     const balance = this.#balanceOf(open);
+    const recorded = refundBalance(open, this.app.billPaying);
     const latest = balance?.payments.find((p) => p.id === open.payment.id);
     // A replay must send the original amounts even if the live list now shows that very refund.
     const replay =
@@ -435,12 +415,11 @@ export class BillRefunds {
     const payment = latest && !open.live && !replay && !open.terminal ? latest : open.payment;
     return leavingSheet(
       renderBillRefunding({
-        drawerLocked:
-          this.#sentFrom?.id === open.id && !!pending?.unconfirmed && !!pending.request.drawer,
+        ...unansweredOf(open, pending, this.#sentFrom, recorded),
         api: this.actions.api,
         open: { ...open, payment },
         balance,
-        recorded: refundBalance(open, this.app.billPaying),
+        recorded,
         previous:
           open.live?.cashReturned && !open.busy
             ? {
@@ -532,7 +511,8 @@ export class BillRefunds {
     }
     const { balance } = now;
     if (order !== undefined && !perPayment && balance?.cancelled !== true) {
-      const direct = directBillRefund(++this.#billRefunds, now, order, current, most);
+      const sent = this.#sentFrom && stillUnanswered(this.#unansweredRefund, balance);
+      const direct = directBillRefund(++this.#billRefunds, now, order, current, most, sent);
       this.app.billPaying = null;
       this.app.refundedOn = undefined;
       if ("error" in direct) {
@@ -832,7 +812,7 @@ export class BillRefunds {
         : keyed;
     const turn = ++this.#refundSends;
     const prior = this.#balanceOf(open);
-    this.#sentFrom = { id: open.id, balance: prior };
+    this.#sentFrom = { id: open.id, key: submission.key, balance: prior };
     const session = this.actions.operatorSession;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     let noAnswer = false;
@@ -865,9 +845,11 @@ export class BillRefunds {
     } catch (error) {
       const unconfirmed = settle(error);
       let lost: { read: BillBalance | undefined } | undefined;
-      if ((noAnswer || unconfirmed) && this.#billRefundingNow(open.id))
+      const inDoubt = noAnswer || unconfirmed;
+      if (inDoubt && this.#billRefundingNow(open.id))
         lost = { read: await readRefundBalance(this.actions.api, open.billId, READ_LIMIT_MS) };
-      else this.#sentFrom = null;
+      else if (inDoubt) this.app.element.requestUpdate();
+      else if (turn === this.#refundSends) this.#sentFrom = null;
       const made = refundIn(lost?.read, submission.request.submissionId);
       if (made) {
         settle();

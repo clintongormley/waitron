@@ -305,6 +305,32 @@ it("asks before losing a change to the selected dish", async () => {
   expect(app.closes).toBe(0);
 });
 
+it("counts the note under Outside Waitron as a change, and sends it apart from the reason's", async () => {
+  const outside = { ...VIEW.ways[0]!, way: "outside_waitron" };
+  GiveBackLeaveApp.view = { ...VIEW, ways: [outside, ...VIEW.ways] };
+  const { app, form } = await selectedDish();
+  const root = form.shadowRoot!;
+  const change = async (name: string, value: string) => {
+    await vi.waitFor(() => expect(root.querySelector(`[name=${name}]`)).toBeTruthy());
+    const event = new CustomEvent("wt-change", { detail: { value } });
+    root.querySelector(`[name=${name}]`)!.dispatchEvent(event);
+  };
+  await openRefundMethod(form);
+  expect(unload()).toBe(false);
+  const previews = app.api.previewGiveBack.mock.calls.length;
+  await change("outside-note", " TX1 ");
+  expect(unload()).toBe(true);
+  expect(app.api.previewGiveBack).toHaveBeenCalledTimes(previews);
+  refundBackButton(form).click();
+  await change("reason", "other");
+  await change("note", "Cold");
+  await openRefundMethod(form);
+  root.querySelector<HTMLElement>("[data-submit]")!.click();
+  await vi.waitFor(() => expect(app.api.giveBack).toHaveBeenCalled());
+  const sent = app.api.giveBack.mock.calls[0]![1];
+  expect(sent).toMatchObject({ note: "Cold", outsideNote: "TX1" });
+});
+
 describe("the corrective invoice's way, with a selected dish", () => {
   const choice = (form: TillGiveBackDialog) =>
     form.shadowRoot!.querySelector("till-corrective-choice")!;

@@ -193,8 +193,10 @@ export function drawerWarning(
     : nothing;
 }
 
+export const paymentNoteLabel = (locale: string) => words(locale)["payment.note"];
+
 export function paymentNoteText(note: string | undefined, locale: string) {
-  return note ? `${words(locale)["payment.note"]}: ${note}` : "";
+  return note ? `${paymentNoteLabel(locale)}: ${note}` : "";
 }
 
 export function paymentNote(note: string | undefined, locale: string) {

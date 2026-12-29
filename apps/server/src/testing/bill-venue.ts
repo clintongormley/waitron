@@ -573,6 +573,7 @@ export function refundAsManager(
     cashInstead?: true;
     drawer?: string;
     outside?: true;
+    outsideNote?: string;
     split?: true;
     keptTip?: true;
   } = {},
@@ -594,6 +595,7 @@ export function refundAsManager(
       ...(more.cashInstead ? { cashInstead: true } : {}),
       drawer: more.drawer,
       ...(more.outside ? { outside: true } : {}),
+      outsideNote: more.outsideNote,
       ...(more.split ? { split: true } : {}),
       ...(more.keptTip ? { keptTip: true } : {}),
     },

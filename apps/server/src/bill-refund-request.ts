@@ -2,6 +2,7 @@ import { invalid } from "./bill-allocation.js";
 import { parseRefundSource, type BillRefundRequest } from "./bill-refunds.js";
 import {
   moneyField,
+  parseOutsideNote,
   parseOverrideField,
   parseReason,
   submissionIdOf,
@@ -32,6 +33,7 @@ export function parseRefund(body: Record<string, unknown>): BillRefundRequest {
     ...(body.manualConfirmed === undefined ? {} : { manualConfirmed: body.manualConfirmed }),
     ...(body.cashInstead === true ? { cashInstead: true } : {}),
     ...(body.outside === true ? { outside: true } : {}),
+    ...parseOutsideNote(body, body.outside === true),
     ...(body.keptTip === true ? { keptTip: true } : {}),
     ...(body.overpaid === true ? { overpaid: true } : {}),
   });

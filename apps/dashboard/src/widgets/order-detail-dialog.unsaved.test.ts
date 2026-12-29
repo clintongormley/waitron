@@ -126,7 +126,17 @@ async function openCardRefund(entry = "reader", split = false, kept = false, cas
   return { el, root, refundOrderOverpayment, balance, signIn, terminalRefund };
 }
 
-it("treats a drawer change alone as unsaved", async () => {
+async function noteOutside(el: OrderDetailDialog, value: string) {
+  const find = (what: string) => el.shadowRoot!.querySelector<HTMLElement>(what)!;
+  el.requestUpdate();
+  await el.updateComplete;
+  find("[data-way=outside_waitron]").click();
+  await el.updateComplete;
+  find("[name=outside-note]").dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+  await el.updateComplete;
+}
+
+it("treats a drawer change alone, or a note alone, as unsaved", async () => {
   const { createLeaveCoordinator } = await import("@waitron/ui-core/unsaved-changes");
 
   const coordinator = createLeaveCoordinator(async () => "keep", window);
@@ -134,8 +144,15 @@ it("treats a drawer change alone as unsaved", async () => {
     (event as CustomEvent<{ accept(value: typeof coordinator): void }>).detail.accept(coordinator);
   document.body.addEventListener("wt-leave-coordinator", answer);
   try {
-    const { el, root } = await openCardRefund("cash", false, false, true);
+    const { el, root, balance } = await openCardRefund("cash", false, false, true);
     expect(coordinator.isDirty()).toBe(false);
+    outside(balance.refundDestinations.overpaid);
+    for (const note of ["TX1", " "]) {
+      await noteOutside(el, note);
+      root.querySelector<HTMLElement>("[data-way=cash]")!.click();
+      await el.updateComplete;
+      expect(coordinator.isDirty()).toBe(note === "TX1");
+    }
     root
       .querySelector("wt-combobox")!
       .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
@@ -864,6 +881,29 @@ it("keeps as a tip only what a booking's payment does not hold", async () => {
   await expect.poll(() => keepOrderOverpayment.mock.calls).toEqual([kept]);
 });
 
+it.each(["", "TX1"])("repeats only the request sent with the note %j", async (note) => {
+  const { root, el, balance, refundOrderOverpayment } = await openCardRefund();
+  const sent = refundOrderOverpayment.mock.calls as unknown as { outsideNote?: string }[][];
+  outside(balance.refundDestinations.overpaid);
+  await noteOutside(el, ` ${note} `);
+  let lose!: (error: Error) => void;
+  refundOrderOverpayment.mockReturnValueOnce(new Promise((_, reject) => (lose = reject)));
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect.poll(() => sent.length).toBe(1);
+  el.orderId = null;
+  await el.updateComplete;
+  el.orderId = "bill-1";
+  const again = () => root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child");
+  await expect.poll(() => again()?.textContent?.trim()).toBe("Check again");
+  lose(new Error());
+  await expect.poll(again).toMatchObject({ loading: false });
+  expect(root.querySelector("[data-refund-card], [name=outside-note]")).toBeNull();
+  again()!.click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toEqual(sent[0]);
+  expect(sent[0]![2]!.outsideNote).toBe(note || undefined);
+});
+
 it("offers a refund when only Outside Waitron can give the money back", async () => {
   const { root, el, balance } = await openCardRefund();
   balance.refundDestinations.overpaid[0]!.method = "outside_waitron";
@@ -912,6 +952,10 @@ it.each([390, 1280])(
       field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2.00" } }));
       await el.updateComplete;
       expect(root.querySelector("[data-left]")?.textContent).toBe("€3.00 left to refund.");
+      expect(places()).toEqual(before);
+      Reflect.get(balance, "drawers").length = 0;
+      root.querySelector<HTMLElement>("[data-way=cash]")!.click();
+      await el.updateComplete;
       expect(places()).toEqual(before);
     } finally {
       await page.viewport(...size);

@@ -18,16 +18,18 @@ import { fireHeldLine } from "./order-group-release.js";
 import { splitBill } from "./testing/bill-action-fixture.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import {
+  billPayments,
   withTransaction,
   taxpayer,
   products,
   kitchenCourses,
   kitchenStations,
   lineServiceCancellations,
+  printJobs,
   workingOrderLines,
 } from "@waitron/db";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { offerProducts } from "./testing/zone-offers.js";
 import { setMenuOnFullMenu, saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
 import { setMenuBill, setupSetMenuReaders } from "./testing/set-menu-readers-fixture.js";
@@ -48,6 +50,8 @@ import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { readBillLines } from "./stored-order-lines.js";
 import { guestBillBalance } from "./guest-table.js";
+import { decodeTicket } from "./testing/decode-ticket.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -538,4 +542,61 @@ it("reduces the set price once when a guest gets part of the set price back", as
     setMenus: [{ price: "9.00" }],
     courses: [{ dishes: [{ price: "0.00" }] }],
   });
+});
+
+it("shows staff the note of a refund outside Waitron, and no guest on their page or on paper", async () => {
+  const note = "Transfer 28 Dec";
+  const venue = await provisionBillVenue(suite.db);
+  await letTheTillPrintReceipts(venue);
+  const { tabId } = await seatedWith(venue, "Octopus");
+  const refundOutside = async (paymentId: string, amount: string) => {
+    const more = { outside: true, outsideNote: note } as const;
+    const given = await refundAsManager(venue, tabId, paymentId, amount, more);
+    expect(given, JSON.stringify(given.json)).toMatchObject({ status: 200 });
+    return (given.json.refund as { id: string }).id;
+  };
+  const staffBill = async () => {
+    const answer = await send(
+      venue.app,
+      venue.cookie,
+      "GET",
+      `/api/working-orders/${tabId}/payments`,
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    return JSON.stringify(answer.json);
+  };
+  const beforeSale = await takeCashContribution(venue, tabId, "5.00");
+  const refundIds = [await refundOutside(beforeSale, "5.00")];
+  expect((await cashPayment(venue, venue.cookie, tabId, "20.00")).status).toBe(200);
+  const [paid] = await suite.db
+    .select()
+    .from(billPayments)
+    .where(and(eq(billPayments.workingOrderId, tabId), ne(billPayments.id, beforeSale)));
+  refundIds.push(await refundOutside(paid!.id, "3.00"));
+  expect((await staffBill()).split(note)).toHaveLength(3);
+
+  const page = await readBill(tabId, venue.zoneId);
+  expect(page.history.payments).toMatchObject([
+    { refunds: [{ method: "outside_waitron", appliedAmount: "5.00" }] },
+    { refunds: [{ method: "outside_waitron", appliedAmount: "3.00" }] },
+  ]);
+  expect(JSON.stringify(page)).not.toContain(note);
+
+  const printed = await suite.db.$count(printJobs);
+  const saleId = await invoice.saleOf(venue, tabId);
+  for (const id of refundIds) {
+    const url = `/api/tender-refunds/${id}`;
+    const read = await send(venue.app, venue.cookie, "GET", `${url}/receipt`);
+    expect(read).toMatchObject({ status: 200, json: { refund: { id } } });
+    expect(JSON.stringify(read.json)).not.toContain(note);
+    expect((await send(venue.app, venue.cookie, "POST", `${url}/reprint`, {})).status).toBe(200);
+  }
+  const reprint = `/api/transactions/${saleId}/reprint`;
+  expect((await send(venue.app, venue.cookie, "POST", reprint, {})).status).toBe(200);
+  const jobs = (await suite.db.select().from(printJobs)).slice(printed);
+  expect(jobs).toHaveLength(3);
+  for (const job of jobs) {
+    expect(decodeTicket(job.payload)).toMatch(/[35][.,]00/);
+    expect(decodeTicket(job.payload) + JSON.stringify(job.reprintDocument)).not.toContain(note);
+  }
 });
