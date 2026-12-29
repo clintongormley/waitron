@@ -28,6 +28,14 @@ async function base64Of(file: File): Promise<string> {
   return btoa(binary);
 }
 
+/** The file field's words; a touch screen has nothing to drag, so it is not told to drop a file. */
+export const certificateFileCopy = () => ({
+  drop: matchMedia("(hover: none)").matches ? "" : t("aeat_certificate.dialog.file_drop"),
+  choose: t("aeat_certificate.dialog.file_choose"),
+  replace: t("aeat_certificate.dialog.file_replace"),
+  previewAlt: t("aeat_certificate.dialog.file_preview"),
+});
+
 /** The certificate's file and passphrase. The form that draws them draws again when `changed` is
  * called, and calls `clear` when the account changes. */
 export class CertificateFields {
@@ -78,12 +86,7 @@ export class CertificateFields {
       label=${t("aeat_certificate.dialog.file_label")}
       required
       .files=${this.draft.file === null ? [] : [this.draft.file]}
-      .copy=${{
-        drop: matchMedia("(hover: none)").matches ? "" : t("aeat_certificate.dialog.file_drop"),
-        choose: t("aeat_certificate.dialog.file_choose"),
-        replace: t("aeat_certificate.dialog.file_replace"),
-        previewAlt: t("aeat_certificate.dialog.file_preview"),
-      }}
+      .copy=${certificateFileCopy()}
       .error=${error}
       ?invalid=${error !== ""}
       ?disabled=${state.busy}

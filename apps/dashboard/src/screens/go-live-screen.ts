@@ -10,7 +10,6 @@ import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import {
   EMPTY_REQUIRED,
   FormFeedback,
-  MediaQueryController,
   baseStyles,
   draftScopeFor,
   formMessage,
@@ -22,17 +21,18 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import type { DashboardApi } from "../api/client.js";
 import type { GoLiveForm } from "../api/servers-api.js";
 import { codeOf, paramsOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
-import { DRAWER_BREAKPOINT } from "../sidebar-fold.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import { refusalActionStyles } from "../widgets/refusal-action.js";
 import {
   DETAILS,
   goLiveAction,
@@ -64,6 +64,7 @@ export class GoLiveScreen extends LitElement {
     dashboardReadNoticeStyles,
     tickListStyles,
     formMessageStyles,
+    refusalActionStyles,
     css`
       :host {
         display: block;
@@ -107,11 +108,6 @@ export class GoLiveScreen extends LitElement {
       .tick-list {
         margin-block-end: var(--wt-space-2);
       }
-      /* The line leaves 12px below itself; its own button stands 8px below. */
-      .refusal-action {
-        display: flex;
-        margin-block: calc(-1 * var(--wt-space-1)) var(--wt-space-3);
-      }
     `,
   ];
 
@@ -130,13 +126,16 @@ export class GoLiveScreen extends LitElement {
   @state() private busy = false;
   /** The certificate's own field says what is wrong. */
   @state() private fieldRefused = false;
+  /** Cancel and the button beside it do not fit on one line. */
+  @state() private stacked = false;
   readonly #certificate = createRef<GoLiveCertificatePart>();
   readonly #feedback = new FormFeedback(this);
   readonly #firstRead = new FirstListRead(
     this,
     () => !this.form && !this.failedRead && !this.refused,
   );
-  readonly #phone = new MediaQueryController(this, DRAWER_BREAKPOINT);
+  /** Watches the heading: as wide as the buttons' row, and stacking never changes its size. */
+  readonly #width = new ResizeObserver(() => void this.#fitButtons());
   #scope?: DraftScope<boolean>;
   #generation = 0;
 
@@ -155,11 +154,14 @@ export class GoLiveScreen extends LitElement {
       restore: () => this.#empty(),
     }).scope;
     // The first update starts the first read.
-    if (this.hasUpdated) void this.#load();
+    if (!this.hasUpdated) return;
+    this.#width.observe(this.#heading);
+    void this.#load();
   }
 
   override disconnectedCallback(): void {
     this.#generation++;
+    this.#width.disconnect();
     this.#scope?.dispose();
     this.#scope = undefined;
     super.disconnectedCallback();
@@ -167,6 +169,40 @@ export class GoLiveScreen extends LitElement {
 
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("api") || changed.has("sessionKey")) void this.#load();
+  }
+
+  override firstUpdated(): void {
+    this.#width.observe(this.#heading);
+  }
+
+  override updated(): void {
+    void this.#fitButtons();
+  }
+
+  get #heading(): HTMLElement {
+    return this.renderRoot.querySelector("h1")!;
+  }
+
+  async #focusHeading(): Promise<void> {
+    await this.updateComplete;
+    if (document.activeElement === document.body) focusAsHeading(this.#heading);
+  }
+
+  /** Measures each button at the width of its own words, which is the same stacked or not. */
+  async #fitButtons(): Promise<void> {
+    const row = this.renderRoot.querySelector("wt-form-actions");
+    if (!row) return;
+    const buttons = [...row.querySelectorAll("wt-button")];
+    await Promise.all([row, ...buttons].map((drawn) => drawn.updateComplete));
+    const line = row.renderRoot.querySelector("[data-actions]")!;
+    const gap = parseFloat(getComputedStyle(line).columnGap);
+    let needed = -gap;
+    for (const button of buttons) {
+      button.style.cssText = "flex: none; width: max-content";
+      needed += button.getBoundingClientRect().width + gap;
+      button.style.cssText = "";
+    }
+    this.stacked = needed > line.getBoundingClientRect().width;
   }
 
   get #invalid(): boolean {
@@ -179,7 +215,9 @@ export class GoLiveScreen extends LitElement {
   }
 
   async #load(): Promise<void> {
-    this.#generation++;
+    const generation = ++this.#generation;
+    // That panel's own Try again places the focus.
+    const retried = this.failedRead !== undefined;
     this.#empty();
     this.form = undefined;
     this.failedRead = undefined;
@@ -189,6 +227,7 @@ export class GoLiveScreen extends LitElement {
     this.#feedback.reset();
     this.#scope?.commit(false);
     await this.#read();
+    if (!retried && generation === this.#generation) await this.#focusHeading();
   }
 
   async #read(): Promise<void> {
@@ -201,10 +240,11 @@ export class GoLiveScreen extends LitElement {
       else if (!this.form) this.failedRead = { error: page };
     } catch (error) {
       if (generation !== this.#generation) return;
-      this.form = undefined;
       const refused = asRefusal(error);
-      if (this.#cause(refused).action === "sign_in_administrator") this.refused = refused;
-      else this.failedRead = { error };
+      if (this.#cause(refused).action === "sign_in_administrator") {
+        this.form = undefined;
+        this.refused = refused;
+      } else if (!this.form) this.failedRead = { error };
     }
   }
 
@@ -257,7 +297,8 @@ export class GoLiveScreen extends LitElement {
     }
   }
 
-  /** Nobody has agreed to the new details, so the tick goes; the file and the password stay. */
+  /** Nobody has agreed to the new details, so the tick goes; the file and the password stay. Where
+   * the new ones cannot be read the old ones stay drawn, and the box refuses them again. */
   async #showNewDetails(): Promise<void> {
     const generation = this.#generation;
     this.understood = false;
@@ -265,7 +306,9 @@ export class GoLiveScreen extends LitElement {
     this.#scope?.changed();
     this.busy = true;
     await this.#read();
-    if (generation === this.#generation) this.busy = false;
+    if (generation !== this.#generation) return;
+    this.busy = false;
+    if (!this.form) await this.#focusHeading();
   }
 
   #cancel(): void {
@@ -305,8 +348,7 @@ export class GoLiveScreen extends LitElement {
 
   #refusal(error: GoLiveError) {
     const { text, action } = this.#cause(error);
-    const stacked = this.#phone.matches && action === "sign_in_administrator";
-    return html`<wt-form-actions .error=${text} .stacked=${stacked}
+    return html`<wt-form-actions .error=${text} .stacked=${this.stacked}
       >${this.#cancelButton()}${this.#action(action, "primary")}</wt-form-actions
     >`;
   }
@@ -362,7 +404,7 @@ export class GoLiveScreen extends LitElement {
           : html`${formMessage(text)}
               <div class="refusal-action">${way}</div>`
       }
-      <wt-form-actions .error=${way === nothing ? text : ""}>
+      <wt-form-actions .error=${way === nothing ? text : ""} .stacked=${this.stacked}>
         ${this.#cancelButton()}
         <wt-button
           data-test="go-live"

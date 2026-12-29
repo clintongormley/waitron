@@ -100,7 +100,10 @@ it("a second proof refusal is returned without another prompt", async () => {
   expect(raw).toHaveBeenCalledTimes(2);
 });
 
-it("asks for a password for shutdown even when another fresh sign-in is open", async () => {
+it.each([
+  ["/api/box/shutdown", { allowRecoveryCode: false, passwordOnly: true }],
+  ["/api/box/go-live", { allowRecoveryCode: false, goLive: true }],
+])("asks again for %s even when an easier fresh sign-in is open", async (strict, context) => {
   const genericAnswer = pending<boolean>();
   const passwordAnswer = pending<boolean>();
   const prompt = vi
@@ -109,20 +112,15 @@ it("asks for a password for shutdown even when another fresh sign-in is open", a
     .mockReturnValueOnce(passwordAnswer.promise);
   let usedPassword = false;
   const raw: DashboardRequest = async <T>(path: string) => {
-    if (path === "/api/box/shutdown" ? !usedPassword : true) throw refusal;
+    if (path === strict ? !usedPassword : true) throw refusal;
     return "started" as T;
   };
   const request = createFreshSignInGate({ sessionGeneration: () => 0, prompt }).wrap(raw);
   const other = request("/other", "POST").catch((error: unknown) => error);
   await vi.waitFor(() => expect(prompt).toHaveBeenCalledTimes(1));
-  const shutdown = request("/api/box/shutdown", "POST").catch((error: unknown) => error);
+  const shutdown = request(strict, "POST").catch((error: unknown) => error);
   try {
-    await expect
-      .poll(() => prompt.mock.calls[1]?.[1])
-      .toEqual({
-        allowRecoveryCode: false,
-        passwordOnly: true,
-      });
+    await expect.poll(() => prompt.mock.calls[1]?.[1]).toEqual(context);
     usedPassword = true;
     passwordAnswer.resolve(true);
     expect(await shutdown).toBe("started");
@@ -132,6 +130,33 @@ it("asks for a password for shutdown even when another fresh sign-in is open", a
   }
   expect(await other).toBe(refusal);
 });
+
+it.each([
+  ["/other", "/api/box/go-live", 2],
+  ["/management-api/handover", "/api/box/shutdown", 2],
+  ["/management-api/handover", "/api/box/go-live", 1],
+  ["/api/box/go-live", "/other", 1],
+  ["/api/box/shutdown", "/api/box/go-live", 1],
+])(
+  "a proof given for %s, before %s was refused: %s prompts in all",
+  async (first, late, prompts) => {
+    const prompt = vi.fn(async () => true);
+    const refuseLate = pending<void>();
+    const refused = new Set<string>();
+    const request = createFreshSignInGate({ sessionGeneration: () => 0, prompt }).wrap(
+      async <T>(path: string) => {
+        if (path === late) await refuseLate.promise;
+        if (refused.size === refused.add(path).size) return path as T;
+        throw refusal;
+      },
+    );
+    const second = request(late, "POST");
+    expect(await request(first, "POST")).toBe(first);
+    refuseLate.resolve();
+    expect(await second).toBe(late);
+    expect(prompt).toHaveBeenCalledTimes(prompts);
+  },
+);
 
 it("each GET attempt owns its deadline; waiting for a person has none", async () => {
   vi.useFakeTimers();
@@ -154,23 +179,18 @@ it("each GET attempt owns its deadline; waiting for a person has none", async ()
   }
 });
 
-it.each<[string, boolean, object?]>([
-  ["/api/box/go-live", false, { goLive: true }],
+it.each([
   ["/management-api/handover", false],
   ["/management-api/box-joins/66666666-6666-4666-8666-666666666666/check", false],
   ["/management-api/box-joins/66666666-6666-4666-8666-666666666666/approve", false],
   ["/management-api/box-joins/66666666-6666-4666-8666-666666666666/check/x", true],
   ["/management-api/servers/66666666-6666-4666-8666-666666666666/remove", true],
-])(
-  "asks for a fresh sign-in on %s with a recovery code allowed: %s",
-  async (path, allowed, more) => {
-    const prompt = vi.fn(async () => false);
-    const request: DashboardRequest = async () => {
-      throw refusal;
-    };
-    const gate = createFreshSignInGate({ sessionGeneration: () => 0, prompt });
-    await expect(gate.wrap(request)(path, "POST")).rejects.toBe(refusal);
-    const context = { allowRecoveryCode: allowed, ...more };
-    expect(prompt).toHaveBeenCalledWith(expect.any(AbortSignal), context);
-  },
-);
+])("asks for a fresh sign-in on %s with a recovery code allowed: %s", async (path, allowed) => {
+  const prompt = vi.fn(async () => false);
+  const request: DashboardRequest = async () => {
+    throw refusal;
+  };
+  const gate = createFreshSignInGate({ sessionGeneration: () => 0, prompt });
+  await expect(gate.wrap(request)(path, "POST")).rejects.toBe(refusal);
+  expect(prompt).toHaveBeenCalledWith(expect.any(AbortSignal), { allowRecoveryCode: allowed });
+});

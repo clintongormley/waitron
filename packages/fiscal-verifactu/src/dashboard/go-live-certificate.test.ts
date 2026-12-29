@@ -86,33 +86,35 @@ async function fill(drawn: Drawn) {
 
 const afterwards =
   "After that, sales continue, but are not sent to the tax agency until a new one is installed.";
-const name = [
-  ["AEAT certificate", false],
-  ["Casa Delgado S.L.", false],
-];
+const title = ["AEAT certificate", false];
 
+// The box says whether the certificate is valid yet: the browser's own clock may be behind.
 it.each([
-  ["good", holding(), [["Valid until 14 Mar 2028", false]]],
-  ["30 days from its end", holding({ stage: "warning" }), [["Valid until 14 Mar 2028", false]]],
+  ["good", holding({ validFrom: "2099-03-14T09:00:00.000Z" }), "Valid until 14 Mar 2028"],
+  ["30 days from its end", holding({ stage: "warning" }), "Valid until 14 Mar 2028"],
   [
     "about to expire",
     holding({ stage: "urgent", validUntil: "2027-01-20T09:00:00.000Z", daysLeft: 9 }),
-    [
-      ["Expires on 20 Jan 2027 · 9 days left", true],
-      [afterwards, false],
-    ],
+    "Expires on 20 Jan 2027 · 9 days left",
   ],
   [
     "on its last day but one",
     holding({ stage: "urgent", validUntil: "2027-01-12T09:00:00.000Z", daysLeft: 1 }),
-    [
-      ["Expires tomorrow, 10:00", true],
-      [afterwards, false],
-    ],
+    "Expires tomorrow, 10:00",
   ],
-])("asks for no file while the one it holds is %s", async (_state, certificate, lines) => {
+  ["one it has no details of", { ...nothingHeld, revision: "1" }, null],
+])("asks for no file while the one it holds is %s", async (_state, certificate, until) => {
   const drawn = await draw(certificate, true);
-  expect(held(drawn)).toEqual([...name, ...lines]);
+  const lines = until?.startsWith("Expires")
+    ? [
+        [until, true],
+        [afterwards, false],
+      ]
+    : [[until, false]];
+  expect(held(drawn)).toEqual([
+    title,
+    ...(until === null ? [["—", false]] : [["Casa Delgado S.L.", false], ...lines]),
+  ]);
   expect(file(drawn)).toBeNull();
   expect(password(drawn)).toBeNull();
   expect(drawn.part.failsOwnChecks).toBe(false);
@@ -140,14 +142,14 @@ it.each([
   ],
   [
     "not valid yet",
-    holding({ validFrom: "2099-03-14T09:00:00.000Z" }),
-    "Valid only from 14 Mar 2099",
+    holding({ validFrom: "2026-05-14T09:00:00.000Z", notYetValid: true }),
+    "Valid only from 14 May 2026",
     "Use another certificate",
   ],
 ])("needs a file and its password when the one it holds is %s", async (...row) => {
   const [, certificate, line, heading] = row;
   const drawn = await draw(certificate);
-  expect(held(drawn)).toEqual([...name, [line, true]]);
+  expect(held(drawn)).toEqual([title, ["Casa Delgado S.L.", false], [line, true]]);
   expect(text(drawn.find("h2"))).toBe(heading);
   expect(drawn.find("section > p")).toBeNull();
   expect(file(drawn)!.required).toBe(true);
@@ -178,29 +180,16 @@ it("says whose certificate the box needs when it holds none, and gives what is t
   expect(drawn.part.typed).toBe(false);
 });
 
-it("uses a certificate it holds no details of, without a file", async () => {
-  const drawn = await draw({ ...nothingHeld, revision: "1" });
-  expect(held(drawn)).toEqual([
-    ["AEAT certificate", false],
-    ["—", false],
-  ]);
-  expect(file(drawn)).toBeNull();
-});
-
 const refused = (params: Record<string, unknown>) => ({
   code: "setup.certificate_refused",
   params,
 });
 
 it.each([
-  [
-    { field: "passphrase", reason: "passphrase_wrong" },
-    "",
-    "This password does not open the file.",
-  ],
-  [{ field: "pfxBase64", reason: "expired" }, "This certificate has expired.", ""],
-  [{ field: "pfxBase64", reason: "not_yet_valid" }, "This certificate is not valid yet.", ""],
-  [{ field: "pfxBase64", reason: "no_private_key" }, "This file has no private key.", ""],
+  [{ field: "passphrase", reason: "passphrase_wrong" }, "This password does not open the file."],
+  [{ field: "pfxBase64", reason: "expired" }, "This certificate has expired."],
+  [{ field: "pfxBase64", reason: "not_yet_valid" }, "This certificate is not valid yet."],
+  [{ field: "pfxBase64", reason: "no_private_key" }, "This file has no private key."],
   [
     {
       field: "pfxBase64",
@@ -209,22 +198,19 @@ it.each([
       taxId: "B12345674",
     },
     "This certificate is for tax ID B87654321, not B12345674.",
-    "",
   ],
-])(
-  "puts the refusal %o under its field until that field changes",
-  async (params, atFile, atPassword) => {
-    const drawn = await draw(nothingHeld, true);
-    await fill(drawn);
-    expect(drawn.part.refuse(refused(params))).toBe(true);
-    await vi.waitFor(() =>
-      expect([file(drawn)!.error, password(drawn)!.error]).toEqual([atFile, atPassword]),
-    );
-    await fill(drawn);
-    await userEvent.type(password(drawn)!.shadowRoot!.querySelector("input")!, "2");
-    await vi.waitFor(() => expect([file(drawn)!.error, password(drawn)!.error]).toEqual(["", ""]));
-  },
-);
+])("puts the refusal %o under its field until that field changes", async (params, words) => {
+  const drawn = await draw(nothingHeld, true);
+  const errors = () => [file(drawn)!.error, password(drawn)!.error];
+  await fill(drawn);
+  expect(drawn.part.refuse(refused(params))).toBe(true);
+  await vi.waitFor(() =>
+    expect(errors()).toEqual(params.field === "pfxBase64" ? [words, ""] : ["", words]),
+  );
+  await fill(drawn);
+  await userEvent.type(password(drawn)!.shadowRoot!.querySelector("input")!, "2");
+  await vi.waitFor(() => expect(errors()).toEqual(["", ""]));
+});
 
 it("leaves a refusal about no field to the page", async () => {
   const none = await draw(nothingHeld);
@@ -242,7 +228,9 @@ it("draws the page's own link after the certificate it holds and before the fiel
 
 it("changes language with the page", async () => {
   const drawn = await draw(holding({ notAcceptedAt: "2027-01-11T09:00:00.000Z" }));
+  drawn.part.refuse(refused({ field: "passphrase", reason: "passphrase_wrong" }));
   setLocale("es");
   await vi.waitFor(() => expect(text(drawn.find("h2"))).toBe("Usar otro certificado"));
   expect(held(drawn)[2]).toEqual(["Hacienda no lo aceptó el 11 ene 2027. No dio el motivo.", true]);
+  expect(password(drawn)!.error).toBe("Esta contraseña no abre el archivo.");
 });
