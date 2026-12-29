@@ -304,6 +304,15 @@ it("a clear that fails: practice stays stopped, another run is refused, and the 
   await box.sellsAgain();
 });
 
+it("Cancel on the shutdown page during the wait changes nothing, and the run goes on", async () => {
+  const box = await practiceBox();
+  box.at.wait = () => box.shutdown.cancel();
+  expect(await box.ending()).toBe("made");
+  expect(box.saved).toHaveLength(1);
+  expect(box.cleared).toEqual([]);
+  expect(existsSync(box.folder)).toBe(true);
+});
+
 it("a failed Go live, refused because Shut down is under way, leaves that Shut down alone", async () => {
   const box = await practiceBox();
   // The fixture's saved logins are not real ones, and Shut down reads the backup's.

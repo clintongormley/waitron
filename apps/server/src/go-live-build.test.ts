@@ -530,6 +530,11 @@ it("the tax agency does not accept practice's certificate: its card says since w
   });
   const notAcceptedAt = new Date(clock.wall()).toISOString();
   expect(await practice.card()).toMatchObject({ notAcceptedAt });
+  agency.code = "1161";
+  await expect(practice.prepare({ aeatCert: undefined })).rejects.toThrow();
+  expect(await practice.card()).not.toHaveProperty("notAcceptedAt");
+  agency.code = NOT_ACCEPTED;
+  await expect(practice.prepare({ aeatCert: undefined })).rejects.toThrow();
   agency.accepts = true;
   await (await practice.prepare({ aeatCert: CERTIFICATE })).close();
   expect(await practice.card()).toMatchObject({ notAcceptedAt });

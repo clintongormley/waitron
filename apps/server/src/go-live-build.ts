@@ -290,16 +290,18 @@ export async function prepareLive(
     const sample = { ...provision, venue: { ...provision.venue, seriesCode } };
     signal.throwIfAborted();
     const test = await setup.runFiscalTest({ request: sample, contribution, secret: aeatCert });
-    if (test.status !== "accepted" && test.status !== "not-applicable") {
-      const rejected = "rejections" in test ? (test.rejections ?? []) : [];
-      const rejectionCodes = rejected.map(({ code }) => code);
-      if (tested && rejectionCodes.includes("fiscal.certificate_not_accepted"))
-        await withTransaction(practice.venue, (tx) => refusal!.mark(tx, tested, deps.now()));
-      const { status } = test;
+    const { status } = test;
+    const rejected = "rejections" in test ? (test.rejections ?? []) : [];
+    const rejectionCodes = rejected.map(({ code }) => code);
+    // Any other answer came after the agency had let the certificate in, as `closeOnAnswer` has it.
+    if (tested && (status === "accepted" || rejected.length > 0))
+      await withTransaction(practice.venue, (tx) =>
+        rejectionCodes.includes("fiscal.certificate_not_accepted")
+          ? refusal!.mark(tx, tested, deps.now())
+          : refusal!.clear(tx),
+      );
+    if (status !== "accepted" && status !== "not-applicable")
       throw new AppError("go_live.refused", { reason: "fiscal_test", status, rejectionCodes });
-    }
-    if (tested && test.status === "accepted")
-      await withTransaction(practice.venue, (tx) => refusal!.clear(tx));
     const owner = await chooseNames(deps, host, claimed, venue.fiscalTerritory, signal);
     return {
       ...{ folder, practiceNodeId, nodeId, close },

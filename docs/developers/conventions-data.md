@@ -7977,7 +7977,7 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   certificate was sent and the tax agency's test ends in `fiscal.certificate_not_accepted`, the
   installed certificate that was tested is marked with the date, which the page's address gives as
   `certificate.installed.notAcceptedAt`. The Dashboard's certificate card does not show it in
-  Preparation. A later test that accepts the installed certificate removes the mark. The agency's
+  Preparation. A later test with the installed certificate that the agency answers in any other way removes the mark. The agency's
   reason is not kept. Tests: "the tax agency does not accept practice's
   certificate: its card says since when" and "the installed certificate is not marked when %s".
 - Practice's disk key stays. Test: "the disk host is asked for exactly one slot to be added, and for

@@ -8,7 +8,6 @@ import {
   billPayments,
   persons,
   readNodeMembership,
-  readSettings,
   readVenueClock,
   refunds,
   sales,
@@ -19,7 +18,7 @@ import {
   workingOrders,
 } from "@waitron/db";
 import { readPersonAuthority } from "@waitron/identity";
-import { enabledModules } from "@waitron/module";
+import { enabledModules, isEnabled } from "@waitron/module";
 import { readNodeModeRow } from "@waitron/node-db";
 import { IN_PROGRESS_PAYMENT_STATES, payments, readPaymentsSettings } from "@waitron/payments";
 import {
@@ -48,7 +47,7 @@ import type { LeftoverSurvey } from "./free-space-now.js";
 import { refuseGoLive, type GoLiveRefused } from "./go-live-refused.js";
 import { hasOnlyPrimary } from "./membership-fence.js";
 import { readModuleConfig } from "./module-config.js";
-import { ALL_MODULES, MODULES_SETTINGS } from "./modules.js";
+import { ALL_MODULES } from "./modules.js";
 import {
   changeUnfinished,
   notServingPrimary,
@@ -184,7 +183,7 @@ export function assertPreparation(config: GoLiveRefusalDeps["config"]): void {
   if (config.onboardingIntent !== "prepare" || config.devMode) refuseGoLive("not_preparation");
 }
 
-/** Refuses all that reading alone can tell must not go live. */
+/** Every check of `assertMayGoLive` that only reads. */
 export async function assertMayOpen(deps: GoLiveRefusalDeps, personId: string): Promise<void> {
   const { practice, config } = deps;
   assertPreparation(config);
@@ -240,8 +239,8 @@ export function checkedForLive({ venue: details }: PracticeDetails) {
 /** Whether practice has a Stripe login, and card payments and Stripe are switched on. */
 export async function stripeOn(db: Database): Promise<boolean> {
   const { providers } = (await readPaymentsSettings(db)).doc;
-  const { modules } = (await readSettings(db, MODULES_SETTINGS)).doc;
-  if (modules.payments === false || providers[STAYING_PAYMENT_PROVIDER] === false) return false;
+  const on = isEnabled(await readModuleConfig(db), "payments");
+  if (!on || providers[STAYING_PAYMENT_PROVIDER] === false) return false;
   return credentialProvisioned(db, "payments.stripe");
 }
 
