@@ -5623,16 +5623,17 @@ offered, then choose **Continue to Waitron** once the device trusts the certific
 The envío's header (`Cabecera`) carries the legal name saved in `taxpayer` at the moment it is
 claimed, and every record inside keeps the name it was issued with. A legal-name change (owner A494)
 leaves records under the old and the new name waiting together, and one envío can carry both. Two
-lookups at AEAT are headed the same way: the one after a duplicate answer that does not say what AEAT
-holds (`routeB`, `packages/fiscal-verifactu/src/drain.ts`) and the monthly check
+lookups at AEAT are headed the same way: the one that reads what AEAT holds after a duplicate answer
+(`routeB`, `packages/fiscal-verifactu/src/drain.ts`) and the monthly check
 (`packages/fiscal-verifactu/src/reconcile.ts`). Until A2573 the header took its name from the
 first record, so an envío holding an older record went out under the old name after it was corrected.
 
-AEAT's test service accepted, for a company's tax number on 2026-12-28, a header whose name had two
-letters swapped, and one envío whose records carried two names. A very different name in the header,
-and a self-employed person's, were not tried. Which name a record filed across a rename must carry is
-an open question for the asesor (Q37(d), S18 in the shortened list of
-`docs/compliance/asesor-questions.md`). Guard: `packages/fiscal-verifactu/src/drain.names.test.ts`.
+AEAT's test service accepted, for a company's tax number (run 52379134505, 2026-12-28), a header
+whose name had two letters swapped, and one envío whose two records' names differed by the same swap.
+Very different names, in the header or together in one envío, and a self-employed person's, were not
+tried. Which name a record filed across a rename must carry is Q37(d), S18 in the shortened list of
+`docs/compliance/asesor-questions.md`: the owner answered on 2026-11-18 that the name does not
+matter, and the asesor has not confirmed it. Guard: `packages/fiscal-verifactu/src/drain.names.test.ts`.
 
 A record AEAT answered with a technical fault of its own (`AGENCY_FAULT_CODES`,
 `packages/fiscal-verifactu/src/sent-again.ts`) stays `pendiente` with that code and, until its next try
