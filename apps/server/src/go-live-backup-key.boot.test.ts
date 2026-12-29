@@ -126,7 +126,10 @@ it("live's backups open with practice's pack until live has its own", LONG, asyn
     expect(await used(made)).toBe(204);
     expect(await pending()).toBe(false);
     const seen = await backups(nodeId);
-    expect((await post("/api/backup/run-now", {})).got.status).toBe(202);
+    // The server can be making a backup of its own, and makes one at a time.
+    await vi.waitFor(async () => {
+      expect((await post("/api/backup/run-now", {})).got.status).toBe(202);
+    }, 60_000);
     return [first, made, await nextBackup(nodeId, seen)];
   });
   expect(await opens(later, newKey)).toBe("production");
