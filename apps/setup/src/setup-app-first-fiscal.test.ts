@@ -2607,14 +2607,14 @@ it("retries an imported shop on the same attempt with its taxpayer choice after 
     expect(edit.headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
     if (tests === 1) {
       const review = await screen(app, "review");
-      await expect.poll(() => actionRefusal(review)?.textContent).toContain("First Company");
-      review
-        .shadowRoot!.querySelector<HTMLElement>('wt-button[aria-label="Edit Legal name"]')!
-        .click();
-      const venue = await screen(app, "venue");
-      await expect
-        .poll(() => venue.shadowRoot!.activeElement?.getAttribute("name"))
-        .toBe("legalName");
+      await expect.poll(() => actionRefusal(review)?.textContent).toContain("4107:");
+      const edit = review.shadowRoot!.querySelector<HTMLElement>("wt-form-actions dl wt-button")!;
+      expect(edit.ariaLabel).toBe("Edit AEAT certificate");
+      edit.click();
+      const replacement = await screen(app, "cert");
+      await selectCertificate(replacement, "replacement");
+      clickStep(replacement, "next");
+      await screen(app, "venue");
     }
   }
   await screen(app, "done");

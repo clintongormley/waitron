@@ -48,7 +48,7 @@ function fullDraft(): DeepPartial<ProvisionBody> {
 
 afterEach(cleanupWidgets);
 
-it("keeps each Edit label together beside the Spanish values on a phone", async () => {
+it("keeps the Edit label together beside the Spanish tax ID on a phone", async () => {
   setLocale("es-ES");
   try {
     const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
@@ -65,7 +65,7 @@ it("keeps each Edit label together beside the Spanish values on a phone", async 
     expect(getComputedStyle(rows!.querySelector("dd")!).fontWeight).toBe(
       getComputedStyle(q(el, ".group dd")!).fontWeight,
     );
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(1);
     for (const button of buttons) {
       const label = document.createRange();
       label.selectNodeContents(button);
@@ -76,25 +76,29 @@ it("keeps each Edit label together beside the Spanish values on a phone", async 
   }
 });
 
-it.each([4104, 4107, 1109] as const)("offers both corrections for AEAT %i", async (code) => {
-  const { el, host } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
-    draft: fullDraft(),
-    fiscalResult: { status: "rejected", rejections: [replies[code]] },
-  });
-  const refusal = actionRefusal(el)!;
-  expect(refusal.textContent).toContain(
-    "AEAT does not recognise the tax ID B12345678 with the name Sunny Deli SL.",
-  );
-  expect(refusal.querySelector("small")?.textContent).toBe(`${code}: ${replies[code].message}`);
-  const destinations: unknown[] = [];
-  host.addEventListener("setup-goto", (event) => destinations.push((event as CustomEvent).detail));
-  for (const button of el.shadowRoot!.querySelectorAll<HTMLElement>("wt-form-actions dl wt-button"))
-    button.click();
-  expect(destinations).toEqual([
-    { screen: "venue", focus: "taxId" },
-    { screen: "venue", focus: "legalName" },
-  ]);
-});
+it.each([4104, 4107, 1109] as const)(
+  "offers only the tax ID correction for AEAT %i",
+  async (code) => {
+    const { el, host } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+      draft: fullDraft(),
+      fiscalResult: { status: "rejected", rejections: [replies[code]] },
+    });
+    const refusal = actionRefusal(el)!;
+    expect(refusal.textContent).toContain("AEAT does not recognise the tax ID B12345678.");
+    expect(refusal.querySelector("small")?.textContent).toBe(`${code}: ${replies[code].message}`);
+    expect(el.shadowRoot!.querySelectorAll("wt-form-actions dt")).toHaveLength(1);
+    expect(q(el, "wt-form-actions dt")!.textContent).toBe("Tax ID");
+    const destinations: unknown[] = [];
+    host.addEventListener("setup-goto", (event) =>
+      destinations.push((event as CustomEvent).detail),
+    );
+    for (const button of el.shadowRoot!.querySelectorAll<HTMLElement>(
+      "wt-form-actions dl wt-button",
+    ))
+      button.click();
+    expect(destinations).toEqual([{ screen: "venue", focus: "taxId" }]);
+  },
+);
 
 it.each([
   [4115, "AEAT says the tax ID B12345678 is incorrect.", "venue"],

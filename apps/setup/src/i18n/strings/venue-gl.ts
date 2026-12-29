@@ -174,8 +174,6 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "review.cert_attached": "anexo",
   "review.cert_not_attached": "non anexo",
   "review.back": "Volve",
-  "review.aeat_id_format": "O formato do NIF {taxId} é incorrecto.",
-  "review.aeat_incorrect_id": "Segundo a AEAT, o NIF {taxId} é incorrecto.",
   "review.aeat_unreachable": "O servidor non puido conectar coa AEAT.",
   "review.aeat_unreadable": "Non se puido ler a resposta da AEAT.",
   "review.aeat_reply": "Resposta da AEAT",
