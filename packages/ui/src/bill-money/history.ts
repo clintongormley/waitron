@@ -1,5 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
+  calendarDateKey,
+  formatClockTime,
   formatMoney,
   formatRecentMinute,
   subtractDecimal,
@@ -56,6 +58,42 @@ export type DisplayPayment = Omit<HistoryPayment, "refunds"> & {
   refunds: readonly Omit<HistoryRefund, "id">[];
 };
 
+function paymentLabel(payment: DisplayPayment, words: ReturnType<typeof billMoneyWords>) {
+  return payment.cardLast4
+    ? fill(words["bill_refund.card_digits"], { last4: payment.cardLast4 })
+    : words[PAYMENT_METHODS[payment.method]];
+}
+
+export function refundHistory(
+  payments: readonly DisplayPayment[],
+  locale: string,
+  timeZone?: string,
+) {
+  const words = billMoneyWords(locale);
+  const now = new Date();
+  return payments.map((payment) => {
+    const completed = payment.refunds.filter((refund) => refund.state === "completed");
+    if (!completed.length) return nothing;
+    const label = paymentLabel(payment, words);
+    const lines = completed.map((refund, index) => {
+      const at = refund.completedAt ?? refund.createdAt;
+      const today = calendarDateKey(at, timeZone) === calendarDateKey(now, timeZone);
+      const text = fill(words[today ? "bill_refund.refunded_at" : "bill_refund.refunded_on"], {
+        amount: formatMoney(moneyPlus(refund.appliedAmount, refund.tipAmount), locale),
+        when: today
+          ? formatClockTime(at, timeZone, locale)
+          : formatRecentMinute(at, locale, { timeZone, now }),
+      });
+      return html`${index ? html`<br />` : nothing}<span data-refunded>${text}</span>`;
+    });
+    return html`<wt-menu-row
+      data-refund-history
+      .label=${label}
+      .description=${html`${words["bill_pay.paid"]} ${formatMoney(paymentTotal(payment), locale)} · ${formatRecentMinute(payment.receivedAt ?? payment.createdAt, locale, { timeZone, now })}<br />${lines}`}
+    ></wt-menu-row>`;
+  });
+}
+
 export function paymentHistory<P extends DisplayPayment>(
   balance: Pick<BillMoneyBalance, "keeps"> & { payments: readonly P[] },
   locale: string,
@@ -101,9 +139,7 @@ export function paymentHistory<P extends DisplayPayment>(
   for (const [index, payment] of balance.payments.entries()) {
     const at = payment.receivedAt ?? payment.createdAt;
     if (payment.state !== "received" && !host) continue;
-    const label = payment.cardLast4
-      ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
-      : t(PAYMENT_METHODS[payment.method]);
+    const label = paymentLabel(payment, words);
     const originalTip = subtractDecimal(decimal(payment.tip), decimal(payment.keptTip ?? "0.00"));
     const summary = entry(
       at,

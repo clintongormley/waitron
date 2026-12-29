@@ -5502,3 +5502,22 @@ it("narrows open bills by place and clears only an incompatible zone", async () 
   const zone = await openSheet(el, "zone");
   expect([...zone.querySelectorAll("[data-choice]")].map(rowLabel)).toEqual(["Any zone", "Bar"]);
 });
+
+it("shows a kept tip already returned in Bills before another refund", async () => {
+  const { sheet } = await refundKeptTip(
+    "cash",
+    [{ paymentId: "cash", amount: "5.00", refunds: [{ ...completedTip, keptTipAmount: "2.00" }] }],
+    () => json({}),
+    false,
+    null,
+    "",
+    true,
+  );
+  const rows = [...sheet().querySelectorAll("wt-menu-row")];
+  await Promise.all(rows.map((row) => row.updateComplete));
+  expect(
+    rows.flatMap((row) =>
+      [...row.shadowRoot!.querySelectorAll("[data-refunded]")].map((line) => line.textContent),
+    ),
+  ).toEqual([expect.stringContaining("€2.00 refunded")]);
+});

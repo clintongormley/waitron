@@ -275,6 +275,8 @@ export function renderBillRefunding(view: {
       .panelInset=${view.panelInset}
       .previous=${view.previous ?? null}
       .payment=${open.payment}
+      .timeZone=${balance?.timeZone}
+      .historyPayments=${open.live?.balance.payments}
       .suggested=${overpaid?.destinations ? (open.live?.cashReturned ? open.suggested : excess) : (open.suggested ?? (overpaid && balance ? refundSuggested(balance, open.payment, open.most) : null))}
       .needsApproval=${{
         card: refundNeedsApproval(open.payment, false, view.permissions),

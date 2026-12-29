@@ -101,6 +101,7 @@ export function refundFields(
       }));
   return {
     ...fields,
+    body: html`${ui.refundHistory(balance.payments, currentLocale(), balance.timeZone)}${fields.body}`,
     needsRefund: !!(outside || needsRefund),
     target: selected,
     title: (bill: string) =>

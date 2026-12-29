@@ -2,7 +2,7 @@ import { EMPTY_REQUIRED } from "@waitron/ui";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { render } from "lit";
 import { expect, it } from "vitest";
-import { cardFields, history } from "./order-money.js";
+import { cardFields, history, refundFields } from "./order-money.js";
 import { setLocale } from "../i18n/t.js";
 import type { OrderMoney } from "../api/orders-api.js";
 import { paidOrder } from "./order-detail-dialog.test-fixture.js";
@@ -199,3 +199,57 @@ it.each([
     expect(rows).toEqual(both ? [expect.stringMatching(/^Bar drawer\n/)] : []);
   },
 );
+
+it("shows the recorded refund once in Orders even when two ways can return the payment", async () => {
+  setLocale("en");
+  const { balance } = paidOrder();
+  const paid = balance.payments[0]!;
+  const form = refundFields(
+    {
+      ...balance,
+      timeZone: "Europe/Madrid",
+      payments: [
+        {
+          ...paid,
+          method: "card",
+          entry: "reader",
+          state: "received",
+          refunds: [
+            {
+              id: "returned",
+              state: "completed",
+              appliedAmount: "10.00",
+              tipAmount: "0.00",
+              createdAt: paid.createdAt,
+              completedAt: "2025-01-02T20:14:00Z",
+            },
+          ],
+        },
+      ],
+      refundDestinations: {
+        overpaid: [
+          { ...first, paymentId: paid.id },
+          { ...first, method: "cash", paymentId: paid.id },
+        ],
+      },
+    },
+    null,
+    false,
+    () => {},
+    false,
+  );
+  const root = document.createElement("section");
+  document.body.append(root);
+  try {
+    render(form.body, root);
+    const rows = [...root.querySelectorAll("wt-menu-row")];
+    await Promise.all(rows.map((row) => row.updateComplete));
+    expect(
+      rows.flatMap((row) =>
+        [...row.shadowRoot!.querySelectorAll("[data-refunded]")].map((line) => line.textContent),
+      ),
+    ).toEqual([expect.stringMatching(/€10.00 refunded.*21:14/)]);
+  } finally {
+    root.remove();
+  }
+});

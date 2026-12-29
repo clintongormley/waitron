@@ -4,6 +4,8 @@ export function billMoneyWords(locale: string) {
     case "es-ES":
       return {
         "tender_refund.failed": "La devolución ha fallado. Este intento no ha devuelto dinero.",
+        "bill_refund.refunded_at": "Se han devuelto {amount} a las {when}",
+        "bill_refund.refunded_on": "Se han devuelto {amount} · {when}",
         "bill_refund.amount": "Importe a devolver",
         "bill_refund.amount_invalid": "El importe debe ser mayor que 0 y de hasta {amount}.",
         "refund.provider_balance_unavailable":
@@ -71,6 +73,8 @@ export function billMoneyWords(locale: string) {
     case "ca-ES-valencia":
     case "ca-ES":
       return {
+        "bill_refund.refunded_at": "S’han retornat {amount} a les {when}",
+        "bill_refund.refunded_on": "S’han retornat {amount} · {when}",
         "bill_refund.amount": "Import per retornar",
         "bill_refund.amount_invalid": "L’import ha de ser superior a 0 i de fins a {amount}.",
         "refund.provider_balance_unavailable":
@@ -157,6 +161,8 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_done": "Devolvín {amount} no outro datáfono",
         "give_back.terminal_explain":
           "O pagamento fíxose noutro datáfono e Waitron non o pode devolver. Devolve {amount} nese datáfono e confírmao aquí.",
+        "bill_refund.refunded_at": "Devolvéronse {amount} ás {when}",
+        "bill_refund.refunded_on": "Devolvéronse {amount} · {when}",
         "bill_refund.amount": "Importe que se devolve",
         "bill_refund.amount_invalid": "O importe debe ser maior ca 0 e de ata {amount}.",
         "refund.provider_balance_unavailable":
@@ -221,6 +227,8 @@ export function billMoneyWords(locale: string) {
       };
     case "eu-ES":
       return {
+        "bill_refund.refunded_at": "{amount} itzuli dira, {when}",
+        "bill_refund.refunded_on": "{amount} itzuli dira · {when}",
         "bill_refund.amount": "Itzuli beharreko zenbatekoa",
         "bill_refund.amount_invalid":
           "Zenbatekoak 0 baino handiagoa izan behar du, eta gehienez {amount}.",
@@ -288,6 +296,8 @@ export function billMoneyWords(locale: string) {
       };
     default:
       return {
+        "bill_refund.refunded_at": "{amount} refunded at {when}",
+        "bill_refund.refunded_on": "{amount} refunded · {when}",
         "bill_refund.amount": "Amount to refund",
         "bill_refund.amount_invalid": "The amount must be over 0 and up to {amount}.",
         "refund.provider_balance_unavailable": "The card provider cannot refund this yet.",

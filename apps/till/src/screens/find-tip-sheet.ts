@@ -17,6 +17,7 @@ import {
   payoutParts,
   refundableOverpaid,
   refundFooter,
+  refundHistory,
   refundWayStyles,
   rememberRefundDrawer,
   submitOnEnter,
@@ -634,7 +635,7 @@ export function tipSheet(
           ?data-tightest=${tightest}
           @keydown=${(event: KeyboardEvent) => submitOnEnter(event, refund.button)}
         >
-          ${refund.notice()} ${entry.field}
+          ${refund.notice()} ${refundHistory(payments, currentLocale(), timeZone)} ${entry.field}
           ${refundChoices(offers, payments, selected.method === "card" ? selected.paymentId! : selected.method, refund.busy, (o) => refund.choose(o), amount, refund.drawer.field(refund.busy))}
           ${entry.pad}
         </div>

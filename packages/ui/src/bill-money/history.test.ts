@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { adoptStyles, html, render } from "lit";
 import * as ui from "../index.js";
 import { cleanup, mount } from "../test-helpers.js";
@@ -345,4 +345,54 @@ it("colours a refund that failed as an error, and one waiting or with a shut dra
   expect(
     [...root.querySelectorAll("[data-refund-state]")].map((state) => getComputedStyle(state).color),
   ).toEqual(["rgb(120, 10, 20)", "rgb(90, 80, 10)", "rgb(90, 80, 10)"]);
+});
+
+it("groups only completed refunds by original payment and uses the box's calendar day", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2025-01-02T23:30:00Z"));
+    const kept = {
+      ...refund,
+      appliedAmount: "0.00",
+      tipAmount: "1.25",
+      keptTipAmount: "1.25",
+      completedAt: "2025-01-02T23:14:00Z",
+    };
+    const root = document.createElement("section");
+    document.body.append(root);
+    try {
+      render(
+        ui.refundHistory(
+          [
+            { ...card, refunds: [{ ...refund, state: "failed" }, refund, kept] },
+            { ...card, cardLast4: "3456", refunds: [{ ...refund, state: "pending" }] },
+            {
+              ...card,
+              method: "cash",
+              cardLast4: undefined,
+              refunds: [{ ...refund, method: "outside_waitron", completedAt: null }],
+            },
+          ],
+          "en-GB",
+          "Europe/Madrid",
+        ),
+        root,
+      );
+      const groups = [...root.querySelectorAll("wt-menu-row")];
+      await Promise.all(groups.map((row) => row.updateComplete));
+      expect(groups.map((row) => row.label)).toEqual(["Card ending 1234", "Cash"]);
+      expect(groups[0]!.shadowRoot!.textContent).toContain("Paid €13.00 · Yesterday 11:00");
+      const lines = groups.map((row) =>
+        [...row.shadowRoot!.querySelectorAll("[data-refunded]")].map((line) => line.textContent),
+      );
+      expect(lines).toEqual([
+        ["€2.50 refunded · Yesterday 13:00", "€1.25 refunded at 00:14"],
+        ["€2.50 refunded · Yesterday 11:00"],
+      ]);
+    } finally {
+      root.remove();
+    }
+  } finally {
+    vi.useRealTimers();
+  }
 });

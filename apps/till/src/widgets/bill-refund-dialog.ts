@@ -1,5 +1,5 @@
 import { keyed } from "lit/directives/keyed.js";
-import { EMPTY_REQUIRED, terminalNotice } from "@waitron/ui";
+import { EMPTY_REQUIRED, refundHistory, terminalNotice } from "@waitron/ui";
 import { paymentTakenStyles, refundNotice, type RefundNotice } from "./payment-taken.js";
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
 import {
@@ -239,6 +239,8 @@ export class TillBillRefundDialog extends LitElement {
   @property({ attribute: false }) previous: RefundNotice | null = null;
   @property({ attribute: false }) panelInset = 0;
 
+  @property() timeZone?: string;
+  @property({ attribute: false }) historyPayments?: readonly BillPaymentView[];
   @property({ attribute: false }) payment!: BillPaymentView;
   @property({ attribute: false }) noticeApi!: Pick<
     import("../api/client.js").TillApi,
@@ -675,6 +677,7 @@ export class TillBillRefundDialog extends LitElement {
         ${payNotice(this.devices?.notice ?? null)}
         ${this.overpaid && !this.terminal ? nothing : refundNotice(this.previous)}
         ${this.overpaid ? (this.overpaid.destinations ? nothing : this.#payments(this.overpaid.payments)) : this.#summary(this.payment)}
+        ${this.terminal ? nothing : refundHistory(this.historyPayments ?? this.overpaid?.payments ?? [this.payment], currentLocale(), this.timeZone)}
         ${step.fields}
       </div>
     `;

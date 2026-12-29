@@ -926,7 +926,14 @@ describe("till-bill-refund-dialog: how much and why", () => {
     ["6.00 and a 5.00 tip", "10.00", "5.00", "Paid by Card Paid off the bill €6.00 Tip €5.00"],
     ["6.00 and no tip", "10.00", "0.00", "Paid by Card Paid off the bill €6.00"],
   ])("shows what is left of a payment part refunded: %s", async (_, applied, tip, shown) => {
-    const refunds = [{ state: "completed", appliedAmount: "4.00", tipAmount: "0.00" }];
+    const refunds = [
+      {
+        createdAt: "2026-09-30T20:10:00Z",
+        state: "completed",
+        appliedAmount: "4.00",
+        tipAmount: "0.00",
+      },
+    ];
     const el = await mount({ payment: { ...cardWithTip, applied, tip, refunds } as never });
     expect(text(root(el).querySelector("[data-refund-payment]"))).toBe(shown);
   });
@@ -1067,6 +1074,13 @@ describe("till-bill-refund-dialog: how much and why", () => {
       }),
     });
 
+    const rows = [...root(el).querySelectorAll("wt-menu-row")];
+    await Promise.all(rows.map((row) => row.updateComplete));
+    expect(
+      rows.flatMap((row) =>
+        [...row.shadowRoot!.querySelectorAll("[data-refunded]")].map((line) => line.textContent),
+      ),
+    ).toEqual([expect.stringContaining("€20.00 refunded")]);
     expect(field(el, "amount")!.value).toBe("30.00");
   });
 
