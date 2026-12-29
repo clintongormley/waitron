@@ -485,7 +485,6 @@ describe("the program that starts Waitron", () => {
     const online = offline();
     const nothing = async () => {};
     const images = { old: { app: "old" }, candidate: { app: "new" }, unhealthyBefore: [] };
-    const waiting = failing === boom ? 1 : 0;
     const result = await applyUpgrade({
       directory: join(root, "attempt"),
       paths: [b.stateDir],
@@ -496,8 +495,13 @@ describe("the program that starts Waitron", () => {
         checkCandidate: async () => [{ name: "sale", ok: true }],
         open: async () => {
           build("1.11.0");
-          void b.start(failing).catch(() => {});
-          await vi.waitFor(async () => expect(await b.waiting()).toHaveLength(waiting));
+          if (failing === boom) {
+            await expect(b.start(failing)).rejects.toThrow("Ana Smith");
+            expect(await b.waiting()).toHaveLength(1);
+          } else {
+            void b.start(failing).catch(() => {});
+            await vi.waitFor(async () => expect(await b.waiting()).toHaveLength(0));
+          }
           return ["stopped"];
         },
         start: async () => {
