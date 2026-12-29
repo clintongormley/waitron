@@ -13,7 +13,6 @@ import {
   paymentOf,
   invoiceOf,
   till,
-  stubApi,
   flush,
   emit,
   expectRefundRows,
@@ -65,6 +64,7 @@ import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 import {
   api,
   mountApp,
+  setApi,
   idleActivity,
   signOutIdle,
   buildChanged,
@@ -2840,7 +2840,7 @@ describe("till-app: giving back a bill payment", () => {
     const reload = vi.fn();
     let lose!: (error: unknown) => void;
     const activity = idleActivity();
-    const api = stubApi({
+    setApi({
       getPartyBills: vi.fn().mockResolvedValue([partly]),
       getBillBalance: vi.fn().mockResolvedValue(holding(cashPaid)),
       listApprovers: vi.fn().mockResolvedValue(manager),

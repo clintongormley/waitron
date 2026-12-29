@@ -13,9 +13,13 @@ usePressClock();
 
 export let api: TillApi;
 
+export function setApi(overrides: Record<string, unknown>) {
+  api = stubApi(overrides);
+}
+
 export async function mountApp(overrides: Record<string, unknown> = {}, theme?: "light" | "dark") {
   const { smallScreen = false, ...apiOverrides } = overrides;
-  api = stubApi(apiOverrides);
+  setApi(apiOverrides);
   return mountWidget<TillApp>("till-app", { api, smallScreen: smallScreen === true }, theme);
 }
 
