@@ -111,6 +111,17 @@ export class TillReopenedBillScreen extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      .order-table-title [data-title-name] {
+        display: flex;
+        white-space: pre;
+      }
+      [data-title-name] > :first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      [data-title-name] > * + * {
+        flex: none;
+      }
       .order-table-title [data-title-reopened] {
         font-size: var(--wt-font-size-sm);
       }
@@ -264,10 +275,12 @@ export class TillReopenedBillScreen extends LitElement {
 
   #title(bill: OwnScreenBill): TemplateResult {
     const reopened = t("table.bill_reopened");
-    const said = [...nameParts(bill, this.timeZone).filter(Boolean), reopened].join(", ");
+    const [place, day] = nameParts(bill, this.timeZone);
+    const said = [place, day, reopened].filter(Boolean).join(", ");
     return html`<span slot="title" class="order-table-title" tabindex="-1"
       ><span class="visually-hidden">${said}</span
-      ><span aria-hidden="true" data-title-name>${reopenedBillName(bill, this.timeZone)}</span
+      ><span aria-hidden="true" data-title-name
+        ><span>${place}</span>${day ? html`<span>${place && " · "}${day}</span>` : nothing}</span
       ><span aria-hidden="true" data-title-reopened>${reopened}</span></span
     >`;
   }

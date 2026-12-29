@@ -287,3 +287,26 @@ it.each(["20.00", "5.00"])(
     );
   },
 );
+
+it("cuts a long place in its title, and never the day", async () => {
+  const title = async (place: string) => {
+    const read = bill([wine], { place: [place], paidAt: "2026-10-15T20:41:00.000Z" });
+    const { el, find } = await mount({
+      bill: read,
+      timeZone: "Europe/Madrid",
+      discount: vi.fn(),
+    });
+    el.style.inlineSize = "320px";
+    const name = find("[data-title-name]")!;
+    expect(name.textContent).toBe(`${place} · 15 Oct`);
+    const [where, day] = [...name.children] as HTMLElement[];
+    expect(day!.textContent).toBe(" · 15 Oct");
+    expect(day!.scrollWidth).toBeLessThanOrEqual(day!.clientWidth);
+    const bar = find("wt-top-bar")!.getBoundingClientRect();
+    expect(day!.getBoundingClientRect().right).toBeLessThan(bar.right - 48);
+    expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+    return where!.scrollWidth > where!.clientWidth;
+  };
+  expect(await title("Private terrace, the long table by the fountain")).toBe(true);
+  expect(await title("Table 12")).toBe(false);
+});
