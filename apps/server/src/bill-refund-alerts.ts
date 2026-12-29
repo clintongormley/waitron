@@ -301,12 +301,16 @@ async function raiseOnBills(
         await markIncidentHandled(tx, { id, personId: null, handledAt: now });
     for (const row of found) {
       if (told.some(({ sale }) => sale === row.filed)) continue;
-      const error = new AppError(code, {
-        orderId: row.orderId,
-        amount: centsToDecimal(row.amount),
-        invoice: formatInvoiceNumber(row.code, row.number),
-        other: formatInvoiceNumber(row.otherCode, row.otherNumber),
-      });
+      const { orderId, otherCode, otherNumber } = row;
+      const invoice = formatInvoiceNumber(row.code, row.number);
+      const bill = { orderId, amount: centsToDecimal(row.amount), invoice };
+      const error =
+        otherCode === null || otherNumber === null
+          ? new AppError("bill.advance_given_back", bill)
+          : new AppError("bill.advance_used_twice", {
+              ...bill,
+              other: formatInvoiceNumber(otherCode, otherNumber),
+            });
       const alert = { origin: jobOrigin("payment_check"), saleId: saleId(row.filed), error };
       await recordIncidentOnce(tx, { ...alert, severity: "error", detectedAt: now });
     }
