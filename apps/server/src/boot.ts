@@ -3073,6 +3073,7 @@ async function bootServer(
   const backupCache = createTtlCache<BackupStatus>({ ttlMs: 60_000, now });
   const batteryCache = createTtlCache<ReaderStatus>({ ttlMs: 5 * 60_000, now });
   const backupReads = {
+    safeMode,
     listStatus: () =>
       backupCache.get("status", () => backupSupervisor.status().then((s) => s.backupStatus)),
     outcomes: backupOutcomes,
@@ -3258,7 +3259,13 @@ async function bootServer(
     contentLanguageRules,
     modules: enabledAtStart,
   });
-  const menuAlert = createCustomerMenuAlert(config, db, cloudConnection, cloudPrimary, now);
+  const menuAlert = createCustomerMenuAlert(
+    { environment: config.environment, safeMode },
+    db,
+    cloudConnection,
+    cloudPrimary,
+    now,
+  );
   const stuckBills = { current: [] };
   const release = seams.builtRelease ?? builtRelease();
   const serverAlertSources: AlertSource[] = [
