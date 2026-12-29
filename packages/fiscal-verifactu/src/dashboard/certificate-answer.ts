@@ -1,6 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui-core/components/dashboard-status-dot";
-import type { CertificateValidation } from "../certificate-validate.js";
+import type { CertificateValidation } from "../certificate-validate-types.js";
 import { calendarDay } from "./dates.js";
 import { t, type AeatCertificateKey } from "./strings.js";
 

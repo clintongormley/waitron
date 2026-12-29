@@ -1,5 +1,5 @@
 import type { DashboardRequest } from "@waitron/dashboard-kit";
-import type { CertificateValidation } from "../certificate-validate.js";
+import type { CertificateValidation } from "../certificate-validate-types.js";
 
 export type CertificateKind = "sello" | "representante";
 

@@ -10,7 +10,7 @@ import {
   subscribeLocale,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import type { CertificateValidation } from "../certificate-validate.js";
+import type { CertificateValidation } from "../certificate-validate-types.js";
 import { answerStyles, answerView, certificateAnswer } from "./certificate-answer.js";
 import type { AeatCertificateClient, CertificateCardView } from "./client.js";
 import { day } from "./dates.js";
