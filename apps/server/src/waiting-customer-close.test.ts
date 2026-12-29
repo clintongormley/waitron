@@ -789,9 +789,21 @@ describe("where a reopened bill's documents go when it closes with a customer wa
 
       switchOff(other);
       const admin = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
-      const body = { ...EMAIL, requestKey: randomUUID() };
-      await okd(send(app, admin, "POST", `/api/transactions/${saleId}/deliveries`, body));
+      const emailTo = (recipient: string) => {
+        const body = { ...EMAIL, recipient, requestKey: randomUUID() };
+        return okd(send(app, admin, "POST", `/api/transactions/${saleId}/deliveries`, body));
+      };
+      const end = (status: string) =>
+        db.run(sql`update invoice_deliveries set status = ${status}, reported_at = created_at
+          where sale_id = ${saleId} and status = 'queued'`);
+      await emailTo(TYPED);
       expect(await refund()).toEqual({ way: "emailed", recipient: TYPED });
+      end("unknown");
+      await emailTo("second@example.test");
+      expect(await refund()).toEqual({ way: "emailed", recipient: "second@example.test" });
+      end("sent");
+      await emailTo("copy@example.test");
+      expect(await refund()).toEqual({ way: "emailed", recipient: "second@example.test" });
 
       db.run(sql`update invoice_deliveries set status = 'failed', reported_at = created_at
         where sale_id = ${saleId}`);

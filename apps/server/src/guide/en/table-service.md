@@ -453,7 +453,7 @@ available; cancelling, changing the document or printer, and **Back** print noth
 For an older full invoice with no bill, an invoice correction or a cancellation invoice, open it in **Bills** and choose
 **Print again**, then an A4 printer for the invoice layout or, once an original has completed, a
 receipt printer for a compact copy.
-An invoice correction, a cancellation invoice, or a full invoice made from a receipt or issued to a new customer
+An invoice correction, a cancellation invoice, or a full invoice made from a receipt or issued when the customer was changed
 can also go by email from there: choose **Send by email**, or **Send the email
 again** after a failed one, unless the mail server refused the address. If one of these has not
 reached its customer, it can also go to the receipt printer. While it is still queued for the office
@@ -473,7 +473,7 @@ before sending it again.
 ## Print from dashboard Orders {#dashboard-documents}
 
 From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. Other invoice
-alerts have no button, and neither does one for a full invoice made from a receipt or issued to a new customer: when one says the invoice has not reached its customer, open it in **Bills** on a till to print it or send it by email. A receipt has an alert too when its email failed or
+alerts have no button, and neither does one for a full invoice made from a receipt or issued when the customer was changed: when one says the invoice has not reached its customer, open it in **Bills** on a till to print it or send it by email. A receipt has an alert too when its email failed or
 may not have arrived, when there was no printer for it, when the printer
 could not print the receipt of a bill left unpaid, or when a bill still open at the end of the
 business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it.

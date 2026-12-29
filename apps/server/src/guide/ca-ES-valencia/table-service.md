@@ -450,7 +450,7 @@ disponible; cancel·lar, canviar el document o la impressora, i **Arrere** no im
 Per a una factura completa antiga sense compte, una correcció de factura o una factura d’anul·lació, obri-la en **Comptes** i tria
 **Torna a imprimir**, i després una impressora A4 per al format de factura o, una vegada s’haja completat un original, una
 impressora de tiquets per a una còpia compacta.
-Una correcció de factura, una factura d’anul·lació o una factura completa feta a partir d’un tiquet o emesa a un client nou també es poden enviar per correu des d’allí: tria
+Una correcció de factura, una factura d’anul·lació o una factura completa feta a partir d’un tiquet o emesa per un canvi de client també es poden enviar per correu des d’allí: tria
 **Envia per correu electrònic**, o **Torna a enviar el correu** després d’un enviament fallit, tret que el servidor de correu haja rebutjat
 l’adreça. Si un d’estos documents no ha arribat al client, també pot eixir per la impressora de tiquets. Mentre encara estiga en cua per a la impressora
 d’oficina o el correu, prem **Imprimix en {printer}**, que nomena la impressora de tiquets. Si la impressió
@@ -470,7 +470,7 @@ abans de tornar-la a enviar.
 ## Imprimix des de Comandes del tauler {#dashboard-documents}
 
 Des de l’avís d’entrega d’una factura completa, tria **Ves a Comandes** per a obrir eixa factura. Els altres avisos
-de factura no tenen botó, i tampoc el d’una factura completa feta a partir d’un tiquet o emesa a un client nou: quan un diu que la factura no ha arribat al client, obri-la en **Comptes** en una caixa per a imprimir-la o enviar-la per correu. Un tiquet també té avís quan el seu correu ha fallat o
+de factura no tenen botó, i tampoc el d’una factura completa feta a partir d’un tiquet o emesa per un canvi de client: quan un diu que la factura no ha arribat al client, obri-la en **Comptes** en una caixa per a imprimir-la o enviar-la per correu. Un tiquet també té avís quan el seu correu ha fallat o
 pot ser que no haja arribat, quan no hi havia cap impressora per a ell, quan la impressora
 no ha pogut imprimir el tiquet d’un compte que ha quedat sense pagar, o quan no s’ha imprés el tiquet d’un compte que continuava obert al final de la
 jornada: **Ves a Comandes** obri la seua comanda, on pots imprimir-lo.

@@ -449,7 +449,7 @@ disponible. Si cancel·les, canvies de document o impressora o tries **Enrere**,
 Per a una factura completa antiga sense compte, una factura rectificativa o una factura d’anul·lació, obre-la a **Comptes** i tria
 **Torna a imprimir**. Tria una impressora A4 per al format de factura o, si ja s’ha lliurat l’original, una
 impressora de tiquets per a una còpia compacta.
-També pots enviar per correu des d’allà una factura rectificativa, una factura d’anul·lació o una factura completa feta a partir d’un tiquet o emesa a un client nou. Tria
+També pots enviar per correu des d’allà una factura rectificativa, una factura d’anul·lació o una factura completa feta a partir d’un tiquet o emesa per un canvi de client. Tria
 **Envia per correu electrònic** o **Torna a enviar el correu** si l’enviament ha fallat, tret que el servidor de correu hagi rebutjat
 l’adreça. Si un d’aquests documents encara no ha arribat al client, també el pots enviar a la impressora de tiquets. Mentre encara sigui a la cua de la impressora d’oficina o del
 correu, prem **Imprimeix a {printer}** amb el nom de la impressora de tiquets. Si la impressió
@@ -469,7 +469,7 @@ abans de tornar-la a enviar.
 ## Imprimeix des de Comandes al tauler {#dashboard-documents}
 
 A l’avís de lliurament d’una factura completa, tria **Ves a Comandes** per obrir-la. Els altres avisos de factura
-no tenen cap botó, i tampoc el d’una factura completa feta a partir d’un tiquet o emesa a un client nou. Si un avís indica que la factura no ha arribat al client, obre-la a **Comptes** en una caixa per imprimir-la o enviar-la per correu. També hi ha un avís quan el correu d’un tiquet ha fallat o
+no tenen cap botó, i tampoc el d’una factura completa feta a partir d’un tiquet o emesa per un canvi de client. Si un avís indica que la factura no ha arribat al client, obre-la a **Comptes** en una caixa per imprimir-la o enviar-la per correu. També hi ha un avís quan el correu d’un tiquet ha fallat o
 potser no ha arribat, quan no hi havia cap impressora per a ell, quan la impressora
 no ha pogut imprimir el tiquet d’un compte impagat o quan encara no s’ha imprès el tiquet d’un compte que continuava obert al final de la
 jornada. **Ves a Comandes** obre la comanda corresponent, des d’on el pots imprimir.

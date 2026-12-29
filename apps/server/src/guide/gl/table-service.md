@@ -506,7 +506,7 @@ impresora A4 para o formato de factura ou, unha vez rematada a impresión do ori
 tíckets para unha copia compacta.
 
 Desde aí tamén podes enviar por correo unha corrección de factura, unha factura de anulación ou
-unha factura completa feita a partir dun tícket ou emitida a un novo cliente. Escolle **Envía por correo electrónico** ou,
+unha factura completa feita a partir dun tícket ou emitida por un cambio de cliente. Escolle **Envía por correo electrónico** ou,
 se fallou o envío, **Volve enviar o correo**, agás se o servidor de correo rexeitou o enderezo.
 Se un destes documentos aínda non chegou ao cliente, tamén podes envialo á impresora de tíckets. Mentres agarda na cola da impresora de oficina ou do correo,
 preme **Imprime en {printer}**, onde verás o nome da impresora de tíckets. Se falla a impresión,
@@ -528,7 +528,7 @@ dúbidas sobre se saíu a factura, comproba a impresora antes de volver enviala.
 
 No aviso de entrega dunha factura completa, escolle **Vai a Pedidos** para abrila. Os demais
 avisos de facturas non teñen botón, nin tampouco o dunha factura completa feita a partir dun
-tícket ou emitida a un novo cliente. Se un indica que a factura non chegou ao cliente, ábrea
+tícket ou emitida por un cambio de cliente. Se un indica que a factura non chegou ao cliente, ábrea
 en **Contas** nun punto de venda para imprimila ou enviala por correo electrónico.
 
 Tamén recibes un aviso se fallou o envío dun tícket por correo ou pode que non chegase, se non
