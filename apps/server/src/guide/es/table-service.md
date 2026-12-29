@@ -224,7 +224,7 @@ Desde **Pagado**, vuelve a la mesa, cobra la siguiente cuenta o empieza una vent
 **Documento para el cliente**, pulsa **Listo**. Al salir, la caja solicita el ticket si aún está
 pendiente. Si la impresora está desactivada o no funciona, se
 imprime por sí solo cuando vuelva a funcionar; si al día siguiente no se ha impreso, imprímelo desde la
-venta. Para enviarlo antes, ábrelo en **Cuentas** y elige **Enviar por correo electrónico**, si se ofrece. Si al salir la caja dice **No se pudo imprimir el ticket.**, el servidor rechazó la impresión o no respondió; la cuenta sigue cerrada y el servidor imprime el ticket por sí solo unos diez minutos después del cobro. No vuelvas a cobrar. Si el dispositivo no tiene impresora de tickets, elige una o envía el
+venta. Para entregarlo antes, ábrelo en **Cuentas** y elige **Imprimir otra vez**, si aparece otra impresora, o **Enviar por correo electrónico**, si se ofrece. Si al salir la caja dice **No se pudo imprimir el ticket.**, el servidor rechazó la impresión o no respondió; la cuenta sigue cerrada y el servidor imprime el ticket por sí solo unos diez minutos después del cobro. No vuelvas a cobrar. Si el dispositivo no tiene impresora de tickets, elige una o envía el
 correo antes de cerrar; si no, el panel indica que el ticket no ha llegado al cliente, y se imprime si el dispositivo pasa a tener una en el plazo de un día, salvo que ya lo hayas impreso desde **Pedidos**. Cierras la mesa por separado.
 Si el cliente ya tiene el ticket, imprime una copia solo si te la pide.
 Si necesitas un documento más tarde, abre la venta en **Cuentas** y elige **Imprimir otra vez**.
@@ -448,9 +448,9 @@ aparecen para una factura completa. Cuando se ofrece más de un idioma para una 
 del ticket. Pulsa **Imprimir en {printer}**. El botón o el gesto Atrás del
 navegador cierra la hoja y deja el ticket abierto. Lo que eliges vale solo
 para esa impresión: la impresora de este dispositivo no cambia. Si el original no se ha impreso, se
-imprime; si no, se imprime una copia. En una cuenta, el ticket original solo se imprime en la impresora
-de tickets de este dispositivo. Si el original de un ticket espera a una
-impresora desactivada, o a una que pasado un minuto no lo ha recogido, la hoja muestra las demás
+imprime; si no, se imprime una copia. En una cuenta, el ticket original normalmente solo se imprime en la impresora
+de tickets de este dispositivo. Si al cabo de un minuto ninguna
+impresora ha recogido el original de un ticket, la hoja muestra las demás
 impresoras de tickets. El original sale entonces por la que elijas, y ya no por la primera. Ambas versiones de una factura
 completa conservan los datos del cliente registrados.
 
@@ -511,7 +511,7 @@ por correo desde **Cuentas** en una caja, si se ofrece, o elegir **Imprimir en o
 El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Cuentas** en una caja para
 imprimirlo o enviarlo por correo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
-desactivada, cuando vuelves a activarla o lo envías a otra desde la Cola de impresión.
+desactivada, cuando vuelves a activarla o lo envías a otra.
 
 También recibes un aviso si un ticket sigue sin poder imprimirse un día después de su emisión
 o si su impresora está desactivada o se ha eliminado.
@@ -523,7 +523,7 @@ desaparecen en cuanto configuras el correo, incluso antes de que Waitron envíe 
 
 Si usas **Dar por pagado** y el ticket no se puede imprimir ni enviar por correo, también recibes un
 aviso de entrega. Si la impresora está desactivada, el ticket queda en cola. El aviso desaparece
-cuando vuelves a activar la impresora o envías el ticket por correo desde **Cuentas** en una caja.
+cuando vuelves a activar la impresora, o imprimes el ticket en otra o lo envías por correo desde **Cuentas** en una caja.
 
 Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o
 indica un intervalo. Abre **Filtros** para buscar por **Estado**, **Solo con abono**,

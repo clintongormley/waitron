@@ -35,7 +35,8 @@ of a correction whose first print gave up, and a document that is listed, or who
 prints as a copy, marked DUPLICADO, from the bill's own Reprint and the dashboard's Orders. A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
 arrive can hold two. At a printer that is switched on, neither an email nor
 **Print again** at another printer can replace a print queued under a minute ago, or one an
-agent has already taken or tried (`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`).
+agent has already taken or tried (`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`). A network printer with no
+power counts as tried, since the agent takes its jobs and fails to connect: **Print again** elsewhere then gives a copy, marked DUPLICADO.
 A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
 `apps/server/src/owed-receipts.ts`), except one an old box returns, which is listed as soon as its records are back,
 whatever its age. After a restore, a receipt printed since the backup is listed too, and printing it
