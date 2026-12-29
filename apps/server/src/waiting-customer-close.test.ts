@@ -683,6 +683,33 @@ describe("where a reopened bill's documents go when it closes with a customer wa
     },
   );
 
+  it.each(Object.keys(CHANGES) as Change[])(
+    "refuses Print the bill on a till with no printer, filing nothing: %s",
+    async (change) => {
+      const { tabId } = await cut(change, false, null);
+      noPrinter();
+      const before = lastSaleRowid(venue());
+      expect(await closeBy(tabId, "print")).toMatchObject({
+        status: 409,
+        json: { code: "receipt.no_printer" },
+      });
+      expect(await filedSince(before)).toEqual([]);
+      expect(await statusOf(venue(), tabId)).toBe("open");
+    },
+  );
+
+  it("prints the bill on the office printer chosen for its customer, on a till with no receipt printer", async () => {
+    const { tabId } = await reopened(true);
+    await wait(tabId, LIGHTHOUSE, main, {
+      by: "customer_change",
+      way: { medium: "print", printerId: office },
+    });
+    noPrinter();
+    const before = lastSaleRowid(venue());
+    await okd(closeBy(tabId, "print"));
+    expect((await wentSince(before)).at(-1)).toBe("office");
+  });
+
   it.each<[Change, Close, string[]]>([
     ["receipt to full", "print", ["till", "till", "office"]],
     ["customer A to B", "print", ["till", "till", "office"]],

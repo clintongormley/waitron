@@ -534,9 +534,13 @@ export async function printClosedBill(
         await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId ?? undefined);
     return;
   }
+  await requireReceiptPrinter(tx, cfg);
+  await queueBillOriginal(tx, deps, cfg, correctiveSaleId, personId);
+}
+
+export async function requireReceiptPrinter(tx: Transaction, cfg: DeviceRequestConfig) {
   if ((await resolveReceiptPrinter(tx, cfg.origin)) === undefined)
     throw new AppError("receipt.no_printer", {});
-  await queueBillOriginal(tx, deps, cfg, correctiveSaleId, personId);
 }
 
 async function owesInvoiceOriginal(tx: Transaction, saleId: SaleId, ticket: TillSaleResult) {

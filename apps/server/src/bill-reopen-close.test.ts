@@ -368,6 +368,18 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(await reopeningsOf(party.tabId)).toEqual([expect.objectContaining({ closedAt: null })]);
   });
 
+  it("closes a printed €28.00 bill nobody paid or changed as printed and unpaid again, filing and printing nothing", async () => {
+    const { tabId } = await printedBill(TORTE, "Croquettes");
+    const was = { filed: filed(), jobs: await jobs() };
+    await reopen(tabId);
+
+    ok(await close(tabId, "unchanged"));
+
+    expect({ filed: filed(), jobs: await jobs() }).toEqual(was);
+    expect(await statusOf(venue, tabId)).toBe("placed");
+    expect(await owing(tabId)).toEqual({ amountDue: "28.00", owed: "28.00" });
+  });
+
   it("prints an unchanged bill, filing nothing and queueing a copy of its receipt", async () => {
     const party = await printedBill(TORTE);
     await reopen(party.tabId);

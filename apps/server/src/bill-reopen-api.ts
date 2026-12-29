@@ -14,6 +14,7 @@ import {
   emailClosedBill,
   ownSaleOf,
   printClosedBill,
+  requireReceiptPrinter,
   type ReopenCloseHow,
 } from "./bill-reopen-close.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
@@ -122,7 +123,12 @@ export function mountBillReopenApi(
             bill.partyId === null
               ? readClosedCounterOrder(tx, id)
               : readBill(tx, cfg, id, bill.partyId);
-          if (how !== "unchanged" && (await readWaitingCustomers(tx, [id])).has(id)) {
+          const waiting = (await readWaitingCustomers(tx, [id])).get(id);
+          if (how !== "unchanged" && waiting !== undefined) {
+            const way = waiting.delivery?.way.medium;
+            // One printed on a printer chosen for the customer needs no receipt printer.
+            if (how === "printed" && way !== "a4" && way !== "print")
+              await requireReceiptPrinter(tx, cfg);
             const pressed = { ...cfg, receiptWay: { billId: id, email: email?.recipient ?? null } };
             await closeAndDeliverReopenedBill(tx, deps, pressed, id, session.personId, () => how);
             return answered();
