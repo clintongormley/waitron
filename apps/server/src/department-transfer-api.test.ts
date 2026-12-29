@@ -57,6 +57,7 @@ import {
 } from "@waitron/venue-service";
 import { createMenu } from "@waitron/menu";
 import { verifactuRecords } from "@waitron/fiscal-verifactu";
+import { orderWatchZones } from "./watch-zones.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
 import { parkOrder } from "./working-order-open.js";
 import { settleIssuedOwingNothing } from "./till-sale.js";
@@ -233,6 +234,29 @@ async function whileReadingBody(
 }
 const requestPath = (tab: string) => `/api/working-orders/${tab}/department-transfers`;
 const resolutionPath = (id: string, action: string) => `/api/department-transfers/${id}/${action}`;
+async function paidCounter() {
+  const f = await ready();
+  await inTx(v, (tx) => setZoneSalePolicyOverride(tx, f.az, "orderStart", "counter"));
+  f.tab = await counterOrder(v, "Burger");
+  await inTx(v, async (tx) => {
+    await retargetOrderServiceContext(tx, f.tab, f.az);
+    await VENUE_SERVICE.writePartyAllergy(
+      tx,
+      { orderId: f.tab },
+      { answer: "none", guests: [] },
+      personId,
+    );
+  });
+  await paySavedBillInCash(
+    { ...v, admission: testTradingAdmission() },
+    v.cfg,
+    operator,
+    f.tab,
+    "100.00",
+  );
+  return f;
+}
+
 async function pending(f: Awaited<ReturnType<typeof ready>>) {
   const result = await post(f.source.cookie, requestPath(f.tab), { destinationDepartmentId: f.b });
   expect(result.status).toBe(200);
@@ -783,30 +807,27 @@ describe("department transfer till writes", () => {
   it.each([false, true])(
     "seats a paid Counter bill without changing the sale (occupied %s)",
     async (occupied) => {
-      const f = await ready();
-      await inTx(v, (tx) => setZoneSalePolicyOverride(tx, f.az, "orderStart", "counter"));
-      f.tab = await counterOrder(v, "Burger");
-      await inTx(v, async (tx) => {
-        await retargetOrderServiceContext(tx, f.tab, f.az);
-        await VENUE_SERVICE.writePartyAllergy(
-          tx,
-          { orderId: f.tab },
-          { answer: "none", guests: [] },
-          personId,
-        );
-      });
-      await paySavedBillInCash(
-        { ...v, admission: testTradingAdmission() },
-        v.cfg,
-        operator,
-        f.tab,
-        "100.00",
-      );
+      const f = await paidCounter();
       const tableId = await v.table(randomUUID(), f.bz);
       const seated = occupied ? await seat(v, tableId) : null;
       const id = await pending(f);
       const before = await state(f.tab);
       expect(before.tab).toMatchObject({ status: "settled", allergyAnswer: "none" });
+      if (!occupied) {
+        expect(
+          await post(f.desk.cookie, resolutionPath(id, "accept"), {
+            revision: before.tab!.revision,
+            zoneId: f.bz,
+            tableId: null,
+          }),
+        ).toMatchObject({
+          status: 400,
+          body: {
+            error: { code: "department_transfer.table_required", params: { field: "tableId" } },
+          },
+        });
+        expect(await state(f.tab)).toEqual(before);
+      }
       const history = async () => ({
         payments: await suite.db
           .select()
@@ -849,6 +870,83 @@ describe("department transfer till writes", () => {
       expect(await history()).toEqual(saved);
     },
   );
+
+  it("uses the first counter when an order is transferred to a table zone before payment", async () => {
+    const f = await ready();
+    const counter = await inTx(v, (tx) =>
+      createServiceZone(tx, { name: randomUUID(), departmentId: f.b, orderStart: "counter" }),
+    );
+    f.tab = await counterOrder(v, "Burger");
+    await inTx(v, (tx) => retargetOrderServiceContext(tx, f.tab, f.az));
+    const id = await pending(f);
+    expect(
+      (
+        await post(f.desk.cookie, resolutionPath(id, "accept"), {
+          revision: (await state(f.tab)).tab!.revision,
+          zoneId: f.bz,
+          tableId: null,
+        })
+      ).status,
+    ).toBe(200);
+    await paySavedBillInCash(
+      { ...v, admission: testTradingAdmission() },
+      v.cfg,
+      operator,
+      f.tab,
+      "100.00",
+    );
+    const { tab } = await state(f.tab);
+    expect(tab).toMatchObject({ status: "settled", serviceMode: "table_tab", zoneId: f.bz });
+    expect(await inTx(v, async (tx) => (await orderWatchZones(tx, [tab!])).get(f.tab))).toBe(
+      counter.id,
+    );
+  });
+
+  it("moves paid pickup and onward transfer rights without moving the sale", async () => {
+    const f = await paidCounter();
+    await inTx(v, async (tx) => {
+      await setZoneSalePolicyOverride(tx, f.bz, "orderStart", "counter");
+      await setDepartmentTransferSettings(tx, f.a, {
+        receivingProfileId: f.sourceProfile,
+        destinationDepartmentIds: [f.b],
+      });
+      await setDepartmentTransferSettings(tx, f.b, {
+        receivingProfileId: f.deskProfile,
+        destinationDepartmentIds: [f.a],
+      });
+    });
+    const id = await pending(f);
+    const before = await state(f.tab);
+    const revision = before.tab!.revision;
+    const accept = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      revision,
+      zoneId: f.bz,
+      tableId: null,
+    });
+    expect(accept.body).toMatchObject({ status: "accepted" });
+    expect(await state(f.tab)).toMatchObject({ tab: before.tab, context: before.context });
+    const pickup = () =>
+      inTx(v, async (tx) => (await orderWatchZones(tx, [before.tab!])).get(f.tab));
+    expect(await pickup()).toBe(f.bz);
+    expect((await get(f.source.cookie, requestPath(f.tab))).body.requests[0]).toMatchObject({
+      currentDepartmentId: f.b,
+    });
+    expect(
+      (await post(f.source.cookie, requestPath(f.tab), { destinationDepartmentId: f.b })).status,
+    ).toBe(403);
+    const back = await post(f.desk.cookie, requestPath(f.tab), { destinationDepartmentId: f.a });
+    expect(back.body).toMatchObject({ sourceDepartmentId: f.b, status: "pending" });
+    expect(
+      (
+        await post(f.source.cookie, resolutionPath(back.body.id, "accept"), {
+          revision,
+          zoneId: f.az,
+          tableId: null,
+        })
+      ).status,
+    ).toBe(200);
+    expect(await pickup()).toBe(f.az);
+  });
 
   it("seats a parked Counter order and sends its burger once", async () => {
     const f = await ready();

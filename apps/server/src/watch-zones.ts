@@ -17,26 +17,42 @@ export async function pickupZones(
 ): Promise<Map<string, string>> {
   if (orderIds.length === 0) return new Map();
   const eligible = await tx
-    .select({ id: workingOrders.id, departmentId: workingOrders.departmentId })
+    .select({
+      id: workingOrders.id,
+      departmentId: workingOrders.departmentId,
+      serviceMode: workingOrders.serviceMode,
+    })
     .from(workingOrders)
     .where(
       and(
         inIds(workingOrders.id, orderIds),
         eq(workingOrders.status, "settled"),
-        eq(workingOrders.serviceMode, "table_tab"),
         isNull(workingOrders.partyId),
         isNull(workingOrders.deliveryTableId),
       ),
     );
   if (eligible.length === 0) return new Map();
+  const paid = await VENUE_SERVICE.paidTransferDestinations(
+    tx,
+    eligible.map((row) => row.id),
+  );
   const firstCounter = new Map<string, string>();
+  const counters = new Set<string>();
   for (const zone of await VENUE_SERVICE.listServiceZones(tx)) {
-    if (zone.serviceMode !== "table_tab" && !firstCounter.has(zone.departmentId))
-      firstCounter.set(zone.departmentId, zone.id);
+    if (zone.serviceMode === "table_tab") continue;
+    counters.add(zone.id);
+    if (!firstCounter.has(zone.departmentId)) firstCounter.set(zone.departmentId, zone.id);
   }
   const zones = new Map<string, string>();
   for (const order of eligible) {
-    const zone = order.departmentId === null ? undefined : firstCounter.get(order.departmentId);
+    const destination = paid.get(order.id);
+    if (destination && counters.has(destination.zoneId)) {
+      zones.set(order.id, destination.zoneId);
+      continue;
+    }
+    if (!destination && order.serviceMode !== "table_tab") continue;
+    const departmentId = destination?.departmentId ?? order.departmentId;
+    const zone = departmentId === null ? undefined : firstCounter.get(departmentId);
     if (zone !== undefined) zones.set(order.id, zone);
   }
   return zones;

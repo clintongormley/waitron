@@ -59,6 +59,7 @@ import {
   requireEditableOrder,
   type UpdateHeldOrderRequest,
 } from "./working-order-edit-state.js";
+import { kitchenFoodToCome } from "./move-paid-bill.js";
 import { readPriceAfterRefunds } from "./working-order-counter-total.js";
 import { matchBasketLines } from "./working-order-held-write.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
@@ -489,7 +490,11 @@ async function handOver(
     .from(workingOrders)
     .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
     .where(eq(workingOrders.id, id));
-  if (order?.status !== "settled" || order.partyId !== null || order.cancelledAt !== null) {
+  if (
+    order?.status !== "settled" ||
+    order.cancelledAt !== null ||
+    (order.partyId !== null && (await kitchenFoodToCome(tx, id)))
+  ) {
     throw new AppError("working_order.not_settled", { workingOrderId: id });
   }
   // Refused here, before the trigger that allows `collected_at` only NULL → non-null refuses it

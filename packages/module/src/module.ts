@@ -600,6 +600,10 @@ export interface VenueServiceContribution {
     tx: Transaction,
     sender: DepartmentTransferActor,
   ): Promise<DepartmentTransfer[]>;
+  paidTransferDestinations(
+    tx: Transaction,
+    ids: readonly string[],
+  ): Promise<Map<string, { departmentId: string; zoneId: string }>>;
   listSentDepartmentTransfers(
     tx: Transaction,
     tabId: string,

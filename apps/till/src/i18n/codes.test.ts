@@ -71,6 +71,12 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   },
 );
 
+it("explains why a paid transfer needs a table", () => {
+  expect(codeMessage("department_transfer.table_required", "en-GB")).toBe(
+    "This department has no counter. A table is required.",
+  );
+});
+
 it.each([
   ["en-GB", "That zone cannot receive the transfer.", "That table cannot receive the transfer."],
   ["es-ES", "Esa zona no puede recibir el traspaso.", "Esa mesa no puede recibir el traspaso."],

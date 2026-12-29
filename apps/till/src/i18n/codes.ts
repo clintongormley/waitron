@@ -408,6 +408,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "Esta sol·licitud de traspàs ja no està pendent.",
     "gl-ES": "Esta solicitude de traspaso xa non está pendente.",
   },
+  "department_transfer.table_required": {
+    "eu-ES": "Sail honek ez du mostradorerik. Mahai bat behar da.",
+    en: "This department has no counter. A table is required.",
+    es: "Este departamento no tiene mostrador. Se necesita una mesa.",
+    "ca-ES": "Aquest departament no té taulell. Cal una taula.",
+    "ca-ES-valencia": "Este departament no té taulell. Cal una taula.",
+    "gl-ES": "Este departamento non ten mostrador. Cómpre unha mesa.",
+  },
   "department_transfer.destination_invalid": {
     "eu-ES": "Helmuga horrek ezin du eskualdaketa jaso.",
     en: "That destination cannot receive the transfer.",

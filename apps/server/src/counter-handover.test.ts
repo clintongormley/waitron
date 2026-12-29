@@ -266,7 +266,7 @@ describe("handing over a counter order sent without payment", () => {
     ).toMatchObject([{ status: "withdrawn" }]);
   });
 
-  it("refuses counter handover once a paid bill belongs to a table", async () => {
+  it("refuses counter handover while a paid table bill still has kitchen food to serve", async () => {
     const id = await tabWith(venue, "Seafood rice");
     await placeOrder(
       { ...deps(), admission: testTradingAdmission() },

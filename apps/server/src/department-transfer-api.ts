@@ -26,7 +26,7 @@ import {
 import { type Run } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
-import { checkZones, inScope, readZoneScope } from "./zone-access.js";
+import { checkKitchenOrderZone, checkZones, inScope, readZoneScope } from "./zone-access.js";
 import { readOrderStateCounts, type OrderStateCounts } from "./order-state-counts.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
 import { holderOf, partyRevision, readDeferredBillIds } from "./parties.js";
@@ -119,8 +119,10 @@ async function withCounts<T extends TransferRow>(
       tx,
       rows.map((row) => row.tabId),
     );
+    const paid = await VENUE_SERVICE.paidTransferDestinations(tx, [...zones.keys()]);
     visible = (row) =>
-      row.currentDepartmentId === viewer.departmentId && inScope(scope, zones.get(row.tabId));
+      row.currentDepartmentId === viewer.departmentId &&
+      inScope(scope, paid.get(row.tabId)?.zoneId ?? zones.get(row.tabId));
   }
   const counts = await readOrderStateCounts(tx, [
     ...new Set(rows.filter(visible).map((row) => row.tabId)),
@@ -189,9 +191,11 @@ export function mountDepartmentTransferApi(
         const sender = await monitoringActor(tx, session);
         if (sender === null) return [];
         const rows = await VENUE_SERVICE.listSentDepartmentTransfers(tx, tabId, sender);
-        const context = await VENUE_SERVICE.getOrderContext(tx, tabId);
+        const context =
+          (await VENUE_SERVICE.paidTransferDestinations(tx, [tabId])).get(tabId) ??
+          (await VENUE_SERVICE.getOrderContext(tx, tabId));
         if (context.departmentId === sender.departmentId)
-          await checkZones(tx, sender, [{ orderId: tabId }]);
+          await checkKitchenOrderZone(tx, sender, tabId);
         // Resolution remains visible to the source after responsibility moves; `withCounts` then sends no counts.
         return withCounts(tx, rows, sender);
       });
@@ -292,7 +296,7 @@ export function mountDepartmentTransferApi(
       const destinationId = uuid(body.destinationDepartmentId, "destinationDepartmentId");
       const result = await withTransaction(deps.db, async (tx) => {
         const sender = await actor(tx, session);
-        await checkZones(tx, sender, [{ orderId: tabId }]);
+        await checkKitchenOrderZone(tx, sender, tabId);
         return VENUE_SERVICE.requestDepartmentTransfer(
           tx,
           tabId,
@@ -311,7 +315,7 @@ export function mountDepartmentTransferApi(
       const result = await withTransaction(deps.db, async (tx) => {
         const sender = await actor(tx, session);
         const request = await VENUE_SERVICE.readDepartmentTransfer(tx, requestId, sender);
-        await checkZones(tx, sender, [{ orderId: request.tabId }]);
+        await checkKitchenOrderZone(tx, sender, request.tabId);
         return VENUE_SERVICE.withdrawDepartmentTransfer(tx, requestId, sender);
       });
       return c.json(result);
