@@ -13,6 +13,8 @@ import {
   pageTitleStyles,
   bottomMessage,
   focusFirstInvalid,
+  formMessage,
+  formMessageStyles,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-spinner.js";
@@ -29,7 +31,7 @@ import { RestoreReturn } from "./restore-return.js";
 import type { CloudRecoveryView, RecoveryBackupPreview } from "../api/client.js";
 import { dispatchSetupGoto, type CloudRestoreActionDetail } from "../events.js";
 import { backupLimit, moreBackups } from "../widgets/drive-backups.js";
-import { backupChoiceStyles, errorStyles, fieldStyles } from "../form-styles.js";
+import { backupChoiceStyles, fieldStyles } from "../form-styles.js";
 import { localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 
@@ -57,7 +59,7 @@ export class SetupCloudRestoreScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     fieldStyles,
-    errorStyles,
+    formMessageStyles,
     backupChoiceStyles,
     css`
       :host {
@@ -84,9 +86,9 @@ export class SetupCloudRestoreScreen extends LitElement {
         grid-column: 2;
         color: var(--wt-color-text-muted);
       }
-      .where.error {
-        margin-top: 0;
-        color: var(--wt-color-danger);
+      .month-refusal {
+        --wt-form-message-margin: 0;
+        padding: 0 var(--wt-space-3) var(--wt-space-2);
       }
       a {
         display: inline-flex;
@@ -121,6 +123,9 @@ export class SetupCloudRestoreScreen extends LitElement {
   @property({ type: Boolean }) successorRefused = false;
   @property({ attribute: false }) refreshMonths?: (view: CloudRecoveryView) => Promise<void>;
   #passed = new Set<string>();
+  #failed(point: { id: string; status?: string }) {
+    return point.status === "failed" || point.status === "damaged";
+  }
   #result(point: { id: string; status?: string }) {
     if (point.status === "checking") return t("handover.emergency.step_check");
     if (point.status === "failed") return t("handover.emergency.copy_unchecked");
@@ -478,6 +483,7 @@ export class SetupCloudRestoreScreen extends LitElement {
                                   <input
                                     type="radio"
                                     name="backup-copy"
+                                    aria-describedby=${this.#failed(point) ? `month-${point.id}` : nothing}
                                     ?disabled=${"status" in point && (point.status === "checking" || point.status === "damaged")}
                                     .value=${point.id}
                                     .checked=${live(!!approved && point.id === approved.id)}
@@ -496,16 +502,15 @@ export class SetupCloudRestoreScreen extends LitElement {
                                   >
                                   ${point.kind ? html`<span class="where"> ${point.kind === "continuous" ? t("restore.facts.live_backup") : t(`restore.facts.${point.kind}`)}</span>` : nothing}
                                   ${
-                                    this.#result(point)
-                                      ? html`<span
-                                          class=${"status" in point && point.status !== "checking" ? "where error" : "where"}
-                                        >
+                                    this.#result(point) && !this.#failed(point)
+                                      ? html`<span class="where">
                                           ${"status" in point && point.status === "checking" ? html`<wt-spinner decorative size="sm"></wt-spinner>` : nothing}
                                           ${this.#result(point)}</span
                                         >`
                                       : nothing
                                   }
                                 </label>
+                                ${this.#failed(point) ? html`<div class="month-refusal" id="month-${point.id}">${formMessage(this.#result(point))}</div>` : nothing}
                               </li>`,
                           )}
                         </ul>
