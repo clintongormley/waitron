@@ -1309,10 +1309,13 @@ the money. The first follows Reopen bill's own rule, so it also speaks in the ca
 too high. For a 15.00 bill already closed here with a 10.00 booking payment, nobody is told of the 5.00 filed when
 the old box kept the 10.00, as a tip or otherwise. When the old box gave part back and its own bill still uses the
 rest, only the first alert speaks. When it used two payments on two bills, the alert names one of them. An amount that
-falls keeps the larger figure, and a number stays that of the receipt after a full invoice is made from it. The second
-says nothing of a payment refunded for more than it was, whose bill Reopen bill cannot put right
-(`bill.corrected_twice` and `bill.excess_refund` speak); with another refunded payment on that bill it still speaks
-of the other, and closing the reopened bill is refused.
+falls keeps the larger figure, and a number stays that of the receipt after a full invoice is made from it. Once a
+person has marked one handled, a later fault on the same bill of the same amount or less is not told. The second says
+nothing of a payment corrected below zero, as when both boxes refunded it, or one refunded it all and the other kept
+part as a tip: Reopen bill cannot put that bill right. `bill.corrected_twice` speaks, and `bill.excess_refund` too
+where more was refunded than was paid. With another refunded payment on that bill it still speaks of the other, and
+closing the reopened bill is refused. Both stay silent while a return is known to be partial, so for good when the old
+box began it on a box since lost and completed it on another.
 
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
