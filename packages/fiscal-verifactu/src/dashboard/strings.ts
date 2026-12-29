@@ -160,6 +160,9 @@ const en = {
   "fiscal_filing.read_at": "Last read: {time}",
   "fiscal_filing.refresh": "Refresh",
   "fiscal_filing.export": "Export these cases for your tax adviser",
+  "fiscal_filing.practice":
+    "Practice. This report shows records as accepted. Nothing is sent to AEAT.",
+  "fiscal_filing.practice_accepted": "Accepted in practice.",
   "fiscal_filing.not_filing": "This box does not send invoice records to AEAT.",
   "fiscal_filing.awaiting_certificate":
     "Nothing can be sent until the tax agency's certificate is installed.",
@@ -600,6 +603,9 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.read_at": "Leído: {time}",
   "fiscal_filing.refresh": "Actualizar",
   "fiscal_filing.export": "Exportar estos casos para tu asesor fiscal",
+  "fiscal_filing.practice":
+    "Práctica. Este informe muestra los registros como aceptados. No se envía nada a la AEAT.",
+  "fiscal_filing.practice_accepted": "Aceptado en prácticas.",
   "fiscal_filing.not_filing": "Este servidor no envía registros de facturación a la AEAT.",
   "fiscal_filing.awaiting_certificate":
     "No se puede enviar nada hasta que se instale el certificado de la AEAT.",

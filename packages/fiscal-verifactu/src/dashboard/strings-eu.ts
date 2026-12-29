@@ -159,6 +159,9 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.read_at": "Azken irakurketa: {time}",
   "fiscal_filing.refresh": "Freskatu",
   "fiscal_filing.export": "Esportatu kasu hauek zure zerga-aholkulariarentzat",
+  "fiscal_filing.practice":
+    "Praktika. Txosten honetan erregistroak onartuta ageri dira. Ez zaio ezer bidaltzen AEATri.",
+  "fiscal_filing.practice_accepted": "Praktikan onartuta.",
   "fiscal_filing.not_filing":
     "Waitron zerbitzari honek ez dio fakturazio-erregistrorik bidaltzen AEATri.",
   "fiscal_filing.awaiting_certificate": "Ezin da ezer bidali AEATren ziurtagiria instalatu arte.",

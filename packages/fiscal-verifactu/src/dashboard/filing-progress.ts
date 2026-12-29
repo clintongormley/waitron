@@ -18,8 +18,13 @@ const STATES: readonly Exclude<EnvioState, "detenido">[] = [
 export const count = (value: number): string => numberFormat(currentLocale(), {}).format(value);
 const when = (iso: string | null): string => (iso === null ? t("fiscal_filing.none") : minute(iso));
 
-export function recordState(submission: { estado: string } | null): string | null {
+export function recordState(
+  submission: { estado: string } | null,
+  practice = false,
+): string | null {
   const state = STATES.find((known) => known === submission?.estado);
+  if (practice && (state === "pendiente" || state === "enviando"))
+    return t("fiscal_filing.practice_accepted");
   return state === undefined ? null : t(`fiscal_filing.record_state.${state}`);
 }
 

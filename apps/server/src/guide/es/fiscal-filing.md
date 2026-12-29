@@ -24,6 +24,8 @@ clave maestra.
 
 ## Estado de los envíos {#progress}
 
+En Demo y Preparación, el informe cuenta los registros de práctica como aceptados. **Última aceptación** muestra la hora del registro más reciente. No se envía nada a la AEAT.
+
 **Estado de los envíos** cuenta los registros del servidor según dónde están: pendientes,
 enviándose, aceptados, aceptados con errores, rechazados o apartados. **Pendiente más
 antiguo** y **Última aceptación** muestran si los registros siguen saliendo. **Rechazados** no

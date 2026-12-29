@@ -23,6 +23,8 @@ Precisarás a chave mestra.
 
 ## Progreso dos envíos {#progress}
 
+En Demostración e Preparación, o informe conta os rexistros de práctica como aceptados. **Último aceptado** amosa a hora do rexistro máis recente. Non se envía nada á AEAT.
+
 **Progreso dos envíos** conta os rexistros do servidor por estado. Poden estar pendentes, en envío,
 aceptados, aceptados con erros, rexeitados ou apartados. **O pendente máis antigo** e
 **Último aceptado** axúdanche a ver se seguen saíndo rexistros. **Rexeitados** non inclúe as

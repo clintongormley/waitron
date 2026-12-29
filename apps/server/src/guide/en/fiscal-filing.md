@@ -22,6 +22,8 @@ to open its filing case. AEAT's own words, its fingerprint and the installation 
 
 ## Sending progress {#progress}
 
+In Demo and Preparation, the report counts practice records as accepted. **Last accepted** shows the time of the newest record. Nothing is sent to AEAT.
+
 **Sending progress** counts the box's records by where they are: waiting, sending, accepted,
 accepted with errors, refused or set aside. **Oldest waiting** and **Last accepted** show
 whether records are still going out. **Refused** leaves out an invoice once it has been put right

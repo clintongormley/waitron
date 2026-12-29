@@ -162,6 +162,9 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.read_at": "Última lectura: {time}",
   "fiscal_filing.refresh": "Actualitza",
   "fiscal_filing.export": "Exporta els casos per a l’assessor fiscal",
+  "fiscal_filing.practice":
+    "Pràctica. Aquest informe mostra els registres com a acceptats. No s’envia res a l’AEAT.",
+  "fiscal_filing.practice_accepted": "Acceptat en pràctiques.",
   "fiscal_filing.not_filing": "Aquest servidor no envia registres de facturació a l’AEAT.",
   "fiscal_filing.awaiting_certificate":
     "No es pot enviar res fins que s’instal·li el certificat de l’AEAT.",
@@ -505,6 +508,9 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "aeat_certificate.refused.not_accepted": "L’AEAT no ha acceptat este certificat.",
   "aeat_certificate.refused.aeat_refused":
     "L’AEAT ha rebutjat este certificat per al NIF {taxpayerNif} ({codigo}).",
+  "fiscal_filing.practice":
+    "Pràctica. Este informe mostra els registres com a acceptats. No s’envia res a l’AEAT.",
+  "fiscal_filing.practice_accepted": "Acceptat en pràctiques.",
   "fiscal_filing.not_filing": "Este servidor no envia registres de facturació a l’AEAT.",
   "fiscal_filing.awaiting_certificate":
     "No es pot enviar res fins que s’instal·le el certificat de l’AEAT.",

@@ -177,6 +177,7 @@ export interface FilingOverviewAnswer extends FilingOverview {
    * time zone, venue row or settings cannot be read — each of those logged as
    * `fiscal.filing_day_unread`. Any other error fails the read. */
   today: BoxToday | null;
+  practice?: true;
   filing: boolean;
   awaitingCertificate: boolean;
 }

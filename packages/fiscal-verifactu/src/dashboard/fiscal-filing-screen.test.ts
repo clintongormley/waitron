@@ -214,6 +214,26 @@ describe("vf-fiscal-filing-screen", () => {
     );
   });
 
+  it("labels practice on refresh and in warnings and case details", async () => {
+    const data = structuredClone(overview({ filing: false, practice: true }));
+    data.warnings.recordWarnings[0]!.record!.estado = "pendiente";
+    data.cases[0]!.submission!.estado = "enviando";
+    const request = vi.fn(async () => data).mockResolvedValueOnce(overview({ filing: false }));
+    const { screen } = await mount(request);
+    button(screen, "refresh").click();
+    await vi.waitFor(() =>
+      expect(text(screen, "[data-test=filing-off]")).toBe(
+        "Practice. This report shows records as accepted. Nothing is sent to AEAT.",
+      ),
+    );
+    expect(text(screen, "[data-test=record-warnings]")).toContain("Accepted in practice.");
+    expect(text(screen, "[data-test=reply-mismatches]")).toContain(
+      "T1/50 · 2026-11-09 · Accepted in practice.",
+    );
+    const details = await openDetails(screen);
+    expect(flat(details.querySelector("[data-test=state] dd"))).toBe("Accepted in practice.");
+  });
+
   it("says when this box does not send records at all", async () => {
     const { screen } = await mount(vi.fn(async () => overview({ filing: false })));
     expect(text(screen, "[data-test=filing-off]")).toBe(
@@ -1143,7 +1163,12 @@ describe("vf-fiscal-filing-screen", () => {
   });
 
   it("exports every open case, read again, as one file of that answer", async () => {
-    const all = overview({ readAt: "2026-11-10T02:15:00.000Z", totalCases: 1 });
+    const all = overview({
+      practice: true,
+      filing: false,
+      readAt: "2026-11-10T02:15:00.000Z",
+      totalCases: 1,
+    });
     const request = vi.fn(async (path: string) => (path.endsWith("?cases=all") ? all : overview()));
     const blobs: Blob[] = [];
     vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {

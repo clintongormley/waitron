@@ -23,6 +23,8 @@ Necessites la clau mestra.
 
 ## Estat dels enviaments {#progress}
 
+En Demostració i Preparació, l’informe compta els registres de pràctica com a acceptats. **Últim acceptat** mostra l’hora del registre més recent. No s’envia res a l’AEAT.
+
 A **Estat dels enviaments** veuràs quants registres del servidor hi ha en cada estat. Poden estar
 pendents, en curs, acceptats, acceptats amb errors, rebutjats o apartats.
 **Pendent més antic** i **Últim acceptat** t’indiquen si es continuen enviant registres.
