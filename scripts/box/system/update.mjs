@@ -1,6 +1,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
+import { performance } from "node:perf_hooks";
+import { setTimeout as delay } from "node:timers/promises";
 import { URL, fileURLToPath } from "node:url";
 import { changeOtherChipKey, startDisk } from "../disk-start.mjs";
 import { passingChecks } from "./checks.mjs";
@@ -87,15 +89,31 @@ async function prepare({
 }
 
 /** Restarts the box into the prepared copy, for one trial start. */
-async function restart({ date, paths, refused, from, to, checks = passingChecks }) {
+async function restart({
+  date,
+  paths,
+  refused,
+  from,
+  to,
+  checks = passingChecks,
+  waitMs = 60_000,
+  sleep = delay,
+}) {
   if (refused) throw failed(refused);
   const state = await readState(paths);
   if (state?.state !== "ready" || state.date !== date || state.system !== to)
     throw failed("not_ready");
+  // The trial asks only for what passes here, so without these it would accept a copy that cannot sell.
+  const until = performance.now() + waitMs;
+  let passed = await checks();
+  while (!["docker", "container:app"].every((name) => passed.includes(name))) {
+    if (performance.now() >= until) throw failed("not_running");
+    await sleep(2000);
+    passed = await checks();
+  }
   try {
     await writeUsual(paths, from);
     run("bash", SCRIPT, "settings", from, to, paths.root);
-    const passed = await checks();
     // The mark comes first and goes last: with it, the next start ends whatever a power cut left.
     await writeMark(paths, to);
     await writeState(paths, { ...state, state: "trial", passed });

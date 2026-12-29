@@ -330,10 +330,11 @@ describe("refuses before it makes a copy", () => {
 
 describe("the restart step", () => {
   const ready = systemState();
+  const serving = ["disk:chip", "docker", "container:app"];
   const wifi = "etc/NetworkManager/system-connections";
   const note = (name) => readFileSync(join(root, "boot", name), "utf8");
   const restart = (options) =>
-    step("restart", { checks: async () => ["disk:chip", "docker"], ...options });
+    step("restart", { checks: async () => serving, sleep: async () => {}, ...options });
   beforeEach(async () => {
     vi.stubEnv("BOOT", join(root, "boot"));
     mkdirSync(`${calls}-at-restart`);
@@ -349,19 +350,33 @@ describe("the restart step", () => {
   };
 
   it("repairs the usual note, opens the trial and restarts, with today's Wi-Fi and Bluetooth settings in the copy", async () => {
-    let usual;
-    const { error, state } = await restart({
-      checks: async () => ((usual = note("usual.env")), ["docker"]),
-    });
+    const { error, state } = await restart();
     expect(error).toBeNull();
-    expect(usual).toBe(grubNote("usual=a\n"));
+    expect(note("usual.env")).toBe(grubNote("usual=a\n"));
     expect(read("calls-at-restart/once.env")).toBe(grubNote("once=b\n"));
     expect(read("calls-at-restart/trial")).toBe("b\n");
-    expect(state).toEqual(recorded({ ...ready, state: "trial", passed: ["docker"] }));
+    expect(state).toEqual(recorded({ ...ready, state: "trial", passed: serving }));
     expect(readdirSync(join(root, COPY, wifi))).toEqual(["new.nmconnection"]);
     // This box never used Bluetooth.
     expect(existsSync(join(root, COPY, "var/lib/bluetooth"))).toBe(false);
   });
+
+  it("waits until Docker and Waitron's app pass, and records that last reading", async () => {
+    const readings = [["network"], ["docker"], [...serving, "clock"]];
+    const { state } = await restart({ checks: async () => readings.shift() });
+    expect(state).toMatchObject({ state: "trial", passed: [...serving, "clock"] });
+  });
+
+  it.each(["docker", "container:app"])(
+    "refuses to restart without %s, and changes nothing",
+    async (missing) => {
+      const checks = async () => serving.filter((name) => name !== missing);
+      expect((await restart({ checks, waitMs: 20 })).error).toMatchObject({ reason: "not_running" });
+      expect(note("usual.env")).toBe("damaged");
+      expect(readdirSync(join(root, COPY, wifi))).toEqual(["forgotten.nmconnection"]);
+      await noTrial(ready);
+    },
+  );
 
   it.each(["sync", "systemctl"])(
     "a restart step that fails leaves no trial open: %s",
@@ -376,10 +391,10 @@ describe("the restart step", () => {
   it("keeps the trial's mark while the start-once note cannot be blanked", async () => {
     const checks = async () => {
       mkdirSync(join(root, "boot/once.env"));
-      return [];
+      return serving;
     };
     expect((await restart({ checks })).error).not.toBeNull();
-    expect(await readNotes(paths)).toMatchObject({ mark: "b" });
+    expect(await readNotes(paths)).toMatchObject({ usual: "a", mark: "b" });
     expect(await readState(paths)).toMatchObject({ state: "trial" });
   });
 
@@ -406,7 +421,7 @@ describe("the restart step", () => {
     const checks = async () => {
       second = await restart();
       meanwhile = await prepare();
-      return ["docker"];
+      return serving;
     };
     await restart({ checks });
     expect(second.error).toMatchObject({ reason: "busy" });
