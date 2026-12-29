@@ -353,15 +353,18 @@ The tests' range was 250-450. The last review added cases for cuts during the re
 
 ### PR B2: The box updates a copy and tries it
 
-The copy, trial and services 340-525 (`network-change.mjs` 421, `storage-host.mjs` 224); the upgrade tool and recipe 50-85 (#4415's `waitron.sh` 69); the rehearsal, which the gate counts as product, 150-220 (`upgrade.mjs` there, 172).
+The copy, trial and services 340-525 (`network-change.mjs` 421, `storage-host.mjs` 224); the upgrade tool and recipe 50-85 (#4415's `waitron.sh` 69); the rehearsal, which the gate counts as product, 150-220 (`upgrade.mjs` there, 172). The build passed those figures, and the watcher raised the limits to 1,000 and 1,200 lines.
 
 ```
 Land-check:
-product: 540-830
-tests: 420-780
+product: 540-1000
+tests: 420-1200
 files:
 - scripts/box/system/*
 - scripts/box/*.test.mjs
+- scripts/box/rig-contract.mjs
+- scripts/box/network-host.mjs
+- scripts/box/network-manager.mjs
 - scripts/waitron-sh.test.mjs
 - scripts/deploy-image-env.test.ts
 - deploy/waitron.sh
