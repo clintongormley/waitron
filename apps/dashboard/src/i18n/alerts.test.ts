@@ -2976,9 +2976,9 @@ it("describes the spare copy separately from the live backup in Galician", () =>
   );
 });
 
-it("names the booking advance still owed after the bill was paid", () => {
+it("names the booking advance still owed after the bill was issued", () => {
   expect(alertMessage("bill.booking_refund_owed", { amount: "40.00" }, "en")).toBe(
-    "The bill was paid without deducting the advance payment. €40.00 left to refund.",
+    "The advance payment was not deducted from the bill. €40.00 left to refund.",
   );
 });
 
