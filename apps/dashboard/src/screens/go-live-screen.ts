@@ -301,7 +301,7 @@ export class GoLiveScreen extends LitElement {
   }
 
   /** `pressed`: Go live was pressed and its answer lost, so this asks what became of it. */
-  async #read(pressed = false, answer?: GoLivePage): Promise<void> {
+  async #read(pressed = false, answer?: GoLivePage, reread = false): Promise<void> {
     const generation = this.#generation;
     try {
       const run = await this.api.getGoLive();
@@ -316,7 +316,9 @@ export class GoLiveScreen extends LitElement {
         if (stopped && this.permissionContinuation?.takeHandOver(GO_BACK)) await this.#goBack();
         return;
       }
-      const page = answer ?? (await this.api.getGoLivePage(pressed));
+      const { api } = this;
+      const page =
+        answer ?? (await (reread ? api.getGoLivePage(false, true) : api.getGoLivePage(pressed)));
       if (generation !== this.#generation) return;
       if ("running" in page) return this.#follow({ ...run, status: "running" });
       if ("live" in page) return await this.#opened(pressed);
@@ -517,7 +519,7 @@ export class GoLiveScreen extends LitElement {
     this.#feedback.reset();
     this.#scope?.changed();
     this.busy = true;
-    await this.#read();
+    await this.#read(false, undefined, true);
     if (generation !== this.#generation) return;
     this.busy = false;
     if (!this.form) await this.#focusHeading();

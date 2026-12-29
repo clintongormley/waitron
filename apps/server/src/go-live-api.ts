@@ -102,6 +102,8 @@ export function mountGoLiveApi(
     run(c, log, async () => {
       const { known, managementSessionId } = await authorizeRead(c);
       if (known) return c.json(known);
+      // A HEAD request runs this handler too, and opens no page.
+      if (c.req.method === "GET" && c.req.query("reread") === undefined) goLive.opened();
       const session = await resolveManagementSession(db, managementSessionId, { touch: false });
       return c.json(await goLive.page(session));
     }),

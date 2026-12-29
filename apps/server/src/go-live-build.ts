@@ -54,7 +54,7 @@ export interface LiveBuildDeps {
   config: Pick<ServerConfig, "stateDir" | "migrationsRoot" | "managementOrigin">;
   environment: Readonly<Record<string, string | undefined>>;
   build: string;
-  /** The server's own count. */
+  /** The server's own count, from the Go live page's last opening. */
   nameWait: NameWait;
   timeServiceSynchronised: () => Promise<boolean>;
   confirmedTime?: (() => number | undefined) | undefined;
@@ -244,7 +244,8 @@ export async function prepareLive(
   signal: AbortSignal,
 ): Promise<PreparedLive> {
   const { practice, practiceNodeId, config } = deps;
-  deps.nameWait.restart();
+  // A time a person confirmed is less sure, so then the wait counts from the press.
+  if (deps.confirmedTime) deps.nameWait.restart();
   // The disk holds three master-key slots, and a run cut short leaves one.
   await keepOnlySlot(practice.venue, practiceNodeId, deps);
   const folder = await emptyWorkFolder(config.stateDir, deps.log);

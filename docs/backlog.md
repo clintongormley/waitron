@@ -144,9 +144,9 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 - **Reopening a bill with goodwill after a VAT change.**
   [Detail](backlog/fiscal.md#reopening-a-bill-after-a-vat-change)
 
-- **A setup page left open can take the invoice code another box of the company just took** (fiscal,
-  left open by A2371): in the minute after that box is set up, restored, promoted, switched or given a
-  new producer's installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. Only the guide warns.
+- **A setup page or a Go live page left open can take the invoice code another box of the company just
+  took** (fiscal, left open by A2371 and A2370): in the minute after that box is set up, restored,
+  promoted, switched, gone live or given a new producer's installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. Only the guide warns.
   Asked of the owner, 2026-12-25: may new restaurants' codes get their own first letter? It would not cover two setups.
 - **A2369. A change by staff never closes a bill; a button does** (fiscal, the owner lands each). Left:
   the button and the customer box for a reopened Counter order, once a till can reopen one.

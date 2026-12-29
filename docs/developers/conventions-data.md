@@ -7111,8 +7111,8 @@ was opened after the earlier attempt took its name (same file, "a %s whose code 
 %s with the page opened %s, never repeats that code"). Start again ends in a restart of the server,
 which forgets the opening. Any restart does, so a first setup's countdown saved
 before it starts again at the next press. Code that forgets a name without a restart must restart the count itself
-(`createNameWait`, `packages/provisioning/src/name-wait.ts`), as `prepareLive` does; nothing checks
-other code for that. The accepted
+(`createNameWait`, `packages/provisioning/src/name-wait.ts`); nothing checks for that. A failed Go
+live does not: no invoice was given under the code it forgets. The accepted
 limit: if a box and the machine that confirms its clock are both wrong by the same amount, the check
 passes, and that setup can repeat an earlier attempt's name once its clock is more than about 90
 seconds behind the earlier attempt's. A promotion has
@@ -7556,7 +7556,7 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
   it (owner, 2026-10-29, A1207), except that an attempt whose own pick is ahead of the box's clock is
   refused until the clock reaches it. Start again keeps no record of the names it deletes (owner,
   2026-10-29, A1206): a box and the machine confirming its clock, wrong by the same amount, can
-  repeat a name. Restore and the conflict switch wait 90–150 seconds, a first setup the same less the time since its page was last opened, Go live the same less the time since the run started; promotion does not wait. [Detail](conventions-data.md).
+  repeat a name. Restore and the conflict switch wait 90–150 seconds, a first setup the same less the time since its page was last opened, Go live the same less the time since the Go live page was last opened, or since the press when a person confirmed the time; promotion does not wait. [Detail](conventions-data.md).
   Only preproduction throwaway skips
   second-clock/history checks; refuse it outside preproduction. On a development box (`WAITRON_ENV=dev`) a preproduction first setup on the setup page takes the box's own clock as its second clock (owner, 2026-11-17); the person still confirms it there. Restore takes one source;
   working-time chain continues from its head. Guards:
@@ -8052,12 +8052,19 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
 - Practice's disk key stays, and live gets a slot of its own. Tests: "sells as live, with practice set
   aside" in `go-live-swap.boot.test.ts` and, where live gets a new key, "the disk host is asked for
   exactly one slot to be added, and for none to be removed".
-- Each run restarts the count that a new installation name waits for. With an older count, two boxes
-  of one tax number took the same name. Test: "two boxes for one tax number: the second begins just
-  after the first has its name; the names differ".
+- The wait for a new installation name counts from the last opening of the Go live page
+  (`GET /api/box/go-live/page`): not from `HEAD`, not from a request during a run or on live, and not
+  from one with `reread`, which the page sends after "details changed". With no opening known, as
+  after a restart of the server, the whole wait applies. With a time a person confirmed it counts from
+  the press. Tests: "the wait for an invoice code counts from the page's last opening", "nothing but
+  an opening starts the wait for an invoice code again" and "with a time a person confirmed, the wait
+  still counts from the press" in `go-live-api.boot.test.ts`.
+  The limit: once the page has been open for more than about a minute and a half, Go live can take the
+  name that another box of the same tax number got in the same minute. Opening the page again after
+  the other box has its name prevents it. Test: "two boxes for one tax number: the second's page is
+  opened just after the first has its name; the names differ".
 - Each try's tax agency test files under a random series code, so tries within one minute do not
-  repeat an invoice number. Test: "a run that failed after it had a name, tried again at once, tests
-  under another invoice number, waits and takes another name".
+  repeat an invoice number. Test: "a failed run is tried again %s, under another test invoice number".
 - The mail login comes from practice unless typed, and so does the certificate if country and tax ID
   match. A press always uses practice's country and tax ID; only a direct call to `prepareLive`
   can differ. `finish()` reads both again, since the wait takes minutes: a new mail login goes into live, a

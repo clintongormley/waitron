@@ -231,6 +231,8 @@ describe("the press", () => {
     await userEvent.click(button(m));
     await vi.waitFor(() => expect(m.press).toHaveBeenCalledTimes(3));
     const aeatCert = { pfxBase64: btoa("xxx"), passphrase: "secret" };
+    // The box counts the wait for an invoice code from an opening, which these two reads are not.
+    expect(m.read.mock.calls).toEqual([[false], [false, true], [false, true]]);
     expect(m.press.mock.calls).toEqual([
       [{ shown, aeatCert }],
       [{ shown, aeatCert }],

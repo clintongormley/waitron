@@ -170,6 +170,10 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
   };
   return {
     known,
+    /** Restarts the wait for an invoice code, but never during a run. */
+    opened(): void {
+      if (known() === undefined) deps.nameWait.restart();
+    },
     /** Kept in this process only. */
     certificateRefusal(): GoLiveCertificateRefusal | undefined {
       if (run.status !== "failed" || failedWithOwn === undefined) return undefined;
