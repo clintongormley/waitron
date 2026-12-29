@@ -379,8 +379,12 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   governs this; unset means `preproduction`, `production` must be typed out, and `dev` is
   preproduction plus `config.devMode`. A box joining as a spare with it unset takes the main box's
   environment; set, the environment it names (`dev` names preproduction) must match or the join is
-  refused (owner, 2026-11-21). Guard: `apps/server/src/spare-join-environment.e2e.test.ts`, weaker
-  than the rule: named cases only.
+  refused (owner, 2026-11-21). The database also records Demo or Preparation, so every copy of it
+  carries that; a start refuses a `WAITRON_ONBOARDING_INTENT` that disagrees, and a box that knows no
+  mode charges no card and marks its receipts as practice. Guards:
+  `apps/server/src/spare-join-environment.e2e.test.ts`,
+  `apps/server/src/spare-practice-mark.e2e.test.ts` and
+  `apps/server/src/boot.practice-mode.test.ts`, weaker than the rule: named cases only.
 - **A production start on a bundle built without a release version refuses
   `server.unreleased_build`; a start from source is not refused.** Guards:
   `apps/server/src/release-check.test.ts` and `apps/server/src/unreleased-build.e2e.test.ts`,

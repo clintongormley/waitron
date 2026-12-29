@@ -1,5 +1,6 @@
 import type { Database } from "@waitron/db";
 import { SimulatorPaymentProvider } from "@waitron/payments";
+import { isPractice } from "./deployment-guard.js";
 import type { OnboardingIntent } from "./trading-config.js";
 
 export function buildCardProvider(
@@ -7,7 +8,5 @@ export function buildCardProvider(
   intent?: OnboardingIntent,
   paymentsEnabled = true,
 ): SimulatorPaymentProvider | undefined {
-  return paymentsEnabled && (intent === "demo" || intent === "prepare")
-    ? new SimulatorPaymentProvider(db)
-    : undefined;
+  return paymentsEnabled && isPractice(intent) ? new SimulatorPaymentProvider(db) : undefined;
 }

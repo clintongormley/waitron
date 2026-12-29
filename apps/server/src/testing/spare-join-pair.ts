@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect } from "vitest";
 import type { DeploymentEnvironment } from "@waitron/db";
+import type { VenueRequest } from "@waitron/provisioning";
 import { enabledModules, parseModuleConfig } from "@waitron/module";
 import type { StartServerSeams } from "../boot.js";
 import { BOX_HOSTNAME, ownContactUrl } from "../box-name.js";
@@ -17,6 +18,7 @@ import { fetchHealthOk, httpsVia, poll } from "./boot-harness.js";
 import { freePort } from "./free-ports.js";
 import { adoptRetainedListeners } from "./retained-http-adoption.mjs";
 import { retainHttpListener, type RetainedHttpListener } from "./retained-http-listener.js";
+import { applyWithFirstSetup } from "./minute-first-setup.js";
 import { waitUntil } from "./scenario-stages.js";
 import {
   MODULES_M,
@@ -112,7 +114,8 @@ export class JoinPairs {
 
   /** M provisioned in `main` and S's empty folder, both started; S's own WAITRON_ENV is `joining`
    * (undefined leaves it out). `s.leftOut` names variables S's environment leaves out, `s.set`
-   * adds to it, and `s.seams` are S's start seams. */
+   * adds to it, and `s.seams` are S's start seams. `filing` is a Spanish venue for M instead, set up
+   * under Veri*Factu by the real minute selection. */
   async start(
     name: string,
     main: DeploymentEnvironment,
@@ -122,8 +125,10 @@ export class JoinPairs {
       set?: NodeJS.ProcessEnv;
       seams?: StartServerSeams;
     } = {},
+    filing?: VenueRequest,
   ): Promise<JoinPair> {
     const root = this.scratch!;
+    const modulesJson = filing === undefined ? MODULES_M : { modules: { "fiscal-none": false } };
     const [listenerM, listenerS, storeListener] = await Promise.all([
       retainHttpListener(),
       retainHttpListener(),
@@ -139,12 +144,13 @@ export class JoinPairs {
     const m = await provisionStreamBox({
       dirs: dirsM,
       advertisedOrigin: `https://${BOX_HOSTNAME}:${listenerM.port}`,
-      modulesJson: MODULES_M,
+      modulesJson,
       venue: {
-        request: VENUE_M,
-        modules: enabledModules(ALL_MODULES, parseModuleConfig(MODULES_M, ALL_MODULES)),
+        request: filing ?? VENUE_M,
+        modules: enabledModules(ALL_MODULES, parseModuleConfig(modulesJson, ALL_MODULES)),
       },
       environment: main,
+      ...(filing === undefined ? {} : { apply: applyWithFirstSetup(dirsM.state, main) }),
     });
     await writeFile(
       join(dirsM.state, "backup.env"),

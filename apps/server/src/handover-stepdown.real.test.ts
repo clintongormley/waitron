@@ -33,6 +33,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
+import { VENUE_MODE_HEADER } from "@waitron/shared";
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -348,7 +349,9 @@ describe("a card sale in flight when the box steps down", () => {
       WAITRON_VENUE_DIR: dirname(database),
       WAITRON_NODE_ID: nodeId,
       WAITRON_MIGRATIONS_DIR: migrationsRoot,
-      WAITRON_ENV: "preproduction",
+      // A live box, because a practice one takes cards on its pretend reader only.
+      WAITRON_ENV: "dev",
+      WAITRON_ONBOARDING_INTENT: "live",
       WAITRON_CLOUD_ORIGIN: "https://cloud.example",
       WAITRON_FISCAL_TEST_SUBMISSIONS: "enabled",
     };
@@ -439,7 +442,11 @@ describe("a card sale in flight when the box steps down", () => {
     const workingOrderId = randomUUID();
     const paying = fetch(`${base}/api/working-orders/${workingOrderId}/payments`, {
       method: "POST",
-      headers: { cookie: venue.cookie, "content-type": "application/json" },
+      headers: {
+        cookie: venue.cookie,
+        [VENUE_MODE_HEADER]: "live",
+        "content-type": "application/json",
+      },
       body: JSON.stringify({
         dining: "eat_in",
         submissionId: workingOrderId,
@@ -463,7 +470,11 @@ describe("a card sale in flight when the box steps down", () => {
     if (atGateClose === null) throw new Error("the handover gate did not close");
     const billPaid = await fetch(`${base}/api/working-orders/${billId}/payments`, {
       method: "POST",
-      headers: { cookie: venue.cookie2, "content-type": "application/json" },
+      headers: {
+        cookie: venue.cookie2,
+        [VENUE_MODE_HEADER]: "live",
+        "content-type": "application/json",
+      },
       body: JSON.stringify({
         submissionId: randomUUID(),
         kind: "contribution",
@@ -492,7 +503,12 @@ describe("a card sale in flight when the box steps down", () => {
       });
       const paid = await fetch(path, {
         method: "POST",
-        headers: { origin, cookie: venue.cookie2, "content-type": "application/json" },
+        headers: {
+          origin,
+          cookie: venue.cookie2,
+          [VENUE_MODE_HEADER]: "live",
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           submissionId: randomUUID(),
           kind: "contribution",

@@ -21,7 +21,7 @@ export interface TradingConfig {
   environment: "production" | "preproduction";
   /** Persist WAITRON_ENV=dev while exercising a Live-shaped onboarding in development. */
   developmentMode?: boolean;
-  /** Absent for a mirror or a restored configuration which did not create a fresh primary. */
+  /** Absent on a joined spare, whose mode is the one its copy of the database records, if any. */
   onboardingIntent?: OnboardingIntent;
 }
 

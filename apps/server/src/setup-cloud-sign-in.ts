@@ -8,6 +8,7 @@ import { readSetupAddressLookup } from "./cloud-address-lookup.js";
 import type { CloudConnection } from "./cloud-client.js";
 import { mountCloudSignInCallback } from "./cloud-sign-in-callback.js";
 import { cloudSignInId, readCloudSignInReturn, type PreparedSetupAdmin } from "./cloud-sign-in.js";
+import { isPractice } from "./deployment-guard.js";
 import { isSecure } from "./encrypted-connection.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import { sentFromThisOrigin } from "./own-page.js";
@@ -264,8 +265,7 @@ export async function saveSetupTrading(
   cfg: TradingConfig,
   log: Logger,
 ): Promise<void> {
-  const maySignIn =
-    cfg.developmentMode || cfg.onboardingIntent === "demo" || cfg.onboardingIntent === "prepare";
+  const maySignIn = cfg.developmentMode || isPractice(cfg.onboardingIntent);
   // The venue may already be written, so a failed deletion must not stop the save.
   if (!maySignIn)
     await deps?.connection.clearSetupAdmin(true).catch((error: unknown) => {

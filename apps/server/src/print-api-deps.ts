@@ -29,6 +29,8 @@ export interface PrintApiDeps {
   now?: () => Date;
   /** The venue fiscal backend's words around a receipt QR; the sample receipt has a QR only with them. */
   receiptQrText?: ReceiptQrText;
+  /** Whether this box has the practice printer, whose jobs the Dashboard can then list. */
+  practicePrinter?: boolean;
   /** The stored invoice an A4 page job prints (`readInvoiceDocument` over the venue's backend). */
   readInvoiceDocument: (tx: Transaction, saleId: string) => Promise<ReceiptDocumentInput>;
   /** A filed sale's receipt laid out for another printer (`layOutSaleReceipt` over the venue's backend). */

@@ -184,9 +184,13 @@ choice the operator made. Its adopt handler does it (`adoptFromPrimary`, `apps/s
 from the environment in the primary's bundle. `waitron-provision venue` does it for a directory that
 carries no stamp, from `WAITRON_ENV` — unset means `preproduction` and `production` has to be typed
 out in full — which is what lets an automated deployment stand a venue up with no browser. None can
-move a stamp that is already there: `stampDeployment` refuses a different value with
+change the environment already stamped: `stampDeployment` refuses a different value with
 `deployment.already_stamped`, and provision and `waitron-provision venue` let it propagate; adopt
 reads the stamp first and throws that code itself, before its first write.
+
+The setup wizard's provision handler also saves Demo or Preparation in the same row, and a later
+attempt replaces it. `waitron-provision venue` clears it, and adopt leaves it alone. A start whose
+`WAITRON_ONBOARDING_INTENT` names another mode is refused with `server.config_invalid`.
 
 An unstamped database still permits an empty setup. On a production start, the enabled fiscal
 module also reads its retained history before migrations. Veri\*Factu refuses a record generated

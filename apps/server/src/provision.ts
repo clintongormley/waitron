@@ -1,5 +1,6 @@
 import {
   stampDeployment,
+  type PracticeMode,
   readSettings,
   saveSettings,
   type Database,
@@ -45,6 +46,8 @@ export function venueModuleConfig(base: ModuleConfig, fiscalTerritory: string): 
 export interface ProvisionRequest {
   /** The fiscal environment this box is being stamped for. Demo and Prepare are preproduction. */
   environment: "production" | "preproduction";
+  /** Left out for Live, which saves none. */
+  practice?: PracticeMode;
   /** Every field the wizard collects. */
   venue: VenueRequest;
   /** Server-derived from the selected Live journey; browser input cannot name a staged file directly. */
@@ -74,12 +77,14 @@ export interface ProvisionDeps {
   readonly beforeCommit?: (tx: Transaction, result: VenueResult) => Promise<void>;
 }
 
-export function recoverProvisionedVenue(
+export async function recoverProvisionedVenue(
   ownerDb: Database,
   req: ProvisionRequest,
   availableModules: readonly WaitronModule[] = ALL_MODULES,
 ): Promise<VenueResult> {
-  return recoverSharedVenue(ownerDb, req, availableModules);
+  const result = await recoverSharedVenue(ownerDb, req, availableModules);
+  await stampDeployment(ownerDb, req.environment, req.practice ?? null);
+  return result;
 }
 
 /**
@@ -173,7 +178,7 @@ export async function provisionVenue(
                 operations.prepare(operation, async (prepared) => {
                   if (--remaining === 0) {
                     await deps.beforeTransaction!();
-                    await stampDeployment(deps.ownerDb, req.environment);
+                    await stampDeployment(deps.ownerDb, req.environment, req.practice ?? null);
                   }
                   return run(prepared);
                 }),
@@ -182,7 +187,7 @@ export async function provisionVenue(
         });
   if (deps.beforeTransaction === undefined || remaining === 0) {
     await deps.beforeTransaction?.();
-    await stampDeployment(deps.ownerDb, req.environment);
+    await stampDeployment(deps.ownerDb, req.environment, req.practice ?? null);
   }
   const result = await applyVenue(plan, {
     ...(initial === undefined ? {} : initialVenueApplyInput(initial)),

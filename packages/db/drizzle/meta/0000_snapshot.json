@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "af451054-65c3-4b51-ae0e-0345969b0c5d",
+  "id": "45d9b905-b406-409e-b8f1-671b15a7158d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -13068,6 +13068,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "practice": {
+          "name": "practice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "stamped_at": {
           "name": "stamped_at",
           "type": "text",
@@ -13088,6 +13095,10 @@
         "deployment_environment_ck": {
           "name": "deployment_environment_ck",
           "value": "\"deployment\".\"environment\" in ('production', 'preproduction')"
+        },
+        "deployment_practice_ck": {
+          "name": "deployment_practice_ck",
+          "value": "\"deployment\".\"practice\" is null or (\"deployment\".\"practice\" in ('demo', 'prepare') and \"deployment\".\"environment\" = 'preproduction')"
         }
       }
     },

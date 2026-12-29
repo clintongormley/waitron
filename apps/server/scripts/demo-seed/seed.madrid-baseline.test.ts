@@ -4222,6 +4222,13 @@ for (const locale of ["en", "es"] as const) {
       ];
 
       expect(phases[phase]!.refunds).toBe(0);
+      const stamp = expected[phase].tables.deployment!;
+      stamp.columns.splice(
+        stamp.columns.findIndex((column) => column.name === "stamped_at"),
+        0,
+        { name: "practice", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const row of Object.values(stamp.rows)) row.practice = "demo";
       const refundColumns = expected[phase].tables.refunds!.columns;
       for (const name of ["authorized_by", "requested_by"]) {
         refundColumns.find((column) => column.name === name)!.notnull = 0;

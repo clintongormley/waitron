@@ -147,7 +147,7 @@ The stamp goes through `stampDeployment` (`@waitron/db`), the same primitive the
 handler calls (`provisionVenue`, `apps/server/src/provision.ts`); the command writes it only once
 activation has started. A directory already stamped for the **other** environment is refused with
 `deployment.already_stamped` and nothing is minted, and a directory already stamped for THIS one
-passes through untouched. It is
+keeps its stamp and loses any Demo or Preparation mode an earlier attempt saved. It is
 written after the confirmation prompt, never before: a stamp is permanent, so an operator who
 declines leaves the directory exactly as it was found.
 

@@ -109,7 +109,7 @@ import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { recordVoid } from "@waitron/core";
 import { loginWithPin } from "@waitron/identity";
-import { nodeId as brandNodeId, saleId as brandSaleId } from "@waitron/shared";
+import { VENUE_MODE_HEADER, nodeId as brandNodeId, saleId as brandSaleId } from "@waitron/shared";
 import { systemClock } from "./till-backend.js";
 import { deploymentEnvironment } from "./config.js";
 
@@ -453,6 +453,7 @@ function ask(
     headers: {
       origin: box.url,
       "sec-fetch-site": "same-origin",
+      [VENUE_MODE_HEADER]: "live",
       ...(init.body === undefined ? {} : { "content-type": "application/json" }),
       ...(init.cookie === undefined ? {} : { cookie: init.cookie }),
     },
@@ -736,7 +737,9 @@ async function twoBoxes(scratch: string): Promise<Boxes> {
     WAITRON_VENUE_DIR: venueDir,
     WAITRON_NODE_ID: nodeId,
     WAITRON_MIGRATIONS_DIR: migrationsRoot,
-    WAITRON_ENV: "preproduction",
+    // A live box, because a practice one takes cards on its pretend reader only.
+    WAITRON_ENV: "dev",
+    WAITRON_ONBOARDING_INTENT: "live",
     WAITRON_CLOUD_ORIGIN: "https://cloud.example",
     WAITRON_FISCAL_TEST_SUBMISSIONS: "enabled",
   });

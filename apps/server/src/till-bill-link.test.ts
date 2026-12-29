@@ -44,7 +44,6 @@ beforeEach(async () => {
   v = await setupPartyVenue(suite.db);
   publicOrigin.mockImplementation(publicSite);
   log.mockClear();
-  app = new Hono();
   const deviceId = await seedSessionDevice(v.db);
   device = await deviceCookieForTest(v.db, deviceId);
   const signedIn = await inTx(v, async (tx) => {
@@ -53,6 +52,11 @@ beforeEach(async () => {
     return loginWithPin(tx, { deviceId, personId: anna!.id, pin: "5555" });
   });
   session = `${SESSION_COOKIE}=${signedIn.token}`;
+  mountTill();
+});
+
+function mountTill(box: { takesOnlinePayments?: boolean } = {}) {
+  app = new Hono();
   mountTillApi(
     app,
     {
@@ -66,10 +70,11 @@ beforeEach(async () => {
       customerMenuOrigin: publicOrigin,
       secureCookies: false,
       venueLocale: v.cfg.locale,
+      ...box,
     },
     log,
   );
-});
+}
 
 const orderingIs = (zoneId: string, tableOrdering: "off" | "on") =>
   v.db.update(floorZones).set({ tableOrdering }).where(eq(floorZones.id, zoneId));
@@ -180,6 +185,9 @@ it("withholds the bill code when a pay-first room can only show the menu", async
   await setPhonePaymentForTest(v.db, true, ring);
   expect(await rooms()).toMatchObject([{ id: v.tables.zoneId, showsBillCodes: true }]);
   expect((await ask(partyId, billId)).status).toBe(200);
+  mountTill({ takesOnlinePayments: false });
+  expect.soft(await rooms()).toEqual([]);
+  expect(await (await ask(partyId, billId)).json()).toEqual(refused);
 });
 
 it("marks a room only while its table ordering is on and the restaurant has its online address", async () => {

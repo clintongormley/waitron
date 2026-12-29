@@ -30,6 +30,9 @@ export interface TillApiDeps {
   addressLookup?: AddressLookupAccess;
   cloudEmergency?: () => { address: string } | null;
   paymentsEnabled?: boolean;
+  /** A box that does not know its mode is a practice one, and must not charge a real card. */
+  modeUnknown?: boolean;
+  takesOnlinePayments?: boolean;
   exporter?: ModuleTimeRecordExport;
   admission: TradingAdmission;
   attendance?: AttendanceRecorder;

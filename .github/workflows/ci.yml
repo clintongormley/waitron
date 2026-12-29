@@ -1545,6 +1545,7 @@ jobs:
             --exclude src/pay-for-items-full-disk.e2e.test.ts \
             --exclude src/spare-store.test.ts \
             --exclude src/spare-join.e2e.test.ts \
+            --exclude src/spare-practice-mark.e2e.test.ts \
             --outputFile=.vitest-reports/blob-${{ matrix.shard }}.json \
             --reporter="$GITHUB_WORKSPACE/scripts/vitest-file-progress.mjs"
 
@@ -1711,6 +1712,7 @@ jobs:
             src/pay-for-items-full-disk.e2e.test.ts \
             src/spare-store.test.ts \
             src/spare-join.e2e.test.ts \
+            src/spare-practice-mark.e2e.test.ts \
             --outputFile=.vitest-reports/blob-stream.json \
             --reporter="$GITHUB_WORKSPACE/scripts/vitest-file-progress.mjs"
 

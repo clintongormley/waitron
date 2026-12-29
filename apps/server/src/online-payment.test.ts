@@ -84,6 +84,8 @@ import { testCardFollowUp } from "./testing/card-follow-up.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
 import { abandonExpiredOrders, requestCheckoutCancellation } from "./online-payment-result.js";
+import { onlinePaymentsIn } from "./online-payment-mode.js";
+import type { OnboardingIntent } from "./trading-config.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -737,6 +739,77 @@ it("keeps a late table link hidden after Stop and settles once on restart withou
   } finally {
     await rm(directory, { recursive: true });
   }
+});
+
+/** A collection order or a table's bill, paid online on a box in `mode`. */
+async function onlinePressIn(mode: OnboardingIntent | undefined, kind: "collection" | "table") {
+  const seated = kind === "table" ? await seatedWith(venue, "Steak") : undefined;
+  const { request, deps } = await customerOrder(seated?.partyId);
+  const provider = {
+    provider: "sumup",
+    initiate: vi.fn(async () => ({
+      state: "pending" as const,
+      checkoutId: randomUUID(),
+      declined: false,
+      url: "https://example.org/pay",
+    })),
+    lookup: vi.fn(async () => null),
+    cancel: vi.fn(async () => "cancelled" as const),
+  };
+  let visit = {};
+  if (seated) {
+    const { ring, pass } = await scanTable(venue.db, seated.tableId);
+    await setPhonePaymentForTest(venue.db, true, ring);
+    visit = { visit: { ring, pass, language: "en" } };
+  }
+  const { paymentsEnabled, onlineProvider } = onlinePaymentsIn(mode, true, async () => provider);
+  const start = async () =>
+    startOnlinePayment(
+      { ...deps, paymentsEnabled, invoiceEmailAvailable: async () => true },
+      venue.cfg,
+      { ...request, ...visit },
+      await onlineProvider(),
+      "https://example.org",
+    );
+  return { start, provider, onlineProvider };
+}
+
+it.each([
+  ["prepare", "collection"],
+  ["prepare", "table"],
+  ["demo", "collection"],
+  ["demo", "table"],
+  [undefined, "collection"],
+  [undefined, "table"],
+] as const)(
+  "refuses an online payment, saving nothing, on a box in mode %s (%s)",
+  async (mode, kind) => {
+    const { start, provider } = await onlinePressIn(mode, kind);
+    await expect(start()).rejects.toMatchObject({ code: "payment.not_offered" });
+    expect(await venue.db.select().from(payments)).toEqual([]);
+    expect(await venue.db.select().from(billPayments)).toEqual([]);
+    expect(provider.initiate).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["collection", "table"] as const)(
+  "a live box still starts an online payment (%s)",
+  async (kind) => {
+    const { start, provider } = await onlinePressIn("live", kind);
+    expect(await start()).toMatchObject({ state: "pending", url: "https://example.org/pay" });
+    expect(provider.initiate).toHaveBeenCalledOnce();
+    expect(await venue.db.select().from(payments)).toMatchObject([{ state: "initiated" }]);
+  },
+);
+
+it("a practice box starts no checkout but still checks and cancels one", async () => {
+  const { onlineProvider, provider } = await onlinePressIn("prepare", "collection");
+  const gated = await onlineProvider();
+  const ask = { paymentRef: randomUUID(), amount: decimal("1.00"), currency: "EUR" };
+  await expect(gated.initiate(ask)).rejects.toMatchObject({ code: "module.disabled" });
+  expect(provider.initiate).not.toHaveBeenCalled();
+  expect(await gated.lookup(ask)).toBeNull();
+  expect(await gated.cancel("checkout")).toBe("cancelled");
 });
 
 it("a stopped table checkout leaves ten minutes for the next attempt", async () => {

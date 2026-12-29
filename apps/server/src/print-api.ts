@@ -457,7 +457,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     log,
   );
 
-  if (deps.cfg.practiceMode === true) {
+  if (deps.practicePrinter === true) {
     app.get("/management-api/demo-printer/jobs", (c) =>
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);

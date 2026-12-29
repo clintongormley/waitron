@@ -1,7 +1,12 @@
 import { isDevMode } from "./config.js";
 import { mountSetup } from "./start-clock-waiting.js";
 import type { Hono } from "hono";
-import { deploymentEnvironmentFor, lockVenueDatabase, type NodeDatabase } from "@waitron/db";
+import {
+  deploymentEnvironmentFor,
+  lockVenueDatabase,
+  readPracticeMode,
+  type NodeDatabase,
+} from "@waitron/db";
 import { AppError, RESET_BOX, readVariable, type SupportedLocale } from "@waitron/shared";
 import { NODE_FILE } from "@waitron/store";
 import { readBoxFilesStrictly } from "./box-env.js";
@@ -89,6 +94,12 @@ export function renderRecoveryReset(locale: SupportedLocale, entry: string): Cho
   return { form, style: RESET_STYLE };
 }
 
+/** None where the read fails: a database from before the mode was saved has no column for it, and
+ * its box must still be able to reset. */
+function savedMode(roots: FailedStartDeps["roots"]) {
+  return readRecoveryDatabase(roots, readPracticeMode).catch(() => null);
+}
+
 export function mountRecoveryReset(app: Hono, deps: FailedStartDeps, log?: Logger) {
   app.post("/recovery-api/reset", async (c) => {
     c.header("Cache-Control", "no-store");
@@ -109,7 +120,9 @@ export function mountRecoveryReset(app: Hono, deps: FailedStartDeps, log?: Logge
           stateDir,
           restart: deps.onFinished,
           devMode: isDevMode(deps.baseEnv),
-          demo: readVariable(deps.baseEnv, "WAITRON_ONBOARDING_INTENT") === "demo",
+          demo:
+            readVariable(deps.baseEnv, "WAITRON_ONBOARDING_INTENT") === "demo" ||
+            (await savedMode(deps.roots)) === "demo",
         },
         (stage) =>
           withRecoveryLock(stateDir, async () => {

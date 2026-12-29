@@ -17,6 +17,7 @@ import {
   dayCutoverChanges,
   openVenueDatabase,
   persons,
+  stampDeployment,
   taxpayer,
   withFoldedPersonChanges,
   withTransaction,
@@ -428,6 +429,7 @@ it("refuses the page and the press alike when practice lacks a required detail",
 it("refuses the press on a Demo box for being one, whatever its details lack", LONG, async () => {
   const practice = await box.openBox();
   await practice.venue.update(taxpayer).set({ taxpayerDomicile: null });
+  await stampDeployment(practice.venue, "preproduction", "demo");
   await practice.close();
   const file = join(box.stateDir, "trading.env");
   const settings = await readFile(file, "utf8");

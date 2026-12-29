@@ -8,7 +8,7 @@ import { FISCAL_SLOT } from "@waitron/fiscal-verifactu";
 import { seedPendingEnvios } from "@waitron/fiscal-verifactu/test/drain-fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { startServer } from "./boot.js";
-import { assertDeploymentMatches } from "./deployment-guard.js";
+import { assertDeploymentMatches, resolveMode } from "./deployment-guard.js";
 
 // Each case needs an EMPTY `deployment` table at its start, which the helper's default per-test
 // reset provides.
@@ -47,6 +47,61 @@ describe("the deployment guard", () => {
     const error = await captureError(() => assertDeploymentMatches(db, "preproduction"));
     expect(error).toMatchObject({ code: "deployment.environment_mismatch" });
   });
+});
+
+describe("the mode a start runs in", () => {
+  it.each(["demo", "prepare"] as const)(
+    "is the database's %s when the settings file names none, or the same",
+    async (practice) => {
+      await stampDeployment(db, "preproduction", practice);
+      expect(await resolveMode(db, undefined, () => {})).toBe(practice);
+      expect(await resolveMode(db, practice, () => {})).toBe(practice);
+    },
+  );
+
+  it.each(["demo", "prepare", "live"] as const)(
+    "is the settings file's %s when the database records none",
+    async (configured) => {
+      await stampDeployment(db, "preproduction");
+      expect(await resolveMode(db, configured, () => {})).toBe(configured);
+    },
+  );
+
+  it("is not known when neither names one", async () => {
+    expect(await resolveMode(db, undefined, () => {})).toBeUndefined();
+    await stampDeployment(db, "preproduction");
+    expect(await resolveMode(db, undefined, () => {})).toBeUndefined();
+  });
+
+  it("stays live on a production box", async () => {
+    await stampDeployment(db, "production");
+    expect(await resolveMode(db, "live", () => {})).toBe("live");
+  });
+
+  it.each([
+    ["demo", "prepare"],
+    ["prepare", "demo"],
+    ["prepare", "live"],
+  ] as const)("is refused when the database says %s and the file %s", async (saved, configured) => {
+    await stampDeployment(db, "preproduction", saved);
+    const error = await captureError(() => resolveMode(db, configured, () => {}));
+    expect(error).toMatchObject({
+      code: "server.config_invalid",
+      params: { variable: "WAITRON_ONBOARDING_INTENT", reason: "intent_database_mismatch" },
+    });
+  });
+
+  it.each(["demo", "prepare"] as const)(
+    "refuses a production host whose database records %s",
+    async (practice) => {
+      await stampDeployment(db, "preproduction", practice);
+      const error = await captureError(() => assertDeploymentMatches(db, "production"));
+      expect(error).toMatchObject({
+        code: "deployment.environment_mismatch",
+        params: { databaseEnvironment: "preproduction", hostEnvironment: "production" },
+      });
+    },
+  );
 });
 
 describe("an unstamped venue's fiscal history", () => {

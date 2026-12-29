@@ -147,7 +147,7 @@ import { loadConfig, resolveDutyTimings, LOG_MAX_BYTES, LOG_MAX_FILES } from "./
 import { refuseUnreleasedBuild } from "./release-check.js";
 import { refusedCorrectionJob } from "./refused-correction-job.js";
 import { replacementDelivery } from "./replacement-delivery.js";
-import { assertDeploymentMatches } from "./deployment-guard.js";
+import { assertDeploymentMatches, isPractice, resolveMode } from "./deployment-guard.js";
 import { createDeploymentHolders } from "./deployment-holders.js";
 import { promoteMirrorToPrimary, type PromoteRunResult } from "./promote.js";
 import type {
@@ -350,6 +350,7 @@ import { resetBeforeFirstDrain } from "./restart-reset.js";
 import { fiscalReconciliationJob } from "./fiscal-reconciliation.js";
 import { phonePaymentAvailable } from "./table-payment.js";
 import { guestPaymentRoutes } from "./online-payment.js";
+import { onlinePaymentsIn } from "./online-payment-mode.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { rememberCheckedAddressesIn } from "./mirror-bundle-fetch.js";
@@ -707,8 +708,13 @@ async function bootServer(
   const cloudAccountSignIn: CloudConnectionOptions["signIn"] = cloudSignInCallback
     ? {
         callback: cloudSignInCallback,
-        demo: config.onboardingIntent === "demo",
-        prepare: config.onboardingIntent === "prepare",
+        // Read when asked: the database's saved mode is known only later in this start.
+        get demo() {
+          return config.onboardingIntent === "demo";
+        },
+        get prepare() {
+          return config.onboardingIntent === "prepare";
+        },
         readProfile: () =>
           withTransaction(db, async (tx) => {
             const owner = await readTaxpayer(tx);
@@ -888,6 +894,9 @@ async function bootServer(
   await noteFullAtStart(diskFull, { dir: config.venueDir, log, spareReleased: released });
   const freeSpace = createFreeSpaceState({ log });
   const db = store.venue;
+  // A box still being set up may hold the mode of an attempt that failed half way.
+  if (config.node !== undefined)
+    config.onboardingIntent = await resolveMode(db, config.onboardingIntent, log);
   const cloudReportOptions = {
     db,
     stateDir: config.stateDir,
@@ -1565,7 +1574,7 @@ async function bootServer(
     simplifiedInvoiceLimit: nodeBackend.simplifiedInvoiceLimit,
     operationDescriptionRequired: enabledFiscal.venueFields !== undefined,
     operationDescriptionDefault,
-    practiceMode: config.onboardingIntent === "demo" || config.onboardingIntent === "prepare",
+    practiceMode: config.onboardingIntent !== "live",
     clockUnconfirmed: startClockHolds,
   };
   const membershipDeps = {
@@ -1977,6 +1986,8 @@ async function bootServer(
       refundSimulator: cardSimulator,
       pool: cardPool,
       paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
+      modeUnknown: config.onboardingIntent === undefined,
+      takesOnlinePayments: config.onboardingIntent === "live",
       disk: diskFull,
       clockUnconfirmed: startClockHolds,
       providers: CARD_PROVIDERS,
@@ -2301,7 +2312,7 @@ async function bootServer(
         maxSleepMs: 60_000,
       }),
     );
-    const demoPrinter = await configureDemoPrinter(db, tradingContext.practiceMode === true);
+    const demoPrinter = await configureDemoPrinter(db, isPractice(config.onboardingIntent));
     if (demoPrinter !== null) {
       jobRunner.add(demoPrinterJob(db, demoPrinter, log));
     }
@@ -2366,6 +2377,7 @@ async function bootServer(
         bus: liveEvents,
         stopping: AbortSignal.any([handoverGate.closed, printStop.signal]),
         cfg: tradingContext,
+        practicePrinter: demoPrinter !== null,
         readMembership: () => readNodeMembership(db),
         pairingMode,
         venueLocale,
@@ -3592,7 +3604,7 @@ async function bootServer(
     log,
   );
   mountSetupCloudResult(app, {
-    practice: tradingContext.practiceMode === true,
+    practice: isPractice(config.onboardingIntent),
     connection: cloudConnection,
   });
   const suggestionRunner = mountContentSuggestionsApi(
@@ -3920,8 +3932,11 @@ async function bootServer(
   };
   const paymentDeps = {
     ...guestSale,
-    paymentsEnabled,
-    onlineProvider: async () => (await sumupClientForVenue({ db, ring })).hosted,
+    ...onlinePaymentsIn(
+      config.onboardingIntent,
+      paymentsEnabled,
+      async () => (await sumupClientForVenue({ db, ring })).hosted,
+    ),
   };
   const refundDeps = { ...guestSale, refundProviderFor, attendance: attendanceRecorder };
   const collection = seams.guestOrder?.collection;

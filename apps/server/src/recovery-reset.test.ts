@@ -3,9 +3,10 @@ import * as reset from "./replaced-reset.js";
 import { randomBytes } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { expect, it, vi } from "vitest";
 import { loadKeyRing, writePairLinkTx } from "@waitron/credentials";
-import { withNodeTransaction, writeNodeMembership } from "@waitron/db";
+import { stampDeployment, withNodeTransaction, writeNodeMembership } from "@waitron/db";
 import type { MembershipNode } from "@waitron/membership";
 import { beginHandoverOperationTx, box, recordHandoverRestrictionTx } from "@waitron/node-db";
 import { markJoined } from "./box-tls-install.js";
@@ -240,6 +241,66 @@ it.each([false, true])(
       available = true;
       expect((await confirmReset(f.app)).status).toBe(202);
       expect(inbox).toEqual(dev ? ["previous venue"] : []);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
+/** Stands in for the box's practice inbox, holding one venue's email until it is cleared. */
+function practiceInbox() {
+  const inbox = ["previous venue"];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url !== "http://127.0.0.1:8025/api/v1/messages" || init?.method !== "DELETE")
+      throw new Error("Unexpected request");
+    inbox.length = 0;
+    return new Response("ok");
+  });
+  return inbox;
+}
+
+it.each([
+  ["demo", []],
+  ["prepare", ["previous venue"]],
+] as const)(
+  "reads the %s mode saved in the database of a spare whose file names none",
+  async (mode, left) => {
+    const f = await fixture("preproduction", true, ({ db }) =>
+      stampDeployment(db, "preproduction", mode),
+    );
+    const file = join(f.stateDir, "trading.env");
+    await writeFile(
+      file,
+      (await readFile(file, "utf8")).replace("WAITRON_ONBOARDING_INTENT=prepare\n", ""),
+    );
+    const inbox = practiceInbox();
+    try {
+      expect((await confirmReset(f.app)).status).toBe(202);
+      expect(inbox).toEqual(left);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
+it.each([
+  ["demo", []],
+  ["prepare", ["previous venue"]],
+] as const)(
+  "resets a box whose older database has no column for the mode, and whose file says %s",
+  async (mode, left) => {
+    const f = await fixture();
+    const venue = new DatabaseSync(join(f.venueDir, "venue.db"));
+    venue.exec(`create table older as select id, environment, stamped_at from deployment;
+      drop table deployment;
+      alter table older rename to deployment`);
+    venue.close();
+    const file = join(f.stateDir, "trading.env");
+    await writeFile(file, (await readFile(file, "utf8")).replace("prepare", mode));
+    const inbox = practiceInbox();
+    try {
+      expect((await confirmReset(f.app)).status).toBe(202);
+      expect(inbox).toEqual(left);
     } finally {
       vi.unstubAllGlobals();
     }
