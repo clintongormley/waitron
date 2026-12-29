@@ -287,6 +287,28 @@ export function refundParts(open: BillRefunding, purpose: "approval" | "send") {
   });
 }
 
+/** `sent` as this window shows it while it has no answer. `unanswered` is the request a press here
+ * would send again: one this window sent or, until the box refuses it, one sent outside Waitron for
+ * this bill and payment from any window, since with another note it would be a second refund. */
+export function unansweredOf(
+  open: BillRefunding,
+  sent: RefundSubmission | null,
+  from: { id: number; key: string } | null,
+) {
+  if (!sent?.unconfirmed) return {};
+  const { key, request } = sent;
+  const [billId, paymentId] = JSON.parse(key);
+  const own = from?.key === key && billId === open.billId;
+  const whole = open.live?.balance.refundDestinations?.overpaid.length;
+  const again = request.outside
+    ? own && paymentId === refundParts({ ...open, asked: request }, "send")[0]!.paymentId
+    : from?.id === open.id;
+  return {
+    unanswered: again ? request : undefined,
+    inDoubt: own && (whole || paymentId === open.payment.id) ? sent : undefined,
+  };
+}
+
 /** What each payment gives back of all that was asked, the first repaid first. */
 export function repaidParts(open: BillRefunding): RepaidPart[] {
   const { outside, appliedAmount } = open.asked!;

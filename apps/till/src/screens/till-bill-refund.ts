@@ -69,6 +69,7 @@ import {
   refundReceiptRequest,
   rereadAfterRefusal,
   stillUnanswered,
+  unansweredOf,
   undeliveredDocument,
   type BillRefundOutcome,
 } from "./refund-outcome.js";
@@ -406,27 +407,6 @@ export class BillRefunds {
     return this.#unansweredRefund;
   }
 
-  /** The unanswered request this window sent, or, from any window, the one sent outside Waitron for
-   * this bill and payment, until the box refuses it: with another note it would be a second refund. */
-  #unansweredFrom(open: BillRefunding): RefundAsk | undefined {
-    const sent = this.#unansweredRefund;
-    if (!sent?.unconfirmed) return undefined;
-    const { key, request } = sent;
-    if (!request.outside) return this.#sentFrom?.id === open.id ? request : undefined;
-    if (this.#sentFrom?.key !== key) return undefined;
-    const [billId, paymentId] = JSON.parse(key);
-    const [again] = refundParts({ ...open, asked: request }, "send");
-    return billId === open.billId && paymentId === again!.paymentId ? request : undefined;
-  }
-
-  #inDoubt(open: BillRefunding): RefundSubmission | undefined {
-    const sent = this.#unansweredRefund;
-    if (!sent?.unconfirmed || this.#sentFrom?.key !== sent.key) return undefined;
-    const [billId, paymentId] = JSON.parse(sent.key);
-    const whole = open.live?.balance.refundDestinations?.overpaid.length;
-    return billId === open.billId && (whole || paymentId === open.payment.id) ? sent : undefined;
-  }
-
   renderAcknowledgment() {
     return this.app.billRefundAcknowledgment === null
       ? nothing
@@ -462,8 +442,7 @@ export class BillRefunds {
     const payment = latest && !open.live && !replay && !open.terminal ? latest : open.payment;
     return leavingSheet(
       renderBillRefunding({
-        unanswered: this.#unansweredFrom(open),
-        inDoubt: this.#inDoubt(open),
+        ...unansweredOf(open, pending, this.#sentFrom),
         api: this.actions.api,
         open: { ...open, payment },
         balance,
