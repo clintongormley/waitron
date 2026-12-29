@@ -10,7 +10,7 @@ import { cardSaleMoment, type CardTiming } from "./sale-day.js";
 import { recordBookingCash } from "./booking-drawer.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { advancePlacesOf, refundDrawers } from "./refund-drawers.js";
-import { and, eq, inArray, sql, sum } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql, sum } from "drizzle-orm";
 import {
   advanceOutcomes,
   advancePlaces,
@@ -133,6 +133,19 @@ export async function bookingDocument(
     req.delivery,
   );
   return { invoice, receipt, printer, recipient };
+}
+
+export async function abandonBookingCard(tx: Transaction, orderId: string) {
+  await tx
+    .update(workingOrders)
+    .set({ status: "abandoned" })
+    .where(
+      and(
+        eq(workingOrders.id, orderId),
+        isNotNull(workingOrders.advanceBookingId),
+        eq(workingOrders.status, "open"),
+      ),
+    );
 }
 
 export async function settleBookingCard(

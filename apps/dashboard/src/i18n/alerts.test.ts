@@ -2987,3 +2987,12 @@ it("names the unanswered booking charge and amount", () => {
     "The card payment of €10.00 for a booking is still unconfirmed.",
   );
 });
+
+it("distinguishes a refused booking charge from one taken without an invoice", () => {
+  expect
+    .soft(alertMessage("payment.booking_failed", { amount: "10.00" }, "en"))
+    .toBe("The card payment of €10.00 for a booking failed.");
+  expect(alertMessage("payment.booking_settle_failed", { amount: "10.00" }, "en")).toBe(
+    "The card was charged €10.00 for a booking, but Waitron could not issue the advance invoice.",
+  );
+});

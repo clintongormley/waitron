@@ -1506,6 +1506,26 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": `Comproba o pagamento con tarxeta {paymentRef} e as súas devolucións no panel do provedor antes de volver cobrar. Se aparece en «Comproba os pagamentos con tarxeta», dentro de «Vendas e impostos», revísao alí.${MORE_GL}`,
     "ca-ES": `Comprova el pagament amb targeta {paymentRef} i les possibles devolucions al tauler del proveïdor abans de tornar a cobrar. Si apareix a «Comprova els pagaments amb targeta», dins de «Vendes i impostos», revisa’l allà.${MORE_CA}`,
   },
+  "payment.booking_failed": {
+    en: "The card payment of {amount:money} for a booking failed.",
+    es: "Ha fallado el pago con tarjeta de {amount:money} de una reserva.",
+    "ca-ES": "Ha fallat el pagament amb targeta de {amount:money} d’una reserva.",
+    "ca-ES-valencia": "Ha fallat el pagament amb targeta de {amount:money} d’una reserva.",
+    "gl-ES": "Fallou o pagamento con tarxeta de {amount:money} dunha reserva.",
+    "eu-ES": "Erreserba baten {amount:money} txartel bidezko ordainketak huts egin du.",
+  },
+  "payment.booking_settle_failed": {
+    en: "The card was charged {amount:money} for a booking, but Waitron could not issue the advance invoice.",
+    es: "Se cobraron {amount:money} con tarjeta por una reserva, pero Waitron no pudo emitir la factura del pago a cuenta.",
+    "ca-ES":
+      "S’han cobrat {amount:money} amb targeta per una reserva, però Waitron no ha pogut emetre la factura del pagament a compte.",
+    "ca-ES-valencia":
+      "S’han cobrat {amount:money} amb targeta per una reserva, però Waitron no ha pogut emetre la factura del pagament a compte.",
+    "gl-ES":
+      "Cobráronse {amount:money} con tarxeta por unha reserva, pero Waitron non puido emitir a factura do pagamento á conta.",
+    "eu-ES":
+      "Erreserba batengatik {amount:money} kobratu dira txartelarekin, baina Waitronek ezin izan du aurrerakinaren faktura egin.",
+  },
   "payment.booking_unresolved": {
     en: "The card payment of {amount:money} for a booking is still unconfirmed.",
     es: "Sigue sin confirmarse el pago con tarjeta de {amount:money} de una reserva.",

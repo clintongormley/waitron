@@ -38,7 +38,7 @@ import {
 import { or, and, inArray, isNotNull, isNull, ne, eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { ZERO, previewAllocation, MONEY } from "./bill-allocation.js";
-import { settleFromProviderRow, CHARGED } from "./bill-payments-loop.js";
+import { failRecoveredPayment, settleFromProviderRow, CHARGED } from "./bill-payments-loop.js";
 import { billPaymentIsLive } from "./bill-reader-payment.js";
 import { completeBillPayment, failBillPayment } from "./bill-payment-settlement.js";
 import { readBillBalance } from "./bill-balance.js";
@@ -565,7 +565,7 @@ export function mountPaymentsResolutionRoutes(
         // The provider's own record says nothing was charged, so the reservation is released.
         await gated(sessionId, async (tx) => {
           await requireStuckBillPayment(tx, id);
-          await failBillPayment(tx, fiscal, deps.cfg, id, now, undefined);
+          await failRecoveredPayment(tx, fiscal, id, now);
         });
         return c.json({ outcome: "not_charged" });
       }
