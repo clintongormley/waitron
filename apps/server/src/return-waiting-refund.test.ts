@@ -1,3 +1,8 @@
+import { bookedParty } from "./testing/booked-party.js";
+import {
+  dayCloseReopenedSteps,
+  provisionDayCloseVenue,
+} from "./testing/day-close-reopened-steps.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -520,6 +525,49 @@ it.each([
     await tipBack(old, bill, first, way);
     await tipBack(spare, bill, "1.00", way);
     expect(await afterReturn(old, spare)).toEqual({ out: [cents, 100], tooMuch: [amount] });
+  },
+);
+
+it.each([
+  ["4.00", 400],
+  ["1.00", 100],
+  ["0.00", 0],
+] as const)(
+  "counts only the booking tip given back twice after the old box returned %s",
+  async (firstTip, cents) => {
+    const at = await provisionDayCloseVenue(first.db);
+    const old = at.venue;
+    await stampDeployment(first.db, "preproduction");
+    await establishNodeIdentity({ ownerDb: old.db, node: first.node, ring }, old.cfg.nodeId);
+    const { billId, advanceSaleId } = await bookedParty(
+      { ...at, offerFor: () => at.offerFor("Small plate") },
+      "Set dinner",
+      { quantity: "2", amount: "10.00" },
+    );
+    ok(
+      await send(old.app, old.cookie, "POST", `/api/working-orders/${billId}/booking-payments`, {
+        submissionId: randomUUID(),
+        advanceSaleId,
+      }),
+    );
+    const steps = dayCloseReopenedSteps(() => at);
+    await steps.reopen(billId);
+    ok(await steps.settled.billDiscount(billId, "4.00"));
+    const tomorrow = new Date(Date.now() + 24 * 3_600_000);
+    vi.useFakeTimers({ toFake: ["Date"], now: tomorrow });
+    onTestFinished(() => void vi.useRealTimers());
+    expect(await newDayCloseJob(old, { at: tomorrow }).pass()).toBeNull();
+    await keepAsTip(old, billId, "4.00");
+    const paid = old.db.all<{ id: string }>(
+      sql`select id from bill_payments where working_order_id = ${billId}`,
+    )[0]!.id;
+    const spare = await takeOver(old);
+    if (firstTip !== "0.00") await undoKept(old, { billId, paid }, firstTip);
+    await undoKept(spare, { billId, paid }, "4.00");
+    expect(await afterReturn(old, spare)).toEqual({
+      out: [cents, 400],
+      tooMuch: firstTip === "0.00" ? [] : [firstTip],
+    });
   },
 );
 
