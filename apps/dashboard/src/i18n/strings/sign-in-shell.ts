@@ -275,6 +275,7 @@ export const catalanSignInAndShell = {
   "unsaved.message": "Els canvis encara no s’han desat.",
   "unsaved.keep": "Continua editant",
   "unsaved.discard": "Descarta els canvis",
+  "mode.safe.off": "Desactivat en mode segur.",
   "mode.safe.message":
     "Waitron està en mode segur, sense lectors de targetes, reserves, comandes en línia ni Waitron Cloud.",
   "mode.safe.end": "Acaba el mode segur",

@@ -273,6 +273,7 @@ export const basqueSignInAndShell = {
   "unsaved.message": "Aldaketak oraindik ez dira gorde.",
   "unsaved.keep": "Jarraitu editatzen",
   "unsaved.discard": "Baztertu aldaketak",
+  "mode.safe.off": "Modu seguruan desaktibatuta.",
   "mode.safe.message":
     "Waitron modu seguruan dago, txartel-irakurgailurik, erreserbarik, lineako eskaerarik eta Waitron Cloud zerbitzurik gabe.",
   "mode.safe.end": "Amaitu modu segurua",

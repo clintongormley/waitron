@@ -273,6 +273,7 @@ export const galicianSignInAndShell = {
   "unsaved.message": "Os cambios aínda non se gardaron.",
   "unsaved.keep": "Continúa editando",
   "unsaved.discard": "Descarta os cambios",
+  "mode.safe.off": "Desactivado en modo seguro.",
   "mode.safe.message":
     "Waitron está en modo seguro, sen lectores de tarxetas, reservas, pedidos en liña nin Waitron Cloud.",
   "mode.safe.end": "Rematar o modo seguro",

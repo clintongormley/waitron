@@ -32,6 +32,7 @@ export function nextBackup(dueAt?: string) {
 /** The time a copy was last made, or the word that stands for it. */
 export function copyValue({ time, word }: Pick<CopyRow, "time" | "word">): string {
   if (time !== null) return formatRecentMinute(time, currentLocale());
+  if (word === "safe") return t("mode.safe.off");
   if (word === "starting") return t("stream.state.opening");
   return word === null ? "" : t(`backup.front.${word}`);
 }

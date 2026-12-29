@@ -1771,12 +1771,6 @@ export class DashboardApp extends LitElement {
     this.#beneathProfile = null;
   }
 
-  /**
-   * Runs on every probe/login and rebuilds the maps from scratch, so a module disabled server-side
-   * since the last session stops showing. Unknown nav groups or settings tabs, repeated screen,
-   * panel or calendar view ids, and a calendar view id that is one of the Calendar's own words
-   * throw rather than silently dropping or replacing a contribution.
-   */
   #activate(enabled: readonly string[]): void {
     this.#moduleContexts.clear();
     const previousUsage = this.#menuPeriodUsage;
@@ -1811,7 +1805,7 @@ export class DashboardApp extends LitElement {
         ...deviceProfileSettingSearchDestinations(this.api),
       ];
     for (const c of DASHBOARD_MODULES) {
-      if (!enabled.includes(c.module)) continue;
+      if (!enabled.includes(c.module) && !(this.safeMode && c.module === "bookings")) continue;
       const screens: readonly DashboardFurtherScreen[] = contributedScreens(c);
       const groups = [
         ...screens.map(({ screen }) => screen.group),
@@ -1845,7 +1839,7 @@ export class DashboardApp extends LitElement {
         calendarPainter,
         invoicePreviewHref: invoicePreviewHref(this.#canOpenScreen("invoices")),
       };
-      this.#moduleContexts.set(c.module, ctx);
+      if (enabled.includes(c.module)) this.#moduleContexts.set(c.module, ctx);
       if (
         c.tableCodes?.available &&
         this.#sessionPermissions.includes(c.tableCodes.requiresPermission)
@@ -1923,10 +1917,6 @@ export class DashboardApp extends LitElement {
     return mayOpenRule(this.#sessionPermissions, { requiresPermission, orPermission });
   }
 
-  /**
-   * The login route returns who signed in and whether to offer them a passkey — no role and no
-   * permissions — so the shell re-probes `getMe()`.
-   */
   async #onLoggedIn(event: Event): Promise<void> {
     event.stopPropagation();
     this.sessionEpoch.advance();
@@ -3073,8 +3063,6 @@ export class DashboardApp extends LitElement {
     if (e.key === "Escape" && !belongsToComposition(e) && this.drawerOpen) this.drawerOpen = false;
   }
 
-  /** The pages this person may open, group by group in nav order, each labelled in the current
-   * language. */
   #permittedNav(): { group: NavGroup; pages: NavPage[] }[] {
     const shown = (items: NavItem[]): (NavPage & { order: number })[] =>
       items
@@ -3678,6 +3666,13 @@ export class DashboardApp extends LitElement {
   }
 
   #renderScreen(): TemplateResult {
+    if (this.safeMode && ["bookings", "payments", "cloud", "ways-to-order"].includes(this.screen)) {
+      const page = this.#permittedNav()
+        .flatMap(({ pages }) => pages)
+        .find((p) => p.screen === this.screen);
+      return html`<h1>${page?.label}</h1>
+        <p>${t("mode.safe.off")}</p>`;
+    }
     const mod = this.#activeScreens.get(this.screen);
     if (mod)
       return html`${keyed(this.#moduleAccountEpoch, mod.handle.render(!this.#sessionPermissions.includes(mod.screen.requiresPermission)))}`;
@@ -3901,6 +3896,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-cloud-services-screen>`;
       case "backup":
         return html`<dashboard-backup-screen
+          .safeMode=${this.safeMode}
           .behind=${this.alerts.find((a) => a.kind === "ongoing" && a.area === "backup" && a.code === "backup.stream_behind")}
           .canManageMenus=${this.#sessionPermissions.includes("menu.manage")}
           .api=${this.api}
@@ -3927,6 +3923,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-servers-screen>`;
       case "email":
         return html`<dashboard-email-screen
+          .safeMode=${this.safeMode}
           .api=${this.api}
           .canManage=${this.#sessionPermissions.includes("system.manage")}
           .canReadCaptured=${this.#sessionPermissions.includes("person.admin")}
@@ -3940,6 +3937,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-demo-printer-screen>`;
       case "modules":
         return html`<dashboard-modules-screen
+          .safeMode=${this.safeMode}
           .canManageModules=${this.#sessionPermissions.includes("person.admin")}
           .canManageProviders=${this.#sessionPermissions.includes("payments.providers.manage")}
           .api=${this.api}

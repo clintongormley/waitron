@@ -110,6 +110,8 @@ Puedes seguir tomando pedidos, enviarlos a cocina, imprimir y cobrar en efectivo
 tarjeta, usa un datáfono independiente. Las reservas se conservan, pero no se ven. Se desactivan
 los pedidos en línea y los servicios de Waitron Cloud, incluidas sus copias de seguridad y sus correos.
 
+Si el Panel indica **Desactivado en modo seguro**, deja los ajustes como están. Puedes seguir enviando correos con tu propio servidor de correo.
+
 En modo seguro no puedes descontar la señal de una reserva de la cuenta. Puedes devolverla después en **Reservas**.
 Si solo guardas copias de seguridad en Waitron Cloud, las nuevas versiones no se instalan automáticamente en modo seguro.
 

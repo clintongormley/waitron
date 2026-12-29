@@ -101,6 +101,7 @@ export class ModulesScreen extends LitElement {
   ];
   @property({ type: Boolean }) canManageProviders = false;
   @property({ type: Boolean }) canManageModules = false;
+  @property({ type: Boolean }) safeMode = false;
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) panels: readonly CardProviderPanel[] = CARD_PROVIDER_PANELS;
@@ -385,6 +386,8 @@ export class ModulesScreen extends LitElement {
     return text(row.enabled ? "modules.enabled" : "modules.disabled");
   }
   #restartPending(row: ModuleRow) {
+    if (this.safeMode && row.enabled && ["bookings", "payments"].includes(row.id))
+      return html`<span part="switch-reason">${t("mode.safe.off")}</span>`;
     return row.applied !== undefined && row.applied !== row.enabled
       ? html`<span part="switch-reason">${text("modules.restart_pending")}</span>`
       : nothing;

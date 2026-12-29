@@ -164,6 +164,7 @@ export class EmailScreen extends LitElement {
     `,
   ];
 
+  @property({ type: Boolean }) safeMode = false;
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) canReadCaptured = false;
@@ -563,7 +564,7 @@ export class EmailScreen extends LitElement {
     const local = inbox.mode === "local_capture";
     return html`
       <p class="status" data-test=${local ? "local-capture" : inbox.mode}>
-        ${t(`email.${inbox.mode}`)}
+        ${t(this.safeMode && !local && inbox.mode !== "smtp" ? "mode.safe.off" : `email.${inbox.mode}`)}
       </p>
       ${this.#renderInboxPanel()}
       ${
@@ -750,7 +751,7 @@ export class EmailScreen extends LitElement {
       <h1>${t("email.title")}</h1>
       ${this.#connectionPanel()}
       ${this.canManage ? html`<p><a class="guide" href=${guideHref("email.set-up")}>${t("email.settings.guide")}</a></p>` : nothing}
-      ${this.canManage ? html`<dashboard-email-settings-panel .onConnectionFailure=${this.#settingsFailure} .onGuestFailure=${this.#guestFailure} .onReportFailure=${this.#reportFailure} .api=${this.api} .intent=${this.intent} .canConfigureDailyReport=${this.canConfigureDailyReport}></dashboard-email-settings-panel>` : nothing}
+      ${this.canManage ? html`<dashboard-email-settings-panel .safeMode=${this.safeMode} .onConnectionFailure=${this.#settingsFailure} .onGuestFailure=${this.#guestFailure} .onReportFailure=${this.#reportFailure} .api=${this.api} .intent=${this.intent} .canConfigureDailyReport=${this.canConfigureDailyReport}></dashboard-email-settings-panel>` : nothing}
       ${this.#renderInbox()} ${this.#renderFailures()}
     `;
   }

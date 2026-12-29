@@ -10647,6 +10647,75 @@ describe("dashboard-app: session signals", () => {
   });
 });
 
+describe("dashboard-app: optional pages", () => {
+  it.each([
+    "payments",
+    "cloud",
+    "bookings",
+    "ways-to-order",
+    "modules",
+    "backup",
+    "backup/view/scheduled",
+    "backup/view/continuous",
+    "email",
+    "smtp",
+  ])("explains %s in safe mode without reporting a fault", async (screen) => {
+    const collection = DASHBOARD_MODULES.find((m) => m.collection)!.collection!;
+    const before = collection.available;
+    collection.available = true;
+    onTestFinished(() => {
+      collection.available = before;
+    });
+    const { frontReads, STATES, stream } = await import("./testing/backup-answers-fixture.js");
+    const mode = screen === "smtp" ? "smtp" : "unconfigured";
+    const route = screen === "smtp" ? "email" : screen;
+    history.replaceState(null, "", "/" + route);
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({
+        ...frontReads({
+          ...STATES["cloud-disconnected"],
+          stream: stream({ state: "off", toCloud: true }),
+        }),
+        getMe: async () => ({
+          ...meResponse,
+          sessionDefault: "en-GB",
+          safeMode: true,
+          modules: ["venue-service"],
+        }),
+        listModules: async () =>
+          ["bookings", "payments"].map((id) => ({
+            id,
+            category: "module",
+            enabled: true,
+            applied: false,
+          })),
+        listPaymentProviders: async () => [],
+        listReaders: async () => [],
+        getEmailInbox: async () => ({ mode, count: 0, messages: [] }),
+        getEmailSettings: async () => ({ mode, editable: true, settings: null }),
+        getEmailFailures: async () => null,
+      }),
+      request: async () => new Promise<never>(() => {}),
+    });
+    await flush(el);
+    expect(navItem(el, route.split("/")[0]!)?.getAttribute("aria-current")).toBe("page");
+    const off = page.getByText("Off in safe mode.", { exact: true });
+    if (screen === "smtp") {
+      await expect.element(page.getByText(t("email.smtp"))).toBeVisible();
+      expect(off.elements()).toHaveLength(0);
+      return;
+    }
+    await expect.element(off.first(), { timeout: 1500 }).toBeVisible();
+    if (screen === "backup") expect(off.elements()).toHaveLength(2);
+    if (screen === "modules") {
+      expect(off.elements()).toHaveLength(2);
+      expect(page.getByText("Waiting for restart").elements()).toHaveLength(0);
+    }
+    for (const key of ["backup.fault.cloud_disconnected.first", "email.unconfigured"] as const)
+      expect(page.getByText(t(key)).elements()).toHaveLength(0);
+  });
+});
+
 describe("dashboard-app: safe mode", () => {
   async function mount(admin: boolean, safeMode = true) {
     const endSafeMode = vi.fn().mockResolvedValue(undefined);

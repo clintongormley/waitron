@@ -16,6 +16,7 @@ import { canRetryStream, streamFailureAlert } from "./stream-status-guidance.js"
 
 /** The page's four reads, each `undefined` until it has answered. */
 export interface BackupAnswers {
+  safeMode?: boolean;
   status?: BackupStatusView;
   stream?: StreamSettingsView;
   pack?: RecoveryPackStatus;
@@ -25,7 +26,7 @@ export interface BackupAnswers {
 
 export type BackupTone = "success" | "warning" | "danger" | "muted";
 export type BackupBadge = "failed" | "overdue" | "unchecked" | "not_connected";
-export type BackupWord = "not_configured" | "off" | "not_yet" | "starting";
+export type BackupWord = "safe" | "not_configured" | "off" | "not_yet" | "starting";
 export type BackupAction =
   | "turn_on"
   | "run_now"
@@ -562,9 +563,12 @@ function orderedFaults(
   const ongoing = [...own, ...bell];
   const isOfStream = ({ code }: Told) => Object.hasOwn(STREAM_FAULTS, code);
   // The bell's answer can be older, so it tells of the copy only where the page's own does not.
-  const ofStream = own.some(isOfStream) ? own : bell;
+  const ofStream =
+    answers.safeMode && stream.status.toCloud ? [] : own.some(isOfStream) ? own : bell;
   const canRetry = canRetryStream(stream.status);
-  const places = placesOf(status);
+  const all = placesOf(status);
+  const places = answers.safeMode ? all.filter((p) => p.id !== "cloud") : all;
+  const paused = places.length !== all.length;
   const cloud = places.find(cloudEnded);
   const ended = !demo && disconnectedCopy(stream, cloud);
   const streamFaults = ended
@@ -605,6 +609,7 @@ function orderedFaults(
   const nothingYet = noContinuous && places.length > 0 && places.every(noneYet);
   const onlyOnBox =
     !demo &&
+    !paused &&
     noContinuous &&
     !nothingYet &&
     places.length > 0 &&
@@ -622,6 +627,14 @@ function orderedFaults(
       .map(({ line, action }) => ofCopy(red(line, action)));
 
   const continuous = continuousRow(stream, streamFaults[0]);
+  const scheduled = scheduledRow(status, places, onlyOnBox, stopped);
+  if (paused) {
+    scheduled.places = [
+      ...places.map(placeRow),
+      { ...NOTHING, id: "cloud", word: "safe", oldBackups: null },
+    ];
+    scheduled.time = scheduled.word = null;
+  }
   const noKey = noKeyLine(status);
   const stopReason = "reason" in stream.status ? stream.status.reason : null;
   // The box then holds a key, but one with no number.
@@ -654,7 +667,7 @@ function orderedFaults(
     ...atPlace((place) => unread(place) && !cloudEnded(place), "danger", "not_checked"),
     ...others.filter(({ tone }) => tone === "danger"),
     ...when(
-      status.loadErrorCode === null && places.length === 0 && noContinuous,
+      !paused && status.loadErrorCode === null && places.length === 0 && noContinuous,
       noCopies(status, stream, waiting),
     ),
     ...none("warning", awaitingFirst),
@@ -715,10 +728,15 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     fault ? { line: fault.line, tone: fault.tone, button: buttonOf(fault) } : quiet;
 
   return {
-    ...says(backupFault, quietBackups(places.length === 0)),
+    ...says(
+      backupFault,
+      paused
+        ? { tone: "muted", line: t("backup.page.scheduled"), button: null }
+        : quietBackups(places.length === 0),
+    ),
     ...(demo ? {} : { copy: says(copyFault, quietCopy(stream, continuous)), continuous }),
     packButton: buttonOf(packFault),
-    scheduled: scheduledRow(status, places, onlyOnBox, stopped),
+    scheduled,
     pack: packed,
     canDownload:
       !pack.backupsUseOlderKey &&

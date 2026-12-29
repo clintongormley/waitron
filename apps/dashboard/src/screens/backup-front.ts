@@ -109,6 +109,7 @@ export class BackupFrontPage extends LitElement {
     backupFrontStyles,
   ];
 
+  @property({ type: Boolean }) safeMode = false;
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) canDownload = false;
@@ -179,7 +180,11 @@ export class BackupFrontPage extends LitElement {
   }
 
   #front(): BackupFront | undefined {
-    return backupFaults({ ...this.answers, demo: this.onboardingIntent === "demo" });
+    return backupFaults({
+      ...this.answers,
+      safeMode: this.safeMode,
+      demo: this.onboardingIntent === "demo",
+    });
   }
 
   #retry(): Promise<unknown> {
@@ -392,6 +397,10 @@ export class BackupFrontPage extends LitElement {
 
   #copyCard({ copy, continuous }: BackupFront): TemplateResult | typeof nothing {
     if (!copy || !continuous) return nothing;
+    if (this.safeMode && this.answers.stream?.status.toCloud)
+      return html`<section class="card">
+        ${this.#row("continuous", t("stream.status.state"), t("mode.safe.off"))}
+      </section>`;
     return html`<section class="card">
       ${this.#says("copy", copy)} ${this.#lone(copy.button)}
       ${continuous.word === "not_configured" ? nothing : this.#continuousRow(continuous)}

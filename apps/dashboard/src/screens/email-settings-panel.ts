@@ -74,6 +74,7 @@ export class EmailSettingsPanel extends LitElement {
       }
     `,
   ];
+  @property({ type: Boolean }) safeMode = false;
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canConfigureDailyReport = false;
   @property() intent?: "demo" | "prepare" | "live";
@@ -193,7 +194,7 @@ export class EmailSettingsPanel extends LitElement {
           ? "email.settings.captured"
           : view?.settings
             ? "email.settings.invalid_sender"
-            : view?.paidCloudEmail
+            : this.safeMode || view?.paidCloudEmail
               ? undefined
               : "email.settings.unavailable";
     return html`<section class="card" aria-labelledby="email-settings-heading">
