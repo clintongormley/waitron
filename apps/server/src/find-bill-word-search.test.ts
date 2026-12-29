@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { createDepartment } from "@waitron/venue-service";
 import { bookings } from "@waitron/bookings";
 import {
   billAdvances,
@@ -131,7 +132,11 @@ const booked = (tabId: string, contactPhone: string) =>
     }),
   );
 
-async function refundOf(saleId: string, completedAt: string) {
+async function refundOf(
+  saleId: string,
+  completedAt: string,
+  overrides: Partial<typeof refunds.$inferInsert> = {},
+) {
   return inTx(venue, async (tx) => {
     const [tender] = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
     const id = randomUUID();
@@ -153,6 +158,7 @@ async function refundOf(saleId: string, completedAt: string) {
       state: "completed",
       createdAt: completedAt,
       completedAt,
+      ...overrides,
     });
     return id;
   });
@@ -389,6 +395,11 @@ describe("payment rows", () => {
       tx.update(payments).set({ cardLast4: "0091" }).where(eq(payments.workingOrderId, id)),
     );
     const { search } = await tillWithList();
+    const places = { type: "all", preset: "any", zoneId: venue.counterZone };
+    expect(idsOf(await search("", places))).toContain("sale:" + linked!.advanceSaleId);
+    expect(idsOf(await search("", { ...places, zoneId: venue.zoneId }))).not.toContain(
+      "sale:" + linked!.advanceSaleId,
+    );
     expect((await search("", filter)).total).toBe(2);
     expect(await search("4.00", filter)).toMatchObject({
       total: 1,
@@ -403,6 +414,26 @@ describe("payment rows", () => {
         total: 1,
         rows: [{ payment: { last4: "0091", amount: "5.00" } }],
       });
+  });
+
+  it("keeps an unfinished customer refund in its zone without a staff member", async () => {
+    const { saleId } = await receipt();
+    const id = await refundOf(saleId, OLD, {
+      source: "customer",
+      requestedBy: null,
+      authorizedBy: null,
+      deviceId: null,
+      method: "card",
+      provider: "recorded-provider",
+      providerPaymentRef: saleId,
+      state: "pending",
+      completedAt: null,
+    });
+    const query = { type: "refund", preset: "any" };
+    const pending = "pending:" + id;
+    expect(idsOf(await ask(venue.app, query))).toEqual([pending]);
+    expect(idsOf(await ask(venue.app, { ...query, zoneId: venue.zoneId }))).toEqual([]);
+    expect(idsOf(await ask(venue.app, { ...query, zoneId: venue.counterZone }))).toEqual([pending]);
   });
 
   it("lists an unfinished refund under both Payments and Refunds", async () => {
@@ -608,6 +639,49 @@ describe("with the list ready", () => {
     expect(await read()).toEqual({ all: [seen.saleId], exact: [] });
   });
 
+  it("keeps another department out of both the count and rows on a restricted till", async () => {
+    const { saleId } = await receipt();
+    const annex = await inTx(venue, async (tx) => {
+      const department = await createDepartment(tx, { name: "Annex", tradingName: "Annex" });
+      await tx
+        .update(floorZones)
+        .set({ departmentId: department.id })
+        .where(eq(floorZones.id, venue.zoneId));
+      return department.id;
+    });
+    await receipt({ zoneId: venue.zoneId });
+    const any = { preset: "any" };
+    expect(await ask(venue.app, { ...any, type: "paid", departmentId: annex })).toMatchObject({
+      total: 1,
+    });
+    await onlyCounter(venue);
+    for (const type of ["payments", "paid", "all"]) {
+      const page = await ask(venue.app, { ...any, type });
+      expect(page).toMatchObject({
+        total: 1,
+        rows: [type === "payments" ? { payment: { saleId } } : { saleId }],
+      });
+      expect(await ask(venue.app, { ...any, type, departmentId: annex })).toMatchObject({
+        total: 0,
+        rows: [],
+      });
+    }
+  });
+
+  it("shows a payment without a recorded zone only under Any zone", async () => {
+    const { saleId } = await receipt({ zoneId: null, departmentId: null, serviceMode: null });
+    await onlyCounter(venue);
+    const filter = { type: "payments", preset: "any" };
+    expect(await ask(venue.app, filter)).toMatchObject({
+      total: 1,
+      rows: [{ payment: { saleId } }],
+    });
+    expect(await ask(venue.app, { ...filter, zoneId: venue.counterZone })).toMatchObject({
+      total: 0,
+      rows: [],
+    });
+  });
+
   it("still finds, on a device limited to some zones, a sale that belongs to no order", async () => {
     const id = await sale({ invoiceNumber: 2299 });
     const { search } = await tillWithList();
@@ -751,6 +825,9 @@ describe("with the list ready", () => {
         expect(page.total, q).toBe(listed.length);
       }
     }
+    expect(
+      idsOf(await search("", { type: "all", preset: "any", zoneId: venue.counterZone })),
+    ).toContain(correctionRow);
     expect((await search("terrace 12.10")).total).toBe(3);
   });
 
@@ -879,9 +956,30 @@ describe("with more than a thousand matches", () => {
             ? oldestSettledAt
             : OLD;
         const manual = varied && i === count - 2;
-        await tx
-          .insert(tenders)
-          .values({ saleId: id, method: manual ? "card" : "cash", amount: 1210, settledAt });
+        const billPaymentId = isolate && i % 2 === 1 ? randomUUID() : null;
+        if (billPaymentId)
+          await tx.insert(billPayments).values({
+            ...venue.cfg.origin,
+            id: billPaymentId,
+            workingOrderId,
+            submissionId: randomUUID(),
+            fingerprint: "paid",
+            kind: "contribution",
+            method: "cash",
+            applied: 1210,
+            tendered: 1210,
+            requestedBy: venue.operatorId,
+            state: "received",
+            createdAt: settledAt,
+            receivedAt: settledAt,
+          });
+        await tx.insert(tenders).values({
+          saleId: id,
+          billPaymentId,
+          method: manual ? "card" : "cash",
+          amount: 1210,
+          settledAt,
+        });
         if (manual)
           await tx.insert(payments).values({
             workingOrderId,
@@ -907,6 +1005,25 @@ describe("with more than a thousand matches", () => {
     for (let page = 0; page * 50 < total; page++) ids.push(...idsOf(await read(String(page))));
     return ids;
   };
+
+  it("finds the only permitted payment behind two thousand newer charges", async () => {
+    const ids = await terrace(2001, "2026-10-14T18:00:00.000Z", false, true);
+    const selected = await ask(venue.app, {
+      type: "payments",
+      preset: "any",
+      zoneId: venue.counterZone,
+    });
+    expect(selected).toMatchObject({ total: 1, rows: [{ payment: { saleId: ids.at(-1) } }] });
+    await onlyCounter(venue);
+    const page = await ask(venue.app, {
+      type: "payments",
+      status: "received",
+      preset: "any",
+      zoneId: venue.counterZone,
+    });
+    expect(page).toMatchObject({ total: 1, rows: [{ payment: { saleId: ids.at(-1) } }] });
+    expect(page).not.toHaveProperty("more");
+  });
 
   it("finds payments around a venue minute across a thousand distinct times", async () => {
     const made = await terrace(1003, OLD, true);
@@ -979,6 +1096,9 @@ describe("with more than a thousand matches", () => {
       expect
         .soft(await search("21:00", { ...params, type }))
         .toMatchObject({ total: 0, more: true });
+    expect(idsOf(await search("21:00", { ...params, zoneId: venue.counterZone }))).toContain(
+      "refund:" + first,
+    );
     await onlyCounter(venue);
     expect(idsOf(await search("21:00", params))).toContain("refund:" + first);
     expect(await search("", { ...params, status: "received" })).toMatchObject({
@@ -1284,7 +1404,11 @@ describe("the bookings still to come", () => {
     const free = await coming({ bookingTime: "22:00:00" });
     const { search } = await tillWithList();
     expect(upcoming(await search("marta"))).toEqual(expect.arrayContaining([hidden]));
+    expect(upcoming(await search("marta", { zoneId: venue.zoneId }))).toEqual([hidden]);
+    expect(upcoming(await search("marta", { departmentId: randomUUID() }))).toEqual([]);
     await onlyCounter(venue);
     expect(upcoming(await search("marta"))).toEqual([near, free]);
+    expect(upcoming(await search("marta", { zoneId: venue.zoneId }))).toEqual([]);
+    expect(upcoming(await search("marta", { zoneId: venue.counterZone }))).toEqual([near]);
   });
 });

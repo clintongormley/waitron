@@ -54,6 +54,7 @@ type Screen = HTMLElement & {
   updateComplete: Promise<unknown>;
   requestUpdate(): void;
   readAgain(): void;
+  startAgain(): void;
 };
 const locale = currentLocale();
 afterEach(() => {
@@ -5354,4 +5355,64 @@ it("keeps the last answer after a failed poll and refreshes again", async () => 
   live.change("floor_zones");
   await vi.advanceTimersByTimeAsync(5000);
   expect(attempt).toBe(4);
+});
+
+const places = [
+  { id: "terrace", name: "Terrace", departmentId: "food", departmentName: "Restaurant" },
+  { id: "hall", name: "Hall", departmentId: "food", departmentName: "Restaurant" },
+  { id: "bar", name: "Bar", departmentId: "drinks", departmentName: "Drinks" },
+];
+function withZones(zones: typeof places) {
+  return findBillApi(async (url) =>
+    json(
+      url.pathname.endsWith("options")
+        ? billOptions
+        : {
+            ...listPage([transactionRow()]),
+            dates: resolvedDates,
+            zones,
+          },
+    ),
+  );
+}
+it("hides both place filters with one permitted zone", async () => {
+  const { el } = await mount(withZones(places.slice(0, 1)));
+  await ready(el);
+  expect(sheetOf(el, "department")).toBeNull();
+  expect(sheetOf(el, "zone")).toBeNull();
+});
+it("shows no results for a filtered empty list and clears the place on a fresh start", async () => {
+  const { el, fetcher } = await mount(
+    findBillApi(async (url) =>
+      json({ ...openPage(url.searchParams.has("zoneId") ? [] : [billRow()]), zones: places }),
+    ),
+  );
+  await ready(el);
+  await pick(el, "zone", "terrace");
+  await vi.waitFor(() =>
+    expect(words(el.shadowRoot!.querySelector("[data-list-empty]"))).toBe("No results"),
+  );
+  el.startAgain();
+  await ready(el);
+  expect(requests(fetcher).at(-1)!.searchParams.has("zoneId")).toBe(false);
+});
+it("narrows open bills by place and clears only an incompatible zone", async () => {
+  const { el, fetcher } = await mount(withZones(places));
+  await ready(el);
+  const spoken = (name: string) =>
+    sheetOf(el, name)!.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute("aria-label");
+  expect(spoken("department")).toBe("Department: Any department");
+  expect(spoken("zone")).toBe("Zone: Any zone");
+  const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
+  await pick(el, "zone", "terrace");
+  await vi.waitFor(() => expect(last()).toMatchObject({ type: "open", zoneId: "terrace" }));
+  await pick(el, "department", "food");
+  await vi.waitFor(() => expect(last()).toMatchObject({ departmentId: "food", zoneId: "terrace" }));
+  expect(spoken("department")).toBe("Department: Restaurant");
+  expect(spoken("zone")).toBe("Zone: Terrace");
+  await pick(el, "department", "drinks");
+  await vi.waitFor(() => expect(last()).toMatchObject({ type: "open", departmentId: "drinks" }));
+  expect(last()).not.toHaveProperty("zoneId");
+  const zone = await openSheet(el, "zone");
+  expect([...zone.querySelectorAll("[data-choice]")].map(rowLabel)).toEqual(["Any zone", "Bar"]);
 });

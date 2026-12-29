@@ -932,6 +932,25 @@ describe("completed post-invoice refund Transactions", () => {
       { method: "card", last4: "3210" },
     ]);
   });
+  it("matches either linked order but requires access to both for a correction", async () => {
+    const counter = await parked(venue, "Small beer");
+    const table = await seatedWith(venue, TORTE);
+    const original = await invoice({ workingOrderId: table.tabId });
+    const correction = await invoice({
+      workingOrderId: counter,
+      correctsSaleId: original,
+      total: -121,
+    });
+    for (const zoneId of [venue.zoneId, venue.counterZone]) {
+      const filter = { type: "corrective", zoneId };
+      expect(await list(filter)).toMatchObject({ total: 1, rows: [{ saleId: correction }] });
+      const restricted = await inTx(venue, (tx) =>
+        readFindTransactions(tx, query(filter), (id) => VENUE_SERVICE.orderInZones(id, [zoneId])),
+      );
+      expect(restricted).toMatchObject({ total: 0, rows: [] });
+    }
+  });
+
   it("keeps refund original-sale zone scope in addition to their distinct refund identity", async () => {
     const allowed = await parked(venue, "Small beer");
     const party = await seatedWith(venue, TORTE);
@@ -2083,6 +2102,8 @@ it("lists a bill's kept tip and what it was overpaid since as two rows, and find
       [`overpaid:${tabId}`, "3.00"],
     ]),
   );
+  expect(await list({ type, zoneId: venue.zoneId })).toMatchObject({ total: 2 });
+  expect(await list({ type, zoneId: venue.counterZone })).toMatchObject({ total: 0 });
   expect(await list({ type, q: "€7.00" })).toMatchObject({
     total: 1,
     rows: [{ transactionId: `tip:${tabId}`, amount: "7.00", amountMatch: "amount" }],

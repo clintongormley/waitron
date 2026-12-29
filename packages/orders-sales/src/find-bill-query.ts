@@ -65,7 +65,18 @@ export function parseBillsQuery(params: URLSearchParams): BillsQuery {
   };
 }
 export function parseTransactionsQuery(params: URLSearchParams): TransactionsQuery {
-  checkKeys(params, [...common, "preset", "from", "to", "type", "status"]);
+  checkKeys(params, [
+    ...common,
+    "preset",
+    "from",
+    "to",
+    "type",
+    "status",
+    "departmentId",
+    "zoneId",
+  ]);
+  const departmentId = uuid(params, "departmentId");
+  const zoneId = uuid(params, "zoneId");
   const preset =
     choice(params, "preset", [
       "today",
@@ -119,6 +130,8 @@ export function parseTransactionsQuery(params: URLSearchParams): TransactionsQue
   return {
     ...base(params),
     dates,
+    ...(departmentId === undefined ? {} : { departmentId }),
+    ...(zoneId === undefined ? {} : { zoneId }),
     ...(status === undefined ? {} : { status }),
     ...(type === undefined ? {} : { type }),
   };

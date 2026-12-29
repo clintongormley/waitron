@@ -371,6 +371,7 @@ cifras o más, también encuentra los números más largos que empiezan por ella
 Al escribir o elegir una fecha, la búsqueda incluye las ventas terminadas. Borra la búsqueda y elige
 **Cualquier fecha** para volver a **Abiertas**. Si elegiste un tipo, se mantiene.
 Con **Personal** puedes ver las cuentas de una persona.
+Con **Departamento** o **Zona** ves solo una parte del local, como la terraza. Al elegir un departamento, la lista de zonas también se acorta. Cada botón aparece solo cuando esta caja tiene más de uno para elegir.
 
 Tras una restauración, consulta al proveedor de pagos con tarjeta antes de volver a cobrar
 un pago pendiente. Si junto al pago aparece **Registrar resultado confirmado**, púlsalo

@@ -17,7 +17,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { persons, tillSessions, setProfileAdmission } from "@waitron/identity";
-import { setProfileServiceAccess } from "@waitron/venue-service";
+import { createDepartment, setProfileServiceAccess } from "@waitron/venue-service";
 import { endSessionsNotAdmitted } from "./device.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import {
@@ -193,6 +193,92 @@ describe("Find a bill list routes", () => {
         ),
       ),
     });
+  });
+
+  it("narrows Open by the recorded department and zone within device access", async () => {
+    const own = await parked(venue, TORTE);
+    const other = await departed(venue, TORTE);
+    const [counter, table] = await inTx(venue, async (tx) =>
+      Promise.all(
+        [own, other.tabId].map(async (id) => {
+          const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, id));
+          return order!;
+        }),
+      ),
+    );
+    const url = "/api/transactions?type=open&";
+    const zone = "zoneId=" + venue.counterZone;
+    const department = "departmentId=" + counter!.departmentId;
+    expect(await get(url + zone + "&" + department)).toMatchObject({
+      status: 200,
+      json: {
+        total: 1,
+        rows: [{ bill: { workingOrderId: own } }],
+        zones: expect.arrayContaining(
+          [counter!, table!].map(({ departmentId, zoneId }) =>
+            expect.objectContaining({
+              id: zoneId,
+              departmentId,
+              departmentName: expect.any(String),
+              name: expect.any(String),
+            }),
+          ),
+        ),
+      },
+    });
+    expect(await get(url + zone + "&departmentId=" + randomUUID())).toMatchObject({
+      status: 200,
+      json: { total: 0 },
+    });
+    const outside = url + "zoneId=" + table!.zoneId;
+    expect(await get(outside)).toMatchObject({ status: 200, json: { total: 1 } });
+    await restrict([venue.counterZone]);
+    expect(await get(outside)).toMatchObject({
+      status: 200,
+      json: { total: 0, zones: [{ id: venue.counterZone }] },
+    });
+  });
+
+  it("filters paid bills and their payments before counting, even in Any kind", async () => {
+    const id = await placedIssuedBill(venue, TORTE);
+    expect((await collect(venue, id, "18.00")).status).toBe(200);
+    const handover = await send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`, {
+      submissionId: randomUUID(),
+    });
+    expect(handover.status).toBe(200);
+    const [order] = await inTx(venue, (tx) =>
+      tx.select().from(workingOrders).where(eq(workingOrders.id, id)),
+    );
+    for (const type of ["paid", "payments", "all", "bills"]) {
+      const url = `/api/transactions?type=${type}&preset=any&departmentId=${order!.departmentId}&zoneId=`;
+      expect.soft(await get(url + venue.counterZone), type).toMatchObject({
+        status: 200,
+        json: { total: 1 },
+      });
+      expect.soft(await get(url + randomUUID()), type).toMatchObject({
+        status: 200,
+        json: { total: 0, rows: [] },
+      });
+    }
+  });
+
+  it("keeps a paid order in its original department when its zone moves", async () => {
+    const id = await placedIssuedBill(venue, TORTE);
+    expect((await collect(venue, id, "18.00")).status).toBe(200);
+    const [original, current] = await inTx(venue, async (tx) => {
+      const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, id));
+      const next = await createDepartment(tx, { name: "Annex", tradingName: "Annex" });
+      await tx
+        .update(floorZones)
+        .set({ departmentId: next.id })
+        .where(eq(floorZones.id, venue.counterZone));
+      return [order!.departmentId, next.id];
+    });
+    for (const type of ["paid", "payments"]) {
+      const url = `/api/transactions?type=${type}&preset=any&zoneId=${venue.counterZone}&departmentId=`;
+      expect(await get(url + original)).toMatchObject({ status: 200, json: { total: 1 } });
+      expect(await get(url + current)).toMatchObject({ status: 200, json: { total: 0 } });
+    }
   });
 
   it("Open keeps old debts, narrows by staff and zone and uses only open staff options", async () => {

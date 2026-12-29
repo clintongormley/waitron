@@ -1,3 +1,4 @@
+import type { ServiceZoneSummary } from "./menu-api.js";
 import type { HardwareUnit } from "@waitron/shared";
 import type { RecipientIdentifierType } from "@waitron/country";
 import type { BookingPaymentFacts } from "@waitron/ui/src/booking-payment-line.js";
@@ -35,6 +36,8 @@ export type BillsQuery = FindBillQuery & {
 export type TransactionKind = TransactionType | "corrective" | "overpaid";
 export type TransactionsQuery = FindBillQuery & {
   dates: FindBillDates;
+  departmentId?: string;
+  zoneId?: string;
   type?:
     TransactionKind | "paid" | "cancelled" | "deferred" | "open" | "all" | "bills" | "payments";
   status?:
@@ -220,6 +223,7 @@ export interface FoundPayment {
 export type FoundRow = TransactionRow | OpenRow | FoundPayment;
 export type TransactionsPage = FindBillPage<FoundRow> &
   Partial<FindBillOptions> & {
+    zones?: Omit<ServiceZoneSummary, "serviceMode">[];
     /** Bookings the search found, the soonest first; absent on every page but the first. */
     upcoming?: UpcomingBooking[];
     /** What the list covers; null is every date. */
