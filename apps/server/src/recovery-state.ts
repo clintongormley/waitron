@@ -197,7 +197,7 @@ export function retryStart(source: "pressed" | "automatic") {
 }
 
 /**
- * What a start makes of the failure an earlier one saved. `waits`: only another version can cure it.
+ * What a start makes of the failure an earlier one saved. `waits`: starting it again cannot cure it.
  * Nothing here lifts a refusal the running server made itself.
  */
 export function beforeStart(

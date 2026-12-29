@@ -371,6 +371,9 @@ If a final stopped-copy check fails, the box stays stopped. Read `sudo bash wait
 `sudo bash waitron.sh restore` to return to the stopped copy, or `sudo bash waitron.sh keep`
 to start the candidate despite the failed checks. Keep refuses an upgrade to a numbered release
 that has a change of software producer to make, and still uses the ordinary boot guards.
+Before the new version is put in place, the copy itself must hold `trading.env`, `venue.db` and
+`node.db`, and both databases must open. If it does not, only Restore works: it opens the old version
+on its untouched data.
 Restore puts back the copied data, Compose configuration and old images; the host clock
 service, the host's USB drive module, AppArmor policy and retained upgrade runtime stay updated. An interrupted restore
 starts again from its copy. On a box that has been set up, Restore first checks that the copy still holds
@@ -468,9 +471,10 @@ After three failed starts, the box normally tries again by itself once five minu
 page visit, report download or form submission. A numbered release does not do that for a cause that
 the same version meets again at every start: `provisioning.database_ahead`,
 `provisioning.schema_mismatch`, `migrations.set_missing`, `migrations.incomplete`,
-`sif.producer_unset`, `sif.producer_invalid`, `sif.producer_changed`, `software_producer.invalid` and
-`server.unreleased_build`. A different version starts at once. The same version tries once more after
-the machine restarts. If you corrected a setting, restart the machine or ask for a new start from the
+`sif.producer_unset`, `sif.producer_invalid`, `sif.producer_changed` and `software_producer.invalid`.
+A build without a release number, such as one that stops with `server.unreleased_build`, still tries
+again after those five minutes. A different version starts at once, unless Waitron stopped itself while
+trading (next section). The same version tries once more after the machine restarts. If you corrected a setting, restart the machine or ask for a new start from the
 box's terminal:
 
 ```bash
@@ -702,7 +706,8 @@ sudo journalctl -u waitron-upgrade.service
 The timer wakes every half hour. While Waitron is running and the time is within the saved hours, it
 runs [`install-offered-upgrade`](#rehearsing-an-offered-install), which may take up to 60 minutes. A
 deferred attempt exits with status 75, which the service does not count as a failure. The timer
-tries again in half an hour unless it deferred for a failed backup. In that case it waits until the next night. In **System → Box status → Upgrades → Automatic upgrades**, set the hours in the venue’s
+tries again in half an hour unless it deferred for a failed backup. In that case it waits until the next night, unless the
+box shows the recovery page ([what it then skips](#rehearsing-an-offered-install)). In **System → Box status → Upgrades → Automatic upgrades**, set the hours in the venue’s
 local time. The default is 03:00–05:00. Turning off **Allow automatic installation** keeps the saved
 hours and installs nothing. Clearing both hours also stops installation.
 
@@ -741,7 +746,7 @@ An open order or unresolved payment or refund puts off the attempt.
 
 A box that shows the recovery page cannot sell, settle a bill or confirm a backup, so the installer
 waits for none of these. It asks the page itself, and waits as usual if the answer is anything else,
-if the page reports `append_only.triggers_changed`, or if another part of Waitron still holds the data
+if Waitron stopped itself while trading (`append_only.triggers_changed`), or if another part of Waitron still holds the data
 (`provisioning.database_holder_stalled`). The hours, the pause and Waitron Cloud's pause still apply.
 If the box opens again, or anything is sold, paid or ordered before the stop is complete, the old
 version stays.

@@ -120,7 +120,7 @@ function layoutOf(state: RecoveryState, box?: DeploymentEnvironment): Layout {
 /** Whether the page names no cause, so that a start without bookings may help. */
 export const causeUnknown = (state: RecoveryState) => layoutOf(state) === UNKNOWN;
 
-/** Whether the running version is the one that failed, and can never start here. */
+/** Whether the running version is the one that failed, and starting it again cannot cure that. */
 export const waitsForAnotherVersion = (state: RecoveryState) =>
   state.version !== undefined &&
   state.version === runningVersion() &&
