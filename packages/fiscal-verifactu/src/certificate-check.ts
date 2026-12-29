@@ -24,7 +24,14 @@ export type CheckResult = { ok: true; endpoint: string } | ({ ok: false } & Chec
 
 // Only 4112 has been measured (A1571): HTTP 200, faultcode `env:Client`.
 const REFUSED_FAULT = /^Codigo\[4112\]\./;
-const UNREACHABLE_CODES = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED"]);
+const UNREACHABLE_CODES = new Set([
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ECONNREFUSED",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
 
 function classify(error: unknown, timedOut: boolean, taxId: string): CheckRefusal {
   if (!(error instanceof VerifactuTransportError)) return { reason: "check_failed" };

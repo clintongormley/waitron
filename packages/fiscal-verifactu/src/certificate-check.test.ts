@@ -172,14 +172,15 @@ describe("checkWithAuthority", () => {
     });
   });
 
-  it.each(["ENOTFOUND", "EAI_AGAIN"])("reports unreachable on %s", async (code) => {
+  const LOST = ["ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"];
+  it.each(LOST)("reports unreachable on %s", async (code) => {
     const transport: CheckTransport = {
       endpointFor: () => "https://nowhere.invalid",
       fetchFor: () => ({
         fetch: (() =>
           Promise.reject(
             new TypeError("fetch failed", {
-              cause: Object.assign(new Error("getaddrinfo"), { code }),
+              cause: Object.assign(new Error("no connection"), { code }),
             }),
           )) as typeof globalThis.fetch,
         close: () => Promise.resolve(),
