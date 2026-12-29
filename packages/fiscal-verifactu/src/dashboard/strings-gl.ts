@@ -95,6 +95,13 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.no_private_key": "Este ficheiro non ten chave privada.",
   "aeat_certificate.go_live.valid_until": "Válido ata o {date}",
   "aeat_certificate.go_live.expires_on": "Caduca o {date} · quedan {days} días",
+  "aeat_certificate.go_live.none":
+    "Non hai ningún certificado instalado. O servidor necesita un para enviar as túas vendas á Axencia Tributaria.",
+  "aeat_certificate.go_live.other_name":
+    "O certificado está a outro nome, {holder}, pero ten o mesmo NIF. Podes pasar a En servizo, e {name} será o nome que saia nas túas facturas.",
+  "aeat_certificate.go_live.other_name_no_tax_id":
+    "O certificado está a outro nome, {holder}, e non mostra ningún NIF. Podes pasar a En servizo, e {name} será o nome que saia nas túas facturas.",
+  "aeat_certificate.go_live.issued_to": "Emitido a nome de {holder}",
   "aeat_certificate.go_live.after_expiry":
     "Despois, as vendas continúan, pero non se envían á Axencia Tributaria ata que se instale un novo.",
   "aeat_certificate.go_live.not_accepted":

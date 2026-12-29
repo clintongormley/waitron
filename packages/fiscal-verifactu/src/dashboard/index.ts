@@ -8,6 +8,7 @@ import { FiscalFilingClient } from "./fiscal-filing-client.js";
 import "./certificate-card.js";
 import "./conflict-recovery.js";
 import "./go-live-certificate.js";
+import { certificateNeeded } from "./go-live-certificate-row.js";
 import { goLiveCause } from "./go-live-cause.js";
 import { filingScreenId } from "./filing-case-address.js";
 import "./fiscal-filing-screen.js";
@@ -64,6 +65,20 @@ export const VERIFACTU_DASHBOARD: DashboardContribution = {
     },
   ],
   goLiveCertificate: {
+    create: (ctx) => {
+      const client = new AeatCertificateClient(ctx.request);
+      return {
+        needed: certificateNeeded,
+        render: (state, part) =>
+          html`<vf-go-live-certificate-row
+            ${ref(part)}
+            .view=${state}
+            .client=${client}
+            .taxWindow=${ctx.taxWindow}
+            .permissionContinuation=${ctx.permissionContinuation}
+          ></vf-go-live-certificate-row>`,
+      };
+    },
     render: (state, between, part) =>
       html`<vf-go-live-certificate ${ref(part)} .view=${state}>${between}</vf-go-live-certificate>`,
   },

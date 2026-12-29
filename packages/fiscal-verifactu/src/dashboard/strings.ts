@@ -94,6 +94,13 @@ const en = {
   "aeat_certificate.refused.no_private_key": "This file has no private key.",
   "aeat_certificate.go_live.valid_until": "Valid until {date}",
   "aeat_certificate.go_live.expires_on": "Expires on {date} · {days} days left",
+  "aeat_certificate.go_live.none":
+    "No certificate installed. The box needs one to send your sales to the tax agency.",
+  "aeat_certificate.go_live.other_name":
+    "The certificate is in a different name, {holder}, but has the same tax ID. You can go live, and {name} will be the name on your invoices.",
+  "aeat_certificate.go_live.other_name_no_tax_id":
+    "The certificate is in a different name, {holder}, and shows no tax ID. You can go live, and {name} will be the name on your invoices.",
+  "aeat_certificate.go_live.issued_to": "Issued to {holder}",
   "aeat_certificate.go_live.after_expiry":
     "After that, sales continue, but are not sent to the tax agency until a new one is installed.",
   "aeat_certificate.go_live.not_accepted":
@@ -502,6 +509,13 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.no_private_key": "Este archivo no tiene la clave privada.",
   "aeat_certificate.go_live.valid_until": "Válido hasta el {date}",
   "aeat_certificate.go_live.expires_on": "Caduca el {date} · quedan {days} días",
+  "aeat_certificate.go_live.none":
+    "No hay ningún certificado instalado. El servidor necesita uno para enviar tus ventas a Hacienda.",
+  "aeat_certificate.go_live.other_name":
+    "El certificado está a otro nombre, {holder}, pero tiene el mismo NIF. Puedes pasar a En vivo, y {name} será el nombre que salga en tus facturas.",
+  "aeat_certificate.go_live.other_name_no_tax_id":
+    "El certificado está a otro nombre, {holder}, y no muestra ningún NIF. Puedes pasar a En vivo, y {name} será el nombre que salga en tus facturas.",
+  "aeat_certificate.go_live.issued_to": "Emitido a {holder}",
   "aeat_certificate.go_live.after_expiry":
     "Después, las ventas continúan, pero no se envían a Hacienda hasta que se instale uno nuevo.",
   "aeat_certificate.go_live.not_accepted": "Hacienda no lo aceptó el {date}. No dio el motivo.",

@@ -95,6 +95,13 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.no_private_key": "Fitxategi honek ez du gako pribaturik.",
   "aeat_certificate.go_live.valid_until": "Balioaldiaren amaiera: {date}",
   "aeat_certificate.go_live.expires_on": "Iraungitze-data: {date} · {days} egun falta dira",
+  "aeat_certificate.go_live.none":
+    "Ez dago ziurtagiririk instalatuta. Waitron zerbitzariak bat behar du zure salmentak Zerga Agentziari bidaltzeko.",
+  "aeat_certificate.go_live.other_name":
+    "Ziurtagiria beste izen batean dago ({holder}), baina IFZ bera du. «Zerbitzuan» modura pasa zaitezke, eta {name} izango da zure fakturetan agertuko den izena.",
+  "aeat_certificate.go_live.other_name_no_tax_id":
+    "Ziurtagiria beste izen batean dago ({holder}), eta ez du IFZrik erakusten. «Zerbitzuan» modura pasa zaitezke, eta {name} izango da zure fakturetan agertuko den izena.",
+  "aeat_certificate.go_live.issued_to": "Titularra: {holder}",
   "aeat_certificate.go_live.after_expiry":
     "Hortik aurrera, salmentek jarraituko dute, baina ez dira Zerga Agentziari bidaliko ziurtagiri berri bat instalatu arte.",
   "aeat_certificate.go_live.not_accepted":

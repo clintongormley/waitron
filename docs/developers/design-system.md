@@ -3571,6 +3571,14 @@ and is muted (`--wt-color-text-muted`); the value takes the rest and wraps anywh
 value never pushes the page sideways. The value can be text or markup. Name a stored country with
 `countryNameFor(code, locale)` from `@waitron/country-packs`.
 
+### A row with its own button
+
+Include `actionRowStyles` from `@waitron/dashboard-kit` on a Dashboard card. A `.action-row` holds a `.fact` (a
+muted `.caption`, then a `.value`), the button, then any `.under` lines, which take the full width.
+With large text the button goes under the fact. Add `.next` for the hairline above a following row,
+and `.long` where a phone should give the value the full width under its caption. Rows in separate
+components line up in one card, as on **Go live**.
+
 ### Steps of a long job
 
 Import `progressSteps(steps, locale)` and `progressStepsStyles` from

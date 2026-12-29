@@ -95,6 +95,13 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.no_private_key": "El fitxer no conté la clau privada.",
   "aeat_certificate.go_live.valid_until": "Vàlid fins al {date}",
   "aeat_certificate.go_live.expires_on": "Caduca el {date} · queden {days} dies",
+  "aeat_certificate.go_live.none":
+    "No hi ha cap certificat instal·lat. El servidor en necessita un per enviar les teves vendes a l’Agència Tributària.",
+  "aeat_certificate.go_live.other_name":
+    "El certificat està a un altre nom, {holder}, però té el mateix NIF. Pots passar a En servei, i {name} serà el nom que surti a les teves factures.",
+  "aeat_certificate.go_live.other_name_no_tax_id":
+    "El certificat està a un altre nom, {holder}, i no mostra cap NIF. Pots passar a En servei, i {name} serà el nom que surti a les teves factures.",
+  "aeat_certificate.go_live.issued_to": "Titular: {holder}",
   "aeat_certificate.go_live.after_expiry":
     "Després, les vendes continuen, però no s’envien a l’Agència Tributària fins que se n’instal·li un de nou.",
   "aeat_certificate.go_live.not_accepted":
@@ -453,6 +460,12 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "aeat_certificate.dialog.file_drop": "Deixa anar ací el fitxer del certificat",
   "aeat_certificate.dialog.save": "Guarda",
   "aeat_certificate.refused.unreadable": "Waitron no pot llegir este fitxer de certificat.",
+  "aeat_certificate.go_live.none":
+    "No hi ha cap certificat instal·lat. El servidor en necessita un per a enviar les teues vendes a l’Agència Tributària.",
+  "aeat_certificate.go_live.other_name":
+    "El certificat està a un altre nom, {holder}, però té el mateix NIF. Pots passar a En servei, i {name} serà el nom que isca en les teues factures.",
+  "aeat_certificate.go_live.other_name_no_tax_id":
+    "El certificat està a un altre nom, {holder}, i no mostra cap NIF. Pots passar a En servei, i {name} serà el nom que isca en les teues factures.",
   "aeat_certificate.go_live.after_expiry":
     "Després, les vendes continuen, però no s’envien a l’Agència Tributària fins que se n’instal·le un de nou.",
   "aeat_certificate.go_live.needed":

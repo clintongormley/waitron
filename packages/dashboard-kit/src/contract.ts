@@ -513,6 +513,27 @@ export interface GoLiveCertificatePart extends HTMLElement {
   clear(): void;
 }
 
+/** What the certificate's row on the Go live page is drawn from. */
+export interface GoLiveCertificateRowState extends Pick<
+  GoLiveCertificateState,
+  "certificate" | "legalName" | "taxId" | "failure" | "busy"
+> {
+  /** What `readAgain` was last given, until the page is next pressed. */
+  installed: boolean;
+  /** The window closed and the saved details may have changed; `installed` says whether a Save put
+   * in a certificate. Settles once the answer is drawn: the focus is then given back. */
+  readAgain(installed: boolean): Promise<void>;
+  /** The window could not be opened. */
+  openFailed(error: unknown): void;
+}
+
+/** The certificate's row and the window for the tax details and the certificate. Keep it in one
+ * place on the page, with a null certificate too: its window closes when it goes. */
+export interface GoLiveCertificateRow extends HTMLElement {
+  /** `button` gets the focus back. Settles once the window is open, or cannot be. */
+  open(step: "details" | "file", button: HTMLElement): Promise<void>;
+}
+
 interface DashboardContributionBase {
   module: string; // == the server descriptor name
   strings: { en: Record<string, string>; es: Record<string, string> };
@@ -521,6 +542,11 @@ interface DashboardContributionBase {
   settingsPanels?: readonly DashboardSettingsPanel[];
   /** `between` stands after the certificate the box holds and before the fields for another. */
   goLiveCertificate?: {
+    create(ctx: DashboardModuleContext): {
+      /** The main button's word while there is no certificate Go live can use. */
+      needed(state: GoLiveCertificateRowState): string | undefined;
+      render(state: GoLiveCertificateRowState, part: Ref<GoLiveCertificateRow>): TemplateResult;
+    };
     render(
       state: GoLiveCertificateState,
       between: TemplateResult,
