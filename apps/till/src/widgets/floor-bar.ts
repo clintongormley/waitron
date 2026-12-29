@@ -252,9 +252,13 @@ export function navigationBar(
   emit: (type: string, detail: unknown) => void,
   tables = false,
 ) {
+  const receipt = shell.querySelector<HTMLElementTagNameMap["till-ticket-view"]>(
+    ":scope > till-ticket-view",
+  );
   const searching =
+    (receipt?.historical && receipt.backKey === "floor.bills") ||
     shell.querySelector(
-      ':scope > :is(till-find-bill-screen[slot="drill"]:not([hidden]), till-reopened-bill-screen)',
+      ':scope > :is(till-find-bill-screen[slot="drill"]:not([hidden]), till-reopened-bill-screen, till-refund-acknowledgment)',
     ) !== null;
   return html`<footer
     role="presentation"

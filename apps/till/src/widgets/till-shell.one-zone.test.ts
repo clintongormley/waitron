@@ -115,3 +115,33 @@ it("shows no room paging controls for a single counter", async () => {
   const controls = bar.closest(".floor-controls")!;
   expect(controls.querySelector("[data-zone-dot], [data-page-next]")).toBeNull();
 });
+
+it.each([
+  ["a receipt opened from Bills", "till-ticket-view", { historical: true }, true],
+  [
+    "a receipt opened from elsewhere",
+    "till-ticket-view",
+    { historical: true, backKey: "action.back" },
+    false,
+  ],
+  ["the receipt of a payment just taken", "till-ticket-view", {}, false],
+  ["a refund opened from Bills", "till-refund-acknowledgment", {}, true],
+] as const)("lights Bills or not under %s", async (_, tag, props, lit) => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    formFactor: "phone-portrait",
+    activeScreen: "counter",
+    drillMenu: true,
+    operatorName: "Ana",
+  });
+  // Not registered here: only what the app sets on it is read.
+  const ticket = Object.assign(document.createElement(tag), {
+    slot: "drill",
+    backKey: "floor.bills",
+    historical: false,
+    ...props,
+  });
+  el.append(ticket);
+  const bills = () => el.shadowRoot!.querySelector("[data-bills]");
+  await expect.poll(bills).not.toBeNull();
+  await expect.poll(() => bills()!.getAttribute("aria-current")).toBe(lit ? "page" : null);
+});
