@@ -16,7 +16,7 @@ export function takeRecoveryDestination(first: FirstSetupStatus) {
   const saved = sessionStorage.getItem(recoveryDestination);
   if (saved !== null) sessionStorage.removeItem(recoveryDestination);
   const url = new URL(location.href);
-  if (unclaimed(first) && url.searchParams.has("recover")) {
+  if (unclaimed(first) && url.searchParams.get("recover") === "backup") {
     url.searchParams.delete("recover");
     history.replaceState(history.state, "", url);
     return "role";

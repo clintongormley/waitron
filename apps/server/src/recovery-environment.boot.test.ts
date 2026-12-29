@@ -266,7 +266,7 @@ it("logs a Move whose restart fails, leaves nothing unhandled, and keeps serving
   });
   const answer = await post(app, { choice: "move", password: PASSWORD }, { recover: true });
   expect(answer.status).toBe(200);
-  expect(await answer.text()).toContain("/?recover&box-language=en-GB");
+  expect(await answer.text()).toContain("/?recover=backup&box-language=en-GB");
   await vi.waitFor(() =>
     expect(f.log).toHaveBeenCalledWith("error", "server.restart_failed", {
       errorCode: null,

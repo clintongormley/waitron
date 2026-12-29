@@ -36,10 +36,21 @@ it.each([
   expect(takeRecoveryDestination({ claimed: false })).toBe("role");
 });
 
-it("opens the backup choices once when Recover restarts into an unclaimed setup", async () => {
+it("keeps Set up again on a reload from Open setup", () => {
   const before = location.href;
   try {
     history.replaceState(null, "", "?recover&box-language=en-GB");
+    sessionStorage.setItem(destination, "mode");
+    expect(takeRecoveryDestination({ claimed: false })).toBe("mode");
+  } finally {
+    history.replaceState(null, "", before);
+  }
+});
+
+it("opens the backup choices once when Recover restarts into an unclaimed setup", async () => {
+  const before = location.href;
+  try {
+    history.replaceState(null, "", "?recover=backup&box-language=en-GB");
     const { api } = wizardApi();
     const { el } = await mountWidget<SetupApp>("setup-app", { api });
     await expect.poll(() => q(el, "screen-role")).not.toBeNull();

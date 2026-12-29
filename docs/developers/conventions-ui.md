@@ -1838,7 +1838,7 @@ HTTPS, an active administrator's password authorises setting the installed venue
 no sign-in session is written. The files and their old key ring stay in the set-aside folder.
 Where they show, or cannot rule out, that another box took over, the box first writes its relinquishment
 mark, so a later restore of its own backup still asks whether the other box is gone. A box with no `WAITRON_NODE_ID` writes none.
-After either kind of Move, the browser that chose **Recover from backup** carries `?recover`
+After either kind of Move, the browser that chose **Recover from backup** carries `?recover=backup`
 through the restart. On an unclaimed box, Setup consumes it and opens **Join or recover an
 existing restaurant**. **Set up again** opens ordinary setup.
 
