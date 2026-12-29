@@ -18,7 +18,7 @@ import type { SetupMasterKey } from "./setup-recovery-pack.js";
  * backups until live has its own. Undefined when practice holds no whole backup key made from its
  * current master key. */
 export async function practiceMasterKey(
-  { practice, config, writeDiskMasterSlot }: LiveBuildDeps,
+  { practice, config, turns, writeDiskMasterSlot }: LiveBuildDeps,
   live: { venue: Database; stateDir: string; nodeId: string },
 ): Promise<SetupMasterKey | undefined> {
   const keys = await practice.venue.select().from(masterKeys).orderBy(asc(masterKeys.number));
@@ -36,7 +36,7 @@ export async function practiceMasterKey(
     root.fill(0);
     const slot = { boxId: live.nodeId, masterKeyId: keyId, diskKey, retire: false };
     // Practice's key beside live's box id could make the host remove practice's slot.
-    await writeDiskMasterSlot!({ ...slot, currentMasterKeyId: "fresh-setup" });
+    await turns(() => writeDiskMasterSlot!({ ...slot, currentMasterKeyId: "fresh-setup" }));
   }
   return {
     publicKey: current.publicKey,

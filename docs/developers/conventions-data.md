@@ -8229,8 +8229,8 @@ write that makes the box live. The next start moves the files, before the server
   before the page shows it. The confirmation of a new key removes no slot and no key file. Once
   `/used` has answered for the current key, with `pending` gone, a backup turn of its own removes every
   other slot and key file; if the disk refuses, the next such report or the next start tries again
-  while another key's file is left. An older slot can go sooner: when a second new key needs its room,
-  on a spare that follows the new key, and at a Go live, which keeps only the slots of practice's
+  while another key's file is left. An older slot can go sooner: when a second new key needs its room
+  (even if that key's confirmation then fails), on a spare that follows the new key, and at a Go live, which keeps only the slots of practice's
   current key, saved or not. Tests: "the old master key's disk entry goes only once the new key's pack
   is used" in `backup-recovery-pack-api.backup-key.test.ts`, and "%s practice's slot while live %s and nobody has
   saved its pack" and "removes at a later start the old key that the disk would not give up" in
