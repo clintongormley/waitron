@@ -1289,6 +1289,11 @@ stays open:
 - Of a full invoice corrected twice there, Print gives the latest correction. The earlier papers the guest
   never got are listed as not delivered.
 
+**A booking payment both boxes used on different bills (A2601).** Reopen bill on this box asks for it again once the
+old box's records are back. The agency ends 15.00 too high when the old box had moved every dish of the bill to a new
+one, and 5.00 too high when it had used only 5.00 of the 10.00. The amounts, and a third case with two lost boxes, are
+in [conventions-data.md](../developers/conventions-data.md) under its A2601 note.
+
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
 (`apps/server/src/refused-correction-job.ts`). A person presses Send when AEAT refuses the new one
