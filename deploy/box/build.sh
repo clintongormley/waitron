@@ -30,6 +30,8 @@ EOF
   )
 fi
 cd "$output"
+# Read before the packages are fetched, so the box never claims a day whose fixes it lacks.
+system_date="$(date -u -d yesterday +%F)"
 timeout -k 10 3600 mkosi --directory="$repo/deploy/box" --sandbox-tree="$output/sandbox" \
   --output-directory="$output" "${packages[@]}" build
 root="$output/recipe-root"
@@ -93,6 +95,12 @@ for module in disk-start disk-key disk-recovery-key preboot disk-state name-tag 
   install -m 0644 "$repo/scripts/box/$module.mjs" "$root/opt/waitron-host/box/"
 done
 install -D -m 0644 "$repo/scripts/box/upgrades/contracts.mjs" "$root/opt/waitron-host/box/upgrades/contracts.mjs"
+install -D -m 0644 "$repo/scripts/box/system/update.mjs" "$root/opt/waitron-host/box/system/update.mjs"
+install -D -m 0644 "$repo/scripts/box/system/state.mjs" "$root/opt/waitron-host/box/system/state.mjs"
+install -D -m 0644 "$repo/scripts/box/system/start-record.mjs" "$root/opt/waitron-host/box/system/start-record.mjs"
+install -m 0755 "$repo/scripts/box/system/copy.sh" "$root/opt/waitron-host/box/system/copy.sh"
+install -m 0644 "$repo/deploy/box/waitron-system-update@.service" "$root/etc/systemd/system/"
+printf '%s\n' "$system_date" > "$root/etc/waitron-system"
 # The USB drive module's own set, laid out as deploy/waitron.sh's install_storage_modules replaces it.
 for module in storage-host.mjs host-protocol.mjs name-tag.mjs upgrades/contracts.mjs wifi-boot-copy.mjs disk-key.mjs wifi-record.mjs; do
   install -D -m 0644 "$repo/scripts/box/$module" "$root/opt/waitron-host/box/.storage.recipe/$module"
