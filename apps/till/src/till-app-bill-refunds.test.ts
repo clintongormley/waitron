@@ -13,6 +13,7 @@ import {
   paymentOf,
   invoiceOf,
   till,
+  stubApi,
   flush,
   emit,
   expectRefundRows,
@@ -2840,13 +2841,15 @@ describe("till-app: giving back a bill payment", () => {
     const reload = vi.fn();
     let lose!: (error: unknown) => void;
     const activity = idleActivity();
-    setApi({
-      getPartyBills: vi.fn().mockResolvedValue([partly]),
-      getBillBalance: vi.fn().mockResolvedValue(holding(cashPaid)),
-      listApprovers: vi.fn().mockResolvedValue(manager),
-      ...refundReasons(),
-      refundBillPayment: vi.fn(() => new Promise((_, reject) => (lose = reject))),
-    });
+    setApi(
+      stubApi({
+        getPartyBills: vi.fn().mockResolvedValue([partly]),
+        getBillBalance: vi.fn().mockResolvedValue(holding(cashPaid)),
+        listApprovers: vi.fn().mockResolvedValue(manager),
+        ...refundReasons(),
+        refundBillPayment: vi.fn(() => new Promise((_, reject) => (lose = reject))),
+      }),
+    );
     const { el } = await mountWidget<TillApp>("till-app", {
       api,
       sessionActivity: activity as never,
