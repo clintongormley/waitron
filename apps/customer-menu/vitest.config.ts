@@ -1,4 +1,4 @@
-import "../../scripts/vitest-temp.js";
+import "../../vitest-temp.mjs";
 import { parkPointerCommands } from "@waitron/ui/src/vitest-park-pointer.js";
 import { playwright } from "@vitest/browser-playwright";
 import { printMenuPdf } from "./test/print-pdf.js";

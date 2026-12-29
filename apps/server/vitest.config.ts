@@ -1,4 +1,4 @@
-import "../../scripts/vitest-temp.js";
+import "../../vitest-temp.mjs";
 import { readFileSync } from "node:fs";
 import { configDefaults, coverageConfigDefaults, defineConfig } from "vitest/config";
 import { durationSequencer } from "../../scripts/vitest-duration-sequencer.mjs";

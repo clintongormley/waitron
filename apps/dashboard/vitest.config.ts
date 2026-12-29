@@ -1,4 +1,4 @@
-import "../../scripts/vitest-temp.js";
+import "../../vitest-temp.mjs";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import dashboardDev from "./vite.config.js";

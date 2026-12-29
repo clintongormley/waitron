@@ -1,10 +1,24 @@
+import process from "node:process";
 import { lstatSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const marker = ".waitron-vitest";
 
-function reap(parent: string) {
+function remove(dir) {
+  try {
+    if (!lstatSync(dir).isDirectory() || !lstatSync(join(dir, marker)).isFile()) return;
+    // Leave the marker until last so a partial cleanup can be retried.
+    for (const name of readdirSync(dir)) {
+      if (name !== marker) rmSync(join(dir, name), { recursive: true, force: true });
+    }
+    rmSync(dir, { recursive: true, force: true });
+  } catch (error) {
+    process.stderr.write(`Could not remove Vitest temporary files in ${dir} (${error.code})\n`);
+  }
+}
+
+function reap(parent) {
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
   for (const name of readdirSync(parent)) {
     const match = /^wv([1-9]\d{0,6})-[a-zA-Z0-9]{6}$/.exec(name);
@@ -19,9 +33,7 @@ function reap(parent: string) {
       try {
         process.kill(Number(match[1]), 0);
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ESRCH") {
-          rmSync(dir, { recursive: true, force: true });
-        }
+        if (error.code === "ESRCH") remove(dir);
       }
     } catch {
       // Another run may have claimed or removed this folder.
@@ -36,5 +48,5 @@ if (process.env.VITEST && !process.env.VITEST_WORKER_ID) {
   const dir = mkdtempSync(join(parent, `wv${process.pid}-`));
   writeFileSync(join(dir, marker), "");
   process.env.TMPDIR = dir;
-  process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
+  process.once("exit", () => remove(dir));
 }

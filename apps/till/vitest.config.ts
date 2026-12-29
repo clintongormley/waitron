@@ -1,4 +1,4 @@
-import "../../scripts/vitest-temp.js";
+import "../../vitest-temp.mjs";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { durationSequencer } from "../../scripts/vitest-duration-sequencer.mjs";

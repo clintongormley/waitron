@@ -1,4 +1,3 @@
-import "../../scripts/vitest-temp.js";
 import { defineConfig } from "vitest/config";
 import {
   AWS_REHEARSAL_LIMITS,
