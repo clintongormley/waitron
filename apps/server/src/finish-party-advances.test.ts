@@ -1139,6 +1139,22 @@ describe("a refund of a booking's payment", () => {
     expect(await correctiveBreakdowns(sale)).toEqual([[["10.00", "5.45", "0.55"], wine], [wine]]);
   });
 
+  it("returns the unused booking payment at Finish without issuing an empty bill", async () => {
+    const { billId, partyId, advances } = await booked([], ["10.00"]);
+    await takeOff(billId, advances[0]!);
+    const filed = fiscalRecordCount(venue());
+    const balance = await balanceOf(billId);
+    expect(balance).toMatchObject({ total: "0.00", received: "10.00", overpaid: "0.00" });
+    expect(await waysOn(billId, ["booking"])).toEqual([]);
+    expect((await finish(partyId, [billId], [])).json).toMatchObject({
+      code: "bill.payments_received",
+    });
+    ok(await refund(billId, balance.payments[0]!.id, "10.00", { outside: true }));
+    expect(await balanceOf(billId)).toMatchObject({ received: "0.00", status: "open" });
+    expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
+    expect(fiscalRecordCount(venue())).toBe(filed + 1);
+  });
+
   /** {@link booked}, paid in full by the booking and all but `unserved` served, once Finish has
    * taken those off: the bill is over, and nothing is filed for it yet. */
   async function overpaidByBooking(

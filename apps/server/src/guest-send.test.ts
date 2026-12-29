@@ -2835,11 +2835,17 @@ it.each([
     });
     const balance = () => inTx((tx) => readBillBalance(tx, billId, { now: at }));
     if (!sent) {
-      const overpaid = missing === "both" ? "30.00" : "22.00";
+      const overpaid = missing === "both" ? "20.00" : "22.00";
       expect.soft(await balance()).toMatchObject({
         total: missing === "both" ? "0.00" : "8.00",
         received: "30.00",
         overpaid,
+        payments: expect.arrayContaining([
+          expect.objectContaining({
+            id: payment.id,
+            refundableWithoutOwing: missing === "both" ? "0.00" : "2.00",
+          }),
+        ]),
       });
       expect
         .soft(await inTx((tx) => overpaidBillAlertSource().read({ tx, now: at })))
@@ -2859,7 +2865,17 @@ it.each([
       ...(sent ? [{ total: applied }] : []),
     ]);
     if (!sent) {
-      const left = missing === "both" ? "10.00" : "2.00";
+      if (missing === "both") {
+        expect(await balance()).toMatchObject({
+          status: "open",
+          total: "0.00",
+          received: "10.00",
+          overpaid: "0.00",
+        });
+        expect(await inTx((tx) => overpaidBillAlertSource().read({ tx, now: at }))).toEqual([]);
+        return;
+      }
+      const left = "2.00";
       expect(await balance()).toMatchObject({ status: "open", received: "10.00", overpaid: left });
       const result = await refundPayment(
         paymentDeps,
@@ -2879,7 +2895,7 @@ it.each([
       expect(result.refund.state).toBe("completed");
       expect(await balance()).toMatchObject({
         status: "open",
-        received: missing === "both" ? "0.00" : "8.00",
+        received: "8.00",
         overpaid: "0.00",
       });
       expect(await inTx((tx) => overpaidBillAlertSource().read({ tx, now: at }))).toEqual([]);
