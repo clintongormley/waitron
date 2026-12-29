@@ -12,14 +12,20 @@ export function collectionDestination(
   live: CollectionLive | undefined,
   departments: CollectionLive[],
 ) {
+  if (!live && page.address) return { canonical: "/_order/collect", selected: undefined };
   if (!live || !live.languages.includes(page.language ?? live.defaultLanguage)) return;
   const selected = departments.length
     ? departments.find((item) => item.departmentAddress === page.address && page.address)
-    : live;
-  if (selected && page.address && selected.departmentAddress !== page.address) return;
+    : !page.address || live.departmentAddress === page.address
+      ? live
+      : undefined;
   return {
     selected,
-    canonical: customerOrderPath(live.defaultLanguage, page.language, selected && page.address),
+    canonical: customerOrderPath(
+      live.defaultLanguage,
+      page.language,
+      departments.length && !selected ? undefined : page.address,
+    ),
   };
 }
 
@@ -44,6 +50,7 @@ export function frontSnapshot(
   collectionOnly = false,
 ) {
   const first = entries[0]!;
+  const choices = collectionOnly && live && !departments.length ? [live] : departments;
   return {
     language,
     defaultLanguage: live?.defaultLanguage ?? first.defaultLanguage,
@@ -52,8 +59,8 @@ export function frontSnapshot(
     address: live ? live.venue.address : address,
     ...timing(live),
     collectionOnly: collectionOnly || undefined,
-    departments: departments.length
-      ? departments.map((item) => ({
+    departments: choices.length
+      ? choices.map((item) => ({
           departmentAddress: item.departmentAddress,
           departmentName: item.departmentName,
           ...timing(item),

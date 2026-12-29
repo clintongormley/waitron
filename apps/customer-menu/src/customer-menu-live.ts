@@ -2,7 +2,7 @@ import { collectionKeys, selectedCollection } from "./collection-page.js";
 import { basketKey } from "./customer-menu-basket.js";
 import { forgetChangedOrder } from "./guest-table-send.js";
 import { TableCheckout } from "./table-checkout.js";
-import type { MenuUnavailable } from "@waitron/shared";
+import { customerOrderPath, type MenuUnavailable } from "@waitron/shared";
 import { collectionValue, saveCollectionValue } from "./collection-send.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
 import { focusOrder, followTable, type DishRequest } from "./guest-table.js";
@@ -189,6 +189,15 @@ export function watchAvailability(
     };
     const choices = (await response.json()) as Live | Live[];
     if (signal.aborted || page.inert || page.sendingCollection || sequence <= applied) return;
+    if (
+      collecting &&
+      !order.departmentId &&
+      Array.isArray(choices) &&
+      choices.some((item) => item.departmentId)
+    ) {
+      location.replace(customerOrderPath(page.defaultLanguage, page.menu!.language));
+      return;
+    }
     const live = selectedCollection(choices, order.departmentId);
     if (!live) {
       applied = sequence;
@@ -227,8 +236,9 @@ export function watchAvailability(
         applied = sequence;
         return;
       }
+      const changed = !restoring && !!page.menu?.ordering?.edition;
       applySnapshot(page, next);
-      page.menuChanged = !restoring;
+      page.menuChanged = changed;
       doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
         ...next,
         order,

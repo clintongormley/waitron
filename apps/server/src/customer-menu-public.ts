@@ -828,7 +828,7 @@ export function createCustomerMenuApp(
         availability?.defaultLanguage ?? firstMenu?.values().next().value?.defaultLanguage;
       if (!defaultLanguage) return c.notFound();
       const language = page.language ?? defaultLanguage;
-      if (address === undefined) {
+      if (address === undefined || page.ordering) {
         const entries = page.ordering
           ? []
           : [...menus.values()].flatMap((snapshots) => snapshots.get(language) ?? []);

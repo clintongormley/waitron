@@ -1,4 +1,4 @@
-import { customerOrderPath, parseCustomerMenuPath } from "@waitron/shared";
+import { parseCustomerMenuPath } from "@waitron/shared";
 import type { CollectionAvailability } from "./customer-menu-place.js";
 
 export function selectedCollection<T extends CollectionAvailability>(
@@ -34,9 +34,13 @@ export function keysForOrder(key: string) {
 
 export type CollectionKeys = ReturnType<typeof collectionKeys>;
 
-export function openSavedOrder(key: string, departmentId?: string) {
+export function openSavedOrder(key: string, departmentId?: string, checkout?: object | null) {
   if (departmentId) sessionStorage.setItem("collection-department:" + key, departmentId);
   const keys = keysForOrder(key);
+  if (checkout) {
+    sessionStorage.setItem(keys.storage, JSON.stringify(checkout));
+    sessionStorage.removeItem(collectionKeys().storage);
+  }
   sessionStorage.setItem(keys.order, key);
   if (keys.departmentId) sessionStorage.setItem("collection-page", keys.departmentId);
   else sessionStorage.removeItem("collection-page");
@@ -57,12 +61,15 @@ export function openCollectionPage(departmentId?: string) {
     history.replaceState(null, "", "/_order/collect" + location.hash);
     return openSavedOrder(key).departmentId;
   }
-  if (location.pathname === "/_order/collect") {
-    try {
-      return sessionStorage.getItem("collection-page") ?? departmentId;
-    } catch {
-      return departmentId;
-    }
+  try {
+    if (location.pathname === "/_order/collect") {
+      const saved = sessionStorage.getItem("collection-page");
+      if (saved) return saved;
+      if (sessionStorage.getItem(collectionKeys().order)) return;
+    } else if (departmentId && sessionStorage.getItem(collectionKeys(departmentId).order))
+      keepPendingPage(departmentId);
+  } catch {
+    return departmentId;
   }
   return departmentId;
 }
@@ -74,7 +81,7 @@ export function keepPendingPage(departmentId?: string) {
   sessionStorage.setItem("collection-page", departmentId);
   const language = location.hash.slice(1).split("/")[0] || entry.language;
   history.replaceState(
-    null,
+    history.state,
     "",
     "/_order/collect" + (language ? "#" + encodeURIComponent(language) : ""),
   );
@@ -86,8 +93,4 @@ export function pageLanguage(fallback: string) {
     parseCustomerMenuPath(location.pathname)?.language ||
     fallback
   );
-}
-
-export function backToCollection(defaultLanguage: string) {
-  location.replace(customerOrderPath(defaultLanguage));
 }

@@ -77,7 +77,7 @@ function paymentReturn(
     if (venue && (status?.state === "stopped" || status?.state === "refunded")) {
       const back = main.ownerDocument.createElement("wt-button");
       back.textContent = text.backToMenu!;
-      back.onclick = () => collectionPage.backToCollection(venue.defaultLanguage);
+      back.onclick = () => location.replace("/_order/collect");
       const foot = main.ownerDocument.createElement("wt-foot-button-bar");
       foot.append(back);
       panel.append(foot);
@@ -664,7 +664,7 @@ function showMenu(
             const view = (await response.json()) as OrderView;
             if (!current()) return;
             if (view.departmentId && !order.departmentId) {
-              collectionPage.openSavedOrder(key, view.departmentId);
+              collectionPage.openSavedOrder(key, view.departmentId, checkoutFor(key));
               sessionStorage.removeItem(keys.order);
               order.departmentId = view.departmentId;
               return showMenu(doc, main, snapshot);

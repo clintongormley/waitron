@@ -169,12 +169,13 @@ it("keeps a pending order on reload when the public link stops working", async (
   const { openCollectionPage } = await import("./collection-page.js");
   const original = location.href;
   try {
-    history.replaceState(null, "", "/en/order/deli");
+    history.replaceState({ customerMenuBasket: true }, "", "/en/order/deli");
     vi.spyOn(window, "fetch").mockRejectedValueOnce(new TypeError("lost reply"));
     await expect(sendCollection(basket, undefined, collectionKeys("deli"))).rejects.toThrow(
       "lost reply",
     );
     expect(location.pathname + location.hash).toBe("/_order/collect#en");
+    expect(history.state).toMatchObject({ customerMenuBasket: true });
     expect(openCollectionPage("restaurant")).toBe("deli");
     expect(sessionStorage.getItem("collection-pending:deli")).toBeTruthy();
   } finally {
@@ -210,6 +211,19 @@ it("reopens each payment at its own counter and keeps earlier orders there", asy
     }
   } finally {
     navigation.removeEventListener("navigate", prevent);
+    history.replaceState(null, "", original);
+  }
+});
+
+it("keeps an unread email order on reload before the department is known", async () => {
+  const { openCollectionPage } = await import("./collection-page.js");
+  const original = location.href;
+  try {
+    history.replaceState(null, "", "/_order/o/private");
+    openCollectionPage();
+    expect(openCollectionPage("restaurant")).toBeUndefined();
+    expect(sessionStorage.getItem(collectionKeys().order)).toBe("private");
+  } finally {
     history.replaceState(null, "", original);
   }
 });

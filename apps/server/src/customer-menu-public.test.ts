@@ -2698,6 +2698,7 @@ it("keeps a named collection link on its department even when only another remai
   const counter = (address: string) => ({
     departmentId: crypto.randomUUID(),
     departmentAddress: address,
+    departmentName: address.toUpperCase(),
     venue: { name: "Terrace" },
     languages: ["en", "es", "ca-valencia"],
     defaultLanguage: "es",
@@ -2713,8 +2714,17 @@ it("keeps a named collection link on its department even when only another remai
   expect((await ask(app, "/ca-valencia/order/deli")).headers.get("location")).toBe(
     "/ca-valencia/demanar/deli",
   );
-  live = restaurant;
-  expect((await ask(app, "/pedir/deli")).status).toBe(404);
+  for (const remaining of [{ ...deli, departmentAddress: "snacks" }, restaurant]) {
+    live = remaining;
+    const stale = await ask(app, "/pedir/deli");
+    expect.soft(stale.status).toBe(200);
+    const body = await stale.text();
+    expect.soft(body).toContain('"collectionOnly":true');
+    expect.soft(body).toContain('"departmentName":"' + remaining.departmentName + '"');
+    expect.soft(body).toContain('"departmentAddress":"' + remaining.departmentAddress + '"');
+  }
   expect(await (await ask(app, "/pedir")).text()).toContain(restaurant.departmentId);
   expect(await (await ask(app, "/_order/collect")).text()).toContain(restaurant.departmentId);
+  live = { ...restaurant, ordering: { state: "off" } };
+  expect((await ask(app, "/pedir/deli")).headers.get("location")).toBe("/_order/collect");
 });

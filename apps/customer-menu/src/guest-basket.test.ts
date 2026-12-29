@@ -1,3 +1,4 @@
+import { collectionKeys } from "./collection-page.js";
 import { excludeFish } from "../test/exclude-fish.js";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { formatMoney, guestMenuWords, type PublicGuestMenu } from "@waitron/shared";
@@ -1204,6 +1205,7 @@ it("shows each weight when repeating a collection and paying for it", async () =
   customer.menu = hamMenu;
   customer.standalone = true;
   customer.place = "Collection";
+  customer.collectionKeys = collectionKeys();
   customer.chooseTime = () => {};
   customer.collectionAt = null;
   document.body.append(customer);

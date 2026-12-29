@@ -1636,6 +1636,80 @@ it("keeps contact and the Pay total visible but locked while sending", async () 
   await expect.element(page.getByRole("button", { name: /Pay.*13/ })).toBeVisible();
 });
 
+it("starts payment when an unnamed checkout learns its department from the order", async () => {
+  const { read } = await collectionBasket(null);
+  await fillContact();
+  const respond = read.getMockImplementation()!;
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/orders") return Response.json({ orderKey: "private" });
+    if (url === "/_order/api/order")
+      return Response.json({ ...waitingOrder, departmentId: "deli" });
+    if (url === "/_order/api/payments")
+      return Response.json(
+        { error: { code: "payment.amount_changed", params: { owed: "9.00" } } },
+        { status: 409 },
+      );
+    return respond(url, init);
+  });
+  await page.getByRole("button", { name: /Pay.*6/ }).click();
+  await expect
+    .poll(() => read.mock.calls.some(([url]) => url === "/_order/api/payments"), { timeout: 1500 })
+    .toBe(true);
+});
+
+it("loads the first menu for a saved department without replacing its basket", async () => {
+  const { main, read } = await collectionBasket(null, undefined, "en", "/order/deli", "two");
+  const data = document.querySelector("#customer-menu-data")!;
+  const snapshot = JSON.parse(data.textContent!);
+  const respond = read.getMockImplementation()!;
+  read.mockImplementation(async (url, init) =>
+    url === "/_order/api/menu/lunch/en" ? Response.json(snapshot) : respond(url, init),
+  );
+  sessionStorage.removeItem("collection-time:deli");
+  sessionStorage.setItem("collection-page", "deli");
+  history.replaceState(null, "", "/_order/collect");
+  data.textContent = JSON.stringify({
+    ...snapshot,
+    order: { place: "collect", label: "Collection" },
+    menu: { ...snapshot.menu, members: [], ordering: { edition: "", maxQuantity: 0 } },
+  });
+  mountCustomerMenu(document);
+  await expect
+    .element(page.getByRole("link", { name: "Roast pepper" }), { timeout: 1500 })
+    .toBeVisible();
+  expect(main.querySelector("customer-menu-page")!.menuChanged).toBe(false);
+  await expect
+    .element(page.getByRole("button", { name: /View order/ }), { timeout: 1000 })
+    .toBeVisible();
+});
+
+it("opens the collection chooser from a private page without a saved department", async () => {
+  atPath("/_order/collect");
+  let destination: string | undefined;
+  const navigation = (window as Window & { navigation: EventTarget }).navigation;
+  const navigate = (event: Event) => {
+    event.preventDefault();
+    destination = (event as Event & { destination: { url: string } }).destination.url;
+  };
+  navigation.addEventListener("navigate", navigate);
+  onTestFinished(() => {
+    navigation.removeEventListener("navigate", navigate);
+    vi.restoreAllMocks();
+  });
+  vi.spyOn(window, "fetch").mockImplementation(async () =>
+    Response.json([{ departmentId: "deli" }, { departmentId: "restaurant" }]),
+  );
+  openMenu(
+    "none",
+    {},
+    { ...menu, ordering: { edition: "", maxQuantity: 0 } },
+    undefined,
+    undefined,
+    { order: { place: "collect", label: "Collection" } },
+  );
+  await expect.poll(() => destination, { timeout: 1000 }).toBe(location.origin + "/en/order");
+});
+
 it("opens checkout once and retries a lost payment after reload without another order", async () => {
   const { read } = await collectionBasket(null);
   await fillContact();
@@ -2458,19 +2532,23 @@ it("keeps a set menu through a refusal and adds the next one beside it", async (
   expect(lines.elements()).toHaveLength(2);
 });
 
-it.each(["blocked", "full"])(
+it.each(["blocked", "full", "blocked named"])(
   "keeps collection readable with %s storage and refuses an unsaved send",
   async (reason) => {
     const deny = () => {
       throw new DOMException(reason);
     };
-    if (reason === "blocked") vi.spyOn(Storage.prototype, "getItem").mockImplementation(deny);
+    if (reason.startsWith("blocked"))
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(deny);
     const write = Storage.prototype.setItem;
     vi.spyOn(Storage.prototype, "setItem").mockImplementation((key, value) => {
       if (key === "collection-pending") return write.call(sessionStorage, key, value);
       deny();
     });
-    const { read } = await collectionBasket(null);
+    const { read } =
+      reason === "blocked named"
+        ? await collectionBasket(null, undefined, "en", "/order/deli", "two")
+        : await collectionBasket(null);
     await fillContact();
     await page.getByRole("button", { name: /Pay/ }).click();
     await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
@@ -3108,7 +3186,7 @@ it.each(["missing", "different", "matching", "cancelled", "unknown version"])(
       const back = page.getByRole("button", { name: "Back to menu" });
       if (kind === "cancelled") {
         await back.click();
-        expect(destination).toBe(location.origin + "/order");
+        expect(destination).toBe(location.origin + "/_order/collect");
       } else expect(back.query()).toBeNull();
     }
     expect(main.textContent).not.toContain("Payment received");
