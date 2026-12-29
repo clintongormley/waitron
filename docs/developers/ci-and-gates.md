@@ -3995,6 +3995,11 @@ with `balancedShards`, the new table gives 995 file-seconds per group across nin
 746 across twelve. The commands are those of the 6 December refresh below, with the logs of the
 passing jobs only and `0921b15b7c52efa7319bfc2e75a9c1e51e5272fc` in place of its refresh base.
 
+On 29 December 2026 the bill payment split divided 253.2 seconds in proportion to file times
+from `pnpm exec vitest run --maxWorkers=2 --reporter=json src/till-app-bill-{balances,choices,payments,reader,refunds}.test.ts`
+in `apps/till`. Chromium took 47.16, 36.77, 65.94, 41.26 and 43.03 seconds respectively.
+The table estimates 51, 39.8, 71.3, 44.6 and 46.5 seconds for those files.
+
 The A2128 split of `till-app-handheld-pay.test.ts` divided its 319.6 seconds in proportion to the
 six local Chromium file times from `pnpm exec vitest run src/till-app-handheld-pay --reporter=json`
 in `apps/till`. The remaining table cases, presented bills, unanswered cards, sheet picks,
