@@ -82,9 +82,9 @@ describe.each(["light", "dark"] as const)(
         false,
       ],
       [
-        "Retry now disabled",
+        "a certificate warning without Retry now",
         health({ lastAcceptedAt: LAST, waiting: 12, awaitingCertificate: true }),
-        "[data-test=row-tax] [data-test=retry][disabled]",
+        "[data-test=row-tax]:not(:has([data-test=retry])) [data-test=awaiting-certificate]",
         false,
       ],
       [
