@@ -1,12 +1,11 @@
-// Weaker than runtime qualification: literal source scans do not prove no writes, unchanged
-// protected files or migration history, indirect imports, child execution or shipped notices.
+// Weaker than its name: it reads source as text, so it misses indirect imports, and it neither builds
+// the image nor runs the program inside it.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
 const root = join(import.meta.dirname, "..");
 const read = (file: string) => readFileSync(join(root, file), "utf8");
-const diagnosis = /certificate[-_]?diagnos|diagnos(?:e|is)(?:InChild|Certificate)/i;
 const regimeImport =
   /(?:from\s*|import\s*\(?\s*|require\s*\(\s*)["']@waitron\/(?:fiscal-verifactu|verifactu)(?:[/'"])/;
 function files(directory: string): string[] {
@@ -17,7 +16,7 @@ function files(directory: string): string[] {
   });
 }
 
-it("generic fiscal, dashboard support and server source acquire no regime import for diagnosis", () => {
+it("generic fiscal, dashboard support and server source import no regime", () => {
   const source = ["packages/fiscal/src", "packages/dashboard-kit/src", "apps/server/src"]
     .flatMap(files)
     .filter(
@@ -42,52 +41,30 @@ it("accepts the optional generic seat and unrelated module imports", () => {
   expect(regimeImport.test('import { x } from "@waitron/identity";')).toBe(false);
 });
 
-it("diagnosis stays out of protected writers, fiscal fixtures and migrations", () => {
-  const source = [
-    "packages/fiscal-verifactu/src/chain.ts",
-    "packages/fiscal-verifactu/src/reserved-series.ts",
-    "packages/fiscal-verifactu/src/schema/verifactu-records.ts",
-    ...files("packages").filter((file) => /\/drizzle\//.test(file)),
-    ...files("packages/fiscal-verifactu/test").filter((file) => /(?:golden|huella)/.test(file)),
-  ];
-  expect(source.filter((file) => diagnosis.test(read(file)))).toEqual([]);
-});
-it("detects diagnosis references while accepting ordinary fiscal code and SQL", () => {
-  expect(diagnosis.test('import "./certificate-diagnosis.js";')).toBe(true);
-  expect(diagnosis.test("await seat.diagnoseInChild(input);")).toBe(true);
-  expect(diagnosis.test("CREATE TABLE receipts (id text);")).toBe(false);
-  expect(diagnosis.test("await computeHuella(record);")).toBe(false);
-});
-
 function shipping(build: string, image: string): string[] {
   const problems: string[] = [];
-  if (
-    !build.includes(
-      "src/fiscal-certificate-diagnosis-entry.ts=dist/fiscal-certificate-diagnosis.js",
-    )
-  )
+  if (!build.includes("/certificate-open-entry.ts=dist/certificate-open.js"))
     problems.push("missing child build");
-  if (!image.includes("/src/apps/server/dist/fiscal-certificate-diagnosis.js \\\n"))
-    problems.push("missing image child");
-  if (!image.includes("/src/apps/server/dist/fiscal-certificate-diagnosis.js.NOTICES.txt \\\n"))
+  const copies = image.match(/^COPY\b(?:[^\n]*\\\n)*[^\n]*/gm) ?? [];
+  const copied = (file: string, to: string) =>
+    copies.some((copy) => copy.includes(`/src/apps/server/dist/${file} `) && copy.endsWith(to));
+  if (!copied("certificate-open.js", " /app/")) problems.push("missing image child");
+  if (!copied("certificate-open.js.NOTICES.txt", " /app/third-party/npm/server/"))
     problems.push("missing child notices");
   return problems;
 }
-it("builds and copies the child and its generated notices", () => {
+it("builds and copies the program that opens a certificate, and its generated notices", () => {
   const build = JSON.parse(read("apps/server/package.json")).scripts.build;
   const image = read("deploy/Dockerfile");
   expect(shipping(build, image)).toEqual([]);
   expect(shipping("", image)).toEqual(["missing child build"]);
   expect(
-    shipping(
-      build,
-      image.replace("/src/apps/server/dist/fiscal-certificate-diagnosis.js \\\n", ""),
-    ),
+    shipping(build, image.replace("/src/apps/server/dist/certificate-open.js \\\n", "")),
   ).toEqual(["missing image child"]);
   expect(
     shipping(
       build,
-      image.replace("/src/apps/server/dist/fiscal-certificate-diagnosis.js.NOTICES.txt \\\n", ""),
+      image.replace("/src/apps/server/dist/certificate-open.js.NOTICES.txt \\\n", ""),
     ),
   ).toEqual(["missing child notices"]);
 });

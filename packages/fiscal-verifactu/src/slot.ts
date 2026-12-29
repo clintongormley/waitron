@@ -21,8 +21,6 @@ import { queueReminders, currentReminderInstall, wordReminder } from "./certific
 import { readCertificateCard } from "./certificate-card.js";
 import { installCertificate } from "./certificate-install.js";
 import { validateCertificate } from "./certificate-validate.js";
-import { makeCertificateDiagnosisChild } from "./certificate-diagnosis-child.js";
-import { diagnoseCertificate } from "./certificate-diagnosis.js";
 import { drain as runDrain, resetInFlightClaims } from "./drain.js";
 import { createRuntimeReconciliation } from "./reconcile-runtime.js";
 import { needsAttention } from "./submission-alerts.js";
@@ -176,16 +174,6 @@ export const FISCAL_SLOT: FiscalContribution = {
     validate: validateVenueFiscalFields,
   },
   certificate: {
-    diagnose: async (deps, body, now) => {
-      const { details, ...result } = await diagnoseCertificate(deps, body, now);
-      return {
-        ...result,
-        ...(details === undefined ? {} : { details: { ...details } }),
-        binding: { ...result.binding },
-        saved: result.saved === null ? null : { ...result.saved },
-      };
-    },
-    diagnoseInChild: makeCertificateDiagnosisChild(),
     // The spread gives the card's interface the index signature the seat's opaque JSON needs.
     read: async (deps, now) => ({ ...(await readCertificateCard(deps, now)) }),
     install: installCertificate,

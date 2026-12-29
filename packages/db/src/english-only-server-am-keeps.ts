@@ -96,18 +96,6 @@ export const SERVER_AM_KEEPS = {
     findings: 2,
   },
   "apps/server/src/first-fiscal-hour-readiness.test.ts": { reason: VERIFACTU_NAMES, findings: 2 },
-  "apps/server/src/fiscal-certificate-diagnosis-api.verifactu.test.ts": {
-    reason: "AEAT query and filing registration XML element names",
-    findings: 5,
-  },
-  "apps/server/src/fiscal-certificate-diagnosis-bundle.test.ts": {
-    reason: "AEAT query, period and filing registration XML element names",
-    findings: 6,
-  },
-  "apps/server/src/fiscal-certificate-diagnosis-runner.test.ts": {
-    reason: "two-byte characters at diagnostic frame boundaries for the byte count",
-    findings: 3,
-  },
   "apps/server/src/fiscal-drain-wake.test.ts": {
     reason: "Veri*Factu pending submission fixture, columns and acceptance state",
     findings: 10,

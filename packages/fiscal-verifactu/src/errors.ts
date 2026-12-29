@@ -33,8 +33,6 @@ export interface LineaParams extends FacturaParams {
  * atop packages/shared/src/errors.ts). */
 declare module "@waitron/shared" {
   interface ErrorParams {
-    "fiscal.certificate_diagnosis_busy": Record<string, never>;
-    "fiscal.certificate_diagnosis_unavailable": Record<string, never>;
     /** Keep these params identical to `apps/server/src/errors.ts` so the server can merge both declarations. */
     "credentials.unusable": { purpose: string; field: string };
     /** Keep these params identical to `apps/server/src/errors.ts` so the server can merge both declarations. */

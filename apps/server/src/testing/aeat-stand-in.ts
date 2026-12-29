@@ -14,7 +14,7 @@ export const aeatNetwork = {
 };
 
 /** The factory of a test's `vi.mock("undici")`: its `fetch` reaches no network. The global `fetch`,
- * undici's other calls and child processes (Diagnose connection's check) are not caught. */
+ * undici's other calls and child processes are not caught. */
 export async function undiciWithoutNetwork(original: () => Promise<typeof import("undici")>) {
   const actual = await original();
   return {
