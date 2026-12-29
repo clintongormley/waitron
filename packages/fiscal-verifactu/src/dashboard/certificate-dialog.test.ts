@@ -334,6 +334,8 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(actions(dialog).error).toBe("");
     expect(install).not.toHaveBeenCalled();
     await choose(dialog, new File([new Uint8Array(100 * 1024)], "limit.p12"));
+    expect(passField(dialog).value).toBe("");
+    await type(dialog, "secret");
     expect(fileField(dialog).error).toBe("");
     await press(dialog);
     await vi.waitFor(() => expect(install).toHaveBeenCalledTimes(1));
@@ -545,7 +547,8 @@ describe("dashboard-aeat-certificate-dialog", () => {
       expect(passField(dialog).error).toBe("This passphrase does not open the file."),
     );
     await choose(dialog, new File([BYTES], "other.p12"));
-    expect(passField(dialog).error).toBe("This passphrase does not open the file.");
+    expect(passField(dialog).value).toBe("");
+    expect(passField(dialog).error).toBe(EMPTY_REQUIRED);
     await type(dialog, "cert pass 9");
     expect(passField(dialog).error).toBe("");
     expect(actions(dialog).error).toBe("");
@@ -945,6 +948,8 @@ describe("certificate check self-service choices", () => {
         await vi.waitFor(() => expect(actions(dialog).error).toBe(sentence));
         const replacement = new File([new Uint8Array([1, 2, 3])], "replacement.p12");
         await choose(dialog, replacement);
+        expect(passField(dialog).value).toBe("");
+        await type(dialog, " cert pass 9 ");
         const close = closed(dialog);
         await press(dialog);
         await close;

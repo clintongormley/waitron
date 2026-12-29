@@ -89,6 +89,7 @@ export class CertificateFields {
       ?disabled=${state.busy}
       @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
         event.stopPropagation();
+        if (this.draft.file !== null) this.clear();
         this.draft = { ...this.draft, file: event.detail.files[0] ?? null };
         state.changed("file");
       }}
