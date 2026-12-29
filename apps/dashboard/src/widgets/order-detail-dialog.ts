@@ -254,7 +254,7 @@ export class OrderDetailDialog extends LitElement {
   }
 
   async #settle(request: orderMoney.Settlement) {
-    if (this.settling) return;
+    if (this.settling || this.detail?.row.status !== "paid") return;
     const words = billMoneyWords(currentLocale());
     const failed = words["tender_refund.failed"];
     const continuation = this.permissionContinuation!;
@@ -588,9 +588,14 @@ export class OrderDetailDialog extends LitElement {
         this.failure = null;
         this.detail = detail;
         this.#syncReread();
-        if (detail.row.kind !== "bill" || detail.row.status !== "paid") {
+        const reopened = detail.row.status === "open" && detail.row.saleId;
+        if (detail.row.kind !== "bill" || (detail.row.status !== "paid" && !reopened)) {
           this.#clearMoney();
           return;
+        }
+        if (reopened) {
+          this.#closeCard();
+          this.changedBalance = false;
         }
         void this.#queries
           .watch("getOrderMoney", [detail.row.id], (balance) => {
@@ -852,7 +857,8 @@ export class OrderDetailDialog extends LitElement {
                   this.balance
                     ? html`<section class="payments">
                         ${orderMoney.corrections(detail, this.balance)}
-                        ${orderMoney.history(this.balance)} ${this.#settlement(this.balance)}
+                        ${orderMoney.history(this.balance)}
+                        ${detail.row.status === "paid" ? this.#settlement(this.balance) : nothing}
                       </section>`
                     : orderMoney.corrections(detail, null)
                 }
@@ -933,7 +939,8 @@ export class OrderDetailDialog extends LitElement {
                 ?.requestClose("cancel")}
             >${t("action.close")}</wt-button
           >
-          ${detail ? this.#renderActions(detail) : nothing} ${this.#checkAgain()}
+          ${detail ? this.#renderActions(detail) : nothing}
+          ${detail?.row.status === "paid" ? this.#checkAgain() : nothing}
         </wt-form-actions> </wt-dialog
       >${
         this.changedBalance === "refund"

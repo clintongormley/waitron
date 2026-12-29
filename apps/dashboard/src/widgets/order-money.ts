@@ -481,10 +481,23 @@ function refundLine(paymentMethod: string, refund: OrderRefundDto) {
 }
 
 export function orderPayments(detail: OrderDetailDto, date: (value: string) => string) {
+  // Refunds against this sale appear only on its tenders, even when the bill lists the payments.
+  const tenderRows = detail.tenders.map((tender) => {
+    if (tender.method === "deferred")
+      return html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>`;
+    if (detail.payments.length)
+      return tender.refunds?.map((refund) => html`<li>${refundLine(tender.method, refund)}</li>`);
+    const method = tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card");
+    return html`<li>
+      ${method} ${money(tender.amount)} ·
+      ${label("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}
+    </li>`;
+  });
   return html`<section>
     <h3>${t("orders.detail.payments")}</h3>
     <ul>
-      ${detail.tenders.map((tender) => (tender.method === "deferred" ? html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>` : html`<li>${tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card")} ${money(tender.amount)} · ${label("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}</li>`))}${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${label("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${t("orders.detail.before_invoice")} · ${date(payment.createdAt)}${paymentNote(payment.note, currentLocale())}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
+      ${tenderRows}
+      ${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${label("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${detail.row.saleId ? nothing : t("orders.detail.before_invoice") + " · "}${date(payment.createdAt)}${paymentNote(payment.note, currentLocale())}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
     </ul>
   </section>`;
 }
