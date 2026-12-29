@@ -683,11 +683,13 @@ it("keeps the deferred amount on a reopened bill beside its actual payment", asy
     getOrder: async () => order,
     getOrderMoney: async () => ({ ...paidOrder().balance, received: "30.00", payments: [] }),
   } as unknown as DashboardApi;
+  vi.spyOn(api, "getOrderMoney");
   const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
     api,
     orderId: "bill-1",
   });
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
+  expect(api.getOrderMoney).not.toHaveBeenCalled();
   expect(el.shadowRoot!.textContent).toContain("Deferred payment €25.00");
   expect(el.shadowRoot!.textContent).toContain("Card €5.00");
 });
