@@ -161,6 +161,7 @@ export const boxStatusStyles = css`
   .free,
   .restart-action,
   .retry,
+  .clock-confirm-action,
   .clock-check-action {
     position: relative;
     display: flex;
@@ -169,6 +170,7 @@ export const boxStatusStyles = css`
   }
   /* Room for the half of its help badge that hangs past its end, help on or off, so the
        badge never covers a Go to after it and turning help on moves nothing. */
+  .clock-confirm-action,
   .retry:not(:last-child) {
     margin-inline-end: max(0px, calc(var(--wt-help-badge-target) / 2 - var(--wt-space-2)));
   }

@@ -2434,7 +2434,10 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       const el = await mountClock(waitingApi());
       expect(q(el, "[data-test=row-clock]")!.getAttribute("data-state")).toBe("stopped");
       expect(text(confirmButton(el))).toBe("The date and time are right");
-      expect(text(q(el, "[data-test=row-clock] [data-test=clock-confirm-help]"))).toBe(
+      const help = q(el, "[data-test=clock-confirm] + wt-help-tooltip")!;
+      expect(help.getAttribute("mode")).toBe("help-mode");
+      expect(help.getAttribute("guide-href")).toBe("/help/en/box-status#clock-waiting");
+      expect(text(help)).toBe(
         "Press this only if the date and time above match a clock you trust. If they do not, use “Check with this device's time”.",
       );
       expect(text(openButton(el))).toBe(t("box_status.clock.admin.open"));
@@ -2732,7 +2735,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       expect(text(q(el, "[data-test=row-clock] .line"))).toBe(
         `${fill("box_status.clock.waiting", { agreed: "0", boxAt: "22 Oct 2026 18:10" })} It cannot see its internet time, because the part of the box that reads it is not answering, so it waits like this at every start.`,
       );
-      expect(text(q(el, "[data-test=row-clock] [data-test=clock-confirm-help]"))).toBe(
+      expect(text(q(el, "[data-test=clock-confirm] + wt-help-tooltip"))).toBe(
         "Press this only if the date and time above match a clock you trust, or use “Check with this device's time” to compare them. If they do not match, the box cannot correct its clock while the part that reads its internet time is not answering, so payments keep waiting.",
       );
     });

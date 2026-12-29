@@ -591,14 +591,27 @@ export class BoxStatusScreen extends LitElement {
     if (!this.canCheckClock) return this.#clockAdminSignIn();
     return html`${
       offersConfirm(health, row)
-        ? html`<wt-button
-            variant="secondary"
-            data-test="clock-confirm"
-            ?disabled=${this.confirmingClock}
-            ?loading=${this.confirmingClock}
-            @click=${() => void this.#confirmClock()}
-            >${t("box_status.clock.confirm")}</wt-button
-          >`
+        ? html`<span class="clock-confirm-action"
+            ><wt-button
+              variant="secondary"
+              data-test="clock-confirm"
+              ?disabled=${this.confirmingClock}
+              ?loading=${this.confirmingClock}
+              @click=${() => void this.#confirmClock()}
+              >${t("box_status.clock.confirm")}</wt-button
+            ><wt-help-tooltip
+              mode="help-mode"
+              data-test="clock-confirm-help"
+              aria-label=${t("box_status.clock.confirm")}
+              guide-href=${guideHref("box-status.clock-waiting")}
+              guide-label=${t("box_status.clock_check_help_guide")}
+              >${t(
+                this.#clockHostSilent(health)
+                  ? "box_status.clock.confirm_help_host_silent"
+                  : "box_status.clock.confirm_help",
+              )}</wt-help-tooltip
+            >
+          </span>`
         : nothing
     }${this.#clockCheckButton(health)}`;
   }
@@ -890,21 +903,13 @@ export class BoxStatusScreen extends LitElement {
             : nothing
         }
         ${
-          row.id === "clock" && this.canCheckClock && offersConfirm(health, row)
-            ? html`<p class="aside" data-test="clock-confirm-help">
-                  ${t(
-                    this.#clockHostSilent(health)
-                      ? "box_status.clock.confirm_help_host_silent"
-                      : "box_status.clock.confirm_help",
-                  )}
-                </p>
-                ${
-                  this.clockConfirmError === ""
-                    ? nothing
-                    : html`<div data-test="clock-confirm-refused">
-                        ${formMessage(this.clockConfirmError)}
-                      </div>`
-                }`
+          row.id === "clock" &&
+          this.canCheckClock &&
+          offersConfirm(health, row) &&
+          this.clockConfirmError !== ""
+            ? html`<div data-test="clock-confirm-refused">
+                ${formMessage(this.clockConfirmError)}
+              </div>`
             : nothing
         }
         ${offerFree || exhausted ? html`<p class="aside">${t(offerFree ? "box_status.free_deletes" : "box_status.free_none")}</p>` : nothing}
