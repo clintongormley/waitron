@@ -117,4 +117,7 @@ it.each(["58mm", "80mm"] as const)("wraps the bag counter below To collect on %s
   const lines = printedLines(bytes).map((line) => line.trim());
   expect(lines[0]).toBe("To collect");
   expect(lines.slice(1, lines.indexOf("213")).join(" ")).toBe(departmentName);
+  const rows = printedCommands(bytes).filter((command) => command.name === "GS v 0");
+  for (const row of rows.slice(1, lines.indexOf("213")))
+    expect(row.heightDots).toBe(rows[0]!.heightDots);
 });

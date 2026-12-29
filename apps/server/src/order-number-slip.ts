@@ -32,8 +32,11 @@ export function formatOrderNumberSlip(
     .align("center")
     .line(input.bag ? words.toCollect : words.collectionOrder, input.bag ? heading : undefined);
   if (input.bag?.departmentName)
-    for (const line of wrapText(prepareText(input.bag.departmentName), builder.grid.columns))
-      builder.line(line);
+    for (const line of wrapText(
+      prepareText(input.bag.departmentName),
+      Math.floor(builder.grid.columns / 2),
+    ))
+      builder.line(line, heading);
   builder.bitmap(collectionNumberRaster(input.orderNumber, builder.grid.widthDots));
   if (input.bag) {
     const { name, wantedAt, timeZone, dishes } = input.bag;

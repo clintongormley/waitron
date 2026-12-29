@@ -2723,7 +2723,8 @@ const waitingOrder = {
 
 function savedOrder(
   answer: (url: string, init?: RequestInit) => object,
-  checkout?: { paymentId?: string },
+  checkout?: { paymentId?: string; dishes?: string[] },
+  language = "en",
 ) {
   atPath("/_order/collect");
   sessionStorage.setItem("collection-order-key", "private");
@@ -2750,7 +2751,7 @@ function savedOrder(
   const main = openMenu(
     "none",
     {},
-    { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+    { ...menu, language, ordering: { edition: "lunch", maxQuantity: 4 } },
     undefined,
     undefined,
     { order: { place: "collect", label: "Collection" } },
@@ -2783,9 +2784,26 @@ async function checkDeclinedOrder(main: HTMLElement) {
     ),
   ).toEqual(["Roast pepper × 1 Hot €4.50", "Bread × 2 €2.00"]);
   expect(
-    [...main.querySelectorAll(".collection-status div > span")].map((node) => node.textContent),
+    [...details.querySelectorAll("strong.order-summary span:last-child")].map(
+      (node) => node.textContent,
+    ),
   ).toEqual(["€6.50"]);
 }
+
+it("describes the declined order separately from the menu action", async () => {
+  const { main } = savedOrder(
+    (url) =>
+      url === "/_order/api/order"
+        ? { ...waitingOrder, departmentName: "Deli" }
+        : { version: 1, state: "waiting", declined: true },
+    { paymentId: "own" },
+    "es",
+  );
+  await expect.element(page.getByText(/Deli/)).toBeVisible();
+  expect(main.textContent).not.toContain(
+    guestMenuWords("es", "en").text.orderFromDepartment!.replace("{name}", "Deli"),
+  );
+});
 
 it.each(["retry", "return"])(
   "a declined collection keeps its priced dishes on %s",
@@ -2836,7 +2854,7 @@ it("keeps a declined order visible while trying again after a failed request", a
   }
 });
 
-it("shows the declined order total but labels Pay with the amount sent", async () => {
+it("shows the saved total and labels Pay with the amount sent when prices differ", async () => {
   let sent: string | undefined;
   const { main } = savedOrder(
     (url, init) => {
@@ -2846,10 +2864,12 @@ it("shows the declined order total but labels Pay with the amount sent", async (
       sent = JSON.parse(String(init?.body)).collection.expectedTotal;
       return new Response(null, { status: 503 });
     },
-    { paymentId: "own" },
+    { paymentId: "own", dishes: ["Roast pepper", "Bread"] },
   );
   await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
-  expect(main.querySelector(".collection-status div > span")?.textContent).toBe("€8.75");
+  expect(main.querySelector(".collection-status div > span")?.textContent).toBe("€6.50");
+  expect(main.textContent).toContain("Roast pepper");
+  expect(main.querySelector("collection-details")).toBeNull();
   await page.getByRole("button", { name: /Pay.*6.50/ }).click();
   await expect.poll(() => sent).toBe("6.50");
 });
@@ -3243,7 +3263,8 @@ it.each([
     expect(
       Array.from(main.querySelectorAll("[role=alert]"), (line) => line.textContent?.trim()),
     ).toEqual(["The payment didn't go through", "Receipt email is unavailable."]);
-  if (code === "payment.in_progress") await checkDeclinedOrder(main);
+  if (code === "payment.in_progress" || code === "invoice_delivery.email_unavailable")
+    await checkDeclinedOrder(main);
   expect(posts).toHaveLength(1);
   if (code === "payment.in_progress")
     expect(localStorage.getItem("collection-active-payment")).toBe("other");

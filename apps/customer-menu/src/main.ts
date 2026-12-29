@@ -299,8 +299,7 @@ function showMenu(
         let refused: string[] | undefined;
         let failed = false;
         let waiting = false;
-        let waitingView: OrderView | undefined;
-        let declinedView: OrderView | undefined;
+        let waitingView: OrderView | undefined, declinedView: OrderView | undefined;
         let payment: PaymentStatus | undefined;
         let changed: { toBill: string; owed: string } | undefined;
         let refusalMessage: string | undefined;
@@ -334,7 +333,7 @@ function showMenu(
               >${text.menu}</wt-button
             >`;
             render(
-              html`${orderSummary(language, text, checkout, total, menuButton, declinedView)}
+              html`${orderSummary(language, text, checkout, total, menuButton, declinedView?.total === amount ? declinedView : undefined)}
                 <wt-foot-button-bar>
                   ${failed ? (refused ?? [text.checkFailed!]).map((line) => formMessage(line, "message")) : opening || (stopped && !changed) ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
                   ${
@@ -443,11 +442,12 @@ function showMenu(
                   await refresh();
                   break;
                 case "invoice_delivery.email_unavailable":
+                  declinedView = waitingView;
+                  refused = [text.cardDeclined!, text.receiptUnavailable!];
+                  failed = true;
+                  break;
                 case "submission.id_reused":
-                  refused =
-                    result.code === "invoice_delivery.email_unavailable"
-                      ? [text.cardDeclined!, text.receiptUnavailable!]
-                      : [text.checkFailed!];
+                  refused = [text.checkFailed!];
                   failed = true;
                   break;
                 default:

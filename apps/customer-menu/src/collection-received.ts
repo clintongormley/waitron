@@ -259,9 +259,15 @@ function departmentLabel(order: OrderView, label: string) {
 
 export function declinedOrder(order: OrderView, language: string, text: Record<string, string>) {
   const money = (value: string) => formatMoney(value, language);
-  return html`${departmentLabel(order, text.orderFromDepartment!)}
-    <collection-details .rows=${orderDishes(order.dishes, language, money)}></collection-details>
-    <div>${text.orderTotal}<span>${money(order.total)}</span></div>`;
+  return html`${departmentLabel(order, text.orderAtDepartment!)}
+    <collection-details
+      .rows=${html`
+        ${orderDishes(order.dishes, language, money)}
+        <strong class="order-summary"
+          ><span>${text.orderTotal}</span><span>${money(order.total)}</span></strong
+        >
+      `}
+    ></collection-details>`;
 }
 export const orderSummary = (
   language: string,
