@@ -26,7 +26,12 @@ import { heldAnotherWay, matchedHere, repeatedOffCard } from "./handover-return-
 import { refundFigure, paymentFigures } from "./handover-return-figures.js";
 import { checkFiscalChains } from "./handover-chain-check.js";
 import type { ChainRange } from "./handover-unreturned.js";
-import { openFilingCase, openAcceptedWithErrorsCase } from "./filing-cases.js";
+import {
+  AUTOMATIC_KEY_PREFIX,
+  openFilingCase,
+  openAcceptedWithErrorsCase,
+  recordCaseEvent,
+} from "./filing-cases.js";
 import { AppError } from "@waitron/shared";
 import { CLOCK_BEHIND_MARGIN_MS } from "./clock-behind.js";
 import "./errors.js";
@@ -706,6 +711,20 @@ async function storeBatch(
         registroId: String(record.id),
         cause: "fiscal.anulacion_retenida",
         evidence: { codigo: null, mensaje: null, csv: null },
+        now,
+      });
+    // The old box put this case right by sending its invoice again.
+    const [putRight] = tx.all<{ id: string }>(sql`select registro_id as id
+      from verifactu_submissions where registro_id = ${record.corrects_registro_id}
+        and case_opened_at is not null and case_resolved_at is null`);
+    if (putRight)
+      await recordCaseEvent(tx, {
+        caseRegistroId: putRight.id,
+        actionKey: AUTOMATIC_KEY_PREFIX + String(record.id),
+        kind: "resolved",
+        personId: null,
+        action: "Sent again by the box that returned it.",
+        remedyRegistroId: String(record.id),
         now,
       });
   }

@@ -38,6 +38,7 @@ import { appendToChain, readChainHead } from "./chain.js";
 import type { ChainRange } from "./handover-unreturned.js";
 import { currentSif } from "./registro-sif.js";
 import { checkFiscalChains } from "./handover-chain-check.js";
+import { fiscalSubmissionSource } from "./submission-alerts.js";
 import {
   makeReturnedBatches,
   readReturnedOriginals,
@@ -2240,6 +2241,37 @@ it("keeps the earlier box's accepted delivery state rather than queueing it agai
   expect(receiver.db.all(sql`select registro_id, estado, csv from verifactu_submissions`)).toEqual([
     { registro_id: first.recordId, estado: "aceptado", csv: "earlier-csv" },
   ]);
+});
+
+it("a refusal the old box had already sent again comes back with its case closed, and one it had not stays open", async () => {
+  const { earlier } = await boxesWithAnEarlierOne();
+  const sentAgain = await appendOriginal(earlier, "Earlier", 1);
+  const undecided = await appendOriginal(earlier, "Earlier", 2);
+  const pending = altaFor(earlier, sentAgain.saleId, 1, 3);
+  pending.input.IDEmisorFactura = sentAgain.issuerTaxId;
+  pending.input.SistemaInformatico.NumeroInstalacion = sentAgain.installation;
+  pending.input.NumSerieFactura = "Earlier/1";
+  pending.input.Subsanacion = "S";
+  const { id: newRecordId } = await withTransaction(suite.db, (tx) =>
+    appendToChain(tx, earlier.nodeId, { ...pending, correctsRegistroId: sentAgain.recordId }),
+  );
+  await suite.db.execute(sql`insert into verifactu_submissions
+    (registro_id, estado, codigo_error, proximo_intento_en)
+    select id, case when id = ${newRecordId} then 'pendiente' else 'rechazado' end,
+      case when id = ${newRecordId} then null else '1179' end, ${returnedAt.toISOString()}
+    from verifactu_records`);
+
+  await receiveOwn(earlier);
+
+  const { cases, alerts } = await withTransaction(receiver.db, async (tx) => ({
+    cases: await listFilingCases(tx),
+    alerts: await fiscalSubmissionSource.read({ tx, now: returnedAt }),
+  }));
+  expect(cases.map((row) => [row.registroId, row.status])).toEqual([
+    [sentAgain.recordId, "resolved"],
+    [undecided.recordId, "open"],
+  ]);
+  expect(alerts.map((alert) => alert.params.count)).toEqual([1]);
 });
 
 it("a clash on one earlier chain leaves another chain's records accepted", async () => {
