@@ -15,7 +15,9 @@ import { lacksTheRight, type GoLiveError } from "./go-live-causes.js";
 
 /** `stopped`: the box still holds Preparation closed. `refused`: the person may no longer go live. */
 export type GoLiveEnded =
-  { live: true } | { failed: GoLiveError; stopped: boolean } | { refused: true };
+  | { live: true }
+  | { failed: GoLiveError; stopped: boolean; pressed?: GoLiveView["pressed"] }
+  | { refused: true };
 
 const ASK_EVERY_MS = 2_000;
 const LONG_RESTART_MS = 60_000;
@@ -114,7 +116,8 @@ export class GoLiveProgress extends LitElement {
       const run = await this.api.getGoLive();
       if (!this.isConnected) return;
       const stopped = run.shutdown.goLive === true;
-      if (run.status === "failed") this.#end({ failed: run.error ?? UNKNOWN, stopped });
+      const { error: failed = UNKNOWN, pressed } = run;
+      if (run.status === "failed") this.#end({ failed, stopped, pressed });
       else if (run.status !== "idle") this.#show(run, performance.now() - asked);
       else {
         const page = await this.api.getGoLivePage(true);

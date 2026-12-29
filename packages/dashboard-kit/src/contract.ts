@@ -465,7 +465,7 @@ export interface GoLiveCertificateState {
   certificate: unknown;
   legalName: string;
   taxId: string;
-  /** Why the last run failed, and the `certificate` as the page knew it on learning of that. */
+  /** Why the last run failed, and the `certificate` the box held at its press. */
   failure?: { error: { code: string; params: object }; certificate: unknown };
   busy: boolean;
   /** The page's own checks show once it was pressed. */

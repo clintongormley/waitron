@@ -37,7 +37,7 @@ import { deviceCookieForTest } from "./testing/enrol.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { sell } from "./testing/go-live.js";
 import * as box from "./testing/go-live-box.js";
-import { CERTIFICATE } from "./testing/go-live-agency.js";
+import { CERTIFICATE, agency } from "./testing/go-live-agency.js";
 import { createHourTestClock } from "./testing/hour-test-clock.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { rowsIn } from "./testing/missing-ids.js";
@@ -114,7 +114,11 @@ const DETAILS = { shown: SHOWN, aeatCert: CERTIFICATE, email: EMAIL };
 const IDLE = { status: 200, body: { status: "idle", shutdown: { phase: "idle" } } };
 const refusal = (code: string, params: object = {}) => ({ error: { code, params } });
 const refused = (status: number, code: string, of = {}) => ({ status, body: refusal(code, of) });
-const failed = (shutdown: object, error: object) => ({ status: "failed", shutdown, ...error });
+/** The press was made with practice's details, and practice holds no certificate. */
+const failed = (shutdown: object, error: object) => ({
+  ...{ status: "failed", shutdown, ...error },
+  pressed: { ...SHOWN, certificate: expect.objectContaining({ revision: null }) as unknown },
+});
 const refusedPage = (reason: string) => ({
   refusal: { code: "go_live.refused", params: { reason } },
 });
@@ -492,6 +496,61 @@ it(
     });
     expect(written).toMatch(/"reason":"money_open"/);
     for (const secret of ["Terrace 4", "18.40"]) expect(written).not.toContain(secret);
+  },
+);
+
+it(
+  "gives the details a failed run was pressed with, though practice's change after",
+  LONG,
+  async () => {
+    const { pfx, passphrase } = makeAuthority().issue({
+      organizationIdentifier: `VATES-${venue.taxId}`,
+    });
+    const practice = await box.openBox();
+    await sealAeatSecret(
+      { db: practice.venue, ring: loadKeyRing(await box.boxEnv()), nodeId: box.nodeId },
+      { pfxBase64: pfx.toString("base64"), passphrase, certKind: "sello" },
+    );
+    await practice.close();
+    Object.assign(agency, { accepts: false, code: "4104" });
+    const wall = Date.now;
+    let ahead = 0;
+    const later = vi.spyOn(Date, "now").mockImplementation(() => wall() + ahead);
+    try {
+      const written = await served(async () => {
+        const { certificate } = (await page(owner)).body as { certificate: object };
+        expect(certificate).toMatchObject({ installed: { taxIdMatches: true } });
+        const why = { reason: "fiscal_test", status: "rejected", rejectionCodes: ["4104"] };
+        const failure = {
+          ...{ status: "failed", shutdown: { phase: "idle" } },
+          ...{ ...refusal("go_live.refused", why), pressed: { ...SHOWN, certificate } },
+        };
+        expect(await press("failed")).toEqual(failure);
+        const headers = { cookie: owner, ...JSON_TYPE };
+        // A new tax ID takes a new installation name, which a minute gives once.
+        ahead = 60_000;
+        for (const [path, change] of [
+          ["legal-name", { legalName: "Roble SL", expected: SHOWN.legalName }],
+          ["tax-id", { taxId: "11111111H", expected: SHOWN.taxId }],
+        ] as const) {
+          const put = { method: "PUT", headers, body: JSON.stringify(change) };
+          const changed = await box.answer(`/management-api/venue-details/${path}`, put);
+          expect(changed).toMatchObject({ status: 200 });
+        }
+        expect((await page(owner)).body).toMatchObject({
+          ...{ legalName: "Roble SL", taxId: "11111111H" },
+          certificate: { installed: { taxIdMatches: false } },
+        });
+        expect((await read(owner)).body).toEqual(failure);
+      });
+      const line = written.split("\n").find((each) => each.includes("go_live.failed"));
+      expect(line).toBeDefined();
+      for (const kept of [SHOWN.legalName, SHOWN.taxId, "revision"])
+        expect(line).not.toContain(kept);
+    } finally {
+      later.mockRestore();
+      Object.assign(agency, { accepts: true, code: null });
+    }
   },
 );
 

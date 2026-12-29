@@ -26,9 +26,10 @@ const refused = (reason: string, params = {}) => ({
 });
 const agency = refused("fiscal_test", { status: "rejected", rejectionCodes: ["4112"] });
 const saved: GoLiveView = { ...goLiveIdle, status: "saved" };
+const { taxId, certificate } = goLivePage;
+const pressed = { legalName: "Casa Delgado", taxId, certificate };
 const failed = (error: GoLiveView["error"], closed = false): GoLiveView => ({
-  status: "failed",
-  error,
+  ...{ status: "failed", error, pressed },
   shutdown: closed ? { phase: "paused", goLive: true } : { phase: "idle" },
 });
 const full = failed(refused("space_low", { freeable: 5e6 }), true);
@@ -112,6 +113,10 @@ describe("a run that failed", () => {
   const [AGAIN, SEE] = ["Start again", "See what takes up space"];
   const BAD = "Cannot be used for tax ID B12345674";
   const TAX_ID = "Going live failed because this certificate cannot be used for tax ID B12345674.";
+  const NAME =
+    "Going live failed because the tax agency does not know the tax ID B12345674 with the name Casa Delgado.";
+  const misspelt = refused("fiscal_test", { status: "rejected", rejectionCodes: ["4104"] });
+  const corrected = { ...goLivePage, taxId: "11111111H" };
   const renewed = { ...goLivePage, certificate: { ...goLivePage.certificate, revision: "2" } };
   it.each([
     ["ended", address, goLivePage, changed, AGAIN],
@@ -119,8 +124,11 @@ describe("a run that failed", () => {
     ["ended", agency, goLivePage, TAX_ID, AGAIN, BAD],
     ["opened again", agency, goLivePage, TAX_ID, AGAIN, BAD],
     ["opened again", agency, goLivePage, TAX_ID, AGAIN, undefined, renewed],
-    // No empty tax ID when the page cannot say which it is.
-    ["ended", agency, LOST, GENERAL, AGAIN, BAD],
+    ["opened again", agency, renewed, TAX_ID, AGAIN, undefined, renewed],
+    ["ended", agency, LOST, TAX_ID, AGAIN, BAD],
+    // What was refused, not what somebody saved since.
+    ["ended", agency, corrected, TAX_ID, AGAIN, BAD],
+    ["opened again", misspelt, corrected, NAME, AGAIN, undefined, corrected],
     ["ended", noRoom, goLivePage, FULL, SEE],
     ["opened again", noRoom, counted, FULL, "Free up space"],
     ["opened again", refused("person_not_allowed"), goLivePage, ADMIN, AGAIN],
@@ -136,7 +144,7 @@ describe("a run that failed", () => {
       const closed = how.endsWith("closed");
       const ended = how.startsWith("ended");
       const m = await mount(ended ? goLiveChecking : failed(error, closed), {}, page);
-      if (ended) await m.end({ failed: error, stopped: closed });
+      if (ended) await m.end({ failed: error, stopped: closed, pressed });
       await vi.waitFor(() => expect(m.line()).toBe(line));
       await m.headed();
       const back = "Go back to Preparation";

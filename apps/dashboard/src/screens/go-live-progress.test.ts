@@ -202,11 +202,17 @@ it.each([at("checking"), saved])(
 );
 
 const why = { code: "go_live.refused", params: { reason: "space_low" } };
-const failed = (shutdown: object) => ({ status: "failed", error: why, shutdown }) as GoLiveView;
+const pressed = { legalName: "Casa Delgado S.L.", taxId: "B12345674", certificate: null };
+const failed = (shutdown: object) =>
+  ({ status: "failed", error: why, pressed, shutdown }) as GoLiveView;
 const noRight = (code: string) => ({ lost: { code, params: {}, status: 403 } });
 it.each([
-  ["the box's reason", failed(shutdown), { failed: why, stopped: false }],
-  ["Preparation closed", failed({ phase: "paused", goLive: true }), { failed: why, stopped: true }],
+  ["the box's reason", failed(shutdown), { failed: why, stopped: false, pressed }],
+  [
+    "Preparation closed",
+    failed({ phase: "paused", goLive: true }),
+    { failed: why, stopped: true, pressed },
+  ],
   ["no right to go live", noRight("authorization.not_permitted"), { refused: true }],
   ["a suspended person", noRight("person.suspended"), { refused: true }],
   // Saved and gone between two questions.

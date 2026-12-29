@@ -36,7 +36,14 @@ export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onWait">
 
 type Run =
   | { status: "idle" | "running" | "saved" }
-  | { status: "failed"; error: { code: string; params: object } };
+  | { status: "failed"; error: { code: string; params: object }; pressed: Pressed };
+
+/** What the page showed at the press. Never for the log. */
+interface Pressed {
+  legalName: string;
+  taxId: string;
+  certificate: object | null;
+}
 
 const NO_CLOUD: GoLiveDeps["cloud"] = {
   status: async () => ({ state: "not_connected", code: "" }),
@@ -63,6 +70,11 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     if (closing) throw new AppError("box.shutdown_in_progress", {});
     if (run.status === "running" || run.status === "saved") refuseGoLive("running");
   };
+  const readCertificate = async () => {
+    const { practiceNodeId: nodeId, practice, now } = deps;
+    const seat = { db: practice.venue, nodeId, authorize: null, nameOf };
+    return (await deps.certificate?.read(seat, now())) ?? null;
+  };
   /** Where a run is. `saving` starts when practice begins to stop, and covers the last checks too. */
   const progress = () => {
     if (shutdown.status().goLive) return { step: "saving" };
@@ -79,11 +91,8 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
         const details = await readDetails(deps);
         checkedForLive(details);
         const { legalName, taxId } = details.venue;
-        const { practiceNodeId: nodeId, practice, now } = deps;
-        const db = practice.venue;
-        const seat = { db, nodeId, authorize: null, nameOf };
-        const certificate = (await deps.certificate?.read(seat, now())) ?? null;
-        return { legalName, taxId, certificate, stripe: await stripeOn(db) };
+        const certificate = await readCertificate();
+        return { legalName, taxId, certificate, stripe: await stripeOn(deps.practice.venue) };
       } catch (error) {
         if (!isAppError(error)) throw error;
         const { code, params }: { code: string; params: object } = error;
@@ -100,13 +109,16 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       // Two presses at once can both have looked.
       refuseWhileRunning();
       run = { status: "running" };
+      const { legalName, taxId } = request.before.venue;
+      const held = readCertificate().catch(() => null);
       void goLive.run(request, keep).then(
         () => {
           run = { status: "saved" };
           log("info", "go_live.saved");
           if (!closing) restartAfterResponse(undefined, deps.restart, log);
         },
-        (error: unknown) => {
+        async (error: unknown) => {
+          const pressed = { legalName, taxId, certificate: await held };
           const full = diskIsFull(error);
           const noRoom = { reason: "space_low", freeable: null } as const;
           const cause = full ? new AppError("go_live.refused", noRoom) : error;
@@ -114,7 +126,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
             ? cause
             : { code: "server.internal", params: {} };
           const ended = { code, params };
-          run = { status: "failed", error: ended };
+          run = { status: "failed", error: ended, pressed };
           log("warn", "go_live.failed", {
             errorCode: errnoOf(error) ?? codeOf(error),
             reason: (params as { reason?: unknown }).reason,
@@ -128,9 +140,8 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     /** `shutdown` is not idle while practice is stopped: a failed run whose undoing failed too
      * leaves it so. */
     view: () => ({
-      status: run.status,
+      ...run,
       ...(run.status === "running" ? progress() : {}),
-      ...(run.status === "failed" ? { error: run.error } : {}),
       shutdown: shutdown.status(),
     }),
     close(): Promise<void> {

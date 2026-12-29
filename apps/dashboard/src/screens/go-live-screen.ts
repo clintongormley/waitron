@@ -171,8 +171,6 @@ export class GoLiveScreen extends LitElement {
   readonly #width = new ResizeObserver(() => void this.#fitButtons());
   #scope?: DraftScope<boolean>;
   #generation = 0;
-  /** The last form read, which outlives its drawing: a failed run's sentences name its details. */
-  #known?: GoLiveForm;
   /** The failed run this page has told of, until it follows another or opens again. */
   #failure?: GoLiveCertificateState["failure"];
   readonly #watch = (heading?: Element) =>
@@ -273,7 +271,7 @@ export class GoLiveScreen extends LitElement {
       const failed = run.error ?? UNKNOWN;
       const told = failureKey(failed) === failureKey(this.#failure?.error);
       if (stopped || (run.status === "failed" && !told)) {
-        await this.#fail({ failed, stopped }, !pressed);
+        await this.#fail({ failed, stopped, pressed: run.pressed }, !pressed);
         if (stopped && this.permissionContinuation?.takeHandOver(GO_BACK)) await this.#goBack();
         return;
       }
@@ -282,7 +280,6 @@ export class GoLiveScreen extends LitElement {
       if ("running" in page) return this.#follow({ ...run, status: "running" });
       if ("live" in page) return await this.#opened(pressed);
       this.form = "legalName" in page ? page : undefined;
-      this.#known = this.form ?? this.#known;
       if ("refusal" in page) this.refused = page.refusal;
       else if (!this.form) this.failedRead = { error: page };
     } catch (error) {
@@ -349,14 +346,13 @@ export class GoLiveScreen extends LitElement {
     if (!ended.stopped) {
       const page = await this.api.getGoLivePage(true).catch(() => undefined);
       if (generation !== this.#generation) return;
-      if (page && "legalName" in page) this.#known = page;
       const now = page && "refusal" in page ? page.refusal : undefined;
       // The same cause still, with what can be freed counted by now.
       if (now && failureKey(now) === failureKey(ended.failed)) ended = { ...ended, failed: now };
       const own = this.#cause(ended.failed, "failed").action;
       this.mayStart = opened && !!page && (!now || this.#cause(now).action !== own);
     }
-    this.#failure = { error: ended.failed, certificate: this.#known?.certificate };
+    this.#failure = { error: ended.failed, certificate: ended.pressed?.certificate };
     this.ended = ended;
   }
 
@@ -395,8 +391,8 @@ export class GoLiveScreen extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
   }
 
-  #cause(error: GoLiveError, when: "before" | "failed" = "before"): GoLiveCause {
-    const { legalName = "", taxId = "" } = this.form ?? this.#known ?? {};
+  #cause(error: GoLiveError, when: "before" | "failed" = "before", shown?: GoLiveView["pressed"]) {
+    const { legalName = "", taxId = "" } = shown ?? this.form ?? {};
     return goLiveCause(error, { when, legalName, taxId, contributed });
   }
 
@@ -517,8 +513,8 @@ export class GoLiveScreen extends LitElement {
 
   #ended(ended: Exclude<GoLiveEnded, { live: true }>) {
     if ("refused" in ended) return this.#refusal(lostTheRight());
-    const { failed, stopped } = ended;
-    const { text, action: own } = this.#cause(failed, "failed");
+    const { failed, stopped, pressed } = ended;
+    const { text, action: own } = this.#cause(failed, "failed", pressed);
     const action = this.mayStart ? "start_again" : own;
     // While the box is stopped no other page can save anything.
     const helps = !stopped || action === "free_space" || action === "see_space";

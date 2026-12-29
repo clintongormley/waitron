@@ -172,10 +172,7 @@ export function goLiveCause(error: GoLiveError, context: GoLiveContext): GoLiveC
   const key = code === "go_live.refused" ? (params.reason ?? "") : code;
   const found =
     contributed?.(error, when) ?? ownCause(clock ? "time_not_synchronised" : key, params, when);
-  // A page opened during the run may not know the tax ID, and the sentence would have a hole.
-  const hole = when === "failed" && !taxId && found?.clause.includes("{taxId}");
-  if (found === undefined || hole)
-    return { text: codeMessage("server.internal"), action: AGAIN[when] };
+  if (found === undefined) return { text: codeMessage("server.internal"), action: AGAIN[when] };
   const cause = pickWords(found.clause, when, { legalName, taxId, ...found.values });
   return { text: frame(cause), action: found.action };
 }

@@ -113,8 +113,7 @@ export class GoLiveCertificate extends LitElement implements GoLiveCertificatePa
     }
     const { failure, taxId } = this.view;
     // Another certificate has not failed.
-    const held = failure?.certificate as Card | undefined;
-    const same = !held || held.revision === this.#card.revision;
+    const same = (failure?.certificate as Card | null)?.revision === this.#card.revision;
     const fault = failure && same ? certificateFault(failure.error) : undefined;
     return fault && { line: t(`aeat_certificate.go_live.${fault}`, { taxId }), heading };
   }
