@@ -234,6 +234,7 @@ export interface TransactionReceipt extends TillSaleResult {
   /** The person who issued it, or who closed the reopened bill it corrects; absent when neither is
    * recorded. */
   issuedBy?: string;
+  closedByBox?: true;
   /** On a part payment's ticket, the table's bill that took it off; absent on any other ticket
    * and on a corrective. Shown on screen only. */
   takenOffBy?: TakenOffBy;

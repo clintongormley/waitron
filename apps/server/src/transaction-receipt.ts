@@ -199,6 +199,7 @@ export async function readTransactionReceiptWithBill(
   workingOrderId: string | null;
   billId?: string;
   issuedBy: string | null;
+  closedByBox?: true;
 }> {
   const scope = await resolveTransactionScope(tx, saleId);
   const [issued] = await tx
@@ -256,6 +257,9 @@ export async function readTransactionReceiptWithBill(
     ticket,
     workingOrderId: sale.workingOrderId,
     issuedBy: issued.issuedBy,
+    ...(sale.correctsSaleId !== null && sale.source === "business_day_close"
+      ? { closedByBox: true }
+      : {}),
     ...(sale.correctsSaleId !== null && groupId !== undefined ? { billId: groupId } : {}),
   };
 }

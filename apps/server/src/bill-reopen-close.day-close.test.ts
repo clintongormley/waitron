@@ -15,6 +15,7 @@ import {
   inTx,
   seatedHeldWith,
   seatedWith,
+  send,
   statusOf,
   strandedPending,
 } from "./testing/bill-venue.js";
@@ -88,6 +89,17 @@ async function issueAtDayClose(billId: string) {
   );
 }
 
+async function receiptOf(saleId: string) {
+  const answer = await send(
+    venue().app,
+    venue().cookie,
+    "GET",
+    `/api/transactions/${saleId}/receipt`,
+  );
+  ok(answer);
+  return answer.json;
+}
+
 async function onlyCorrection(billId: string): Promise<string> {
   const corrections = await correctionsOf(billId);
   expect(corrections).toHaveLength(1);
@@ -111,6 +123,9 @@ describe("a reopened bill the day close closes", () => {
       closedBy: null,
       filed: corrections[0]!.id,
     });
+    const receipt = await receiptOf(corrections[0]!.id);
+    expect(receipt).toHaveProperty("closedByBox", true);
+    expect(receipt).not.toHaveProperty("issuedBy");
     expect(billOf(tabId)).toEqual(before);
     await expect(dayClose(tabId)).rejects.toMatchObject({ code: "bill.not_reopened" });
   });
@@ -401,6 +416,7 @@ describe("a bill issued at the day close with dishes of a reopened one", () => {
       { total: 1000, source: "business_day_close", bill: second },
       { total: -1000, source: "business_day_close", bill: null },
     ]);
+    expect(await receiptOf(await receipts.ownSale(second))).not.toHaveProperty("closedByBox");
     expect(reopeningOf(tabId)).toMatchObject({ how: "split", closedBy: null });
     expect(venue().db.all(sql`select state from order_drafts where bill_id = ${tabId}`)).toEqual([
       { state: "discarded" },
