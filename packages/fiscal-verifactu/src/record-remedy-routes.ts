@@ -25,7 +25,6 @@ import { applyAbsentOriginalCancellation } from "./record-remedy-absent.js";
 import { releaseHeldCancellation } from "./record-remedy-held.js";
 import { applyCorrectiveInvoiceRequest } from "./record-remedy-corrective-http.js";
 import { applyReplacementInvoiceRequest } from "./record-remedy-replacement.js";
-import { releaseRecordBrake } from "./record-remedy-brake.js";
 import { REMEDY_REFUSALS } from "./remedy-refusals.js";
 
 // Legal enablement belongs to server policy; a client request cannot grant it. Without
@@ -116,8 +115,6 @@ export function mountRecordRemedies(
           );
         if (kind === "release-held-cancellation")
           return releaseHeldCancellation(tx, ctx.recordGeneration, token, enabledRemedies, body);
-        if (kind === "release-brake")
-          return releaseRecordBrake(tx, ctx.recordGeneration, token, enabledRemedies, body);
         throw new AppError("fiscal.remedy_disabled", { kind });
       });
       return c.json(result, 200);

@@ -255,17 +255,14 @@ it("a late success keeps a newer failure token open for newly arriving work", as
   ).toEqual([{ technical_incident_token: null }]);
 });
 
-it("marks due held probes but excludes terminal, set-aside, not-yet-due holds", async () => {
-  const heldChain = await seedPendingEnvios(suite.db, { count: 3 });
+it("marks waiting records but excludes refused and set-aside ones", async () => {
+  const refusedChain = await seedPendingEnvios(suite.db, { count: 3 });
   const t = transport();
-  for (const key of heldChain.facturaKeys) t.authority.reject(key, 1100, "Invalid test record");
+  for (const key of refusedChain.facturaKeys) t.authority.reject(key, 1100, "Invalid test record");
   await drain(t.deps, at(1));
-  const firstHeld = await appendPendingAlta(suite.db, heldChain, 4);
-  const laterHeld = await appendPendingAlta(suite.db, heldChain, 5);
-  await drain(t.deps, at(2));
   const { seedSecondChain } = await import("../test/drain-fixtures.js");
-  const ordinary = await seedSecondChain(suite.db, heldChain, 6);
-  const wrong = await appendPendingAlta(suite.db, heldChain, 7);
+  const ordinary = await seedSecondChain(suite.db, refusedChain, 6);
+  const wrong = await appendPendingAlta(suite.db, refusedChain, 7);
   await suite.db.execute(
     sql`update verifactu_submissions set estado = 'retenido' where registro_id = ${wrong.registroId}`,
   );
@@ -281,29 +278,21 @@ it("marks due held probes but excludes terminal, set-aside, not-yet-due holds", 
   const rows = (
     await suite.db.execute(sql`select registro_id, technical_incidence from verifactu_submissions`)
   ).rows;
-  expect(rows.find((row) => row.registro_id === firstHeld.registroId)?.technical_incidence).toBe(1);
-  expect(rows.find((row) => row.registro_id === laterHeld.registroId)?.technical_incidence).toBe(0);
   expect(rows.find((row) => row.registro_id === ordinary.registroId)?.technical_incidence).toBe(1);
-  for (const id of [...heldChain.registroIds, wrong.registroId])
+  for (const id of [...refusedChain.registroIds, wrong.registroId])
     expect(rows.find((row) => row.registro_id === id)?.technical_incidence).toBe(0);
 });
 
-it("retains failed-probe evidence through a reopened database and an ordinary refusal", async () => {
-  const seeded = await seedPendingEnvios(suite.db, { count: 3 });
+it("retains a failed send's evidence through a reopened database and an ordinary refusal", async () => {
+  const seeded = await seedPendingEnvios(suite.db, { count: 1 });
   const authority = createFakeAeat({ serverNow: at(0) });
-  for (const key of seeded.facturaKeys) authority.reject(key, 1100, "Invalid test record");
-  let unavailable = false;
+  authority.reject(seeded.facturaKeys[0]!, 1100, "Invalid test record");
+  let unavailable = true;
   const t = transport((input, init) => {
     if (unavailable) return Promise.reject(new Error("connection reset"));
     return authority.fetch(input, init);
   });
-  await drain(t.deps, at(1));
-  const held = await appendPendingAlta(suite.db, seeded, 4);
-  authority.reject(held.facturaKey, 1100, "Invalid test record");
-  const successor = await appendPendingAlta(suite.db, seeded, 5);
-  await drain(t.deps, at(2));
-  unavailable = true;
-  expect((await drain(t.deps, at(62))).recordsSubmitted).toBe(0);
+  expect((await drain(t.deps, at(61))).recordsSubmitted).toBe(0);
   const { mkdtemp, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -318,23 +307,24 @@ it("retains failed-probe evidence through a reopened database and an ordinary re
     reopened = undefined;
     reopened = await openVenueDatabase(directory);
     const db = reopened.venue;
-    await resetInFlightClaims(db, at(63));
+    await resetInFlightClaims(db, at(61));
     unavailable = false;
-    expect((await drain({ ...t.deps, db }, at(63))).recordsSubmitted).toBe(0);
-    const refused = await drain({ ...t.deps, db }, at(122));
+    expect((await drain({ ...t.deps, db }, at(61))).recordsSubmitted).toBe(0);
+    const refused = await drain({ ...t.deps, db }, at(62));
     expect(refused.recordsSubmitted).toBe(1);
     expect(refused.recordsAccepted).toBe(0);
     expect(t.xml.at(-1)).toContain(flag);
     expect(
       (
         await db.execute(
-          sql`select estado, intentos, technical_incidence from verifactu_submissions where registro_id = ${held.registroId}`,
+          sql`select estado, intentos, technical_incidence from verifactu_submissions where registro_id = ${seeded.registroIds[0]!}`,
         )
       ).rows,
-    ).toEqual([{ estado: "rechazado", intentos: 3, technical_incidence: 1 }]);
+    ).toEqual([{ estado: "rechazado", intentos: 2, technical_incidence: 1 }]);
     expect(
       (await db.execute(sql`select technical_incident_token from verifactu_sending_state`)).rows,
     ).toEqual([{ technical_incident_token: null }]);
+    const successor = await appendPendingAlta(db, seeded, 2);
     const healthyAuthority = createFakeAeat({ serverNow: at(0) });
     const healthy = transport(healthyAuthority.fetch);
     const accepted = await drain({ ...healthy.deps, db }, at(182));
@@ -406,27 +396,6 @@ it("remembers a failed metadata write after a committed claim until stale recove
   const recovered = await drain(recoveredTransport.deps, at(7));
   expect(recovered.recordsAccepted).toBe(1);
   expect(recoveredTransport.xml[0]).toContain(flag);
-});
-
-it("reads a marked probe after a clean ordinary row when building the shared batch header", async () => {
-  const seeded = await seedPendingEnvios(suite.db, { count: 3 });
-  const t = transport();
-  for (const key of seeded.facturaKeys) t.authority.reject(key, 1100, "Invalid test record");
-  await drain(t.deps, at(1));
-  const held = await appendPendingAlta(suite.db, seeded, 4);
-  await drain(t.deps, at(2));
-  const { seedSecondChain } = await import("../test/drain-fixtures.js");
-  const clean = await seedSecondChain(suite.db, seeded, 6);
-  await suite.db.execute(
-    sql`update verifactu_submissions set technical_incidence = 1 where registro_id = ${held.registroId}`,
-  );
-  t.xml.length = 0;
-  const result = await drain(t.deps, at(62));
-  expect(result.recordsSubmitted).toBe(2);
-  expect(result.recordsAccepted).toBe(2);
-  expect(t.xml).toHaveLength(1);
-  expect(t.xml[0]!.indexOf(clean.registroId)).toBeLessThan(t.xml[0]!.indexOf(held.registroId));
-  expect(t.xml[0]).toContain(flag);
 });
 
 it.each(["warning", "unknown"])(
@@ -513,14 +482,11 @@ it("flushes a concurrent failed metadata write before a delayed resolver may cla
 });
 
 it.each([false, true])(
-  "keeps failed-probe evidence when another send fails with overlap=%s",
+  "keeps a failed send's evidence when another send fails with overlap=%s",
   async (overlap) => {
-    const seeded = await seedPendingEnvios(suite.db, { count: 3 });
+    const seeded = await seedPendingEnvios(suite.db, { count: 1 });
     const t = transport();
-    for (const key of seeded.facturaKeys) t.authority.reject(key, 1100, "Invalid test record");
-    await drain(t.deps, at(1));
-    const held = await appendPendingAlta(suite.db, seeded, 4);
-    await drain(t.deps, at(2));
+    let failed = seeded.registroIds[0]!;
     const { seedSecondChain } = await import("../test/drain-fixtures.js");
     let entered!: () => void;
     const waiting = new Promise<void>((resolve) => {
@@ -537,20 +503,20 @@ it.each([false, true])(
     });
     let pending: ReturnType<typeof drain> | undefined;
     if (overlap) {
-      await seedSecondChain(suite.db, seeded, 6);
       pending = drain({ ...ordinary.deps, maxRegistrosPorEnvio: 1 }, at(62));
       await waiting;
+      failed = (await seedSecondChain(suite.db, seeded, 6)).registroId;
     }
-    const probe = transport(async () => {
-      throw new Error("probe transport failed");
+    const down = transport(async () => {
+      throw new Error("transport failed");
     });
     await suite.db
       .execute(sql`create trigger outage_metadata_refusal before insert on verifactu_sending_state
     begin select raise(abort, 'test metadata unavailable'); end`);
     try {
-      expect(
-        (await drain({ ...probe.deps, maxRegistrosPorEnvio: 1 }, at(62))).skipped,
-      ).toHaveLength(1);
+      expect((await drain({ ...down.deps, maxRegistrosPorEnvio: 1 }, at(62))).skipped).toHaveLength(
+        1,
+      );
     } finally {
       await suite.db.execute(sql`drop trigger outage_metadata_refusal`);
       release();
@@ -561,7 +527,7 @@ it.each([false, true])(
     expect(
       (
         await suite.db.execute(
-          sql`select technical_incidence from verifactu_submissions where registro_id = ${held.registroId}`,
+          sql`select technical_incidence from verifactu_submissions where registro_id = ${failed}`,
         )
       ).rows,
     ).toEqual([{ technical_incidence: 1 }]);

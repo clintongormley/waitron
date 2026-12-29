@@ -33,8 +33,8 @@ const station: AlertView = {
 const refusals: AlertView = {
   key: "incident:r1",
   kind: "event",
-  code: "fiscal.refusals_repeated",
-  params: { count: 5, codigo: 4102 },
+  code: "fiscal.filing_cases_open",
+  params: { count: 5 },
   severity: "error",
   since: "2026-11-14T12:00:00.000Z",
   area: "fiscal",

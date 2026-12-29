@@ -30,7 +30,6 @@ import type { FacturaParams, LineaParams, Operacion } from "./errors.js";
 import {
   openAcceptedWithErrorsCase,
   openFilingCase,
-  recordsBefore,
   type FilingCase,
   type FilingCaseCause,
 } from "./filing-cases.js";
@@ -38,7 +37,7 @@ import { keepAnswerBeforeClearing } from "./history.js";
 import { altasOfIdentity, currentAltaRefused, identityOf } from "./refused-current-alta.js";
 import { decodeRegistroRow, fromRegistroRow, toAeatDate } from "./registro-row.js";
 import type { Entorno, RegistroRow } from "./registro-row.js";
-import { AGENCY_FAULT_CODES, letsLaterRecordsGo, waitsAfterAgencyFault } from "./sent-again.js";
+import { AGENCY_FAULT_CODES, letsLaterRecordsGo } from "./sent-again.js";
 
 /**
  * The fake AEAT's own default (`FakeAeatOptions.tiempoEsperaInicial`, `@waitron/verifactu`): the
@@ -67,24 +66,12 @@ export const DEFAULT_SKIP_RETRY_MS = 5 * 60 * 1000;
 const MAX_CONSULTA_PAGES = 10;
 const deferredBatch = new Error("Wait for a full sending batch");
 
-/** How many records immediately before a never-sent record on its chain, set-aside records
- * skipped (`recordsBefore`), must all be refused with one code for `haltOpenChainClaims` to hold it. A record still awaiting its answer among
- * them breaks the run. The chain's first held record is sent hourly when `claimProbes` finds it
- * due, and the hold is lifted once that send breaks the run (`releaseSettledBrakeHolds`). */
-export const SAME_CODE_REFUSAL_LIMIT = 3;
-/** AEAT's future-date refusal: a run of it starts no claim hold, so correctly dated sales never
- * wait behind a refused future-dated one (owner, 2026-11-10; A1420 D11). */
 export const FUTURE_DATE_REFUSAL = 1112;
 
 /** The first retry's wait, and the per-attempt doubling unit `backoffMs` scales from. */
 export const BACKOFF_BASE_MS = 60_000;
 /** The retry ceiling: a batch that keeps failing retries hourly, as art. 16.4 requires. */
 export const BACKOFF_MAX_MS = 3_600_000;
-
-/** How long a brake-held chain's first held record waits before it is sent again
- * (`claimProbes`), counted from the later of when it was held or last probed and when the record
- * before it was sent. */
-export const BRAKE_PROBE_INTERVAL_MS = BACKOFF_MAX_MS;
 
 /**
  * Exponential backoff for the `intentos`-th attempt. `intentos` is 1-indexed — `claimBatch`
@@ -136,19 +123,14 @@ export interface DrainDeps {
   signal?: AbortSignal;
 }
 
-/** A due `verifactu_submissions` row joined to enough of its registro to rebuild and order it. `probe` marks a
- * brake-held record `claimProbes` sent while it stays `detenido`, with the code of the run that
- * holds it. */
 type DueRow = RegistroRow & {
   technical_incidence: number;
   intentos: number;
-  probe?: { runCode: string };
 };
 
 /**
  * Is there anything to send, read before the drain opens its own transaction? Lone stale claims
- * count, so `drainDue` can recover them even with no pending row, and so does a brake hold
- * `drainDue` would release.
+ * count, so `drainDue` can recover them even with no pending row.
  *
  * - A due retry is `retryDue`, INCLUSIVE at `now`. A due successor can still wait for an earlier
  *   record's retry or in-flight answer.
@@ -158,13 +140,13 @@ type DueRow = RegistroRow & {
  * Timestamps are compared as TEXT, as everywhere in this file: the `ts` column writes
  * `Date.prototype.toISOString`, fixed-width UTC, so lexical order is chronological order.
  */
-async function workIsDue(db: Database, now: Date, environment: Entorno): Promise<boolean> {
+async function workIsDue(db: Database, now: Date): Promise<boolean> {
   const rows = await db.execute<{ due: number }>(sql`
-    select (exists (
+    select exists (
       select 1 from verifactu_submissions
       where (estado = 'pendiente' and ${retryDue(sql`proximo_intento_en`, now)})
          or (estado = 'enviando' and ${claimStale(sql`enviado_en`, now)})
-    ) or exists (${dueProbes(now, environment)}) or exists (${releasableHeads()})) as due
+    ) as due
   `);
   return rows.rows[0]!.due === 1;
 }
@@ -190,7 +172,7 @@ export async function drain(deps: DrainDeps, now: Date): Promise<DrainResult> {
       where estado = 'pendiente'
     `);
   }
-  if (await workIsDue(deps.db, now, deps.environment)) {
+  if (await workIsDue(deps.db, now)) {
     // Counted before `resolveClient`: a pass skipped for a missing certificate still had due work,
     // and the host's awaiting-certificate flag must tell that apart from a pass with none.
     result.passesWithWork += 1;
@@ -208,7 +190,7 @@ export async function drain(deps: DrainDeps, now: Date): Promise<DrainResult> {
         deps.signal,
         sample,
       );
-      bumpNextDue(result, await nextClaimOpportunity(deps.db, now, deps.environment));
+      bumpNextDue(result, await nextClaimOpportunity(deps.db, now));
     } catch (error) {
       rememberTechnicalFailure(deps.db, deps.environment, now, []);
       try {
@@ -220,7 +202,7 @@ export async function drain(deps: DrainDeps, now: Date): Promise<DrainResult> {
       result.skipped.push({ errorCode: codeOf(error) });
     }
   } else {
-    bumpNextDue(result, await nextClaimOpportunity(deps.db, now, deps.environment));
+    bumpNextDue(result, await nextClaimOpportunity(deps.db, now));
   }
   // A pass that failed before `drainDue` scheduled anything must still report a future instant,
   // or a long-running host stops polling while a `pendiente` row sits past its art. 16.4 hour.
@@ -264,14 +246,11 @@ async function drainDue(
 ): Promise<void> {
   // Commits before anything else in this pass reads `verifactu_submissions`, so a recovered row is an ordinary
   // `pendiente` row to the later transactions.
-  await countOnCommit(db, result, async (tx, counts) => {
-    await recoverStaleClaims(tx, now, environment);
-    await releaseSettledBrakeHolds(tx, now, counts);
-  });
+  await withTransaction(db, (tx) => recoverStaleClaims(tx, now, environment));
 
   const { flujo, dueCount0 } = await withTransaction(db, async (tx) => ({
     flujo: await readGate(tx, now),
-    dueCount0: await countDue(tx, now, environment),
+    dueCount0: await countDue(tx, now),
   }));
   if (dueCount0 === 0) return;
 
@@ -295,8 +274,8 @@ async function drainDue(
   while (dueCount > 0) {
     // Retried until something is sendable or nothing was claimed: a window can hold only rows of
     // chains the environment guard just blocked, and the growing `blockedSifIds` lets the next
-    // SELECT reach past them. Bounded: each empty round either blocks a new chain or moves its rows
-    // to `detenido` (`haltOpenChainClaims`), and the next SELECT sees neither.
+    // SELECT reach past them. Bounded: each empty round either blocks a new chain or sets its rows
+    // aside (`setAsideRefusedCancellations`), and the next SELECT sees neither.
     let claimed: {
       sendable: DueRow[];
       rawCount: number;
@@ -326,17 +305,9 @@ async function drainDue(
             waitPending,
           );
           if (c.deferred) return c;
-          const kept = await haltOpenChainClaims(tx, c.sendable, now, counts, sample !== undefined);
-          const probes = await claimProbes(
-            tx,
-            now,
-            environment,
-            maxPorEnvio - kept.length,
-            kept[0]?.nombre_razon_emisor ?? null,
-          );
-          // Queue counts include rows that a hold or taxpayer-name boundary can exclude. Roll the
+          // Queue counts include rows that a set-aside or taxpayer-name boundary can exclude. Roll the
           // claim back before committing attempt stamps unless the early send really fills the cap.
-          const sendable = [...kept, ...probes];
+          const sendable = await setAsideRefusedCancellations(tx, c.sendable, now, counts);
           if (waitPending && sendable.length > 0 && sendable.length < maxPorEnvio) {
             throw deferredBatch;
           }
@@ -378,7 +349,7 @@ async function drainDue(
     const batch = claimed.sendable;
     // Due work can wait for an earlier retry or an unresolved original invoice.
     if (batch.length === 0) {
-      const next = await withTransaction(db, (tx) => nextClaimOpportunity(tx, now, environment));
+      const next = await withTransaction(db, (tx) => nextClaimOpportunity(tx, now));
       bumpNextDue(result, next ?? new Date(now.getTime() + skipRetryMs));
       if (result.batchesSent === 0) return;
       break;
@@ -405,9 +376,9 @@ async function drainDue(
 
       dueCount = await countOnCommit(db, result, async (tx, counts) => {
         await persistResponse(tx, batch, resolved, respuesta.CSV ?? null, now, counts);
-        await closeOnAnswer(tx, environment, now, claimed.incidentToken ?? null, lookupRefused);
+        await closeOnAnswer(tx, environment, claimed.incidentToken ?? null, lookupRefused);
         if (refused !== null) await markCertificateRefused(tx, refused, now);
-        return countDue(tx, now, environment);
+        return countDue(tx, now);
       });
       // `@waitron/verifactu` leaves the wait undefined when AEAT's reply has no usable one. The
       // reply above is saved either way; nothing more is sent this pass, and the gate keeps the
@@ -418,9 +389,7 @@ async function drainDue(
       if (dueCount < maxPorEnvio) break;
     } catch (error) {
       // The claim is committed, so back the batch off rather than leave it stuck `enviando`, and
-      // stop. A probe's next send is an hour after its stamped `enviado_en`, so it leaves the
-      // count; the batch's ordinary rows stay counted, so the next sending slot is still reported
-      // unless a retry instant `backoffBatch` recorded is earlier.
+      // stop. The batch stays counted, so the next sending slot is still reported.
       if (certificateNotAccepted(error)) {
         refused = client.certificateFingerprint?.() ?? null;
         sample?.refused("fiscal.certificate_not_accepted", null);
@@ -440,7 +409,6 @@ async function drainDue(
         await backoffBatch(tx, batch, now, counts);
       });
       forgetTechnicalFailure(db, environment, failure);
-      dueCount = Math.max(0, dueCount - batch.filter((row) => row.probe !== undefined).length);
       break;
     }
   }
@@ -459,7 +427,7 @@ type CommittedCounts = Pick<
 /**
  * Runs `body` in its own transaction against a scratch result, and adds the scratch's outcome
  * counts and next-due instant to `result` only once that transaction has committed, so a pass
- * whose transaction rolled back does not report as kept an outcome, hold or incident it wrote.
+ * whose transaction rolled back does not report as kept an outcome or incident it wrote.
  */
 async function countOnCommit<T>(
   db: Database,
@@ -504,23 +472,16 @@ async function readGate(
   return { ...flujo, proximoEnvioEn: latest };
 }
 
-/** How many rows are due now, including successors held behind an earlier retry, and the probes
- * due now. */
-async function countDue(tx: Transaction, now: Date, environment: Entorno): Promise<number> {
+/** How many rows are due now, including successors held behind an earlier retry. */
+async function countDue(tx: Transaction, now: Date): Promise<number> {
   const rows = await tx.execute<{ count: number }>(sql`
-    select (
-      select count(*) from verifactu_submissions
-      where estado = 'pendiente' and ${retryDue(sql`proximo_intento_en`, now)}
-    ) + (select count(*) from (${dueProbes(now, environment)})) as count
+    select count(*) as count from verifactu_submissions
+    where estado = 'pendiente' and ${retryDue(sql`proximo_intento_en`, now)}
   `);
   return rows.rows[0]!.count;
 }
 
-async function nextClaimOpportunity(
-  tx: Database | Transaction,
-  now: Date,
-  environment: Entorno,
-): Promise<Date | null> {
+async function nextClaimOpportunity(tx: Database | Transaction, now: Date): Promise<Date | null> {
   const rows = await tx.execute<{ next_retry: string | null; oldest_claim: string | null }>(sql`
     select
       min(case when estado = 'pendiente' and not ${retryDue(sql`proximo_intento_en`, now)}
@@ -532,7 +493,6 @@ async function nextClaimOpportunity(
   const candidates = [
     row?.next_retry ? new Date(row.next_retry).getTime() : null,
     row?.oldest_claim ? new Date(row.oldest_claim).getTime() + RECUPERACION_ENVIANDO_MS + 1 : null,
-    (await nextProbeAt(tx, now, environment))?.getTime() ?? null,
   ].filter((value): value is number => value !== null);
   return candidates.length > 0 ? new Date(Math.min(...candidates)) : null;
 }
@@ -633,7 +593,7 @@ async function requeueClaims(
  * `blockedSifIds` keeps chain order behind a refusal: a refused row's successors would otherwise
  * pass their own check and reach AEAT pointing at a huella AEAT never received. Once a row is
  * refused, every later row on its chain this pass is dropped with no second incident, and stays
- * `pendiente` rather than `detenido`, so a corrected `WAITRON_ENV` lets the next pass reclaim the
+ * `pendiente`, so a corrected `WAITRON_ENV` lets the next pass reclaim the
  * chain in order. The block lives only in this pass's memory, so another drainer cannot see it;
  * whether that gap is reachable on this engine is not established, and persisting the block is an
  * open design decision.
@@ -794,7 +754,6 @@ async function pendingWasSendable(
     const gateOpen =
       flujo.proximoEnvioEn === null || flujo.proximoEnvioEn.getTime() <= now.getTime();
     const counts = emptyDrainResult();
-    await releaseSettledBrakeHolds(tx, now, counts);
     const blocked = new Set<string>();
     for (;;) {
       const claimed = await claimBatch(
@@ -807,15 +766,7 @@ async function pendingWasSendable(
         !gateOpen,
       );
       if (claimed.deferred) return false;
-      const kept = await haltOpenChainClaims(tx, claimed.sendable, now, counts);
-      const probes = await claimProbes(
-        tx,
-        now,
-        environment,
-        MAX_REGISTROS_POR_ENVIO - kept.length,
-        kept[0]?.nombre_razon_emisor ?? null,
-      );
-      const size = kept.length + probes.length;
+      const size = (await setAsideRefusedCancellations(tx, claimed.sendable, now, counts)).length;
       if (size > 0) return gateOpen || size >= MAX_REGISTROS_POR_ENVIO;
       if (claimed.rawCount === 0) return false;
     }
@@ -826,51 +777,17 @@ async function pendingWasSendable(
 }
 
 /**
- * Holds a row `claimBatch` just claimed, in the claim's own transaction so it never reaches
- * `client.submit`, when an earlier row of its chain is `detenido`, or when this is its first
- * claim and the `SAME_CODE_REFUSAL_LIMIT` rows immediately before it on its chain are all
- * `rechazado` with one and the same code other than `FUTURE_DATE_REFUSAL`. A held row becomes
- * `detenido` with `incidencia`, so every later claimed row of its chain is held with it.
- *
- * An ordinary cancellation whose current alta (same invoice identity, on any chain) is `rechazado` is set aside
- * instead (`setAside`): `retenido`, with an incident and a filing case of its own
- * (`fiscal.anulacion_retenida`) for a person to resolve, never sent, and holding nothing behind it.
- *
- * A row still awaiting its answer (`pendiente` or `enviando`) breaks a run. So when the row right
- * after a run was sent and its answer is unreadable or missing, the run rule does not hold the rows
- * added after it: they are sent with its retry, and a later row is held only once the refusals
- * immediately before it make a run of the limit.
- *
- * A held ordinary cancellation is set aside only after its current alta is `rechazado`
- * (`setAsideHeldCancellations`).
- *
- * Short of such a run, a `rechazado` row holds nothing behind it (design §7.1,
- * docs/superpowers/specs/2026-10-04-fiscal-prevention-and-offline-recovery-design.md).
- *
- * The run rule holds only a row claimed for the first time: `claimBatch` has incremented
- * `intentos` in this transaction, so a first claim reads 1 here. A row with `intentos` above 1
- * was claimed before, which includes an envío whose submit failed in transport; it may have
- * reached AEAT, so it is sent again rather than held, or its outcome there would stay unknown.
- * `secuencia` is unique per node (`verifactu_records_node_secuencia_uq`), not per chain, so
- * "immediately before" is the highest positions below this row's on its chain, set-aside records
- * skipped (`recordsBefore`, ./filing-cases.ts).
- *
- * A held row gets no incident and no case of its own: `heldRecords` (./filing-cases.ts) lists each
- * held record beside the case that holds it.
- *
- * Of these holds, only the run's is lifted by the drain: `claimProbes` sends its first held record
- * hourly and `releaseSettledBrakeHolds` releases the chain once that send breaks the run.
+ * Sets aside, in the claim's own transaction so it never reaches `client.submit`, each claimed
+ * ordinary cancellation whose current alta (same invoice identity, on any chain) is `rechazado`
+ * (`setAside`), and returns the rest. A cancellation set aside holds nothing behind it.
  */
-async function haltOpenChainClaims(
+async function setAsideRefusedCancellations(
   tx: Transaction,
   claimed: DueRow[],
   now: Date,
   result: CommittedCounts,
-  setupSample = false,
 ): Promise<DueRow[]> {
   if (claimed.length === 0) return claimed;
-  // Set aside first, whatever else applies: the run rule below must already read these as
-  // `retenido`, or one claimed beside a later row would break the run that holds it.
   const setAsideFound = await tx.execute<{ id: string }>(sql`
     select r.id from verifactu_records r
     where r.id in ${claimed.map((row) => row.id)} and ${cancelsRefusedOriginal("r")}
@@ -881,52 +798,14 @@ async function haltOpenChainClaims(
     await setAside(tx, row, now, result);
     result.recordsHalted += 1;
   }
-  const rest = claimed.filter((row) => !setAsideIds.has(row.id));
-  if (rest.length === 0 || setupSample) return rest;
-  const blocked = await tx.execute<{ id: string }>(sql`
-    select r.id from verifactu_records r
-    where r.id in ${rest.map((row) => row.id)}
-      and (exists (
-        select 1 from verifactu_submissions held_envio
-        join verifactu_records held on held.id = held_envio.registro_id
-        where held.sif_id = r.sif_id and held.secuencia < r.secuencia
-          and held_envio.estado = 'detenido'
-      ) or (exists (
-        select 1 from verifactu_submissions own where own.registro_id = r.id and own.intentos = 1
-      ) and ${holdingRunBefore("r")}))
-  `);
-  if (blocked.rows.length === 0) return rest;
-  const blockedIds = new Set(blocked.rows.map((row) => row.id));
-
-  // `claimed` is in `claimBatch`'s chain order, so a chain is held from its first held row on.
-  const heldChains = new Set<string>();
-  const kept: DueRow[] = [];
-  const haltedIds: string[] = [];
-  for (const row of rest) {
-    if (blockedIds.has(row.id) || heldChains.has(row.sif_id)) {
-      heldChains.add(row.sif_id);
-      haltedIds.push(row.id);
-    } else {
-      kept.push(row);
-    }
-  }
-  await tx.execute(sql`
-    update verifactu_submissions set estado = 'detenido', incidencia = true where registro_id in ${haltedIds}
-  `);
-  result.recordsHalted += haltedIds.length;
-  return kept;
+  return claimed.filter((row) => !setAsideIds.has(row.id));
 }
 
-/**
- * True when the current alta the cancellation `record` cites is answered, or held on the
- * cancellation's own chain: a held original holds a cancellation on its own chain anyway; on another
- * chain nothing would. `original` is the subquery's own alias.
- */
+/** True when the current alta the cancellation `record` cites is answered. */
 export function originalSettled(
   record: "r" | "prior",
   original: "original" | "prior_original",
 ): SQL {
-  const cancellation = sql.raw(record);
   const alta = sql.raw(original);
   const envio = sql.raw(`${original}_envio`);
   return sql`exists (
@@ -936,8 +815,7 @@ export function originalSettled(
         select 1 from verifactu_records replacement
         where replacement.corrects_registro_id = ${alta}.id
       )
-      and (${envio}.estado in ('aceptado', 'aceptado_con_errores', 'rechazado')
-        or (${envio}.estado = 'detenido' and ${alta}.sif_id = ${cancellation}.sif_id))
+      and ${envio}.estado in ('aceptado', 'aceptado_con_errores', 'rechazado')
   )`;
 }
 
@@ -973,254 +851,10 @@ async function setAside(
   });
 }
 
-/** Sets aside each `detenido` ordinary cancellation whose current alta has since been refused, as
- * `haltOpenChainClaims` does at claim time. Already counted halted when it was held. */
-async function setAsideHeldCancellations(
-  tx: Transaction,
-  now: Date,
-  result: CommittedCounts,
-): Promise<void> {
-  const { rows } = await tx.execute<{ id: string; sale_id: string }>(sql`
-    select r.id, r.sale_id from verifactu_submissions e
-    join verifactu_records r on r.id = e.registro_id
-    where e.estado = 'detenido' and ${cancelsRefusedOriginal("r")}
-  `);
-  for (const row of rows) await setAside(tx, row, now, result);
-}
-
-/**
- * True when the `SAME_CODE_REFUSAL_LIMIT` records immediately before `record` on its chain,
- * set-aside records skipped (`recordsBefore`), are all `rechazado` with one and the same code: the
- * run rule, for the alias `record` names in the enclosing query.
- */
-function sameCodeRunBefore(record: "r" | "d" | "p"): SQL {
-  return sql`(
-    select count(run.codigo_error) = ${SAME_CODE_REFUSAL_LIMIT}
-      and count(distinct run.codigo_error) = 1
-      and sum(run.estado = 'rechazado') = ${SAME_CODE_REFUSAL_LIMIT}
-    from (
-      select preceding_envio.estado, preceding_envio.codigo_error
-      ${recordsBefore(record)}
-      order by preceding.secuencia desc
-      limit ${SAME_CODE_REFUSAL_LIMIT}
-    ) run
-  )`;
-}
-
-/** `sameCodeRunBefore`, except a run of `FUTURE_DATE_REFUSAL`: the claim hold's run. */
-function holdingRunBefore(record: "r"): SQL {
-  return sql`(${sameCodeRunBefore(record)} and (
-    select preceding_envio.codigo_error
-    ${recordsBefore(record)}
-    order by preceding.secuencia desc
-    limit 1
-  ) is not ${String(FUTURE_DATE_REFUSAL)})`;
-}
-
-/**
- * Each chain's earliest `detenido` record `d`, with its envío `de`, the record immediately before
- * it `p`, set-aside records skipped (`recordsBefore`), and that record's envío `p_envio`, where `d`
- * has no case of its own.
- */
-const HELD_HEADS = sql`
-  from verifactu_submissions de
-  join verifactu_records d on d.id = de.registro_id
-  join verifactu_records p on p.id = (
-    select preceding.id ${recordsBefore("d")}
-    order by preceding.secuencia desc
-    limit 1
-  )
-  join verifactu_submissions p_envio on p_envio.registro_id = p.id
-  where de.estado = 'detenido'
-    and not exists (
-      select 1 from verifactu_submissions earlier_envio
-      join verifactu_records earlier on earlier.id = earlier_envio.registro_id
-      where earlier.sif_id = d.sif_id and earlier.secuencia < d.secuencia
-        and earlier_envio.estado = 'detenido'
-    )
-    and de.case_opened_at is null
-`;
-
-/**
- * The first held record of each chain the same-code run still holds, for this host's environment,
- * with the instant of the chain's last send: when it was held or last probed, or when the record
- * before it was sent, whichever is later. After a refused probe, the record before it is that probe.
- * A chain with an earlier record that holds it back (`pendiente` or `enviando`) is left out;
- * a record `claimBatch` claimed in the same transaction already reads `enviando`.
- */
-function brakeHeldHeads(environment: Entorno): SQL {
-  return sql`
-    select d.id, max(de.enviado_en, p_envio.enviado_en) as last_sent,
-      p_envio.codigo_error as run_code
-    ${HELD_HEADS}
-      and d.entorno = ${environment}
-      and ${sameCodeRunBefore("d")}
-      and not exists (
-        select 1 from verifactu_submissions awaited_envio
-        join verifactu_records awaited on awaited.id = awaited_envio.registro_id
-        where awaited.sif_id = d.sif_id and awaited.secuencia < d.secuencia
-          and awaited_envio.estado in ('pendiente', 'enviando')
-          and not ${letsLaterRecordsGo("awaited_envio", "awaited", sql`0`)}
-      )
-  `;
-}
-
-// Retry only the brake head: its answer must settle before followers can pass their own holds.
-export async function releaseBrakeHold(
-  tx: Transaction,
-  registroId: string,
-  caseRegistroId: string,
-  environment: Entorno,
-  now: Date,
-): Promise<boolean> {
-  const { rows } = await tx.execute<{ registro_id: string }>(sql`
-    update verifactu_submissions set estado = 'pendiente', proximo_intento_en = ${now.toISOString()}
-    where registro_id in (
-      select r.id from (${brakeHeldHeads(environment)}) heads
-      join verifactu_records r on r.id = heads.id
-      join verifactu_submissions c on c.registro_id = (
-        select preceding.id ${recordsBefore("r")}
-        order by preceding.secuencia desc limit 1
-      )
-      where r.id = ${registroId} and c.registro_id = ${caseRegistroId}
-        and c.case_cause = 'fiscal.registro_rechazado'
-        and not ${cancelsRefusedOriginal("r")}
-    )
-    returning registro_id
-  `);
-  if (rows.length === 0) return false;
-  return true;
-}
-
-/** The brake-held heads due a probe at `now`: the chain's last send is at least
- * `BRAKE_PROBE_INTERVAL_MS` ago, or further ahead than that, stamped before the clock stepped
- * back. */
-function dueProbes(now: Date, environment: Entorno): SQL {
-  const cutoff = new Date(now.getTime() - BRAKE_PROBE_INTERVAL_MS).toISOString();
-  const latest = new Date(now.getTime() + BRAKE_PROBE_INTERVAL_MS).toISOString();
-  return sql`
-    select heads.id, heads.run_code from (${brakeHeldHeads(environment)}) heads
-    where heads.last_sent <= ${cutoff} or heads.last_sent > ${latest}
-  `;
-}
-
-/** When the next probe falls due after `now`, or null when none does. */
-async function nextProbeAt(
-  reader: Database | Transaction,
-  now: Date,
-  environment: Entorno,
-): Promise<Date | null> {
-  const cutoff = new Date(now.getTime() - BRAKE_PROBE_INTERVAL_MS).toISOString();
-  const { rows } = await reader.execute<{ last_sent: string | null }>(sql`
-    select min(heads.last_sent) as last_sent from (${brakeHeldHeads(environment)}) heads
-    where heads.last_sent > ${cutoff}
-  `);
-  const lastSent = rows[0]?.last_sent;
-  return lastSent ? new Date(new Date(lastSent).getTime() + BRAKE_PROBE_INTERVAL_MS) : null;
-}
-
-/**
- * Claims the due probes, at most `room`, in the claim's own transaction: each stays `detenido`,
- * with `enviado_en` stamped and `intentos` incremented, so a restart's reset (which touches only
- * `enviando`) never resends it and its next probe is `BRAKE_PROBE_INTERVAL_MS` after this one.
- * A probe whose record's `entorno` is not this host's environment is never selected, and raises no
- * incident of its own.
- */
-async function claimProbes(
-  tx: Transaction,
-  now: Date,
-  environment: Entorno,
-  room: number,
-  name: string | null,
-): Promise<DueRow[]> {
-  const { rows } = await tx.execute<Record<string, unknown>>(sql`
-    with due as materialized (${dueProbes(now, environment)}), target as (
-      select r.nombre_razon_emisor from due
-      join verifactu_records r on r.id = due.id
-      order by r.fecha_hora_huso_gen_registro, r.sif_id
-      limit 1
-    )
-    select r.*, e.intentos, e.technical_incidence, due.run_code as probe_run_code
-    from due
-    join verifactu_records r on r.id = due.id
-    join verifactu_submissions e on e.registro_id = r.id
-    where r.nombre_razon_emisor = coalesce(${name}, (select nombre_razon_emisor from target))
-    order by r.sif_id
-    limit ${room}
-  `);
-  if (rows.length === 0) return [];
-  const probes = rows.map(({ probe_run_code, ...row }) => ({
-    ...decodeRegistroRow<DueRow>(row),
-    probe: { runCode: probe_run_code as string },
-  }));
-  const ids = probes.map((row) => row.id);
-  await tx.execute(sql`
-    update verifactu_submissions set enviado_en = ${now.toISOString()}, intentos = intentos + 1
-    where registro_id in ${ids}
-  `);
-  return probes.map((row) => ({ ...row, intentos: row.intentos + 1 }));
-}
-
-/**
- * The held heads the records before them on their chain no longer hold: the ones before the head
- * are not a same-code run, and the record before it is answered with a same-code run before THAT
- * record.
- */
-function releasableHeads(): SQL {
-  return sql`
-    select d.id, d.node_id, d.sif_id, d.secuencia
-    ${HELD_HEADS}
-      and (p_envio.estado in ('aceptado', 'aceptado_con_errores', 'rechazado')
-        or ${waitsAfterAgencyFault("p_envio")})
-      and ${sameCodeRunBefore("p")}
-      and not ${sameCodeRunBefore("d")}
-  `;
-}
-
-/**
- * First sets aside the held cancellations whose original is now refused
- * (`setAsideHeldCancellations`), then releases each `releasableHeads` chain: its head and the
- * `detenido` records after it go back to `pendiente`, due `now`, up to the first `detenido` record
- * with a case of its own. Each one's claim is given back (`intentos - 1`), so a first claim after
- * the release still reads 1 in `haltOpenChainClaims`.
- */
-async function releaseSettledBrakeHolds(
-  tx: Transaction,
-  now: Date,
-  result: CommittedCounts,
-): Promise<void> {
-  await setAsideHeldCancellations(tx, now, result);
-  const heads = await tx.execute<{
-    id: string;
-    node_id: string;
-    sif_id: string;
-    secuencia: number;
-  }>(releasableHeads());
-  for (const head of heads.rows) {
-    await tx.execute(sql`
-      update verifactu_submissions set estado = 'pendiente', proximo_intento_en = ${now.toISOString()},
-        intentos = max(intentos - 1, 0)
-      where estado = 'detenido' and registro_id in (
-        select r.id from verifactu_records r
-        where r.node_id = ${head.node_id} and r.sif_id = ${head.sif_id}
-          and r.secuencia >= ${head.secuencia}
-          and not exists (
-            select 1 from verifactu_records stop
-            join verifactu_submissions stop_envio on stop_envio.registro_id = stop.id
-            where stop.node_id = r.node_id and stop.sif_id = r.sif_id
-              and stop.secuencia > ${head.secuencia} and stop.secuencia <= r.secuencia
-              and stop_envio.estado = 'detenido' and stop_envio.case_opened_at is not null
-          )
-      )
-    `);
-  }
-}
-
 /**
  * Backs a failed batch off: `enviando` -> `pendiente`, `incidencia = true`, and each row's own
  * `proximo_intento_en` pushed out by `backoffMs(row.intentos)`. The whole batch is treated as
- * "retry later": there is no persisted response to read per-line outcomes from. A probe stays
- * `detenido`: its stamped `enviado_en` schedules the next one.
+ * "retry later": there is no persisted response to read per-line outcomes from.
  */
 async function backoffBatch(
   tx: Transaction,
@@ -1228,9 +862,7 @@ async function backoffBatch(
   now: Date,
   result: CommittedCounts,
 ): Promise<void> {
-  for (const row of batch) {
-    if (row.probe === undefined) await waitAndSendAgain(tx, row, now, result);
-  }
+  for (const row of batch) await waitAndSendAgain(tx, row, now, result);
 }
 
 /** Puts a sent record back to be sent again. With no `answer`, what AEAT did with it is unknown:
@@ -1267,7 +899,6 @@ async function readSendingMarks(tx: Transaction): Promise<{
 async function markTechnicalCohort(
   tx: Transaction,
   environment: Entorno,
-  now: Date,
   attemptedIds: string[] = [],
 ): Promise<void> {
   await tx.execute(sql`
@@ -1278,7 +909,6 @@ async function markTechnicalCohort(
       where r.entorno = ${environment}
         and not ${cancelsRefusedOriginal("r")}
         and (e.estado in ('pendiente', 'enviando')
-          or e.registro_id in (select id from (${dueProbes(now, environment)}))
           ${attemptedIds.length === 0 ? sql.empty() : sql`or e.registro_id in ${attemptedIds}`})
     )
   `);
@@ -1295,7 +925,7 @@ async function openTechnicalIncident(
     on conflict (id) do update set technical_incident_token = excluded.technical_incident_token
   `);
   if (refusedFingerprint !== undefined) await markCertificateRefused(tx, refusedFingerprint, now);
-  await markTechnicalCohort(tx, environment, now, ids);
+  await markTechnicalCohort(tx, environment, ids);
 }
 
 /** Ends what an answer from AEAT ends: the interruption its request observed, and AEAT's refusal
@@ -1303,7 +933,6 @@ async function openTechnicalIncident(
 async function closeOnAnswer(
   tx: Transaction,
   environment: Entorno,
-  now: Date,
   observedToken: string | null,
   lookupRefusedCertificate: boolean,
 ): Promise<void> {
@@ -1312,7 +941,7 @@ async function closeOnAnswer(
     await clearCertificateRefusal(tx);
   }
   if (marks.technicalIncidentToken === null) return;
-  await markTechnicalCohort(tx, environment, now);
+  await markTechnicalCohort(tx, environment);
   if (observedToken === null) return;
   await tx.execute(sql`
     update verifactu_sending_state set technical_incident_token = null
@@ -1578,7 +1207,6 @@ async function persistResponse(
       result,
     );
   }
-  await releaseSettledBrakeHolds(tx, now, result);
 }
 
 /** Routes one resolved line to its estado transition + side effects. */
@@ -1622,18 +1250,14 @@ async function applyOutcome(
         mensajeError: mensaje,
         incidencia: true,
       });
-      // A probe refused with its run's code lengthens the run that `fiscal.refusals_repeated`
-      // already reports; an incident would add a new alert for each such refusal.
-      if (row.probe === undefined || String(codigo) !== row.probe.runCode) {
-        await raiseIncident(
-          tx,
-          row,
-          "error",
-          new AppError("fiscal.registro_rechazado", { registroId: row.id, codigo, mensaje }),
-          now,
-          result,
-        );
-      }
+      await raiseIncident(
+        tx,
+        row,
+        "error",
+        new AppError("fiscal.registro_rechazado", { registroId: row.id, codigo, mensaje }),
+        now,
+        result,
+      );
       await openCase(tx, row, "fiscal.registro_rechazado", linea, csv, now);
       result.recordsHalted += 1;
       return;
@@ -1716,8 +1340,7 @@ function answerOf(linea: RespuestaLinea): Pick<UnknownAnswer, "estado" | "codigo
 
 /**
  * An unreadable reply, a duplicate lookup that failed or did not settle whose record AEAT holds,
- * or a reply with no line to trust for this record, stays pending for a later send; a probe stays
- * `detenido` for its next probe instead. The incident keeps the envío's CSV.
+ * or a reply with no line to trust for this record, stays pending for a later send.
  */
 async function awaitReadableAnswer(
   tx: Transaction,
@@ -1727,7 +1350,7 @@ async function awaitReadableAnswer(
   result: CommittedCounts,
   answer: UnknownAnswer,
 ): Promise<void> {
-  if (row.probe === undefined) await waitAndSendAgain(tx, row, now, result);
+  await waitAndSendAgain(tx, row, now, result);
   await raiseIncident(
     tx,
     row,
@@ -1904,7 +1527,7 @@ const UNSETTLED = { matched: null, storedError: null } as const;
  *     `fiscal.duplicado_anulado` rather than retrying forever.
  *   - Route B (all other duplicates): a consulta reads the record AEAT holds under this identity.
  *     A matching fingerprint and installation confirm our record. A mismatch is refused; missing
- *     evidence leaves the row pending, or a probe `detenido` for its next probe. An anulación
+ *     evidence leaves the row pending. An anulación
  *     belongs here because `Anulada` on a resent anulación is most likely AEAT holding that very
  *     anulación: the verifactu library's live preproduction check asserts that the final consulta
  *     "reports the invoice as `Anulado` with the cancellation record's hash" (`sources/README.md`;
@@ -1973,11 +1596,7 @@ async function handleDuplicate(
     mensajeError: linea.DescripcionErrorRegistro ?? null,
     incidencia: true,
   });
-  // As for a refusal: a probe that conflicts with its run's code lengthens the run that
-  // `fiscal.refusals_repeated` already reports.
-  if (row.probe === undefined || String(linea.CodigoErrorRegistro) !== row.probe.runCode) {
-    await raiseIncident(tx, row, "error", new AppError(cause, { registroId: row.id }), now, result);
-  }
+  await raiseIncident(tx, row, "error", new AppError(cause, { registroId: row.id }), now, result);
   await openCase(tx, row, cause, linea, csv, now);
   await recordConflictEvidence(tx, {
     registroId: row.id,

@@ -178,8 +178,7 @@ export interface FiscalOutboxState {
   /** The box's clock at the start of the pass whose send the authority last accepted, with or
    * without errors; null if it never has. */
   readonly lastAcceptedAt: string | null;
-  /** Records waiting for their next send: not one being sent, set aside, or held after repeated
-   * refusals, nor one behind a held record on its own chain. */
+  /** Records waiting for their next send: not one being sent or set aside. */
   readonly waiting: number;
 }
 

@@ -4,11 +4,10 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import type { VerifactuClient } from "@waitron/verifactu";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
-import { appendPendingAlta, openSendingGate, seedPendingEnvios } from "../test/drain-fixtures.js";
+import { seedPendingEnvios } from "../test/drain-fixtures.js";
 import { staticResolver } from "../test/write-path-fixtures.js";
 import {
   BACKOFF_MAX_MS,
-  BRAKE_PROBE_INTERVAL_MS,
   DEFAULT_SKIP_RETRY_MS,
   RECUPERACION_ENVIANDO_MS,
   drain,
@@ -209,50 +208,4 @@ describe("drain after the clock steps back — AEAT's sending wait", () => {
       ]);
     });
   }
-});
-
-describe("drain after the clock steps back — a held chain's hourly probe", () => {
-  // Three refusals with one code hold the fourth record (`SAME_CODE_REFUSAL_LIMIT`); the held
-  // record is then probed an hour after the chain's last send.
-  async function heldWithLastSendAt(at: string) {
-    const fake = createFakeAeat({ serverNow: new Date("2026-07-21T00:00:00Z") });
-    const seeded = await seedPendingEnvios(suite.db, { count: 3 });
-    for (const key of seeded.facturaKeys) fake.reject(key, 1100, "Rechazo");
-    await drain(deps(fake.client()), new Date("2026-07-21T00:00:10Z"));
-    const held = (await appendPendingAlta(suite.db, seeded, 4)).registroId;
-    await openSendingGate(suite.db);
-    await drain(deps(fake.client()), new Date("2026-07-21T00:00:20Z"));
-    expect(await states([held])).toEqual(["detenido"]);
-    await suite.db.execute(sql`update verifactu_submissions set enviado_en = ${at}`);
-    await openSendingGate(suite.db);
-    return { fake, held };
-  }
-
-  it("probes a held record whose chain's last send lies further ahead than the probe interval", async () => {
-    const { fake, held } = await heldWithLastSendAt(ahead(STEP_MS));
-
-    const result = await drain(deps(fake.client()), NOW);
-
-    expect(result.recordsSubmitted).toBe(1);
-    const sent = await suite.db.execute<{ enviado_en: string }>(
-      sql`select enviado_en from verifactu_submissions where registro_id = ${held}`,
-    );
-    expect(sent.rows[0]!.enviado_en).toBe(NOW.toISOString());
-  });
-
-  it("probes when the chain's last send lies one millisecond further ahead than the probe interval", async () => {
-    const { fake } = await heldWithLastSendAt(ahead(BRAKE_PROBE_INTERVAL_MS + 1));
-
-    const result = await drain(deps(fake.client()), NOW);
-
-    expect(result.recordsSubmitted).toBe(1);
-  });
-
-  it("does not probe when the chain's last send lies exactly the probe interval ahead", async () => {
-    const { fake } = await heldWithLastSendAt(ahead(BRAKE_PROBE_INTERVAL_MS));
-
-    const result = await drain(deps(fake.client()), NOW);
-
-    expect(result.recordsSubmitted).toBe(0);
-  });
 });

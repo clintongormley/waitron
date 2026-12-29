@@ -36,7 +36,7 @@ Terms used throughout:
 6. **By AEAT's published rules, an issue date ahead of AEAT's is refused, not just flagged.** Error
    1112 is on the rejection list. After three such refusals in a row Waitron's sender holds the rest
    of the chain (read, not run). This is the likely outcome of the Q60 situation, and Q60 only
-   mentions rejection in passing. No test has seen it.
+   mentions rejection in passing. No test has seen it. *(2026-12-28, A2571: this hold is gone; refusals hold nothing.)*
 
 All four questions can become **one question of eight points** (draft at the end). Three points need
 real professional judgement; the rest should be a yes or a correction. At the brief's rates that is
@@ -386,6 +386,7 @@ invoice AEAT does not hold.
 Waitron's side (read, not run): a rejection opens a filing case, and after
 `SAME_CODE_REFUSAL_LIMIT` (three) identical refusals later records on the chain are held
 (`drain.ts`). A clock a day ahead could therefore stop the filing of later, correctly dated records.
+*(2026-12-28, A2571: this hold is gone; refusals hold nothing.)*
 
 **Corrected the same day:** developer FAQ §17, case 2.a, covers this directly, so the corrective goes at once and the original needs nothing more. AEAT's test service took an R1 naming a refused invoice as `Correcto` on 2026-10-05 (verifactu run 37286368370, mode `rejected-invoice-credit`), which this pass missed. The text below is the first proposal, kept as written.
 

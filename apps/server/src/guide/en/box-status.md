@@ -181,10 +181,6 @@ reach the tax agency, they wait again.
 
 Without the certificate, the row tells you why the box cannot send records. Install the certificate in **Venue settings → Business**. The box tries again within five minutes.
 
-Records stopped after the tax agency refused several records in a row for the same reason are not
-released by **Retry now**. The box keeps trying the first of them every hour, and the bell's alert
-says why they stopped.
-
 ## Recover an invoice identity conflict {#invoice-conflict}
 
 If this box stops issuing invoices because its identity conflicts with a filing response or an

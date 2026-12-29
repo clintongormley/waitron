@@ -24,7 +24,7 @@ Necessites la clau mestra.
 ## Estat dels enviaments {#progress}
 
 A **Estat dels enviaments** veuràs quants registres del servidor hi ha en cada estat. Poden estar
-pendents, en curs, acceptats, acceptats amb errors, rebutjats, retinguts o apartats.
+pendents, en curs, acceptats, acceptats amb errors, rebutjats o apartats.
 **Pendent més antic** i **Últim acceptat** t’indiquen si es continuen enviant registres.
 Per a tornar a enviar els pendents sense esperar que acabe la pausa del servidor, tria
 **Torna-ho a provar ara** a [Estat del servidor](box-status.md#retry-now).
@@ -34,12 +34,11 @@ instal·la’l a **Ajustos del local → Negoci**.
 
 ## Casos d’enviament {#cases}
 
-Cada fila correspon a un registre que encara necessita una decisió. **Motiu** explica per què.
-**Retinguts al darrere** indica quants registres esperen que es resolga el cas. Tria la fila
-o la fletxa del final per a veure el registre, l’estat, la resposta de l’AEAT en castellà i
-**Què passa ara**. Per a obrir el cas en una pestanya nova, fes clic a la fila amb Ctrl o Cmd
-o utilitza el menú de l’enllaç del navegador. A **Detalls tècnics** trobaràs els codis i les
-empremtes que et pot demanar l’assessor fiscal.
+Cada fila correspon a un registre que encara necessita una decisió. **Motiu** explica per què. Tria
+la fila o la fletxa del final per a veure el registre, l’estat, la resposta de l’AEAT en castellà i
+**Què passa ara**. Per a obrir el cas en una pestanya nova, fes clic a la fila amb Ctrl o Cmd o
+utilitza el menú de l’enllaç del navegador. A **Detalls tècnics** trobaràs els codis i les empremtes
+que et pot demanar l’assessor fiscal.
 
 Si un missatge de la finestra emergent, de la campana d’avisos o de les pestanyes **Oberts**
 o **Resolts** d’**Avisos** enllaça amb un cas, tria **cas** per a obrir-lo ací.
@@ -100,10 +99,9 @@ L’apartat **Avisos** mostra els avisos oberts sobre registres que convé revis
 Res del que faces en este apartat modifica els registres.
 
 - **Respostes de l’AEAT que no coincidixen amb l’enviament**. L’AEAT ha respost a un grup de
-  registres amb un nombre de línies diferent. Waitron no ha aplicat cap línia de la resposta.
-  Ha tornat a deixar pendents d’enviament tots els registres excepte els que ja estaven retinguts,
-  que han continuat retinguts. A **Detalls tècnics** veuràs cada registre enviat, l’estat actual
-  i les línies de l’AEAT.
+  registres amb un nombre de línies diferent. Waitron no ha aplicat cap línia de la resposta. Ha
+  tornat a deixar pendents d’enviament tots els registres. A **Detalls tècnics** veuràs cada
+  registre enviat, l’estat actual i les línies de l’AEAT.
 - A **Factures amb un avís de la comprovació de Waitron** veuràs els problemes que l’AEAT pot
   assenyalar i els totals que no quadren amb les línies d’impostos. Si se sap l’estat de
   l’enviament, apareix sota l’avís. A **Detalls tècnics** veuràs els camps i els codis de

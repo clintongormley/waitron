@@ -4,6 +4,7 @@ import { newId, withTransaction, type Database } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
+import { refuseWithCase } from "../test/invoice-records.js";
 import { openAcceptedWithErrorsCase } from "./filing-cases.js";
 import { nodeId } from "@waitron/shared";
 import {
@@ -131,41 +132,6 @@ describe("fiscalSubmissionSource", () => {
     });
   });
 
-  it("errors on a detenido record", async () => {
-    const id = await seedIdentity(suite.db);
-    await seedWaiting(suite.db, id, hoursAgo(1), "detenido");
-    await withTransaction(suite.db, async (tx) => {
-      const alerts = await fiscalSubmissionSource.read({
-        tx,
-        now: NOW,
-      });
-      const stopped = alerts.find((a) => a.code === "fiscal.submission_stopped");
-      expect(stopped).toMatchObject({
-        severity: "error",
-        params: { count: 1 },
-        since: hoursAgo(1).toISOString(),
-      });
-    });
-  });
-
-  it("does not count a stopped record as waiting", async () => {
-    const id = await seedIdentity(suite.db);
-    await seedWaiting(suite.db, id, hoursAgo(25), "detenido");
-    await withTransaction(suite.db, async (tx) => {
-      expect(await fiscalSubmissionDelayedSource.read({ tx, now: NOW })).toEqual([]);
-    });
-  });
-
-  it("points a stopped submission at the Fiscal filing screen", async () => {
-    const id = await seedIdentity(suite.db);
-    await seedWaiting(suite.db, id, hoursAgo(1), "detenido");
-    await withTransaction(suite.db, async (tx) => {
-      const alerts = await fiscalSubmissionSource.read({ tx, now: NOW });
-      const stopped = alerts.find((a) => a.code === "fiscal.submission_stopped");
-      expect(stopped?.screen).toBe("fiscal-filing");
-    });
-  });
-
   // Exactly at each threshold, because the source compares with `>=`: a mutation to `>` would still
   // pass the 3h/5h/25h cases but must fail here — 4h is the warning boundary, 24h the error boundary.
   it("treats exactly 4 hours as a warning and exactly 24 hours as an error", async () => {
@@ -199,7 +165,7 @@ describe("fiscalSubmissionSource", () => {
   });
 });
 
-it("warns managers for stopped filing but not delays or accepted records with errors", async () => {
+it("warns managers for a refused record but not delays or accepted records with errors", async () => {
   const id = await seedIdentity(suite.db);
   const warning = () => withTransaction(suite.db, (tx) => needsAttention(tx, nodeId(id.nodeId)));
   await seedWaiting(suite.db, id, hoursAgo(25), "pendiente");
@@ -214,6 +180,6 @@ it("warns managers for stopped filing but not delays or accepted records with er
     }),
   );
   expect(await warning()).toBe(false);
-  await seedWaiting(suite.db, id, hoursAgo(1), "detenido");
+  await refuseWithCase(suite.db, await seedWaiting(suite.db, id, hoursAgo(1), "pendiente"));
   expect(await warning()).toBe(true);
 });

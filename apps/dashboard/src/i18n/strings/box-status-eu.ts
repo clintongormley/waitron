@@ -151,7 +151,7 @@ export const basqueBoxStatus = {
   "box_status.retry": retryNow,
   "box_status.retry_help_label": `Zer egiten du «${retryNow}» aukerak?`,
   "box_status.retry_help":
-    "Bidalketak huts egin ondoren zain dauden erregistroak berriro bidaltzen saiatzen da. Baliteke oraindik itxaron behar izatea. Geldirik dauden erregistroak ez dira askatzen.",
+    "Bidalketak huts egin ondoren zain dauden erregistroak berriro bidaltzen saiatzen da. Baliteke oraindik itxaron behar izatea.",
   "box_status.retry_help_guide": "Berriro saiatzeari buruzko informazio gehiago",
   "box_status.retried":
     "Zerga Agentziak hurrengo bidalketa baimendu bezain laster, {count} erregistro berriro bidaltzen saiatuko da zerbitzaria.",

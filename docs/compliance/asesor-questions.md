@@ -446,7 +446,9 @@ copies do not carry it. Q13(d), Q49 and Q50, on tips and service charges, were a
   *(2026-11-14: since A1420 PR 2, a run of `1112` refusals, a date in the future, holds nothing.)*
   *(2026-12-28, A2571: a technical error of AEAT's own (1241, 1243, 1256, 1288) holds nothing either:
   the same record is sent again by itself and may arrive after its successors. AEAT's test service
-  accepted two such late records without a warning, 28 and 29 December. Not in the Spanish text, which was already sent.)*
+  accepted two such late records without a warning, 28 and 29 December. The hold after three refusals
+  in a row is gone too: only the wait behind an unknown answer remains. Neither is in the Spanish
+  text, which was already sent.)*
 
 **Review list: read, and correct only where we are wrong.**
 
@@ -3782,17 +3784,16 @@ specification has not been checked for it.
 > correcto, o procede además dirigirse a la AEAT?
 
 **Proposed interim treatment (owner, 2026-10-06):** pair line N with record N, and apply it only
-when it also names that record (our reference and the invoice's issuer, number and date) and
-names no other operation. Any other record's outcome is unknown: it is sent again unless an
-earlier record on its chain is on hold, an alert is raised, and the line it was compared with is
-kept in the alert's details, which `GET /management-api/alerts` returns (`readOpenAlerts`,
-`apps/server/src/alerts.ts`); the dashboard's sentence does not show it. When the reply's line
-count differs from the records sent, every record of that envío is unknown and the whole reply is
-kept once in an alert, unless an alert for a mismatched reply is already open for the sale of the
-envío's first record. A reordered reply can therefore never make an invoice wrongly taken as
-accepted. A record whose line is still at its position is applied as usual; a record whose line
-AEAT moved in every reply it was sent in, though, would never be confirmed and would be sent again
-and again while the later records of its chain wait behind it.
+when it also names that record (our reference and the invoice's issuer, number and date) and names
+no other operation. Any other record's outcome is unknown: it is sent again, an alert is raised, and
+the line it was compared with is kept in the alert's details, which `GET /management-api/alerts`
+returns (`readOpenAlerts`, `apps/server/src/alerts.ts`); the dashboard's sentence does not show it.
+When the reply's line count differs from the records sent, every record of that envío is unknown and
+the whole reply is kept once in an alert, unless an alert for a mismatched reply is already open for
+the sale of the envío's first record. A reordered reply can therefore never make an invoice wrongly
+taken as accepted. A record whose line is still at its position is applied as usual; a record whose
+line AEAT moved in every reply it was sent in, though, would never be confirmed and would be sent
+again and again while the later records of its chain wait behind it.
 
 **Approved, 2026-10-07 (owner).** After the measurement below, the owner approved this treatment to
 land unchanged as #1304 (W41s-3c), with two choices made explicit. Only the line at a record's own
@@ -3832,7 +3833,7 @@ This records a question; no enquiry has been sent.
 
 **Why it matters.** Each record carries the fingerprint of the record before it on its chain. When
 one record cannot be settled, Waitron keeps the records after it unsent. On 2026-10-06 the owner kept
-the wait in 1 below and the holds after a duplicate conflict and behind a cancellation of a refused
+the wait below and the holds after a duplicate conflict and behind a cancellation of a refused
 invoice, and
 asked to revisit them once the asesor answers; on 2026-10-12 the owner dropped the last two. This
 question is about what remains. The
@@ -3843,51 +3844,45 @@ registros de facturación pendientes de remitir» (OM art. 16.4, as quoted in
 
 What Waitron does today, in `packages/fiscal-verifactu/src/drain.ts`:
 
-1. While an earlier record of the chain is being sent, or waits for a retry because its answer is
-   unknown, a later record not yet sent waits, and goes once that earlier record has its answer.
-2. After three refusals in a row with one code, the chain's next records are held; the first held
-   record is sent again once an hour, and an accept or a refusal with another code can release
-   the rest. *(2026-11-14: since A1420 PR 2, a run of `1112` refusals, a date in the future, holds nothing.)*
+While an earlier record of the chain is being sent, or waits for a retry because its answer is
+unknown, a later record not yet sent waits, and goes with that retry or after the answer.
+*(2026-12-28, A2571: the hold after three refusals in a row with one code is gone, by the owner's
+decision.)*
 
 *(2026-12-28, A2571: when AEAT answers with a technical error of its own, 1241, 1243, 1256 or 1288,
 Waitron sends the same record again, unchanged, after a minute and then at up to hourly intervals,
 and goes on sending the later ones. That record can so reach AEAT after its successors.
 AEAT's test service accepted two such late records without a warning, 28 and 29 December.)*
 
-After a single refusal, Waitron keeps sending the later records (design D2). Since 2026-10-12 that
-includes a duplicate refusal (3000) where AEAT holds a different or cancelled record under that
-invoice number and date: the owner dropped the hold there after AEAT's test service accepted, without a
-warning, a later record after a conflict over changed contents (none after a conflict over a
-cancelled record was tested). Also since 2026-10-12, a cancellation whose original AEAT refused is
-set aside on its own: it is not sent, it holds nothing behind it, and it opens a filing case for a
-person to resolve with its original (Q40 asks whether keeping it back is admissible). Nothing in
-Waitron sets `SinRegistroPrevio` yet (Q40(c)).
+After a refusal, Waitron keeps sending the later records (design D2), however many come in a row.
+Since 2026-10-12 that includes a duplicate refusal (3000) where AEAT holds a different or cancelled
+record under that invoice number and date: the owner dropped the hold there after AEAT's test
+service accepted, without a warning, a later record after a conflict over changed contents (none
+after a conflict over a cancelled record was tested). Also since 2026-10-12, a cancellation whose
+original AEAT refused is set aside on its own: it is not sent, it holds nothing behind it, and it
+opens a filing case for a person to resolve with its original (Q40 asks whether keeping it back is
+admissible). Only a remedy that is switched off sets `SinRegistroPrevio` (Q40(c)).
 
 > Cada registro de facturación lleva la huella del registro anterior de su cadena. Cuando un
 > registro no puede darse por resuelto, nuestro SIF retiene sin remitir los registros posteriores
-> de esa cadena en dos casos:
+> de esa cadena en un solo caso: mientras se desconoce la respuesta de la AEAT a un registro
+> anterior y está pendiente su reenvío. Se remiten junto con ese reenvío o tras su respuesta.
 >
-> 1. mientras se desconoce la respuesta de la AEAT a un registro anterior y está pendiente su
->    reenvío; se remiten en cuanto ese registro tiene respuesta;
-> 2. tras tres rechazos seguidos con el mismo código; el primero retenido se reenvía cada hora y,
->    si la respuesta es otra, pueden remitirse los demás.
->
-> Tras un rechazo aislado seguimos remitiendo los posteriores, también tras un rechazo por duplicado
-> (error 3000) cuando la AEAT conserva con ese número y fecha otro registro distinto o uno anulado
-> (Q35, Q39). Una anulación de una factura que la AEAT rechazó no se remite (Q40): queda apartada
-> sola, sin retener nada detrás, y abre un caso para que una persona la resuelva junto con la
-> original.
+> Tras uno o varios rechazos seguidos, seguimos remitiendo los posteriores, también tras un
+> rechazo por duplicado (error 3000) cuando la AEAT conserva con ese número y fecha otro registro
+> distinto o uno anulado (Q35, Q39). Una anulación de una factura que la AEAT rechazó no se remite
+> (Q40): queda apartada sola, sin retener nada detrás, y abre un caso para que una persona la
+> resuelva junto con la original.
 >
 > En el entorno de pruebas de la AEAT se aceptaron sin avisos (`Correcto`) registros encadenados a
 > uno rechazado, a uno rechazado por duplicado (también en el mismo envío) y a una anulación que la
-> AEAT nunca recibió. No hemos probado un registro que llegue a la AEAT antes que su anterior, ni el
-> entorno de producción.
+> AEAT nunca recibió. También se aceptaron sin avisos dos registros que llegaron después de los que
+> les siguen. No hemos probado el entorno de producción.
 >
 > **(a)** La FAQ de desarrolladores, §5, dice que «no pueden quedar RF generados sin remitir a la
 > AEAT», y la OM, art. 16.4, exige reintentar al menos cada hora el envío de los registros
-> pendientes de remitir. ¿Es admisible retener los registros posteriores en alguno de estos dos
-> casos? ¿Influye que la espera sea breve (caso 1) o dure hasta que la AEAT acepte el registro que
-> se reintenta cada hora (caso 2)?
+> pendientes de remitir. ¿Es admisible retener los registros posteriores en ese caso?
+> ¿Influye que la espera sea breve?
 >
 > **(b)** Si deben remitirse, ¿es correcto hacerlo en su orden, encadenados a un registro que la
 > AEAT rechazó o no recibió, o debe tratarse la cadena de otra forma?
@@ -3899,10 +3894,10 @@ Waitron sets `SinRegistroPrevio` yet (Q40(c)).
 > enviar el mismo registro sin cambios y seguimos remitiendo los posteriores. ¿Puede un registro
 > llegar a la AEAT después de los que le siguen?
 
-**Proposed interim treatment (owner, 2026-10-06; revised 2026-10-12):** keep the two holds as
-built; keep sending after a duplicate conflict and after a cancellation of a refused invoice, which
-is set aside with its own case. Each held record stays unchanged. A technical error of AEAT's own
-holds nothing (2026-12-28, A2571).
+**Proposed interim treatment (owner, 2026-10-06; revised 2026-10-12):** keep the wait behind an
+unknown answer; keep sending after a duplicate conflict and after a cancellation of a refused
+invoice, which is set aside with its own case. Each held record stays unchanged. A technical error
+of AEAT's own holds nothing (2026-12-28, A2571).
 
 **Observed in AEAT's preproduction environment (W41s-1, 2026-10-05; W41s-1c, 2026-10-12).** Records
 chained to a record refused with 1161 were `Correcto` in the same envío, in a later envío and as

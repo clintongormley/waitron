@@ -11,11 +11,6 @@ export const SERVER_TILL_KEEPS = {
     reason: FISCAL_ERROR_CODE,
     findings: 5,
   },
-  "apps/server/src/alerts.brake-probe.test.ts": {
-    reason:
-      "names Veri*Factu test helpers and keys and a fiscal error code that spells its Veri*Factu term in Spanish",
-    findings: 8,
-  },
   "apps/server/src/alerts.test.ts": {
     reason: FISCAL_ERROR_CODE,
     findings: 7,

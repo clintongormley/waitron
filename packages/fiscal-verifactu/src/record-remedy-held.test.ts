@@ -267,7 +267,7 @@ it("serializes simultaneous release requests into one case event", async () => {
   expect((await snapshot()).cases[1]!.events).toHaveLength(1);
 });
 
-it.each(["pendiente", "enviando", "rechazado", "detenido", "retenido", "aceptado_con_errores"])(
+it.each(["pendiente", "enviando", "rechazado", "retenido", "aceptado_con_errores"])(
   "refuses current original state %s",
   async (estado) => {
     await suite.db
@@ -282,7 +282,7 @@ it.each(["pendiente", "enviando", "rechazado", "detenido", "retenido", "aceptado
   },
 );
 
-it.each(["pendiente", "enviando", "rechazado", "detenido", "aceptado", "aceptado_con_errores"])(
+it.each(["pendiente", "enviando", "rechazado", "aceptado", "aceptado_con_errores"])(
   "refuses cancellation state %s without a saved release",
   async (estado) => {
     await acceptCurrent();

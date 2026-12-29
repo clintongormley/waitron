@@ -190,7 +190,6 @@ describe("an F2 is admitted whatever AEAT has said of it", () => {
     "aceptado",
     "aceptado_con_errores",
     "rechazado",
-    "detenido",
     "retenido",
   ] as const)("%s", async (estado) => {
     const { saleId } = await file({ estado });
@@ -272,8 +271,8 @@ describe("a full invoice, an F1 or an R4 by replacement, says so in every answer
     expect(await admission(saleId)).toStrictEqual(full(eligible(number)));
   });
 
-  it.each(["detenido", "retenido"] as const)(
-    "held or set aside (%s) is admitted",
+  it.each(["pendiente", "retenido"] as const)(
+    "waiting or set aside (%s) is admitted",
     async (estado) => {
       const { saleId, number } = await file({ tipo: "F1", estado });
       expect(await admission(saleId)).toStrictEqual(full(eligible(number)));

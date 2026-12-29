@@ -104,7 +104,6 @@
   "src/alert-sources.test.ts": 10.7,
   "src/alerts-api.full-disk.test.ts": 4.8,
   "src/alerts-api.test.ts": 4,
-  "src/alerts.brake-probe.test.ts": 2.3,
   "src/alerts.filing-policy.test.ts": 2.2,
   "src/alerts.test.ts": 3.9,
   "src/allergy-tick-settled.test.ts": 2.8,

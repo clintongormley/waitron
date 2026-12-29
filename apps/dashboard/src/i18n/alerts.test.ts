@@ -2090,7 +2090,7 @@ describe("refusals that name a way out the product already has", () => {
         "chain.verification_failed":
           "The new record was still written, and sales and sending to the tax agency (AEAT) carry on.",
         "fiscal.respuesta_descuadrada":
-          "put each record back to be sent again, except any already on hold, which stayed on hold. The records sent and AEAT's lines are on Fiscal filing.",
+          "put each record back to be sent again. The records sent and AEAT's lines are on Fiscal filing.",
         "fiscal.record_flagged":
           "It is sent to AEAT like any other record; the invoice and the fields involved are on Fiscal filing.",
         "fiscal.record_totals_disagree": "The tax agency accepts it, but check that sale's prices.",
@@ -2111,7 +2111,7 @@ describe("refusals that name a way out the product already has", () => {
         "chain.verification_failed":
           "El registro nuevo se ha escrito igualmente, y las ventas y los envíos a la AEAT continúan.",
         "fiscal.respuesta_descuadrada":
-          "ha vuelto a dejar cada registro pendiente de enviar, salvo los que ya estaban detenidos, que siguen detenidos. Los registros enviados y las líneas de la AEAT están en Remisión a la AEAT.",
+          "ha vuelto a dejar cada registro pendiente de enviar. Los registros enviados y las líneas de la AEAT están en Remisión a la AEAT.",
         "fiscal.record_flagged":
           "Se envía a la AEAT como cualquier otro; la factura y los campos afectados están en Remisión a la AEAT.",
         "fiscal.record_totals_disagree": "La AEAT la acepta, pero revisa los precios de esa venta.",
@@ -2132,7 +2132,7 @@ describe("refusals that name a way out the product already has", () => {
           /instal|suport|responsable/i,
           {
             "fiscal.respuesta_descuadrada":
-              "No s’ha aplicat cap resposta. Els registres tornen a estar pendents d’enviament, excepte els que ja estaven retinguts, que continuen retinguts.",
+              "No s’ha aplicat cap resposta. Els registres tornen a estar pendents d’enviament.",
             "fiscal.record_flagged": "S’envia a l’AEAT com qualsevol altre registre.",
             "fiscal.record_totals_disagree": "L’AEAT l’accepta, però revisa els preus de la venda.",
             "fiscal.environment_mismatch":
@@ -2440,9 +2440,6 @@ describe.each(["ca-ES", "ca-ES-valencia"] as const)("filing and handover in %s",
     const delayed = alertMessage("fiscal.submission_delayed", { count, hours: 7 }, lang);
     expect(delayed).toContain(records);
     expect(delayed).toContain("7 hores");
-    expect(alertMessage("fiscal.submission_stopped", { count }, lang)).toContain(
-      `${valencia ? "parat" : "aturat"} l’enviament de ${records}`,
-    );
     const expiry = alertMessage(
       "fiscal.certificate_expiring",
       { days: count, date: "2026-12-31" },
@@ -2454,16 +2451,13 @@ describe.each(["ca-ES", "ca-ES-valencia"] as const)("filing and handover in %s",
     expect(expiry).toContain("31 de des. 2026");
     expect(expiry).toContain("«Ajustos del local»");
   });
-  it("shows agency replies, missing values, hourly retries and cancellation outcomes", () => {
+  it("shows agency replies, missing values and cancellation outcomes", () => {
     expect(
       alertMessage("fiscal.aceptado_con_errores", { mensaje: "X42", codigo: null }, lang),
     ).toContain("X42 (codi —)");
     expect(
       alertMessage("fiscal.estado_desconocido", { mensaje: null, codigo: 123 }, lang),
     ).toContain("— (codi 123)");
-    expect(alertMessage("fiscal.refusals_repeated", { count: 4, codigo: 123 }, lang)).toContain(
-      "cada hora",
-    );
     expect(alertMessage("fiscal.duplicado_anulado", {}, lang)).toContain("anul·lat");
     expect(alertMessage("fiscal.anulacion_retenida", {}, lang)).toContain("No s’ha enviat");
     expect(

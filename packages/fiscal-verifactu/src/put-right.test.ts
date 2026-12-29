@@ -38,7 +38,6 @@ function refused(
     },
     conflicts: [],
     lookups: [],
-    heldBehind: 0,
     cancelledNeverHeld: false,
     receiptCredit: false,
     receiptAndInvoiceHeld: false,

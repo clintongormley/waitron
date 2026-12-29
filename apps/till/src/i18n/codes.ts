@@ -1535,16 +1535,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Hai pratos da conta sen marcar como servidos.",
   },
   "fiscal.original_unanswered": {
-    "eu-ES":
-      "Tiket hau ezin da oraindik baliogabetu. Zerga Agentziaren erantzunaren zain dago edo agentziarako bidalketa etenda dago.",
-    en: "This receipt cannot be cancelled yet. It is waiting for the tax agency's answer, or sending it to the agency is on hold.",
-    es: "Este ticket aún no se puede anular. Está esperando la respuesta de la Agencia Tributaria o su envío está detenido.",
+    "eu-ES": "Tiket hau ezin da oraindik baliogabetu. Zerga Agentziaren erantzunaren zain dago.",
+    en: "This receipt cannot be cancelled yet. It is waiting for the tax agency's answer.",
+    es: "Este ticket aún no se puede anular. Está esperando la respuesta de la Agencia Tributaria.",
     "ca-ES":
-      "Encara no es pot anul·lar el tiquet. Està pendent de resposta de l’Agència Tributària o té l’enviament aturat.",
+      "Encara no es pot anul·lar el tiquet. Està pendent de resposta de l’Agència Tributària.",
     "ca-ES-valencia":
-      "Encara no es pot anul·lar el tiquet. Està pendent de resposta de l’Agència Tributària o té l’enviament parat.",
-    "gl-ES":
-      "O tícket aínda non se pode anular. Está pendente da resposta da Axencia Tributaria ou o envío está en pausa.",
+      "Encara no es pot anul·lar el tiquet. Està pendent de resposta de l’Agència Tributària.",
+    "gl-ES": "O tícket aínda non se pode anular. Está pendente da resposta da Axencia Tributaria.",
   },
   "fiscal.original_refused": {
     "eu-ES": "Zerga Agentziak tiket hau baztertu du eta ezin da baliogabetu.",

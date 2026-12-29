@@ -252,16 +252,12 @@ it.each(["aceptado", "rechazado"])(
   },
 );
 
-it("keeps a brake-held cancellation held when the current version is unknown and an old version was refused", async () => {
+it("keeps a cancellation waiting when the current version is unknown and an old version was refused", async () => {
   const original = await version(1, "rechazado");
   const first = await version(2, "aceptado", original);
   const latest = await version(3, "enviando", first);
   const cancel = await cancellation();
   const later = await laterSale();
-  await suite.db
-    .update(verifactuSubmissions)
-    .set({ estado: "detenido" })
-    .where(eq(verifactuSubmissions.registroId, cancel));
   const before = await immutableRows();
   const wire = await sending([original, first]);
 
@@ -269,7 +265,7 @@ it("keeps a brake-held cancellation held when the current version is unknown and
 
   expect(wire.sent).toEqual([]);
   expect((await state(latest)).estado).toBe("enviando");
-  expect((await state(cancel)).estado).toBe("detenido");
+  expect((await state(cancel)).estado).toBe("pendiente");
   expect((await state(later)).estado).toBe("pendiente");
   expect((await state(later)).intentos).toBe(0);
   expect(

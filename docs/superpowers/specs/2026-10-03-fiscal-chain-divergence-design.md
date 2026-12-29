@@ -823,6 +823,10 @@ the tasks that depend on them (D2, D5, the recovery):
    id?** (added 2026-10-03, P7.) Send one record with the registered name and one with a different
    name for the same tax id. If it checks, the second is refused or flagged and the first is not; if
    both come back `Correcto`, the readiness test cannot catch a wrong name and P7 needs another way.
+   _2026-12-29 (A2598):_ the read-only question that installing a certificate sends (`consultar`) was
+   asked on the test service with the registered name and with an invented one, under the same tax id.
+   Both were accepted, so that question cannot catch a wrong name either
+   ([run 52460330357](https://github.com/waitron-io/verifactu/actions/runs/52460330357)).
 
 ## 14. Corrections the research found in the compliance notes
 

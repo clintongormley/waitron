@@ -395,7 +395,7 @@ it.each(["reason", "total", "line", "series"])(
     await refuses("filing_case.action_mismatch");
   },
 );
-it.each(["detenido", "pendiente", "enviando", "retenido", "aceptado"] as const)(
+it.each(["pendiente", "enviando", "retenido", "aceptado"] as const)(
   "refuses ambiguous or nonmatching outcome %s",
   async (estado) => {
     await suite.db

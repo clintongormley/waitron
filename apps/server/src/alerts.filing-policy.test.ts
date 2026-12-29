@@ -3,7 +3,10 @@ import { withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { FISCAL_ALERTS } from "@waitron/fiscal-verifactu";
-import { seedWaitingRecords, stopRecord } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import {
+  seedWaitingRecords,
+  refuseWithCase,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import type { Logger } from "@waitron/server-kit";
 import { createAlertRegistry, readOpenAlerts } from "./alerts.js";
 import { ALL_ALERT_CLAIMS } from "./modules.js";
@@ -41,23 +44,23 @@ async function fiscalCodes(policy: FiscalDrainPolicy): Promise<string[]> {
   return alerts.map((alert) => alert.code).sort();
 }
 
-/** One record waiting to be sent and one whose sending stopped. */
-async function waitingAndStopped(): Promise<void> {
+/** One record waiting to be sent and one AEAT refused. */
+async function waitingAndRefused(): Promise<void> {
   const { recordIds } = await seedWaitingRecords(suite.db, { count: 2 });
-  await stopRecord(suite.db, recordIds[1]!);
+  await refuseWithCase(suite.db, recordIds[1]!);
 }
 
 describe("the fiscal alerts of a box by whether its policy sends records", () => {
-  it("leaves out the delayed alert, and keeps the stopped one, on a Demo box", async () => {
-    await waitingAndStopped();
-    expect(await fiscalCodes(DEMO)).toEqual(["fiscal.submission_stopped"]);
+  it("leaves out the delayed alert, and keeps the open case's, on a Demo box", async () => {
+    await waitingAndRefused();
+    expect(await fiscalCodes(DEMO)).toEqual(["fiscal.filing_cases_open"]);
   });
 
   it("shows both on a production box", async () => {
-    await waitingAndStopped();
+    await waitingAndRefused();
     expect(await fiscalCodes(PRODUCTION)).toEqual([
+      "fiscal.filing_cases_open",
       "fiscal.submission_delayed",
-      "fiscal.submission_stopped",
     ]);
   });
 });

@@ -123,7 +123,7 @@ it("does not infer an outage for a recent pending row under the initial wait", a
   ).toEqual([{ technical_incidence: 0 }]);
 });
 
-it("does not mistake a pending cancellation or refusal-braked successor for a sendable batch", async () => {
+it("does not mistake a pending cancellation of a refused invoice for a sendable batch", async () => {
   const seeded = await seedPendingEnvios(suite.db, { count: 3 });
   const authority = createFakeAeat({ serverNow: now });
   for (const key of seeded.facturaKeys) authority.reject(key, 1100, "Invalid test record");
@@ -136,9 +136,8 @@ it("does not mistake a pending cancellation or refusal-braked successor for a se
     },
     now,
   );
-  const { appendPendingAlta, appendCancellation } = await import("../test/drain-fixtures.js");
+  const { appendCancellation } = await import("../test/drain-fixtures.js");
   await appendCancellation(suite.db, seeded.registroIds[0]!, 4);
-  await appendPendingAlta(suite.db, seeded, 5);
   await stampDeployment(suite.db, "production");
   const before = {
     deliveries: (
@@ -165,7 +164,11 @@ it("does not mistake a pending cancellation or refusal-braked successor for a se
   }).toEqual(before);
   expect(
     (await suite.db.execute(sql`select technical_incidence from verifactu_submissions`)).rows,
-  ).toEqual(Array.from({ length: 5 }, () => ({ technical_incidence: 0 })));
+  ).toEqual(Array.from({ length: 4 }, () => ({ technical_incidence: 0 })));
+  expect(
+    (await suite.db.execute(sql`select technical_incident_token from verifactu_sending_state`))
+      .rows,
+  ).toEqual([{ technical_incident_token: null }]);
 });
 
 it.each([false, true])(

@@ -23,7 +23,6 @@ export const REMEDY_KINDS = [
   "replacement-invoice",
   "repeat-correction",
   "absent-original-cancellation",
-  "release-brake",
   "release-held-cancellation",
 ] as const;
 export type RemedyKind = (typeof REMEDY_KINDS)[number];

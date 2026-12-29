@@ -446,7 +446,7 @@ describe("recordVoid", () => {
     });
   }
 
-  it.each(["pendiente", "enviando", "retenido", "detenido"])(
+  it.each(["pendiente", "enviando", "retenido"])(
     "refuses this box's receipt from an earlier installation AEAT has not answered (%s), writing nothing",
     async (estado) => {
       const { saleId } = await sell();
@@ -567,7 +567,7 @@ describe("recordVoid", () => {
     expect(ref.state).toBe("pending");
   });
 
-  it.each(["pendiente", "enviando", "retenido", "detenido"])(
+  it.each(["pendiente", "enviando", "retenido"])(
     "cancels this box's own receipt AEAT has not answered (%s)",
     async (estado) => {
       const { saleId } = await sell();

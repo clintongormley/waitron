@@ -403,7 +403,7 @@ describe("a credit of a receipt", () => {
     await expectCredited(saleId, number, "next on the receipt's installation");
   });
 
-  it.each(["pendiente", "enviando", "retenido", "detenido", "aceptado"] as const)(
+  it.each(["pendiente", "enviando", "retenido", "aceptado"] as const)(
     "credits an earlier installation's receipt whatever AEAT has answered (%s)",
     async (estado) => {
       const { saleId, number } = await file({ estado });

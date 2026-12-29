@@ -5,8 +5,6 @@ import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { appendToChain } from "./chain.js";
-import { heldRecords } from "./filing-cases.js";
-import { fiscalSubmissionSource } from "./submission-alerts.js";
 import { altaFor, seedNode, seedSale } from "./testing/seed.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
@@ -51,29 +49,6 @@ it("reads the latest position during append using the unique position index", as
       ),
   );
   expect(plan).toEqual([`SEARCH verifactu_records USING INDEX ${positionIndex} (node_id=?)`]);
-});
-
-it.each([
-  ["held records", heldRecords],
-  [
-    "submission alerts",
-    (tx: Parameters<typeof heldRecords>[0]) =>
-      fiscalSubmissionSource.read({ tx, now: new Date("2026-11-22T12:00:00Z") }),
-  ],
-] as const)("walks preceding %s through the unique position index", async (_name, read) => {
-  const plan = await capturePlans(
-    (text) => text.includes("from verifactu_records preceding"),
-    () =>
-      withTransaction(suite.db, async (tx) => {
-        await read(tx);
-      }),
-  );
-  const walks = plan.filter((detail) => /^(SEARCH|SCAN) preceding\b/.test(detail));
-  expect(walks.length).toBeGreaterThan(0);
-  for (const walk of walks) {
-    expect(walk).toContain(`SEARCH preceding USING INDEX ${positionIndex} (node_id=? AND `);
-    expect(walk).toContain("secuencia<?");
-  }
 });
 
 it("has no separate table or duplicate index for the stored chain head", () => {

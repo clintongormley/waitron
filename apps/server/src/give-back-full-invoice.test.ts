@@ -9,10 +9,7 @@ import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/share
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { correctiveRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import {
-  heldFromSending,
-  refusedByAeat,
-} from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { refundsWithoutCorrectiveQuery } from "./accountant-export.js";
 import type { GiveBackPlan, GiveBackRequest } from "./give-back-plan.js";
@@ -599,19 +596,6 @@ describe("a fresh leg on an open give-back, whatever AEAT has said about the ori
   it("while the corrective can be filed, takes a reader leg, counts it and files one R1", async () => {
     const { saleId } = await fullInvoice({ cash: "20.00" }, { reader: "17.00" });
     const correctionId = await opened(saleId);
-    const leg = await cardLeg(saleId, correctionId, await tenderOf(saleId, "card"));
-    expect(leg).toMatchObject({ status: 200, json: { state: "completed", appliedAmount: "5.00" } });
-    expect(moneyOf(saleId)).toEqual([
-      { applied: 500, method: "card", state: "completed", leg: 1, cancel: null },
-      { applied: 2000, method: "cash", state: "completed", leg: 1, cancel: null },
-    ]);
-    expect(correctivesOf(saleId)).toEqual([restatedR1(-2500)]);
-  });
-
-  it("on a full invoice held from sending, takes a reader leg, counts it and files one R1", async () => {
-    const { saleId } = await fullInvoice({ cash: "20.00" }, { reader: "17.00" });
-    const correctionId = await opened(saleId);
-    await inTx(venue, (tx) => heldFromSending(tx, saleId));
     const calls = venue.card.refundCalls.length;
     const leg = await cardLeg(saleId, correctionId, await tenderOf(saleId, "card"));
     expect(leg).toMatchObject({ status: 200, json: { state: "completed", appliedAmount: "5.00" } });
@@ -638,10 +622,9 @@ describe("a fresh leg on an open give-back, whatever AEAT has said about the ori
     expect({ money: moneyOf(saleId), calls: venue.card.refundCalls.length }).toEqual(before);
   });
 
-  it("on a full invoice held from sending, takes cash short of the rest, then files one R1 with the cash making it up", async () => {
+  it("on a full invoice waiting to be sent, takes cash short of the rest, then files one R1 with the cash making it up", async () => {
     const { saleId } = await fullInvoice({ card: "17.00" }, { cash: "20.00" });
     const correctionId = await opened(saleId, await tenderOf(saleId, "card"));
-    await inTx(venue, (tx) => heldFromSending(tx, saleId));
     const drawer = drawerCents();
     expect(await cashLeg(correctionId, "3.00")).toMatchObject({ status: 200 });
     expect(drawerCents()).toBe(drawer - 300);
@@ -753,14 +736,13 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     ]);
   });
 
-  it("on a full invoice held from sending, offers every choice, files the cancel's money as one R1, and Refund a payment sends the cancel's money to Correct invoice", async () => {
+  it("on a full invoice waiting to be sent, offers every choice, files the cancel's money as one R1, and Refund a payment sends the cancel's money to Correct invoice", async () => {
     const tipped = await tabWith(venue, "Steak", "House salad");
     await fixture.chooseFullInvoice(venue, tipped);
     await payPart(tipped, { cash: "36.00" });
     await payPart(tipped, { reader: "1.00" }, { addedTip: "2.00", tip: "2.00" });
     const tippedSale = await fixture.saleOf(venue, tipped);
     const cancelId = await cancelSteak(tipped);
-    await inTx(venue, (tx) => heldFromSending(tx, tippedSale));
     const open = { available: true, reason: null };
 
     const { view, steak } = await steakOf(tippedSale);
@@ -916,15 +898,6 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     const cancelId = await cancelSteak(billId);
     const card = await tenderOf(saleId, "card");
     const keyed = { cancellationIds: [cancelId], manualConfirmed: true };
-    expect(await refundableTenders(saleId)).toMatchObject({
-      status: 200,
-      json: [{ manual: true, appliedRemaining: "37.00" }],
-    });
-    expect(await plainRefund(saleId, card, keyed)).toEqual({
-      status: 409,
-      json: { code: "tender.refund_needs_correction", params: { tenderId: card } },
-    });
-    await inTx(venue, (tx) => heldFromSending(tx, saleId));
     expect(await refundableTenders(saleId)).toMatchObject({
       status: 200,
       json: [{ manual: true, appliedRemaining: "37.00" }],

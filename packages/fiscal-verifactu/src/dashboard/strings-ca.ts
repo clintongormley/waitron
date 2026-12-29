@@ -193,13 +193,11 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.state.aceptado": "Acceptats",
   "fiscal_filing.state.aceptado_con_errores": "Acceptats amb errors",
   "fiscal_filing.state.rechazado": "Rebutjats",
-  "fiscal_filing.state.detenido": "Retinguts",
   "fiscal_filing.state.retenido": "Apartats",
   "fiscal_filing.oldest_waiting": "Pendent més antic",
   "fiscal_filing.last_accepted": "Últim acceptat",
   "fiscal_filing.none": "Cap",
   "fiscal_filing.cases": "Casos d’enviament",
-  "fiscal_filing.held_without_case": "Retinguts sense cas obert: {count}",
   "fiscal_filing.warnings": "Avisos",
   "fiscal_filing.warnings.none": "No hi ha avisos oberts.",
   "fiscal_filing.warnings.bounded":
@@ -209,7 +207,7 @@ export const ca: Record<AeatCertificateKey, string> = {
     "La resposta de l’AEAT als {sent} registres enviats junts tenia un nombre de línies diferent ({lines}). Waitron no n’ha aplicat cap.",
   "fiscal_filing.warnings.reply.seen": "Vist: {time}",
   "fiscal_filing.warnings.reply.now":
-    "En rebre la resposta, Waitron ha tornat a deixar pendents d’enviament tots els registres excepte els que ja estaven retinguts, que han continuat retinguts. L’estat actual de cadascun figura a «Detalls tècnics».",
+    "En rebre la resposta, Waitron ha tornat a deixar pendents d’enviament tots els registres. L’estat actual de cadascun figura a «Detalls tècnics».",
   "fiscal_filing.warnings.reply.csv": "Codi de l’enviament (CSV)",
   "fiscal_filing.warnings.reply.sent": "Registres enviats",
   "fiscal_filing.warnings.reply.lines": "Línies de l’AEAT",
@@ -249,7 +247,6 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.column.invoice": "Factura",
   "fiscal_filing.column.reason": "Motiu",
   "fiscal_filing.column.code": "Codi de l’AEAT",
-  "fiscal_filing.column.held": "Retinguts al darrere",
   "fiscal_filing.view": "Mostra el cas",
   "fiscal_filing.close": "Tanca",
   "fiscal_filing.put_right.heading": "Corregeix la descripció",
@@ -287,10 +284,8 @@ export const ca: Record<AeatCertificateKey, string> = {
     "El servidor ara no pot posar data al tiquet rectificatiu. No es pot enviar res.",
   "fiscal_filing.put_right.replace.undated_full":
     "El servidor ara no pot posar data a la factura rectificativa. No es pot enviar res.",
-  "fiscal_filing.put_right.replace.order":
-    "S’enviarà a l’AEAT després de les factures anteriors que Waitron tingui retingudes. La factura rebutjada no canviarà.",
-  "fiscal_filing.put_right.replace.order_correction":
-    "S’enviarà a l’AEAT després de les factures anteriors que Waitron tingui retingudes. La rectificació rebutjada no canviarà.",
+  "fiscal_filing.put_right.replace.order": "La factura rebutjada no canviarà.",
+  "fiscal_filing.put_right.replace.order_correction": "La rectificació rebutjada no canviarà.",
   "fiscal_filing.put_right.replace.day_differs":
     "La data del servidor ({server}) i la del local segons el rellotge d’aquest dispositiu ({device}) no coincideixen.",
   "fiscal_filing.put_right.replace.send": "Envia el tiquet rectificatiu",
@@ -377,12 +372,11 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.cause.fiscal.anulacion_retenida": "Anul·lació apartada",
   "fiscal_filing.cause.fiscal.huella_divergente": "L’AEAT té un registre diferent",
   "fiscal_filing.cause.fiscal.duplicado_anulado": "Anul·lada a l’AEAT",
-  "fiscal_filing.now.fiscal.registro_rechazado":
-    "Els registres posteriors es continuen enviant. Després de tres rebutjos seguits amb el mateix codi, excepte per una data futura, es retenen els registres següents i es torna a intentar enviar el primer cada hora.",
+  "fiscal_filing.now.fiscal.registro_rechazado": "Els registres posteriors es continuen enviant.",
   "fiscal_filing.now.fiscal.aceptado_con_errores":
     "L’AEAT ha desat el registre i el considera acceptat amb l’error indicat.",
   "fiscal_filing.now.fiscal.anulacion_retenida":
-    "Aquesta anul·lació no s’envia perquè l’AEAT ha rebutjat la factura que anul·la. No reté cap registre posterior.",
+    "Aquesta anul·lació no s’envia perquè l’AEAT ha rebutjat la factura que anul·la.",
   "fiscal_filing.now.fiscal.huella_divergente": "El registre s’ha rebutjat i no es torna a enviar.",
   "fiscal_filing.now.fiscal.duplicado_anulado":
     "L’AEAT té la factura com a anul·lada. El registre s’ha rebutjat i no es torna a enviar.",
@@ -409,7 +403,6 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.record_state.aceptado_con_errores":
     "L’AEAT l’ha acceptat i ha assenyalat un error.",
   "fiscal_filing.record_state.rechazado": "L’AEAT l’ha rebutjat.",
-  "fiscal_filing.record_state.detenido": "Retingut. De moment no s’envia.",
   "fiscal_filing.record_state.retenido": "Apartat. No s’envia.",
   "fiscal_filing.detail.recorded": "Registrat",
   "fiscal_filing.technical": "Detalls tècnics",
@@ -535,10 +528,8 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "fiscal_filing.put_right.replace.intro_correction":
     "L’AEAT ha rebutjat esta rectificació perquè tenia una data futura.",
   "fiscal_filing.put_right.replace.day_after_today": "La data no pot ser posterior a hui.",
-  "fiscal_filing.put_right.replace.order":
-    "S’enviarà a l’AEAT després de les factures anteriors que Waitron tinga retingudes. La factura rebutjada no canviarà.",
-  "fiscal_filing.put_right.replace.order_correction":
-    "S’enviarà a l’AEAT després de les factures anteriors que Waitron tinga retingudes. La rectificació rebutjada no canviarà.",
+  "fiscal_filing.put_right.replace.order": "La factura rebutjada no canviarà.",
+  "fiscal_filing.put_right.replace.order_correction": "La rectificació rebutjada no canviarà.",
   "fiscal_filing.put_right.replace.day_differs":
     "La data del servidor ({server}) i la del local segons el rellotge d’este dispositiu ({device}) no coincidixen.",
   "fiscal_filing.put_right.replace.issued":
@@ -579,7 +570,7 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "fiscal_filing.now.fiscal.aceptado_con_errores":
     "L’AEAT ha guardat el registre i el considera acceptat amb l’error indicat.",
   "fiscal_filing.now.fiscal.anulacion_retenida":
-    "Esta anul·lació no s’envia perquè l’AEAT ha rebutjat la factura que anul·la. No reté cap registre posterior.",
+    "Esta anul·lació no s’envia perquè l’AEAT ha rebutjat la factura que anul·la.",
   "fiscal_filing.now.stopped":
     "Mentre el conflicte continue actiu, este servidor no emetrà factures.",
   "fiscal_filing.kind.F3": "Una factura completa que substituïx factures simplificades anteriors.",

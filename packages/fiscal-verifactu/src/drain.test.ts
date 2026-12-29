@@ -507,7 +507,7 @@ describe("resetInFlightClaims — the restart reset (topology design §5.2)", ()
     ]);
   });
 
-  it("leaves pendiente, aceptado and detenido rows alone", async () => {
+  it("leaves pendiente, aceptado and retenido rows alone", async () => {
     const seeded = await seedPendingEnvios(suite.db, { count: 3 });
     const [, second, third] = seeded.registroIds;
     await withTransaction(suite.db, async (tx) => {
@@ -515,11 +515,11 @@ describe("resetInFlightClaims — the restart reset (topology design §5.2)", ()
         sql`update verifactu_submissions set estado = 'aceptado' where registro_id = ${second}`,
       );
       await tx.execute(
-        sql`update verifactu_submissions set estado = 'detenido' where registro_id = ${third}`,
+        sql`update verifactu_submissions set estado = 'retenido' where registro_id = ${third}`,
       );
     });
     const before = await stateOf(seeded);
-    expect(before.map((row) => row.estado).sort()).toEqual(["aceptado", "detenido", "pendiente"]);
+    expect(before.map((row) => row.estado).sort()).toEqual(["aceptado", "pendiente", "retenido"]);
 
     await resetInFlightClaims(suite.db, now);
 
@@ -626,7 +626,7 @@ describe("drain — nextDueAt is folded as a minimum, never assigned", () => {
 /**
  * Per-record resolution: a lone rejection raises a structured incident and holds nothing behind it,
  * AceptadoConErrores is still an accept, with a warning and, unless AEAT exempts the code, a filing
- * case; and a record landing on a chain the same-code brake holds is stopped without reaching AEAT.
+ * case.
  */
 describe("drain — per-record resolution: rejection, halting, incidents", () => {
   it("keeps filing a chain after a genuine rejection: the record is rechazado, its successor keeps its own accept, an error incident is raised", async () => {
@@ -704,94 +704,6 @@ describe("drain — per-record resolution: rejection, halting, incidents", () =>
     expect(inc.rows[0]?.severity).toBe("warning");
     expect(inc.rows[0]?.code).toBe("fiscal.aceptado_con_errores");
   });
-
-  it("sets Incidencia on a record enqueued while its chain has an open detenido incident, and never submits it", async () => {
-    const aeat = createFakeAeat({
-      serverNow: new Date("2026-07-21T00:00:00Z"),
-      tiempoEsperaInicial: 5,
-    });
-    const seeded = await seedPendingEnvios(suite.db, { count: 3 });
-    for (const key of seeded.facturaKeys) aeat.reject(key, 1100, "Campo obligatorio ausente");
-    const deps = drainDeps(staticResolver(aeat.client()));
-    await drain(deps, new Date("2026-07-21T00:01:00Z"));
-    // Three refusals with one code: secuencia 4 is held when claimed, leaving the chain with an
-    // OPEN halt.
-    await appendPendingAlta(suite.db, seeded, 4);
-    const first = await drain(deps, new Date("2026-07-21T00:01:30Z"));
-    expect(first.recordsHalted).toBe(1);
-
-    // A NEW record lands on the same chain while the halt is still open.
-    await appendPendingAlta(suite.db, seeded, 5);
-
-    const second = await drain(deps, new Date("2026-07-21T00:02:00Z"));
-
-    const row4 = decodeFlags(
-      await withTransaction(suite.db, (tx) =>
-        tx.execute<{ estado: string; incidencia: number }>(sql`
-        select e.estado, e.incidencia from verifactu_submissions e join verifactu_records r on r.id = e.registro_id
-        where r.node_id = ${seeded.nodeId} and r.secuencia = 5
-      `),
-      ),
-    );
-    expect(row4.rows[0]?.estado).toBe("detenido");
-    expect(row4.rows[0]?.incidencia).toBe(true);
-    expect(second.recordsSubmitted).toBe(0);
-    expect(second.recordsHalted).toBe(1);
-
-    // AEAT's own store has no record under secuencia 5's identity.
-    const stored = aeat.stored();
-    expect(stored.some((s) => s.key.startsWith(`${seeded.nif}|S5/`))).toBe(false);
-  });
-
-  /**
-   * `haltOpenChainClaims` must halt ONLY the chain that has an open `detenido` row; a second,
-   * healthy chain claimed in the same batch is still submitted.
-   */
-  it("does not halt an unrelated healthy chain claimed in the same batch as a halted one", async () => {
-    const aeat = createFakeAeat({
-      serverNow: new Date("2026-07-21T00:00:00Z"),
-      tiempoEsperaInicial: 5,
-    });
-    const seeded = await seedPendingEnvios(suite.db, { count: 3 });
-    for (const key of seeded.facturaKeys) aeat.reject(key, 1100, "Campo obligatorio ausente");
-    const deps = drainDeps(staticResolver(aeat.client()));
-    const first = await drain(deps, new Date("2026-07-21T00:01:00Z"));
-    expect(first.recordsHalted).toBe(3); // chain A: three refusals with one code
-
-    // Chain A (halted) and chain B (healthy) both fall due together, claimed in one batch.
-    const chainA4 = await appendPendingAlta(suite.db, seeded, 4);
-    // secuencia 5, not 1: `NumSerieFactura` derives from `secuencia`, and sales' invoice identities are
-    // unique across chains (`verifactu_records_identidad_uq`); chain A already used 1-4.
-    const chainB1 = await seedSecondChain(suite.db, seeded, 5);
-
-    const second = await drain(deps, new Date("2026-07-21T00:01:30Z"));
-
-    const rowA = decodeFlags(
-      await withTransaction(suite.db, (tx) =>
-        tx.execute<{ estado: string; incidencia: number }>(
-          sql`select estado, incidencia from verifactu_submissions where registro_id = ${chainA4.registroId}`,
-        ),
-      ),
-    );
-    expect(rowA.rows[0]?.estado).toBe("detenido");
-    expect(rowA.rows[0]?.incidencia).toBe(true);
-
-    const rowB = await withTransaction(suite.db, (tx) =>
-      tx.execute<{ estado: string; csv: string | null }>(
-        sql`select estado, csv from verifactu_submissions where registro_id = ${chainB1.registroId}`,
-      ),
-    );
-    expect(rowB.rows[0]?.estado).toBe("aceptado"); // healthy chain, unaffected by chain A's halt
-    expect(rowB.rows[0]?.csv).not.toBeNull();
-
-    expect(second.recordsSubmitted).toBe(1); // only chain B's row ever reached AEAT
-    expect(second.recordsAccepted).toBe(1);
-    expect(second.recordsHalted).toBe(1); // chain A's secuencia 4 only
-
-    const stored = aeat.stored();
-    expect(stored.some((s) => s.key === chainB1.facturaKey)).toBe(true);
-    expect(stored.some((s) => s.key.startsWith(`${seeded.nif}|S4/`))).toBe(false);
-  });
 });
 
 /**
@@ -805,7 +717,7 @@ describe("drain — error 3000: Route A + Route B resolution", () => {
     aeat = createFakeAeat({ serverNow: new Date("2026-07-21T00:00:00Z"), tiempoEsperaInicial: 5 });
   });
 
-  it("TEETH: a 3000 whose RegistroDuplicado is Correcta resolves to aceptado, not rechazado/detenido", async () => {
+  it("TEETH: a 3000 whose RegistroDuplicado is Correcta resolves to aceptado, not rechazado", async () => {
     const seeded = await seedPendingEnvios(suite.db, { count: 1 });
     const deps = drainDeps(staticResolver(aeat.client()));
     await drain(deps, new Date("2026-07-21T00:01:00Z")); // stores it — AEAT now genuinely holds "Correcta"
@@ -1609,34 +1521,6 @@ describe("drain — a reply line with no recognisable status", () => {
   });
 });
 
-describe("drain — the same-code brake", () => {
-  it("holds the record following three same-code refusals", async () => {
-    const aeat = createFakeAeat({ serverNow: new Date("2026-07-21T00:00:00Z") });
-    const seeded = await seedPendingEnvios(suite.db, { count: 3 });
-    for (const key of seeded.facturaKeys) aeat.reject(key, 1100, "Campo obligatorio ausente");
-    const deps = drainDeps(staticResolver(aeat.client()));
-    await drain(deps, new Date("2026-07-21T00:01:00Z"));
-    await appendPendingAlta(suite.db, seeded, 4);
-    await drain(deps, new Date("2026-07-21T00:03:00Z"));
-
-    // secuencia 1-3 rejected with one code, 4 held behind them by `haltOpenChainClaims`.
-    const envios = await withTransaction(suite.db, (tx) =>
-      tx.execute<{ registro_id: string; secuencia: number; estado: string }>(sql`
-        select e.registro_id, r.secuencia, e.estado from verifactu_submissions e
-        join verifactu_records r on r.id = e.registro_id
-        where r.node_id = ${seeded.nodeId}
-        order by r.secuencia
-      `),
-    );
-    expect(envios.rows.map((r) => r.estado)).toEqual([
-      "rechazado",
-      "rechazado",
-      "rechazado",
-      "detenido",
-    ]);
-  });
-});
-
 /**
  * `drain` must never submit a registro generated for the OTHER deployment: submitting a
  * pre-production record to the real AEAT is unrecoverable. A mismatched or unrecorded row is
@@ -1719,9 +1603,7 @@ describe("drain — the deployment-environment guard", () => {
 
   /**
    * A refused row's successors on the SAME chain must not submit either: they would reach AEAT
-   * pointing at a huella AEAT never received. `haltOpenChainClaims` holds a claimed row only behind
-   * an earlier `detenido` row of its chain, or after a same-code run of refusals; a `pendiente`
-   * refusal is neither.
+   * pointing at a huella AEAT never received.
    */
   it("halts a chain behind a refused predecessor: no successor submits, and none of them are touched", async () => {
     const aeat = createFakeAeat({ serverNow: new Date("2026-07-21T00:00:00Z") });

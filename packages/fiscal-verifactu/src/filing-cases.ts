@@ -1,15 +1,4 @@
-import {
-  and,
-  count,
-  desc,
-  eq,
-  isNotNull,
-  isNull,
-  min,
-  sql,
-  type SQL,
-  type SQLWrapper,
-} from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, min, sql, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { firstOfRepeatsSql, originalIsReceipt, saleReissues, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
@@ -81,31 +70,6 @@ export interface FilingCaseReport extends FilingCase {
   estado: string | null;
   status: "open" | "resolved";
   events: FilingCaseEvent[];
-}
-
-/**
- * The FROM and WHERE of a walk over the records before `record` on its chain, as `preceding` with
- * its envío `preceding_envio`, leaving out set-aside (`retenido`) records: one is never sent, so
- * it neither breaks nor lengthens a run of refusals, and is never the record before a held one. A
- * caller adds its own conditions, order and limit. A chain's records are all on its node
- * (`appendToChain`, ./chain.ts), and naming the node lets `verifactu_records_node_secuencia_uq` serve
- * the walk.
- */
-export function recordsBefore(record: "r" | "d" | "p" | "h" | "held" | "runs"): SQL {
-  const alias = sql.raw(record);
-  return sql`
-    from verifactu_records preceding
-    left join verifactu_submissions preceding_envio on preceding_envio.registro_id = preceding.id
-    where preceding.node_id = ${alias}.node_id and preceding.sif_id = ${alias}.sif_id
-      and preceding.secuencia < ${alias}.secuencia
-      and preceding_envio.estado is not 'retenido'
-  `;
-}
-
-export interface HeldRecord {
-  registroId: string;
-  /** The case that holds this record (see `heldRecords`), or null when none does. */
-  caseRegistroId: string | null;
 }
 
 /** Opens the case for a record, or returns the one it already has untouched. */
@@ -454,74 +418,4 @@ export async function openFilingCasesSummary(tx: Transaction) {
     ...(n === 1 ? { registroId: registroId! } : {}),
     openCaseRecordIds: ids.map((row) => row.registroId),
   };
-}
-
-/**
- * Every `detenido` record that has no case of its own: the records held behind another record,
- * or behind a run of refusals with one code. A held cancellation whose current original alta
- * (same `sif_id`, same invoice identity) is `detenido` names its original's case. Any other held
- * record names the case of the nearest earlier `detenido` record on its chain (`sif_id`): that
- * record's own case, or, when it has none, the case it names in turn. With no earlier `detenido`
- * record, it names the case of the record immediately before it, set-aside records skipped
- * (`recordsBefore`), when that one is `rechazado`: the last refusal of the run that held it.
- * Otherwise it names none. Mirrors the hold rule in `./drain.ts`'s `haltOpenChainClaims`: the two
- * change together.
- */
-export async function heldRecords(tx: Transaction): Promise<HeldRecord[]> {
-  const { rows } = await tx.execute<{
-    registro_id: string;
-    sif_id: string;
-    estado: string;
-    tipo_registro: string;
-    identity: string;
-    case_id: string | null;
-    refused_before_case_id: string | null;
-  }>(sql`
-    select e.registro_id, r.sif_id, e.estado, r.tipo_registro,
-      r.id_emisor_factura || '|' || r.num_serie_factura || '|' || r.fecha_expedicion_factura
-        as identity,
-      case when e.case_opened_at is not null then e.registro_id end as case_id,
-      case when e.estado = 'detenido' and e.case_opened_at is null then (
-        select case when preceding_envio.estado = 'rechazado'
-          and preceding_envio.case_opened_at is not null then preceding.id end
-        ${recordsBefore("r")}
-        order by preceding.secuencia desc
-        limit 1
-      ) end as refused_before_case_id
-    from verifactu_submissions e
-    join verifactu_records r on r.id = e.registro_id
-    where e.estado in ('detenido', 'rechazado')
-    order by r.sif_id, r.secuencia
-  `);
-  const held: HeldRecord[] = [];
-  // Per chain: the case that holds each current held original alta, keyed by invoice identity.
-  const altaCases = new Map<string, string | null>();
-  let chain: string | null = null;
-  let holding: string | null = null;
-  let heldEarlier = false;
-  for (const row of rows) {
-    if (row.sif_id !== chain) {
-      chain = row.sif_id;
-      holding = null;
-      heldEarlier = false;
-      altaCases.clear();
-    }
-    let caseRegistroId = row.case_id;
-    if (row.estado === "detenido" && caseRegistroId === null) {
-      caseRegistroId =
-        row.tipo_registro === "anulacion" && altaCases.has(row.identity)
-          ? altaCases.get(row.identity)!
-          : heldEarlier
-            ? holding
-            : row.refused_before_case_id;
-      held.push({ registroId: row.registro_id, caseRegistroId });
-    }
-    if (row.tipo_registro === "alta" && row.estado === "detenido")
-      altaCases.set(row.identity, caseRegistroId);
-    if (row.estado === "detenido") {
-      holding = caseRegistroId;
-      heldEarlier = true;
-    }
-  }
-  return held;
 }

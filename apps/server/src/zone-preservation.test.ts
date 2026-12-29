@@ -297,7 +297,7 @@ it.each(["failed-send", "lost-answer", "restart", "duplicate-lookup", "no-trace"
   },
 );
 
-it("brake probe, release and filing-case resolution retain the original fiscal and close rows", async () => {
+it("sending after refusals and filing-case resolution retain the original fiscal and close rows", async () => {
   for (let index = 0; index < 3; index++) await issue();
   const aeat = createFakeAeat({ serverNow: SEND, tiempoEsperaInicial: 5 });
   for (const record of records()) aeat.reject(keyOf(record), 1100, "Synthetic refusal");
@@ -308,15 +308,10 @@ it("brake probe, release and filing-case resolution retain the original fiscal a
   const saved = records(),
     before = facts();
   await breakCurrentZone();
-  const heldAt = new Date(SEND.getTime() + 60_000);
-  await due(heldAt);
-  expect((await send(aeat.client(), heldAt)).recordsHalted).toBe(2);
+  const later = new Date(SEND.getTime() + 60_000);
+  await due(later);
   const tracked = wire(aeat.client());
-  const probeAt = new Date(heldAt.getTime() + 3_600_000);
-  expect((await send(tracked.client, probeAt)).recordsAccepted).toBe(1);
-  expect((await send(tracked.client, new Date(probeAt.getTime() + 60_000))).recordsAccepted).toBe(
-    1,
-  );
+  expect((await send(tracked.client, later)).recordsAccepted).toBe(2);
   expect(sentRecords(tracked.sent)).toEqual(saved.slice(3));
   const cases = await withTransaction(v.db, (tx) => listFilingCases(tx));
   expect(cases).toHaveLength(3);
@@ -326,7 +321,7 @@ it("brake probe, release and filing-case resolution retain the original fiscal a
     kind: "resolved" as const,
     personId: v.operator.personId,
     action: "External resolution recorded",
-    now: probeAt,
+    now: later,
   };
   const event = await withTransaction(v.db, (tx) => recordCaseEvent(tx, input));
   expect(await withTransaction(v.db, (tx) => recordCaseEvent(tx, input))).toEqual(event);

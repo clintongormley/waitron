@@ -176,18 +176,15 @@ it("refuses a disabled remedy for an administrator without changing the case or 
   expect(await snapshot()).toEqual(before);
 });
 
-it.each(["pendiente", "enviando", "detenido"])(
-  "refuses an unknown original outcome (%s)",
-  async (estado) => {
-    await suite.db
-      .update(verifactuSubmissions)
-      .set({ estado })
-      .where(eq(verifactuSubmissions.registroId, request.registroId));
-    const before = await snapshot();
-    await expect(apply()).rejects.toMatchObject({ code: "fiscal.remedy_invalid" });
-    expect(await snapshot()).toEqual(before);
-  },
-);
+it.each(["pendiente", "enviando"])("refuses an unknown original outcome (%s)", async (estado) => {
+  await suite.db
+    .update(verifactuSubmissions)
+    .set({ estado })
+    .where(eq(verifactuSubmissions.registroId, request.registroId));
+  const before = await snapshot();
+  await expect(apply()).rejects.toMatchObject({ code: "fiscal.remedy_invalid" });
+  expect(await snapshot()).toEqual(before);
+});
 
 it("refuses a case belonging to a different existing record", async () => {
   const otherSale = await seedSale(suite.db, node, 2);

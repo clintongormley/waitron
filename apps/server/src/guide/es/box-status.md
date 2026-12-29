@@ -198,10 +198,6 @@ sigue sin poder conectar con Hacienda, vuelven a esperar.
 
 Sin el certificado, la fila explica por qué el servidor no puede enviar los registros. Instala el certificado en **Ajustes del local → Negocio**. El servidor lo vuelve a intentar en cinco minutos como mucho.
 
-Los registros parados después de que Hacienda rechazara varios seguidos por el mismo motivo no se
-liberan con **Reintentar ahora**. El servidor sigue intentando el primero de ellos cada hora, y el
-aviso de la campana explica por qué se pararon.
-
 ## Recupera una identidad de facturación en conflicto {#invoice-conflict}
 
 Si este servidor deja de emitir facturas porque su identidad entra en conflicto con una respuesta
