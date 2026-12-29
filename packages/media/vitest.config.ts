@@ -1,3 +1,4 @@
+import "../../scripts/vitest-temp.js";
 import { coverageConfigDefaults, defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
 import { parkPointerCommands } from "@waitron/ui/src/vitest-park-pointer.js";

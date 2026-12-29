@@ -1,3 +1,4 @@
+import "../../scripts/vitest-temp.js";
 import { defineConfig } from "vitest/config";
 
 // A SEPARATE config from vitest.config.ts, scoped to the live-reader suite

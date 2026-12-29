@@ -1,3 +1,4 @@
+import "../../scripts/vitest-temp.js";
 import { fileURLToPath } from "node:url";
 import { configDefaults, coverageConfigDefaults, defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";

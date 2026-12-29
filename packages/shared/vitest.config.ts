@@ -1,3 +1,4 @@
+await import(import.meta.dirname.split("/.stryker-tmp/")[0] + "/../../scripts/vitest-temp.ts");
 import { configDefaults, coverageConfigDefaults, defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 

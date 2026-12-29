@@ -1,3 +1,4 @@
+import "./scripts/vitest-temp.js";
 import { defineConfig } from "vitest/config";
 import { rootGuardWorkers } from "./scripts/root-test-budget.mjs";
 

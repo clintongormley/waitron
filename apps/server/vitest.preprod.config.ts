@@ -1,3 +1,4 @@
+import "../../scripts/vitest-temp.js";
 import { configDefaults, defineConfig } from "vitest/config";
 
 // The AEAT pre-production probe, run deliberately and never by `pnpm test`: real credentials, no

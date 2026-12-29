@@ -1,3 +1,4 @@
+import "../../scripts/vitest-temp.js";
 import { configDefaults, coverageConfigDefaults, defineConfig } from "vitest/config";
 
 // Hermetic: every suite here runs against fakes (a loopback TCP listener, a temp file). No database,
