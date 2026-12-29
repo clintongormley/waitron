@@ -3208,6 +3208,8 @@ export class TillApp extends TillStartup {
       api: () => app.api,
       isConnected: () => app.isConnected,
       operatorSession: () => app.#operatorSession,
+      deviceSheet: app.#deviceSheet,
+      bookingPayActive: (id) => (app.bookingPayId = id),
       deferredClose: () => app.#deferredClose,
       documentDelivery: () => app.#documentDelivery,
       navigation: () => app.#navigation,
@@ -3607,7 +3609,10 @@ export class TillApp extends TillStartup {
 
   #paySheetWasOpen = false;
 
+  @state() private bookingPayId?: string;
   #paySheetKey(): string | undefined {
+    if (this.bookingPayId && this.drill?.kind === "find-bill")
+      return `booking:${this.bookingPayId}`;
     if (this.#deferredClose.isOpen) return this.#deferredClose.sheetKey;
     if (this.billPaying !== null) return `bill:${this.billPaying.id}`;
     if (this.billRefunding?.live?.current()) return `refund:${this.billRefunding.id}`;
