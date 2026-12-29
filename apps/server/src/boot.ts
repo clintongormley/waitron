@@ -440,6 +440,7 @@ import { freeBytes } from "./free-bytes.js";
 import { createStaffNoticeLog, readStaffNoticesInTurns } from "./staff-notices.js";
 import { mountBoxRetireApi } from "./box-retire.js";
 import { localBoxHost } from "./disk-master-key.js";
+import { mountStillToDo } from "./still-to-do.js";
 import { mountBackupRecoveryPackMakeApi } from "./backup-recovery-pack-api.js";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
 import { withRecoveryLock } from "./recovery-lock.js";
@@ -3679,6 +3680,15 @@ async function bootServer(
       stream: streamHost,
       turns: backupTurns,
       waitingMasterKey,
+    },
+    log,
+  );
+  mountStillToDo(
+    app,
+    {
+      db,
+      live: config.onboardingIntent === "live",
+      invoiceEmailAvailableIn: paidMail.invoiceEmailAvailableIn,
     },
     log,
   );
