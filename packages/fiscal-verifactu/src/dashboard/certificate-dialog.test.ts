@@ -319,9 +319,11 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await filled(dialog);
     await press(dialog);
     await vi.waitFor(() => expect(q(dialog, ".form > wt-button")).toBeTruthy());
+    expect(text(q(dialog, ".form"))).toContain("Other · B87654323");
     expect(save(dialog)).toBeNull();
     await userEvent.click(q(dialog, ".form > wt-button"));
     expect(passField(dialog).value).toBe("Other");
+    expect(text(q(dialog, ".form"))).not.toContain("Other · B87654323");
     await type(dialog, "My bar");
     await userEvent.click(q(dialog, "[slot=cancel]"));
     await filled(dialog);
