@@ -402,8 +402,8 @@ describe("ending it", () => {
     expect(shown(el, "check")).toBe(true);
   });
 
-  it("names a waiting tip without suggesting that a refund is due", async () => {
-    const { el } = await mount();
+  it("names a tip while waiting and after Check again finds the bill closed", async () => {
+    const { el, api } = await mount();
     const named = vi.fn();
     el.addEventListener("give-back-busy", (event) =>
       named((event as CustomEvent<UnderWayNow>).detail.title),
@@ -413,6 +413,19 @@ describe("ending it", () => {
     expect(named).toHaveBeenLastCalledWith("bill_pay.tip");
     expect(text(root(el))).toContain("€6.05 kept as tip");
     expect(text(root(el))).toContain("The bill is still open. The correction has not been issued.");
+    expect(text(root(el))).not.toMatch(/refund/i);
+
+    api.getInvoiceCorrection.mockResolvedValue({
+      ...OPEN,
+      state: "filed",
+      left: "0.00",
+      correctiveSaleId: "corrective-1",
+    });
+    press(el, "check");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+    expect(root(el).querySelector("[data-completed]")).toBeNull();
+    expect(named).toHaveBeenLastCalledWith("bill_pay.tip");
+    expect(text(root(el))).toContain("€6.05 kept as tip");
     expect(text(root(el))).not.toMatch(/refund/i);
   });
 

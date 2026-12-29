@@ -26,7 +26,10 @@ export const sumOf = (amounts: readonly string[]) =>
 /** On a reopened bill gross includes the tip, but moneyBack counts only refunds. */
 export function waitingAmounts(correction: InvoiceCorrectionView, earlier: EarlierPress | null) {
   const { gross, moneyBack, pending, left } = correction;
-  const refund = correction.reopenedBill ? sumOf([moneyBack, pending, left]) : gross;
+  const refund =
+    correction.reopenedBill || correction.state === "filed"
+      ? sumOf([moneyBack, pending, left])
+      : gross;
   const kept = subtractDecimal(decimal(gross), decimal(refund));
   const tipOnly = positive(kept) && !positive(refund) && !earlier?.given.length;
   return { refund, kept, tipOnly };
@@ -192,6 +195,15 @@ export function correctionEnding(
   details: RefundEnding["details"],
 ): RefundEnding {
   const { moneyBack, left, state } = correction;
+  const { kept, tipOnly } = waitingAmounts(correction, earlier);
+  if (state === "filed" && tipOnly)
+    return {
+      title: "bill_pay.tip",
+      mark: false,
+      heading: fill(t("table.kept_as_tip"), { amount: money(kept) }),
+      now: [],
+      details,
+    };
   const cancelled = state === "discarded";
   const last = cash.last ?? "0.00";
   const here: GivenBack[] = [
