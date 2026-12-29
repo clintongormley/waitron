@@ -18,7 +18,7 @@ import {
 import type { AeatCertificateClient, CertificateCardView } from "./client.js";
 import { t, type AeatCertificateKey } from "./strings.js";
 import { day, time } from "./dates.js";
-import "./certificate-dialog.js";
+import { certificateAccess, TAX_WINDOW } from "./certificate-dialog.js";
 import { VALIDATE_WINDOW } from "./certificate-validate.js";
 import { guideHref } from "./help-guide.js";
 
@@ -220,6 +220,8 @@ export class AeatCertificateCard extends LitElement {
     this.#unsubscribeLocale = subscribeLocale(() => this.requestUpdate());
     if (this.permissionContinuation?.takeHandOver(VALIDATE_WINDOW)) this.validating = true;
     void this.#load();
+    const step = this.permissionContinuation?.takeHandOver(TAX_WINDOW);
+    if (step === "file" || step === "details") void this.openWindow(step === "details");
   }
 
   override disconnectedCallback(): void {
@@ -265,6 +267,7 @@ export class AeatCertificateCard extends LitElement {
       await reading;
       const card = this.card;
       if (generation !== this.#generation || !card || this.loadError) return;
+      if (!details && !certificateAccess(this.permissionContinuation, card.revision)) return;
       const window = await this.taxWindow();
       if (generation === this.#generation)
         this.dialog = { revision: card.revision, window, details };
@@ -277,7 +280,7 @@ export class AeatCertificateCard extends LitElement {
   }
 
   #action(card: CertificateCardView): TemplateResult | typeof nothing {
-    if (this.readOnly || !card.filing) return nothing;
+    if ((this.readOnly && !this.permissionContinuation) || !card.filing) return nothing;
     const stage = card.installed === null ? undefined : cardStatus(card.installed, card)?.stage;
     const urgent = stage === "urgent" || stage === "expired" || stage === "not-accepted";
     const label = card.revision === null ? "aeat_certificate.install" : "aeat_certificate.replace";

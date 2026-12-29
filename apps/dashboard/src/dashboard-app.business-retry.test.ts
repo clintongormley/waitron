@@ -278,3 +278,27 @@ it("Business Change keeps a typed name through Install and Back and saves withou
   });
   expect(request.mock.calls.every((args: unknown[]) => args[1] === "GET")).toBe(true);
 });
+
+it("opens the manager sign-in for a reader and Cancel returns to Business", async () => {
+  const screen = await mount(
+    async () => venueDetailsFixture(),
+    async () => savedCard,
+    ["venue.view", "fiscal.view"],
+  );
+  const action = () =>
+    certificateCard(screen)?.shadowRoot?.querySelector("[data-test=certificate-action]");
+  await expect.poll(action).toBeTruthy();
+  await userEvent.click(action()!);
+  const root = screen.getRootNode() as ShadowRoot;
+  const prompt = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-dialog"]>("[data-test=permission-sign-in]");
+  await expect
+    .poll(() => prompt()?.heading)
+    .toBe("Sign in as a manager to replace this certificate");
+  await userEvent.click(prompt()!.querySelector("[data-test=permission-stop]")!);
+  await expect.poll(prompt).toBeNull();
+  expect(action()!.checkVisibility()).toBe(true);
+  expect(
+    certificateCard(screen)!.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog"),
+  ).toBeNull();
+});
