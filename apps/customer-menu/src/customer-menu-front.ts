@@ -109,28 +109,31 @@ export function showFront(main: HTMLElement, front: MenuFront) {
               : item.ordering.state === "closed"
                 ? text.ordersClosed
                 : undefined));
-  const row = (path: string, label: string, lang: string, hint?: string) =>
+  const row = (path: string, label: string, lang: string, hint?: string, disabled = false) =>
     html`<wt-menu-row
       lang=${lang}
       href=${path}
       label=${label}
       description=${hint ?? ""}
-      chevron
+      ?disabled=${disabled}
+      ?chevron=${!disabled}
     ></wt-menu-row>`;
-  render(
+  const chooser =
+    languages.length > 1 ? menuLanguages(doc, front, defaultLanguage, languagePath) : nothing;
+  const view = (departments = front.departments) =>
     html` <article class="menu-front" style=${styleMap(appearance?.tokens ?? {})}>
       <header>
         <h1>${name}</h1>
-        ${languages.length > 1 ? menuLanguages(doc, front, defaultLanguage, languagePath) : nothing}
+        ${chooser}
       </header>
       ${
         front.ordering
           ? html`<h2 lang=${words.language}>
-                ${front.collectionOnly ? text.whereCollect : text.orderForCollection}
+                ${front.collectionOnly ? text.orderFrom : text.orderForCollection}
               </h2>
               ${
-                front.departments
-                  ? [...front.departments]
+                departments
+                  ? [...departments]
                       .sort((a, b) => a.departmentName.localeCompare(b.departmentName, language))
                       .map((item) =>
                         row(
@@ -138,6 +141,7 @@ export function showFront(main: HTMLElement, front: MenuFront) {
                           item.departmentName,
                           words.language,
                           timing(item),
+                          item.ordering.state !== "open",
                         ),
                       )
                   : row(
@@ -157,7 +161,37 @@ export function showFront(main: HTMLElement, front: MenuFront) {
       }
       ${address ? html`<p><wt-icon name="map-pin" aria-hidden="true"></wt-icon>${address}</p>` : nothing}
       ${report ? html`<a lang=${words.language} target="_top" href=${report}>${text.reportContent}</a>` : nothing}
-    </article>`,
-    main,
-  );
+    </article>`;
+  render(view(), main);
+  if (!front.departments) return;
+  const list = main.querySelector(".menu-front")!;
+  const timer = window.setInterval(() => void refresh(), 10_000);
+  async function refresh() {
+    if (!list.isConnected) return window.clearInterval(timer);
+    if (doc.hidden) return;
+    try {
+      const response = await fetch("/_order/api/live/collect", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) return;
+      type Choice = CollectionRow & CollectionAvailability;
+      const live = (await response.json()) as Choice | Choice[];
+      if (!list.isConnected) return;
+      render(
+        view(
+          (Array.isArray(live) ? live : [live])
+            .filter((item) => item.departmentAddress)
+            .map((item) => ({
+              ...item,
+              readyAt: item.now?.readyAt,
+              firstTime: item.times[0]?.at,
+            })),
+        ),
+        main,
+      );
+    } catch {
+      // Keep the last times until the next successful read.
+    }
+  }
 }

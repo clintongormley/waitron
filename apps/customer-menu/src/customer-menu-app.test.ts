@@ -1358,7 +1358,7 @@ it.each(["one", "two"] as const)(
       count,
     );
     const card = main.querySelector("customer-menu-page")!.shadowRoot!.querySelector(".place")!;
-    expect.soft(card.textContent?.includes("Collect from Deli")).toBe(count === "two");
+    expect.soft(card.textContent?.includes("Order from Deli")).toBe(count === "two");
     await fillContact();
     await page.getByRole("button", { name: /Pay.*6[.,]50/ }).click();
     const request = read.mock.calls.find(([url]) => url === "/_order/api/orders")![1];
@@ -1382,7 +1382,7 @@ it.each(["one", "two"] as const)(
       await expect
         .element(page.getByRole("status").getByText("No online orders right now"))
         .toBeVisible();
-      expect.soft(page.getByRole("status").element().textContent).toContain("Collect from Deli");
+      expect.soft(page.getByRole("status").element().textContent).toContain("Order from Deli");
     }
     read.mockImplementation(async () =>
       Response.json({
@@ -1398,7 +1398,7 @@ it.each(["one", "two"] as const)(
       .element(page.getByRole("status").getByText("Online orders are closed"), { timeout: 1500 })
       .toBeVisible();
     if (count === "two")
-      expect(page.getByRole("status").element().textContent).toContain("Collect from Deli");
+      expect(page.getByRole("status").element().textContent).toContain("Order from Deli");
     expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
   },
 );
@@ -9261,6 +9261,7 @@ it("keeps English ordering, menus named en and comida, and the language root dis
   mountCustomerMenu(document);
   await expect.element(link(/09:00/)).toHaveAttribute("href", "/es/pedir");
   expect(main.querySelectorAll("h2")).toHaveLength(1);
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const departments = [
     {
       ...front,
@@ -9275,11 +9276,44 @@ it("keeps English ordering, menus named en and comida, and the language root dis
     front: { ...front, departments: [...departments].reverse(), collectionOnly: true, menus: [] },
   });
   mountCustomerMenu(document);
-  expect(main.querySelector("h2")?.textContent?.trim()).toBe("Where will you collect?");
+  expect.soft(main.querySelector("h2")?.textContent?.trim()).toBe("Order from");
   expect.soft(main.querySelector("wt-menu-row")?.getAttribute("label")).toBe("Deli");
-  await expect.element(link(/Deli.*09:00/)).toHaveAttribute("href", "/en/order/deli");
+  await expect.element(link(/Deli.*09:00/)).toBeVisible();
+  const closed = link(/Deli.*09:00/).element();
+  expect.soft(closed.getAttribute("aria-disabled")).toBe("true");
+  expect.soft(closed.hasAttribute("href")).toBe(false);
+  expect.soft(closed.querySelector('[part="chevron"]')).toBeNull();
   await expect.element(link(/Restaurant.*13:20/)).toHaveAttribute("href", "/en/order/dining");
   expect(main.querySelector('a[hreflang="es"]')?.getAttribute("href")).toBe("/es/pedir");
+  const refresh = vi.spyOn(window, "fetch").mockImplementation(async () =>
+    Response.json(
+      departments.map((item) => ({
+        ...item,
+        ordering: { state: "closed" },
+        now: null,
+        times: [],
+      })),
+    ),
+  );
+  await vi.advanceTimersByTimeAsync(10_000);
+  await expect.poll(() => main.querySelectorAll("wt-menu-row[disabled]").length).toBe(2);
+  refresh.mockImplementation(async () =>
+    Response.json([
+      {
+        ...departments[0],
+        ordering: { state: "open" },
+        now: null,
+        times: [{ at: "2026-12-27T14:00:00Z" }],
+      },
+      { ...departments[1], now: { readyAt: front.readyAt }, times: [] },
+    ]),
+  );
+  await vi.advanceTimersByTimeAsync(10_000);
+  vi.useRealTimers();
+  refresh.mockRestore();
+  await expect
+    .element(link(/Deli.*15:00/), { timeout: 1000 })
+    .toHaveAttribute("href", "/en/order/deli");
   data.textContent = JSON.stringify({ front: { ...front, departments } });
   mountCustomerMenu(document);
   expect(main.querySelector("h2")?.textContent?.trim()).toBe("Order for collection");

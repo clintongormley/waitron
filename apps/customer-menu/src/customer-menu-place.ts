@@ -77,7 +77,7 @@ export function orderPlace(
   const closed = page.orderState === "closed";
   const collection = page.collection;
   const department = collection?.departmentName;
-  const from = department && words.text.collectFrom!.replace("{name}", () => department);
+  const from = department && words.text.orderFromDepartment!.replace("{name}", () => department);
   if (collection && !closed) {
     const warning =
       page.lostTime === "full" && page.collectionAt && time
