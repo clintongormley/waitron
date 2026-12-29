@@ -222,3 +222,72 @@ it("does not resend an already installed file or keep a check across an account 
   expect(await check).toBeUndefined();
   expect(fields.validFor(details)).toBe(false);
 });
+
+it("requires the file to open again after editing the passphrase even after Valid", async () => {
+  const fields = new CertificateFields();
+  draw(fields);
+  await fill(3);
+  const request = vi
+    .fn<DashboardRequest>()
+    .mockResolvedValueOnce(answer)
+    .mockResolvedValueOnce({ reason: "valid" })
+    .mockResolvedValueOnce({ outcome: "refused", reason: "passphrase_wrong" });
+  const client = new AeatCertificateClient(request as DashboardRequest);
+  const signal = new AbortController().signal;
+  await fields.read(client, signal);
+  await fields.check(client, details, signal);
+  expect(fields.validFor(details)).toBe(true);
+  await userEvent.fill(native("wt-input"), "mistyped");
+  expect.soft(fields.validFor(details)).toBe(false);
+  await fields.read(client, signal);
+  expect(fields.validFor(details)).toBe(false);
+});
+
+it("prepares one save with the checked replacement and the original values and revision", async () => {
+  const fields = new CertificateFields();
+  draw(fields);
+  await fill(3);
+  const expected = { ...details, legalName: "Original" };
+  const request = vi
+    .fn<DashboardRequest>()
+    .mockResolvedValueOnce(answer)
+    .mockResolvedValueOnce({ reason: "valid" });
+  const client = new AeatCertificateClient(request as DashboardRequest);
+  const signal = new AbortController().signal;
+  await fields.read(client, signal);
+  expect(await fields.saveBody(details, expected, "rev", signal)).toBeUndefined();
+  await fields.check(client, details, signal);
+  expect(await fields.saveBody(details, expected, "rev", signal)).toEqual({
+    ...details,
+    expected,
+    certificate: { pfxBase64: btoa("xxx"), passphrase: "secret", expectedRevision: "rev" },
+  });
+  const pending = fields.saveBody(details, expected, "rev", signal);
+  fields.clear();
+  expect(await pending).toBeUndefined();
+});
+
+it("omits an already installed file for a name edit and requires a check for a new ID", async () => {
+  const fields = new CertificateFields();
+  draw(fields);
+  await fill(3);
+  const request = vi
+    .fn<DashboardRequest>()
+    .mockResolvedValueOnce({ ...answer, installed: true })
+    .mockResolvedValueOnce({ reason: "valid" });
+  const client = new AeatCertificateClient(request as DashboardRequest);
+  const signal = new AbortController().signal;
+  await fields.read(client, signal);
+  const renamed = { ...details, legalName: "New" };
+  expect(await fields.saveBody(renamed, details, "rev", signal)).toEqual({
+    ...renamed,
+    expected: details,
+  });
+  const changed = { ...details, taxId: "12345678Z" };
+  expect(await fields.saveBody(changed, details, "rev", signal)).toBeUndefined();
+  await fields.check(client, changed, signal);
+  expect(await fields.saveBody(changed, details, "rev", signal)).toEqual({
+    ...changed,
+    expected: details,
+  });
+});

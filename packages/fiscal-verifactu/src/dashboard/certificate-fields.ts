@@ -3,7 +3,7 @@ import { createRef, ref } from "lit/directives/ref.js";
 import "@waitron/ui/src/components/wt-file-input.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { detailRow, EMPTY_REQUIRED } from "@waitron/ui";
-import { currentLocale, type TaxDetails } from "@waitron/dashboard-kit";
+import { currentLocale, type TaxDetails, type TaxDetailsSave } from "@waitron/dashboard-kit";
 import type { AeatCertificateClient, CertificateCheck, CertificateRead } from "./client.js";
 import { day } from "./dates.js";
 import { CERTIFICATE_MAX_BYTES } from "../certificate-limits.js";
@@ -46,9 +46,27 @@ export class CertificateFields {
     return (
       valid !== undefined &&
       valid.file === this.draft.file &&
+      (!valid.file || !!this.#opened) &&
       valid.taxId === taxId &&
       (valid.legalName === undefined || valid.legalName === legalName)
     );
+  }
+
+  async saveBody(
+    details: TaxDetails,
+    expected: TaxDetails,
+    expectedRevision: string | null,
+    signal: AbortSignal,
+  ): Promise<TaxDetailsSave | undefined> {
+    const draft = this.draft;
+    const replacement = draft.file && !this.#opened?.installed;
+    const changedId = expectedRevision !== null && details.taxId !== expected.taxId;
+    if (signal.aborted || ((replacement || changedId) && !this.validFor(details))) return;
+    const body = { ...details, expected };
+    if (!replacement) return body;
+    const file = await this.value();
+    if (!file || signal.aborted || draft !== this.draft) return;
+    return { ...body, certificate: { ...file, expectedRevision } };
   }
 
   async check(
