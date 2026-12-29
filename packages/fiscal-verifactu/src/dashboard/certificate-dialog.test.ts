@@ -71,14 +71,16 @@ async function open(options: {
     options.install ?? (async () => ({ outcome: "installed", reason: "installed" }) as const),
   );
   let readCount = 0;
-  const request = vi.fn((_path: string, method: string, body?: unknown) => {
-    if (method === "GET") {
-      const read = reads[Math.min(readCount, reads.length - 1)]!;
-      readCount += 1;
-      return read();
-    }
-    return install(body as InstallBody);
-  });
+  const request = vi.fn<(...args: Parameters<DashboardRequest>) => Promise<unknown>>(
+    (_path, method, body) => {
+      if (method === "GET") {
+        const read = reads[Math.min(readCount, reads.length - 1)]!;
+        readCount += 1;
+        return read();
+      }
+      return install(body as InstallBody);
+    },
+  );
   const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
     request: request as unknown as DashboardRequest,
   });
@@ -152,6 +154,100 @@ function closed(dialog: AeatCertificateDialog): Promise<Event> {
 const CLOSED = "AEAT did not answer, so it may have refused this certificate.";
 
 describe("dashboard-aeat-certificate-dialog", () => {
+  async function staged() {
+    const { dialog, request } = await open({});
+    const saved = { legalName: "Bar", taxId: "B12345674" };
+    const persist = vi.fn(async () => {});
+    dialog.taxWindow = {
+      saved,
+      mode: "preparation",
+      save: persist,
+      labels: { name: "Legal name", live: "Locked", note: "Register", continue: "Continue" },
+    };
+    const opened = {
+      outcome: "read",
+      holder: { kind: "company", legalName: "Bar Ltd", taxId: saved.taxId },
+      validUntil: "2027-06-30T10:00:00Z",
+      fingerprint: "ab12",
+      installed: false,
+      nameDiffers: true,
+    };
+    return { dialog, request, saved, persist, opened };
+  }
+
+  it("Back cancels a check and a late Valid cannot enable Save", async () => {
+    const { dialog, request, opened } = await staged();
+    let resolve!: (value: { reason: string }) => void;
+    const late = new Promise<{ reason: string }>((done) => (resolve = done));
+    request
+      .mockResolvedValueOnce(opened)
+      .mockReturnValueOnce(late)
+      .mockResolvedValueOnce({ reason: "closed" });
+    await filled(dialog);
+    await press(dialog);
+    await vi.waitFor(() => expect(text(save(dialog))).toBe("Validate certificate"));
+    await press(dialog);
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+    expect(text(q(dialog, ".form"))).toContain("Checking with AEAT…");
+    expect(save(dialog).disabled).toBe(true);
+    await userEvent.click(q(dialog, "[slot=cancel]"));
+    expect(request.mock.calls[2]?.[3]?.signal?.aborted).toBe(true);
+    resolve({ reason: "valid" });
+    await late;
+    await dialog.updateComplete;
+    expect(text(save(dialog))).toBe("Validate certificate");
+    await press(dialog);
+    await vi.waitFor(() => expect(text(save(dialog))).toBe("Validate again"));
+    expect(text(q(dialog, "[role=status]"))).toContain("Could not be checked");
+  });
+
+  it("Continue only reads, Back keeps edits and Valid waits for an explicit Save", async () => {
+    const { dialog, request, saved, persist, opened } = await staged();
+    request
+      .mockResolvedValueOnce(opened)
+      .mockResolvedValueOnce(opened)
+      .mockResolvedValueOnce({ reason: "valid" });
+    await filled(dialog);
+    expect(text(save(dialog))).toBe("Continue");
+    await press(dialog);
+    const file = { pfxBase64: BYTES_BASE64, passphrase: " cert pass 9 " };
+    await vi.waitFor(() =>
+      expect(request.mock.calls[1]?.slice(0, 3)).toEqual([
+        "/management-api/fiscal-certificate/read",
+        "POST",
+        file,
+      ]),
+    );
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(text(dialog.shadowRoot!.querySelector("dl"))).toContain("Bar Ltd");
+    expect(fileField(dialog)).toBeNull();
+    expect(passField(dialog).value).toBe("Bar Ltd");
+    await type(dialog, "Bar Limited");
+    await userEvent.click(q(dialog, "[slot=cancel]"));
+    expect(passField(dialog).value).toBe(file.passphrase);
+    expect(fileField(dialog).files[0]?.name).toBe(certificate().name);
+    await press(dialog);
+    await vi.waitFor(() => expect(passField(dialog).value).toBe("Bar Limited"));
+    expect(text(save(dialog))).toBe("Validate certificate");
+    await press(dialog);
+    await vi.waitFor(() => expect(text(q(dialog, "[role=status]"))).toContain("Valid"));
+    const details = { ...saved, legalName: "Bar Limited" };
+    expect(request.mock.calls[3]?.slice(0, 3)).toEqual([
+      "/management-api/fiscal-certificate/check",
+      "POST",
+      { ...details, ...file },
+    ]);
+    expect(persist).not.toHaveBeenCalled();
+    expect(text(save(dialog))).toBe("Save");
+    const done = closed(dialog);
+    await press(dialog);
+    await done;
+    expect(persist).toHaveBeenCalledWith(
+      { ...details, expected: saved, certificate: { ...file, expectedRevision: "rev-1" } },
+      expect.any(AbortSignal),
+    );
+  });
+
   it("opens from the card with the two required fields and a help step that keeps both entries", async () => {
     const { dialog } = await open({});
     const wtDialog = q(dialog, "wt-modal");
