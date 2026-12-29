@@ -8,13 +8,13 @@ import {
   flag,
   id,
   label,
+  json,
   newId,
   nowIso,
   table,
   tsString,
 } from "./columns.js";
 
-import { devices } from "./devices.js";
 import { floorPlanSets } from "./floor-plans.js";
 import { departments } from "./venue-service/service.js";
 import { orderStart, paidWhen, collectionNumber } from "./sale-rule-types.js";
@@ -24,17 +24,18 @@ export const floorZones = table(
   {
     id: id("id").primaryKey().$defaultFn(newId),
     name: label("name").notNull(),
-    displayOrder: count("display_order").notNull().default(0),
     active: flag("active").notNull().default(true),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
     departmentId: id("department_id").notNull(),
     isCounterDefault: flag("is_counter_default").notNull().default(false),
-    orderStart: orderStart("order_start"),
+    orderStart: orderStart("order_start").notNull(),
     paidWhen: paidWhen("paid_when"),
     collectionNumber: collectionNumber("collection_number"),
+    phonePayment: flag("phone_payment"),
+    approveEveryOrder: flag("approve_every_order"),
     tablePayFirst: flag("table_pay_first").notNull().default(false),
-    orderDeviceId: id("order_device_id").references((): AnySQLiteColumn => devices.id),
-    tableOrdering: enumText("table_ordering", ["off", "on"]).notNull().default("off"),
+    orderDeviceIds: json<string[]>("order_device_ids"),
+    tableOrdering: enumText("table_ordering", ["off", "on"]),
     todayBusinessDay: day("today_business_day"),
     todayRevision: count("today_revision").notNull().default(0),
     todaySetId: id("today_set_id").references((): AnySQLiteColumn => floorPlanSets.id),

@@ -6,6 +6,7 @@ import { endedGuestVisit } from "./guest-visit.js";
 import {
   billPayments,
   partyTables,
+  departments,
   diningTables,
   floorZones,
   guestTableOrders,
@@ -173,6 +174,10 @@ export async function endGuestOrders(tx: Transaction, scope: SQL | undefined, ch
   }
 }
 
+function assignedTill(deviceId: string) {
+  return sql<number>`exists (select 1 from json_each(coalesce(${floorZones.orderDeviceIds}, ${departments.orderDeviceIds})) where value = ${deviceId})`;
+}
+
 export async function waitingTables(tx: Transaction, device: DeviceBinding, now: number) {
   if (device.formFactor !== "pos" || !device.capabilities.includes("take-orders")) return [];
   const rows = await tx
@@ -184,7 +189,8 @@ export async function waitingTables(tx: Transaction, device: DeviceBinding, now:
     .from(guestTableOrders)
     .innerJoin(diningTables, eq(diningTables.id, guestTableOrders.tableId))
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
-    .where(and(awaitingReview(), eq(floorZones.orderDeviceId, device.deviceId)))
+    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
+    .where(and(awaitingReview(), assignedTill(device.deviceId)))
     .orderBy(sql`${guestTableOrders}.rowid`);
   if (!rows.length) return [];
   const { selectedZoneIds } = await VENUE_SERVICE.readDeviceZoneSelection(tx, device.deviceId);
@@ -207,7 +213,7 @@ export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: str
       submissionId: orders.submissionId,
       tableId: orders.tableId,
       zoneId: diningTables.zoneId,
-      orderDeviceId: floorZones.orderDeviceId,
+      assigned: deviceId ? assignedTill(deviceId) : sql<number>`0`,
       room: floorZones.name,
       table: diningTables.label,
       dishes: orders.dishes,
@@ -218,13 +224,14 @@ export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: str
     .from(orders)
     .innerJoin(diningTables, eq(diningTables.id, orders.tableId))
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(or(awaitingReview(), eq(orders.reason, "declined")))
     .orderBy(sql`${orders}.rowid`);
   const selected =
     deviceId && rows.length
       ? (await VENUE_SERVICE.readDeviceZoneSelection(tx, deviceId)).selectedZoneIds
       : [];
-  return rows.map(({ pending, orderDeviceId, ...row }) =>
+  return rows.map(({ pending, assigned, ...row }) =>
     pending
       ? {
           ...row,
@@ -232,7 +239,7 @@ export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: str
           arrivedAt: pending.details.reviewedAt ?? pending.details.arrivedAt,
           alert:
             selected.includes(row.zoneId) &&
-            (orderDeviceId === deviceId ||
+            (assigned === 1 ||
               at.getTime() - Date.parse(pending.details.reviewedAt ?? pending.details.arrivedAt) >=
                 90000),
         }

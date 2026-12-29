@@ -158,7 +158,8 @@ export async function fullPractice(source: ReturnType<typeof useVenueDb>) {
     // Deleting a till clears what names it, so the links to one that stays behind are made by hand.
     for (const link of [
       sql`update device_profiles set retired_at = ${at} where id = ${PROFILES.gone}`,
-      sql`update floor_zones set order_device_id = ${TILLS.gone} where id = ${zoneId}`,
+      sql`update departments set order_device_ids = json_array(${TILLS.gone}, ${TILLS.bar}) where id = (select department_id from floor_zones where id = ${zoneId})`,
+      sql`update floor_zones set order_device_ids = json_array(${TILLS.gone}) where id = ${zoneId}`,
       sql`update card_readers set held_by_device_id = ${TILLS.gone} where id = ${READERS.lost}`,
       sql`update printers set held_by_device_id = ${TILLS.gone}, held_at = ${at}
         where id = ${PRINTERS.lost}`,

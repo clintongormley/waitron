@@ -88,6 +88,7 @@ import {
   parties,
   partyTables,
   refunds,
+  departments,
   floorZones,
   serviceCommands,
   floorPlans,
@@ -1673,9 +1674,42 @@ it("checks first orders and only crosses a seated table's limits above the last 
       expectedRevision: 0,
       personId: ALEX,
     });
-    expect((await decide(0, 0)).reason).toBe("cents");
+    const [other] = await tx
+      .insert(departments)
+      .values({
+        name: "Garden",
+        tradingName: "Garden",
+        approvalDishes: 2,
+        approvalCents: 4400,
+      })
+      .returning();
+    const garden = await seedZone(tx, { name: "Patio", departmentId: other!.id });
+    const gardenOrder = { ...order, header: { ...order.header, place: garden.id } };
+    expect((await tableApproval(tx, gardenOrder, { dishes: 0, cents: 1 })).reason).toBe("cents");
+    expect((await decide(0, 1)).reason).toBeNull();
+    await tx.update(departments).set({ approvalDishes: 2, approvalCents: 4400 });
+    expect((await decide(0, 0)).reason).toBeNull();
+    expect((await decide(1, 0)).reason).toBe("dishes");
+    expect((await decide(0, 1)).reason).toBe("cents");
   });
 });
+
+it.each([
+  [true, null, true],
+  [true, false, false],
+  [false, true, true],
+] as const)(
+  "checks a seated order with department Every %s and zone override %s",
+  async (department, zone, waits) => {
+    const { v, seat, visit, body, deps } = await orderFixture();
+    await db.update(departments).set({ approveEveryOrder: department });
+    await db.update(floorZones).set({ approveEveryOrder: zone }).where(eq(floorZones.id, v.zoneId));
+    const result = await placeTableOrder({ ...deps, serving: () => true }, visit.pass, body);
+    if (waits) expect(result).toEqual({ state: "waiting", submissionId: body.submissionId });
+    else expect(result).toHaveProperty("lineIds");
+    expect(await firedTicketLineIds(seat.partyId)).toHaveLength(waits ? 0 : 1);
+  },
+);
 
 it("counts a retried send once across joined tables and drops it at ten minutes", async () => {
   const { v, seat, visit, body, deps } = await orderFixture();
@@ -1695,13 +1729,7 @@ it("counts a retried send once across joined tables and drops it at ten minutes"
 it("holds the second concurrent phone order when their combined price exceeds the limit", async () => {
   const { seat, visit, body, deps } = await orderFixture();
   const other = await scan(seat.tableId);
-  await inTx((tx) =>
-    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-      doc: { dishes: 40, cents: 4399 },
-      expectedRevision: 0,
-      personId: ALEX,
-    }),
-  );
+  await limitToOneSteak();
   const replies = await Promise.all(
     [visit, other].map(({ pass }) =>
       placeTableOrder({ ...deps, serving: () => true }, pass, {
@@ -1724,13 +1752,7 @@ it.each(["visit.ended", "order.changed"])(
   "closes a waiting order after %s at acceptance",
   async (code) => {
     const { v, seat, visit, body, deps } = await orderFixture();
-    await inTx((tx) =>
-      saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-        doc: { dishes: 40, cents: 2199 },
-        expectedRevision: 0,
-        personId: ALEX,
-      }),
-    );
+    await db.update(departments).set({ approvalCents: 2199 });
     const send = () => placeTableOrder({ ...deps, serving: () => true }, visit.pass, body);
     expect(await send()).toHaveProperty("state", "waiting");
     if (code === "order.changed") {
@@ -1867,14 +1889,7 @@ it("withdraws an approved order only when the sender changes it from the current
   expect(await send(visit.pass, randomUUID())).toHaveProperty("state", "pay");
 });
 
-const limitToOneSteak = () =>
-  inTx((tx) =>
-    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-      doc: { dishes: 40, cents: 4399 },
-      expectedRevision: 0,
-      personId: ALEX,
-    }),
-  );
+const limitToOneSteak = () => db.update(departments).set({ approvalCents: 4399 });
 
 const seatFor = (partyId: string) =>
   db
@@ -3051,13 +3066,7 @@ it("reopens a declined table when a waiter seats it", async () => {
 it("returns the accepted second bill only to the sending visit over HTTP", async () => {
   const { app, headers, seat, body, deps } = await guestApp();
   const other = await scan(seat.tableId);
-  await inTx((tx) =>
-    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-      doc: { dishes: 40, cents: 2199 },
-      expectedRevision: 0,
-      personId: ALEX,
-    }),
-  );
+  await db.update(departments).set({ approvalCents: 2199 });
   const { submissionId } = body;
   const bill = { newBill: { name: "Sam", knownSeated: true } };
   const send = () =>
@@ -3085,13 +3094,7 @@ it("returns the accepted second bill only to the sending visit over HTTP", async
 it("lets only the sending phone read and withdraw a waiting order over HTTP", async () => {
   const { app, headers, seat, body } = await guestApp();
   const other = await scan(seat.tableId);
-  await inTx((tx) =>
-    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-      doc: { dishes: 40, cents: 2199 },
-      expectedRevision: 0,
-      personId: ALEX,
-    }),
-  );
+  await db.update(departments).set({ approvalCents: 2199 });
   const orders = "/_order/api/orders";
   const order = orders + "/" + body.submissionId;
   const withdraw = order + "/withdraw";
@@ -3225,11 +3228,7 @@ async function heldAtSeat(milk = false) {
   const fixture = await orderFixture();
   const { seat, visit, body, deps, v } = fixture;
   await inTx(async (tx) => {
-    await saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-      doc: { dishes: 40, cents: 2199 },
-      expectedRevision: 0,
-      personId: ALEX,
-    });
+    await tx.update(departments).set({ approvalCents: 2199 }).run();
     if (milk)
       await VENUE_SERVICE.writePartyAllergy(
         tx,
@@ -3415,13 +3414,7 @@ it("does not send to a different party when the waiting bill moves alone", async
 
 it("ends a waiting order on code replacement while the phone can still pay", async () => {
   const { seat, visit, body, deps } = await orderFixture();
-  await inTx((tx) =>
-    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-      doc: { dishes: 40, cents: 4399 },
-      expectedRevision: 0,
-      personId: ALEX,
-    }),
-  );
+  await limitToOneSteak();
   const send = (submissionId: string) =>
     placeTableOrder({ ...deps, serving: () => true }, visit.pass, { ...body, submissionId });
   expect(await send(randomUUID())).toHaveProperty("lineIds");

@@ -1,7 +1,12 @@
 import { compareNamedLabels } from "@waitron/shared";
 import { departments, floorZones, type Transaction } from "@waitron/db";
-import { and, eq, inArray, type SQL } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { assertNoCounterTables } from "./counter-zone-tables.js";
+
+export const effectiveTableOrdering = sql<"on" | "off">`case
+  when ${floorZones.orderStart} = 'counter' then 'off'
+  when ${floorZones.tableOrdering} is not null then ${floorZones.tableOrdering}
+  when ${departments.phoneOrders} then 'on' else 'off' end`;
 
 export function activeServiceZones(tx: Transaction, affected?: SQL) {
   return tx
@@ -14,8 +19,12 @@ export function activeServiceZones(tx: Transaction, affected?: SQL) {
       zonePaidWhen: floorZones.paidWhen,
       departmentPaidWhen: departments.paidWhen,
       tablePayFirst: floorZones.tablePayFirst,
-      tableOrdering: floorZones.tableOrdering,
-      orderDeviceId: floorZones.orderDeviceId,
+      approveEveryOrder: floorZones.approveEveryOrder,
+      phonePayment: floorZones.phonePayment,
+      departmentPayment: departments.phonePayment,
+      tableOrdering: effectiveTableOrdering,
+      orderingOverride: floorZones.tableOrdering,
+      orderDeviceIds: floorZones.orderDeviceIds,
       active: floorZones.active,
     })
     .from(floorZones)
@@ -31,7 +40,7 @@ export async function applyCounterService(
 ) {
   await assertNoCounterTables(tx, affected, field);
   const counters = (await activeServiceZones(tx, affected))
-    .filter((row) => row.tableOrdering !== "off" && row.zoneOrderStart === "counter")
+    .filter((row) => row.orderingOverride !== "off" && row.zoneOrderStart === "counter")
     .map((row) => row.id);
   if (counters.length)
     await tx

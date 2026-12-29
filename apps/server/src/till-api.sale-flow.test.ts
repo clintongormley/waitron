@@ -93,45 +93,39 @@ describe("malformed zone ids and simulation outcomes on the sale routes", () => 
 });
 
 describe("sale-policy order flow routes", () => {
-  it.each(["counter", "table"])(
-    "counter service refuses seating and stays in the counter list (stored department service: %s)",
-    async (departmentStart) => {
-      const app = new Hono();
-      mountTillApi(app, deps(suite.db), collect([]));
-      const cookie = `${SESSION_COOKIE}=${await openSession(suite.db)}; ${sessionDeviceCookie}`;
-      const zone = await withTransaction(suite.db, async (tx) => {
-        const department = await createDepartment(tx, {
-          name: `Counter flow ${randomUUID()}`,
-        });
-        const zone = await createServiceZone(tx, {
-          name: `Counter flow ${randomUUID()}`,
-          departmentId: department.id,
-          orderStart: "counter",
-        });
-        await tx.execute(
-          sql`update departments set order_start = ${departmentStart} where id = ${department.id}`,
-        );
-        return zone;
+  it("counter service refuses seating and stays in the counter list", async () => {
+    const app = new Hono();
+    mountTillApi(app, deps(suite.db), collect([]));
+    const cookie = `${SESSION_COOKIE}=${await openSession(suite.db)}; ${sessionDeviceCookie}`;
+    const zone = await withTransaction(suite.db, async (tx) => {
+      const department = await createDepartment(tx, {
+        name: `Counter flow ${randomUUID()}`,
       });
-      const table = await withTransaction(suite.db, (tx) =>
-        createTable(tx, { label: `Counter ${randomUUID()}`, zoneId: zone.id }),
-      );
-      const seated = await app.request(`/api/tables/${table.id}/seat`, {
-        method: "POST",
-        headers: { cookie, "content-type": "application/json" },
-        body: "{}",
+      const zone = await createServiceZone(tx, {
+        name: `Counter flow ${randomUUID()}`,
+        departmentId: department.id,
+        orderStart: "counter",
       });
-      expect(seated.status).toBe(409);
-      expect(await seated.json()).toMatchObject({
-        error: { code: "service_zone.mode_incompatible" },
-      });
-      const list = await app.request("/api/default-service-zone/offers", { headers: { cookie } });
-      expect(list.status).toBe(200);
-      expect(
-        ((await list.json()) as { zones: { id: string; serviceMode: string }[] }).zones,
-      ).toContainEqual(expect.objectContaining({ id: zone.id, serviceMode: "prepay" }));
-    },
-  );
+      return zone;
+    });
+    const table = await withTransaction(suite.db, (tx) =>
+      createTable(tx, { label: `Counter ${randomUUID()}`, zoneId: zone.id }),
+    );
+    const seated = await app.request(`/api/tables/${table.id}/seat`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(seated.status).toBe(409);
+    expect(await seated.json()).toMatchObject({
+      error: { code: "service_zone.mode_incompatible" },
+    });
+    const list = await app.request("/api/default-service-zone/offers", { headers: { cookie } });
+    expect(list.status).toBe(200);
+    expect(
+      ((await list.json()) as { zones: { id: string; serviceMode: string }[] }).zones,
+    ).toContainEqual(expect.objectContaining({ id: zone.id, serviceMode: "prepay" }));
+  });
 
   it.each([
     { start: "counter", paidWhen: "prepay", want: "prepay", sends: true },

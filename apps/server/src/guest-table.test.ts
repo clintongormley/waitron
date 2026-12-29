@@ -3,7 +3,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { ALL_MODULES, enabledFloorAnnotators } from "./modules.js";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
-import { diningTables, floorZones, guestTableOrders, tableMerges } from "@waitron/db";
+import { departments, diningTables, floorZones, guestTableOrders, tableMerges } from "@waitron/db";
 import { seedZone, seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { allowTableOrders } from "./guest-approval.js";
@@ -30,6 +30,16 @@ beforeEach(async () => {
     .values({ id: "a", label: "Window", zoneId: "room", onFloor: true });
 });
 
+it("uses department ordering unless the room has its own choice", async () => {
+  await suite.db.update(departments).set({ phoneOrders: true });
+  expect((await read()).ordering.state).toBe("open");
+  await suite.db.update(floorZones).set({ tableOrdering: "off" });
+  expect((await read()).ordering.state).toBe("menu_only");
+  await suite.db.update(floorZones).set({ tableOrdering: null });
+  await suite.db.update(departments).set({ phoneOrders: false });
+  expect((await read()).ordering.state).toBe("menu_only");
+});
+
 it("keeps the menu available and distinguishes seating, service hours and clearing", async () => {
   const db = suite.db;
   await seedVenue(db);
@@ -48,6 +58,12 @@ it("keeps the menu available and distinguishes seating, service hours and cleari
   expect((await read()).ordering.state).toBe("to_clear");
   await db.update(floorZones).set({ orderStart: "table", tablePayFirst: true });
   expect((await read()).payFirst).toBe(true);
+  await db.update(diningTables).set({ needsClearingSince: null });
+  const duringPayment = (ready: boolean) =>
+    guestTableHeader(db, visit, now, async () => "open", undefined, ready);
+  expect((await duringPayment(true)).ordering.state).toBe("open");
+  expect((await duringPayment(false)).ordering.state).toBe("menu_only");
+  expect((await duringPayment(true)).ordering.state).toBe("open");
   await db.update(floorZones).set({ active: false });
   await expect(read()).rejects.toMatchObject({ code: "service_zone.not_found" });
 });

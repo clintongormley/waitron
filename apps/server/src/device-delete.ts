@@ -5,6 +5,7 @@ import {
   refunds,
   billPayments,
   deviceNotDeleted,
+  departments,
   devices,
   floorZones,
   isReceiptPrinter,
@@ -135,7 +136,15 @@ export async function deleteDevice(
   const impact = await deviceDeleteRules(tx, cfg, id);
   if (impact.refusals.length > 0) throw new AppError("device.payment_in_progress", {});
   await disableDevice(tx, id);
-  await tx.update(floorZones).set({ orderDeviceId: null }).where(eq(floorZones.orderDeviceId, id));
+  for (const table of [departments, floorZones] as const) {
+    for (const row of await tx.select({ id: table.id, ids: table.orderDeviceIds }).from(table)) {
+      if (row.ids?.includes(id))
+        await tx
+          .update(table)
+          .set({ orderDeviceIds: row.ids.filter((other) => other !== id) })
+          .where(eq(table.id, row.id));
+    }
+  }
   await endReturningRequest(tx, cfg, id);
   return impact;
 }

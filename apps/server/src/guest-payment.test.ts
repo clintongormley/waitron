@@ -44,6 +44,7 @@ import {
   printJobs,
   billPayments,
   deviceProfiles,
+  departments,
   floorZones,
   menuItems,
   products,
@@ -1584,6 +1585,29 @@ it.each([true, false])(
     });
   },
 );
+
+it("checks the room’s phone payment choice on the bill and again at checkout", async () => {
+  const { db, venue, payer, billId, write, origin, press, emailReady } = await checkout();
+  const summary = tableSummary(payer.ring, { payment: { invoiceEmailAvailable: emailReady } });
+  const read = () =>
+    inTx(venue, (tx) => summary(tx, payer.pass, venue.clock.now().instant, billId));
+  const override = (phonePayment: boolean | null) =>
+    db.update(floorZones).set({ phonePayment }).where(eq(floorZones.id, venue.zoneId));
+  await db.update(departments).set({ phonePayment: true });
+  await override(false);
+  await expect.soft(read()).resolves.toMatchObject({ table: { phonePayment: false } });
+  expect(await write(payer.pass, press, origin)).toMatchObject({
+    status: 409,
+    error: { code: "payment.not_offered" },
+  });
+  expect(await db.select().from(billPayments)).toEqual([]);
+  await override(null);
+  await expect(read()).resolves.toMatchObject({ table: { phonePayment: true } });
+  await db.update(departments).set({ phonePayment: false });
+  await expect(read()).resolves.toMatchObject({ table: { phonePayment: false } });
+  await override(true);
+  expect(await write(payer.pass, press, origin)).toMatchObject({ payment: { state: "waiting" } });
+});
 
 it("starts Pay for the seated party after phone ordering switches Off", async () => {
   const { db, payer, write, origin, press, page } = await checkout();

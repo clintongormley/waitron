@@ -64,10 +64,15 @@ async function fixture(tx: Transaction, suffix = "") {
   const zs = await tx
     .insert(floorZones)
     .values([
-      { ...cfg, name: "Deleted", displayOrder: 0, departmentId: ds[0]!.id, isCounterDefault: true },
-      { ...cfg, name: "Excluded", displayOrder: 1, departmentId: ds[0]!.id },
-      { ...cfg, name: "Permitted", displayOrder: 2, departmentId: ds[0]!.id },
-      { ...cfg, name: "Elsewhere", displayOrder: 0, departmentId: ds[2]!.id },
+      {
+        orderStart: "table",
+        name: "Deleted",
+        departmentId: ds[0]!.id,
+        isCounterDefault: true,
+      },
+      { orderStart: "table", name: "Excluded", departmentId: ds[0]!.id },
+      { orderStart: "table", name: "Permitted", departmentId: ds[0]!.id },
+      { orderStart: "table", name: "Elsewhere", departmentId: ds[2]!.id },
     ])
     .returning();
   const [gone, forbidden, allowed, elsewhere] = zs.map((row) => row.id) as [
@@ -349,7 +354,6 @@ it("delete removes only owned configuration and keeps every unaffected row", asy
           ? {
               ...row,
               isCounterDefault: false,
-              orderStart: null,
               paidWhen: null,
               collectionNumber: null,
             }

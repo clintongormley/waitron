@@ -48,8 +48,8 @@ async function venue(tx: Transaction, suffix = "") {
   const zones = await tx
     .insert(floorZones)
     .values([
-      { ...cfg, name: "Terrace", departmentId: department.id },
-      { ...cfg, name: "Inside", departmentId: department.id },
+      { orderStart: "table", ...cfg, name: "Terrace", departmentId: department.id },
+      { orderStart: "table", ...cfg, name: "Inside", departmentId: department.id },
     ])
     .returning();
   for (const zone of zones)

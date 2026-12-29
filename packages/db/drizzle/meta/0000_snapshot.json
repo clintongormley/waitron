@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "45d9b905-b406-409e-b8f1-671b15a7158d",
+  "id": "ff75d90a-83bb-409c-8edc-3b57810395f2",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -5112,14 +5112,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "display_order": {
-          "name": "display_order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
         "active": {
           "name": "active",
           "type": "integer",
@@ -5154,7 +5146,7 @@
           "name": "order_start",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "paid_when": {
@@ -5171,6 +5163,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "phone_payment": {
+          "name": "phone_payment",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "approve_every_order": {
+          "name": "approve_every_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "table_pay_first": {
           "name": "table_pay_first",
           "type": "integer",
@@ -5179,8 +5185,8 @@
           "autoincrement": false,
           "default": false
         },
-        "order_device_id": {
-          "name": "order_device_id",
+        "order_device_ids": {
+          "name": "order_device_ids",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -5190,9 +5196,8 @@
           "name": "table_ordering",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'off'"
+          "notNull": false,
+          "autoincrement": false
         },
         "today_business_day": {
           "name": "today_business_day",
@@ -5251,19 +5256,6 @@
         }
       },
       "foreignKeys": {
-        "floor_zones_order_device_id_devices_id_fk": {
-          "name": "floor_zones_order_device_id_devices_id_fk",
-          "tableFrom": "floor_zones",
-          "tableTo": "devices",
-          "columnsFrom": [
-            "order_device_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "floor_zones_today_set_id_floor_plan_sets_id_fk": {
           "name": "floor_zones_today_set_id_floor_plan_sets_id_fk",
           "tableFrom": "floor_zones",
@@ -19209,6 +19201,53 @@
           "autoincrement": false,
           "default": false
         },
+        "order_device_ids": {
+          "name": "order_device_ids",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "phone_orders": {
+          "name": "phone_orders",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "phone_payment": {
+          "name": "phone_payment",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "approve_every_order": {
+          "name": "approve_every_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "approval_dishes": {
+          "name": "approval_dishes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 40
+        },
+        "approval_cents": {
+          "name": "approval_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 40000
+        },
         "late_send_needs_manager": {
           "name": "late_send_needs_manager",
           "type": "integer",
@@ -19216,14 +19255,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
-        },
-        "order_start": {
-          "name": "order_start",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'counter'"
         },
         "paid_when": {
           "name": "paid_when",
@@ -19378,10 +19409,6 @@
         "departments_quiet_warn_minutes_ck": {
           "name": "departments_quiet_warn_minutes_ck",
           "value": "\"departments\".\"quiet_warn_minutes\" in (10, 15, 20, 30, 45, 60)"
-        },
-        "departments_order_start_ck": {
-          "name": "departments_order_start_ck",
-          "value": "\"departments\".\"order_start\" in ('table', 'counter')"
         },
         "departments_paid_when_ck": {
           "name": "departments_paid_when_ck",

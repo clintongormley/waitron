@@ -115,7 +115,7 @@ async function fixture(tx: Transaction, suffix = "") {
   });
   const [terrace] = await tx
     .insert(floorZones)
-    .values({ ...cfg, name: "Terrace", departmentId: department.id })
+    .values({ orderStart: "table", ...cfg, name: "Terrace", departmentId: department.id })
     .returning();
   await configureZone(tx, { zoneId: terrace!.id, departmentId: department.id });
   const stations = await tx
@@ -298,12 +298,22 @@ describe("stored preparation rules", () => {
       await tx.run(
         sql`update settings set doc = json_set(doc, '$.timeZone', ${"UTC"}) where module = 'business_day'`,
       );
-      await tx.update(floorZones).set({ displayOrder: 2 }).where(eq(floorZones.id, f.terrace));
       const [inside, garden] = await tx
         .insert(floorZones)
         .values([
-          { ...f.cfg, departmentId: f.department, name: "Upstairs", displayOrder: 1 },
-          { ...f.cfg, departmentId: f.department, name: "Garden", displayOrder: 0, active: false },
+          {
+            orderStart: "table",
+            ...f.cfg,
+            departmentId: f.department,
+            name: "Upstairs",
+          },
+          {
+            orderStart: "table",
+            ...f.cfg,
+            departmentId: f.department,
+            name: "Garden",
+            active: false,
+          },
         ])
         .returning();
       await configureZone(tx, { zoneId: inside!.id, departmentId: f.department });
@@ -498,7 +508,7 @@ describe("the browser's selection rules", () => {
       const f = await fixture(tx);
       const [upstairs] = await tx
         .insert(floorZones)
-        .values({ ...f.cfg, departmentId: f.department, name: "Upstairs" })
+        .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Upstairs" })
         .returning();
       await configureZone(tx, { zoneId: upstairs!.id, departmentId: f.department });
       const written: RoutingCell[] = [
@@ -576,12 +586,12 @@ describe("the browser's selection rules", () => {
       const f = await fixture(tx);
       const [upstairs] = await tx
         .insert(floorZones)
-        .values({ ...f.cfg, departmentId: f.department, name: "Upstairs" })
+        .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Upstairs" })
         .returning();
       await configureZone(tx, { zoneId: upstairs!.id, departmentId: f.department });
       const [inside] = await tx
         .insert(floorZones)
-        .values({ ...f.cfg, departmentId: f.department, name: "Inside" })
+        .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Inside" })
         .returning();
       await configureZone(tx, { zoneId: inside!.id, departmentId: f.department });
       const written: RoutingCell[] = [
@@ -1146,7 +1156,7 @@ describe("routing previews", () => {
       const f = await fixture(tx);
       const [inside] = await tx
         .insert(floorZones)
-        .values({ ...f.cfg, departmentId: f.department, name: "Inside" })
+        .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Inside" })
         .returning();
       await setRoutingCell(
         tx,
@@ -1261,7 +1271,7 @@ describe("routing previews", () => {
       const f = await fixture(tx);
       const [inside] = await tx
         .insert(floorZones)
-        .values({ ...f.cfg, departmentId: f.department, name: "Inside" })
+        .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Inside" })
         .returning();
       await createMenu(tx, { name: "Drinks menu" });
       const lager = await createProduct(tx, {
@@ -1692,7 +1702,7 @@ describe("routing previews", () => {
         const f = await withExtras(tx);
         const [patio] = await tx
           .insert(floorZones)
-          .values({ ...f.cfg, departmentId: f.department, name: "Patio" })
+          .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Patio" })
           .returning();
         const takeaway = await createDepartment(tx, {
           name: "Takeaway",
@@ -1749,7 +1759,7 @@ describe("routing previews", () => {
 
         const [patio] = await tx
           .insert(floorZones)
-          .values({ ...f.cfg, departmentId: f.department, name: "Patio" })
+          .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Patio" })
           .returning();
         await configureZone(tx, { zoneId: patio!.id, departmentId: f.department });
         const dishes = [await f.product("Soup", f.food), await f.product("Pie", f.food)];
@@ -1882,7 +1892,7 @@ describe("routing previews", () => {
         });
         const [row] = await tx
           .insert(floorZones)
-          .values({ ...cfg, name, departmentId: department.id })
+          .values({ orderStart: "table", ...cfg, name, departmentId: department.id })
           .returning();
         await configureZone(tx, { zoneId: row!.id, departmentId: department.id });
         return row!.id;
@@ -2876,7 +2886,7 @@ describe("routing during a service period", () => {
     );
     const [dining] = await tx
       .insert(floorZones)
-      .values({ ...f.cfg, departmentId: f.department, name: "Dining room" })
+      .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Dining room" })
       .returning();
     await configureZone(tx, { zoneId: dining!.id, departmentId: f.department });
     const [upstairs, downstairs] = await tx
@@ -3108,7 +3118,7 @@ describe("saving a cell's period choices", () => {
     const barDepartment = (await createDepartment(tx, { name: "Bar" })).id;
     const [patio] = await tx
       .insert(floorZones)
-      .values({ ...f.cfg, departmentId: f.department, name: "Patio" })
+      .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Patio" })
       .returning();
     await configureZone(tx, { zoneId: patio!.id, departmentId: barDepartment });
     const barLunch = await period(barDepartment, "Lunch", lunchMenu);
@@ -3237,7 +3247,7 @@ describe("saving a cell's period choices", () => {
       const f = await choicesFixture(tx);
       const [garden] = await tx
         .insert(floorZones)
-        .values({ ...f.cfg, departmentId: f.department, name: "Garden" })
+        .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Garden" })
         .returning();
       const { zones } = await routingModel(tx, at);
       expect(zones).toEqual([
@@ -3252,7 +3262,13 @@ describe("saving a cell's period choices", () => {
       const f = await choicesFixture(tx);
       const [garden] = await tx
         .insert(floorZones)
-        .values({ ...f.cfg, departmentId: f.department, name: "Garden", active: false })
+        .values({
+          orderStart: "table",
+          ...f.cfg,
+          departmentId: f.department,
+          name: "Garden",
+          active: false,
+        })
         .returning();
       const address: CellAddress = { row: categoryRow(f.cocktails), zoneId: garden!.id };
       for (const write of [

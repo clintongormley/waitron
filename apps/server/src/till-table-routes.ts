@@ -4,10 +4,11 @@ import { allowTableOrders, floorGuestPayments, tableGuestOrders } from "./guest-
 import { acceptTableOrder, declineTableOrder, payGuestOrder } from "./guest-send.js";
 import { previewFinish } from "./finish-party-pricing.js";
 import { bookingsInWindow } from "./floor-booking-warnings.js";
-import { seatBookingWindow } from "@waitron/venue-service";
+import { effectiveTableOrdering, seatBookingWindow } from "@waitron/venue-service";
 import { withIssuanceTransaction } from "@waitron/core";
-import { and, eq, inArray, or, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, or, isNull } from "drizzle-orm";
 import {
+  departments,
   floorZones,
   diningTables,
   parties,
@@ -230,16 +231,22 @@ export function mountTillTableRoutes(
         const states = await VENUE_SERVICE.readZoneClosingStates(tx, ids, at, day);
         const layouts = await zoneLayouts(tx, ids, at, day);
         const ordering = await tx
-          .select({ id: floorZones.id })
+          .select({
+            id: floorZones.id,
+            zonePayment: floorZones.phonePayment,
+            departmentPayment: departments.phonePayment,
+          })
           .from(floorZones)
-          .where(and(inArray(floorZones.id, ids), ne(floorZones.tableOrdering, "off")));
+          .innerJoin(departments, eq(departments.id, floorZones.departmentId))
+          .where(and(inArray(floorZones.id, ids), eq(effectiveTableOrdering, "on")));
         const billCodes = new Set<string>();
         if (origin) {
           const canPay =
             ordering.some(({ id }) => policies.get(id)?.tablePayFirst) &&
             (await phonePaymentAvailable(tx, deps));
-          for (const { id } of ordering)
-            if (!policies.get(id)?.tablePayFirst || canPay) billCodes.add(id);
+          for (const { id, zonePayment, departmentPayment } of ordering)
+            if (!policies.get(id)?.tablePayFirst || (canPay && (zonePayment ?? departmentPayment)))
+              billCodes.add(id);
         }
         return visible.map((zone) => {
           const state = states.get(zone.id)!;

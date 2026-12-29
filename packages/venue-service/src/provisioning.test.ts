@@ -270,11 +270,10 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
       collection_number: string;
       print_trading_name: number;
     }>(sql`
-      select order_start, paid_when, collection_number, print_trading_name
+      select paid_when, collection_number, print_trading_name
       from departments where is_default = 1`);
     expect(department.rows).toEqual([
       {
-        order_start: "counter",
         paid_when: "prepay",
         collection_number: "none",
         print_trading_name: 1,

@@ -858,6 +858,55 @@ describe("whole service settings saves", () => {
     expect(await settingsSnapshot(fx)).toEqual(before);
   });
 
+  it("keeps department phone approval rules and lets a zone return to inheritance", async () => {
+    const fx = await settingsFixture();
+    const save = (patch: Record<string, unknown>) =>
+      send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, { ...departmentSettings, ...patch });
+    const zone = { id: fx.zoneId, name: "Garden", ...zoneSettings, orderStart: "table" };
+    const rules = {
+      phoneOrders: false,
+      orderDeviceIds: [],
+      phonePayment: true,
+      approveEveryOrder: true,
+      approvalDishes: 12,
+      approvalCents: 15500,
+    };
+    expect(
+      (
+        await save({
+          ...rules,
+          zones: [{ ...zone, phonePayment: false, approveEveryOrder: false }],
+        })
+      ).status,
+    ).toBe(200);
+    expect((await save({ zones: [zone] })).status).toBe(200);
+    const { model } = await settingsSnapshot(fx);
+    expect(model.phoneByDepartment[fx.departmentId]).toEqual(rules);
+    expect(model.zones).toContainEqual(
+      expect.objectContaining({ id: fx.zoneId, phonePayment: false, approveEveryOrder: false }),
+    );
+    const reset = await save({ zones: [{ ...zone, phonePayment: null, approveEveryOrder: null }] });
+    expect(reset.status).toBe(200);
+    expect((await reset.json()).zones).toContainEqual(
+      expect.objectContaining({ id: fx.zoneId, phonePayment: null, approveEveryOrder: null }),
+    );
+  });
+
+  it.each([{ approveEveryOrder: null }, { approvalDishes: 0 }, { approvalCents: 1.5 }])(
+    "refuses invalid department approval settings (%j)",
+    async (patch) => {
+      const fx = await settingsFixture();
+      const result = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
+        ...departmentSettings,
+        ...patch,
+      });
+      expect(result.status).toBe(400);
+      expect(await result.json()).toMatchObject({
+        error: { code: "management.request_invalid", params: { field: Object.keys(patch)[0] } },
+      });
+    },
+  );
+
   it("saves the department warning timings independently and keeps Off on a later edit", async () => {
     const fx = await settingsFixture();
     const timings = async (patch: Record<string, unknown>) => {
@@ -1292,7 +1341,7 @@ describe("venue service management routes", () => {
       }),
     );
     const before = await db.all(
-      sql`select id as department_id, order_start, paid_when, collection_number, print_trading_name from departments where id = ${department.id}`,
+      sql`select id as department_id, paid_when, collection_number, print_trading_name from departments where id = ${department.id}`,
     );
     const response = await send(
       fx.app,
@@ -1307,12 +1356,12 @@ describe("venue service management routes", () => {
     ).toMatchObject([{ name: "Dining", tradingName: "New receipt", active: true }]);
     expect(
       await db.all(
-        sql`select id as department_id, order_start, paid_when, collection_number, print_trading_name from departments where id = ${department.id}`,
+        sql`select id as department_id, paid_when, collection_number, print_trading_name from departments where id = ${department.id}`,
       ),
     ).toEqual(before);
   });
 
-  it.each(["table", "counter", null] as const)(
+  it.each(["table", "counter"] as const)(
     "moving a zone retains its service overrides (%s)",
     async (orderStart) => {
       const fx = await fixture();
@@ -1354,7 +1403,7 @@ describe("venue service management routes", () => {
   it("refuses manual zone positions without changing the department", async () => {
     const fx = await settingsFixture();
     const target = await withTransaction(db, (tx) => createDepartment(tx, { name: "Counter" }));
-    const active = await seedZone(db, { name: "Bench", departmentId: target.id, displayOrder: 5 });
+    const active = await seedZone(db, { name: "Bench", departmentId: target.id });
     const inactive = await seedZone(db, {
       name: "Retired",
       departmentId: target.id,
@@ -1743,7 +1792,11 @@ describe("venue service management routes", () => {
     expect(await db.select().from(diningTables)).toEqual(tables);
     const [otherVenue] = await db
       .insert(floorZones)
-      .values({ name: "Other terrace", departmentId: (await db.select().from(departments))[0]!.id })
+      .values({
+        orderStart: "table",
+        name: "Other terrace",
+        departmentId: (await db.select().from(departments))[0]!.id,
+      })
       .returning({ zoneId: floorZones.id });
     expect(
       (
@@ -1952,9 +2005,6 @@ describe("venue service management routes", () => {
         error: { code: "management.request_invalid", params: { field: "orderStart" } },
       });
     }
-    expect(db.all(sql`select order_start from departments where id=${department.id}`)).toEqual([
-      { order_start: "counter" },
-    ]);
     expect(db.all(sql`select order_start from floor_zones where id=${fx.zoneId}`)).toEqual([
       { order_start: "counter" },
     ]);
@@ -1987,7 +2037,7 @@ describe("venue service management routes", () => {
       const rows = () =>
         db.all(
           kind === "department"
-            ? sql`select id as department_id, order_start, paid_when, collection_number, print_trading_name from departments where id = ${department.id}`
+            ? sql`select id as department_id, paid_when, collection_number, print_trading_name from departments where id = ${department.id}`
             : sql`select id as zone_id, order_start, paid_when, collection_number from floor_zones where id = ${fx.zoneId}`,
         );
       const before = rows();
@@ -4275,9 +4325,120 @@ describe("folder routing preview route", () => {
 describe("table ordering", () => {
   const url = "/management-api/venue-service/table-ordering";
 
-  it("excludes zones without a service and refuses to enable table ordering there", async () => {
+  it("leaves a pay-first room off when its new department cannot take phone payments", async () => {
+    const fx = await settingsFixture(async () => false);
+    const target = await withTransaction(db, (tx) => createDepartment(tx, { name: "Outside" }));
+    await db.update(departments).set({ phoneOrders: true }).where(eq(departments.id, target.id));
+    await db.update(floorZones).set({ tablePayFirst: true }).where(eq(floorZones.id, fx.zoneId));
+    const move = await send(
+      fx.app,
+      "PUT",
+      "/management-api/venue-service/zones/" + fx.zoneId,
+      fx.managerCookie,
+      { departmentId: target.id },
+    );
+    expect(move.status).toBe(204);
+    expect(await (await send(fx.app, "GET", url, fx.managerCookie)).json()).toMatchObject([
+      { id: fx.zoneId, mode: "off" },
+    ]);
+  });
+
+  it("inherits ordering except in a pay-first room without phone payment until explicitly reset", async () => {
+    let available = false;
+    const fx = await settingsFixture(async () => available);
+    const save = (phoneOrders: boolean, zones?: unknown[]) =>
+      send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
+        ...departmentSettings,
+        phoneOrders,
+        phonePayment: true,
+        zones,
+      });
+    const read = async () => (await send(fx.app, "GET", url, fx.managerCookie)).json();
+    const zone = {
+      id: fx.zoneId,
+      name: "Terrace",
+      ...zoneSettings,
+      orderStart: "table",
+      tablePayFirst: true,
+    };
+    expect((await save(true)).status).toBe(200);
+    expect(await read()).toMatchObject([{ mode: "on" }]);
+    expect((await save(true, [zone])).status).toBe(400);
+    expect((await save(false, [zone])).status).toBe(200);
+    expect((await save(true, [{ ...zone, tableOrdering: null }])).status).toBe(200);
+    expect(await read()).toMatchObject([{ mode: "off" }]);
+    expect((await save(true, [{ ...zone, tableOrdering: "on" }])).status).toBe(400);
+    available = true;
+    expect((await save(false)).status).toBe(200);
+    expect((await save(true)).status).toBe(200);
+    expect(await read()).toMatchObject([{ mode: "off" }]);
+    expect((await save(true, [{ ...zone, tableOrdering: null }])).status).toBe(200);
+    expect(await read()).toMatchObject([{ mode: "on" }]);
+  });
+
+  it("checks each room's payment choice when enabling phone orders", async () => {
+    const fx = await settingsFixture(async () => true);
+    const zone = {
+      id: fx.zoneId,
+      name: "Terrace",
+      ...zoneSettings,
+      orderStart: "table",
+      tablePayFirst: true,
+    };
+    const save = (phoneOrders: boolean, phonePayment: boolean, override: boolean | null) =>
+      send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
+        ...departmentSettings,
+        phoneOrders,
+        phonePayment,
+        zones: [{ ...zone, phonePayment: override, tableOrdering: null }],
+      });
+    expect((await save(false, true, false)).status).toBe(200);
+    const enabled = await save(true, true, false);
+    expect(enabled.status).toBe(200);
+    expect((await enabled.json()).zones).toContainEqual(
+      expect.objectContaining({ id: fx.zoneId, tableOrdering: "off" }),
+    );
+    expect((await save(true, true, false)).status).toBe(400);
+    expect((await save(true, false, true)).status).toBe(200);
+    expect((await save(true, false, null)).status).toBe(400);
+  });
+
+  it("refuses to leave a pay-first room taking orders when a partial save disables payment", async () => {
+    let available = true;
+    const fx = await settingsFixture(async () => available);
+    const zone = { id: fx.zoneId, name: "Terrace", ...zoneSettings, orderStart: "table" };
+    const save = (phonePayment: boolean, zones?: unknown[]) =>
+      send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
+        ...departmentSettings,
+        phoneOrders: true,
+        phonePayment,
+        zones,
+      });
+    expect((await save(true, [{ ...zone, tablePayFirst: true }])).status).toBe(200);
+    available = false;
+    expect((await save(true)).status).toBe(200);
+    const edited = { ...zone, name: "Patio", tablePayFirst: true, approveEveryOrder: true };
+    const saved = await save(true, [edited]);
+    expect(saved.status).toBe(200);
+    expect((await saved.json()).zones).toContainEqual(
+      expect.objectContaining({ name: "Patio", approveEveryOrder: true }),
+    );
+    available = true;
+    expect((await save(false)).status).toBe(400);
+    expect((await save(false, [zone])).status).toBe(400);
+    expect((await settingsSnapshot(fx)).model.phoneByDepartment[fx.departmentId]).toMatchObject({
+      phonePayment: true,
+    });
+    expect((await save(true, [{ ...zone, orderStart: "counter" }])).status).toBe(200);
+    const back = await save(true, [{ ...zone, tablePayFirst: false }]);
+    expect((await back.json()).salePolicies.zones).toContainEqual(
+      expect.objectContaining({ zoneId: fx.zoneId, tablePayFirst: false }),
+    );
+  });
+
+  it("excludes counter zones and refuses to enable table ordering there", async () => {
     const { app, managerCookie, zoneId } = await settingsFixture();
-    await db.update(floorZones).set({ orderStart: null }).where(eq(floorZones.id, zoneId));
+    await db.update(floorZones).set({ orderStart: "counter" }).where(eq(floorZones.id, zoneId));
     expect(await (await send(app, "GET", url, managerCookie)).json()).toEqual([]);
     expect((await send(app, "PUT", url + "/" + zoneId, managerCookie, { mode: "on" })).status).toBe(
       400,
@@ -4299,6 +4460,79 @@ describe("table ordering", () => {
     expect(await read()).toEqual([{ ...area, mode: "on" }]);
     expect((await save("off")).status).toBe(204);
     expect(await read()).toEqual([{ ...area, mode: "off" }]);
+  });
+
+  async function diningTills() {
+    const fx = await settingsFixture();
+    const [profile] = await seedDeviceProfiles(db, {
+      name: "Dining",
+      formFactor: "pos",
+      capabilities: ["take-orders"],
+    });
+    const tills = await Promise.all(
+      ["Bar", "Door"].map(
+        async (label) => (await seedDevice(db, { label, profileId: profile!.id })).deviceId,
+      ),
+    );
+    const zone = { id: fx.zoneId, name: "Garden", ...zoneSettings, orderStart: "table" };
+    const save = (orderDeviceIds: unknown, override: unknown) =>
+      send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
+        ...departmentSettings,
+        orderDeviceIds,
+        zones: [{ ...zone, orderDeviceIds: override }],
+      });
+    return { fx, profile, tills, zone, save };
+  }
+
+  it("drops former till choices when the last table room becomes a counter", async () => {
+    const { fx, tills, zone, save } = await diningTills();
+    expect((await save(tills, tills)).status).toBe(200);
+    zone.orderStart = "counter";
+    expect((await save(tills, tills)).status).toBe(200);
+    const model = (await settingsSnapshot(fx)).model;
+    expect(model.phoneByDepartment[fx.departmentId].orderDeviceIds).toEqual([]);
+  });
+
+  it("saves eligible tills by department and distinguishes Any till from inheritance", async () => {
+    const { fx, profile, tills, zone, save } = await diningTills();
+    expect((await save(tills, [])).status).toBe(200);
+    const { model } = await settingsSnapshot(fx);
+    expect(model.phoneByDepartment[fx.departmentId].orderDeviceIds).toEqual(tills);
+    expect(model.zones).toContainEqual(
+      expect.objectContaining({ id: fx.zoneId, orderDeviceIds: [] }),
+    );
+    expect((await save(undefined, [tills[0]])).status).toBe(200);
+    expect((await save(undefined, null)).status).toBe(200);
+    const reset = (await settingsSnapshot(fx)).model;
+    expect(reset.phoneByDepartment[fx.departmentId].orderDeviceIds).toEqual(tills);
+    expect(reset.zones).toContainEqual(
+      expect.objectContaining({ id: fx.zoneId, orderDeviceIds: null }),
+    );
+    expect((await save(["missing"], null)).status).toBe(400);
+    expect((await save(tills, ["missing"])).status).toBe(400);
+    expect((await save(tills, "any")).status).toBe(400);
+    zone.orderStart = "counter";
+    expect((await save([], tills)).status).toBe(400);
+    zone.orderStart = "table";
+    expect((await save(tills, tills)).status).toBe(200);
+    await withTransaction(db, async (tx) => {
+      const other = await createDepartment(tx, { name: "Outside" });
+      const room = await createServiceZone(tx, {
+        name: "Patio",
+        departmentId: other.id,
+        orderStart: "table",
+      });
+      await setProfileServiceAccess(tx, profile!.id, {
+        departmentId: other.id,
+        allowedZoneIds: [room.id],
+        startingZoneId: room.id,
+      });
+    });
+    const updated = (await settingsSnapshot(fx)).model;
+    expect(updated.phoneByDepartment[fx.departmentId].orderDeviceIds).toEqual([]);
+    expect(updated.zones).toContainEqual(
+      expect.objectContaining({ id: fx.zoneId, orderDeviceIds: [] }),
+    );
   });
 
   it("keeps an optional order till across mode edits and checks its room on every read and save", async () => {
@@ -4370,6 +4604,10 @@ describe("table ordering", () => {
     "phone orders and pay before sending enable in either order via %s",
     async (route) => {
       const fx = await settingsFixture(async () => true);
+      await db
+        .update(departments)
+        .set({ phonePayment: true })
+        .where(eq(departments.id, fx.departmentId));
       const order = () =>
         send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "on" });
       const payment = () =>

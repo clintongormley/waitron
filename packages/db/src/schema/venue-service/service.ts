@@ -10,6 +10,7 @@ import {
   id,
   json,
   label,
+  money,
   newId,
   nowIso,
   rate,
@@ -17,13 +18,7 @@ import {
   tsString,
 } from "../columns.js";
 import { deviceProfiles } from "../device-profiles.js";
-import {
-  collectionNumber,
-  dining,
-  diningPolicy,
-  orderStart,
-  paidWhen,
-} from "../sale-rule-types.js";
+import { collectionNumber, dining, diningPolicy, paidWhen } from "../sale-rule-types.js";
 
 export const departments = table(
   "departments",
@@ -36,8 +31,13 @@ export const departments = table(
     noOrderWarnMinutes: count("no_order_warn_minutes").default(5),
     quietWarnMinutes: count("quiet_warn_minutes").default(20),
     needsClearing: flag("needs_clearing").notNull().default(false),
+    orderDeviceIds: json<string[]>("order_device_ids"),
+    phoneOrders: flag("phone_orders").notNull().default(false),
+    phonePayment: flag("phone_payment").notNull().default(false),
+    approveEveryOrder: flag("approve_every_order").notNull().default(false),
+    approvalDishes: count("approval_dishes").notNull().default(40),
+    approvalCents: money("approval_cents").notNull().default(40000),
     lateSendNeedsManager: flag("late_send_needs_manager").notNull().default(false),
-    orderStart: orderStart("order_start").notNull().default("counter"),
     paidWhen: paidWhen("paid_when").notNull().default("prepay"),
     collectionNumber: collectionNumber("collection_number").notNull().default("none"),
     printTradingName: flag("print_trading_name").notNull().default(true),
@@ -68,7 +68,6 @@ export const departments = table(
         sql`, `,
       )})`.inlineParams(),
     ),
-    check("departments_order_start_ck", enumCheck(t.orderStart)),
     check("departments_paid_when_ck", enumCheck(t.paidWhen)),
     check("departments_collection_number_ck", enumCheck(t.collectionNumber)),
     check("departments_dining_ck", enumCheck(t.dining)),

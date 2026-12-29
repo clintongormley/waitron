@@ -623,14 +623,11 @@ function validateReceiptFields(tables: Tables): void {
 }
 
 function validateOrderStarts(tables: Tables): void {
-  for (const table of ["departments", "floor_zones"] as const) {
-    for (const row of tables[table] ?? []) {
-      const value = row.order_start;
-      if (table === "departments" && value === undefined) continue;
-      if (typeof value !== "string" || (value !== "table" && value !== "counter"))
-        refuse(`${table}.order_start`);
-    }
-  }
+  for (const row of tables.departments ?? [])
+    if (row.order_start !== undefined) refuse("departments.order_start");
+  for (const row of tables.floor_zones ?? [])
+    if (row.order_start !== "table" && row.order_start !== "counter")
+      refuse("floor_zones.order_start");
 }
 
 function validateCounterTables(tables: Tables): void {
@@ -644,12 +641,23 @@ function validateCounterTables(tables: Tables): void {
 
 function validateDepartmentSettings(tables: Tables): void {
   const choices = [
+    ["phone_orders", [0, 1]],
+    ["phone_payment", [0, 1]],
+    ["approve_every_order", [0, 1]],
     ["dining", DINING_POLICIES],
     ["dining_starts_as", DININGS],
     ["no_order_warn_minutes", [null, ...NO_ORDER_WARN_MINUTES]],
     ["quiet_warn_minutes", [null, ...QUIET_WARN_MINUTES]],
   ] as const;
   for (const row of tables.departments ?? []) {
+    for (const column of ["approval_dishes", "approval_cents"]) {
+      const value = row[column];
+      if (
+        value !== undefined &&
+        (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1)
+      )
+        refuse(`departments.${column}`);
+    }
     for (const [column, allowed] of choices) {
       const value = row[column];
       if (value !== undefined && !(allowed as readonly unknown[]).includes(value))
@@ -668,10 +676,17 @@ function validateVenueServiceConfiguration(
   },
 ): void {
   validateOrderStarts(tables);
-  for (const { table_pay_first: payFirst, table_ordering: mode } of tables.floor_zones ?? []) {
+  for (const {
+    table_pay_first: payFirst,
+    table_ordering: mode,
+    approve_every_order: every,
+    phone_payment: payment,
+  } of tables.floor_zones ?? []) {
+    if (payment != null && payment !== 0 && payment !== 1) refuse("floor_zones.phone_payment");
+    if (every != null && every !== 0 && every !== 1) refuse("floor_zones.approve_every_order");
     if (payFirst !== undefined && payFirst !== 0 && payFirst !== 1)
       refuse("floor_zones.table_pay_first");
-    if (mode !== undefined && mode !== "off" && mode !== "on") refuse("floor_zones.table_ordering");
+    if (mode != null && mode !== "off" && mode !== "on") refuse("floor_zones.table_ordering");
   }
   validateDepartmentSettings(tables);
   validateServiceHierarchy(tables);
@@ -684,10 +699,19 @@ function validateVenueServiceConfiguration(
   validateRoutingConfiguration(tables);
 }
 
+export const VENUE_SERVICE_BOX_TRANSFER = {
+  columns: {
+    departments: {
+      columns: ["order_device_ids"],
+      jsonReferences: [{ column: "order_device_ids", paths: [["*"]] }],
+    },
+  },
+} as const;
+
 export const VENUE_SERVICE_CONFIGURATION_TRANSFER = {
   kind: "tables",
   tables: [
-    { name: "departments", leaveBehindWhenFalse: "active" },
+    { name: "departments", leaveBehindWhenFalse: "active", omit: ["order_device_ids"] },
     { name: "department_transfer_destinations" },
     { name: "routing_cells" },
     {

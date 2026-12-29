@@ -508,7 +508,7 @@ it.each(["en-GB", "ca-ES"])(
     await configureReceipt(cfg, { printerId });
     await suite.db.execute(sql`
     update departments
-    set order_start = 'counter', paid_when = 'ticket_then_pay', collection_number = 'numbered'
+    set paid_when = 'ticket_then_pay', collection_number = 'numbered'
     where id = (select department_id from floor_zones where id = ${zoneId})
   `);
     const id = randomUUID();
@@ -544,7 +544,7 @@ it("prints one non-fiscal numbered collection ticket when a pay-on-collection or
   await configureReceipt(cfg, { printerId });
   await suite.db.execute(sql`
     update departments
-    set order_start = 'counter', paid_when = 'ticket_then_pay', collection_number = 'numbered'
+    set paid_when = 'ticket_then_pay', collection_number = 'numbered'
     where id = (select department_id from floor_zones where id = ${zoneId})
   `);
   const id = randomUUID();
@@ -593,7 +593,7 @@ it("a counter order paid at collection records its flow but prints no collection
   const printerId = await makePrinter();
   await configureReceipt(cfg, { printerId });
   await suite.db.execute(
-    sql`update departments set order_start = 'counter', paid_when = 'ticket_then_pay', collection_number = 'none' where id = (select department_id from floor_zones where id = ${zoneId})`,
+    sql`update departments set paid_when = 'ticket_then_pay', collection_number = 'none' where id = (select department_id from floor_zones where id = ${zoneId})`,
   );
   const id = randomUUID();
   await parkOrder({ db: suite.db }, cfg, {
@@ -4259,7 +4259,7 @@ describe("A964 collection language", () => {
       const printerId = await makePrinter();
       await configureReceipt(cfg, { printerId });
       await suite.db.execute(
-        sql`update departments set order_start = 'counter', paid_when = ${mode}, collection_number = 'numbered' where id = (select department_id from floor_zones where id = ${v.zoneId})`,
+        sql`update departments set paid_when = ${mode}, collection_number = 'numbered' where id = (select department_id from floor_zones where id = ${v.zoneId})`,
       );
       for (const language of ["en", "es"] as const) {
         await withTransaction(suite.db, (tx) =>

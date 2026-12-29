@@ -1,3 +1,4 @@
+import { tableOrderingAreas } from "./operations-table-ordering.js";
 import { addShortcut } from "@waitron/menu/test/menu-home-fixture.js";
 import { stampFixtureLineContexts } from "./testing/zone-menus.js";
 import { taxpayer, menus, saveVenueFields } from "@waitron/db";
@@ -171,7 +172,7 @@ describe("order flow from sale policies", () => {
     });
   });
 
-  it("moves a zone's department without resetting overrides, and clears only an explicit order start", async () => {
+  it("keeps service and overrides on a move and stops phone orders on conversion to Counter", async () => {
     await seedFixtureVenue("Move zone row rules");
     await scoped(async (tx) => {
       const source = await createDepartment(tx, { name: "Source" });
@@ -183,13 +184,14 @@ describe("order flow from sale policies", () => {
       });
       await tx
         .update(floorZones)
-        .set({ paidWhen: "ticket_then_pay", collectionNumber: "numbered" })
+        .set({ tableOrdering: "on", paidWhen: "ticket_then_pay", collectionNumber: "numbered" })
         .where(eq(floorZones.id, zone.id));
       const read = () =>
         tx
           .select({
             departmentId: floorZones.departmentId,
             orderStart: floorZones.orderStart,
+            ordering: floorZones.tableOrdering,
             paidWhen: floorZones.paidWhen,
             collectionNumber: floorZones.collectionNumber,
           })
@@ -200,15 +202,17 @@ describe("order flow from sale policies", () => {
         {
           departmentId: target.id,
           orderStart: "table",
+          ordering: "on",
           paidWhen: "ticket_then_pay",
           collectionNumber: "numbered",
         },
       ]);
-      await configureZone(tx, { zoneId: zone.id, departmentId: target.id, orderStart: null });
+      await configureZone(tx, { zoneId: zone.id, departmentId: target.id, orderStart: "counter" });
       expect(await read()).toEqual([
         {
           departmentId: target.id,
-          orderStart: null,
+          orderStart: "counter",
+          ordering: "off",
           paidWhen: "ticket_then_pay",
           collectionNumber: "numbered",
         },
@@ -256,9 +260,6 @@ describe("order flow from sale policies", () => {
           { defaultServiceMode: "table_tab", orderStart: "table" as const },
         ),
       );
-      expect(db.all(sql`select order_start from departments where id=${department.id}`)).toEqual([
-        { order_start: "counter" },
-      ]);
       const zone = await createServiceZone(tx, {
         name: "Counter",
         departmentId: department.id,
@@ -328,53 +329,26 @@ describe("order flow from sale policies", () => {
 
   it.each([
     {
-      old: "prepay",
-      start: "table",
-      zoneStart: null,
-      paid: "prepay",
-      zonePaid: null,
-      want: "table_tab",
-      override: null,
-    },
-    {
-      old: "table_tab",
-      start: "counter",
-      zoneStart: "counter",
-      paid: "ticket_then_pay",
-      zonePaid: null,
-      want: "ticket_then_pay",
-      override: null,
-    },
-    {
-      old: "table_tab",
-      start: "table",
-      zoneStart: "counter",
-      paid: "ticket_then_pay",
-      zonePaid: null,
-      want: "ticket_then_pay",
-      override: "ticket_then_pay",
-    },
-    {
-      old: "table_tab",
-      start: "table",
-      zoneStart: "counter",
-      paid: "ticket_then_pay",
-      zonePaid: "prepay",
-      want: "prepay",
-      override: "prepay",
-    },
-    {
-      old: "prepay",
-      start: "counter",
       zoneStart: "table",
       paid: "prepay",
       zonePaid: null,
       want: "table_tab",
-      override: "table_tab",
+    },
+    {
+      zoneStart: "counter",
+      paid: "ticket_then_pay",
+      zonePaid: null,
+      want: "ticket_then_pay",
+    },
+    {
+      zoneStart: "counter",
+      paid: "ticket_then_pay",
+      zonePaid: "prepay",
+      want: "prepay",
     },
   ] as const)(
-    "uses $start / $zoneStart / $paid / $zonePaid",
-    async ({ start, zoneStart, paid, zonePaid, want }) => {
+    "uses $zoneStart / $paid / $zonePaid",
+    async ({ zoneStart, paid, zonePaid, want }) => {
       await seedFixtureVenue(`Flow ${randomUUID()}`);
       await scoped(async (tx) => {
         const department = await createDepartment(tx, {
@@ -385,7 +359,7 @@ describe("order flow from sale policies", () => {
           departmentId: department.id,
         });
         await tx.execute(
-          sql`update departments set order_start = ${start}, paid_when = ${paid} where id = ${department.id}`,
+          sql`update departments set paid_when = ${paid} where id = ${department.id}`,
         );
         await tx.execute(
           sql`update floor_zones set order_start = ${zoneStart}, paid_when = ${zonePaid} where id = ${zone.id}`,
@@ -1330,7 +1304,7 @@ describe("routing outcomes and menu readiness", () => {
 });
 
 describe("service zone name refusals", () => {
-  it("lists service zones and setup issues by name despite saved positions", async () => {
+  it("lists service zones and setup issues by name across service types", async () => {
     await seedFixtureVenue("Ordered zones");
     await scoped(async (tx) => {
       const department = await createDepartment(tx, { name: "Restaurant" });
@@ -1344,7 +1318,6 @@ describe("service zone name refusals", () => {
         departmentId: department.id,
         orderStart: "counter",
       });
-      await tx.update(floorZones).set({ displayOrder: 7 }).where(eq(floorZones.id, bar.id));
       expect((await listServiceZones(tx)).map((z) => [z.id, z.departmentId])).toEqual([
         [bar.id, department.id],
         [terrace.id, department.id],
@@ -1408,14 +1381,13 @@ describe("keeping tables out of counter zones", () => {
     });
   }
 
-  it("keeps a table zone independent of department settings when its stored service is empty", async () => {
+  it("keeps a table zone independent of department settings", async () => {
     const { serving, zone } = await seating();
     await scoped(async (tx) => {
-      await tx.update(floorZones).set({ orderStart: null }).where(eq(floorZones.id, zone.id));
       await tx.insert(floorPlanTables).values({ zoneId: zone.id, label: "Spare" });
       await tx
         .update(departments)
-        .set({ orderStart: "counter" })
+        .set({ paidWhen: "ticket_then_pay" })
         .where(eq(departments.id, serving.id));
       expect(await resolveZoneContext(tx, zone.id)).toMatchObject({ serviceMode: "table_tab" });
       expect(await resolveSalePolicy(tx, zone.id)).toMatchObject({ orderStart: "table" });
@@ -1483,10 +1455,6 @@ describe("departments", () => {
         name: "Terrace",
         departmentId: department.id,
       });
-      await tx
-        .update(floorZones)
-        .set({ orderStart: null, paidWhen: null, collectionNumber: null })
-        .where(eq(floorZones.id, zone.id));
       await configureZone(tx, { zoneId: zone.id, departmentId: department.id });
       expect(
         await tx
@@ -1501,7 +1469,7 @@ describe("departments", () => {
       ).toEqual([
         {
           zoneId: zone.id,
-          orderStart: null,
+          orderStart: "table",
           paidWhen: null,
           collectionNumber: null,
         },
@@ -1578,19 +1546,13 @@ describe("departments", () => {
       createServiceZone(tx, { name: "Terrace", departmentId: row.id }),
     );
     const readZone = () => db.all(sql`select order_start from floor_zones where id=${zone.id}`);
-    for (const [input, , start] of [
-      [{ orderStart: "counter" }, "ticket_then_pay", "counter"],
-      [{ orderStart: "counter" }, "ticket_then_pay", "counter"],
-      [{ orderStart: "table" }, "table_tab", "table"],
-      [{ orderStart: "counter" }, "prepay", "counter"],
-      [{ orderStart: null }, null, null],
-      [{ orderStart: "table" }, "table_tab", "table"],
-      [{ orderStart: null }, null, null],
-    ] as const) {
-      await scoped((tx) => configureZone(tx, { zoneId: zone.id, departmentId: row.id, ...input }));
+    for (const start of ["counter", "counter", "table", "counter", "table"] as const) {
+      await scoped((tx) =>
+        configureZone(tx, { zoneId: zone.id, departmentId: row.id, orderStart: start }),
+      );
       expect(readZone()).toEqual([{ order_start: start }]);
       expect(await scoped((tx) => resolveSalePolicy(tx, zone.id))).toMatchObject({
-        orderStart: start ?? "table",
+        orderStart: start,
       });
       const listed = await scoped((tx) => listSalePolicies(tx));
       expect(listed.departments.find((entry) => entry.departmentId === row.id)).not.toHaveProperty(
@@ -1600,15 +1562,11 @@ describe("departments", () => {
         expect.objectContaining({
           zoneId: zone.id,
           orderStart: start,
-          effective: expect.objectContaining({ orderStart: start ?? "table" }),
+          effective: expect.objectContaining({ orderStart: start }),
         }),
       );
     }
-    for (const [value] of [
-      ["counter", "prepay"],
-      ["table", "table_tab"],
-      [null, null],
-    ] as const) {
+    for (const value of ["counter", "table"] as const) {
       await scoped((tx) => setZoneSalePolicyOverride(tx, zone.id, "orderStart", value));
       expect(readZone()).toEqual([{ order_start: value }]);
     }
@@ -1621,10 +1579,6 @@ describe("departments", () => {
     );
     await scoped((tx) => setZoneSalePolicyOverride(tx, zone.id, "orderStart", "counter"));
     expect(readZone()).toEqual([{ order_start: "counter" }]);
-    const defaulted = await scoped((tx) => createDepartment(tx, { name: "Default counter" }));
-    expect(db.all(sql`select order_start from departments where id=${defaulted.id}`)).toEqual([
-      { order_start: "counter" },
-    ]);
   });
 
   it("resolves a recorded zone's receipt policy after the zone is deactivated", async () => {
@@ -3346,10 +3300,6 @@ describe("orderInZones", () => {
 
 for (const { statement, constraint } of [
   {
-    statement: sql`update departments set order_start = 'invoice_first'`,
-    constraint: "departments_order_start_ck",
-  },
-  {
     statement: sql`update floor_zones set order_start = 'invoice_first'`,
     constraint: "floor_zones_order_start_ck",
   },
@@ -3484,10 +3434,6 @@ describe("combined settings operations", () => {
         name: "Terrace",
         departmentId: department.id,
       });
-      await tx
-        .update(floorZones)
-        .set({ orderStart: null, paidWhen: null, collectionNumber: null })
-        .where(eq(floorZones.id, zone.id));
       await settingsOperations.saveZoneServiceSettings(tx, zone.id, {
         orderStart: "counter",
         paidWhen: "ticket_then_pay",
@@ -3515,14 +3461,10 @@ describe("combined settings operations", () => {
         name: "Terrace",
         departmentId: department!.id,
       });
-      await tx
-        .update(floorZones)
-        .set({ orderStart: null, paidWhen: null, collectionNumber: null })
-        .where(eq(floorZones.id, zone.id));
       expect((await listSalePolicies(tx)).zones).toEqual([
         {
           zoneId: zone.id,
-          orderStart: null,
+          orderStart: "table",
           paidWhen: null,
           collectionNumber: null,
           tablePayFirst: false,
@@ -3549,7 +3491,7 @@ describe("combined settings operations", () => {
         zones: [
           {
             zoneId: zone.id,
-            orderStart: null,
+            orderStart: "table",
             paidWhen: null,
             collectionNumber: null,
             tablePayFirst: false,
@@ -3920,7 +3862,10 @@ describe("products a zone's listed menus offer", () => {
 it("starts a seating area with table ordering off and allows payment before sending", async () => {
   const zoneId = await seedZone("Garden");
   const [zone] = await db.select().from(floorZones).where(eq(floorZones.id, zoneId));
-  expect(zone?.tableOrdering).toBe("off");
+  expect(zone?.tableOrdering).toBeNull();
+  expect(await scoped(tableOrderingAreas)).toContainEqual(
+    expect.objectContaining({ id: zoneId, mode: "off" }),
+  );
   await scoped((tx) =>
     settingsOperations.saveZoneServiceSettings(tx, zoneId, {
       orderStart: "table",

@@ -1,3 +1,4 @@
+import { effectiveTableOrdering } from "@waitron/venue-service";
 import { guestCancelledDishes } from "./collection-view.js";
 import { canPayPrintedBill, hasOriginalPrint } from "./guest-payment.js";
 import { approvalTables } from "./guest-approval.js";
@@ -23,6 +24,7 @@ import {
   tableInService,
   diningTables,
   parties,
+  departments,
   floorZones,
   tableMerges,
   type Transaction,
@@ -88,7 +90,7 @@ export async function tableServiceHeader(
       comingAt: diningTables.onMyWayAt,
       place: floorZones.id,
       area: floorZones.name,
-      mode: floorZones.tableOrdering,
+      mode: effectiveTableOrdering,
       label: diningTables.label,
       today: diningTables.todayName,
       group: tableMerges.name,
@@ -96,6 +98,7 @@ export async function tableServiceHeader(
     })
     .from(diningTables)
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .leftJoin(parties, visit.partyId === null ? sql`false` : eq(parties.id, visit.partyId))
     .leftJoin(tableMerges, eq(tableMerges.id, diningTables.mergeId))
     .where(eq(diningTables.id, visit.tableId));

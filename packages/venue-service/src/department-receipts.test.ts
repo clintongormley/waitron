@@ -691,7 +691,6 @@ describe("receipt and printing policy transaction", () => {
     await suite.db
       .update(departments)
       .set({
-        orderStart: "table",
         paidWhen: "ticket_then_pay",
         collectionNumber: "numbered",
         dining: "till_choice",
@@ -707,7 +706,6 @@ describe("receipt and printing policy transaction", () => {
       await suite.db
         .select({
           departmentId: departments.id,
-          orderStart: departments.orderStart,
           paidWhen: departments.paidWhen,
           collectionNumber: departments.collectionNumber,
           printTradingName: departments.printTradingName,
@@ -719,7 +717,6 @@ describe("receipt and printing policy transaction", () => {
     ).toEqual([
       {
         departmentId: f.id,
-        orderStart: "table",
         paidWhen: "ticket_then_pay",
         collectionNumber: "numbered",
         dining: "till_choice",

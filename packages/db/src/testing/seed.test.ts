@@ -321,17 +321,16 @@ describe("seedZone", () => {
         { name: "Last", tradingName: "Last", createdAt: "2026-03-01T00:00:00.000Z" },
       ])
       .returning({ id: departments.id });
-    const zone = await seedZone(suite.db, { name: "Terrace", displayOrder: 4 });
+    const zone = await seedZone(suite.db, { name: "Terrace" });
     expect(zone.departmentId).toBe(rows[1]!.id);
     expect(
       await suite.db
         .select({
           name: floorZones.name,
-          displayOrder: floorZones.displayOrder,
           departmentId: floorZones.departmentId,
         })
         .from(floorZones),
-    ).toEqual([{ name: "Terrace", displayOrder: 4, departmentId: rows[1]!.id }]);
+    ).toEqual([{ name: "Terrace", departmentId: rows[1]!.id }]);
   });
   it("creates one department when none is active and reuses it", async () => {
     await suite.db

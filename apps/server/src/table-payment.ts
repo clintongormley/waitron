@@ -1,5 +1,6 @@
 import { codeOf, type Logger } from "@waitron/server-kit";
-import type { Transaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { departments, diningTables, floorZones, type Transaction } from "@waitron/db";
 import { readPaymentsSettings } from "@waitron/payments";
 import { sumUpConnectedIn } from "./outside-card.js";
 
@@ -20,10 +21,25 @@ export async function tableReceiptEmailAvailable(tx: Transaction, deps: TablePay
   }
 }
 
-export async function phonePaymentAvailable(tx: Transaction, deps?: TablePaymentDeps) {
+export async function tableAllowsPayment(tx: Transaction, tableId: string) {
+  const [room] = await tx
+    .select({ zone: floorZones.phonePayment, department: departments.phonePayment })
+    .from(diningTables)
+    .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
+    .where(eq(diningTables.id, tableId));
+  return room?.zone ?? room?.department ?? false;
+}
+
+export async function phonePaymentAvailable(
+  tx: Transaction,
+  deps?: TablePaymentDeps,
+  tableId?: string,
+) {
   return (
     !!deps &&
     deps.takesOnlinePayments !== false &&
+    (tableId === undefined || (await tableAllowsPayment(tx, tableId))) &&
     (await tablePaymentOffered(tx, deps.paymentsEnabled)) &&
     tableReceiptEmailAvailable(tx, deps)
   );
@@ -31,5 +47,5 @@ export async function phonePaymentAvailable(tx: Transaction, deps?: TablePayment
 
 export async function tablePaymentOffered(tx: Transaction, paymentsEnabled?: boolean) {
   const { doc } = await readPaymentsSettings(tx);
-  return doc.phonePayment === true && sumUpConnectedIn(tx, doc.providers, paymentsEnabled);
+  return sumUpConnectedIn(tx, doc.providers, paymentsEnabled);
 }
