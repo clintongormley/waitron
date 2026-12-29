@@ -358,9 +358,11 @@ system_case system-update-accept
 The emulated PC gets 4 processors and keeps the box's own time limits. The passes of 29 December 2026
 did not: a patch that is not committed made those limits three times longer, so the trial had thirty
 minutes instead of ten. The return in `system-update-stopped` took about 25 minutes, so a return
-within the real ten minutes has not been shown. These cases, like the upgrade cases, run with QEMU's
-`restrict=off`, which opens the whole network to the emulated PC. The box needs Debian's servers and
-internet time.
+within the real ten minutes has not been shown. For `system-update-asked` three more limits had to be
+three times longer: the box's 14 seconds for one request (`waitron-box.sh`), the 10 seconds of its
+commands (`system-host.mjs`) and the case's own 15. The restart needed 14.4 seconds, and with the real
+limits it got no answer. These cases, like the upgrade cases, run with QEMU's `restrict=off`, which
+opens the whole network to the emulated PC. The box needs Debian's servers and internet time.
 
 Each run prints how long it took, keeps its logs, and deletes its disk, also when it
 fails. The base stays until you delete `/work/system-base`. Allow room for two more copies of its disk

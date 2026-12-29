@@ -84,13 +84,13 @@ installation to keep up with security updates."
   the box updates the second system, tries it once and returns to the old one if a check fails.
   A manager starts it on Box status. On
   2026-12-29 the emulator showed an update that is kept, from `a` to `b` and from `b` to a new `a`,
-  and the return to the old system: when Waitron did not start, when the copy's key, disk entry or
-  kernel was broken, and after a power cut. The box's time limits were three times longer there,
+  one asked for through the box's socket as the server does it, and the return to the old system:
+  when Waitron did not start, when the copy's key, disk entry or kernel was broken, and after a
+  power cut. The box's time limits were three times longer there,
   because the emulator is slow. Open, in the
-  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the emulator case that asks
-  for the update as Box status does (`system-update-asked`) has not passed yet; an update on a disk
-  that is not locked was never run there; and one update on a real box, with its real time limits and
-  the plug pulled twice, is needed before the first restaurant (on the list for the
+  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): an update on a disk
+  that is not locked was never run in the emulator; and one update on a real box, with its real time
+  limits and the plug pulled twice, is needed before the first restaurant (on the list for the
   [next session at the real box](printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)),
   which also needs the installer for real machines (B3-REAL).
 - **Update Docker itself**, before the first restaurant. The update above leaves Docker at the
