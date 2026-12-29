@@ -6744,7 +6744,7 @@ minutes of the first press.
 Cases: `apps/server/src/guest-visit.test.ts` ("a pass survives a restart, a restored copy and a new
 box id", "a pass from practice is refused on live, also after new guests sit there"),
 `apps/server/src/collection-key.test.ts` ("refuses an order key signed in practice on live") and
-`apps/customer-menu/src/customer-menu-app.test.ts` ("an unanswered practice order is not sent to
+`apps/customer-menu/src/customer-menu-collection-and-changes.test.ts` ("an unanswered practice order is not sent to
 live").
 
 ### While the box's clock reads more than a minute earlier than the latest fiscal record, no record is written and no route takes or gives back new money
