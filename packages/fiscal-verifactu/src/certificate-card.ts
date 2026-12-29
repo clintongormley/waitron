@@ -22,6 +22,8 @@ export interface CertificateCard {
     validUntil: string;
     daysLeft: number;
     stage: CertificateStage | null;
+    /** Present only while `validFrom` is still to come. */
+    notYetValid?: true;
     installedAt: string;
     source: "setup" | "dashboard";
     installedByName: string | null;
@@ -95,6 +97,7 @@ export async function readCertificateCard(
         validUntil: row.validUntil.toISOString(),
         daysLeft: calendarDaysLeft(now, row.validUntil, timeZone),
         stage: certificateStage(row.kind, now, row.validUntil, timeZone),
+        ...(row.validFrom > now ? { notYetValid: true } : {}),
         installedAt: row.installedAt.toISOString(),
         source: row.source,
         installedByName,

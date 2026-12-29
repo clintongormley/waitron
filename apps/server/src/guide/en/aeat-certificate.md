@@ -61,7 +61,7 @@ connection alone does not establish why the request failed.
 ## Choose what you inspect {#diagnosis-source}
 
 Choose **Installed certificate** to inspect the certificate file stored on this box, or
-**Selected replacement, not installed** for the file and passphrase you choose here.
+**Selected replacement, not installed** for the file and password you choose here.
 Select **Use this certificate**, then select **Read again**. This checks the chosen certificate file locally
 without a network query. It does not substitute the installed certificate for a replacement file.
 
@@ -74,7 +74,7 @@ certificate file type.
 
 If you can read the card but cannot manage the system, use **Sign in with permission to manage the
 system**, or **Stop**. Sign-in can change the dashboard account. After any account or permission
-change, choose your file and enter its passphrase again, select **Use this certificate** and **Read again**.
+change, choose your file and enter its password again, select **Use this certificate** and **Read again**.
 Sign-in does not resume a check or Save for you.
 
 ## Read the result within its limits {#diagnosis-results}
@@ -97,7 +97,7 @@ inspect again before running another check. **Read again** cannot reuse the old 
 
 **Stop**, or Escape, cancels the attempt and closes the panel. Diagnosis leaves the installed
 certificate and fiscal records unchanged. **Copy evidence** copies a limited diagnostic summary
-when you choose it; it excludes the file, passphrase and certificate identity details.
+when you choose it; it excludes the file, password and certificate identity details.
 
 Use **Replace certificate** or **Edit selected file** to return to the separate editor.
 Only that editor's **Save** can install a replacement, after running its own checks.

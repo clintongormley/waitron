@@ -9,7 +9,11 @@ import {
 } from "@waitron/dashboard-kit";
 import { remaining } from "./certificate-card.js";
 import { refusalText } from "./certificate-dialog.js";
-import { CertificateFields, type CertificateRefusal } from "./certificate-fields.js";
+import {
+  CertificateFields,
+  type CertificateField,
+  type CertificateRefusal,
+} from "./certificate-fields.js";
 import type { CertificateCardView } from "./client.js";
 import { day } from "./dates.js";
 import { exportGuidesStyles, exportGuidesView } from "./export-guides-view.js";
@@ -17,7 +21,8 @@ import { t, type AeatCertificateKey } from "./strings.js";
 
 type Card = Omit<CertificateCardView, "filing">;
 type Installed = NonNullable<Card["installed"]>;
-type Refused = { params?: { field?: string; reason?: string; [detail: string]: unknown } };
+type Params = { field?: string; reason?: string; [detail: string]: unknown };
+type Refusal = { field: CertificateField; params: Params };
 
 /** Go live's own refusals carry no date. */
 const WITHOUT_DATE: Partial<Record<string, AeatCertificateKey>> = {
@@ -68,7 +73,7 @@ export class GoLiveCertificate extends LitElement implements GoLiveCertificatePa
   ];
 
   @property({ attribute: false }) view!: GoLiveCertificateState;
-  @state() private refusal?: CertificateRefusal;
+  @state() private refused?: Refusal;
   readonly #fields = new CertificateFields();
   #unsubscribeLocale?: () => void;
 
@@ -101,7 +106,7 @@ export class GoLiveCertificate extends LitElement implements GoLiveCertificatePa
       const ids = { nif: c.taxId!, taxId: this.view.taxId };
       return { line: t("aeat_certificate.go_live.other_taxpayer", ids), heading };
     }
-    if (Date.parse(c.validFrom) > Date.now()) {
+    if (c.notYetValid) {
       const date = day(c.validFrom, zone);
       return { line: t("aeat_certificate.go_live.valid_from", { date }), heading };
     }
@@ -128,24 +133,24 @@ export class GoLiveCertificate extends LitElement implements GoLiveCertificatePa
 
   refuse(error: unknown): boolean {
     if (!this.#asks || codeOf(error) !== "setup.certificate_refused") return false;
-    const { field, reason = "", ...details } = (error as Refused).params ?? {};
-    if (field !== "passphrase" && field !== "pfxBase64") return false;
-    const undated = WITHOUT_DATE[reason];
-    this.refusal = {
-      field: field === "passphrase" ? "passphrase" : "file",
-      message: undated
-        ? t(undated)
-        : refusalText(reason, {
-            nif: String(details.certificateTaxId),
-            taxpayerNif: String(details.taxId),
-          }),
-    };
+    const params = (error as { params?: Params }).params ?? {};
+    if (params.field !== "passphrase" && params.field !== "pfxBase64") return false;
+    this.refused = { field: params.field === "passphrase" ? "passphrase" : "file", params };
     return true;
+  }
+
+  get #refusal(): CertificateRefusal | undefined {
+    if (!this.refused) return undefined;
+    const { field, params } = this.refused;
+    const { reason = "", certificateTaxId, taxId } = params;
+    const undated = WITHOUT_DATE[reason];
+    const ids = { nif: String(certificateTaxId), taxpayerNif: String(taxId) };
+    return { field, message: undated ? t(undated) : refusalText(reason, ids) };
   }
 
   clear(): void {
     this.#fields.clear();
-    this.refusal = undefined;
+    this.refused = undefined;
     this.requestUpdate();
   }
 
@@ -186,9 +191,9 @@ export class GoLiveCertificate extends LitElement implements GoLiveCertificatePa
                 ${this.#fields.render({
                   busy,
                   pressed,
-                  refusal: this.refusal,
+                  refusal: this.#refusal,
                   changed: (field) => {
-                    if (this.refusal?.field === field) this.refusal = undefined;
+                    if (this.refused?.field === field) this.refused = undefined;
                     this.requestUpdate();
                     changed();
                   },

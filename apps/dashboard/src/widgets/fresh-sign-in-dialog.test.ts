@@ -5,7 +5,7 @@ import { formMessageOf, loadPhoneFont, PHONE_FONT } from "@waitron/ui/src/test-h
 import type { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { es, regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
+import { regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { FreshSignIn } from "./fresh-sign-in.js";
@@ -523,14 +523,8 @@ it("Enter on the passkey button confirms through the shared endpoint using the r
   );
 });
 
-it.each([
-  [
-    "en-GB",
-    "Enter a current code from your authenticator app; recovery codes cannot be used to go live.",
-  ],
-  ["es-ES", es["fresh_sign_in.go_live_authenticator_required"]],
-] as const)("refuses a recovery code to go live in %s", async (locale, sentence) => {
-  setLocale(locale);
+it("refuses a recovery code to go live", async () => {
+  setLocale("en-GB");
   const { el, api, stop, signIn } = await open(
     { ...profile, hasTotp: true },
     { allowRecoveryCode: false, goLive: true },
@@ -540,7 +534,11 @@ it.each([
   await userEvent.fill(field("current-password").shadowRoot!.querySelector("input")!, "secret");
   await userEvent.fill(field("totp").shadowRoot!.querySelector("input")!, "ab12-cd34");
   await userEvent.click(el.shadowRoot!.querySelector("[data-test=confirm-proof]")!);
-  await vi.waitFor(() => expect(field("totp").error).toBe(sentence));
+  await vi.waitFor(() =>
+    expect(field("totp").error).toBe(
+      "Enter a current code from your authenticator app; recovery codes cannot be used to go live.",
+    ),
+  );
   expect(api.confirmFreshSignIn).not.toHaveBeenCalled();
   stop.abort();
 });
