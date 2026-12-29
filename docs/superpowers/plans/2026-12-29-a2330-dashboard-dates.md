@@ -14,28 +14,31 @@ Owner approvals in `DESIGN.md:6094–6123,6128–6150` cover Scheduled backup A2
 
 ## Pieces used
 
-Reuse `packages/ui/src/components/wt-menu-row.ts` for links, `wt-lozenge.ts` for badges and `backup-copy-rows.ts` for names, reasons and both dates via `packages/shared/src/date-time.ts`’s `formatRecentMinute` (`DESIGN.md:867–872`). Translate beside `backup.front.last_backup`.
+Reuse `packages/ui/src/components/wt-menu-row.ts` for links, `wt-lozenge.ts` for badges and `backup-copy-rows.ts` for names, reasons and dates. Keep `packages/shared/src/date-time.ts`’s `formatRecentMinute` for Last backup. Lane P’s drawing must distinguish the next run from a weekly deadline that may be past. Use the approved shared format. Lane P owns any change to `DESIGN.md:867–878`. Translate beside `backup.front.last_backup`.
 
 ## Tests first · one Waitron pull request
 
 Run each file alone with `pnpm --filter @waitron/<app> exec vitest run --maxWorkers=2 src/<file>`. See each new case fail before building, then rerun to pass.
 
-- [ ] **Server** · In `backup-supervisor.test.ts` use the 17 Nov 2026 noon UTC fixture. Expect the folder due at 23:00 and Cloud’s 16 Nov file due again 23 Nov at 23:00, also with Cloud alone. A lost file keeps 17 Nov 12:00 through retries. Return optional ISO dates per destination in `GET /api/backup/status`. Use the scheduled run for ordinary `dueAt` and `cloudTiming().due` for `weeklyDueAt` even during nightly fallback. Mirror in `api/backup-api.ts`.
-- [ ] **Dashboard** · In `screens/backup-front.test.ts` and `screens/backup-screen.archive-destination.test.ts` check those last and due dates by place. Keep one daily summary, split healthy mixed schedules, retain one Overdue badge with its failure reason and omit unknown dates. Match approved frames. Lane P checks both themes at 390 and 1280 px including Galician.
-- [ ] **Guides** · Update `backups.md` and `box-status.md` in en, es, ca, ca-ES-valencia and gl. Explain where to check both dates and why Every day can still mean weekly Cloud uploads. Losing both boxes can cost a week’s sales or more after missed uploads. Count 24 hours for Overdue and 48 for possible email from the weekly due time. A box on for under an hour at a time can miss both nightly fallback and stopped-copy mail. Weekly uploads remain due. Run server `guide-content.test.ts` and compare each guide with the screens.
+- [ ] **Server** · In `backup-supervisor.test.ts` set `liveCopy: () => true`, reload and run the 17 Nov 2026 noon UTC pass before reading status. Expect the folder due at 23:00 and Cloud’s 16 Nov file due 23 Nov at 23:00, also with Cloud alone. Use fixed dates only for the schedule and Cloud. A lost file keeps 17 Nov 12:00 through retries.
+- [ ] **Status** · In `backup-supervisor.ts` retain the ordinary time from `onScheduled`, clearing it on null and teardown. Keep within 1,000 lines. Return at most one ISO date per destination from `GET /api/backup/status`. Use `dueAt` for ordinary runs and `weeklyDueAt` from `cloudTiming().due` even during nightly fallback. Test unavailable Cloud with readable weekly state and disconnected Cloud without it. Keep a known weekly deadline during an outage. Omit unknown dates and never substitute tonight for missing Cloud state. Mirror in `api/backup-api.ts`.
+- [ ] **Dashboard** · In `screens/backup-faults.test.ts` keep the daily summary and split weekly from daily even on Monday when both dates match. In `backup-front.test.ts` and `backup-screen.archive-destination.test.ts` check last and due times by place and one Overdue badge with its reason. Match the approved daily, mixed, overdue, lost, running and unknown states. Lane P checks both themes at 390 and 1280 px including Galician.
+- [ ] **Guides** · In en, es, ca, ca-ES-valencia and gl, explain in `backups.md` where to see dates and what Every day means if Cloud shows a weekly deadline. Losing both boxes can cost a week’s sales or more after missed uploads. Leave the box running beyond an hour so it can attempt nightly fallback and stopped-copy mail. Link there from `box-status.md`, which explains Overdue after 24 hours and possible mail after 48 hours past the weekly deadline. Run server `guide-content.test.ts` and compare the guides with the screens.
 
 ## Before either switch
 
-Both schedules stay off. No Cloud edits, live calls, deployment or spending. The watcher separately decides on test-only proof of owner mail, counting replacements as missing until first upload and the 48-hour warning for a six-day weekly file after lapse or during replacement without configured service.
+Both schedules stay off. No Cloud edits, live calls, deployment or spending. On 29 Dec at 05:32 the watcher requested Lane P’s drawings and settled three separate Cloud matters. Prove owner mail locally for a production-type venue, count replacements as missing until first upload and suppress age warnings without configured service in a separate Cloud PR.
 
-Keep Lane H’s `receipts/a2330/switch-on.md` checks, including PRs 11–12, lost-reply cleanup and guide #7768 after #7752. Worker #1854 must be deployed before the recovery server and portal #1857. Confirm approval with only unchecked months during an outage and that the deployed server can list files in Spain. Part 6 stays in the live-cloud plan. Part 08 follows activation. Cloud must warn the owner plainly before backups reach today’s 512 MiB compressed limit (`docs/backlog/data-protection.md:53`).
+Keep Lane H’s `receipts/a2330/switch-on.md` checks, including PRs 11–12, lost-reply cleanup and guide #7768 after #7752. Worker #1854 must be deployed before the recovery server and portal #1857. Confirm approval with only unchecked months during an outage and that the deployed server can list files in Spain. Part 6 stays in the live-cloud plan. Part 08 follows activation and updates the operator-only backlog wording to include the owner. Cloud must warn the owner plainly before backups reach today’s 512 MiB compressed limit (`docs/backlog/data-protection.md:53`).
+
+Estimates exclude guides and the plan.
 
 ```text
 Land-check:
 product: 40-90
 tests: 60-120
 files:
-- apps/server/src/backup-sweep.ts
+- apps/dashboard/src/screens/backup-faults.test.ts
 - apps/server/src/backup-supervisor.ts
 - apps/server/src/backup-status.ts
 - apps/server/src/backup-supervisor.test.ts
