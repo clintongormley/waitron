@@ -24,7 +24,7 @@ export type CheckResult = { ok: true; endpoint: string } | ({ ok: false } & Chec
 
 // Only 4112 has been measured (A1571): HTTP 200, faultcode `env:Client`.
 const REFUSED_FAULT = /^Codigo\[4112\]\./;
-const UNREACHABLE_CODES = new Set(["ENOTFOUND", "ECONNREFUSED"]);
+const UNREACHABLE_CODES = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED"]);
 
 function classify(error: unknown, timedOut: boolean, taxId: string): CheckRefusal {
   if (!(error instanceof VerifactuTransportError)) return { reason: "check_failed" };
@@ -52,7 +52,7 @@ function classify(error: unknown, timedOut: boolean, taxId: string): CheckRefusa
   return { reason: "check_failed" };
 }
 
-/** A read-only question to AEAT with a certificate that has not been installed. */
+/** A read-only question to AEAT. Rejects, asking nothing, when `signal` has already aborted. */
 export async function checkWithAuthority(input: {
   material: CertMaterial;
   taxpayer: { legalName: string; taxId: string };
@@ -60,10 +60,14 @@ export async function checkWithAuthority(input: {
   now: Date;
   transport: CheckTransport;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }): Promise<CheckResult> {
+  input.signal?.throwIfAborted();
   const endpoint = input.transport.endpointFor(input.material.certKind);
   const transport = input.transport.fetchFor(input.material);
   const controller = new AbortController();
+  const stop = () => controller.abort();
+  input.signal?.addEventListener("abort", stop);
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;
@@ -82,6 +86,7 @@ export async function checkWithAuthority(input: {
     return { ok: false, ...classify(error, timedOut, input.taxpayer.taxId) };
   } finally {
     clearTimeout(timer);
+    input.signal?.removeEventListener("abort", stop);
     await Promise.resolve()
       .then(() => transport.close())
       .catch(() => undefined);

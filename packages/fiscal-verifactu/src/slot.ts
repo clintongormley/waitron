@@ -20,6 +20,7 @@ import {
 import { queueReminders, currentReminderInstall, wordReminder } from "./certificate-reminders.js";
 import { readCertificateCard } from "./certificate-card.js";
 import { installCertificate } from "./certificate-install.js";
+import { validateCertificate } from "./certificate-validate.js";
 import { makeCertificateDiagnosisChild } from "./certificate-diagnosis-child.js";
 import { diagnoseCertificate } from "./certificate-diagnosis.js";
 import { drain as runDrain, resetInFlightClaims } from "./drain.js";
@@ -188,6 +189,7 @@ export const FISCAL_SLOT: FiscalContribution = {
     // The spread gives the card's interface the index signature the seat's opaque JSON needs.
     read: async (deps, now) => ({ ...(await readCertificateCard(deps, now)) }),
     install: installCertificate,
+    validate: validateCertificate,
     refusal: {
       installed: async (tx, nodeId) => (await latestInstall(tx, nodeId))?.fingerprint ?? null,
       mark: markCertificateRefused,
