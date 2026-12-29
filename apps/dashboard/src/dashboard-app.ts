@@ -1969,6 +1969,7 @@ export class DashboardApp extends LitElement {
           heading: t("master_key_shown.heading"),
           close: t("action.close"),
           shortAddress: true,
+          onClose: () => void this.renderRoot.querySelector("dashboard-still-to-do")?.refresh(),
         },
         this,
         new URL("/backup/view/pack", location.href),
@@ -2088,7 +2089,11 @@ export class DashboardApp extends LitElement {
     return html`${this.leaveConfirmation()} ${this.#permissionDialog()}
       <dashboard-recovery-pack-dialog
         .api=${this.api}
-        @recovery-pack-closed=${() => this.renderRoot.querySelector("dashboard-still-to-do")?.refresh()}
+        @recovery-pack-closed=${async (event: CustomEvent<Promise<void> | undefined>) => {
+          const tasks = this.renderRoot.querySelector("dashboard-still-to-do");
+          await event.detail;
+          if (tasks?.isConnected) void tasks.refresh();
+        }}
       ></dashboard-recovery-pack-dialog>
       <dashboard-fresh-sign-in-dialog
         .api=${this.api}

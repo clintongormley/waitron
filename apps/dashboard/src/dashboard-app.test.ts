@@ -14462,8 +14462,11 @@ describe("Still to do on live Overview", () => {
     expect(offer.querySelectorAll("wt-button")).toHaveLength(1);
     const stop = offer.querySelector<HTMLElement>("wt-button")!;
     expect(stop.textContent?.trim()).toBe(t("action.close"));
+    vi.mocked(api.getStillToDo).mockResolvedValue([]);
     stop.click();
     await expect.poll(() => offer.isConnected).toBe(false);
+    await flush(el);
+    expect(tasks(el)?.querySelector("wt-card")).toBeNull();
     expect(api.makeRecoveryPack).not.toHaveBeenCalled();
     expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
   });
@@ -14581,6 +14584,48 @@ describe("Still to do on live Overview", () => {
     expect(overview(el)).toBeTruthy();
   });
 
+  it("refreshes after a download reported later than Close", async () => {
+    const { api, dialog, el } = await enter(true);
+    const used = deferred<boolean>();
+    vi.mocked(api.reportSetupPackUse).mockReturnValue(used.promise);
+    pressPack(el);
+    await flush(el);
+    dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-test=key-continue]")!.click();
+    await flush(el);
+    vi.mocked(api.getStillToDo).mockResolvedValue([]);
+    used.resolve(true);
+    await flush(el);
+    expect(tasks(el)?.querySelector("wt-card")).toBeNull();
+  });
+  it("a double click dismisses just one line and Undo returns focus to it", async () => {
+    const { api, el } = await enter(["cards", "email"]);
+    const root = tasks(el)!;
+    for (const detail of [1, 2]) {
+      root
+        .querySelector<HTMLElement>("[data-test=dismiss]")!
+        .dispatchEvent(new MouseEvent("click", { detail }));
+      await flush(el);
+    }
+    expect(api.dismissTask).toHaveBeenCalledOnce();
+    expect(root.querySelector("wt-toast")!.message).toContain(t("alerts.area.payments"));
+    root.querySelector<HTMLElement>("button[slot=action]")!.click();
+    await flush(el);
+    expect(root.activeElement).toBe(root.querySelector("[data-test=cards]"));
+  });
+  it("aligns the action column on wide screens", async () => {
+    const before = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(1280, 900);
+      const { el } = await enter(["pack", "cards", "email"]);
+      const root = tasks(el)!;
+      const left = (row: string) =>
+        root.querySelector('[data-test="' + row + '"]')!.getBoundingClientRect().left;
+      expect(left("pack")).toBe(left("email"));
+      expect(left("cards")).toBe(left("email"));
+    } finally {
+      await page.viewport(...before);
+    }
+  });
   it("reports Copy with the confirmed key and allows Close", async () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     const { api, dialog, el } = await enter(true);

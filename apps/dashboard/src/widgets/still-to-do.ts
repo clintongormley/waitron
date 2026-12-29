@@ -5,7 +5,8 @@ import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OpenTask, DismissibleTask } from "../api/backup-api.js";
-import { t } from "../i18n/t.js";
+import { repeat } from "lit/directives/repeat.js";
+import { fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { pageToastStyles } from "./page-toast.js";
 
@@ -36,22 +37,25 @@ export class StillToDo extends LitElement {
         display: block;
       }
       wt-card {
+        container-type: inline-size;
         margin-block-end: var(--wt-space-4);
       }
       h2 {
-        margin: 0;
+        margin: 0 0 var(--wt-space-2);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-md);
       }
       section,
       .actions {
-        display: flex;
-        align-items: center;
         gap: var(--wt-space-2);
+        align-items: center;
+      }
+      .actions {
+        display: flex;
         flex-wrap: wrap;
       }
       section {
-        justify-content: space-between;
+        display: grid;
         padding-block: var(--wt-space-3);
       }
       section + section {
@@ -65,11 +69,11 @@ export class StillToDo extends LitElement {
       }
       p {
         margin: 0;
-        flex: 1 1 20rem;
       }
-      strong {
-        display: block;
-        margin-block-end: var(--wt-space-1);
+      @container (min-width: 46rem) {
+        section {
+          grid-template-columns: 1fr 2fr 2fr;
+        }
       }
     `,
   ];
@@ -83,6 +87,13 @@ export class StillToDo extends LitElement {
   @state() private busy = false;
   @state() private failure = "";
   #read = 0;
+  #lastDismiss = -Infinity;
+  #dismiss(event: MouseEvent, row: OpenTask) {
+    // After a fast reply the next row can move under the second click.
+    if (event.detail && event.timeStamp - this.#lastDismiss < 400) return;
+    this.#lastDismiss = event.timeStamp;
+    void this.#change(row, true);
+  }
 
   override connectedCallback() {
     super.connectedCallback();
@@ -115,7 +126,11 @@ export class StillToDo extends LitElement {
         ];
         if (next) next.focus();
         else this.parentElement?.shadowRoot?.querySelector("h1")?.focus();
-      } else await this.refresh();
+      } else {
+        await this.refresh();
+        await this.updateComplete;
+        this.renderRoot.querySelector<HTMLElement>(`[data-task="${task}"] wt-button`)?.focus();
+      }
     } catch (error) {
       this.failure = codeMessage(codeOf(error, "server.internal"));
     } finally {
@@ -129,10 +144,13 @@ export class StillToDo extends LitElement {
         this.rows.length
           ? html`<wt-card>
               <h2 slot="header">${t("todo.title")}</h2>
-              ${this.rows.map(
+              ${repeat(
+                this.rows,
+                (row) => row,
                 (row) =>
-                  html`<section>
-                    <p><strong>${t(titles[row])}</strong>${t(`todo.${row}`)}</p>
+                  html`<section data-task=${row}>
+                    <strong>${t(titles[row])}</strong>
+                    <p>${t(`todo.${row}`)}</p>
                     <div class="actions">
                       <wt-button
                         variant="secondary"
@@ -140,7 +158,7 @@ export class StillToDo extends LitElement {
                         @click=${() => (row === "pack" ? this.downloadPack() : this.navigate(destinations[row]))}
                         >${t(`todo.${row}_action`)}</wt-button
                       >
-                      ${row === "pack" || row === "tills" ? nothing : html`<wt-button variant="ghost" data-test="dismiss" aria-label=${t("servers.join_dismiss") + ": " + t(titles[row])} ?disabled=${this.busy} @click=${() => void this.#change(row, true)}>${t("servers.join_dismiss")}</wt-button>`}
+                      ${row === "pack" || row === "tills" ? nothing : html`<wt-button variant="ghost" data-test="dismiss" aria-label=${t("servers.join_dismiss") + ": " + t(titles[row])} ?disabled=${this.busy} @click=${(event: MouseEvent) => this.#dismiss(event, row)}>${t("servers.join_dismiss")}</wt-button>`}
                     </div>
                   </section>`,
               )}
@@ -154,7 +172,7 @@ export class StillToDo extends LitElement {
               class="page-toast"
               variant="bar"
               .open=${true}
-              .message=${t(titles[removed])}
+              .message=${fill("menus.removed_one", { name: t(titles[removed]) })}
               @wt-close=${() => {
                 this.removed = undefined;
               }}

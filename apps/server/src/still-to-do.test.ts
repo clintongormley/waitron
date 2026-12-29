@@ -2,8 +2,14 @@ import { mountStillToDo, STILL_TO_DO } from "./still-to-do.js";
 import { Hono } from "hono";
 import { expect, it } from "vitest";
 import { putCredential } from "@waitron/credentials";
-import { devices, RECOVERY_PACK_SETTINGS, saveSettings, withTransaction } from "@waitron/db";
-import { seedDevice, seedVenue } from "@waitron/db/testing/seed.js";
+import {
+  dashboardSessions,
+  devices,
+  RECOVERY_PACK_SETTINGS,
+  saveSettings,
+  withTransaction,
+} from "@waitron/db";
+import { seedDeviceProfiles, seedDevice, seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -130,6 +136,19 @@ it.each(["staff", "manager"] as const)("refuses both operations for %s", async (
 });
 
 it("has no list outside Live", async () => {
-  const { read } = await setup(false);
+  const { read, request } = await setup(false);
+  expect((await request({ row: "cards", dismissed: true })).status).toBe(400);
   expect(await read()).toEqual([]);
+});
+
+it("a kitchen display leaves Tills open and the read does not extend the session", async () => {
+  const { read } = await setup();
+  const [profile] = await seedDeviceProfiles(suite.db, { name: "Kitchen", formFactor: "kds" });
+  await seedDevice(suite.db, { profileId: profile!.id });
+  const lastSeenAt = new Date(Date.now() - 120000).toISOString();
+  await suite.db.update(dashboardSessions).set({ lastSeenAt });
+  expect(await read()).toContain("tills");
+  expect(
+    await suite.db.select({ lastSeenAt: dashboardSessions.lastSeenAt }).from(dashboardSessions),
+  ).toEqual([{ lastSeenAt }]);
 });

@@ -2491,8 +2491,8 @@ For a button, call `divertToPhone(destination)` from `@waitron/ui/src/phone-acti
 before doing any work. It dispatches `wt-open-on-phone` on the document and returns true
 when the listener cancels the event. Stop there. Omit the destination for the current page.
 Pass a page the person can reopen after signing in, with no secrets or instructions to run
-an action. For the offer after sign-in, `openOnPhone(options, opener, url)` takes an
-`intro` and `shortAddress` in the options. The short address shows only the origin in
+an action. For the recovery pack on Overview, pass `shortAddress` to `openOnPhone(options, opener, url)`
+and use `onClose` to refresh the list. The short address shows only the origin in
 text while the code keeps the page path.
 
 **A tab.** Set `help` on a `wt-tabs` item with `text` and `label`. To link to the guide, also set

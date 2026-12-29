@@ -99,6 +99,7 @@ export class RecoveryPackDialog extends LitElement {
   @state() private opened = false;
   @state() private status: RecoveryPackStatus | null = null;
   #overview = false;
+  #pendingUse?: Promise<void>;
   downloadPendingPack(): void {
     if (this.opened) return;
     this.show(null, "master-key");
@@ -228,9 +229,15 @@ export class RecoveryPackDialog extends LitElement {
     this.#confirming?.abort();
     this.#confirming = null;
     this.#forgetShown();
+    const reported = this.#pendingUse;
+    this.#pendingUse = undefined;
     if (announce && wasOpen && this.#sent && this.isConnected)
       this.dispatchEvent(
-        new CustomEvent("recovery-pack-closed", { bubbles: true, composed: true }),
+        new CustomEvent("recovery-pack-closed", {
+          detail: reported,
+          bubbles: true,
+          composed: true,
+        }),
       );
   }
 
@@ -516,7 +523,10 @@ export class RecoveryPackDialog extends LitElement {
   }
 
   #keyUsed(event: CustomEvent<MasterKeyUsedDetail>): void {
-    if (this.shown) void this.#reportUse(this.shown.key);
+    if (this.shown) {
+      const reported = this.#reportUse(this.shown.key);
+      if (this.#overview) this.#pendingUse = reported;
+    }
     if (!this.#overview && event.detail.action === "copy") return;
     this.used = true;
     this.#scope?.changed();
@@ -640,8 +650,10 @@ export class RecoveryPackDialog extends LitElement {
 
   #shown(shown: { key: string; name: string; url: string; fileName: string }): TemplateResult {
     const lead = t("master_key_shown.lead");
-    return html`<p data-test="shown-lead">${lead}</p>
-      ${this.#overview ? html`<p>${t("master_key_shown.earlier")}</p>` : nothing}
+    return html`<p>
+        <span data-test="shown-lead">${lead}</span
+        >${this.#overview ? " " + t("master_key_shown.earlier") : nothing}
+      </p>
       <wt-banner tone="warning"
         ><span slot="message" data-test="shown-warning"
           >${t("master_key_shown.warning")}</span

@@ -61,8 +61,12 @@ export function mountStillToDo(app: Hono, deps: Dependencies, log: Logger): void
     "still_to_do.failed",
   );
   const url = "/management-api/still-to-do";
-  const authorize = async (tx: Transaction, managementSessionId: string) => {
-    const actor = await authorizeManager(tx, { managementSessionId, permission: "system.manage" });
+  const authorize = async (tx: Transaction, managementSessionId: string, touch: boolean) => {
+    const actor = await authorizeManager(tx, {
+      managementSessionId,
+      permission: "system.manage",
+      touch,
+    });
     if (!actor.authority.admin)
       throw new AppError("authorization.not_permitted", { permission: "admin" });
     return actor;
@@ -70,7 +74,7 @@ export function mountStillToDo(app: Hono, deps: Dependencies, log: Logger): void
   app.get(url, (c) =>
     run(c, log, () =>
       withTransaction(deps.db, async (tx) => {
-        await authorize(tx, requireManagementSession(c));
+        await authorize(tx, requireManagementSession(c), false);
         c.header("Cache-Control", "no-store");
         const rows: string[] = [];
         if (!deps.live) return c.json(rows);
@@ -107,7 +111,7 @@ export function mountStillToDo(app: Hono, deps: Dependencies, log: Logger): void
       const token = requireManagementSession(c);
       const { row, dismissed } = await readJsonBody<Record<string, unknown>>(c);
       return withTransaction(deps.db, async (tx) => {
-        const { authorizedBy } = await authorize(tx, token);
+        const { authorizedBy } = await authorize(tx, token, true);
         if (!deps.live || !isChoice(row) || typeof dismissed !== "boolean")
           throw new AppError("management.request_invalid", { field: "row" });
         const { doc, revision } = await readSettings(tx, STILL_TO_DO);

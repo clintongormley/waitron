@@ -191,6 +191,7 @@ export const valencianBackupRecovery = {
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tindre l’ha pogut vore. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
   "master_key_dialog.stop": "Para",
   "master_key_shown.lead": SETUP_PACK_LEAD["ca-ES-valencia"],
+  "master_key_shown.warning": PACK_WARNING["ca-ES-valencia"],
   "master_key_shown.earlier":
     "Si tens un paquet de recuperació anterior, guarda’l: obri les còpies de seguretat anteriors.",
   "master_key_shown.backup_key_unchanged":

@@ -470,6 +470,12 @@ describe("the new master key", () => {
     },
   );
 
+  it("uses the Valencian warning in the pack window", async () => {
+    const { el } = await shown("ca-ES-valencia");
+    expect(words(el.shadowRoot!.querySelector("[data-test=shown-warning]"))).toBe(
+      "Este paquet de recuperació només es mostra una vegada.",
+    );
+  });
   it("reports the new key when the Backups card hands over its PDF", async () => {
     const { api, seen } = await shown();
     expect(api.reportSetupPackUse).not.toHaveBeenCalled();
