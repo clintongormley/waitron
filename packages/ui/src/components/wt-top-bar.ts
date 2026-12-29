@@ -75,6 +75,17 @@ export class WtTopBar extends LitElement {
         display: block;
       }
 
+      .subtitle:has(span) {
+        display: flex;
+        justify-content: center;
+        white-space-collapse: preserve;
+      }
+
+      .subtitle > :first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
       :host([wrap-heading]) header {
         grid-template-columns: minmax(0, 1fr) minmax(0, max-content) minmax(0, 1fr);
         column-gap: var(--wt-space-3);
@@ -132,6 +143,7 @@ export class WtTopBar extends LitElement {
         }
 
         :host(:not([single-line], [wrap-heading])) :is(.title, .subtitle) {
+          display: block;
           overflow-wrap: anywhere;
           text-wrap: balance;
         }
@@ -163,6 +175,8 @@ export class WtTopBar extends LitElement {
 
   @property() heading = "";
   @property() subtitle: string | null = "";
+  /** The end of `subtitle` kept whole when the rest is cut. */
+  @property({ attribute: "subtitle-end" }) subtitleEnd = "";
   @property({ attribute: "back-label" }) backLabel: string | null = "";
   @property({ attribute: "back-accessible-label" }) backAccessibleLabel: string | null = null;
   @property({ attribute: "back-icon" }) backIcon = "";
@@ -213,7 +227,7 @@ export class WtTopBar extends LitElement {
       <div class="back" part="back">${back}</div>
       <h2 part="heading">
         <span class="title"><slot name="title">${this.heading}</slot></span>
-        ${subtitle === "" ? nothing : html`<span class="subtitle" part="subtitle">${subtitle}</span>`}
+        ${subtitle === "" ? nothing : html`<span class="subtitle" part="subtitle">${this.subtitleEnd ? html`<span>${subtitle.slice(0, -this.subtitleEnd.length)}</span><span>${this.subtitleEnd}</span>` : subtitle}</span>`}
       </h2>
       <div class="action"><slot name="action"></slot></div>
       ${

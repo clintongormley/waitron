@@ -237,17 +237,11 @@ export function renderBillRefunding(view: RefundingView) {
     : excessOnly && excess !== null
       ? { payments: [open.payment], excess }
       : undefined;
+  const ofTable = open.surface === "table" || open.found?.refunded;
   const bill = billLabel
-    ? fill(
-        t(
-          open.surface === "table" || open.found?.table
-            ? "bill_refund.table_bill"
-            : "bill_refund.named_counter_order",
-        ),
-        {
-          bill: billLabel,
-        },
-      )
+    ? fill(t(ofTable ? "bill_refund.table_bill" : "bill_refund.named_counter_order"), {
+        bill: billLabel,
+      })
     : t("bill_refund.counter_order");
   return html`<till-bill-refund-dialog
       .noticeApi=${view.api}
@@ -885,7 +879,7 @@ export class BillRefunds {
     returned: string,
     split?: true,
   ): Promise<void> {
-    if ((open.found?.table || open.fromFinish) && result.refund.state === "failed") {
+    if ((open.found?.refunded || open.fromFinish) && result.refund.state === "failed") {
       this.closeRefundApprovers();
       this.app.navigation.retirePayChild("refund-approval");
       const text = refundedText(refundNoticeOf(open, result));

@@ -73,6 +73,7 @@ export function renderReceiptScreen(parts: {
       data-back-to-find-bill
       .heading=${parts.heading}
       .subtitle=${parts.found}
+      .subtitleEnd=${/( · [^·]*){1,2}$/.exec(parts.found)?.[0] ?? ""}
       .backLabel=${parts.backLabel}
       @wt-back=${parts.back}
     ></wt-top-bar>

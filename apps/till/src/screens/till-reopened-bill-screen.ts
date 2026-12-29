@@ -114,9 +114,6 @@ export class TillReopenedBillScreen extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      [data-title-name] > * + * {
-        flex: none;
-      }
       .order-table-title [data-title-reopened] {
         font-size: var(--wt-font-size-sm);
       }
