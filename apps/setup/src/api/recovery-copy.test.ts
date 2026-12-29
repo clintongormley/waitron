@@ -135,6 +135,19 @@ it.each([
   ).rejects.toMatchObject({ code });
 });
 
+it("keeps the box's reason when it refuses the download", async () => {
+  const error = { code: "setup.request_invalid", params: { field: "bucket" } };
+  const api = new SetupApi("", async () => Response.json({ error }, { status: 400 }));
+  await expect(
+    api.downloadStorageBackup(
+      REVIEWED_BUCKET.bucket,
+      { prefix: "", key: "file" },
+      new AbortController().signal,
+      vi.fn(),
+    ),
+  ).rejects.toEqual({ ...error, status: 400 });
+});
+
 it("only preselects the newest dated backup in a complete search for one box", async () => {
   const live = { kind: "live", prefix: "venue", nodeId: "box", takenAt: "2026-12-01" };
   const file = { ...live, kind: "file", takenAt: "2026-11-30", key: "archive", size: 24 };

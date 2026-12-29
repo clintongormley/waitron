@@ -268,6 +268,16 @@ describe("setup-drive-backups", () => {
     expect(changes).toEqual([]);
   });
 
+  it("Try again beside a failed read lists the files without choosing one", async () => {
+    const list = lists({ code: "box_host.busy" }, [NEWEST]);
+    const { el, changes } = await mount({ list });
+    root(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(rows(el)).toHaveLength(1));
+    expect(text(el, "refusal")).toBeUndefined();
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(changes).toEqual([]);
+  });
+
   it("identifies a disconnected box when reading files", async () => {
     const { el } = await mount({
       list: async () => {

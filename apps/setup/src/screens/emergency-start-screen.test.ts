@@ -1,5 +1,6 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { startEn, startEs } from "../i18n/strings/start.js";
 import { setLocale } from "../i18n/t.js";
@@ -331,6 +332,45 @@ it("returns to sign-in if the session ends before the Cloud status arrives", asy
     );
   });
   expect(el.shadowRoot!.textContent).not.toContain("Nora");
+});
+
+it("says a sign-in has expired when the page opens on an old one", async () => {
+  const { el } = await mount("management_session.expired");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+      startEn["emergency.expired"],
+    ),
+  );
+  expect(el.shadowRoot!.textContent).not.toContain(startEn["emergency.session_failed"]);
+  expect(el.shadowRoot!.querySelector("[name=email]")).not.toBeNull();
+});
+
+it("signs in when Enter is pressed in a field", async () => {
+  const { el, requests } = await mount();
+  await fill(el, "email", "nora@example.test");
+  await fill(el, "password", "secret");
+  await fill(el, "code", "012345");
+  el.shadowRoot!.querySelector("[name=code]")!.shadowRoot!.querySelector("input")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Nora"));
+  expect(requests.filter((r) => r.init?.method === "POST")).toHaveLength(1);
+});
+
+it("Check again replaces a status Cloud could not decide", async () => {
+  const status = vi
+    .fn()
+    .mockReturnValueOnce(Response.json({ sourceLastHeardAt: null, reason: "state_not_ready" }))
+    .mockReturnValueOnce(Response.json({ sourceLastHeardAt: null, reason: "setting_off" }));
+  const { el } = await mount("management_session.required", true, status);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-action=check-status]")).not.toBeNull(),
+  );
+  await click(el, "check-status");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.textContent).toContain(startEn["emergency.status_setting_off"]),
+  );
+  expect(el.shadowRoot!.textContent).not.toContain(startEn["emergency.status_state_not_ready"]);
+  expect(el.shadowRoot!.querySelector("[data-action=check-status]")).toBeNull();
 });
 
 /** A token's colour as the browser resolves it where the screen stands. */

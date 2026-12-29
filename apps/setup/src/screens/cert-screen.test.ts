@@ -585,3 +585,13 @@ it("names an oversized certificate instead of calling it unreadable", async () =
   });
   expect(pfxError(el)?.textContent?.trim()).toBe("This file is too large to be a certificate.");
 });
+it("drops a refused certificate's message when another file is chosen", async () => {
+  const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {
+    draft: { aeatCert: { pfxBase64: EXPECTED_BASE64, passphrase: "pw" } },
+    refusal: { field: "pfxBase64", reason: "too_large" },
+  });
+  expect(pfxError(el)).not.toBeNull();
+  await chooseFile(el, [9, 8, 7], "other.pfx");
+  expect(pfxError(el)).toBeNull();
+  expect(q(el, "[data-test=file-status]")!.textContent).toContain("other.pfx");
+});

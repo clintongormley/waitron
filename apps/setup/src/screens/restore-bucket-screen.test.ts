@@ -575,6 +575,28 @@ describe("the backup location's page before", () => {
     expect(previewBucketRestore.mock.calls[0]![0].bucket.prefix).toBe("restaurant/new");
   });
 
+  it.each([
+    [
+      { code: "backup.stream_request_failed" },
+      "The backup location did not answer or refused access.",
+      [],
+    ],
+    [new TypeError("offline"), "Request unsuccessful, please try again.", []],
+    [
+      { code: "setup.request_invalid", params: { field: "bucket" } },
+      "1 field is not valid.",
+      ["The backup location details are incomplete or invalid."],
+    ],
+  ])("says why the search for backups failed: %o", async (refusal, bottom, fields) => {
+    const { el, api } = await mount();
+    vi.spyOn(api, "findStorageBackups").mockRejectedValueOnce(refusal);
+    enterLocation(el);
+    press(el);
+    await vi.waitFor(async () => expect(await bottomOf(el)).toBe(bottom));
+    expect(fieldMessages(el)).toEqual(fields);
+    expect(q(el, "setup-drive-backups")).toBeNull();
+  });
+
   it("drops the exact folder message when the next search finds no backups", async () => {
     const { el, api } = await mount();
     vi.spyOn(api, "findStorageBackups")
