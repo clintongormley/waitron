@@ -89,3 +89,13 @@ it.each([
   );
   await vi.waitFor(() => expect(document.title).toBe(title));
 });
+
+it.each(["/go-live", "/no-such-page"])(
+  "opens Overview at %s, which is no page's address",
+  async (path) => {
+    setLocale("en-GB");
+    const el = await mount(stubShellApi(true, "en-GB"), path);
+    await vi.waitFor(() => expect(document.title).toBe("Overview · Waitron"));
+    expect(el.shadowRoot!.querySelector("dashboard-go-live")).toBeNull();
+  },
+);

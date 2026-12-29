@@ -28,7 +28,7 @@ function moment(iso: string, timeZone: string): string {
   return `${day(iso, timeZone)}, ${time(iso, timeZone)}`;
 }
 
-function remaining(c: Installed, timeZone: string): string {
+export function remaining(c: Installed, timeZone: string): string {
   if (c.stage === "expired")
     return t("aeat_certificate.expired_on", { date: day(c.validUntil, timeZone) });
   if (c.daysLeft === 0)

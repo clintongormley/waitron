@@ -1,9 +1,10 @@
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 
 /** Routes the server checks with `allowRecoveryCode: false`. */
-const NO_RECOVERY_CODE = /^\/management-api\/(handover|box-joins\/[^/]+\/(check|approve))$/;
+const NO_RECOVERY_CODE =
+  /^\/(api\/box\/go-live|management-api\/(handover|box-joins\/[^/]+\/(check|approve)))$/;
 
-export type FreshSignInContext = { allowRecoveryCode: boolean; passwordOnly?: true };
+export type FreshSignInContext = { allowRecoveryCode: boolean; passwordOnly?: true; goLive?: true };
 
 export function createFreshSignInGate(options: {
   sessionGeneration: () => number;
@@ -61,7 +62,10 @@ export function createFreshSignInGate(options: {
         const context: FreshSignInContext =
           path === "/api/box/shutdown" && method === "POST"
             ? { allowRecoveryCode: false, passwordOnly: true }
-            : { allowRecoveryCode: !NO_RECOVERY_CODE.test(path) };
+            : {
+                allowRecoveryCode: !NO_RECOVERY_CODE.test(path),
+                ...(path === "/api/box/go-live" ? { goLive: true } : {}),
+              };
         const proofVersionForRequest = () =>
           context.passwordOnly ? passwordProofVersion : proofVersion;
         const proofAtStart = proofVersionForRequest();

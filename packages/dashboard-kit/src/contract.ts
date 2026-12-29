@@ -1,5 +1,6 @@
 import type { LiveData } from "./live-data.js";
 import type { LitElement, TemplateResult, nothing } from "lit";
+import type { Ref } from "lit/directives/ref.js";
 import type { DashboardRequest } from "./request.js";
 
 // The contract a dashboard module UI fills to contribute to the dashboard. A module hands the app
@@ -438,12 +439,42 @@ export interface CustomerBookingsView {
 
 export type PublicPageLocale = "eu-ES" | "en" | "es" | "gl-ES" | "ca-ES" | "ca-ES-valencia";
 
+export interface GoLiveCertificateState {
+  /** As the box's answer carries it: the tax module's own. */
+  certificate: unknown;
+  legalName: string;
+  taxId: string;
+  busy: boolean;
+  /** The page's own checks show once it was pressed. */
+  pressed: boolean;
+  changed(): void;
+}
+
+/** The tax module's part of the Go live page. */
+export interface GoLiveCertificatePart extends HTMLElement {
+  readonly typed: boolean;
+  readonly failsOwnChecks: boolean;
+  /** What the press sends; undefined where the box uses the certificate it holds. */
+  value(): Promise<unknown>;
+  /** Puts a refusal of the press under its field; false when it is about no field here. */
+  refuse(error: unknown): boolean;
+  clear(): void;
+}
+
 interface DashboardContributionBase {
   module: string; // == the server descriptor name
   strings: { en: Record<string, string>; es: Record<string, string> };
   /** Mounted, listed, searched and permission-gated exactly as `screen` is. */
   moreScreens?: readonly DashboardFurtherScreen[];
   settingsPanels?: readonly DashboardSettingsPanel[];
+  /** `between` stands after the certificate the box holds and before the fields for another. */
+  goLiveCertificate?: {
+    render(
+      state: GoLiveCertificateState,
+      between: TemplateResult,
+      part: Ref<GoLiveCertificatePart>,
+    ): TemplateResult;
+  };
   calendarViews?: readonly DashboardCalendarView[];
   calendarPainter?: DashboardCalendarPainter;
   collection?: {

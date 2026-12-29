@@ -305,7 +305,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "E2 wrong passphrase",
       { outcome: "refused", reason: "passphrase_wrong", field: "passphrase" },
       "passphrase",
-      "This passphrase does not open the file.",
+      "This password does not open the file.",
     ],
     [
       "E3 another taxpayer",
@@ -456,10 +456,10 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await filled(dialog);
     await press(dialog);
     await vi.waitFor(() =>
-      expect(passField(dialog).error).toBe("This passphrase does not open the file."),
+      expect(passField(dialog).error).toBe("This password does not open the file."),
     );
     await choose(dialog, new File([BYTES], "other.p12"));
-    expect(passField(dialog).error).toBe("This passphrase does not open the file.");
+    expect(passField(dialog).error).toBe("This password does not open the file.");
     await type(dialog, "cert pass 9");
     expect(passField(dialog).error).toBe("");
     expect(actions(dialog).error).toBe("");
@@ -778,11 +778,11 @@ describe("dashboard-aeat-certificate-dialog", () => {
     const native = field.shadowRoot!.querySelector("input")!;
     const reveal = field.shadowRoot!.querySelector("wt-button")!;
     expect(reveal.closest("slot")?.name).toBe("end");
-    expect(reveal.getAttribute("aria-label")).toBe("Show certificate passphrase");
+    expect(reveal.getAttribute("aria-label")).toBe("Show certificate password");
     await userEvent.click(reveal);
     await field.updateComplete;
     expect(native.type).toBe("text");
-    expect(reveal.getAttribute("aria-label")).toBe("Hide certificate passphrase");
+    expect(reveal.getAttribute("aria-label")).toBe("Hide certificate password");
     await userEvent.click(reveal);
     await field.updateComplete;
     expect(native.type).toBe("password");

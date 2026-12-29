@@ -69,6 +69,7 @@ export class FreshSignIn extends LitElement {
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean }) allowRecoveryCode = true;
   @property({ type: Boolean }) passwordOnly = false;
+  @property({ type: Boolean }) goLive = false;
 
   @state() private profile: OwnProfile | null = null;
   @state() private profileFailure: { error: unknown } | null = null;
@@ -137,7 +138,11 @@ export class FreshSignIn extends LitElement {
     if (this.profile?.hasTotp) {
       if (this.code.trim() === "") errors.code = EMPTY_REQUIRED;
       else if (!this.allowRecoveryCode && !/^\d{6}$/.test(this.code.replace(/\s+/g, "")))
-        errors.code = t("fresh_sign_in.authenticator_required");
+        errors.code = t(
+          this.goLive
+            ? "fresh_sign_in.go_live_authenticator_required"
+            : "fresh_sign_in.authenticator_required",
+        );
     }
     return errors;
   }
