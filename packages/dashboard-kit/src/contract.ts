@@ -27,7 +27,8 @@ export type PermissionSignInTitle =
   | "permission_sign_in.keep"
   | "permission_sign_in.disk"
   | "permission_sign_in.check_payment"
-  | "permission_sign_in.record_outcome";
+  | "permission_sign_in.record_outcome"
+  | "permission_sign_in.go_live";
 
 export interface DashboardPermissionContinuation {
   snapshot(): { accountGeneration: number; authenticated: boolean; permissions: readonly string[] };
