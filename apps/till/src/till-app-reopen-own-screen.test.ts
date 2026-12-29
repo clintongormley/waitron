@@ -1,37 +1,19 @@
 import { page } from "vitest/browser";
-import { beforeEach, describe, expect, it, onTestFinished, vi, type Mock } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   banner,
-  checkBill,
   emit,
   flush,
   mountApp,
-  openPartyTable,
-  seated,
   shell,
-  tabBill,
-  tabLine,
-  table7,
   tableOrder,
   till,
-  toFloor,
 } from "../test/party-app-fixture.js";
-import {
-  billOptions,
-  billOrderRows,
-  billRow,
-  openPage,
-  settled,
-  transactionRow,
-} from "../test/find-bill-fixtures.js";
+import { transactionRow } from "../test/find-bill-fixtures.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import type { BillRow } from "./api/find-bill-types.js";
-import type { NewestReceipt } from "./api/orders-api.js";
-import type { PartyBill } from "./api/floor-api.js";
-import type { BillBalance, BillPaymentView, ZeroCloseResult } from "./api/payments-api.js";
 import { codeMessage } from "./i18n/codes.js";
 import { t } from "./i18n/t.js";
-import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { saleResult } from "../test/party-app-fixture.js";
 import type { TillApp } from "./till-app.js";
 import { expectNoA11yViolations } from "./widgets/test-helpers.js";
@@ -40,203 +22,29 @@ import {
   shownRefusal,
   typeApproverPin,
 } from "./widgets/approval-step.test-helpers.js";
+import {
+  ID,
+  row,
+  card,
+  reopenedRow,
+  box,
+  boxApi,
+  own,
+  inOwn,
+  bills,
+  billsShown,
+  receipt,
+  foot,
+  press,
+  back,
+  openBills,
+  billRowOf,
+  openFromBills,
+  reopenAfterFinish,
+  resetBox,
+} from "./till-app-reopen-own-screen.test-helpers.js";
 
-const ID = "wo-check";
-const PAID_AT = "2026-10-15T20:41:00.000Z";
-const row: PartyBill = {
-  ...checkBill,
-  workingOrderId: ID,
-  status: "open",
-  revision: 6,
-  total: "60.00",
-  outstanding: "0.00",
-  hasPayments: true,
-  invoiceNumber: "S/1203",
-  reopened: true,
-};
-const card = {
-  id: "pay-1",
-  tender: "card",
-  state: "received",
-  applied: "60.00",
-  tip: "0.00",
-  amount: "60.00",
-  createdAt: PAID_AT,
-  receivedAt: PAID_AT,
-  refunds: [],
-} as unknown as BillPaymentView;
-const balance: BillBalance = {
-  ...settled,
-  workingOrderId: ID,
-  status: "open",
-  saleId: "sale-1203",
-  total: "60.00",
-  received: "60.00",
-  payments: [card],
-};
-const wine = { ...tabLine, id: "wine", name: "Red wine", quantity: "1", unitPriceGross: "60.00" };
-const reopenedRow = (patch: Partial<BillRow> = {}): BillRow =>
-  billRow({
-    workingOrderId: ID,
-    partyId: "v1",
-    label: null,
-    openedAt: PAID_AT,
-    tables: ["Table 12"],
-    total: "60.00",
-    paid: "60.00",
-    stillOwed: "0.00",
-    state: "paid-not-handed-over",
-    reopenedAway: { paidAt: PAID_AT },
-    ...patch,
-  });
-
-let box: {
-  bill: Partial<PartyBill>;
-  balance: Partial<BillBalance>;
-  reopened: boolean;
-  atTable: boolean;
-  mayReopen: boolean;
-  unchanged: boolean;
-  listed: BillRow;
-  receipt: NewestReceipt;
-};
-beforeEach(() => {
-  history.replaceState(null, "", "/app/");
-  box = {
-    bill: {},
-    balance: {},
-    reopened: true,
-    atTable: false,
-    mayReopen: true,
-    unchanged: true,
-    listed: reopenedRow(),
-    receipt: { saleId: "sale-1203", workingOrderId: ID },
-  };
-});
-
-const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock> => ({
-  findBillOptions: vi.fn().mockResolvedValue({ ...billOptions, timeZone: "Europe/Madrid" }),
-  listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
-  listTransactions: vi.fn(async () => openPage([box.listed])),
-  getFindBill: vi.fn(async () => ({ ...box.listed, edit: null, close: null })),
-  getBillReopening: vi.fn(async () =>
-    box.reopened
-      ? {
-          reopened: true,
-          bill: { ...row, ...box.bill },
-          place: ["Table 12"],
-          paidAt: PAID_AT,
-          atTable: box.atTable,
-          receipt: box.receipt,
-          dishes: billOrderRows(ID, [wine]),
-          edit: {
-            billId: ID,
-            editorId: null,
-            editorName: null,
-            editorVersion: 2,
-            draftId: null,
-            draftRevision: null,
-          },
-          removable: [],
-        }
-      : { reopened: false, revision: 7, mayReopen: box.mayReopen, receipt: box.receipt },
-  ),
-  getTabLines: vi.fn(async () => ({
-    lines: [wine],
-    revision: 6,
-    receiptTradingName: null,
-  })),
-  getBillBalance: vi.fn(async () => ({ ...balance, ...box.balance })),
-  getInvoiceDeliveryOptions: vi.fn(async () => ({
-    emailAvailable: true,
-    printers: [],
-    ...(box.unchanged ? { nothingToCorrect: true } : { correctionDue: { fullInvoice: false } }),
-  })),
-  closeZeroBill: vi.fn(async (): Promise<ZeroCloseResult> => {
-    box.reopened = false;
-    box.balance = { status: "settled" };
-    return box.unchanged
-      ? saleResult
-      : ({
-          ...saleResult,
-          correction: { saleId: "sale-r", way: "printed", fullInvoice: false },
-        } as unknown as ZeroCloseResult);
-  }),
-  closeReopenedUnchanged: vi.fn(async () => {
-    box.reopened = false;
-    box.balance = { status: "settled" };
-    return { ...row, status: "settled", reopened: false };
-  }),
-  getTransactionReceipt: vi.fn().mockResolvedValue(saleResult),
-  getRefundableTenders: vi.fn().mockResolvedValue([]),
-  ...(over as Record<string, Mock>),
-});
-
-const own = (el: TillApp) => el.shadowRoot!.querySelector("till-reopened-bill-screen");
-const inOwn = (el: TillApp, selector: string) =>
-  own(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
-const bills = (el: TillApp) => el.shadowRoot!.querySelector("till-find-bill-screen");
-const billsShown = (el: TillApp) => bills(el) !== null && !bills(el)!.hidden;
-const receipt = (el: TillApp) => el.shadowRoot!.querySelector("till-ticket-view");
-const foot = (el: TillApp) =>
-  [...own(el)!.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("[data-foot]")].map(
-    (button) => [button.textContent.trim(), button.variant],
-  );
-const press = (el: TillApp, selector: string) => inOwn(el, selector)!.click();
-const back = (el: TillApp) =>
-  inOwn(el, "wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back", { bubbles: true }));
-
-async function openBills(el: TillApp) {
-  await toFloor(el);
-  emit(shell(el), "find-bill");
-  await expect.poll(() => billRowOf(el)).not.toBeNull();
-}
-const billRowOf = (el: TillApp) =>
-  bills(el)?.shadowRoot!.querySelector<HTMLElement>(`[data-bill="${ID}"]`) ?? null;
-
-/** The bill on its own screen, opened from its row in Bills. */
-async function openFromBills(over: Record<string, unknown> = {}) {
-  const api = boxApi(over);
-  const { el } = await mountApp(api);
-  await openBills(el);
-  billRowOf(el)!.click();
-  await expect.poll(() => own(el) && inOwn(el, "[data-title-reopened]")).toBeTruthy();
-  await flush(el);
-  return { el, api };
-}
-
-/** The bill reopened from its table's menu, which another till finished meanwhile. */
-async function reopenAfterFinish(over: Record<string, unknown> = {}) {
-  let answered = false;
-  const paid = {
-    ...row,
-    status: "settled" as const,
-    revision: 5,
-    receiptAvailable: true,
-    reopened: false,
-  };
-  const api = boxApi({
-    finishTable: vi.fn(),
-    getPartyBills: vi.fn(async () => [tabBill, paid]),
-    getTablesState: vi.fn(async () => (answered ? [table7] : [seated(), table7])),
-    reopenBill: vi.fn(async () => {
-      answered = true;
-      return { ...row, atTable: false };
-    }),
-    ...over,
-  });
-  const { el } = await mountApp(api);
-  await openPartyTable(el);
-  await switchToBill(tableOrder(el)!, ID);
-  await flush(el);
-  api.getTablesState!.mockClear();
-  tableOrder(el)!
-    .shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-split-after-print]")!
-    .click();
-  await expect.poll(() => own(el) && inOwn(el, "[data-foot]")).toBeTruthy();
-  await flush(el);
-  return { el, api };
-}
+beforeEach(resetBox);
 
 it.each<[string, Partial<BillRow>, string]>([
   ["overpaid", { total: "40.00" }, "€20.00 overpaid"],
@@ -572,7 +380,7 @@ it("Back says nothing when that close fails", async () => {
   expect(banner(el)).toBeNull();
 });
 
-it.each<[string, () => void]>([
+it.each<[string, () => void, [string, string][]]>([
   [
     "it was changed",
     () => {
@@ -580,18 +388,20 @@ it.each<[string, () => void]>([
       box.bill = { outstanding: "-20.00", overpaid: "20.00", total: "40.00" };
       box.balance = { total: "40.00", outstanding: "-20.00", overpaid: "20.00" };
     },
+    [["Refund €20.00", "primary"]],
   ],
   [
     "a payment has no answer yet",
     () => (box.balance = { reserved: "60.00", payments: [{ ...card, state: "pending" }] }),
+    [],
   ],
-])("Back leaves the bill open when %s", async (_, change) => {
+])("Back leaves the bill open when %s", async (_, change, left) => {
   const stream = liveReadFixture();
   const { el, api } = await reopenAfterFinish({ readLiveEvents: stream.read });
   change();
   stream.event("ready");
   stream.event("change", '[{"type":"working_orders"}]');
-  await expect.poll(() => foot(el)).toEqual([]);
+  await expect.poll(() => foot(el)).toEqual(left);
   back(el);
   await expect.poll(() => billsShown(el)).toBe(true);
   await flush(el);

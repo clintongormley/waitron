@@ -6,7 +6,7 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import type { CurrentOrderRow } from "../api/kitchen-api.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { overpaidOf } from "../state/bill-state.js";
+import { refundableOverpaid } from "../state/bill-state.js";
 import { firstReadFailed, type FirstReadView } from "../state/first-read.js";
 import {
   apartInSetMenus,
@@ -263,7 +263,7 @@ export class TillReopenedBillScreen extends LitElement {
     };
     if (this.moneyMoves) return undefined;
     if (closes) return renderOrderFoot({ ...nobody, closes });
-    const excess = overpaidOf(bill.balance);
+    const excess = refundableOverpaid(bill.balance);
     if (excess === null || !refund) return undefined;
     return renderOrderFoot({
       ...nobody,

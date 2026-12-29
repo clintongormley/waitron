@@ -21,6 +21,8 @@ export class ReopenedBillNavigation {
   #reopenedHere?: string | undefined;
   /** A read found the bill closed, and this is its newest receipt. */
   #found?: { receipt: NewestReceipt | undefined } | undefined;
+  /** A refund has saved, and its document may still be on its way. */
+  #refunded = false;
   readonly #close: PaidBillClose;
 
   constructor(private readonly app: TillApp["viewOptions"]) {
@@ -100,14 +102,45 @@ export class ReopenedBillNavigation {
     await this.#close.save(billId, close, false);
   }
 
-  /** The box's news can come before its answer to this till's own close, which says when the
-   * corrected document was not delivered. */
+  /** The refund window closed, or its request was answered. */
+  refundChanged(): void {
+    queueMicrotask(() => this.#showFound());
+  }
+
+  /** The box's news can come before its answer to this till's own close or refund, which says when
+   * the corrected document was not delivered. */
   #showFound(): void {
     const billId = this.#session?.billId;
-    if (!this.#found || !billId || this.#close.busy(billId)) return;
+    if (!this.#found || !billId || this.#close.busy(billId) || this.#refunded) return;
+    const refunding = this.app.refunds().app.billRefunding;
+    if (refunding?.billId === billId && refunding.busy) return;
     const { receipt } = this.#found;
     this.#found = undefined;
     void this.#showReceipt(receipt);
+  }
+
+  #refund(session: ReopenedBillSession, excess: string): void {
+    const { billId, bill, timeZone } = session;
+    const refunds = this.app.refunds();
+    const label = reopenedBillName(bill!, timeZone);
+    const visit = this.app.bill.operatorSession;
+    const found = { expectedEdit: null, label, table: true } as const;
+    void refunds.openRefund(
+      excess,
+      { surface: "counter", billId, visit, found },
+      {
+        stillCurrent: () => this.#session === session,
+        // The read alone opens the receipt, unless its document needs a window of its own.
+        refunded: async (sent) => {
+          this.#refunded = true;
+          const { show, why } = await sent.finally(() => (this.#refunded = false));
+          if (show && this.#session === session) this.#toBills();
+          if (show) return show();
+          if (why) refunds.app.say(why);
+          await session.read();
+        },
+      },
+    );
   }
 
   async #showReceipt(receipt: NewestReceipt | undefined): Promise<void> {
@@ -208,6 +241,7 @@ export class ReopenedBillNavigation {
         .closes=${this.#foot(session)}
         .moneyMoves=${session.bill !== undefined && moneyMoves(session.bill.balance)}
         .retry=${() => session.read()}
+        .refund=${(excess: string) => this.#refund(session, excess)}
         .viewPayments=${() =>
           viewPayments(
             app.refunds(),
