@@ -1,7 +1,12 @@
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { readSettings, RECOVERY_PACK_SETTINGS, type Database } from "@waitron/db";
+import {
+  readCurrentMasterKey,
+  readSettings,
+  RECOVERY_PACK_SETTINGS,
+  type Database,
+} from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { GO_LIVE_NEW_DIR, GO_LIVE_PRACTICE_DIR, GO_LIVE_SWAP_FILE } from "@waitron/store";
@@ -29,6 +34,15 @@ export interface GoLiveCleanupDeps extends DiskSlotDeps {
 const unfinished = (reason: string) => new AppError("go_live.swap_unfinished", {}, { reason });
 const errorCode = (error: unknown) => errnoOf(error) ?? codeOf(error);
 
+/** Whether live runs under a key that Go live made: it was shown to nobody, so only practice's own
+ * can open the disk. A key that came from practice, or that a person took from live, has a slot of
+ * live's own. The pack's number does not tell them apart: Go live draws a pack for its key too. */
+async function keyShownToNobody(live: Database): Promise<boolean> {
+  const { pending, carriedKey } = (await readSettings(live, RECOVERY_PACK_SETTINGS)).doc;
+  const key = await readCurrentMasterKey(live);
+  return pending === true && key !== null && key.madeBy === null && key.number !== carriedKey;
+}
+
 /** Deletes the practice restaurant of a box whose live one has opened, and then the swap file. */
 export function goLiveCleanupJob(deps: GoLiveCleanupDeps): JobDefinition {
   const { stateDir, live, nodeId, log, steadyMs = () => performance.now() } = deps;
@@ -45,10 +59,9 @@ export function goLiveCleanupJob(deps: GoLiveCleanupDeps): JobDefinition {
     // Were practice to come back after a power cut with no swap file, every start would refuse.
     await syncFolderHolding(at(GO_LIVE_PRACTICE_DIR));
     const prune = (keyId: string) => pruneDiskRoots(stateDir, keyId);
-    // While nobody has saved live's recovery pack, practice's still has to open the disk.
-    const leave = async () =>
-      (await readSettings(live, RECOVERY_PACK_SETTINGS)).doc.pending === true;
-    const tidied = await keepOnlySlot(live, nodeId, deps, prune, leave).catch((error: unknown) => {
+    const tidied = await keepOnlySlot(live, nodeId, deps, prune, () =>
+      keyShownToNobody(live),
+    ).catch((error: unknown) => {
       slotLeft(log, errorCode(error));
       return false;
     });

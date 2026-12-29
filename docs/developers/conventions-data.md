@@ -8080,12 +8080,16 @@ write that makes the box live. The next start moves the files, before the server
   practice's. Where practice has no master key or no backup key, live gets a new key that nobody has.
   Test: `go-live-backup-key.boot.test.ts`, on local backup files and with a simulated disk.
 - `pending` in the pack record (`RECOVERY_PACK_SETTINGS`) says that nobody has downloaded, printed or
-  copied live's own pack. While it is there the clean-up job leaves the slots and key files alone and the
-  Dashboard shows `backup.recovery_pack_not_received`, which a first setup or a restore whose pack nobody
+  copied live's own pack. While it is there the Dashboard shows `backup.recovery_pack_not_received`, which a first setup or a restore whose pack nobody
   saved shows too. `POST /api/backup/recovery-pack/used` removes it, but not for the key named by
   `carriedKey`, the one from practice: a Preparation page left open can still report that key. Test: "a
   pack with the key practice brought leaves the pack pending, until a new key's is used" in
   `backup-recovery-pack-api.make.test.ts`.
+- The clean-up job removes practice's slot although `pending` is there, because live's own slot opens
+  with the same key, or with one that somebody took from live. It leaves the slots and key files alone
+  only while live runs under a key that Go live made, which nobody was shown: a pending key with no
+  `madeBy` that is not `carriedKey`. Taking a new key then removes practice's slot. Tests: "%s practice's
+  slot while live %s and nobody has saved its pack" in `go-live-cleanup.test.ts`.
 - When practice had Stripe on, live's Still to do says so (`hadStripe`), since the login does not come.
 
 Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as live, as practice again
