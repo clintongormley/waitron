@@ -2211,6 +2211,12 @@ describe("a money back left unfinished", () => {
 });
 
 describe("a correction whose automatic filing was refused", () => {
+  it("reports the failed correction for a tip alone without claiming a refund", () => {
+    expect(alertMessage("invoice_correction.filing_refused", { moneyBack: "0.00" }, "en")).toBe(
+      "The correction could not be issued.",
+    );
+  });
+
   it("says how much went back, without the refusal's code, and what to press whether or not Finish is offered", () => {
     const params = {
       correctionId: "c1",

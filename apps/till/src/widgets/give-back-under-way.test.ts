@@ -391,6 +391,17 @@ describe("ending it", () => {
     },
   );
 
+  it("does not offer to cancel a tip awaiting the reopened bill's close", async () => {
+    const { el } = await mount({
+      ...ALL_BACK,
+      moneyBack: "0.00",
+      fileNow: null,
+      reopenedBill: true,
+    });
+    expect(shown(el, "cancel")).toBe(false);
+    expect(shown(el, "check")).toBe(true);
+  });
+
   it("draws Stop here as an outlined button, and Finish as the main one once all is back", async () => {
     expect(variant((await mount(FILING)).el, "stop")).toBe("secondary");
     expect(variant((await mount(ALL_BACK)).el, "finish")).toBe("primary");

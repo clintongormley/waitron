@@ -787,7 +787,7 @@ export class TillGiveBackUnderWay extends LitElement {
         : nothing
     }
     ${
-      nothingBack && this.lostCard === null && cashKnown
+      nothingBack && !correction.reopenedBill && this.lostCard === null && cashKnown
         ? this.#choice(
             "cancel",
             t("give_back.uw_cancel"),
