@@ -30,12 +30,14 @@ import {
   confirmEmailChangeByCode,
   issueAccountAction,
   queueAccountMail,
+  queueOutsideCode,
   issueQueuedAccountAction,
   queueAccountRecovery,
   queueInvitation,
   type AccountMailParams,
 } from "./account-action.js";
-import { loginManager } from "./manager-login.js";
+import { withOutsideDashboard } from "./management-session.js";
+import { checkManagerPassword, loginManager } from "./manager-login.js";
 import { replacePersonPin, updatePersonDetails } from "./staff.js";
 import { hashPin, verifyPin } from "./verify-pin.js";
 import { hashSessionToken } from "./session-token.js";
@@ -1560,4 +1562,44 @@ describe("queued account actions", () => {
       ),
     ).toMatchObject({ email: "new-address@x.com", purpose: "email_change" });
   });
+});
+
+it("keeps the first outside sign-in email until a resend is due", async () => {
+  const email = "outside-mail@example.test";
+  const personId = await seedManager(suite.db, { email });
+  const origin = "https://staff.example.org";
+  const start = Date.now();
+  const request = async (
+    ms: number,
+    codeRequest: "login" | "resend",
+    password = "correct horse",
+  ) => {
+    const checked = await checkManagerPassword(suite.db, { email }, password);
+    await withOutsideDashboard("staff.example.org", () =>
+      run((tx) =>
+        queueOutsideCode(tx, {
+          email,
+          password,
+          checked,
+          origin,
+          now: new Date(start + ms),
+          codeRequest,
+        }),
+      ),
+    );
+    return suite.db
+      .select()
+      .from(outgoingMail)
+      .where(sql`${outgoingMail.personId} = ${personId}`)
+      .orderBy(outgoingMail.seq);
+  };
+  expect(await request(0, "login", "wrong")).toEqual([]);
+  const first = await request(0, "login");
+  expect(first).toMatchObject([{ status: "pending", params: { purpose: "sign_in", origin } }]);
+  expect(await request(59_999, "resend")).toEqual(first);
+  expect(await request(60_000, "login")).toEqual(first);
+  expect(await request(60_000, "resend")).toMatchObject([
+    { id: first[0]!.id, status: "cancelled" },
+    { status: "pending", params: { purpose: "sign_in", origin } },
+  ]);
 });
