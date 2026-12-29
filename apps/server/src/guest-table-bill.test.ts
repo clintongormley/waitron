@@ -42,7 +42,6 @@ import {
   send,
   customerNameOf,
   provisionBillVenue,
-  refundAsManager,
   seatedHeldWith,
   seatedWith,
   takeCashContribution,
