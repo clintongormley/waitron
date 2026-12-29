@@ -401,13 +401,13 @@ export async function readBillAdvances(
   return { credits, payments };
 }
 
-/** A booking payment taken off under Keep the difference credits only its payment's `applied`, at
- * its one rate; every other advance credits its own figures. */
+// A tip reduces applied immediately. Its correction reduces the receipt on filing.
+// Only Keep the difference caps the credit below the receipt’s remaining amount.
 function keptCredit(
-  advance: { method: string; applied: number },
+  advance: { method: string; applied: number; kept: number },
   own: { groups: AdvanceGroup[]; gross: Decimal },
 ): { groups: AdvanceGroup[]; gross: Decimal } {
-  const applied = centsToDecimal(advance.applied);
+  const applied = centsToDecimal(advance.applied + advance.kept);
   if (advance.method !== "booking_advance" || compareDecimal(applied, own.gross) >= 0) return own;
   const rate = own.groups[0]!.rate;
   return { groups: [{ rate, ...splitGross(applied, rate) }], gross: applied };

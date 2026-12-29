@@ -116,6 +116,7 @@ describe("bill money notices", () => {
       }),
     });
     expect(host.querySelector("[data-give-back]")).toBeNull();
+    expect(host.querySelector("[role=status]")).toBeNull();
     host.querySelector<HTMLElement>("[data-keep-as-tip]")?.click();
     expect(asked).toEqual(["keep 5.00 as tip"]);
   });

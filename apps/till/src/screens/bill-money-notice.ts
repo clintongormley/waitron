@@ -181,7 +181,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
                   onKeepAsTip: keep ? notice.onKeepAsTip : undefined,
                 })
           }
-          ${reason ? html`<p role="status">${reason}</p>` : nothing}`
+          ${reason && !keep ? html`<p role="status">${reason}</p>` : nothing}`
         : nothing
     }
     ${history}

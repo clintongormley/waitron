@@ -125,7 +125,7 @@ export interface InvoiceCorrectionView {
   gross: string;
   moneyBack: string;
   pending: string;
-  /** gross − moneyBack − pending. */
+  /** gross less money returned, kept as a tip or pending. */
   left: string;
   /** What the provider showed returned by a refund this box has no record of, when that covers `left`. */
   returned?: string;
@@ -554,7 +554,7 @@ function summaryFrom(row: InvoiceCorrectionRow, { refunds, money }: CorrectionLe
     state: row.state,
     // A reopened bill's advance can have given back more than its first refund asked.
     gross: centsToDecimal(Math.max(row.gross, back + pending)),
-    moneyBack: centsToDecimal(back),
+    moneyBack: centsToDecimal(back - money.kept),
     pending: centsToDecimal(pending),
     left: centsToDecimal(correctionLeft(row, money)),
     reason: row.reason,

@@ -4298,7 +4298,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     },
   );
 
-  it("puts the reason inside each Finish card when no payment can be refunded", async () => {
+  it("offers Keep alone without a refund explanation on each Finish card", async () => {
     const bills = [tabBill, checkBill].map((bill) => ({
       ...bill,
       hasPayments: true,
@@ -4328,14 +4328,12 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
     await openFinish(el);
     const sheet = () => el.shadowRoot!.querySelector("[data-finish-overpaid]");
-    await expect.poll(() => sheet()?.querySelectorAll("wt-card [role=status]").length).toBe(2);
+    await expect.poll(() => sheet()?.querySelectorAll("wt-card [data-keep-as-tip]").length).toBe(2);
     for (const { workingOrderId } of bills) {
       const card = sheet()!
         .querySelector(`[data-overpaid-bill="${workingOrderId}"]`)!
         .closest("wt-card")!;
-      expect(card.querySelector("[role=status]")!.textContent?.trim()).toBe(
-        "The extra was paid as an advance.",
-      );
+      expect(card.querySelector("[role=status]")).toBeNull();
       expect(card.querySelector("[data-give-back]")).toBeNull();
       expect(card.querySelector("[data-keep-as-tip]")?.textContent?.trim()).toBe(
         "Keep €2.00 as tip",

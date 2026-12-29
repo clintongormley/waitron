@@ -18,6 +18,8 @@ import type { OrderDetail } from "./orders-detail.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
+import { readFindBill } from "./find-bill-bills.js";
+import { listOpenInvoiceCorrections } from "./invoice-corrections.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { ACME, bookedParty } from "./testing/booked-party.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
@@ -58,7 +60,7 @@ useVenueDb({
   },
 });
 const venue = () => advanceVenue.venue;
-const { settled, advances, onAdvance, receipts, billOf } = dayCloseReopenedSteps(
+const { settled, advances, onAdvance, receipts, billOf, partyOf } = dayCloseReopenedSteps(
   () => advanceVenue,
 );
 
@@ -115,7 +117,7 @@ const takeOff = async (bill: string, advanceSaleId: string) =>
     ),
   );
 
-async function closedOver({ invoice, guest = "cash" }: Paid = {}): Promise<Closed> {
+async function paidBooking({ invoice, guest = "cash" }: Paid = {}): Promise<Closed> {
   const ownInvoice = invoice === "full" && { invoiceType: "F1", recipient: ACME };
   const { billId: bill, advanceSaleId: acme } = await bookedParty(
     { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Small plate") },
@@ -128,10 +130,16 @@ async function closedOver({ invoice, guest = "cash" }: Paid = {}): Promise<Close
     guest === "own receipt" && (await advances.cardDeposit(bill, "5.00", "reader", ownInvoice));
   await takeOff(bill, acme);
   if (guest === "cash") await settled.pay(bill, "cash", "5.00");
-  await closeBelow(bill, async () =>
-    ok(await settled.billDiscount(bill, guest === "none" ? "3.00" : "8.00")),
-  );
   return { bill, acme, ...(early && { guest: early }) };
+}
+
+async function closedOver(paid: Paid = {}): Promise<Closed> {
+  const made = await paidBooking(paid);
+  const { bill } = made;
+  await closeBelow(bill, async () =>
+    ok(await settled.billDiscount(bill, paid.guest === "none" ? "3.00" : "8.00")),
+  );
+  return made;
 }
 
 async function dashboard(method: string, path: string, body?: unknown) {
@@ -425,15 +433,62 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     },
   );
 
-  it("waits for the reopened bill to close before filing the booking correction", async () => {
+  it("reprints the original guest advance when Keep triggers the first close", async () => {
+    const bill = await advances.seated("Small plate", "Small plate");
+    const guest = await advances.advance(bill, "9.00");
+    const original = await advances.readTicket(guest);
+    expect(original.payments).toMatchObject([{ amount: "9.00", tip: "0.00" }]);
+    venue().db.run(sql`update working_order_lines set unit_price_gross = 300, line_total = 300
+      where working_order_id = ${bill}`);
+    ok(await keepOnTill(bill, "3.00"));
+    expect((await advances.readTicket(guest)).payments).toEqual(original.payments);
+  });
+
+  it("closes a reopened booking bill without asking for the tip again", async () => {
     const { bill, acme } = await closedOver({ guest: "none" });
     ok(await reopen(bill));
     ok(await keepOnTill(bill, "3.00"));
-    expect(corrected(acme)).toEqual([]);
-    expect(await onAdvance.balance(bill)).toMatchObject({ tips: "3.00", overpaid: "0.00" });
-    ok(await onAdvance.close(bill));
+    expect(await onAdvance.balance(bill)).toMatchObject({
+      received: "7.00",
+      outstanding: "0.00",
+      tips: "3.00",
+      overpaid: "0.00",
+    });
+    expect(billOf(bill).status).toBe("settled");
     expect(corrected(acme)).toEqual([-300]);
     expect(await figures({ bill, acme })).toEqual(settledAt(700));
+  });
+
+  it("waits for the reopened bill to close after a new dish before filing the booking correction", async () => {
+    const { bill, acme } = await paidBooking({ guest: "none" });
+    ok(await reopen(bill));
+    ok(await settled.billDiscount(bill, "4.00"));
+    const party = partyOf(bill);
+    const dish = await receipts.draft(party, bill, advanceVenue.offerFor("Small plate"));
+    ok(await keepOnTill(bill, "4.00"));
+    expect(corrected(acme)).toEqual([]);
+    expect(await onAdvance.balance(bill)).toMatchObject({
+      received: "6.00",
+      outstanding: "0.00",
+      tips: "4.00",
+      overpaid: "0.00",
+    });
+    expect(await inTx(venue(), (tx) => readFindBill(tx, bill))).toMatchObject({ paid: "6.00" });
+    const open = await inTx(venue(), (tx) => listOpenInvoiceCorrections(tx));
+    expect(open.find((row) => row.saleId === acme)).toMatchObject({
+      moneyBack: "0.00",
+      left: "0.00",
+    });
+    ok(await receipts.submit(party, bill, dish));
+    expect(await onAdvance.balance(bill)).toMatchObject({ outstanding: "5.00" });
+    await settled.pay(bill, "cash", "5.00");
+    expect(corrected(acme)).toEqual([-400]);
+    expect(await figures({ bill, acme })).toEqual({
+      total: 1100,
+      held: 1100,
+      filed: 1100,
+      acme: 600,
+    });
   });
 
   it.each(["Keep", "Refund"])("settles only once when Keep races %s", async (other) => {
@@ -539,13 +594,15 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
   });
 
   it("returns a booking tip while its correction waits for closing", async () => {
-    const { bill, acme } = await closedOver({ guest: "none" });
+    const { bill, acme } = await paidBooking({ guest: "none" });
     ok(await reopen(bill));
+    ok(await settled.billDiscount(bill, "3.00"));
+    await receipts.draft(partyOf(bill), bill, advanceVenue.offerFor("Small plate"));
     ok(await keepOnTill(bill, "3.00"));
     expect(billOf(bill).status).toBe("open");
     ok(await undoTip(bill, acme, "1.00"));
     expect(corrected(acme)).toEqual([]);
-    ok(await onAdvance.close(bill));
+    await dayClose(14);
     expect(corrected(acme)).toEqual([-300]);
     expect(await moneyOf(bill)).toMatchObject({ tips: "2.00", overpaid: "0.00" });
   });
