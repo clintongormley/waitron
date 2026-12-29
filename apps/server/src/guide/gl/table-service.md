@@ -1640,8 +1640,9 @@ e **Envía por correo**. Calquera das dúas opcións volve pechar a conta. Se ca
 reciben un tícket ou unha factura corrixidos con todos os pratos, o que se pagou e o que queda por pagar.
 Se non cambiou nada, reciben unha copia. Nunha conta reaberta, **Imprime a conta** imprime sempre na
 impresora de tíckets deste dispositivo e non amosa os pratos sen servir. Tamén podes cobrar sen imprimir
-antes. Para [pechar unha conta sen nada por pagar](table-service.md#close-paid-bill) e sen cambios,
-escolle **Pecha sen cambios**.
+antes. Se reabriches unha conta por erro, escolle **Pecha sen cambios** en **⋮**: non se emite nin se
+imprime nada. Cando á conta [non lle queda nada por pagar](table-service.md#close-paid-bill), ese botón
+aparece no lugar de **Cobra**.
 
 Se marchan antes de que sirvas nada, escolle **Pecha sen cobrar** en **⋮**. Se cómpre corrixir
 un tícket ou unha factura, precisas o permiso **Emite tíckets e facturas rectificativas**.
@@ -1656,7 +1657,7 @@ Cobra con **Cobra** como de costume, dunha vez ou por partes.
 
 **Reabre a conta** abre antes unha xanela se os clientes marcharon sen pagar e rexistraches a conta como
 non pagada. A mesma xanela ábrese cando escolles **Divide en partes iguais** ou **Un importe** en
-**Cobra** nunha conta impresa que non reabriches. Ao confirmala, anúlase o tícket ou a factura e os pratos
+**Cobra** nunha conta impresa, agás se segue aberta despois de **Reabre a conta**. Ao confirmala, anúlase o tícket ou a factura e os pratos
 pasan a unha conta nova. Se este dispositivo pode imprimir tíckets, imprime un tícket de anulación.
 Entrégallo ao cliente. O que xa pagaron conta para a conta nova. Recupéranse os descontos e podes
 quitalos antes de imprimila. Se a conta tiña factura completa, a nova comeza cunha factura completa a
@@ -2321,7 +2322,7 @@ xeito ou devolver un pagamento, volve a **Divide en partes iguais** e logo a **C
 mostrador, indica cantas persoas quedan por pagar, incluída esta.
 
 Nunha conta de mesa impresa, **Divide en partes iguais** e **Un importe** pídenche que confirmes
-que queres reabrir a conta antes de pasar ao pagamento. Unha conta que xa reabriches desde **⋮** pasa directamente ao pagamento,
+que queres reabrir a conta antes de pasar ao pagamento. Unha conta que segue aberta despois de **Reabre a conta** pasa directamente ao pagamento,
 pero entón só **Pratos** lle dá a cada cliente o seu propio tícket. Se só escolles algúns pratos en **Pratos**,
 ao revisar verás un aviso de que o pagamento corrixe o tícket ou a factura completa que se imprimiu.
 

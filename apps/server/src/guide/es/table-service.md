@@ -1589,8 +1589,9 @@ Mientras a una cuenta reabierta le quede algo por pagar, o tenga dinero pagado d
 cambiado, los clientes reciben un ticket o una factura corregidos con todos los platos, lo pagado y lo
 que queda por pagar. Si no ha cambiado nada, reciben una copia. En una cuenta reabierta, **Imprimir la
 cuenta** imprime siempre en la impresora de tickets de este dispositivo y no muestra los platos sin
-servir. También puedes cobrar sin imprimir antes. Para [cerrar una cuenta sin nada por
-pagar](table-service.md#close-paid-bill) y sin cambios, elige **Cerrar sin cambios**.
+servir. También puedes cobrar sin imprimir antes. Si has reabierto una cuenta por error, elige
+**Cerrar sin cambios** en **⋮**: no se emite ni se imprime nada. Cuando a la cuenta [no le queda nada por
+pagar](table-service.md#close-paid-bill), ese botón aparece en lugar de **Cobrar**.
 
 Si los clientes se van antes de que se sirva nada, elige **Cerrar sin cobrar** en **⋮**. Cuando hay
 que corregir un ticket o una factura, necesitas **Emitir tickets y facturas rectificativos**.
@@ -1605,7 +1606,7 @@ Cobra con **Cobrar** como siempre, de una vez o por partes.
 
 **Reabrir cuenta** abre antes una ventana si los clientes se fueron sin pagar y registraste la cuenta
 como no pagada. La misma ventana se abre al elegir **Dividir a partes iguales** o **Una cantidad** en
-**Cobrar** en una cuenta impresa que no has reabierto. Al confirmarla, se anula el ticket o la factura y los
+**Cobrar** en una cuenta impresa, salvo que siga abierta después de **Reabrir cuenta**. Al confirmarla, se anula el ticket o la factura y los
 platos pasan a una cuenta nueva. Si este dispositivo puede imprimir tickets, se imprime un ticket de
 anulación: entrégalo al cliente. Lo ya pagado cuenta para la cuenta nueva. Sus descuentos vuelven a
 ella, y puedes quitarlos antes de imprimirla. Si la cuenta tenía factura completa, la nueva empieza como
@@ -2263,8 +2264,8 @@ Su pantalla de Cobrar lista a todos los comensales y muestra quién ha pagado. P
 devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**. En Mostrador,
 indica cuántas personas quedan por pagar, incluida esta.
 En una cuenta de mesa impresa, **Dividir a partes iguales** y **Una cantidad** te piden que
-confirmes la reapertura de la cuenta antes de pasar al cobro. Una cuenta que ya has reabierto desde
-**⋮** pasa directamente al cobro, pero entonces solo **Artículos** da a cada comensal su propio ticket. Si seleccionas solo algunos platos
+confirmes la reapertura de la cuenta antes de pasar al cobro. Una cuenta que sigue abierta después de
+**Reabrir cuenta** pasa directamente al cobro, pero entonces solo **Artículos** da a cada comensal su propio ticket. Si seleccionas solo algunos platos
 en **Artículos**, la revisión avisa de que el cobro corrige el ticket o la factura completa impresa.
 
 En **Cobrar**, elige **Una cantidad** e introduce lo que paga el comensal. Usa el mismo teclado si

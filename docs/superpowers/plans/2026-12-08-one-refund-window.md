@@ -582,7 +582,7 @@ its table now uses `reopenBill` too: the same bill opens at one press and no rec
 a reopened bill owes money or is overpaid, its ⋮ menu has **Print the bill** and **Email**, which close it.
 Still on the old way, which cancels the receipt and copies the dishes to a new bill: a bill recorded as
 left unpaid, at its table or from Bills; **Split equally** and **An amount** in Pay on a printed bill
-nobody has reopened, kept so that each guest can have a receipt of their own (watcher, 29 December
+that is not open again, kept so that each guest can have a receipt of their own (watcher, 29 December
 20:49); and Pay for items in the three cases it copies. After an emergency switch, that old way used on
 both boxes can still leave 0.00 at the tax agency for a bill paid once; the alert `bill.corrected_twice`
 names it (`apps/server/src/old-box-twice.test.ts`). Task 3.8 is not done until these are moved over._

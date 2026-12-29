@@ -1176,7 +1176,7 @@ uncertain send is still the original". So a guest can hold two originals, one of
   email;
 - after a print whose "printed" report was lost or came too late;
 - when a printer is deleted while it is printing;
-- when the server's Print action on an unchanged reopened bill (`close-reopened`, A2548) prints a full invoice or its
+- when **Print the bill** on an unchanged reopened bill (`close-reopened`, A2548) prints a full invoice or its
   correction again after such a print. Lane L reproduced it with a full invoice on 28 December 2026;
 - when the old box printed the original after the last copy before an emergency switch: **Reprint**, **Print again**,
   **Orders**, **Retry original** and `close-reopened` on the new box can print a second one. Lane L ran it on 28 and 29
@@ -1502,7 +1502,7 @@ producer, whatever staff answered about it: after an emergency switch the old bo
 correction, and the same check catches the others. Such a bill does not hold back the report, even with a
 payment under way. It has no alert, unless it now owes nothing and staff changed it here without sending the corrected
 receipt: Alerts then names it from an hour after the day ends, and the day close still files nothing (A2369). The other ways to close it, such as a payment,
-a refund, a full invoice, a change of customer, **Close without paying** or the server's close route, have no such check: before the old box's records are back they can file the correction a second time, and after they are back most bills nobody here changed close and file nothing, but one changed here, or listed under A2463 above, can be
+a refund, a full invoice, a change of customer, **Close without paying**, or **Print the bill** or **Email** on a reopened bill, have no such check: before the old box's records are back they can file the correction a second time, and after they are back most bills nobody here changed close and file nothing, but one changed here, or listed under A2463 above, can be
 refused (`sale.correction_breakdown_invalid`, or for the bills of A2638 `sale.correction_history_unusable`)._
 
 - _**A ticket from the old box counts even after a full invoice from this one.** A reopened bill whose ticket the
@@ -1513,14 +1513,16 @@ refused (`sale.correction_breakdown_invalid`, or for the bills of A2638 `sale.co
   records come back late the agency holds −15.00 where 5.00 is right. The alert
   `bill.corrected_twice` names the receipt._
 - _**One dish taken off on both boxes, on `main` too: the correction is filed twice, and Alerts says so (A2469).** Staff can
-  meet it with **Reopen bill** on a paid bill, or when a card declined, or cancelled, in **Pay for items**
+  meet it with **Reopen bill** on a printed or paid bill, or when a card declined, or cancelled, in **Pay for items**
   leaves a printed bill reopened (only the **Pay for items** way was run, on `main`, 26 December 2026).
   Both boxes then take the same 10.00 dish off that 30.00 bill, and the old
   box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00
   instead of 20.00._
 - _**One unpaid bill reopened on both boxes, without A2397's Cancel bill too (A2483; run, 28 December 2026).** Staff
   record a printed 30.00 bill as unpaid. After an emergency switch **Reopen bill** credits its receipt on this box,
-  though the old box had already credited it after the last copy: 30.00, −30.00, −30.00 once its records are back._
+  though the old box had already credited it after the last copy: 30.00, −30.00, −30.00 once its records are back.
+  The same happens when **Split equally** or **An amount** in Pay reopens a printed 30.00 bill on both
+  boxes: 30.00 paid, 0.00 at the agency, and `bill.corrected_twice` names it (`old-box-twice.test.ts`)._
 - _**A booking's payment refunded on both boxes around an emergency switch (A2546).** A closed bill of 7.00 is
   3.00 over in a booking's payment. The old box gives the 3.00 back, and the new box, which has not seen that
   refund, gives it back again: 4.00 is held and filed for a 7.00 meal, and the venue has lost 3.00. When the new
@@ -1774,6 +1776,11 @@ for goodwill money back: the owner's "Add it" (O6, lane L `questions.md`, "WATCH
 14:18").
 
 ### ADVISER-SPLIT-AFTER-PRINT: a printed bill is split by a whole credit note and copies of its dishes (watcher, 2026-11-20)
+
+_2026-12-29 (A1950, Task 3.8's first slice): **Reopen bill** in the ⋮ of a printed, unpaid bill now opens
+the same bill and files nothing; for an earlier day's bill it needs **Issue corrective receipts and
+invoices**, or the PIN of someone who has it. What follows still holds for a bill left unpaid, for **Split
+equally** and **An amount** in Pay, and for **Pay for items**' three copy cases._
 
 The owner's answer of 18 November allows either a correction or a cancellation (question 2 of the
 [19 November sheet](../compliance/2026-11-19-adviser-meeting.md)). **Reopen bill** on a table's
