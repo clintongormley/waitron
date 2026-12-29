@@ -444,6 +444,11 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 
 ## Decisions and deliberate limits
 
+- **A small ordinary refund paid on both boxes (A2576, watcher, 28 December 2026).** If a guest paid
+  10.00, the bill was corrected to 9.00 and both boxes refund the 1.00 around an emergency switch, no
+  alert says so, because 2.00 is less than the payment. Once the old box's records are back, the bill
+  shows 1.00 still to pay, and staff settle this rare case by hand.
+
 - **Slow guest uploads (A2496, watcher, 27 December 2026).** Keep the four-second limit on the box.
   Guest ordering relies on Cloud reading the whole request before forwarding it. Eight incomplete
   uploads sent directly to the box filled its eight places in the [local check](../superpowers/plans/2026-12-27-e-a2496-guest-checks.md#results-on-27-december).

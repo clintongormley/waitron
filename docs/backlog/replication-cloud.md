@@ -360,6 +360,23 @@ blocks it. If the refund failed here but completed there,
 the accountant can compare the two outcomes in Payment differences when the invoice records match. The excess alert does not cover that difference.
 If the receiving box lacks a refund made before settlement and the payment is refunded twice
 after an emergency switch, the alert may show too little or never appear.
+
+The alert can also be wrong about a tip after an emergency switch (A2576), because it compares the
+payment's totals: the old box's returned records do not say when staff kept an overpayment as a tip,
+or which tip a refund gave back. The first two cases need a second kept tip or a second tip on the
+same payment.
+
+- **It says too much was refunded when nothing was.** Both boxes know staff kept 1.00 as a tip. The
+  old box then keeps 12.00 more and gives back 12.00 of its 13.00, and the new box gives back the
+  1.00. The alert says 1.00 too much. The wrong amount can be as much as the kept tip both boxes knew.
+- **It says nothing though a tip went back twice.** The old box kept 12.00 more before both gave back
+  the guest's own 1.00; or the payment held a guest's 1.00 and a kept 1.00 and both gave back the kept
+  one; or the new box kept another 12.00 from that payment before the old box's records came back.
+- **The clocks disagree.** The old box's time for a kept tip is compared with the new box's time for
+  the switch. If the clocks differ, or the new box's clock is put back after the switch, a tip kept or
+  given back that close to the switch can be counted on the wrong side of it, and the alert says too
+  much or nothing. One kept tip is enough for it to say nothing.
+
 If both boxes have a pending refund for the same charge, confirmation can still wait for the local
 refund to settle. A signed answer that leaves money unresolved no longer stops later batches from that box.
 
@@ -434,7 +451,7 @@ box taken over last (`newestVersionFirst`), not from the version stored last. Tw
   itself `handover.not_a_spare`, and an emergency switch on the old box `node.read_only`. Reset and
   joined again, it has a new id (`handover-two-boxes.test.ts`). Whoever builds a route adds the
   "and has not taken over again since" test of `sales_customer_correction_insert` to
-  `sales_restatement_names_latest`, `versionNamedBySql` and `newestVersionFirst`.
+  `sales_restatement_names_latest`, `versionNamedBySql`, `newestVersionFirst` and `excessRefunds`.
 
 When the old box issued a full invoice for A/1 and the new box replaced the refused receipt A/1, both documents stood for €37.00 each without an alert (lane L, #7382, 26 December 2026).
 
