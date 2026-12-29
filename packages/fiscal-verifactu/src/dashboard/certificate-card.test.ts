@@ -209,7 +209,7 @@ describe("dashboard-aeat-certificate-card", () => {
     const status = card.shadowRoot!.querySelector("[data-test=certificate-status]")!;
     expect(status.getAttribute("data-stage")).toBe("not-accepted");
     expect(text(card, "[data-test=certificate-status]")).toBe(
-      "AEAT did not accept this certificate on 12 Oct 2026. Install a new one.",
+      "AEAT did not accept this certificate on 12 Oct 2026.",
     );
     expect(text(card, "[data-test=valid-until]")).toBe("1 Nov 2026");
     expect(button(card)?.getAttribute("variant")).toBe("primary");
@@ -217,7 +217,7 @@ describe("dashboard-aeat-certificate-card", () => {
     setLocale("es");
     const spanish = await mount(async () => refused);
     expect(text(spanish.card, "[data-test=certificate-status]")).toBe(
-      "La AEAT no aceptó este certificado el 12 oct 2026. Instala uno nuevo.",
+      "La AEAT no aceptó este certificado el 12 oct 2026.",
     );
     expect(text(spanish.card, "[data-test=valid-until]")).toBe("1 nov 2026");
   });
@@ -225,7 +225,7 @@ describe("dashboard-aeat-certificate-card", () => {
   it("shows the refusal for a certificate with no expiry stage", async () => {
     const { card } = await mount(async () => view({ notAcceptedAt: "2026-10-11T22:30:00.000Z" }));
     expect(text(card, "[data-test=certificate-status]")).toBe(
-      "AEAT did not accept this certificate on 12 Oct 2026. Install a new one.",
+      "AEAT did not accept this certificate on 12 Oct 2026.",
     );
     expect(button(card)?.getAttribute("variant")).toBe("primary");
   });
