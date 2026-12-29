@@ -4,7 +4,14 @@ import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
-import { billPayments, sales, workingOrders, type Transaction } from "@waitron/db";
+import {
+  billPayments,
+  invoiceDeliveries,
+  printers,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createPinThrottle,
@@ -21,6 +28,7 @@ import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { createTable } from "./testing/live-table.js";
 import { onlyCounter, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import { undeliveredSaleIds } from "./testing/undelivered-alerts.js";
 import { SESSION_COOKIE } from "./till-session.js";
 
 const suite = useVenueDb({
@@ -443,4 +451,33 @@ it("keeps a single reservation during collection, then releases a decline for a 
   expect(await suite.db.select().from(sales)).toEqual([]);
   expect((await take({ ...approve(), submissionId: randomUUID() })).json.outcome).toBe("received");
   expect(venue.card.collectCalls).toHaveLength(2);
+});
+
+it("issues a late charge after seating and lists the receipt when its printer has gone", async () => {
+  const { id, take } = await readerBooking();
+  const release = venue.card.holdNextCollect();
+  const taking = take();
+  try {
+    await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+    await suite.db.update(bookings).set({ status: "seated" }).where(eq(bookings.id, id));
+    await suite.db
+      .update(printers)
+      .set({ deletedAt: new Date().toISOString(), active: false })
+      .where(eq(printers.id, venue.printerId));
+  } finally {
+    release();
+  }
+  expect((await taking).json).toMatchObject({ outcome: "received" });
+  expect((await take()).json.outcome).toBe("received");
+  const issued = await suite.db.select().from(sales);
+  expect(issued).toHaveLength(1);
+  const saleId = issued[0]!.id;
+  expect((await read(id)).json.booking).toMatchObject({
+    payments: [{ saleId, total: "40.00", waiting: true }],
+  });
+  expect(await undeliveredSaleIds(venue)).toEqual([saleId]);
+  expect(await suite.db.select().from(invoiceDeliveries)).toMatchObject([
+    { saleId, medium: "receipt", status: "failed" },
+  ]);
+  expect(venue.card.collectCalls).toHaveLength(1);
 });
