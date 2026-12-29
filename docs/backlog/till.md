@@ -376,6 +376,7 @@ by the design, decided, wording fixed in the build, or out of scope) is in
 are built with TILL-REDESIGN-1 and deleted as each lands. They were separate entries, many of them questions, until
 2026-11-24.
 
+- **Show how to place spare tables (A2618, 29 Dec 2026).** Saving two new tables left both off the plan and the till showed an empty Terrace. Clicking the unlabelled square beside each name placed it. After Save and Update layout, both tables were available.
 - **A Quantity box in the Change dish window (a started dish's ⋮ → Change… → The kitchen can change it)** (seen on phone screens, 2026-11-25).
 - **A893. Review every table state and its look (owner, 2026-10-18)**, including the new job wording.
   [Detail](till.md#a893-owner-review-of-every-table-state-and-its-look)

@@ -80,6 +80,8 @@ the other settings a venue needs before it trades — shown in Demo and Preparat
 (`onboardingIntent` `demo` and `prepare`). The user can leave the tutorial at any point and come back
 later to carry on where they stopped.
 
+On first sign-in (A2618, 29 Dec 2026), Overview showed €0.00 and 0/0 tables with no setup list. In Menus, Add products showed “There are no products yet.” with Add products disabled and Cancel available.
+
 Owner decisions from the 2026-10-03 brainstorm:
 
 - **It teaches the real setup, never the pretend devices.** A lesson shows how to set up a real
