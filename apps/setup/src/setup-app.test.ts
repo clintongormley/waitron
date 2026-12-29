@@ -1265,6 +1265,9 @@ describe("setup-app", () => {
     list.resolve({ ...view, points: [] });
     await flush(el);
     expect(root.querySelector(".empty-read-message")).not.toBeNull();
+    expect(
+      root.querySelector(".empty-read-message")!.getBoundingClientRect().width,
+    ).toBeGreaterThan(1);
     expect(startCloudRecovery).toHaveBeenCalledTimes(1);
     expect(selectCloudRecoveryPoint).not.toHaveBeenCalled();
   });
@@ -5313,7 +5316,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     return (await screenHost(el, "cloud-restore")) as SetupCloudRestoreScreen;
   }
 
-  const whileChecking = ["pass", "change", "lost", "manual", "leave", "return"];
+  const whileChecking = ["retry", "recheck", "pass", "change", "lost", "manual", "leave", "return"];
   const refusals = ["fixed", "failure", "restore", "stale"];
   it.each([...whileChecking, ...refusals])("monthly check: %s", async (action) => {
     const { point: day, ...approval } = approved("day");
@@ -5323,12 +5326,12 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     const daily = { ...base, points: [day, other] };
     const list = (status: string) => ({ ...daily, monthsToCheck: [{ ...month, status }] });
     const passed = { ...base, points: [day, other, { ...month, kind: "monthly" }] };
+    const recheck = action === "recheck" || action === "retry";
     const poll = deferred<unknown>();
-    const cloudRecoveryPoints = vi
-      .fn()
-      .mockResolvedValueOnce(list("unchecked"))
-      .mockReturnValueOnce(poll.promise)
-      .mockResolvedValue(list("failed"));
+    const cloudRecoveryPoints = vi.fn().mockResolvedValueOnce(recheck ? passed : list("unchecked"));
+    if (action === "retry") cloudRecoveryPoints.mockRejectedValueOnce(new TypeError());
+    if (recheck) cloudRecoveryPoints.mockResolvedValueOnce(list("checking"));
+    cloudRecoveryPoints.mockReturnValueOnce(poll.promise).mockResolvedValue(list("failed"));
     const selectCloudRecoveryPoint = vi
       .fn()
       .mockResolvedValueOnce({ ...base, point: day })
@@ -5349,10 +5352,15 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     try {
       rows()[2]!.click();
       await flush(el);
+      if (action === "retry") {
+        root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+        await flush(el);
+        expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(2);
+      }
       expect(root.textContent).toContain("Checking the copy");
       expect(rows()[0]?.checked).toBe(true);
       await vi.advanceTimersByTimeAsync(10000);
-      expect(cloudRecoveryPoints).toHaveBeenCalledTimes(2);
+      expect(cloudRecoveryPoints).toHaveBeenCalledTimes(action === "retry" ? 4 : recheck ? 3 : 2);
       if (["change", "stale", "restore"].includes(action))
         selectCloudRecoveryPoint.mockResolvedValueOnce({ ...base, point: other });
       if (action === "fixed")

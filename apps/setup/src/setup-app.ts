@@ -2620,8 +2620,18 @@ export class SetupApp extends LitElement {
               (m) => m.id === detail.pointId && (m.status === "unchecked" || m.status === "failed"),
             );
           if (!choice) return;
-          view = await this.api.selectCloudRecoveryPoint(choice.id, choice.venueId);
-          if (view.state === "approved" && view.requestId === previous?.requestId) {
+          const select = () => this.api.selectCloudRecoveryPoint(choice.id, choice.venueId);
+          view = retry && retry !== "status" ? retry : await select();
+          const approved = view.state === "approved" && view.requestId === previous?.requestId;
+          if (approved && view.checking && !("status" in choice) && current()) {
+            reading = view;
+            const list = await this.api.cloudRecoveryPoints();
+            reading = undefined;
+            view =
+              list.state === "approved" && list.requestId === view.requestId
+                ? { ...list, point: list.points?.find((p) => p.id === previous.point?.id) }
+                : list;
+          } else if (approved) {
             view = {
               ...view,
               points: view.points ?? previous.points,

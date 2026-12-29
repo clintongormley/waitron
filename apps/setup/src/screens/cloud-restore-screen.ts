@@ -77,7 +77,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       .backup-choices ul:last-child {
         margin-block-end: 0;
       }
-      [role="status"] {
+      .month-announcement {
         ${visuallyHiddenStyles}
       }
       .where {
@@ -413,7 +413,7 @@ export class SetupCloudRestoreScreen extends LitElement {
         : null;
     const bottom = bottomMessage(refusal, this.#return.reviewRefusal(refusal));
     return html`
-      <span role="status"
+      <span class="month-announcement" role="status"
         >${choices
           ?.map((p) => this.#result(p))
           .filter(Boolean)
