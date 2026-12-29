@@ -4,6 +4,7 @@ import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { businessDayAt, businessDayBounds, centsToDecimal } from "@waitron/shared";
 import { collectionRefundsOwed } from "./closed-bill-money.js";
 import { advancesLeftWaiting } from "./booking-advance-left.js";
+import { staffBill } from "./sale-originals.js";
 import { STUCK_AFTER_MS } from "./close-of-day.js";
 import { outstandingBills, overpaidWarning } from "./overpaid-bills.js";
 
@@ -81,7 +82,8 @@ export function overpaidBillAlertSource(
         select id as orderId, order_number as orderNumber, coalesce((select reopened_at from bill_reopenings
           where working_order_id = working_orders.id and closed_at is null), trusted_opened_at) as openedAt
         from working_orders
-        where status in ('open', 'placed') and id in ${[...stuckBills.current]}`);
+        where status in ('open', 'placed') and ${staffBill(sql`advance_booking_id`)}
+          and id in ${[...stuckBills.current]}`);
       for (const { orderId, orderNumber, openedAt } of stuck) {
         const since = businessDayBounds(clock, businessDayAt(clock, new Date(openedAt))).endAt;
         if (now.getTime() - Date.parse(since) < STUCK_AFTER_MS) continue;
