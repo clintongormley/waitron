@@ -624,7 +624,7 @@ describe("advanceGivenUp", () => {
     expect(await mine.givenUp()).toBe(false);
   });
 
-  it("does not count a receipt naming no bill once the other box's receipt of this bill came back", async () => {
+  it("counts no receipt, naming a bill or none, once the other box's receipt of this bill came back", async () => {
     const { bill, placed, cameBack } = await anAdvance();
     const mine = await bill();
     await mine.reopen();
@@ -634,7 +634,7 @@ describe("advanceGivenUp", () => {
     await theirs.reverse();
     expect(await mine.givenUp()).toBe(false);
     await cameBack(await placed());
-    expect(await mine.givenUp()).toBe(true);
+    expect(await mine.givenUp()).toBe(false);
   });
 
   it("counts a receipt naming no bill where only a correction of this bill, or another's receipt, came back", async () => {

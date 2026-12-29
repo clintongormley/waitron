@@ -121,10 +121,10 @@ const standingDeduction = (sale: SQL, advance: SQL) => sql`(select coalesce(sum(
     and (tc.id = ${sale} or ${correctivesOf(sql`tc`, sale)}))`;
 
 /** The receipt of another bill than `bill` that still takes the advance `advance` off, null for none. Two
- * boxes can each have used one booking payment. A receipt that comes back names its bill only
- * where this box holds that bill, so one naming none counts as another bill's, unless a receipt of `bill`
- * came back too: the other box may have split it off that bill. A full invoice made from a receipt names
- * none either, and that receipt answers for it. */
+ * boxes can each have used one booking payment. None counts once a receipt of `bill` came back too: the
+ * other box may have moved part of that bill onto the bill it used the payment on. A receipt that comes
+ * back names its bill only where this box holds that bill, so one naming none counts as another bill's.
+ * A full invoice made from a receipt names none either, and that receipt answers for it. */
 export function advanceUsedElsewhereSql(advance: SQL, bill: SQL): SQL<string | null> {
   return sql<
     string | null
@@ -133,9 +133,8 @@ export function advanceUsedElsewhereSql(advance: SQL, bill: SQL): SQL<string | n
       where tl.deducts_sale_id = ${advance} and te.corrects_sale_id is null
         and coalesce(te.working_order_id, tb.working_order_id) is not ${bill}
         and not exists (select 1 from sale_reissues ti where ti.invoice_sale_id = te.id)
-        and (coalesce(te.working_order_id, tb.working_order_id) is not null or not exists (
-          select 1 from returned_sale_bills tr join sales ts on ts.id = tr.sale_id
-          where tr.working_order_id = ${bill} and ts.corrects_sale_id is null))
+        and not exists (select 1 from returned_sale_bills tr join sales ts on ts.id = tr.sale_id
+          where tr.working_order_id = ${bill} and ts.corrects_sale_id is null)
         and ${standingDeduction(sql`te.id`, advance)} < 0 limit 1)`;
 }
 

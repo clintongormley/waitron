@@ -18,13 +18,15 @@ import { splitGross, vatSignRefused, type PricedLine, type PricedLines } from "@
 import { receiptLabelsFor } from "@waitron/country-packs";
 import type { VatBreakdownLine } from "@waitron/fiscal/src/vat-breakdown.js";
 
-/** An advance's invoice as it stands, its correctives included, at one rate. */
+/** What an advance takes off, at one rate. */
 export interface AdvanceGroup {
   rate: Decimal;
   base: Decimal;
   tax: Decimal;
 }
 
+/** What an advance takes off one bill: its invoice as it stands, its correctives included, or less,
+ * down to 0.00. */
 export interface AdvanceCredit {
   saleId: string;
   invoiceNumber: string;

@@ -1374,6 +1374,37 @@ line, any other helper it does not recognise, and SQL outside those folders. The
 `scripts/behavioural-triggers.test.ts` tests it with a refunded replacement. Each allowlist entry carries its reason and the number of lines it matches; any other number
 fails the guard.
 
+### A reopened bill can stop taking off a booking payment another bill used
+
+_2026-12-29 (A2601):_ a reopened bill may stop taking off an advance that still stands above zero
+where the receipt of another bill still takes it off (`givenUpAdvanceSql`), as when two boxes used
+one booking payment on two bills. It then counts for nothing on the reopened bill, whose guest is
+asked for the money, and a refund of it from that bill is refused. A receipt that comes back names
+its bill (`returned_sale_bills`) only where this box holds that bill, so one that names none, and is
+not the full invoice made from a receipt (`sale_reissues`), counts as another bill's: a table opened
+on the old box after the last copy. No receipt counts once the old box's own receipt of the reopened
+bill came back too: the old box may have moved part of that bill onto the one it used the payment on.
+
+Limits, for a €15.00 table paid on the spare with a €10.00 booking payment and €5.00 cash. Where two
+figures are given, they are what AEAT holds before and after Reopen bill, then Print or payment:
+
+- The old box moved every dish to a new bill: no receipt that comes back names the first bill, so
+  €20.00 becomes €30.00, where €15.00 is right.
+- The old box moved a €5.00 dish to a bill that already held one, used the payment there and left the
+  first table open: €15.00 becomes €25.00, where €20.00 is right.
+- A box that never held the bill passed its receipt on, which takes two lost boxes and then an older
+  backup: €20.00 becomes €30.00, where €15.00 is right.
+- The old box used only €5.00 of the €10.00 on another bill and its day close left the rest over:
+  €15.00 becomes €25.00, where €20.00 is right. Giving €5.00 back on the spare's receipt puts it
+  right. Where staff there chose Keep the difference, €25.00 is right.
+- The old box's own receipt of the table came back too: nothing is asked and nothing is filed, as
+  before A2601. A table it split stays at €20.00, where €15.00 is right. One it closed in cash and
+  gave back in full, with the payment used on a separate table, stays at €20.00, where €30.00 is right.
+
+Guards: `packages/core/src/record-correction.two-boxes.test.ts`, `packages/db/src/correctives-of.test.ts`
+and `apps/server/src/return-booking-payment-twice.test.ts`, weaker than the rule: named cases only,
+and of the limits only the split table's.
+
 ## A quantity counts whole thousandths and a rate whole basis points, and neither is the money scale
 
 Task P6, 2026-09-21. Seven columns followed money out of `numeric`: two quantities
@@ -1484,27 +1515,6 @@ It is not rounded: it is refused with `sale.correction_breakdown_invalid` unless
 the cent and agrees with its own total and lines, the invoice and the corrections already recorded
 against it, and with `sale.correction_history_unusable` when what is stored about the invoice or
 those corrections cannot be checked.
-
-_2026-12-29 (A2601):_ a reopened bill may stop taking off an advance that still stands above zero
-where the receipt of another bill still takes it off (`givenUpAdvanceSql`), as when two boxes used
-one booking payment on two bills. It then counts for nothing on the reopened bill, whose guest is
-asked for the money, and a refund of it from that bill is refused. A receipt that comes back names
-its bill (`returned_sale_bills`) only where this box holds that bill, so one that names none, and is
-not the full invoice made from a receipt (`sale_reissues`), counts as another bill's: a table opened
-on the old box after the last copy. It does not count where the old box's receipt of the reopened bill
-came back too: the old box may have split that table. Three limits, for a €15.00 table paid on the
-spare with a €10.00 booking payment and €5.00 cash, each figure what AEAT holds before and after Reopen
-bill, then Print or payment:
-
-- The old box moved every dish to a new bill: no receipt that comes back names the first bill, so
-  €20.00 becomes €30.00, where €15.00 is right.
-- A box that never held the bill passed its receipt on, which takes two lost boxes and then an older
-  backup: the same figures.
-- The old box used only €5.00 of the €10.00 on another bill: €15.00 becomes €25.00, where €20.00 is
-  right. Giving €5.00 back on the spare's receipt puts it right.
-
-Guards: `packages/core/src/record-correction.two-boxes.test.ts`, `packages/db/src/correctives-of.test.ts`
-and `apps/server/src/return-booking-payment-twice.test.ts`.
 
 _2026-11-29: `record-substitution.ts` was removed with the F3 writer (kept on `archive/f3-canje`); `record-sale.ts` and `record-correction.ts` remain._
 

@@ -54,8 +54,9 @@ const billSaleOf = (saleId: SQL) => sql`coalesce((select own.id from bill_reopen
  * The invoice that took each of the advances `advanceSaleIds` off, by advance: prefer an issuer never
  * taken over, then the box taken over last. Within that box take the earliest sale with a line
  * deducting it, on itself or on a correction that closed a reopening of its bill, that is neither a
- * corrective nor the invoice of a bill since reopened, whose money, an advance's payment included,
- * moved to the reopened bill.
+ * corrective, nor the invoice of a bill since reopened, whose money, an advance's payment included,
+ * moved to the reopened bill, nor that of a bill that gave the advance up to another
+ * (`givenUpAdvanceSql`).
  * A corrective, a replacement, and a receipt's credit and full invoice copy that line, so none is
  * the one named; an advance no invoice took off is absent. One read per
  * {@link SQL_VARIABLE_LIMIT} advances.
@@ -128,9 +129,10 @@ export async function advancesTakenOff(
 
 /**
  * Whether the bill stopped taking the advance off with none of its money given back, as the day
- * close does with an advance larger than the bill: the last reversal of its deduction closed a
- * reopening, and its own receipt still stands above 0.00. A back-out's reversal closes none, and
- * credits that receipt to nothing. True too once the bill takes it off again.
+ * close does with an advance larger than the bill, or a bill that gave it up to another: the last
+ * reversal of its deduction closed a reopening, and its own receipt still stands above 0.00. A
+ * back-out's reversal closes none, and credits that receipt to nothing. True too once the bill takes
+ * it off again.
  */
 export async function stoppedTakingOff(tx: Transaction, advanceId: string): Promise<boolean> {
   const last = tx.get<{ reopened: number }>(sql`
