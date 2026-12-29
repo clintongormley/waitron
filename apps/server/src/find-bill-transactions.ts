@@ -14,6 +14,7 @@ import {
   correctivesOf,
   firstOfRepeatsSql,
   readVenueClock,
+  tipUsedSql,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -308,7 +309,7 @@ export function findTransactionsRelation(
     select r.*, ${refundedSale} as invoice_id, (select p.card_last4 from payments p
       where p.provider = r.provider and p.payment_ref = r.provider_payment_ref) as last4
     from refunds r left join bill_payments bp on bp.id = r.bill_payment_id
-    where r.state = 'completed' and ${refunds}
+    where r.state = 'completed' and not ${tipUsedSql(sql`r`)} and ${refunds}
   ), transactions as (
     select ${pick(0)} from invoices i where i.listed
     union all

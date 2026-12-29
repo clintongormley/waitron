@@ -10,7 +10,9 @@ import {
   kitchenCourses,
   billPayments,
   collectionSchedule,
+  isTipUsed,
   readVenueSettings,
+  tipUsedSql,
   workingOrderLines,
   workingOrders,
   type Transaction,
@@ -99,7 +101,7 @@ export async function collectionOrderView<Payment>(
     .where(eq(workingOrders.id, orderId));
   const order = row!;
   const received = await tx
-    .select({ applied: billPayments.applied })
+    .select({ applied: billPayments.applied, fingerprint: billPayments.fingerprint })
     .from(billPayments)
     .where(and(eq(billPayments.workingOrderId, orderId), eq(billPayments.state, "received")));
   const payBy = payByOf(order);
@@ -169,7 +171,9 @@ export async function collectionOrderView<Payment>(
     ...(money && { history: money.history }),
     paid: order.paidOnOldBox
       ? total
-      : centsToDecimal(received.reduce((sum, { applied }) => sum + applied, 0)),
+      : centsToDecimal(
+          received.reduce((sum, row) => (isTipUsed(row) ? sum : sum + row.applied), 0),
+        ),
     payBy: state === "waiting_for_payment" ? payBy : null,
     cancelUntil: candidate?.prepareAt ?? null,
     ...(open ? { basket } : {}),
@@ -196,7 +200,8 @@ async function confirmedRefunds(
       count(*) filter (where r.state = 'pending') as pending
     from sales s join tenders t on t.sale_id = s.id
     join refunds r on r.tender_id = t.id and r.sale_id = s.id
-    where s.working_order_id = ${orderId} and s.corrects_sale_id is null`);
+    where s.working_order_id = ${orderId} and s.corrects_sale_id is null
+      and not ${tipUsedSql(sql`r`)}`);
   if (row?.pending && owing === undefined) return { refunded: null, refundedCash: null };
   const returned = owing?.returned ?? null;
   const card = returned === null ? row?.card : (row?.card ?? 0) + returned;
