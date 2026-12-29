@@ -5,7 +5,7 @@ import { formMessageOf, loadPhoneFont, PHONE_FONT } from "@waitron/ui/src/test-h
 import type { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
+import { es, regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { FreshSignIn } from "./fresh-sign-in.js";
@@ -528,10 +528,7 @@ it.each([
     "en-GB",
     "Enter a current code from your authenticator app; recovery codes cannot be used to go live.",
   ],
-  [
-    "es-ES",
-    "Introduce un código actual de tu app de autenticación; un código de recuperación no permite pasar a En vivo.",
-  ],
+  ["es-ES", es["fresh_sign_in.go_live_authenticator_required"]],
 ] as const)("refuses a recovery code to go live in %s", async (locale, sentence) => {
   setLocale(locale);
   const { el, api, stop, signIn } = await open(
