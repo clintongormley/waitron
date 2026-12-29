@@ -429,7 +429,6 @@ describe("kept files", () => {
       "apps/server/src/bill-reopen-close-first.test.ts",
       "apps/server/src/bill-reopen-full-invoice-close.test.ts",
       "apps/server/src/boot.backup-recovery-pack.test.ts",
-      "apps/server/src/boot.clock-behind-wiring.test.ts",
       "apps/server/src/boot.fiscal-retry.test.ts",
       "apps/server/src/boot.invoice-delivery.test.ts",
       "apps/server/src/boot.mirror.test.ts",

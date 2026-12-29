@@ -144,16 +144,6 @@ export const ALERT_MESSAGES: Readonly<
     "eu-ES": "Arduradun batek lokalaren ordu-eremua berretsi du: {timeZone:zone}.",
     "gl-ES": "Unha persoa responsable confirmou o fuso horario do local: {timeZone:zone}.",
   },
-  "fiscal.clock_drift": {
-    en: "The box's last clock comparison with AEAT differed by {seconds} seconds. Check its date and time.",
-    es: "La última comparación del reloj del servidor con la AEAT mostró una diferencia de {seconds} segundos. Comprueba su fecha y hora.",
-    "ca-ES":
-      "L’última comparació entre el rellotge del servidor i el de l’AEAT ha mostrat una diferència de {seconds} segons. Comprova la data i l’hora del servidor.",
-    "eu-ES":
-      "Azken alderaketan, {seconds} segundoko aldea zegoen Waitron zerbitzariaren erlojuaren eta AEATrenaren artean. Egiaztatu data eta ordua.",
-    "gl-ES":
-      "Na última comparación, o reloxo do servidor e o da AEAT diferían en {seconds} segundos. Comproba a data e a hora do servidor. Podes seguir vendendo.",
-  },
   "job.failing": {
     en: "The box keeps failing at {job:job_name}. It keeps trying by itself.",
     es: "El servidor sigue fallando en {job:job_name}. Lo sigue intentando por sí solo.",

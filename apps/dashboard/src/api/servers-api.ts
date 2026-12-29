@@ -248,8 +248,6 @@ export interface BoxHealth {
     notOpened?: true;
   };
   clock: {
-    authority:
-      { state: "unknown" } | { state: "ok" | "warning"; driftSeconds: number; measuredAt: string };
     sync: { synced: boolean; source: "timedatectl" | "unavailable"; warn: boolean };
     /** Present only while the box files records and its start waits for its time. */
     waiting?: {

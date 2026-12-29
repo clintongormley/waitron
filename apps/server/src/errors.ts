@@ -120,7 +120,6 @@ declare module "@waitron/shared" {
       reason: "geography_context";
     };
     "venue.detail_changed": { field: string };
-    "fiscal.clock_drift": { seconds: number };
     /** An alert's code, never thrown: a correction the tax agency refused for a future date, and the
      * one the box issued again in its place. */
     "fiscal.correction_issued_again": { number: string; newNumber: string };

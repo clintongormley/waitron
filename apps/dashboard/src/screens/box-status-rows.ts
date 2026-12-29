@@ -155,7 +155,6 @@ export function partOfAlert(alert: Pick<AlertView, "area" | "code">): PartId | n
   if (alert.area === "printing" || alert.code === "station.no_output") return "printers";
   if (alert.area === "card_reader") return "readers";
   if (alert.area === "backup") return "bucket";
-  if (alert.code === "fiscal.clock_drift") return null;
   if (alert.code === IDENTITY_CHANGE_BLOCKED || alert.code.startsWith("clock.")) return "clock";
   if (alert.code.startsWith("upgrade.")) return "upgrade";
   if (alert.area === "fiscal") return "tax";

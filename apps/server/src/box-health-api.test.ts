@@ -363,7 +363,6 @@ function readers(): BoxHealthReaders {
       log: createStaffNoticeLog(() => {}),
     },
     stream: () => ({ state: "off" }),
-    authorityClock: () => ({ state: "ok", driftSeconds: 0, measuredAt: "2026-10-22T09:00:00Z" }),
     timeHealth: async () => ({ synced: true, source: "timedatectl", warn: false }),
     disk: { since: () => new Date("2026-10-22T08:00:00Z") },
     space: {

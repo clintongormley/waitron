@@ -31,7 +31,7 @@ import type {
   UpgradeStatus,
   WaitingUpgrade,
 } from "./box-host-client.js";
-import type { AuthorityClockStatus, TimeHealth } from "./time-health.js";
+import type { TimeHealth } from "./time-health.js";
 import type { StartClockWaiting } from "./clock-unconfirmed-alert.js";
 import type { FiscalOutboxState } from "@waitron/fiscal";
 import { codeOf } from "@waitron/server-kit";
@@ -60,7 +60,6 @@ export interface BoxHealth {
   };
   shutdown?: ShutdownView & { available: boolean };
   clock: {
-    authority: AuthorityClockStatus;
     sync: TimeHealth;
     /** Present only while this box files records and its start waits for its time. */
     waiting?: StartClockWaiting & { boxAt: string };
@@ -97,7 +96,6 @@ export interface BoxHealthReaders {
     read: (tx: Transaction) => Promise<FiscalOutboxState>;
     awaitingCertificate: () => boolean;
   };
-  authorityClock: () => AuthorityClockStatus;
   /** Absent where nothing waits for the start's time. */
   startClock?: () => StartClockWaiting | null;
   timeHealth: () => Promise<TimeHealth>;
@@ -300,7 +298,6 @@ export async function collectBoxHealth(
     ...(lastOfferedUpgrade == null ? {} : { lastOfferedUpgrade }),
     ...(shutdown === undefined ? {} : { shutdown }),
     clock: {
-      authority: readers.authorityClock(),
       sync,
       ...(waiting === null ? {} : { waiting: { boxAt: at, ...waiting } }),
     },

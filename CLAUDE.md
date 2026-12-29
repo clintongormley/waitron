@@ -488,8 +488,9 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   keeps time over the internet — and every step it verifies, or sees move the clock by over a
   second, is alerted and emailed (a step made before the venue exists, at its first full start that
   is neither a mirror nor fenced, unless the topic file's losses apply)** (owner, 2026-11-10).
-  **Waitron never reads AEAT's time except to warn of drift from its filing replies** (owner,
-  2026-11-11). Guards:
+  **Waitron never reads AEAT's time, even to warn of drift**
+  (owner, 2026-11-11 14:34, "Instead we rely on NTP", and 2026-12-28 22:14,
+  "Yes, remove it (Recommended)"). Guards:
   `apps/server/src/clock-correction.test.ts`, `apps/server/src/clock-set.route.test.ts`,
   `apps/server/src/till-box-clock-api.test.ts`, `scripts/waitron-box-sh.test.mjs`,
   `apps/server/src/setup-clock-set.test.ts`, `apps/server/src/boot.box-emails.test.ts`, weaker than

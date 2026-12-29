@@ -34,7 +34,6 @@ function stubReaders(paymentsEnabled: boolean): BoxHealthReaders {
       log: createStaffNoticeLog(() => {}),
     },
     stream: () => ({ state: "off" }),
-    authorityClock: () => ({ state: "unknown" }),
     timeHealth: async () => ({ synced: false, source: "unavailable", warn: false }),
     disk: { since: () => null },
     space: { current: () => ({ freeBytes: null, readAt: null, lowSince: null }) },

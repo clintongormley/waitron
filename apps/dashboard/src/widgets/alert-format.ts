@@ -162,9 +162,7 @@ export function alertDestination(alert: AlertView, screen: string): AlertDestina
       ? "upgrade"
       : alert.code.startsWith("storage.")
         ? "disk"
-        : alert.code.startsWith("clock.") ||
-            alert.code === "sif.identity_change_blocked" ||
-            alert.code === "fiscal.clock_drift"
+        : alert.code.startsWith("clock.") || alert.code === "sif.identity_change_blocked"
           ? "clock"
           : undefined;
     return { screen, path: boxStatusAddress(row) };

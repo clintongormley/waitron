@@ -26,7 +26,6 @@ function health(outbox: NonNullable<BoxHealth["outbox"]>): BoxHealth {
     outbox,
     stream: { state: "off" },
     clock: {
-      authority: { state: "ok", driftSeconds: 1, measuredAt: "2026-10-22T12:03:00.000Z" },
       sync: { synced: true, source: "timedatectl", warn: false },
     },
     printers: [{ id: "p1", name: "Bar" }],

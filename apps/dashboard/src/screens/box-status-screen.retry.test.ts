@@ -39,7 +39,6 @@ function health(overrides: Partial<BoxHealth> = {}): BoxHealth {
     outbox: null,
     stream: { state: "off" },
     clock: {
-      authority: { state: "ok", driftSeconds: -2, measuredAt: "2026-10-22T12:03:00.000Z" },
       sync: { synced: true, source: "unavailable", warn: false },
     },
     printers: [{ id: "p1", name: "Bar" }],

@@ -10,7 +10,6 @@ import type { StartedServer } from "./boot.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
 import { freePorts } from "./testing/free-ports.js";
-import type { createAuthorityClockStatus } from "./time-health.js";
 import { StreamHost } from "./stream-host.js";
 import { startSpareFollow } from "./spare-follow.js";
 import type { Alert } from "@waitron/module";
@@ -22,22 +21,6 @@ vi.mock("@hono/node-server", async () => {
 
 const { startServer, httpPort } = ephemeralServerFixture();
 
-const clock = vi.hoisted(() => ({
-  monitor: undefined as ReturnType<typeof createAuthorityClockStatus> | undefined,
-}));
-
-// Boot has no authority-sample seam; retain its real monitor and expose only its sample input.
-vi.mock("./time-health.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./time-health.js")>();
-  return {
-    ...actual,
-    createAuthorityClockStatus: () => {
-      clock.monitor = actual.createAuthorityClockStatus();
-      return clock.monitor;
-    },
-  };
-});
-
 vi.mock("./spare-follow.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./spare-follow.js")>();
   return { ...actual, startSpareFollow: vi.fn(actual.startSpareFollow) };
@@ -46,8 +29,8 @@ vi.mock("./spare-follow.js", async (importOriginal) => {
 const migrations = migrationOptionsFor(manifestSets(), null);
 const suite = useVenueDb({ migrations });
 
-describe("the running server's authority clock alert", () => {
-  it("reports measured drift through the alerts API and clears it for a correct clock", async () => {
+describe("the running server's spare alerts", () => {
+  it("reports and clears a delayed copy and a spare clock disagreement", async () => {
     const venue = await setupVenue(suite.db);
     const [port] = await freePorts(1);
     let scratch: string | undefined;
@@ -77,7 +60,7 @@ describe("the running server's authority clock alert", () => {
       await vi.waitFor(async () => {
         expect((await fetch(`http://127.0.0.1:${httpPort()}/health`)).status).toBe(200);
       });
-      const alerts = async (code = "fiscal.clock_drift") => {
+      const alerts = async (code: string) => {
         const response = await fetch(`http://127.0.0.1:${httpPort()}/management-api/alerts`, {
           headers: { cookie: venue.managerCookie },
         });
@@ -86,30 +69,6 @@ describe("the running server's authority clock alert", () => {
         expect(body.visible).toBe(true);
         return body.alerts.filter((alert) => alert.code === code);
       };
-      expect(clock.monitor).toBeDefined();
-      expect(await alerts()).toEqual([]);
-      clock.monitor!.observe({
-        authorityTimestamp: "2026-10-05T12:00:00Z",
-        sentAt: new Date("2026-10-05T12:02:00Z"),
-        receivedAt: new Date("2026-10-05T12:02:02Z"),
-      });
-      expect(await alerts()).toEqual([
-        {
-          key: "fiscal.clock_drift",
-          code: "fiscal.clock_drift",
-          params: { seconds: 121 },
-          severity: "warning",
-          since: "2026-10-05T12:02:02.000Z",
-          kind: "ongoing",
-          area: "fiscal",
-        },
-      ]);
-      clock.monitor!.observe({
-        authorityTimestamp: "2026-10-05T12:00:00Z",
-        sentAt: new Date("2026-10-05T12:00:00Z"),
-        receivedAt: new Date("2026-10-05T12:00:02Z"),
-      });
-      expect(await alerts()).toEqual([]);
       const followed = vi.mocked(startSpareFollow).mock.results.at(-1)!.value;
       const facts = vi.spyOn(followed, "facts").mockResolvedValue({
         lagMs: 70000,
@@ -144,7 +103,6 @@ describe("the running server's authority clock alert", () => {
       }
     } finally {
       if (server !== undefined) await server.close();
-      clock.monitor = undefined;
       if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
     }
   });

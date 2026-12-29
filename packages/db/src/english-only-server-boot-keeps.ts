@@ -5,10 +5,6 @@ export const SERVER_BOOT_KEEPS = {
     reason: VERIFACTU_NAMES,
     findings: 4,
   },
-  "apps/server/src/boot.clock-behind-wiring.test.ts": {
-    reason: "calls the Veri*Factu record fixture with its environment option",
-    findings: 3,
-  },
   "apps/server/src/boot.mirror.test.ts": {
     reason: "uses Veri*Factu record fixtures, submission columns and the pending state",
     findings: 14,

@@ -487,6 +487,9 @@ The only hard refusal is 1112, an issue date later than AEAT's date.
 
 **How Waitron can know instead:**
 
+**Update, 28 December 2026.** The owner retired the warning based on the time in filing replies
+([A2586, part 3](../superpowers/plans/2026-12-28-i-a2586-box-status.md#pr-3--retire-only-the-tax-agency-clock-warning)).
+
 | Signal | Built? | What it shows |
 | --- | --- | --- |
 | The box reads behind the newest record | Yes, this is the stop | The clock is behind, or an earlier record was ahead |
