@@ -1,13 +1,20 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { createRef } from "lit/directives/ref.js";
-import type { GoLiveCertificatePart } from "@waitron/dashboard-kit";
+import {
+  signInInPlace,
+  type DashboardPermissionContinuation,
+  type GoLiveCertificatePart,
+} from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import {
   EMPTY_REQUIRED,
   FormFeedback,
+  MediaQueryController,
   baseStyles,
   draftScopeFor,
+  formMessage,
+  formMessageStyles,
   pageTitleStyles,
   tickGroup,
   tickListStyles,
@@ -17,18 +24,48 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { DashboardApi } from "../api/client.js";
 import type { GoLiveForm } from "../api/servers-api.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeOf, paramsOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
+import { DRAWER_BREAKPOINT } from "../sidebar-fold.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import {
+  goLiveActionLabel,
+  goLiveCause,
+  type GoLiveAction,
+  type GoLiveCause,
+  type GoLiveError,
+} from "./go-live-causes.js";
+import { staffPersonHref } from "./staff-address.js";
 
 const certificatePart = DASHBOARD_MODULES.find(
   (module) => module.goLiveCertificate,
 )?.goLiveCertificate;
+const contributed = DASHBOARD_MODULES.find((module) => module.goLiveCause)?.goLiveCause;
+
+const DETAILS = "/venue-settings/view/business";
+/** Where each action's own page is. `check_time` has none yet. */
+const PAGES: Partial<Record<GoLiveAction, string>> = {
+  check_card_payments: "/check-card-payments",
+  free_space: "/box-status",
+  see_space: "/box-status",
+  open_venue_settings: "/venue-settings",
+  change_details: DETAILS,
+  card_readers: "/payments",
+  servers: "/servers",
+  users: "/staff",
+  open_box_status: "/box-status",
+  cloud_services: "/cloud",
+};
+
+const asRefusal = (error: unknown): GoLiveError => ({
+  code: codeOf(error),
+  params: paramsOf(error) ?? {},
+});
 
 /** Going live on the same box, up to the press. It has no address: nothing opens it yet. Emits
  * `go-live-cancelled` once Cancel has emptied the form. */
@@ -40,6 +77,7 @@ export class GoLiveScreen extends LitElement {
     pageTitleStyles,
     dashboardReadNoticeStyles,
     tickListStyles,
+    formMessageStyles,
     css`
       :host {
         display: block;
@@ -83,21 +121,36 @@ export class GoLiveScreen extends LitElement {
       .tick-list {
         margin-block-end: var(--wt-space-2);
       }
+      /* The line leaves 12px below itself; its own button stands 8px below. */
+      .refusal-action {
+        display: flex;
+        margin-block: calc(-1 * var(--wt-space-1)) var(--wt-space-3);
+      }
     `,
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
   /** Another value is another sign-in: the page starts afresh. */
   @property() sessionKey = "";
+  /** Who is signed in. */
+  @property() personId?: string;
+  @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @state() private form?: GoLiveForm;
-  /** What stands in the form's place. */
-  @state() private stopped?: { error: unknown };
+  /** A failed read, in the form's place. */
+  @state() private failedRead?: { error: unknown };
+  /** Why going live cannot start: above the form's buttons, or alone where there is no form. */
+  @state() private refused?: GoLiveError;
   @state() private understood = false;
   @state() private busy = false;
-  @state() private refusal = "";
+  /** The certificate's own field says what is wrong. */
+  @state() private fieldRefused = false;
   readonly #certificate = createRef<GoLiveCertificatePart>();
   readonly #feedback = new FormFeedback(this);
-  readonly #firstRead = new FirstListRead(this, () => !this.form && !this.stopped);
+  readonly #firstRead = new FirstListRead(
+    this,
+    () => !this.form && !this.failedRead && !this.refused,
+  );
+  readonly #phone = new MediaQueryController(this, DRAWER_BREAKPOINT);
   #scope?: DraftScope<boolean>;
   #generation = 0;
 
@@ -140,28 +193,52 @@ export class GoLiveScreen extends LitElement {
   }
 
   async #load(): Promise<void> {
-    const generation = ++this.#generation;
+    this.#generation++;
     this.#empty();
     this.form = undefined;
-    this.stopped = undefined;
+    this.failedRead = undefined;
+    this.refused = undefined;
     this.busy = false;
-    this.refusal = "";
+    this.fieldRefused = false;
     this.#feedback.reset();
     this.#scope?.commit(false);
+    await this.#read();
+  }
+
+  async #read(): Promise<void> {
+    const generation = this.#generation;
     try {
       const page = await this.api.getGoLivePage();
       if (generation !== this.#generation) return;
-      if ("legalName" in page) this.form = page;
-      else this.stopped = { error: "refusal" in page ? page.refusal : page };
+      this.form = "legalName" in page ? page : undefined;
+      if ("refusal" in page) this.refused = page.refusal;
+      else if (!this.form) this.failedRead = { error: page };
     } catch (error) {
-      if (generation === this.#generation) this.stopped = { error };
+      if (generation !== this.#generation) return;
+      this.form = undefined;
+      const refused = asRefusal(error);
+      if (this.#cause(refused).action === "sign_in_administrator") this.refused = refused;
+      else this.failedRead = { error };
     }
+  }
+
+  #cause(error: GoLiveError): GoLiveCause {
+    const { legalName = "", taxId = "" } = this.form ?? {};
+    return goLiveCause(error, { when: "before", legalName, taxId, contributed });
+  }
+
+  async #signIn(continuation: DashboardPermissionContinuation): Promise<void> {
+    const generation = this.#generation;
+    const outcome = await signInInPlace(continuation, "node.manage");
+    // Another generation has read again already, or is no longer on the page.
+    if (outcome === "signed-in" && generation === this.#generation) await this.#load();
   }
 
   async #press(): Promise<void> {
     if (this.busy || !this.form) return;
     this.#feedback.press();
-    this.refusal = "";
+    this.refused = undefined;
+    this.fieldRefused = false;
     if (this.#invalid) {
       await this.#feedback.focus(this.renderRoot);
       return;
@@ -184,13 +261,25 @@ export class GoLiveScreen extends LitElement {
       // The person closed the sign-in that the press asked for.
       if (codeOf(error) === "management_session.proof_required") return;
       if (!this.#certificate.value?.refuse(error)) {
-        this.refusal = codeMessage("server.internal");
+        this.refused = asRefusal(error);
+        if (paramsOf(error)?.reason === "details_changed") await this.#showNewDetails();
         return;
       }
-      this.refusal = t("go_live.not_started");
+      this.fieldRefused = true;
       const field = await this.#feedback.focus(this.renderRoot);
       if (field instanceof HTMLInputElement) field.select();
     }
+  }
+
+  /** Nobody has agreed to the new details, so the tick goes; the file and the password stay. */
+  async #showNewDetails(): Promise<void> {
+    const generation = this.#generation;
+    this.understood = false;
+    this.#feedback.reset();
+    this.#scope?.changed();
+    this.busy = true;
+    await this.#read();
+    if (generation === this.#generation) this.busy = false;
   }
 
   #cancel(): void {
@@ -204,11 +293,48 @@ export class GoLiveScreen extends LitElement {
     this.requestUpdate();
   }
 
+  /** The control for `action`; nothing where there is none to give. */
+  #action(action: GoLiveAction | undefined, variant: "primary" | "secondary") {
+    if (action === undefined) return nothing;
+    const label = goLiveActionLabel(action);
+    const button = (press: () => unknown) =>
+      html`<wt-button variant=${variant} @click=${press}>${label}</wt-button>`;
+    if (action === "try_again" || action === "start_again") return button(() => this.#load());
+    const continuation = this.permissionContinuation;
+    if (action === "sign_in_administrator")
+      return continuation ? button(() => this.#signIn(continuation)) : nothing;
+    const page =
+      action === "users" && this.personId ? staffPersonHref(this.personId) : PAGES[action];
+    return page ? html`<wt-button variant=${variant} href=${page}>${label}</wt-button>` : nothing;
+  }
+
+  #cancelButton() {
+    return html`<wt-button
+      slot="cancel"
+      variant="secondary"
+      ?disabled=${this.busy}
+      @click=${() => this.#cancel()}
+      >${t("action.cancel")}</wt-button
+    >`;
+  }
+
+  #refusal(error: GoLiveError) {
+    const { text, action } = this.#cause(error);
+    const stacked = this.#phone.matches && action === "sign_in_administrator";
+    return html`<wt-form-actions .error=${text} .stacked=${stacked}
+      >${this.#cancelButton()}${this.#action(action, "primary")}</wt-form-actions
+    >`;
+  }
+
   #form({ legalName, taxId, certificate, stripe }: GoLiveForm) {
     const { busy } = this;
     const pressed = this.#feedback.attempted;
     const changed = () => this.#edited();
-    const link = html`<a href="/venue-settings/view/business">${t("go_live.change")}</a>`;
+    const cause = this.refused && this.#cause(this.refused);
+    // Go live itself tries again.
+    const way = cause?.action === "try_again" ? nothing : this.#action(cause?.action, "secondary");
+    const text = this.fieldRefused ? t("go_live.not_started") : (cause?.text ?? "");
+    const link = html`<a href=${DETAILS}>${t("go_live.change")}</a>`;
     return html`<p>${t("go_live.lead")}</p>
       <p class="business"><strong>${legalName}</strong> ${t("venue_details.tax_id")} ${taxId}</p>
       ${
@@ -245,14 +371,14 @@ export class GoLiveScreen extends LitElement {
           },
         })}
       </section>
-      <wt-form-actions .error=${this.refusal}>
-        <wt-button
-          slot="cancel"
-          variant="secondary"
-          ?disabled=${busy}
-          @click=${() => this.#cancel()}
-          >${t("action.cancel")}</wt-button
-        >
+      ${
+        way === nothing
+          ? nothing
+          : html`${formMessage(text)}
+              <div class="refusal-action">${way}</div>`
+      }
+      <wt-form-actions .error=${way === nothing ? text : ""}>
+        ${this.#cancelButton()}
         <wt-button
           data-test="go-live"
           variant="primary"
@@ -267,8 +393,15 @@ export class GoLiveScreen extends LitElement {
   override render() {
     return html`<h1>${t("go_live.title")}</h1>
       ${this.#firstRead.render()}
-      ${this.stopped ? dashboardReadNotice(this.stopped.error, () => this.#load()) : nothing}
-      ${this.form ? this.#form(this.form) : nothing}`;
+      ${
+        this.failedRead
+          ? dashboardReadNotice(this.failedRead.error, () => this.#load())
+          : this.form
+            ? this.#form(this.form)
+            : this.refused
+              ? this.#refusal(this.refused)
+              : nothing
+      }`;
   }
 }
 

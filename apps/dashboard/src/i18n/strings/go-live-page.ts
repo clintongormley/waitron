@@ -26,7 +26,7 @@ export const galicianGoLivePage: GoLiveWords = {
   "go_live.title": "Pasa a En servizo",
   "go_live.lead":
     "En servizo, todas as vendas son reais e envíanse á Axencia Tributaria a nome de:",
-  "go_live.change": "Cámbiao en Axustes do local",
+  "go_live.change": "Cambia en Axustes do local",
   "go_live.changes": "Que cambia",
   "go_live.deleted":
     "Bórranse todas as vendas, reservas, horas traballadas e compras da instalación de preparación, incluídas as reservas futuras.",
@@ -42,7 +42,7 @@ export const basqueGoLivePage: GoLiveWords = {
   "go_live.title": "Pasatu Zerbitzuan modura",
   "go_live.lead":
     "Zerbitzuan moduan, salmenta guztiak benetakoak dira, eta izen honekin bidaltzen dira Zerga Agentziara:",
-  "go_live.change": "Aldatu Lokalaren ezarpenak orrian",
+  "go_live.change": "Aldatu «Lokalaren ezarpenak» atalean",
   "go_live.changes": "Zer aldatzen da",
   "go_live.deleted":
     "Prestaketako instalazioko salmenta, erreserba, lan-ordu eta erosketa guztiak ezabatzen dira, etorkizuneko erreserbak barne.",
