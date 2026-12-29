@@ -635,6 +635,8 @@ it.each([
   expect(f.calls.some((args) => args.includes("--profile"))).toBe(false);
 });
 
+let imageNumber = 0;
+
 async function imageFixture({
   activeTunnel = false,
   activeInbox,
@@ -662,7 +664,9 @@ async function imageFixture({
   const { join } = await import("node:path");
   const { onTestFinished } = await import("vitest");
   const { createUpgradeHost } = await import("./host.mjs");
-  const root = await fs.mkdtemp(join(tmpdir(), "upgrade-host-"));
+  // Leave room for the attempt id and clock socket inside the run’s temporary folder.
+  const root = join(tmpdir(), `h${(++imageNumber).toString(36)}`);
+  await fs.mkdir(root, { mode: 0o700 });
   onTestFinished(async () => {
     await fs.rm(root, { recursive: true, force: true });
     await fs.rm(`${root}.upgrades`, { recursive: true, force: true });
