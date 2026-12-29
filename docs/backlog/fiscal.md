@@ -1411,7 +1411,9 @@ refused (`sale.correction_breakdown_invalid`)._
   3.00 over in a booking's payment. The old box gives the 3.00 back, and the new box, which has not seen that
   refund, gives it back again: 4.00 is held and filed for a 7.00 meal, and the venue has lost 3.00. When the new
   box does see the old box's refund, it gives back nothing more of that payment, and what is left of it stays on
-  the Overpaid bills list until **Keep as tip** covers the whole extra._
+  the Overpaid bills list until you keep it as a tip. If the old box refunded 1.00 of the 3.00 and you keep
+  the remaining 2.00 as a tip on the new box, you cannot undo that tip there. The same restriction on
+  further refunds applies to the tip (A2576, `advance-extra-closed-bill.test.ts`)._
 - _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
   box itself reopens a printed or paid bill at the day close, to take off a dish never sent, it counts on the day of the
   bill's receipt (A2397; the watcher, 27 December), so both are on one day. In either case the
@@ -1424,9 +1426,9 @@ refused (`sale.correction_breakdown_invalid`)._
 - _**A bill that comes to less than its advances closes at the day close**, reopened or not: its receipt
   and corrections come to 0.00, the advances taking off no more than the meal
   ([A2397](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md)). The advance's own receipt
-  stays as it is until money goes back. The rest is on the Overpaid bills list. **Refund** there gives it
-  back and corrects the advance's receipt (A2546). Still to build: **Keep as tip**, refused for it, is to
-  cover the whole extra too (owner, 26 December 2026, 13:18). An advance cut to nothing can be taken
+  stays as it is until you refund the extra or keep it as a tip. Both correct the advance's receipt
+  (A2546 and A2576). You can refund part and keep the rest as a tip (owner, 26 December 2026, 13:18
+  and 13:19). The accountant has yet to confirm the correction for a tip. An advance cut to nothing can be taken
   off again: whole at any close, and in part only by the day close, where the bill then comes to exactly
   0.00. Not every bill of a few cents closes: four Sides discounted to 0.16 in all, with an advance of 0.08,
   reopened and cut by 0.12, stay open every night (`sale.correction_breakdown_invalid`)._

@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { startManagementSession } from "@waitron/identity";
+import { hashSessionToken, startManagementSession, tillSessions } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -25,6 +25,8 @@ import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
+import { seedSessionDevice, sessionCookieForTest } from "./testing/session-device.js";
+import { personHolding } from "./testing/session-holding.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { takeOver } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -206,10 +208,11 @@ async function undoTip(
   sale: string,
   tipAmount: string,
   how: object = { outside: true },
+  app = venue().app,
 ) {
-  const payment = (await onAdvance.balance(bill)).payments.find((p) => p.saleId === sale)!;
+  const payment = (await moneyOf(bill)).payments.find((p) => p.saleId === sale)!;
   return send(
-    venue().app,
+    app,
     venue().cookie,
     "POST",
     `/api/working-orders/${bill}/payments/${payment.id}/refunds`,
@@ -695,6 +698,36 @@ describe("Refund on the till on a closed bill below its booking's payment", () =
     });
   });
 
+  it("requires Take payments alone to keep a booking tip without an approval PIN", async () => {
+    const { bill, acme } = await closedOver({ guest: "none" });
+    const { db, app } = venue();
+    async function keepWith(permission: string) {
+      const token = randomUUID();
+      await db.insert(tillSessions).values({
+        deviceId: await seedSessionDevice(db),
+        personId: await personHolding(db, [permission]),
+        tokenHash: hashSessionToken(token),
+      });
+      return send(
+        app,
+        await sessionCookieForTest(db, token),
+        "POST",
+        `/api/working-orders/${bill}/overpaid/keep-as-tip`,
+        {
+          submissionId: randomUUID(),
+          overpaid: "3.00",
+        },
+      );
+    }
+    expect(await keepWith("sale.refund")).toMatchObject({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
+    expect(corrected(acme)).toEqual([]);
+    ok(await keepWith("payment.take"));
+    expect(corrected(acme)).toEqual([-300]);
+  });
+
   it("lets a waiter with no PIN give a guest's early payment back only to its card", async () => {
     const { bill, acme, guest } = await closedOver({ guest: "own receipt" });
     const denied = { status: 403, json: { code: "authorization.not_permitted" } };
@@ -951,3 +984,50 @@ describe("a closed bill copied to another box", () => {
     );
   });
 });
+
+describe.each(["partly refunded", "untouched", "kept"] as const)(
+  "a booking payment %s before an emergency switch",
+  (prior) => {
+    let original: AdvanceVenue;
+    useVenueDb({
+      resetPerTest: false,
+      migrations: migrationOptionsFor(manifestSets(), null),
+      timeoutMs: 60000,
+      setup: async (db) => {
+        original = advanceVenue;
+        advanceVenue = await provisionDayCloseVenue(db);
+      },
+    });
+    afterAll(() => {
+      advanceVenue = original;
+    });
+
+    it("keeps the excess once and only returns tips on payments the old box never refunded", async () => {
+      const { bill, acme } = await closedOver({ guest: "none" });
+      const partial = prior === "partly refunded";
+      const tip = partial ? "2.00" : "3.00";
+      if (partial) ok(await tillRefund(bill, acme, "1.00", { outside: true }));
+      if (prior === "kept") ok(await keepOnTill(bill, tip));
+      await takeOver(venue(), { scenario: "emergency", standard: true });
+      if (prior !== "kept") {
+        const balance = await moneyOf(bill);
+        expect(balance).toMatchObject({ overpaid: tip, keepAsTip: tip });
+        if (partial) expect(balance.refundDestinations?.overpaid ?? []).toEqual([]);
+        ok(
+          await dashboard("POST", `${bill}/overpaid/keep-as-tip`, {
+            submissionId: randomUUID(),
+            overpaid: tip,
+          }),
+        );
+      }
+      expect(await listed(bill)).toEqual([]);
+      const balance = await moneyOf(bill);
+      expect(balance).toMatchObject({ tips: tip, overpaid: "0.00" });
+      const undo = await undoTip(bill, acme, tip, { outside: true }, venue().appWith({}));
+      if (partial) expect(undo).toMatchObject({ json: { code: "tender.refunded_on_another_box" } });
+      else ok(undo);
+      expect((await moneyOf(bill)).tips).toBe(partial ? tip : "0.00");
+      expect(corrected(acme)).toEqual(partial ? [-100, -200] : [-300]);
+    });
+  },
+);

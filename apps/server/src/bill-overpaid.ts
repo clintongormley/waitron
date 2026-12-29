@@ -34,7 +34,13 @@ import {
   undecidedPayments,
 } from "./closed-bill-money.js";
 import { readTillBalance } from "./guest-split.js";
-import { byBooking, excessShares, overpaidShares, type BillBalance } from "./bill-balance.js";
+import {
+  advancesForTip,
+  byBooking,
+  excessShares,
+  overpaidShares,
+  type BillBalance,
+} from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import {
   type HeldMoney,
@@ -124,9 +130,7 @@ export async function keepOverpaidAsTip(
     : undefined;
   const mealExtra = Math.max(0, -(owed ?? 0));
   const { excess: billExtra, held, advances } = await readBillExcess(tx, workingOrderId);
-  const extra = advanceExcesses(tx, workingOrderId).filter(
-    ({ paymentId, held }) => held > 0 && advances.payments.get(paymentId)?.keptPart === false,
-  );
+  const extra = advancesForTip(advanceExcesses(tx, workingOrderId), advances.payments);
   const settled = undecided.length > 0 || mealExtra > 0 || extra.length > 0;
   const own = undecided.reduce((sum, move) => sum + move.cents, mealExtra);
   if (dashboard && !settled)

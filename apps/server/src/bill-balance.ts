@@ -184,6 +184,8 @@ export interface BillBalance {
   overpaid: Decimal;
   /** The part of `overpaid` a closed bill's advances hold, neither given back nor kept as a tip. */
   overpaidInAdvances?: Decimal;
+  /** When advances hold part of the excess, Keep can differ from both Refund and the total. */
+  keepAsTip?: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;
   refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
@@ -241,6 +243,15 @@ export function excessShares(
     left -= cents;
   }
   return moves;
+}
+
+export function advancesForTip(
+  excesses: readonly AdvanceExcess[],
+  payments: ReadonlyMap<string, AdvancePaymentMoney>,
+) {
+  return excesses.filter(
+    ({ paymentId, held }) => held > 0 && payments.get(paymentId)?.keptPart === false,
+  );
 }
 
 export function byBooking(advances: PaymentMoney[]) {
@@ -747,7 +758,13 @@ export async function readBillBalance(
     reserved: money(funds.reserved),
     outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
     overpaid: addDecimal(overpaid, inAdvance),
-    ...(inAdvances && { overpaidInAdvances: inAdvance }),
+    ...(inAdvances && {
+      overpaidInAdvances: inAdvance,
+      keepAsTip: addDecimal(
+        overpaid,
+        centsToDecimal(heldInAdvances(advancesForTip(excesses, advances.payments))),
+      ),
+    }),
     tips: money(sumDecimals(tipsHeld(current))),
     ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),
