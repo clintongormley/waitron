@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
@@ -58,12 +58,17 @@ async function card(billId: string, amount: string, tip = "0.00"): Promise<strin
 }
 
 /** `amount` of the payment was refunded in the card provider's own app, and Waitron found it. */
-async function refundedInApp(paymentId: string, amount: string, { venue } = box) {
+async function refundedInApp(
+  paymentId: string,
+  amount: string,
+  { venue } = box,
+  providerRefundRef = randomUUID(),
+) {
   const now = new Date();
   const [row] = venue.db.all<{ id: string }>(
     sql`select id from payments where bill_payment_id = ${paymentId}`,
   );
-  const listed = [{ providerRefundRef: randomUUID(), amount: decimal(amount), at: now }];
+  const listed = [{ providerRefundRef, amount: decimal(amount), at: now }];
   await inTx(venue, (tx) =>
     storeFoundRefunds(tx, { nodeId: venue.cfg.nodeId, now }, row!.id, listed),
   );
@@ -590,6 +595,56 @@ describe("a bill whose tip was used", () => {
   });
 });
 
+describe("a tip used on a box another took over from", () => {
+  // After the day close an earlier case ran, or its record would come back from the future.
+  beforeEach(() => void vi.setSystemTime(new Date("2026-12-28T12:00:00.000Z")));
+  afterEach(() => void vi.useRealTimers());
+
+  /** A closed bill of €26.90 whose card holds a €2.00 tip, and the box that took over on a copy made
+   * now. `use` finds, on either box, €2.00 refunded in the provider's app, and uses the tip. */
+  async function copied() {
+    const id = await seated();
+    const paid = await card(id, "26.90", "2.00");
+    const ref = randomUUID();
+    const find = (at: AdvanceVenue) => refundedInApp(paid, "2.00", at, ref);
+    const use = async (at: AdvanceVenue) => {
+      await find(at);
+      return press(id, "2.00", "2.00", { at });
+    };
+    return { id, find, use, next: await takeOverOnCopy(box) };
+  }
+  const allBack = async (next: AdvanceVenue) =>
+    expect(new Set(await returnedTo(next, box))).toEqual(new Set([true]));
+
+  it("leaves the tip usable when only the old box used it", async () => {
+    const { id, find, use, next } = await copied();
+    await use(box);
+    await find(next);
+    await allBack(next);
+    expect(await offered(id, next)).toEqual({ outstanding: "2.00", tipToUse: "2.00" });
+    expect(await press(id, "2.00", "2.00", { at: next })).toMatchObject({
+      outstanding: "0.00",
+      tips: "0.00",
+    });
+  });
+
+  it("counts it once when both boxes used it", async () => {
+    const { id, use, next } = await copied();
+    await use(box);
+    await use(next);
+    await allBack(next);
+    expect(await balance(id, next)).toMatchObject({ outstanding: "0.00", tips: "0.00" });
+  });
+
+  it("matches a tip used before the last copy", async () => {
+    const { id } = await closedOwing();
+    await press(id, "2.00", "2.00");
+    const next = await takeOverOnCopy(box);
+    await allBack(next);
+    expect(await balance(id, next)).toMatchObject({ outstanding: "0.00", tips: "0.00" });
+  });
+});
+
 describe("the days a used tip counts on", () => {
   afterEach(() => void vi.useRealTimers());
   const at = (iso: string) => vi.setSystemTime(new Date(iso));
@@ -692,4 +747,23 @@ describe("the days a used tip counts on", () => {
     expect(outcome).toMatchObject({ kind: "issued" });
     expect(await balance(id)).toMatchObject({ status: "settled", outstanding: "0.00" });
   });
+
+  it.each([
+    ["holds the rest", "17.00", "2.00", "1.00"],
+    ["gave all its meal money back", "5.00", "18.00", "5.00"],
+  ])(
+    "dates a Counter order 31 March when its tip is used at 00:10 on 1 April and its card %s",
+    async (_case, meal, tip, refunded) => {
+      at("2027-03-31T21:30:00.000Z");
+      const id = await counterOrder();
+      await refundedInApp(await card(id, meal, tip), refunded);
+      at("2027-03-31T22:10:00.000Z");
+      await press(id, tip, tip);
+      at("2027-04-01T10:00:00.000Z");
+      ok(await pressClose(box.venue, box.venue.cookie, id));
+      expect(filedOf(box.venue, id)).toMatchObject([
+        { total: 1800, operationDate: "2027-03-31", issueDate: "2027-04-01" },
+      ]);
+    },
+  );
 });

@@ -17,6 +17,7 @@ import {
   returnedRows,
   returnedSaleBills,
   saleReissues,
+  tipUsedOf,
   triggerRaised,
   UNIQUE_VIOLATION,
   workingOrders,
@@ -358,6 +359,11 @@ async function storeBatch(
   if (!returnBatchFits(returned))
     throw new AppError("fiscal.return_invalid", { reason: "batch exceeds bounds" });
   returned = unpackPayments(returned);
+  // The payment a used tip made does not come back with its refund, so here the tip is still unused.
+  const refunds = returned.refunds.filter(
+    (row) => tipUsedOf(String(row.fingerprint)) === undefined || held(tx, "refunds", row.id),
+  );
+  returned = { ...returned, refunds };
   if (
     returned.refunds.some((row) => row.state !== "completed" && row.state !== "pending") ||
     returned.orders.some((row) => !workingOrders.status.enumValues.includes(row.status as never))
