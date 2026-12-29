@@ -262,24 +262,24 @@ it("does not repeat an old failure while a new preparation starts, but not for e
   expect(words()[2]).toBe("There is not enough disk space for the update.");
 });
 
-it("says in the row why the box refused to prepare, until the next press", async () => {
+it("says in the row why the box refused to prepare, until a preparation starts", async () => {
   const prepareBoxSystem = vi
     .fn()
     .mockRejectedValueOnce({ code: "box_host.busy" })
-    .mockRejectedValueOnce({ code: "box_host.failed", params: { reason: "failed" } })
-    .mockResolvedValue(undefined);
-  const { press, words, answers, row } = await open(failed("container", true), {
+    .mockRejectedValue({ code: "box_host.failed", params: { reason: "failed" } });
+  const { el, press, words, answers, row, button } = await open(failed("container", true), {
     api: { prepareBoxSystem },
   });
   await press("system-action");
   expect(words().at(-1)).toBe(codeMessage("box_host.busy"));
   await answers(failed("container", true));
   expect(words()).toHaveLength(5);
+  expect(el.shadowRoot!.activeElement).toBe(button());
   await press("system-action");
   expect(words().at(-1)).toBe("The update could not be prepared.");
-  await press("system-action");
-  expect(row()!.querySelector("[role=alert]")).toBeNull();
+  // Somebody else's press was accepted.
   await answers(system("preparing", { step: 1 }));
+  expect(row()!.querySelector("[role=alert]")).toBeNull();
   await answers(system("available"));
   expect(words()).toEqual(["Update available", FIXES]);
 });
