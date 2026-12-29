@@ -15,6 +15,7 @@ import { originalVersion } from "./receipt-and-invoice-held.js";
 import { applyCorrectiveInvoice, type InvoiceRemedy } from "./record-remedy-corrective.js";
 import type { Entorno } from "./registro-row.js";
 import { openSifId } from "./registro-sif.js";
+import { handleRefusalAlert } from "./refusal-alert.js";
 import { refuseReopenedBillOf, reopenedBillOf } from "./reopened-bill-refusal.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
@@ -125,6 +126,7 @@ export async function reissueRefusedCorrection(
     remedy: {
       ...repeatRemedy(backend, generation.nodeId, { asFirstAuthorised: true }),
       afterIssue: async (_tx, { saleId, personId, target }) => {
+        await handleRefusalAlert(tx, recordId, null, generation.clock.now().instant);
         issued = { saleId, replacedSaleId: target.saleId, personId };
       },
     },

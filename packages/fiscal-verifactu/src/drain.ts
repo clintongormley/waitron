@@ -39,7 +39,7 @@ import {
 } from "./filing-cases.js";
 import { keepAnswerBeforeClearing } from "./history.js";
 import { altasOfIdentity, currentAltaRefused, identityOf } from "./refused-current-alta.js";
-import { handleRefusalAlert } from "./refusal-alert.js";
+import { handleCountedRefusal } from "./refusal-alert.js";
 import { closePutRightCases } from "./refused-versions.js";
 import { decodeRegistroRow, fromRegistroRow, toAeatDate } from "./registro-row.js";
 import type { Entorno, RegistroRow } from "./registro-row.js";
@@ -1222,7 +1222,7 @@ async function applyOutcome(
       );
       await openCase(tx, row, "fiscal.registro_rechazado", linea, csv, now);
       // The bell shows the open cases as one alert; Cloud's reports read this one, handled or not.
-      await handleRefusalAlert(tx, row.id, null, now);
+      await handleCountedRefusal(tx, row.id, now);
       result.recordsHalted += 1;
       return;
     }

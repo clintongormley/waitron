@@ -2167,7 +2167,8 @@ leaves as it is, tried on 28 December 2026 with a pretend AEAT unless marked:
 
 - **A refund AEAT accepts while the invoice stays refused.** 12.00 is refunded and accepted: AEAT holds
   -12.00, 30.00 is right, and Change customer does not put it right. The case stays open, except when the R4
-  itself was refused `1112` and is issued again after the refund: then it closes.
+  itself was refused `1112` and is issued again after the refund: then it closes, and no
+  alert says the amount is wrong.
 - **That refused R4 is not issued again by the box itself**, because AEAT does not hold the invoice it
   corrects. Its case stays open until staff press Send the replacement, or Change customer again.
 - **AEAT accepts the invoice while the form is open** (after Send again). The form said an updated invoice; the

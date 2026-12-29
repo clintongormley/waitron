@@ -3,11 +3,12 @@ import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/perso
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
+import { listOpenIncidents, recordIncident } from "@waitron/core";
 import { sales, saleSettlements, tenders, refunds, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, jobOrigin } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
@@ -17,6 +18,7 @@ import { appendToChain, readChainHead } from "./chain.js";
 import { drain, DEFAULT_SKIP_RETRY_MS } from "./drain.js";
 import { listFilingCases, openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
+import { closeRefusedCases } from "./refused-versions.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
 import type { RemedyKind } from "./record-remedy.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
@@ -237,6 +239,71 @@ it("submits the corrected original and then the same held cancellation through t
     intentos: 2,
   });
   expect(after.cases.map((c) => c.status)).toEqual(["resolved", "resolved"]);
+});
+
+/** AEAT refuses every record of the invoice that waits to be sent. */
+async function refuseWaiting(now: Date) {
+  const aeat = createFakeAeat({ serverNow: now, tiempoEsperaInicial: 5 });
+  const [invoice] = await suite.db
+    .select()
+    .from(verifactuRecords)
+    .where(eq(verifactuRecords.id, currentId));
+  const { idEmisorFactura, numSerieFactura, fechaExpedicionFactura } = invoice!;
+  const issuedOn = fechaExpedicionFactura.split("-").reverse().join("-");
+  aeat.reject(`${idEmisorFactura}|${numSerieFactura}|${issuedOn}`, 1161, "Refused");
+  const refused = await drain(
+    {
+      db: suite.db,
+      environment: "preproduction",
+      skipRetryMs: DEFAULT_SKIP_RETRY_MS,
+      resolveClient: staticResolver(aeat.client()),
+    },
+    now,
+  );
+  expect(refused.recordsHalted).toBe(1);
+}
+const openAlerts = async () =>
+  (await withTransaction(suite.db, listOpenIncidents))
+    .map(({ code, params }) => [code, params.registroId])
+    .sort();
+const openCases = async () =>
+  (await withTransaction(suite.db, listFilingCases))
+    .filter(({ status }) => status === "open")
+    .map(({ registroId }) => registroId);
+
+it("keeps the alert of a released cancellation AEAT refuses, which no open case counts", async () => {
+  await acceptCurrent();
+  expect((await send()).status).toBe(200);
+  await refuseWaiting(NOW);
+  expect(await openCases()).toEqual([]);
+  expect(await openAlerts()).toEqual([["fiscal.registro_rechazado", body.registroId]]);
+});
+
+it("keeps both alerts of a record accepted with errors, then refused, until its case closes", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const facts = { registroId: currentId, codigo: 2001, mensaje: null };
+    await openFilingCase(tx, {
+      registroId: currentId,
+      cause: "fiscal.aceptado_con_errores",
+      evidence: { codigo: 2001, mensaje: null, csv: null },
+      now: NOW,
+    });
+    await recordIncident(tx, {
+      origin: jobOrigin("fiscal_filing"),
+      error: new AppError("fiscal.aceptado_con_errores", facts),
+      severity: "warning",
+      detectedAt: NOW,
+    });
+  });
+  await refuseWaiting(NOW);
+  expect(await openAlerts()).toEqual([
+    ["fiscal.aceptado_con_errores", currentId],
+    ["fiscal.registro_rechazado", currentId],
+  ]);
+  await withTransaction(suite.db, (tx) =>
+    closeRefusedCases(tx, [{ id: currentId }], originalId, NOW),
+  );
+  expect(await openAlerts()).toEqual([]);
 });
 
 it("replays a reordered release after submission and a later original outcome change without releasing again", async () => {
