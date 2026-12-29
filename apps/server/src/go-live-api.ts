@@ -31,7 +31,7 @@ const run = createErrorBoundary(
     "authorization.not_permitted": 403,
     "node.operation_page_required": 403,
     "go_live.refused": 409,
-    "clock.set_refused": 409,
+    "setup.clock_step_unsaved": 409,
     "box.shutdown_in_progress": 409,
   },
   "go_live.failed",

@@ -1606,3 +1606,26 @@ describe("a clock that stands since it was read", () => {
     expect(stands()).toBe(false);
   });
 });
+
+it("returns Preparation to waiting after an unverified Go live step even after earlier internet time", async () => {
+  const state = startClockState();
+  state.confirm("by_internet", { "node-1": 3 });
+  const h = harness({
+    host: "times-out-after-moving",
+    start: { state, heads: () => ({ "node-1": 8 }) },
+  });
+  expect(await h.correction.set(byAdmin(h, { reason: "start", forLive: () => {} }))).toMatchObject({
+    set: false,
+    reason: "unverified",
+  });
+  expect(state.status).toBe("waiting");
+});
+
+it("setting the clock for Go live does not confirm Preparation’s start", async () => {
+  const state = startClockState();
+  const h = harness({ start: { state, heads: () => ({ "node-1": 8 }) } });
+  expect(await h.correction.set(byAdmin(h, { reason: "start", forLive: () => {} }))).toMatchObject({
+    set: true,
+  });
+  expect(state.status).toBe("waiting");
+});

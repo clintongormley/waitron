@@ -1137,9 +1137,27 @@ it("keeps a failed clock note for retry before the press", LONG, async () => {
     await writeFile(note, "{");
     expect(await confirmTime(31_000, "set")).toMatchObject({ body: { result: "pending_step" } });
     expect(await confirmTime()).toMatchObject({ body: { result: "confirmed" } });
-    expect((await box.answer(PATH, pressed(owner))).status).toBe(409);
+    expect(await box.answer(PATH, pressed(owner))).toEqual(
+      refused(409, "setup.clock_step_unsaved"),
+    );
+    const after = clock.wall();
+    expect(await confirmTime(62_000, "set")).toMatchObject({ body: { result: "pending_step" } });
+    expect(clock.wall()).toEqual(after);
     await rm(note);
+    expect(await confirmTime()).toMatchObject({ body: { result: "confirmed" } });
     await press("saved");
   });
   expect(await liveAlerts()).toContain("clock.corrected");
+});
+
+it("refuses a damaged clock note before stopping Preparation", LONG, async () => {
+  const folder = join(box.stateDir, GO_LIVE_DIR);
+  await fs.mkdir(folder, { recursive: true });
+  await writeFile(join(folder, SETUP_CLOCK_STEP_FILE), "{");
+  await served(async () => {
+    expect(await box.answer(PATH, pressed(owner))).toEqual(
+      refused(409, "setup.clock_step_unsaved"),
+    );
+    expect(await read(owner)).toEqual(IDLE);
+  });
 });

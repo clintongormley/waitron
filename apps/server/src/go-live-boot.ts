@@ -99,13 +99,20 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     return pending ? (writing ??= writeStep(pending)) : true;
   }
   async function requireStep() {
-    if (!(await flushStep())) throw new AppError("clock.set_refused", { reason: "pending_step" });
+    if (await flushStep()) {
+      try {
+        const steps = await readSetupClockSteps(folder);
+        if (steps === null || Array.isArray(steps)) return steps;
+      } catch (error) {
+        log("warn", "go_live.clock_note_failed", { errorCode: errnoOf(error) ?? codeOf(error) });
+      }
+    }
+    throw new AppError("setup.clock_step_unsaved", {});
   }
   const keep: typeof saved = {
     clear: () => saved.clear(),
     async save(built) {
-      await requireStep();
-      const steps = await readSetupClockSteps(folder);
+      const steps = await requireStep();
       if (steps?.length)
         await writeFileDurable(
           join(built.folder, SETUP_CLOCK_STEP_FILE),
@@ -171,8 +178,9 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
             pending = noteEntry(step);
           },
         });
-        if (!(await flushStep())) return { result: "pending_step" };
-        return { result: answer.set ? "set" : answer.reason };
+        const noted = await flushStep();
+        if (!answer.set) return { result: answer.reason };
+        return { result: noted ? "set" : "pending_step" };
       } finally {
         setting = false;
       }

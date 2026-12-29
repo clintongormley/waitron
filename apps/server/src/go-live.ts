@@ -87,7 +87,8 @@ export function createGoLive(deps: GoLiveDeps) {
       const ended = await stop.done;
       if (ended.result === "failed") throw ended.error;
       if (ended.result === "cancelled") {
-        await removeFileDurable(join(config.stateDir, GO_LIVE_DIR, SETUP_CLOCK_STEP_FILE));
+        if (!closing.signal.aborted)
+          await removeFileDurable(join(config.stateDir, GO_LIVE_DIR, SETUP_CLOCK_STEP_FILE));
         refuseGoLive("cancelled");
       }
       return built;

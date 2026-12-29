@@ -5285,7 +5285,7 @@ Inside the turn, each refusal asking nothing further:
 
 1. `pending_step` while an earlier step's row is still waiting to be written;
 2. `stale` (below), then `target_invalid` (the target before 2024-10-28 or from 2100 on);
-3. `not_stopped`: at reason `start` once the start is confirmed by the internet, and at reason
+3. `not_stopped` at reason `start` once the start is confirmed by the internet (except for Go live), and at reason
    `unusable` unless the clock still reads before 28-10-2024; then, for a staff member, the till's
    admission and the window (`not_admitted`, `not_start_up`); until the start is confirmed by the
    internet, a staff member is asked only the till's admission
@@ -7030,7 +7030,9 @@ but has since lost synchronisation (watcher, 29 December 2026, 05:51). The admin
 confirm the time again. Preparation raises its own alert. The server keeps a copy for Live in
 `go-live/setup-clock-step.json` across restarts and copies it into the live build without
 Preparation’s history id. A failed note write is retried at the next set or press. A restart
-before it is written loses the copy. Cancelling during shutdown removes the copy.
+before it is written loses the copy. Pressing Cancel during shutdown removes the copy.
+If the clock moves by over a second and the host cannot verify the change, Preparation waits
+for confirmation again, even if the internet confirmed its start.
 See “takes this device’s time”
 and the “Go live clock” cases in
 `apps/server/src/go-live-api.boot.test.ts` and the refusal without confirmation in

@@ -237,11 +237,16 @@ export function clockCorrection(deps: {
   }
 
   /** A step the host moved but did not verify leaves the clock where nothing confirmed it, so a
-   * start confirmed by devices or a person waits again — before any further await, because sales
+   * previously confirmed start can wait again — before any further await, because sales
    * do not take this turn and could otherwise pass the gate on the unconfirmed clock. */
-  function unverifiedStep(stepMs: number): void {
+  function unverifiedStep(stepMs: number, forLive: boolean): void {
     const state = deps.start?.state;
-    if (state?.status !== "by_devices" && state?.status !== "by_person") return;
+    if (
+      state?.status !== "by_devices" &&
+      state?.status !== "by_person" &&
+      !(forLive && state?.status === "by_internet")
+    )
+      return;
     state.backToWaiting("start");
     deps.log("warn", "clock_start.step_unverified", { stepMs });
   }
@@ -319,7 +324,7 @@ export function clockCorrection(deps: {
       const moved = Math.abs(stepMs) > MOVED_MS;
       // A held confirmation was of the clock before the step.
       if (moved) deps.start?.state.dropHeldConfirmation();
-      if (!verified && moved) unverifiedStep(stepMs);
+      if (!verified && moved) unverifiedStep(stepMs, input.forLive !== undefined);
 
       unwritten = verified || moved ? { confirmedAt: after.instant.toISOString(), stepMs } : null;
       setEnded(after.instant);
