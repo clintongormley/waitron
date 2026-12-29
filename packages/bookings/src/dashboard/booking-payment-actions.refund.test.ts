@@ -202,6 +202,17 @@ describe("Refund… on a booking's payment", () => {
 
 describe("the refund dialog", () => {
   const bar = { id: "bar", name: "Bar", opening: "done" as const };
+  it("does not choose a cash or outside refund for a card payment", async () => {
+    const el = await mount(
+      stubApi([{ ...ANA, payments: [{ ...S4, place: "card" }] }], {
+        readPaymentDelivery: async () => paymentWays({ drawers: [bar] }),
+      }),
+    );
+    await openRefund(el);
+    const choices = [...openDialog(el)!.querySelectorAll("wt-choice-tile")];
+    expect(choices.map((row) => row.selected)).toEqual([false, false]);
+  });
+
   it.each([
     [S4.place, "outside_waitron", "terrace"],
     [bar, "cash", "bar"],
