@@ -496,6 +496,8 @@ const STEPS = [
   "Choose Join or recover a restaurant, then choose a backup that is not kept on this box.",
 ];
 const page = (lines: string[], ...ways: string[]) => ({ lines, ways });
+const withSpace = ({ lines, ways }: ReturnType<typeof page>) =>
+  page(lines, ...ways, "What is using the space");
 const NOTHING = page([]);
 const STOPPED = page([UNUSABLE]);
 const RECOVER = page([UNUSABLE, LOST], "Recover the restaurant on another box", ...STEPS);
@@ -527,14 +529,18 @@ const chart: Arrange = ({ db }) => {
   const nodes = [{ nodeId, contactUrl: "https://box.test", standing: "sell-only" as const }];
   return writeNodeMembership(db, signedMembershipDoc(2, { nodes }));
 };
-const elsewhere = { [UNKNOWN]: page([ELSEWHERE]), [VERSION]: REPLACED, [FULL]: REPLACED };
+const elsewhere = {
+  [UNKNOWN]: page([ELSEWHERE]),
+  [VERSION]: REPLACED,
+  [FULL]: withSpace(REPLACED),
+};
 const WRONG = "deployment.environment_mismatch";
 const NOT_MAIN = "This is not the main box, and it cannot use its data";
 const ORDINARY = "This box cannot use this restaurant&#39;s data";
 const REAL = "The data is from real sales, and this box is set up for practice.";
 const replaced = { ...elsewhere, [WRONG]: page([ELSEWHERE, REAL]) };
-const silent = { [UNKNOWN]: NOTHING, [VERSION]: STOPPED, [FULL]: STOPPED };
-const alone = { [UNKNOWN]: NOTHING, [VERSION]: RECOVER, [FULL]: RECOVER };
+const silent = { [UNKNOWN]: NOTHING, [VERSION]: STOPPED, [FULL]: withSpace(STOPPED) };
+const alone = { [UNKNOWN]: NOTHING, [VERSION]: RECOVER, [FULL]: withSpace(RECOVER) };
 
 it("lists every handover cause", () => {
   expect(Object.keys(handovers)).toContain(WAITING);
@@ -557,7 +563,7 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
         "Recover from backup",
         "Set up again",
       ),
-      [FULL]: page([UNUSABLE], ...SWITCH),
+      [FULL]: withSpace(page([UNUSABLE], ...SWITCH)),
       [MISSING]: page([], ...SWITCH),
       "migrations.incomplete": page(["The restaurant's data is still on this box."], ...SWITCH),
       "go_live.swap_unfinished": NOTHING,
@@ -661,7 +667,7 @@ it.each([
 ])("a box %s", async (_, stamp, expected) => {
   const roots = await failedBox(stamp, false);
   await writeFile(join(roots.stateDir, "trading.env"), "");
-  expect(await failedPage(roots, FULL)).toEqual(expected);
+  expect(await failedPage(roots, FULL)).toEqual(withSpace(expected));
 });
 
 it.each([
@@ -683,7 +689,7 @@ it.each([
   await writeRecoveryState(roots.stateDir, roots.state);
   await runEntry(deps);
   const [onFullDisk, app] = deps.serveRecovery.mock.calls.map(([served]) => served);
-  expect(await shown(onFullDisk)).toEqual(BOTH);
+  expect(await shown(onFullDisk)).toEqual(withSpace(BOTH));
   const ways = async (served: Hono) =>
     (await reportAndPage(served)).both.match(/class="row"|(?<=action=").*?(?=[?"])/g);
   expect(await ways(onFullDisk!)).toBeNull();
