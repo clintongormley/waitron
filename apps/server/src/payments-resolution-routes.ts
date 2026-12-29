@@ -459,6 +459,7 @@ export function mountPaymentsResolutionRoutes(
             providerAmount: payments.amount,
             billPaymentId: billPayments.id,
             workingOrderId: billPayments.workingOrderId,
+            advanceBookingId: workingOrders.advanceBookingId,
             orderNumber: workingOrders.orderNumber,
             ...paymentOrderLabelFields,
             source: billPayments.source,
@@ -490,9 +491,10 @@ export function mountPaymentsResolutionRoutes(
           )
           .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`);
         const result = [];
-        for (const { partial, providerPaymentId, providerAmount, ...row } of rows)
+        for (const { partial, providerPaymentId, providerAmount, advanceBookingId, ...row } of rows)
           result.push({
             ...row,
+            ...(advanceBookingId !== null ? { bookingPayment: true } : {}),
             ...(partial && providerPaymentId !== null && providerAmount !== null
               ? await partialView(tx, providerPaymentId, providerAmount)
               : {}),

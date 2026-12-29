@@ -1503,24 +1503,27 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES": `Comprova el pagament amb targeta {paymentRef} i les possibles devolucions al tauler del proveïdor abans de tornar a cobrar. Si apareix a «Comprova els pagaments amb targeta», dins de «Vendes i impostos», revisa’l allà.${MORE_CA}`,
   },
   "payment.booking_failed": {
-    en: "The card payment of {amount:money} for a booking failed.",
-    es: "Ha fallado el pago con tarjeta de {amount:money} de una reserva.",
-    "ca-ES": "Ha fallat el pagament amb targeta de {amount:money} d’una reserva.",
-    "ca-ES-valencia": "Ha fallat el pagament amb targeta de {amount:money} d’una reserva.",
-    "gl-ES": "Fallou o pagamento con tarxeta de {amount:money} dunha reserva.",
-    "eu-ES": "Erreserba baten {amount:money} txartel bidezko ordainketak huts egin du.",
+    en: "A card payment of {amount:money} for a booking failed. The card was not charged.",
+    es: "Falló un pago con tarjeta de {amount:money} de una reserva. No se cobró nada.",
+    "ca-ES":
+      "Ha fallat un pagament amb targeta de {amount:money} d’una reserva. No s’ha cobrat res.",
+    "ca-ES-valencia":
+      "Ha fallat un pagament amb targeta de {amount:money} d’una reserva. No s’ha cobrat res.",
+    "gl-ES": "Fallou un pagamento con tarxeta de {amount:money} dunha reserva. Non se cobrou nada.",
+    "eu-ES":
+      "Erreserba baten txartel bidezko {amount:money} ordainketak huts egin du. Ez da ezer kobratu.",
   },
   "payment.booking_settle_failed": {
-    en: "The card was charged {amount:money} for a booking, but Waitron could not issue the advance invoice.",
-    es: "Se cobraron {amount:money} con tarjeta por una reserva, pero Waitron no pudo emitir la factura del pago a cuenta.",
+    en: "A card payment of {amount:money} for a booking was charged, but Waitron could not issue its receipt or invoice. Waitron tries again by itself.",
+    es: "Se cobró con tarjeta un pago de {amount:money} por una reserva, pero Waitron no pudo emitir su ticket o factura. Waitron lo vuelve a intentar por sí solo.",
     "ca-ES":
-      "S’han cobrat {amount:money} amb targeta per una reserva, però Waitron no ha pogut emetre la factura del pagament a compte.",
+      "S’ha fet un cobrament amb targeta de {amount:money} per una reserva, però Waitron no n’ha pogut emetre el tiquet o la factura. Waitron ho torna a intentar automàticament.",
     "ca-ES-valencia":
-      "S’han cobrat {amount:money} amb targeta per una reserva, però Waitron no ha pogut emetre la factura del pagament a compte.",
+      "S’ha fet un cobrament amb targeta de {amount:money} per una reserva, però Waitron no n’ha pogut emetre el tiquet o la factura. Waitron ho torna a intentar automàticament.",
     "gl-ES":
-      "Cobráronse {amount:money} con tarxeta por unha reserva, pero Waitron non puido emitir a factura do pagamento á conta.",
+      "Fíxose un pagamento con tarxeta de {amount:money} por unha reserva, pero Waitron non puido emitir o tícket ou a factura. Waitron volverá tentalo automaticamente.",
     "eu-ES":
-      "Erreserba batengatik {amount:money} kobratu dira txartelarekin, baina Waitronek ezin izan du aurrerakinaren faktura egin.",
+      "Erreserba baten {amount:money} ordainketa txartelarekin kobratu da, baina Waitronek ezin izan du haren tiketa edo faktura egin. Waitron bere kabuz saiatuko da berriro.",
   },
   "payment.booking_unresolved": {
     en: "The card payment of {amount:money} for a booking is still unconfirmed.",
@@ -1530,7 +1533,7 @@ export const ALERT_MESSAGES: Readonly<
       "Encara no s’ha confirmat el pagament amb targeta de {amount:money} d’una reserva.",
     "gl-ES": "Segue sen confirmarse o pagamento con tarxeta de {amount:money} dunha reserva.",
     "eu-ES":
-      "Erreserba baten {amount:money} txartel bidezko ordainketa baieztatu gabe dago oraindik.",
+      "Erreserba baten txartel bidezko {amount:money} ordainketa oraindik baieztatu gabe dago.",
   },
   "payment.bill_settle_failed": {
     en: `A card payment of {amount:money} towards a bill was charged, but Waitron could not record it or issue the bill's invoice. Until it is recorded, the bill cannot be invoiced and what it charges cannot be changed. Waitron tries again by itself; to try now, open Check card payments in Sales and tax and, under Bill payments and refunds awaiting a card provider, press Check with provider. If recording keeps failing, this is a fault in Waitron or this box. Keep the order and payment details. Do not charge the card again.${MORE_EN}`,
@@ -1774,13 +1777,16 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "bill.booking_refund_owed": {
-    en: "The advance payment was not deducted from the bill. {amount:money} left to refund.",
-    es: "No se descontó el pago a cuenta. Quedan {amount:money} por devolver.",
-    "ca-ES": "No s’ha descomptat el pagament a compte. Queden {amount:money} per retornar.",
+    en: "A booking's advance payment was not deducted from the bill. {amount:money} of it is unused.",
+    es: "No se descontó el pago a cuenta de una reserva. Queda sin usar un importe de {amount:money}.",
+    "ca-ES":
+      "No s’ha descomptat el pagament a compte d’una reserva. Queda sense utilitzar un import de {amount:money}.",
     "ca-ES-valencia":
-      "No s’ha descomptat el pagament a compte. Queden {amount:money} per retornar.",
-    "gl-ES": "Non se descontou o pagamento a conta. Quedan {amount:money} por devolver.",
-    "eu-ES": "Ez da aurrerakina kendu kontutik. {amount:money} falta dira itzultzeko.",
+      "No s’ha descomptat el pagament a compte d’una reserva. Queda sense utilitzar un import de {amount:money}.",
+    "gl-ES":
+      "Non se descontou o pagamento a conta dunha reserva. Queda sen usar un importe de {amount:money}.",
+    "eu-ES":
+      "Ez da erreserba baten aurrerakina kontutik kendu. Erabili gabeko zenbatekoa: {amount:money}.",
   },
   "bill.collection_refund_owed": {
     en: "Order {orderNumber} was cancelled. {amount:money} left to refund.",
