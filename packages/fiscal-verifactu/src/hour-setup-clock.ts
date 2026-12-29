@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  keptInstantMs,
   measureDeviceReading,
   type ModuleClockSetAnswer,
   type ModuleClockSetRequest,
@@ -18,7 +19,7 @@ import {
 } from "./hour-clock.js";
 import { observeTimeServiceHourClock } from "./hour-clock-time-service.js";
 import { readHourRelease } from "./hour-release.js";
-import { chosenHourBoot, chosenHourIssuedAtMs, keptInstantMs } from "./hour-selection.js";
+import { chosenHourBoot, chosenHourIssuedAtMs } from "./hour-selection.js";
 import "./errors.js";
 
 interface ClockDependencies {
@@ -211,14 +212,21 @@ export function createSetupHourClock(deps: ClockDependencies = {}) {
       client: SetupClockClient,
       carried?: () => HourClockObservation | undefined,
       admit: { boxClockAlone?: boolean } = {},
+      goLiveTime?: () => number,
     ) {
       const state = session(key);
       const sent: HourClockObservation | undefined =
         browser === null ? undefined : { ...take(state, browser, client.onBox), source: "browser" };
       const internet = await observeTimeServiceHourClock(timeService, { wall, monotonic });
       if (sessions.get(key) !== state) return refuse("clock_stale");
+      const confirmed = () => {
+        if (!goLiveTime || internet.result === "usable") return undefined;
+        return { ...box(), source: "browser" as const, instantMs: goLiveTime() };
+      };
       const observations: HourClockObservation[] = [
-        sent ?? carried?.() ?? { source: "browser", result: "unavailable", reason: "challenge" },
+        sent ??
+          confirmed() ??
+          carried?.() ?? { source: "browser", result: "unavailable", reason: "challenge" },
         internet,
       ];
       const sample = box();

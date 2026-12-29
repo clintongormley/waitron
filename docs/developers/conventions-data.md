@@ -7010,9 +7010,16 @@ against the database being written (`packages/fiscal-verifactu/src/allocation.ts
 refuses reuse after the original SIF and every original series are retired").
 
 A Go live names the live restaurant's installation as a first setup does (`chooseNames`,
-`apps/server/src/go-live-build.ts`), with these differences. Only the box's time service confirms
-the time: nobody can confirm it from another machine, and a run is refused while the service is not
-synchronised (`apps/server/src/go-live-refusals.test.ts`, "a time service not synchronised"). Its
+`apps/server/src/go-live-build.ts`), with these differences. The internet time service takes
+precedence. When it cannot confirm the time, an administrator with a fresh sign-in proof can
+confirm it from another device (owner, 28 December 2026, 18:18). The server accepts an explicit
+answer within five seconds if the two clocks agree within 30 seconds. Reading the details leaves
+the confirmation available to that sign-in. Starting the run consumes it. Both choices of the
+installation name and the check before writing it use the original confirmation only while the
+boot id still matches and the clock has moved with uptime to within one second. Restarting the
+server loses it. Live checks again on its first start. See the “Go live clock” cases in
+`apps/server/src/go-live-api.boot.test.ts` and the refusal without confirmation in
+`apps/server/src/go-live-refusals.test.ts`. The
 wait counts from the start of the run (`apps/server/src/go-live-build.test.ts`, "two boxes for one
 tax number: the second begins just after the first has its name; the names differ"). The names it
 compares with are those in the new live folder, never practice's (read in `prepareLive`; no test
@@ -7470,9 +7477,9 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
   Setup/Go live/restore/promotion/conflict switch use five symbols for the box's UTC minute, after a second
   clock agrees within 30 seconds. The box's internet time service saying it is synchronised carries
   on by itself, and AEAT's time is not read for it (owner, 2026-11-11: "Instead we rely on NTP";
-  2026-11-13: "b", AEAT no longer counts); Go live accepts nothing else; another machine's clock counts only once the person
+  2026-11-13: "b", AEAT no longer counts). Another machine's clock counts only once the person
   proved on that page (the browser's hold on first setup, `X-Waitron-Setup-Owner`, the backup's master key on restore, a
-  `node.manage` sign-in on promotion, the venue's current master key on the conflict switch) confirms
+  `node.manage` sign-in on promotion or Go live, the venue's current master key on the conflict switch) confirms
   both times or sets the box's clock from that machine (owner, 2026-11-13: "we should never just
   accept another device's match automatically. instead, we should always ask for confirmation, and
   that confirmation should be protected"; This device and the list of proofs follow the watcher's

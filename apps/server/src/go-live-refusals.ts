@@ -67,6 +67,7 @@ export interface GoLiveRefusalDeps {
   /** The host's own environment, without the box's files. */
   baseEnv: NodeJS.ProcessEnv;
   timeServiceSynchronised: () => Promise<boolean>;
+  confirmedTime?: (() => number | undefined) | undefined;
   cloud: Pick<CloudConnection, "status">;
   now: () => Date;
   leftovers: () => Promise<Pick<LeftoverSurvey, "bytes">>;
@@ -198,7 +199,8 @@ export async function assertMayOpen(deps: GoLiveRefusalDeps, personId: string): 
   const open = await practice.venue.withReadTransaction(moneyOpen);
   if (open !== null) refuseGoLive({ reason: "money_open", ...open });
   if (readerCheckRunning(practice.venue)) refuseGoLive("reader_test");
-  if (!(await deps.timeServiceSynchronised())) refuseGoLive("time_not_synchronised");
+  if (!(await deps.timeServiceSynchronised()) && deps.confirmedTime?.() === undefined)
+    refuseGoLive("time_not_synchronised");
   if (!cloudDisconnected(await deps.cloud.status())) refuseGoLive("cloud_connected");
   if (await spaceLow(deps)) refuseGoLive(await tooLittleSpace(deps));
 }

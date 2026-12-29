@@ -56,3 +56,22 @@ export function measureDeviceReading(
     monotonicFinishedMs: received.monotonic,
   };
 }
+
+/** How far the box's wall clock may drift against its steady clock before it counts as stepped. */
+export const STEP_MS = 1000;
+/** The box's time `kept` carries forward to `boot`'s uptime: none after a restart, or once the
+ * wall clock has moved against the uptime as a step does. */
+export function keptInstantMs(
+  kept: { bootId: string | null; uptimeMs: number; wallMs: number } | undefined,
+  boot: { bootId: string; uptimeMs: number },
+  wallMs: number,
+): number | undefined {
+  if (
+    kept === undefined ||
+    kept.bootId !== boot.bootId ||
+    !(Number.isFinite(kept.uptimeMs) && kept.uptimeMs >= 0)
+  )
+    return undefined;
+  const instantMs = kept.wallMs + boot.uptimeMs - kept.uptimeMs;
+  return Math.abs(wallMs - instantMs) <= STEP_MS ? instantMs : undefined;
+}

@@ -50,19 +50,24 @@ export function createGoLive(deps: GoLiveDeps) {
     if (stop === undefined) await discard();
   }
 
-  async function make(request: GoLiveRun, keep: GoLiveKeep): Promise<BuiltLive> {
+  async function make(
+    request: GoLiveRun,
+    keep: GoLiveKeep,
+    confirmedTime?: () => number | undefined,
+  ): Promise<BuiltLive> {
+    const runDeps = { ...deps, confirmedTime };
     if (shutdown.status().phase !== "idle") throw new AppError("box.shutdown_in_progress", {});
-    await assertMayGoLive(deps, request.personId);
+    await assertMayGoLive(runDeps, request.personId);
     let prepared: PreparedLive | undefined;
     let stop: GoLiveStop | undefined;
     try {
       // The press has refused a practice with an address field missing.
       const venue = request.before.venue as GoLiveRequest["venue"];
-      const live = (prepared = await prepareLive(deps, { ...request, venue }, closing.signal));
+      const live = (prepared = await prepareLive(runDeps, { ...request, venue }, closing.signal));
       let built!: BuiltLive;
       stop = shutdown.stopFor({
         async check(signal) {
-          await assertMayGoLive(deps, request.personId);
+          await assertMayGoLive(runDeps, request.personId);
           await assertDetailsUnchanged(deps, request.before);
           signal.throwIfAborted();
           built = await live.finish();
@@ -92,9 +97,13 @@ export function createGoLive(deps: GoLiveDeps) {
   }
 
   return {
-    async run(request: GoLiveRun, keep: GoLiveKeep): Promise<BuiltLive> {
+    async run(
+      request: GoLiveRun,
+      keep: GoLiveKeep,
+      confirmedTime?: () => number | undefined,
+    ): Promise<BuiltLive> {
       if (running !== undefined) refuseGoLive("running");
-      running = make(request, keep).finally(() => (running = undefined));
+      running = make(request, keep, confirmedTime).finally(() => (running = undefined));
       return running;
     },
     /** Ends a run that is still waiting, and waits for any run to end. */

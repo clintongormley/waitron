@@ -1,4 +1,5 @@
 import "./errors.js";
+import { requestFromBox } from "./request-from-box.js";
 import type { Context, Hono } from "hono";
 import type { Database } from "@waitron/db";
 import {
@@ -60,6 +61,7 @@ export function mountGoLiveApi(
   app: Hono,
   { db, goLive }: { db: Database; goLive: Omit<ServerGoLive, "close"> },
   log: Logger,
+  fromBox: (c: Context) => boolean = requestFromBox,
 ): void {
   async function authorize(c: Context): Promise<string> {
     c.header("Cache-Control", "no-store");
@@ -77,11 +79,28 @@ export function mountGoLiveApi(
     }),
   );
 
+  const proven = async (c: Context) =>
+    requireFreshManagementSignIn(db, await authorize(c), {
+      allowRecoveryCode: false,
+      loginCounts: false,
+    });
+  app.post(`${GO_LIVE_PATH}/clock/challenge`, (c) =>
+    run(c, log, async () => {
+      const { sessionRowId } = await proven(c);
+      return c.json(goLive.clock().issue(sessionRowId));
+    }),
+  );
+  app.post(`${GO_LIVE_PATH}/clock/confirm`, (c) =>
+    run(c, log, async () => {
+      const { sessionRowId } = await proven(c);
+      const sent = asObject(await readFirstFiscalBody(c, 1024), "body");
+      return c.json(goLive.clock().confirm(sessionRowId, sent, fromBox(c)));
+    }),
+  );
+
   app.post(GO_LIVE_PATH, (c) =>
     run(c, log, async () => {
-      const token = await authorize(c);
-      const proof = { allowRecoveryCode: false, loginCounts: false };
-      const { personId, sessionRowId } = await requireFreshManagementSignIn(db, token, proof);
+      const { personId, sessionRowId } = await proven(c);
       // Room for the largest certificate, in base64.
       const details = await parseDetails(await readFirstFiscalBody(c, 256 * 1024), goLive.look);
       // Stopping practice waits for this request to be answered.
@@ -94,7 +113,7 @@ export function mountGoLiveApi(
     resolveManagementSession(db, await authorize(c), { touch: false });
 
   app.get(`${GO_LIVE_PATH}/page`, (c) =>
-    run(c, log, async () => c.json(await goLive.page((await sessionOf(c)).personId))),
+    run(c, log, async () => c.json(await goLive.page(await sessionOf(c)))),
   );
 
   app.get(`${GO_LIVE_PATH}/pack`, (c) =>

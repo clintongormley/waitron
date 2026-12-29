@@ -1,4 +1,6 @@
 import "./errors.js";
+import { goLiveClock } from "./go-live-clock.js";
+import type { BootReading } from "./boot-reader.js";
 import type { ServerResponse } from "node:http";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
 import { codeOf } from "@waitron/server-kit";
@@ -34,6 +36,7 @@ export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onWait">
   /** Undefined where the tax agency takes no certificate. */
   certificate: Pick<FiscalCertificateSeat, "read"> | undefined;
   shutdown: Pick<AdminShutdown, "status" | "stopFor">;
+  readBoot: () => BootReading;
   restart: () => void;
   /** How long the page has to say that it holds the pack. */
   packWaitMs?: number;
@@ -56,6 +59,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
   const { config, shutdown, log, packWaitMs = 30_000 } = deps;
   const cloud = deps.cloud ?? NO_CLOUD;
   const steady = deps.testClock?.monotonic ?? steadyNow;
+  const clock = goLiveClock(steady, deps.testClock?.wall ?? Date.now, deps.readBoot);
   let waitEnds: number | undefined;
   const goLive = createGoLive({
     ...{ ...deps, cloud },
@@ -88,12 +92,17 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     return run.pack;
   };
   return {
+    clock() {
+      refuseWhileRunning();
+      assertPreparation(config);
+      return clock;
+    },
     /** What the page opens with. `personId` has already been let in. */
-    async page(personId: string) {
+    async page({ personId, sessionRowId }: { personId: string; sessionRowId: string }) {
       if (run.status === "running" || run.status === "saved") return { running: true };
       if (config.onboardingIntent === "live") return { live: true };
       try {
-        await assertMayOpen({ ...deps, cloud }, personId);
+        await assertMayOpen({ ...deps, cloud, confirmedTime: clock.peek(sessionRowId) }, personId);
         const details = await readDetails(deps);
         checkedForLive(details);
         const { legalName, taxId } = details.venue;
@@ -118,7 +127,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       // Two presses at once can both have looked.
       refuseWhileRunning();
       run = { status: "running" };
-      void goLive.run(request, keep).then(
+      void goLive.run(request, keep, clock.take(request.sessionId)).then(
         ({ pack }) => {
           run = { status: "saved", pack, sessionId: request.sessionId };
           log("info", "go_live.saved");

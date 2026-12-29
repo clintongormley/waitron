@@ -88,7 +88,7 @@ export function createHourPreparation(
     refreshClock?: (
       binding: ModuleOperationInput["binding"],
       state: Parameters<Parameters<HourSelectionStore>[1]>[0],
-    ) => Promise<void>;
+    ) => Promise<string | undefined>;
   },
 ) {
   const engine = createHourSelection(options);
@@ -102,8 +102,8 @@ export function createHourPreparation(
         return refuse("malformed_allocation");
       }
       return options.withState(held.binding, async (state) => {
-        await options.refreshClock?.(held.binding, state);
-        const facts = await options.read(held.binding);
+        const comparisonId = await options.refreshClock?.(held.binding, state);
+        const facts = await options.read(held.binding, comparisonId);
         const selector = createHourSelection({
           ...options,
           withState: async (_binding, body) => body(state),
@@ -174,6 +174,17 @@ export function createHostedHourPreparation(
     refreshClock: async (binding, state) => {
       if (options.readClock !== undefined) return;
       const { contextKey, context } = await host.readSetupFacts!(binding);
+      if (host.goLiveTime) {
+        const fresh = await clocks.compare(
+          contextKey,
+          null,
+          { onBox: true },
+          undefined,
+          admission(context),
+          host.goLiveTime,
+        );
+        return fresh.id;
+      }
       // Twenty seconds leaves a held reading ten of its thirty when `read` takes it.
       if (clocks.admitsWithin(contextKey, 20_000)) return;
       await clocks.compare(
@@ -235,7 +246,14 @@ export function createHostedHourPreparation(
       client: Parameters<typeof clocks.compare>[2],
     ) {
       return withFacts(binding, (facts) =>
-        clocks.compare(facts.contextKey, browser, client, undefined, admission(facts.context)),
+        clocks.compare(
+          facts.contextKey,
+          browser,
+          client,
+          undefined,
+          admission(facts.context),
+          host.goLiveTime,
+        ),
       );
     },
   };
