@@ -353,6 +353,10 @@ export class AeatCertificateDialog extends LitElement {
   }
 
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
+    if (this.busy && this.step === "file") {
+      this.#operation?.abort();
+      this.busy = false;
+    }
     if (!this.#scope || !this.#leave) return true;
     const outcome = await this.#leave.request({ scopes: [this.#scope.id], reason, proceed() {} });
     return this.isConnected && outcome === "proceeded";
@@ -364,7 +368,7 @@ export class AeatCertificateDialog extends LitElement {
       size="compact"
       open
       heading=${this.help ? exportGuidesHeading() : t("aeat_certificate.dialog.title")}
-      .dismissible=${!this.busy}
+      .dismissible=${!this.busy || this.step === "file"}
       .beforeClose=${this.#beforeClose}
       @keydown=${(event: KeyboardEvent) => {
         if (!this.help)
@@ -410,7 +414,6 @@ export class AeatCertificateDialog extends LitElement {
                     slot="cancel"
                     variant="secondary"
                     data-test="certificate-cancel"
-                    ?disabled=${this.busy}
                     @click=${() => void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel")}
                     >${t("aeat_certificate.dialog.cancel")}</wt-button
                   >
