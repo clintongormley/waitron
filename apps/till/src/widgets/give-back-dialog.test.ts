@@ -5705,27 +5705,18 @@ describe("sending", () => {
   });
 });
 
-describe("opened filled in after a cancel (D9)", () => {
-  const FILL = { cancellationIds: ["cancel-1"], reasonId: "complaint" };
-  async function mountFilled(api = fakeGiveBackApi(), fill = FILL) {
-    const { el } = await mountWidget<TillGiveBackDialog>("till-give-back-dialog", {
-      api,
-      session: new GiveBackSession(SCOPE, api),
-      saleId: "sale-1",
-      invoiceNumber: "A/1042",
-      namesLocale: "en",
-      fill,
-    });
-    await vi.waitFor(() =>
-      expect(root(el).querySelector("wt-price-input[name=amount]")).not.toBeNull(),
-    );
-    await el.updateComplete;
+describe("choosing a dish for a refund", () => {
+  async function selectDish(api = fakeGiveBackApi()) {
+    const { el } = await mount(api);
+    await choose(el, "dishes");
+    await tick(el, "paella");
+    await reason(el, "complaint");
     return { el, api };
   }
   const radio = (el: TillGiveBackDialog, id: string) => way(el, id)!;
 
-  it("opens on A dish with the dish still owed on a cancel ticked at what it is owed, the cancel's reason and the payment chosen", async () => {
-    const { el, api } = await mountFilled();
+  it("previews the selected dish, amount and payment", async () => {
+    const { el, api } = await selectDish();
     expect(heading(el)).toBe(t("give_back.dishes"));
     expect(dish(el, "paella")!.checked).toBe(true);
     expect(dish(el, "croquetas")!.checked).toBe(false);
@@ -5747,7 +5738,7 @@ describe("opened filled in after a cancel (D9)", () => {
   });
 
   it("submits the dish without cancellation IDs when the preview requires no PIN", async () => {
-    const { el, api } = await mountFilled();
+    const { el, api } = await selectDish();
     await openRefundMethod(el);
     await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
@@ -5768,7 +5759,7 @@ describe("opened filled in after a cancel (D9)", () => {
   });
 
   it("chooses the only payment this device can use", async () => {
-    const { el } = await mountFilled(withView({ ways: [{ ...CASH, allowedHere: false }, CARD] }));
+    const { el } = await selectDish(withView({ ways: [{ ...CASH, allowedHere: false }, CARD] }));
     await openRefundMethod(el);
     expect(radio(el, "card-1").selected).toBe(true);
     expect(radio(el, "cash").disabled).toBe(true);
@@ -5778,7 +5769,7 @@ describe("opened filled in after a cancel (D9)", () => {
   });
 
   it("says so when this device cannot take the payment, choosing none and keeping Give back disabled", async () => {
-    const { el, api } = await mountFilled(withView({ ways: [{ ...CASH, allowedHere: false }] }));
+    const { el, api } = await selectDish(withView({ ways: [{ ...CASH, allowedHere: false }] }));
     await openRefundMethod(el);
     expect(radio(el, "cash").selected).toBe(false);
     expect(radio(el, "cash").disabled).toBe(true);
@@ -5789,22 +5780,8 @@ describe("opened filled in after a cancel (D9)", () => {
     expect(api.previewGiveBack).not.toHaveBeenCalled();
   });
 
-  it("ticks only a dish whose cancels still owed are all the ones it was opened with", async () => {
-    const earlier = {
-      ...VIEW.lines[1]!,
-      id: "flan",
-      descriptions: { en: "Flan", es: "Flan" },
-      cancelled: { quantity: "1.000", owed: "5.00", back: "0.00", waiting: "0.00" },
-      cancelIds: ["cancel-0"],
-    };
-    const { el } = await mountFilled(withView({ lines: [...VIEW.lines, earlier] }));
-    expect(dish(el, "paella")!.checked).toBe(true);
-    expect(dish(el, "flan")!.checked).toBe(false);
-    expect(amountField(el).value).toBe("20.00");
-  });
-
   it("keeps cancellation IDs out of the preview when the original selection is restored", async () => {
-    const { el, api } = await mountFilled();
+    const { el, api } = await selectDish();
     await tick(el, "croquetas");
     await vi.waitFor(() =>
       expect(api.previewGiveBack.mock.lastCall![1].lineIds).toEqual(["paella", "croquetas"]),
@@ -5815,19 +5792,10 @@ describe("opened filled in after a cancel (D9)", () => {
       expect(api.previewGiveBack.mock.lastCall![1].lineIds).toEqual(["paella"]),
     );
     expect(api.previewGiveBack.mock.lastCall![1]).not.toHaveProperty("fromCancel");
+    await tick(el, "paella");
+    await reason(el, "");
     refundBackButton(el).click();
     await el.updateComplete;
-    await choose(el, "dishes");
-    await tick(el, "croquetas");
-    await reason(el, "complaint");
-    await openRefundMethod(el);
-    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
-    expect(api.previewGiveBack.mock.lastCall![1]).toMatchObject({ lineIds: ["croquetas"] });
-    expect(api.previewGiveBack.mock.lastCall![1]).not.toHaveProperty("fromCancel");
-  });
-
-  it("sends no cancel ids from a window opened without them", async () => {
-    const { el, api } = await mount();
     await choose(el, "dishes");
     await tick(el, "croquetas");
     await reason(el, "complaint");
@@ -5841,13 +5809,7 @@ describe("opened filled in after a cancel (D9)", () => {
     const api = withView({
       choices: { ...VIEW.choices, dishes: { available: false, reason: null } },
     });
-    const { el } = await mountWidget<TillGiveBackDialog>("till-give-back-dialog", {
-      api,
-      session: new GiveBackSession(SCOPE, api),
-      saleId: "sale-1",
-      namesLocale: "en",
-      fill: FILL,
-    });
+    const { el } = await mount(api);
     await vi.waitFor(() => expect(root(el).querySelector("[data-what-for]")).not.toBeNull());
     expect(root(el).querySelector("wt-price-input[name=amount]")).toBeNull();
   });
@@ -6947,21 +6909,20 @@ describe("reopened after the answer to a refund's last part was lost", () => {
     expect(cashSaved()).not.toBeNull();
   });
 
-  it("leaves a cancelled collection's window and one filled in from cancelled dishes alone", async () => {
+  it("skips recovery only for a cancelled collection, ignoring obsolete dish selections", async () => {
     const api = await lostLast("cash");
     const reads = api.getInvoiceCorrection.mock.calls.length;
     await mount(api, undefined, "collection-7");
+    expect(api.getInvoiceCorrection).toHaveBeenCalledTimes(reads);
+    api.giveInvoiceCorrectionCash.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const { el } = await mountWidget<TillGiveBackDialog>("till-give-back-dialog", {
       api,
       session: new GiveBackSession(SCOPE, api),
       corrections: new InvoiceCorrectionSession(SCOPE, api),
       refunds: refundsOn(api),
       saleId: "sale-1",
-      fill: { cancellationIds: ["cancel-1"], reasonId: "complaint" },
+      ...{ fill: { cancellationIds: ["cancel-1"], reasonId: "complaint" } },
     });
-    await vi.waitFor(() =>
-      expect(root(el).querySelector("wt-price-input[name=amount]")).not.toBeNull(),
-    );
-    expect(api.getInvoiceCorrection).toHaveBeenCalledTimes(reads);
+    await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.lost")));
   });
 });

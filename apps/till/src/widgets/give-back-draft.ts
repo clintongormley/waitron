@@ -23,13 +23,6 @@ export type Draft = {
   corrective: CorrectiveDelivery | null;
 };
 export type Field = "dishes" | "amount" | "reason" | "note";
-/** What Cancel and refund hands on: the window opens on A dish with the dishes
- * still owed on a cancel ticked, and sends the cancel ids so the cancel's approval covers what goes
- * back without a corrective (D9). */
-export interface GiveBackFill {
-  cancellationIds: string[];
-  reasonId: string;
-}
 export const blank = (): Draft => ({
   lineIds: [],
   portionCounts: {},
@@ -244,23 +237,6 @@ export function refundRequest(
     extra,
     way: draft.way,
     ...(cash && { cashInstead: true }),
-  };
-}
-
-export function cancelledDishes(view: GiveBackView, fill: GiveBackFill) {
-  const owed = view.lines.filter(
-    (line) =>
-      line.partOf === null &&
-      line.available &&
-      line.cancelled !== null &&
-      positive(line.cancelled.owed) &&
-      line.cancelIds.length > 0 &&
-      line.cancelIds.every((id) => fill.cancellationIds.includes(id)),
-  );
-  return {
-    lineIds: owed.map((line) => line.id),
-    amount: owed.length === 0 ? "" : sumDecimals(owed.map((line) => decimal(line.cancelled!.owed))),
-    reasonId: fill.reasonId,
   };
 }
 

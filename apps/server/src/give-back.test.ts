@@ -663,6 +663,7 @@ describe("readGiveBack: the lines", () => {
     const saleId = await pay(b, [{ cash: "34.00" }]);
     await cancel(b, "Paella", "1");
     const view = await read(saleId);
+    expect(lineOf(view, "Paella")).not.toHaveProperty("cancelIds");
     expect(lineOf(view, "Paella")).toMatchObject({
       quantity: "1.000",
       gross: "18.50",

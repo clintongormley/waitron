@@ -24,9 +24,6 @@ import type { TillGiveBackDialog } from "./give-back-dialog.js";
 class GiveBackLeaveApp extends LitElement {
   /** What the next app's window reads. */
   static view = VIEW;
-  /** What the next app's window opens filled in with. */
-  static fill: { cancellationIds: string[]; reasonId: string } | null = null;
-  readonly fill = GiveBackLeaveApp.fill;
   readonly leave = new LeaveController(this);
   /** Where the next app's previews say a corrective full invoice goes; none when undefined. */
   static corrective: CorrectiveChoice | undefined = undefined;
@@ -54,7 +51,6 @@ class GiveBackLeaveApp extends LitElement {
         .saleId=${"s1"}
         .invoiceNumber=${"A/1042"}
         .namesLocale=${"en"}
-        .fill=${this.fill}
         @give-back-close=${() => this.closes++}
       ></till-give-back-dialog
       >${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
@@ -66,7 +62,6 @@ afterEach(() => {
   cleanupWidgets();
   localStorage.clear();
   GiveBackLeaveApp.view = VIEW;
-  GiveBackLeaveApp.fill = null;
   GiveBackLeaveApp.corrective = undefined;
 });
 
@@ -272,13 +267,33 @@ it("closing the under-way view closes the window at once and ends nothing", asyn
   expect(app.api.fileInvoiceCorrection).not.toHaveBeenCalled();
 });
 
-it("a window filled in after a cancel closes without asking, and asks once a dish is unticked", async () => {
-  GiveBackLeaveApp.fill = { cancellationIds: ["cancel-1"], reasonId: "complaint" };
+async function selectedDish() {
   const { app, form } = await mount();
-  await vi.waitFor(() =>
-    expect(form.shadowRoot!.querySelector("wt-price-input[name=amount]")).not.toBeNull(),
+  await choose(form, "dishes");
+  form
+    .shadowRoot!.querySelector('wt-dish-pick-row[data-line="paella"]')!
+    .shadowRoot!.querySelector("input")!
+    .click();
+  await form.updateComplete;
+  form.shadowRoot!.querySelector("wt-combobox[name=reason]")!.dispatchEvent(
+    new CustomEvent("wt-change", {
+      detail: { value: "complaint" },
+      bubbles: true,
+      composed: true,
+    }),
   );
+  await form.updateComplete;
+  // Reconnecting starts the unsaved-changes check at the selected dish.
+  const parent = form.parentNode!;
+  form.remove();
+  parent.prepend(form);
+  await vi.waitFor(() => expect(amount(form)?.value).toBe("20.00"));
   expect(unload()).toBe(false);
+  return { app, form };
+}
+
+it("asks before losing a change to the selected dish", async () => {
+  const { app, form } = await selectedDish();
   form
     .shadowRoot!.querySelector('wt-dish-pick-row[data-line="paella"]')!
     .shadowRoot!.querySelector("input")!
@@ -290,7 +305,7 @@ it("a window filled in after a cancel closes without asking, and asks once a dis
   expect(app.closes).toBe(0);
 });
 
-describe("the corrective invoice's way, in a window filled in after a cancel", () => {
+describe("the corrective invoice's way, with a selected dish", () => {
   const choice = (form: TillGiveBackDialog) =>
     form.shadowRoot!.querySelector("till-corrective-choice")!;
   async function chooseWay(form: TillGiveBackDialog, value: string) {
@@ -317,7 +332,6 @@ describe("the corrective invoice's way, in a window filled in after a cancel", (
     await form.updateComplete;
   }
   beforeEach(() => {
-    GiveBackLeaveApp.fill = { cancellationIds: ["cancel-1"], reasonId: "complaint" };
     GiveBackLeaveApp.corrective = {
       default: { medium: "a4", printerId: "office", printerName: "Office" },
       printers: [
@@ -330,7 +344,7 @@ describe("the corrective invoice's way, in a window filled in after a cancel", (
   });
 
   it("asks first once only the way was changed", async () => {
-    const { app, form } = await mount();
+    const { app, form } = await selectedDish();
     await chooseWay(form, "print:bar");
     expect(unload()).toBe(true);
     await userEvent.keyboard("{Escape}");
@@ -368,7 +382,7 @@ describe("the corrective invoice's way, in a window filled in after a cancel", (
 
   it("Escape in the sheet with an address typed asks first, and Keep keeps the address", async () => {
     GiveBackLeaveApp.corrective = { ...GiveBackLeaveApp.corrective!, emailAvailable: true };
-    const { app, form } = await mount();
+    const { app, form } = await selectedDish();
     const sheet = await sheetWithAddress(form);
     await userEvent.keyboard("{Escape}");
     const asked = await question(app);
@@ -386,7 +400,7 @@ describe("the corrective invoice's way, in a window filled in after a cancel", (
 
   it("the sheet taken out and put back keeps the typed address, and Escape still asks first", async () => {
     GiveBackLeaveApp.corrective = { ...GiveBackLeaveApp.corrective!, emailAvailable: true };
-    const { app, form } = await mount();
+    const { app, form } = await selectedDish();
     const sheet = await sheetWithAddress(form);
     const parent = sheet.parentNode!;
     const next = sheet.nextSibling;
@@ -405,7 +419,7 @@ describe("the corrective invoice's way, in a window filled in after a cancel", (
 
   it("Cancel in the sheet with an address typed closes only the sheet, as Cancel does elsewhere", async () => {
     GiveBackLeaveApp.corrective = { ...GiveBackLeaveApp.corrective!, emailAvailable: true };
-    const { app, form } = await mount();
+    const { app, form } = await selectedDish();
     const sheet = await sheetWithAddress(form);
     sheet.shadowRoot!.querySelector<HTMLElement>("[data-corrective-cancel]")!.click();
     await vi.waitFor(() =>
@@ -420,7 +434,7 @@ describe("the corrective invoice's way, in a window filled in after a cancel", (
   });
 
   it("closes without asking once the way is changed back", async () => {
-    const { app, form } = await mount();
+    const { app, form } = await selectedDish();
     await chooseWay(form, "print:bar");
     await chooseWay(form, "print:office");
     expect(unload()).toBe(false);

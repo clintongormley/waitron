@@ -21,14 +21,13 @@ import type { TillApi } from "../api/client.js";
 import type { BillRow, FoundPayment, TransactionOpen } from "../api/find-bill-types.js";
 import type { EquipmentChange } from "../api/device-session-api.js";
 import type { StringKey } from "../i18n/strings.js";
-import type { CancellingItem } from "../state/bill-windows.js";
 import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
 import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import { receiptPrinterOf } from "../widgets/give-back-steps.js";
 import "../widgets/give-back-dialog.js";
 import type { ReceiptRefundStatus } from "../widgets/payment-taken.js";
-import type { GiveBackCloseDetail, GiveBackFill } from "../widgets/give-back-dialog.js";
+import type { GiveBackCloseDetail } from "../widgets/give-back-dialog.js";
 import { GiveBackSession } from "../state/give-back.js";
 import {
   refundableMethod,
@@ -124,15 +123,8 @@ export class FoundBillOpening {
 
   async openHistoricalReceipt(
     row: HistoricalReceiptOpening,
-    cancellation?: CancellingItem | (() => boolean),
-    fill?: GiveBackFill,
+    originCurrent?: () => boolean,
   ): Promise<void> {
-    const originCurrent =
-      cancellation === undefined
-        ? undefined
-        : typeof cancellation === "function"
-          ? cancellation
-          : () => this.host.itemCancellation().cancellationCurrent(cancellation);
     if (originCurrent !== undefined && !originCurrent()) return;
     if (this.host.findBillBusy()) return;
     const controller = this.startRead();
@@ -204,7 +196,7 @@ export class FoundBillOpening {
       this.host.setRefundableTenders([]);
       this.host.documentDelivery().resetRefundPrint();
       if (refundId === null) {
-        if (!cancellation || row.giveBack === false)
+        if (!originCurrent || row.giveBack === false)
           void this.#readRefundableTenders(false, row.paymentId);
         else {
           const receipt = this.host.historicalReceipt;
@@ -217,7 +209,6 @@ export class FoundBillOpening {
           )
             this.openGiveBack(
               false,
-              fill,
               row.giveBack === "collection" ? (workingOrderId ?? undefined) : undefined,
             );
         }
@@ -337,7 +328,7 @@ export class FoundBillOpening {
     }
   }
 
-  openGiveBack(underWay = false, fill?: GiveBackFill, cancelCollectionId?: string): void {
+  openGiveBack(underWay = false, cancelCollectionId?: string): void {
     const receipt = this.host.historicalReceipt;
     const scope = this.#tenderRefundScope;
     const refunds = this.#tenderRefundSession;
@@ -359,7 +350,6 @@ export class FoundBillOpening {
       session,
       corrections: new InvoiceCorrectionSession(scope, this.host.api()),
       refunds,
-      fill: fill ?? null,
     };
   }
 
@@ -382,7 +372,6 @@ export class FoundBillOpening {
       .session=${open.session}
       .corrections=${open.corrections}
       .refunds=${open.refunds}
-      .fill=${open.fill}
       .capabilities=${this.host.capabilities()}
       .permissions=${this.host.permissions()}
       @give-back-close=${(event: CustomEvent<GiveBackCloseDetail>) => {

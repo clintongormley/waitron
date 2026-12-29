@@ -78,7 +78,6 @@ export interface GiveBackLine extends Availability, Partial<StaffUnit> {
   gross: string;
   left: string;
   cancelled: null;
-  cancelIds: string[];
   partOf: null;
   givenFree: boolean;
   /** This dish’s share of filed corrections. */
@@ -725,7 +724,6 @@ export async function readFacts(
       gross: centsToDecimal(line.lineGross ?? 0),
       left: corrected?.left ?? centsToDecimal(line.lineGross ?? 0),
       cancelled: null,
-      cancelIds: [],
       partOf: null,
       givenFree: free.has(line.id),
     };

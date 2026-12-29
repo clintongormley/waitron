@@ -3174,7 +3174,6 @@ export class TillApp extends TillStartup {
       operatorSession: () => app.#operatorSession,
       deferredClose: () => app.#deferredClose,
       documentDelivery: () => app.#documentDelivery,
-      itemCancellation: () => app.#itemCancellation,
       navigation: () => app.#navigation,
       mayPrintReceipt: () => app.#mayPrintReceipt,
       deviceEquipment: () => app.deviceEquipment,

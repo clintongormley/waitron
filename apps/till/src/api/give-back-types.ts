@@ -28,8 +28,6 @@ export interface GiveBackLine extends GiveBackAvailability {
   left: string;
   /** `waiting`: the part of `back` a card refund still waits on the card company for. */
   cancelled: { quantity: string; owed: string; back: string; waiting: string } | null;
-  /** The cancels on this dish whose money is not all given back yet. */
-  cancelIds: string[];
   /** The cancelled dish's line this priced extra's line is given back with; never ticked itself. */
   partOf: string | null;
   givenFree: boolean;
