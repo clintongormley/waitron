@@ -20,7 +20,7 @@ export class RestartWait {
   away(error: unknown) {
     // The failed-start page has no session route.
     if (!isUnreachableReadError(error) && codeOf(error) !== "server.internal") return false;
-    this.failed = false;
+    if (codeOf(error) !== "server.internal") this.failed = false;
     this.outageSeen = true;
     return true;
   }
