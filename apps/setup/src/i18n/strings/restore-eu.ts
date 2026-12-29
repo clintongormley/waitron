@@ -113,6 +113,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.open_cloud": "Ireki Waitron Cloud",
   "cloud_restore.check": "Egiaztatu onarpena",
   "cloud_restore.choose_copy": "Aukeratu leheneratu nahi duzun kopia",
+  "cloud_restore.checked": "Kopia egiaztatuta",
   "cloud_restore.no_checked_copies":
     "Waitron Cloudek ez du oraindik lokal honen kopia egiaztaturik.",
   "cloud_restore.selection.stale": "Kopia-hautaketa zaharkituta dago.",

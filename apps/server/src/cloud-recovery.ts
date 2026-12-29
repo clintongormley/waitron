@@ -18,6 +18,8 @@ import { currentBackupVerificationTarget } from "./backup-verification-target.js
 import {
   assertSnapshotRecoveryTarget,
   cloudRecoveryUnavailable as refuseLocally,
+  approvedResult,
+  recoveryMonths,
   livePoint,
   readCloudRecoveryState,
   saveCloudRecoveryState,
@@ -82,6 +84,8 @@ export interface CloudRecoveryPoint {
   deletedAt: null;
 }
 export interface CloudRecoveryView {
+  monthsToCheck?: ReturnType<typeof recoveryMonths>["monthsToCheck"];
+  checking?: string;
   version?: 2;
   requestId: string;
   code: string;
@@ -533,16 +537,6 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       unavailable();
     return verification;
   }
-  function approvedResult(result: unknown) {
-    if (
-      !record(result) ||
-      !validDate(result.operationExpiresAt) ||
-      Date.parse(result.operationExpiresAt) <= Date.now()
-    )
-      return unavailable();
-    return { reply: result, deadline: result.operationExpiresAt };
-  }
-
   async function listPoints(state: SavedState): Promise<CloudRecoveryView> {
     try {
       const { reply: result, deadline } = approvedResult(await post(state, "points"));
@@ -554,7 +548,11 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       if (state.version === 2 && state.live !== undefined && result.live !== undefined)
         summaries.unshift(livePoint(result.live, result.venueId).summary);
       summaries.sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt));
-      return { ...view(state, "approved", undefined, deadline), points: summaries };
+      return {
+        ...view(state, "approved", undefined, deadline),
+        points: summaries,
+        ...recoveryMonths(result.monthsToCheck, result.venueId, points),
+      };
     } catch (error) {
       if (error instanceof ExpiredRequest) return view(state, "expired");
       if (error instanceof SelectionRefusal && error.notice === "awaiting_owner")
@@ -873,6 +871,10 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
           delete state.snapshotVerification;
           await save(state);
           return view(state, "approved", selected.summary, deadline);
+        }
+        if (reply.checking !== undefined) {
+          if (reply.checking !== pointId) unavailable();
+          return { ...view(state, "approved", undefined, deadline), checking: pointId };
         }
         const selected = point(reply.point);
         if (selected.id !== pointId || selected.venueId !== venueId) return unavailable();

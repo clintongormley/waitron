@@ -4,6 +4,8 @@ import { LitElement, type PropertyValues, type TemplateResult, css, html, nothin
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
+  TickingClock,
+  visuallyHiddenStyles,
   EMPTY_REQUIRED,
   FormFeedback,
   type MasterKeyChangeDetail,
@@ -11,8 +13,11 @@ import {
   pageTitleStyles,
   bottomMessage,
   focusFirstInvalid,
+  formMessage,
+  formMessageStyles,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
@@ -26,7 +31,7 @@ import { RestoreReturn } from "./restore-return.js";
 import type { CloudRecoveryView, RecoveryBackupPreview } from "../api/client.js";
 import { dispatchSetupGoto, type CloudRestoreActionDetail } from "../events.js";
 import { backupLimit, moreBackups } from "../widgets/drive-backups.js";
-import { backupChoiceStyles, errorStyles, fieldStyles } from "../form-styles.js";
+import { backupChoiceStyles, fieldStyles } from "../form-styles.js";
 import { localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 
@@ -54,7 +59,7 @@ export class SetupCloudRestoreScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     fieldStyles,
-    errorStyles,
+    formMessageStyles,
     backupChoiceStyles,
     css`
       :host {
@@ -74,9 +79,17 @@ export class SetupCloudRestoreScreen extends LitElement {
       .backup-choices ul:last-child {
         margin-block-end: 0;
       }
+      .month-announcement {
+        ${visuallyHiddenStyles}
+      }
       .where {
         grid-column: 2;
         color: var(--wt-color-text-muted);
+      }
+      .month-refusal {
+        --wt-form-message-margin: 0;
+        padding: 0 var(--wt-space-3) var(--wt-space-2);
+        padding-inline-start: calc(var(--wt-space-3) * 0.75);
       }
       a {
         display: inline-flex;
@@ -109,6 +122,26 @@ export class SetupCloudRestoreScreen extends LitElement {
   @property({ type: Boolean }) liveUnknown = false;
   /** The send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
+  @property({ attribute: false }) refreshMonths?: (view: CloudRecoveryView) => Promise<void>;
+  #passed = new Set<string>();
+  #failed(point: { id: string; status?: string }) {
+    return point.status === "failed" || point.status === "damaged";
+  }
+  #result(point: { id: string; status?: string }) {
+    if (point.status === "checking") return t("handover.emergency.step_check");
+    if (point.status === "failed") return t("handover.emergency.copy_unchecked");
+    if (point.status === "damaged") return t("shell.cloud.unopenable");
+    return this.#passed.has(point.id) ? t("cloud_restore.checked") : "";
+  }
+  readonly #monthPoll = new TickingClock(this, 5000, undefined, { startOnConnect: false });
+  get #choices() {
+    const view = this.view;
+    if (view?.state !== "approved" || !view.monthsToCheck?.length) return view?.points;
+    return [
+      ...(view.points ?? []),
+      ...view.monthsToCheck.map((month) => ({ ...month, kind: "monthly" as const })),
+    ].sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt));
+  }
   #limit = backupLimit(-1);
   @state() private masterKey = "";
   @state() private previewKeyRefusal?: ApiError;
@@ -160,7 +193,18 @@ export class SetupCloudRestoreScreen extends LitElement {
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
     if (changed.has("invalidField")) this.feedback.newRefusal("field");
     if (changed.has("view")) {
-      const selected = this.view?.points?.findIndex((p) => p.id === this.view?.point?.id) ?? -1;
+      const last = changed.get("view");
+      if (last?.requestId !== this.view?.requestId) this.#passed.clear();
+      else
+        for (const m of last?.monthsToCheck ?? []) {
+          if (m.status === "checking" && this.view?.points?.some((p) => p.id === m.id))
+            this.#passed.add(m.id);
+        }
+      let selected = -1;
+      this.#choices?.forEach((p, index) => {
+        if (p.id === this.view?.point?.id || ("status" in p && p.status !== "unchecked"))
+          selected = index;
+      });
       this.#limit = backupLimit(
         selected,
         changed.get("view")?.requestId === this.view?.requestId ? this.#limit : undefined,
@@ -192,6 +236,23 @@ export class SetupCloudRestoreScreen extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
+    const view = this.view;
+    if (
+      view?.state === "approved" &&
+      view.selectionNotice !== "fixed" &&
+      view.monthsToCheck?.some((m) => m.status === "checking") &&
+      !this.busy &&
+      !this.#return.reviewing &&
+      !this.#return.preview
+    ) {
+      const refresh = async () => {
+        await this.refreshMonths?.(view);
+        if (this.view === view && this.isConnected) this.requestUpdate();
+      };
+      if (!changed.has("view") || changed.get("view"))
+        this.#monthPoll.schedule(() => void refresh());
+      else void refresh();
+    } else this.#monthPoll.stop();
     if (this.#syncKeyField) {
       this.#syncKeyField = false;
       this.shadowRoot!.querySelector("wt-master-key-input")?.fill(this.masterKey);
@@ -336,7 +397,7 @@ export class SetupCloudRestoreScreen extends LitElement {
 
   #pageBefore(): TemplateResult {
     const approved = this.view?.state === "approved" && this.view.point;
-    const choices = this.view?.state === "approved" ? this.view.points : undefined;
+    const choices = this.view?.state === "approved" ? this.#choices : undefined;
     const visible = choices?.slice(0, this.#limit);
     const notice = this.view?.selectionNotice;
     const selectionLocked = this.busy || this.#return.reviewing || notice === "fixed";
@@ -358,6 +419,13 @@ export class SetupCloudRestoreScreen extends LitElement {
         : null;
     const bottom = bottomMessage(refusal, this.#return.reviewRefusal(refusal));
     return html`
+      <span class="month-announcement" role="status"
+        >${choices
+          ?.filter((p) => !this.#failed(p))
+          .map((p) => this.#result(p))
+          .filter(Boolean)
+          .join(" ")}</span
+      >
       <h1>${t("cloud_restore.heading")}</h1>
       ${
         !this.view
@@ -417,6 +485,8 @@ export class SetupCloudRestoreScreen extends LitElement {
                                   <input
                                     type="radio"
                                     name="backup-copy"
+                                    aria-describedby=${this.#failed(point) ? `month-${point.id}` : nothing}
+                                    ?disabled=${"status" in point && (point.status === "checking" || point.status === "damaged")}
                                     .value=${point.id}
                                     .checked=${live(!!approved && point.id === approved.id)}
                                     @change=${(event: Event) => {
@@ -433,7 +503,16 @@ export class SetupCloudRestoreScreen extends LitElement {
                                     >${localTime(point.capturedAt) ?? point.capturedAt}</time
                                   >
                                   ${point.kind ? html`<span class="where"> ${point.kind === "continuous" ? t("restore.facts.live_backup") : t(`restore.facts.${point.kind}`)}</span>` : nothing}
+                                  ${
+                                    this.#result(point) && !this.#failed(point)
+                                      ? html`<span class="where">
+                                          ${"status" in point && point.status === "checking" ? html`<wt-spinner decorative size="sm"></wt-spinner>` : nothing}
+                                          ${this.#result(point)}</span
+                                        >`
+                                      : nothing
+                                  }
                                 </label>
+                                ${this.#failed(point) ? html`<div class="month-refusal" id="month-${point.id}">${formMessage(this.#result(point))}</div>` : nothing}
                               </li>`,
                           )}
                         </ul>

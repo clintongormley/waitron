@@ -369,6 +369,40 @@ export async function readSavedSnapshotRecoveryTarget(stateDir: string): Promise
     : null;
 }
 
+export function approvedResult(result: unknown) {
+  if (
+    !record(result) ||
+    !date(result.operationExpiresAt) ||
+    Date.parse(result.operationExpiresAt) <= Date.now()
+  )
+    throw new AppError("cloud.unavailable", {});
+  return { reply: result, deadline: result.operationExpiresAt };
+}
+
+export function recoveryMonths(rows: unknown, venueId: string, points: { id: string }[]) {
+  if (rows === undefined) return {};
+  const ids = new Set(points.map((p) => p.id));
+  if (!Array.isArray(rows) || rows.length + points.length > 50 || ids.size !== points.length)
+    throw new AppError("cloud.unavailable", {});
+  const monthsToCheck = rows.map((row: unknown) => {
+    if (
+      !record(row) ||
+      !uuid(row.id) ||
+      ids.has(row.id) ||
+      row.venueId !== venueId ||
+      !date(row.capturedAt) ||
+      (row.status !== "unchecked" &&
+        row.status !== "checking" &&
+        row.status !== "failed" &&
+        row.status !== "damaged")
+    )
+      throw new AppError("cloud.unavailable", {});
+    ids.add(row.id);
+    return { id: row.id, venueId, capturedAt: row.capturedAt, status: row.status } as const;
+  });
+  return { monthsToCheck };
+}
+
 export function livePoint(source: unknown, venueId: string) {
   if (
     !record(source) ||

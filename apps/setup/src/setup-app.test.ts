@@ -1265,6 +1265,9 @@ describe("setup-app", () => {
     list.resolve({ ...view, points: [] });
     await flush(el);
     expect(root.querySelector(".empty-read-message")).not.toBeNull();
+    expect(
+      root.querySelector(".empty-read-message")!.getBoundingClientRect().width,
+    ).toBeGreaterThan(1);
     expect(startCloudRecovery).toHaveBeenCalledTimes(1);
     expect(selectCloudRecoveryPoint).not.toHaveBeenCalled();
   });
@@ -5312,6 +5315,125 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
   async function cloudScreen(el: SetupApp): Promise<SetupCloudRestoreScreen> {
     return (await screenHost(el, "cloud-restore")) as SetupCloudRestoreScreen;
   }
+
+  const whileChecking = ["retry", "recheck", "pass", "change", "lost", "manual", "leave", "return"];
+  const refusals = ["fixed", "failure", "restore", "stale"];
+  it.each([...whileChecking, ...refusals])("monthly check: %s", async (action) => {
+    const { point: day, ...approval } = approved("day");
+    const base = { ...approval, version: 2, expiresAt: new Date(0).toISOString() };
+    const month = { ...day, id: "month", capturedAt: "2026-08-01T10:00:00Z" };
+    const other = { ...day, id: "other", capturedAt: "2026-09-10T00:00:00Z" };
+    const daily = { ...base, points: [day, other] };
+    const list = (status: string) => ({ ...daily, monthsToCheck: [{ ...month, status }] });
+    const passed = { ...base, points: [day, other, { ...month, kind: "monthly" }] };
+    const recheck = action === "recheck" || action === "retry";
+    const poll = deferred<unknown>();
+    const cloudRecoveryPoints = vi.fn().mockResolvedValueOnce(recheck ? passed : list("unchecked"));
+    if (action === "retry") cloudRecoveryPoints.mockRejectedValueOnce(new TypeError());
+    if (recheck) cloudRecoveryPoints.mockResolvedValueOnce(list("checking"));
+    cloudRecoveryPoints.mockReturnValueOnce(poll.promise).mockResolvedValue(list("failed"));
+    const selectCloudRecoveryPoint = vi
+      .fn()
+      .mockResolvedValueOnce({ ...base, point: day })
+      .mockResolvedValueOnce({ ...base, checking: month.id })
+      .mockResolvedValue({ ...base, point: month });
+    const cloudRecoveryStatus = vi.fn().mockResolvedValue(base);
+    const el = await approvedCloudApp({
+      cloudRecoveryStatus,
+      cloudRecoveryPoints,
+      selectCloudRecoveryPoint,
+      restoreFromCloud: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    });
+    const refusal = async () => bottomOf(await cloudScreen(el));
+    const root = (await cloudScreen(el)).shadowRoot!;
+    const rows = () => root.querySelectorAll<HTMLInputElement>("input[type=radio]");
+    expect(rows()).toHaveLength(3);
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      rows()[2]!.click();
+      await flush(el);
+      if (action === "retry") {
+        root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+        await flush(el);
+        expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(2);
+      }
+      expect(root.textContent).toContain("Checking the copy");
+      expect(rows()[0]?.checked).toBe(true);
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(cloudRecoveryPoints).toHaveBeenCalledTimes(action === "retry" ? 4 : recheck ? 3 : 2);
+      if (["change", "stale", "restore"].includes(action))
+        selectCloudRecoveryPoint.mockResolvedValueOnce({ ...base, point: other });
+      if (action === "fixed")
+        selectCloudRecoveryPoint.mockResolvedValueOnce({ ...base, selectionNotice: "fixed" });
+      if (action === "failure") selectCloudRecoveryPoint.mockRejectedValueOnce(new TypeError());
+      if (["change", "fixed", "failure", "restore", "stale"].includes(action)) rows()[1]!.click();
+      if (action === "manual") {
+        cloudRecoveryPoints.mockResolvedValueOnce(passed);
+        cloudRecoveryAction(el, "status");
+      }
+      if (action === "leave" || action === "return") goto(el, "restore");
+      if (action === "pass") rows()[0]!.focus();
+      await flush(el);
+      expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(2);
+      if (action === "lost") poll.reject(new TypeError());
+      else poll.resolve(passed);
+      await flush(el);
+      if (action === "leave" || action === "return") {
+        if (action === "return") cloudRecoveryPoints.mockResolvedValueOnce(passed);
+        goto(el, "cloud-restore");
+        await flush(el);
+        expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(2);
+        const reopened = (await cloudScreen(el)).shadowRoot!;
+        expect(reopened.querySelector<HTMLInputElement>("input:checked")?.value).toBe(day.id);
+        if (action === "leave")
+          expect(reopened.textContent).toContain("This copy could not be checked.");
+      } else if (action === "fixed") {
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(root.querySelector("fieldset")?.disabled).toBe(true);
+        goto(el, "restore");
+        await flush(el);
+        goto(el, "cloud-restore");
+        await flush(el);
+        expect(await refusal()).toContain("choice is fixed");
+      } else if (action === "failure") {
+        cloudRecoveryPoints.mockResolvedValueOnce(passed);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(await refusal()).toContain("reach the box");
+        expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(3);
+      } else if (action === "restore") {
+        cloudRecoveryAction(el, "restore", other.id, false);
+        await flush(el);
+        expect(await refusal()).toContain("Cloud recovery is unavailable");
+      } else if (action === "stale") {
+        cloudRecoveryStatus.mockResolvedValueOnce({ ...base, selectionNotice: "stale" });
+        cloudRecoveryAction(el, "status");
+        await flush(el);
+        expect(root.querySelector("input:checked")).toBeNull();
+      } else if (action === "lost") {
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(root.textContent).toContain("This copy could not be checked.");
+      } else if (action === "change") {
+        cloudRecoveryPoints.mockResolvedValueOnce(list("checking"));
+        cloudRecoveryAction(el, "status");
+        await flush(el);
+        expect(rows()[1]?.checked).toBe(true);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(root.textContent).toContain("This copy could not be checked.");
+        expect(rows()[1]?.checked).toBe(true);
+      } else {
+        expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(2);
+        expect(rows()[0]?.checked).toBe(true);
+        expect(root.querySelector("[role=status]")?.textContent).toContain("Copy checked");
+        if (action === "pass") expect(root.activeElement).toBe(rows()[0]);
+        rows()[2]!.click();
+        await flush(el);
+        expect(selectCloudRecoveryPoint).toHaveBeenLastCalledWith(month.id, day.venueId);
+        expect(rows()[2]?.checked).toBe(true);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it.each([
     [{ masterKeyId: "13b5f8e1798205df" }, "masterKey"],
