@@ -352,13 +352,23 @@ describe("the shell's notice for the tax office's month file", () => {
       .toBe(RAN_OUT_EN);
     const line = monthLine(el)!;
     await expect.poll(() => !toast(el)?.open && !refusal(el)).toBe(true);
+    const reason = line.querySelector(".form-message")!;
+    const signIn = line.querySelector("[data-test=space-admin-sign-in]")!;
+    expect(signIn.getBoundingClientRect().top - reason.getBoundingClientRect().bottom).toBeCloseTo(
+      12,
+    );
     line.style.marginBottom = "200vh";
     line.nextElementSibling!.scrollIntoView();
     await expect.poll(() => refusal(el)?.variant).toBe("floating-dismissible");
     expect(refusal(el)?.message).toBe(RAN_OUT_EN);
     expect(refusal(el)?.querySelector("[data-test=toast-admin-sign-in]")).toBeTruthy();
+    const account = el.shadowRoot!.querySelector<HTMLElement>("[data-test=account-menu]")!;
+    account.focus();
+    refusal(el)!.querySelector<HTMLElement>("[data-test=toast-admin-sign-in]")!.focus();
+    expect(refusal(el)!.matches(":focus-within")).toBe(true);
     line.scrollIntoView({ block: "center" });
     await expect.poll(() => refusal(el)).toBeNull();
+    expect(el.shadowRoot!.activeElement).toBe(account);
   });
 
   it("tells the person when the file could not be prepared", async () => {
@@ -609,6 +619,21 @@ describe("the shell's notice for the tax office's month file", () => {
       dispatchEvent(new PopStateEvent("popstate"));
       await expect.poll(() => goToBackups() !== null).toBe(path === start);
       expect(refusal(el)?.message).toBe(RAN_OUT_EN);
+      if (path === "/backup") {
+        const front = () =>
+          el
+            .shadowRoot!.querySelector("dashboard-backup-screen")
+            ?.shadowRoot?.querySelector("dashboard-backup-front")?.shadowRoot;
+        await expect
+          .poll(() => front()?.querySelector("[data-test=backup-admin-sign-in]"))
+          .toBeTruthy();
+        for (const control of ["h1", "[data-test=backup-admin-sign-in]"])
+          await expect
+            .poll(() => refusal(el)!.getBoundingClientRect().top)
+            .toBeGreaterThanOrEqual(
+              front()!.querySelector(control)!.getBoundingClientRect().bottom,
+            );
+      }
     }
     const goTo = goToBackups()!;
     expect(goTo?.textContent?.trim()).toBe(goToLabel("backup"));

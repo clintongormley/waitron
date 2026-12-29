@@ -33,7 +33,6 @@ Dashboard pages meanwhile, but keep the Dashboard open. If the download does not
 offers it. The file then stays on the box for an hour.
 
 If the box cannot prepare the file, you see the reason below the guide link on Invoices.
-If you scroll past it or open another page, the reason appears in a floating notice.
 
 ## Give an inspector their own sign-in {#inspector-sign-in}
 

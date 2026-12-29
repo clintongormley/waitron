@@ -36,7 +36,6 @@ aberto. Se a descarga non comeza, un aviso ofrécecha. O ficheiro queda entón n
 unha hora.
 
 Se o servidor non pode preparar o ficheiro, verás o motivo baixo a ligazón á guía en Facturas.
-Se desprazas a páxina ata ocultar o motivo ou abres outra páxina, veralo nun aviso flotante.
 
 ## Dálle unha conta propia a quen faga a inspección {#inspector-sign-in}
 

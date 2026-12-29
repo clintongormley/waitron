@@ -36,7 +36,6 @@ pàgines del tauler, però deixa’l obert. Si la descàrrega no comença, un av
 Aleshores el fitxer es queda en el servidor durant una hora.
 
 Si el servidor no pot preparar el fitxer, veuràs el motiu davall de l’enllaç a la guia de Factures.
-Si desplaces la pàgina fins a amagar el motiu o obris una altra pàgina, el veuràs en un avís flotant.
 
 ## Dona a l’inspector un compte propi {#inspector-sign-in}
 

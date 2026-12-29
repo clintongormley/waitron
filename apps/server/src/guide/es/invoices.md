@@ -35,7 +35,6 @@ abierto. Si la descarga no empieza, un aviso te la ofrece. El archivo queda ento
 durante una hora.
 
 Si el servidor no puede preparar el archivo, verás el motivo bajo el enlace a la guía en Facturas.
-Si desplazas la página hasta ocultar el motivo o abres otra página, lo verás en un aviso flotante.
 
 ## Dar a un inspector su propio acceso {#inspector-sign-in}
 

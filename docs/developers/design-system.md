@@ -1193,7 +1193,9 @@ What each element sends, and what its code does not show at a glance:
   press on **Download**, call the press memory's `remember(id)` with the file's id. Set `requestEnds`
   to `true` if the box stops reporting `fileRequestedByYou` when a download breaks off. If the box
   refuses the read with `node.operation_page_required`, the notice stops reading until the next
-  `watch(true)`.
+  `watch(true)`. For Invoices, pass `MonthDownloadNotice.watchLine` to the screen as `refusalLine`.
+  While the reason is visible, `lineVisible` hides the floating refusal. Backups dismisses its
+  refusal notice when the page shows the reason, even if you leave the page later.
 - `wt-notice`: the host takes `role="status"` unless given a role, hides itself (`hidden`) when its
   time is up and paints no colour of its own. `wt-notice-gone` — `{}`, not `wt-close`, which a dialog
   around it sends.

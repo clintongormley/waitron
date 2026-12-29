@@ -2321,7 +2321,8 @@ export class DashboardApp extends LitElement {
     if (!main || !screen) return;
     const place = () => {
       const root = screen.shadowRoot;
-      const title = root?.querySelector("h1");
+      const backup = root?.querySelector("dashboard-backup-front")?.shadowRoot;
+      const title = root?.querySelector("h1") ?? backup?.querySelector("h1");
       const heading = title?.closest("header, .heading, .page-heading") ?? title;
       const tabs = root?.querySelector("wt-tabs")?.shadowRoot?.querySelector('[part="tab-row"]');
       const list = root?.querySelector("dashboard-staff-list")?.shadowRoot ?? root;
@@ -2341,6 +2342,7 @@ export class DashboardApp extends LitElement {
       }
       const controls = [
         heading,
+        backup?.querySelector("[data-test=backup-admin-sign-in]"),
         tabs,
         panel?.shadowRoot?.querySelector(".foot"),
         ...(screen.matches("dashboard-overview-screen")
