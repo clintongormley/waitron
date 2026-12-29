@@ -168,19 +168,14 @@ missing, reopen **Box status** to ask the box again.
 
 ## Try the waiting records again {#retry-now}
 
-When records are waiting to be sent, the **Tax agency** row has a **Retry now** button.
-After a failed send, the box pauses before it tries the waiting records again. **Retry now** tries
-them again without waiting out that pause. It can be pressed only while the row says records are
-not yet sent.
+After a failed send, the box pauses before it tries again. If records still wait and the box has its certificate, choose **Retry now** in the **Tax agency** row to skip the pause.
 
 After you press it, the row says how many records will be tried again. They may not go straight
 away: the tax agency asks for a wait between two sends, and the records are tried when it allows
 the next send, except that a full batch of 1,000 records may go at once. If the box still cannot
 reach the tax agency, they wait again.
 
-While the box has no certificate for the tax agency, nothing is sent, so **Retry now** cannot be
-pressed and the row says why. Install the certificate in **Venue settings → Business**. The box tries again
-within five minutes, and after that the button can be pressed while records are still not sent.
+Without the certificate, the row tells you why the box cannot send records. Install the certificate in **Venue settings → Business**. The box tries again within five minutes.
 
 Records stopped after the tax agency refused several records in a row for the same reason are not
 released by **Retry now**. The box keeps trying the first of them every hour, and the bell's alert

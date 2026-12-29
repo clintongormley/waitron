@@ -1,5 +1,5 @@
 import { deferred } from "../testing/backup-settings-evidence-fixture.js";
-import { place, scheduled, switchedOff } from "../testing/backup-answers-fixture.js";
+import { place, scheduled, switchedOff, unusable } from "../testing/backup-answers-fixture.js";
 import { boxHealthSample as health } from "./box-status.test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
@@ -959,6 +959,30 @@ describe("dashboard-box-status-screen", () => {
     expect(q(el, "[data-first-read-retry]")).not.toBeNull();
   });
 
+  it("keeps Try again beside a backup alert when the first read fails", async () => {
+    const { el } = await mount(
+      stubApi(
+        {
+          getBackupStatus: vi.fn().mockRejectedValue(new Error("offline")),
+        },
+        health(),
+        [alert("backup.stream_stopped", "backup", { params: { reason: "disk_full" } })],
+      ),
+      () => true,
+    );
+    expect(text(q(el, "[data-test=row-bucket]"))).toContain("continuous copy is stopped");
+    expect(q(el, "[data-test=row-bucket] [data-first-read-retry]")).not.toBeNull();
+  });
+
+  it("makes no claim about existing copies with unreadable backup settings", async () => {
+    const { el } = await mount(
+      stubApi({ getBackupStatus: async () => unusable() }, health({ stream: { state: "off" } })),
+      () => true,
+    );
+    expect(text(q(el, "[data-test=row-bucket] .line"))).toContain("settings");
+    expect(q(el, "[data-test=row-bucket] .detail")).toBeNull();
+  });
+
   it("keeps the last good backup warning and retries a failed refresh", async () => {
     const getBackupStatus = vi
       .fn()
@@ -983,9 +1007,8 @@ describe("dashboard-box-status-screen", () => {
     expect(q(el, "[data-first-read-retry]")).toBeNull();
     api.liveData.refresh();
     await flush(el);
-    expect(text(q(el, "[data-test=load-error]"))).toContain(
-      "The backup status could not be loaded.",
-    );
+    expect(q(el, "[data-test=load-error]")).toBeNull();
+    expect(line()).toContain("The backup status could not be loaded.");
     await userEvent.click(q(el, "[data-first-read-retry]")!);
     await expect.poll(line).toContain("Up to date");
   });
@@ -1068,6 +1091,7 @@ describe("dashboard-box-status-screen", () => {
     expect.soft(words.match(/are overdue/g)).toHaveLength(2);
     expect.soft(words.match(/continuous copy is stopped/g)).toHaveLength(1);
     expect(words).toContain("New changes are not reaching it");
+    expect(qa(el, "[data-test=row-bucket] .detail").length).toBeGreaterThanOrEqual(3);
   });
 
   it("counts hidden printer alerts on a replaced box", async () => {
@@ -4086,6 +4110,15 @@ it("keeps keyboard focus on Restart when the first read recovers from Selling", 
 
 it("withdraws blocked actions as shutdown starts", async () => {
   const current = health({
+    notices: [
+      {
+        key: "fiscal.records_unsent",
+        code: "fiscal.records_unsent",
+        severity: "warning",
+        params: { count: 12 },
+        owner: "box",
+      },
+    ],
     outbox: { lastAcceptedAt: null, waiting: 12, awaitingCertificate: false },
     clock: {
       ...health().clock,

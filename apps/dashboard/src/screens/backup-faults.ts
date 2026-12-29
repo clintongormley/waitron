@@ -635,7 +635,10 @@ function orderedFaults(
     ...fromStream("behind"),
     ...atPlace((place) => unread(place) && !cloudEnded(place), "danger", "not_checked"),
     ...others.filter(({ tone }) => tone === "danger"),
-    ...when(places.length === 0 && noContinuous, noCopies(status, stream, waiting)),
+    ...when(
+      status.loadErrorCode === null && places.length === 0 && noContinuous,
+      noCopies(status, stream, waiting),
+    ),
     ...none("warning", awaitingFirst),
     ...atPlace(failed, "warning", "failed"),
     ...when(onlyOnBox, amber(first("only_on_box"), null)),

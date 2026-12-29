@@ -879,7 +879,8 @@ export class BoxStatusScreen extends LitElement {
         ${t(row.id === "bucket" ? "nav.backup" : (`box_status.part.${row.id}` as StringKey))}
       </div>
       <div class="words" role=${row.id === "upgrade" ? "status" : nothing}>
-        ${row.id === "bucket" && row.unread && row.line === t("backup.status_load_error") && !this.#outage() ? dashboardReadNotice(this.#backups.anyFailure?.error, () => this.#retryReads(["getBackupStatus"]), row.line) : renderBoxStatusAlertWords(row, this.canOpen)}
+        ${row.id === "bucket" && row.unread && row.line === t("backup.status_load_error") ? nothing : renderBoxStatusAlertWords(row, this.canOpen)}
+        ${row.id === "bucket" && this.failingReads.has("getBackupStatus") && !this.#outage() && !this.#keptUnderPanel() ? dashboardReadNotice(this.#backups.anyFailure?.error, () => this.#retryReads(["getBackupStatus"]), t("backup.status_load_error")) : nothing}
         ${row.id === "upgrade" && health.upgradeBackup?.permission && !this.upgradeQuestion && this.upgradeError ? formMessage(this.upgradeError) : nothing}
         ${
           disk && health.canFree && health.disk.reclaimable.backupRunning
@@ -929,7 +930,7 @@ export class BoxStatusScreen extends LitElement {
         }
       </div>
       <div class="actions">
-        ${!this.#stopping && outbox && (outbox.waiting || this.retrying || this.awaitingRetryRead) ? retryAction(this.#canRetry(health), this.retrying, () => void this.#retry()) : nothing}
+        ${!this.#stopping && outbox && (this.#canRetry(health) || this.retrying || this.awaitingRetryRead) ? retryAction(this.#canRetry(health), this.retrying, () => void this.#retry()) : nothing}
         ${row.target ? this.#goToButton(fill("alerts.go_to", { screen: t(`box_status.part.${row.target}`) }), () => this.#selectTab("box", row.target)) : nothing}
         ${screensOf(this.canOpen, row, health, exhausted).map((screen) => this.#goToButton(goToLabel(screen), (event) => this.#goTo(event, screen)))}
         ${!this.#stopping && row.id === "upgrade" ? this.#upgradeAction(health.upgradeBackup, row) : nothing}
@@ -1030,13 +1031,7 @@ export class BoxStatusScreen extends LitElement {
     }
     ${
       this.#keptUnderPanel() ||
-      (this.#outage() === undefined &&
-        !this.failingReads.has("getBoxHealth") &&
-        !(
-          this.health?.role === "main" &&
-          this.failingReads.has("getBackupStatus") &&
-          this.scheduled
-        ))
+      (this.#outage() === undefined && !this.failingReads.has("getBoxHealth"))
         ? nothing
         : html`<div class="load-error" data-test="load-error">${this.#pageNotice(true)}</div>`
     }`;

@@ -173,11 +173,9 @@ describe("box-status-screen Retry now", () => {
     expect(retryButton(el)).toBeNull();
   });
 
-  it("is quiet and disabled while records wait but no send has failed", async () => {
+  it("hides Retry now while records wait but no send has failed", async () => {
     const { el } = await mount(stubApi(health({ outbox: outbox({ waiting: 12 }) })));
-    const button = retryButton(el)!;
-    expect(button.getAttribute("variant")).toBe("secondary");
-    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(retryButton(el)).toBeNull();
     expect(q(el, "[data-test=row-tax] [data-test=awaiting-certificate]")).toBeNull();
   });
 
@@ -185,11 +183,9 @@ describe("box-status-screen Retry now", () => {
     const waiting = () =>
       health({ outbox: outbox({ waiting: 12, awaitingCertificate: true }), notices: [UNSENT] });
 
-    it("is quiet and disabled, and the row says why when the bell has not", async () => {
+    it("hides Retry now, and the row says why when the bell has not", async () => {
       const { el } = await mount(stubApi(waiting()));
-      const button = retryButton(el)!;
-      expect(button.getAttribute("variant")).toBe("secondary");
-      expect(button.hasAttribute("disabled")).toBe(true);
+      expect(retryButton(el)).toBeNull();
       const aside = q(el, "[data-test=row-tax] [data-test=awaiting-certificate]");
       expect(text(aside)).toBe(
         "Nothing can be sent until your certificate for the tax agency is installed.",
@@ -199,9 +195,7 @@ describe("box-status-screen Retry now", () => {
 
     it("keeps the certificate aside instead of repeating the bell alongside the count", async () => {
       const { el } = await mount(stubApi(waiting(), [CERTIFICATE_ALERT]));
-      const button = retryButton(el)!;
-      expect(button.getAttribute("variant")).toBe("secondary");
-      expect(button.hasAttribute("disabled")).toBe(true);
+      expect(retryButton(el)).toBeNull();
       expect(q(el, "[data-test=row-tax] [data-test=row-alert]")).toBeNull();
       expect(text(q(el, "[data-test=row-tax] .words"))).toContain(
         t("box_status.retry_awaiting_certificate"),
@@ -230,10 +224,7 @@ describe("box-status-screen Retry now", () => {
   it("draws Retry now before the row's Go to buttons", async () => {
     const certificate = { ...CERTIFICATE_ALERT, screen: "venue-settings" };
     const { el } = await mount(
-      stubApi(
-        health({ outbox: outbox({ waiting: 12, awaitingCertificate: true }), notices: [UNSENT] }),
-        [certificate],
-      ),
+      stubApi(health({ outbox: outbox({ waiting: 12 }), notices: [UNSENT] }), [certificate]),
       (screen) => screen === "venue-settings",
     );
     const actions = [...q(el, "[data-test=row-tax] .actions")!.children];
@@ -268,10 +259,9 @@ describe("box-status-screen Retry now", () => {
     setHelpMode(true);
     try {
       const { el } = await mount(
-        stubApi(
-          health({ outbox: outbox({ waiting: 12, awaitingCertificate: true }), notices: [UNSENT] }),
-          [{ ...CERTIFICATE_ALERT, screen: "venue-settings" }],
-        ),
+        stubApi(health({ outbox: outbox({ waiting: 12 }), notices: [UNSENT] }), [
+          { ...CERTIFICATE_ALERT, screen: "venue-settings" },
+        ]),
         (screen) => screen === "venue-settings",
       );
       const badge = q(el, ".retry wt-help-tooltip")!.getBoundingClientRect();

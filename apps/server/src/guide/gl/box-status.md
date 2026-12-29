@@ -178,19 +178,14 @@ Se falta a ficha, volve abrir **Estado do servidor** para consultar outra vez o 
 
 ## Volve enviar os rexistros pendentes {#retry-now}
 
-Cando hai rexistros pendentes de envío á Axencia Tributaria, a fila **Axencia Tributaria** ten o botón
-**Téntao de novo agora**. Se falla un envío, o servidor fai unha pausa antes de volver tentalo.
-Con **Téntao de novo agora** saltas esa pausa. Só podes premelo se a fila indica que quedan
-rexistros por enviar.
+Tras un envío fallido, o servidor fai unha pausa. Se quedan rexistros pendentes e o servidor ten o certificado, preme **Téntao de novo agora** na fila **Axencia Tributaria** para saltar a pausa.
 
 Ao premelo ves cantos rexistros se volverán enviar. Pode que non saian decontado.
 A Axencia Tributaria pide un tempo de espera entre envíos e o servidor volve tentalo cando
 se permite o seguinte envío. Un lote completo de 1.000 rexistros pode saír de inmediato.
 Se o servidor segue sen contactar coa Axencia Tributaria, os rexistros volven quedar á espera.
 
-Sen certificado para a Axencia Tributaria non se envía nada. **Téntao de novo agora** queda
-desactivado e a fila explica o motivo. Instala o certificado en **Axustes do local → Negocio**.
-O servidor volve tentalo nun prazo de cinco minutos. Despois podes premer o botón se quedan rexistros pendentes.
+Sen o certificado, a fila explica por que o servidor non pode enviar os rexistros. Instala o certificado en **Axustes do local → Negocio**. O servidor volve tentalo nun prazo de cinco minutos.
 
 Se a Axencia Tributaria rexeita varios rexistros seguidos polo mesmo motivo e quedan retidos,
 **Téntao de novo agora** non os libera. O servidor volve tentar enviar o primeiro cada hora.

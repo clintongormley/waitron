@@ -187,19 +187,14 @@ targeta, torna a obrir **Estat del servidor** per consultar-ho de nou.
 
 ## Torna a enviar els registres pendents {#retry-now}
 
-Si hi ha registres pendents d’enviar a Hisenda, a la fila **Hisenda** veuràs **Torna-ho a provar ara**.
-Després d’un enviament fallit, el servidor fa una pausa abans de tornar-ho a provar. Amb el botó
-pots saltar-te la pausa mentre hi hagi registres pendents d’enviar.
+Després d’un enviament fallit, el servidor fa una pausa. Si queden registres pendents i el servidor té el certificat, prem **Torna-ho a provar ara** a la fila **Hisenda** per saltar-te la pausa.
 
 La fila indica quants registres es tornaran a intentar enviar. Hisenda demana un interval entre
 enviaments. Els registres esperen fins al pròxim enviament permès, llevat que hi hagi un lot
 complet de 1.000 registres, que es pot enviar de seguida. Si el servidor encara no pot contactar
 amb Hisenda, tornen a quedar pendents.
 
-Sense el certificat d’Hisenda, el servidor no envia res. El botó queda desactivat i la fila
-n’explica el motiu. Instal·la el certificat a **Ajustos del local → Negoci**. El servidor ho
-torna a provar en un màxim de cinc minuts. Després podràs prémer el botó si queden registres
-pendents.
+Sense el certificat, la fila explica per què el servidor no pot enviar els registres. Instal·la el certificat a **Ajustos del local → Negoci**. El servidor ho torna a provar en un màxim de cinc minuts.
 
 Si Hisenda rebutja diversos registres seguits pel mateix motiu, **Torna-ho a provar ara** no
 allibera els registres aturats. El servidor torna a provar d’enviar el primer cada hora.

@@ -185,19 +185,14 @@ elimine. Para volver a usarla, busca la red e introduce su contraseña de nuevo.
 
 ## Vuelve a intentar los registros que esperan {#retry-now}
 
-Cuando hay registros pendientes de envío a Hacienda, la fila **Hacienda** tiene un botón **Reintentar
-ahora**. Después de un envío fallido, el servidor hace una pausa antes de volver a intentar los
-registros que esperan. **Reintentar ahora** los vuelve a intentar sin esperar a que acabe esa
-pausa. Solo se puede pulsar mientras la fila dice que hay registros sin enviar.
+Después de un envío fallido, el servidor hace una pausa. Si quedan registros pendientes y el servidor tiene el certificado, pulsa **Reintentar ahora** en la fila **Hacienda** para saltarte la pausa.
 
 Después de pulsarlo, la fila dice cuántos registros se volverán a intentar. Puede que no salgan
 enseguida: Hacienda pide una espera entre dos envíos, y los registros se intentan cuando permite el
 siguiente envío, salvo que un lote completo de 1.000 registros puede salir enseguida. Si el servidor
 sigue sin poder conectar con Hacienda, vuelven a esperar.
 
-Mientras el servidor no tenga el certificado de la AEAT, no se envía nada, así que **Reintentar
-ahora** no se puede pulsar y la fila explica por qué. Instala el certificado en **Ajustes del local → Negocio**. El servidor lo vuelve a intentar en cinco minutos como mucho, y después el botón se puede
-pulsar mientras sigan quedando registros sin enviar.
+Sin el certificado, la fila explica por qué el servidor no puede enviar los registros. Instala el certificado en **Ajustes del local → Negocio**. El servidor lo vuelve a intentar en cinco minutos como mucho.
 
 Los registros parados después de que Hacienda rechazara varios seguidos por el mismo motivo no se
 liberan con **Reintentar ahora**. El servidor sigue intentando el primero de ellos cada hora, y el
