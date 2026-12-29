@@ -6293,6 +6293,8 @@ const decisions = [
   "payment on another bill",
   "withdrawn",
   "sent",
+  "sent on waking served",
+  "sent on waking paid",
   "sent then served",
   "sent then paid",
   "declined",
@@ -6326,6 +6328,7 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
     const original = read.getMockImplementation()!;
     let submissionId = "";
     let reloaded = false;
+    const waking = outcome.startsWith("sent on waking");
     let changed = false;
     let answer = false;
     const replies: (() => void)[] = [];
@@ -6379,16 +6382,20 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       }
       if (submissionId && String(url).startsWith("/_order/api/table")) {
         const view = await (await original(url, init)).json();
-        if (outcome.startsWith("sent then") && view.bill && reloaded) {
+        if (outcome.startsWith("sent ") && view.bill && reloaded) {
           const paid = changed && outcome === "sent then paid";
           const portion = { quantity: 1, cancelledQuantity: 0, choices: [], setMenu: null };
           const pepper = { ...portion, lineId: "pepper", name: "Roast pepper", price: "7.00" };
-          const state = changed && !paid ? "served" : "preparing";
-          const dish = { ...pepper, mine: true, money: "owed", state };
+          const settled = outcome === "sent on waking paid";
+          if (settled)
+            view.bills = [{ billId: view.bill.billId, number: 1, name: null, paid: true }];
+          const state =
+            (changed && !paid) || outcome === "sent on waking served" ? "served" : "preparing";
+          const dish = { ...pepper, mine: true, money: settled ? "paid" : "owed", state };
           Object.assign(view.bill, {
             total: "7.00",
-            paid: paid ? "3.00" : "0.00",
-            owed: paid ? "4.00" : "7.00",
+            paid: settled ? "7.00" : paid ? "3.00" : "0.00",
+            owed: settled ? "0.00" : paid ? "4.00" : "7.00",
             courses: [{ name: "", after: null, dishes: [dish] }],
           });
         }
@@ -6446,7 +6453,7 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
                 ? "declined"
                 : rechecks[outcome]
                   ? "refused"
-                  : outcome.startsWith("sent then")
+                  : outcome.startsWith("sent ")
                     ? "sent"
                     : outcome
               : "waiting",
@@ -6638,7 +6645,7 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       }
     }
     reloaded = true;
-    if (outcome === "live change") document.dispatchEvent(new Event("visibilitychange"));
+    if (outcome === "live change" || waking) document.dispatchEvent(new Event("visibilitychange"));
     else {
       document
         .querySelector("#customer-menu")!
@@ -6799,6 +6806,16 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
         .element(page.getByRole("tab", { name: "Our order" }))
         .toHaveAttribute("aria-selected", "true");
       expect(takenBack().query()).toBeNull();
+    } else if (waking) {
+      await expect.element(orderTab).toHaveAttribute("aria-selected", "true");
+      if (outcome === "sent on waking served")
+        await expect.element(menuPage().getByText("Served")).toBeVisible();
+      else
+        await expect
+          .poll(() => document.querySelector("customer-menu-page")!.table?.bill?.owed)
+          .toBe("0.00");
+      expect(menuPage().getByText("Sent", { exact: true }).query()).toBeNull();
+      expect(announcement()).toBeEmptyDOMElement();
     } else {
       await expect.poll(() => menuPage().getByText("Sent", { exact: true }).query()).toBeVisible();
       expect(announcement()).toHaveTextContent("Sent");

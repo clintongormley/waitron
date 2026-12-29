@@ -119,7 +119,13 @@ export function watchAvailability(
           if (page.orderOutcome === "dish.sent") {
             const bill = JSON.stringify(view?.bill);
             acceptedBill ??= bill;
-            if (acceptedBill !== bill && !page.checkout?.active) clearOutcome(page);
+            const mine = view?.bill?.courses
+              .flatMap((course) => course.dishes)
+              .filter((dish) => dish.mine);
+            const served = mine?.length && mine.every((dish) => dish.state === "served");
+            const paid = view?.bills.some((item) => item.billId === view.bill?.billId && item.paid);
+            if ((acceptedBill !== bill || served || paid) && !page.checkout?.active)
+              clearOutcome(page);
           }
           page.table = view;
           if (selected || !view || view.movedAlone) page.chooseBill = false;
