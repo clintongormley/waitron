@@ -5,9 +5,9 @@
 Use the bill’s reader, Stop and recovery for a booking without a bill. On Dashboard, open the till’s
 **Refund** for the payment’s receipt. **Record a payment received…** stays for money taken elsewhere.
 
-**Awaiting watcher clearance, 27 December.** D801 first. A2395 PR 2 landed in #7387.
-Wait for A2402 and A2396 PR 1 on main before building. The owner lands all three PRs.
-PR 1 resets test venues.
+**29 December.** The watcher cleared PR 1’s server work against A2396 part 1a (#7700)
+at 08:59 and requested the split below at 09:08 (J’s `questions.md`). Hold PR 1 until
+part 1b lands and the checks below pass. PR 1 resets test venues. The owner lands all three PRs.
 
 <details><summary>Current design, pieces used and review evidence</summary>
 
@@ -26,9 +26,10 @@ PR 1 resets test venues.
   Extend `bill-reader-payment.ts`, `insertAttempting` and `bill-payments-loop.ts`. Reuse Prepare’s
   reader and account checks. Split preparation from issue in `booking-advance.ts` because
   `recordBookingAdvance` assumes money already received. Keep A2395’s `bill-payment-tenders.ts`
-  link and Refund the difference (#7439). Use `refundChoices` in `way-lines.ts`, shared by
+  link. Follow lane C’s ordinary advance plan §§2–4 for overpayments. Use `refundChoices` in `way-lines.ts`, shared by
   `bill-refund-ways.ts` and `order-money.ts`. Extend A2396 plan 3 §§2A, 3, 5 and 11
-  (`feat/l-a2396-found-refunds` at `edf23d375b`, `2026-12-26-a2396-found-refunds.md`).
+  (see the split in `2026-12-26-a2396-found-refunds.md:3–7` and #7700’s bill join in
+  `found-refunds.ts:89–91`).
 - Till uses `found-booking-dialog.ts`, `till-manager-pin.ts`, `pay-invoice-line.ts`,
   `pay-device-sheet.ts`, `pay-equipment.ts`, `card-waiting.ts` and `paid-screen.ts`. Dashboard
   uses `booking-payment-dialog.ts` and `booking-payment-actions.ts`. Share `booking-payment-line.ts`
@@ -45,14 +46,24 @@ PR 1 resets test venues.
 
 ## PR 1 · Take €100 on the till and issue the receipt
 
-- [ ] In **Find a bill**, offer **Take card payment…** for a Booked reservation with a reader.
-  Require Manage bookings or a manager’s PIN. Choose Deposit or Advance payment, with no default
-  and no tip. Issue a receipt or full invoice only once the reader charge is confirmed.
+- [ ] **Server now, against 1a** (estimate 450–650 product lines and 300–480 test lines,
+  included in PR 1 below). Build the reservation, reader charge, issue, recovery, daily
+  comparison, handover and refund eligibility below with their server and package tests.
+  Keep Deposit or Advance payment on the booking. Issue a receipt or full invoice only
+  once the reader charge is confirmed.
+- [ ] **After lane L’s 1b lands**, connect the check before each refund and run the
+  `look-before-refund.test.ts` cases below. A refund already made must never be sent again.
+- [ ] **Screens and browser tests wait for the owner** to review DRAW-J-A2178-2 alongside
+  A2591 frames 05, 10–13 and 20–23. These replace the extra payment step in A2178.
+  In **Find a bill**, offer **Take card payment…** for a Booked reservation with a reader.
+  Require Manage bookings or a manager’s PIN. Open the ordinary bill payment window
+  without a second purpose choice or a tip.
 - [ ] While the answer is missing, show **Check again** on the booking and seated bill.
   Hide and block Take and Record. Block Cancel and No-show. Allow Seat and Edit.
   A decline releases the payment and keeps the draft.
-- [ ] Keep **Refund the difference** working in cash and Outside Waitron. A €10 card deposit
-  on a €6 meal returns €4 and settles the bill. Once paid, hide the deposit’s separate refund.
+- [ ] With €10.00 paid on a €6.00 meal, show the ordinary **Refund** and **Keep as tip**
+  for €4.00. Either leaves the bill open, just as an exact €10.00 payment does on a €10.00
+  meal. Staff close it. After final deduction hide the booking’s separate refund.
 
 <details><summary>PR 1 · Charge, issue, recover and check the bill</summary>
 
@@ -102,9 +113,8 @@ where `tender-refund-balance.ts:247`, `give-back-read.ts:412,442`, `give-back-pl
 receipt refund available while eligible. PR 2 adds the Dashboard shortcuts. On the paid bill
 suppress the offer on both the booking receipt and bill and keep the server refusal.
 
-A2396’s plan excludes booking payments. Extend its daily and before-refund checks from the first
-card deposit, including a payment with a sale but no bill (`found-refunds.ts:88–91`,
-`look-before-refund.ts` on L’s branch). Use the provider’s name in shared wording. Count a refund
+Extend 1a’s daily check to a booking payment with a sale but no bill. Extend 1b’s check
+before a refund to the same payment once 1b lands. Use the provider’s name in shared wording. Count a refund
 made in its app once against the correct payment, including before take-off. A daily find raises
 its alert and files nothing. If the press finds the exact return, correct once with no send or
 drawer movement. For a different return refresh the balance. Preserve the provider’s operation
@@ -124,9 +134,8 @@ time and the day Waitron learned of it for reporting.
   Expect one linked document and delivery attempt on recovery, none on decline.
 - `booking-payments-pay.test.ts`, `bookings-screen.payments.test.ts` — amber pending line,
   `pendingRows` with Check again and no Take off, blocked actions explain `bill_pay.earlier_pending`.
-- `booking-advance-refund.test.ts` — €4 back once each way, drawer only for cash, advance corrected
-  to €6 and bill settled at zero. `booking-advance-take-off.test.ts` and `give-back-advances.test.ts`
-  — no card offer after final deduction, stale press refused, unrelated bill card still eligible.
+- `give-back-advances.test.ts` — no card offer after final deduction, stale press refused,
+  unrelated bill card still eligible. Lane C covers the ordinary bill staying open at zero.
 - `reconcile.test.ts`, SumUp’s `reconciler.test.ts`, `found-refunds.test.ts`, `look-before-refund.test.ts`
   — one booking and one bill in the check, provider-app returns whole and in part, no double count
   or second payout. `personal-data.test.ts` covers the saved recipient.
@@ -200,7 +209,6 @@ files:
 - apps/server/src/booking-advance-outcome*.ts
 - apps/server/src/booking-advance-waiting*.ts
 - apps/server/src/booking-advance-take-off*.ts
-- apps/server/src/booking-advance-refund.test.ts
 - apps/server/src/booking-advance-left.ts
 - apps/server/src/booking-payment-delivery*.ts
 - apps/server/src/till-booking-api*.ts
@@ -360,7 +368,7 @@ route, allow collection on an eligible connected reader without taking its assig
 and reserve it atomically against till and Dashboard starts. Share waiting and Paid through
 `booking-card-result`. Remove A2178 from the backlog on completion.
 
-- `booking-payment-dialog.test.ts` — no default kind, reader defaults (`wt-combobox`,
+- `booking-payment-dialog.test.ts` — keep the booking’s purpose, reader defaults (`wt-combobox`,
   `search="auto"`, `preserve-order`), permission, decline and Done back to list.
 - `routes.test.ts`, payments `store.test.ts` — check operator, account and active payments in
   the reservation transaction. A competing till keeps its assignment and only one charge starts.
