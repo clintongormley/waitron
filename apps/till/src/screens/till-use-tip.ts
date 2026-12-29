@@ -91,40 +91,40 @@ export class TillUseTip {
   }
 
   renderOrder(bill: BillBalance, busy: boolean) {
-    const action = this.render(bill, busy);
-    return action === nothing ? nothing : html`<div class="bill-money-actions">${action}</div>`;
+    return this.render(bill, busy, true);
   }
 
-  render(bill: BillBalance, busy = false) {
+  render(bill: BillBalance, busy = false, inOrder = false) {
     if (!this.#busy) this.#follow(bill);
     if (!bill.tipToUse) return nothing;
-    return html`<wt-button
-        data-use-tip
-        ?disabled=${busy}
-        variant="secondary"
-        size="md"
-        @click=${() => {
-          this.#open = true;
-          this.#error = "";
-          this.update();
-        }}
-        >${t("use_tip.title")}</wt-button
-      >
-      ${
-        this.#open
-          ? html`<till-bill-use-tip-dialog
-              .limit=${bill.tipToUse}
-              .outstanding=${bill.outstanding}
-              .busy=${this.#busy}
-              .error=${this.#error}
-              @use-tip-close=${() => {
-                this.#open = false;
-                this.update();
-              }}
-              @use-tip=${(event: CustomEvent<string>) => void this.#send(bill, event.detail)}
-            ></till-bill-use-tip-dialog>`
-          : nothing
-      }`;
+    const button = html`<wt-button
+      data-use-tip
+      ?disabled=${busy}
+      variant="secondary"
+      size="md"
+      @click=${() => {
+        this.#open = true;
+        this.#error = "";
+        this.update();
+      }}
+      >${t("use_tip.title")}</wt-button
+    >`;
+    return html`${inOrder ? html`<div class="bill-money-actions">${button}</div>` : button}
+    ${
+      this.#open
+        ? html`<till-bill-use-tip-dialog
+            .limit=${bill.tipToUse}
+            .outstanding=${bill.outstanding}
+            .busy=${this.#busy}
+            .error=${this.#error}
+            @use-tip-close=${() => {
+              this.#open = false;
+              this.update();
+            }}
+            @use-tip=${(event: CustomEvent<string>) => void this.#send(bill, event.detail)}
+          ></till-bill-use-tip-dialog>`
+        : nothing
+    }`;
   }
 }
 

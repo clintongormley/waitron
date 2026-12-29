@@ -2301,7 +2301,8 @@ Si los clientes han pagado 5,00 € de más y quieren dejarlos de propina, elige
 Se anotan los 5,00 € íntegros, tanto si han pagado en efectivo como con tarjeta o de ambas formas.
 Puedes hacerlo aunque el local haya desactivado las propinas al cobrar.
 
-Si el cliente quiere pagar lo que falta con la propina, elige **Usar la propina** en la cuenta.
+Si has devuelto dinero de una cuenta y aún queda algo por pagar, puedes cubrirlo con la propina.
+Elige **Usar la propina** en la cuenta.
 Verás el máximo que puedes usar. Si quieres usar menos, escribe el importe. Comprueba la cantidad
 que aparece en el botón antes de pulsarlo. Si ya no queda nada por pagar y la cuenta sigue abierta, ciérrala.
 

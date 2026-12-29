@@ -860,9 +860,14 @@ it("uses the tip on a reopened bill and leaves closing to staff", async () => {
     return boxApi().getBillBalance(ID);
   });
   const { el, api } = await openFromBills({ useTip });
+  const offer = inOwn(el, "[data-use-tip]")!;
+  const width = offer.getBoundingClientRect().width;
   press(el, "[data-use-tip]");
   await flush(el);
-  const dialog = inOwn(el, "till-bill-use-tip-dialog")!.shadowRoot!;
+  const step = inOwn(el, "till-bill-use-tip-dialog")!;
+  expect(step.closest(".bill-money-actions")).toBeNull();
+  expect(offer.getBoundingClientRect().width).toBe(width);
+  const dialog = step.shadowRoot!;
   dialog.querySelector<HTMLElement>("wt-button[variant=primary]")!.click();
   await expect.poll(() => inOwn(el, "[data-use-tip]")).toBeNull();
   expect(useTip).toHaveBeenCalledExactlyOnceWith(ID, {

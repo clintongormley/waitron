@@ -2194,7 +2194,8 @@ If the guests paid €5.00 too much and want to leave it as a tip, choose **Keep
 This keeps all €5.00, whether they paid in cash, by card or both. You can do this even when
 the venue has turned off tips at payment.
 
-If the guest wants to put a tip towards the balance, choose **Use the tip** on the bill.
+After a refund, if the bill still has a balance, you can put the tip towards it.
+Choose **Use the tip** on the bill.
 The till shows the most you can use. Enter less if needed and check the amount on the button
 before you press it. If that clears the balance on an open bill, close it yourself.
 

@@ -25,7 +25,11 @@ export const billBalanceStyles = css`
     max-width: var(--wt-till-ticket-column-width);
     margin: 0 auto var(--wt-space-3);
   }
+  .closed-history :is([data-pay-outstanding], [data-use-tip]) {
+    scroll-margin-block-end: var(--wt-space-3);
+  }
   .closed-history [data-use-tip] {
+    margin-block-start: var(--wt-space-3);
     width: 100%;
   }
   .closed-history ul {

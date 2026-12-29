@@ -1115,7 +1115,13 @@ describe("A737 Find a bill page", () => {
       }));
     const { step, send } = await edit();
     send.click();
-    await expect.poll(() => step.textContent).toContain(t("use_tip.unconfirmed"));
+    await expect
+      .poll(
+        () =>
+          step.querySelector("wt-form-actions")?.shadowRoot?.querySelector('[role="alert"]')
+            ?.textContent,
+      )
+      .toContain(t("use_tip.unconfirmed"));
     expect(useTip).toHaveBeenCalledWith("wo-4", {
       amount: "2.00",
       outstanding: "3.00",
@@ -1167,7 +1173,13 @@ describe("A737 Find a bill page", () => {
       .click();
     await expect.poll(() => send.textContent).toContain(formatMoney("1.00", currentLocale()));
     send.click();
-    await expect.poll(() => step.textContent).toContain(t("use_tip.unconfirmed"));
+    await expect
+      .poll(
+        () =>
+          step.querySelector("wt-form-actions")?.shadowRoot?.querySelector('[role="alert"]')
+            ?.textContent,
+      )
+      .toContain(t("use_tip.unconfirmed"));
     const request = useTip.mock.calls[0]![1];
     expect(request.amount).toBe("1.00");
     getBillBalance.mockResolvedValue({
@@ -1232,7 +1244,7 @@ describe("A737 Find a bill page", () => {
       const foot = root.querySelector("wt-foot-button-bar")!;
       await expect
         .poll(() => owed.getBoundingClientRect().bottom - foot.getBoundingClientRect().top)
-        .toBeLessThanOrEqual(0);
+        .toBeLessThanOrEqual(-11);
       if (tip) {
         const button = root.querySelector("[data-use-tip]")!;
         expect(button.getBoundingClientRect().width).toBeCloseTo(
@@ -1240,8 +1252,11 @@ describe("A737 Find a bill page", () => {
           0,
         );
         expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-          foot.getBoundingClientRect().top,
+          foot.getBoundingClientRect().top - 11,
         );
+        expect(
+          button.getBoundingClientRect().top - owed.getBoundingClientRect().bottom,
+        ).toBeGreaterThanOrEqual(11);
       }
       expect(owed.getBoundingClientRect().top).toBeGreaterThan(0);
     },

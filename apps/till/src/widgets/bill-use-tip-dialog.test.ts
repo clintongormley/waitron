@@ -2,6 +2,7 @@ import { LeaveController, type WtButton } from "@waitron/ui";
 import { html, LitElement } from "lit";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { WINDOW_BUTTON_HEIGHT } from "../window-button-size.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
 import { holdPressClock, pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
@@ -132,10 +133,18 @@ it("protects the draft on Escape and returns focus on Cancel without using the t
 
 it("keeps the amount above the keys or alongside them on a sideways phone", async () => {
   await pageAt(844, 390);
-  const { root, field, pad } = await openStep();
+  const { el, root, field, pad } = await openStep();
+  el.style.setProperty("--wt-form-actions-button-height", WINDOW_BUTTON_HEIGHT);
   await root.querySelector("wt-step-sheet")!.updateComplete;
   await userEvent.click(pad.shadowRoot!.querySelector<HTMLElement>('[data-key="1"]')!);
   await new Promise(requestAnimationFrame);
+  const first = pad.shadowRoot!.querySelector('[data-key="1"]')!;
+  expect(first.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    root
+      .querySelector("wt-step-sheet")!
+      .shadowRoot!.querySelector("wt-icon-button")!
+      .getBoundingClientRect().bottom,
+  );
   expect(field.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     root
       .querySelector("wt-step-sheet")!
