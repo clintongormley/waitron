@@ -276,6 +276,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await vi.waitFor(() =>
       expect(id()?.error).toBe("AEAT does not recognise the tax ID 12345678Z."),
     );
+    expect(dialog.shadowRoot!.activeElement).toBe(id());
     expect(id().invalid).toBe(true);
     await type(dialog, "Bar Limited");
     expect(passField(dialog).invalid).toBe(false);
@@ -296,8 +297,10 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await filled(dialog);
     await press(dialog);
     await vi.waitFor(() => expect(text(save(dialog))).toBe("Validate certificate"));
+    const statusRegion = q(dialog, "[role=status]");
     await press(dialog);
     await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+    expect(q(dialog, "[role=status]")).toBe(statusRegion);
     expect(text(q(dialog, "[role=status] .word"))).toBe("Checking with AEAT…");
     expect(save(dialog).disabled).toBe(true);
     await userEvent.click(q(dialog, "[slot=cancel]"));
@@ -371,9 +374,24 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(fileField(dialog).files).toHaveLength(1);
   });
 
+  it("offers Save for a name-bound answer after trimming spaces", async () => {
+    const { dialog, request, opened } = await staged();
+    request
+      .mockResolvedValueOnce(opened)
+      .mockResolvedValueOnce({ reason: "valid", nameBound: true });
+    await filled(dialog);
+    await press(dialog);
+    await vi.waitFor(() => expect(fileField(dialog)).toBeNull());
+    await type(dialog, "Ana ");
+    await press(dialog);
+    await vi.waitFor(() => expect(text(q(dialog, "[role=status]"))).toContain("Valid"));
+    expect(text(save(dialog))).toBe("Save");
+  });
+
   it("rereads the card after Back during Save", async () => {
     const { dialog, request, opened, persist } = await staged();
     request.mockResolvedValueOnce(opened).mockResolvedValueOnce({ reason: "valid" });
+    request.mockRejectedValueOnce({ code: "connection.failed" });
     persist.mockImplementationOnce(() => new Promise(() => {}));
     await filled(dialog);
     await validate(dialog);
@@ -383,6 +401,9 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await vi.waitFor(() =>
       expect(request.mock.calls.filter(([, method]) => method === "GET")).toHaveLength(2),
     );
+    await dialog.updateComplete;
+    expect(dialog.savedCard?.timeZone).toBe("Europe/Madrid");
+    expect(passField(dialog).value).toBe("Bar Ltd");
   });
 
   it("Continue only reads, Back keeps edits and Valid waits for an explicit Save", async () => {
@@ -1237,12 +1258,15 @@ describe("certificate check self-service choices", () => {
   });
 });
 
-it("Change locks a matching company from the card without a holder", async () => {
-  const installed = { ...view().installed!, taxId: "B12345674" };
-  const { dialog } = await open({ details: true, reads: [async () => view({ installed })] });
-  expect(text(q(dialog, "dl"))).toContain(installed.organisation);
-  expect(q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]").disabled).toBe(true);
-});
+it.each([null, "Example"])(
+  "Change locks a matching company without a holder (%s)",
+  async (organisation) => {
+    const installed = { ...view().installed!, organisation, taxId: "B12345674" };
+    const { dialog } = await open({ details: true, reads: [async () => view({ installed })] });
+    expect(text(q(dialog, "dl"))).toContain(organisation ?? "B12345674");
+    expect(q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]").disabled).toBe(true);
+  },
+);
 
 it.each(["company", "person"] as const)(
   "Change shows the installed %s and checks a new ID with the installed file",

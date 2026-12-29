@@ -134,6 +134,9 @@ export class AeatCertificateDialog extends LitElement {
       .details {
         margin: 0;
       }
+      .answer:not(:has(p)) {
+        position: absolute;
+      }
       .note {
         color: var(--wt-color-text-muted);
       }
@@ -250,9 +253,12 @@ export class AeatCertificateDialog extends LitElement {
 
   protected override updated(changes: Map<PropertyKey, unknown>) {
     if (changes.get("step") === undefined && changes.get("help") === undefined) return;
-    const target = this.shadowRoot!.querySelector<HTMLElement>(
-      "wt-input[name=legalName], wt-file-input, [slot=cancel]",
-    );
+    const rejected = this.#answer?.reason === "tax_id_unknown" ? "taxId" : this.#detailError?.field;
+    const target =
+      (rejected && this.shadowRoot!.querySelector<HTMLElement>(`wt-input[name=${rejected}]`)) ||
+      this.shadowRoot!.querySelector<HTMLElement>(
+        "wt-input[name=legalName], wt-file-input, [slot=cancel]",
+      );
     void this.updateComplete.then(() => target?.focus());
   }
 
@@ -276,14 +282,11 @@ export class AeatCertificateDialog extends LitElement {
         return;
       }
     }
-    if (details) {
-      details = { ...details, legalName: details.legalName.trim() };
-      if (!details.legalName) {
-        this.#detailError = { field: "legalName", message: EMPTY_REQUIRED };
-        this.requestUpdate();
-        void this.feedback.focus(this.shadowRoot!);
-        return;
-      }
+    if (details && !details.legalName) {
+      this.#detailError = { field: "legalName", message: EMPTY_REQUIRED };
+      this.requestUpdate();
+      void this.feedback.focus(this.shadowRoot!);
+      return;
     }
     const saving = details && this.#fields.canSave(details, window.saved, this.revision);
     const auth = this.permissionContinuation;
@@ -437,7 +440,10 @@ export class AeatCertificateDialog extends LitElement {
       (installed
         ? {
             holder: installed.holder ?? {
-              kind: installed.organisation ? ("company" as const) : ("person" as const),
+              kind:
+                installed.organisation !== null || installed.taxId !== null
+                  ? ("company" as const)
+                  : ("person" as const),
               legalName: installed.organisation,
               taxId: installed.taxId,
             },
@@ -445,9 +451,10 @@ export class AeatCertificateDialog extends LitElement {
             nameDiffers: false,
           }
         : undefined);
-    const details = read
+    const draft = read
       ? certificateDetails(window.saved, this.#edits, read)
       : { ...window.saved, ...this.#edits };
+    const details = { ...draft, legalName: draft.legalName.trim() };
     const unchanged =
       (initial || read?.installed) &&
       details.taxId === window.saved.taxId &&
@@ -468,10 +475,9 @@ export class AeatCertificateDialog extends LitElement {
         ${
           result
             ? html`<dl class="details">
-                  ${detailRow(window.labels.name, details.legalName)}
-                  ${detailRow(t("aeat_certificate.tax_id"), details.taxId)}
-                </dl>
-                ${answerView(answer ?? null, checking)}`
+                ${detailRow(window.labels.name, details.legalName)}
+                ${detailRow(t("aeat_certificate.tax_id"), details.taxId)}
+              </dl>`
             : html` ${facts ? certificateFacts(facts, this.savedCard!.timeZone, initial && installed?.stage === "expired") : null}
               ${
                 initial && this.savedCard?.filing
@@ -496,7 +502,8 @@ export class AeatCertificateDialog extends LitElement {
               }
               ${detailFields({
                 ...window,
-                details,
+                details: draft,
+                unknownCard: !this.savedCard,
                 read: facts,
                 busy: this.busy,
                 refusal: this.#detailError,
@@ -514,6 +521,7 @@ export class AeatCertificateDialog extends LitElement {
                 },
               })}`
         }
+        ${answerView(result ? (answer ?? null) : null, checking)}
       </div>
       <wt-form-actions
         slot="footer"

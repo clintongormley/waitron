@@ -205,7 +205,7 @@ export class AeatCertificateCard extends LitElement {
   @property({ attribute: false }) taxWindow!: () => Promise<TaxWindow>;
   @state() private opening = false;
   @state() private dialog?: {
-    revision: string | null;
+    card?: CertificateCardView;
     window: TaxWindow;
     details: boolean;
     edits?: Partial<TaxDetails>;
@@ -282,8 +282,7 @@ export class AeatCertificateCard extends LitElement {
       if (!details && (!card || !certificateAccess(this.permissionContinuation, card.revision)))
         return;
       const window = await this.taxWindow();
-      if (generation === this.#generation)
-        this.dialog = { revision: card?.revision ?? null, window, details, edits };
+      if (generation === this.#generation) this.dialog = { card, window, details, edits };
     } catch (error) {
       if (generation === this.#generation)
         this.#setLoadError(readFailure(error, t("aeat_certificate.load_error")));
@@ -420,9 +419,9 @@ export class AeatCertificateCard extends LitElement {
             .client=${this.client}
             .resumedEdits=${this.dialog.edits}
             .startDetails=${this.dialog.details}
-            .revision=${this.dialog.revision}
+            .revision=${this.dialog.card?.revision ?? null}
             .taxWindow=${this.dialog.window}
-            .savedCard=${this.loadError ? undefined : card}
+            .savedCard=${this.dialog.card}
             .permissionContinuation=${this.permissionContinuation}
             @aeat-certificate-changed=${(event: Event) => {
               event.stopPropagation();
