@@ -877,7 +877,7 @@ describe("a dish refund on a full invoice goes on its corrective", () => {
     expect(correctivesOf(saleId)).toEqual([]);
   });
 
-  it("requires a correction for a separate terminal refund even when the full invoice is held from sending", async () => {
+  it("requires a correction for a separate terminal refund on a full invoice", async () => {
     const { saleId } = await fullInvoice({ card: "37.00" });
     const card = await tenderOf(saleId, "card");
     const keyed = { manualConfirmed: true };
