@@ -15,6 +15,31 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { readBillFiling, pairFiling, filedFamilyOf } from "./cancellation-refund-value.js";
 import type { BillBalance } from "./bill-balance.js";
 
+/** The bill's payments, a tip used for the bill counted as bill money of the payment it came from.
+ * The payment made with it is left out, and money given back from that is listed on the first of
+ * those. */
+function tipsWherePaid({ payments }: BillBalance): BillBalance["payments"] {
+  const first = payments.find((p) => p.refunds.some((r) => r.forBill));
+  if (!first) return payments;
+  const made = payments.filter((p) => p.fromTip);
+  const kept = made.reduce((sum, p) => sum + decimalToCents(p.tip), 0);
+  const back = made.flatMap((p) => p.refunds.map((r) => ({ ...r, method: r.method ?? "cash" })));
+  return payments.flatMap((p) => {
+    if (p.fromTip) return [];
+    const own = p.refunds.filter((r) => !r.forBill);
+    const used = p.refunds.reduce(
+      (sum, r) => (r.forBill ? sum + decimalToCents(r.tipAmount) : sum),
+      p === first ? -kept : 0,
+    );
+    return {
+      ...p,
+      applied: centsToDecimal(decimalToCents(p.applied) + used),
+      tip: centsToDecimal(decimalToCents(p.tip) - used),
+      refunds: p === first ? [...own, ...back] : own,
+    };
+  });
+}
+
 export async function guestHistory(
   tx: Transaction,
   balance: BillBalance,
@@ -47,7 +72,7 @@ export async function guestHistory(
     : [];
   let tips = 0;
   const zero = centsToDecimal(0);
-  const payments = balance.payments.flatMap((p) => {
+  const payments = tipsWherePaid(balance).flatMap((p) => {
     if (p.state !== "received") return [];
     const visible = viewer === "collection" || own.has(p.id);
     const tip = visible ? p.tip : zero;
