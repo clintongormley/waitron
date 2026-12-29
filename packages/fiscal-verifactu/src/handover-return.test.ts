@@ -26,7 +26,8 @@ import {
   triggerRaised,
   withTransaction,
 } from "@waitron/db";
-import { saleId } from "@waitron/shared";
+import { recordIncident } from "@waitron/core";
+import { AppError, jobOrigin, saleId } from "@waitron/shared";
 import { seedPerson, seedWorkingOrder, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { archiveTo, openBackupQuery } from "@waitron/store";
@@ -2243,36 +2244,63 @@ it("keeps the earlier box's accepted delivery state rather than queueing it agai
   ]);
 });
 
-it("a refusal the old box had already sent again comes back with its case closed, and one it had not stays open", async () => {
-  const { earlier } = await boxesWithAnEarlierOne();
-  const sentAgain = await appendOriginal(earlier, "Earlier", 1);
-  const undecided = await appendOriginal(earlier, "Earlier", 2);
-  const pending = altaFor(earlier, sentAgain.saleId, 1, 3);
-  pending.input.IDEmisorFactura = sentAgain.issuerTaxId;
-  pending.input.SistemaInformatico.NumeroInstalacion = sentAgain.installation;
-  pending.input.NumSerieFactura = "Earlier/1";
-  pending.input.Subsanacion = "S";
-  const { id: newRecordId } = await withTransaction(suite.db, (tx) =>
-    appendToChain(tx, earlier.nodeId, { ...pending, correctsRegistroId: sentAgain.recordId }),
-  );
-  await suite.db.execute(sql`insert into verifactu_submissions
-    (registro_id, estado, codigo_error, proximo_intento_en)
-    select id, case when id = ${newRecordId} then 'pendiente' else 'rechazado' end,
-      case when id = ${newRecordId} then null else '1179' end, ${returnedAt.toISOString()}
-    from verifactu_records`);
+it.each([
+  ["arriving with it", false, null],
+  ["held here before", true, null],
+  ["held here before and decided here", true, "decided-here"],
+] as const)(
+  "a refusal the old box sent again, %s, has its case closed, and another refusal stays open",
+  async (_, heldBefore, decidedKey) => {
+    const { earlier } = await boxesWithAnEarlierOne();
+    const refused = await appendOriginal(earlier, "Earlier", 1);
+    const undecided = await appendOriginal(earlier, "Earlier", 2);
+    await suite.db.execute(sql`insert into verifactu_submissions
+      (registro_id, estado, codigo_error, proximo_intento_en)
+      select id, 'rechazado', '1179', ${returnedAt.toISOString()} from verifactu_records`);
+    if (heldBefore) await receiveOwn(earlier);
+    await withTransaction(receiver.db, async (tx) => {
+      if (!heldBefore) return;
+      const params = { registroId: refused.recordId, codigo: 1179, mensaje: null };
+      await recordIncident(tx, {
+        origin: jobOrigin("fiscal_filing"),
+        severity: "error",
+        detectedAt: returnedAt,
+        error: new AppError("fiscal.registro_rechazado", params),
+      });
+      if (decidedKey !== null)
+        await recordCaseEvent(tx, {
+          caseRegistroId: refused.recordId,
+          actionKey: decidedKey,
+          kind: "resolved",
+          personId: await seedResolutionAuthor(tx),
+          action: "Decided here",
+          now: returnedAt,
+        });
+    });
+    const again = altaFor(earlier, refused.saleId, 1, 3);
+    again.input.IDEmisorFactura = refused.issuerTaxId;
+    again.input.SistemaInformatico.NumeroInstalacion = refused.installation;
+    again.input.NumSerieFactura = "Earlier/1";
+    again.input.Subsanacion = "S";
+    await withTransaction(suite.db, (tx) =>
+      appendToChain(tx, earlier.nodeId, { ...again, correctsRegistroId: refused.recordId }),
+    );
 
-  await receiveOwn(earlier);
+    await receiveOwn(earlier);
 
-  const { cases, alerts } = await withTransaction(receiver.db, async (tx) => ({
-    cases: await listFilingCases(tx),
-    alerts: await fiscalSubmissionSource.read({ tx, now: returnedAt }),
-  }));
-  expect(cases.map((row) => [row.registroId, row.status])).toEqual([
-    [sentAgain.recordId, "resolved"],
-    [undecided.recordId, "open"],
-  ]);
-  expect(alerts.map((alert) => alert.params.count)).toEqual([1]);
-});
+    const { cases, alerts } = await withTransaction(receiver.db, async (tx) => ({
+      cases: await listFilingCases(tx),
+      alerts: await fiscalSubmissionSource.read({ tx, now: returnedAt }),
+    }));
+    expect(cases.map((row) => [row.registroId, row.status, row.events[0]?.actionKey])).toEqual([
+      [refused.recordId, "resolved", decidedKey ?? `automatic:${refused.recordId}`],
+      [undecided.recordId, "open", undefined],
+    ]);
+    expect(alerts.map((alert) => alert.params.count)).toEqual([1]);
+    const unhandled = receiver.db.all(sql`select 1 from incidents where acknowledged_at is null`);
+    expect(unhandled).toHaveLength(decidedKey === null ? 0 : 1);
+  },
+);
 
 it("a clash on one earlier chain leaves another chain's records accepted", async () => {
   const { main, sender, earlier, other } = await boxesWithAnEarlierOne();

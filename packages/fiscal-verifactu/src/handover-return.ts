@@ -32,6 +32,7 @@ import {
   openAcceptedWithErrorsCase,
   recordCaseEvent,
 } from "./filing-cases.js";
+import { handleRefusalAlert } from "./refusal-alert.js";
 import { AppError } from "@waitron/shared";
 import { CLOCK_BEHIND_MARGIN_MS } from "./clock-behind.js";
 import "./errors.js";
@@ -713,20 +714,22 @@ async function storeBatch(
         evidence: { codigo: null, mensaje: null, csv: null },
         now,
       });
-    // The old box put this case right by sending its invoice again.
+    // The old box put this case right with the record just stored.
     const [putRight] = tx.all<{ id: string }>(sql`select registro_id as id
       from verifactu_submissions where registro_id = ${record.corrects_registro_id}
         and case_opened_at is not null and case_resolved_at is null`);
-    if (putRight)
+    if (putRight) {
       await recordCaseEvent(tx, {
         caseRegistroId: putRight.id,
-        actionKey: AUTOMATIC_KEY_PREFIX + String(record.id),
+        actionKey: AUTOMATIC_KEY_PREFIX + putRight.id,
         kind: "resolved",
         personId: null,
-        action: "Sent again by the box that returned it.",
+        action: JSON.stringify({ kind: "returned-correction" }),
         remedyRegistroId: String(record.id),
         now,
       });
+      await handleRefusalAlert(tx, putRight.id, null, now);
+    }
   }
   const cancelledHereToo = new Set<ReturnRow>();
   for (const row of returned.voids) {
