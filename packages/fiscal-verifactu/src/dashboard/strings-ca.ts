@@ -69,14 +69,12 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.kind.sello": "Segell electrònic",
   "aeat_certificate.kind.representante": "Representant",
   "aeat_certificate.dialog.title": "Canvia les dades fiscals",
-  "aeat_certificate.dialog.saved": "Desat actualment: {value}",
   "aeat_certificate.dialog.use_holder": "Fes servir aquest nom i aquest NIF",
   "aeat_certificate.dialog.answer_lost": "Waitron ja no té la resposta de l’AEAT.",
   "aeat_certificate.dialog.demo": "El NIF no es pot canviar en Demostració.",
   "aeat_certificate.dialog.changed_id": "El NIF canvia de {a} a {b}.",
-  "aeat_certificate.dialog.from_certificate": "El NIF prové del certificat.",
   "aeat_certificate.dialog.file_label": "Fitxer del certificat (.pfx o .p12)",
-  "aeat_certificate.dialog.file_drop": "Deixa anar aquí el fitxer del certificat",
+  "aeat_certificate.dialog.file_drop": "Arrossega aquí el fitxer del certificat o",
   "aeat_certificate.dialog.file_choose": "Tria un fitxer",
   "aeat_certificate.dialog.file_replace": "Tria un altre fitxer",
   "aeat_certificate.dialog.file_preview": "Fitxer del certificat",
@@ -116,7 +114,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.other_taxpayer":
     "Aquest certificat correspon al NIF {nif}, no al {taxpayerNif}.",
   "aeat_certificate.refused.unreachable": "Waitron no ha pogut contactar amb l’AEAT.",
-  "aeat_certificate.refused.closed": "L’AEAT no ha respost i pot haver rebutjat aquest certificat.",
+  "aeat_certificate.refused.closed": "L’AEAT no ha respost.",
   "aeat_certificate.refused.not_accepted": "L’AEAT no ha acceptat aquest certificat.",
   "aeat_certificate.refused.aeat_refused":
     "Aquest certificat no permet enviar registres per al teu NIF.",
@@ -448,9 +446,8 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "aeat_certificate.practice.installed_line":
     "Certificat instal·lat. L’AEAT ha acceptat este certificat.",
   "aeat_certificate.dialog.title": "Canvia les dades fiscals",
-  "aeat_certificate.dialog.saved": "Guardat actualment: {value}",
   "aeat_certificate.dialog.use_holder": "Usa este nom i este NIF",
-  "aeat_certificate.dialog.file_drop": "Deixa anar ací el fitxer del certificat",
+  "aeat_certificate.dialog.file_drop": "Arrossega ací el fitxer del certificat o",
   "aeat_certificate.dialog.save": "Guarda",
   "aeat_certificate.refused.unreadable": "Waitron no pot llegir este fitxer de certificat.",
   "aeat_certificate.go_live.after_expiry":
@@ -467,7 +464,7 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "aeat_certificate.refused.same": "Este certificat ja està instal·lat.",
   "aeat_certificate.refused.other_taxpayer":
     "Este certificat correspon al NIF {nif}, no al {taxpayerNif}.",
-  "aeat_certificate.refused.closed": "L’AEAT no ha respost i pot haver rebutjat este certificat.",
+  "aeat_certificate.refused.closed": "L’AEAT no ha respost.",
   "aeat_certificate.refused.not_accepted": "L’AEAT no ha acceptat este certificat.",
   "aeat_certificate.refused.aeat_refused":
     "Este certificat no permet enviar registres per al teu NIF.",

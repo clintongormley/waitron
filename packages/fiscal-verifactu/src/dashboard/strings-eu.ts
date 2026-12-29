@@ -69,14 +69,12 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.kind.sello": "Enpresaren zigilu elektronikoa (sello)",
   "aeat_certificate.kind.representante": "Ordezkaria (representante)",
   "aeat_certificate.dialog.title": "Aldatu zerga-datuak",
-  "aeat_certificate.dialog.saved": "Unean gordeta: {value}",
   "aeat_certificate.dialog.use_holder": "Erabili izen eta IFZ hauek",
   "aeat_certificate.dialog.answer_lost": "Waitronek ez du jada AEATren erantzuna.",
   "aeat_certificate.dialog.demo": "IFZ ezin da aldatu Erakustaldian.",
   "aeat_certificate.dialog.changed_id": "IFZ aldatuko da: {a} → {b}.",
-  "aeat_certificate.dialog.from_certificate": "IFZ hau zure ziurtagiritik dator.",
   "aeat_certificate.dialog.file_label": "Ziurtagiriaren fitxategia (.pfx edo .p12)",
-  "aeat_certificate.dialog.file_drop": "Jaregin hemen ziurtagiriaren fitxategia",
+  "aeat_certificate.dialog.file_drop": "Arrastatu ziurtagiriaren fitxategia hona edo",
   "aeat_certificate.dialog.file_choose": "Aukeratu fitxategia",
   "aeat_certificate.dialog.file_replace": "Aukeratu beste fitxategi bat",
   "aeat_certificate.dialog.file_preview": "Ziurtagiriaren fitxategia",
@@ -117,8 +115,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.other_taxpayer":
     "Ziurtagiri honen IFZa {nif} da, eta ez {taxpayerNif}.",
   "aeat_certificate.refused.unreachable": "Waitron ezin izan da AEATrekin harremanetan jarri.",
-  "aeat_certificate.refused.closed":
-    "AEATk ez du erantzun. Baliteke ziurtagiri hau baztertu izana.",
+  "aeat_certificate.refused.closed": "AEATk ez du erantzun.",
   "aeat_certificate.refused.not_accepted": "AEATk ez du ziurtagiri hau onartu.",
   "aeat_certificate.refused.aeat_refused":
     "Ziurtagiri honekin ezin dira zure IFZri dagozkion erregistroak aurkeztu.",

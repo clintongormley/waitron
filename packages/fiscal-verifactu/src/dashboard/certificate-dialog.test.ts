@@ -117,6 +117,8 @@ const q = <T extends Element = HTMLElement>(dialog: AeatCertificateDialog, selec
   dialog.shadowRoot!.querySelector<T>(selector)!;
 const fileField = (d: AeatCertificateDialog) =>
   q<HTMLElementTagNameMap["wt-file-input"]>(d, "wt-file-input");
+const expiry = (d: AeatCertificateDialog) =>
+  q<HTMLElementTagNameMap["wt-input"]>(d, "[name=validUntil]");
 const passField = (d: AeatCertificateDialog) => q<HTMLElementTagNameMap["wt-input"]>(d, "wt-input");
 const actions = (d: AeatCertificateDialog) =>
   q<HTMLElementTagNameMap["wt-form-actions"]>(d, "wt-form-actions");
@@ -340,7 +342,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await userEvent.click(q(dialog, "[slot=cancel]"));
     expect(text(q(dialog, "[slot=cancel]"))).toBe("Back");
     await userEvent.click(q(dialog, "[slot=cancel]"));
-    expect(text(q(dialog, "dl"))).toContain(view().installed!.organisation);
+    expect(expiry(dialog).value).toBe("3 Oct 2027");
     await userEvent.click(q(dialog, "[data-test=choose-certificate]"));
     expect(fileField(dialog).files).toHaveLength(0);
     expect(passField(dialog).value).toBe("");
@@ -404,6 +406,9 @@ describe("dashboard-aeat-certificate-dialog", () => {
       .mockResolvedValueOnce(opened)
       .mockResolvedValueOnce(opened)
       .mockResolvedValueOnce({ reason: "valid" });
+    dialog.taxWindow.mode = "live";
+    expect(fileField(dialog).copy.drop).toBe("Drag the certificate file here, or");
+    expect(fileField(dialog).copy.choose).toBe("Choose file");
     await filled(dialog);
     expect(text(save(dialog))).toBe("Continue");
     await press(dialog);
@@ -416,7 +421,10 @@ describe("dashboard-aeat-certificate-dialog", () => {
       ]),
     );
     expect(request).toHaveBeenCalledTimes(2);
-    expect(text(dialog.shadowRoot!.querySelector("dl"))).toContain("Bar Ltd");
+    expect(q(dialog, "dl")).toBeNull();
+    expect(expiry(dialog).value).toBe("30 Jun 2027");
+    expect(expiry(dialog).disabled).toBe(true);
+    expect(expiry(dialog).previousElementSibling).toBe(q(dialog, "[name=taxId]"));
     expect(fileField(dialog)).toBeNull();
     expect(passField(dialog).value).toBe("Bar Ltd");
     expect(dialog.shadowRoot!.activeElement).toBe(passField(dialog));
@@ -921,7 +929,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
 
   it.each([
     ["en", "unreachable", "Waitron could not reach AEAT's test service."],
-    ["en", "closed", "AEAT did not answer, so it may have refused this certificate."],
+    ["en", "closed", "AEAT did not answer."],
     ["en", "not_accepted", "AEAT did not accept this certificate."],
     ["en", "aeat_refused", "This certificate cannot submit records for your tax ID."],
     ["en", "aeat_fault", "AEAT answered with an error."],
@@ -930,8 +938,11 @@ describe("dashboard-aeat-certificate-dialog", () => {
     ["es", "aeat_refused", "Este certificado no permite enviar registros para tu NIF."],
   ])("shows %s %s at Check and offers another attempt", async (language, reason, sentence) => {
     setLocale(language);
-    const { dialog, request } = await open({});
-    request.mockResolvedValueOnce(openedFile).mockResolvedValueOnce({ reason });
+    const { dialog, request, persist } = await open({});
+    request
+      .mockResolvedValueOnce(openedFile)
+      .mockResolvedValueOnce({ reason })
+      .mockResolvedValueOnce({ reason: "valid" });
     await filled(dialog);
     await press(dialog);
     await vi.waitFor(() => expect(fileField(dialog)).toBeNull());
@@ -942,6 +953,13 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(save(dialog).variant).toBe(
       ["not_accepted", "aeat_refused"].includes(reason) ? "secondary" : "primary",
     );
+    await press(dialog);
+    await vi.waitFor(() =>
+      expect(text(q(dialog, "[role=status] .word"))).toBe(t("aeat_certificate.validate.valid")),
+    );
+    expect(text(save(dialog))).toBe(t("aeat_certificate.dialog.save"));
+    expect(save(dialog).disabled).toBe(false);
+    expect(persist).not.toHaveBeenCalled();
   });
 
   it("on installed closes, and the card shows the installed line and reads again", async () => {
@@ -1231,7 +1249,7 @@ it("shows a personal holder on the card and keeps the saved name in Change", asy
   expect.soft(row("issued-to")).toBe(holder.legalName);
   expect.soft(row("tax-id")).toBe(holder.taxId);
   expect.soft(card.shadowRoot!.querySelector("dd[data-test=type]")).toBeNull();
-  expect.soft(text(q(dialog, "dl"))).toContain(holder.legalName);
+  expect.soft(q(dialog, "dl")).toBeNull();
   expect.soft(passField(dialog).value).toBe("Bar");
   expect(save(dialog).disabled).toBe(true);
 });
@@ -1239,8 +1257,8 @@ it("shows a personal holder on the card and keeps the saved name in Change", asy
 it("omits Issued to when the installed holder is unknown", async () => {
   const installed = { ...view().installed!, organisation: null, taxId: null };
   const { dialog } = await open({ details: true, reads: [async () => view({ installed })] });
-  expect(text(q(dialog, "dl"))).not.toContain("Issued to");
-  expect(text(q(dialog, "dl"))).toContain("Valid until");
+  expect(q(dialog, "dl")).toBeNull();
+  expect(expiry(dialog).label).toBe("Valid until");
 });
 
 it.each([null, "Example"])(
@@ -1248,7 +1266,7 @@ it.each([null, "Example"])(
   async (organisation) => {
     const installed = { ...view().installed!, organisation, taxId: "B12345674" };
     const { dialog } = await open({ details: true, reads: [async () => view({ installed })] });
-    expect(text(q(dialog, "dl"))).toContain(organisation ?? "B12345674");
+    expect(q(dialog, "dl")).toBeNull();
     expect(q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]").disabled).toBe(true);
   },
 );
@@ -1265,10 +1283,9 @@ it.each(["company", "person"] as const)(
       details: true,
       reads: [async () => view({ installed })],
     });
-    expect(dialog.shadowRoot!.textContent).toContain("Bar Ltd");
-    expect(dialog.shadowRoot!.textContent).toContain("Expired on");
-    expect.soft(getComputedStyle(q(dialog, "dl")).marginBlock).toBe("0px");
-    expect(text(q(dialog, "dl strong"))).toContain("Expired on");
+    expect(q(dialog, "dl")).toBeNull();
+    expect(expiry(dialog).error).toBe("Expired on 3 Oct 2027");
+    expect(expiry(dialog).invalid).toBe(true);
     expect(passField(dialog).value).toBe("Bar");
     const id = q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]");
     expect(id.disabled).toBe(kind === "company");

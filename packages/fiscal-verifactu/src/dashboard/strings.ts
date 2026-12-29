@@ -68,14 +68,12 @@ const en = {
   "aeat_certificate.kind.sello": "Company seal (sello)",
   "aeat_certificate.kind.representante": "Representative (representante)",
   "aeat_certificate.dialog.title": "Change tax details",
-  "aeat_certificate.dialog.saved": "Currently saved: {value}",
   "aeat_certificate.dialog.use_holder": "Use this name and tax ID",
   "aeat_certificate.dialog.answer_lost": "Waitron no longer has AEAT's answer.",
   "aeat_certificate.dialog.demo": "The tax ID cannot be changed in Demo.",
   "aeat_certificate.dialog.changed_id": "The tax ID changes from {a} to {b}.",
-  "aeat_certificate.dialog.from_certificate": "This tax ID comes from your certificate.",
   "aeat_certificate.dialog.file_label": "Certificate file (.pfx or .p12)",
-  "aeat_certificate.dialog.file_drop": "Drop the certificate file here",
+  "aeat_certificate.dialog.file_drop": "Drag the certificate file here, or",
   "aeat_certificate.dialog.file_choose": "Choose file",
   "aeat_certificate.dialog.file_replace": "Choose another file",
   "aeat_certificate.dialog.file_preview": "Certificate file",
@@ -115,8 +113,7 @@ const en = {
   "aeat_certificate.refused.other_taxpayer":
     "This certificate is for tax ID {nif}, not {taxpayerNif}.",
   "aeat_certificate.refused.unreachable": "Waitron could not reach AEAT.",
-  "aeat_certificate.refused.closed":
-    "AEAT did not answer, so it may have refused this certificate.",
+  "aeat_certificate.refused.closed": "AEAT did not answer.",
   "aeat_certificate.refused.not_accepted": "AEAT did not accept this certificate.",
   "aeat_certificate.refused.aeat_refused":
     "This certificate cannot submit records for your tax ID.",
@@ -476,14 +473,12 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.kind.sello": "Sello electrónico",
   "aeat_certificate.kind.representante": "Representante",
   "aeat_certificate.dialog.title": "Cambiar datos fiscales",
-  "aeat_certificate.dialog.saved": "Guardado actualmente: {value}",
   "aeat_certificate.dialog.use_holder": "Usar este nombre y este NIF",
   "aeat_certificate.dialog.answer_lost": "Waitron ya no tiene la respuesta de la AEAT.",
   "aeat_certificate.dialog.demo": "El NIF no se puede cambiar en Demostración.",
   "aeat_certificate.dialog.changed_id": "El NIF cambia de {a} a {b}.",
-  "aeat_certificate.dialog.from_certificate": "Este NIF procede de tu certificado.",
   "aeat_certificate.dialog.file_label": "Archivo del certificado (.pfx o .p12)",
-  "aeat_certificate.dialog.file_drop": "Suelta aquí el archivo del certificado",
+  "aeat_certificate.dialog.file_drop": "Arrastra aquí el archivo del certificado o",
   "aeat_certificate.dialog.file_choose": "Elegir archivo",
   "aeat_certificate.dialog.file_replace": "Elegir otro archivo",
   "aeat_certificate.dialog.file_preview": "Archivo del certificado",
@@ -522,8 +517,7 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.other_taxpayer":
     "Este certificado es del NIF {nif}, no del {taxpayerNif}.",
   "aeat_certificate.refused.unreachable": "Waitron no ha podido contactar con la AEAT.",
-  "aeat_certificate.refused.closed":
-    "La AEAT no ha respondido y puede haber rechazado este certificado.",
+  "aeat_certificate.refused.closed": "La AEAT no ha respondido.",
   "aeat_certificate.refused.not_accepted": "La AEAT no ha aceptado este certificado.",
   "aeat_certificate.refused.aeat_refused":
     "Este certificado no permite enviar registros para tu NIF.",

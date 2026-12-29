@@ -34,6 +34,8 @@ interface DetailFields {
   saved: TaxDetails;
   details: TaxDetails;
   read?: Suggestion;
+  until?: string;
+  expired?: boolean;
   mode: "preparation" | "live" | "demo";
   labels: { name: string; live: string; note: string };
   refusal?: { field: keyof TaxDetails; message: string };
@@ -50,6 +52,8 @@ export function detailFields({
   change,
   mode,
   read,
+  until,
+  expired,
   refusal,
   unknownId,
   unknownCard,
@@ -62,13 +66,7 @@ export function detailFields({
     (read?.holder.kind === "company" && !!read.holder.taxId && !other);
   const renamed = saved.legalName !== details.legalName;
   const reason =
-    mode === "live"
-      ? labels.live
-      : mode === "demo"
-        ? t("aeat_certificate.dialog.demo")
-        : locked && read?.holder.taxId === details.taxId
-          ? t("aeat_certificate.dialog.from_certificate")
-          : "";
+    mode === "live" ? labels.live : mode === "demo" ? t("aeat_certificate.dialog.demo") : "";
   const changedId =
     saved.taxId && details.taxId && saved.taxId !== details.taxId
       ? t("aeat_certificate.dialog.changed_id", { a: saved.taxId, b: details.taxId })
@@ -100,7 +98,6 @@ export function detailFields({
       .value=${details.legalName}
       ?invalid=${refusal?.field === "legalName"}
       .error=${refusal?.field === "legalName" ? refusal.message : ""}
-      .helpText=${renamed && saved.legalName ? t("aeat_certificate.dialog.saved", { value: saved.legalName }) : ""}
       @wt-change=${edit("legalName")}
     ></wt-input>
     <wt-input
@@ -114,6 +111,7 @@ export function detailFields({
       .helpText=${reason}
       @wt-change=${edit("taxId")}
     ></wt-input>
+    ${until ? html`<wt-input name="validUntil" disabled label=${t("aeat_certificate.valid_until")} .value=${until} ?invalid=${expired} .error=${expired ? t("aeat_certificate.expired_on", { date: until }) : ""}></wt-input>` : null}
     ${changedId ? html`<p>${changedId}</p>` : null}
     ${mode === "live" && renamed ? html`<p class="note">${labels.note}</p>` : null}`;
 }
