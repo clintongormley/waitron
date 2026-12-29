@@ -5693,7 +5693,7 @@ describe("giving back the excess from a reduction", () => {
     return { billId, paymentId };
   }
 
-  it("giving back the excess after splitting off €30.00 issues the original bill once", async () => {
+  it("Close after giving back the excess after splitting off €30.00 issues the original bill once", async () => {
     const { billId, paymentId } = await sixtyHoldingFifty();
 
     const moved = await splitOff(billId, [2, 3]);
@@ -5703,11 +5703,9 @@ describe("giving back the excess from a reduction", () => {
     expect(await statusOf(billId)).toBe("open");
     expect(fiscalRecordCount(billId)).toBe(0);
 
-    expect(
-      (await refund(billId, paymentId, { appliedAmount: "20.00", tipAmount: "0.00" })).status,
-    ).toBe(200);
-    expect(await statusOf(billId)).toBe("settled");
-    expect(fiscalRecordCount(billId)).toBe(1);
+    const given = await refund(billId, paymentId, { appliedAmount: "20.00", tipAmount: "0.00" });
+    expect(given.status).toBe(200);
+    await closedByButton(billId, given);
     const [sale] = await saleOf(billId);
     expect(sale!.total).toBe(3000);
     expect(await tendersOf(sale!.id)).toMatchObject([
@@ -5715,7 +5713,7 @@ describe("giving back the excess from a reduction", () => {
     ]);
   });
 
-  it("giving back €10.00 after a €20.00 void issues the €40.00 invoice with no tip", async () => {
+  it("Close after giving back €10.00 on a €20.00 void issues the €40.00 invoice with no tip", async () => {
     const { billId, paymentId } = await sixtyHoldingFifty();
 
     const voided = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2);
@@ -5723,12 +5721,10 @@ describe("giving back the excess from a reduction", () => {
     expect(await lineTotals(billId)).toEqual(["30.00", "10.00"]);
     expect(fiscalRecordCount(billId)).toBe(0);
 
-    expect(
-      (await refund(billId, paymentId, { appliedAmount: "10.00", tipAmount: "0.00" })).status,
-    ).toBe(200);
+    const given = await refund(billId, paymentId, { appliedAmount: "10.00", tipAmount: "0.00" });
+    expect(given.status).toBe(200);
+    await closedByButton(billId, given);
     const jobsBefore = new Set((await documentJobs()).map((job) => job.id));
-    expect(await statusOf(billId)).toBe("settled");
-    expect(fiscalRecordCount(billId)).toBe(1);
     const [sale] = await saleOf(billId);
     expect(sale!.total).toBe(4000);
     expect(await tendersOf(sale!.id)).toEqual([
