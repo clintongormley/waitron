@@ -269,6 +269,27 @@ describe("saving a new tax ID", () => {
     expect((await stored()).installations).toEqual(after.installations);
   });
 
+  it("of two saves sent at the same moment, opens one installation and refuses the other", async () => {
+    let arrived = 0;
+    let release!: () => void;
+    const both = new Promise<void>((resolve) => (release = resolve));
+    const readClock = async () => {
+      if (++arrived === 2) release();
+      await both;
+      return true;
+    };
+    const send = preparing({ readClock });
+    const before = await stored();
+    await check(send, { taxId: NEW_TAX_ID });
+    const change = { taxId: NEW_TAX_ID, certificate };
+    const answers = await Promise.all([save(send, change), save(send, change)]);
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(answers).toContainEqual(waiting("head_moved"));
+    const after = await stored();
+    expect(after.installations).toHaveLength(before.installations.length + 1);
+    expect([after.certificates.length, after.activity.length]).toEqual([1, 2]);
+  });
+
   it("without a file needs a valid answer only while a certificate is installed", async () => {
     const send = preparing();
     const alone = { legalName: shown.legalName, taxId: NEW_TAX_ID };
