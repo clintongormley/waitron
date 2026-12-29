@@ -1,0 +1,140 @@
+import { sql } from "drizzle-orm";
+import { cameBackSql, correctivesOf, type Transaction } from "@waitron/db";
+import {
+  type AdvanceExcess,
+  type ClosedBillMoney,
+  advanceExcesses,
+  closedBillMoney,
+  givenBackSql,
+  heldInAdvances,
+  undecidedPayments,
+  wholeOverpaidSql,
+} from "./closed-bill-money.js";
+import { billFingerprints } from "./copied-bill-fingerprint.js";
+import { groupBy } from "./group-by.js";
+
+/** One line of a box's correction of a bill, its money in cents. */
+interface ChangeLine {
+  bill: string;
+  node: string;
+  gross: number;
+  /** The row it takes from, and what that row charged; null on a line that charges a dish. */
+  row: string | null;
+  face: number | null;
+  /** It may charge again a dish the bill already charged. */
+  again: number;
+  /** Another box's, or filed here since the takeover. */
+  from: "theirs" | "ours" | null;
+  copied: string | null;
+}
+
+/**
+ * What two boxes' corrections certainly took off each of these bills twice, in cents; no entry for
+ * a bill with nothing certain. Give-backs are left out. The larger of two readings, each no more
+ * than was really taken twice:
+ *
+ * - a row both boxes took off whole cannot come off again. What was charged again for a dish may be
+ *   that row's, so it lowers the answer: every charge that came back, as it names no dish, and here
+ *   one naming no dish or a dish another row links;
+ * - on a bill nobody changed here since the last copy, all this box filed is in what the box taken
+ *   over filed after that copy.
+ *
+ * Anything else both took off, as part of a row each, may be two changes and is not counted.
+ */
+export async function takenOffTwice(
+  tx: Transaction,
+  billIds: readonly string[],
+): Promise<Map<string, number>> {
+  const twice = new Map<string, number>();
+  if (billIds.length === 0 || !tx.get(sql`select 1 from handover_activations`)) return twice;
+  const lines = tx.all<ChangeLine>(sql`
+    select s.working_order_id as bill, c.node_id as node, l.line_gross as gross,
+      l.corrects_line_id as row, r.line_gross as face,
+      not exists (select 1 from sale_line_dishes d where d.sale_line_id = l.id)
+        or exists (select 1 from sale_line_dishes d join sale_line_dishes o on o.dish_line_id = d.dish_line_id
+          and o.sale_line_id <> d.sale_line_id where d.sale_line_id = l.id) as again,
+      case when ${cameBackSql(sql`c`)} then iif(c.node_id = a.source_node_id, 'theirs', null)
+        when c.node_id = a.destination_node_id and c.issued_at > a.activated_at then 'ours' end as "from",
+      wo.copied_fingerprint as copied
+    from sales s join working_orders wo on wo.id = s.working_order_id
+    join sales c on ${correctivesOf(sql`c`, sql`s.id`)}
+    join sale_lines l on l.sale_id = c.id
+    left join sale_lines r on r.id = l.corrects_line_id
+    join handover_activations a on a.rowid = (select max(rowid) from handover_activations)
+    where s.working_order_id in (select value from json_each(${JSON.stringify(billIds)}))
+      and l.deducts_sale_id is null and not ${givenBackSql(sql`c`)}`);
+  const bills = groupBy(lines, ({ bill }) => bill);
+  const holds = await billFingerprints(tx, [...bills.keys()]);
+  for (const [bill, changes] of bills) {
+    let whole = 0;
+    for (const taken of groupBy(changes, ({ row }) => row).values()) {
+      const { row, face } = taken[0]!;
+      if (row === null || face === null || face <= 0) continue;
+      const boxes = [...groupBy(taken, ({ node }) => node).values()];
+      whole += face * Math.max(0, boxes.filter((own) => sum(own) <= -face).length - 1);
+    }
+    whole -= sum(changes.filter(({ row, again }) => row === null && again));
+    const unchanged =
+      changes.some(({ from }) => from === "theirs") && changes[0]!.copied === holds.get(bill);
+    const copied = unchanged ? -sum(changes.filter(({ from }) => from === "ours")) : 0;
+    if (Math.max(whole, copied) > 0) twice.set(bill, Math.max(whole, copied));
+  }
+  return twice;
+}
+
+const sum = (lines: readonly { gross: number }[]) =>
+  lines.reduce((cents, { gross }) => cents + gross, 0);
+
+/** The most each of these closed bills can be overpaid in all, in cents, once what two boxes took
+ * off it is counted once ({@link takenOffTwice}); no entry for a bill nothing limits. */
+export async function mostOverpaid(
+  tx: Transaction,
+  billIds: readonly string[],
+): Promise<Map<string, number>> {
+  const twice = await takenOffTwice(tx, billIds);
+  const most = new Map<string, number>();
+  for (const [bill, cents] of twice) {
+    const whole = tx.get<{ cents: number }>(sql`
+      select ${wholeOverpaidSql(sql`s.id`, sql`s.working_order_id`)} as cents
+      from sales s where s.working_order_id = ${bill}`)!;
+    most.set(bill, Math.max(0, whole.cents - cents));
+  }
+  return most;
+}
+
+/** {@link advanceExcesses}, holding no more in all than {@link mostOverpaid}. */
+export async function advanceExcessesOnce(
+  tx: Transaction,
+  billId: string,
+): Promise<AdvanceExcess[]> {
+  const excesses = advanceExcesses(tx, billId);
+  let left = (excesses.length && (await mostOverpaid(tx, [billId])).get(billId)) ?? Infinity;
+  return excesses.flatMap((excess) => {
+    const over = Math.max(0, excess.held - left);
+    left -= excess.held - over;
+    const declared = excess.declared - over;
+    return declared > 0 ? [{ ...excess, held: excess.held - over, declared }] : [];
+  });
+}
+
+/** {@link closedBillMoney}, a bill overpaid by no more than {@link mostOverpaid}: `most` in all, and
+ * `own` in its own payments, beside its advances'. Both are `Infinity` for a bill nothing limits. */
+export async function closedMoneyCountedOnce(
+  tx: Transaction,
+  billIds: readonly string[],
+): Promise<Map<string, ClosedBillMoney & { most: number; own: number }>> {
+  const limits = await mostOverpaid(tx, billIds);
+  const answers = new Map<string, ClosedBillMoney & { most: number; own: number }>();
+  for (const [billId, { kept, owed }] of await closedBillMoney(tx, billIds)) {
+    const most = limits.get(billId);
+    if (most === undefined) {
+      answers.set(billId, { kept, owed, most: Infinity, own: Infinity });
+      continue;
+    }
+    const own = most - heldInAdvances(await advanceExcessesOnce(tx, billId));
+    const setAside = await undecidedPayments(tx, billId, undefined, own);
+    const left = setAside.reduce((cents, move) => cents - move.cents, own);
+    answers.set(billId, { kept, owed: Math.max(owed, -left), most, own });
+  }
+  return answers;
+}

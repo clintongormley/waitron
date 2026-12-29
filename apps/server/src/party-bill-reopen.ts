@@ -18,7 +18,8 @@ import {
   saleId as brandSaleId,
 } from "@waitron/shared";
 import { money } from "./bill-allocation.js";
-import { closedBillMoney, wholeOverpaidSql } from "./closed-bill-money.js";
+import { wholeOverpaidSql } from "./closed-bill-money.js";
+import { closedMoneyCountedOnce } from "./closed-money-counted-once.js";
 import { newestDocumentsOf } from "./receipt-version.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
 
@@ -161,7 +162,7 @@ export async function withReopenedMoney<
 }
 
 /** `bills` with what each settled one not left unpaid still owes on its sale, or was paid over it,
- * read by {@link closedBillMoney} as Finish table reads it, so a refund given back after the bill
+ * read by {@link closedMoneyCountedOnce} as Finish table reads it, so a refund given back after the bill
  * settled shows as owed. `wholeOverpaid` is only to show: all its balance says is overpaid. */
 export async function withClosedBillMoney<
   B extends {
@@ -172,7 +173,7 @@ export async function withClosedBillMoney<
     overpaid?: string;
   },
 >(tx: Transaction, bills: readonly B[]): Promise<(B & { wholeOverpaid?: string })[]> {
-  const read = await closedBillMoney(
+  const read = await closedMoneyCountedOnce(
     tx,
     bills
       .filter((bill) => bill.status === "settled" && bill.leftUnpaid !== true)
@@ -183,8 +184,8 @@ export async function withClosedBillMoney<
     from working_orders wo left join sales s on s.working_order_id = wo.id where wo.status = 'settled'
       and wo.id in (select value from json_each(${JSON.stringify(bills.map((b) => b.workingOrderId))}))`);
   return bills.map((bill) => {
-    const owed = read.get(bill.workingOrderId)?.owed ?? 0;
-    const over = whole.find(({ id }) => id === bill.workingOrderId)?.cents ?? 0;
+    const { owed, most } = read.get(bill.workingOrderId) ?? { owed: 0, most: Infinity };
+    const over = Math.min(whole.find(({ id }) => id === bill.workingOrderId)?.cents ?? 0, most);
     const shown = over > Math.max(0, -owed) && { wholeOverpaid: money(centsToDecimal(over)) };
     if (owed > 0) return { ...bill, ...shown, outstanding: money(centsToDecimal(owed)) };
     return { ...bill, ...shown, ...(owed < 0 && { overpaid: money(centsToDecimal(-owed)) }) };

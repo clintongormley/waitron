@@ -27,13 +27,8 @@ import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { checkGuestRefund } from "./guest-advance-refund.js";
 import { fileCorrectionIn } from "./invoice-corrections.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
-import {
-  advanceExcesses,
-  heldInAdvances,
-  closedBillMoney,
-  refundsOfPayments,
-  undecidedPayments,
-} from "./closed-bill-money.js";
+import { heldInAdvances, refundsOfPayments, undecidedPayments } from "./closed-bill-money.js";
+import { advanceExcessesOnce, closedMoneyCountedOnce } from "./closed-money-counted-once.js";
 import { readTillBalance } from "./guest-split.js";
 import {
   advancesForTip,
@@ -113,7 +108,8 @@ export async function keepOverpaidAsTip(
     requireDashboardPermission(dashboard, "payment.take");
   }
   const issuedExtra = await excessOnIssuedSale(tx, workingOrderId);
-  const undecided = await undecidedPayments(tx, workingOrderId);
+  const closed = (await closedMoneyCountedOnce(tx, [workingOrderId])).get(workingOrderId);
+  const undecided = await undecidedPayments(tx, workingOrderId, undefined, closed?.own);
   const [closedAgain] = await tx
     .select({ id: billReopenings.id })
     .from(billReopenings)
@@ -126,12 +122,9 @@ export async function keepOverpaidAsTip(
       ),
     )
     .limit(1);
-  const owed = closedAgain
-    ? (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed
-    : undefined;
-  const mealExtra = Math.max(0, -(owed ?? 0));
+  const mealExtra = Math.max(0, -((closedAgain && closed?.owed) ?? 0));
   const { excess: billExtra, held, advances } = await readBillExcess(tx, workingOrderId);
-  const extra = advancesForTip(advanceExcesses(tx, workingOrderId), advances.payments);
+  const extra = advancesForTip(await advanceExcessesOnce(tx, workingOrderId), advances.payments);
   const settled = undecided.length > 0 || mealExtra > 0 || extra.length > 0;
   const own = undecided.reduce((sum, move) => sum + move.cents, mealExtra);
   if (dashboard && !settled)

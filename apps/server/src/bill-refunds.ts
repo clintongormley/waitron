@@ -3,12 +3,8 @@ import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { type CorrectionRead, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
-import {
-  advanceExcesses,
-  failedRefundReturned,
-  paymentReturned,
-  usedByPayment,
-} from "./closed-bill-money.js";
+import { failedRefundReturned, paymentReturned, usedByPayment } from "./closed-bill-money.js";
+import { advanceExcessesOnce } from "./closed-money-counted-once.js";
 import type { Logger } from "@waitron/server-kit";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { fileAfterRefund } from "./invoice-correction-alerts.js";
@@ -466,7 +462,9 @@ export async function refundPayment(
         // Giving back no more than this leaves the closed bill's own receipt right.
         const closedExcess =
           advanceExcess && earlier.refund === undefined
-            ? advanceExcesses(tx, workingOrderId).find((one) => one.paymentId === paymentId)?.held
+            ? (await advanceExcessesOnce(tx, workingOrderId)).find(
+                (one) => one.paymentId === paymentId,
+              )?.held
             : 0;
         if (
           advanceSaleId !== null &&

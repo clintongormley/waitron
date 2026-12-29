@@ -9,6 +9,7 @@ import {
   subtractDecimal,
   type Decimal,
 } from "@waitron/shared";
+import { takenOffTwice } from "./closed-money-counted-once.js";
 import { readBillAdvances } from "./bill-advances.js";
 import { advancesTakenOff, readBillFigures } from "./bill-payment-rows.js";
 import {
@@ -161,12 +162,16 @@ async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sa
   )
     return;
 
-  const total = invoicedCents(tx, sale.own);
+  const invoiced = invoicedCents(tx, sale.own);
+  const once = invoiced + ((await takenOffTwice(tx, [billId])).get(billId) ?? 0);
+  // Counting once only stops money going back again. It never asks for money already given back.
+  const received = sale.kept - sale.deferred - sale.advanceReturned;
+  const total = Math.min(once, Math.max(invoiced, received));
   if (useClose) return total;
 
   // A change of price alone leaves the same dishes. Compare with the price before the
   // corrections that came back.
-  if (decimalToCents(liveDue) - sale.givenBack === total - returned.deltaCents) return total;
+  if (decimalToCents(liveDue) - sale.givenBack === invoiced - returned.deltaCents) return total;
 }
 
 function moneyAt(

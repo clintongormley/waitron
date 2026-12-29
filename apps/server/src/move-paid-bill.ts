@@ -12,7 +12,7 @@ import {
   readPartyBillIds,
   requireRelocatableBillEditors,
 } from "./bill-editing.js";
-import { closedBillMoney } from "./closed-bill-money.js";
+import { closedMoneyCountedOnce } from "./closed-money-counted-once.js";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { readLineCancellations, serviceQuantities } from "./line-service-state.js";
 import {
@@ -49,7 +49,7 @@ export async function movePaidBillToCounter(
 ): Promise<MoveBillResult> {
   if (recheckDevice === undefined || !(await kitchenFoodToCome(tx, billId)))
     throw new AppError("bill.paid", { workingOrderId: billId });
-  const owed = (await closedBillMoney(tx, [billId])).get(billId)?.owed ?? 0;
+  const owed = (await closedMoneyCountedOnce(tx, [billId])).get(billId)?.owed ?? 0;
   if (owed < 0) throw new AppError("bill.overpaid", { workingOrderId: billId });
   const family = await partyFamily(tx, partyId);
   const [other] = await tx

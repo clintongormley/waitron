@@ -70,7 +70,13 @@ export function undecidedCentsSql(sale: SQL, bill: SQL) {
     + max(0, ${overpaidBeforeHeldSql(sale, bill)}))`;
 }
 
-export async function undecidedPayments(tx: Transaction, billId: string, liveExcess?: number) {
+/** The money a day close set aside that nobody has decided on, by payment, at most `most` cents. */
+export async function undecidedPayments(
+  tx: Transaction,
+  billId: string,
+  liveExcess?: number,
+  most = Infinity,
+) {
   const rows = await tx
     .select({
       row: billPayments,
@@ -97,6 +103,7 @@ export async function undecidedPayments(tx: Transaction, billId: string, liveExc
     from working_orders wo left join sales s on s.working_order_id = wo.id where wo.id = ${billId}`)
       )?.cents ?? 0,
     );
+  left = Math.min(left, most);
   return rows.flatMap(({ row, cents }) => {
     const share = Math.min(left, cents);
     if (share <= 0) return [];
