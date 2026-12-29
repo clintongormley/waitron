@@ -290,7 +290,6 @@ describe("mountStartAgainChoice", () => {
       locale: "en-GB",
       secure: true,
       message: { kind: "passwordMissing" },
-      chosen: "keep",
     });
     expect((await post(app, { listed: FORM.listed })).status).toBe(400);
     expect(render).toHaveBeenLastCalledWith(
@@ -439,7 +438,6 @@ describe("mountStartAgainChoice", () => {
       locale: "en-GB",
       secure: true,
       message: row.message,
-      chosen: "move",
     });
     expect(response.headers.get("Retry-After")).toBe(
       row.message.kind === "throttled" ? "61" : null,

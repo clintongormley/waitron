@@ -58,7 +58,11 @@ export class RecoveryReset extends LitElement {
       if (response.status === 202 && answer.ok === true) {
         this.restart = "wait";
         const heading = this.closest("main")?.querySelector("h1");
-        if (heading) heading.textContent = document.title = this.restartWords.restartTitle;
+        if (heading) {
+          heading.textContent = document.title = this.restartWords.restartTitle;
+          heading.tabIndex = -1;
+          heading.focus();
+        }
         const obsolete = ".report, .controls > a, .box-languages";
         this.closest("main")
           ?.querySelectorAll(obsolete)

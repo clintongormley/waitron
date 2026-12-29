@@ -135,18 +135,15 @@ it("shows only the lockout and retains Stop on a short administrator form", () =
   expect(section).toContain('value="keep" formnovalidate');
 });
 
-it.each(["en-GB", "es-ES"] as const)(
-  "shows the shared HTTP refusal in %s without drawing an administrator form",
-  (locale) => {
-    const section = renderEnvironmentSection({ locale, secure: false });
-    expect(section).toContain(`<p>${escapeHtml(START_AGAIN_PAGE_WORDS[locale].insecureForm)}</p>`);
-    expect(section).not.toContain("<form");
-    expect(section).not.toContain('type="password"');
-  },
-);
+it.each(["en-GB", "es-ES"] as const)("shows only the explanation over HTTP in %s", (locale) => {
+  const section = renderEnvironmentSection({ locale, secure: false });
+  expect(section).toBe(`<p>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].detail)}</p>`);
+  expect(section).not.toContain("<form");
+  expect(section).not.toContain('type="password"');
+});
 
 it.each(["en-GB", "es-ES"] as const)(
-  "draws a choice refused over HTTP as the red line in place of the plain sentence in %s",
+  "draws a choice refused over HTTP as the only red line in %s",
   (locale) => {
     const shared = START_AGAIN_PAGE_WORDS[locale];
     const section = renderEnvironmentSection({
@@ -154,8 +151,9 @@ it.each(["en-GB", "es-ES"] as const)(
       secure: false,
       message: { kind: "insecure" },
     });
-    expect(section).toContain(formLine(shared.insecure));
-    expect(section).not.toContain(escapeHtml(shared.insecureForm));
+    expect(section).toBe(
+      `<p>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].detail)}</p>${formLine(shared.insecure)}`,
+    );
   },
 );
 

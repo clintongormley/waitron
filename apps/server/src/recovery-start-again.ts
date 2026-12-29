@@ -69,7 +69,6 @@ export interface StartAgainView {
   message?: StartAgainMessage;
   recover?: boolean;
   confirmation?: boolean;
-  chosen?: "keep" | "move";
 }
 
 /** Draws the whole recovery page for `view`; the route sets the status and headers. */
@@ -240,14 +239,12 @@ export function mountStartAgainChoice(
       return page(409, { code: "setup.start_again_move_unfinished", secure: isSecure(c) });
     if (moved !== undefined) return page(409, { code, secure: isSecure(c), message: moved });
 
-    let chosen: StartAgainView["chosen"];
     let result: Awaited<ReturnType<typeof choose>>;
     try {
       if (!isSecure(c)) throw new Refusal(403, { kind: "insecure" }, false);
       if (!sentFromThisOrigin(c)) throw new Refusal(403, { kind: "otherPage" });
       const form = parseForm(await formBody(c));
       if (form.choice === "stop") return page(200, { code, secure: true });
-      chosen = form.choice;
       if (form.password === undefined) invalid("password");
       if (form.choice === undefined) invalid("choice");
       if (form.listed === undefined) invalid("listed");
@@ -279,7 +276,6 @@ export function mountStartAgainChoice(
         secure: refusal.secure,
         message: refusal.message,
         ...(c.req.query("recover") !== undefined ? { recover: true } : {}),
-        ...(chosen === undefined ? {} : { chosen }),
       });
     }
     // Outside the catch: the choice is recorded, so a failure to draw must not say nothing changed.

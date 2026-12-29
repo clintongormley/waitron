@@ -3,7 +3,6 @@ import type { WaitingUiLocale } from "./waiting-page.js";
 export interface StartAgainPageWords {
   interrupted: string;
   password: string;
-  insecureForm: string;
   throttled: (n: number) => string;
   filesChanged: string;
   notOffered: string;
@@ -18,7 +17,6 @@ export interface StartAgainPageWords {
 const startCa: StartAgainPageWords = {
   interrupted: "Utilitza la contrasenya d’administrador de la configuració que no va acabar.",
   password: "Contrasenya de l’administrador",
-  insecureForm: "No es pot triar per HTTP.",
   throttled: (n) =>
     `Massa contrasenyes incorrectes. Les accions de recuperació que requereixen la contrasenya de l’administrador estan bloquejades durant ${n === 1 ? "1 minut" : `${n} minuts`}. No s’ha canviat res.`,
   filesChanged:
@@ -44,7 +42,6 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
   "en-GB": {
     interrupted: "Use the administrator password from the setup that did not finish.",
     password: "Administrator password",
-    insecureForm: "This choice cannot be made over HTTP.",
     throttled: (n) =>
       `Too many wrong passwords. Recovery actions that need the administrator password are blocked for ${n === 1 ? "1 minute" : `${n} minutes`}. Nothing was changed.`,
     filesChanged:
@@ -61,7 +58,6 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
   "eu-ES": {
     interrupted: "Erabili amaitu ez zen konfigurazioko administratzailearen pasahitza.",
     password: "Administratzailearen pasahitza",
-    insecureForm: "Ezin da aukera hau HTTP bidez egin.",
     throttled: (n) =>
       `Pasahitz oker gehiegi. Administratzailearen pasahitza behar duten berreskuratze-aukerak blokeatuta daude ${n === 1 ? "minutu batez" : `${n} minutuz`}. Ez da ezer aldatu.`,
     filesChanged:
@@ -78,7 +74,6 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
   "gl-ES": {
     interrupted: "Usa o contrasinal de administrador da configuración que non rematou.",
     password: "Contrasinal de administrador",
-    insecureForm: "Non se pode escoller esta opción por HTTP.",
     throttled: (n) =>
       "Demasiados contrasinais incorrectos. As accións de recuperación que requiren o contrasinal de administrador están bloqueadas durante " +
       (n === 1 ? "1 minuto" : n + " minutos") +
@@ -97,7 +92,6 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
   "es-ES": {
     interrupted: "Usa la contraseña de administrador de la configuración que no terminó.",
     password: "Contraseña de administrador",
-    insecureForm: "Esta elección no se puede hacer por HTTP.",
     throttled: (n) =>
       `Demasiadas contraseñas incorrectas. Las opciones de recuperación que requieren la contraseña de administrador están bloqueadas durante ${n === 1 ? "1 minuto" : `${n} minutos`}. No se ha cambiado nada.`,
     filesChanged:

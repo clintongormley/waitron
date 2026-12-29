@@ -952,7 +952,7 @@ describe("a start refused before it began", () => {
     for (const lang of ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"] as const) {
       const pattern = lang === "en-GB" || lang === "es-ES" ? checked[lang] : NEVER_DELETE_CA;
       const entries = strings(START_AGAIN_PAGE_WORDS[lang]);
-      expect(entries.length, lang).toBe(12);
+      expect(entries.length, lang).toBe(11);
       for (const [key, value] of entries) {
         expect(typeof value, `${lang} ${key}`).toBe("string");
         expect(value, `${lang} ${key}`).not.toMatch(pattern);
@@ -1152,7 +1152,8 @@ describe("recoveryApp's Start again choice", () => {
       expect(confirmation).toContain('value="move"');
       expect(confirmation).not.toMatch(/<input\b[^>]*type="radio"/);
       const plain = await (await surface.request("/?" + query)).text();
-      expect(plain).toContain(escapeHtml(WORDS.insecureForm));
+      expect(plain).not.toContain("This choice cannot be made over HTTP.");
+      expect(plain).not.toContain('class="row"');
       expect(plain).not.toContain(FORM_ACTION);
       expect(plain).not.toContain('type="password"');
     }
@@ -1164,7 +1165,7 @@ describe("recoveryApp's Start again choice", () => {
     expect(response.status).toBe(403);
     const html = await response.text();
     expect(html).toContain(escapeHtml(WORDS.insecure));
-    expect(html).not.toContain(escapeHtml(WORDS.insecureForm));
+    expect(html).not.toContain("This choice cannot be made over HTTP.");
     expect(html).not.toContain('type="password"');
   });
 

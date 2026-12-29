@@ -71,7 +71,8 @@ it.each([
   expect(html).toContain(
     `this box is set up for ${host === "production" ? "real sales" : "practice"}.`,
   );
-  expect(html).toContain("This choice cannot be made over HTTP.");
+  expect(html).not.toContain("This choice cannot be made over HTTP.");
+  expect(html).not.toContain('class="row"');
   expect(html).not.toContain('action="/recovery-api/environment/start-again');
   const socket = new TLSSocket(new Socket());
   try {

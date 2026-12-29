@@ -76,6 +76,7 @@ it("leaves only the restart title, spinner and the theme menu of its page once t
   await page.getByRole("textbox").fill(words["servers.self_reset_word"]);
   await reset.click();
   await expect.element(page.getByRole("heading", { name: "The box is restarting" })).toBeVisible();
+  expect(document.activeElement).toBe(document.querySelector("h1"));
   expect(document.querySelectorAll("header :is(a, nav)")).toHaveLength(0);
   expect(document.querySelectorAll("header .theme-menu, h1")).toHaveLength(2);
 });

@@ -203,7 +203,7 @@ export function startAgainDraw(
     if (!secure)
       return renderPage(deps, locale, {
         ...around,
-        section: message ? formLine(bottomText(message, locale)) : lineOf(words.insecureForm),
+        section: message ? formLine(bottomText(message, locale)) : "",
       });
     const choices = environmentChoices(locale);
     if (!view.confirmation && !message)
@@ -387,8 +387,7 @@ export function recoveryApp(given: RecoveryDeps) {
             : words.unsentMany.replace("{count}", formatDecimalNumber(count, locale, 0)),
         )
       : "";
-    const refusal = secure || above ? "" : lineOf(START_AGAIN_PAGE_WORDS[locale].insecureForm);
-    return renderPage(deps, locale, { ...around, section: warning + refusal });
+    return renderPage(deps, locale, { ...around, section: warning });
   };
   const choicePage =
     (name: (locale: SupportedLocale) => string, render: (view: View) => Promise<ChoiceDrawn>) =>

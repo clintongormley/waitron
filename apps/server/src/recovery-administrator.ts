@@ -227,8 +227,7 @@ export function renderEnvironmentSection(input: {
       if (message !== undefined) error = bottomText(message, locale);
   }
   const explanation = `<p>${escapeHtml(text.detail)}</p>`;
-  if (!secure)
-    return `${explanation}${error === "" ? `<p>${escapeHtml(shared.insecureForm)}</p>` : formLine(error)}`;
+  if (!secure) return `${explanation}${error === "" ? "" : formLine(error)}`;
   return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
 ${input.listed === undefined ? "" : `<input type="hidden" name="listed" value="${escapeHtml(input.listed)}">`}
 ${input.withoutPassword ? "" : administratorPasswordField(locale, message, input.passwordId)}
