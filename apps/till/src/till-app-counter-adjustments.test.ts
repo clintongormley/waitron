@@ -5728,6 +5728,75 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     ]);
   });
 
+  it.each([
+    { opens: "a dish", selector: '[data-comp-line="1"]', lineId: ask.lineId, held: true },
+    { opens: "the whole bill", selector: "[data-discount-bill]", lineId: null, held: true },
+    {
+      opens: "a dish of an order the held list does not hold",
+      selector: '[data-comp-line="1"]',
+      lineId: ask.lineId,
+      held: false,
+    },
+  ])(
+    "takes an exact typed amount off $opens with one press",
+    async ({ selector, lineId, held }) => {
+      const { el } = await opened(selector, {
+        listAdjustmentReasons: vi
+          .fn()
+          .mockResolvedValue([{ ...complaint, actions: ["discount_amount"] }]),
+        listWorkingOrders: vi.fn().mockResolvedValue(held ? [parkedCounterRow] : []),
+        getBillBalance: vi.fn().mockResolvedValue(taken("0.00", "8.50")),
+        previewAdjustment: vi.fn().mockResolvedValue(
+          preview({
+            reduction: "1.00",
+            nominalValue: "1.00",
+            billTotal: { before: "8.50", after: "7.50" },
+          }),
+        ),
+      });
+      await tapSheet(el, '[data-reason="r-complaint"]');
+      emit(inSheet(el, 'wt-price-input[name="amount"]')!, "wt-change", { value: "1" });
+      await flush(el);
+      await tapSheet(el, "[data-discount-confirm]");
+      await expect.poll(() => sheet(el)).toBeNull();
+      expect(applied()).toEqual([
+        {
+          orderId: "wo-9",
+          command: {
+            ...ask,
+            lineId,
+            action: "discount_amount",
+            amount: "1",
+            submissionId: expect.any(String),
+          },
+        },
+      ]);
+    },
+  );
+
+  it("waits for a second press on an amount that takes an order the held list does not hold to what the box says it has taken", async () => {
+    const { el } = await opened('[data-comp-line="1"]', {
+      listAdjustmentReasons: vi
+        .fn()
+        .mockResolvedValue([{ ...complaint, actions: ["discount_amount"] }]),
+      getBillBalance: vi.fn().mockResolvedValue(taken("7.50", "1.00")),
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          reduction: "1.00",
+          nominalValue: "1.00",
+          billTotal: { before: "8.50", after: "7.50" },
+        }),
+      ),
+    });
+    await tapSheet(el, '[data-reason="r-complaint"]');
+    emit(inSheet(el, 'wt-price-input[name="amount"]')!, "wt-change", { value: "1" });
+    await flush(el);
+    await tapSheet(el, "[data-discount-confirm]");
+    await flush(el, 6);
+    expect(inSheet(el, "[data-discount-fact]")).not.toBeNull();
+    expect(applied()).toEqual([]);
+  });
+
   it("stops a one-tap Free that takes a part-paid order to what it has taken", async () => {
     const { el } = await opened('[data-comp-line="1"]', {
       listWorkingOrders: vi

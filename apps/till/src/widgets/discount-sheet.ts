@@ -48,7 +48,7 @@ import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { fewWordsStep, fewWordsStyles, goStep, goStyles, reasonStep } from "./reason-steps.js";
 import { amountEntry, AmountFeedback, typedAmountEntryStyles } from "./till-amount-entry.js";
 
-/** `adjust-preview`'s detail: the choice, marked when one tap on a reason sent it. */
+/** `adjust-preview`'s detail: the choice, marked when that press may apply it with no second one. */
 export type DiscountPreviewDetail = AdjustmentChoice & { oneTap?: true };
 
 type Step = "reasons" | "few-words" | "how-much";
@@ -62,7 +62,8 @@ const same = (asked: DiscountPreviewDetail, choice: AdjustmentChoice) =>
 /**
  * Discount… as a step sheet: How many and the reasons, a few words where the reason needs them,
  * then How much. It sends `adjust-preview` once a choice is whole and `adjust-confirm` from its
- * button once the preview for that same choice is back; Back on the reasons sends `adjust-back`,
+ * button once the preview for that same choice is back, except that the host may apply a
+ * `oneTap` preview itself (`appliesAtOnce`); Back on the reasons sends `adjust-back`,
  * and a dismiss `adjust-close`. Every amount and word about money comes from `discount-answers`.
  */
 @customElement("till-discount-sheet")
@@ -246,7 +247,7 @@ export class TillDiscountSheet extends LitElement {
       const { step, message } = refusalStep(this.refusal, {
         target,
         reason: this.reason ?? undefined,
-        oneTap: this.#asked?.oneTap === true,
+        oneTap: this.#asked?.oneTap === true && this.#asked.action !== "discount_amount",
         bill: this.refusalBill,
         booking: this.refusalBooking,
       });
@@ -397,16 +398,16 @@ export class TillDiscountSheet extends LitElement {
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>("wt-price-input")?.focus();
   }
-  #enter(): void {
+  #enter(oneTap = false): void {
     if (this.busy) return;
     if (!this.#whole()) this.#feedback.refuse(this.renderRoot);
-    else this.#ask();
+    else this.#ask(oneTap);
   }
   #press(): void {
     const state = this.#state();
     if (this.busy || state === null) return;
     if (this.#current() === null) {
-      this.#enter();
+      this.#enter(this.kind === "amount");
       return;
     }
     this.shownRefusal = "";

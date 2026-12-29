@@ -157,7 +157,7 @@ export class TillAdjustments {
     });
   }
 
-  /** What the bill has already taken, as a one-tap Free or an extra's Cancel is weighed against
+  /** What the bill has already taken, as a `oneTap` choice or an extra's Cancel is weighed against
    * it: the larger of what the box last said while the sheet was open and what the table's party
    * bill or the Counter's order in its held list says, since a larger figure only ever stops the
    * sheet more. */
@@ -474,7 +474,11 @@ export class TillAdjustments {
         atOnce =
           taken !== undefined && !leavesNothingToPay(preview, this.#received({ ...now, taken }));
       } else {
-        atOnce = oneTap === true && appliesAtOnce(choice, preview, this.#received(now));
+        // Unlike Free, a typed amount does not stop for want of a listed figure: the box is asked
+        // below before either applies at once.
+        const listed =
+          this.#received(now) ?? (choice.action === "discount_amount" ? "0" : undefined);
+        atOnce = oneTap === true && appliesAtOnce(choice, preview, listed);
         if (atOnce) {
           taken = await this.#takenNow(now);
           now = this.#adjustingNow(open.id);
