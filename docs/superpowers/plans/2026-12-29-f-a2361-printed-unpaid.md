@@ -22,13 +22,15 @@ The headless Chromium check of the till’s Cancel sheet and client against the 
 
 ## Scope and checks first
 
-The [26 December plan](2026-12-26-f-a2361-finish-table.md) excluded printed unpaid bills. This check revisits that limit. The owner asked for simple rules (26 Dec 22:33). The [discount spec §6.6](../specs/2026-11-27-discounts-as-bill-lines-design.md) says selected dishes “come off together” at Finish (watcher, 25 Dec). Applying that to one Cancel avoids losing a discount during an intermediate edit nobody made. The watcher cleared this for printed and never-printed tables on 29 December at 14:42, narrowed at 14:49. The owner makes the landing decision.
+The [26 December plan](2026-12-26-f-a2361-finish-table.md) excluded printed unpaid bills. This check revisits that limit. The owner asked for simple rules (26 Dec 22:33). The [discount spec §6.6](../specs/2026-11-27-discounts-as-bill-lines-design.md) says selected dishes “come off together” at Finish (watcher, 25 Dec). Applying that to one Cancel avoids losing a discount during an intermediate edit nobody made. The watcher cleared this for printed and never-printed tables on 29 December at 14:42, updated at 15:08. The owner makes the landing decision.
 
 - [ ] In `apps/server/src/finish-party-discounts.test.ts`, “Reopen then Cancel keeps the Special on a printed unpaid bill”. Use `reopenedDaily` with null payment and `mixedMenus`. Try each Soup with Sirloin, one request reversed. Watch €22 fail against €7. Check the original Special retains €15 off, Daily loses its target, the bill stays open and nothing files. For Daily Soup check the existing €1 Soup and €18 Sirloin cancellation records. Remove the lapsed €12 discount, print the correction and verify one restatement from €14 to €7. Retain the paid case.
-- [ ] In `apps/server/src/working-order-removal.ts`, keep the paid check in `regroupTogether`. Otherwise regroup once only if a selected dish belongs to a menu with a held discount. Finish selects settled bills (`finish-party-service.ts:433`). Keep single removals and final advance checks.
+- [ ] In `apps/server/src/working-order-removal.ts`, keep the paid check in `regroupTogether`. Otherwise regroup once if the bill holds a set-menu discount. Finish selects settled bills (`finish-party-service.ts:433`). Keep single removals and final advance checks.
 - [ ] From `apps/server`, run `pnpm exec vitest run src/finish-party-discounts.test.ts src/cancel-items-set-menus.test.ts src/reopened-set-menu-cancel.test.ts --maxWorkers=2`. Repeat the browser cases and verify the second €2 bill stays unchanged.
 
 **29 December, 14:49.** Use `testing/daily-bill.ts` to leave a bill unprinted and check €14 to €7. In `cancel-items-set-menus.test.ts`, check the three started Soups with a discounted Daily (€6 for one and €6 for the pair). Preserve the existing separate records without a discount. Check a single removal and an undiscounted pair against main.
+
+**29 December, 15:08.** The watcher cleared checking the whole bill with `readPendingDiscounts`. A dish in an undiscounted Daily can break the neighbouring Special during the first removal. With only the Special discounted, check that cancelling either Soup with Sirloin takes €26 to €7, printed or never printed.
 
 No new discount, automatic closing, Counter batching, grouping algorithm, screen or guide changes. Keep `DESIGN.md:1785,1932` intact. One fiscal PR, owner lands.
 
@@ -37,6 +39,8 @@ Land-check:
 product: 5-20
 tests: 45-130
 files:
+- docs/superpowers/plans/2026-12-26-f-a2361-finish-table.md
+- docs/superpowers/specs/2026-11-27-discounts-as-bill-lines-design.md
 - apps/server/src/working-order-removal.ts
 - apps/server/src/finish-party-discounts.test.ts
 - apps/server/src/cancel-items-set-menus.test.ts

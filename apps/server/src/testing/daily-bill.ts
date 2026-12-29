@@ -66,8 +66,8 @@ export interface DailyOptions {
 
 /** A served bill of a Soup, a Sirloin and a Water, the first two a Daily set menu, holding the
  * discounts given on the Daily, the bill and the Water, each basis points or an amount; paid `paid`
- * in cash, or printed unpaid when null, left open when undefined. A `comp` Daily is free, and a Red wine bottle stands in for
- * the Water. */
+ * in cash, or printed unpaid when null, left open when undefined. A `comp` Daily is free,
+ * and a Red wine bottle stands in for the Water. */
 export async function dailyBill(
   db: Database,
   daily: number | string,

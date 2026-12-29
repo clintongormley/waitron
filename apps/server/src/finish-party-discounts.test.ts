@@ -1237,19 +1237,21 @@ it.each([
 );
 
 it.each([
-  { printed: true, soup: 0 },
-  { printed: true, soup: 1 },
-  { printed: false, soup: 0 },
+  { printed: true, soup: 0, daily: "12.00" },
+  { printed: true, soup: 1, daily: "12.00" },
+  { printed: false, soup: 0, daily: "12.00" },
+  { printed: true, soup: 0, daily: 0 },
+  { printed: true, soup: 1, daily: 0 },
+  { printed: false, soup: 0, daily: 0 },
+  { printed: false, soup: 1, daily: 0 },
 ])(
-  "one table Cancel keeps the Special with Soup $soup removed, printed $printed",
-  async ({ printed, soup }) => {
-    const reopened = printed
-      ? await reopenedDaily(dbOf.db, "12.00", 0, null, mixedMenus)
-      : undefined;
-    const bill = reopened ?? (await dailyBill(dbOf.db, "12.00", 0, undefined, mixedMenus));
+  "one table Cancel keeps the Special with Soup $soup removed, printed $printed, Daily discount $daily",
+  async ({ printed, soup, daily }) => {
+    const reopened = printed ? await reopenedDaily(dbOf.db, daily, 0, null, mixedMenus) : undefined;
+    const bill = reopened ?? (await dailyBill(dbOf.db, daily, 0, undefined, mixedMenus));
     const { venue, tabId, app, cookie, rows, spec } = bill;
     const total = () => inTx(venue, async (tx) => toScale(await storedOrderTotal(tx, tabId), 2));
-    expect(await total()).toBe("14.00");
+    expect(await total()).toBe(daily ? "14.00" : "26.00");
     const chosen = rows.filter((r) => r.productId === spec.productIds.Soup)[soup]!.id;
     const steak = rows.find((r) => r.productId === spec.productIds.Sirloin)!.id;
     const special = rows.filter((r) => r.setMenuRole === "set_menu")[1]!.id;
@@ -1263,6 +1265,10 @@ it.each([
     expect(await total()).toBe("7.00");
     expect(await statusOf(venue, tabId)).toBe("open");
     const menus = await inTx(venue, (tx) => readPendingDiscounts(tx, [tabId]));
+    if (!daily) {
+      expect(menus).toMatchObject([{ setMenuLineId: special, amount: 1500 }]);
+      return;
+    }
     expect(menus).toMatchObject([
       { setMenuLineId: null, amount: 1200 },
       { setMenuLineId: special, amount: 1500 },
