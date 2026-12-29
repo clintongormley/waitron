@@ -106,6 +106,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   payer?: string;
   keptTip?: Decimal;
   canChoose?: true;
+  replaceOnly?: true;
   readerChoice?: NonNullable<PaymentRow["readerChoice"]>;
   readerCheckedAt?: string;
   externalRef?: string;
@@ -475,8 +476,10 @@ function toView(
       payment.readerChoice && { readerChoice: payment.readerChoice }),
     ...(payment.state === "pending" &&
       payment.readerCheckedAt && { readerCheckedAt: payment.readerCheckedAt }),
-    ...(canChooseReaderPayment(payment, card, choices.now) &&
-      !isBookingPayment(choices.tx, payment.id) && { canChoose: true as const }),
+    ...(canChooseReaderPayment(payment, card, choices.now) && {
+      canChoose: true as const,
+      ...(isBookingPayment(choices.tx, payment.id) && { replaceOnly: true as const }),
+    }),
     ...outsideCardDetails(manual ?? {}),
     ...(manual?.externalRef == null ? {} : { externalRef: manual.externalRef }),
     ...(payment.phoneId &&
