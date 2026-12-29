@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
+  detailListStyles,
   guideLinkStyles,
   FormFeedback,
   saveActionState,
@@ -81,6 +82,7 @@ export class AeatCertificateDialog extends LitElement {
   static override styles = [
     baseStyles,
     guideLinkStyles,
+    detailListStyles,
     exportGuidesStyles,
     css`
       .form {
@@ -248,6 +250,7 @@ export class AeatCertificateDialog extends LitElement {
               </wt-form-actions>`
           : html`<div class="form">
                 ${this.#fields.render({
+                  timeZone: this.savedCard?.timeZone,
                   busy: this.busy,
                   pressed: this.feedback.attempted,
                   refusal: this.refusal,
