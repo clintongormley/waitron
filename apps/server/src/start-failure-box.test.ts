@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { EventEmitter, once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { dirname, join } from "node:path";
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import { expect, it, vi } from "vitest";
 import { withNodeTransaction, writeNodeMembership } from "@waitron/db";
 import {
@@ -26,6 +27,8 @@ import { TLS_JOINED_FILE } from "@waitron/store";
 import { loadBoxEnv } from "./box-env.js";
 import { runEntry, startServerOrFirstSetupResolution } from "./node-entry.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
+import { mountSetupChoice, movePath } from "./recovery-setup.js";
+import { mayOpenSetup } from "./start-failure-box.js";
 import { requireSuccessorGone } from "./restore-handover.js";
 import { START_FAILURE_CAUSES } from "./start-failure-cause.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
@@ -330,6 +333,38 @@ it("a handover mark closes setup only while its box ID is known", async () => {
   const unknown = await failedApp(roots, "server.config_invalid");
   expect((await shown(unknown)).ways).toEqual([...IF_OTHER, IF_NONE]);
   await openSetup(unknown);
+  await rm(join(roots.venueDir, "venue.db"));
+  await rm(join(roots.venueDir, "node.db"));
+  expect(await mayOpenSetup({ roots, baseEnv: {} })).toBe(true);
+});
+
+it("refuses a second browser opening setup while the first moves files", async () => {
+  const roots = await failedBox("production", true, withAdmin);
+  const app = new Hono();
+  const events = new EventEmitter();
+  const started = once(events, "started");
+  const setup = new Hono();
+  setup.post(movePath, async (c) => {
+    events.emit("started");
+    await once(events, "finish");
+    return c.body(null, 204);
+  });
+  mountSetupChoice(
+    app,
+    { roots, baseEnv: {} },
+    { app: setup, canMove: async () => true },
+    async () => "",
+  );
+  const cookie = await openSetup(app);
+  const moving = secureRequest(app, movePath, cookie, "{}");
+  await started;
+  try {
+    expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(409);
+  } finally {
+    events.emit("finish");
+    await moving;
+  }
+  await openSetup(app);
 });
 
 it.each([
