@@ -24,7 +24,7 @@ export function goLiveClock(steady: () => number, wall: () => number, readBoot: 
       if (Math.abs(deviceMs - (serverMs - reading.uncertaintyMs)) > AGREEMENT_MS)
         return { result: "differs", deviceMs, serverMs };
       const boot = readBoot();
-      if (boot.id === null || !Number.isFinite(boot.ms)) return { result: "challenge" };
+      if (boot.id === null || !Number.isFinite(boot.ms)) return { result: "boot_unavailable" };
       const kept = { bootId: boot.id, uptimeMs: boot.ms, wallMs: serverMs };
       held = {
         session,

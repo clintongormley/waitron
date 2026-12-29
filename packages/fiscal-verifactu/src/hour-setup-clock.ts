@@ -204,8 +204,8 @@ export function createSetupHourClock(deps: ClockDependencies = {}) {
         },
       };
     },
-    /** `carried` stands in for the browser when none was sent, asked only once the time service
-     * has answered, so a step while it is read ends what it carries. */
+    /** Read a kept confirmation only after the time service answers, so a clock step
+     * during that wait counts against the original confirmation. */
     async compare(
       key: string,
       browser: SetupBrowserClockSample | null,

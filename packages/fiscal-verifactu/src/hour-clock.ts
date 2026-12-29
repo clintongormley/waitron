@@ -1,7 +1,7 @@
 // Not the package index: setup/clock-wait.ts puts this file in the setup and dashboard bundles.
 import type { ClockRefusalReason } from "@waitron/fiscal";
 import { AGREEMENT_MS, STEP_MS } from "@waitron/module/src/device-clock.js";
-export { AGREEMENT_MS, STEP_MS };
+export { AGREEMENT_MS };
 export interface SetupBrowserClockSample {
   readonly challengeId: string;
   readonly instantMs: number;

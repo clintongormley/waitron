@@ -7011,10 +7011,10 @@ refuses reuse after the original SIF and every original series are retired").
 
 A Go live names the live restaurant's installation as a first setup does (`chooseNames`,
 `apps/server/src/go-live-build.ts`), with these differences. The internet time service takes
-precedence. When it cannot confirm the time, an administrator with a fresh sign-in proof can
+precedence. When it cannot confirm the time, an administrator with fresh `node.manage` proof can
 confirm it from another device (owner, 28 December 2026, 18:18). The server accepts an explicit
-answer within five seconds if the two clocks agree within 30 seconds. Reading the details leaves
-the confirmation available to that sign-in. Starting the run consumes it. Both choices of the
+answer within five seconds if the two clocks agree within 30 seconds. Reading the details does
+not consume the confirmation. Starting the run consumes it. Both choices of the
 installation name and the check before writing it use the original confirmation only while the
 boot id still matches and the clock has moved with uptime to within one second. Restarting the
 server loses it. Live checks again on its first start. See the “Go live clock” cases in
@@ -7479,7 +7479,7 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
   on by itself, and AEAT's time is not read for it (owner, 2026-11-11: "Instead we rely on NTP";
   2026-11-13: "b", AEAT no longer counts). Another machine's clock counts only once the person
   proved on that page (the browser's hold on first setup, `X-Waitron-Setup-Owner`, the backup's master key on restore, a
-  `node.manage` sign-in on promotion or Go live, the venue's current master key on the conflict switch) confirms
+  `node.manage` sign-in on promotion, the venue's current master key on the conflict switch) confirms
   both times or sets the box's clock from that machine (owner, 2026-11-13: "we should never just
   accept another device's match automatically. instead, we should always ask for confirmation, and
   that confirmation should be protected"; This device and the list of proofs follow the watcher's

@@ -65,7 +65,8 @@ const held = vi.hoisted(() => ({
   confirming: undefined as ServerResponse | undefined,
   offline: false,
   onBox: false,
-  bootId: "boot",
+  bootId: "boot" as string | null,
+  beforeWrite: undefined as (() => void) | undefined,
   step: 0,
   looks: 0,
   asks: [] as string[],
@@ -77,7 +78,11 @@ vi.mock("./go-live-refusals.js", async (original) => {
     held.looks += 1;
     return real.readDetails(deps);
   };
-  return { ...real, readDetails };
+  const assertDetailsUnchanged: typeof real.assertDetailsUnchanged = async (...args) => {
+    await real.assertDetailsUnchanged(...args);
+    held.beforeWrite?.();
+  };
+  return { ...real, readDetails, assertDetailsUnchanged };
 });
 vi.mock("./go-live.js", async (original) => {
   const { createGoLive: real } = await original<typeof import("./go-live.js")>();
@@ -159,7 +164,12 @@ let [personId, owner, byCode, waiter, old, unproved] = ["", "", "", "", "", ""];
 const restarts: { note: boolean; answered: boolean }[] = [];
 const noteThere = () => existsSync(join(box.stateDir, GO_LIVE_PACK_NOTE_FILE));
 beforeEach(async () => {
-  const unset = { timeAsked: undefined, keep: undefined, packWaitMs: undefined };
+  const unset = {
+    beforeWrite: undefined,
+    timeAsked: undefined,
+    keep: undefined,
+    packWaitMs: undefined,
+  };
   Object.assign(held, { ...unset, confirming: undefined, survey: undefined });
   Object.assign(held, { offline: false, onBox: false, bootId: "boot", step: 0 });
   held.wait = async (ms) => clock.advance(ms);
@@ -909,6 +919,35 @@ it(
     });
     await served(async () => {
       expect(await page(owner)).toEqual(needsTime);
+    });
+  },
+);
+
+it("Go live clock refuses an unreadable boot id separately from a late answer", LONG, async () => {
+  held.offline = true;
+  held.bootId = null;
+  await served(async () => {
+    expect(await confirmTime()).toMatchObject({ body: { result: "boot_unavailable" } });
+    expect(await page(owner)).toEqual(needsTime);
+  });
+});
+
+it.each(["reboot", "slow stop"])(
+  "Go live clock checks just before writing the name after a %s",
+  LONG,
+  async (change) => {
+    held.offline = true;
+    held.beforeWrite = () => {
+      if (change === "reboot") held.bootId = "changed after practice stopped";
+      else clock.advance(45_000);
+    };
+    await served(async () => {
+      expect(await confirmTime()).toMatchObject({ body: { result: "confirmed" } });
+      if (change === "slow stop") await press("saved");
+      else
+        expect(await press("failed")).toMatchObject(
+          refusal("go_live.refused", { reason: "time_not_synchronised" }),
+        );
     });
   },
 );
