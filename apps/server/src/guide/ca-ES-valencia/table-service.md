@@ -827,7 +827,8 @@ De vegades els diners no es retornen des d’una caixa: una empresa va pagar la 
 bancària i li retornes els diners de la mateixa manera. Per al pagament d’una reserva pots triar **Fora
 de Waitron**, fins i tot en una caixa que no accepta efectiu. Envia tu els diners, perquè Waitron només
 registra la devolució i rectifica el tiquet o la factura. Aleshores el botó diu, per exemple, **Registra
-8,00 € retornats**. Et cal **Fes devolucions en efectiu**, igual que per a retornar en efectiu.
+8,00 € retornats**. Pots afegir una referència a **Nota**. Et cal **Fes devolucions en efectiu**, igual
+que per a retornar en efectiu.
 
 Després d’una
 devolució correcta, tria **Torna al tiquet** o **Comptes**.
@@ -2599,11 +2600,11 @@ Waitron no la retorna. No es pot conservar la diferència mentre hi ha un altre 
 obert o imprés, ni quan els diners que el compte ja ha rebut cobrixen l’àpat.
 
 **Retorna la diferència.** Tria **Retorna la diferència** si preferixes tornar el que el compte no
-necessita. Tria **Fora de Waitron** si envies tu els diners, o **Efectiu**. Necessites **Fes
-devolucions en efectiu**; si no el tens, tria algú que el tinga i demana-li que introduïsca el seu
-PIN. Waitron corregix el tiquet o la factura del pagament, emet la factura del compte i tanca el
-compte. Un compte que encara té plats que no s’han enviat a la cuina continua obert. Si tornes en
-efectiu, dona els diners.
+necessita. Tria **Fora de Waitron** si envies tu els diners, o **Efectiu**. Amb **Fora de Waitron**,
+pots afegir una referència a **Nota**. Necessites **Fes devolucions en efectiu**; si no el tens, tria
+algú que el tinga i demana-li que introduïsca el seu PIN. Waitron corregix el tiquet o la factura del
+pagament, emet la factura del compte i tanca el compte. Un compte que encara té plats que no s’han
+enviat a la cuina continua obert. Si tornes en efectiu, dona els diners.
 Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners.
 El que han pagat els mateixos comensals no es
 torna. Ho pots fer encara que hi haja un altre compte del mateix grup obert.

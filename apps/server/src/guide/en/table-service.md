@@ -819,8 +819,8 @@ choose **Authorise**.
 Sometimes the money goes back without a till: a company paid for its booking by bank transfer, and you
 send its money back the same way. For a booking's payment you can choose **Outside Waitron**, even on a
 till that takes no cash. Send the money yourself, because Waitron only records the refund and corrects
-the receipt or invoice. The button then reads, for example, **Record €8.00 refunded**. You need **Give
-cash refunds**, as for a cash refund.
+the receipt or invoice. The button then reads, for example, **Record €8.00 refunded**. You can add a
+reference in **Note**. You need **Give cash refunds**, as for a cash refund.
 
 After a successful refund,
 choose **Back to the receipt** or **Bills**.
@@ -2440,13 +2440,12 @@ it. You cannot keep the difference while another bill of the same party is open 
 when the money the bill has already received covers the meal.
 
 **Refund the difference.** Choose **Refund the difference** instead to give back what the bill does
-not need. Choose **Outside Waitron** if you send the money yourself, or **Cash**. You need **Give
-cash refunds**; if you do not have it, choose someone who does and ask them to enter their PIN.
-Waitron corrects the payment's own receipt or invoice, issues the bill's invoice and closes the
-bill. A bill that still holds dishes not yet sent to the kitchen stays open. If you refund in cash,
-hand the money over.
-When you see **Cash from**, choose the drawer you’ll take the money from.
-What the guests paid themselves is not refunded. You can
+not need. Choose **Outside Waitron** if you send the money yourself, or **Cash**. With **Outside
+Waitron**, you can add a reference in **Note**. You need **Give cash refunds**; if you do not have it,
+choose someone who does and ask them to enter their PIN. Waitron corrects the payment's own receipt or
+invoice, issues the bill's invoice and closes the bill. A bill that still holds dishes not yet sent to
+the kitchen stays open. If you refund in cash, hand the money over. When you see **Cash from**, choose
+the drawer you’ll take the money from. What the guests paid themselves is not refunded. You can
 do this while another bill of the same party is open.
 
 ## Defer payment {#deferred-payment}
