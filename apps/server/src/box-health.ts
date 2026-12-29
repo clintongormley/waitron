@@ -36,6 +36,7 @@ import type { StartClockWaiting } from "./clock-unconfirmed-alert.js";
 import type { FiscalOutboxState } from "@waitron/fiscal";
 import { codeOf } from "@waitron/server-kit";
 import { originalSale } from "./sale-originals.js";
+import type { SystemRow } from "./box-system.js";
 
 export interface BoxHealth {
   /** The box's clock when the read was made. */
@@ -59,6 +60,7 @@ export interface BoxHealth {
     permission?: { name: string | null; at: string; reason: WaitingUpgrade["reason"] };
   };
   shutdown?: ShutdownView & { available: boolean };
+  system?: SystemRow;
   clock: {
     sync: TimeHealth;
     /** Present only while this box files records and its start waits for its time. */
@@ -106,6 +108,7 @@ export interface BoxHealthReaders {
   };
   lastOfferedUpgrade?: () => Promise<LastOfferedUpgrade | null>;
   shutdown?: () => Promise<BoxHealth["shutdown"]>;
+  system?: () => Promise<SystemRow | undefined>;
   disk: Pick<DiskFullState, "since">;
   space: Pick<FreeSpaceState, "current">;
   diskNotLocked?: () => Promise<boolean>;
@@ -268,17 +271,27 @@ export async function collectBoxHealth(
     ...(rows.notNeeded ? [] : ["equipment-not-needed"]),
   ]);
 
-  const [usage, free, reclaimable, sync, lastOfferedUpgrade, shutdown, notLocked, upgradeBackup] =
-    await Promise.all([
-      readers.usage(),
-      readers.free(),
-      readers.leftovers(),
-      readers.timeHealth(),
-      readers.lastOfferedUpgrade?.().catch(() => null),
-      readers.shutdown?.(),
-      readers.diskNotLocked?.().catch(() => false),
-      readUpgradeBackup(db, readers.upgradeBackup).catch(() => undefined),
-    ]);
+  const [
+    usage,
+    free,
+    reclaimable,
+    sync,
+    lastOfferedUpgrade,
+    shutdown,
+    notLocked,
+    upgradeBackup,
+    system,
+  ] = await Promise.all([
+    readers.usage(),
+    readers.free(),
+    readers.leftovers(),
+    readers.timeHealth(),
+    readers.lastOfferedUpgrade?.().catch(() => null),
+    readers.shutdown?.(),
+    readers.diskNotLocked?.().catch(() => false),
+    readUpgradeBackup(db, readers.upgradeBackup).catch(() => undefined),
+    readers.system?.().catch(() => undefined),
+  ]);
 
   const stream: StreamView & { pruneBlockedSince?: string } = { ...readers.stream() };
   delete stream.pruneBlockedSince;
@@ -297,6 +310,7 @@ export async function collectBoxHealth(
     ...(upgradeBackup ? { upgradeBackup } : {}),
     ...(lastOfferedUpgrade == null ? {} : { lastOfferedUpgrade }),
     ...(shutdown === undefined ? {} : { shutdown }),
+    ...(system === undefined ? {} : { system }),
     clock: {
       sync,
       ...(waiting === null ? {} : { waiting: { boxAt: at, ...waiting } }),

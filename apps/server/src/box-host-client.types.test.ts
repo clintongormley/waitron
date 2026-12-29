@@ -8,6 +8,8 @@ import {
   SCAN_SECURITY,
   START_SCREENS,
   STORAGE_FILE_SYSTEMS,
+  SYSTEM_STATES,
+  SYSTEM_STEPS,
   TAG_OUTCOMES,
 } from "../../../scripts/box/host-protocol.mjs";
 import { WIFI_COPY_FAILURES, WIFI_COPY_STATES } from "../../../scripts/box/wifi-boot-copy.mjs";
@@ -29,6 +31,10 @@ import {
   type StorageFileSystem,
   type StorageListRefusal,
   type StorageReleaseRefusal,
+  type SystemPrepareRefusal,
+  type SystemReading,
+  type SystemRestartRefusal,
+  type SystemStep,
   type TagOutcome,
   type TagWriteRefusal,
   type WifiCopyFailure,
@@ -220,6 +226,32 @@ describe("the USB drive requests' types and the protocol's lists", () => {
       expect(await trip.call(client), trip.label).toEqual(trip.expected);
     }
     expect(host.connections()).toBe(14);
+  });
+});
+
+describe("the system requests' types and the protocol's lists", () => {
+  it("name the same states, steps and refusals", () => {
+    const states = [
+      "idle",
+      "preparing",
+      "ready",
+      "restarting",
+      "checking",
+      "updated",
+      "failed",
+    ] as const;
+    const steps = ["copy", "fetch", "install", "key"] as const;
+    const prepare = [...PROTOCOL, "busy"] as const;
+    const restart = [...PROTOCOL, "busy", "upgrade_pending", "not_running", "not_ready"] as const;
+    expectTypeOf<(typeof states)[number]>().toEqualTypeOf<SystemReading["state"]>();
+    expectTypeOf<(typeof steps)[number]>().toEqualTypeOf<SystemStep>();
+    expectTypeOf<(typeof prepare)[number]>().toEqualTypeOf<SystemPrepareRefusal>();
+    expectTypeOf<(typeof restart)[number]>().toEqualTypeOf<SystemRestartRefusal>();
+    expect(SYSTEM_STATES).toEqual(states);
+    expect(SYSTEM_STEPS).toEqual(steps);
+    expect(REPLY_REFUSALS["system.read"]).toEqual([]);
+    expect([...moduleProtocol, ...REPLY_REFUSALS["system.prepare"]]).toEqual(prepare);
+    expect([...moduleProtocol, ...REPLY_REFUSALS["system.restart"]]).toEqual(restart);
   });
 });
 

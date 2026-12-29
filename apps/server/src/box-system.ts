@@ -2,44 +2,48 @@ import type { Hono } from "hono";
 import type { Database } from "@waitron/db";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { addDay, businessDayAt, businessDayBounds, type BusinessDayClock } from "@waitron/shared";
+import { TESTED_SYSTEM_DATE } from "../../../scripts/box/system/tested-date.mjs";
 import { authorizeSystemManager } from "./box-health-api.js";
 import { askHost, BOX_HOST_STATUS, type HostPlaces, personActor } from "./box-host-api.js";
-import type { BoxHostRequests, PersonActor, SystemReading } from "./box-host-client.js";
+import type { BoxHostRequests, PersonActor, SystemReading, SystemStep } from "./box-host-client.js";
 import type { Logger } from "./logger.js";
 import { createTtlCache } from "./ttl-cache.js";
 
 /** Longer than one reading may take, so at most one is open at a time. */
 const READING_MS = 3_000;
 
-const STEPS = { copy: 1, fetch: 2, install: 3, key: 4 } as const;
+const STEPS = { copy: 1, fetch: 2, install: 3, key: 4 } as const satisfies Record<
+  SystemStep,
+  number
+>;
 
 /** What Box status shows of the box's own system; `date` is the day its fixes go up to. */
 export type SystemRow = { date: string } & (
   | { state: "available" | "ready" | "restarting" | "checking" | "updated" }
-  | { state: "preparing"; step?: (typeof STEPS)[keyof typeof STEPS] }
+  | { state: "preparing"; step: (typeof STEPS)[SystemStep] }
   | { state: "failed"; reason: string | null; wentBack: boolean }
 );
 
 /** `tested` is the day this Waitron was tested with; undefined when there is nothing to show. */
 export function systemRow(
-  { date: running, state, step, target, reason, wentBack, at }: SystemReading,
+  reading: SystemReading,
   tested: string,
   now: Date,
   clock: BusinessDayClock,
 ): SystemRow | undefined {
-  if (target !== null) {
-    if (state === "preparing")
-      return { state, date: target, ...(step === null ? {} : { step: STEPS[step] }) };
-    if (state === "restarting" || state === "checking") return { state, date: target };
-    if (state === "updated" && target === running && at !== null) {
-      const nextDay = addDay(businessDayAt(clock, new Date(at)), 1);
-      if (now.toISOString() < businessDayBounds(clock, nextDay).endAt)
-        return { state, date: target };
-    }
+  const { state, date: running, target } = reading;
+  if (state === "preparing") return { state, date: reading.target, step: STEPS[reading.step] };
+  if (state === "restarting" || state === "checking") return { state, date: reading.target };
+  if (state === "updated" && target === running) {
+    const nextDay = addDay(businessDayAt(clock, new Date(reading.at)), 1);
+    if (now.toISOString() < businessDayBounds(clock, nextDay).endAt) return { state, date: target };
   }
   if (tested <= running) return undefined;
-  if (target === tested && state === "ready") return { state, date: tested };
-  if (target === tested && state === "failed") return { state, date: tested, reason, wentBack };
+  if (target === tested) {
+    if (state === "ready") return { state, date: tested };
+    if (state === "failed")
+      return { state, date: tested, reason: reading.reason, wentBack: reading.wentBack };
+  }
   return { state: "available", date: tested };
 }
 
@@ -55,7 +59,7 @@ export function boxSystem({
   now,
   venueClock,
   serving,
-  tested,
+  tested = TESTED_SYSTEM_DATE,
 }: {
   host: Pick<BoxHostRequests, "systemRead" | "systemPrepare" | "systemRestart">;
   places: HostPlaces;
@@ -63,7 +67,7 @@ export function boxSystem({
   venueClock: () => Promise<BusinessDayClock>;
   /** False on a spare or a replaced box, which refuses both steps. */
   serving: () => boolean;
-  tested: string;
+  tested?: string;
 }) {
   const cache = createTtlCache<SystemReading | null>({ ttlMs: READING_MS, now });
   const read = async () => {

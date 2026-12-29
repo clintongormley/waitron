@@ -127,6 +127,23 @@ describe("the system update's reading", () => {
   });
 });
 
+it("sends the host the protocol's own lines and reads its answer", async () => {
+  const [ok, reading] = ['{"ok":true}\n', `${JSON.stringify({ ok: true, ...READING })}\n`];
+  const box = await fakeBoxHost((line, socket) =>
+    socket.end(line.startsWith("system.read ") ? reading : ok),
+  );
+  const { system } = setUp(boxHostRequests({ socketPath: box.path }));
+  const actor = { source: "person", person: manager.id } as const;
+  expect(await system.row()).toEqual({ state: "available", date: TESTED });
+  expect([await system.prepare(actor), await system.restart(actor)]).toEqual([{}, {}]);
+  const sent = `{"date":"${TESTED}","actor":{"source":"person","person":"${manager.id}"}}`;
+  expect(box.lines).toEqual([
+    'system.read {"actor":{"source":"server"}}',
+    `system.prepare ${sent}`,
+    `system.restart ${sent}`,
+  ]);
+});
+
 describe.each([
   ["prepare", PREPARE, "systemPrepare"],
   ["restart", RESTART, "systemRestart"],

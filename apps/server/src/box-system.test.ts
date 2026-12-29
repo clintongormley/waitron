@@ -14,8 +14,13 @@ const IDLE: SystemReading = {
   wentBack: false,
   at: null,
 };
-const row = (reading: Partial<SystemReading>, now = NOW, tested = TESTED) =>
-  systemRow({ ...IDLE, ...reading }, tested, now, CLOCK);
+const row = (reading: object, now = NOW, tested = TESTED) =>
+  systemRow(
+    { ...IDLE, at: NOW.toISOString(), ...reading } as object as SystemReading,
+    tested,
+    now,
+    CLOCK,
+  );
 const AVAILABLE = { state: "available", date: TESTED };
 
 describe("systemRow", () => {

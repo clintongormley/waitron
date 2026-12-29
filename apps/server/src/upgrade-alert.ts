@@ -1,5 +1,6 @@
 import type { AlertSource, OngoingAlert } from "@waitron/module";
-import { type BuiltRelease, compareReleaseVersions } from "@waitron/shared";
+import { addDay, type BuiltRelease, compareReleaseVersions } from "@waitron/shared";
+import { TESTED_SYSTEM_DATE } from "../../../scripts/box/system/tested-date.mjs";
 import type { BoxHostClient, UpgradeStatus } from "./box-host-client.js";
 import "./errors.js";
 import { createTtlCache } from "./ttl-cache.js";
@@ -65,6 +66,42 @@ export function upgradeAlertSource(deps: {
           params: { reason: waiting.reason },
         });
       return alerts;
+    },
+  };
+}
+
+/** When the update became available: at the upgrade that installed the running release. Without that
+ * record (a console upgrade, or a later upgrade that went back) the end of the tested day stands in,
+ * which is earlier. */
+function availableSince(tested: string, result: UpgradeStatus["result"], release: BuiltRelease) {
+  const installed =
+    result?.status === "upgraded" && release.bundled && result.toVersion === release.version;
+  return installed ? result.finishedAt : `${addDay(tested, 1)}T00:00:00.000Z`;
+}
+
+export function systemUpdateAlertSource({
+  updateWaits,
+  status,
+  release,
+  tested = TESTED_SYSTEM_DATE,
+}: {
+  updateWaits: () => Promise<boolean>;
+  status: () => Promise<UpgradeStatus>;
+  release: BuiltRelease;
+  tested?: string;
+}): AlertSource {
+  return {
+    area: "box",
+    permission: "system.manage",
+    readOutsideTransaction: true,
+    async read({ now }) {
+      if (!(await updateWaits())) return [];
+      const since = availableSince(tested, (await status()).result, release);
+      const named =
+        now.getTime() - Date.parse(since) < 14 * DAY_MS
+          ? ({ key: "upgrade.system_available", code: "upgrade.system_available" } as const)
+          : ({ key: "upgrade.system_waiting", code: "upgrade.system_waiting" } as const);
+      return [{ ...named, severity: "warning", since, screen: "box-status", params: {} }];
     },
   };
 }

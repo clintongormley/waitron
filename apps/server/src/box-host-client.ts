@@ -518,16 +518,23 @@ export interface StorageDrive {
 }
 export type StorageListRefusal = ProtocolRefusal | "busy";
 export type StorageReleaseRefusal = ProtocolRefusal | "busy";
-/** What the host says of the box's own system; days are YYYY-MM-DD. */
-export interface SystemReading {
-  readonly date: string;
-  readonly state: "idle" | "preparing" | "ready" | "restarting" | "checking" | "updated" | "failed";
-  readonly step: "copy" | "fetch" | "install" | "key" | null;
-  readonly target: string | null;
-  readonly reason: string | null;
-  readonly wentBack: boolean;
-  readonly at: string | null;
-}
+export type SystemStep = "copy" | "fetch" | "install" | "key";
+/** What the host says of the box's own system: `date` is the running one's day, `target` the
+ * recorded one's, both YYYY-MM-DD. */
+export type SystemReading = Readonly<
+  { date: string; wentBack: boolean } & (
+    | { state: "idle"; step: null; target: null; reason: null; at: null }
+    | { state: "preparing"; step: SystemStep; target: string; reason: null; at: string }
+    | {
+        state: "ready" | "restarting" | "checking" | "updated";
+        step: null;
+        target: string;
+        reason: null;
+        at: string;
+      }
+    | { state: "failed"; step: null; target: string; reason: string | null; at: string }
+  )
+>;
 
 export interface BoxHostRequests {
   networkRead(actor: HostActor): Promise<HostAnswer<NetworkSnapshot, ProtocolRefusal>>;

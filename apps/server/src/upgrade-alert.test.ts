@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { BuiltRelease } from "@waitron/shared";
 import type { UpgradeStatus, WaitingUpgrade } from "./box-host-client.js";
-import { sharedUpgradeReading, upgradeAlertSource } from "./upgrade-alert.js";
+import {
+  sharedUpgradeReading,
+  systemUpdateAlertSource,
+  upgradeAlertSource,
+} from "./upgrade-alert.js";
 
 const NOW = new Date("2026-12-27T10:00:00.000Z");
 const DAY_MS = 86_400_000;
@@ -54,6 +58,69 @@ it("refreshes the shared reading immediately after a decision", async () => {
   waiting = null;
   reading.clear();
   expect((await reading.status()).waiting).toBeNull();
+});
+
+describe("systemUpdateAlertSource", () => {
+  const installed: UpgradeStatus["result"] = {
+    ...wentBack,
+    toVersion: "1.2.2",
+    status: "upgraded",
+  };
+  const alerts = (
+    result: UpgradeStatus["result"],
+    now: Date,
+    waits = true,
+    release: BuiltRelease = { bundled: true, version: "1.2.2" },
+  ) =>
+    systemUpdateAlertSource({
+      updateWaits: async () => waits,
+      status: async () => ({ result, waiting: null }),
+      release,
+      tested: "2026-12-10",
+    }).read({ tx: {} as never, now });
+  const alert = (code: string, since: string) => [
+    { key: code, code, severity: "warning", since, screen: "box-status", params: {} },
+  ];
+  const after = (since: string, days: number, ms = 0) =>
+    new Date(Date.parse(since) + days * DAY_MS + ms);
+
+  it("says an update is available until fourteen days after Waitron's upgrade, then that it waits", async () => {
+    const since = installed.finishedAt;
+    expect(await alerts(installed, after(since, 14, -1))).toEqual(
+      alert("upgrade.system_available", since),
+    );
+    expect(await alerts(installed, after(since, 14))).toEqual(
+      alert("upgrade.system_waiting", since),
+    );
+  });
+
+  it.each([
+    ["no offered upgrade is recorded", null],
+    ["the last one went back", { ...wentBack, fromVersion: "1.2.2" }],
+    ["the last one installed another version", { ...installed, toVersion: "1.2.1" }],
+  ] as const)("counts from the end of the tested day when %s", async (_when, result) => {
+    const since = "2026-12-11T00:00:00.000Z";
+    expect(await alerts(result, after(since, 14, -1))).toEqual(
+      alert("upgrade.system_available", since),
+    );
+    expect(await alerts(result, after(since, 14))).toEqual(alert("upgrade.system_waiting", since));
+  });
+
+  it("says nothing once the system has the tested day", async () => {
+    expect(await alerts(installed, after(installed.finishedAt, 20), false)).toEqual([]);
+  });
+
+  it("is for whoever manages the system, about the box", () => {
+    const deps = {
+      updateWaits: async () => true,
+      status: async () => ({ result: null, waiting: null }),
+    };
+    expect(systemUpdateAlertSource({ ...deps, release: { bundled: false } })).toMatchObject({
+      area: "box",
+      permission: "system.manage",
+      readOutsideTransaction: true,
+    });
+  });
 });
 
 describe("upgradeAlertSource", () => {
