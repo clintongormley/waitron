@@ -273,6 +273,10 @@ body {
   background: var(--wt-color-surface);
   overflow: hidden;
 }
+.menu-front wt-menu-row[disabled] {
+  --wt-opacity-disabled: 1;
+  color: var(--wt-color-text-muted);
+}
 .menu-front wt-menu-row::part(label) {
   font-weight: var(--wt-font-weight-bold);
 }

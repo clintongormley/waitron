@@ -9282,6 +9282,10 @@ it("keeps English ordering, menus named en and comida, and the language root dis
   const closed = link(/Deli.*09:00/).element();
   expect.soft(closed.getAttribute("aria-disabled")).toBe("true");
   expect.soft(closed.hasAttribute("href")).toBe(false);
+  expect(getComputedStyle(closed).opacity).toBe("1");
+  expect(getComputedStyle(closed).color).toBe(
+    getComputedStyle(closed.querySelector("small")!).color,
+  );
   expect.soft(closed.querySelector('[part="chevron"]')).toBeNull();
   await expect.element(link(/Restaurant.*13:20/)).toHaveAttribute("href", "/en/order/dining");
   expect(main.querySelector('a[hreflang="es"]')?.getAttribute("href")).toBe("/es/pedir");
