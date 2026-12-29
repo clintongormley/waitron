@@ -218,6 +218,13 @@ export class CertificateFields {
   }
 }
 
+export function holderRow(holder: Extract<CertificateRead, { outcome: "read" }>["holder"]) {
+  const who = [holder.legalName, holder.taxId ?? t("aeat_certificate.no_tax_id")]
+    .filter(Boolean)
+    .join(" · ");
+  return detailRow(t("aeat_certificate.issued_to"), who);
+}
+
 export function certificateFacts(
   {
     holder,
@@ -225,11 +232,8 @@ export function certificateFacts(
   }: Pick<Extract<CertificateRead, { outcome: "read" }>, "holder" | "validUntil">,
   timeZone: string,
 ): TemplateResult {
-  const who = [holder.legalName, holder.taxId ?? t("aeat_certificate.no_tax_id")]
-    .filter(Boolean)
-    .join(" · ");
   return html`<dl class="details">
-    ${holder.legalName || holder.taxId ? detailRow(t("aeat_certificate.issued_to"), who) : null}
+    ${holder.legalName || holder.taxId ? holderRow(holder) : null}
     ${detailRow(t("aeat_certificate.valid_until"), day(validUntil, timeZone))}
   </dl>`;
 }

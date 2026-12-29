@@ -485,9 +485,11 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await filled(dialog);
     await press(dialog);
     await vi.waitFor(() => expect(q(dialog, ".form > wt-button")).toBeTruthy());
+    expect(text(q(dialog, ".form"))).toContain("Other · B87654323");
     expect(save(dialog)).toBeNull();
     await userEvent.click(q(dialog, ".form > wt-button"));
     expect(passField(dialog).value).toBe("Other");
+    expect(text(q(dialog, ".form"))).not.toContain("Other · B87654323");
     await type(dialog, "My bar");
     await userEvent.click(q(dialog, "[slot=cancel]"));
     await filled(dialog);
@@ -1440,7 +1442,7 @@ it("shows a personal holder on the card and keeps the saved name in Change", asy
   expect(save(dialog).disabled).toBe(true);
 });
 
-it("omits Issued to when the installed holder is unknown", async () => {
+it("shows Valid until without Issued to when the installed holder is unknown", async () => {
   const installed = { ...view().installed!, organisation: null, taxId: null };
   const { dialog } = await open({ details: true, reads: [async () => view({ installed })] });
   expect(q(dialog, "dl")).toBeNull();
