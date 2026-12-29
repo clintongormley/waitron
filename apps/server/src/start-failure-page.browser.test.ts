@@ -7,7 +7,7 @@ import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
 import { chromium, type BrowserContextOptions, type Locator } from "playwright";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { AppError } from "@waitron/shared";
+import { formatAbsoluteTime, AppError } from "@waitron/shared";
 import { BOX_LANGUAGES } from "./guide-pages.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
@@ -132,6 +132,21 @@ it("keeps the open address when a language is chosen, and through the report", a
   expect(asked()).toEqual(["box-language", "go-back"]);
 });
 
+it.each(["gl-ES", "ca-ES", "ca-ES-valencia"])(
+  "uses the shared date in %s even across midnight",
+  async (locale) => {
+    const lastFailureAt = "2026-10-10T02:30:00Z";
+    const timeZone = "America/New_York";
+    const { page } = await open(
+      "/?report&box-language=" + locale,
+      { state: { ...FRESH, lastFailureAt } },
+      { timezoneId: timeZone },
+    );
+    expect(await page.locator("time").innerText()).toBe(
+      formatAbsoluteTime(lastFailureAt, locale, { timeZone }),
+    );
+  },
+);
 it("replaces the unsent line on acceptance and reopens details only on a failed restart", async () => {
   let sent = false;
   const state = { ...FRESH, lastErrorCode: "unknown", lastFailureAt: "2026-01-10T09:30:00Z" };

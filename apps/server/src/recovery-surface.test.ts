@@ -563,6 +563,13 @@ it("shows only the last 200 lines, newest first, with literal markup and each fa
   expect(details.indexOf("&lt;event&gt;")).toBeLessThan(details.indexOf("&lt;raw&gt;"));
   expect(report.indexOf("<event>")).toBeGreaterThan(report.indexOf("<raw>"));
 });
+it("repeats the settings fault below the title in Technical details", async () => {
+  const { details } = await reportAndPageOf(
+    { ...state, lastErrorCode: "server.config_invalid" },
+    "/nonexistent",
+  );
+  expect(details).toContain(escapeHtml("This box's settings are damaged or missing."));
+});
 it("explains an incomplete start even without log lines", async () => {
   const { details } = await reportAndPageOf(
     { ...state, lastErrorCode: "server.boot_incomplete" },
@@ -594,7 +601,8 @@ it.each([
   const names = fail === refusedWhileRunning ? [...triggers.missing, ...triggers.altered] : [];
   const kept = ["append_only.triggers_changed", "2031", "2026", "4 kB", "probe why", "boot_failed"];
   for (const [, language] of LOCALES) {
-    const { page, report } = await reportAndPage(app, language);
+    const { page, report, details } = await reportAndPage(app, language);
+    if (language === "en-GB") expect(details.includes("Failed starts")).toBe(fail === afterFailure);
     for (const text of [...kept, ...names]) {
       expect(report).toContain(text);
       expect(page.body).not.toContain(text);

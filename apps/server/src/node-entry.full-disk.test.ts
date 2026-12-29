@@ -1,3 +1,4 @@
+import { writeReplacedResetMarker } from "./replaced-reset.js";
 import { existsSync, mkdtempSync, realpathSync } from "node:fs";
 import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -187,6 +188,30 @@ describe("a start below the free-space floor", () => {
     });
   });
 
+  it("dates the earlier log error when a reset cannot archive the box", async () => {
+    const stateDir = await mkdtemp(join(tmpdir(), "wt-reset-error-"));
+    dirs.push(stateDir);
+    await writeReplacedResetMarker(stateDir, { phase: "wiping", setAside: false });
+    await writeFile(join(stateDir, "tls"), "not a folder");
+    await writeFile(
+      join(stateDir, "waitron.log"),
+      JSON.stringify({
+        event: "server.boot_failed",
+        at: "2025-01-03T08:00:00Z",
+        detail: "earlier failure",
+      }),
+    );
+    const d = deps({
+      stateDir,
+      venueDir: join(stateDir, "venue"),
+      logDir: stateDir,
+      baseEnv: { WAITRON_TLS_CERT_FILE: "/operator/cert.pem" },
+    });
+    await runEntry(d);
+    const { details } = await reportAndPage(servedApp(d));
+    expect(details).toContain("reset.archive_failed");
+    expect(details).toMatch(/Why the last start failed \(.*2025/);
+  });
   it("serves it with every secret in its environment and state folder masked", async () => {
     const stateDir = await mkdtemp(join(tmpdir(), "wt-entry-full-secrets-"));
     const logDir = await mkdtemp(join(tmpdir(), "wt-entry-full-secrets-log-"));

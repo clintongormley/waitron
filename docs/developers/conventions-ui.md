@@ -1595,7 +1595,7 @@ The reports of two of the recovery pages `runEntry` serves, the one served at on
 free space just below the status line; the report of a start refused before it began has none,
 and the full-disk refusal mentions the disk. If the folders are on separate disks, the page says
 only that the box cannot move the files aside (`apps/server/src/recovery-start-again.test.ts`). The report reads the free space again
-on every download, from the lower of the state and
+on every download and visit to Technical details, from the lower of the state and
 venue folders, written by `formatBytes` (`packages/shared/src/bytes-format.ts`),
 and reads "unknown" when the filesystem cannot say; each such read logs
 `recovery.free_space_unreadable` to the process's standard output (`docker logs`; `bootThisProcess`,
@@ -3027,8 +3027,7 @@ the masks above apply to that file.
 
 2026-12-29 (A2594, owner 07:53) replaces the download-only decision for recovery. The box's own
 screen also opens `/?report`. The page escapes masked log text as HTML. The separate automatic
-start report includes the error code, version, time and count. The log stays on the box unless
-you download it.
+start report includes the error code, version, time and count. Anyone who can reach the recovery page can read the masked log without signing in. The automatic report omits the log.
 
 ### Which drawer opens, and who may open it
 

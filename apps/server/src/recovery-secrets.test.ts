@@ -245,12 +245,13 @@ describe("neither the page nor the report ever shows a value the box knows is se
     // `q` is "q": JSON.parse reads the key whole, though no spelling of it is in the file.
     await writeFile(
       join(logDir, LOG_FILE_NAME),
-      failedStart(`"Error: ring \\u0071${key.slice(1)} end"`),
+      failedStart(`"Error: ring \\u0071${key.slice(1)} end"`) +
+        `{"event":"probe","note":"decoded \\u0071${key.slice(1)} alice\\u0040example.com"}`,
     );
-
-    const { body, both } = await page(logDir, await boxSecrets(env, stateDir));
-
-    for (const spelling of [key, escapeHtml(key)]) expect(both).not.toContain(spelling);
+    const { body, both, details } = await page(logDir, await boxSecrets(env, stateDir));
+    for (const spelling of [key, escapeHtml(key), "alice@example.com"])
+      expect(both).not.toContain(spelling);
+    expect(details).toContain("decoded *** a***e@e***e.com");
     expect(body).toContain("Why the last start failed");
     expect(body.split("Error: ring *** end")).toHaveLength(3);
   });

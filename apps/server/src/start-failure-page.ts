@@ -1,7 +1,12 @@
 import { startFailureDetails } from "./start-failure-report.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import { BOOT_INCOMPLETE } from "./i18n/recovery-page.js";
-import { formatAbsoluteTime, formatBytes, type SupportedLocale } from "@waitron/shared";
+import {
+  formatAbsoluteDate,
+  formatAbsoluteTime,
+  formatBytes,
+  type SupportedLocale,
+} from "@waitron/shared";
 import {
   BOX_FORM_STYLE,
   BOX_LANGUAGE,
@@ -248,8 +253,10 @@ const details = document.querySelector(".details");
 for (const el of document.querySelectorAll("time[datetime]")) {
   const at = new Date(el.dateTime);
   const log = el.closest(".log");
+  const local = Date.UTC(at.getFullYear(), at.getMonth(), at.getDate());
+  const offset = local - Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
   const day = log && at.toDateString() === new Date().toDateString() ? "" :
-    at.toLocaleDateString(root.lang, {day:"numeric",month:"short",year:"numeric"}) + " ";
+    el.dataset.days.split("|")[1 + offset / 86400000] + " ";
   el.textContent = day + at.toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit", ...(log && {second:"2-digit"})});
 }
 const slow = document.querySelector("[data-slow]");
@@ -372,10 +379,15 @@ export async function reportMessage(
   const w = START_FAILURE_FRAME_WORDS[locale];
   const { log, freeBytes, code, lastFailureAt, missing, altered, holder, version, unsent, sent } =
     await startFailureDetails(deps);
-  const time = (at: string, seconds = false) =>
-    Number.isFinite(Date.parse(at))
-      ? `<time datetime="${escapeHtml(at)}">${formatAbsoluteTime(at, locale, { timeZone: "UTC", seconds })} UTC</time>`
-      : escapeHtml(at);
+  const time = (at: string, seconds = false) => {
+    const ms = Date.parse(at);
+    if (!Number.isFinite(ms)) return escapeHtml(at);
+    // The browser knows the local day, but may lack the language's month names.
+    const days = [-1, 0, 1]
+      .map((delta) => formatAbsoluteDate(new Date(ms + delta * 86400000), locale, "UTC"))
+      .join("|");
+    return `<time datetime="${escapeHtml(at)}" data-days="${escapeHtml(days)}">${formatAbsoluteTime(at, locale, { timeZone: "UTC", seconds })} UTC</time>`;
+  };
   const fact = (key: string, value: string | null | undefined) =>
     value ? `<div><dt>${key}</dt><dd>${value}</dd></div>` : "";
   const facts = [
