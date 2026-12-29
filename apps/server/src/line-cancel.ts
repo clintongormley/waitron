@@ -327,7 +327,12 @@ export async function cancelItem(
               taken.map(({ dish, off }) => ({ id: dish.id, quantity: off })),
             )
           : policy.reopeningApprover;
-        if (!started && ask.atFinish !== true && ask.reasonId === undefined) {
+        if (
+          !started &&
+          ask.atFinish !== true &&
+          ask.reasonId === undefined &&
+          !(await isReopenedIn(tx, null, bill!.id))
+        ) {
           await whileOpen(async () => {
             await assertTabOpen(tx, bill!.id);
             await refusePaymentInFlight(tx, [bill!.id], "fixed-online-allowed");
@@ -393,7 +398,11 @@ export async function cancelItem(
           invoice = await policy.completeAdjustment?.(bill!.id);
           return { revision: await revisionOf(), ...(invoice ? { invoice } : {}) };
         }
-        if (typeof ask.reasonId !== "string" || ask.reasonId.length === 0)
+        if (
+          ask.reasonId === undefined
+            ? started
+            : typeof ask.reasonId !== "string" || ask.reasonId.length === 0
+        )
           throw invalid("reasonId");
         // The adjustment path already corrects printed HOLD work.
         const unprinted = taken.filter(({ dish }) => {
@@ -433,7 +442,7 @@ export async function cancelItem(
             { kind: "HOLD CANCELLED" },
           );
         }
-        const reasonId = ask.reasonId;
+        const reasonId = ask.reasonId ?? null;
         await whileOpen(async () =>
           applyAdjustment(
             tx,

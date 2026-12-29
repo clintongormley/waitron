@@ -395,7 +395,6 @@ describe("ALL_MODULES provisioning and fiscal seats", () => {
     const adjustmentTables = [
       "adjustment_reasons",
       "adjustments",
-      "adjustment_refunds",
       "adjustment_lines",
       "bill_discounts",
     ];

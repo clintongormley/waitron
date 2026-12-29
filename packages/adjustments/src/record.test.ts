@@ -215,8 +215,6 @@ describe("recordAdjustment", () => {
       byGuest: false,
       chargeKept: false,
       preparationStarted: null,
-      refundHandoff: false,
-      refundValue: null,
       reappliesAdjustmentId: null,
       sharedFromBillName: null,
       sharedFromPercentBp: null,
@@ -226,7 +224,7 @@ describe("recordAdjustment", () => {
     expect(Number.isNaN(Date.parse(row!.createdAt))).toBe(false);
   });
 
-  it("records a charge-kept cancel with whether preparation had started and whether it was handed to a refund", async () => {
+  it("records a charge-kept cancel with whether preparation had started", async () => {
     const order = await seedWorkingOrder(db);
     const reason = await seedReason(db);
     const id = await record(
@@ -234,8 +232,6 @@ describe("recordAdjustment", () => {
         action: "cancel",
         chargeKept: true,
         preparationStarted: false,
-        refundHandoff: true,
-        refundValue: decimal("1.67"),
       }),
     );
     const [row] = await db.select().from(adjustments).where(eq(adjustments.id, id));
@@ -243,8 +239,6 @@ describe("recordAdjustment", () => {
       action: "cancel",
       chargeKept: true,
       preparationStarted: false,
-      refundHandoff: true,
-      refundValue: 167,
     });
   });
 
@@ -272,8 +266,6 @@ describe("recordAdjustment", () => {
     expect(row).toMatchObject({
       chargeKept: false,
       preparationStarted: null,
-      refundHandoff: false,
-      refundValue: null,
     });
   });
 

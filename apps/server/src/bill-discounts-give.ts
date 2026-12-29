@@ -284,9 +284,9 @@ function givenTerms(args: AdjustmentAsk, plan: GivingPlan) {
     action: args.action as Exclude<AdjustmentAsk["action"], "cancel">,
     amount: args.action === "discount_amount" ? toScale(args.amount!, MONEY_SCALE) : undefined,
     reason: {
-      reasonId: plan.reason.id,
-      reasonName: plan.reasonName,
-      policySnapshot: policySnapshotOf(plan.reason, { maxBillComp: plan.maxBillComp }),
+      reasonId: plan.reason!.id,
+      reasonName: plan.reasonName!,
+      policySnapshot: policySnapshotOf(plan.reason!, { maxBillComp: plan.maxBillComp }),
     },
   };
 }

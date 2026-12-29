@@ -33,7 +33,6 @@ import { orderedMigrationSets } from "../packages/module/src/module.js";
  */
 const EXPECTED = [
   "adjustment_lines",
-  "adjustment_refunds",
   "adjustments",
   "advance_outcomes",
   "advance_places",

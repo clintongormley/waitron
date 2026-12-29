@@ -53,8 +53,6 @@ const ADJUSTMENTS_COLUMNS = {
     "line_list_unit_price",
     "before_amount",
     "after_amount",
-    "refund_handoff",
-    "refund_value",
     "reapplies_adjustment_id",
     "shared_from_bill_name",
     "shared_from_percent_bp",

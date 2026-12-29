@@ -466,7 +466,6 @@ export type { SuggestionJobRow, SuggestionRow } from "./schema/menu/suggestions.
 export {
   adjustmentLines,
   adjustmentReasons,
-  adjustmentRefunds,
   adjustments,
   adjustmentStage,
   billDiscounts,

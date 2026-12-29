@@ -128,7 +128,7 @@ async function line(
 
 interface Ask {
   bill: string;
-  /** Null for a charge-keeping cancel given no reason. */
+  /** Null for a cancel given no reason. */
   reason: AdjustmentReason | null;
   /** The reason's name as the row snapshots it. */
   reasonName: string;
@@ -1069,6 +1069,9 @@ describe("stages, reasons and guests", () => {
     await adjust({
       ...base,
       ...keptCancel,
+      after: "0.00",
+      chargeKept: false,
+      preparationStarted: false,
       reason: null,
       reasonName: "",
       line: dish,
@@ -1082,7 +1085,11 @@ describe("stages, reasons and guests", () => {
       ["Wrong table", 1],
       [null, 2],
     ]);
-    expect(read.overall.byReason[2]).toMatchObject({ reasonId: null, reasonName: null });
+    expect(read.overall.byReason[2]).toMatchObject({
+      reasonId: null,
+      reasonName: null,
+      reduction: "9.00",
+    });
     expect(personRow(read, alex).byReason.at(-1)).toMatchObject({ reasonId: null, count: 2 });
     const [newest] = await entries();
     expect(newest).toMatchObject({ action: "cancel", reasonId: null, reasonName: null });

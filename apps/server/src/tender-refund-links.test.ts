@@ -4,7 +4,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { adjustmentRefunds, adjustments, listAdjustmentReasons } from "@waitron/adjustments";
+import { adjustments, listAdjustmentReasons } from "@waitron/adjustments";
 import {
   parties,
   printJobs,
@@ -167,21 +167,9 @@ function refund(paid: { saleId: string }, body: unknown) {
   );
 }
 
-async function linksOf(refundId: string) {
-  const rows = await venue.db
-    .select()
-    .from(adjustmentRefunds)
-    .where(eq(adjustmentRefunds.refundId, refundId));
-  return rows.map((row) => ({ adjustmentId: row.adjustmentId, amount: row.amount }));
-}
-
 async function ledgers() {
   return {
     refunds: await venue.db.select().from(refunds).orderBy(refunds.id),
-    links: await venue.db
-      .select()
-      .from(adjustmentRefunds)
-      .orderBy(adjustmentRefunds.refundId, adjustmentRefunds.adjustmentId),
   };
 }
 
@@ -192,7 +180,7 @@ async function written() {
   };
 }
 
-/** Sends `body` and expects `tender.refund_needs_correction`, with no refund, link or drawer job
+/** Sends `body` and expects `tender.refund_needs_correction`, with no refund or drawer job
  * written. */
 async function refusedNeedsCorrection(
   paid: { saleId: string; tenderId: string },
@@ -483,7 +471,6 @@ describe("direct refunds after cancellation", () => {
     const answer = await refund(paid, body);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const id = (answer.json as { id: string }).id;
-    expect(await linksOf(id)).toEqual([]);
     const [row] = await venue.db.select().from(refunds).where(eq(refunds.id, id));
     expect(row!.fingerprint).toBe(
       fingerprint({
@@ -895,7 +882,6 @@ describe("Refund a payment naming no cancels", () => {
     const approved = await staffRefund(paid, { ...ask, override: managerPin() });
     expect(approved.status, JSON.stringify(approved.json)).toBe(200);
     const id = (approved.json as { id: string }).id;
-    expect(await linksOf(id)).toEqual([]);
     const before = await written();
     expect((await staffRefund(paid, ask)).json).toMatchObject({
       code: "authorization.not_permitted",

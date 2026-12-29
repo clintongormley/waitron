@@ -226,7 +226,7 @@ async function adjustmentRefused(
 }
 
 describe("the adjustments table", () => {
-  it("has the snapshot, policy and amount columns, nullable only where a bill has no line or a kept-charge cancel has no reason", async () => {
+  it("has the snapshot, policy and amount columns, nullable only where a bill has no line or a cancellation allows no reason", async () => {
     const columns = await db.execute<{ name: string; notnull: number }>(
       sql`select name, "notnull" from pragma_table_info('adjustments')`,
     );
@@ -256,8 +256,6 @@ describe("the adjustments table", () => {
       by_guest: 1,
       charge_kept: 1,
       preparation_started: 0,
-      refund_handoff: 1,
-      refund_value: 0,
       reapplies_adjustment_id: 0,
       shared_from_bill_name: 0,
       shared_from_percent_bp: 0,
@@ -339,7 +337,7 @@ describe("the adjustments table", () => {
     await adjustmentRefused({ reason_name: "  " }, "adjustments_reason_name_ck");
   });
 
-  it("holds no reason only on a charge-keeping cancel, and the reason's three columns together", async () => {
+  it("holds no reason only when keeping the charge or cancelling before preparation, and the reason's three columns together", async () => {
     const none = { reason_id: null, reason_name: null, policy_snapshot: null };
     const cancel = { action: "cancel", after_amount: 5000, reduction: 0 };
     await adjustmentRefused(none, "adjustments_reason_ck");
@@ -350,6 +348,18 @@ describe("the adjustments table", () => {
     await adjustmentRefused({ ...none, ...cancel, charge_kept: 0 }, "adjustments_reason_ck");
     await adjustmentRefused({ reason_name: null }, "adjustments_reason_ck");
     await adjustmentRefused({ policy_snapshot: null }, "adjustments_reason_ck");
+    const removed = { ...none, action: "cancel", preparation_started: 0 };
+    await adjustmentRefused(
+      { ...removed, stage: "held", reason_id: "partial" },
+      "adjustments_reason_ck",
+    );
+    await adjustmentRefused(
+      { ...removed, stage: "fired", preparation_started: 1 },
+      "adjustments_reason_ck",
+    );
+    await adjustmentRefused({ ...removed, stage: "served" }, "adjustments_reason_ck");
+    for (const stage of ["unsent", "held", "fired"])
+      await insertAdjustment(await adjustmentRow({ ...removed, stage }));
     await insertAdjustment(await adjustmentRow({ ...none, ...cancel, charge_kept: 1 }));
     expect(
       (

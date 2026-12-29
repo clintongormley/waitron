@@ -76,8 +76,6 @@ export const adjustments = table(
     byGuest: flag("by_guest").notNull().default(false),
     chargeKept: flag("charge_kept").notNull().default(false),
     preparationStarted: flag("preparation_started"),
-    refundHandoff: flag("refund_handoff").notNull().default(false),
-    refundValue: money("refund_value"),
     /** The comp or discount this one gives again. */
     reappliesAdjustmentId: id("reapplies_adjustment_id"),
     /** Set on a share of another bill's whole-bill discount, as its held row named it. */
@@ -125,7 +123,9 @@ export const adjustments = table(
       "adjustments_reason_ck",
       sql`(${t.reasonId} is null) = (${t.reasonName} is null)
           and (${t.reasonId} is null) = (${t.policySnapshot} is null)
-          and (${t.reasonId} is not null or (${t.action} = 'cancel' and ${t.chargeKept} = 1))`,
+          and (${t.reasonId} is not null or (${t.action} = 'cancel' and
+            (${t.chargeKept} = 1 or (${t.preparationStarted} is 0
+              and ${t.stage} is not null and ${t.stage} in ('unsent', 'held', 'fired')))))`,
     ),
     check(
       "adjustments_amounts_ck",

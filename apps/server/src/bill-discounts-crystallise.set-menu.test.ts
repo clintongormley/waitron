@@ -146,8 +146,6 @@ it("records a set menu's discount the same whether given in the comp window or h
     byGuest: false,
     chargeKept: false,
     preparationStarted: null,
-    refundHandoff: false,
-    refundValue: null,
     reappliesAdjustmentId: null,
     sharedFromBillName: null,
     sharedFromPercentBp: null,

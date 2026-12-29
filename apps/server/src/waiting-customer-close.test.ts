@@ -371,6 +371,19 @@ describe("a customer waiting on a reopened bill", () => {
     ok(await cancelItemHttp(db, app, cookie, tabId, dish.lineNo));
     expect(await waitingFor(tabId)).toEqual(LIGHTHOUSE);
     expect((await onAdvance.balance(tabId)).overpaid).toBe("10.00");
+    expect(
+      db.all(sql`select requested_by, reason_id, reason_name, policy_snapshot, reduction,
+      preparation_started from adjustments where working_order_id = ${tabId} and action = 'cancel'`),
+    ).toEqual([
+      {
+        requested_by: venue().operatorId,
+        reason_id: null,
+        reason_name: null,
+        policy_snapshot: null,
+        reduction: 1000,
+        preparation_started: 0,
+      },
+    ]);
   });
 
   it("takes a 10.00 dish moved to a new bill off first, then invoices that bill to the new customer", async () => {

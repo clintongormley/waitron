@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ff75d90a-83bb-409c-8edc-3b57810395f2",
+  "id": "bfe0db37-1e60-4a93-98d0-6680caaf990c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -18356,21 +18356,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "refund_handoff": {
-          "name": "refund_handoff",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "refund_value": {
-          "name": "refund_value",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "reapplies_adjustment_id": {
           "name": "reapplies_adjustment_id",
           "type": "text",
@@ -18522,7 +18507,7 @@
         },
         "adjustments_reason_ck": {
           "name": "adjustments_reason_ck",
-          "value": "(\"adjustments\".\"reason_id\" is null) = (\"adjustments\".\"reason_name\" is null)\n          and (\"adjustments\".\"reason_id\" is null) = (\"adjustments\".\"policy_snapshot\" is null)\n          and (\"adjustments\".\"reason_id\" is not null or (\"adjustments\".\"action\" = 'cancel' and \"adjustments\".\"charge_kept\" = 1))"
+          "value": "(\"adjustments\".\"reason_id\" is null) = (\"adjustments\".\"reason_name\" is null)\n          and (\"adjustments\".\"reason_id\" is null) = (\"adjustments\".\"policy_snapshot\" is null)\n          and (\"adjustments\".\"reason_id\" is not null or (\"adjustments\".\"action\" = 'cancel' and\n            (\"adjustments\".\"charge_kept\" = 1 or (\"adjustments\".\"preparation_started\" is 0\n              and \"adjustments\".\"stage\" is not null and \"adjustments\".\"stage\" in ('unsent', 'held', 'fired')))))"
         },
         "adjustments_amounts_ck": {
           "name": "adjustments_amounts_ck",
@@ -18543,99 +18528,6 @@
         "adjustments_bill_level_ck": {
           "name": "adjustments_bill_level_ck",
           "value": "\"adjustments\".\"line_id\" is not null or (\"adjustments\".\"line_name\" is null and \"adjustments\".\"line_quantity\" is null\n          and \"adjustments\".\"line_list_unit_price\" is null and \"adjustments\".\"credited_to\" is null and \"adjustments\".\"quantity\" is null\n          and \"adjustments\".\"stage\" is null and \"adjustments\".\"action\" in ('discount_percent', 'discount_amount'))"
-        }
-      }
-    },
-    "adjustment_refunds": {
-      "name": "adjustment_refunds",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "adjustment_id": {
-          "name": "adjustment_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "refund_id": {
-          "name": "refund_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "amount": {
-          "name": "amount",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "adjustment_refunds_adjustment_refund_key": {
-          "name": "adjustment_refunds_adjustment_refund_key",
-          "columns": [
-            "adjustment_id",
-            "refund_id"
-          ],
-          "isUnique": true
-        },
-        "adjustment_refunds_refund_idx": {
-          "name": "adjustment_refunds_refund_idx",
-          "columns": [
-            "refund_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "adjustment_refunds_adjustment_fk": {
-          "name": "adjustment_refunds_adjustment_fk",
-          "tableFrom": "adjustment_refunds",
-          "tableTo": "adjustments",
-          "columnsFrom": [
-            "adjustment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "adjustment_refunds_refund_fk": {
-          "name": "adjustment_refunds_refund_fk",
-          "tableFrom": "adjustment_refunds",
-          "tableTo": "refunds",
-          "columnsFrom": [
-            "refund_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "adjustment_refunds_amount_ck": {
-          "name": "adjustment_refunds_amount_ck",
-          "value": "\"adjustment_refunds\".\"amount\" > 0"
         }
       }
     },
