@@ -214,6 +214,8 @@ interface Case {
   late?: true;
   /** No alert. */
   silent?: true;
+  /** The bill's status here at the end, what it still asks for, and every alert's code. */
+  sees?: [status: string, owed: string, ...alerts: string[]];
   /** Staff's last step once the records are back. */
   after?(now: AdvanceVenue, id: string): Promise<unknown>;
 }
@@ -227,6 +229,14 @@ const offAndPrint = async (b: AdvanceVenue, id: string) => {
   await off(b, id);
   return print(b, id);
 };
+const reopenOnly = (b: AdvanceVenue, id: string) => on(b).reopen(id);
+const reopenAndPrint = async (b: AdvanceVenue, id: string) => {
+  await reopenOnly(b, id);
+  return print(b, id);
+};
+/** Pay's Split equally on a printed bill: the new bill's id. */
+const splitInPay = async (b: AdvanceVenue, id: string) =>
+  must(await split(b.venue, id, b.venue.cookie, b.venue.app)).json.billId as string;
 const tenOff = (instead?: string) => async (b: AdvanceVenue, id: string) => {
   for (const { name, lineTotal } of await dishesOf(b.venue, id))
     if (lineTotal <= 1000) await off(b, id, name);
@@ -442,6 +452,53 @@ const cases: Record<string, Case> = {
     here: offAndPrint,
     held: "10.00",
   },
+  "printed, unpaid 30.00 bill, reopened on both, then 30.00 paid here (30.00 is right)": {
+    setUp: printed30,
+    there: reopenOnly,
+    here: async (b, id) => (await reopenOnly(b, id), say(await cash(b, id, "30.00"))),
+    held: "30.00",
+    silent: true,
+    sees: ["settled", "0.00"],
+  },
+  "the same, nothing changed or paid (30.00 is right)": {
+    setUp: printed30,
+    there: reopenOnly,
+    here: reopenOnly,
+    held: "30.00",
+    silent: true,
+    sees: ["open", "30.00"],
+  },
+  "printed, unpaid: the old box took 10.00 off and was paid 20.00; here only reopened and printed (20.00 is right)":
+    {
+      setUp: printed30,
+      there: async (b, id) => (await off(b, id), must(await cash(b, id, "20.00"))),
+      here: reopenAndPrint,
+      held: "20.00",
+      silent: true,
+      sees: ["placed", "20.00"],
+    },
+  "printed, unpaid: the old box was paid 30.00; here reopened and printed (30.00 is right)": {
+    setUp: printed30,
+    there: async (b, id) => must(await cash(b, id, "30.00")),
+    here: reopenAndPrint,
+    held: "30.00",
+    silent: true,
+    sees: ["placed", "30.00"],
+  },
+  "the same, then paid 30.00 again (30.00 is right)": {
+    setUp: printed30,
+    there: async (b, id) => must(await cash(b, id, "30.00")),
+    here: async (b, id) => [await reopenAndPrint(b, id), say(await cash(b, id, "30.00"))],
+    held: "30.00",
+    silent: true,
+    sees: ["settled", "0.00", "handover.payment_difference"],
+  },
+  "printed, unpaid, split in Pay on both, then 30.00 paid here (30.00 is right)": {
+    setUp: printed30,
+    there: splitInPay,
+    here: async (b, id) => must(await cash(b, await splitInPay(b, id), "30.00")),
+    held: "0.00",
+  },
   "10.00 off on both, an 11.00 dish added here (31.00 is right)": {
     setUp: reopened30,
     there: dishOffAndBack,
@@ -573,6 +630,11 @@ it.each(Object.entries(cases))("%s", async (_name, c) => {
   const orderId: unknown = expect.any(String);
   const corrected = { invoice: "A/1", receipt: true, orderId };
   expect(alertsOf(now)).toEqual(c.silent ? [] : [corrected]);
+  if (c.sees) {
+    const { status, outstanding } = await on(now).onAdvance.balance(id);
+    const alerts = now.venue.db.all<{ code: string }>(sql`select code from incidents`);
+    expect([status, outstanding, ...alerts.map((a) => a.code)]).toEqual(c.sees);
+  }
 });
 
 it("names both of two receipts each corrected on both boxes in one check", async () => {

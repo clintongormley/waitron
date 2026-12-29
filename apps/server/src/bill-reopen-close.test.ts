@@ -26,6 +26,7 @@ import {
   seriesId as brandSeriesId,
 } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { completeBillPayment } from "./bill-payment-settlement.js";
 import { closeReopenedBill } from "./bill-reopen-close.js";
 import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { readBillUnsent } from "./bill-unsent.js";
@@ -33,6 +34,7 @@ import { readReceiptEmailDocument } from "./invoice-document.js";
 import { readIssuedSales } from "./sale-due.js";
 import { TradingAdmission } from "./trading-admission.js";
 import {
+  capturedPendingPayment,
   fiscalRecordCount,
   inTx,
   paymentRows,
@@ -70,6 +72,7 @@ import {
   reopenInPlace,
   revisionOf,
 } from "./testing/split-after-print-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
@@ -426,6 +429,36 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(await shown()).toMatchObject({ total: "48.00", credited: null });
     const added = (await jobs()).filter((job) => !was.jobs.some(({ id }) => id === job.id));
     expect(added).toEqual([expect.objectContaining({ receiptCopy: false })]);
+  });
+
+  it("refuses Print while another till's card has no answer, filing nothing: the card still counts once", async () => {
+    const { tabId } = await printedBill(TORTE, "Croquettes");
+    await reopen(tabId);
+    await giveAway(tabId, "Croquettes");
+    const cardId = await capturedPendingPayment(venue, tabId, 1800);
+    const was = filed();
+
+    expect(refusal(await close(tabId, "print"))).toEqual({
+      status: 409,
+      code: "order.payment_in_flight",
+      params: { workingOrderId: tabId },
+    });
+
+    expect(filed()).toEqual(was);
+    const deps = {
+      admission: testTradingAdmission(),
+      db: venue.db,
+      backend: venue.backend,
+      clock: venue.clock,
+    };
+    await inTx(venue, (tx) => completeBillPayment(tx, deps, venue.cfg, cardId, new Date()));
+
+    expect(filed()).toEqual({ sales: was.sales + 1, records: was.records + 1 });
+    expect(await owing(tabId)).toEqual({ amountDue: "18.00", owed: "0.00" });
+    expect(await statusOf(venue, tabId)).toBe("settled");
+    expect(await tendersOfBill(venue, tabId)).toEqual([
+      expect.objectContaining({ method: "card", amount: 1800 }),
+    ]);
   });
 
   it("leaves a placed bill with a dish added placed, owing the dish", async () => {
