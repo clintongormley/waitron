@@ -568,7 +568,7 @@ it("releases a declined advance refund and issues once after recovering the seco
   expect(fiscalRecordCount(venue, billId)).toBe(1);
 });
 
-it("keeps the excess from a guest advance before first issue", async () => {
+async function overpaidCashAdvance() {
   const billId = await tabWith(venue, "Red wine bottle", "Octopus", "Croquettes");
   const paid = await pay(billId, {
     kind: "contribution",
@@ -579,8 +579,32 @@ it("keeps the excess from a guest advance before first issue", async () => {
     ownReceipt: true,
   });
   expect(paid.status).toBe(200);
-  const { saleId } = paid.json.payment as { saleId: string };
   expect(await adjust(billId, 2, { action: "comp" })).toMatchObject({ status: 200 });
+  const { id, saleId } = paid.json.payment as { id: string; saleId: string };
+  return { billId, id, saleId };
+}
+
+it("leaves the first bill receipt for the till to email when refunding a guest advance", async () => {
+  const { billId, id } = await overpaidCashAdvance();
+  const refunded = await refundAsManager(venue, billId, id, "10.00", {
+    overpaid: true,
+    receipt: { medium: "email", recipient: "guest@example.test" },
+  });
+  expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+  expect(await statusOf(venue, billId)).toBe("settled");
+  expect(
+    await inTx(venue, (tx) =>
+      tx
+        .select({ id: printJobs.id })
+        .from(printJobs)
+        .innerJoin(sales, eq(sales.id, printJobs.saleId))
+        .where(eq(sales.workingOrderId, billId)),
+    ),
+  ).toEqual([]);
+});
+
+it("keeps the excess from a guest advance before first issue", async () => {
+  const { billId, id, saleId } = await overpaidCashAdvance();
   const kept = await send(
     venue.app,
     venue.cookie,
@@ -609,9 +633,7 @@ it("keeps the excess from a guest advance before first issue", async () => {
     keeps: [{ amount: "10.00" }],
   });
   expect(
-    venue.db.all(
-      sql`select amount from bill_kept_tips where bill_payment_id = ${(paid.json.payment as { id: string }).id}`,
-    ),
+    venue.db.all(sql`select amount from bill_kept_tips where bill_payment_id = ${id}`),
   ).toEqual([{ amount: 1000 }]);
   expect(await statusOf(venue, billId)).toBe("settled");
 });

@@ -1,3 +1,5 @@
+import { approvalOfRefunds } from "./advance-reopening.js";
+import { readCorrectionRow } from "./invoice-correction-legs.js";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -821,6 +823,11 @@ it("blocks a second payout from ordinary cash while a guest advance correction i
     { submissionId: randomUUID(), amount: "10.00", override: supervisor() },
   );
   expect(filed.json).toMatchObject({ correction: { state: "filed" } });
+  expect(
+    await inTx(venue, async (tx) =>
+      approvalOfRefunds(tx, await readCorrectionRow(tx, correctionId)),
+    ),
+  ).toBeUndefined();
   expect(await restOf(id)).toBeUndefined();
   expect(await back()).toMatchObject({ status: 200 });
   expect(await restOf(id)).toMatchObject({ total: 0 });
