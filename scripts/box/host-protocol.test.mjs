@@ -116,6 +116,9 @@ describe("the lists", () => {
       "disk.master_slot",
       "storage.list",
       "storage.release",
+      "system.read",
+      "system.prepare",
+      "system.restart",
     ]);
     expect(SHELL_VERBS).toEqual([
       "disk.status",
@@ -149,6 +152,9 @@ describe("the lists", () => {
       "screen.set": "system.manage",
       "storage.list": "system.manage",
       "storage.release": "system.manage",
+      "system.read": "system.manage",
+      "system.prepare": "system.manage",
+      "system.restart": "system.manage",
     });
     expect(Object.hasOwn(VERB_PERMISSION, "tag.write")).toBe(false);
     expect(Object.isFrozen(VERB_PERMISSION)).toBe(true);
@@ -188,6 +194,9 @@ describe("the reply value lists", () => {
       "disk.master_slot": ["busy"],
       "storage.list": ["busy"],
       "storage.release": ["busy"],
+      "system.read": [],
+      "system.prepare": ["busy"],
+      "system.restart": ["busy", "upgrade_pending", "not_running", "not_ready"],
     });
     expect(Object.isFrozen(REPLY_REFUSALS)).toBe(true);
     for (const list of Object.values(REPLY_REFUSALS)) expect(Object.isFrozen(list)).toBe(true);
@@ -233,6 +242,8 @@ const ACCEPTED_FIELDLESS = [
   ["storage.list", server, `{"actor":${SERVER}}`],
   ["storage.release", person, `{"actor":${PERSON}}`],
   ["storage.release", server, `{"actor":${SERVER}}`],
+  ["system.read", person, `{"actor":${PERSON}}`],
+  ["system.read", server, `{"actor":${SERVER}}`],
 ];
 
 const ACCEPTED_WITH_FIELDS = [
@@ -256,6 +267,12 @@ const ACCEPTED_WITH_FIELDS = [
     server,
   ],
   ["tag.write", `{"tag":null,"actor":${SERVER}}`, { tag: null }, server],
+  ...["system.prepare", "system.restart"].map((verb) => [
+    verb,
+    `{"date":"2026-12-25","actor":${PERSON}}`,
+    { date: "2026-12-25" },
+    person,
+  ]),
 ];
 
 describe("accepted lines", () => {
@@ -395,11 +412,15 @@ describe("the verb", () => {
       "STORAGE_DRIVES_ROOT",
       "STORAGE_DRIVE_NAME",
       "STORAGE_FILE_SYSTEMS",
+      "SYSTEM_FAILURES",
+      "SYSTEM_STATES",
+      "SYSTEM_STEPS",
       "TAG_OUTCOMES",
       "VERB_PERMISSION",
       "formatHostReply",
       "formatHostRequest",
       "handleHostRequest",
+      "isDay",
       "parseHostReply",
       "parseHostRequest",
     ]);
@@ -1167,6 +1188,9 @@ const OWN_REASONS = [
   ["disk.master_slot", ["busy"]],
   ["storage.list", ["busy"]],
   ["storage.release", ["busy"]],
+  ["system.read", []],
+  ["system.prepare", ["busy"]],
+  ["system.restart", ["busy", "upgrade_pending", "not_running", "not_ready"]],
 ];
 const ALLOWED_REFUSALS = OWN_REASONS.flatMap(([verb, own]) =>
   [...PARSER_REASONS, "host_failed", ...own].map((reason) => [verb, reason]),
@@ -1596,6 +1620,21 @@ describe("reading a reply's framing", () => {
 
 const HOST_FAILED = '{"ok":false,"reason":"host_failed"}\n';
 
+/** @param {Record<string, unknown>} [change] */
+function systemReply(change) {
+  return {
+    ok: true,
+    date: "2026-12-01",
+    state: "idle",
+    step: null,
+    target: null,
+    reason: null,
+    wentBack: false,
+    at: null,
+    ...change,
+  };
+}
+
 /** The adapter each verb calls, and the fake's normal answer. */
 const ADAPTER_OF = {
   "network.read": ["networkRead", readReply()],
@@ -1608,6 +1647,9 @@ const ADAPTER_OF = {
   "disk.master_slot": ["diskMasterSlot", { ok: true }],
   "storage.list": ["storageList", { ok: true, drives: [] }],
   "storage.release": ["storageRelease", { ok: true, released: 0 }],
+  "system.read": ["systemRead", systemReply()],
+  "system.prepare": ["systemPrepare", { ok: true }],
+  "system.restart": ["systemRestart", { ok: true }],
 };
 
 /**
@@ -2211,5 +2253,57 @@ describe("storage requests", () => {
       expectRefusedReply("storage.release", { ok: true, released });
     }
     expectRefusedReply("storage.release", { ok: true });
+  });
+});
+
+describe("system requests", () => {
+  const recorded = { target: "2026-12-25", at: "2026-12-26T21:00:00.000Z" };
+
+  it("only a person may prepare or restart, and only to a real day", () => {
+    for (const verb of ["system.prepare", "system.restart"]) {
+      const asked = (date, actor) =>
+        parseHostRequest(line(verb, `{"date":${JSON.stringify(date)},"actor":${actor}}`));
+      expect(asked("2026-12-25", PERSON).ok).toBe(true);
+      expect(asked("2026-12-25", SERVER)).toEqual({ ok: false, reason: "actor_invalid" });
+      for (const date of ["2026-02-30", "2026-12-25T00", "+002026-12-25", "", null, 20261225])
+        expect(asked(date, PERSON), String(date)).toEqual({ ok: false, reason: "fields_invalid" });
+    }
+  });
+
+  it.each([
+    ["idle", {}],
+    ...["copy", "fetch", "install", "key"].map((step) => [
+      `preparing: ${step}`,
+      { ...recorded, state: "preparing", step },
+    ]),
+    ...["ready", "restarting", "checking", "updated"].map((state) => [
+      state,
+      { ...recorded, state },
+    ]),
+    ["failed before the restart", { ...recorded, state: "failed", reason: "upgrade_pending" }],
+    ["failed on trial", { ...recorded, state: "failed", reason: "network", wentBack: true }],
+    ["failed for no known reason", { ...recorded, state: "failed", wentBack: true }],
+  ])("reads %s back", (_name, change) => {
+    const text = formatHostReply("system.read", systemReply(change));
+    const { kind, value } = parseHostReply("system.read", text);
+    expect({ kind, ok: true, ...value }).toEqual({ kind: "ok", ...systemReply(change) });
+  });
+
+  it.each([
+    ["a day that is not real", { date: "2026-02-30" }],
+    ["an unknown state", { ...recorded, state: "trial" }],
+    ["a target while idle", { target: "2026-12-25" }],
+    ["a time while idle", { at: recorded.at }],
+    ["no target", { ...recorded, state: "ready", target: null }],
+    ["a time without a zone", { ...recorded, state: "ready", at: "2026-12-26T21:00:00.000" }],
+    ["preparing without its step", { ...recorded, state: "preparing" }],
+    ["a step while ready", { ...recorded, state: "ready", step: "copy" }],
+    ["an unknown reason", { ...recorded, state: "failed", reason: "container:app" }],
+    ["a reason while ready", { ...recorded, state: "ready", reason: "space" }],
+    ["a return while updated", { ...recorded, state: "updated", wentBack: true }],
+    ["a return that is not yes or no", { ...recorded, state: "failed", wentBack: null }],
+    ["another member", { path: "/opt" }],
+  ])("refuses a reply with %s", (_name, change) => {
+    expectRefusedReply("system.read", systemReply(change));
   });
 });

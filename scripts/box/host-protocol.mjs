@@ -20,6 +20,9 @@ export const HOST_VERBS = Object.freeze([
   "disk.master_slot",
   "storage.list",
   "storage.release",
+  "system.read",
+  "system.prepare",
+  "system.restart",
 ]);
 /** Dispatched by the shell handler; this module refuses them as unknown. */
 export const SHELL_VERBS = Object.freeze([
@@ -43,6 +46,35 @@ export const STORAGE_FILE_SYSTEMS = Object.freeze(["vfat", "exfat", "ntfs", "oth
 export const STORAGE_DRIVES_ROOT = "/run/waitron-drives";
 export const STORAGE_DRIVE_NAME = /^sd[a-z]{1,3}[0-9]{0,3}$/;
 
+/** `restarting`: on its way into the copy, or back out of it. `checking`: running it on trial. */
+export const SYSTEM_STATES = Object.freeze([
+  "idle",
+  "preparing",
+  "ready",
+  "restarting",
+  "checking",
+  "updated",
+  "failed",
+]);
+export const SYSTEM_STEPS = Object.freeze(["copy", "fetch", "install", "key"]);
+export const SYSTEM_FAILURES = Object.freeze([
+  "space",
+  "upgrade_pending",
+  "date",
+  "chip",
+  "check",
+  ...SYSTEM_STEPS,
+  "restart",
+  // After a trial: the first part of a name in system/checks.mjs, or none of them was reached.
+  "disk",
+  "network",
+  "clock",
+  "docker",
+  "container",
+  "waitron",
+  "start",
+]);
+
 /** The permission the server must have checked before sending a person's request. */
 export const VERB_PERMISSION = Object.freeze({
   "network.read": "system.manage",
@@ -53,6 +85,9 @@ export const VERB_PERMISSION = Object.freeze({
   "screen.set": "system.manage",
   "storage.list": "system.manage",
   "storage.release": "system.manage",
+  "system.read": "system.manage",
+  "system.prepare": "system.manage",
+  "system.restart": "system.manage",
 });
 
 /** @type {Readonly<Record<string, readonly string[]>>} */
@@ -67,6 +102,9 @@ const FIELD_KEYS = Object.freeze({
   "disk.master_slot": ["boxId", "masterKeyId", "diskKey", "retire", "currentMasterKeyId"],
   "storage.list": [],
   "storage.release": [],
+  "system.read": [],
+  "system.prepare": ["date"],
+  "system.restart": ["date"],
 });
 
 /** @type {Readonly<Record<string, readonly string[]>>} */
@@ -81,6 +119,9 @@ const ACTOR_SOURCES = Object.freeze({
   "disk.master_slot": ["server"],
   "storage.list": ["person", "server"],
   "storage.release": ["person", "server"],
+  "system.read": ["person", "server"],
+  "system.prepare": ["person"],
+  "system.restart": ["person"],
 });
 
 export const START_SCREENS = Object.freeze(["dashboard", "till"]);
@@ -88,6 +129,13 @@ export const START_SCREENS = Object.freeze(["dashboard", "till"]);
 const PRINTABLE_ASCII = /^[ -~]*$/;
 const NOT_PRINTABLE_ASCII = /[^ -~]/g;
 const PERSON_ID = new RegExp(`^[A-Za-z0-9-]{1,${PERSON_ID_MAX}}$`);
+
+/** Whether `value` is a real day, written YYYY-MM-DD. @param {unknown} value */
+export function isDay(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const day = new Date(value);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
+}
 
 /** @param {string} reason */
 function refusal(reason) {
@@ -182,6 +230,10 @@ function checkedFields(verb, fields) {
       )
         return null;
       break;
+    case "system.prepare":
+    case "system.restart":
+      if (!isDay(copy.date)) return null;
+      break;
   }
   return Object.freeze(copy);
 }
@@ -275,6 +327,9 @@ export const REPLY_REFUSALS = Object.freeze({
   "disk.master_slot": Object.freeze(["busy"]),
   "storage.list": Object.freeze(["busy"]),
   "storage.release": Object.freeze(["busy"]),
+  "system.read": Object.freeze([]),
+  "system.prepare": Object.freeze(["busy"]),
+  "system.restart": Object.freeze(["busy", "upgrade_pending", "not_running", "not_ready"]),
 });
 
 export const CHANGE_KINDS = Object.freeze(["join", "forget"]);
@@ -378,6 +433,19 @@ function checkedDrives(drives) {
   return names.size === checked.length ? checked : null;
 }
 
+const SYSTEM_KEYS = ["date", "state", "step", "target", "reason", "wentBack", "at"];
+
+/** @param {Record<string, any>} system */
+function systemFits({ date, state, step, target, reason, wentBack, at }) {
+  if (!isDay(date) || !SYSTEM_STATES.includes(state) || typeof wentBack !== "boolean") return false;
+  if (state === "preparing" ? !SYSTEM_STEPS.includes(step) : step !== null) return false;
+  if (state === "failed" ? reason !== null && !SYSTEM_FAILURES.includes(reason) : reason !== null)
+    return false;
+  if (wentBack && state !== "failed") return false;
+  if (state === "idle") return target === null && at === null;
+  return isDay(target) && isDay(at?.slice?.(0, 10)) && /^.{10}T\d\d:\d\d:\d\d\.\d{3}Z$/.test(at);
+}
+
 /**
  * Each verb's successful reply, rebuilt in its one key order from the checked values, or null.
  * Each value is read once, so a getter cannot change what is written after it was checked.
@@ -421,6 +489,13 @@ const REPLY_RULES = Object.freeze({
       ? { ok: true, released }
       : null;
   },
+  "system.read": (reply) => {
+    if (!exactRecord(reply, ["ok", ...SYSTEM_KEYS])) return null;
+    const system = Object.fromEntries(SYSTEM_KEYS.map((key) => [key, reply[key]]));
+    return systemFits(system) ? { ok: true, ...system } : null;
+  },
+  "system.prepare": (reply) => (exactRecord(reply, ["ok"]) ? { ok: true } : null),
+  "system.restart": (reply) => (exactRecord(reply, ["ok"]) ? { ok: true } : null),
 });
 
 /** @param {Record<string, unknown>} reply */
@@ -511,6 +586,9 @@ const VERB_ADAPTER = Object.freeze({
   "disk.master_slot": "diskMasterSlot",
   "storage.list": "storageList",
   "storage.release": "storageRelease",
+  "system.read": "systemRead",
+  "system.prepare": "systemPrepare",
+  "system.restart": "systemRestart",
 });
 const ADAPTER_NAMES = [...Object.values(VERB_ADAPTER), "log"];
 const HOST_FAILED_LINE = '{"ok":false,"reason":"host_failed"}\n';
@@ -519,7 +597,7 @@ const HOST_FAILED_LINE = '{"ok":false,"reason":"host_failed"}\n';
  * Each adapter is called as a plain function, never with `this`.
  * @typedef {Record<string, (...args: any[]) => unknown>} HostAdapters  exactly networkRead,
  *   networkScan, networkJoin, networkForget, screenRead, screenSet, tagWrite, diskMasterSlot, storageList,
- *   storageRelease and log
+ *   storageRelease, systemRead, systemPrepare, systemRestart and log
  */
 
 /**
