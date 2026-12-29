@@ -148,7 +148,7 @@ export const galicianReadme: ReadmeWords = {
     },
     "payment-holds.json": {
       holds:
-        "o número de pedido de cada pagamento retido sobre o que decidiches, que decidiches e cando.",
+        "o número de pedido ou o identificador de reserva de cada pagamento retido sobre o que decidiches, que decidiches e cando.",
       use: "O local conserva estes datos para xustificar como resolveu unha discrepancia nun pagamento.",
     },
     "menu-publications.json": {

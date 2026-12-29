@@ -200,4 +200,4 @@ export { PAYMENTS_PROVISIONING } from "./provisioning.js";
 export { PAYMENT_CHANGE_REFUSAL, PAYMENT_DELETE_REFUSAL } from "./trigger-refusals.js";
 
 export { paymentResolutionOutcome, paymentHoldOutcome } from "./schema/payments.js";
-export { PAYMENTS_PERSONAL_DATA } from "./personal-data.js";
+export { paymentOwner, PAYMENTS_PERSONAL_DATA } from "./personal-data.js";

@@ -1,6 +1,6 @@
 import { adjustments, workingOrders, type Database } from "@waitron/db";
 import { jsonFile, type PersonalDataPart, type WaitronModule } from "@waitron/module";
-import { payments } from "@waitron/payments";
+import { paymentOwner, payments } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { centsToDecimal } from "@waitron/shared";
 import { and, eq, or } from "drizzle-orm";
@@ -8,10 +8,6 @@ import { byTime, readHistory } from "./personal-data-service-actions.js";
 
 const PAYMENT_FILE = "payment-actions.json";
 const CREDIT_FILE = "adjustment-credits.json";
-
-function paymentOwner({ order, bookingId }: { order: number | null; bookingId: string | null }) {
-  return bookingId === null ? { order } : { bookingId };
-}
 
 async function paymentActions(db: Database, personId: string) {
   const rows = await readHistory(db, payments, (range) =>

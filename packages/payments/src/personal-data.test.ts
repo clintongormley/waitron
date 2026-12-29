@@ -19,6 +19,7 @@ describe("payment hold decisions in a personal-data download", () => {
     const { deviceId } = await seedDevice(db);
     const first = await seedWorkingOrder(db, { orderNumber: 41 });
     const second = await seedWorkingOrder(db, { orderNumber: 42 });
+    const bookingId = crypto.randomUUID();
     const hold = {
       workingOrderId: first.id,
       deviceId,
@@ -47,6 +48,24 @@ describe("payment hold decisions in a personal-data download", () => {
           holdOutcome: "refunded_at_provider",
           holdNote: "Colleague's private note",
         },
+        {
+          ...hold,
+          workingOrderId: null,
+          bookingId,
+          bookingSubmissionId: crypto.randomUUID(),
+          bookingDocument: {
+            bookingDate: "2026-11-03",
+            partySize: 2,
+            tableId: null,
+            invoice: { kind: "ticket" },
+            delivery: { medium: "email", recipient: "guest@example.com" },
+          },
+          paymentRef: "private-booking",
+          holdDecidedBy: manager,
+          holdDecidedAt: "2026-11-02T09:45:00.000Z",
+          holdOutcome: "refunded_at_provider",
+          holdNote: "Private booking note",
+        },
         { ...hold, paymentRef: "private-3", requestedBy: manager },
         {
           ...hold,
@@ -71,6 +90,7 @@ describe("payment hold decisions in a personal-data download", () => {
     expect(JSON.parse(managerFiles[0]!.content as string)).toEqual({
       entries: [
         { order: 42, decision: "refunded_at_provider", at: EARLIER },
+        { bookingId, decision: "refunded_at_provider", at: "2026-11-02T09:45:00.000Z" },
         { order: 41, decision: "put_on_bill", at: AT },
       ],
     });

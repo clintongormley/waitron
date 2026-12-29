@@ -177,7 +177,7 @@ const catalanReadme: ReadmeWords = {
     },
     "payment-holds.json": {
       holds:
-        "el número de comanda de cada pagament retingut sobre el qual vas prendre una decisió, què vas decidir i quan.",
+        "el número de comanda o l’identificador de reserva de cada pagament retingut sobre el qual vas prendre una decisió, què vas decidir i quan.",
       use: "Es guarda per justificar com va resoldre el local una discrepància de pagament.",
     },
     "menu-publications.json": {
@@ -370,7 +370,8 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         use: "Kept to track whose sales the dishes counted towards.",
       },
       "payment-holds.json": {
-        holds: "the order number for each payment hold you decided, what you decided and when.",
+        holds:
+          "the order number or booking ID for each payment hold you decided, what you decided and when.",
         use: "Kept to account for how the venue settled a payment discrepancy.",
       },
       "menu-publications.json": {
@@ -564,7 +565,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "payment-holds.json": {
         holds:
-          "el número de pedido de cada pago retenido sobre el que tomaste una decisión, qué decidiste y cuándo.",
+          "el número de pedido o el identificador de reserva de cada pago retenido sobre el que tomaste una decisión, qué decidiste y cuándo.",
         use: "Se guarda para dar cuenta de cómo resolvió el local una discrepancia de pago.",
       },
       "menu-publications.json": {

@@ -459,7 +459,7 @@ ${ASK}
 
   it("describes the payment hold decisions in English", () => {
     expect(personalDataReadme({ ...base, files: ["payment-holds.json"] })).toContain(
-      "- payment-holds.json: the order number for each payment hold you decided, what you decided and when. Kept to account for how the venue settled a payment discrepancy.",
+      "- payment-holds.json: the order number or booking ID for each payment hold you decided, what you decided and when. Kept to account for how the venue settled a payment discrepancy.",
     );
   });
 
