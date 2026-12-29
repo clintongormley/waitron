@@ -18,6 +18,7 @@ import {
   type ActingConfig,
   type ActingPerson,
 } from "./acting-person.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { and, eq } from "drizzle-orm";
 import { billAdvances, refunds, billPayments, sales, withTransaction } from "@waitron/db";
@@ -508,6 +509,7 @@ export async function refundPayment(
             ),
           };
         }
+        await refuseUnansweredCopiedBill(tx, [workingOrderId]);
         if (dashboard) await requireDashboardRefundBill(tx, workingOrderId, !!req.overpaid);
         else if (req.drawer !== undefined && !req.requireDrawer)
           throw new AppError("drawer.assignment_changed", {});

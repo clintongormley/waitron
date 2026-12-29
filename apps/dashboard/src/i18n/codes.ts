@@ -3476,6 +3476,18 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES":
       "O provedor de pagamentos con tarxeta non puido aclarar que pasou con este pagamento. O pedido segue bloqueado.",
   },
+  "copied_bill.unanswered": {
+    "eu-ES":
+      "Kontu hau Waitron zerbitzari hau abiarazteko erabilitako kopiatik dator. Oraindik inork ez du baieztatu ordaindu den ala ez.",
+    en: "This bill came from the copy this box started from, and nobody has confirmed whether it was paid.",
+    es: "Esta cuenta viene de la copia con la que arrancó este servidor y nadie ha confirmado si se pagó.",
+    "ca-ES":
+      "El compte prové de la còpia amb què es va posar en marxa aquest servidor. Ningú no ha confirmat si s’ha pagat.",
+    "ca-ES-valencia":
+      "El compte prové de la còpia amb què es va posar en marxa este servidor. Ningú ha confirmat si s’ha pagat.",
+    "gl-ES":
+      "Esta conta vén da copia coa que arrancou este servidor e ninguén confirmou se se pagou.",
+  },
   "bill.dish_holds_goodwill": {
     "eu-ES":
       "Kontu honetako plater bati egindako itzulketa baten zati bat dagokio eta prezioa ezin da zati hori baino txikiagoa izan.",

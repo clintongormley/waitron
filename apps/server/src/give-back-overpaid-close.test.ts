@@ -1330,6 +1330,35 @@ it("refuses a Dashboard refund before the bill has ever closed", async () => {
   expect(check).toMatchObject({ status: 409, json: { code: "working_order.not_settled" } });
 });
 
+it.each(["Dashboard", "till"])(
+  "refuses a new %s refund on an unanswered copied bill",
+  async (source) => {
+    const { tabId, cardId } = await closedOverpaid();
+    ok(await reopenInPlace(venue, tabId));
+    await inTx(venue, (tx) =>
+      tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, tabId)),
+    );
+    const answer =
+      source === "till"
+        ? await refundAsManager(venue, tabId, cardId, "9.50", { overpaid: true })
+        : await send(
+            venue.orders,
+            venue.adminDashboard,
+            "POST",
+            `/management-api/orders/${tabId}/payments/${cardId}/refunds`,
+            {
+              submissionId: randomUUID(),
+              overpaid: true,
+              appliedAmount: "9.50",
+              tipAmount: "0.00",
+              reason: "Extra",
+            },
+          );
+    expect(answer).toMatchObject({ status: 409, json: { code: "copied_bill.unanswered" } });
+    expect(await refundsOn(cardId)).toEqual([]);
+  },
+);
+
 it("checks an uncertain Dashboard card refund on a reopened bill without balanceSeen", async () => {
   const { tabId, cardId } = await closedOverpaid();
   ok(await reopenInPlace(venue, tabId));
