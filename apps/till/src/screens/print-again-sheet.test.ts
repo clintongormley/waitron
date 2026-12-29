@@ -427,25 +427,26 @@ const deliveryOf = (status: "queued" | "sending" | "failed") =>
   ({ current: { status }, actions: { print: null } }) as unknown as InvoiceDeliveryStatus;
 const own = { receiptCopiesOnly: true };
 
-it.each(["queued", "sending"] as const)(
-  "says a bill's receipt is already waiting when its delivery is %s",
-  async (status) => {
-    const { view } = foundView(roleOf("receipt", bar, [bar]), {}, null, {
-      deliveries: deliveryOf(status),
-    });
-    const { root, button } = await opened(view);
-    expect(button().hasAttribute("disabled")).toBe(true);
-    expect(root.querySelector(".print-again-content .note")!.textContent!.trim()).toBe(
-      "This receipt is already waiting for delivery.",
-    );
-  },
-);
+it.each([
+  ["a bill's receipt that is queued", {}, "queued"],
+  ["a bill's receipt that is being sent", {}, "sending"],
+  ["a guest's own receipt that prints nothing", own, "queued"],
+] as const)("says %s is already waiting", async (_, ticket, status) => {
+  const { view } = foundView(roleOf("receipt", bar, [bar]), {}, null, {
+    ...ticket,
+    deliveries: deliveryOf(status),
+  });
+  const { root, button } = await opened(view);
+  expect(button().hasAttribute("disabled")).toBe(true);
+  expect(root.querySelector(".print-again-content .note")!.textContent!.trim()).toBe(
+    "This receipt is already waiting for delivery.",
+  );
+});
 
 it.each([
   ["a bill's receipt that prints a copy", "duplicate", {}, "queued"],
   ["a bill's receipt whose delivery failed", null, {}, "failed"],
   ["a guest's own receipt that prints a copy", "duplicate", own, "queued"],
-  ["a guest's own receipt that prints nothing", null, own, "queued"],
   ["a full invoice", null, { result: { invoiceType: "F1" } }, "queued"],
 ] as const)("does not say %s is already waiting", (_, designation, ticket, status) => {
   const { view } = foundView(roleOf("receipt", bar, [bar]), {}, designation, {

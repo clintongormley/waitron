@@ -1603,11 +1603,8 @@ describe("A737 Find a bill page", () => {
       expect(box.textContent).toContain(t("invoice.print_failed"));
       expect(box.textContent).not.toContain(t(no));
     });
-    it.each([
-      ["waits", queued],
-      ["waits after a failed try", { ...gaveUp, canRetry: false }],
-    ])("prints a copy from Print again while a payer's own receipt %s", async (_, print) => {
-      const opened = await openUndelivered(payersOwn, waitingPrint, print, false, true);
+    it("prints a copy from Print again while a payer's own receipt waits", async () => {
+      const opened = await openUndelivered(payersOwn, waitingPrint, queued, false, true);
       await printAgain(opened.el);
       expect(opened.reprintTransaction).toHaveBeenCalledExactlyOnceWith(
         "sale-9",
@@ -1620,8 +1617,12 @@ describe("A737 Find a bill page", () => {
       await userEvent.click(root.querySelector<HTMLElement>("[data-test=reprint]")!);
       await flush(el);
       expect(root.querySelector("wt-combobox[name=printerId]")).toBeNull();
-      expect(root.querySelector(".print-again-content .note")?.textContent?.trim()).toBe(
-        t("paid.receipt_active"),
+      const note = root.querySelector(".print-again-content .note p")!;
+      expect(note.textContent).toBe(t("paid.receipt_active"));
+      const button = root.querySelector(".print-again-content wt-form-actions wt-button")!;
+      expect(button.getBoundingClientRect().top - note.getBoundingClientRect().bottom).toBeCloseTo(
+        12,
+        1,
       );
     });
     it.each([

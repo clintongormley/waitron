@@ -117,10 +117,8 @@ export function foundPrintAgainView(
   const printers = printAgainPrinters(receipt, designation !== null, whole);
   const receiptOffered = printers.some((printer) => !printer.whole);
   const delivery = ticket.deliveries?.current?.status;
-  // A receipt with no bill of its own (`receiptCopiesOnly`) can print a copy while it waits.
-  const billReceiptWaiting =
+  const receiptWaiting =
     designation === null &&
-    !ticket.receiptCopiesOnly &&
     !deliversAsFullInvoice(ticket.result) &&
     (delivery === "queued" || delivery === "sending");
   return {
@@ -132,7 +130,7 @@ export function foundPrintAgainView(
       ticket.deliveryBusy ||
       ticket.originalReceiptBusy ||
       (choosesPrinter && printers.length === 0),
-    note: billReceiptWaiting
+    note: receiptWaiting
       ? html`<p>${t("paid.receipt_active")}</p>`
       : choosesPrinter &&
           designation !== null &&
@@ -216,7 +214,7 @@ export const printAgainSheetStyles = css`
   }
 
   .print-again-content .note {
-    margin: var(--wt-space-2) var(--wt-space-4) 0;
+    margin: var(--wt-space-2) var(--wt-space-4) calc(var(--wt-space-2) + 1px);
   }
 
   .print-again-content .note p {

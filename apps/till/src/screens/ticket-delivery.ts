@@ -121,7 +121,7 @@ export function receiptUndelivered(ticket: TicketOriginal): boolean {
 }
 
 /** What Print again prints while a receipt's original is under way: the box still prints a copy of a
- * payment's own receipt whose print is stuck. */
+ * receipt with no bill of its own whose print is stuck. */
 export const waitingDesignation = (ticket: TicketOriginal): "duplicate" | null =>
   ticket.deliveries?.undelivered && ticket.result?.deliveryTracked ? "duplicate" : null;
 
