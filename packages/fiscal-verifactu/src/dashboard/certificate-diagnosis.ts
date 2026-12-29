@@ -20,7 +20,7 @@ import {
   type DiagnosisCandidate,
 } from "./certificate-diagnosis-state.js";
 import { certificatePasswordVisibility, t, type AeatCertificateKey } from "./strings.js";
-import { day, time } from "./dates.js";
+import { calendarDay, day, time } from "./dates.js";
 
 @customElement("dashboard-aeat-certificate-diagnosis")
 export class AeatCertificateDiagnosis extends LitElement {
@@ -253,6 +253,7 @@ export class AeatCertificateDiagnosis extends LitElement {
       view = controller?.view,
       result = view?.result,
       busy = view?.busy ?? false;
+    const finding = result ? this.#finding(result) : null;
     const saved = result
       ? result.saved
       : this.savedCard.installed
@@ -313,7 +314,7 @@ export class AeatCertificateDiagnosis extends LitElement {
             ? html`<section aria-labelledby="diagnosis-observed">
                   <h3 id="diagnosis-observed">${t("aeat_certificate.diagnosis.observed")}</h3>
                   <p>${this.#observation(result)}</p>
-                  ${result.localFinding ? html`<p>${this.#finding(result.localFinding)}</p>` : nothing}
+                  ${finding ? html`<p>${finding}</p>` : nothing}
                 </section>
                 <section aria-labelledby="diagnosis-cause">
                   <h3 id="diagnosis-cause">${t("aeat_certificate.diagnosis.cause")}</h3>
@@ -407,7 +408,13 @@ export class AeatCertificateDiagnosis extends LitElement {
       ? "aeat_certificate.diagnosis.edit"
       : "aeat_certificate.replace";
   }
-  #finding(finding: NonNullable<CertificateDiagnosisResult["localFinding"]>): string {
+  #finding({ localFinding: finding, details }: CertificateDiagnosisResult): string | null {
+    // The answer never carries the file's tax ID, so the sentence that names it cannot be drawn.
+    if (finding === null || finding === "other_taxpayer") return null;
+    if (finding === "expired" || finding === "not_yet_valid")
+      return details
+        ? t(`aeat_certificate.refused.${finding}`, { date: calendarDay(details.date) })
+        : null;
     if (finding === "missing" || finding === "unusable")
       return t("aeat_certificate.diagnosis.no_candidate");
     return t(`aeat_certificate.refused.${finding}` as AeatCertificateKey);

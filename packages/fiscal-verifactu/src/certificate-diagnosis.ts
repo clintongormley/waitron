@@ -203,6 +203,9 @@ async function diagnoseBoundCertificate(
             category: value.category,
             httpStatus: value.httpStatus,
             localFinding: output.outcome === "completed" ? value.localFinding : null,
+            ...(output.outcome === "completed" && value.details !== undefined
+              ? { details: value.details }
+              : {}),
           });
           if (output.outcome === "completed") {
             const kind = value.kind;

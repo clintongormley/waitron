@@ -268,6 +268,36 @@ describe("certificate diagnosis evidence", () => {
     ).toBe(localFinding);
   });
 
+  it.each(["expired", "not_yet_valid"])("keeps the date of an %s file", (localFinding) => {
+    const raw = {
+      ...result,
+      category: "local-finding",
+      localFinding,
+      details: { date: "2026-10-16" },
+    };
+    const parsed = parseCertificateDiagnosisResult(raw);
+    expect(parsed).toEqual(raw);
+    expect(parsed.details).not.toBe(raw.details);
+    expect(copyCertificateDiagnosis(raw)).not.toMatch(/details|2026-10-16/);
+  });
+
+  it.each([
+    ["expired", null],
+    ["expired", {}],
+    ["expired", { date: "secret-date" }],
+    ["expired", { date: "2026-02-30" }],
+    ["expired", { date: "2026-10-16T00:00:00.000Z" }],
+    ["expired", { date: 20261016 }],
+    ["expired", { date: "2026-10-16", nif: "secret-nif" }],
+    ["other_taxpayer", { date: "2026-10-16" }],
+    ["other_taxpayer", { nif: "secret-nif" }],
+    [null, { date: "2026-10-16" }],
+  ])("refuses %s details %j", (localFinding, details) => {
+    expect(() =>
+      parseCertificateDiagnosisResult({ ...result, localFinding, details }),
+    ).toThrowError("Invalid certificate diagnosis result");
+  });
+
   it.each(["secret-provider-text", { message: "secret-provider-text" }, 42, null])(
     "projects unknown observations %j to fixed unknown",
     (category) => {
