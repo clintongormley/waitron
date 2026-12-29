@@ -2393,7 +2393,7 @@ export class DashboardApp extends LitElement {
       (await signInInPlace(
         this.#permissionContinuation,
         "node.manage",
-        "permission_sign_in.save",
+        "permission_sign_in.end_safe_mode",
       )) !== "signed-in"
     )
       return;

@@ -240,6 +240,7 @@ export const basqueSignInAndShell = {
   "permission_sign_in.print": "paperezko kodeak inprimatzeko",
   "permission_sign_in.replace": "paperezko kodeak ordezteko",
   "permission_sign_in.save": "aldaketa hau gordetzeko",
+  "permission_sign_in.end_safe_mode": "modu segurua amaitzeko",
   "permission_sign_in.open_page": "orri hau irekitzeko",
   "permission_sign_in.keep_tip": "hau eskupeko gisa uzteko",
   "permission_sign_in.refund": "ordainketa hau itzultzeko",
