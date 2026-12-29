@@ -226,12 +226,15 @@ export async function movablePrintsOf(tx: Transaction, saleId: string): Promise<
 
 const STUCK_AFTER_MS = 60_000;
 
-/** No try of the receipt job, or of the print it resends, may have left paper: `claimPrintJobs` and
- * `insertPrintJob` mark an earlier one. */
+/** No try of the receipt job, or of the print it resends, may have left paper. On a queued print that
+ * is not a resend, the mark `insertPrintJob` sets is for another paper of the sale. */
 const noPaperOut = (jobs: typeof waitingPrint): SQL =>
   and(
     or(isNull(jobs.lastDeliveryFailure), inArray(jobs.lastDeliveryFailure, NEVER_CONNECTED)),
-    sql`json_extract(${jobs.reprintDocument}, '$.mayHavePrinted') is null`,
+    or(
+      and(eq(jobs.status, "queued"), isNull(jobs.resendOf)),
+      sql`json_extract(${jobs.reprintDocument}, '$.mayHavePrinted') is null`,
+    ),
   )!;
 
 /** The original receipt prints of `saleIds` that an email may end, no agent holding them: each waits

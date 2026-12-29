@@ -5,6 +5,7 @@ import { beforeEach, expect, it } from "vitest";
 import {
   deviceProfiles,
   devices,
+  invoiceDeliveries,
   printAgents,
   printers,
   printJobs,
@@ -208,13 +209,18 @@ const original = async (
 const said = () => (drawn.pop() ? "DUPLICADO" : "original");
 
 async function email(saleId: string) {
-  const delivery = await original(saleId, { medium: "email", recipient: "ana@example.test" });
+  return mailed((await original(saleId, { medium: "email", recipient: "ana@example.test" })).id);
+}
+
+async function mailed(id: unknown) {
+  const row = eq(invoiceDeliveries.id, id as string);
+  const [delivery] = await venue.db.select().from(invoiceDeliveries).where(row);
   const mail = invoiceMail({
     db: venue.db,
     readDocument: () => Promise.resolve(FULL_INVOICE_DOCUMENT_FIXTURE),
     render: async ({ document }) => ({ subject: `${drawn.push(document.duplicate)}`, text: "" }),
   });
-  await mail.compose(delivery, { notAfter: new Date() } as never);
+  await mail.compose(delivery!, { notAfter: new Date() } as never);
   return said();
 }
 
@@ -259,6 +265,27 @@ it.each([
   const office = await inTx(venue, (tx) => insertA4Printer(tx, { agentId, host }));
   expect(await officePage(saleId, office, outcome)).toBe("original");
   expect(await officePage(saleId, office, { status: "sent" })).toBe(says);
+});
+
+it("emails a copy in place of a print waiting at a printer switched off, after a doubtful office page", async () => {
+  const { billId, saleId } = await fullInvoice(venue, { cash: "37.00" });
+  const host = `${randomUUID()}.test`;
+  const office = await inTx(venue, (tx) => insertA4Printer(tx, { agentId, host }));
+  await officePage(saleId, office, { status: "unknown", failureCode: "timeout" });
+  const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+  const deliver = (body: object) =>
+    send(app, venue.cookie, "POST", `/api/sales/${billId}/deliveries`, {
+      requestKey: randomUUID(),
+      ...body,
+    });
+  const bar = eq(printers.id, venue.printerId);
+  expect((await deliver({ medium: "print", printerId: venue.printerId })).status).toBe(200);
+  await venue.db.update(printers).set({ active: false }).where(bar);
+  const sent = await deliver({ medium: "email", recipient: "ana@example.test" });
+  await venue.db.update(printers).set({ active: true }).where(bar);
+  expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+  expect(await mailed(sent.json.id)).toBe("DUPLICADO");
+  expect(await print()).toBe("nothing");
 });
 
 it("emails a voided full invoice as the original, and a voided receipt as a copy", async () => {
