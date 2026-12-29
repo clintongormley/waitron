@@ -1,4 +1,9 @@
 import "./errors.js";
+import { join } from "node:path";
+import { SETUP_CLOCK_STEP_FILE } from "@waitron/store";
+import { writeFileDurable } from "./fs-atomic.js";
+import { createSetupClockSet, type SetupClockStep } from "./setup-clock-set.js";
+import type { BoxHostClient } from "./box-host-client.js";
 import { goLiveClock } from "./go-live-clock.js";
 import type { BootReading } from "./boot-reader.js";
 import type { ServerResponse } from "node:http";
@@ -20,6 +25,7 @@ import { createGoLiveKeep } from "./go-live-keep.js";
 import { removePackNote } from "./go-live-pack-note.js";
 import {
   assertMayOpen,
+  beforeClockCheck,
   assertPreparation,
   checkedForLive,
   readDetails,
@@ -37,6 +43,8 @@ export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onWait">
   certificate: Pick<FiscalCertificateSeat, "read"> | undefined;
   shutdown: Pick<AdminShutdown, "status" | "stopFor">;
   readBoot: () => BootReading;
+  boxHost: BoxHostClient;
+  inClockTurn<T>(fn: () => Promise<T>): Promise<T>;
   restart: () => void;
   /** How long the page has to say that it holds the pack. */
   packWaitMs?: number;
@@ -66,7 +74,32 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     onWait: (remainingMs) =>
       (waitEnds = remainingMs === undefined ? undefined : steady() + remainingMs),
   });
-  const keep = createGoLiveKeep(config, log);
+  const saved = createGoLiveKeep(config, log);
+  // Only steps made here belong to live. Practice may have an unread setup note of its own.
+  const steps: SetupClockStep[] = [];
+  const setter = createSetupClockSet({
+    stateDir: config.stateDir,
+    host: deps.boxHost,
+    boot: { readBoot: deps.readBoot },
+    wall: deps.testClock?.wall ?? Date.now,
+    monotonic: steady,
+    log,
+    onNoted: (step) => steps.push(step),
+  });
+  const keep: typeof saved = {
+    clear: saved.clear,
+    async save(built) {
+      await setter.writePending();
+      if (steps.length)
+        await writeFileDurable(
+          join(built.folder, SETUP_CLOCK_STEP_FILE),
+          JSON.stringify(steps),
+          0o600,
+        );
+      await saved.save(built);
+    },
+  };
+  let setting = false;
   let run: Run = { status: "idle" };
   let restarting = false;
   let timer: NodeJS.Timeout | undefined;
@@ -78,7 +111,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
   };
   const refuseWhileRunning = () => {
     if (restarting) throw new AppError("box.shutdown_in_progress", {});
-    if (run.status === "running" || run.status === "saved") refuseGoLive("running");
+    if (setting || run.status === "running" || run.status === "saved") refuseGoLive("running");
   };
   /** Where a run is. `saving` starts when practice begins to stop, and covers the last checks too. */
   const progress = () => {
@@ -92,6 +125,27 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     return run.pack;
   };
   return {
+    async setTime(
+      personId: string,
+      session: string,
+      sent: Record<string, unknown>,
+      onBox: boolean,
+    ) {
+      refuseWhileRunning();
+      assertPreparation(config);
+      const measured = clock.measureSet(session, sent, onBox);
+      if (typeof measured === "string") return { result: measured };
+      setting = true;
+      try {
+        const person = await beforeClockCheck({ ...deps, cloud }, personId);
+        const answer = await deps.inClockTurn(() =>
+          setter(measured, async () => ({ id: personId, name: person.displayName })),
+        );
+        return { result: answer.status === "set" ? "set" : answer.reason };
+      } finally {
+        setting = false;
+      }
+    },
     clock() {
       refuseWhileRunning();
       assertPreparation(config);

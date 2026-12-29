@@ -92,6 +92,7 @@ export interface SetupClockSet extends SetupClockSetter {
 export function createSetupClockSet(deps: {
   stateDir: string;
   host: BoxHostClient;
+  onNoted?: (step: SetupClockStep) => void;
   clock?: Pick<TrustedClock, "now">;
   boot?: Pick<BootReader, "readBoot">;
   /** The steady clock must be the one the module measured `measuredAt.monoMs` on. */
@@ -112,6 +113,7 @@ export function createSetupClockSet(deps: {
         const noted = (await readSetupClockSteps(deps.stateDir)) ?? [];
         if (!noted.some((step) => step.id === id))
           await writeFileDurable(notePath(deps.stateDir), JSON.stringify([...noted, entry]), 0o600);
+        deps.onNoted?.(entry);
         return { confirmation: null, corrected: { id: entry.id, params: entry.params } };
       },
     },

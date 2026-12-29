@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  deviceClockSetRequest,
   keptInstantMs,
   measureDeviceReading,
   type ModuleClockSetAnswer,
@@ -9,7 +10,6 @@ import {
 } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import {
-  AGREEMENT_MS,
   boxClockSample,
   canSelectHour,
   compareHourClocks,
@@ -186,22 +186,10 @@ export function createSetupHourClock(deps: ClockDependencies = {}) {
     ): SetupClockMeasurement {
       const reading = take(session(key), browser, client.onBox);
       if (reading.result === "unavailable") return { status: "refused", reason: reading.reason };
-      // The device read its clock at the round trip's midpoint, give or take half of it.
-      const halfMs = reading.uncertaintyMs;
-      const wallMs = reading.wallFinishedMs - halfMs;
       return {
         status: "measured",
         deviceMs: browser.instantMs,
-        request: {
-          offsetMs: Math.round(browser.instantMs - wallMs),
-          agreesWithinMs: AGREEMENT_MS,
-          measuredAt: { wallMs, monoMs: reading.monotonicFinishedMs - halfMs },
-          reading: {
-            boxAt: new Date(Math.round(wallMs)).toISOString(),
-            witnessAt: new Date(browser.instantMs).toISOString(),
-            uncertaintyMs: Math.ceil(halfMs),
-          },
-        },
+        request: deviceClockSetRequest(reading),
       };
     },
     /** Read a kept confirmation only after the time service answers, so a clock step

@@ -1,3 +1,4 @@
+import type { ModuleClockSetRequest } from "./operation-preparation.js";
 export const AGREEMENT_MS = 30_000;
 
 export interface ClockMoment {
@@ -74,4 +75,22 @@ export function keptInstantMs(
     return undefined;
   const instantMs = kept.wallMs + boot.uptimeMs - kept.uptimeMs;
   return Math.abs(wallMs - instantMs) <= STEP_MS ? instantMs : undefined;
+}
+
+export function deviceClockSetRequest(
+  reading: Extract<DeviceClockReading, { result: "usable" }>,
+): ModuleClockSetRequest {
+  // The device read its clock at the round trip's midpoint, give or take half of it.
+  const halfMs = reading.uncertaintyMs;
+  const wallMs = reading.wallFinishedMs - halfMs;
+  return {
+    offsetMs: Math.round(reading.instantMs - wallMs),
+    agreesWithinMs: AGREEMENT_MS,
+    measuredAt: { wallMs, monoMs: reading.monotonicFinishedMs - halfMs },
+    reading: {
+      boxAt: new Date(Math.round(wallMs)).toISOString(),
+      witnessAt: new Date(reading.instantMs).toISOString(),
+      uncertaintyMs: Math.ceil(halfMs),
+    },
+  };
 }

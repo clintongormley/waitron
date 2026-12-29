@@ -7018,7 +7018,13 @@ confirmed can use it. It expires after 15 minutes if no run has started.
 Reading the details leaves it in place. Starting the run consumes it. Both choices of the
 installation name and the check before writing it use the original confirmation only while the
 boot id still matches and the clock has moved with uptime to within one second. Restarting the
-server loses it. Live checks again on its first start. See the “Go live clock” cases in
+server loses it. Live checks again on its first start.
+
+When the clocks disagree, the Go live API accepts a separate request to set the box from the
+administrator’s device. The administrator must confirm the time again. The server notes the step
+in Preparation and copies the steps it noted during this process into the live build. A restart
+of Preparation before the switch leaves the note with Preparation. See “takes this device’s time”
+and the “Go live clock” cases in
 `apps/server/src/go-live-api.boot.test.ts` and the refusal without confirmation in
 `apps/server/src/go-live-refusals.test.ts`. The
 wait counts from the start of the run (`apps/server/src/go-live-build.test.ts`, "two boxes for one

@@ -90,6 +90,13 @@ export function mountGoLiveApi(
       return c.json(goLive.clock().issue(sessionRowId));
     }),
   );
+  app.post(`${GO_LIVE_PATH}/clock/set`, (c) =>
+    run(c, log, async () => {
+      const { personId, sessionRowId } = await proven(c);
+      const sent = asObject(await readFirstFiscalBody(c, 1024), "body");
+      return c.json(await goLive.setTime(personId, sessionRowId, sent, fromBox(c)));
+    }),
+  );
   app.post(`${GO_LIVE_PATH}/clock/confirm`, (c) =>
     run(c, log, async () => {
       const { personId, sessionRowId } = await proven(c);
