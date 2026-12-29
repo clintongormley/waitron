@@ -155,7 +155,7 @@ ${prepare()}journalctl -b -o cat --no-pager -u ${PREPARE} | grep A2412_FREE
       await whole(
         "trial",
         `${accepted()}
-at '.passed | contains(["disk:chip","network","clock","docker","container:app","container:print-agent","waitron"])'
+at '.passed | contains(["disk:chip","network:cable","clock","docker","container:app","container:print-agent","waitron"])'
 if dpkg-query -W | cmp - /opt/waitron/a2412-packages; then exit 1; fi${done}`,
       );
       // Every box after its first: it removes a system that has really run, and replaces its key.

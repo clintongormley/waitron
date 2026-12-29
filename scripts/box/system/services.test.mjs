@@ -11,7 +11,7 @@ import { grubNote, recorded, systemState } from "./state.test-support.mjs";
 let folder, paths;
 const open = systemState({
   state: "trial",
-  passed: ["disk:chip", "network", "clock", "docker", "container:app", "waitron"],
+  passed: ["disk:chip", "network:cable", "network:wifi", "clock", "container:app", "waitron"],
 });
 const put = (name, line) => writeFileSync(join(paths.boot, name), grubNote(line));
 const runs = (system) => writeFileSync(paths.cmdline, `quiet rd.waitron.system=${system}\n`);
@@ -55,7 +55,7 @@ describe("the trial", () => {
   };
 
   it("accepts only when every check that passed before passes again", async () => {
-    let passing = open.passed.slice(0, 5);
+    let passing = open.passed.slice(0, -1);
     const usual = [];
     await trial(
       async () => passing,
@@ -68,14 +68,14 @@ describe("the trial", () => {
     await accepted();
   });
 
-  it.each([["container", "container:app"]])(
-    "goes back and records the check that failed: %s",
-    async (reason, name) => {
-      const passing = open.passed.filter((check) => check !== name);
-      await expect(trial(async () => passing)).rejects.toThrow("the trial failed");
-      await returned(reason);
-    },
-  );
+  it.each([
+    ["container", "container:app"],
+    ["network", "network:wifi"],
+  ])("goes back and records the check that failed: %s", async (reason, name) => {
+    const passing = open.passed.filter((check) => check !== name);
+    await expect(trial(async () => passing)).rejects.toThrow("the trial failed");
+    await returned(reason);
+  });
 
   it("a check that already failed before does not fail the trial", async () => {
     const passed = open.passed.filter((name) => name !== "clock");
@@ -151,7 +151,6 @@ describe("the trial", () => {
       "ConditionPathExists=/run/waitron-trial",
       "FailureAction=reboot-force",
       "TimeoutStartSec=600",
-      // Without it, each later start of any service would start the ended trial again.
       "RemainAfterExit=yes",
       "WantedBy=sysinit.target",
     ])
@@ -224,6 +223,16 @@ describe("the start after a trial", () => {
     expect(unit.match(/^Condition.*$/gm)).toEqual(["ConditionPathExists=!/run/waitron-trial"]);
   });
 
+  it("ends a trial although somebody left folders where its notes were", async () => {
+    runs("a");
+    for (const note of ["usual.env", "once.env"].map((name) => join(paths.boot, name))) {
+      rmSync(note);
+      mkdirSync(note);
+    }
+    await settle();
+    await settled({ ...open, state: "failed" });
+  });
+
   it("changes nothing when there is no trial to end", async () => {
     rmSync(join(paths.boot, "trial"));
     put("once.env", "once=b\n");
@@ -246,26 +255,29 @@ describe("the checks", () => {
     [type, state, name, ip4, "/", "/"].map((data) => JSON.stringify({ data })).join("\n");
   let box;
   beforeEach(() => {
-    box = { opening: "chip", type: 1, state: 100, address: "192.0.2.7", synced: "yes" };
+    box = { opening: "chip", state: 100, address: "192.0.2.7", wifi: "192.0.2.8", synced: "yes" };
     box.containers = "app:healthy\nprint-agent:healthy\nmailpit:\n";
   });
   const run = async (name, args) => {
     const line = [name, ...args].join(" ");
     if (box.fails && line.startsWith(box.fails)) throw new Error("failed");
     if (name === "timedatectl") return `${box.synced}\n`;
-    if (name === "busctl" && args.includes("GetDevices")) return '{"data":[["/docker0","/net"]]}';
-    if (name === "busctl" && args.includes("DeviceType"))
-      return args.includes("/docker0")
-        ? device("docker0", 13, 100, "/bridge")
-        : device("enp1s0", box.type, box.state, "/ip4");
-    if (name === "busctl" && args.includes("AddressData"))
-      return JSON.stringify({ data: [{ address: { data: box.address } }] });
+    if (name === "busctl" && args.includes("GetDevices"))
+      return '{"data":[["/docker0","/net","/net2","/wifi"]]}';
+    if (name === "busctl" && args.includes("DeviceType")) {
+      if (args.includes("/docker0")) return device("docker0", 13, 100, "/bridge");
+      if (args.includes("/wifi")) return device("wlp2s0", 2, 100, "/wifi4");
+      return device("enp1s0", 1, box.state, "/ip4");
+    }
+    const data = args.includes("/wifi4") ? box.wifi : box.address;
+    if (args.includes("AddressData")) return JSON.stringify({ data: [{ address: { data } }] });
     return line.includes(" ps ") ? box.containers : "";
   };
   const passing = () => passingChecks({ run, openedBy: async () => box.opening });
   const all = [
     "disk:chip",
-    "network",
+    "network:cable",
+    "network:wifi",
     "clock",
     "docker",
     "container:app",
@@ -276,16 +288,15 @@ describe("the checks", () => {
 
   it("names every check that passes", async () => {
     expect(await passing()).toEqual(all);
-    // Wi-Fi, and a disk that is not locked.
-    Object.assign(box, { type: 2, opening: "bootstrap" });
+    box.opening = "bootstrap"; // A disk that is not locked.
     expect(await passing()).toEqual(["disk:bootstrap", ...all.slice(1)]);
   });
 
   it.each([
     ["the disk after the master key", { opening: "master" }, ["disk:chip"]],
-    ["a cable that is out", { state: 20 }, ["network"]],
-    ["an address the box gave itself", { address: "169.254.1.2" }, ["network"]],
-    ["no network service", { fails: "busctl" }, ["network"]],
+    ["a cable that is out", { state: 20 }, ["network:cable"]],
+    ["an address the box gave itself", { wifi: "169.254.1.2" }, ["network:wifi"]],
+    ["no network service", { fails: "busctl" }, ["network:cable", "network:wifi"]],
     ["the clock", { synced: "no" }, ["clock"]],
     ["Waitron", { fails: "curl" }, ["waitron"]],
     ["Docker", { fails: "docker" }, all.filter((name) => /^(docker|container)/.test(name))],

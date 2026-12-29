@@ -58,11 +58,12 @@ describe("the start notes", () => {
     expect(readFileSync(boot("usual.env"), "utf8")).toBe(note("usual=b\n"));
   });
 
-  it("never writes through a link on the boot part, which anybody can change", async () => {
+  it("replaces a link on the boot part, which anybody can change, and never writes through it", async () => {
     put("private", "private");
     rmSync(boot("usual.env"));
     symlinkSync(join(folder, "private"), boot("usual.env"));
-    await expect(writeUsual(paths, "a")).rejects.toMatchObject({ code: "ELOOP" });
+    await writeUsual(paths, "a");
+    expect(readFileSync(boot("usual.env"), "utf8")).toBe(note("usual=a\n"));
     symlinkSync(join(folder, "private"), boot("trial.tmp"));
     await writeMark(paths, "b");
     expect(readFileSync(boot("trial"), "utf8")).toBe("b\n");

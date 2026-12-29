@@ -6,20 +6,18 @@ import { syncDirectory, writeFileDurable } from "../upgrades/transaction.mjs";
 const HEADER = "# GRUB Environment Block\n";
 const NOTE_BYTES = 1024;
 
-async function readText(path) {
-  try {
-    return (await fs.readFile(path, "latin1")).slice(0, NOTE_BYTES);
-  } catch (error) {
-    if (error.code === "ENOENT") return "";
-    throw error;
-  }
-}
+/** The boot part is not encrypted, so somebody can leave a link or a folder where a note belongs. */
+const found = (path) =>
+  fs.lstat(path).catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+  });
 
-/**
- * GRUB does not read the disk's journal, so a note is written over its old bytes, never renamed into
- * place. O_NOFOLLOW: the boot part is not encrypted, so somebody can leave a link there.
- */
+const readText = async (path) =>
+  (await found(path))?.isFile() ? (await fs.readFile(path, "latin1")).slice(0, NOTE_BYTES) : "";
+
+/** GRUB does not read the disk's journal, so a note is written over its old bytes, never renamed. */
 async function writeNote(path, line) {
+  if ((await found(path))?.isFile() === false) await fs.rm(path, { recursive: true });
   const { O_RDWR, O_CREAT, O_NOFOLLOW } = constants;
   const handle = await fs.open(path, O_RDWR | O_CREAT | O_NOFOLLOW, 0o600);
   try {

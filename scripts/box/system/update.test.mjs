@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -185,7 +186,8 @@ describe("a copy that is made", () => {
   });
 
   it("removes nothing when it cannot name the usual system", async () => {
-    symlinkSync("nowhere", join(root, "boot/usual.env"));
+    write("boot/usual.env", "");
+    chmodSync(join(root, "boot/usual.env"), 0o400);
     write("boot/b/vmlinuz", "usual kernel\n");
     const { state } = await prepare();
     expect(state).toMatchObject({ state: "failed", reason: "check" });
@@ -300,9 +302,11 @@ describe("a step that fails leaves the running system and deletes the copy", () 
     ["a sum for this system", { otherRegisters: async () => ({ system: "a", registers }) }, "key"],
     ["a key that cannot be changed", { changeKey: no }, "key"],
   ])("%s", async (_, options, step) => {
-    const { error, state, changeKey } = await prepare(options);
+    const { error, state, changeKey, calls } = await prepare(options);
     expect(error).not.toBeNull();
     expect(state).toMatchObject({ state: "failed", step, reason: step });
+    if (options.knobs?.FAIL === "internet")
+      expect(calls.match(/^apt-get .* update$/gm)).toHaveLength(3);
     expect(changeKey).not.toHaveBeenCalled();
     expectOnlyTheRunningSystem();
   });
@@ -347,6 +351,15 @@ describe("refuses before it makes a copy", () => {
     await refuses("upgrade_pending");
     rmSync(join(paths.upgrades, "attempt/attempt.json"));
     expect((await prepare()).state.state).toBe("ready");
+    rmSync(join(paths.upgrades, "attempt"), { recursive: true });
+    const lone = join(paths.upgrades, "lone");
+    const empty = join(root, RUNNING, "boot");
+    for (const leave of [() => writeFileSync(lone, ""), () => symlinkSync(empty, lone)]) {
+      leave();
+      const { error } = await prepare();
+      expect(error).toMatchObject({ code: "system_update.failed", reason: "upgrade_pending" });
+      rmSync(lone);
+    }
   });
 
   it("leaves the record of an open trial as it is", async () => {
@@ -379,7 +392,7 @@ describe("refuses before it makes a copy", () => {
 
 describe("the restart step", () => {
   const ready = systemState();
-  const serving = ["disk:chip", "docker", "container:app"];
+  const serving = ["disk:chip", "container:app", "waitron"];
   const wifi = "etc/NetworkManager/system-connections";
   const note = (name) => readFileSync(join(root, "boot", name), "utf8");
   const restart = (options) =>
@@ -398,7 +411,8 @@ describe("the restart step", () => {
     expect(await readState(paths)).toEqual(recorded(state));
   };
 
-  it("repairs the usual note, opens the trial and restarts, with today's Wi-Fi and Bluetooth settings in the copy", async () => {
+  it("repairs the notes, opens the trial and restarts, with today's Wi-Fi and Bluetooth settings in the copy", async () => {
+    symlinkSync("once.env", join(root, "boot/once.env"));
     const { error, state } = await restart();
     expect(error).toBeNull();
     expect(note("usual.env")).toBe(grubNote("usual=a\n"));
@@ -410,13 +424,13 @@ describe("the restart step", () => {
     expect(existsSync(join(root, COPY, "var/lib/bluetooth"))).toBe(false);
   });
 
-  it("waits until Docker and Waitron's app pass, and records that last reading", async () => {
-    const readings = [["network"], ["docker"], [...serving, "clock"]];
+  it("waits until Waitron's app and its own answer pass, and records that last reading", async () => {
+    const readings = [["waitron"], ["container:app"], [...serving, "clock"]];
     const { state } = await restart({ checks: async () => readings.shift() });
     expect(state).toMatchObject({ state: "trial", passed: [...serving, "clock"] });
   });
 
-  it.each(["docker", "container:app"])(
+  it.each(["container:app", "waitron"])(
     "refuses to restart without %s, and changes nothing",
     async (missing) => {
       const checks = async () => serving.filter((name) => name !== missing);
@@ -441,7 +455,8 @@ describe("the restart step", () => {
 
   it("keeps the trial's mark while the start-once note cannot be blanked", async () => {
     const checks = async () => {
-      mkdirSync(join(root, "boot/once.env"));
+      write("boot/once.env", "");
+      chmodSync(join(root, "boot/once.env"), 0o400);
       return serving;
     };
     expect((await restart({ checks })).error).not.toBeNull();

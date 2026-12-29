@@ -11,7 +11,7 @@ const COMPOSE = ["compose", "--project-directory", BOX, "-f", `${BOX}/compose.ym
 
 /**
  * The names of the checks that pass now, in the order in which one failure explains the next. A
- * name holds what must stay the same: how the disk was opened, and each container.
+ * name holds what must stay the same: the disk's opening, each kind of network, each container.
  */
 export async function passingChecks({
   run = (...command) => networkCommand({ budget: 20_000 })(...command),
@@ -25,12 +25,14 @@ export async function passingChecks({
     },
     async () => {
       const bus = networkBus(run);
+      const kinds = new Set();
       for (const device of await networkDevices(bus)) {
-        // A cable or Wi-Fi: Docker's own networks have addresses without any network.
-        if (![1, 2].includes(device.type) || device.state !== 100) continue;
-        if ((await networkAddresses(bus, device)).length > 0) return ["network"];
+        // Docker's own networks have addresses without any network.
+        const kind = { 1: "network:cable", 2: "network:wifi" }[device.type];
+        if (!kind || device.state !== 100) continue;
+        if ((await networkAddresses(bus, device)).length > 0) kinds.add(kind);
       }
-      return [];
+      return [...kinds];
     },
     async () => {
       const synced = await run("timedatectl", ["show", "-p", "NTPSynchronized", "--value"]);

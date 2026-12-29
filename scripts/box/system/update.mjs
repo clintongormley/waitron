@@ -1,7 +1,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
-import { existsSync, realpathSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
 import { performance } from "node:perf_hooks";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL, fileURLToPath } from "node:url";
 import { changeOtherChipKey, startDisk } from "../disk-start.mjs";
@@ -13,17 +14,20 @@ import { SYSTEM_PATHS, isDay, readState, writeState } from "./state.mjs";
 const SCRIPT = fileURLToPath(new URL("./copy.sh", import.meta.url));
 const FREE_BYTES = 6_000_000_000;
 
-const failed = (reason) => Object.assign(new Error(`system_update.failed: ${reason}`), { reason });
+const code = "system_update.failed";
+const failed = (reason) => Object.assign(new Error(`${code}: ${reason}`), { code, reason });
 
 const run = (command, ...args) =>
   execFileSync(command, args, { stdio: ["ignore", "inherit", "inherit"] });
 
 /** The same question as `upgrade_pending` in deploy/waitron.sh. */
 async function upgradeWaits(folder) {
-  if (!existsSync(folder)) return false;
-  const names = await fs.readdir(folder, { recursive: true });
+  if (!lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) return false;
+  const [attempt, ...others] = await fs.readdir(folder, { withFileTypes: true });
+  if (others.length > 0 || !attempt?.isDirectory()) return attempt !== undefined;
   // An attempt that finished can leave its empty folder and this file.
-  return names.filter((name) => !name.endsWith("/attempt.json.tmp")).length > 1;
+  const files = await fs.readdir(join(folder, attempt.name));
+  return files.some((name) => name !== "attempt.json.tmp");
 }
 
 /**
@@ -109,7 +113,7 @@ async function restart({
   // The trial asks only for what passes here, so without these it would accept a copy that cannot sell.
   const until = performance.now() + waitMs;
   let passed = await checks();
-  while (!["docker", "container:app"].every((name) => passed.includes(name))) {
+  while (!["container:app", "waitron"].every((name) => passed.includes(name))) {
     if (performance.now() >= until) throw failed("not_running");
     await sleep(2000);
     passed = await checks();
@@ -143,7 +147,8 @@ export async function runStep(step, { paths = SYSTEM_PATHS, ...box } = {}) {
     const { status } = spawnSync("flock", ["-n", "3"], { stdio: ["ignore", "ignore", 2, lock.fd] });
     // Not recorded: without the lock, this could replace what the other step records.
     if (status !== 0) throw failed("busy");
-    const refused = (await upgradeWaits(paths.upgrades)) && "upgrade_pending";
+    // A folder that cannot be read counts as waiting, as it does there.
+    const refused = (await upgradeWaits(paths.upgrades).catch(() => true)) && "upgrade_pending";
     await { prepare, restart }[step]({ date, paths, refused, from, to, ...box });
   } finally {
     await lock.close();
