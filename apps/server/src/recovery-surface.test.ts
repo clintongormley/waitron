@@ -1079,6 +1079,7 @@ describe("recoveryApp's Start again choice", () => {
     await page.getByRole("link", { name: "Español" }).click({ timeout: 1_000 });
     page.setDefaultTimeout(2000);
     await page.locator('a.row[href*="set-up"]').click();
+    await page.locator('button[value="stop"]:focus').waitFor();
     expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Parar");
     await page.locator("#start-again-password").fill("pw");
     await page.locator("#start-again-password").press("Enter");
