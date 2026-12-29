@@ -619,6 +619,39 @@ it("speaks again after a person marked it handled only when more money was given
   expect(await said(now)).toEqual(["bill.advance_given_back 9.00 NS/1"]);
 });
 
+it.each([
+  ["tells of a smaller amount given back once a larger one was put right", false],
+  ["says nothing of a smaller amount than one a person marked handled, though put right", true],
+])("%s", async (_, byPerson) => {
+  const options = { paid: ["5.00", "4.00"], settled: 1, rest: "6.00" };
+  const { old, now, billId, payments } = await settledOnOldBox("given_back", options);
+  await returnedTo(now, old);
+  expect(await said(now)).toEqual(["bill.advance_given_back 5.00 NS/1"]);
+  if (byPerson) {
+    const [alert] = await alertsOn(now);
+    const handled = { id: alert!.id, personId: now.venue.adminId, handledAt: new Date() };
+    expect(await inTx(now.venue, (tx) => markIncidentHandled(tx, handled))).toBe(true);
+  }
+  await on(now).reopen(billId);
+  await on(now).settled.pay(billId, "cash", "5.00");
+  expect(await said(now)).toEqual([]);
+  await creditOnOldBox(old, payments.slice(1), "given_back");
+  await returnedTo(now, old);
+  expect(advancesGivenBack(now.venue.db)).toMatchObject([{ amount: 400 }]);
+  expect(await said(now)).toEqual(byPerson ? [] : ["bill.advance_given_back 4.00 NS/1"]);
+});
+
+it("raises one alert, however often it checks, for an amount a float cannot hold exactly", async () => {
+  const { old, now } = await settledOnOldBox("given_back", { paid: ["4.35"], rest: "10.65" });
+  await returnedTo(now, old);
+  for (let check = 0; check < 3; check++)
+    expect(await said(now)).toEqual(["bill.advance_given_back 4.35 NS/1"]);
+  expect(
+    now.venue.db.all(sql`select count(*) as raised from incidents
+      where code = 'bill.advance_given_back'`),
+  ).toEqual([{ raised: 1 }]);
+});
+
 it("looks up only the corrections of the payment itself", () => {
   const steps: string[] = [];
   const explain = (rule: SQL) => {
@@ -732,6 +765,35 @@ it("waits for all the records of a box that gave part back and may still use the
   db.run(sql`insert into handover_return_batches
     select operation_id, inventory, 1, 2, batch_digest from handover_return_batches`);
   expect(await said(now)).toEqual([ALERT]);
+});
+
+it("raises the alert again when it ended only while some of the old box's records were missing", async () => {
+  const { old, now } = await settledOnOldBox("given_back");
+  await returnedTo(now, old);
+  expect(await said(now)).toEqual([GIVEN_BACK]);
+  const { db } = now.venue;
+  db.run(sql`update handover_return_batches set batch_count = 2`);
+  expect(await said(now)).toEqual([]);
+  db.run(sql`insert into handover_return_batches
+    select operation_id, inventory, 1, 2, batch_digest from handover_return_batches`);
+  expect(await said(now)).toEqual([GIVEN_BACK]);
+});
+
+it("does not wait for the records of a second box whose refund of the payment failed", async () => {
+  const { old, now, payments } = await settledOnOldBox("given_back");
+  await returnedTo(now, old);
+  await refundFailed(now, payments[0]!);
+  const third = await takeOverOnCopy(now, "M");
+  await returnedTo(third, now);
+  const { db } = third.venue;
+  db.run(sql`update handover_return_batches set batch_count = batch_count + 1
+    where operation_id in (select operation_id from handover_activations
+      where source_node_id = ${now.venue.cfg.nodeId})`);
+  expect(
+    db.all(sql`select 1 from handover_return_batches
+    where batch_count = 2`),
+  ).toHaveLength(1);
+  expect(await said(third)).toEqual([GIVEN_BACK]);
 });
 
 /** One bill with a payment the old box gave back and one it used too. */
