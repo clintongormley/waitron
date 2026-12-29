@@ -57,20 +57,6 @@ then covers the advance's part too (A2546). Still to build: Keep as tip for the 
 [Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
 [earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 
-## A2037. One look for each kind of error (owner, 2026-12-13)
-
-Where there is a row of buttons
-(every form, window, sheet, sign-in step, box page and the till's order screen), a refusal is the
-red line above the buttons, restyled bold with the warning sign. The floating red box is only for places
-with no buttons (lists, an item gone, the floor map, the boards). Replaces A1976's box on the order
-screen and in windows. Parts 1 (the shared red line: forms, the till's windows, the table's and the
-Counter's order screens and the box pages' forms) and 2 (a wrong PIN) of the spec's suggested parts are done.
-Part 4 still needs a decision on where to show a refused Download of a month's invoices or a backup
-file. The Dashboard still shows it in the file's notice
-(`apps/dashboard/src/widgets/download-notice.ts`).
-Spec and full inventory:
-`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.
-
 ## A1569. Dish information and sold-out wording on the till
 
 On hold until the device screens are reviewed (owner, 2026-11-24). The owner had seen the dish
