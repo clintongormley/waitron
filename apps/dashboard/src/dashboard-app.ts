@@ -2437,7 +2437,8 @@ export class DashboardApp extends LitElement {
       slot=${slot ?? nothing}
       message=${t(failed ? "mode.safe.failed" : done ? "box_status.restart.done" : "mode.safe.message")}
       action-label=${failed ? t("update.reload") : done ? "" : t("mode.safe.end")}
-      @wt-banner-action=${failed ? () => this.reload() : this.#askEndSafeMode}
+      action-href=${failed ? "/" : nothing}
+      @wt-banner-action=${this.#askEndSafeMode}
     ></wt-banner>`;
   }
 
@@ -3086,7 +3087,6 @@ export class DashboardApp extends LitElement {
     diag.record("info", "nav", { screen: this.screen });
   };
 
-  /** A no-op when the drawer is closed, so it never swallows Escape from anything else. */
   #onLayoutKeydown(e: KeyboardEvent): void {
     if (e.key === "Escape" && !belongsToComposition(e) && this.drawerOpen) this.drawerOpen = false;
   }
