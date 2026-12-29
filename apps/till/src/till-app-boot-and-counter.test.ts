@@ -192,6 +192,9 @@ const zone = (id: string, serviceMode: ServiceZoneSummary["serviceMode"]): Servi
 let api: TillApi;
 function stubApi(overrides: Record<string, unknown> = {}): TillApi {
   return idleLiveReadFor({
+    getBillBalance: vi.fn(async (workingOrderId: string) =>
+      balanceOf({ workingOrderId, total: "0.00", outstanding: "0.00" }),
+    ),
     getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["look-zone"])),
     getContentLanguages: vi
       .fn()

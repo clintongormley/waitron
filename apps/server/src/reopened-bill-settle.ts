@@ -145,7 +145,11 @@ export async function reportManualClose(deps: TillSaleDeps, billId: string, refu
   try {
     await withTransaction(deps.db, (tx) => reportRefusedClose(tx, deps, billId, refused, true));
   } catch {
-    warnOfClose(deps, "bill.refused_close_alert_failed", { billId, errorCode: refused.code });
+    warnOfClose(deps, "bill.reopened_close_refused", {
+      billId,
+      errorCode: refused.code,
+      alertFailed: true,
+    });
   }
 }
 

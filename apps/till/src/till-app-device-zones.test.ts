@@ -32,7 +32,7 @@ import {
   usePhoneFont,
 } from "./widgets/test-helpers.js";
 import { saleResult, emit as emitOrder } from "../test/till-app-fixture.js";
-import { invoiceOf, line } from "../test/bill-pay-app.js";
+import { balanceOf, invoiceOf, line } from "../test/bill-pay-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred, holdNext } from "../test/clock-app.js";
 import { billOptions, billRow, listPage, openPage } from "../test/find-bill-fixtures.js";
@@ -232,6 +232,9 @@ async function mount(
 ) {
   setLocale("en-GB");
   const api = {
+    getBillBalance: vi.fn(async (workingOrderId: string) =>
+      balanceOf({ workingOrderId, total: "0.00", outstanding: "0.00" }),
+    ),
     getDevDevices: vi.fn().mockRejectedValue({ status: 404 }),
     getLocales: vi
       .fn()
