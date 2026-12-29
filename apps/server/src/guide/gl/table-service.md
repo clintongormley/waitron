@@ -405,6 +405,8 @@ Se un pedido cancelado non ten conta nin tícket, o pagamento segue na lista per
 Por defecto, **Abertas** amosa primeiro as contas máis recentes, sen límite de data. Se escolles antes unha data, **Abertas** mantena. Toca unha mesa,
 un pedido aparcado ou pendente de entrega, unha conta sen pagar ou unha devolución en curso.
 
+Se devolves todo ou parte do importe dun pedido de mostrador xa cobrado antes de entregalo e non queda nada por cobrar, **Abertas** mostra o prezo reducido. **Devolución** indica canto devolviches, incluída a propina que devolviches co pedido.
+
 No campo de busca da parte superior podes escribir o nome, o teléfono ou o
 correo dun cliente, unha mesa, un número de pedido, de tícket ou de factura, os catro últimos díxitos dunha
 tarxeta ou un importe, por exemplo 80,52. Tamén serven o nome e o teléfono dunha reserva.

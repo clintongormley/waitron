@@ -379,6 +379,9 @@ Si un pedido cancelado no tiene cuenta ni ticket, el pago sigue en la lista pero
 
 Por defecto, **Abiertas** muestra primero las cuentas más recientes, sin límite de fecha. Si eliges una fecha antes, **Abiertas** la mantiene. Toca una mesa,
 un pedido aparcado o pendiente de entrega, una cuenta sin pagar o una devolución en curso.
+
+Si devuelves todo o parte del importe de un pedido de mostrador ya cobrado antes de entregarlo y no queda nada por cobrar, **Abiertas** muestra el precio reducido. **Devolución** indica cuánto has devuelto, incluida la propina que hayas devuelto con el pedido.
+
 En el campo de búsqueda de arriba puedes escribir el nombre, el teléfono o el correo de
 un cliente, una mesa, un número de pedido, de ticket o de factura, las cuatro últimas cifras de una
 tarjeta o un importe, como 80,52. También sirven el nombre y el teléfono de una reserva.

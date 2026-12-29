@@ -6,7 +6,7 @@ import { html, nothing } from "lit";
 import { addDecimal, decimal, formatMoney } from "@waitron/shared";
 import type { OpenRow } from "../api/find-bill-types.js";
 import { currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
-import { documentRow, placeName, rowTime } from "./find-bill-row.js";
+import { documentRow, kindBadge, placeName, rowTime } from "./find-bill-row.js";
 
 const orderNumber = (number: number) =>
   fill(t("find_page.order_number"), { number: String(number) });
@@ -128,8 +128,9 @@ export function openRow(
     <span class="place"
       >${place}${guest && guest !== place ? html`<span class="guest"> · ${guest}</span>` : nothing}</span
     >
-    <span class="amount">${b.unpriced ? "—" : money(b.total)}</span>
+    <span class="amount">${b.unpriced ? "—" : money(b.priceAfterRefunds ?? b.total)}</span>
+    ${b.refunded ? kindBadge("refund", "undo", money(b.refunded)) : nothing}
     <span class="way"><span class="detail">${state()}${extra ? " · " + extra : ""}</span></span>
-    ${due ? html`<span class="number">${due}</span>` : nothing}
+    ${due && !b.refunded ? html`<span class="number">${due}</span>` : nothing}
   </button>`;
 }
