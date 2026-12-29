@@ -1,6 +1,3 @@
-import { bookings } from "@waitron/bookings";
-import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
-import { bookingAdvanceServices } from "./booking-advance.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { billlessSale } from "./testing/order-venue.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
@@ -53,6 +50,9 @@ import { createDepartment, createServiceZone, setRoutingCell } from "@waitron/ve
 // Imported before anything that reaches till-sale.js: entered first, close-of-day.js binds to the
 // mocked till-sale.js below rather than to the original still loading inside the mock factory.
 import { closeOfDayConfig, issueBillAtClose, type CloseOfDayRule } from "./close-of-day.js";
+import { bookings } from "@waitron/bookings";
+import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
+import { bookingAdvanceServices } from "./booking-advance.js";
 import { freeTableAtClose } from "./day-close-finish.js";
 import { readBillEditState } from "./bill-editing.js";
 import { liveKitchenDish } from "./kitchen-ticket-state.js";
