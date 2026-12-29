@@ -13,6 +13,7 @@ import {
   tableInService,
   billPayments,
   refunds,
+  sales,
   deviceProfiles,
   diningTables,
   floorZones,
@@ -162,11 +163,14 @@ export async function paidTransferDestinations(tx: Transaction, ids: readonly st
     .from(r)
     .innerJoin(floorZones, eq(floorZones.id, r.destinationZoneId))
     .innerJoin(workingOrders, eq(workingOrders.id, r.tabId))
+    .innerJoin(sales, eq(sales.workingOrderId, r.tabId))
     .where(
       and(
         inArray(r.tabId, [...ids]),
         eq(r.status, "accepted"),
         gte(r.resolvedAt, workingOrders.settledAt),
+        // A discount can close the bill after the last payment.
+        gte(r.resolvedAt, sales.issuedAt),
         eq(workingOrders.status, "settled"),
       ),
     )

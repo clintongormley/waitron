@@ -87,6 +87,7 @@ import { enrolDeviceForTest } from "./testing/enrol.js";
 import { openTillSession } from "./testing/session-device.js";
 import {
   setupPartyVenue,
+  cashContribution,
   counterOrder,
   inTx,
   OPERATOR,
@@ -1117,6 +1118,35 @@ describe("department transfer till writes", () => {
       );
     },
   );
+
+  it("keeps pickup at the final counter when a discount settles a part-paid transfer", async () => {
+    const f = await ready();
+    f.tab = await counterOrder(v, "Burger");
+    await inTx(v, async (tx) => {
+      await retargetOrderServiceContext(tx, f.tab, f.az);
+      await setZoneSalePolicyOverride(tx, f.bz, "orderStart", "counter");
+      await setZoneSalePolicyOverride(tx, f.az, "orderStart", "counter");
+    });
+    await cashContribution(v, f.tab, "6.00");
+    const id = await pending(f);
+    const accepted = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      revision: (await state(f.tab)).tab!.revision,
+      zoneId: f.bz,
+    });
+    expect(accepted.status).toBe(200);
+    await inTx(v, async (tx) => {
+      await retargetOrderServiceContext(tx, f.tab, f.az);
+      await holdDiscount(
+        tx,
+        { staffId: personId, reasonId: { complaint: await reasonIdOf(tx, COMP_BILL_REASON) } },
+        { workingOrderId: f.tab, percentBp: 5000 },
+      );
+    });
+    const closed = await pressClose({ db: v.db, app }, f.source.cookie, f.tab);
+    expect(closed.status).toBe(200);
+    const { tab } = await state(f.tab);
+    expect(await inTx(v, async (tx) => (await orderWatchZones(tx, [tab!])).get(f.tab))).toBe(f.az);
+  });
 
   it("uses the first counter for paid pickup only within the receiving profile", async () => {
     const f = await paidCounter();
