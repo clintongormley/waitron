@@ -34,7 +34,8 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
-  goLiveActionLabel,
+  DETAILS,
+  goLiveAction,
   goLiveCause,
   type GoLiveAction,
   type GoLiveCause,
@@ -46,21 +47,6 @@ const certificatePart = DASHBOARD_MODULES.find(
   (module) => module.goLiveCertificate,
 )?.goLiveCertificate;
 const contributed = DASHBOARD_MODULES.find((module) => module.goLiveCause)?.goLiveCause;
-
-const DETAILS = "/venue-settings/view/business";
-/** Where each action's own page is. `check_time` has none yet. */
-const PAGES: Partial<Record<GoLiveAction, string>> = {
-  check_card_payments: "/check-card-payments",
-  free_space: "/box-status",
-  see_space: "/box-status",
-  open_venue_settings: "/venue-settings",
-  change_details: DETAILS,
-  card_readers: "/payments",
-  servers: "/servers",
-  users: "/staff",
-  open_box_status: "/box-status",
-  cloud_services: "/cloud",
-};
 
 const asRefusal = (error: unknown): GoLiveError => ({
   code: codeOf(error),
@@ -296,15 +282,14 @@ export class GoLiveScreen extends LitElement {
   /** The control for `action`; nothing where there is none to give. */
   #action(action: GoLiveAction | undefined, variant: "primary" | "secondary") {
     if (action === undefined) return nothing;
-    const label = goLiveActionLabel(action);
+    const { label, page: address } = goLiveAction(action);
     const button = (press: () => unknown) =>
       html`<wt-button variant=${variant} @click=${press}>${label}</wt-button>`;
     if (action === "try_again" || action === "start_again") return button(() => this.#load());
     const continuation = this.permissionContinuation;
     if (action === "sign_in_administrator")
       return continuation ? button(() => this.#signIn(continuation)) : nothing;
-    const page =
-      action === "users" && this.personId ? staffPersonHref(this.personId) : PAGES[action];
+    const page = action === "users" && this.personId ? staffPersonHref(this.personId) : address;
     return page ? html`<wt-button variant=${variant} href=${page}>${label}</wt-button>` : nothing;
   }
 
@@ -335,7 +320,7 @@ export class GoLiveScreen extends LitElement {
     const way = cause?.action === "try_again" ? nothing : this.#action(cause?.action, "secondary");
     const text = this.fieldRefused ? t("go_live.not_started") : (cause?.text ?? "");
     const link = html`<a href=${DETAILS}>${t("go_live.change")}</a>`;
-    return html`<p>${t("go_live.lead")}</p>
+    return html`<p>${t(certificate === null ? "go_live.lead_no_agency" : "go_live.lead")}</p>
       <p class="business"><strong>${legalName}</strong> ${t("venue_details.tax_id")} ${taxId}</p>
       ${
         certificatePart && certificate !== null

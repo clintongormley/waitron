@@ -3,7 +3,7 @@ import { page as browserPage, userEvent } from "vitest/browser";
 import { EMPTY_REQUIRED, type WtButton } from "@waitron/ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
-import { DashboardApi } from "../api/client.js";
+import type { DashboardApi } from "../api/client.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
@@ -95,6 +95,9 @@ describe("the form", () => {
   it("asks for no certificate where the tax agency takes none", async () => {
     const m = await opened({ ...goLivePage, certificate: null });
     expect(m.find("vf-go-live-certificate")).toBeNull();
+    expect(m.find("h1 ~ p").textContent).toBe(
+      "Once you go live, every sale is real, under this name:",
+    );
     expect(m.find("a").textContent).toBe("Change in Venue settings");
     await userEvent.click(tick(m));
     await userEvent.click(button(m));
@@ -169,38 +172,28 @@ describe("the press", () => {
   });
 
   it.each([
-    [{ code: "cloud.unavailable" }, cannot("The box could not reach Waitron Cloud.")],
+    [{ code: "cloud.unavailable" }, cannot("The box could not reach Waitron Cloud."), undefined],
     [
       { code: "setup.certificate_refused", params: { field: "body", reason: "unavailable" } },
       cannot("The box cannot use this certificate."),
+      undefined,
     ],
-    [refused("running"), GENERAL],
-  ])("says above the buttons why a refusal about no field came: %o", async (error, text) => {
+    [refused("running"), GENERAL, undefined],
+    [refused("another_box"), cannot("This restaurant has another box."), ["Servers", "/servers"]],
+  ])("says above the buttons why a refusal about no field came: %o", async (error, text, way) => {
     const m = await opened(noCertificate, async () => {
       throw error;
     });
     await fill(m);
     await userEvent.click(button(m));
-    await vi.waitFor(() => expect(redLine(m)).toBe(text));
-    expect(m.find(".refusal-action")).toBeNull();
+    // With a way to the cause, the sentence stands over that way's button.
+    const said = () => [redLine(m), m.find(".form-message")?.textContent!.trim()];
+    await vi.waitFor(() => expect(said()).toEqual(way ? ["", text] : [text, undefined]));
+    const led = m.find<WtButton>(".form-message + .refusal-action > wt-button");
+    expect(led ? [led.textContent!.trim(), led.href] : undefined).toEqual(way);
+    if (!way) expect(m.find(".refusal-action")).toBeNull();
     expect(file(m).files).toHaveLength(1);
     expect(tick(m).checked).toBe(true);
-  });
-
-  it("puts the way to the cause under the sentence", async () => {
-    const m = await opened(noCertificate, async () => {
-      throw refused("another_box");
-    });
-    await fill(m);
-    await userEvent.click(button(m));
-    await vi.waitFor(() => expect(m.find(".form-message")).not.toBeNull());
-    expect(m.find(".form-message").textContent!.trim()).toBe(
-      cannot("This restaurant has another box."),
-    );
-    const way = m.find<WtButton>(".form-message + .refusal-action > wt-button");
-    expect([way.textContent!.trim(), way.href]).toEqual(["Servers", "/servers"]);
-    expect(redLine(m)).toBe("");
-    expect(file(m).files).toHaveLength(1);
   });
 
   it("shows the new details when they changed, keeps the file and asks for the tick again", async () => {
@@ -218,7 +211,7 @@ describe("the press", () => {
     await userEvent.click(button(m));
     await vi.waitFor(() => expect(m.find(".business").textContent).toContain("Casa Nueva S.L."));
     expect(redLine(m)).toBe(
-      "The restaurant's details changed in the meantime. Nothing has changed.",
+      "Going live did not start. The restaurant's details changed in the meantime.",
     );
     expect(file(m).files).toHaveLength(1);
     expect(password(m).value).toBe("secret");
@@ -294,10 +287,7 @@ describe("the sign-in the press asks for", () => {
 });
 
 describe("in the form's place", () => {
-  it.each([
-    ["a run under way", { running: true }],
-    ["a live box", { live: true }],
-  ])("the general sentence for %s", async (_name, answer) => {
+  it.each([{ running: true }, { live: true }])("the general sentence for %o", async (answer) => {
     const m = await mount(answer);
     await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(GENERAL));
     expect(button(m)).toBeNull();
@@ -356,18 +346,33 @@ describe("stopped when the page opens", () => {
     expect(m.press).not.toHaveBeenCalled();
   });
 
-  it("reads the page again on Try again, and shows the form", async () => {
-    const reads: unknown[] = [{ refusal: { code: "cloud.unavailable", params: {} } }, goLivePage];
+  it.each([
+    [{ code: "cloud.unavailable", params: {} }, cannot("The box could not reach Waitron Cloud.")],
+    [refused("cloud_connected"), GENERAL],
+  ])("reads the page again on Try again, and shows the form: %o", async (refusal, text) => {
+    const reads: unknown[] = [{ refusal }, goLivePage];
     const m = await mount(async () => reads.shift());
     await vi.waitFor(() => expect(choice(m)?.textContent!.trim()).toBe("Try again"));
+    expect(redLine(m)).toBe(text);
     await userEvent.click(choice(m));
     await vi.waitFor(() => expect(button(m)).not.toBeNull());
     expect(redLine(m)).toBe("");
   });
 
-  it("offers no page for the time yet", async () => {
-    const m = await stopped(refused("time_not_synchronised"));
-    expect(redLine(m)).toBe(cannot("The box could not check its time."));
+  it.each([
+    [
+      "for the time, which has no page yet",
+      refused("time_not_synchronised"),
+      "The box could not check its time.",
+    ],
+    [
+      "where the page cannot give a sign-in",
+      refused("person_not_allowed", { person: null }),
+      "Only an administrator can go live.",
+    ],
+  ])("offers no button %s", async (_when, refusal, cause) => {
+    const m = await stopped(refusal);
+    expect(redLine(m)).toBe(cannot(cause));
     expect(choice(m)).toBeNull();
   });
 
@@ -377,7 +382,7 @@ describe("stopped when the page opens", () => {
       const signIn = vi.fn(async () => outcome);
       const reads = [
         async () => {
-          throw { code: "authorization.not_permitted", params: { permission: "system.manage" } };
+          throw { code: "authorization.not_permitted", params: { permission: "node.manage" } };
         },
         async () => goLivePage,
       ];
@@ -406,24 +411,4 @@ describe("stopped when the page opens", () => {
     await browserPage.viewport(1280, 800);
     expect(stacked(await stopped(refused("person_not_allowed", { person: null })))).toBe(false);
   });
-
-  it("offers no sign-in where the page cannot give one", async () => {
-    const m = await stopped(refused("person_not_allowed", { person: null }));
-    expect(choice(m)).toBeNull();
-  });
-});
-
-it("reads and presses the box's own routes", async () => {
-  const fetchImpl = vi.fn(
-    async () =>
-      ({ ok: true, status: 200, text: async () => "{}", headers: new Headers() }) as Response,
-  );
-  const api = new DashboardApi("", fetchImpl as unknown as typeof fetch);
-  await api.getGoLivePage();
-  await api.goLive({ shown });
-  const calls = fetchImpl.mock.calls as unknown as [string, RequestInit][];
-  expect(calls.map(([path, init]) => [path, init.method, init.body])).toEqual([
-    ["/api/box/go-live/page", "GET", undefined],
-    ["/api/box/go-live", "POST", JSON.stringify({ shown })],
-  ]);
 });

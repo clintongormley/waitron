@@ -1,11 +1,25 @@
 import type { StringKey } from "../strings.js";
 
-export const englishGoLiveCauses = {
+/** A label `go_live.at_table` reads well with: it begins with a word for table. */
+export const TABLE_LABEL = /^(table|mesa|taula)(?![\p{L}\p{N}])/iu;
+
+export const englishGoLive = {
+  "go_live.title": "Go live",
+  "go_live.lead":
+    "Once you go live, every sale is real and is sent to the tax agency under this name:",
+  "go_live.lead_no_agency": "Once you go live, every sale is real, under this name:",
+  "go_live.change": "Change in Venue settings",
+  "go_live.changes": "What changes",
+  "go_live.deleted":
+    "All sales, bookings, hours worked and purchases from the preparation installation are deleted, including future bookings.",
+  "go_live.stays": "Your products, tables, tills and staff stay. PINs and passwords do not change.",
+  "go_live.stripe": "Your card readers stop working until you connect Stripe again.",
+  "go_live.understand": "I understand this cannot be undone",
+  "go_live.not_started": "Going live did not start. Nothing has changed.",
   "go_live.cannot_start": "Going live cannot start. {cause} Nothing has changed.",
   "go_live.failed": "Going live failed because {cause}",
-  "go_live.was_cancelled": "Going live was cancelled. Nothing has changed.",
   "go_live.details_changed":
-    "The restaurant's details changed in the meantime. Nothing has changed.",
+    "Going live did not start. The restaurant's details changed in the meantime.",
   "go_live.cancelled": "it was cancelled.",
   "go_live.changed_address": "somebody changed the restaurant's address.",
   "go_live.changed_legal_name": "somebody changed the legal name.",
@@ -16,7 +30,6 @@ export const englishGoLiveCauses = {
   "go_live.payments_open": "{count} card payments have not finished.",
   "go_live.refunds_open": "{count} refunds have not finished.",
   "go_live.at_table": "at {place}",
-  "go_live.at_order": "at {place}",
   "go_live.space_low": "the box does not have enough free space.",
   "go_live.business_day_waiting": "a new start of the business day has not begun yet.",
   "go_live.reader_test": "a card reader is being tested.",
@@ -24,8 +37,6 @@ export const englishGoLiveCauses = {
   "go_live.another_box": "this restaurant has another box.",
   "go_live.change_unfinished": "the box is finishing another change.",
   "go_live.admin_only": "only an administrator can go live.",
-  "go_live.person_not_admin": "{person} is no longer an administrator.",
-  "go_live.not_admin": "you are no longer an administrator.",
   "go_live.no_email": "your account has no email address.",
   "go_live.test_version": "this box runs a test version of Waitron.",
   "go_live.cloud_unreached": "the box could not reach Waitron Cloud.",
@@ -36,12 +47,24 @@ export const englishGoLiveCauses = {
   "go_live.sign_in_administrator": "Sign in as an administrator to go live",
 };
 
-export const spanishGoLiveCauses = {
+export const spanishGoLive = {
+  "go_live.title": "Pasar a En vivo",
+  "go_live.lead": "En vivo, todas las ventas son reales y se envían a Hacienda a nombre de:",
+  "go_live.lead_no_agency": "En vivo, todas las ventas son reales, a nombre de:",
+  "go_live.change": "Cambiar en Ajustes del local",
+  "go_live.changes": "Qué cambia",
+  "go_live.deleted":
+    "Se borran todas las ventas, reservas, horas trabajadas y compras de la instalación de preparación, incluidas las reservas futuras.",
+  "go_live.stays":
+    "Tus productos, mesas, cajas y personal se quedan. Los PIN y las contraseñas no cambian.",
+  "go_live.stripe":
+    "Tus lectores de tarjetas dejan de funcionar hasta que vuelvas a conectar Stripe.",
+  "go_live.understand": "Entiendo que no se puede deshacer",
+  "go_live.not_started": "El paso a En vivo no ha empezado. No ha cambiado nada.",
   "go_live.cannot_start": "No se puede pasar a En vivo. {cause} No ha cambiado nada.",
   "go_live.failed": "El paso a En vivo ha fallado porque {cause}",
-  "go_live.was_cancelled": "Se ha cancelado el paso a En vivo. No ha cambiado nada.",
   "go_live.details_changed":
-    "Los datos del restaurante han cambiado entretanto. No ha cambiado nada.",
+    "El paso a En vivo no ha empezado. Los datos del restaurante han cambiado entretanto.",
   "go_live.cancelled": "se ha cancelado.",
   "go_live.changed_address": "alguien ha cambiado la dirección del restaurante.",
   "go_live.changed_legal_name": "alguien ha cambiado la razón social.",
@@ -52,16 +75,13 @@ export const spanishGoLiveCauses = {
   "go_live.payments_open": "{count} pagos con tarjeta no han terminado.",
   "go_live.refunds_open": "{count} devoluciones no han terminado.",
   "go_live.at_table": "de la {place}",
-  "go_live.at_order": "del {place}",
   "go_live.space_low": "el servidor no tiene espacio suficiente.",
-  "go_live.business_day_waiting": "todavía no ha empezado el nuevo inicio de la jornada.",
+  "go_live.business_day_waiting": "todavía no ha empezado el nuevo inicio del día de trabajo.",
   "go_live.reader_test": "se está probando un lector de tarjetas.",
   "go_live.clock_unchecked": "el servidor no ha podido comprobar su hora.",
   "go_live.another_box": "este restaurante tiene otro servidor.",
   "go_live.change_unfinished": "el servidor está terminando otro cambio.",
   "go_live.admin_only": "solo un administrador puede pasar a En vivo.",
-  "go_live.person_not_admin": "{person} ya no es administrador.",
-  "go_live.not_admin": "ya no eres administrador.",
   "go_live.no_email": "tu cuenta no tiene correo electrónico.",
   "go_live.test_version": "este servidor usa una versión de prueba de Waitron.",
   "go_live.cloud_unreached": "el servidor no ha podido conectar con Waitron Cloud.",
@@ -72,11 +92,25 @@ export const spanishGoLiveCauses = {
   "go_live.sign_in_administrator": "Inicia sesión como administrador para pasar a En vivo",
 };
 
-export const catalanGoLiveCauses = {
+export const catalanGoLive = {
+  "go_live.title": "Passa a En servei",
+  "go_live.lead":
+    "En servei, totes les vendes són reals i s’envien a l’Agència Tributària a nom de:",
+  "go_live.lead_no_agency": "En servei, totes les vendes són reals, a nom de:",
+  "go_live.change": "Canvia-ho a Ajustos del local",
+  "go_live.changes": "Què canvia",
+  "go_live.deleted":
+    "S’esborren totes les vendes, reserves, hores treballades i compres de la instal·lació de preparació, incloses les reserves futures.",
+  "go_live.stays":
+    "Els teus productes, taules, caixes i personal es queden. Els PIN i les contrasenyes no canvien.",
+  "go_live.stripe":
+    "Els teus lectors de targetes deixen de funcionar fins que tornis a connectar Stripe.",
+  "go_live.understand": "Entenc que no es pot desfer",
+  "go_live.not_started": "El pas a En servei no ha començat. No ha canviat res.",
   "go_live.cannot_start": "No es pot passar a En servei. {cause} No ha canviat res.",
   "go_live.failed": "El pas a En servei ha fallat perquè {cause}",
-  "go_live.was_cancelled": "S’ha cancel·lat el pas a En servei. No ha canviat res.",
-  "go_live.details_changed": "Les dades del restaurant han canviat mentrestant. No ha canviat res.",
+  "go_live.details_changed":
+    "El pas a En servei no ha començat. Les dades del restaurant han canviat mentrestant.",
   "go_live.cancelled": "s’ha cancel·lat.",
   "go_live.changed_address": "algú ha canviat l’adreça del restaurant.",
   "go_live.changed_legal_name": "algú ha canviat el nom o la raó social.",
@@ -87,7 +121,6 @@ export const catalanGoLiveCauses = {
   "go_live.payments_open": "{count} pagaments amb targeta no han acabat.",
   "go_live.refunds_open": "{count} devolucions no han acabat.",
   "go_live.at_table": "de la {place}",
-  "go_live.at_order": "del {place}",
   "go_live.space_low": "el servidor no té prou espai lliure.",
   "go_live.business_day_waiting": "el nou inici de la jornada encara no ha començat.",
   "go_live.reader_test": "s’està provant un lector de targetes.",
@@ -95,8 +128,6 @@ export const catalanGoLiveCauses = {
   "go_live.another_box": "aquest restaurant té un altre servidor.",
   "go_live.change_unfinished": "el servidor està acabant un altre canvi.",
   "go_live.admin_only": "només un administrador pot passar a En servei.",
-  "go_live.person_not_admin": "{person} ja no és administrador.",
-  "go_live.not_admin": "ja no ets administrador.",
   "go_live.no_email": "el teu compte no té adreça electrònica.",
   "go_live.test_version": "aquest servidor fa servir una versió de prova de Waitron.",
   "go_live.cloud_unreached": "el servidor no ha pogut connectar amb Waitron Cloud.",
@@ -107,7 +138,9 @@ export const catalanGoLiveCauses = {
   "go_live.sign_in_administrator": "Inicia la sessió com a administrador per passar a En servei",
 };
 
-export const valencianGoLiveCauses = {
+export const valencianGoLive = {
+  "go_live.stripe":
+    "Els teus lectors de targetes deixen de funcionar fins que tornes a connectar Stripe.",
   "go_live.another_box": "este restaurant té un altre servidor.",
   "go_live.test_version": "este servidor usa una versió de prova de Waitron.",
   "go_live.open_venue_settings": "Obri Ajustos del local",

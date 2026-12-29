@@ -17,6 +17,7 @@ beforeEach(() => {
   document.body.append(host);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   host.remove();
   setLocale(locale);
 });
@@ -74,10 +75,6 @@ it.each([
   [false, "Drop the certificate file here"],
 ])("offers dropping a file only where one can be dragged: touch %s", (touch, words) => {
   vi.spyOn(window, "matchMedia").mockReturnValue({ matches: touch } as MediaQueryList);
-  try {
-    draw(new CertificateFields());
-    expect(host.querySelector("wt-file-input")!.copy.drop).toBe(words);
-  } finally {
-    vi.restoreAllMocks();
-  }
+  draw(new CertificateFields());
+  expect(host.querySelector("wt-file-input")!.copy.drop).toBe(words);
 });

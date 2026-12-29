@@ -154,31 +154,23 @@ it("each GET attempt owns its deadline; waiting for a person has none", async ()
   }
 });
 
-it("asks for a fresh sign-in to go live with no recovery code, and says that it is to go live", async () => {
-  const prompt = vi.fn(async () => false);
-  const request: DashboardRequest = async () => {
-    throw refusal;
-  };
-  const gate = createFreshSignInGate({ sessionGeneration: () => 0, prompt });
-  await expect(gate.wrap(request)("/api/box/go-live", "POST")).rejects.toBe(refusal);
-  expect(prompt).toHaveBeenCalledWith(expect.any(AbortSignal), {
-    allowRecoveryCode: false,
-    goLive: true,
-  });
-});
-
-it.each([
+it.each<[string, boolean, object?]>([
+  ["/api/box/go-live", false, { goLive: true }],
   ["/management-api/handover", false],
   ["/management-api/box-joins/66666666-6666-4666-8666-666666666666/check", false],
   ["/management-api/box-joins/66666666-6666-4666-8666-666666666666/approve", false],
   ["/management-api/box-joins/66666666-6666-4666-8666-666666666666/check/x", true],
   ["/management-api/servers/66666666-6666-4666-8666-666666666666/remove", true],
-])("asks for a fresh sign-in on %s with a recovery code allowed: %s", async (path, allowed) => {
-  const prompt = vi.fn(async () => false);
-  const request: DashboardRequest = async () => {
-    throw refusal;
-  };
-  const gate = createFreshSignInGate({ sessionGeneration: () => 0, prompt });
-  await expect(gate.wrap(request)(path, "POST")).rejects.toBe(refusal);
-  expect(prompt).toHaveBeenCalledWith(expect.any(AbortSignal), { allowRecoveryCode: allowed });
-});
+])(
+  "asks for a fresh sign-in on %s with a recovery code allowed: %s",
+  async (path, allowed, more) => {
+    const prompt = vi.fn(async () => false);
+    const request: DashboardRequest = async () => {
+      throw refusal;
+    };
+    const gate = createFreshSignInGate({ sessionGeneration: () => 0, prompt });
+    await expect(gate.wrap(request)(path, "POST")).rejects.toBe(refusal);
+    const context = { allowRecoveryCode: allowed, ...more };
+    expect(prompt).toHaveBeenCalledWith(expect.any(AbortSignal), context);
+  },
+);
