@@ -47,6 +47,11 @@ it.each([true, false])(
         },
       },
       async (base) => {
+        const session = await fetch(base + "/management-api/session/me", {
+          headers: { cookie: MANAGEMENT_COOKIE + "=" + token },
+        });
+        expect(session.status).toBe(200);
+        expect(((await session.json()) as { safeMode?: boolean }).safeMode).toBe(own || undefined);
         const equipment = await fetch(base + "/api/device/equipment", { headers: { cookie } });
         expect(equipment.status).toBe(200);
         const { notices } = (await equipment.json()) as { notices: { code: string }[] };

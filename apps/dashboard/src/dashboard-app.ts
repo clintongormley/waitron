@@ -1,3 +1,4 @@
+import { restartDialog } from "./restart-dialog.js";
 import {
   capturePhoneLink,
   closePhoneWindow,
@@ -1374,25 +1375,7 @@ export class DashboardApp extends LitElement {
    * and `mayApplyLocale` is false when the probe predates a signed-in language pick, whose answer
    * still carries the language from before it. */
   #applyMe(
-    me: {
-      personId: string;
-      displayName: string;
-      roleIds: string[];
-      email: string | null;
-      locale: string | null;
-      venueLocale: string;
-      sessionDefault: string;
-      permissions: string[];
-      modules: string[];
-      venueName: string;
-      venueCountry?: string;
-      onboardingIntent?: "demo" | "prepare" | "live";
-      simulatedCardPayments?: boolean;
-      changePosition?: string;
-      sessionExpiresInSeconds?: number;
-      sessionIdleTimeoutSeconds?: number;
-      tradingAdmission?: TradingAdmissionView;
-    },
+    me: Awaited<ReturnType<DashboardApi["getMe"]>>,
     preference: PendingLoginPreference | undefined,
     mayApplyLocale: boolean,
   ): void {
@@ -1433,6 +1416,8 @@ export class DashboardApp extends LitElement {
     // A plain field: redraw so the screens given a permission see the change.
     this.requestUpdate();
     this.onboardingIntent = me.onboardingIntent;
+    if (!me.safeMode || !me.permissions.includes("node.manage")) this.safeEnd = "idle";
+    this.safeMode = me.safeMode === true;
     this.simulatedCardPayments = me.simulatedCardPayments;
     this.#venueLocale = me.venueLocale;
     this.#venueCountry = me.venueCountry;
@@ -1757,6 +1742,8 @@ export class DashboardApp extends LitElement {
     this.#liveAccountEpoch = undefined;
     clearTimeout(this.sessionExpiryTimer);
     this.sessionExpiryTimer = undefined;
+    this.safeMode = false;
+    this.safeEnd = "idle";
     this.sessionPersonId = undefined;
     this.#sessionDisplayName = undefined;
     this.#sessionEmail = undefined;
@@ -2086,6 +2073,18 @@ export class DashboardApp extends LitElement {
     // Nothing while the reload runs: a screen would show the refusal the box's own page explains.
     if (this.reloadingForReplacedBox) return html``;
     return html`${this.leaveConfirmation()} ${this.#permissionDialog()}
+      ${
+        !this.safeMode || this.safeEnd === "idle" || this.safeEnd === "done"
+          ? nothing
+          : restartDialog({
+              open: true,
+              busy: this.safeEnd === "busy",
+              error: this.safeError,
+              endSafeMode: true,
+              stop: () => (this.safeEnd = "idle"),
+              confirm: () => void this.#endSafeMode(),
+            })
+      }
       <dashboard-recovery-pack-dialog
         .api=${this.api}
         @recovery-pack-closed=${async (event: CustomEvent<Promise<void> | undefined>) => {
@@ -2386,8 +2385,48 @@ export class DashboardApp extends LitElement {
     );
   }
 
+  @state() private safeMode = false;
+  @state() private safeEnd: "idle" | "confirm" | "busy" | "done" = "idle";
+  private safeError = "";
+
+  async #askEndSafeMode(): Promise<void> {
+    if (
+      !this.#sessionPermissions.includes("node.manage") &&
+      (await signInInPlace(this.#permissionContinuation, "node.manage")) !== "signed-in"
+    )
+      return;
+    this.safeError = "";
+    this.safeEnd = "confirm";
+  }
+
+  async #endSafeMode(): Promise<void> {
+    this.safeEnd = "busy";
+    try {
+      await this.api.endSafeMode();
+      this.safeEnd = "done";
+    } catch (error) {
+      const code = codeOf(error);
+      this.safeError =
+        code === "node.read_only" ? t("box_status.restart.read_only") : codeMessage(code);
+      this.safeEnd = "confirm";
+    }
+  }
+
+  #safeNotice(slot?: string): TemplateResult | typeof nothing {
+    if (!this.safeMode) return nothing;
+    const done = this.safeEnd === "done";
+    return html`<wt-banner
+      data-test="safe-mode"
+      tone="warning"
+      slot=${slot ?? nothing}
+      message=${t(done ? "box_status.restart.done" : "mode.safe.message")}
+      action-label=${done ? "" : t("mode.safe.end")}
+      @wt-banner-action=${this.#askEndSafeMode}
+    ></wt-banner>`;
+  }
+
   #notices(slot?: string): TemplateResult {
-    return html`${this.#diskStopScreen(slot)} ${this.#updateBar(slot)}
+    return html`${this.#diskStopScreen(slot)} ${this.#safeNotice(slot)} ${this.#updateBar(slot)}
       <div class="toast-stack" slot=${slot ?? nothing}>
         ${
           this.saveRefusal === null

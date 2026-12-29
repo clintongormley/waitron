@@ -10647,6 +10647,80 @@ describe("dashboard-app: session signals", () => {
   });
 });
 
+describe("dashboard-app: safe mode", () => {
+  async function mount(admin: boolean, safeMode = true) {
+    const endSafeMode = vi.fn().mockResolvedValue(undefined);
+    const getMe = vi.fn();
+    const permissions = admin ? [...meResponse.permissions, "node.manage"] : meResponse.permissions;
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({
+        getMe: getMe.mockResolvedValue({ ...meResponse, permissions, safeMode }),
+        endSafeMode,
+      }),
+      request: stubRequest,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    const bar = root.querySelector("wt-banner[data-test=safe-mode]");
+    return { el, root, bar, endSafeMode, getMe };
+  }
+
+  it("omits the warning on a normal start", async () => {
+    expect((await mount(true, false)).bar).toBeNull();
+  });
+
+  it("asks a manager for an administrator sign-in in place", async () => {
+    const { el, root, bar, endSafeMode, getMe } = await mount(false);
+    expect(bar).not.toBeNull();
+    bar!.shadowRoot!.querySelector("wt-button")!.click();
+    await flush(el);
+    expect(root.querySelector("[data-test=permission-sign-in]")).not.toBeNull();
+    expect(root.querySelector("[data-test=box-restart-dialog]")).toBeNull();
+    getMe.mockResolvedValue({
+      ...meResponse,
+      safeMode: true,
+      personId: "admin",
+      permissions: ["venue.view", "node.manage"],
+    });
+    emitLoggedIn(login(el)!);
+    await expect.poll(() => root.querySelector("[data-test=box-restart-dialog]")).not.toBeNull();
+    expect(endSafeMode).not.toHaveBeenCalled();
+  });
+
+  it("warns before restarting and lets an administrator stop, retry and end safe mode", async () => {
+    const { el, root, bar, endSafeMode } = await mount(true);
+    expect(bar?.closest(".banner-row")).toBeTruthy();
+    expect(bar?.getAttribute("tone")).toBe("warning");
+    expect(bar?.getAttribute("message")).toBe(t("mode.safe.message"));
+    const ask = async () => {
+      bar!.shadowRoot!.querySelector("wt-button")!.click();
+      await flush(el);
+      expect(root.querySelector("[data-test=box-restart-what]")?.textContent).toBe(
+        t("box_status.restart.what"),
+      );
+    };
+    await ask();
+    root.querySelector<HTMLElement>("[data-test=box-restart-stop]")!.click();
+    await flush(el);
+    expect(endSafeMode).not.toHaveBeenCalled();
+    await ask();
+    const confirm = () =>
+      root.querySelector<HTMLElement>("[data-test=box-restart-confirm]")!.click();
+    endSafeMode.mockRejectedValueOnce({ code: "node.read_only" });
+    confirm();
+    await flush(el);
+    expect(root.querySelector("[data-test=box-restart-dialog]")?.shadowRoot?.textContent).toContain(
+      t("box_status.restart.read_only"),
+    );
+    confirm();
+    await flush(el);
+    expect(endSafeMode).toHaveBeenCalledTimes(2);
+    expect(root.querySelector("[data-test=safe-mode]")?.getAttribute("message")).toBe(
+      t("box_status.restart.done"),
+    );
+  });
+});
+
 describe("dashboard-app: build updates", () => {
   type Banner = HTMLElement & { message: string; actionLabel: string };
   const bar = (el: DashboardApp) =>

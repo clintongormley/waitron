@@ -259,6 +259,7 @@ export class AccountApi extends VenueApi {
     venueName: string;
     venueCountry?: string;
     onboardingIntent?: "demo" | "prepare" | "live";
+    safeMode?: boolean;
     simulatedCardPayments?: boolean;
     changePosition?: string;
     sessionExpiresInSeconds?: number;
@@ -278,6 +279,7 @@ export class AccountApi extends VenueApi {
       venueName: string;
       venueCountry?: string;
       onboardingIntent?: "demo" | "prepare" | "live";
+      safeMode?: boolean;
       simulatedCardPayments?: boolean;
       changePosition?: string;
       sessionExpiresInSeconds?: number;
