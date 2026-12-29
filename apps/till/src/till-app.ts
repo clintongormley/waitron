@@ -2651,6 +2651,7 @@ export class TillApp extends TillStartup {
       this.#opening.replaceApi();
     }
     if (changed.has("api")) this.#ownTime.stopHours();
+    if (changed.has("billRefunding")) this.#bodies.reopenedBill.refundChanged();
     if (changed.has("drill")) {
       if (this.drill?.kind !== "ticket") {
         this.givingBack = null;

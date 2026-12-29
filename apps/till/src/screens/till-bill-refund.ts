@@ -482,7 +482,14 @@ export class BillRefunds {
       perPayment,
       stillCurrent,
       most,
-    }: { finish?: true; perPayment?: true; stillCurrent?: () => boolean; most?: string } = {},
+      refunded,
+    }: {
+      finish?: true;
+      perPayment?: true;
+      stillCurrent?: () => boolean;
+      most?: string;
+      refunded?: NonNullable<BillRefunding["live"]>["refunded"];
+    } = {},
   ): Promise<true | void> {
     const session = this.actions.operatorSession;
     const generation = this.app.loadGeneration;
@@ -519,6 +526,7 @@ export class BillRefunds {
         this.actions.errorKey = direct.error;
         return;
       }
+      direct.live!.refunded = refunded;
       this.app.navigation.openPay(direct.billId, direct.surface, "refund");
       this.app.billRefunding = finish ? { ...direct, fromFinish: true } : direct;
       void this.#loadBillRefundReasons(direct.id);
@@ -912,6 +920,7 @@ export class BillRefunds {
       if (paying !== null) this.app.closeBillPaying();
       this.app.refundedOn = { notice: refunded, current };
     }
+    if (open.live?.refunded) return void open.live.refunded(unsent());
     if (open.surface === "counter" && result.balance.status === "settled") {
       if (paying?.paymentsOnly) {
         this.app.navigation.retireCounterPayments();
