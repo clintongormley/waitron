@@ -6,6 +6,10 @@ const catalan = {
   more: (n: number) => `${n} més`,
   received: "Pagaments rebuts",
   deferred: "Pagaments ajornats",
+  oldBoxSales: (amount: string) =>
+    `Inclou vendes antigues per ${amount} sincronitzades des del servidor anterior`,
+  oldBoxChanges: (amount: string) =>
+    `Inclou canvis antics per ${amount} sincronitzats des del servidor anterior`,
   tips: "Propines",
   billsClosed: "Comptes tancats",
   gross: "Total amb IVA",
@@ -22,6 +26,9 @@ export const REPORT_MAIL_WORDS = {
     more: (n: number) => `${n} more`,
     received: "Payments received",
     deferred: "Deferred payments",
+    oldBoxSales: (amount: string) => `Includes older sales of ${amount} synced from the old box`,
+    oldBoxChanges: (amount: string) =>
+      `Includes older changes of ${amount} synced from the old box`,
     tips: "Tips",
     billsClosed: "Bills closed",
     gross: "Total including VAT",
@@ -36,6 +43,10 @@ export const REPORT_MAIL_WORDS = {
     more: (n: number) => `${n} máis`,
     received: "Pagamentos recibidos",
     deferred: "Pagamentos aprazados",
+    oldBoxSales: (amount: string) =>
+      `Inclúe vendas antigas por ${amount} sincronizadas desde o servidor anterior`,
+    oldBoxChanges: (amount: string) =>
+      `Inclúe cambios antigos por ${amount} sincronizados desde o servidor anterior`,
     tips: "Propinas",
     billsClosed: "Contas pechadas",
     gross: "Total con IVE",
@@ -50,6 +61,10 @@ export const REPORT_MAIL_WORDS = {
     more: (n: number) => `${n} más`,
     received: "Pagos recibidos",
     deferred: "Pagos aplazados",
+    oldBoxSales: (amount: string) =>
+      `Incluye ventas antiguas por ${amount} sincronizadas desde el servidor anterior`,
+    oldBoxChanges: (amount: string) =>
+      `Incluye cambios antiguos por ${amount} sincronizados desde el servidor anterior`,
     tips: "Propinas",
     billsClosed: "Cuentas cerradas",
     gross: "Total con IVA",
@@ -66,3 +81,16 @@ export const REPORT_MAIL_WORDS = {
     more: (n: number) => `${n} més`,
   },
 } as const;
+
+/** The sentence for what an old box brought back that day, or none; `money` writes the amount. */
+export function oldBoxSentence(
+  copy: Pick<
+    (typeof REPORT_MAIL_WORDS)[keyof typeof REPORT_MAIL_WORDS],
+    "oldBoxSales" | "oldBoxChanges"
+  >,
+  amount: string | undefined,
+  money: (amount: string) => string,
+): string[] {
+  if (!Number(amount)) return [];
+  return [copy[Number(amount) < 0 ? "oldBoxChanges" : "oldBoxSales"](money(amount!))];
+}

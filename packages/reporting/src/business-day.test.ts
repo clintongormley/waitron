@@ -5,8 +5,7 @@ import {
   billReopenings,
   CORE_MIGRATIONS,
   nodes,
-  returnedSaleBills,
-  saleReissues,
+  returnedRows,
   withTransaction,
   workingOrders,
 } from "@waitron/db";
@@ -30,7 +29,6 @@ import {
   civilDateOf,
   currentBusinessDay,
   resolveVenueClock,
-  reversedSalesClause,
   validateBusinessDay,
   validateCutover,
   validateTimeZone,
@@ -584,111 +582,41 @@ describe("the trading day of a reported sale", () => {
       expect(await correctionsOn(wednesday)).toEqual(none);
     });
 
-    it.each([
-      "on its receipt's day",
-      "on its receipt's day, though made a full invoice the next day",
-      "on its receipt's day, though replaced the next day",
-      "on its issue day when the day close there issued the receipt too",
-    ])("counts one the day close filed on another box %s", async (later) => {
-      const seed = (invoiceNumber: number, sold: Partial<Parameters<typeof seedSale>[2]>) =>
-        seedSale(suite.db, venue, {
-          ...{ invoiceNumber, issuedAt: "2026-11-17T09:00:00.000Z", total: "22.00", lines: [] },
-          ...{ vatBreakdown: [{ rate: "10.00", base: "20.00", tax: "2.00" }], ...sold },
-        });
-      let correctsSaleId = receiptId;
-      if (later.includes("full invoice")) {
-        const vatBreakdown = [{ rate: "10.00", base: "-20.00", tax: "-2.00" }];
-        const credit = { total: "-22.00", vatBreakdown, creditsSaleId: receiptId };
-        const creditSaleId = await seed(3, credit);
-        const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Acme SL" };
-        correctsSaleId = await seed(4, customer);
-        await suite.db
-          .insert(saleReissues)
-          .values({ originalSaleId: receiptId, creditSaleId, invoiceSaleId: correctsSaleId });
-      } else if (later.includes("replaced")) {
-        correctsSaleId = await seed(3, { correctsSaleId: receiptId, replacesOriginal: true });
-      } else if (later.includes("issue day")) {
-        correctsSaleId = await seed(3, { source: "business_day_close" });
-        await suite.db
-          .insert(returnedSaleBills)
-          .values({ saleId: correctsSaleId, workingOrderId: billId });
-      }
-      // The day close's -1.10, then -2.20 a person gave back.
-      for (const [n, source] of [[1, "business_day_close"], [2]] as const) {
-        const vatBreakdown = [{ rate: "10.00", base: `-${n}.00`, tax: `-0.${n}0` }];
-        const issuedAt = "2026-11-18T04:01:00.000Z";
-        const correction = { source, issuedAt, total: `-${n}.${n}0`, vatBreakdown };
-        await seed(4 + n, { ...correction, correctsSaleId });
-      }
-
-      const changed = later.includes("issue day") ? {} : { corrections: 1, gross: "20.90" };
-      expect(await correctionsOn(monday)).toEqual({
-        ...none,
-        sales: 1,
-        gross: "22.00",
-        ...changed,
+    it("counts what the old box handed back on the day it arrived, whatever its own dates", async () => {
+      const issuedAt = "2026-11-17T09:00:00.000Z";
+      const lines = [{ vatRate: "10.00", lineTotal: "10.00" }];
+      const saleId = await seedSale(suite.db, venue, {
+        invoiceNumber: 2,
+        issuedAt,
+        total: "11.00",
+        lines,
       });
-      const automatic = later.includes("issue day");
-      expect(await correctionsOn(tuesday)).toEqual(
-        automatic ? { sales: 1, corrections: 1, gross: "20.90" } : none,
-      );
-      if (automatic) {
-        const period = await withTransaction(suite.db, (tx) =>
-          computeVatSummaryForPeriod(tx, {
-            ...clock,
-            fromBusinessDay: tuesday,
-            toBusinessDay: wednesday,
-          }),
-        );
-        expect(period.grossTotal).toBe("18.70");
-      }
-      expect(await correctionsOn(wednesday)).toEqual({ ...none, corrections: 1, gross: "-2.20" });
-    });
+      const correctionId = await seedSale(suite.db, venue, {
+        invoiceNumber: 3,
+        source: "business_day_close",
+        issuedAt: "2026-11-17T22:00:00.000Z",
+        correctsSaleId: receiptId,
+        total: "-1.10",
+        lines: [{ vatRate: "10.00", lineTotal: "-1.00" }],
+      });
+      const before = await correctionsOn(tuesday);
+      expect(before).toEqual({ sales: 1, corrections: 1, gross: "9.90" });
 
-    it.each(["staff", "day close"])(
-      "dates a returned correction by the %s receipt's issue day with an earlier copied bill",
-      async (issuer) => {
-        const { orderId } = await seedOpenOrder(suite.db, venue, 2);
-        await suite.db
-          .update(workingOrders)
-          .set({ openedAt: paidAt, trustedOpenedAt: paidAt })
-          .where(eq(workingOrders.id, orderId));
-        const correctsSaleId = await seedSale(suite.db, venue, {
-          invoiceNumber: 2,
-          source: issuer === "staff" ? undefined : "business_day_close",
-          issuedAt: "2026-11-17T09:00:00.000Z",
-          total: "22.00",
-          lines: [{ vatRate: "10.00", lineTotal: "20.00" }],
-        });
-        const saleId = await seedSale(suite.db, venue, {
-          invoiceNumber: 3,
-          issuedAt: "2026-11-18T04:01:00.000Z",
-          source: "business_day_close",
-          correctsSaleId,
-          total: "-1.10",
-          lines: [{ vatRate: "10.00", lineTotal: "-1.00" }],
-        });
-        await suite.db.insert(returnedSaleBills).values([
-          { saleId, workingOrderId: orderId },
-          { saleId: correctsSaleId, workingOrderId: orderId },
-        ]);
-        expect(await correctionsOn(monday)).toEqual({ ...none, sales: 1, gross: "22.00" });
-        expect(await correctionsOn(tuesday)).toEqual({
-          sales: 1,
-          corrections: 1,
-          gross: "20.90",
-        });
-        expect(await correctionsOn(wednesday)).toEqual(none);
-      },
-    );
+      const returnedAt = "2026-11-18T12:00:00.000Z";
+      await suite.db.insert(returnedRows).values([
+        { rowId: saleId, returnedAt },
+        { rowId: correctionId, returnedAt },
+      ]);
 
-    it("finds one from another box through its receipt, beside cancelled sales too", () => {
-      const cancelled = reversedSalesClause(businessDayWindow({ ...clock, businessDay: monday }));
-      const plan = suite.db.all<{ detail: string }>(sql`explain query plan
-        select 1 from sale_voids sv join sales s on s.id = sv.sale_id where ${cancelled}`);
-      const read = plan.map(({ detail }) => detail).filter((detail) => / back\b/.test(detail));
-      const through = "SEARCH back USING INDEX sales_corrects_idx (corrects_sale_id=?)";
-      expect(new Set(read)).toEqual(new Set([through]));
+      expect(await correctionsOn(monday)).toEqual({ sales: 1, corrections: 0, gross: "22.00" });
+      expect(await correctionsOn(tuesday)).toEqual(none);
+      expect(await correctionsOn(wednesday)).toEqual({ sales: 1, corrections: 1, gross: "9.90" });
+      const madeHere = { invoiceNumber: 4, issuedAt: returnedAt, total: "11.00", lines };
+      for (const cancelled of [saleId, await seedSale(suite.db, venue, madeHere)])
+        await seedVoid(suite.db, { saleId: cancelled }, returnedAt);
+      suite.db.run(sql`insert into returned_rows select id, ${returnedAt} from sale_voids`);
+      const close = await computeDailyClose(suite.db, { ...clock, businessDay: wednesday });
+      expect([close.vat.grossTotal, close.fromOldBox?.gross]).toEqual(["-1.10", "-12.10"]);
     });
 
     it("counts one a person filed on the day it was filed", async () => {

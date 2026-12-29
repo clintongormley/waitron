@@ -215,6 +215,12 @@ principal anterior devuelva sus registros de facturación y horas trabajadas**, 
 traspasar el local ni retirar ese servidor. La página del propio servidor anterior puede seguir
 diciendo que está enviando después de que esa fila deje de esperar; déjalo encendido.
 
+Las ventas y los pagos que devuelve cuentan en **Ventas y recaudación** el día en que llegan, porque los
+totales de un día ya no cambian una vez escrito su informe. Si el servidor anterior vendió 123,45 € el día 23 y los devuelve el
+24, el informe del 24 incluye esos 123,45 € y lo indica debajo del dinero recibido y debajo de
+**Total bruto**. El efectivo que muestra el 24 incluye entonces dinero que entró en un cajón, o fue al
+banco, el 23, así que no esperes encontrarlo en el cajón el 24. Cada factura conserva su fecha, y **Modelo 303 (IVA)** la cuenta en el periodo en que se emitió.
+
 Una persona añadida en el servidor anterior después de la copia vuelve deshabilitada, con sus
 horas pero sin correo electrónico: añade su nombre, apellidos y correo con **Editar…** y luego
 [vuelve a habilitar su cuenta](staff.md#account-access) en lugar de añadirla de nuevo. Si ya

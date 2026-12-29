@@ -1,6 +1,5 @@
 # Sales
 
-When you review a past day, its Sales figures can change if a new entry is dated to that day.
 In **Drawer close history**, each finished close keeps the count and withdrawal you saved.
 
 If Sales loses its connection to the box, choose **Try again** once to reload the affected reports and drawer counts.
@@ -65,8 +64,8 @@ Open **By department** on **Overview** for today or on **Sales & takings** for t
 day. The whole bill counts under the department on its invoice. If a Restaurant bill includes
 food and drinks, the full bill counts under Restaurant.
 
-Look under **Unallocated** for payments without an invoice. When you issue the invoice, reports
-that are still open update. **Cash** and **Card** include tips. **Bills closed** shows how many
+Before a bill has an invoice, its payments count under the bill’s own department. **Unallocated**
+shows payments on bills with no department. **Cash** and **Card** include tips. **Bills closed** shows how many
 bills closed and their total.
 
 ## Choose which categories to show {#category-report-mode}

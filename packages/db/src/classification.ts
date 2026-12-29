@@ -148,6 +148,8 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
   // state — manager configuration and live service; copied to a standby.
   classify("taxpayer", "state", STATE),
   classify("day_cutover_changes", "state", STATE),
+  classify("day_reports", "state", "when each business day's report was written"),
+  classify("returned_rows", "state", "when a row the old box handed back arrived"),
   classify("nodes", "state", STATE),
   classify("devices", "state", STATE),
   classify("device_approved_profiles", "state", STATE),

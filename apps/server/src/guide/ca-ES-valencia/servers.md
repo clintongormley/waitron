@@ -221,6 +221,13 @@ Fins que hi arriben els seus, a **Sistema → Servidors** del nou hi diu **S’e
 Mentrestant no pots tornar a traspassar el local ni retirar l’antic. Si a la pàgina de l’antic
 encara hi diu que envia dades quan el nou ja no espera, deixa’l encès.
 
+Les vendes i els pagaments que retorna l’antic compten en **Vendes i cobraments** el dia que arriben, perquè
+els totals d’un dia ja no canvien una volta escrit l’informe. Si l’antic va vendre 123,45 € el dia 23 i els retorna el 24, l’informe
+del 24 inclou estos 123,45 € i ho indica davall dels diners rebuts i davall de **Total brut**. L’efectiu
+que mostra el 24 inclou llavors diners que van entrar en un calaix, o van anar al banc, el 23. No
+esperes trobar-los al calaix el 24. Cada factura conserva la seua data, i la declaració de l’IVA la
+compta en el període en què es va emetre.
+
 Si vas afegir algú a l’antic després de la còpia, en recuperaràs el compte desactivat, amb les
 hores però sense adreça electrònica. A **Edita…**, afig-hi el nom, els cognoms i l’adreça.
 [Reactiva el compte](staff.md#account-access) sense crear-ne un altre. Si ja n’has creat un altre,

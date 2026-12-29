@@ -195,6 +195,13 @@ yet. Until its own records arrive, its row in **System → Servers** on the new 
 cannot be handed over again or that box removed. The old box's own page can keep saying it is
 sending after that row stops waiting; leave it switched on.
 
+The sales and payments it returns count in **Sales & takings** on the day they arrive, because the totals
+of a day no longer change once its report is written. If the old box sold €123.45 on the 23rd and returns it on the
+24th, the report for the 24th includes that €123.45 and says so under the money received and under
+**Gross total**. The cash shown for the 24th then includes money that went into a drawer, or to the
+bank, on the 23rd, so do not expect to find it in the drawer on the 24th. Each invoice keeps its own
+date, and the VAT return counts it in the period when it was issued.
+
 A person added on the old box after the copy comes back disabled, with their hours but no email
 address: add their first and last names and email address with **Edit…**, then
 [re-enable their account](staff.md#account-access) rather than adding them again. If you already

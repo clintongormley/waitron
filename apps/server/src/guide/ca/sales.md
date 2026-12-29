@@ -1,8 +1,7 @@
 # Vendes
 
-Les xifres de vendes d’un dia anterior poden canviar si es registra un moviment amb la data
-d’aquell dia. A **Historial de tancaments de calaix**, cada tancament acabat conserva el recompte
-i la retirada que vas desar.
+A **Historial de tancaments de calaix**, cada tancament acabat conserva el recompte i la retirada
+que vas desar.
 
 Si no es carrega un informe, tria **Torna-ho a provar**. Si tampoc no es carreguen els recomptes,
 tria **Torna-ho a provar** a **Historial de tancaments de calaix** per tornar-los a consultar.
@@ -73,8 +72,8 @@ Obre **Per departament** a **Visió general** per consultar les dades d’avui o
 per consultar les de la jornada seleccionada. Tot el compte s’assigna al departament que consta
 a la factura. Si un compte de Restaurant inclou menjar i beguda, tot l’import compta per a Restaurant.
 
-Busca els pagaments sense factura a **Sense assignar**. Quan emets la factura, s’actualitzen els
-informes que continuen oberts. **Efectiu** i **Targeta** inclouen les propines. **Comptes tancats**
+Mentre un compte no té factura, els seus pagaments compten al departament del compte. A
+**Sense assignar** veuràs els pagaments de comptes sense departament. **Efectiu** i **Targeta** inclouen les propines. **Comptes tancats**
 mostra quants comptes es van tancar i l’import total.
 
 ## Tria quines categories vols veure {#category-report-mode}

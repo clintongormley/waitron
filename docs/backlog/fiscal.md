@@ -1340,7 +1340,7 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - A bill staff cancelled while it held the guest's money closes, and the money is listed. Its card tip is listed
   with it and goes back in the same refund, so the day it was paid no longer counts it as a tip. An extra staff kept as a
   tip stays out. The box does this after the day has ended and before it saves that day's report, so the tips of a
-  day that has just ended can still go down (A2458 counts a day as written when it ends). Once the report of the
+  day that has just ended can still go down, as its sales can (A2458). Once the report of the
   day the tip was paid is saved, the tip stays a tip.
 - The table is freed once all its bills are done with.
 - One alert a night says how many bills the box closed, and **See the bills** opens them in Orders (the link and Orders:
@@ -1426,13 +1426,11 @@ refused (`sale.correction_breakdown_invalid`)._
   further refunds applies to the tip (A2576, `advance-extra-closed-bill.test.ts`)._
 - _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
   box itself reopens a printed or paid bill at the day close, to take off a dish never sent, it counts on the day of the
-  bill's receipt (A2397; the watcher, 27 December), so both are on one day. In either case the
+  bill's receipt (A2397; the watcher, 27 December), so both are on one day. Once the report of that day
+  is written, it counts on the day the box closes the bill (A2458, below). In every case the
   VAT return and the accountant's files count it on the day it was filed, usually the next morning. After
   the last night of a month or quarter it is therefore on the new period's list of corrections to earlier
   periods. A correction to an advance's own receipt counts on the day it was filed everywhere._
-- _**A day already emailed can change.** A reopened bill the day close leaves open one night and closes on a
-  later one takes its change off the day it was reopened, after that day's report was emailed. Ordinary
-  bills left open already do the same._
 - _**A bill that comes to less than its advances closes at the day close**, reopened or not: its receipt
   and corrections come to 0.00, the advances taking off no more than the meal
   ([A2397](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md)). The advance's own receipt
@@ -1445,32 +1443,59 @@ refused (`sale.correction_breakdown_invalid`)._
 
 **A finished day's figures stay as written (A2458; owner, 26 December: "each report should be immutable once
 written").** The daily report uses the day a thing is reported, and the bill's own list shows when it happened. The
-VAT return still counts each invoice in the period it belongs to. A day counts as written when it ends (the plan's
-reading, cleared by the watcher, as is the rule below). A card payment of the night before that is confirmed the
-next day, a bill reopened the next day and money given back the next day on a separate card terminal no longer change
-the old day's sales, money or bills closed, unless the box itself then closes the bill.
+VAT return still counts each invoice in the period it belongs to. A card payment of the night before that is confirmed
+the next day, a bill reopened the next day and money given back the next day on a separate card terminal do not change
+the old day's sales, money or bills closed.
 
-- A card payment confirmed after its day ended counts on the day it is confirmed. If the box then closes the bill, whose
-  sale counts on the day the bill was opened, the payment counts on the day it was asked for: beside the sale, unless that
-  was a day between the two. The report decides this as it is read (`packages/reporting/src/cash-up.ts`). A payment with its own receipt stays on that
-  receipt's day. A drawer's list still shows when the card was confirmed.
-- Still to build: a bill the box closes late can still change finished days. A €40.00 bill of 31 December has a €10.00
-  card confirmed on 1 January; the box closes it on 2 January. 31 December gains the €40.00 sale and the €10.00, and
-  1 January drops from €10.00 received to €0.00. A printed or paid bill does it too (A2397): a €40.00 bill of 31 December
-  holds a €10.00 dish never sent, and a card under way keeps it open until 2 January. The box then takes the dish off,
-  and 31 December drops from €40.00 to €30.00. The box closing a bill also puts the invoice number on the old day's
-  separate-terminal list. Moving the sale to the day the box closes the bill ends the need for the rule above.
-- Still to build: a sale filed under "No department" and records returned by an old box can still change a finished day.
-  After an emergency switch, a late return of a day-close receipt or its automatic correction can
-  change VAT for the finished day the receipt was issued.
-  So can Best sellers, when a bill is reopened again on a later day
+- A day's report is written once the day close has nothing left to close, or an hour after the day ended. The box saves
+  that moment (`day_reports`), whether or not the report is emailed; until then the day can still change.
+- A bill the box closes, or a dish it takes off a closed bill, counts on the bill's own day until that day's report is
+  written, and after that on the day the box does it. A €40.00 bill of 31 December that a card with no answer keeps
+  open, closed by the box at noon on 1 January, is a sale of 1 January. Its invoice keeps its own dates.
+- If the box was off when a day ended, the first report it writes after it starts closes that day too. The bills it
+  closes at that first look count on their own day (#3916); one a card still holds then counts on the day
+  the box closes it. The same is so after restoring a backup made before the report was written.
+- A card payment confirmed after its day ended counts on the day it is confirmed. If the box then closes the bill and the
+  sale counts on the day the bill was opened, the payment counts on the day it was asked for. A payment with its own
+  receipt stays on that receipt's day. A drawer's list still shows when the card was confirmed.
+- Money taken before its bill has a receipt counts under the bill's own department. Moving the bill to another
+  department's table on a later day still moves that money, and a renamed department shows its new name on old days.
+- The new day's report does not say that a sale comes from a bill of an earlier day.
+- A deposit is invoiced at the VAT rate of the day the guest paid, also when only the next day's check finds the card
+  payment, or, where only that is known, of the day the card was put to the reader. Its invoice is still dated the day it
+  is found ([Q71](../compliance/asesor-questions.md)), and the bill's own receipt takes the deposit off at that same rate.
+- Not cured: when the box's clock is set back after a report was written, a bill the box then closes at a time before
+  that moment still counts in that report. On the list of separate-terminal payments, a payment on a bill printed that
+  day and paid off later gains its invoice number, or the new order number when the bill is reopened as a copy; no amount
+  changes.
+- The adjustments report still goes by the day the bill was opened.
+- **What an old box hands back counts on the day it comes back** (the watcher, 28 December, 12:54). A sale, payment, tip,
+  refund, cancelling or closed bill has its arrival saved in `returned_rows`. The VAT return and the accountant's
+  workbook's invoices still go by the invoice's own date (the workbook's Tips sheet follows the daily report): a 30.00
+  receipt of 31 December that comes back on 2 January is in the last quarter's VAT return and in January's Sales &
+  takings. A tip is shared among the people who worked the day it was left. The arrival day's cash then includes money that went into a
+  drawer or the bank on the old day. The page, the download and the box's own email say how much came from the old box
+  (words: owner, 28 December, 14:07).
+- Not built: Waitron Cloud's daily email has the right totals but not the sentence about the old box. Adding it needs a
+  change in Cloud, which refuses facts it does not know.
+- Not cured: 10.00 the old box took towards a bill it never finished does not come back, so no report shows it.
+- Not cured, where each waiter keeps their own tips: a tip an old box hands back is shared among those who served here the
+  day it was left, or shows as **Not shared out** when nobody did, because the returned sale names no bill here (run,
+  28 December; by reading, the same before A2458).
+- Not cured, on days whose tips are shared: when a day's own tip and a returned one are both given back, a cent for each
+  arrival can stay with the wrong person. In the workbook's Tips sheet a returned tip has 0.00 hours beside it, though the
+  amount is right (both run, 28 December).
+- Not cured: with three boxes, a 30.00 bill of the first that reaches the third through a second one that never held it
+  counts 30.00 in sales and money received there, but not in **Bills closed** (run, 28 December).
+- Not cured: when this box's clock ran fast, wrote a day's report and is then put back before that day's end, what an old
+  box returns before that end counts on the written day (30.00, run, 28 December).
+- Best sellers can still change on a finished day when a bill is reopened again on a later day, or when an old box hands
+  back its own correction of a bill this box corrected too (one 1.00 croquette fewer, the money the same; run, 28 December)
   ([limit](dashboard.md#decisions-and-deliberate-limits)).
-- Still to build: a bill the day close closed at 0.00 with money left over leaves the count of closed bills of its
-  day when staff give that money back later, and joins a later day's (`packages/reporting/src/closed-bills.ts`). A refund
-  found at the card provider does not do this (A2396).
-- Still to build: a deposit charged before a VAT rate changes, and found only by the next day's check, is invoiced at the
-  new rate. The watcher (26 December, 16:42) wants the rate of the day the guest paid, which articles 75.Dos and 90.Dos
-  of the VAT law say.
+- A bill the day close closed at 0.00 with money left over stays in its own day's count of closed bills when staff give
+  that money back later (tried on 28 December: cash, card, only part of it, and a bill reopened the next day and closed
+  again). `packages/reporting/src/closed-bills.ts` still goes by the bill's closing time after such a refund, which in
+  those cases is on the same day. Not tried: a bill the box closes only after its day's report is written.
 
 **The recovery pack's paper-block check compares no venue id (owner, 2026-11-09).** The box's recovery key is what counts; the venue name printed on the sheet is for the person to check by eye, though the signed block still carries `recipientVenueId`. The owner's words: "There is only one venue so there is no point comparing the ID. We have the name on the sheet that the user can check, but the important bit for us is the recovery key." (2026-11-24: the node recovery pack this named was removed in A1323 PR 2c; the check itself, `verifyPaperBlockSnapshot`, remains and compares no venue id.)
 

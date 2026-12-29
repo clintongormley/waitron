@@ -1,8 +1,7 @@
 # Ventas
 
-Al consultar un día anterior, las cifras de **Ventas** pueden cambiar si se registra un movimiento
-con esa fecha. En **Historial de cierres de caja**, cada cierre terminado conserva el recuento y la
-retirada que guardaste.
+En **Historial de cierres de caja**, cada cierre terminado conserva el recuento y la retirada que
+guardaste.
 
 Si Ventas pierde la conexión con el servidor, pulsa **Reintentar** una vez para volver a cargar los informes y recuentos de caja afectados.
 
@@ -68,8 +67,8 @@ recaudación** para el día de negocio seleccionado. La cuenta completa figura e
 de su factura. Si una cuenta de Restaurante incluye comida y bebida, todo su importe cuenta para
 Restaurante.
 
-Busca los pagos sin factura en **Sin asignar**. Cuando emitas la factura, se actualizan los
-informes que siguen abiertos. **Efectivo** y **Tarjeta** incluyen las propinas. **Cuentas cerradas**
+Mientras una cuenta no tiene factura, sus pagos cuentan en el departamento de la cuenta. En
+**Sin asignar** verás los pagos de cuentas sin departamento. **Efectivo** y **Tarjeta** incluyen las propinas. **Cuentas cerradas**
 muestra cuántas cuentas se cerraron y su importe total.
 
 ## Elige qué categorías mostrar {#category-report-mode}

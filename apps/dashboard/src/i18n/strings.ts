@@ -3755,7 +3755,7 @@ export const en = {
   "reports.inactive": "Inactive",
   "reports.departments_empty": "No takings for this day.",
   "reports.department_note":
-    "Each bill counts under its invoice’s recorded department. Payments without an invoice stay Unallocated until the invoice is issued; earlier live reports update too. Tips are included in cash and card.",
+    "Each bill counts under the department on its invoice or, before it has one, under its own. Tips are included in cash and card.",
   "overview.title": "Today at a glance",
   "overview.sales_failed": "Sales could not be loaded.",
   "overview.overdue_failed": "Orders taking too long could not be loaded.",
@@ -3810,6 +3810,8 @@ export const en = {
   "sales.outside_partially_refunded": "Partially refunded",
   "sales.outside_failed": "Failed",
   "sales.cash_refunds": "Cash refunds for card payments",
+  "sales.old_box_sales": "Includes older sales of {amount} synced from the old box",
+  "sales.old_box_changes": "Includes older changes of {amount} synced from the old box",
   "sales.overpaid_title": "Overpaid",
   "sales.waiting": "Not settled",
   "sales.kept": "Kept as tip",
@@ -9423,7 +9425,7 @@ export const es: Record<StringKey, string> = {
   "reports.inactive": "Inactivo",
   "reports.departments_empty": "No hay cobros en este día.",
   "reports.department_note":
-    "Cada cuenta se asigna al departamento registrado en su factura. Los pagos sin factura quedan Sin asignar hasta que se emita; los informes anteriores sin cerrar también se actualizan. El efectivo y la tarjeta incluyen las propinas.",
+    "Cada cuenta se asigna al departamento registrado en su factura o, si aún no la tiene, al suyo. El efectivo y la tarjeta incluyen las propinas.",
   "overview.title": "Hoy de un vistazo",
   "overview.sales_failed": "No se pudieron cargar las ventas.",
   "overview.overdue_failed": "No se pudieron cargar los pedidos que tardan demasiado.",
@@ -9478,6 +9480,10 @@ export const es: Record<StringKey, string> = {
   "sales.outside_partially_refunded": "Reembolsado parcialmente",
   "sales.outside_failed": "Fallido",
   "sales.cash_refunds": "Devoluciones en efectivo de pagos con tarjeta",
+  "sales.old_box_sales":
+    "Incluye ventas antiguas por {amount} sincronizadas desde el servidor anterior",
+  "sales.old_box_changes":
+    "Incluye cambios antiguos por {amount} sincronizados desde el servidor anterior",
   "sales.overpaid_title": "Pagado de más",
   "sales.waiting": "Sin resolver",
   "sales.kept": "Dejado de propina",

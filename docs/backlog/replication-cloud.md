@@ -510,13 +510,10 @@ the reports and its paper; no later correction is worked out from them. What sta
 - Where the bill itself is not on this box, the correction keeps no lines: the daily VAT counts it,
   Top sellers and category sales still count the dish taken off. So does one whose lines were left out
   of a large return, or that an older box sent, and Overpaid then shows only part of what is owed.
-- A returned day-close correction of a bill reopened on a later day counts on the day its receipt was
-  issued; the old box counts it on the reopening's.
-- The new box counts a returned day-close receipt in daily VAT on the day it was issued. The old
-  box can count it on the earlier day the bill opened, even in another reporting period. A late
-  return can change a day already read or emailed (A2458). A part payment taken before the copy
-  can stay on the earlier day even when the sale counts later. **Bills closed** still leaves out
-  returned day-close receipts.
+- The new box counts what the old box returns on the day it comes back, except a refund still under way, which counts
+  when this box hears its answer (A2458, in [fiscal.md](fiscal.md#decisions-and-deliberate-limits)); the old box counts
+  it on its own days. A part payment
+  taken before the copy stays on the earlier day even though the sale counts later.
 - Money the second box gives back after a third box's last copy is not known to the third, whose
   Overpaid list still shows it (run on a first version of A2530, 27 December 2026).
 - A dish the old box took off after the last copy leaves the Overpaid list between **Reopen bill** and

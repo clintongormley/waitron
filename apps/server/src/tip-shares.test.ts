@@ -5,7 +5,7 @@ import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
 import { preparePersonalData } from "@waitron/module";
 import { ALL_MODULES } from "./modules.js";
 import { personalDataServerParts } from "./personal-data-export-api.js";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
@@ -40,6 +40,7 @@ import {
   seedOpenOrder,
   seedSale,
   seedBillPayment,
+  seedTender,
 } from "@waitron/reporting/test/fixtures.js";
 import { computeDailyClose } from "@waitron/reporting";
 import { WORKFORCE_MIGRATIONS, saveTipChoice } from "@waitron/workforce";
@@ -786,11 +787,12 @@ it.each([
   { separate: true, together: false, own: true },
   { separate: true, together: true, own: true },
   { separate: false, together: false },
+  { separate: false, together: false, returned: "2026-08-03" },
   { separate: true, together: false },
   { separate: true, together: true },
 ])(
-  "reverses a two-euro pool split three ways (own $own, separate payments $separate, same return day $together)",
-  async ({ separate, together, own }) => {
+  "reverses a two-euro pool split three ways (own $own, separate payments $separate, same return day $together, left on $returned)",
+  async ({ separate, together, own, returned }) => {
     const { db } = suite;
     const venue = await seedVenueWithSeries(db);
     const { orderId } = await seedOpenOrder(db, venue, 1);
@@ -802,11 +804,19 @@ it.each([
       second = "2026-08-05",
       last = "2026-08-06";
     const personIds: string[] = [];
-    for (const displayName of ["Ana", "Marc", "Sofia"]) {
+    for (const displayName of ["Ana", "Marc", "Sofia", ...(returned ? ["Ben"] : [])]) {
       const id = await seedPerson(db, { displayName });
       personIds.push(id);
-      await shift(venue.nodeId, id, first, "12:00");
+      await shift(venue.nodeId, id, (displayName !== "Ben" && returned) || first, "12:00");
     }
+    if (returned) {
+      const settledAt = returned + "T12:00:00.000Z";
+      const sale = { invoiceNumber: 1, issuedAt: settledAt, total: "0.00", lines: [] };
+      const ref = { saleId: await seedSale(db, venue, sale) };
+      await seedTender(db, ref, { method: "card", amount: "2.00", tipAmount: "2.00", settledAt });
+      db.run(sql`insert into returned_rows select id, ${first + "T12:00:00.000Z"} from tenders`);
+    }
+    const [tender] = db.all<object>(sql`select id as tenderId, sale_id as saleId from tenders`);
     if (own) {
       const served = separate ? (await seedOpenOrder(db, venue, 2)).orderId : orderId;
       await db.insert(workingOrderLines).values(
@@ -846,13 +856,14 @@ it.each([
           at: first + "T12:00:00.000Z",
         },
       );
-    const payment = await pay();
+    const payment = returned ? null : await pay();
     for (const [day, billPaymentId] of [
       [together ? last : second, payment],
       [last, separate ? await pay() : payment],
     ] as const)
       await db.insert(refunds).values({
         billPaymentId,
+        ...tender,
         nodeId: venue.nodeId,
         method: "card",
         manual: true,
@@ -870,8 +881,8 @@ it.each([
       });
     await withTransaction(db, async (tx) => {
       await saveTipChoice(tx, dept!.id, first, {
-        method: own ? "own" : "equal",
-        from: first,
+        method: own ? "own" : returned ? "hours" : "equal",
+        from: returned ?? first,
         personIds,
       });
       const read = async (businessDay: string, to = businessDay) =>

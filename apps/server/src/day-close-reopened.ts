@@ -1,7 +1,8 @@
-import { and, eq, isNull, lt, not, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, not, sql } from "drizzle-orm";
 import {
   billPayments,
   billReopenings,
+  dayReports,
   parties,
   readVenueClock,
   sales,
@@ -16,7 +17,6 @@ import {
   decimalToCents,
   type BusinessDayClock,
 } from "@waitron/shared";
-import { tipOpenings } from "@waitron/workforce";
 import { ZERO } from "./bill-allocation.js";
 import { excessOnIssuedSale, excessPayments } from "./bill-overpaid.js";
 import { readCorrectionDue } from "./bill-reopen-close.js";
@@ -156,19 +156,22 @@ export async function setAside(
       .where(eq(billPayments.id, row.id));
 }
 
+/** Whether the report of the day `at` falls in is written: that day's own, or a later one that covers
+ * a day the box was off. */
+const reportWritten = async (tx: Transaction, at: string): Promise<boolean> =>
+  (await tx.$count(dayReports, gt(dayReports.endAt, at))) > 0;
+
 /** Sets aside the tips of the cancelled bill `billId` that staff have not kept, as they go back to the
  * guest with the rest of its money. After {@link setAside}, which shares out only the meal's money.
  * One paid on a day whose report is written stays a tip: reopening can carry its payment to a bill
  * opened since. The day it was asked for is never after the day the reports count it on. */
 export async function setTipsAside(tx: Transaction, billId: string): Promise<void> {
   if (!(await isCancelled(tx, billId))) return;
-  const clock = await readVenueClock(tx);
   for (const { row, netTip } of (await readHeld(tx, [billId])).held) {
     if (row.state !== "received") continue;
     const cents = decimalToCents(netTip) - (await remainingKeptTip(tx, row.id));
     if (cents <= 0) continue;
-    const day = businessDayAt(clock, new Date(row.createdAt));
-    if ((await tx.$count(tipOpenings, eq(tipOpenings.businessDay, day))) > 0) continue;
+    if (await reportWritten(tx, row.createdAt)) continue;
     await tx
       .update(billPayments)
       .set({ tip: row.tip - cents, held: row.held + cents })
@@ -179,7 +182,8 @@ export async function setTipsAside(tx: Transaction, billId: string): Promise<voi
 /**
  * Settles the issued, unpaid bill `billId`, closed with no till, when its payments come to what it
  * owes, nothing included, or more, which is set aside ({@link setAside}, {@link setTipsAside}):
- * with those payments, at the end of the business day `during` falls in, or now if that is earlier.
+ * with those payments, at the end of the business day `during` falls in, or now if that is earlier or
+ * that day's report is written.
  * Prints nothing and sends nothing to the kitchen; an original receipt still waiting at a printer is
  * laid out again, so it asks for no money.
  */
@@ -200,7 +204,8 @@ export async function settleClosedWithNoTill(
   const { saleId } = figures.issued!;
   const venueClock = await readVenueClock(tx);
   const { endAt } = businessDayBounds(venueClock, businessDayAt(venueClock, new Date(during)));
-  const settledAt = Math.min(Date.parse(endAt) - 1, deps.clock.now().instant.getTime());
+  const now = deps.clock.now().instant.getTime();
+  const settledAt = (await reportWritten(tx, during)) ? now : Math.min(Date.parse(endAt) - 1, now);
   const paid =
     crediting ||
     held.some(

@@ -215,19 +215,19 @@ export interface CashUp {
 }
 
 export interface CloseCounts {
-  /** Ordinary altas issued in the business day (corrects_sale_id NULL), excl. a receipt's credit
+  /** Ordinary altas counted in the business day (corrects_sale_id NULL), excl. a receipt's credit
    * (`credits_sale_id` set), the new full invoice a `sale_reissues` row names, and sales voided in
    * the same business day. */
   sales: number;
-  /** Rectificativas issued in the business day (corrects_sale_id set), excl. replacements, a
+  /** Rectificativas counted in the business day (corrects_sale_id set), excl. replacements, a
    * refused correction issued again (`repeats_sale_id` set), the credit
    * a `sale_reissues` row names and those voided in the same business day. */
   corrections: number;
-  /** Void events (`sale_voids`) whose voided_at falls in the business day. */
+  /** Void events (`sale_voids`) that count in the business day. */
   voids: number;
 }
 
-/** Bills whose order was settled in the business day, one reopened since included; `total` sums their invoices as issued. */
+/** Bills settled in the business day (one reopened since included) or handed back closed that day; `total` sums their invoices as issued. */
 export interface ClosedBills {
   count: number;
   total: Decimal;
@@ -241,6 +241,12 @@ export interface DepartmentTakings {
   billsClosed: ClosedBills;
 }
 
+/** What an old box handing its records back that day added: it is in the day's totals already. */
+export interface OldBoxFigures {
+  gross: Decimal;
+  received: Decimal;
+}
+
 export interface DailyClose {
   /** The first box in `DailyCloseInput.nodeIds`, or omitted for a venue-wide close. */
   nodeId?: NodeId;
@@ -250,6 +256,7 @@ export interface DailyClose {
   cash: CashUp;
   counts: CloseCounts;
   departmentTakings: DepartmentTakings[];
+  fromOldBox?: OldBoxFigures;
 }
 
 /** One currently-open order whose worst UNSERVED line has crossed into `overdue` or `forgotten` —

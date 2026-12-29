@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { removedLine, type Transaction } from "@waitron/db";
 import { centsToDecimal, decimalToCents, shareByWeight } from "@waitron/shared";
+import { arrivedOr } from "./business-day.js";
 import { cashMovements } from "./cash-up.js";
 import type { DailyCloseInput } from "./types.js";
 
@@ -23,11 +24,12 @@ export async function tipMovements(
   }>(sql`
     select m.moved_at as movedAt, m.tip, m.payment_id as paymentId, m.refund_id as refundId,
       coalesce(m.working_order_id,h.working_order_id) as orderId,
-      h.receipt_department_id as departmentId, m.paid_at as paidAt, m.taker,
+      coalesce(h.receipt_department_id, wo.department_id) as departmentId, m.paid_at as paidAt, m.taker,
       case when m.refund_id is null then 0 else (
         select coalesce(sum(r.tip_amount - r.kept_tip_amount), 0)
         from refunds r
-        where r.state = 'completed' and (r.completed_at, r.id) < (m.moved_at, m.refund_id)
+        where r.state = 'completed'
+          and (${arrivedOr(sql`r.id`, sql`r.completed_at`)}, r.id) < (m.moved_at, m.refund_id)
           and (r.bill_payment_id = m.payment_id or r.tender_id = m.payment_id
             or r.tender_id in (select id from tenders where bill_payment_id = m.payment_id))
       ) end as returnedBefore
@@ -37,6 +39,7 @@ export async function tipMovements(
       returnedFrom
         ? sql`and m.refund_id is not null and m.payment_id in (
       select payment_id from (${cashMovements(returnedFrom)}) where refund_id is null and tip > 0
+      union all select row_id from returned_rows
     )`
         : sql``
     }
@@ -123,7 +126,8 @@ export async function servedValues(
   where l.working_order_id in (
     select coalesce(m.working_order_id,h.working_order_id)
     ${payments(input)}
-    where m.refund_id is null and h.receipt_department_id is ${departmentId}
+    where m.refund_id is null
+      and coalesce(h.receipt_department_id, wo.department_id) is ${departmentId}
   )
   and not ${removedLine(sql`l.id`)}
   group by l.working_order_id,l.credited_to
@@ -142,5 +146,6 @@ function payments(input: DailyCloseInput, to = input.businessDay) {
     from (${cashMovements(input, to)}) m
     left join sales s on s.working_order_id = m.working_order_id
     left join sales h on h.id = coalesce(m.sale_id, s.id)
+    left join working_orders wo on wo.id = m.working_order_id
  `;
 }

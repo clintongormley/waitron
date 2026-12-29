@@ -61,6 +61,7 @@ on the same page, or connect the box to Waitron Cloud.
 After the automatic close, the email shows the most recently ended trading day's totals. If a bill
 cannot be closed, the email still goes, about an hour after the day ends. Its totals may leave out
 some or all of that bill. **Alerts** names the bill until it closes, and the email is not sent again.
+The bill then counts on the day the box closes it.
 Open the link and choose **Download daily report** to save the full report from the box. You may also receive
 this email after the box restarts.
 

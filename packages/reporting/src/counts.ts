@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
-import { businessDayWindow, issuedSalesClause, nodeScopeClause } from "./business-day.js";
+import { businessDayWindow, countsIn, issuedSalesClause, nodeScopeClause } from "./business-day.js";
 import type { CloseCounts, DailyCloseInput } from "./types.js";
 
 /**
  * Operational record counts for a list of boxes — or the whole venue when `input.nodeIds` is omitted — over
  * one business day. `sales` and `corrections` are selected by `issuedSalesClause`; `voids` counts
- * void EVENTS whose voided_at falls in the day.
+ * void EVENTS that count in the day.
  */
 export async function computeCloseCounts(
   tx: Transaction,
@@ -26,7 +26,7 @@ export async function computeCloseCounts(
     select count(*) as voids
     from sale_voids sv
     join sales s on s.id = sv.sale_id
-    where ${window(sql`sv.voided_at`)}
+    where ${countsIn(window, sql`sv.id`, sql`sv.voided_at`)}
       ${nodeScopeClause(input.nodeIds)}
   `);
 

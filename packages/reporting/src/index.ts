@@ -1,5 +1,6 @@
 export { dailyTipShares, tipServiceWeights, servedValues, tipMovements } from "./tip-shares.js";
 export {
+  saleCountsAt,
   businessDayStart,
   civilDateOf,
   currentBusinessDay,
@@ -45,6 +46,7 @@ export type {
   InputVatRateLine,
   InputVatReturn,
   InputVatSummary,
+  OldBoxFigures,
   OriginCashUp,
   OverdueOrder,
   PeriodVatInput,

@@ -111,16 +111,19 @@ export function sumByRate(
   };
 }
 
-/** VAT summary for a list of boxes, or the whole venue, over one business day. */
+/** VAT summary for a list of boxes, or the whole venue, over one business day; with `only`, of the
+ * sales and voids whose ids it holds for. */
 export async function computeVatSummary(
   tx: Transaction,
   input: DailyCloseInput,
+  only?: (id: SQL) => SQL,
 ): Promise<VatSummary> {
   const window = businessDayWindow(input);
+  const and = (id: SQL) => (only === undefined ? sql`` : sql`and ${only(id)}`);
   return aggregateVatByRate(tx, {
     nodeIds: input.nodeIds,
-    counted: issuedSalesClause(window),
-    reversed: reversedSalesClause(window),
+    counted: sql`${issuedSalesClause(window)} ${and(sql`s.id`)}`,
+    reversed: sql`${reversedSalesClause(window, and(sql`s.id`))} ${and(sql`sv.id`)}`,
   });
 }
 

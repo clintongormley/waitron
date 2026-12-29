@@ -1601,7 +1601,7 @@ Built in its own pull request, PR 2b-i-b below, which carries what this task lea
 - A bill that now owes exactly nothing is settled at the end of the business day it was reopened in, or at
   the time of the close if that is earlier.
 - Sales & takings counts the correction on the day the bill was reopened (`business-day.ts`,
-  `top-sellers.ts`), and Overpaid bills lists the extra of a settled bill reopened on an earlier day, however it
+  `top-sellers.ts`; _28 December 2026 (A2458): once that day's report is written, on the day the box closes it_), and Overpaid bills lists the extra of a settled bill reopened on an earlier day, however it
   was closed (`overpaid-bills.ts`).
 - In a table already finished, the bills left empty are ended.
 
@@ -1773,7 +1773,8 @@ the receipt's last row, through the rows earlier corrections added, in order._
     as its `reason`. It is not in `tableOrderTarget`, which a guest cancelling a dish on hold also goes through.
 - The till shows the refusal's sentence at a table (`TABLE_REFUSALS`) and at the Counter (`ACTIONABLE_REFUSALS`).
   The Counter also shows the sentence for `bill.reopened`, which Send answers.
-- A receipt the day close issued counts on the day the bill was opened. `reopenNeedsRectify` still goes
+- A receipt the day close issued counts on the day the bill was opened (_28 December 2026 (A2458): or, once that
+  day's report is written, on the day it is issued_). `reopenNeedsRectify` still goes
   by the time it was issued, so 3-i-a cannot use it to hide New order.
 - A finished table's bill was already refused `party.not_open`, so nothing was added for it.
 - Found on the way, and already so before this pull request: sending a reopened Counter order whose dishes
