@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import {
   billPayments,
   invoiceSeries,
+  isTipUsed,
   printJobs,
   readTaxpayer,
   sales,
@@ -35,7 +36,8 @@ export async function readTenderRefundAcknowledgment(
   checkAccess: (parent: string | { workingOrderId: string }) => Promise<unknown>,
 ): Promise<{ acknowledgment: TenderRefundAcknowledgment; locale: string }> {
   const [row] = await tx.select().from(refunds).where(eq(refunds.id, refundId));
-  if (row === undefined) throw new AppError("tender.refund_not_found", { refundId });
+  if (row === undefined || isTipUsed(row))
+    throw new AppError("tender.refund_not_found", { refundId });
   const methodFor = (paidBy: TenderMethod | "booking_advance") =>
     paidBy === "other" || paidBy === "booking_advance"
       ? null

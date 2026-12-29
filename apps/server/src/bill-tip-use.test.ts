@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { collectionSchedule, handoverPaymentDifferences, isTipUsed } from "@waitron/db";
+import {
+  billPayments,
+  collectionSchedule,
+  handoverPaymentDifferences,
+  isTipUsed,
+  tipUsedPrint,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createPinThrottle, loginWithPin, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -11,15 +17,21 @@ import type { RefundAnswer } from "@waitron/payments";
 import { computeDailyClose } from "@waitron/reporting";
 import { AppError, decimal, deviceOrigin, jobOrigin } from "@waitron/shared";
 import type { BillTenderLine } from "@waitron/orders-sales/receipt-sale-types.js";
+import { refundsWithoutCorrectiveQuery } from "./accountant-export.js";
 import type { ActingConfig } from "./acting-person.js";
 import { readBillBalance } from "./bill-balance.js";
 import { payWithTip } from "./bill-tip-use.js";
 import { collectionOrderView } from "./collection-view.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { guestHistory } from "./guest-order-money.js";
+import { readPaymentsSince } from "./old-box-data-since.js";
 import { mountOrdersApi } from "./orders-api.js";
+import { readOrderDetail } from "./orders-detail.js";
+import { printReceivedPaymentSlip } from "./payment-slip-print.js";
+import { returnMoney } from "./return-money-alert.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { withTenderRefundAuthorization } from "./tender-refund-authorization.js";
+import { readTenderRefundAcknowledgment } from "./tender-refund-receipt.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, partyRevisionOf, send, strandedPending } from "./testing/bill-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
@@ -277,6 +289,16 @@ async function openOwing() {
   const paid = await card(id, "20.00", "2.00");
   await refundedInApp(paid, "1.00");
   return { id, paid };
+}
+
+/** Uses €2.00 of the bill's tip, then gives €1.00 of that back in notes; the ids of the rows. */
+async function givenBackInNotes({ id, paid }: { id: string; paid: string }, outstanding: string) {
+  const used = (await press(id, "2.00", outstanding)).payments.at(-1)!.id;
+  ok(await settled.refund(id, used, "1.00"));
+  const { payments } = await balance(id);
+  const tip = payments.flatMap((row) => row.refunds).find((row) => row.forBill)!.id;
+  const notes = payments.find((row) => row.id === used)!.refunds[0]!.id;
+  return { id, paid, used, tip, notes };
 }
 
 /** A person signed in to the Dashboard who holds `permission` and no more. */
@@ -1026,6 +1048,91 @@ describe("where a used tip is shown", () => {
       ],
       owed: "3.00",
     });
+  });
+
+  it("shows one row on the Dashboard's order, with money given back from it", async () => {
+    const order = async (id: string) => {
+      const { payments, tenders } = await inTx(box.venue, (tx) =>
+        readOrderDetail(tx, id, "all", false),
+      );
+      const back = (rows: (typeof payments)[number]["refunds"] = []) =>
+        rows.map(({ method, applied, tip }) => [method, applied, tip]);
+      return {
+        payments: payments.map((row) => [row.method, row.applied, row.tip, back(row.refunds)]),
+        tenderRefunds: tenders.flatMap((row) => back(row.refunds)),
+      };
+    };
+    const inApp = (amount: string) => ["card", amount, "0.00"];
+    const { id } = await givenBackInNotes(await closedOwing(), "2.00");
+    expect(await order(id)).toEqual({
+      payments: [["card", "28.90", "0.00", [["cash", "1.00", "0.00"]]]],
+      tenderRefunds: [inApp("2.00")],
+    });
+    const open = await openOwing();
+    const used = (await press(open.id, "2.00", "7.90")).payments.at(-1)!;
+    await card(open.id, "5.90");
+    ok(await settled.refund(open.id, used.id, "1.00"));
+    expect(await order(open.id)).toEqual({
+      payments: [
+        ["card", "22.00", "0.00", [inApp("1.00"), ["cash", "1.00", "0.00"]]],
+        ["card", "5.90", "0.00", []],
+      ],
+      tenderRefunds: [],
+    });
+  });
+
+  it("leaves it out of Bills' payments, the accountant's refunds and Since the last copy", async () => {
+    const { paid, used, tip, notes } = await givenBackInNotes(await closedOwing(), "2.00");
+    const { app, cookie, db } = box.venue;
+    const { json } = await send(app, cookie, "GET", "/api/transactions?type=payments&preset=any");
+    const bills = (json.rows as { transactionId: string }[]).map((row) => row.transactionId);
+    expect(bills.filter((id) => [paid, used].includes(id.slice(8)))).toEqual([`payment:${paid}`]);
+    const refunds = await inTx(box.venue, (tx) => refundsWithoutCorrectiveQuery(tx, () => sql`1`));
+    expect(refunds.map((row) => row.id)).not.toContain(tip);
+    const since = (await readPaymentsSince(db, { kind: "all" })).map((row) => row.id);
+    expect(since.filter((id) => [paid, used, tip, notes].includes(id))).toEqual([paid, notes]);
+  });
+
+  it("prints no slip for either row, but one for money given back from it", async () => {
+    const { id, used, tip, notes } = await givenBackInNotes(await closedOwing(), "2.00");
+    const { cfg, backend, deviceId } = box.venue;
+    const at = { ...cfg, origin: deviceOrigin(deviceId) };
+    const slip = (refund: string) =>
+      inTx(box.venue, (tx) => readTenderRefundAcknowledgment(backend, tx, refund, async () => {}));
+    const payment = inTx(box.venue, (tx) => printReceivedPaymentSlip(tx, at, id, used));
+    await refused(payment, "bill.payment_not_found");
+    await refused(slip(tip), "tender.refund_not_found");
+    expect((await slip(notes)).acknowledgment.refund.id).toBe(notes);
+  });
+
+  it("tells managers of no missing cash for it, but of what was given back from it", async () => {
+    const { id, paid, notes } = await givenBackInNotes(await openOwing(), "7.90");
+    const { money } = await inTx(box.venue, returnMoney);
+    const lines = (money as { lines: { id: string; orderId: string }[] }).lines;
+    const own = lines.filter((line) => line.orderId === id).map((line) => line.id);
+    expect(own).toEqual(expect.arrayContaining([paid, notes]));
+    expect(own).toHaveLength(3);
+  });
+
+  it("prints the same twice when all of it was given back before the bill closed", async () => {
+    const id = await seated();
+    await refundedInApp(await card(id, "5.00", "2.00"), "5.00");
+    const used = (await press(id, "2.00", "26.90")).payments.at(-1)!;
+    ok(await settled.refund(id, used.id, "2.00"));
+    const { json } = ok(await cardAnswer(id, "26.90"));
+    const payments = [["card", "26.90", "0.00", []]];
+    expect(listed((json.invoice as { payments: BillTenderLine[] }).payments)).toEqual(payments);
+    expect(await printed(id)).toEqual({ payments });
+  });
+
+  it("still prints a receipt where the tip's refund is missing", async () => {
+    const { id, paid } = await closedOwing();
+    const { db } = box.venue;
+    const [row] = await db.select().from(billPayments).where(eq(billPayments.id, paid));
+    const cash = { method: "cash" as const, applied: 200, tendered: 200, tip: 0 };
+    const marks = { id: randomUUID(), submissionId: randomUUID(), fingerprint: tipUsedPrint() };
+    await db.insert(billPayments).values({ ...row!, ...cash, ...marks });
+    expect((await printed(id)).payments[1]).toEqual(["cash", "2.00", "0.00", []]);
   });
 });
 

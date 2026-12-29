@@ -146,6 +146,8 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
     for (const { row, given } of rows.filter((one) => isTipUsed(one.row))) {
       const from = tips.filter((tip) => tip.fingerprint === row.fingerprint);
       const sources = from.map(sourceOf);
+      // With no refund of the tip to name its payment, it prints as it is stored.
+      if (sources.length === 0) continue;
       sources[0]!.row.tip += row.tip;
       row.amount = 0;
       for (const refund of given) {

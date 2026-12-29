@@ -1,6 +1,7 @@
 import "./errors.js";
 import { and, eq } from "drizzle-orm";
 import {
+  isTipUsed,
   receivedBeforeTip,
   billPayments,
   BUSINESS_DAY_SETTINGS,
@@ -56,8 +57,8 @@ export async function printReceivedPaymentSlip(
         eq(billPayments.state, "received"),
       ),
     );
-  // A booking payment taken off the bill moved no money, so no slip prints for it.
-  if (payment?.receivedAt == null || !movesMoney(payment.method))
+  // A booking payment taken off the bill and a tip used for it moved no money, so no slip prints.
+  if (payment?.receivedAt == null || !movesMoney(payment.method) || isTipUsed(payment))
     throw new AppError("bill.payment_not_found", { paymentId });
   const [existing] = await tx
     .select({ id: printJobs.id })
