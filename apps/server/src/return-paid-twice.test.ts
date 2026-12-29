@@ -273,6 +273,18 @@ it("leaves out only what both boxes took off, when a deposit holds part of what 
   expect(await offered(bill)).toEqual(all("2.00"));
 });
 
+it("gives back the cash owed once the deposit has given back its share", async () => {
+  const how = { ...plateOff, table: TABLE, back: "2.00", fromDeposit: true } as const;
+  const bill = await bothCorrected(how);
+  const { now, billId, cashId, depositIds } = bill;
+  const { settled, onAdvance, ok } = on(now);
+  expect.soft(await offered(bill)).toEqual(all("3.00"));
+  const more = await onAdvance.refundAdvance(billId, depositIds[0]!, "1.00");
+  expect.soft(more.status).toBe(409);
+  ok(await settled.refund(billId, cashId, "3.00", { overpaid: true }));
+  expect(await offered(bill)).toEqual(all("0.00"));
+});
+
 const keepAsTip = ({ venue: { app, cookie } }: AdvanceVenue, billId: string, overpaid: string) =>
   send(app, cookie, "POST", `/api/working-orders/${billId}/overpaid/keep-as-tip`, {
     submissionId: randomUUID(),

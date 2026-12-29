@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { cameBackSql, correctivesOf, type Transaction } from "@waitron/db";
+import { cameBackSql, correctivesOf, receivedBeforeTip, type Transaction } from "@waitron/db";
 import {
   type AdvanceExcess,
   type ClosedBillMoney,
@@ -102,13 +102,26 @@ export async function mostOverpaid(
   return most;
 }
 
-/** {@link advanceExcesses}, holding no more in all than {@link mostOverpaid}. */
+/** What a bill's payments other than its advances still hold, tips aside, in cents. */
+const heldByOwn = (tx: Transaction, billId: string) =>
+  tx.get<{ cents: number }>(sql`
+    select coalesce(sum(${receivedBeforeTip(sql`p`)}
+      - coalesce((select sum(r.applied_amount) from refunds r
+          where r.bill_payment_id = p.id and +r.state = 'completed'), 0)
+      - coalesce((select sum(r.applied_amount) from tenders t join refunds r on r.sale_id = t.sale_id
+          and r.tender_id = t.id where t.bill_payment_id = p.id and +r.state = 'completed'), 0)), 0) as cents
+    from bill_payments p where p.working_order_id = ${billId} and p.state = 'received'
+      and not exists (select 1 from bill_advances a where a.bill_payment_id = p.id)`)!.cents;
+
+/** {@link advanceExcesses}, holding no more in all than what {@link mostOverpaid} leaves once the
+ * bill's own payments have given back all they hold. */
 export async function advanceExcessesOnce(
   tx: Transaction,
   billId: string,
 ): Promise<AdvanceExcess[]> {
   const excesses = advanceExcesses(tx, billId);
-  let left = (excesses.length && (await mostOverpaid(tx, [billId])).get(billId)) ?? Infinity;
+  const most = excesses.length > 0 ? (await mostOverpaid(tx, [billId])).get(billId) : undefined;
+  let left = most === undefined ? Infinity : Math.max(0, most - heldByOwn(tx, billId));
   return excesses.flatMap((excess) => {
     const over = Math.max(0, excess.held - left);
     left -= excess.held - over;
