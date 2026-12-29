@@ -20,7 +20,7 @@ import {
 } from "./bill-editing.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import { afterStaffChange } from "./after-staff-change.js";
-import { readBillBalance } from "./bill-balance.js";
+import { readTillBalance } from "./guest-split.js";
 import {
   readWaitingBookingPayments,
   type WaitingBookingPaymentView,
@@ -144,7 +144,7 @@ export function mountTillDraftRoutes(
             billId: bill.workingOrderId,
             lines: await readBillLines(tx, bill.workingOrderId, namesLocale),
             balance: {
-              ...(await readBillBalance(tx, bill.workingOrderId, { now, showTimeZone: true })),
+              ...(await readTillBalance(tx, bill.workingOrderId, { now, showTimeZone: true })),
               bookingPaymentsWaiting,
             },
           });

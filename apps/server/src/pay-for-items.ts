@@ -5,7 +5,13 @@ import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import type { TrustedReading } from "@waitron/fiscal";
-import { billPayments, workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
+import {
+  billPayments,
+  withTransaction,
+  workingOrderLines,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { findPaymentByBillPayment, readPaymentsSettings } from "@waitron/payments";
 import {
   AppError,
@@ -53,7 +59,8 @@ import {
   type BillPaymentRequest,
   type BillPaymentResult,
 } from "./bill-payment-types.js";
-import { getBillBalance, readBillBalance, type BillBalance } from "./bill-balance.js";
+import { readTillBalance } from "./guest-split.js";
+import type { BillBalance } from "./bill-balance.js";
 import { refuseCoveredWhileInvoiceRefused } from "./bill-payment-rows.js";
 import {
   assertMayReopenPrinted,
@@ -780,9 +787,11 @@ export async function payForItems(
       return {
         billId,
         payment: paid,
-        sourceBalance: await getBillBalance(deps, sourceId, {
-          now: replay ? null : deps.clock.now().instant,
-        }),
+        sourceBalance: await withTransaction(deps.db, (tx) =>
+          readTillBalance(tx, sourceId, {
+            now: replay ? null : deps.clock.now().instant,
+          }),
+        ),
       };
     } catch (error) {
       if (!hold.capturedReplay) throw error;
@@ -805,7 +814,7 @@ export async function payForItems(
       return {
         billId,
         payment: paid,
-        sourceBalance: await readBillBalance(tx, sourceId, {
+        sourceBalance: await readTillBalance(tx, sourceId, {
           // A replayed payment takes no reading, so its source's balance answers no refund advice.
           now: reading?.instant ?? null,
         }),

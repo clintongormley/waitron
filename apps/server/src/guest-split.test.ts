@@ -32,7 +32,7 @@ import {
   inTx,
   partyRevisionOf,
   provisionBillVenue,
-  refundCashAsManager,
+  refundAsManager,
   seatedWith,
   send,
   takeContribution,
@@ -305,11 +305,17 @@ it("counts a till share until its money has all been given back", async () => {
     return (json.payment as { id: string }).id;
   };
   const id = await share();
-  await refundCashAsManager(venue, billId, id, "5.00");
+  const partial = await refundAsManager(venue, billId, id, "5.00");
+  expect(partial.status).toBe(200);
+  expect(partial.json).toMatchObject({
+    balance: { split: { left: 4, shares: Array(4).fill("21.25") } },
+  });
   expect((await read()).split).toMatchObject({ left: 4, shares: Array(4).fill("21.25") });
-  await refundCashAsManager(venue, billId, id, "15.00");
+  const rest = await refundAsManager(venue, billId, id, "15.00");
+  expect(rest.status).toBe(200);
   const shares = Array(5).fill("20.00");
   const all = { left: 5, paid: 0, paidSinceStart: 0, shares, tips: Array(5).fill("2.00") };
+  expect(rest.json).toMatchObject({ balance: { split: all } });
   expect(await read()).toMatchObject({ owed: "100.00", split: all });
   const billPaymentId = await share();
   const by = { authorizedBy: venue.adminId, requestedBy: venue.operatorId };

@@ -1,3 +1,4 @@
+import { setGuestSplit } from "./guest-split.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { readBillEditState } from "./bill-editing.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
@@ -477,12 +478,25 @@ describe("Take off a booking's payment", () => {
 
   it("a retry of the same request answers as the first did and writes nothing more", async () => {
     const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    await inTx(venue, (tx) =>
+      setGuestSplit(
+        tx,
+        { submissionId: randomUUID(), billId, set: { kind: "start", people: 2 } },
+        null,
+        venue.clock.now().instant,
+        undefined,
+      ),
+    );
     const submissionId = randomUUID();
     const first = await takeOff(billId, advanceSaleId, venue.cookie, submissionId);
     const before = written();
 
     const again = await takeOff(billId, advanceSaleId, venue.cookie, submissionId);
 
+    expect(first).toMatchObject({
+      status: 200,
+      json: { outstanding: "400.00", split: { left: 2, shares: ["200.00", "200.00"] } },
+    });
     expect(again).toEqual(first);
     expect(written()).toEqual(before);
   });
