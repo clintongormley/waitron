@@ -158,18 +158,26 @@ it("knows no certificate or tax agency without the module that files", () => {
   });
 });
 
+// The page before the start, then after a failure; changed details; a place at a table, one with
+// another label, and an order's number.
 const REFUSED_BY_CLOUD = `
-ca-ES | No es pot passar a En servei. Waitron Cloud ha rebutjat el canvi. No ha canviat res. | El pas a En servei ha fallat perquè Waitron Cloud ha rebutjat el canvi.
-ca-ES-valencia | No es pot passar a En servei. Waitron Cloud ha rebutjat el canvi. No ha canviat res. | El pas a En servei ha fallat perquè Waitron Cloud ha rebutjat el canvi.
-gl-ES | Non se pode pasar a En servizo. Waitron Cloud rexeitou o cambio. Non cambiou nada. | O paso a En servizo fallou porque Waitron Cloud rexeitou o cambio.
-eu-ES | Ezin da «Zerbitzuan» modura pasatu. Waitron Cloudek aldaketa baztertu du. Ez da ezer aldatu. | Ezin izan da «Zerbitzuan» modura pasatu, Waitron Cloudek aldaketa baztertu duelako.
+ca-ES | No es pot passar a En servei. Waitron Cloud ha rebutjat el canvi. No ha canviat res. | El pas a En servei ha fallat perquè Waitron Cloud ha rebutjat el canvi. | El pas a En servei no ha començat. Les dades del restaurant han canviat mentrestant. | de la Mesa 4 | (Ana) | (Comanda 12)
+ca-ES-valencia | No es pot passar a En servei. Waitron Cloud ha rebutjat el canvi. No ha canviat res. | El pas a En servei ha fallat perquè Waitron Cloud ha rebutjat el canvi. | El pas a En servei no ha començat. Les dades del restaurant han canviat mentrestant. | de la Mesa 4 | (Ana) | (Comanda 12)
+gl-ES | Non se pode pasar a En servizo. Waitron Cloud rexeitou o cambio. Non cambiou nada. | O paso a En servizo fallou porque Waitron Cloud rexeitou o cambio. | O paso a En servizo non comezou. Os datos do restaurante cambiaron mentres tanto. | da Mesa 4 | (Ana) | (Pedido 12)
+eu-ES | Ezin da «Zerbitzuan» modura pasatu. Waitron Cloudek aldaketa baztertu du. Ez da ezer aldatu. | Ezin izan da «Zerbitzuan» modura pasatu, Waitron Cloudek aldaketa baztertu duelako. | «Zerbitzuan» modurako aldaketa ez da hasi. Jatetxearen datuak aldatu dira bitartean. | (Mesa 4) | (Ana) | (12. eskaera)
 `;
 
 it.each(REFUSED_BY_CLOUD.trim().split("\n"))("has every word in %s", (line) => {
-  const [locale, before, failed] = line.split(" | ") as [string, string, string];
+  const [locale, before, failed, changed, ...places] = line.split(" | ") as [string, ...string[]];
   const conflict = { code: "cloud.registration_conflict", params: {} };
   expect(answer(conflict, "before", locale).text).toBe(before);
   expect(answer(conflict, "failed", locale).text).toBe(failed);
+  expect(answer(refused("details_changed"), "before", locale)).toEqual({ text: changed });
+  for (const [i, place] of ["Mesa 4", "Ana", 12].entries()) {
+    const params = { reason: "money_open", kind: "payment", count: 1, amount: "18.40", place };
+    const { text } = answer({ code: "go_live.refused", params }, "before", locale);
+    expect(text).toContain(` ${places[i]} `);
+  }
   for (const { name, error } of rows(CAUSES)) {
     for (const when of ["before", "failed"] as const) {
       const { text } = answer(error, when, locale);
@@ -184,40 +192,6 @@ it("has its own words in every language", () => {
   expect(keys).not.toEqual([]);
   for (const locale of ["ca-ES", "gl-ES", "eu-ES"])
     expect(keys.filter((key) => !Object.hasOwn(catalogues[locale]!, key))).toEqual([]);
-});
-
-const details = { code: "go_live.refused", params: { reason: "details_changed", field: null } };
-const paid = (place: string | number) => ({
-  code: "go_live.refused",
-  params: { reason: "money_open", kind: "payment", count: 1, amount: "18.40", place },
-});
-
-it.each([
-  [
-    "ca-ES",
-    "El pas a En servei no ha començat. Les dades del restaurant han canviat mentrestant.",
-    ["de la Mesa 4", "(Ana)", "(Comanda 12)"],
-  ],
-  [
-    "ca-ES-valencia",
-    "El pas a En servei no ha començat. Les dades del restaurant han canviat mentrestant.",
-    ["de la Mesa 4", "(Ana)", "(Comanda 12)"],
-  ],
-  [
-    "gl-ES",
-    "O paso a En servizo non comezou. Os datos do restaurante cambiaron mentres tanto.",
-    ["da Mesa 4", "(Ana)", "(Pedido 12)"],
-  ],
-  [
-    "eu-ES",
-    "«Zerbitzuan» modurako aldaketa ez da hasi. Jatetxearen datuak aldatu dira bitartean.",
-    ["(Mesa 4)", "(Ana)", "(12. eskaera)"],
-  ],
-])("words changed details and the payment's place in %s", (locale, changed, places) => {
-  expect(answer(details, "before", locale)).toEqual({ text: changed });
-  ["Mesa 4", "Ana", 12].forEach((place, i) =>
-    expect(answer(paid(place), "before", locale).text).toContain(` ${places[i]} `),
-  );
 });
 
 it.each([

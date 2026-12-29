@@ -22,6 +22,8 @@ export interface CertificateCardView {
     /** Calendar days from today to the expiry date, both in `timeZone`. */
     daysLeft: number;
     stage: "warning" | "urgent" | "expired" | null;
+    /** By the box's clock; absent once the certificate is valid. */
+    notYetValid?: true;
     installedAt: string;
     source: "setup" | "dashboard";
     installedByName: string | null;

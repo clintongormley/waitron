@@ -6,12 +6,16 @@ const NO_RECOVERY_CODE =
 
 export type FreshSignInContext = { allowRecoveryCode: boolean; passwordOnly?: true; goLive?: true };
 
+/** A proof given to a prompt serves every request that is no stricter. */
+const strictness = ({ passwordOnly, allowRecoveryCode }: FreshSignInContext) =>
+  passwordOnly ? 2 : allowRecoveryCode ? 0 : 1;
+
 export function createFreshSignInGate(options: {
   sessionGeneration: () => number;
   prompt: (signal: AbortSignal, context: FreshSignInContext) => Promise<boolean>;
 }) {
-  let proofVersion = 0;
-  let passwordProofVersion = 0;
+  /** How many proofs were given that serve each strictness. */
+  const proofs: [number, number, number] = [0, 0, 0];
   let pending:
     | {
         generation: number;
@@ -25,10 +29,7 @@ export function createFreshSignInGate(options: {
     pending = undefined;
   };
   const ask = (generation: number, context: FreshSignInContext): Promise<boolean> => {
-    if (
-      pending?.generation === generation &&
-      (!context.passwordOnly || pending.context.passwordOnly)
-    )
+    if (pending?.generation === generation && strictness(pending.context) >= strictness(context))
       return pending.answer;
     cancel();
     const stop = new AbortController();
@@ -37,10 +38,7 @@ export function createFreshSignInGate(options: {
     );
     const answer = Promise.race([options.prompt(stop.signal, context), cancelled])
       .then((confirmed) => {
-        if (confirmed) {
-          proofVersion++;
-          if (context.passwordOnly) passwordProofVersion++;
-        }
+        if (confirmed) for (let at = strictness(context); at >= 0; at--) proofs[at]!++;
         return confirmed;
       })
       .finally(() => {
@@ -66,9 +64,8 @@ export function createFreshSignInGate(options: {
                 allowRecoveryCode: !NO_RECOVERY_CODE.test(path),
                 ...(path === "/api/box/go-live" ? { goLive: true } : {}),
               };
-        const proofVersionForRequest = () =>
-          context.passwordOnly ? passwordProofVersion : proofVersion;
-        const proofAtStart = proofVersionForRequest();
+        const needed = strictness(context);
+        const proofAtStart = proofs[needed];
         const original = body instanceof FormData ? new FormData() : structuredClone(body);
         if (body instanceof FormData)
           for (const [key, value] of body) (original as FormData).append(key, value);
@@ -86,7 +83,7 @@ export function createFreshSignInGate(options: {
           init?.signal?.addEventListener("abort", cancel, { once: true });
           try {
             if (
-              (proofAtStart === proofVersionForRequest() && !(await ask(generation, context))) ||
+              (proofAtStart === proofs[needed] && !(await ask(generation, context))) ||
               init?.signal?.aborted ||
               generation !== options.sessionGeneration()
             )

@@ -160,6 +160,11 @@ it("transport loss gives no remote evidence and does not reveal exception text",
   expect(panel.shadowRoot!.textContent).not.toContain("PRIVATE_FAULT_TOKEN");
   expect(q(panel, "diagnosis-copy")).toBeNull();
 });
+it("does not offer dropping a file on a touch screen", async () => {
+  vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+  const { panel } = await mountDiagnosis({ source: "candidate" });
+  expect(panel.shadowRoot!.querySelector("wt-file-input")!.copy.drop).toBe("");
+});
 it("account change clears native candidate controls and old copy/evidence", async () => {
   const auth = permission();
   const file = new File(["PRIVATE_BYTES"], "PRIVATE_FILE.p12");

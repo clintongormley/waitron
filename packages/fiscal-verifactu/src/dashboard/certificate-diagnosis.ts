@@ -13,6 +13,7 @@ import {
   type CertificateDiagnosisResult,
 } from "../certificate-diagnosis-contract.js";
 import type { AeatCertificateClient, CertificateCardView } from "./client.js";
+import { certificateFileCopy } from "./certificate-fields.js";
 import {
   DiagnosisState,
   rememberDiagnosisReturn,
@@ -206,7 +207,7 @@ export class AeatCertificateDiagnosis extends LitElement {
         required
         label=${t("aeat_certificate.dialog.file_label")}
         .files=${this.#file ? [this.#file] : []}
-        .copy=${{ drop: t("aeat_certificate.dialog.file_drop"), choose: t("aeat_certificate.dialog.file_choose"), replace: t("aeat_certificate.dialog.file_replace"), previewAlt: t("aeat_certificate.dialog.file_preview") }}
+        .copy=${certificateFileCopy()}
         ?disabled=${busy}
         @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
           event.stopPropagation();

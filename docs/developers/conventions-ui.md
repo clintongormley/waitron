@@ -1924,7 +1924,8 @@ Each guard below reads named string tables or rendered pages, and each is weaker
 - `packages/fiscal-verifactu/src/dashboard/box-word.test.ts` reads English and Spanish:
   `AEAT_CERTIFICATE_STRINGS` and `AEAT_CERTIFICATE_CODE_MESSAGES` in `strings.ts`,
   `CONFLICT_RECOVERY_STRINGS` in `conflict-recovery-strings.ts`, `EXPORT_GUIDE_STRINGS` in
-  `export-guides.ts` and `AGENCY_TEST_STRINGS` in `agency-test.ts`. In English it allows "time server" (singular or plural, spaced or
+  `export-guides.ts`, `AGENCY_TEST_STRINGS` in `agency-test.ts` and `GO_LIVE_CAUSE_STRINGS` in
+  `go-live-cause.ts`. In English it allows "time server" (singular or plural, spaced or
   hyphenated), "the Servers page" and the `{server}` placeholder; in Spanish it refuses every
   "equipo" or "equipos".
 - `apps/server/src/i18n/box-word.test.ts` reads English and Spanish: every export of every file in

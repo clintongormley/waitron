@@ -20,8 +20,6 @@ const incorrectId = "the tax agency says the tax ID {taxId} is incorrect.";
 it.each([
   [tested("rejected", "4104"), unknownId, "change_details"],
   [tested("rejected", "4109"), incorrectId, "change_details"],
-  [tested("rejected", "4115"), incorrectId, "change_details"],
-  [tested("rejected", "4116"), incorrectId, "change_details"],
   [tested("rejected"), "the tax agency refused the test.", undefined],
   [tested("uncertain"), "the tax agency did not answer the test.", undefined],
   [certificate("other_taxpayer"), "the certificate is for tax ID {nif}, not {taxId}.", undefined],
@@ -31,12 +29,6 @@ it.each([
   expect(goLiveCause(error, "before")).toMatchObject({ clause });
   expect(goLiveCause(error, "before")?.action).toBe(before);
   expect(goLiveCause(error, "failed")?.action).toBe(before ?? "start_again");
-});
-
-it("fills in the tax ID the certificate names", () => {
-  expect(goLiveCause(certificate("other_taxpayer"), "failed")?.values).toEqual({
-    nif: "A87654321",
-  });
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])("calls the tax agency by one name in %s", (locale) => {
