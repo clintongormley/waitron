@@ -22,7 +22,13 @@ Lane F `receipts/a2620/walk.md` §1, demo sale four, `4416e6d3e6`. After **It we
 - [ ] Show charge instructions only after a matching preview succeeds. **It went through** previews again before sending (`apps/till/src/state/bill-payment-results.ts:803`). If either step refuses the invoice, keep amount, machine and slip for recording only. Hide charge heading, steps and decline through rechecks. Update all five guides.
 - [ ] A captured reader payment stays pending on rollback (`bill-payment-settlement.ts:514`). `bill-payment-failures.ts:36` passes the address error through. Map invoice refusals only after capture to `sale.charged_not_recorded`. Recheck the same submission.
 
-**Watcher question** — Include reopened customer changes? Recommend keeping their existing check at selection and recovery after payment (`apps/server/src/waiting-customer-change.ts:57–81`, `reopened-bill-settle.ts:98–130`).
+## Review decisions to clear with the watcher
+
+- Check the bill even if a part payer wants a receipt. A receipt bill with no full invoice still works. Map the address refusal through `tablePaymentRefusals` before guest checkout.
+- At a table, a placed order without an invoice opens presented Pay (`till-table-order-pay-summary.ts:543`). Preview the whole share before offering cash or either card. Trace Counter’s plain `tender-pay-card.ts` too and use the same preview if reachable. Keep the payer’s last allocation only to edit the choice. Never charge against it. Let **Check again** repeat a refused preview with unchanged input.
+- In `BillPaying` and `PresentedPaying`, retain the confirmed amount, machine and slip through edits and rechecks until recording succeeds. Back must not return to charging. A changed total must not replace the charged amount. Lane P and the owner must clear the proposed recording controls and exit before build. No new persistence.
+- After reader capture only, treat `fiscal.taxpayer_domicile_missing`, `series.no_full_for_node` and `invoice.recipient_invalid` as `issuance_refused`. Show the existing charged warning and keep the original refusal visible in the same panel. Use the existing payment check for parts, not a new submission.
+- Leave reopened customer changes with their existing check and recovery (`waiting-customer-change.ts:57–81`, `reopened-bill-settle.ts:98–130`). Confirm scope and revised size before building.
 
 ## Failing first
 
@@ -33,12 +39,12 @@ Watch each case fail before its fix, then pass the changed suites in turn with `
 - **Separate invoice on a receipt** — till advance suite checks the choice sent, server advance suite its refusal.
 - **No second charge** — Counter window and charged-card suites. Remove the address after preview or during collection. Expect recording only or Check again, one reader collection and one invoice after repair.
 
-Lane P reads local pictures before push. Fiscal change. The owner lands it.
+Also test the presented sheet, a refused choice changed back to receipt, unchanged retry after repair, Back and machine edits after confirmation, captured part payment recovery, and a guest 409 before checkout. Lane P reads local pictures before push. Fiscal change. The owner lands it.
 
 ```
 Land-check:
-product: 65-100
-tests: 110-190
+product: 120-200
+tests: 180-300
 files:
 - docs/superpowers/plans/2026-12-29-a2622-invoice-before-payment.md
 - apps/server/src/bill-payments.ts
@@ -46,6 +52,15 @@ files:
 - apps/server/src/bill-payment-types.ts
 - apps/server/src/bill-payments-api.ts
 - apps/server/src/bill-payment-failures.ts
+- apps/server/src/online-payment.ts
+- apps/server/src/online-payment.test.ts
+- apps/till/src/state/whole-bill-pay.ts
+- apps/till/src/state/till-app-types.ts
+- apps/till/src/state/bill-payment-checks.ts
+- apps/till/src/state/bill-payment-results.ts
+- apps/till/src/widgets/bill-pay-entry.ts
+- apps/till/src/widgets/presented-pay-dialog.ts
+- apps/till/src/widgets/presented-pay-dialog.test.ts
 - apps/server/src/simplified-limit.test.ts
 - apps/server/src/advance-full-invoice-at-payment.test.ts
 - apps/server/src/card-charged-not-recorded.test.ts
