@@ -46,7 +46,7 @@ files:
 - docs/superpowers/plans/2026-12-29-test-helper-venue.md
 ```
 
-**Later batches** — Leave `chain-height.test.ts` out of batch two (watcher, 29 December 2026 at 14:32). Check `break-glass-command` and `tabs.filing` first. Group other calls by differences such as administrator email. Leave custom module sets, transfers and first setup out. Keep “Test-helper debt” open for the remaining suites and separate fiscal mirror work. Scope about 15 files per PR, one open at a time. Request landing through the watcher. Pause whenever an owner item is ready.
+**Later batches** — Leave `chain-height.test.ts` out of batch two (watcher, 29 December 2026 at 14:32). Check `break-glass-command` and `tabs.filing` first. Group other calls by differences such as administrator email. Leave custom module sets, configuration transfers and first setup out. Keep “Test-helper debt” open for the remaining suites and separate fiscal mirror work. Scope about 15 files per PR, one open at a time. Request landing through the watcher. Pause whenever an owner item is ready.
 
 ## Second PR · Server suites using the same helper
 
@@ -114,6 +114,21 @@ files:
 - apps/server/scripts/demo-seed/seed-sales.dated.test.ts
 - apps/server/src/permission-continuation.browser.test.ts
 - apps/server/src/recovery-page-personal-data.test.ts
+- docs/backlog.md
+- docs/superpowers/plans/2026-12-29-test-helper-venue.md
+```
+
+## Fifth PR · Joining tables and transferring dishes
+
+Both suites use the real filing backend on a test chain. Change only the setup call and imports. Compare everything else byte for byte, including amounts and expected records. Run both files together before and after, comparing case names and times. The watcher cleared this pair on 29 December 2026 at 18:02.
+
+```text
+Land-check:
+product: 0-0
+tests: 16-22
+files:
+- apps/server/src/move-merge.filing.test.ts
+- apps/server/src/transfer-lines.filing.test.ts
 - docs/backlog.md
 - docs/superpowers/plans/2026-12-29-test-helper-venue.md
 ```
