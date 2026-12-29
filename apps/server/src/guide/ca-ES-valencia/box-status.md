@@ -108,7 +108,7 @@ Quan tot va bé, veuràs estes dades.
   reservar els 8 MB.
   Si veus **Disc sense bloquejar**, qui robe el disc podrà llegir tot el que hi ha.
 
-Si no uses impressores o lectors de targetes, tria **Marca com a no necessari** a la fila buida per llevar-ne el punt ambre. Per tornar-lo a mostrar, tria **Marca com a necessari**. Quan hi afiges un dispositiu, la fila en torna a mostrar l’estat.
+Si no uses impressores o lectors de targetes, tria **Marca com a no necessari** a la fila buida per llevar-ne el punt ambre. Per tornar-lo a mostrar, tria **Marca com a necessari**.
 
 Consulta **Versió de Waitron** per a saber quan ha acabat l’intent i si el servidor ha
 instal·lat la versió oferta o ha tornat a l’anterior.

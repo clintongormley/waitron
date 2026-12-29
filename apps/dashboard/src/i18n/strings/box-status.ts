@@ -167,6 +167,8 @@ export const catalanBoxStatus = {
   "box_status.bucket.behind": "{minutes}\u00a0min de retard",
   "box_status.bucket.not_copying": "No s’està fent la còpia",
   "box_status.backups.last": "Última còpia · {time}",
+  "box_status.printers.present": "Ja hi ha una impressora configurada.",
+  "box_status.readers.present": "Ja hi ha un lector de targetes o un datàfon configurat.",
   "box_status.not_needed": "No necessari",
   "box_status.mark_not_needed": "Marca com a no necessari",
   "box_status.mark_needed": "Marca com a necessari",

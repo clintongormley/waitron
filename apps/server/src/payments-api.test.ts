@@ -3421,6 +3421,12 @@ describe("other card machines", () => {
   });
   const put = (body: object) => send(app, "PUT", path, { cookie: venue.managerCookie, body });
 
+  it("keeps the reader choice when saving an empty machine list", async () => {
+    await markReadersUnused();
+    expect((await put({ otherCardMachines: [], revision: 0 })).status).toBe(200);
+    expect(await readersUnused()).toBe(true);
+  });
+
   it("answers an empty list and requires hardware management", async () => {
     const response = await send(app, "GET", path, { cookie: venue.managerCookie });
     expect(response.status).toBe(200);

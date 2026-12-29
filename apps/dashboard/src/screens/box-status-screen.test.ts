@@ -140,6 +140,54 @@ it("marks empty equipment independently and restores the warning on undo", async
   expect(q(el, reader + " .dot")).toBeNull();
 });
 
+it("keeps the equipment button busy until the saved choice is shown", async () => {
+  openTab("selling");
+  const pending = deferred<BoxHealth>();
+  const { el } = await mount(
+    stubApi({
+      getBoxHealth: vi
+        .fn()
+        .mockResolvedValueOnce(health({ printers: [] }))
+        .mockReturnValue(pending.promise),
+      setEquipmentNotNeeded: async () => {},
+    }),
+  );
+  const button = () => q(el, "[data-test=row-printers] [data-test=mark-equipment]") as HTMLElement;
+  button().click();
+  await flush(el);
+  expect(button().hasAttribute("loading")).toBe(true);
+  pending.resolve(health({ printers: [], notNeeded: { printers: true, readers: false } }));
+  await flush(el);
+  expect(button().hasAttribute("loading")).toBe(false);
+  expect(text(button())).toBe("Mark as needed");
+});
+
+it("shows a failed save with the row words and retires it when the equipment changes", async () => {
+  openTab("selling");
+  const empty = health({ printers: [] });
+  const getBoxHealth = vi.fn().mockResolvedValue(empty);
+  const api = stubApi({
+    getBoxHealth,
+    setEquipmentNotNeeded: vi
+      .fn()
+      .mockRejectedValue({ code: "management.request_invalid", status: 409 }),
+  });
+  const { el } = await mount(api);
+  const words = () => text(q(el, "[data-test=row-printers] .words"));
+  (q(el, "[data-test=mark-equipment]") as HTMLElement).click();
+  await flush(el);
+  expect.soft(words()).toContain("A printer is already set up.");
+  getBoxHealth.mockResolvedValue(health());
+  api.liveData.refresh();
+  await flush(el);
+  expect(words()).toContain("Bar");
+  getBoxHealth.mockResolvedValue(empty);
+  api.liveData.refresh();
+  await flush(el);
+  expect(text(q(el, "[data-test=row-printers]"))).not.toContain("already set up");
+  expect(q(el, "[data-test=row-printers] [role=alert]")).toBeNull();
+});
+
 it("keeps a printer fault visible even when printers were marked not needed", async () => {
   openTab("selling");
   const { el } = await mount(

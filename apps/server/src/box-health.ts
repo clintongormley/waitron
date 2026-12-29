@@ -194,7 +194,16 @@ export async function collectBoxHealth(
     const lastAt = await lastSaleAt(db, false);
     const printerRows = await activePrinters(db);
     const readerRows = readers.paymentsEnabled ? await activeReaders(db) : null;
-    const { doc: notNeeded } = await readSettings(db, EQUIPMENT_NOT_NEEDED);
+    const { doc: notNeeded } = await readSettings(db, EQUIPMENT_NOT_NEEDED).catch(
+      (error: unknown) => {
+        if (codeOf(error) !== "settings.invalid") throw error;
+        readers.notices.log.log("error", "staff_notice.source_unavailable", {
+          owner: "equipment-not-needed",
+          errorCode: codeOf(error),
+        });
+        return { doc: EQUIPMENT_NOT_NEEDED.defaults() };
+      },
+    );
     const otherCardMachines =
       readerRows?.length === 0
         ? await readPaymentsSettings(db)

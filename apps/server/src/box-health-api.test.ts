@@ -6,11 +6,14 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   printers,
+  saveSettings,
+  setEquipmentNotNeeded,
   activityLog,
   withTransaction,
   type Database,
   withFoldedPersonChanges,
 } from "@waitron/db";
+import { cardReaders, PAYMENTS_SETTINGS, readPaymentsSettings } from "@waitron/payments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   hashSessionToken,
@@ -406,6 +409,46 @@ describe("equipment choices", () => {
     expect((await mark(app, supervisor, "readers", true)).status).toBe(403);
     expect((await mark(app, manager, "backups", true)).status).toBe(400);
     expect((await mark(app, manager, "printers", "false")).status).toBe(400);
+  });
+
+  it("keeps health and automatic resets available with unreadable choices", async () => {
+    await suite.db.run(sql`insert into settings (module, version, revision, doc, updated_at)
+       values ('equipment_not_needed', 99, 1, '{}', ${new Date().toISOString()})`);
+    const { app } = mount(suite.db, () => collectBoxHealth(suite.db, readers()));
+    const response = await get(app, admin.cookie);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ printers: [], readers: [] });
+    await withTransaction(suite.db, async (tx) => {
+      await setEquipmentNotNeeded(tx, "printers", false, null);
+      await tx.insert(printers).values({ name: "Bar", transport: "network_tcp", host: "10.0.0.1" });
+    });
+    expect(await (await get(app, admin.cookie)).json()).toMatchObject({
+      printers: [{ name: "Bar" }],
+    });
+  });
+
+  it("refuses a stale reader choice after a connected reader is added", async () => {
+    const { app } = mount(suite.db);
+    await suite.db
+      .insert(cardReaders)
+      .values({ provider: "stub", providerRef: "counter", name: "Counter" });
+    expect((await mark(app, manager, "readers", true)).status).toBe(409);
+  });
+
+  it("refuses a stale reader choice after a standalone machine is added", async () => {
+    const { app } = mount(suite.db);
+    await withTransaction(suite.db, async (tx) => {
+      const { doc, revision } = await readPaymentsSettings(tx);
+      await saveSettings(tx, PAYMENTS_SETTINGS, {
+        doc: {
+          ...doc,
+          otherCardMachines: [{ id: "bank", name: "Bank terminal", paysInto: "other" }],
+        },
+        expectedRevision: revision,
+        personId: null,
+      });
+    });
+    expect((await mark(app, manager, "readers", true)).status).toBe(409);
   });
 
   it("refuses a stale choice after a printer is added", async () => {

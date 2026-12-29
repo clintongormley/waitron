@@ -165,6 +165,9 @@ export const basqueBoxStatus = {
   "box_status.bucket.behind": "{minutes} min atzeratuta",
   "box_status.bucket.not_copying": "Ez da kopiatzen ari",
   "box_status.backups.last": "Azken segurtasun-kopia · {time}",
+  "box_status.printers.present": "Inprimagailu bat konfiguratuta dago dagoeneko.",
+  "box_status.readers.present":
+    "Txartel-irakurgailu bat edo datafono bat konfiguratuta dago dagoeneko.",
   "box_status.not_needed": "Ez da beharrezkoa",
   "box_status.mark_not_needed": "Markatu beharrezkoa ez dela",
   "box_status.mark_needed": "Markatu beharrezkoa dela",

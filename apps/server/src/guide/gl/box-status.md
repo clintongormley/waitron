@@ -105,7 +105,7 @@ Cando todo vai ben, ves o seguinte.
   o servidor volve reservar os 8 MB.
   Se ves **Disco sen bloquear**, quen roube o disco poderá ler todo o que hai nel.
 
-Se non usas impresoras ou lectores de tarxetas, escolle **Marca como non necesario** na fila baleira para quitar o punto ámbar. Escolle **Marca como necesario** para recuperalo. Ao engadir un dispositivo, a fila volve amosar o seu estado.
+Se non usas impresoras ou lectores de tarxetas, escolle **Marca como non necesario** na fila baleira para quitar o punto ámbar. Escolle **Marca como necesario** para recuperalo.
 
 En **Versión de Waitron** ves cando rematou o intento e se o servidor instalou a versión
 ofrecida ou volveu á anterior.

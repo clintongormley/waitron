@@ -109,7 +109,7 @@ Cuando no pasa nada, cada fila dice:
   hasta que quedan libres unos 24 MB y el servidor ha vuelto a apartar los 8 MB.
   Si ves **Disco sin bloquear**, quien robe el disco podrá leer todo lo que hay en él.
 
-Si no usas impresoras o lectores de tarjetas, elige **Marcar como no necesario** en la fila vacía para quitar el punto ámbar. Elige **Marcar como necesario** para recuperarlo. Al añadir un dispositivo, la fila vuelve a mostrar su estado.
+Si no usas impresoras o lectores de tarjetas, elige **Marcar como no necesario** en la fila vacía para quitar el punto ámbar. Elige **Marcar como necesario** para recuperarlo.
 
 Consulta **Versión de Waitron** para ver cuándo terminó el intento y si el servidor
 instaló la versión ofrecida o volvió a la anterior.

@@ -463,6 +463,7 @@ export class BoxStatusScreen extends LitElement {
               this.missedHours = hours ? 0 : this.missedHours + 1;
               this.hours = hours ?? before ?? null;
             });
+          this.#equipment.read(health);
           this.health = health;
           this.#healthReadAt = performance.now();
           if (health.clock.waiting === undefined) this.clockConfirmError = "";
@@ -781,7 +782,9 @@ export class BoxStatusScreen extends LitElement {
     </wt-dialog>`;
   }
 
-  readonly #equipment = new EquipmentChoice(this);
+  readonly #equipment = new EquipmentChoice(this, () =>
+    this.#healthQueries.settled("getBoxHealth"),
+  );
   #goTo(event: MouseEvent, screen: string): void {
     event.stopPropagation();
     this.dispatchEvent(
@@ -883,6 +886,7 @@ export class BoxStatusScreen extends LitElement {
       <div class="words" role=${row.id === "upgrade" ? "status" : nothing}>
         ${row.id === "bucket" && row.unread && row.line === t("backup.status_load_error") ? nothing : renderBoxStatusAlertWords(row, this.canOpen)}
         ${row.id === "bucket" && this.failingReads.has("getBackupStatus") && !this.#outage() && !this.#keptUnderPanel() ? dashboardReadNotice(this.#backups.anyFailure?.error, () => this.#retryReads(["getBackupStatus"]), t("backup.status_load_error")) : nothing}
+        ${row.equipment ? this.#equipment.message(row.equipment) : nothing}
         ${row.id === "upgrade" && health.upgradeBackup?.permission && !this.upgradeQuestion && this.upgradeError ? formMessage(this.upgradeError) : nothing}
         ${
           disk && health.canFree && health.disk.reclaimable.backupRunning
