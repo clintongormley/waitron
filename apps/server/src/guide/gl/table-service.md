@@ -318,7 +318,7 @@ completa**. Cobra a conta como de costume.
 
 Gardaches unha factura completa por erro? Volve abrir **Factura completa** e escolle **Usa un
 tícket**, ou, mentres a conta aínda non teña tícket nin factura, escolle **Usa un tícket** baixo o nome do cliente, en **Cobra** ou enriba dos [botóns que pechan a conta](table-service.md#close-paid-bill). Unha vez impresa a
-conta, seguirá sendo unha factura completa salvo que a abras de novo con **Reabre a conta**.
+conta, seguirá sendo unha factura completa salvo que [**Reabre a conta** anule a factura](table-service.md#reopen-cancels).
 Se a conta xa ten un pagamento, tamén seguirá sendo unha factura completa. Non contan os pagamentos
 parciais con tícket ou factura propios.
 
@@ -1607,10 +1607,11 @@ A4, correo electrónico ou outra impresora de tíckets para unha factura complet
 Se escolliches a impresora noutro dispositivo, imprímese onde este dispositivo imprime as facturas.
 Cada conta da mesa imprímese por separado, así que os comensais doutra conta poden seguir comendo.
 
-Escolle **Factura completa** antes de imprimir. Unha vez impresa a conta, non podes cambiar o
-tipo de factura ata que a abras de novo con **Reabre a conta**. Unha factura completa con algún
-pagamento segue a selo mesmo despois de reabrila. Mentres a conta non estea pagada, **Usa unha
-factura completa** en **Cobra** abre o tícket. Alí podes escoller **Convérteo en factura completa**.
+Escolle **Factura completa** antes de imprimir se os clientes a precisan. Unha vez impresa a conta, non
+podes cambiar o tipo de factura ata que a abras de novo con **Reabre a conta**. Unha factura completa
+segue a selo mesmo entón, agás que **Reabre a conta** [a anule](table-service.md#reopen-cancels) e non
+teña ningún pagamento. Mentres unha conta impresa non estea pagada, **Usa unha factura completa** en
+**Cobra** abre o tícket. Alí podes escoller **Convérteo en factura completa**.
 
 Primeiro envía ou quita os pratos sen enviar. Se hai pratos que non constan como servidos,
 verás a lista nun panel en **Aínda sen servir**. Escolle **Atrás** para volver á conta sen
@@ -1622,25 +1623,25 @@ nome dun cliente, a devolución emite unha corrección de factura. Nese caso, qu
 imprimir calquera prato que poida non chegar. Se marcas un prato como servido por erro, tes
 5 segundos para tocar **Desfai** ao pé do panel.
 
-Non podes engadir pratos a unha conta impresa. Se piden algo máis, anótao en **+ Conta nova**.
+Non podes engadir pratos a unha conta impresa. Se piden algo máis, anótao en **+ Conta nova**
+ou reabre a conta impresa.
 
-Se logo queren pagar por separado, abre **⋮** e escolle **Reabre a conta**. Anúlase o tícket
-actual e reábrese a conta para que poidas [**mover pratos**](table-service.md#move-dishes).
-Se este dispositivo pode imprimir tíckets, imprime un tícket de anulación. Entrégallo ao cliente.
-O que xa pagaron conta para a conta reaberta. Recupéranse os descontos e podes quitalos antes
-de volver imprimir. Se era unha factura completa, anúlase a factura. Tanto a conta reaberta coma
-cada conta nova á que movas os pratos comezan cunha factura completa a nome do mesmo cliente.
-Para reabrir unha conta precisas o permiso **Cobra pagamentos**. Tamén podes reabrir a conta de quen
-marchou sen pagar.
+Para cambiar unha conta xa impresa ou pagada mentres a mesa segue aberta, abre **⋮** e escolle **Reabre a
+conta**. A mesma conta ábrese de novo ao momento e conserva o tícket ou a factura, os descontos e os
+pagamentos. Logo podes engadir ou quitar pratos, aplicar un desconto ou
+[**mover pratos**](table-service.md#move-dishes) para que paguen por separado. Se a conta ten factura
+completa, cada conta nova á que movas os pratos comeza cunha factura completa a nome do mesmo cliente.
+Para reabrir unha conta precisas o permiso **Cobra pagamentos**. Se o tícket ou a factura é dunha xornada
+anterior, tamén precisas **Emite tíckets e facturas rectificativas** ou o PIN de quen teña ese permiso,
+e a conta non admite pratos novos.
 
-Se **Reabre a conta** amosa pratos sen servir, escolle **Marca como servidos os pratos enviados**
-para os que chegaron. Só aparece se o perfil do dispositivo ten activado **Entrega pedidos**. Cando xa
-serviches algo da conta, **Para estes pratos e reabre a conta** para todos os pratos que seguen
-na lista e déixaos fóra da conta reaberta, agás os que a cociña xa comezou ou acabou. Eses
-quedan na conta e cóbranse. Esta opción só aparece se o perfil ten activado **Toma pedidos**. Para
-quitar o cargo, toca o prato entre os enviados na parte superior do pedido e escolle **Aplica
-un desconto…**. Se o que xa pagaron coincide co total da conta reaberta, emítese decontado o
-novo tícket e a conta queda pagada.
+Mentres quede algo por pagar nunha conta reaberta, ou se pagase de máis, **⋮** ofrece **Imprime a conta**
+e **Envía por correo**. Calquera das dúas opcións volve pechar a conta. Se cambiou algo, os clientes
+reciben un tícket ou unha factura corrixidos con todos os pratos, o que se pagou e o que queda por pagar.
+Se non cambiou nada, reciben unha copia. Nunha conta reaberta, **Imprime a conta** imprime sempre na
+impresora de tíckets deste dispositivo e non amosa os pratos sen servir. Tamén podes cobrar sen imprimir
+antes. Para [pechar unha conta sen nada por pagar](table-service.md#close-paid-bill) e sen cambios,
+escolle **Pecha sen cambios**.
 
 Se marchan antes de que sirvas nada, escolle **Pecha sen cobrar** en **⋮**. Se cómpre corrixir
 un tícket ou unha factura, precisas o permiso **Emite tíckets e facturas rectificativas**.
@@ -1651,11 +1652,24 @@ a continuación, o pagamento descontado co seu número, data e importe.
 
 Cobra con **Cobra** como de costume, dunha vez ou por partes.
 
-Para cambiar unha conta xa pagada mentres a mesa segue aberta, abre **⋮** e escolle **Reabre a conta**.
-A mesma conta ábrese de novo ao momento e conserva o tícket ou a factura e os pagamentos. Precisas
-**Cobra pagamentos**. Se o tícket ou a factura é dunha xornada anterior, tamén precisas **Emite tíckets e
-facturas rectificativas** ou o PIN de quen teña ese permiso.
-Para [pechala](table-service.md#close-paid-bill) sen cambiar nada, escolle **Pecha sen cambios**.
+## Cando Reabre a conta anula o tícket {#reopen-cancels}
+
+**Reabre a conta** abre antes unha xanela se os clientes marcharon sen pagar e rexistraches a conta como
+non pagada. A mesma xanela ábrese cando escolles **Divide en partes iguais** ou **Un importe** en
+**Cobra** nunha conta impresa que non reabriches. Ao confirmala, anúlase o tícket ou a factura e os pratos
+pasan a unha conta nova. Se este dispositivo pode imprimir tíckets, imprime un tícket de anulación.
+Entrégallo ao cliente. O que xa pagaron conta para a conta nova. Recupéranse os descontos e podes
+quitalos antes de imprimila. Se a conta tiña factura completa, a nova comeza cunha factura completa a
+nome do mesmo cliente.
+
+Se a xanela amosa pratos sen servir, escolle **Marca como servidos os pratos enviados**
+para os que chegaron. Só aparece se o perfil do dispositivo ten activado **Entrega pedidos**. Cando xa
+serviches algo da conta, **Para estes pratos e reabre a conta** para todos os pratos que seguen
+na lista e déixaos fóra da conta reaberta, agás os que a cociña xa comezou ou acabou. Eses
+quedan na conta e cóbranse. Esta opción só aparece se o perfil ten activado **Toma pedidos**. Para
+quitar o cargo, toca o prato entre os enviados na parte superior do pedido e escolle **Aplica
+un desconto…**. Se o que xa pagaron coincide co total da conta reaberta, emítese decontado o
+novo tícket e a conta queda pagada.
 
 ## Responder a «Pagou esta mesa?» {#copied-bill}
 
@@ -2307,7 +2321,8 @@ xeito ou devolver un pagamento, volve a **Divide en partes iguais** e logo a **C
 mostrador, indica cantas persoas quedan por pagar, incluída esta.
 
 Nunha conta de mesa impresa, **Divide en partes iguais** e **Un importe** pídenche que confirmes
-que queres reabrir a conta antes de pasar ao pagamento. Se só escolles algúns pratos en **Pratos**,
+que queres reabrir a conta antes de pasar ao pagamento. Unha conta que xa reabriches desde **⋮** pasa directamente ao pagamento,
+pero entón só **Pratos** lle dá a cada cliente o seu propio tícket. Se só escolles algúns pratos en **Pratos**,
 ao revisar verás un aviso de que o pagamento corrixe o tícket ou a factura completa que se imprimiu.
 
 En **Cobra**, escolle **Un importe** e introduce o que paga o cliente. Usa o mesmo teclado cando
@@ -2355,7 +2370,7 @@ eses pratos.
 
 Nunha conta impresa, escolle **Conta enteira** para cobrar o importe impreso. Para **Divide en
 partes iguais** ou **Un importe**, confirma primeiro **Reabre a conta**. Con **Pratos**, a conta
-reábrese cando cobras os pratos escollidos. Con **Reabre a conta** anúlase o tícket ou a factura
+reábrese cando cobras os pratos escollidos. Ao confirmar aquí **Reabre a conta** anúlase o tícket ou a factura
 anterior; con **Pratos**, corríxese. Para converter o tícket impreso en factura completa, escolle **Usa unha factura completa**.
 
 Nun pedido de mostrador xa enviado á cociña e aínda sen tícket, **Pratos** pon os pratos

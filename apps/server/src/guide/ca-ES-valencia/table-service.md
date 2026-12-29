@@ -283,7 +283,7 @@ compte, i després **Passa a factura completa**. El compte es cobra després com
 
 Has guardat una factura completa per error? Torna a obrir **Factura completa** i tria **Fes un
 tiquet**, o, mentre el compte encara no tinga tiquet ni factura, tria **Fes un tiquet** davall del nom del client, en **Cobra** o damunt dels [botons que tanquen el compte](table-service.md#close-paid-bill). Una vegada imprés el compte, continua sent una factura completa
-tret que es torne a obrir amb **Reobri el compte**; un compte amb un pagament també ho continua sent, encara que un pagament
+tret que [**Reobri el compte** anul·le la factura](table-service.md#reopen-cancels); un compte amb un pagament també ho continua sent, encara que un pagament
 parcial que ha tingut el seu propi tiquet o factura no hi compta.
 
 Introduïx el NIF, NIE o CIF del client en el primer camp i mantín **NIF espanyol**. Per a un passaport
@@ -1558,9 +1558,10 @@ impressora de tiquets va allí; una la impressora de la qual es va triar en un a
 s’imprimix on este dispositiu imprimix les factures. Cada compte de la taula s’imprimix per separat,
 així que els clients d’un altre compte poden continuar menjant.
 
-Tria **Factura completa** abans d’imprimir: una vegada imprés el compte, el seu tipus de factura no
-pot canviar fins que es reobri amb **Reobri el compte**, i una factura completa amb un pagament
-continua sent-ho fins i tot llavors. Mentre encara no està cobrat, **Fes una factura completa** en
+Tria **Factura completa** abans d’imprimir si els clients la necessiten: una vegada imprés el compte, el
+seu tipus de factura no pot canviar fins que es reobri amb **Reobri el compte**. Una factura completa
+continua sent-ho fins i tot llavors, tret que **Reobri el compte** [l’anul·le](table-service.md#reopen-cancels)
+i no tinga cap pagament. Mentre un compte imprés encara no està cobrat, **Fes una factura completa** en
 **Cobra** obri el seu tiquet, on **Passa a factura completa** el convertix en factura completa.
 
 Primer envia o lleva els plats que encara no s’han enviat. Si hi ha plats del compte que no estan
@@ -1574,25 +1575,24 @@ d’imprimir qualsevol plat que puga no arribar. Si marques un plat com a servit
 **Desfés** a la part de baix del panell abans de 5 segons.
 
 Un compte imprés no admet més plats. Si els clients demanen alguna cosa més, posa-la en **+ Compte
-nou**.
+nou** o torna a obrir el compte imprés.
 
-Si després els clients volen pagar per separat, obri **⋮** i tria **Reobri el compte**. Això anul·la
-el tiquet existent i reobri el compte, preparat per a [**Mou plats**](table-service.md#move-dishes).
-Si este dispositiu pot imprimir tiquets, s’imprimix un tiquet d’anul·lació: dona’l al client.
-Els diners ja pagats compten per al compte reobert. Els seus descomptes tornen al compte reobert, i
-els pots llevar abans de tornar-lo a imprimir. En una factura completa, la factura s’anul·la; el
-compte reobert, i cada compte nou al qual mogues els seus plats, comença com a factura completa al
-mateix client. Necessites **Cobra pagaments** per a reobrir un compte. També es pot reobrir un compte
-els clients del qual se’n van anar sense pagar.
-Si **Reobri el compte** mostra plats encara sense servir, tria **Marca com a servits els plats
-enviats**, que només apareix en un dispositiu el perfil del qual té **Entrega comandes**, per als que
-van arribar. Quan ja s’ha servit alguna cosa del compte, **Para estos plats i reobri el compte**, que
-només apareix en un dispositiu el perfil del qual té **Pren comandes**, para tots els plats que
-encara són en la llista i els deixa fora del compte reobert, excepte un que la cuina ja havia
-començat o acabat, que s’hi queda i es cobra. Per a llevar eixe càrrec, toca el plat entre els plats
-enviats de dalt de la comanda i tria **Aplica un descompte…**.
-Si els diners ja pagats són exactament el total del compte reobert, el tiquet nou s’emet de seguida
-i el compte queda pagat.
+Per a canviar un compte ja imprés o pagat mentres la taula continua oberta, obri **⋮** i tria **Reobri el
+compte**. El mateix compte es torna a obrir a l’instant i conserva el tiquet o la factura, els
+descomptes i els pagaments. Després pots afegir o llevar plats, aplicar un descompte o usar
+[**Mou plats**](table-service.md#move-dishes) perquè els clients paguen per separat. Si el compte té una
+factura completa, cada compte nou al qual mogues els seus plats comença com a factura completa al mateix
+client. Necessites **Cobra pagaments** per a reobrir un compte. Si el tiquet o la factura és d’una jornada
+anterior, també necessites **Emet rebuts i factures rectificatius** o el PIN d’algú que tinga este
+permís, i el compte no admet plats nous.
+
+Mentres un compte reobert encara tinga diners per pagar, o s’haja pagat de més, **⋮** oferix **Imprimix el
+compte** i **Envia per correu**. Qualsevol de les dos opcions torna a tancar el compte. Si ha canviat alguna
+cosa, els clients reben un tiquet o una factura corregits amb tots els plats, el que s’ha pagat i el que
+queda per pagar. Si no ha canviat res, reben una còpia. En un compte reobert, **Imprimix el compte**
+imprimix sempre en la impressora de tiquets d’este dispositiu i no mostra els plats encara sense servir.
+També pots cobrar sense imprimir abans. Per a [tancar un compte sense res per
+pagar](table-service.md#close-paid-bill) i sense canvis, tria **Tanca sense canvis**.
 
 Si els clients se’n van abans que se servisca res, tria **Tanca sense cobrar** en **⋮**. Quan cal
 corregir un tiquet o una factura, necessites **Emet rebuts i factures rectificatius**.
@@ -1603,11 +1603,24 @@ eixe pagament descomptat amb el seu número, data i import.
 
 Cobra amb **Cobra** com sempre, d’una vegada o per parts.
 
-Per a canviar un compte ja pagat mentres la taula continua oberta, obri **⋮** i tria **Reobri el compte**.
-El mateix compte es torna a obrir a l’instant i conserva el tiquet o la factura i els pagaments. Necessites
-**Cobra pagaments**. Si el tiquet o la factura és d’una jornada anterior, també necessites **Emet rebuts i
-factures rectificatius** o el PIN d’algú que tinga este permís.
-Per a [tancar-lo](table-service.md#close-paid-bill) sense haver canviat res, tria **Tanca sense canvis**.
+## Quan Reobri el compte anul·la el tiquet {#reopen-cancels}
+
+**Reobri el compte** obri abans una finestra si els clients se’n van anar sense pagar i vas registrar el
+compte com a no pagat. La mateixa finestra s’obri quan tries **Dividix a parts iguals** o **Un import** en
+**Cobra** en un compte imprés que no has reobert. Quan la confirmes, s’anul·la el tiquet o la factura i els
+plats passen a un compte nou. Si este dispositiu pot imprimir tiquets, s’imprimix un tiquet
+d’anul·lació: dona’l al client. Els diners ja pagats compten per al compte nou. Els seus descomptes hi
+tornen, i els pots llevar abans d’imprimir-lo. Si el compte tenia una factura completa, el nou comença
+com a factura completa al mateix client.
+Si la finestra mostra plats encara sense servir, tria **Marca com a servits els plats
+enviats**, que només apareix en un dispositiu el perfil del qual té **Entrega comandes**, per als que
+van arribar. Quan ja s’ha servit alguna cosa del compte, **Para estos plats i reobri el compte**, que
+només apareix en un dispositiu el perfil del qual té **Pren comandes**, para tots els plats que
+encara són en la llista i els deixa fora del compte reobert, excepte un que la cuina ja havia
+començat o acabat, que s’hi queda i es cobra. Per a llevar eixe càrrec, toca el plat entre els plats
+enviats de dalt de la comanda i tria **Aplica un descompte…**.
+Si els diners ja pagats són exactament el total del compte reobert, el tiquet nou s’emet de seguida
+i el compte queda pagat.
 
 ## Respon «La taula ja ha pagat?» {#copied-bill}
 
@@ -2284,7 +2297,8 @@ Per a cobrar d’una altra manera o retornar un pagament, torna arrere a **Divid
 després a **Cobra**. En el **Taulell**, indica quantes persones queden per pagar, este comensal
 inclòs.
 En un compte de taula imprés, **Dividix a parts iguals** i **Un import** et demanen que confirmes
-que vols reobrir el compte abans de portar-te al cobrament. Quan selecciones només uns quants plats
+que vols reobrir el compte abans de portar-te al cobrament. Un compte que ja has reobert des de **⋮** passa directament al
+cobrament, però llavors només **Plats** dona a cada client el seu propi tiquet. Quan selecciones només uns quants plats
 en **Plats**, la revisió avisa que el pagament corregix el tiquet o la factura completa impresos.
 
 En **Cobra**, tria **Un import** i introduïx el que paga el client. Fes servir el mateix teclat quan
@@ -2328,7 +2342,7 @@ Mentre la targeta del client encara està en curs, la caixa que l’ha cobrada m
 i el número del seu compte; no tornes a cobrar eixos plats.
 En un compte imprés, tria **Tot el compte** per a cobrar l’import tal com està imprés. Per a
 **Dividix a parts iguals** o **Un import**, primer confirma **Reobri el compte**. Quan cobres amb
-**Plats**, el compte es reobri en cobrar els plats seleccionats. **Reobri el compte** anul·la el tiquet o
+**Plats**, el compte es reobri en cobrar els plats seleccionats. Confirmar ací **Reobri el compte** anul·la el tiquet o
 la factura anteriors; si cobres amb **Plats**, es corregix. Per a convertir el tiquet imprés en una factura completa, tria **Fes una factura
 completa**.
 
