@@ -478,7 +478,10 @@ export async function refuseBelowAdvances(
     if (edit === "adjustment") return;
   }
   const guests = await guestAdvancesBeforeIssue(tx, billId);
-  const protectedCredits = credits.filter((credit) => !guests.has(credit.saleId));
+  const protectedCredits =
+    guests.size === 0 || (await advanceWithOpenCorrection(tx, billId))
+      ? credits
+      : credits.filter((credit) => !guests.has(credit.saleId));
   const credited = subtractDecimal(
     sumDecimals(protectedCredits.map((credit) => credit.gross)),
     sumDecimals([...advances.payments.values()].map((payment) => payment.waitingTip ?? ZERO)),

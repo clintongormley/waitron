@@ -615,6 +615,10 @@ describe("a card for the rest while the advance has a correction open", () => {
 
     const records = fiscalRecordCount(venue);
 
+    expect(await removeDish(bill, "Tasting menu")).toMatchObject({
+      status: 409,
+      json: { code: "bill.below_advances" },
+    });
     await expectStillOpen(venue, bill.billId, await removeDish(bill, "Side dish"));
     const refused = await pressClose(venue, venue.cookie, bill.billId);
 
