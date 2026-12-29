@@ -118,37 +118,46 @@ describe("cancelling several dishes of a bill with set menus", () => {
     expect(total).toBe(rows.reduce((sum, { price }) => sum + price, 0));
   });
 
-  it("records the menu Soup and the pair together when the Daily has a discount and all three started", async () => {
-    const { venue } = spec;
-    const { tabId } = await soupsAndHake();
-    const soups = await soupsOf(tabId);
-    const menu = soups.find((s) => s.setMenuLineId !== null)!;
-    const pair = soups.filter((s) => s.setMenuLineId === null).map((s) => s.id);
-    const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON));
-    await inTx(venue, async (tx) =>
-      holdDiscount(
-        tx,
-        {
-          reasonId: { complaint: await reasonIdOf(tx, REASONS.house) },
-          staffId: venue.operator.personId,
-        },
-        {
-          workingOrderId: tabId,
-          setMenuId: spec.daily.menuId,
-          setMenuName: "Daily menu",
-          setMenuLineId: menu.setMenuLineId,
-        },
-      ),
-    );
-    const answer = await cancel(tabId, [menu.id, pair], { preparationStarted: true, reasonId });
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await soupsOf(tabId)).toEqual([]);
-    expect((await specGrouping(spec, tabId)).total).toBe(1400);
-    const records = await recordsOf(tabId);
-    expect(records).toHaveLength(2);
-    expect(records).toContainEqual(expect.objectContaining({ quantity: 1000, reduction: 600 }));
-    expect(records).toContainEqual(expect.objectContaining({ quantity: 2000, reduction: 600 }));
-  });
+  it.each(["Daily", "bill"])(
+    "records three started Soups with a discount on the %s",
+    async (target) => {
+      const { venue } = spec;
+      const { tabId } = await soupsAndHake();
+      const soups = await soupsOf(tabId);
+      const menu = soups.find((s) => s.setMenuLineId !== null)!;
+      const pair = soups.filter((s) => s.setMenuLineId === null).map((s) => s.id);
+      const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON));
+      await inTx(venue, async (tx) =>
+        holdDiscount(
+          tx,
+          {
+            reasonId: { complaint: await reasonIdOf(tx, REASONS.house) },
+            staffId: venue.operator.personId,
+          },
+          target === "bill"
+            ? { workingOrderId: tabId }
+            : {
+                workingOrderId: tabId,
+                setMenuId: spec.daily.menuId,
+                setMenuName: "Daily menu",
+                setMenuLineId: menu.setMenuLineId,
+              },
+        ),
+      );
+      const answer = await cancel(tabId, [menu.id, pair], { preparationStarted: true, reasonId });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(await soupsOf(tabId)).toEqual([]);
+      expect((await specGrouping(spec, tabId)).total).toBe(1400);
+      const records = await recordsOf(tabId);
+      if (target === "bill") {
+        expect(records.map(({ quantity }) => quantity)).toEqual([1000, 1000, 1000]);
+        return;
+      }
+      expect(records).toHaveLength(2);
+      expect(records).toContainEqual(expect.objectContaining({ quantity: 1000, reduction: 600 }));
+      expect(records).toContainEqual(expect.objectContaining({ quantity: 2000, reduction: 600 }));
+    },
+  );
 
   it.each([
     { preparationStarted: undefined, records: 0 },

@@ -1265,12 +1265,8 @@ it.each([
     expect(await total()).toBe("7.00");
     expect(await statusOf(venue, tabId)).toBe("open");
     const menus = await inTx(venue, (tx) => readPendingDiscounts(tx, [tabId]));
-    if (!daily) {
-      expect(menus).toMatchObject([{ setMenuLineId: special, amount: 1500 }]);
-      return;
-    }
     expect(menus).toMatchObject([
-      { setMenuLineId: null, amount: 1200 },
+      ...(daily ? [{ setMenuLineId: null, amount: 1200 }] : []),
       { setMenuLineId: special, amount: 1500 },
     ]);
     if (soup === 0) {
@@ -1289,8 +1285,8 @@ it.each([
       expect(issued).toEqual([]);
       return;
     }
-    expect(issued).toMatchObject([{ total: 1400 }]);
-    if (soup === 0 && reopened) {
+    expect(issued).toMatchObject([{ total: daily ? 1400 : 2600 }]);
+    if (daily && soup === 0 && reopened) {
       const removed = await send(
         app,
         cookie,
