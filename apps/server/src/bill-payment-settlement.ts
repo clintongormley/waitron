@@ -205,6 +205,7 @@ interface IssueOutcome {
   /** The bill was reopened and its settle close ({@link settleReopenedBill}) closed it, so
    * there is no invoice to answer. */
   closedReopened?: true;
+  closedEmpty?: true;
 }
 export async function issueWhenFullyPaid(
   tx: Transaction,
@@ -231,7 +232,8 @@ interface ReadyBill {
   figures: BillFigures;
   /** Cancelled, owing nothing, with the last of its money given back: it ends, and issues nothing. */
   cancelled: boolean;
-  emptyAt?: string;
+  empty: boolean;
+  afterRefund: boolean;
 }
 
 export async function readyToIssue(
@@ -257,10 +259,17 @@ export async function readyToIssue(
   if (order?.status !== "open" && order?.status !== "placed") return notYet;
   // A copied bill waits for staff's answer (answerCopiedBill).
   if (order.beforeRestore && options.paymentUnderWay !== true) return notYet;
-  // A reopened bill has its receipt; only closeReopenedBill closes it again.
-  if (order.status === "open" && order.reopened) return { ...notYet, reopened: true };
   const { rows, refunds, advanced } = await readPaymentsAndRefunds(tx, workingOrderId);
   const received = rows.filter((row) => row.state === "received");
+  const adjusted = options.keptAt !== undefined || options.refundCompletedAt !== undefined;
+  if (
+    adjusted &&
+    !order.cancelled &&
+    !options.closeZero &&
+    !received.some((row) => row.method === "booking_advance")
+  )
+    return notYet;
+  if (order.status === "open" && order.reopened) return { ...notYet, reopened: true };
   // The rest's invoice is settled by the payments that paid no advance; each advance's money is on
   // its own ticket, and the invoice takes the advance's credit off instead.
   const advances =
@@ -297,15 +306,17 @@ export async function readyToIssue(
   const cancelled = zero && order.cancelled;
   const unpaid = { outcome: { invoice: null, figures } };
   if (order.cancelled && !zero) return unpaid;
-  const at = options.keptAt ?? options.refundCompletedAt;
-  const emptyAt =
-    zero && !issued && !crediting && at !== undefined && !(await hasStoredLines(tx, workingOrderId))
-      ? at
-      : undefined;
+  const empty =
+    zero &&
+    !issued &&
+    !crediting &&
+    (adjusted || (options.closeZero === "pressed" && held.some(receivedHoldsMoney))) &&
+    !(await hasStoredLines(tx, workingOrderId));
   if (zero && options.keptAt === undefined) {
     const closing = options.closeZero || advancesPaidAll || issuedAfterRefund || cancelled;
-    if (!closing && emptyAt === undefined) return unpaid;
-    if ((!issuedAfterRefund || cancelled) && held.some(receivedHoldsMoney)) return unpaid;
+    if (!closing && !empty) return unpaid;
+    const allowTips = !cancelled && (options.closeZero === "pressed" || issuedAfterRefund);
+    if (!allowTips && held.some(receivedHoldsMoney)) return unpaid;
   }
   if (compareDecimal(fundsOf(workingOrderId, due, held).received, due) !== 0) return unpaid;
   // An advance's open correction could still file a corrective the invoice would not take off.
@@ -328,7 +339,8 @@ export async function readyToIssue(
       held,
       figures,
       cancelled,
-      emptyAt,
+      empty,
+      afterRefund: refunds.some((refund) => refund.state === "completed"),
     },
   };
 }
@@ -463,9 +475,11 @@ async function issueOrSettleWhenFullyPaid(
     return { invoice, figures };
   }
 
-  if (found.ready.emptyAt !== undefined) {
-    await settleEmptyBill(tx, workingOrderId, found.ready.emptyAt, paid, deps.log);
-    return { invoice: null, figures };
+  if (found.ready.empty) {
+    const closedAt =
+      options.keptAt ?? options.refundCompletedAt ?? deps.clock.now().instant.toISOString();
+    await settleEmptyBill(tx, workingOrderId, closedAt, paid, deps.log);
+    return { invoice: null, figures, closedEmpty: true };
   }
 
   const asked = options.moneyMoved !== true && options.unattended !== true;
@@ -489,7 +503,8 @@ async function issueOrSettleWhenFullyPaid(
     deps.log,
     earlier(
       options.mealEndedBy,
-      options.datedByLatestAcceptance === undefined
+      options.datedByLatestAcceptance === undefined &&
+        !(options.closeZero === "pressed" && found.ready.afterRefund)
         ? undefined
         : await latestAcceptance(
             tx,

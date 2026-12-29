@@ -4,6 +4,7 @@ import {
   guestAdvancesBeforeIssue,
   refuseWhileAdvanceCorrectionOpen,
 } from "./bill-advances.js";
+import { readPaymentRows } from "./bill-payment-rows.js";
 import { issueHeldBill } from "./bill-payment-settlement.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -24,5 +25,7 @@ export async function issueAfterGuestCorrection(
   const advance = await billOfAdvance(tx, saleId);
   if (!advance || !(await guestAdvancesBeforeIssue(tx, advance.workingOrderId)).has(saleId)) return;
   const billId = advance.workingOrderId;
+  const { rows } = await readPaymentRows(tx, [billId]);
+  if (!rows.some((row) => row.method === "booking_advance" && row.state === "received")) return;
   await issueHeldBill(tx, deps, cfg, billId, operatorId);
 }

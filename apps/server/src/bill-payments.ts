@@ -89,6 +89,7 @@ import {
 } from "./settled-bill-payable.js";
 import type {
   SettledBill,
+  ZeroClose,
   BillPaymentAsk,
   BillPaymentResult,
   BillPaymentRequest,
@@ -332,7 +333,7 @@ export async function closeZeroBill(
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string; sessionId: string },
-): Promise<SettledBill> {
+): Promise<ZeroClose> {
   const pending = diskFullBeforePayment(deps);
   const preRead = pending !== false && (await pending);
   return withIssuanceTransaction(
@@ -348,7 +349,6 @@ export async function closeZeroBill(
         throw new AppError("submission.id_reused", { submissionId: req.submissionId });
       }
       await refuseChangedInvoice(tx, workingOrderId, req.shownInvoice);
-      // A repeat close answers from this balance before any clock check, so it reads no clock.
       const balance = await readBillBalance(tx, workingOrderId, { now: null });
       await requireNothingToPay(tx, workingOrderId, req, balance);
       return closeZeroBillIn(
@@ -389,8 +389,16 @@ async function closeZeroBillIn(
   operator: { personId: string },
   balance: BillBalance,
   diskFull: boolean,
-): Promise<SettledBill> {
-  if (balance.status === "settled") return closedBill(tx, deps, cfg, workingOrderId, null);
+): Promise<ZeroClose> {
+  if (balance.status === "settled") {
+    if (
+      compareDecimal(balance.tips, ZERO) > 0 &&
+      compareDecimal(balance.total, ZERO) === 0 &&
+      !(await hasInvoice(tx, workingOrderId))
+    )
+      return { outcome: "settled", balance };
+    return closedBill(tx, deps, cfg, workingOrderId, null);
+  }
 
   const payable = await requirePayableBill(tx, workingOrderId);
   requireSeenRevision(workingOrderId, payable, req.revision);
@@ -402,7 +410,7 @@ async function closeZeroBillIn(
   await deps.backend.refuseNewIssuance(tx, cfg.nodeId);
   if (!payable.invoiced)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
-  const { invoice, closedReopened } = await issueWhenFullyPaid(
+  const { invoice, closedReopened, closedEmpty } = await issueWhenFullyPaid(
     tx,
     { ...deps, clock: pinnedAt(deps.clock, reading) },
     cfg,
@@ -416,6 +424,11 @@ async function closeZeroBillIn(
     },
   );
   if (invoice === null) {
+    if (closedEmpty)
+      return {
+        outcome: "settled",
+        balance: await readBillBalance(tx, workingOrderId, { now: null }),
+      };
     if (closedReopened) return closedBill(tx, deps, cfg, workingOrderId, reading.instant);
     throw new AppError("bill.nothing_outstanding", { workingOrderId });
   }
@@ -737,18 +750,18 @@ export async function beginBillPayment(
   if (basket !== undefined && compareDecimal(total, ZERO) === 0) {
     if (compareDecimal(decimal(req.addedTip ?? ZERO), ZERO) > 0 && req.entry !== "reader")
       throw new AppError("bill.tip_not_allowed", { workingOrderId, chargeable: ZERO });
-    return {
-      settled: await closeZeroBillIn(
-        tx,
-        { ...deps, clock: pinnedAt(deps.clock, reading) },
-        cfg,
-        workingOrderId,
-        { ...req, revision: payable.revision },
-        operator,
-        await readBillBalance(tx, workingOrderId, { total, now: reading.instant }),
-        refusals.diskFull(),
-      ),
-    };
+    const settled = await closeZeroBillIn(
+      tx,
+      { ...deps, clock: pinnedAt(deps.clock, reading) },
+      cfg,
+      workingOrderId,
+      { ...req, revision: payable.revision },
+      operator,
+      await readBillBalance(tx, workingOrderId, { total, now: reading.instant }),
+      refusals.diskFull(),
+    );
+    if (!settled.invoice) throw new AppError("bill.nothing_outstanding", { workingOrderId });
+    return { settled };
   }
   const { tipsEnabled } = (await readPaymentsSettings(tx)).doc;
   const addedTip =

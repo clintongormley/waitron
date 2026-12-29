@@ -361,6 +361,7 @@ async function closeCreditedBill(id: string) {
     },
     operator,
   );
+  if (invoice === undefined) throw new Error("Expected an invoice for the closed bill");
   return invoice;
 }
 
