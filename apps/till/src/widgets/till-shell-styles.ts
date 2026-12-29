@@ -19,6 +19,10 @@ export const tillShellStyles = css`
     min-height: 0;
   }
 
+  slot[name="notices"]::slotted(till-notice-strip) {
+    margin-inline: calc(-1 * var(--wt-page-padding, 0px));
+  }
+
   .head {
     display: flex;
     flex-wrap: nowrap;
