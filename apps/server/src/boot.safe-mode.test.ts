@@ -33,9 +33,10 @@ vi.mock("@hono/node-server", async () => {
 const { startServer, httpPort } = ephemeralServerFixture();
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-it.each([true, false])(
+it.each([true, false, "damaged"] as const)(
   "safe mode belongs to this box (%s) and leaves saved modules on",
-  async (own) => {
+  async (saved) => {
+    const own = saved === true;
     const { cfg } = await setupVenue(suite.db);
     const { token } = await openFreshManagementSession(suite.db, "admin");
     const cookie = await deviceCookieForTest(suite.db, await seedSessionDevice(suite.db));
@@ -54,7 +55,7 @@ it.each([true, false])(
         start: async (env) => {
           env.WAITRON_ONBOARDING_INTENT = "prepare";
           file = join(env.WAITRON_STATE_DIR!, "safe-mode.json");
-          await writeFile(file, marker);
+          await writeFile(file, saved === "damaged" ? "{" : marker);
           return startServer(env, env, { restart });
         },
       },

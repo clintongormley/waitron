@@ -111,6 +111,9 @@ amb targeta, usa un datàfon independent. Les reserves es conserven, però no es
 Es desactiven les comandes en línia i els serveis de Waitron Cloud, incloses les còpies de
 seguretat i els correus.
 
+En mode segur no pots descomptar el senyal d’una reserva del compte. El pots retornar després a **Reserves**.
+Si només guardes còpies de seguretat en Waitron Cloud, les versions noves no s’instal·len automàticament en mode segur.
+
 El mode segur continua actiu encara que reinicies el servidor. Quan pugues interrompre el servei,
 tria **Acaba el mode segur** al Tauler com a administrador i confirma. El servidor intenta
 arrencar amb normalitat.

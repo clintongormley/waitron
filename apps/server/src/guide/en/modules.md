@@ -52,7 +52,7 @@ As an administrator, choose **Turn off** or **Turn on** in the Bookings row menu
 when you can pause service. Tills reconnect; check and resend any station send interrupted by the restart.
 Your saved bookings stay on this box when Bookings is off.
 
-[Safe mode](servers.md#safe-mode) hides your bookings until you restart normally.
+[Safe mode](servers.md#safe-mode) hides your bookings until an administrator ends safe mode.
 
 ## Record a booking's payment {#booking-payment-record}
 

@@ -58,6 +58,9 @@ Podes seguir tomando pedidos, envialos á cociña, imprimir e cobrar en efectivo
 tarxeta, usa un datáfono independente. As reservas consérvanse, pero non se ven. Desactívanse
 os pedidos en liña e os servizos de Waitron Cloud, incluídas as copias de seguridade e os correos.
 
+En modo seguro non podes descontar o sinal dunha reserva da conta. Podes devolvelo despois en **Reservas**.
+Se só gardas copias de seguridade en Waitron Cloud, as novas versións non se instalan automaticamente en modo seguro.
+
 O modo seguro segue activo aínda que reinicies o servidor. Cando poidas interromper o servizo,
 escolle **Rematar o modo seguro** no Panel como administrador e confirma. O servidor tenta
 arrancar con normalidade.

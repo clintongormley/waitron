@@ -634,6 +634,13 @@ it.each([
   ["a move to this box", move(other, nodeId)],
   ["a handover restriction", superseded],
   ["a chart excluding this box", chart],
+  [
+    "a missing role with a chart naming this box as main",
+    all(
+      inNode((tx) => tx.delete(box)),
+      ({ db }) => writeNodeMembership(db, signedMembershipDoc(1, { signerNodeId: nodeId })),
+    ),
+  ],
   ["a replacement", mark("replaced.json")],
 ])("refuses a failed-start override during %s", async (_, arrange) => {
   const roots = await failedBox("preproduction", true, all(withAdmin, arrange));

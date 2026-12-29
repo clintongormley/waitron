@@ -324,7 +324,7 @@ it("does not create a missing node database while checking or refusing recovery"
   expect(f.restart).not.toHaveBeenCalled();
 });
 
-it("explains an incomplete recovery when safe mode is saved but the failed-start count cannot clear", async () => {
+it("undoes safe mode and explains the failure when the failed-start count cannot clear", async () => {
   const f = await fixture();
   const write = vi
     .spyOn(recoveryState, "writeRecoveryState")
@@ -343,9 +343,9 @@ it("explains an incomplete recovery when safe mode is saved but the failed-start
     const opened = await openVenueDatabase(f.venueDir);
     try {
       expect((await readSettings(opened.venue, MODULES_SETTINGS)).doc.modules).toEqual({});
-      expect(JSON.parse(await readFile(join(f.stateDir, "safe-mode.json"), "utf8")).nodeId).toBe(
-        NODE_ID,
-      );
+      await expect(stat(join(f.stateDir, "safe-mode.json"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
     } finally {
       await opened.close();
     }

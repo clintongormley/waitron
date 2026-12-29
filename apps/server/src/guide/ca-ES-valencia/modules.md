@@ -55,7 +55,7 @@ i tria **Reinicia el servidor** quan pugues interrompre el servici. Les caixes e
 Revisa els enviaments a les estacions que el reinici haja interromput i torna’ls a enviar.
 Les reserves guardades es conserven al servidor encara que desactives Reserves.
 
-El [mode segur](servers.md#safe-mode) amaga les reserves fins que tornes a arrencar amb normalitat.
+El [mode segur](servers.md#safe-mode) amaga les reserves fins que un administrador desactive el mode segur.
 
 ## Registra el pagament d’una reserva {#booking-payment-record}
 
