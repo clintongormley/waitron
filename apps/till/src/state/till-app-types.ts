@@ -300,8 +300,6 @@ export interface BillRefunding extends PayingOrder {
     cashReturned?: string;
     /** Whose money made up `cashReturned`. */
     repaid?: RepaidPart[];
-    /** Takes over once a refund has saved: `sent` says why its document did not go, and opens it. */
-    refunded?: ((sent: Promise<{ show?: () => unknown; why?: string }>) => unknown) | undefined;
   };
   payment: BillPaymentView;
   /** An amount to offer as the part given back: the excess a refused move named. */

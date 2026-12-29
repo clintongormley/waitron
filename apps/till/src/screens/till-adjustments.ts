@@ -399,12 +399,7 @@ export class TillAdjustments {
 
   #adjustAsk(open: Adjusting, choice: AdjustmentChoice): AdjustmentAsk {
     return {
-      expectedEdit:
-        open.surface === "counter"
-          ? this.host.counterExpectedEdit(open.orderId)
-          : open.bill === undefined
-            ? null
-            : open.bill.expectedEdits[0]!,
+      expectedEdit: open.bill?.expectedEdits[0] ?? this.host.counterExpectedEdit(open.orderId),
       expectedRevision: open.revision,
       lineId: open.target.lineId,
       ...choice,

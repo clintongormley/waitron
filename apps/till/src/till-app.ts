@@ -919,20 +919,24 @@ export class TillApp extends TillStartup {
       this.#discountSettled(id, counter);
     },
     recover: async (id, counter, error, current) => {
+      if (!counter && this.#ownBill) return false;
       if (!(await this.#recoverSettlingEdit(id, error, counter ? "counter" : "table", current)))
         return false;
       this.#discountSettled(id, counter);
       return true;
     },
-    removal: (counter) => (counter ? this.#counterRemoval() : this.#tableRemoval()),
+    removal: (counter) =>
+      counter ? this.#counterRemoval() : (this.#ownBill?.change ?? this.#tableRemoval()),
     send: (write, signal, live) => this.#box.resend(write, signal, live),
     noteParty: (party) => this.#tableChecks.noteBillParty(party),
     refused: (error) => (this.errorKey = error),
-    held: (counter) => this.#discountsOn(counter ? this.#store.id : this.activeTabId, counter),
+    held: (counter) =>
+      (counter ? undefined : this.#ownBill?.bill?.bill.discounts) ??
+      this.#discountsOn(counter ? this.#store.id : this.activeTabId, counter),
     lines: (counter) => (counter ? (this.counterLines?.lines ?? []) : this.tabLines),
     openComp: (detail) =>
       void this.#tillAdjustments.onAdjust(new CustomEvent("adjust", { detail })),
-    canReplace: (counter) => !counter || this.#counterListing() !== null,
+    canReplace: (counter) => (counter ? this.#counterListing() !== null : !this.#ownBill),
     placed: (counter) => counter && this.stage === "collect",
   });
   readonly #counterDiscounts = billDiscountsViews();
@@ -4902,6 +4906,11 @@ export class TillApp extends TillStartup {
 
   readonly #tillAdjustments = this.#createTillAdjustments(this);
 
+  /** The bill on a reopened bill's own screen, which discounts then act on in the table's place. */
+  get #ownBill() {
+    return this.#bodies.reopenedBill.session;
+  }
+
   #createTillAdjustments(app: TillApp): TillAdjustments {
     return new TillAdjustments({
       get root() {
@@ -4914,7 +4923,7 @@ export class TillApp extends TillStartup {
         return app.updateComplete;
       },
       get partyBills() {
-        return app.partyBills;
+        return app.#ownBill?.bill ? [app.#ownBill.bill.bill] : app.partyBills;
       },
       get heldOrders() {
         return app.heldOrders;
@@ -4929,7 +4938,7 @@ export class TillApp extends TillStartup {
         return app.#orderVisit;
       },
       get activeTabId() {
-        return app.activeTabId;
+        return app.#ownBill?.billId ?? app.activeTabId;
       },
       get counterOrderId() {
         return app.#store.id;
@@ -4941,19 +4950,19 @@ export class TillApp extends TillStartup {
         return app.#store.loadGeneration;
       },
       get tabRevision() {
-        return app.tabRevision;
+        return app.#ownBill?.change?.revision ?? app.tabRevision;
       },
       get orderParty() {
-        return app.orderParty;
+        return app.#ownBill ? null : app.orderParty;
       },
       get tabLines() {
-        return app.tabLines;
+        return app.#ownBill?.bill?.tab.lines ?? app.tabLines;
       },
       get counterLines() {
         return app.counterLines;
       },
       get billStatus() {
-        return app.#draftSync?.billStatus;
+        return app.#ownBill ? "open" : app.#draftSync?.billStatus;
       },
       get cancellingItem() {
         return app.cancellingItem !== null;
@@ -5024,10 +5033,13 @@ export class TillApp extends TillStartup {
       billCompositionCurrent: (bill) => app.#tableChecks.billCompositionCurrent(bill),
       billCompositionUnchanged: (bill) => app.#tableChecks.billCompositionUnchanged(bill),
       hasLeftCounterOrder: (id, session) => app.#hasLeftCounterOrder(id, session),
-      hasLeftOrder: (id, visit) => app.#tableChecks.hasLeftOrder(id, visit),
+      hasLeftOrder: (id, visit) =>
+        app.#ownBill ? app.#ownBill.billId !== id : app.#tableChecks.hasLeftOrder(id, visit),
       reloadCounterOrder: (id, visit) => app.#loading.reloadCounterOrder(id, visit),
-      rereadAmounts: (id, visit) => app.#tableReads.rereadAmounts(id, visit),
-      counterExpectedEdit: (id) => app.#counterExpectedEdit(id),
+      rereadAmounts: (id, visit) =>
+        app.#ownBill?.read() ?? app.#tableReads.rereadAmounts(id, visit),
+      counterExpectedEdit: (id) =>
+        app.#ownBill?.change?.expectedEdit ?? app.#counterExpectedEdit(id),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
       noteBillParty: (party) => app.#tableChecks.noteBillParty(party),
       showTicket: (id, issued, settlement) => app.#showTicket(id, issued, settlement),
