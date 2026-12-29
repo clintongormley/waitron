@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
+import { listAdjustmentReasons } from "@waitron/adjustments";
 import { recordReplacement } from "@waitron/core";
 import { billAdvances, invoiceCorrections, readLiveSeriesIdTx, sales, taxpayer } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
@@ -16,7 +16,6 @@ import type { GiveBackPlan, GiveBackRequest } from "./give-back-plan.js";
 import type { GiveBackView } from "./give-back-read.js";
 import { receiptFigures } from "./receipt-facts.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
-import { REASONS } from "./testing/adjustment-venue.js";
 import { expectRepeated } from "./testing/give-back-repeat.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask, r1, restatedR1, type Part } from "./testing/full-invoice-give-back.js";
@@ -36,7 +35,6 @@ import { readTransactionReceipt } from "./transaction-receipt.js";
 
 let venue: BillVenue;
 let reasonId: string;
-let voidReasonId: string;
 /** The administrator, holding every right, signed in on the first till. */
 let adminCookie: string;
 
@@ -51,7 +49,6 @@ useVenueDb({
     await inTx(venue, async (tx) => {
       await tx.update(taxpayer).set({ taxpayerDomicile: DOMICILE });
       reasonId = (await listAdjustmentReasons(tx))[0]!.id;
-      voidReasonId = (await createAdjustmentReason(tx, REASONS.houseVoid)).id;
       adminCookie = await fixture.adminTillCookie(tx, venue);
     });
   },
@@ -76,19 +73,16 @@ const give = (saleId: string, body: unknown) =>
 
 const correctivesOf = (saleId: string) => correctiveRecordsOf(venue.db, saleId);
 
-/** Every refund on `saleId`, in cents, plain refunds first: whether it is a leg of a correction,
- * and the cancel it pays. */
+/** Every refund on `saleId`, in cents, plain refunds first: whether it is a leg of a correction. */
 function moneyOf(saleId: string) {
   return venue.db.all<{
     applied: number;
     method: string;
     state: string;
     leg: number;
-    cancel: string | null;
   }>(sql`
     select r.applied_amount as applied, t.method as method, r.state as state,
-           exists (select 1 from invoice_correction_refunds l where l.tender_refund_id = r.id) as leg,
-           (select a.adjustment_id from adjustment_refunds a where a.refund_id = r.id) as cancel
+           exists (select 1 from invoice_correction_refunds l where l.tender_refund_id = r.id) as leg
     from refunds r join tenders t on t.id = r.tender_id
     where r.sale_id = ${saleId}
     order by leg, r.applied_amount`);
@@ -147,7 +141,7 @@ describe("Give money back on a full invoice", () => {
     });
     expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
     expect(moneyOf(saleId)).toEqual([
-      { applied: 1000, method: "cash", state: "completed", leg: 1, cancel: null },
+      { applied: 1000, method: "cash", state: "completed", leg: 1 },
     ]);
     expect(drawerCents()).toBe(drawer - 1000);
   });
@@ -240,7 +234,7 @@ describe("Give money back on a full invoice", () => {
     expect(answer.json).toMatchObject({ parts: [{ kind: "correction", state: "completed" }] });
     expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
     expect(moneyOf(saleId)).toEqual([
-      { applied: 1000, method: "card", state: "completed", leg: 1, cancel: null },
+      { applied: 1000, method: "card", state: "completed", leg: 1 },
     ]);
   });
 
@@ -255,7 +249,7 @@ describe("Give money back on a full invoice", () => {
     expect(answer.json).toMatchObject({ parts: [{ kind: "correction", state: "completed" }] });
     expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
     expect(moneyOf(saleId)).toEqual([
-      { applied: 1000, method: "card", state: "completed", leg: 1, cancel: null },
+      { applied: 1000, method: "card", state: "completed", leg: 1 },
     ]);
   });
 
@@ -307,7 +301,7 @@ describe("Give money back on a full invoice", () => {
     expect(stop.json).toMatchObject({ state: "filed", moneyBack: "20.00" });
     expect(correctivesOf(stopped.saleId)).toEqual([restatedR1(-2000)]);
     expect(moneyOf(stopped.saleId)).toEqual([
-      { applied: 2000, method: "cash", state: "completed", leg: 1, cancel: null },
+      { applied: 2000, method: "cash", state: "completed", leg: 1 },
     ]);
   });
 
@@ -447,13 +441,12 @@ describe("Give money back on a full invoice", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
     expect(moneyOf(saleId)).toEqual([
-      { applied: 1000, method: "cash", state: "completed", leg: 1, cancel: null },
+      { applied: 1000, method: "cash", state: "completed", leg: 1 },
     ]);
   });
 
-  it("puts a cancel still owed on the R1 with the rest of the goodwill", async () => {
-    const { billId, saleId } = await fullInvoice({ cash: "37.00" });
-    const cancelId = await cancelSteak(billId);
+  it("allocates the goodwill R1 proportionally to the invoiced dishes", async () => {
+    const { saleId } = await fullInvoice({ cash: "37.00" });
     const body = await giveBody(saleId, ask("goodwill", "30.00"));
     expect(body.expected).toEqual([
       { kind: "correction", amount: "30.00", way: "cash", lineIds: [] },
@@ -462,12 +455,13 @@ describe("Give money back on a full invoice", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(correctivesOf(saleId)).toEqual([restatedR1(-3000)]);
     expect(moneyOf(saleId)).toEqual([
-      { applied: 3000, method: "cash", state: "completed", leg: 1, cancel: cancelId },
+      { applied: 3000, method: "cash", state: "completed", leg: 1 },
     ]);
-    // The R1 takes 30.00 × 25/37 off the Steak, all of which its cancel still owed.
-    expect(
-      venue.db.all(sql`select amount from adjustment_refunds where adjustment_id = ${cancelId}`),
-    ).toEqual([{ amount: 2027 }]);
+    const read = await send(venue.app, adminCookie, "GET", `/api/transactions/${saleId}/give-back`);
+    expect(read.status).toBe(200);
+    expect((read.json as unknown as GiveBackView).lines).toContainEqual(
+      expect.objectContaining({ gross: "25.00", credited: "20.27", left: "4.73" }),
+    );
   });
 });
 
@@ -601,8 +595,8 @@ describe("a fresh leg on an open give-back, whatever AEAT has said about the ori
     expect(leg).toMatchObject({ status: 200, json: { state: "completed", appliedAmount: "5.00" } });
     expect(venue.card.refundCalls).toHaveLength(calls + 1);
     expect(moneyOf(saleId)).toEqual([
-      { applied: 500, method: "card", state: "completed", leg: 1, cancel: null },
-      { applied: 2000, method: "cash", state: "completed", leg: 1, cancel: null },
+      { applied: 500, method: "card", state: "completed", leg: 1 },
+      { applied: 2000, method: "cash", state: "completed", leg: 1 },
     ]);
     expect(correctivesOf(saleId)).toEqual([restatedR1(-2500)]);
   });
@@ -655,7 +649,7 @@ describe("a fresh leg on an open give-back, whatever AEAT has said about the ori
     expect(leg).toMatchObject({ status: 200, json: { state: "completed", appliedAmount: "5.00" } });
     expect(moneyOf(saleId)).toEqual([
       ...before.filter((row) => row.applied < 500),
-      { applied: 500, method: "card", state: "completed", leg: 1, cancel: null },
+      { applied: 500, method: "card", state: "completed", leg: 1 },
       ...before.filter((row) => row.applied >= 500),
     ]);
     expect(correctivesOf(saleId)).toEqual([
@@ -692,7 +686,7 @@ describe("a fresh leg on an open give-back, whatever AEAT has said about the ori
   });
 });
 
-describe("a cancelled dish's money on a full invoice goes on its corrective (D5)", () => {
+describe("a dish refund on a full invoice goes on its corrective", () => {
   const steakOf = async (saleId: string, cookie = adminCookie) => {
     const read = await send(venue.app, cookie, "GET", `/api/transactions/${saleId}/give-back`);
     expect(read.status, JSON.stringify(read.json)).toBe(200);
@@ -717,14 +711,10 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
   const refundableTenders = (saleId: string) =>
     send(venue.app, adminCookie, "GET", `/api/transactions/${saleId}/refundable-tenders`);
 
-  it("files the cancelled steak ticked from Cancel and refund as one R1 of −25.00, with no plain refund", async () => {
-    const { billId, saleId } = await fullInvoice({ cash: "37.00" });
-    const cancelId = await cancelSteak(billId);
+  it("files the selected steak as one R1 of −25.00, with no plain refund", async () => {
+    const { saleId } = await fullInvoice({ cash: "37.00" });
     const { steak } = await steakOf(saleId);
-    const body = await giveBody(
-      saleId,
-      ask("dishes", "25.00", { lineIds: [steak.id], fromCancel: [cancelId] }),
-    );
+    const body = await giveBody(saleId, ask("dishes", "25.00", { lineIds: [steak.id] }));
     expect(body.expected).toEqual([
       { kind: "correction", amount: "25.00", way: "cash", lineIds: [steak.id] },
     ]);
@@ -732,17 +722,16 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(correctivesOf(saleId)).toEqual([restatedR1(-2500)]);
     expect(moneyOf(saleId)).toEqual([
-      { applied: 2500, method: "cash", state: "completed", leg: 1, cancel: cancelId },
+      { applied: 2500, method: "cash", state: "completed", leg: 1 },
     ]);
   });
 
-  it("on a full invoice waiting to be sent, offers every choice, files the cancel's money as one R1, and Refund a payment sends the cancel's money to Correct invoice", async () => {
+  it("on a full invoice waiting to be sent, offers every choice, files the dish refund as one R1, and Refund a payment sends the dish refund to Correct invoice", async () => {
     const tipped = await tabWith(venue, "Steak", "House salad");
     await fixture.chooseFullInvoice(venue, tipped);
     await payPart(tipped, { cash: "36.00" });
     await payPart(tipped, { reader: "1.00" }, { addedTip: "2.00", tip: "2.00" });
     const tippedSale = await fixture.saleOf(venue, tipped);
-    const cancelId = await cancelSteak(tipped);
     const open = { available: true, reason: null };
 
     const { view, steak } = await steakOf(tippedSale);
@@ -756,13 +745,13 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     ]);
 
     const cash = await tenderOf(tippedSale, "cash");
-    expect(await plainRefund(tippedSale, cash, { cancellationIds: [cancelId] })).toEqual({
+    expect(await plainRefund(tippedSale, cash)).toEqual({
       status: 409,
       json: { code: "tender.refund_needs_correction", params: { tenderId: cash } },
     });
     expect(moneyOf(tippedSale)).toEqual([]);
 
-    const dishes = ask("dishes", "25.00", { lineIds: [steak.id], fromCancel: [cancelId] });
+    const dishes = ask("dishes", "25.00", { lineIds: [steak.id] });
     const body = await giveBody(tippedSale, dishes);
     expect(body.expected).toEqual([
       { kind: "correction", amount: "25.00", way: "cash", lineIds: [steak.id] },
@@ -771,17 +760,16 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(correctivesOf(tippedSale)).toEqual([restatedR1(-2500)]);
     expect(moneyOf(tippedSale)).toEqual([
-      { applied: 2500, method: "cash", state: "completed", leg: 1, cancel: cancelId },
+      { applied: 2500, method: "cash", state: "completed", leg: 1 },
     ]);
   });
 
-  it("on a full invoice another box filed that AEAT has not answered, offers every choice, files the cancel's money as one R1 at once, and Refund a payment sends the cancel's money to Correct invoice", async () => {
+  it("on a full invoice another box filed that AEAT has not answered, offers every choice, files the dish refund as one R1 at once, and Refund a payment sends the dish refund to Correct invoice", async () => {
     const tipped = await tabWith(venue, "Steak", "House salad");
     await fixture.chooseFullInvoice(venue, tipped);
     await payPart(tipped, { cash: "36.00" });
     await payPart(tipped, { reader: "1.00" }, { addedTip: "2.00", tip: "2.00" });
     const tippedSale = await fixture.saleOf(venue, tipped);
-    const cancelId = await cancelSteak(tipped);
     await takeOver(venue);
     const app = venue.appWith({});
     const open = { available: true, reason: null };
@@ -802,13 +790,13 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     ]);
 
     const cash = await tenderOf(tippedSale, "cash");
-    expect(await plainRefund(tippedSale, cash, { cancellationIds: [cancelId] }, app)).toEqual({
+    expect(await plainRefund(tippedSale, cash, {}, app)).toEqual({
       status: 409,
       json: { code: "tender.refund_needs_correction", params: { tenderId: cash } },
     });
     expect(moneyOf(tippedSale)).toEqual([]);
 
-    const dishes = ask("dishes", "25.00", { lineIds: [steak.id], fromCancel: [cancelId] });
+    const dishes = ask("dishes", "25.00", { lineIds: [steak.id] });
     const body = await fixture.giveBackBody(venue, adminCookie, tippedSale, dishes, reasonId, app);
     expect(body.expected).toEqual([
       { kind: "correction", amount: "25.00", way: "cash", lineIds: [steak.id] },
@@ -823,17 +811,16 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(correctivesOf(tippedSale)).toEqual([restatedR1(-2500)]);
     expect(moneyOf(tippedSale)).toEqual([
-      { applied: 2500, method: "cash", state: "completed", leg: 1, cancel: cancelId },
+      { applied: 2500, method: "cash", state: "completed", leg: 1 },
     ]);
   });
 
-  it("while the box's records need checking, refuses the cancel's money and goodwill on every route alike, and the extra still goes back", async () => {
+  it("while the box's records need checking, refuses the dish refund and goodwill on every route alike, and the extra still goes back", async () => {
     const tipped = await tabWith(venue, "Steak", "House salad");
     await fixture.chooseFullInvoice(venue, tipped);
     await payPart(tipped, { cash: "36.00" });
     await payPart(tipped, { reader: "1.00" }, { addedTip: "2.00", tip: "2.00" });
     const saleId = await fixture.saleOf(venue, tipped);
-    const cancelId = await cancelSteak(tipped);
     const { steak } = await steakOf(saleId);
     const unsound = vi.spyOn(venue.backend, "checkIntegrity").mockResolvedValue({
       ok: false,
@@ -860,7 +847,7 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     });
     expect(window.steak).toMatchObject(waiting);
 
-    const dishes = ask("dishes", "25.00", { lineIds: [steak.id], fromCancel: [cancelId] });
+    const dishes = ask("dishes", "25.00", { lineIds: [steak.id] });
     expect(await routePreview(saleId, dishes)).toEqual(refused);
     expect(await routePreview(saleId, ask("goodwill", "10.00"))).toEqual(refused);
     expect(
@@ -878,7 +865,6 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
         refundsSeen: window.view.refundIds,
       }),
     ).toEqual(refused);
-    expect(await plainRefund(saleId, cash, { cancellationIds: [cancelId] })).toEqual(refused);
     expect(await plainRefund(saleId, cash)).toEqual(refused);
     expect(moneyOf(saleId)).toEqual([]);
     expect(correctivesOf(saleId)).toEqual([]);
@@ -887,17 +873,14 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     const card = await tenderOf(saleId, "card");
     const extra = await give(saleId, await giveBody(saleId, ask("extra", "2.00", { way: card })));
     expect(extra.status, JSON.stringify(extra.json)).toBe(200);
-    expect(moneyOf(saleId)).toEqual([
-      { applied: 0, method: "card", state: "completed", leg: 0, cancel: null },
-    ]);
+    expect(moneyOf(saleId)).toEqual([{ applied: 0, method: "card", state: "completed", leg: 0 }]);
     expect(correctivesOf(saleId)).toEqual([]);
   });
 
-  it("refuses a separate terminal's refund of the cancel's money plain, and still sends it to Correct invoice once the full invoice is held from sending", async () => {
-    const { billId, saleId } = await fullInvoice({ card: "37.00" });
-    const cancelId = await cancelSteak(billId);
+  it("requires a correction for a separate terminal refund on a full invoice", async () => {
+    const { saleId } = await fullInvoice({ card: "37.00" });
     const card = await tenderOf(saleId, "card");
-    const keyed = { cancellationIds: [cancelId], manualConfirmed: true };
+    const keyed = { manualConfirmed: true };
     expect(await refundableTenders(saleId)).toMatchObject({
       status: 200,
       json: [{ manual: true, appliedRemaining: "37.00" }],
@@ -909,9 +892,8 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     expect(moneyOf(saleId)).toEqual([]);
   });
 
-  it("refuses Refund a payment of the cancel's money naming no cancels, as its corrective's money (section 2, row 8)", async () => {
-    const { billId, saleId } = await fullInvoice({ cash: "37.00" });
-    await cancelSteak(billId);
+  it("refuses a cash refund without a correction", async () => {
+    const { saleId } = await fullInvoice({ cash: "37.00" });
     const cash = await tenderOf(saleId, "cash");
     const drawer = drawerCents();
     expect(await plainRefund(saleId, cash)).toEqual({
@@ -922,11 +904,10 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     expect(drawerCents()).toBe(drawer);
   });
 
-  it("after Cancel and refund, asks a person who only takes payments for sale.rectify alone on cash paid today, and moves nothing without the PIN (D4)", async () => {
-    const { billId, saleId } = await fullInvoice({ cash: "37.00" });
-    const cancelId = await cancelSteak(billId);
+  it("asks a person who only takes payments for sale.rectify alone on cash paid today, and moves nothing without the PIN (D4)", async () => {
+    const { saleId } = await fullInvoice({ cash: "37.00" });
     const { steak } = await steakOf(saleId, venue.cookie);
-    const request = ask("dishes", "25.00", { lineIds: [steak.id], fromCancel: [cancelId] });
+    const request = ask("dishes", "25.00", { lineIds: [steak.id] });
     const previewed = await send(
       venue.app,
       venue.cookie,
@@ -965,9 +946,6 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
   });
 });
 
-/** A still-charge cancel of the bill's Steak (its first line) with Refund ticked; its id. */
-const cancelSteak = (billId: string) => fixture.refundableCancelFor(venue, billId, 1, voidReasonId);
-
 describe("steaks given back from a full invoice's row of three", () => {
   /** A full invoice naming Harbour Foods for three steaks, filed as one row, paid in cash. */
   const threeSteaks = async () => {
@@ -982,7 +960,7 @@ describe("steaks given back from a full invoice's row of three", () => {
     expect(read.status, JSON.stringify(read.json)).toBe(200);
     const { lines } = read.json as unknown as GiveBackView;
     expect(lines.map((line) => line.gross)).toEqual(["75.00"]);
-    return { billId, saleId, steak: lines[0]! };
+    return { saleId, steak: lines[0]! };
   };
 
   it("keeps three billed steaks on the next Refund after discounting one", async () => {
@@ -1054,12 +1032,11 @@ describe("steaks given back from a full invoice's row of three", () => {
     return { receipt: rows, emailed: rows };
   })();
 
-  it("reprints three steaks with a cancelled one's 25.00 discounted, even after replacing the original", async () => {
-    const { billId, saleId, steak } = await threeSteaks();
-    const cancelId = await cancelSteak(billId);
+  it("reprints three steaks with one steak's 25.00 discounted, even after replacing the original", async () => {
+    const { saleId, steak } = await threeSteaks();
     const body = await giveBody(
       saleId,
-      ask("dishes", "25.00", { lineIds: [steak.id], fromCancel: [cancelId] }),
+      ask("dishes", "25.00", { lineIds: [steak.id], portionCounts: { [steak.id]: 1 } }),
     );
     const answer = await give(saleId, body);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -1096,22 +1073,21 @@ describe("steaks given back from a full invoice's row of three", () => {
     expect(await printedCorrective(saleId)).toEqual(restatedSteaks);
   });
 
-  it("gives the cancelled steak back before discounting the remaining steaks", async () => {
-    const { billId, saleId, steak } = await threeSteaks();
-    const cancelId = await cancelSteak(billId);
-    const picks = { lineIds: [steak.id] };
+  it("gives one steak back before discounting the remaining steaks", async () => {
+    const { saleId, steak } = await threeSteaks();
+    const picks = { lineIds: [steak.id], portionCounts: { [steak.id]: 1 } };
     const preview = await routePreview(saleId, ask("dishes", "75.00", picks));
     expect(preview.json).toMatchObject({
       code: "management.request_invalid",
       params: { field: "amount" },
     });
-    const cancel = await giveBody(
-      saleId,
-      ask("dishes", "25.00", { ...picks, fromCancel: [cancelId] }),
-    );
-    expect((await give(saleId, cancel)).status).toBe(200);
+    const first = await giveBody(saleId, ask("dishes", "25.00", picks));
+    expect((await give(saleId, first)).status).toBe(200);
     expect(await printedCorrective(saleId)).toEqual(restatedSteaks);
-    const discount = await giveBody(saleId, ask("dishes", "50.00", picks));
+    const discount = await giveBody(
+      saleId,
+      ask("dishes", "50.00", { lineIds: [steak.id], portionCounts: { [steak.id]: 2 } }),
+    );
     expect((await give(saleId, discount)).status).toBe(200);
     expect(correctivesOf(saleId)).toEqual(expect.arrayContaining([restatedR1(-2500), r1(-5000)]));
   });

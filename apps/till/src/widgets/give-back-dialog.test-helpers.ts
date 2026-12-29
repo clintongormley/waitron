@@ -37,9 +37,6 @@ const line = (over: Partial<GiveBackLine> & { id: string; name: string }): GiveB
     quantity: "1.000",
     gross: "10.00",
     left: "10.00",
-    cancelled: null,
-    cancelIds: [],
-    partOf: null,
     givenFree: false,
     available: true,
     reason: null,
@@ -47,24 +44,19 @@ const line = (over: Partial<GiveBackLine> & { id: string; name: string }): GiveB
   };
 };
 
-/** Croquetas served, a paella cancelled and still owed with a priced extra, a salad whose cancel
- * was paid back, and a cake given free. */
 export const LINES: GiveBackLine[] = [
   line({ id: "croquetas", name: "Croquetas", quantity: "2.000", gross: "8.00", left: "8.00" }),
   line({
     id: "paella",
     name: "Paella",
-    gross: "18.50",
+    gross: "20.00",
     left: "20.00",
-    cancelled: { quantity: "1.000", owed: "20.00", back: "0.00", waiting: "0.00" },
-    cancelIds: ["cancel-1"],
   }),
   line({
     id: "aioli",
     name: "Aioli",
     gross: "1.50",
     left: "0.00",
-    partOf: "paella",
     available: false,
   }),
   line({
@@ -72,7 +64,6 @@ export const LINES: GiveBackLine[] = [
     name: "Salad",
     gross: "9.50",
     left: "0.00",
-    cancelled: { quantity: "1.000", owed: "0.00", back: "9.50", waiting: "0.00" },
     available: false,
   }),
   line({

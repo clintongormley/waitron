@@ -53,7 +53,6 @@ import {
   type InvoiceCorrectionRow,
   waitsForRecordsCheck,
 } from "./invoice-correction-legs.js";
-import { linkCorrectionToCancels } from "./cancelled-lines.js";
 import {
   readSentCorrective,
   readShownCorrectiveDelivery,
@@ -733,10 +732,6 @@ export async function fileCorrectionIn(
   if (filed.length !== 1)
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
   await handleCorrectionAlerts(tx, correction, clock.now().instant);
-  if (fullInvoice)
-    await linkCorrectionToCancels(tx, saleId, legs, {
-      filed: { allocations: preview.allocations, openedAt: correction.createdAt },
-    });
   if (correction.requestedBy !== null)
     await recordGivenBackOnBill(tx, saleId, {
       correctiveSaleId,
@@ -798,7 +793,6 @@ export async function closeInvoiceCorrection(
 ): Promise<InvoiceCorrectionView> {
   const correction = await openCorrection(tx, correctionId);
   const { completed, legs } = await readSettledMoney(tx, correction);
-  let fullInvoice = false;
   if (completed > 0) {
     const filing = await previewOrRefusal(
       tx,
@@ -806,7 +800,6 @@ export async function closeInvoiceCorrection(
       cfg,
       correction.originalSaleId,
       await correctionSelectionFor(tx, correction, completed, completedRefundSales(legs)),
-      (seen) => (fullInvoice = seen),
     );
     if (!("refusal" in filing) || !filing.closable)
       throw new AppError("invoice_correction.still_correctable", { correctionId });
@@ -823,10 +816,6 @@ export async function closeInvoiceCorrection(
   if (ended.length !== 1)
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
   await handleCorrectionAlerts(tx, correction, deps.clock.now().instant);
-  if (fullInvoice)
-    await linkCorrectionToCancels(tx, correction.originalSaleId as SaleId, legs, {
-      closed: { lineIds: correction.lineIds, moneyBack: completed },
-    });
   // Refused when issuing the table's invoice is refused (`clock.unconfirmed`, say); retrying once
   // that cause clears issues it.
   if (isDeviceConfig(cfg))
@@ -876,8 +865,7 @@ async function openCorrection(tx: Transaction, correctionId: string) {
 
 /**
  * What filing `selection` off the sale would file, or the refusal it meets and whether Close may
- * end the correction over it (`closableRefusal`); `kindSeen` is passed to core's
- * `FullInvoiceCorrection`.
+ * end the correction over it (`closableRefusal`).
  */
 export async function previewOrRefusal(
   tx: Transaction,
@@ -885,7 +873,6 @@ export async function previewOrRefusal(
   cfg: Pick<DeviceRequestConfig, "nodeId">,
   saleId: string,
   selection: CorrectionSelection,
-  kindSeen?: (fullInvoice: boolean) => void,
 ): Promise<CorrectionPreview | { refusal: AppError; closable: boolean }> {
   try {
     return await previewCorrectionAmounts(
@@ -894,7 +881,7 @@ export async function previewOrRefusal(
       saleId as SaleId,
       cfg.nodeId,
       selection,
-      kindSeen === undefined ? AS_ADMITTED : { ...AS_ADMITTED, kindSeen },
+      AS_ADMITTED,
     );
   } catch (error) {
     if (!(error instanceof AppError)) throw error;

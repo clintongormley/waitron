@@ -161,8 +161,6 @@ function recordAsApplied(fields: Record<string, unknown>) {
     byGuest: false,
     chargeKept: false,
     preparationStarted: null,
-    refundHandoff: false,
-    refundValue: null,
     reappliesAdjustmentId: null,
     sharedFromBillName: null,
     sharedFromPercentBp: null,

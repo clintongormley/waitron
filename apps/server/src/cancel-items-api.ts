@@ -73,6 +73,7 @@ async function approverAhead(
   fallbackLocale: string,
 ) {
   if (ask.outcome !== "remove_charge" || ask.approver === undefined) return undefined;
+  if (ask.dishes.some((dish) => dish.expectedContext.billStatus === "settled")) return ask.approver;
   for (const dish of ask.dishes) {
     if (!cancelsStarted(dish.expectedContext, ask.preparationStarted)) continue;
     const approver = await approverToCheck(
@@ -97,7 +98,7 @@ async function approverAhead(
   return undefined;
 }
 
-/** Cancels several dishes of one unpaid table bill in one request, all or none. */
+/** Cancels several dishes of one table bill in one request, all or none. */
 export function mountCancelItemsApi(
   app: Hono,
   deps: TillApiDeps,
@@ -135,7 +136,7 @@ export function mountCancelItemsApi(
                 deps.attendance === undefined
                   ? undefined
                   : { recorder: deps.attendance, clock: deps.clock },
-                { fallbackLocale, complete },
+                { fallbackLocale, complete, fiscal, sessionId: session.sessionId },
               ),
             );
           },

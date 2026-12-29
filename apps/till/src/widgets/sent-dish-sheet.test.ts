@@ -231,7 +231,7 @@ it.each([
   },
 );
 
-it("offers The kitchen can change it and Cancel it instead… on the kitchen step only where each is offered", () => {
+it("offers The kitchen can change it and Cancel dish on the kitchen step only where each is offered", () => {
   const offered = step({
     ask: false,
     kitchen: true,

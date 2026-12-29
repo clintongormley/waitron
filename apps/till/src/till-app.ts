@@ -3174,7 +3174,6 @@ export class TillApp extends TillStartup {
       operatorSession: () => app.#operatorSession,
       deferredClose: () => app.#deferredClose,
       documentDelivery: () => app.#documentDelivery,
-      itemCancellation: () => app.#itemCancellation,
       navigation: () => app.#navigation,
       mayPrintReceipt: () => app.#mayPrintReceipt,
       deviceEquipment: () => app.deviceEquipment,
@@ -5080,12 +5079,6 @@ export class TillApp extends TillStartup {
       get groupCommandBusy() {
         return app.groupCommandBusy;
       },
-      get tenderRefundSession() {
-        return app.#opening.session;
-      },
-      get updateComplete() {
-        return app.updateComplete;
-      },
       get billDiscounts() {
         return app.#billDiscounts;
       },
@@ -5122,7 +5115,6 @@ export class TillApp extends TillStartup {
         app.#tableChecks.billCompositionUnchanged(composition),
       hasLeftOrder: (billId, visit) => app.#tableChecks.hasLeftOrder(billId, visit),
       hasLeftCounterOrder: (billId, session) => app.#hasLeftCounterOrder(billId, session),
-      refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
       counterStillAdjustable: (open) => app.#counterStillAdjustable(open, true),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
       notePartyRevision: (partyId, revision) =>
@@ -5133,13 +5125,11 @@ export class TillApp extends TillStartup {
       counterExpectedEdit: (billId) => app.#counterExpectedEdit(billId),
       counterListing: () => app.#counterListing(true),
       returnCounterFocus: (open) => app.#returnCounterFocus(open),
+      showChangedBill: (bill, id) => app.#finishTable.showChanged(bill, [id]),
       rereadAmounts: (billId, visit) => app.#tableReads.rereadAmounts(billId, visit),
       releaseCounterOrder: (billId) => app.#releaseCounterOrder(billId),
       refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),
       printOwedReceipt: (billId) => app.#documentDelivery.printOwedReceipt(billId),
-      requestLeave: (proceed) => app.#requestLeave(proceed),
-      openHistoricalReceipt: (row, cancellation, fill) =>
-        app.#opening.openHistoricalReceipt(row, cancellation, fill),
       refreshBillDraft: () => app.#tableDraftFlow.refresh(),
     });
   }

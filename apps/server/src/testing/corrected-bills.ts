@@ -338,9 +338,7 @@ export function correctedBills(current: () => CorrectedBillVenue) {
       const { app, cookie } = current();
       const read = await send(app, cookie, "GET", `/api/transactions/${saleId}/give-back`);
       expect(read.status, JSON.stringify(read.json)).toBe(200);
-      return (read.json.lines as GiveBackLine[]).filter(
-        ({ left, partOf }) => partOf === null && Number(left) > 0,
-      );
+      return (read.json.lines as GiveBackLine[]).filter(({ left }) => Number(left) > 0);
     },
 
     /** Gives back `amount` of the sale `saleId` in cash, for the dish `lineId` or, with none, as

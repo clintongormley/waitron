@@ -1,6 +1,6 @@
 import { withTransaction, type Transaction } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
-import { readPersonAuthority, type Authorization, type PersonAuthority } from "@waitron/identity";
+import type { Authorization } from "@waitron/identity";
 import type { RefundRefusalReason } from "@waitron/payments";
 import { codeOf } from "@waitron/server-kit";
 import { AppError, type SaleId } from "@waitron/shared";
@@ -39,11 +39,9 @@ type ReaderRefund = {
   actor: Parameters<typeof reserveTenderRefund>[4];
 };
 
-/** The rights one reader part was granted in its own transaction, and the person's roles then. */
 export type PartAuthority = {
   refund?: Authorization;
   rectify?: Authorization;
-  authority: PersonAuthority;
 };
 
 interface SettledPart {
@@ -60,7 +58,7 @@ interface ReaderSequence {
     tx: Transaction,
     part: GiveBackPart,
     reading: TrustedReading,
-  ) => Promise<{ refund?: Authorization; rectify?: Authorization }>;
+  ) => Promise<PartAuthority>;
   /** In order; a correction's `refund` takes the correction's id, and is null when its leg holds
    * nothing on this card. */
   parts: {
@@ -201,10 +199,7 @@ async function readerPart(
         return "repeated";
       }
       await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
-      const fresh: PartAuthority = {
-        ...(await sequence.authorize(tx, step.part, reading)),
-        authority: await readPersonAuthority(tx, sequence.personId),
-      };
+      const fresh = await sequence.authorize(tx, step.part, reading);
       const orderId = ask.request.cancelCollectionId;
       if (orderId !== undefined)
         await checkCollectionCancellation(

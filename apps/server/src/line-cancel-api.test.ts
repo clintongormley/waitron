@@ -1,3 +1,4 @@
+import { settleCancelledCash } from "./testing/cancel-line.js";
 import {
   expectClosedByButton,
   expectStillOpen,
@@ -8,6 +9,7 @@ import { ensureFixtureJobRole, seedDeviceProfiles } from "@waitron/db/testing/se
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedPaymentSender } from "./testing/bill-payment-fixture.js";
 import { readBillEditState } from "./bill-editing.js";
+import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -354,14 +356,9 @@ describe("the public cancellation read and command", () => {
     });
   });
 
-  it.each([
-    ["1", false],
-    ["2", false],
-    ["1", true],
-    ["2", true],
-  ] as const)(
-    "refuses HTTP cancellation beyond the unserved paid remainder (served %s, refund %s)",
-    async (quantity, refundHandoff) => {
+  it.each(["1", "2"])(
+    "refuses cancellation beyond the unserved paid remainder (served %s)",
+    async (quantity) => {
       const p = await fixture("fire");
       await payCash(p.billId, "26.00");
       await inTx(venue, async (tx) => {
@@ -372,7 +369,7 @@ describe("the public cancellation read and command", () => {
           operatorId: venue.staffId,
         });
       });
-      const body = await bodyFor(p, { outcome: "keep_charge", refundHandoff });
+      const body = await bodyFor(p, { outcome: "keep_charge" });
       const before = await frozen();
       const refused = await post(p, body, venue.cookie.manager);
       expect(refused.status).toBe(400);
@@ -384,100 +381,74 @@ describe("the public cancellation read and command", () => {
     },
   );
 
-  it("refuses the paid refund handoff without refund permission before cancelling food", async () => {
-    const p = await fixture();
-    await payCash(p.billId, "26.00");
-    const body = await bodyFor(p, { outcome: "keep_charge", refundHandoff: true });
-    const before = await frozen();
-    const answer = await post(p, body);
-    expect(answer.status).toBe(403);
-    expect(answer.json).toMatchObject({ code: "authorization.not_permitted" });
-    expect(await frozen()).toEqual(before);
-  });
-
   async function paidFixture() {
     const p = await fixture();
     await payCash(p.billId, "26.00");
     return p;
   }
+  it("reopens a paid bill once for one portion and corrects once at refund", async () => {
+    const p = await paidFixture();
+    const body = await bodyFor(p, { quantity: "1" });
+    const before = await frozen();
+    const answer = await post(p, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const after = await frozen();
+    expect(after.bills.find((bill) => bill.id === p.billId)?.status).toBe("open");
+    expect(after.adjustments.filter((row) => row.workingOrderId === p.billId)).toMatchObject([
+      { action: "cancel", lineId: p.parent.id, quantity: 1000, reduction: 1200, chargeKept: false },
+    ]);
+    for (const key of ["sales", "saleLines", "tenders", "payments"] as const)
+      expect(after[key]).toEqual(before[key]);
+    expect((await post(p, body)).json).toEqual(answer.json);
+    expect(await frozen()).toEqual(after);
+    expect(await settleCancelledCash(venue, p.billId, "12.00")).toEqual([{ total: -1200 }]);
+  });
+
+  it("checks the manager PIN before locking yesterday's paid bill for one unstarted dish", async () => {
+    const p = await paidFixture();
+    const clock = await clockDayAfter(venue, p.billId);
+    vi.spyOn(venue.clock, "now").mockImplementation(() => clock.now());
+    const body = await bodyFor(p, { quantity: "1" });
+    expect(await post(p, body)).toMatchObject({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.rectify" } },
+    });
+    watchDerivationsAndLock(venue.db, PINS.manager, () =>
+      withTransaction(venue.db, (tx) => tx.execute(sql`select 1`)),
+    );
+    const answer = await post(p, {
+      ...body,
+      approver: { personId: venue.managerId, pin: PINS.manager },
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await watchedOrder()).toEqual(["writer", "derived"]);
+    expect(watchedDerivationCount()).toBe(1);
+    expect(await cancelRows(p)).toMatchObject([{ approvedBy: venue.managerId }]);
+  });
+
   async function cancelRows(p: Fixture) {
     return (await venue.db.select().from(adjustments).where(eq(adjustments.lineId, p.parent.id)))
       .filter((row) => row.action === "cancel")
-      .map((row) => ({ id: row.id, approvedBy: row.approvedBy, refundHandoff: row.refundHandoff }));
+      .map((row) => ({ id: row.id, approvedBy: row.approvedBy }));
   }
 
-  it("answers the cancel's id for a refund handoff and replays it", async () => {
-    const p = await paidFixture();
-    const body = await bodyFor(p, { outcome: "keep_charge", refundHandoff: true });
-    const answer = await post(p, body, venue.cookie.manager);
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    const [row] = await cancelRows(p);
-    const [party] = await venue.db.select().from(parties).where(eq(parties.id, p.partyId));
-    expect(answer.json).toEqual({
-      revision: party!.revision,
-      refundLinks: [{ lineId: p.parent.id, adjustmentId: row!.id }],
-    });
-    expect(row!.approvedBy).toBeNull();
-    expect((await post(p, body, venue.cookie.manager)).json).toEqual(answer.json);
-    expect(await cancelRows(p)).toHaveLength(1);
-  });
-
-  it("answers a paid refund handoff with no reason with the same refund value as with one", async () => {
-    const handoff = async (reasonId: string | undefined) => {
+  it.each([true, false])(
+    "rejects a stale paid cancellation carrying refundHandoff=%s before any write",
+    async (refundHandoff) => {
       const p = await paidFixture();
-      const answer = await post(
-        p,
-        await bodyFor(p, { outcome: "keep_charge", refundHandoff: true, reasonId }),
-        venue.cookie.manager,
-      );
-      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-      const [row] = (
-        await venue.db.select().from(adjustments).where(eq(adjustments.lineId, p.parent.id))
-      ).filter((adjustment) => adjustment.action === "cancel");
-      expect(answer.json.refundLinks).toEqual([{ lineId: p.parent.id, adjustmentId: row!.id }]);
-      return row!;
-    };
-    const given = await handoff(venue.reasonId.houseVoid);
-    const none = await handoff(undefined);
-    expect(none).toMatchObject({ reasonId: null, reasonName: null, policySnapshot: null });
-    expect(given.refundValue).not.toBeNull();
-    expect(none.refundValue).toBe(given.refundValue);
-  });
+      const body = await bodyFor(p, { outcome: "keep_charge", refundHandoff });
+      const before = await frozen();
+      const answer = await post(p, body, venue.cookie.manager);
+      expect(answer.status).toBe(400);
+      expect(answer.json).toEqual({
+        code: "management.request_invalid",
+        params: { field: "refundHandoff" },
+      });
+      expect(await frozen()).toEqual(before);
+    },
+  );
 
-  it("records no approver whose PIN was never checked on a handed-off cancel", async () => {
-    const p = await paidFixture();
-    const answer = await post(
-      p,
-      await bodyFor(p, {
-        outcome: "keep_charge",
-        refundHandoff: true,
-        approver: { personId: venue.staffId, pin: "9999" },
-      }),
-      venue.cookie.manager,
-    );
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await cancelRows(p)).toEqual([
-      { id: expect.any(String), approvedBy: null, refundHandoff: true },
-    ]);
-  });
-
-  it("records the refund approver on a handed-off cancel", async () => {
-    const p = await paidFixture();
-    const answer = await post(
-      p,
-      await bodyFor(p, {
-        outcome: "keep_charge",
-        refundHandoff: true,
-        approver: { personId: venue.managerId, pin: PINS.manager },
-      }),
-    );
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await cancelRows(p)).toEqual([
-      { id: expect.any(String), approvedBy: venue.managerId, refundHandoff: true },
-    ]);
-  });
-
-  it("records no approver and answers no refund link on a paid-bill cancel with nothing ticked", async () => {
+  it("records no approver and answers no refund link on a paid-bill cancel that keeps the charge", async () => {
     const p = await paidFixture();
     const answer = await post(
       p,
@@ -489,72 +460,8 @@ describe("the public cancellation read and command", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const [party] = await venue.db.select().from(parties).where(eq(parties.id, p.partyId));
     expect(answer.json).toEqual({ revision: party!.revision });
-    expect(await cancelRows(p)).toEqual([
-      { id: expect.any(String), approvedBy: null, refundHandoff: false },
-    ]);
+    expect(await cancelRows(p)).toEqual([{ id: expect.any(String), approvedBy: null }]);
   });
-
-  it.each(["own-permission", "approved", "wrong-pin"] as const)(
-    "checks paid refund handoff permission (%s) without changing filed money",
-    async (who) => {
-      const p = await fixture();
-      await payCash(p.billId, "26.00");
-      const body = await bodyFor(p, {
-        outcome: "keep_charge",
-        refundHandoff: true,
-        ...(who === "own-permission"
-          ? {}
-          : {
-              approver: {
-                personId: venue.managerId,
-                pin: who === "approved" ? PINS.manager : "9999",
-              },
-            }),
-      });
-      const before = await frozen();
-      watchDerivationsAndLock(
-        venue.db,
-        who === "approved" ? PINS.manager : "9999",
-        () => withTransaction(venue.db, (tx) => tx.execute(sql`select 1`)),
-        () => withTransaction(venue.db, (tx) => tx.execute(sql`select 1`)),
-      );
-      const answer = await post(
-        p,
-        body,
-        who === "own-permission" ? venue.cookie.manager : venue.cookie.staff,
-      );
-      if (who === "wrong-pin") {
-        expect(answer.status).toBe(401);
-        expect(answer.json).toMatchObject({ code: "pin.invalid" });
-        expect(await frozen()).toEqual(before);
-      } else {
-        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-        const after = await frozen();
-        expect(after.cancellations.find((row) => row.lineId === p.parent.id)?.quantity).toBe(2000);
-        for (const key of ["sales", "saleLines", "payments", "tenders"] as const)
-          expect(after[key]).toEqual(before[key]);
-        expect(
-          (
-            await post(
-              p,
-              body,
-              who === "own-permission" ? venue.cookie.manager : venue.cookie.staff,
-            )
-          ).json,
-        ).toEqual(answer.json);
-        expect(await frozen()).toEqual(after);
-        const changed = await post(p, { ...body, refundHandoff: false }, venue.cookie.manager);
-        expect(changed.status).toBe(409);
-        expect(changed.json).toMatchObject({ code: "submission.id_reused" });
-        expect(await frozen()).toEqual(after);
-        expect(JSON.stringify(after.commands)).not.toContain(`"${PINS.manager}"`);
-      }
-      if (who === "approved") {
-        expect(await watchedOrder()).toEqual(["writer", "derived", "writer", "derived"]);
-        expect(watchedDerivationCount()).toBe(2);
-      }
-    },
-  );
 
   it.each(["remove_charge", "unpaid"] as const)(
     "refuses a refund handoff for %s without writes",
@@ -821,7 +728,7 @@ describe("the public cancellation read and command", () => {
     },
   );
 
-  it("does not check a supplied reason's PIN for removing unpaid unstarted food", async () => {
+  it("records the chosen reason for unstarted food without checking a PIN", async () => {
     const p = await fixture();
     const reason = await notedVoidReason();
     watchDerivationsAndLock(venue.db, "9999", async () => {});
@@ -829,13 +736,26 @@ describe("the public cancellation read and command", () => {
       p,
       await bodyFor(p, {
         reasonId: reason.id,
+        note: "Ordered twice",
         approver: { personId: venue.managerId, pin: "9999" },
       }),
     );
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(watchedDerivationCount()).toBe(0);
     expect(await rowsOf(venue, p.billId)).toEqual([p.water]);
-    expect((await frozen()).adjustments.filter((a) => a.workingOrderId === p.billId)).toEqual([]);
+    expect((await frozen()).adjustments.filter((a) => a.workingOrderId === p.billId)).toMatchObject(
+      [
+        {
+          action: "cancel",
+          requestedBy: venue.staffId,
+          approvedBy: null,
+          preparationStarted: false,
+          reasonId: reason.id,
+          note: "Ordered twice",
+          reduction: 2400,
+        },
+      ],
+    );
   });
 
   it("identifies the cancelled dish's own filed sale among paid party bills without writing", async () => {
@@ -970,7 +890,7 @@ describe("the public cancellation read and command", () => {
     expect(first.json).toEqual({ revision: body.expectedPartyRevision + 1 });
     expect(await rowsOf(venue, p.billId)).toEqual([p.water]);
     const after = await frozen();
-    expect(after.adjustments.filter((a) => a.workingOrderId === p.billId)).toHaveLength(0);
+    expect(after.adjustments.filter((a) => a.workingOrderId === p.billId)).toHaveLength(1);
     expect((await post(p, body)).json).toEqual(first.json);
     expect(await frozen()).toEqual(after);
   });
@@ -1765,7 +1685,7 @@ describe("the public cancellation read and command", () => {
 });
 
 describe("a cancel that leaves the bill paid in full", () => {
-  async function contribute(billId: string, amount: string) {
+  async function contribute(billId: string, amount: string, ownReceipt = false) {
     const paid = await send(
       venue.app,
       venue.cookie.staff,
@@ -1773,6 +1693,7 @@ describe("a cancel that leaves the bill paid in full", () => {
       `/api/working-orders/${billId}/payments`,
       {
         submissionId: randomUUID(),
+        ownReceipt,
         kind: "contribution",
         amount,
         method: "cash",
@@ -1790,6 +1711,27 @@ describe("a cancel that leaves the bill paid in full", () => {
       records: fiscalRecordCount(venue),
     };
   }
+
+  it("allows keeping only the quantity whose removal would undercut a guest receipt", async () => {
+    const p = await fixture("fire");
+    await contribute(p.billId, "10.00", true);
+    const before = await frozen();
+    const body = await bodyFor(p, { reasonId: undefined });
+    expect(await post(p, body)).toMatchObject({
+      status: 409,
+      json: { code: "bill.below_advances", params: { advances: "10.00" } },
+    });
+    const keep = { ...body, outcome: "keep_charge" };
+    expect(await post(p, { ...keep, quantity: "1" })).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "outcome" } },
+    });
+    expect(await frozen()).toEqual(before);
+    const answer = await post(p, keep);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await rowsOf(venue, p.billId)).toEqual([p.parent, p.extra, p.water]);
+    expect(await post(p, keep)).toEqual(answer);
+  });
 
   it("takes a not-started dish off without asking, leaves the bill open for the button, and replays", async () => {
     const p = await fixture("fire");

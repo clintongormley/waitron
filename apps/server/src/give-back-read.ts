@@ -30,7 +30,7 @@ import {
 } from "./bill-balance.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import { filedLineUnit, type StaffUnit } from "./staff-unit-names.js";
-import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
+import { freeAndPortionsByLine, correctionTargetLines } from "./cancelled-lines.js";
 import { advanceExcesses, closedBillMoney } from "./closed-bill-money.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import {
@@ -76,23 +76,9 @@ export interface GiveBackLine extends Availability, Partial<StaffUnit> {
   optionLabels?: string[];
   quantity: string;
   gross: string;
-  /** Correct invoice's `left` where it can read the receipt (any refusal: `gross`), less the part
-   * of `cancelled.back` no filed corrective paid (where the lines are read; otherwise all of it);
-   * never below 0. A cancelled dish's line counts its extras' lines too. On a full invoice
-   * `cancelled.owed` is at most `left`. */
   left: string;
-  /** The cancels with Refund ticked on this dish, its priced extras included: a cancel's money is
-   * owed for the dish and its extras together, so they are one selection. `waiting` is the part
-   * of `back` a card refund still waits on the card company for. */
-  cancelled: { quantity: string; owed: string; back: string; waiting: string } | null;
-  /** The cancels on this dish whose money is not all given back yet: those a give-back of the
-   * dish names, and the ones `fromCancel` must equal for the cancels' approval to cover it (D9). */
-  cancelIds: string[];
-  /** The cancelled dish's line this extra's line is given back with; such a line is never ticked
-   * itself, and its `left` is counted on the dish's. */
-  partOf: string | null;
   givenFree: boolean;
-  /** This dish’s share of filed corrections, excluding cancellation refunds. */
+  /** This dish’s share of filed corrections. */
   credited?: string;
   /** Exact amounts to add as portions are picked. */
   portionAmounts?: string[];
@@ -229,21 +215,16 @@ export function moneyAvailability(ways: readonly WayMoney[]): Availability {
   return { available: false, reason: held?.reason ?? null };
 }
 
-/** Whether `line` can be ticked now: never while no payment money can go back
- * ({@link moneyAvailability}), and while a corrective waits only for what its cancel still owes;
- * on a full invoice nothing on a line is open while a corrective waits. */
-export function lineAvailability(
-  line: Pick<GiveBackLine, "left" | "cancelled">,
+function lineAvailability(
+  line: Pick<GiveBackLine, "left">,
   waits: GiveBackWaits,
   money: Availability,
-  fullInvoice: boolean,
 ): Availability {
   if (waits.all !== null) return { available: false, reason: waits.all };
   if (!money.available) return money;
   if (waits.money !== null) return { available: false, reason: waits.money };
-  const open =
-    waits.correction === null ? line.left : fullInvoice ? "0.00" : (line.cancelled?.owed ?? "0.00");
-  if (positive(decimal(open))) return { available: true, reason: null };
+  if (waits.correction === null && positive(decimal(line.left)))
+    return { available: true, reason: null };
   return { available: false, reason: waits.correction };
 }
 
@@ -472,10 +453,6 @@ function waysOf(
   });
 }
 
-/** The refusal for Dishes that would be corrected while the receipt's closed bill is `overpaid`
- * cents over what it owes. The window shows it on Dishes unless a line's cancel still owes money, which
- * goes back with no correction, and on goodwill when no way holds all of it or when goodwill's
- * payment of a cancel still owed has no room beside it. */
 export function overpaidFirstReason(overpaid: number): WaitReason {
   return { code: "give_back.overpaid_first", params: { money: centsToDecimal(overpaid) } };
 }
@@ -483,17 +460,14 @@ export function overpaidFirstReason(overpaid: number): WaitReason {
 function overpaidFirst(
   choices: Record<GiveBackPurpose, Availability>,
   overpaid: number,
-  { owes, offered, goodwillBeside }: { owes: boolean; offered: number; goodwillBeside: boolean },
+  offered: number,
 ): Record<GiveBackPurpose, Availability> {
   if (overpaid === 0) return choices;
   const refused = { available: false, reason: overpaidFirstReason(overpaid) };
   return {
     ...choices,
-    dishes: choices.dishes.available && !owes ? refused : choices.dishes,
-    goodwill:
-      choices.goodwill.available && (offered < overpaid || !goodwillBeside)
-        ? refused
-        : choices.goodwill,
+    dishes: choices.dishes.available ? refused : choices.dishes,
+    goodwill: choices.goodwill.available && offered < overpaid ? refused : choices.goodwill,
   };
 }
 
@@ -631,14 +605,8 @@ interface GiveBackFacts {
   /** The part of each way's `extraLeft`, in cents, that is the closed bill's overpayment: given
    * back as payment money, with no correction. */
   overpaidOn: ReadonlyMap<string, number>;
-  /** Whether the corrective is a full invoice's, which takes the cancels' money too. */
   fullInvoice: boolean;
-  /** The cancels on each line whose money is not all given back yet. */
-  cancelIds: ReadonlyMap<string, readonly string[]>;
-  /** The lines a correction names for each ticked line: a cancelled dish's family, those of its
-   * lines Correct invoice still holds money on. */
-  namedFor: (lineId: string) => string[];
-  lineValues: ReadonlyMap<string, { gross: Decimal; menu: Decimal; quantity: number }>;
+  lineValues: ReadonlyMap<string, { menu: Decimal; quantity: number }>;
   recordsUnchecked: () => Promise<boolean>;
 }
 
@@ -731,26 +699,16 @@ export async function readFacts(
   const { lines: filed, toLine } = invoice;
   if (filed.length === 0 && waits.correction?.code === "sale.correction_history_unusable")
     waits.correction = { code: "give_back.items_missing", params: {} };
-  const { cancelled, cancelIds, members, partOf, free, filedBack, portionAmounts } =
-    await cancelsAndFreeByLine(tx, saleId, toLine, {
-      filedLegs: correctable.fullInvoice && correctable.lines !== null,
-      includePortions: includeDishDetails,
-    });
+  const { free, portionAmounts } = await freeAndPortionsByLine(
+    tx,
+    saleId,
+    toLine,
+    includeDishDetails,
+  );
   const pressable = await pressableLines(tx, deps, cfg, saleId, correctable);
   const correctableById = new Map(pressable.lines?.map((line) => [line.id, line]));
-  const grossOf = new Map(filed.map((line) => [line.id, line.lineGross ?? 0]));
-  const leftOf = (id: string) =>
-    decimalToCents(correctableById.get(id)?.left ?? centsToDecimal(grossOf.get(id) ?? 0));
-  const familyOf = (id: string) => [...(members.get(id) ?? [id])];
-  // A filed corrective's links never exceed what it took off the dish, which `left` already counts.
   const lines = filed.map((line) => {
-    const cancel = cancelled.get(line.id);
-    const dish = partOf.get(line.id);
-    const rest =
-      familyOf(line.id).reduce((total, id) => total + leftOf(id), 0) -
-      decimalToCents(cancel?.back ?? ZERO) +
-      (filedBack.get(line.id) ?? 0);
-    const left = dish === undefined ? Math.max(0, rest) : 0;
+    const corrected = correctableById.get(line.id);
     const optionLabels = line.optionSnapshots
       ?.map(({ labelName }) => Object.values(labelName)[0] ?? "")
       .filter(Boolean);
@@ -762,32 +720,16 @@ export async function readFacts(
       quantity,
       ...filedLineUnit(line, quantity),
       gross: centsToDecimal(line.lineGross ?? 0),
-      left: centsToDecimal(left),
-      cancelled:
-        cancel === undefined
-          ? null
-          : correctable.fullInvoice
-            ? { ...cancel, owed: centsToDecimal(Math.min(decimalToCents(cancel.owed), left)) }
-            : cancel,
-      cancelIds: [...(cancelIds.get(line.id) ?? [])],
-      partOf: dish ?? null,
+      left: corrected?.left ?? centsToDecimal(line.lineGross ?? 0),
       givenFree: free.has(line.id),
     };
-    const checked =
-      dish === undefined
-        ? lineAvailability(view, waits, money, correctable.fullInvoice)
-        : { available: false, reason: null };
+    const checked = lineAvailability(view, waits, money);
     const availability =
-      dish !== undefined || checked.available || checked.reason !== null
+      checked.available || checked.reason !== null
         ? checked
         : { available: false, reason: pressable.paidFor.get(line.id) ?? null };
     const amounts = portionAmounts.get(line.id);
-    const corrected = correctableById.get(line.id);
-    const credited =
-      familyOf(line.id).reduce(
-        (total, id) => total + decimalToCents(correctableById.get(id)?.credited ?? ZERO),
-        0,
-      ) - (filedBack.get(line.id) ?? 0);
+    const credited = decimalToCents(corrected?.credited ?? ZERO);
     return {
       ...view,
       ...availability,
@@ -796,22 +738,12 @@ export async function readFacts(
         : {}),
       ...(amounts !== undefined &&
       availability.available &&
-      cancel === undefined &&
       !view.givenFree &&
       corrected !== undefined
         ? { portionAmounts: amounts }
         : {}),
     };
   });
-  const owed = lines.reduce(
-    (sum, line) => sum + decimalToCents(decimal(line.cancelled?.owed ?? "0.00")),
-    0,
-  );
-  const owes = owed > 0;
-  // Goodwill on a simplified invoice first pays a cancel still owed, plainly: beside the whole
-  // overpayment, that is more than the payments hold over what Correct invoice can take (the plan's
-  // check on the extra).
-  const goodwillBeside = overpaid === 0 || !owes || correctable.fullInvoice || plainRoom > overpaid;
   const payouts = eitherPayout
     ? [...waysOf(cashInputs, ...inputs, true), ...waysHere.filter(({ way }) => way.way !== "cash")]
     : [];
@@ -822,19 +754,14 @@ export async function readFacts(
       const money = [{ ...way, reason: here }];
       const choices = choiceAvailability(lines, money, waits);
       if (!moneyAvailability(money).available) choices.dishes = moneyAvailability(money);
-      const state = overpaidFirst(choices, overpaid, {
-        owes,
-        offered: overpaidHere,
-        goodwillBeside,
-      })[purpose];
+      const state = overpaidFirst(choices, overpaid, overpaidHere)[purpose];
       let maximum = room;
       if (purpose === "goodwill" && overpaid > 0) {
         const left = decimalToCents(decimal(room)) - overpaid;
         if (left <= 0 && state.available) return [];
         maximum = centsToDecimal(Math.max(0, left));
       }
-      if (purpose === "dishes" && overpaid > 0)
-        maximum = centsToDecimal(Math.min(owed, decimalToCents(decimal(room))));
+      if (purpose === "dishes" && overpaid > 0) maximum = ZERO;
       return [
         {
           way: way.way,
@@ -869,11 +796,11 @@ export async function readFacts(
         openCorrectionId === undefined
           ? null
           : await readInvoiceCorrection(tx, deps.backend, cfg, openCorrectionId),
-      choices: overpaidFirst(choiceAvailability(lines, usableHere, waits), overpaid, {
-        owes,
-        offered: Math.max(0, ...waysHere.map((row) => row.overpaidHere)),
-        goodwillBeside,
-      }),
+      choices: overpaidFirst(
+        choiceAvailability(lines, usableHere, waits),
+        overpaid,
+        Math.max(0, ...waysHere.map((row) => row.overpaidHere)),
+      ),
     },
     paying: correctable.paying,
     waits,
@@ -891,13 +818,10 @@ export async function readFacts(
     plainRoom,
     overpaidOn: new Map(waysHere.map(({ way, overpaidHere }) => [way.way, overpaidHere])),
     fullInvoice: correctable.fullInvoice,
-    cancelIds,
-    namedFor: (lineId) => familyOf(lineId).filter((id) => leftOf(id) > 0),
     lineValues: new Map(
       filed.map((line) => [
         line.id,
         {
-          gross: centsToDecimal(leftOf(line.id)),
           menu: centsToDecimal(line.listGross ?? line.lineGross ?? 0),
           quantity: line.quantity,
         },

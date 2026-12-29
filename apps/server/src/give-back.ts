@@ -1,15 +1,10 @@
 import { profileAllows } from "@waitron/layouts";
 import { and, ne, inArray, sql } from "drizzle-orm";
-import {
-  adjustmentRefunds,
-  findAdjustmentReason,
-  listAdjustmentReasons,
-} from "@waitron/adjustments";
+import { findAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
 import { saleLines, tenders, type Transaction } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import {
   authorize,
-  holds,
   type Authorization,
   type Override,
   type PersonAuthority,
@@ -33,7 +28,6 @@ import {
   orderedEntries,
   planWithRights,
   rightsFor,
-  sameIds,
   type GiveBackPart,
   type NeededRight,
 } from "./give-back-plan.js";
@@ -65,15 +59,10 @@ import {
   ownRepeatAdmitted,
   refundPermission,
   type RefundOf,
-  type RefundPermission,
 } from "./refund-permission.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
-import {
-  authorizeStoredTenderRefund,
-  refundPrint,
-  reserveTenderRefund,
-} from "./tender-refund-reservation.js";
+import { refundPrint, reserveTenderRefund } from "./tender-refund-reservation.js";
 import type { TenderRefundReservationRequest } from "./tender-refund-types.js";
 import { captureFor, type TenderRefundDeps } from "./tender-refunds.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
@@ -125,7 +114,7 @@ const onReader = (rows: readonly RefundRow[]) =>
 
 /**
  * Checks a resend of the press `ask` against the rows its first send wrote, as each write's own
- * replay checks them: every part it names was written with the same money, reason and cancels,
+ * replay checks them: every part it names was written with the same money and reason,
  * and nothing it does not name was. Writes nothing.
  */
 async function checkResend(
@@ -198,21 +187,8 @@ async function checkResend(
       present.slice(missing).some(Boolean))
   )
     throw reused();
-  const { way, fromCancel } = ask.request;
+  const { way } = ask.request;
   if (ask.expected.some((part) => part.way !== way)) throw reused();
-  if (fromCancel !== undefined && stored.refund.length > 0) {
-    const links = await tx
-      .select({ adjustmentId: adjustmentRefunds.adjustmentId })
-      .from(adjustmentRefunds)
-      .where(
-        inArray(
-          adjustmentRefunds.refundId,
-          stored.refund.map((row) => row.id),
-        ),
-      );
-    const linked = new Set(links.map((link) => link.adjustmentId));
-    if (fromCancel.some((id) => !linked.has(id))) throw reused();
-  }
   const methods = await tenderMethods(
     tx,
     ask.request.cashInstead
@@ -300,7 +276,6 @@ async function checkResend(
           reason,
           ...(row.manual ? { manualConfirmed: true } : {}),
           ...(methods.get(row.tenderId!) === "card" ? { cashInstead: true } : {}),
-          ...(part.cancellationIds === null ? {} : { cancellationIds: part.cancellationIds }),
         },
         { requestedBy: personId, authorizedBy: row.authorizedBy! },
         reading.instant.toISOString(),
@@ -377,34 +352,6 @@ async function authorizeRights(
   return granted;
 }
 
-/** The authority a plain refund the cancel's approval covers is recorded under, as Refund a payment
- * records it: the person, when they hold `permission`, else the cancel's approver. */
-function coveredRefundActor(who: GiveBackActor, permission: RefundPermission) {
-  return async (cancelledBy?: string): Promise<Authorization> => {
-    if (holds(who.authority, permission))
-      return { authorizedBy: who.personId, permission, viaOverride: false };
-    if (cancelledBy === undefined)
-      throw new AppError("authorization.not_permitted", { permission });
-    return { authorizedBy: cancelledBy, permission, viaOverride: cancelledBy !== who.personId };
-  };
-}
-
-/** The refund part of `ask` a cancel's approval could cover, when it names `fromCancel`. */
-function coverableRefund(ask: GiveBackWrite, of: RefundOf) {
-  const refund = ask.expected.find((part) => part.kind === "refund");
-  return refund !== undefined &&
-    refund.cancellationIds !== null &&
-    cents(ask.request.extra) === 0 &&
-    !of.manual &&
-    !(of.paidBy === "card" && of.payout === "cash")
-    ? { cancellationIds: refund.cancellationIds }
-    : undefined;
-}
-
-/** The rights a resend of `ask` needs, worked out from the same body and the rows its first send
- * wrote. Judged from the stored rows, as Refund a payment judges a resend, it can refuse what the
- * first send allowed: a covered refund stored under a person holding the permission the refund
- * rule names is not covered. */
 async function resendRights(
   tx: Transaction,
   ask: GiveBackWrite,
@@ -412,18 +359,8 @@ async function resendRights(
   legs: readonly RefundRow[],
   of: RefundOf,
 ): Promise<NeededRight[]> {
-  const coverable = coverableRefund(ask, of);
-  let refundCovered =
-    coverable !== undefined &&
-    ask.request.fromCancel !== undefined &&
-    sameIds(ask.request.fromCancel, coverable.cancellationIds);
-  for (const row of refundCovered ? stored.refund : [])
-    await authorizeStoredTenderRefund(tx, row, (cancelledBy) => {
-      if (cancelledBy === undefined) refundCovered = false;
-    });
   return rightsFor({
     refund: ask.expected.some((part) => part.kind === "refund"),
-    refundCovered,
     extra: ask.expected.some((part) => part.kind === "extra"),
     leg: legs.length > 0,
     rectify:
@@ -433,17 +370,14 @@ async function resendRights(
 }
 
 /**
- * Gives `body` back on the receipt `saleId` (5.3), in the caller's one transaction: the plain
- * refunds of what cancels still owe, the extra, then one correction of the rest with its leg. In
- * cash the correction is filed here once all its money is back, and a refused filing undoes every
+ * In cash the correction is filed here once all its money is back, and a refused filing undoes every
  * part; the drawer opens once, on the last cash write. On a separate terminal every refund is
  * recorded completed and the correction is left for the caller to file after commit. A first press
  * asks the rights the preview works out (5.4, D9), and is refused `give_back.changed` when its parts
  * differ from `body.expected` or, except when recording a hand-keyed card's refund, the receipt has a
  * refund not in `body.refundsSeen`. A resend of the same ids asks the rights worked out from the rows
  * the first press wrote, its refund's permission judged as of that press; the person who wrote every
- * one of those rows is let through without them while they hold that permission or `payment.take`,
- * unless the resend drops a cancel's approval the first press could have used. A resend writes
+ * one of those rows is let through while they hold that permission or `payment.take`. A resend writes
  * nothing here and answers what those rows say now, marked `replayed`; on a separate terminal a
  * correction still open is handed back for the caller to file again after commit.
  */
@@ -490,11 +424,8 @@ export async function giveBack(
       rows.flatMap((row) => (row.tenderId === null ? [] : [row.tenderId])),
       new Date(Math.min(...written.map((row) => Date.parse(row.createdAt)))),
     );
-    // The rows do not record whether the first press used a cancel's approval, so a repeat that
-    // drops one it could have used is judged without it.
     const ownRepeat =
       written.every((row) => row.requestedBy === who.personId) &&
-      (ask.request.fromCancel !== undefined || coverableRefund(ask, of) === undefined) &&
       ownRepeatAdmitted(who.authority, refundPermission(of));
     if (!ownRepeat)
       await authorizeRights(tx, who, await resendRights(tx, ask, earlier, legs, of), of);
@@ -590,7 +521,6 @@ export async function giveBack(
     plan.parts.map((part) => ({ kind: part.kind, amount: cents(part.amount) })),
     payments,
   ).map((row) => {
-    const part = plan.parts.find((one) => one.kind === row.kind)!;
     return {
       kind: row.kind,
       request: {
@@ -606,16 +536,9 @@ export async function giveBack(
         payments.some((payment) => payment.tenderId === row.tenderId && payment.method === "card")
           ? { cashInstead: true }
           : {}),
-        ...(part.kind === "refund" && part.cancellationIds !== undefined
-          ? { cancellationIds: part.cancellationIds }
-          : {}),
       } satisfies TenderRefundReservationRequest,
     };
   });
-  const refundActor =
-    granted.refund === undefined
-      ? { requestedBy: who.personId, authorize: coveredRefundActor(who, refundRight) }
-      : { requestedBy: who.personId, authorizedBy: granted.refund.authorizedBy };
   // A card's leg is the refund of one payment, which may be an advance's the invoice took off.
   const legSaleId = ask.request.way === "cash" ? saleId : paidOn;
   const legRequest = (correctionId: string): TenderRefundRequest => ({
@@ -656,9 +579,7 @@ export async function giveBack(
                       : (["sale.rectify"] as const)),
                     ...(leg > 0 ? [refundRight] : []),
                   ]
-                : part.kind === "extra" || granted.refund !== undefined
-                  ? [refundRight]
-                  : [];
+                : [refundRight];
             for (const right of needs) {
               if (right === "sale.rectify")
                 fresh.rectify = await authorize(into, {
@@ -701,16 +622,10 @@ export async function giveBack(
                     part,
                     refund: (_: string, fresh: PartAuthority) => ({
                       request,
-                      actor:
-                        fresh.refund === undefined
-                          ? {
-                              requestedBy: who.personId,
-                              authorize: coveredRefundActor(
-                                { ...who, authority: fresh.authority },
-                                refundRight,
-                              ),
-                            }
-                          : { requestedBy: who.personId, authorizedBy: fresh.refund.authorizedBy },
+                      actor: {
+                        requestedBy: who.personId,
+                        authorizedBy: fresh.refund!.authorizedBy,
+                      },
                     }),
                   })),
           ),
@@ -764,7 +679,7 @@ export async function giveBack(
       cfg,
       saleId,
       write.request,
-      refundActor,
+      { requestedBy: who.personId, authorizedBy: granted.refund!.authorizedBy },
       createdAt,
       { backend: deps.backend, reading },
     );

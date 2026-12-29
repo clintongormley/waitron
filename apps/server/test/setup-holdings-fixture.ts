@@ -22,10 +22,10 @@ vi.mock("@waitron/provisioning", async (importOriginal) => {
 
 afterEach(() => vi.restoreAllMocks());
 
-const ADJUSTMENT_REFUND = `insert into adjustment_refunds
-  (id, adjustment_id, refund_id, amount, created_at)
+const ADJUSTMENT_LINE = `insert into adjustment_lines
+  (id, adjustment_id, line_id, reduction, quantity)
   values ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002',
-          '00000000-0000-4000-8000-000000000003', 1, '2026-10-28T00:00:00.000Z')`;
+          '00000000-0000-4000-8000-000000000003', 1, 1000)`;
 
 // The rows a real activation stopped at `committed` leaves with the helper's module set.
 const ACTIVATION_ROWS = 106;
@@ -116,7 +116,7 @@ async function mainFile(db: Pick<Database, "execute">) {
 
 const PRIVATE_COPY = /waitron-setup-holdings-/;
 export {
-  ADJUSTMENT_REFUND,
+  ADJUSTMENT_LINE,
   ACTIVATION_ROWS,
   readDatabase,
   read,

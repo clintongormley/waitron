@@ -235,7 +235,7 @@ it("a Free-only reason sends adjust-preview with oneTap on the tap, then stops o
     "The bill goes from €7.80 to €0.00",
   );
   expect(buttonText(el)).toBe("Make 1 Croquettes free ·\u00a0−\u2060€7.80");
-  expect(sheet(el).backLabel).toBe("Staff meal · 1 Croquettes");
+  expect(sheet(el).backLabel).toBe("Staff meal · Croquettes");
 });
 
 it("a one-tap Free that stopped on How much, after Back and the same reason, shows How much again and waits for its button", async () => {
@@ -259,7 +259,7 @@ it("a reason needing a note steps to few words, with a primary button, then to H
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Noted"]');
   expect(sheet(el).heading).toBe(t("cancel.few_words"));
-  expect(sheet(el).backLabel).toBe("Noted · 1 Burger");
+  expect(sheet(el).backLabel).toBe("Noted · Burger");
   const confirm = find<HTMLElementTagNameMap["wt-button"]>(el, "[data-few-words-confirm]")!;
   expect(confirm.getAttribute("variant")).toBe("primary");
   expect(confirm.textContent!.trim()).toBe(t("adjust.continue"));
@@ -1185,7 +1185,7 @@ it("names a set menu bare in Back, as its button does", async () => {
 it("Back from How much returns to the reasons, named for the reason and the dish", async () => {
   const { el, events } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
-  expect(sheet(el).backLabel).toBe("Regular · 1 Burger");
+  expect(sheet(el).backLabel).toBe("Regular · Burger");
   sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
   await settle(el);
   expect(find(el, "[data-discount-confirm]")).toBeNull();
@@ -1424,7 +1424,7 @@ describe("the approval step", () => {
       "3",
     );
     expect(buttonText(el)).toBe(before);
-    expect(sheet(el).backLabel).toBe("Regular · 1 Burger");
+    expect(sheet(el).backLabel).toBe("Regular · Burger");
     await tap(el, "[data-discount-confirm]");
     expect(previews).toHaveLength(1);
     expect(confirms).toEqual([

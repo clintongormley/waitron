@@ -50,10 +50,6 @@ import {
   madridWithPeriodChanges,
   type MadridPeriodChange,
 } from "./testing/madrid-period-changes.js";
-import {
-  madridWithRenamedColumns,
-  type MadridColumnRenames,
-} from "./testing/madrid-renamed-columns.js";
 
 const unitNames: Record<string, Record<string, string>> = STARTER_UNIT_NAMES;
 /** The capture has a built-in unit's words in the venue's languages only; setup seeds them in all. */
@@ -426,7 +422,7 @@ const DROPPED_COLUMNS: MadridColumnDrops = {
   device_profile_admission_roles: ["role"],
   nodes: ["location_id"],
   adjustment_reasons: ["apply_roles", "approver_roles"],
-  adjustments: ["comped_extras"],
+  adjustments: ["comped_extras", "refund_handoff", "refund_value"],
   devices: ["location_id", "created_at"],
   working_orders: ["location_id"],
   refunds: ["location_id"],
@@ -459,9 +455,6 @@ const DROPPED_COLUMNS: MadridColumnDrops = {
   convenio_config: ["location_id"],
 };
 
-const RENAMED_COLUMNS: MadridColumnRenames = {
-  adjustment_refunds: { tender_refund_id: "refund_id" },
-};
 /** Tables added after the capture; the seed writes no row to them. */
 const SET_MENU_TABLES = [
   "set_menu_lines",
@@ -514,6 +507,7 @@ const ADDED_TABLES = [
 ];
 const REMOVED_TABLES_WITH_ROWS = ["location_catalogues", "locations", "service_steps"];
 const REMOVED_TABLES = [
+  "adjustment_refunds",
   "service_step_completions",
   "fiscal_certificate_reminders",
   "fiscal_allocations",
@@ -1149,9 +1143,6 @@ for (const locale of ["en", "es"] as const) {
         series.rows[id] = { ...row, id, code: "FR", purpose: "full_corrective", next_number: 1 };
       }
     }
-    expected.before = madridWithRenamedColumns(expected.before, RENAMED_COLUMNS);
-    expected.provisioned = madridWithRenamedColumns(expected.provisioned, RENAMED_COLUMNS);
-    expected.seeded = madridWithRenamedColumns(expected.seeded, RENAMED_COLUMNS);
     const phases = structuredClone(manifest.phases[locale]!);
     for (const phase of ["before", "provisioned", "seeded"] as const) {
       expect(phases[phase]!.invoice_series).toBe(phase === "before" ? 0 : 3);

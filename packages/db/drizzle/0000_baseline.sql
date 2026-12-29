@@ -2827,8 +2827,6 @@ CREATE TABLE `adjustments` (
 	`by_guest` integer DEFAULT false NOT NULL,
 	`charge_kept` integer DEFAULT false NOT NULL,
 	`preparation_started` integer,
-	`refund_handoff` integer DEFAULT false NOT NULL,
-	`refund_value` integer,
 	`reapplies_adjustment_id` text,
 	`shared_from_bill_name` text,
 	`shared_from_percent_bp` integer,
@@ -2844,7 +2842,9 @@ CREATE TABLE `adjustments` (
 	CONSTRAINT "adjustments_reason_name_ck" CHECK(length(trim("adjustments"."reason_name")) > 0),
 	CONSTRAINT "adjustments_reason_ck" CHECK(("adjustments"."reason_id" is null) = ("adjustments"."reason_name" is null)
           and ("adjustments"."reason_id" is null) = ("adjustments"."policy_snapshot" is null)
-          and ("adjustments"."reason_id" is not null or ("adjustments"."action" = 'cancel' and "adjustments"."charge_kept" = 1))),
+          and ("adjustments"."reason_id" is not null or ("adjustments"."action" = 'cancel' and
+            ("adjustments"."charge_kept" = 1 or ("adjustments"."preparation_started" is 0
+              and "adjustments"."stage" is not null and "adjustments"."stage" in ('unsent', 'held', 'fired')))))),
 	CONSTRAINT "adjustments_amounts_ck" CHECK("adjustments"."after_amount" >= 0 and "adjustments"."after_amount" <= "adjustments"."before_amount"
           and "adjustments"."reduction" = "adjustments"."before_amount" - "adjustments"."after_amount" and "adjustments"."nominal_value" >= 0),
 	CONSTRAINT "adjustments_percent_ck" CHECK(("adjustments"."action" = 'discount_percent') = ("adjustments"."percent_bp" is not null)
@@ -2869,19 +2869,6 @@ CREATE INDEX `adjustments_order_reason_idx` ON `adjustments` (`working_order_id`
 CREATE INDEX `adjustments_requested_by_idx` ON `adjustments` (`requested_by`);--> statement-breakpoint
 CREATE INDEX `adjustments_approved_by_idx` ON `adjustments` (`approved_by`);--> statement-breakpoint
 CREATE INDEX `adjustments_reapplies_idx` ON `adjustments` (`reapplies_adjustment_id`);--> statement-breakpoint
-CREATE TABLE `adjustment_refunds` (
-	`id` text PRIMARY KEY NOT NULL,
-	`adjustment_id` text NOT NULL,
-	`refund_id` text NOT NULL,
-	`amount` integer NOT NULL,
-	`created_at` text NOT NULL,
-	FOREIGN KEY (`adjustment_id`) REFERENCES `adjustments`(`id`) ON UPDATE no action ON DELETE restrict,
-	FOREIGN KEY (`refund_id`) REFERENCES `refunds`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "adjustment_refunds_amount_ck" CHECK("adjustment_refunds"."amount" > 0)
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX `adjustment_refunds_adjustment_refund_key` ON `adjustment_refunds` (`adjustment_id`,`refund_id`);--> statement-breakpoint
-CREATE INDEX `adjustment_refunds_refund_idx` ON `adjustment_refunds` (`refund_id`);--> statement-breakpoint
 CREATE TABLE `adjustment_lines` (
 	`id` text PRIMARY KEY NOT NULL,
 	`adjustment_id` text NOT NULL,
@@ -3983,14 +3970,6 @@ BEFORE DELETE ON refunds
 FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'a refund is never deleted');
-END;
---> statement-breakpoint
-CREATE TRIGGER adjustment_refunds_require_sale_refund
-BEFORE INSERT ON adjustment_refunds
-FOR EACH ROW
-WHEN EXISTS (SELECT 1 FROM refunds WHERE id = NEW.refund_id AND bill_payment_id IS NOT NULL)
-BEGIN
-  SELECT raise(abort, 'an adjustment refund must name a sale refund');
 END;
 --> statement-breakpoint
 -- A box that handed over returns invoices without their correction requests.

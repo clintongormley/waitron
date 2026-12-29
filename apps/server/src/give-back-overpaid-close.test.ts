@@ -75,9 +75,13 @@ async function closedOverpaid({
   const party = await seatedWith(venue, "Octopus", "Croquettes");
   const first = second === undefined ? "30.00" : (30 - Number(second.amount)).toFixed(2);
   const cardId = await takeContribution(venue, party.tabId, first, { method, tip });
-  if (second !== undefined)
-    await takeContribution(venue, party.tabId, second.amount, { method: second.method ?? "card" });
-  const bill = { ...party, cardId };
+  const secondId =
+    second === undefined
+      ? undefined
+      : await takeContribution(venue, party.tabId, second.amount, {
+          method: second.method ?? "card",
+        });
+  const bill = { ...party, cardId, secondId };
   for (const lineNo of served)
     await inTx(venue, (tx) => serveLine(tx, venue.cfg, bill.tabId, lineNo));
   await settled.reopenedWithDiscount(bill.tabId);
@@ -155,13 +159,12 @@ async function pressBody(
   };
 }
 
-/** Cancels the bill's unserved Croquettes, its €10.00 owed back. */
+/** Cancels the unserved Croquettes but keeps the €10 charge. */
 async function cancelCroquettes(billId: string) {
   const [, croquettes] = await dishesOf(venue, billId);
   ok(
     await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, croquettes!.lineNo, "1", {
       outcome: "keep_charge",
-      refundHandoff: true,
       reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
       approver: { personId: venue.adminId, pin: "1234" },
     }),
@@ -312,29 +315,33 @@ describe("Give money back on a bill closed €9.50 overpaid (€30.00 card, €2
     });
   });
 
-  it("refuses goodwill beside a cancelled dish still owing €10.00 while the records need checking, in the window and at the preview", async () => {
+  it("offers goodwill with the full overpayment even after cancellation while records need checking", async () => {
     const { tabId, saleId } = await closedOverpaid({ served: [1] });
     await cancelCroquettes(tabId);
     recordsNeedChecking();
     const view = await windowOf(saleId);
-    expect(view.lines.find((line) => line.cancelled !== null)).toMatchObject({
-      cancelled: { owed: "10.00" },
+    expect(view.lines.find((line) => line.gross === "10.00")).toMatchObject({
+      left: "10.00",
     });
     expect(view.choices.goodwill).toEqual({
-      available: false,
-      reason: { code: OVERPAID_FIRST.code, params: OVERPAID_FIRST.params },
+      available: true,
+      reason: null,
     });
     const corrections = (await correctionsOf(saleId)).length;
     const records = fiscalRecordCount(venue);
 
-    const refused = await preview(saleId, {
+    const shown = await preview(saleId, {
       purpose: "goodwill",
       amount: "2.00",
       extra: "9.50",
       way: view.ways[0]!.way,
     });
 
-    expect(refusalOf(refused)).toEqual(OVERPAID_FIRST);
+    ok(shown);
+    expect(shown.json.parts).toMatchObject([
+      { kind: "refund", amount: "2.00" },
+      { kind: "extra", amount: "9.50" },
+    ]);
     expect((await correctionsOf(saleId)).length).toBe(corrections);
     expect(fiscalRecordCount(venue)).toBe(records);
   });
@@ -771,7 +778,7 @@ describe("Goodwill on a bill closed €9.50 overpaid, paid €25.00 in cash and 
   });
 });
 
-it("limits dishes to the unpaid cancellation and never offers zero goodwill", async () => {
+it("blocks both dish payouts while overpaid and never offers zero goodwill", async () => {
   const { tabId, saleId } = await closedOverpaid({
     method: "cash",
     second: { amount: "9.50" },
@@ -780,24 +787,64 @@ it("limits dishes to the unpaid cancellation and never offers zero goodwill", as
   const before = await windowOf(saleId);
   await cancelCroquettes(tabId);
   const view = await windowOf(saleId);
-  expect(view.refundDestinations.dishes.map((row) => row.maximum)).toEqual(["10.00", "9.50"]);
+  const blocked = {
+    available: false,
+    maximum: "0.00",
+    reason: { code: OVERPAID_FIRST.code, params: OVERPAID_FIRST.params },
+  };
+  expect(view.refundDestinations.dishes).toMatchObject([blocked, blocked]);
   expect(
     before.refundDestinations.goodwill.filter((row) => row.available).map((row) => row.maximum),
   ).toEqual(["20.50"]);
-  const lineIds = [view.lines.find((line) => line.cancelled !== null)!.id];
-  ok(
-    await preview(saleId, {
-      purpose: "dishes",
-      amount: "10.00",
-      extra: "0.00",
-      way: "cash",
-      cashInstead: true,
-      lineIds,
-    }),
-  );
+  const lineIds = [view.lines.find((line) => line.gross === "10.00")!.id];
+  expect(
+    refusalOf(
+      await preview(saleId, {
+        purpose: "dishes",
+        amount: "10.00",
+        extra: "0.00",
+        way: "cash",
+        cashInstead: true,
+        lineIds,
+      }),
+    ),
+  ).toEqual(OVERPAID_FIRST);
 });
 
 describe("Dishes on a bill closed €9.50 overpaid", () => {
+  it("returns both the €9.50 overpayment and €10 cancelled dish once", async () => {
+    const { partyId, tabId, cardId, saleId } = await closedOverpaid({
+      method: "cash",
+      served: [1],
+    });
+    const dish = (await windowOf(saleId)).lines.find((line) => line.gross === "10.00")!;
+    expect(dish.left).toBe("10.00");
+    ok(
+      await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2, undefined, {
+        reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+      }),
+    );
+    expect(await billRow(partyId, tabId)).toMatchObject({ status: "open", overpaid: "19.50" });
+    ok(await refundAsManager(venue, tabId, cardId, "19.50", { overpaid: true }));
+    expect(await refundsOn(cardId)).toEqual([{ applied: 1950, tip: 0 }]);
+    await expectNoLongerOverpaid(partyId, tabId);
+    expect((await windowOf(saleId)).lines.find((line) => line.id === dish.id)).toMatchObject({
+      left: "0.00",
+      available: false,
+    });
+    const refused = await preview(saleId, {
+      purpose: "dishes",
+      lineIds: [dish.id],
+      amount: "10.00",
+      extra: "0.00",
+      way: "cash",
+    });
+    expect(refused).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "lineIds" } },
+    });
+  });
+
   it("is refused while the overpayment is still to come back, saying so, and files nothing", async () => {
     const { saleId } = await closedOverpaid();
     const view = await windowOf(saleId);
@@ -821,14 +868,17 @@ describe("Dishes on a bill closed €9.50 overpaid", () => {
     expect(fiscalRecordCount(venue)).toBe(records);
   });
 
-  it("stays offered while a cancelled dish still owes money, and refuses a dish that would be corrected", async () => {
+  it("blocks the served dish too after a cancellation", async () => {
     const { tabId, saleId } = await closedOverpaid({ served: [1] });
     await cancelCroquettes(tabId);
     const view = await windowOf(saleId);
-    expect(view.choices.dishes).toEqual({ available: true, reason: null });
-    const octopus = view.lines.find((line) => line.cancelled === null)!;
-    expect(view.lines.find((line) => line.cancelled !== null)).toMatchObject({
-      cancelled: { owed: "10.00" },
+    expect(view.choices.dishes).toEqual({
+      available: false,
+      reason: { code: OVERPAID_FIRST.code, params: OVERPAID_FIRST.params },
+    });
+    const octopus = view.lines.find((line) => line.gross === "20.00")!;
+    expect(view.lines.find((line) => line.gross === "10.00")).toMatchObject({
+      left: "10.00",
     });
     const corrections = (await correctionsOf(saleId)).length;
     const records = fiscalRecordCount(venue);
@@ -848,7 +898,6 @@ describe("Dishes on a bill closed €9.50 overpaid", () => {
 });
 
 describe("A cancelled dish's money and the €9.50 paid on top, on a bill paid €5.00 then €25.00 in cash", () => {
-  /** The bill with its €10.00 Croquettes cancelled, which gives back money the overpayment holds. */
   async function cancelledOnTwoCash() {
     const bill = await closedOverpaid({
       method: "cash",
@@ -857,34 +906,53 @@ describe("A cancelled dish's money and the €9.50 paid on top, on a bill paid �
     });
     await cancelCroquettes(bill.tabId);
     const view = await windowOf(bill.saleId);
-    return { ...bill, croquettes: view.lines.find((line) => line.cancelled !== null)!.id };
+    return { ...bill, croquettes: view.lines.find((line) => line.gross === "10.00")!.id };
   }
 
-  it("gives €5.00 of the dish and €4.50 on top back in one press, taking each payment's money once, filing nothing", async () => {
-    const { tabId, cardId: fiveId, saleId, croquettes } = await cancelledOnTwoCash();
+  it("returns €19.50 across both cash payments once and corrects only when settled", async () => {
+    const {
+      partyId,
+      tabId,
+      cardId: fiveId,
+      secondId,
+      saleId,
+    } = await closedOverpaid({
+      method: "cash",
+      second: { amount: "25.00", method: "cash" },
+      served: [1],
+    });
     const corrections = (await correctionsOf(saleId)).length;
     const records = fiscalRecordCount(venue);
-    const body = await pressBody(saleId, "dishes", "5.00", "cash", {
-      extra: "4.50",
-      lineIds: [croquettes],
-    });
-    expect(body.expected).toMatchObject([
-      { kind: "refund", amount: "5.00" },
-      { kind: "extra", amount: "4.50" },
-    ]);
-
-    const given = await sendPress(saleId, body);
-
-    ok(given);
-    expect(given.json.parts).toMatchObject([
-      { kind: "refund", amount: "5.00", state: "completed" },
-      { kind: "extra", amount: "4.50", state: "completed" },
-    ]);
-    expect(await refundsOn(fiveId)).toEqual([{ applied: 500, tip: 0 }]);
-    const all = await settled.tenderRefundsOf(tabId);
-    expect(all.reduce((sum, row) => sum + row.applied_amount, 0)).toBe(950);
-    expect((await correctionsOf(saleId)).length).toBe(corrections);
+    ok(
+      await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2, undefined, {
+        reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+      }),
+    );
+    expect(await billRow(partyId, tabId)).toMatchObject({ status: "open", overpaid: "19.50" });
+    ok(await refundAsManager(venue, tabId, fiveId, "5.00", { overpaid: true }));
+    ok(await refundAsManager(venue, tabId, secondId!, "4.50", { overpaid: true }));
+    expect(await billRow(partyId, tabId)).toMatchObject({ status: "open", overpaid: "10.00" });
+    expect(await correctionsOf(saleId)).toHaveLength(corrections);
     expect(fiscalRecordCount(venue)).toBe(records);
+
+    const submissionId = randomUUID();
+    const finish = () =>
+      refundAsManager(venue, tabId, secondId!, "10.00", { overpaid: true, submissionId });
+    ok(await finish());
+    ok(await finish());
+    expect(await refundsOn(fiveId)).toEqual([{ applied: 500, tip: 0 }]);
+    expect((await refundsOn(secondId!)).sort((a, b) => a.applied - b.applied)).toEqual([
+      { applied: 450, tip: 0 },
+      { applied: 1000, tip: 0 },
+    ]);
+    const corrected = await venue.db
+      .select({ leaves: sales.restatedTotal })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, saleId))
+      .orderBy(sales.restatedTotal);
+    expect(corrected).toEqual([{ leaves: 1050 }, { leaves: 2050 }]);
+    expect(fiscalRecordCount(venue)).toBe(records + 1);
+    await expectNoLongerOverpaid(partyId, tabId);
   });
 
   it.each([
@@ -905,26 +973,26 @@ describe("A cancelled dish's money and the €9.50 paid on top, on a bill paid �
         way: "cash",
       });
 
-      expect({ status: refused.status, json: refused.json }).toEqual({
-        status: 400,
-        json: { code: "management.request_invalid", params: { field: "amount" } },
-      });
+      expect(refusalOf(refused)).toEqual(OVERPAID_FIRST);
     },
   );
 
-  it("refuses goodwill even beside all €9.50 on top, as it pays the dish's money first; once the €9.50 is back, Finish table closes and goodwill pays the dish's last €0.50 and corrects the rest, leaving the bill owing €0.50", async () => {
+  it("offers goodwill with the €9.50 overpayment and separately corrects all €2 of goodwill without reopening the balance", async () => {
     const { partyId, tabId, saleId } = await cancelledOnTwoCash();
     expect((await windowOf(saleId)).choices.goodwill).toEqual({
-      available: false,
-      reason: { code: OVERPAID_FIRST.code, params: OVERPAID_FIRST.params },
+      available: true,
+      reason: null,
     });
     const goodwill = { purpose: "goodwill", amount: "2.00", way: "cash" };
     const corrections = (await correctionsOf(saleId)).length;
     const records = fiscalRecordCount(venue);
 
-    expect(refusalOf(await preview(saleId, { ...goodwill, extra: "9.50" }))).toEqual(
-      OVERPAID_FIRST,
-    );
+    const together = await preview(saleId, { ...goodwill, extra: "9.50" });
+    ok(together);
+    expect(together.json.parts).toMatchObject([
+      { kind: "extra", amount: "9.50" },
+      { kind: "correction", amount: "2.00" },
+    ]);
     expect(refusalOf(await preview(saleId, { ...goodwill, extra: "0.00" }))).toEqual(
       OVERPAID_FIRST,
     );
@@ -938,16 +1006,16 @@ describe("A cancelled dish's money and the €9.50 paid on top, on a bill paid �
 
     ok(given);
     expect(given.json.parts).toMatchObject([
-      { kind: "refund", amount: "0.50", state: "completed" },
-      { kind: "correction", amount: "1.50", state: "completed" },
+      { kind: "correction", amount: "2.00", state: "completed" },
     ]);
     const applied = (await settled.tenderRefundsOf(tabId)).map((row) => row.applied_amount);
-    expect(applied.sort((a, b) => a - b)).toEqual([50, 150, 450, 500]);
+    expect(applied.sort((a, b) => a - b)).toEqual([200, 450, 500]);
     expect((await correctionsOf(saleId)).length).toBe(corrections + 1);
-    expect((await windowOf(saleId)).lines.find((line) => line.cancelled !== null)).toMatchObject({
-      cancelled: { owed: "0.00", back: "10.00" },
+    expect((await windowOf(saleId)).lines.find((line) => line.gross === "10.00")).toMatchObject({
+      left: "9.33",
+      credited: "0.67",
     });
-    expect(await billRow(partyId, tabId)).toMatchObject({ status: "settled", outstanding: "0.50" });
+    expect(await billRow(partyId, tabId)).toMatchObject({ status: "settled", outstanding: "0.00" });
     expect(await finishAnswer(partyId)).toEqual({
       status: 409,
       json: { code: "party.not_open", params: { partyId } },

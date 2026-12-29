@@ -9,8 +9,6 @@ export interface TenderRefundRequest {
   tipAmount: string;
   reason: string;
   manualConfirmed?: boolean;
-  /** The cancels this refund pays back, in the order their dishes are shown. */
-  cancellationIds?: string[];
   override?: Override;
   /** The correction this refund gives money back for; `requestId` groups the refunds one request
    * makes. */

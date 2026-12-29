@@ -442,11 +442,6 @@ const HOSTED_CLASSIFICATION: readonly ClassifiedTable[] = [
     "what was taken off a bill, by whom and under which reason; nothing may change or remove it",
   ),
   appendOnly(
-    "adjustment_refunds",
-    "ledger",
-    "which cancelled dishes a refund paid back, and how much of it; nothing may change or remove it",
-  ),
-  appendOnly(
     "adjustment_lines",
     "ledger",
     "which bill lines a comp or discount covered; nothing may change or remove it",

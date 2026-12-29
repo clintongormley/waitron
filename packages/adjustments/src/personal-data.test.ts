@@ -74,7 +74,7 @@ interface Row {
   before: number;
   after: number;
   nominal: number;
-  /** Null for a charge-keeping cancel given no reason. */
+  /** Null for a cancel given no reason. */
   reason: string | null;
   chargeKept: boolean;
   preparationStarted: boolean | null;
@@ -411,33 +411,36 @@ describe("ADJUSTMENTS_PERSONAL_DATA", () => {
     });
   });
 
-  it("gives a charge-keeping cancel with no reason a null reason", async () => {
-    const orders = await seedFixture();
-    await insertRow(suite.db, {
-      id: "00000000-0000-4000-8000-000000000008",
-      createdAt: "2026-10-07T18:30:00.000Z",
-      workingOrderId: orders[43],
-      action: "cancel",
-      line: { name: "Olive bread", quantity: 1000, stage: "fired" },
-      percentBp: null,
-      before: 325,
-      after: 325,
-      nominal: 325,
-      reason: null,
-      chargeKept: true,
-      preparationStarted: false,
-      requestedBy: LUIS,
-      approvedBy: null,
-      note: "",
-    });
-    const parsed = JSON.parse(await fileOf(LUIS)) as { entries: unknown[] };
-    expect(parsed.entries.at(-1)).toMatchObject({
-      action: "cancel",
-      item: "Olive bread",
-      reason: null,
-      chargeKept: true,
-    });
-  });
+  it.each([true, false])(
+    "exports a null reason when no reason was chosen (charge kept %s)",
+    async (chargeKept) => {
+      const orders = await seedFixture();
+      await insertRow(suite.db, {
+        id: "00000000-0000-4000-8000-000000000008",
+        createdAt: "2026-10-07T18:30:00.000Z",
+        workingOrderId: orders[43],
+        action: "cancel",
+        line: { name: "Olive bread", quantity: 1000, stage: "fired" },
+        percentBp: null,
+        before: 325,
+        after: chargeKept ? 325 : 0,
+        nominal: 325,
+        reason: null,
+        chargeKept,
+        preparationStarted: false,
+        requestedBy: LUIS,
+        approvedBy: null,
+        note: "",
+      });
+      const parsed = JSON.parse(await fileOf(LUIS)) as { entries: unknown[] };
+      expect(parsed.entries.at(-1)).toMatchObject({
+        action: "cancel",
+        item: "Olive bread",
+        reason: null,
+        chargeKept,
+      });
+    },
+  );
 
   it("does not count a guest's request as the requester's own, but keeps its approval", async () => {
     const orders = await seedOrders(suite.db);

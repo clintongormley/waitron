@@ -15,12 +15,7 @@ export interface CancelSheetView {
   open: CancellingItem;
   cancellation: Pick<
     ItemCancellation,
-    | "cancellationRefundAvailable"
-    | "cancellationPaymentAvailable"
-    | "onCancelItemChoice"
-    | "loadCancelReasons"
-    | "closeCancelItem"
-    | "onCancelApprover"
+    "onCancelItemChoice" | "loadCancelReasons" | "closeCancelItem" | "onCancelApprover"
   >;
   belowPaid: CancelBelowPaidView | null;
   removeBelowPaid: (event: CustomEvent<RemoveDiscountDetail>) => void;
@@ -44,10 +39,6 @@ function dishSheetHeading(open: CancellingItem): string {
  * dish's ⋮ sheet was, whose Back reopens that sheet; the Counter's with no Back on its answers. */
 export function cancelSheetView(view: CancelSheetView): TemplateResult {
   const { open, cancellation } = view;
-  const refundAvailable = cancellation.cancellationRefundAvailable(open);
-  const refundAtTill =
-    !refundAvailable &&
-    open.refundableTenders.some((row) => cancellation.cancellationPaymentAvailable(row));
   const busy = open.busy;
   const choose = (event: CustomEvent<CancelItemChoice>) =>
     void cancellation.onCancelItemChoice(event);
@@ -85,8 +76,6 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     .reasons=${open.reasons ?? null}
     .reasonsFailure=${open.reasonsFailure}
     .reasonsLoading=${open.reasonsLoading === true}
-    .refundAvailable=${refundAvailable}
-    .refundAtTill=${refundAtTill}
     .busy=${busy}
     .refusal=${open.refusal}
     .refusalField=${open.refusalField ?? null}

@@ -1,3 +1,4 @@
+import { correctionUnavailable } from "./testing/correction-unavailable.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -8,7 +9,6 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { openFilingCase } from "@waitron/fiscal-verifactu/src/filing-cases.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
-import { refundableCancel } from "./testing/cancel-line.js";
 import { expectRepeated } from "./testing/give-back-repeat.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -51,7 +51,7 @@ async function issued() {
     .from(tenders)
     .innerJoin(sales, eq(sales.id, tenders.saleId))
     .where(eq(sales.workingOrderId, billId));
-  return { ...tender!, billId };
+  return tender!;
 }
 const refundBody = () => ({
   submissionId: randomUUID(),
@@ -62,11 +62,11 @@ const refundBody = () => ({
 });
 async function refundable(kind: "bill" | "tender") {
   if (kind === "tender") {
-    const { saleId, tenderId, billId } = await issued();
-    const cancellationIds = [await refundableCancel(suite.db, venue.cfg, billId, 1)];
+    const { saleId, tenderId } = await issued();
+    correctionUnavailable(venue.backend);
     return {
       path: `/api/transactions/${saleId}/refunds`,
-      body: { ...refundBody(), tenderId, cancellationIds },
+      body: { ...refundBody(), tenderId },
     };
   }
   await issued();

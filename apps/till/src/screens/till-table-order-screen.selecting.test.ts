@@ -1094,10 +1094,11 @@ it.each(["en", "es"] as const)(
   },
 );
 
-it("opens a paid dish on hold without offering sent selection", async () => {
+it("selects a paid dish on hold for cancellation only", async () => {
   const { el } = await open();
   el.party = switcherParty;
   el.bills = [partyBill("wo-4", 1, "0.00", { status: "settled" })];
+  for (const row of el.currentOrders!.groups[0]!.rows) row.billStatus = "settled";
   await el.updateComplete;
   const panel = el.shadowRoot!.querySelector("till-sent-orders")!;
   const target = await sentDetailsButton(panel, "l-croq", "fired");
@@ -1105,8 +1106,19 @@ it("opens a paid dish on hold without offering sent selection", async () => {
   vi.useRealTimers();
   pointer(window, "pointerup", at);
   await frames(3);
-  expect(panel.shadowRoot!.querySelector("[data-sent-select]")).toBeNull();
-  expect(target.closest("li")!.hasAttribute("data-open")).toBe(true);
+  expect(panel.shadowRoot!.querySelector("[data-sent-select]")).not.toBeNull();
+  expect(target.closest("li")!.hasAttribute("data-open")).toBe(false);
+  expect(status(el)).toBe("2 selected");
+  expect(panel.shadowRoot!.querySelector('[data-sent-select="l-salad"]')).toBeNull();
+  const cancel = vi.fn();
+  el.addEventListener("cancel-item", cancel);
+  q(el, "[data-selected-cancel]")!.click();
+  expect(cancel.mock.calls[0]![0].detail.selection).toMatchObject({
+    count: 2,
+    summary: "Croquetas\u00a0×\u00a02",
+  });
+  expect(el.shadowRoot!.querySelector("[data-selected-cancel]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-selected-station]")).toBeNull();
 });
 
 it("keeps the selection when Escape belongs to a dialog", async () => {

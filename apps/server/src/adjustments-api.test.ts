@@ -936,7 +936,15 @@ describe("a cancel's approval through the route (A758 D12, D13)", () => {
       cookie: venue.cookie.staff,
     });
     expect(applied.status).toBe(200);
-    expect(await recordedOn(billId)).toEqual([]);
+    expect(await recordedOn(billId)).toMatchObject([
+      {
+        action: "cancel",
+        requestedBy: venue.staffId,
+        approvedBy: null,
+        reasonId: venue.reasonId.houseVoid,
+        preparationStarted: false,
+      },
+    ]);
     expect(await rowsOf(venue, billId)).toEqual([]);
   });
 
@@ -954,7 +962,15 @@ describe("a cancel's approval through the route (A758 D12, D13)", () => {
     });
 
     expect(applied.status).toBe(200);
-    expect(await recordedOn(billId)).toEqual([]);
+    expect(await recordedOn(billId)).toMatchObject([
+      {
+        action: "cancel",
+        requestedBy: venue.staffId,
+        approvedBy: null,
+        reasonId: venue.reasonId.houseVoid,
+        preparationStarted: false,
+      },
+    ]);
     expect(await rowsOf(venue, billId)).toEqual([]);
   });
 

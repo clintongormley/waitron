@@ -669,9 +669,9 @@ alongside any guests already at the table.
 
 ## Cancel a sent dish at a table {#cancel-sent-dish}
 
-Among the table's sent dishes, tap the dish and choose **Cancel…**. Use **−** in the dish's sheet
-to start cancelling one portion. **Cancel…** in **Change dish**, and **Cancel it instead…** when the kitchen has
-started a dish you wanted to change, open the same **Cancel** sheet. When more than one of the dish
+Among the table's sent dishes, tap the dish and choose **Cancel dish**. Use **−** in the dish's sheet
+to start cancelling one portion. In **Change dish**, **Cancel dish** opens the same sheet even
+when the kitchen has started the dish. When more than one of the dish
 is left, choose **How many** first. Then tap one answer:
 
 - **Take it off the bill**, when it has not gone to the station yet;
@@ -680,9 +680,8 @@ is left, choose **How many** first. Then tap one answer:
 - **Started, still charge** or **Started, don't charge**, when the station shows it started.
 
 **Started, still charge** keeps it on the bill, and the station stops making it. The other answers
-take it off the bill. **Take it off the
-bill** and **Not started yet** send the cancel straight away. **Started, don't charge** asks **Why?**
-and needs a reason. **Started, still charge** asks **Why? (optional)**: tap a reason, or **No
+take it off the bill. Only **Started, don't charge** requires a reason.
+For every other answer, **Why? (optional)** lets you choose a reason or tap **No
 reason** at the end of the list. A reason that needs a note asks you to **Add a few words** and send
 them with the button. Any other reason sends the cancel with one tap. Removing a started
 dish's charge may need the PIN of someone with **Approve discounts**. The sheet then asks **Who
@@ -694,24 +693,12 @@ Escape or a tap outside the sheet closes it and leaves the dish as it is.
 ## Cancel a dish on a paid bill {#cancel-paid-dish}
 
 When a table has paid for a dish that is not coming, cancel it so the station stops making it and
-the guest can have a refund. Among the table's sent dishes, tap the dish and choose **Cancel…**.
+the guest can have a refund. Among the table's sent dishes, tap the dish and choose **Cancel dish**.
 On a paid bill, it is offered only for what has not been served yet.
 
-The **Cancel** sheet works as for [an unpaid dish](table-service.md#cancel-sent-dish), with its
-own answers. **How many** goes up to the number not yet served. If the dish has gone to the station
-but nobody has marked it started, answer **Has the kitchen started it?** first. Then tap **Cancel,
-still charge**, which keeps the charge on the bill, or **Cancel and refund** with the amount. Both
-ask **Why? (optional)**: tap a reason, or **No reason**. If you
-do not have **Give cash refunds**, someone who has it enters their PIN.
-
-A dish given free can come back with the last paid dish on the bill: that dish's **Cancel and
-refund** answer then lists it under **Comes back with it, given free**, and the amount includes it.
-Cancelled on its own, a dish given free refunds nothing.
-
-**Cancel and refund** appears only when this device can refund the payment. When the guest paid in
-a way this device does not take, the sheet says **This device cannot refund this payment.** After
-**Cancel and refund**, the receipt's **Refund** window opens filled in, as described under
-[Refund from a receipt](table-service.md#give-money-back).
+Choose the same answer as for [an unpaid dish](table-service.md#cancel-sent-dish). **How many** only counts unserved portions.
+Taking the charge off leaves the bill open so you can adjust discounts before you refund the difference.
+If you remove the last dish, **Refund** opens for the whole amount paid.
 
 ## Finish a paid table with food still to come {#finish-paid-table}
 
@@ -785,8 +772,7 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
   choose how many portions to base the discount on. **Refund** starts at their value, and you can
   lower it. When you open Refund again, dishes with money left show the billed quantity and the
   discount so far.
-  If a dish has not been served, cancel it on the order if you can. If a dish has both cancelled and
-  served portions, refund the cancelled portions first. Open Refund again to discount the served ones.
+  If a dish has not been served, cancel it on the order if you can.
   Choose **An amount** to refund more than the dishes you picked are worth.
 - **An amount**. Type the amount in **Refund** on the keypad, up to the balance shown.
 - **Tip** or **Overpaid**. Refund some or all of a tip or money paid over the bill total. If the refund method you choose covers both amounts, the tip goes back first. If the day close left an overpayment, refund it before refunding the tip.
@@ -839,12 +825,6 @@ first. Do so, tick **I have refunded … on the separate card terminal**, then c
 refund**. If you do not have **Give cash refunds**, a supervisor or manager approves recording it
 with their PIN. See
 [Refund a card payment on a separate terminal](table-service.md#separate-terminal).
-
-After you cancel a dish from the order with **Cancel and refund**, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason, if one was given. On a receipt, the
-cancel's approval covers that money. On a full
-invoice naming a customer, the cancel's approval does not cover money that goes on an invoice
-correction or a cancellation invoice, which needs **Issue corrective receipts and invoices**. Keep the window open to use it: one
-opened later from the receipt is not filled in.
 
 When a card refund waits for the card company, choose **Check again** to ask it about that refund,
 and **Refund the rest** when the window offers it. If you cannot give refunds yourself, a
@@ -1004,7 +984,7 @@ on its sheet to see the recorded choices.
 
 **Move to another bill**, where offered, opens [**Move dishes**](table-service.md#move-dishes)
 with the dish or group selected. To move one portion, unfold the row with the arrow, tap the
-portion and choose **Move to another bill**. **Discount…** and **Cancel…** let you choose how many
+portion and choose **Move to another bill**. **Discount…** and **Cancel dish** let you choose how many
 dishes to change. **Options** takes a held or not-started dish back to **New order** to change and send again.
 If the station has started the dish or you answer **Started**, check with the kitchen. Then choose
 **The kitchen can change it** to open **Change dish**. The **+** in a sent dish's sheet adds a

@@ -668,9 +668,9 @@ juntament amb els comensals que ja hi hagi.
 
 ## Cancel·la un plat enviat en una taula {#cancel-sent-dish}
 
-Entre els plats enviats de la taula, toca el plat i tria **Cancel·la…**. Fes servir **−** a la finestra del plat
-per començar a cancel·lar una ració. **Cancel·la…** a **Canvia el plat** i **Cancel·la el plat…** quan la cuina ja ha
-començat un plat que volies canviar obren la mateixa finestra **Cancel·la**. Si queden diverses racions del plat,
+Entre els plats enviats de la taula, toca el plat i tria **Cancel·la el plat**. Fes servir **−** a la finestra del plat
+per començar a cancel·lar una ració. A **Canvia el plat**, **Cancel·la el plat** obre la mateixa finestra
+encara que la cuina ja hagi començat a preparar el plat. Si queden diverses racions del plat,
 tria primer **Quants**. Després toca una opció:
 
 - **Treu-lo del compte**, si encara no s’ha enviat al punt de preparació;
@@ -679,10 +679,8 @@ tria primer **Quants**. Després toca una opció:
 - **Ja començat, es cobra** o **Ja començat, no es cobra**, si el punt de preparació indica que ja l’ha començat.
 
 **Ja començat, es cobra** manté el plat al compte i el punt de preparació deixa de fer-lo. Les altres opcions
-el treuen del compte. **Treu-lo del
-compte** i **Encara no s’ha començat** envien la cancel·lació de seguida. **Ja començat, no es cobra** pregunta **Per què?**
-i et demana un motiu. **Ja començat, es cobra** pregunta **Per què? (opcional)**. Toca un motiu o **Sense
-motiu** al final de la llista. Si el motiu requereix una nota, et demana que triïs **Afegeix unes paraules** i l’enviïs
+el treuen del compte. Només **Ja començat, no es cobra** requereix un motiu.
+Per a les altres opcions, a **Per què? (opcional)** toca un motiu o **Sense motiu** al final de la llista. Si el motiu requereix una nota, et demana que triïs **Afegeix unes paraules** i l’enviïs
 amb el botó. Qualsevol altre motiu envia la cancel·lació amb un sol toc. Treure el cobrament d’un plat que ja
 s’ha començat pot requerir el PIN d’algú amb **Aprova descomptes**. Llavors la finestra demana **Qui ho
 aprova** i el seu PIN. En aquest pas, **Cancel·la** et torna al pas anterior sense cancel·lar res.
@@ -693,24 +691,13 @@ Prem Esc o toca fora de la finestra per tancar-la i deixar el plat com estava.
 ## Cancel·la un plat d’un compte pagat {#cancel-paid-dish}
 
 Si la taula ha pagat un plat que no se servirà, cancel·la’l perquè el punt de preparació deixi de fer-lo i
-el client pugui recuperar els diners. Entre els plats enviats de la taula, toca el plat i tria **Cancel·la…**.
+el client pugui recuperar els diners. Entre els plats enviats de la taula, toca el plat i tria **Cancel·la el plat**.
 En un compte pagat, l’opció només apareix per als plats que encara no s’han servit.
 
-La finestra **Cancel·la** funciona com per a [un plat no pagat](table-service.md#cancel-sent-dish), amb
-opcions pròpies. **Quants** arriba fins a les racions que encara no s’han servit. Si el plat s’ha enviat al punt de preparació
-però ningú no ha indicat que l’hagi començat, respon primer **La cuina ja l’ha començat a preparar?**. Després toca **Cancel·la,
-es cobra**, que manté el cobrament al compte, o **Cancel·la i retorna** amb l’import. Totes dues opcions
-pregunten **Per què? (opcional)**. Toca un motiu o **Sense motiu**. Si no
-tens el permís **Fes devolucions en efectiu**, demana a algú que el tingui que introdueixi el seu PIN.
-
-Un plat de franc es pot retornar juntament amb l’últim plat pagat del compte. Aleshores, l’opció **Cancel·la i
-retorna** d’aquell plat l’inclou a **També es retiren els plats de franc**, i l’import el té en compte.
-Si cancel·les només un plat de franc, no es retorna cap import.
-
-**Cancel·la i retorna** només apareix si aquest dispositiu pot retornar el pagament. Si el client ha pagat
-amb un mitjà que aquest dispositiu no admet, la finestra diu **Aquest dispositiu no pot retornar aquest pagament.** Després de
-**Cancel·la i retorna**, s’obre la finestra **Devolució** del tiquet amb les dades emplenades, tal com es descriu a
-[Retorna diners des d’un tiquet](table-service.md#give-money-back).
+Tria la mateixa resposta que per a [un plat no pagat](table-service.md#cancel-sent-dish). **Quants** només compta les racions
+sense servir. Quan en treus l’import, el compte queda obert perquè puguis ajustar els descomptes abans
+de tornar la diferència.
+Si treus l’últim plat, s’obre **Devolució** amb tot l’import pagat.
 
 ## Tanca una taula pagada amb plats pendents {#finish-paid-table}
 
@@ -782,8 +769,7 @@ En un tiquet anterior, tria **Devolució**. **Què es retorna?** ofereix tres op
   triar en quantes racions es basa el descompte. **Import per retornar** comença amb el valor d’aquestes racions i el pots
   abaixar. Si tornes a obrir **Devolució**, els plats amb un import disponible mostren la quantitat facturada i el
   descompte aplicat fins ara.
-  Si el plat encara no s’ha servit, cancel·la’l a la comanda si pots. Si un plat té racions cancel·lades i
-  servides, retorna primer les cancel·lades. Torna a obrir **Devolució** per descomptar de les servides.
+  Si el plat encara no s’ha servit, cancel·la’l a la comanda si pots.
   Tria **Un import** per retornar més del que valen els plats que has triat.
 - **Un import**. Introdueix l’import a **Import per retornar** amb el teclat numèric, fins al saldo indicat.
 - **Propina** o **Pagat de més**. Retorna una part o la totalitat de la propina o de l’import pagat de més. Si el mètode de devolució triat inclou tots dos imports, es retorna primer la propina. Si en tancar el dia va quedar un import pagat de més, retorna’l abans de retornar la propina.
@@ -837,12 +823,6 @@ Fes-ho, marca **He retornat … a l’altre datàfon** i tria **Registra la
 devolució**. Si no tens **Fes devolucions en efectiu**, un responsable o encarregat autoritza que registris la devolució
 amb el seu PIN. Consulta
 [Retorna un pagament amb targeta en un datàfon separat](table-service.md#separate-terminal).
-
-Després de cancel·lar un plat des de la comanda amb **Cancel·la i retorna**, la finestra s’obre a **Plats**, amb els plats cancel·lats, l’import i el motiu de la cancel·lació, si n’has indicat cap. En un tiquet,
-l’autorització de la cancel·lació cobreix aquest import. En una factura
-completa a nom d’un client, l’autorització de la cancel·lació no cobreix els imports que s’inclouen en una factura
-rectificativa o d’anul·lació. Et cal **Emet rebuts i factures rectificatius**. Mantén la finestra oberta per fer-la servir. Si
-l’obres més tard des del tiquet, les dades no apareixen emplenades.
 
 Si una devolució amb targeta espera la resposta de la companyia de la targeta, tria **Comprova-ho de nou** per consultar-li la devolució,
 i **Retorna la resta** quan la finestra t’ho ofereixi. Si no pots fer devolucions,
@@ -1001,7 +981,7 @@ a la finestra per veure les opcions registrades.
 
 **Mou a un altre compte**, quan apareix, obre [**Mou plats**](table-service.md#move-dishes)
 amb el plat o el grup seleccionat. Per moure una ració, desplega la fila amb la fletxa, toca la
-ració i tria **Mou a un altre compte**. **Aplica un descompte…** i **Cancel·la…** et permeten triar quants
+ració i tria **Mou a un altre compte**. **Aplica un descompte…** i **Cancel·la el plat** et permeten triar quants
 plats vols canviar. **Opcions** torna un plat en espera o encara no començat a **Comanda nova** perquè el canviïs i el tornis a enviar.
 Si el punt de preparació ha començat el plat o si respons **Començat**, comprova-ho amb la cuina. Després tria
 **La cuina ho pot canviar** per obrir **Canvia el plat**. El **+** de la finestra d’un plat enviat afegeix una

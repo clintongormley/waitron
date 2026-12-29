@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { IssuanceRefusal } from "@waitron/core";
 import {
   advanceOutcomes,
   drawerEntries,
   incidents,
+  lineServiceCancellations,
   printJobs,
   tenders,
   workingOrders,
@@ -39,17 +40,26 @@ import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import {
   adminTillCookie,
+  makeFullInvoice,
   markDelivered,
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
+import { reopenedAdvanceSteps } from "./testing/reopened-advance-steps.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
-import { compWholeBill, reasonIdOf } from "./testing/cancel-line.js";
+import {
+  cancelItemHttp,
+  cancelItemsRequest,
+  cancelReasonId,
+  compWholeBill,
+  reasonIdOf,
+} from "./testing/cancel-line.js";
 import { sentHow } from "./testing/receipt-printing-till.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { dishesOf, reopenInPlace, revisionOf, serve } from "./testing/split-after-print-fixture.js";
 import { combineParties } from "./testing/table-action-fixture.js";
+import { useDepartmentPrinters } from "./testing/venue-printing.js";
 import { tillWithout } from "./testing/till-without.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { priceForIssuance } from "./working-order-invoice.js";
@@ -365,6 +375,36 @@ describe("Finish with a dish never served", () => {
     await press(billId, pays, "cash: 7.80 of cash 28.90");
     await closedHolding(billId, 2110);
     expect(await day.correctionsOf(billId)).toEqual(corrected);
+  });
+
+  it("keeps the excess after a failed card refund on Order and corrects once on retry", async () => {
+    const v = venue();
+    const { billId } = await paidTable(["reader 28.90"]);
+    const before = fiscalRecordCount(v);
+    const calls = v.card.refundCalls.length;
+    ok(
+      await cancelItemHttp(v.db, v.app, v.cookie, billId, 1, undefined, {
+        reasonId: await inTx(v, cancelReasonId),
+      }),
+    );
+    const [payment] = (await balanceOf(billId)).payments;
+    v.card.scriptNextRefund({ made: "failed", answer: "made" });
+    expect(await refund(billId, payment!.id, "7.80")).toMatchObject({
+      status: 200,
+      json: { refund: { state: "failed" } },
+    });
+    expect(await balanceOf(billId)).toMatchObject({ status: "open", overpaid: "7.80" });
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2890, declared: 2890 });
+    expect(fiscalRecordCount(v)).toBe(before);
+
+    v.card.scriptNextRefund({ made: "completed", answer: "made" });
+    const submissionId = randomUUID();
+    const retry = () => refund(billId, payment!.id, "7.80", { submissionId });
+    ok(await retry());
+    ok(await retry());
+    expect(v.card.refundCalls).toHaveLength(calls + 2);
+    await closedHolding(billId, 2110);
+    expect(await corrections(billId)).toEqual(["R5 S 21.10"]);
   });
 
   it("waits for clock confirmation after the reader refunds the dish, then files without paying twice", async () => {
@@ -763,6 +803,301 @@ describe("a refund of a booking's payment", () => {
     return { billId, partyId: await partyOf(billId), advances };
   }
 
+  it("keeps both ticked dishes charged after goodwill on a reopened bill", async () => {
+    const v = venue();
+    const id = await bills.seated("Burger", "Side");
+    await steps.pay(id, "cash", "22.50");
+    await bills.giveBack(await bills.restId(id), "2.00");
+    ok(await reopenInPlace(v, id));
+    const ids = (await dishesOf(v, id)).map(({ id }) => id);
+    expect(ids).toHaveLength(2);
+    const { path, body } = await cancelItemsRequest(v.db, id, ids, {
+      outcome: "keep_charge",
+      preparationStarted: false,
+    });
+    ok(await send(v.app, v.cookie, "POST", path, body));
+    expect(bills.keptAndDeclared(id)).toEqual({ kept: 2050, declared: 2050 });
+  });
+
+  it.each([false, true])(
+    "keeps an unstarted dish charged after a partial goodwill refund, reopened %s",
+    async (reopened) => {
+      const v = venue();
+      const billId = await bills.seated("Side");
+      await steps.pay(billId, "cash", "6.00");
+      await bills.giveBack(await bills.restId(billId), "2.00");
+      if (reopened) ok(await reopenInPlace(v, billId));
+      const before = fiscalRecordCount(v);
+      expect(await cancelItemHttp(v.db, v.app, v.cookie, billId, 1)).toMatchObject({
+        status: 409,
+        json: { code: "bill.dish_holds_goodwill" },
+      });
+      ok(
+        await cancelItemHttp(v.db, v.app, v.cookie, billId, 1, undefined, {
+          outcome: "keep_charge",
+          preparationStarted: false,
+        }),
+      );
+      expect(bills.keptAndDeclared(billId)).toEqual({ kept: 400, declared: 400 });
+      expect(fiscalRecordCount(v)).toBe(before);
+    },
+  );
+
+  it.each([
+    { route: "Order", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
+    {
+      route: "Order while records need checking",
+      source: "none",
+      cash: "22.50",
+      filed: ["R5 S 16.50"],
+    },
+    { route: "Order next day", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
+    { route: "Order then day close", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
+    { route: "Order then tip", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
+    { route: "Order then goodwill", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
+    { route: "Order then invoice", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
+    { route: "Order", source: "guest", cash: "12.50", filed: ["R5 S 6.50", ""] },
+    { route: "Order", source: "booking", cash: "12.50", filed: ["R5 S 6.50", ""] },
+    { route: "Finish", source: "booking", cash: "12.50", filed: ["R5 S 6.50", ""] },
+    { route: "Order", source: "booking", cash: "4.00", filed: ["R5 I -4.00", "R1 S 16.50"] },
+  ])(
+    "corrects the unserved Side once via $route ($source, cash $cash)",
+    async ({ route, source, cash, filed }) => {
+      const afterClose = route === "Order then day close";
+      const nextDay = route === "Order next day";
+      const today = venueToday();
+      if (afterClose || nextDay) {
+        const mealDay = addDay(today, afterClose ? -2 : -1);
+        vi.setSystemTime(new Date(mealDay + "T12:00:00Z"));
+        onTestFinished(() => void vi.useRealTimers());
+      }
+      const dishes = ["Burger", "Side"];
+      const split = cash === "4.00";
+      let billId: string;
+      if (source === "booking") {
+        const table = await booked(dishes, [split ? "18.50" : "10.00"]);
+        billId = table.billId;
+        await takeOff(billId, table.advances[0]!);
+      } else {
+        billId = await bills.seated(...dishes);
+        if (source === "guest") await bills.advance(billId, "10.00");
+      }
+      const v = venue();
+      const partyId = await partyOf(billId);
+      ok(await serve(v, { partyId }, billId, "Burger"));
+      const payment = await steps.pay(billId, "cash", cash);
+      await closedHolding(billId, 2250);
+      const sale = await bills.restId(billId);
+      if (split) {
+        // The receipt is the difference between the meal and the booking invoice, each rounded separately.
+        expect(bills.recordBreakdown(sale)).toEqual([["10.00", "3.63", "0.37"]]);
+        expect(bills.recordBreakdown((await bills.advancesOf(billId))[0]!)).toEqual([
+          ["10.00", "16.82", "1.68"],
+        ]);
+      }
+      const before = fiscalRecordCount(v);
+      if (nextDay) vi.useRealTimers();
+      if (route === "Finish") ok(await finish(partyId, [billId], ["Side"]));
+      else
+        ok(
+          await cancelItemHttp(v.db, v.app, v.cookie, billId, 2, undefined, {
+            reasonId: await inTx(v, cancelReasonId),
+            ...(nextDay && { approver: { personId: v.adminId, pin: "1234" } }),
+          }),
+        );
+      expect(await balanceOf(billId)).toMatchObject({
+        status: "open",
+        total: "16.50",
+        overpaid: "6.00",
+      });
+      expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2250, declared: 2250 });
+      expect(fiscalRecordCount(v)).toBe(before);
+      if (afterClose) {
+        const meal = venueToday();
+        const day = dayCloseReopenedSteps(() => advanceVenue);
+        const close = await day.nextDayClose();
+        vi.useRealTimers();
+        const printer = await useDepartmentPrinters(v);
+        expect(await newDayCloseJob(v, close).pass()).toBeNull();
+        expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2250, declared: 1650 });
+        expect(await corrections(billId)).toEqual(filed);
+        const [correction] = await bills.correctivesAgainst(sale);
+        expect(filedInvoiceOf(v.db, correction!.id)).toMatchObject({
+          issuedOn: spanishDay(addDay(meal, 1)),
+          operationDate: spanishDay(meal),
+        });
+        expect(sentHow(v, correction!.id).prints).toEqual([printer.printsOn]);
+      }
+      const tip = route === "Order then tip";
+      const submissionId = randomUUID();
+      const giveBack = () =>
+        refund(billId, payment, split || tip ? "4.00" : "6.00", { submissionId });
+      if (route === "Order while records need checking") {
+        const alerts = () =>
+          v.db.all(sql`select id from incidents where code = 'chain.verification_failed'`).length;
+        const previous = alerts();
+        const check = vi.spyOn(v.backend, "checkIntegrity").mockResolvedValue({
+          ok: false,
+          checked: 1,
+          issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+        });
+        try {
+          ok(await giveBack());
+        } finally {
+          check.mockRestore();
+        }
+        expect(alerts()).toBe(previous + 1);
+      } else ok(await giveBack());
+      if (split || tip) {
+        expect(await balanceOf(billId)).toMatchObject({ status: "open", overpaid: "2.00" });
+        expect(fiscalRecordCount(v)).toBe(before);
+        if (tip) {
+          const keep = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+          ok(
+            await send(v.app, v.cookie, "POST", keep, {
+              submissionId: randomUUID(),
+              overpaid: "2.00",
+            }),
+          );
+          expect((await balanceOf(billId)).payments).toMatchObject([{ tip: "2.00" }]);
+        } else {
+          const [booking] = (await balanceOf(billId)).payments;
+          ok(await refund(billId, booking!.id, "2.00"));
+        }
+      }
+      await closedHolding(billId, 1650);
+      ok(await giveBack());
+      expect(await corrections(billId)).toEqual(filed);
+      const [credit] = await bills.correctivesAgainst(sale);
+      if (nextDay) {
+        expect(filedInvoiceOf(v.db, credit!.id)).toMatchObject({
+          issuedOn: spanishDay(today),
+          operationDate: spanishDay(addDay(today, -1)),
+        });
+      }
+      expect((await bills.filedAs(credit!.id)).names).toEqual([await bills.numberOf(sale)]);
+      expect(bills.recordBreakdown(credit!.id)).toEqual([
+        [
+          "10.00",
+          ...(split
+            ? ["-3.63", "-0.37"]
+            : source === "none"
+              ? ["15.00", "1.50"]
+              : ["5.91", "0.59"]),
+        ],
+      ]);
+      const checkRefund = async (id: string, amount: number) => {
+        expect(
+          v.db.all(sql`select tender_id, state, applied_amount from refunds where sale_id = ${id}`),
+        ).toEqual([
+          { tender_id: await bills.tenderOf(id), state: "completed", applied_amount: amount },
+        ]);
+      };
+      await checkRefund(sale, split || tip ? 400 : 600);
+      if (route === "Order then goodwill") {
+        await bills.giveBack(sale, "6.00");
+        await closedHolding(billId, 1050);
+      }
+      if (route === "Order then invoice") {
+        const admin = await inTx(v, (tx) => adminTillCookie(tx, v, true));
+        const { creditSaleId, invoiceSaleId } = await makeFullInvoice(v.app, admin, sale);
+        expect((await bills.filedAs(creditSaleId)).total).toBe("-16.50");
+        expect((await bills.filedAs(invoiceSaleId)).total).toBe("16.50");
+        const { filedByRate } = reopenedAdvanceSteps(() => advanceVenue);
+        expect(filedByRate(billId)).toEqual({ "10.00": 1650 });
+        expect(bills.keptAndDeclared(billId).kept).toBe(1650);
+        expect(await bills.integrityIssues()).toEqual([]);
+      }
+      if (split) {
+        const [advance] = await bills.advancesOf(billId);
+        await checkRefund(advance!, 200);
+        expect(await correctiveBreakdowns(advance!)).toEqual([[["10.00", "15.00", "1.50"]]]);
+      }
+    },
+  );
+
+  it("corrects the full invoice once when the receipt was converted before Order cancelled Side", async () => {
+    const v = venue();
+    const billId = await bills.seated("Burger", "Side");
+    ok(await serve(v, { partyId: await partyOf(billId) }, billId, "Burger"));
+    const payment = await steps.pay(billId, "cash", "22.50");
+    const receipt = await bills.restId(billId);
+    const admin = await inTx(v, (tx) => adminTillCookie(tx, v, true));
+    const { invoiceSaleId } = await makeFullInvoice(v.app, admin, receipt);
+    const before = fiscalRecordCount(v);
+    ok(
+      await cancelItemHttp(v.db, v.app, v.cookie, billId, 2, undefined, {
+        reasonId: await inTx(v, cancelReasonId),
+      }),
+    );
+    expect(fiscalRecordCount(v)).toBe(before);
+    ok(await refund(billId, payment, "6.00"));
+    expect(fiscalRecordCount(v)).toBe(before + 1);
+    expect((await bills.backOutFiled(invoiceSaleId, [])).table).toEqual([
+      { kind: "R1 S", total: "16.50", names: [await bills.numberOf(invoiceSaleId)] },
+    ]);
+    expect(await statusOf(v, billId)).toBe("settled");
+    expect(bills.keptAndDeclared(billId).kept).toBe(1650);
+    const { filedByRate } = reopenedAdvanceSteps(() => advanceVenue);
+    expect(filedByRate(billId)).toEqual({ "10.00": 1650 });
+    expect(await bills.integrityIssues()).toEqual([]);
+  });
+
+  it("refuses Pay and Left without paying for the refunded Side, even after an unchanged reopen", async () => {
+    const v = venue();
+    const billId = await bills.seated("Burger", "Side");
+    const partyId = await partyOf(billId);
+    ok(await serve(v, { partyId }, billId, "Burger"));
+    const payment = await steps.pay(billId, "cash", "22.50");
+    ok(
+      await cancelItemHttp(v.db, v.app, v.cookie, billId, 2, undefined, {
+        reasonId: await inTx(v, cancelReasonId),
+      }),
+    );
+    ok(await refund(billId, payment, "6.00"));
+    const filed = fiscalRecordCount(v);
+    for (const reopen of [false, true]) {
+      if (reopen) {
+        ok(await reopenInPlace(v, billId));
+        await steps.closeReopenedByPrint(billId);
+      }
+      await expect(steps.pay(billId, "cash", "6.00")).rejects.toThrow(
+        '"code":"working_order.not_open"',
+      );
+      expect(await steps.leaveUnpaid(partyId, billId)).toMatchObject({
+        status: 409,
+        json: { code: "unpaid_departure.nothing_outstanding" },
+      });
+      expect(await steps.departuresOf(billId)).toEqual([]);
+      await closedHolding(billId, 1650);
+      expect(fiscalRecordCount(v)).toBe(filed);
+    }
+  });
+
+  it("corrects two separate Side refunds without changing the wine's VAT", async () => {
+    const v = venue();
+    const billId = await bills.seatedTakeaway("Wine", "Side", "Side");
+    ok(await serve(v, { partyId: await partyOf(billId) }, billId, "Wine"));
+    const payment = await steps.pay(billId, "cash", "22.00");
+    const sale = await bills.restId(billId);
+    const wine = ["21.00", "8.26", "1.74"];
+    expect(bills.recordBreakdown(sale)).toEqual([["10.00", "10.90", "1.10"], wine]);
+    for (const [line, kept] of [
+      [3, 1600],
+      [2, 1000],
+    ] as const) {
+      ok(
+        await cancelItemHttp(v.db, v.app, v.cookie, billId, line, undefined, {
+          reasonId: await inTx(v, cancelReasonId),
+        }),
+      );
+      expect(await balanceOf(billId)).toMatchObject({ overpaid: "6.00" });
+      ok(await refund(billId, payment, "6.00"));
+      await closedHolding(billId, kept);
+    }
+    expect(await correctiveBreakdowns(sale)).toEqual([[["10.00", "5.45", "0.55"], wine], [wine]]);
+  });
+
   /** {@link booked}, paid in full by the booking and all but `unserved` served, once Finish has
    * taken those off: the bill is over, and nothing is filed for it yet. */
   async function overpaidByBooking(
@@ -1036,6 +1371,26 @@ describe("a refund of a booking's payment", () => {
     );
     expect(quote.json).toMatchObject({ code: "advance.exceeds_bill" });
     expect(await statusOf(venue(), billId)).toBe("settled");
+
+    const v = venue();
+    ok(await reopenInPlace(v, billId));
+    const before = fiscalRecordCount(v);
+    const cancellations = () =>
+      v.db
+        .select()
+        .from(lineServiceCancellations)
+        .where(eq(lineServiceCancellations.lineId, lineId));
+    expect(await cancelItemHttp(v.db, v.app, v.cookie, billId, 1)).toMatchObject({
+      status: 409,
+      json: { code: "advance.exceeds_bill", params: { mealTotal: "0.00", advances: "6.00" } },
+    });
+    expect(await cancellations()).toEqual([]);
+    ok(
+      await cancelItemHttp(v.db, v.app, v.cookie, billId, 1, undefined, { outcome: "keep_charge" }),
+    );
+    expect(await cancellations()).toMatchObject([{ quantity: 1000, wasStarted: false }]);
+    expect(await balanceOf(billId)).toMatchObject({ total: "6.00", overpaid: "0.00" });
+    expect(fiscalRecordCount(v)).toBe(before);
   });
 
   it.each([

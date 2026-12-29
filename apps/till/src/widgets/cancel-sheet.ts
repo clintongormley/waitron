@@ -1,6 +1,12 @@
+import {
+  cancelRefundShare,
+  rowCancelRefund,
+  formatMoney,
+  negateDecimal,
+  decimal,
+} from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatMoney } from "@waitron/shared";
 import type { FailedReadView } from "../state/first-read.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNoticeStyles } from "./first-read-notice.js";
@@ -17,7 +23,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
 import {
   cancelAnswers,
-  cancelCanRefund,
+  cancelDishes,
   cancelQuantityValue,
   cancelRemaining,
   consentKey,
@@ -42,26 +48,17 @@ import {
   reasonStep,
   reasonStepHeading,
 } from "./reason-steps.js";
-import { sentChangeQuestion } from "./sent-change-step.js";
 
 type Step =
   | { kind: "answers" }
   | { kind: "reasons"; answer: CancelAnswer }
   | { kind: "few-words"; answer: CancelAnswer; reason: AdjustmentReason };
 
-/** The row the box is answering for: an answer by its place, a reason (`null` for No reason), or
- * the few words' confirm. */
-type Tapped =
-  | { kind: "answer"; index: number }
-  | { kind: "reason"; reasonId: string | null }
-  | { kind: "few-words" };
+type Tapped = { kind: "reason"; reasonId: string | null } | { kind: "few-words" };
 
 /** Every property `willUpdate`'s key reads: the key is rebuilt only when one of them changed. */
 const KEYED = ["lineId", "preparationStarted", "lineIds", "wholeLine", "consent"] as const;
 
-/** Cancel… for one sent dish, as a step sheet: how many, "Has the kitchen started it?" where a paid
- * dish has to be asked first, the answers, then the reason where the answer takes one. One tap on an
- * answer that takes no reason, on a reason or on No reason sends `cancel-item-choice`. */
 @customElement("till-cancel-sheet")
 export class TillCancelSheet extends LitElement {
   static override styles = [
@@ -100,21 +97,20 @@ export class TillCancelSheet extends LitElement {
   @property({ type: Boolean }) wholeLine = false;
   @property({ attribute: false }) unit?: DishUnit;
   @property({ attribute: false }) consent: CancellationRead | null = null;
-  @property({ type: Boolean }) refundAvailable = false;
-  @property({ type: Boolean }) refundAtTill = false;
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
   @property({ attribute: false }) reasonsFailure?: FailedReadView;
   @property({ type: Boolean }) reasonsLoading = false;
   @property({ type: Boolean }) busy = false;
   @property() refusal = "";
-  @property({ attribute: false }) refusalField: "quantity" | "reason" | "note" | null = null;
+  @property({ attribute: false }) refusalField: "quantity" | "reason" | "note" | "payment" | null =
+    null;
   /** The cancel would leave the bill below what was paid, while a discount it lists still stands. */
   @property({ attribute: false }) belowPaid: CancelBelowPaidView | null = null;
   @property({ type: Boolean }) counter = false;
   /** Staff already said, on the till, that the kitchen has started the dish. */
   @property({ type: Boolean }) preparationStarted = false;
   /** Someone else's PIN, asked in place of the step, which stays as it was for when it goes. */
-  @property({ attribute: false }) approval: ApprovalAsked | null = null;
+  @property({ attribute: false }) approval: (ApprovalAsked & { reduction?: string }) | null = null;
   /** What Back is named for, on the answers; no Back there without it. */
   @property({ attribute: "back-label" }) backLabel = "";
   /** The control whose menu sheet this sheet continues, as `wt-step-sheet`'s. */
@@ -133,8 +129,8 @@ export class TillCancelSheet extends LitElement {
     { locale: currentLocale },
   );
   @state() private step: Step = { kind: "answers" };
+  @state() private paymentBlocked = false;
   @state() private quantity = "";
-  @state() private started: boolean | null = null;
   @state() private note = "";
   @state() private noteAttempted = false;
   @state() private sending = false;
@@ -155,7 +151,6 @@ export class TillCancelSheet extends LitElement {
       lineIds: this.lineIds,
       wholeLine: this.wholeLine,
       consent: this.consent,
-      refundAvailable: this.refundAvailable,
       preparationStarted: this.preparationStarted,
     };
   }
@@ -164,16 +159,17 @@ export class TillCancelSheet extends LitElement {
       this.selected?.answers ??
       cancelAnswers(this.#facts(), {
         quantity: this.quantity,
-        preparationStarted: this.started,
+        preparationStarted: null,
       })
     );
-  }
-  #paid(): boolean {
-    return this.consent?.context.billStatus === "settled";
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("refusal")) {
+      if (this.refusalField === "payment" && this.refusal) {
+        this.paymentBlocked = true;
+        this.step = { kind: "answers" };
+      }
       this.shownRefusal = this.refusal;
       this.shownRefusalField = this.refusalField;
       this.sending = false;
@@ -190,6 +186,7 @@ export class TillCancelSheet extends LitElement {
     // ends the send.
     if ((changed.has("busy") && !this.busy) || changed.has("approval")) this.sending = false;
     if (!this.#busy()) this.tapped = null;
+    if (changed.has("selected")) this.paymentBlocked = false;
     if (this.#key !== undefined && !KEYED.some((name) => changed.has(name))) return;
     const key = JSON.stringify([
       this.lineId,
@@ -200,6 +197,7 @@ export class TillCancelSheet extends LitElement {
     ]);
     if (key !== this.#key) {
       this.#key = key;
+      this.paymentBlocked = false;
       const remaining = cancelRemaining(this.#facts());
       // One tap sends with no Undo, so counted dishes start at one portion.
       this.quantity = this.wholeLine
@@ -207,7 +205,6 @@ export class TillCancelSheet extends LitElement {
         : Number(remaining) >= 1
           ? "1"
           : trimQuantity(remaining);
-      this.started = this.preparationStarted ? true : null;
       this.step = { kind: "answers" };
       this.note = "";
       this.noteAttempted = false;
@@ -241,12 +238,8 @@ export class TillCancelSheet extends LitElement {
       }),
     );
   }
-  #pickAnswer(answer: CancelAnswer, index: number): void {
+  #pickAnswer(answer: CancelAnswer): void {
     if (this.#busy()) return;
-    if (answer.reason === "none") {
-      this.#send({ kind: "answer", index }, answer);
-      return;
-    }
     this.step = { kind: "reasons", answer };
     this.#requestReasons();
   }
@@ -290,22 +283,14 @@ export class TillCancelSheet extends LitElement {
     return t(key as StringKey);
   }
   #answerLabel(answer: CancelAnswer): string {
-    if (answer.choice.outcome !== "refund") return this.#words(answer.words);
-    const amount = answer.amount === undefined ? "" : formatMoney(answer.amount, currentLocale());
-    return t(answer.words as StringKey)
-      .replace("{amount}", () => amount)
-      .trim();
+    return this.#words(answer.words);
   }
-  #named(key: "cancel.answer_back" | "cancel.confirm", answer: string): string {
-    if (this.selected)
-      return key === "cancel.confirm"
-        ? this.#heading()
-        : [answer, this.selected.summary].join(" · ");
-    return fill(t(key), {
+  #named(answer: string): string {
+    if (this.selected) return [answer, this.selected.summary].join(" · ");
+    return [
       answer,
-      n: quantityText(cancelQuantityValue(this.quantity), this.unit),
-      dish: this.name,
-    });
+      dishQuantityText(this.name, cancelQuantityValue(this.quantity), this.unit),
+    ].join(" · ");
   }
 
   #quantityLine(remaining: string) {
@@ -326,76 +311,77 @@ export class TillCancelSheet extends LitElement {
       @wt-count-change=${(event: CustomEvent<{ value: number }>) => {
         if (this.#busy()) return;
         this.quantity = String(event.detail.value);
-        this.#clearRefusal("quantity");
+        this.#clearRefusal(this.paymentBlocked ? undefined : "quantity");
+        this.paymentBlocked = false;
       }}
     ></wt-count-row>`;
   }
   #answersStep() {
-    const { asksStarted, answers, remaining, freeServed } = this.#answers();
-    const busy = this.#busy();
-    const paid = this.#paid();
-    const question = asksStarted && paid;
-    const tapped = busy ? this.tapped : null;
+    const { asksStarted, answers: available, remaining } = this.#answers();
+    const answers = [...available];
+    const removal = answers.find((a) => a.choice.outcome === "remove_charge");
+    if (
+      this.paymentBlocked &&
+      removal &&
+      (asksStarted || !answers.some((a) => a.choice.outcome === "keep_charge"))
+    ) {
+      answers.push({
+        words: asksStarted ? "cancel.not_started_charge" : "cancel.paid_still_charge",
+        reason: "optional",
+        choice: { ...removal.choice, outcome: "keep_charge" },
+      });
+    }
     return html`${this.selected ? html`<p data-sheet-message>${this.selected.summary}</p>` : this.#quantityLine(remaining)}${
-      question
-        ? sentChangeQuestion(
-            null,
-            t("table.change_ask"),
-            html`${([false, true] as const).map(
-              (started) =>
-                html`<wt-answer-row
-                  data-started=${started ? "yes" : "no"}
-                  ?data-sheet-start=${!started}
-                  label=${t(started ? "table.sent_started" : "table.sent_not_started")}
-                  @click=${() => {
-                    if (!this.#busy()) this.started = started;
-                  }}
-                ></wt-answer-row>`,
-            )}`,
-          )
-        : answers.length === 0
-          ? html`<p data-sheet-message data-unavailable>${t("cancel_item.unavailable")}</p>`
-          : answers.map((answer, index) => {
-              const free = answer.free ?? [];
-              return html`<wt-answer-row
-                data-answer=${answer.words}
-                ?data-sheet-start=${index === 0}
-                label=${this.#answerLabel(answer)}
-                description=${
-                  free.length > 0
-                    ? t("cancel_item.with_free").replace("{dishes}", () =>
-                        free
-                          .map((item) => dishQuantityText(item.name, item.quantity, item))
-                          .join(", "),
-                      )
-                    : ""
-                }
-                ?chevron=${answer.reason !== "none"}
-                ?busy=${tapped?.kind === "answer" && tapped.index === index}
-                @click=${() => this.#pickAnswer(answer, index)}
-              ></wt-answer-row>`;
-            })
-    }${
-      paid && !question && cancelCanRefund(this.#facts()) && freeServed
-        ? html`<p data-sheet-message data-free-served>${t("cancel_item.free_served")}</p>`
-        : nothing
-    }${
-      paid && this.refundAtTill
-        ? html`<p data-sheet-message data-refund-at-till>${t("cancel_item.refund_at_till")}</p>`
-        : nothing
+      answers.length === 0
+        ? html`<p data-sheet-message data-unavailable>${t("cancel_item.unavailable")}</p>`
+        : answers.map((answer, index) => {
+            return html`<wt-answer-row
+              data-answer=${answer.words}
+              .disabled=${this.paymentBlocked && answer.choice.outcome === "remove_charge"}
+              ?data-sheet-start=${index === 0}
+              label=${this.#answerLabel(answer)}
+              description=""
+              chevron
+              @click=${() => this.#pickAnswer(answer)}
+            ></wt-answer-row>`;
+          })
     }`;
   }
 
-  /** "{answer} · {n} {dish} · {reason}", for the answer and reason sent. */
   #approvalWhat(): string {
     const sent = this.#sent;
     if (sent === undefined) return "";
-    const named = this.#named("cancel.answer_back", this.#answerLabel(sent.answer));
-    return sent.reason === undefined ? named : `${named} · ${sent.reason.name}`;
+    const { outcome, quantity } = sent.answer.choice;
+    const read = this.consent;
+    const amount =
+      outcome === "keep_charge"
+        ? decimal("0")
+        : this.approval?.reduction !== undefined
+          ? decimal(this.approval.reduction)
+          : this.selected || !read?.refundValue || read.givenFree || read.withFree?.length
+            ? undefined
+            : read.rowRefunds
+              ? rowCancelRefund(read.rowRefunds, quantity)
+              : cancelRefundShare(
+                  read.refundValue,
+                  cancelDishes(this.#facts())[0]!.cancelledQuantity,
+                  quantity,
+                );
+    return [
+      this.#named(this.selected ? this.#confirm() : t("cancel.one")),
+      ...(amount === undefined ? [] : [formatMoney(negateDecimal(amount), currentLocale())]),
+      sent.reason?.name,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  #confirm() {
+    const count = this.selected?.count ?? (this.wholeLine ? 1 : Number(this.quantity));
+    return count === 1 ? t("cancel.one") : fill(t("cancel.many"), { n: String(count) });
   }
   #heading() {
     return this.selected && this.selected.count > 1
-      ? fill(t("cancel.many"), { n: String(this.selected.count) })
+      ? this.#confirm()
       : fill(t("cancel.heading"), { dish: this.name });
   }
   override render() {
@@ -409,17 +395,14 @@ export class TillCancelSheet extends LitElement {
       step.kind === "answers"
         ? this.counter || this.selected
           ? this.#heading()
-          : t("table.cancel_line")
+          : t("cancel.one")
         : step.kind === "reasons"
           ? reasonStepHeading(need)
           : t("cancel.few_words");
     const backLabel =
       step.kind === "answers"
         ? this.backLabel
-        : this.#named(
-            "cancel.answer_back",
-            step.kind === "reasons" ? this.#answerLabel(step.answer) : step.reason.name,
-          );
+        : this.#named(step.kind === "reasons" ? this.#answerLabel(step.answer) : step.reason.name);
     const what = approval === null ? "" : this.#approvalWhat();
     return html`<wt-step-sheet
       open
@@ -467,10 +450,7 @@ export class TillCancelSheet extends LitElement {
                     this.noteAttempted = true;
                   },
                   note: this.note,
-                  confirm:
-                    step.answer.choice.outcome === "refund"
-                      ? this.#answerLabel(step.answer)
-                      : this.#named("cancel.confirm", ""),
+                  confirm: this.#confirm(),
                   busy: tapped?.kind === "few-words",
                   error: this.shownRefusalField === "note" ? this.shownRefusal : "",
                   input: (note) => {

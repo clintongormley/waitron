@@ -187,7 +187,6 @@ const EXPECTED_TRIGGERS = [
   "sales_returned_issue",
   "invoice_series_guard_update",
   "refunds_guard_update",
-  "adjustment_refunds_require_sale_refund",
   "invoice_correction_refunds_require_sale_refund",
   "refunds_no_delete",
   "invoice_corrections_guard_update",

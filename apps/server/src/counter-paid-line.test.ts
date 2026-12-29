@@ -20,7 +20,7 @@ import {
   takeContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
-import { cancelItemForTest, refundableCancel } from "./testing/cancel-line.js";
+import { cancelItemForTest } from "./testing/cancel-line.js";
 import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { saleOf } from "./testing/full-invoice-give-back.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
@@ -76,7 +76,7 @@ useVenueDb({
 });
 
 const steps = settledBillSteps(() => venue);
-const { giveBack } = advanceBills(() => ({ venue }) as never);
+const { giveBack, tenderOf } = advanceBills(() => ({ venue }) as never);
 
 type Party = Awaited<ReturnType<typeof seatedWith>>;
 
@@ -111,7 +111,7 @@ async function rowOf(billId: string) {
   return shown((await listCounterWaiting({ db: venue.db })).find((order) => order.id === billId)!);
 }
 
-/** Cancels all of line `lineNo` of the unpaid bill, already being made, keeping its charge. */
+/** Cancels all of line `lineNo` of the bill, already being made, keeping its charge. */
 async function cancelKeepingCharge(billId: string, lineNo: number) {
   await inTx(venue, (tx) =>
     cancelItemForTest(tx, venue.cfg, billId, lineNo, undefined, venue.adminId, undefined, {
@@ -134,30 +134,6 @@ async function reopenedWithout(billId: string, lineNo: number) {
     cancelItemForTest(tx, venue.cfg, billId, lineNo, undefined, venue.adminId),
   );
   expect(await statusOf(venue, billId)).toBe("open");
-}
-
-/** Refunds `amount` of the bill's sale for the cancelled dish `cancellationId`. */
-async function refundCancelled(billId: string, amount: string, cancellationId: string) {
-  const saleId = await saleOf(venue, billId);
-  const [tender] = venue.db.all<{ id: string }>(
-    sql`select id from tenders where sale_id = ${saleId}`,
-  );
-  const answer = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/transactions/${saleId}/refunds`,
-    {
-      submissionId: randomUUID(),
-      tenderId: tender!.id,
-      appliedAmount: amount,
-      tipAmount: "0.00",
-      reason: "Dish never served",
-      cancellationIds: [cancellationId],
-      override: steps.ADMIN_PIN(),
-    },
-  );
-  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 }
 
 /** Reopens the paid bill, takes `amount` off its dish `name`, and closes it again with Print. */
@@ -184,13 +160,13 @@ describe("a paid order's row on the Counter", () => {
     const party = await table49();
     const billId = party.tabId;
     await takeContribution(venue, billId, "49.00");
-    const cancellation = await refundableCancel(venue.db, venue.cfg, billId, 1, venue.adminId);
+    await cancelKeepingCharge(billId, 1);
     await toCounter(party);
     const dishes = ["1.000 Test burger", "1.000 Test steak"];
 
     expect(await rowOf(billId)).toEqual({ total: "49.00", dishes });
 
-    await refundCancelled(billId, "12.00", cancellation);
+    await giveBack(await saleOf(venue, billId), "12.00");
     expect(await rowOf(billId)).toEqual({ total: "37.00", dishes });
   });
 
@@ -233,10 +209,12 @@ describe("a paid order's row on the Counter", () => {
   it("takes a €12.00 refund off what was paid on an overpaid bill: €49.00 on €40.00 leaves €37.00", async () => {
     const party = await table49();
     const billId = party.tabId;
-    await takeContribution(venue, billId, "49.00");
+    const paymentId = await takeContribution(venue, billId, "49.00");
     await reopenedForLess(billId, "Test steak", "9.00");
-    const cancellation = await refundableCancel(venue.db, venue.cfg, billId, 1, venue.adminId);
-    await refundCancelled(billId, "12.00", cancellation);
+    await cancelKeepingCharge(billId, 1);
+    const overpaid = await steps.refund(billId, paymentId, "9.00", { overpaid: true });
+    expect(overpaid.status, JSON.stringify(overpaid.json)).toBe(200);
+    await giveBack(await saleOf(venue, billId), "3.00");
     await toCounter(party);
 
     expect(await rowOf(billId)).toEqual({
@@ -262,8 +240,8 @@ describe("a paid order's row on the Counter", () => {
     const billId = party.tabId;
     await takeContribution(venue, billId, "20.00", { ownReceipt: true });
     await takeContribution(venue, billId, "30.00");
-    const cancellation = await refundableCancel(venue.db, venue.cfg, billId, 2, venue.adminId);
-    await refundCancelled(billId, "12.00", cancellation);
+    await cancelKeepingCharge(billId, 2);
+    await giveBack(await saleOf(venue, billId), "12.00");
     await toCounter(party);
 
     expect(await rowOf(billId)).toEqual({ total: "38.00", dishes: ["1.000 Test paella"] });
@@ -361,12 +339,11 @@ async function keep9({ tabId }: Paid49) {
 /** What happens to the €49.00 table's bill once paid, by how the case reads. */
 const AFTER_PAYING: Record<string, (bill: Paid49) => Promise<void>> = {
   "in full": async () => {},
-  "for a dish then cancelled and refunded": async ({ tabId }) =>
-    refundCancelled(
-      tabId,
-      "12.00",
-      await refundableCancel(venue.db, venue.cfg, tabId, 1, venue.adminId),
-    ),
+  "for a dish then cancelled and refunded": async ({ tabId }) => {
+    await cancelKeepingCharge(tabId, 1);
+    const saleId = await saleOf(venue, tabId);
+    await giveBack(saleId, "12.00", await tenderOf(saleId));
+  },
   "and then refunded €5.00 it now owes": async ({ tabId, paymentId }) => {
     expect((await steps.refund(tabId, paymentId, "5.00")).status).toBe(200);
     const money = await inTx(venue, (tx) => closedBillMoney(tx, [tabId]));

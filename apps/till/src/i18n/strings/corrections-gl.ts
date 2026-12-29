@@ -46,12 +46,9 @@ export const galicianCorrections = {
     "O pagamento fíxose noutro datáfono e Waitron non o pode devolver. Devolve {amount} nese datáfono e confírmao aquí.",
   "bill_refund.title": "Devolve un pagamento",
   "bill_refund.unconfirmed": "Non houbo resposta e pode que se fixese a devolución.",
-  "cancel_item.free_served":
-    "Xa se serviu un prato de balde que ía con este e non se pode retirar.",
   "cancel_item.refund": "Cancela e devolve {amount}",
   "cancel_item.refund_at_till": "Este dispositivo non pode devolver este pagamento.",
   "cancel_item.unavailable": "Este prato non se pode cancelar aquí.",
-  "cancel_item.with_free": "Tamén se retiran os pratos de balde: {dishes}",
   "close_without_paying.approve_cancel": "Cancela {bill}.",
   "close_without_paying.approve_unpaid": "Rexistra {amount} sen pagar en {bill}.",
   "close_without_paying.cancel": "Cancela {bill}",
@@ -182,7 +179,6 @@ export const galicianCorrections = {
   "give_back.back_to": "Pagamento que se devolve",
   "give_back.busy":
     "Unha devolución deste tícket aínda está pendente de resposta do servidor. Non se enviou nada máis.",
-  "give_back.cancel_first": "Devolve primeiro o importe das racións canceladas.",
   "give_back.cancellation_done_emailed":
     "Enviouse a {email} a factura de anulación para {customer} ({amount}).",
   "give_back.cancellation_done_emailing":
@@ -208,10 +204,6 @@ export const galicianCorrections = {
     "Factura de anulación: imprímese na impresora de tíckets · {printer}",
   "give_back.cancellation_printing_on_receipt_not_a4":
     "A factura de anulación está a imprimirse en papel de tícket en lugar de papel A4.",
-  "give_back.cancelled_back": "Cancelado, importe devolto",
-  "give_back.cancelled_owed": "Cancelado, sen servir",
-  "give_back.cancelled_waiting":
-    "Cancelado, devolución pendente de resposta do provedor da tarxeta",
   "give_back.changed_while_checking": "A devolución cambiou mentres se comprobaba.",
   "give_back.check_again": "Comproba de novo",
   "give_back.reopened_bill": "A conta segue aberta. Non se emitiu o documento de devolución.",
@@ -280,7 +272,6 @@ export const galicianCorrections = {
   "give_back.read_failed": "Non se puido cargar o tícket. Non cambiou nada.",
   "give_back.refunded": "Devolto",
   "give_back.refunded_terminal": "{amount} devoltos no outro datáfono",
-  "give_back.refunding_portions": "Por devolver",
   "give_back.rest": "Quedan {amount} por devolver ata que responda o provedor da tarxeta.",
   "give_back.rest_failed":
     "O provedor da tarxeta non fixo a primeira devolución e non se enviou o resto. Non se devolveu nada máis.",

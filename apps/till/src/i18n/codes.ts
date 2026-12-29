@@ -141,12 +141,11 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "tab.free_item_with_dish": {
     "eu-ES":
-      "Doan emandako platera kontuko ordaindutako azken platerarekin batera bakarrik itzul daiteke.",
-    en: "A dish given free is refunded only together with the last paid dish on the bill.",
-    es: "Un plato por invitación solo devuelve dinero junto con el último plato pagado de la cuenta.",
-    "ca-ES":
-      "Un plat de franc només es pot incloure en la devolució de l’últim plat pagat del compte.",
-    "gl-ES": "Un prato de balde só se inclúe na devolución do último prato pagado da conta.",
+      "Doako plater hau kontuko ordaindutako azken platerarekin batera bakarrik utz daiteke bertan behera.",
+    en: "This free dish can only be cancelled with the last paid dish on the bill.",
+    es: "Este plato de invitación solo se puede cancelar con el último plato pagado de la cuenta.",
+    "ca-ES": "Aquest plat de franc només es pot cancel·lar amb l’últim plat pagat del compte.",
+    "gl-ES": "Este prato de balde só se pode cancelar co último prato pagado da conta.",
   },
   "ticket.pass_context_changed": {
     "eu-ES": basqueKitchen["station.table_changed"],
@@ -2841,15 +2840,7 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string } & Regional
 
 /** Why `tab.free_item_with_dish` refused, by its `reason`. */
 const FREE_ITEM_WITH_DISH: Record<string, { en: string; es: string } & RegionalStaffText> = {
-  free_item: {
-    "eu-ES":
-      "Plater hau doan eman zen. Kontuko ordaindutako azken platerarekin batera bakarrik itzul daiteke haren zenbatekoa.",
-    en: "This dish was given free, so it is refunded only together with the last paid dish on the bill.",
-    es: "Este plato fue por invitación, así que solo devuelve dinero junto con el último plato pagado de la cuenta.",
-    "ca-ES":
-      "El plat era de franc i només es pot incloure en la devolució de l’últim plat pagat del compte.",
-    "gl-ES": "Este prato foi de balde. Só se inclúe na devolución do último prato pagado da conta.",
-  },
+  free_item: CODE_MESSAGES["tab.free_item_with_dish"]!,
   served: {
     "eu-ES":
       "Honekin batera doan emandako plater bat zerbitzatu da dagoeneko. Ezin da honekin batera itzuli.",
@@ -2863,12 +2854,11 @@ const FREE_ITEM_WITH_DISH: Record<string, { en: string; es: string } & RegionalS
       "Xa se serviu un prato de balde que acompañaba este. Non se pode incluír na devolución.",
   },
   not_listed: {
-    "eu-ES":
-      "Honekin batera doan emandako plater bat itzuliko da. Horregatik aldatu da zenbatekoa.",
-    en: "A dish given free comes back with this one, so the amount has changed.",
-    es: "Un plato por invitación vuelve con este, así que el importe ha cambiado.",
-    "ca-ES": "La devolució inclou un plat de franc i l’import ha canviat.",
-    "gl-ES": "A devolución inclúe un prato de balde e cambiou o importe.",
+    "eu-ES": "Plater hau doako platerarekin batera bakarrik utz daiteke bertan behera.",
+    en: "This dish can only be cancelled together with the free dish.",
+    es: "Este plato solo se puede cancelar junto con el plato de invitación.",
+    "ca-ES": "Aquest plat només es pot cancel·lar juntament amb el plat de franc.",
+    "gl-ES": "Este prato só se pode cancelar xunto co prato de balde.",
   },
 };
 

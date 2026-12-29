@@ -34,12 +34,7 @@ export const basqueRefunds = {
   "give_back.which": "Zein plater?",
   "give_back.use_cancel":
     "Platera oraindik zerbitzatu ez bada, utzi bertan behera eskaeran, ahal baduzu.",
-  "give_back.cancel_first": "Itzuli lehenik bertan behera utzitako zatien dirua.",
-  "give_back.refunding_portions": "Itzultzekoak",
   "give_back.credited": "Egindako deskontua: {amount}",
-  "give_back.cancelled_owed": "Bertan behera utzita, zerbitzatu gabe",
-  "give_back.cancelled_back": "Bertan behera utzita, dirua itzulita",
-  "give_back.cancelled_waiting": "Bertan behera utzita, itzulketa txartel-enpresaren zain",
   "give_back.given_free": "Doan emanda",
   "give_back.why": "Zergatia",
   "give_back.up_to": "Gehienez {amount} itzul daiteke.",

@@ -583,6 +583,9 @@ Evidence inspection and persistent-repair policy remain separate A1089 work.
 
 ### Task 8 staff refund and held-cancellation qualification, 2 November 2026
 
+**29 December 2026, A2421.** The test now uses a plain €12 refund before voiding the invoice.
+See `refundThenVoid` in the test below. The cancellation link described here has gone.
+
 `apps/server/src/fiscal-remedy.staff-refund.test.ts` uses a real provisioned venue. Through the
 till's routes it seats a party, orders a House salad and takes 12.00 in cash; it then cancels the
 dish with Cancel and refund (the Refund tick, `refundableCancel` in
@@ -1053,15 +1056,6 @@ A802 slice 5b (#3108):
 
 - **Counting an earlier ordinary refund towards a correction:** the design's assignment of earlier
   refunds is not built, so such a refund stays unrelated.
-- **A refund of cancelled dishes files its corrective in the same step.** A758 §3.8 (revised
-  2026-10-19 for the owner's Q43 notes): a dish cancelled on a paid bill with its Refund tick on is
-  refunded through the ordinary refund, with no correction of its own. Owner decision (Q43 e,
-  2026-10-18): a refund of cancelled dishes should file their partial R5 in the same
-  step. §3.8.1 there has a worked example: €5.50 back at 10% is an R5 of −€5.50, base −€5.00, VAT
-  −€0.50. When this lands, the refund suites whose setups refund a named cancel (Task 7 of the
-  goodwill plan) start filing correctives, so their counts of filed records change. This stays open after #3108
-  for receipts. On a full invoice naming a customer, the cancelled dish's money goes on the R1 that
-  Give money back files (CORRECT-FULL-INVOICE PR 2b).
 
 Also open, from before A802:
 
@@ -1558,12 +1552,14 @@ lane L `questions.md`, "WATCHER 2026-11-23 13:47"). When the same ticket also ca
 discount, every line weighs its menu price, so that discount is shared too: the watcher's call
 following the owner's O1 rule ("its the proportions which matter", said about goodwill money back),
 not the owner's own answer (O3, "WATCHER 2026-11-23 16:05"); the owner landed #4166 on 2026-11-23 with it
-listed as the watcher's call. A free item comes back with the
-ticket's paid dishes, never on its own: the owner's words, on a €10 salad returned from a ticket
-with a free €2 water, "they would have to return both, and get the 10€ back" (O4, "WATCHER
-2026-11-23 14:17"). That it goes with the last paid dish, and that Cancel and refund of that dish
-is refused once the free item was served, pointing staff to Correct invoice, are the watcher's
-calls ("WATCHER 2026-11-23 15:17"), listed as such in #4166 when the owner landed it. (2026-11-25: the two buttons became one Give money back, PR 2 of [docs/superpowers/plans/2026-11-24-give-money-back.md](../superpowers/plans/2026-11-24-give-money-back.md).) Question 14 of the
+listed as the watcher's call. A waiting free item comes back with the
+last paid dishes, never on its own. On a €10 salad with a free €2 water the owner said
+"they would have to return both, and get the 10€ back" (O4, "WATCHER 2026-11-23 14:17").
+If staff already served the water, leave it on the bill for free. On the order and at Finish
+table, refund what was paid less the cost of the dishes left. The missing salad still gives
+€10 back. This replaces the served-water refusal in #4166
+([A2377](../superpowers/plans/2026-12-24-h-a2377-free-served.md), #7117 for Finish table,
+watcher 29 December 2026 at 01:49 for the order, A2421). Question 14 of the
 [19 November sheet](../compliance/2026-11-19-adviser-meeting.md) asks the adviser to confirm.
 [Plan](../superpowers/plans/2026-11-19-adviser-goodwill-corrective.md).
 
@@ -1575,7 +1571,7 @@ Money given back as goodwill takes a corrective: the owner's "yes" to question 6
 [19 November sheet](../compliance/2026-11-19-adviser-meeting.md) on 18 November, "yes and yes" on 21
 November, and "take this as confirmed" (lane L `questions.md`, "WATCHER 2026-11-21 18:17"). So
 **Refund a payment** refuses the payment money **Correct invoice** would give back now, and Correct
-invoice gives it back with a corrective (`refuseBeyondPlainRoom`, `apps/server/src/tender-refund-reservation.ts`).
+invoice gives it back with a corrective (`tender.refund_needs_correction` in `apps/server/src/tender-refund-reservation.ts`).
 (2026-12-14, A1950 PR 4a-i: a refund of a settled bill's payment, and from PR 2c-i a reopened one's, through the bill
 (`refundPayment`, `apps/server/src/bill-refunds.ts`) skips this check and may leave the bill owing,
 the owner's O14 of 8 December in [the one refund window spec](../superpowers/specs/2026-12-08-one-refund-window-design.md);

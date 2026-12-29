@@ -4,7 +4,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { refusedOnBill } from "../i18n/t.js";
 import type { BillComposition } from "../state/bill-windows.js";
 import { cancelLeft, selectedAnswers, type CancelAnswers } from "../state/cancel-answers.js";
-import { overBooking } from "../state/refusal-errors.js";
+import { belowOwnReceipts, overBooking } from "../state/refusal-errors.js";
 import type { SentRow } from "../state/sent-sections.js";
 import type { Picks } from "../state/portion-selection.js";
 import { otherBillRefused } from "../state/table-action-checks.js";
@@ -60,7 +60,9 @@ export async function readSelected(
     reads.some(
       (row) =>
         row.consent.billId !== bill.billId ||
-        row.consent.context.billStatus !== "open" ||
+        (row.consent.context.billStatus !== "open" &&
+          row.consent.context.billStatus !== "settled") ||
+        row.consent.context.billStatus !== reads[0]!.consent.context.billStatus ||
         row.consent.revision !== bill.revisions.expectedPartyRevision ||
         row.consent.billRevision !== selection.revision ||
         !cancelLeft(row),
@@ -71,7 +73,6 @@ export async function readSelected(
     ...row,
     lineIds: row.lineIds,
     wholeLine: true,
-    refundAvailable: false,
     preparationStarted: false,
   }));
   const selected: SelectedCancel = {
@@ -96,7 +97,7 @@ export function cancelSaid(
     code === "tab.free_item_with_dish" ? (error as { reason?: unknown }).reason : undefined;
   return refusedOnBill(
     otherBillRefused(error, billId, bills),
-    codeMessage(code, undefined, overBooking(error) ?? { reason }),
+    codeMessage(code, undefined, overBooking(error) ?? belowOwnReceipts(error) ?? { reason }),
   );
 }
 

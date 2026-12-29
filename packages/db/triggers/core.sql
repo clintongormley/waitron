@@ -601,14 +601,6 @@ BEGIN
   SELECT raise(abort, 'a refund is never deleted');
 END;
 --> statement-breakpoint
-CREATE TRIGGER adjustment_refunds_require_sale_refund
-BEFORE INSERT ON adjustment_refunds
-FOR EACH ROW
-WHEN EXISTS (SELECT 1 FROM refunds WHERE id = NEW.refund_id AND bill_payment_id IS NOT NULL)
-BEGIN
-  SELECT raise(abort, 'an adjustment refund must name a sale refund');
-END;
---> statement-breakpoint
 -- A box that handed over returns invoices without their correction requests.
 CREATE TRIGGER sales_customer_correction_insert
 BEFORE INSERT ON sales

@@ -42,7 +42,7 @@ import {
   type ApprovalAsked,
 } from "./approval-step.js";
 import { decreaseLabel, increaseLabel } from "./count-row.js";
-import { quantityText } from "./dish-format.js";
+import { dishQuantityText } from "./dish-format.js";
 import "./numeric-pad.js";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { fewWordsStep, fewWordsStyles, goStep, goStyles, reasonStep } from "./reason-steps.js";
@@ -450,9 +450,10 @@ export class TillDiscountSheet extends LitElement {
     const reason = this.reason!.name;
     const dish = this.target!.name;
     const n = namedCount({ target: this.target!, extraId: null, count: this.count });
-    return n === null
-      ? fill(t("discount.reason_back"), { reason, dish })
-      : fill(t("cancel.answer_back"), { answer: reason, n: quantityText(n), dish });
+    return fill(t("discount.reason_back"), {
+      reason,
+      dish: n === null ? dish : dishQuantityText(dish, n),
+    });
   }
 
   #reasonsStep() {

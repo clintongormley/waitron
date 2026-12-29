@@ -1887,8 +1887,8 @@ it("words the table refusals Print the bill shows in their own words, in both la
 it.each([
   [
     "free_item",
-    "This dish was given free, so it is refunded only together with the last paid dish on the bill.",
-    "Este plato fue por invitación, así que solo devuelve dinero junto con el último plato pagado de la cuenta.",
+    "This free dish can only be cancelled with the last paid dish on the bill.",
+    "Este plato de invitación solo se puede cancelar con el último plato pagado de la cuenta.",
   ],
   [
     "served",
@@ -1897,8 +1897,8 @@ it.each([
   ],
   [
     "not_listed",
-    "A dish given free comes back with this one, so the amount has changed.",
-    "Un plato por invitación vuelve con este, así que el importe ha cambiado.",
+    "This dish can only be cancelled together with the free dish.",
+    "Este plato solo se puede cancelar junto con el plato de invitación.",
   ],
 ])("words tab.free_item_with_dish by its reason %s", (reason, english, spanish) => {
   expect(codeMessage("tab.free_item_with_dish", "en", { reason })).toBe(english);

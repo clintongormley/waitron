@@ -172,7 +172,6 @@ export function alexEntries(): AdjustmentEntry[] {
     byGuest: false,
     chargeKept: false,
     preparationStarted: null,
-    refunded: [],
     quantity: "1.000",
   };
   return [
@@ -263,7 +262,6 @@ export function samEntry(): AdjustmentEntry {
     byGuest: false,
     chargeKept: false,
     preparationStarted: null,
-    refunded: [],
     workingOrderId: "w3",
     orderNumber: 43,
   };

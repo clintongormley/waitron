@@ -14,7 +14,6 @@ describe("ADJUSTMENTS_CLASSIFICATION", () => {
     ).toEqual([
       ["adjustment_reasons", "state", undefined],
       ["adjustments", "ledger", true],
-      ["adjustment_refunds", "ledger", true],
       ["adjustment_lines", "ledger", true],
       ["bill_discounts", "state", undefined],
     ]);
@@ -26,14 +25,13 @@ describe("ADJUSTMENTS_CLASSIFICATION", () => {
       CORE_MIGRATIONS.appendOnlyTables.filter((table) =>
         (ADJUSTMENTS_TABLES as readonly string[]).includes(table),
       ),
-    ).toEqual(["adjustments", "adjustment_refunds", "adjustment_lines"]);
+    ).toEqual(["adjustments", "adjustment_lines"]);
   });
 
   it("feeds a change for each classified table, under the table's own name", () => {
     expect(ADJUSTMENTS_CHANGE_SOURCES).toEqual([
       { table: "adjustment_reasons", type: "adjustment_reasons" },
       { table: "adjustments", type: "adjustments" },
-      { table: "adjustment_refunds", type: "adjustment_refunds" },
       { table: "adjustment_lines", type: "adjustment_lines" },
       { table: "bill_discounts", type: "bill_discounts" },
     ]);

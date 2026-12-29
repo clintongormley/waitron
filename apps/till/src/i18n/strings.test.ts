@@ -1063,29 +1063,16 @@ describe("Print the bill's refused wording", () => {
   );
 });
 
-describe("the Cancel sheet's line for free items coming back with the last paid dish", () => {
-  it.each([
-    ["en-GB", "Comes back with it, given free: {dishes}"],
-    ["es-ES", "Vuelve con él, por invitación: {dishes}"],
-  ])("names them in %s", (locale, line) => {
-    expect(catalogues[locale]?.["cancel_item.with_free"]).toBe(line);
+describe("the Finish table lines on a dish given free", () => {
+  it("omits the retired cancellation prompts in every language", () => {
+    for (const catalogue of Object.values(catalogues)) {
+      expect("cancel_item.with_free" in catalogue).toBe(false);
+      expect("cancel_item.free_served" in catalogue).toBe(false);
+    }
   });
-});
-
-describe("the Finish table and Cancel sheet lines on a dish given free", () => {
   it.each([
     ["en-GB", "finish_table.free_kept", "Given free: no refund"],
     ["es-ES", "finish_table.free_kept", "Por invitación: no se devuelve dinero"],
-    [
-      "en-GB",
-      "cancel_item.free_served",
-      "A dish given free with this one has been served, so it cannot come back with it.",
-    ],
-    [
-      "es-ES",
-      "cancel_item.free_served",
-      "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
-    ],
   ])("reads in %s for %s", (locale, key, line) => {
     expect(catalogues[locale]?.[key as StringKey]).toBe(line);
   });
@@ -1095,6 +1082,8 @@ describe("Give money back's words", () => {
   it("keeps the approved words for the extra and the dishes, in both languages", () => {
     for (const catalogue of Object.values(catalogues)) {
       expect(catalogue).not.toHaveProperty(["give_back.extra_hint"]);
+      expect(catalogue).not.toHaveProperty(["give_back.cancelled_owed"]);
+      expect(catalogue).not.toHaveProperty(["give_back.cancelled_back"]);
       expect(catalogue).not.toHaveProperty(["bill_pay.zero_menu_confirm"]);
     }
     const keys = [
@@ -1102,16 +1091,12 @@ describe("Give money back's words", () => {
       "give_back.extra",
       "give_back.extra_too",
       "give_back.extra_amount",
-      "give_back.cancelled_owed",
-      "give_back.cancelled_back",
     ] as const;
     expect(keys.map((key) => [en[key], es[key]])).toEqual([
       ["What is the refund for?", "¿Qué se devuelve?"],
       ["Overpaid", "Pagado de más"],
       ["Refund the overpaid amount too ({amount})", "Devolver también lo pagado de más ({amount})"],
       ["Extra to refund", "Pagado de más a devolver"],
-      ["Cancelled, not served", "Cancelado, no servido"],
-      ["Cancelled, refunded", "Cancelado, dinero devuelto"],
     ]);
   });
 

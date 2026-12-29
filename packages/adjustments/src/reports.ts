@@ -52,7 +52,7 @@ export interface AdjustmentTally {
 }
 
 export interface ReasonTally extends AdjustmentTally {
-  /** Null on the one group of charge-keeping cancels given no reason. */
+  /** Null on the one group of cancels given no reason. */
   reasonId: string | null;
   /** The name the reason's most recent row in the range recorded. */
   reasonName: string | null;
@@ -108,7 +108,7 @@ export interface AdjustmentEntry {
   stage: AdjustmentStage | null;
   /** The stage group the report's totals count this row under. */
   stageGroup: AdjustmentStageGroup;
-  /** Both null on a charge-keeping cancel given no reason. */
+  /** Both null on a cancel given no reason. */
   reasonId: string | null;
   reasonName: string | null;
   note: string | null;
@@ -134,8 +134,6 @@ export interface AdjustmentEntry {
    * record it.
    */
   preparationStarted: boolean | null;
-  /** The refunds linked to this cancel, oldest first; a failed refund is left out. */
-  refunded: { amount: Decimal; state: "pending" | "completed" }[];
   workingOrderId: string;
   orderNumber: number;
 }
@@ -341,9 +339,10 @@ async function readReportRows(tx: Transaction, window: SQL) {
       creditedTo: adjustments.creditedTo,
       byGuest: adjustments.byGuest,
       chargeKept: adjustments.chargeKept,
-      // `readCreditedSales` leaves out an abandoned bill's lines, and those `removedLine` names,
-      // which a line Close without paying took off is not: it keeps its charge.
-      lineCounted: sql<number | null>`${LINE_UNCHANGED} and ${workingOrders.status} <> 'abandoned'`,
+      skipCancelCredit: sql<
+        number | null
+      >`(${LINE_UNCHANGED} and ${workingOrders.status} <> 'abandoned')
+        or (${adjustments.preparationStarted} = 0 and ${removedLine(adjustments.lineId)})`,
     })
     .from(adjustments)
     .innerJoin(workingOrders, eq(workingOrders.id, adjustments.workingOrderId))
@@ -402,32 +401,6 @@ async function readEntryRows(tx: Transaction, where: SQL, limit: number) {
   }));
 }
 
-/** The pending and completed refunds linked to each of `ids`, oldest first, in one read. */
-async function refundsOf(
-  tx: Transaction,
-  ids: readonly string[],
-): Promise<Map<string, AdjustmentEntry["refunded"]>> {
-  const byEntry = new Map<string, AdjustmentEntry["refunded"]>();
-  if (ids.length === 0) return byEntry;
-  const found = await tx.execute<{
-    adjustmentId: string;
-    amount: string;
-    state: "pending" | "completed";
-  }>(sql`
-    select l.adjustment_id as adjustmentId, cast(l.amount as text) as amount, r.state
-    from adjustment_refunds l
-    join refunds r on r.id = l.refund_id
-    where l.adjustment_id in (select value from json_each(${JSON.stringify(ids)}))
-      and r.state in ('pending', 'completed')
-    order by l.created_at, l.id`);
-  for (const row of found.rows) {
-    const list = byEntry.get(row.adjustmentId) ?? [];
-    list.push({ amount: rawCentsToDecimal(row.amount), state: row.state });
-    byEntry.set(row.adjustmentId, list);
-  }
-  return byEntry;
-}
-
 async function namesOf(tx: Transaction, ids: Set<string>): Promise<Map<string, string>> {
   if (ids.size === 0) return new Map();
   const rows = await tx
@@ -480,8 +453,7 @@ interface PersonAccumulator extends Accumulator {
  * them at their prices before any adjustment, and the list value of each cancellation whose line
  * was credited to them, since a cancelled line has left the bill; a cancel that kept the charge, or
  * by which Close without paying took a dish off a printed bill not abandoned since, left its line
- * counted, so it adds nothing. Who issued the invoice plays no part, and neither do invoices or
- * their voids.
+ * counted. An unstarted dish removed from a reopened bill earns no sales credit.
  */
 export async function computeAdjustmentReport(
   tx: Transaction,
@@ -515,7 +487,7 @@ export async function computeAdjustmentReport(
   for (const row of rows) {
     reasonNames.set(row.reasonId, row.newestReasonName);
     tallyRow(overall, row);
-    if (row.action === "cancel" && !row.chargeKept && row.lineCounted !== 1)
+    if (row.action === "cancel" && !row.chargeKept && row.skipCancelCredit !== 1)
       credit(row.creditedTo, row.nominalValue);
     if (row.byGuest) {
       tallyRow(guests, row);
@@ -610,14 +582,9 @@ export async function listAdjustmentEntries(
     if (row.creditedTo !== null) ids.add(row.creditedTo);
   }
   const names = await namesOf(tx, ids);
-  const refunds = await refundsOf(
-    tx,
-    rows.map((row) => row.id),
-  );
   const ref = (personId: string): PersonRef => ({ personId, name: names.get(personId) ?? null });
   const entries = rows.map((row) => ({
     ...row,
-    refunded: refunds.get(row.id) ?? [],
     requestedBy: ref(row.requestedBy),
     approvedBy: row.approvedBy === null ? null : ref(row.approvedBy),
     creditedTo: row.creditedTo === null ? null : ref(row.creditedTo),

@@ -697,9 +697,9 @@ asignaciones junto con los comensales que ya están en la mesa.
 
 ## Cancelar un plato enviado en una mesa {#cancel-sent-dish}
 
-Entre los platos enviados de la mesa, toca el plato y elige **Cancelar…**. Usa **−** en la hoja
-del plato para empezar a cancelar una porción. **Cancelar…** en **Cambiar plato**, y **Cancelarlo en su lugar…** cuando la cocina
-ya ha empezado un plato que querías cambiar, abren la misma hoja **Cancelar**. Si queda más de uno
+Entre los platos enviados de la mesa, toca el plato y elige **Cancelar plato**. Usa **−** en la hoja
+del plato para empezar a cancelar una porción. En **Cambiar plato**, **Cancelar plato** abre la misma
+hoja aunque la cocina ya haya empezado a preparar el plato. Si queda más de uno
 de ese plato, elige primero **Cuántos**. Después toca una respuesta:
 
 - **Quitarlo de la cuenta**, cuando aún no ha pasado a la estación;
@@ -709,9 +709,8 @@ de ese plato, elige primero **Cuántos**. Después toca una respuesta:
 
 **Empezado, se cobra** lo mantiene en la cuenta, y la estación deja de prepararlo. Las demás
 respuestas lo quitan de la cuenta.
-**Quitarlo de la cuenta** y **Aún no se ha empezado** envían la cancelación al momento. **Empezado,
-no se cobra** pregunta **¿Por qué?** y necesita un motivo. **Empezado, se cobra** pregunta **¿Por
-qué? (opcional)**: toca un motivo, o **Sin motivo** al final de la lista. Un motivo que necesita una
+Solo **Empezado, no se cobra** exige un motivo.
+Para las demás opciones, en **¿Por qué? (opcional)** toca un motivo o **Sin motivo** al final de la lista. Un motivo que necesita una
 nota pasa a **Añade unas palabras**: escríbelas y envíalas con el botón. Cualquier otro motivo envía la
 cancelación con un toque. Quitar el cobro de un plato empezado puede requerir el
 PIN de alguien con **Aprobar descuentos**. La hoja pide entonces **Quién aprueba** y su PIN.
@@ -724,24 +723,12 @@ Esc o un toque fuera de la hoja la cierra y deja el plato como estaba.
 
 Cuando una mesa ha pagado un plato que no va a llegar, cancélalo para que la estación deje de
 prepararlo y el cliente pueda recuperar el dinero. Entre los platos enviados de la mesa, toca el plato
-y elige **Cancelar…**. En una cuenta pagada solo se ofrece para lo que aún no se ha servido.
+y elige **Cancelar plato**. En una cuenta pagada solo se ofrece para lo que aún no se ha servido.
 
-La hoja **Cancelar** funciona como en [un plato sin pagar](table-service.md#cancel-sent-dish), con
-sus propias respuestas. **Cuántos** llega hasta los que aún no se han servido. Si el plato ha pasado
-a la estación pero nadie lo ha marcado como empezado, responde primero a **¿La cocina ya lo ha
-empezado?**. Después toca **Cancelar, se cobra**, que mantiene el cobro en la cuenta, o **Cancelar y
-devolver** con el importe. Las dos preguntan **¿Por qué? (opcional)**: toca un motivo, o **Sin
-motivo**. Si no tienes **Dar devoluciones en efectivo**,
-alguien que lo tenga introduce su PIN.
-
-Un plato por invitación puede volver con el último plato pagado de la cuenta: la respuesta
-**Cancelar y devolver** de ese plato lo muestra entonces en **Vuelve con él, por invitación** y el
-importe lo incluye. Cancelado solo, un plato por invitación no devuelve dinero.
-
-**Cancelar y devolver** solo aparece cuando este dispositivo puede devolver el pago. Si el cliente
-pagó de una forma que este dispositivo no acepta, la hoja dice **Este dispositivo no puede devolver
-este pago.** Después de **Cancelar y devolver**, la ventana **Devolución** del ticket se abre ya
-rellenada, como se explica en [Devolución desde un ticket](table-service.md#give-money-back).
+Elige la misma respuesta que para [un plato sin pagar](table-service.md#cancel-sent-dish). **Cuántos** solo cuenta las raciones
+sin servir. Al quitar el importe, la cuenta queda abierta para que puedas ajustar los descuentos antes
+de devolver la diferencia.
+Si quitas el último plato, se abre **Devolución** con todo el importe pagado.
 
 ## Cerrar una mesa pagada con platos aún por llegar {#finish-paid-table}
 
@@ -811,8 +798,7 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
   úsalos para elegir en cuántas porciones se basa el descuento. **A devolver** se rellena con su
   valor y puedes reducirlo. Al volver a abrir la devolución, los platos con saldo muestran la
   cantidad facturada y lo que ya se ha descontado. Si el plato aún no se ha servido, cancélalo en el pedido si es posible.
-  Si un plato tiene porciones canceladas y servidas, devuelve primero las canceladas. Vuelve a abrir la
-  devolución para descontar las servidas. Elige **Un importe** para devolver más de lo que valen
+  Elige **Un importe** para devolver más de lo que valen
   los platos que has marcado.
 - **Un importe**. Escribe en **A devolver**, con el teclado numérico, el importe que elijas, hasta el
   saldo que aparece.
@@ -867,13 +853,6 @@ datáfono. Hazlo, marca **He devuelto … en el datáfono aparte** y elige **Reg
 devolución**. Si no tienes **Dar devoluciones en efectivo**, un responsable o encargado aprueba
 registrarla con su PIN. Consulta
 [Devolver una tarjeta en un datáfono aparte](table-service.md#separate-terminal).
-
-Después de cancelar un plato desde el pedido con **Cancelar y devolver**, la ventana se abre en **Platos**, rellenada con los platos cancelados, su importe y el motivo de la cancelación, si se dio uno. En un
-ticket, la aprobación de la cancelación cubre ese dinero. En una factura completa a nombre de un cliente, la aprobación de la cancelación no
-cubre el dinero que va en una corrección de factura o una factura de anulación, que necesita **Emitir tickets y facturas
-rectificativos**.
-Mantén la ventana abierta para aprovecharla: una que abras después desde el ticket no viene
-rellenada.
 
 Cuando una devolución a tarjeta espera a la compañía de la tarjeta, elige **Comprobar de nuevo**
 para preguntarle por esa devolución, y **Devolver el resto** cuando la ventana lo ofrezca. Si no
@@ -1037,7 +1016,7 @@ en su hoja para ver las opciones registradas.
 
 **Mover a otra cuenta**, cuando aparece, abre [**Mover platos**](table-service.md#move-dishes)
 con el plato o el grupo seleccionado. Para mover una porción, despliega la fila con la flecha,
-toca la porción y elige **Mover a otra cuenta**. **Descuento…** y **Cancelar…** te dejan elegir
+toca la porción y elige **Mover a otra cuenta**. **Descuento…** y **Cancelar plato** te dejan elegir
 cuántos platos cambiar. **Opciones** devuelve un plato en espera o aún no empezado a **Nuevo pedido** para
 cambiarlo y enviarlo de nuevo. Si la estación ya lo ha empezado o respondes **Empezado**, consulta
 con la cocina. Luego elige **La cocina puede cambiarlo** para abrir **Cambiar plato**. El **+** en

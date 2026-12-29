@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { adjustments } from "@waitron/adjustments";
 import {
   billPayments,
+  refunds,
   deviceProfiles,
   devices,
   lineServiceCancellations,
@@ -27,6 +28,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createPinThrottle } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { listDepartments, setProfileServiceAccess } from "@waitron/venue-service";
+import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { storePrepayMadeHere } from "./made-here.js";
 import { saveDraft } from "./order-drafts.js";
@@ -41,9 +43,10 @@ import {
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { cashPayment, fiscalRecordCount, send } from "./testing/bill-venue.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
-import { cancelItemsRequest } from "./testing/cancel-line.js";
+import { cancelItemHttp, cancelItemsRequest, settleCancelledCash } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { setMadeHere } from "./testing/made-here-fixture.js";
+import { serveLine } from "./testing/serve-line.js";
 import { createZone } from "./testing/service-zone.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
@@ -131,10 +134,11 @@ async function draftBy(personId: string, { partyId, billId }: { partyId: string;
   );
 }
 
-async function contribute(billId: string, amount: string) {
+async function contribute(billId: string, amount: string, ownReceipt = false) {
   const path = `/api/working-orders/${billId}/payments`;
   const body = await observedPaymentBody(venue.db, path, {
     submissionId: randomUUID(),
+    ownReceipt,
     kind: "contribution",
     amount,
     method: "cash",
@@ -209,6 +213,7 @@ async function everything() {
     saleLines: await venue.db.select().from(saleLines).orderBy(saleLines.id),
     tenders: await venue.db.select().from(tenders).orderBy(tenders.id),
     payments: await venue.db.select().from(billPayments).orderBy(billPayments.id),
+    refunds: await venue.db.select().from(refunds).orderBy(refunds.id),
     records: fiscalRecordCount(venue),
   };
 }
@@ -267,7 +272,7 @@ describe("cancelling several sent dishes of one bill", () => {
     expect(jobs).toHaveLength(2);
   });
 
-  it("lets a never-fired dish just come off beside a started and a fired one", async () => {
+  it("records a never-fired dish separately beside a started and a fired one", async () => {
     const bill = await sent(["Pizza", "Burger", "Water"]);
     const [pizza, burger] = bill.ids;
     const [salad] = await hold(bill, "Salad");
@@ -285,8 +290,14 @@ describe("cancelling several sent dishes of one bill", () => {
     expect(after.records).toMatchObject([
       { lineName: "Burger", preparationStarted: true, approvedBy: venue.managerId },
       { lineName: "Pizza", preparationStarted: true, approvedBy: venue.managerId },
+      {
+        lineName: "Salad",
+        preparationStarted: false,
+        approvedBy: null,
+        reasonId: venue.reasonId.houseVoid,
+      },
     ]);
-    expect(after.records).toHaveLength(2);
+    expect(after.records).toHaveLength(3);
     expect(answer.json).toEqual(after.revisions);
   });
 
@@ -329,6 +340,135 @@ describe("cancelling several sent dishes of one bill", () => {
         reasonId: reasoned ? venue.reasonId.houseVoid : null,
       })),
     );
+  });
+
+  it("rechecks the whole selection against a guest receipt before keeping unstarted charges", async () => {
+    const { billId, ids, partyId } = await sent(["Pizza", "Burger", "Water"]);
+    await contribute(billId, "10.00", true);
+    const before = await everything();
+    const selected = ids.slice(0, 2);
+    expect(await post(await ask(billId, selected))).toMatchObject({
+      status: 409,
+      json: { code: "bill.below_advances", params: { advances: "10.00" } },
+    });
+    const keep = { outcome: "keep_charge" };
+    expect(await post(await ask(billId, [ids[0]!], keep))).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "outcome" } },
+    });
+    expect(await everything()).toEqual(before);
+    const answer = await post(await ask(billId, selected, keep));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await stateOf({ billId, partyId })).toMatchObject({
+      dishes: ["Pizza", "Burger", "Water"],
+      records: [{ chargeKept: true }, { chargeKept: true }],
+    });
+  });
+
+  it("reopens a paid bill once for two removals and corrects once at refund", async () => {
+    const bill = await sent(["Pizza", "Burger", "Water"]);
+    await start(...bill.ids);
+    expect((await cashPayment(venue, venue.cookie.staff, bill.billId, "23.00")).status).toBe(200);
+    const request = await ask(bill.billId, bill.ids.slice(0, 2), {
+      reasonId: venue.reasonId.houseVoid,
+      approver: manager(),
+    });
+    const before = await everything();
+    const answer = await post(request);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await stateOf(bill)).toMatchObject({
+      status: "open",
+      records: [1200, 900].map((reduction) => ({
+        reduction,
+        chargeKept: false,
+        approvedBy: venue.managerId,
+        requestedBy: venue.staffId,
+      })),
+    });
+    expect(await post(request)).toEqual(answer);
+    expect(
+      (await inTx(venue, (tx) => readBillBalance(tx, bill.billId, { now: null }))).overpaid,
+    ).toBe("21.00");
+    expect(
+      venue.db.all(sql`select id from bill_reopenings where working_order_id = ${bill.billId}`),
+    ).toHaveLength(1);
+    const after = await everything();
+    expect(after.sales).toEqual(before.sales);
+    expect(after.payments).toEqual(before.payments);
+    expect(after.refunds).toEqual(before.refunds);
+    expect(after.records).toEqual(before.records);
+    expect(await settleCancelledCash(venue, bill.billId, "21.00")).toEqual([{ total: -2100 }]);
+  });
+
+  it("credits the entire receipt once when the last paid dishes come off", async () => {
+    const bill = await sent(["Pizza", "Burger"]);
+    expect((await cashPayment(venue, venue.cookie.staff, bill.billId, "21.00")).status).toBe(200);
+    const request = await ask(bill.billId, bill.ids, { reasonId: venue.reasonId.houseVoid });
+    const answer = await post(request);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await settleCancelledCash(venue, bill.billId, "21.00")).toEqual([{ total: -2100 }]);
+    const settled = await everything();
+    expect(await post(request)).toEqual(answer);
+    expect(await everything()).toEqual(settled);
+  });
+
+  async function paidBurgers(served: number) {
+    const bill = await billWith(venue, [{ name: "Burger", quantity: "2" }, { name: "Pizza" }]);
+    const [a, b, pizza] = (await dishesOf(bill.billId)).map(({ id }) => id);
+    await start(a!, b!, pizza!);
+    expect((await cashPayment(venue, venue.cookie.staff, bill.billId, "33.00")).status).toBe(200);
+    await inTx(venue, (tx) => serveLine(tx, venue.cfg, bill.billId, served));
+    return { bill, a, b, pizza };
+  }
+
+  it.each(["single", "selected"])(
+    "removes the unserved burger even when the last portion was served (%s)",
+    async (route) => {
+      const { bill, a, b, pizza } = await paidBurgers(2);
+      const options = { reasonId: venue.reasonId.houseVoid, approver: manager() };
+      const answer =
+        route === "single"
+          ? await cancelItemHttp(venue.db, venue.app, venue.cookie.staff, bill.billId, 1, "1", {
+              ...options,
+              outcome: "remove_charge",
+              lineIds: [a!, b!],
+            })
+          : await post(await ask(bill.billId, [[a!, b!], pizza!], options));
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect((await dishesOf(bill.billId)).map((row) => [row.id, row.lineTotal])).toEqual([
+        [a, 0],
+        [b, 1200],
+        [pizza, route === "single" ? 900 : 0],
+      ]);
+    },
+  );
+
+  it("keeps the paid charges and cancels only the remaining portions once", async () => {
+    const { bill, a, b, pizza } = await paidBurgers(1);
+    const request = await ask(bill.billId, [[a!, b!], pizza!], { outcome: "keep_charge" });
+    const before = await everything();
+    const answer = await post(request);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await stateOf(bill)).toMatchObject({
+      status: "settled",
+      records: [
+        { lineName: "Burger", quantity: 1000, chargeKept: true },
+        { lineName: "Pizza", quantity: 1000, chargeKept: true },
+      ],
+    });
+    const after = await everything();
+    expect(
+      after.cancellations
+        .filter((row) => [a, b, pizza].includes(row.lineId))
+        .map((row) => row.lineId)
+        .sort(),
+    ).toEqual([b, pizza].sort());
+    expect(after.sales).toEqual(before.sales);
+    expect(after.payments).toEqual(before.payments);
+    expect(after.refunds).toEqual(before.refunds);
+    expect(after.records).toEqual(before.records);
+    expect(await post(request)).toEqual(answer);
+    expect(await everything()).toEqual(after);
   });
 
   it("refuses to keep the charge when one dish was never fired, changing nothing", async () => {
@@ -455,7 +595,7 @@ describe("a request that leaves the bill paid in full", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(answer.json).not.toHaveProperty("invoice");
     const after = await stateOf(bill);
-    expect(after).toMatchObject({ status: "open", dishes: ["Water"], sales: [] });
+    expect(after).toMatchObject({ status: "open", sales: [] });
   });
 
   it("never asks and never issues when the charges are kept", async () => {
@@ -615,6 +755,7 @@ describe("the approver's PIN", () => {
     expect(watchedDerivationCount()).toBe(1);
     expect((await stateOf(bill)).records).toMatchObject([
       { lineName: "Burger", approvedBy: venue.managerId },
+      { lineName: "Pizza", approvedBy: null },
     ]);
     expect(JSON.stringify((await everything()).commands)).not.toContain(`"${PINS.manager}"`);
   });
@@ -700,23 +841,26 @@ describe("a request refused whole", () => {
     json: { code: "management.request_invalid", params: { field } },
   });
 
-  it.each(["remove_charge", "keep_charge"])("refuses a settled bill (%s)", async (outcome) => {
-    const bill = await sent(["Pizza", "Burger"]);
-    await start(...bill.ids);
-    const paid = await cashPayment(venue, venue.cookie.staff, bill.billId, "21.00");
-    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    const request = await ask(bill.billId, bill.ids, {
-      outcome,
-      reasonId: venue.reasonId.houseVoid,
-      approver: manager(),
-    });
-    const before = await everything();
-    expect(await post(request)).toEqual({
-      status: 409,
-      json: { code: "tab.not_open", params: { tabId: bill.billId } },
-    });
-    expect(await everything()).toEqual(before);
-  });
+  it.each(["keep_charge", "remove_charge"])(
+    "refuses the whole paid selection if a dish has already been served (%s)",
+    async (outcome) => {
+      const bill = await sent(["Pizza", "Burger"]);
+      await start(...bill.ids);
+      expect((await cashPayment(venue, venue.cookie.staff, bill.billId, "21.00")).status).toBe(200);
+      await inTx(venue, (tx) => serveLine(tx, venue.cfg, bill.billId, 2));
+      const request = await ask(bill.billId, bill.ids, {
+        outcome,
+        reasonId: venue.reasonId.houseVoid,
+        approver: manager(),
+      });
+      const before = await everything();
+      expect(await post(request)).toMatchObject({
+        status: 400,
+        json: { code: "adjustment.quantity_invalid" },
+      });
+      expect(await everything()).toEqual(before);
+    },
+  );
 
   it("refuses a dish on the party's other bill", async () => {
     const bill = await sent(["Pizza", "Burger", "Water"]);

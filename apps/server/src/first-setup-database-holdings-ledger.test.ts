@@ -1,4 +1,4 @@
-import { ADJUSTMENT_REFUND, ACTIVATION_ROWS, read, write } from "../test/setup-holdings-fixture.js";
+import { ADJUSTMENT_LINE, ACTIVATION_ROWS, read, write } from "../test/setup-holdings-fixture.js";
 import { heldSetup } from "../test/held-setup-database.js";
 import { root } from "../test/hour-recovery-host.js";
 import { mkdir } from "node:fs/promises";
@@ -48,8 +48,8 @@ it("does not count Litestream's own tables", async () => {
 it("keeps a row in a manifest append-only table whose triggers are gone", async () => {
   const held = await heldSetup();
   write(held, [
-    ...appendOnlyTriggers(["adjustment_refunds"]).map(({ name }) => `drop trigger "${name}"`),
-    ADJUSTMENT_REFUND,
+    ...appendOnlyTriggers(["adjustment_lines"]).map(({ name }) => `drop trigger "${name}"`),
+    ADJUSTMENT_LINE,
   ]);
   expect(await read(held)).toMatchObject({ rows: ACTIVATION_ROWS + 1, kept: 1 });
 });
@@ -67,7 +67,7 @@ it("reads an empty migrated database as holding no rows", async () => {
 
 it("keeps a row in an append-only table of a manifest module that is not enabled", async () => {
   const held = await heldSetup();
-  write(held, [ADJUSTMENT_REFUND]);
+  write(held, [ADJUSTMENT_LINE]);
   const modules = held.host.modules!.filter((module) => module.name !== "adjustments");
   expect(modules).toHaveLength(held.host.modules!.length - 1);
   const result = await read(held, modules);

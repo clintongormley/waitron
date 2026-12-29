@@ -743,7 +743,7 @@ it("shows a weighed dish's quantity read-only and sends its note change without 
   ]);
 });
 
-/** The quantity field's own message, and whether the field shows the host's Cancel… beside it. */
+/** The quantity field's own message, and whether the field shows the host's Cancel dish beside it. */
 function quantityField(el: TillTableOrderScreen) {
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
   const field = picker.shadowRoot!.querySelector<HTMLElement & { error: string }>(
@@ -758,7 +758,7 @@ function quantityField(el: TillTableOrderScreen) {
   };
 }
 
-it("refuses a lower total at its field, with Cancel… beside it, which opens Cancel for the row without asking to discard", async () => {
+it("refuses a lower total at its field, with Cancel dish beside it, which opens Cancel for the row without asking to discard", async () => {
   setLocale("es");
   const { el, asked, answer, dialog } = await openInApp();
   const seen = changes(el);
@@ -771,7 +771,7 @@ it("refuses a lower total at its field, with Cancel… beside it, which opens Ca
   expect(seen).toEqual([]);
   expect(dialog.open).toBe(true);
   expect(quantityField(el)).toEqual({ error: t("table.change_dish_lower"), voidShown: true });
-  expect(q(el, "[data-sent-change-void]")!.textContent!.trim()).toBe("Cancelar…");
+  expect(q(el, "[data-sent-change-void]")!.textContent!.trim()).toBe(t("cancel.one"));
   expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
   expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(true);
   await setQuantity(el, "2");
@@ -798,7 +798,7 @@ it("refuses a lower total at its field, with Cancel… beside it, which opens Ca
   expect(seen).toEqual([]);
 });
 
-it("steps a whole count with − and +, and − below the sent count refuses at the row with Cancel… beside it", async () => {
+it("steps a whole count with − and +, and − below the sent count refuses at the row with Cancel dish beside it", async () => {
   const el = await openRow({ lines: [line()] });
   const seen = changes(el);
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
@@ -828,7 +828,7 @@ it("steps a whole count with − and +, and − below the sent count refuses at 
   expect(seen[0]!.patch.quantity).toBe("3");
 });
 
-it("refuses a fraction below the lowest total as a quantity the dish cannot take, with no Cancel… beside it", async () => {
+it("refuses a fraction below the lowest total as a quantity the dish cannot take, with no Cancel dish beside it", async () => {
   const el = await openRow({ lines: [line()] });
   const seen = changes(el);
   await setQuantity(el, "1.5");
@@ -1163,7 +1163,7 @@ it("reopens the window as it was left when the kitchen had started the dish, the
   await expect.poll(() => change.hasAttribute("disabled")).toBe(false);
   const voidButton = q(el, "[data-sent-change-refused-void]")!;
   const compButton = q(el, "[data-sent-change-refused-comp]")!;
-  expect(voidButton.textContent!.trim()).toBe(t("table.void_line"));
+  expect(voidButton.textContent!.trim()).toBe(t("cancel.one"));
   expect(compButton.textContent!.trim()).toBe(t("comp.title"));
   const sentence = (await footerSentence(el))!.getBoundingClientRect();
   for (const action of [change, voidButton, compButton])
@@ -1251,7 +1251,7 @@ it.each([
   },
 );
 
-it("passes on from the refused window's Cancel… that the kitchen has started the dish", async () => {
+it("passes on from the refused window's Cancel dish that the kitchen has started the dish", async () => {
   const { el, answer, dialog } = await openInApp();
   const voids: unknown[] = [];
   el.addEventListener("cancel-item", (event) => voids.push((event as CustomEvent).detail));

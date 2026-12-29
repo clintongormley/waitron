@@ -741,10 +741,9 @@ cos comensais que xa estean na mesa.
 
 ## Cancelar un prato enviado nunha mesa {#cancel-sent-dish}
 
-Entre os pratos enviados da mesa, toca o prato e escolle **Cancela…**. Para empezar a cancelar
-unha ración, usa **−** na ficha do prato. Tamén abren a mesma ficha **Cancela** a opción
-**Cancela…** de **Cambia o prato** e a opción **Cancélao…** que aparece se a cociña xa empezou
-a preparar un prato que querías cambiar. Se queda máis dun, escolle primeiro **Cantos**.
+Entre os pratos enviados da mesa, toca o prato e escolle **Cancela o prato**. Para empezar a cancelar
+unha ración, usa **−** na ficha do prato. En **Cambia o prato**, **Cancela o prato** abre a mesma ficha
+aínda que a cociña xa empezase a preparar o prato. Se queda máis dun, escolle primeiro **Cantos**.
 Logo toca unha resposta.
 
 - Se aínda non chegou á estación, **Retírao da conta**.
@@ -754,9 +753,8 @@ Logo toca unha resposta.
   non se cobra**.
 
 Con **Xa iniciado, cóbrase**, o prato queda na conta e a estación deixa de preparalo. As demais
-respostas retírano da conta. **Retírao da conta** e **Aínda non se comezaron** envían a cancelación
-no momento. Con **Xa iniciado, non se cobra** aparece **Por que?** e tes que indicar un motivo.
-Con **Xa iniciado, cóbrase** aparece **Por que? (opcional)**. Toca un motivo ou **Sen motivo**
+respostas retírano da conta. Só **Xa iniciado, non se cobra** require un motivo.
+Nas demais opcións, en **Por que? (opcional)** toca un motivo ou **Sen motivo**
 ao final da lista. Se o motivo precisa unha nota, verás **Engade unhas palabras**. Escríbeas e
 envíaas co botón. Con calquera outro motivo abonda cun toque para enviar a cancelación.
 
@@ -771,24 +769,12 @@ respostas. Con Escape ou cun toque fóra da ficha péchala e deixas o prato como
 
 Se nunha mesa pagaron un prato que non vai chegar, cancélao para que a estación deixe de
 preparalo e o cliente poida recuperar o diñeiro. Entre os pratos enviados da mesa, toca o prato
-e escolle **Cancela…**. Nunha conta pagada só podes facelo co que aínda non se serviu.
+e escolle **Cancela o prato**. Nunha conta pagada só podes facelo co que aínda non se serviu.
 
-A ficha **Cancela** funciona como para [un prato sen pagar](table-service.md#cancel-sent-dish),
-con respostas propias. En **Cantos** podes escoller ata o número de pratos que quedan por servir.
-Se o prato chegou á estación pero ninguén marcou o comezo da preparación, responde primeiro a
-**A cociña xa empezou a preparalo?**. Logo toca **Cancela e mantén o cobramento** para deixar o
-importe na conta ou **Cancela e devolve** co importe. En ambos os casos verás **Por que?
-(opcional)**. Toca un motivo ou **Sen motivo**. Se non tes o permiso **Fai devolucións en
-efectivo**, unha persoa que o teña introduce o seu PIN.
-
-Un prato de balde pode devolverse co último prato de pago da conta. Nese caso, en **Cancela e
-devolve** dese último prato verás o de balde en **Tamén se retiran os pratos de balde** e o importe inclúeo.
-Se cancelas só o prato de balde, non se devolve diñeiro.
-
-**Cancela e devolve** só aparece se este dispositivo pode devolver o pagamento. Se o cliente
-pagou dun xeito que o dispositivo non admite, a ficha indica **Este dispositivo non pode devolver
-este pagamento.** Ao escoller **Cancela e devolve**, ábrese a xanela **Devolución** do tícket cos
-datos xa cubertos, como se explica en [Devolver diñeiro desde un tícket](table-service.md#give-money-back).
+Escolle a mesma resposta ca para [un prato sen pagar](table-service.md#cancel-sent-dish). **Cantos** só conta as racións sen servir.
+Ao quitar o importe, a conta queda aberta para que poidas axustar os descontos antes de devolver
+a diferenza.
+Se retiras o último prato, ábrese **Devolución** con todo o importe pagado.
 
 ## Rematar unha mesa pagada con pratos por servir {#finish-paid-table}
 
@@ -860,9 +846,7 @@ Nun tícket anterior, escolle **Devolución**. En **Que se devolve?** tes tres o
   para escoller sobre cantas racións calculas o desconto. En **Importe que se devolve** aparece de entrada o
   valor desas racións. Podes reducilo. Cando volvas abrir a devolución, nos pratos que aínda
   teñan importe por devolver verás a cantidade facturada e o desconto aplicado ata ese momento.
-  Se o prato aínda non se serviu, cancélao no pedido se podes. Se dun prato hai racións
-  canceladas e outras servidas, devolve primeiro o importe das canceladas. Abre de novo a
-  devolución para aplicar o desconto ás servidas. Se queres devolver máis do que valen os pratos
+  Se o prato aínda non se serviu, cancélao no pedido se podes. Se queres devolver máis do que valen os pratos
   que escolliches, escolle **Un importe**.
 - **Un importe**. Introduce co teclado o importe en **Importe que se devolve**, ata o saldo indicado.
 - **Propina** ou **Pago de máis**. Devolve parte ou a totalidade da propina ou do importe pagado de máis. Se o método de devolución escollido inclúe os dous importes, devólvese primeiro a propina. Se ao pechar o día quedou un importe pagado de máis, devólveo antes de devolver a propina.
@@ -917,14 +901,6 @@ primeiro a devolución nese datáfono. Faina, marca **Devolvín … no outro dat
 **Rexistra a devolución**. Se non tes o permiso **Fai devolucións en efectivo**, unha persoa
 supervisora ou responsable autoriza o rexistro co seu PIN. Consulta
 [Devolver un pagamento con tarxeta noutro datáfono](table-service.md#separate-terminal).
-
-Despois de cancelar un prato desde o pedido con **Cancela e devolve**, a xanela ábrese en
-**Pratos** cos pratos cancelados, o seu importe e o motivo da cancelación, se o indicaches.
-Nun tícket, a autorización da cancelación cobre ese importe. Nunha factura completa a nome dun
-cliente, a autorización da cancelación non cobre o diñeiro que figure nunha corrección de factura
-ou nunha factura de anulación. Para iso fai falta o permiso **Emite tíckets e facturas
-rectificativas**. Mantén aberta a xanela para aproveitar os datos cubertos. Se a abres máis tarde
-desde o tícket, terás que cubrilos.
 
 Se unha devolución con tarxeta agarda pola compañía da tarxeta, escolle **Comproba de novo** para
 consultarlle esa devolución e **Devolve o resto** cando a xanela che dea esa opción. Se non podes
@@ -1102,7 +1078,7 @@ opcións rexistradas.
 
 Cando aparece, **Move a outra conta…** abre [**Move pratos**](table-service.md#move-dishes) co
 prato ou grupo seleccionado. Para mover unha ración, desprega a fila coa frecha, toca a ración
-e escolle **Move a outra conta…**. Con **Aplica un desconto…** e **Cancela…** podes escoller cantos pratos
+e escolle **Move a outra conta…**. Con **Aplica un desconto…** e **Cancela o prato** podes escoller cantos pratos
 cambiar. **Opcións** devolve un prato en espera ou aínda sen empezar a **Novo pedido** para que
 o cambies e o envíes de novo. Se a estación xa empezou a preparalo ou respondes **Empezado**,
 consulta coa cociña. Despois escolle **A cociña pode cambialo** para abrir **Cambia o prato**.

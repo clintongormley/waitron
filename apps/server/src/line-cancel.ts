@@ -2,25 +2,19 @@ import { refuseUncoveredPayment } from "./bill-payment-rows.js";
 import { withSentOrderOpen } from "./sent-order-open.js";
 import { refuseBillPaymentInFlight, type TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
-import { isDeepStrictEqual } from "node:util";
 import { eq, inArray } from "drizzle-orm";
 import {
   lineServiceCancellations,
   orderGroups,
-  sales,
   ticketItems,
   workingOrderLines,
   workingOrders,
-  type AdjustmentStage,
   type Transaction,
 } from "@waitron/db";
 import {
   AppError,
-  cancelRefundShare,
-  rowCancelRefund,
   centsToDecimal,
   decimal,
-  type Decimal,
   divideDecimal,
   MONEY_SCALE,
   multiplyDecimal,
@@ -32,21 +26,10 @@ import { findAdjustmentReason, policySnapshotOf, recordAdjustment } from "@waitr
 import { staffPresentationName } from "@waitron/menu";
 import type { CancellationContext, CancellationTarget } from "./line-cancel-context.js";
 import { requireRowCancellationContext } from "./line-cancel-context.js";
-import {
-  freeItemRefund,
-  freeItemRefusal,
-  freeItemsLeft,
-  isLastPaidDish,
-  readBillFiling,
-  refundValueIn,
-  rowRefundsIn,
-  shareHoldersIn,
-  type BillFiling,
-  type ShareHolder,
-} from "./cancellation-refund-value.js";
 import type { TradingContext } from "./trading-context.js";
 import {
   applyAdjustment,
+  voidTargetOf,
   reasonNameIn,
   type ApproverPin,
   type CheckedApprover,
@@ -70,8 +53,13 @@ import {
   refusePaymentInFlight,
   bumpRevision,
 } from "./working-order-edit-state.js";
-import { requireReopenedBillParty } from "./reopened-party-guard.js";
-import { assertTabOpen } from "./stored-order-lines.js";
+import { isReopenedIn, requireReopenedBillParty } from "./reopened-party-guard.js";
+import { readRows } from "./adjustment-rows.js";
+import { withWriteUndone } from "./undone-write.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
+import type { TillSaleDeps } from "./working-order-context.js";
+import { refuseBelowAdvances } from "./bill-advances.js";
+import { assertTabOpen, storedOrderTotal } from "./stored-order-lines.js";
 import {
   captureOrderEdit,
   readOrderRevision,
@@ -89,7 +77,6 @@ export interface CancelItemAsk {
   quantity: string;
   outcome: "remove_charge" | "keep_charge";
   preparationStarted?: boolean;
-  refundHandoff?: boolean;
   expectedPartyRevision?: number;
   expectedBillRevision: number;
   expectedContext: CancellationContext;
@@ -99,12 +86,6 @@ export interface CancelItemAsk {
   reasonId?: string;
   note?: string;
   approver?: ApproverPin;
-  /** The free items holding a share that come back with the bill's last paid dish (plan 2026-11-19
-   * §4.3.1), by line id; refused unless exactly those the server finds. */
-  withFree?: string[];
-  /** The person whose PIN `authorize` checked for `sale.refund`, or null when no PIN was checked.
-   * Recorded only when the refund handoff stands (ticked, on a settled bill); otherwise ignored. */
-  refundApprovedBy?: string | null;
 }
 
 /** What {@link cancelItem} is handed: the ask, its approver carrying the limit its PIN counts against. */
@@ -117,16 +98,59 @@ export type CancelItemCommand = Omit<CancelItemAsk, "approver"> & {
 
 type Line = typeof workingOrderLines.$inferSelect;
 
-export interface RefundLink {
-  lineId: string;
-  adjustmentId: string;
-}
-
 export type CancelItemAnswer = {
   revision: number;
-  refundLinks?: RefundLink[];
   invoice?: TillSaleResult;
 };
+
+// A smaller selection may fit again. Price the whole removal with its menu and bill discounts.
+export async function requireBlockedRemoval(
+  tx: Transaction,
+  cfg: TradingContext,
+  billId: string,
+  operatorId: string,
+  selected: { id: string; quantity: number }[],
+  fiscal?: TillSaleDeps,
+) {
+  try {
+    await withWriteUndone(tx, async () => {
+      const rows = await readRows(tx, billId);
+      for (const [index, { id, quantity }] of selected.entries()) {
+        const target = voidTargetOf(rows.find((row) => row.id === id)!);
+        await removeFromLine(
+          tx,
+          cfg,
+          billId,
+          target,
+          quantity === target.quantity ? null : quantity,
+          operatorId,
+          undefined,
+          false,
+          "VOID",
+          {
+            kitchenTold: true,
+            allowBelowAdvances: true,
+            paymentMode: "fixed-online-allowed",
+            menuRegroup: { last: index === selected.length - 1 },
+          },
+        );
+      }
+      await refuseBelowAdvances(tx, billId, () => storedOrderTotal(tx, billId), "adjustment");
+      if (fiscal && (await isReopenedIn(tx, null, billId)))
+        await refuseGoodwillGivenAway(tx, fiscal, cfg, billId);
+    });
+  } catch (error) {
+    if (
+      error instanceof AppError &&
+      (error.code === "bill.below_advances" ||
+        error.code === "advance.exceeds_bill" ||
+        error.code === "bill.dish_holds_goodwill")
+    )
+      return;
+    throw error;
+  }
+  throw invalid("outcome");
+}
 
 export async function cancelItem(
   tx: Transaction,
@@ -139,8 +163,14 @@ export async function cancelItem(
   policy: {
     /** Names the reason for an operator with no language of their own. */
     fallbackLocale: string;
+    fiscal?: TillSaleDeps;
+    selectionBlocked?: boolean;
     menuRegroup?: MenuRegroup;
     reopeningApprover?: string | null;
+    reopen?: (
+      billId: string,
+      selected: { id: string; quantity: number }[],
+    ) => Promise<string | null>;
     completeAdjustment?: (billId: string) => Promise<TillSaleResult | null | void>;
   } = { fallbackLocale: cfg.locale },
 ): Promise<CancelItemAnswer> {
@@ -153,11 +183,6 @@ export async function cancelItem(
     (!Array.isArray(ask.lineIds) || ask.lineIds.some((id) => typeof id !== "string"))
   )
     throw invalid("lineIds");
-  if (
-    ask.withFree !== undefined &&
-    (!Array.isArray(ask.withFree) || ask.withFree.some((id) => typeof id !== "string"))
-  )
-    throw invalid("withFree");
   const partyId = typeof target === "string" ? target : null;
   const expectedEdit = partyId === null ? null : parseBillEditExpected(ask.expectedEdit);
   const scope =
@@ -185,11 +210,9 @@ export async function cancelItem(
       partyId,
       lineId,
       lineIds: ask.lineIds,
-      withFree: ask.withFree === undefined ? undefined : [...ask.withFree].sort(),
       quantity: ask.quantity,
       outcome: ask.outcome,
       preparationStarted: ask.preparationStarted,
-      refundHandoff: ask.refundHandoff,
       expectedContext,
       expectedEdit,
       operatorId,
@@ -277,38 +300,42 @@ export async function cancelItem(
               .slice(active.length - removed / 1000)
               .map((dish) => ({ dish, off: dish.quantity }));
       const takenIds = taken.map(({ dish }) => dish.id);
-      if (ask.outcome === "keep_charge" && context.billStatus !== "settled" && !started)
-        throw invalid("outcome");
-      const refundHandoff =
+      if (
         ask.outcome === "keep_charge" &&
-        ask.refundHandoff === true &&
-        context.billStatus === "settled";
-      const [sale] = refundHandoff
-        ? await tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, bill!.id))
-        : [];
-      const filing = sale === undefined ? undefined : await readBillFiling(tx, bill!.id, sale.id);
-      const comingBack = await freeItemsComingBack(
-        tx,
-        taken,
-        ask.withFree,
-        ask.atFinish === true ? undefined : filing,
-      );
-      const freeTaken = comingBack.map((free) => ({
-        dish: free.line,
-        off: free.line.quantity - free.cancelled,
-      }));
-      const groupIds = [
-        ...new Set(
-          [...dishes, ...comingBack.map((free) => free.line)].flatMap((dish) => dish.groupId ?? []),
-        ),
-      ];
+        context.billStatus !== "settled" &&
+        !started &&
+        !policy.selectionBlocked
+      ) {
+        if (context.billStatus !== "open" || ask.atFinish) throw invalid("outcome");
+        await requireBlockedRemoval(
+          tx,
+          cfg,
+          bill!.id,
+          operatorId,
+          taken.map(({ dish, off }) => ({ id: dish.id, quantity: off })),
+          policy.fiscal,
+        );
+      }
+      const groupIds = [...new Set(dishes.flatMap((dish) => dish.groupId ?? []))];
       const groups =
         groupIds.length === 0
           ? []
           : await tx.select().from(orderGroups).where(inArray(orderGroups.id, groupIds));
       const groupOf = (dish: Line) => groups.find((group) => group.id === dish.groupId);
       if (ask.outcome === "remove_charge") {
-        if (!started && ask.atFinish !== true) {
+        const reopening = bill!.status === "settled" && policy.reopen !== undefined;
+        const reopeningApprover = reopening
+          ? await policy.reopen!(
+              bill!.id,
+              taken.map(({ dish, off }) => ({ id: dish.id, quantity: off })),
+            )
+          : policy.reopeningApprover;
+        if (
+          !started &&
+          ask.atFinish !== true &&
+          ask.reasonId === undefined &&
+          !(await isReopenedIn(tx, null, bill!.id))
+        ) {
           await whileOpen(async () => {
             await assertTabOpen(tx, bill!.id);
             await refusePaymentInFlight(tx, [bill!.id], "fixed-online-allowed");
@@ -374,14 +401,22 @@ export async function cancelItem(
           invoice = await policy.completeAdjustment?.(bill!.id);
           return { revision: await revisionOf(), ...(invoice ? { invoice } : {}) };
         }
-        if (typeof ask.reasonId !== "string" || ask.reasonId.length === 0)
+        if (
+          ask.reasonId === undefined
+            ? started
+            : typeof ask.reasonId !== "string" || ask.reasonId.length === 0
+        )
           throw invalid("reasonId");
         // The adjustment path already corrects printed HOLD work.
         const unprinted = taken.filter(({ dish }) => {
           const group = groupOf(dish);
           return group?.state === "held" && group.holdPrintedAt === null;
         });
-        if (unprinted.length > 0 && ask.atFinish !== true) {
+        if (
+          unprinted.length > 0 &&
+          ask.atFinish !== true &&
+          (started || (await isReopenedIn(tx, null, bill!.id)))
+        ) {
           const work = await dishKitchenItems(
             tx,
             unprinted.map(({ dish }) => dish.id),
@@ -410,8 +445,8 @@ export async function cancelItem(
             { kind: "HOLD CANCELLED" },
           );
         }
-        const reasonId = ask.reasonId;
-        await whileOpen(() =>
+        const reasonId = ask.reasonId ?? null;
+        await whileOpen(async () =>
           applyAdjustment(
             tx,
             cfg,
@@ -419,7 +454,9 @@ export async function cancelItem(
               admission: ask.admission,
               orderId: bill!.id,
               expectedEdit,
-              expectedRevision: ask.expectedBillRevision,
+              expectedRevision: reopening
+                ? await readOrderRevision(tx, bill!.id)
+                : ask.expectedBillRevision,
               lineId,
               ...(members === null ? {} : { lineIds: members }),
               action: "cancel",
@@ -432,8 +469,9 @@ export async function cancelItem(
               approver: ask.approver,
               preparationStarted: ask.preparationStarted,
               recordedPreparationStarted: started,
+              unservedOnly: reopening,
               menuRegroup: policy.menuRegroup,
-              reopeningApprover: policy.reopeningApprover,
+              reopeningApprover,
               paymentMode: "fixed-online-allowed",
               ...(ask.atFinish === true && { atFinish: true as const }),
             },
@@ -458,32 +496,15 @@ export async function cancelItem(
           .from(persons)
           .where(eq(persons.id, operatorId));
         if (actor === undefined) throw new AppError("person.not_found", { personId: operatorId });
-        // Nothing has been written since the filing read the bill's lines.
-        const rows =
-          filing?.stored ??
-          (await tx
-            .select()
-            .from(workingOrderLines)
-            .where(eq(workingOrderLines.workingOrderId, bill!.id)));
-        const freeIds = comingBack.map((free) => free.line.id);
-        const work = await dishKitchenItems(tx, [...dishIds, ...freeIds]);
+        const rows = await tx
+          .select()
+          .from(workingOrderLines)
+          .where(eq(workingOrderLines.workingOrderId, bill!.id));
+        const work = await dishKitchenItems(tx, dishIds);
         const families = serviceCancellationFamilies(rows, taken, priors);
-        const freeFamilies = serviceCancellationFamilies(
-          rows,
-          freeTaken,
-          freeIds.length === 0
-            ? []
-            : await tx
-                .select()
-                .from(lineServiceCancellations)
-                .where(inArray(lineServiceCancellations.lineId, freeIds)),
-        );
-        const freeStarted = comingBack.map(({ line }) =>
-          (work.get(line.id) ?? []).some((item) => isStarted(item.state)),
-        );
-        const coveredValue = (list: boolean, of: typeof families) =>
+        const coveredValue = (list: boolean) =>
           sumDecimals(
-            of.flatMap(({ family }) =>
+            families.flatMap(({ family }) =>
               family.map(({ row, covered }) =>
                 divideDecimal(
                   multiplyDecimal(
@@ -498,126 +519,64 @@ export async function cancelItem(
               ),
             ),
           );
-        let refundValue = null;
-        if (refundHandoff) {
-          if (filing === undefined)
-            throw new AppError("working_order.not_found", { workingOrderId: bill!.id });
-          if (members === null) {
-            const value = refundValueIn(filing, lineId);
-            if (value !== undefined)
-              refundValue = cancelRefundShare(
-                value,
-                context.components.find((row) => row.lineId === lineId)!.cancelledQuantity,
-                ask.quantity,
-              );
-          } else {
-            const refunds = rowRefundsIn(
-              filing,
-              dishIds,
-              new Map(priors.map((prior) => [prior.lineId, prior.quantity])),
-            );
-            if (refunds !== undefined) refundValue = rowCancelRefund(refunds, ask.quantity) ?? null;
-          }
-        }
-        const cancelRecord = (cancelled: {
-          dish: Line;
-          quantity: number;
-          stage: AdjustmentStage;
-          removed: number;
-          of: typeof families;
-          started: boolean;
-          refundValue: Decimal | null;
-        }) => {
-          const { dish } = cancelled;
-          const value = coveredValue(false, cancelled.of);
-          return recordAdjustment(tx, {
-            workingOrderId: bill!.id,
-            line: {
-              id: dish.id,
-              name: staffPresentationName(dish),
-              quantity: thousandthsToDecimal(cancelled.quantity),
-              listUnitPriceGross: centsToDecimal(dish.listUnitPriceGross ?? dish.unitPriceGross),
-              creditedTo: dish.creditedTo,
-              stage: cancelled.stage,
-            },
-            quantity: thousandthsToDecimal(cancelled.removed),
-            reason:
-              reason === null
-                ? null
-                : {
-                    id: reason.id,
-                    name: reasonNameIn(reason, actor.locale, policy.fallbackLocale),
-                    policy: policySnapshotOf(reason, { maxBillComp: null }),
-                  },
-            action: "cancel",
-            percentBp: null,
-            beforeAmount: value,
-            afterAmount: value,
-            reduction: decimal("0"),
-            nominalValue: coveredValue(true, cancelled.of),
-            requestedBy: operatorId,
-            approvedBy: refundHandoff ? (ask.refundApprovedBy ?? null) : null,
-            note: ask.note ?? null,
-            chargeKept: true,
-            preparationStarted: cancelled.started,
-            refundHandoff,
-            refundValue: cancelled.refundValue,
-          });
-        };
-        const first = dishes[0]!;
+        const dish = dishes[0]!;
         const memberWork = dishIds.flatMap((id) => work.get(id) ?? []);
-        const adjustmentId = await cancelRecord({
-          dish: first,
-          quantity: dishes.reduce((total, dish) => total + dish.quantity, 0),
-          stage: dishes.some((dish) => dish.servedQuantity > 0)
-            ? "served"
-            : (
-                  members === null
-                    ? context.components.some((item) => item.firedAt !== null)
-                    : memberWork.some((item) => item.firedAt !== null)
-                )
-              ? "fired"
-              : dishes.some((dish) => groupOf(dish)?.state === "held")
-                ? "held"
-                : "unsent",
-          removed,
-          of: families,
-          started,
-          refundValue,
+        const stage = dishes.some((dish) => dish.servedQuantity > 0)
+          ? "served"
+          : (
+                members === null
+                  ? context.components.some((item) => item.firedAt !== null)
+                  : memberWork.some((item) => item.firedAt !== null)
+              )
+            ? "fired"
+            : dishes.some((dish) => groupOf(dish)?.state === "held")
+              ? "held"
+              : "unsent";
+        const value = coveredValue(false);
+        await recordAdjustment(tx, {
+          workingOrderId: bill!.id,
+          line: {
+            id: dish.id,
+            name: staffPresentationName(dish),
+            quantity: thousandthsToDecimal(
+              dishes.reduce((total, item) => total + item.quantity, 0),
+            ),
+            listUnitPriceGross: centsToDecimal(dish.listUnitPriceGross ?? dish.unitPriceGross),
+            creditedTo: dish.creditedTo,
+            stage,
+          },
+          quantity: thousandthsToDecimal(removed),
+          reason:
+            reason === null
+              ? null
+              : {
+                  id: reason.id,
+                  name: reasonNameIn(reason, actor.locale, policy.fallbackLocale),
+                  policy: policySnapshotOf(reason, { maxBillComp: null }),
+                },
+          action: "cancel",
+          percentBp: null,
+          beforeAmount: value,
+          afterAmount: value,
+          reduction: decimal("0"),
+          nominalValue: coveredValue(true),
+          requestedBy: operatorId,
+          approvedBy: null,
+          note: ask.note ?? null,
+          chargeKept: true,
+          preparationStarted: started,
         });
-        const freeLinks: RefundLink[] = [];
-        for (const [i, free] of comingBack.entries()) {
-          const freeWork = work.get(free.line.id) ?? [];
-          freeLinks.push({
-            lineId: free.line.id,
-            adjustmentId: await cancelRecord({
-              dish: free.line,
-              quantity: free.line.quantity,
-              stage: freeWork.some((item) => item.firedAt !== null)
-                ? "fired"
-                : groupOf(free.line)?.state === "held"
-                  ? "held"
-                  : "unsent",
-              removed: freeTaken[i]!.off,
-              of: [freeFamilies[i]!],
-              started: freeStarted[i]!,
-              refundValue: freeItemRefund(free),
-            }),
-          });
-        }
         if (ask.atFinish !== true)
           await enqueueServiceCancellation(
             tx,
             cfg,
             bill!.id,
-            [...families, ...freeFamilies],
+            families,
             work,
-            (dish) => ask.preparationStarted === true && !freeIds.includes(dish.id),
+            () => ask.preparationStarted === true,
             { groupOf },
           );
         await writeServiceCancellations(tx, families, operatorId, started);
-        for (const [i, family] of freeFamilies.entries())
-          await writeServiceCancellations(tx, [family], operatorId, freeStarted[i]!);
         await whileOpen(() => bumpRevision(tx, [bill!.id], "fixed-online-allowed"));
         if (partyId !== null) await bumpPartyRevision(tx, partyId);
         await captureKitchenActivity(
@@ -627,11 +586,6 @@ export async function cancelItem(
           [bill!.id],
           `${partyId === null ? "bill" : "party"}:${partyId ?? bill!.id}:${ask.submissionId}`,
         );
-        if (refundHandoff)
-          return {
-            revision: await revisionOf(),
-            refundLinks: [{ lineId: first.id, adjustmentId }, ...freeLinks],
-          };
       }
       return { revision: await revisionOf(), ...(invoice ? { invoice } : {}) };
     },
@@ -640,38 +594,4 @@ export async function cancelItem(
       ? undefined
       : (inner, id) => requireReopenedBillParty(inner, id, expectedEdit.billId),
   );
-}
-
-/**
- * The free items holding a share that come back with this cancel (plan 2026-11-19 §4.3.1): with
- * the Refund tick, a free item's own cancel is refused, and the bill's last paid dish takes every
- * free item with a portion not cancelled, none of them served. `withFree` must name exactly those.
- * `filing` is absent when no Refund tick stands or Finish table checked the pairing itself.
- */
-async function freeItemsComingBack(
-  tx: Transaction,
-  taken: readonly { dish: Line; off: number }[],
-  withFree: readonly string[] | undefined,
-  filing: BillFiling | undefined,
-): Promise<ShareHolder[]> {
-  let expected: ShareHolder[] = [];
-  if (filing !== undefined) {
-    const { free, paid } = await shareHoldersIn(tx, filing);
-    const off = new Map(taken.map(({ dish, off }) => [dish.id, off]));
-    if (free.some(({ line }) => off.has(line.id))) throw freeItemRefusal("free_item");
-    if (isLastPaidDish(paid, off)) {
-      expected = freeItemsLeft(free);
-      // A set-menu row is stored served; its dishes' own service counts.
-      if (expected.some(({ line }) => line.setMenuRole !== "set_menu" && line.servedQuantity > 0))
-        throw freeItemRefusal("served");
-    }
-  }
-  if (
-    !isDeepStrictEqual(
-      [...new Set(withFree ?? [])].sort(),
-      expected.map(({ line }) => line.id).sort(),
-    )
-  )
-    throw freeItemRefusal("not_listed");
-  return expected;
 }

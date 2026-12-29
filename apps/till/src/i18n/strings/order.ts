@@ -386,7 +386,6 @@ export const catalanOrderEntry = {
   "table.cancel_started": "L’estació ja l’ha començat a preparar. Vols cancel·lar-lo i llençar-lo?",
   "table.cancelled_charged": "Cancel·lat i cobrat",
   "table.change_ask": "La cuina ja l’ha començat a preparar?",
-  "table.change_cancel_instead": "Cancel·la el plat…",
   "table.change_changed_elsewhere":
     "La comanda ha canviat en un altre dispositiu i {dish} no ha tornat a Comanda nova.",
   "table.change_choice_gone": "L’opció {choice} ja no està disponible per a {dish}.",
@@ -685,7 +684,6 @@ export const catalanOrderEntry = {
   "table.unserve_n": "Desfés-ne {n}",
   "table.view_menu": "Carta",
   "table.view_order": "Comanda",
-  "table.void_line": "Cancel·la…",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianOrderEntry = {

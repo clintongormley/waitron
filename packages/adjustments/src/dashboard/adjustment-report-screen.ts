@@ -824,35 +824,6 @@ export class AdjustmentReportScreen extends LitElement {
         cell: (entry) => amount(entry.nominalValue),
       },
       {
-        key: "refunded",
-        label: t("adjustment_report.entries.refunded"),
-        numeric: true,
-        choosable: "shown",
-        sortValue: (entry) =>
-          entry.refunded.length === 0
-            ? null
-            : Number(
-                entry.refunded.reduce(
-                  (sum, each) => addDecimal(sum, decimal(each.amount)),
-                  decimal("0"),
-                ),
-              ),
-        cell: (entry) =>
-          entry.refunded.length === 0
-            ? NONE
-            : entry.refunded.map(
-                (each) =>
-                  html`<div part="amount">
-                    ${tf(
-                      each.state === "completed"
-                        ? "adjustment_report.entries.refunded_amount"
-                        : "adjustment_report.entries.refund_pending",
-                      { amount: money(each.amount) },
-                    )}
-                  </div>`,
-              ),
-      },
-      {
         key: "requestedBy",
         label: t("adjustment_report.entries.requested_by"),
         choosable: "shown",

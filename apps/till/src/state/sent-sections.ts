@@ -42,6 +42,11 @@ export interface SentSection {
   title: SentSectionTitle;
 }
 
+export function selectableIds(row: SentRow) {
+  const slices = row.lead.row.billStatus === "settled" ? row.left : row.slices;
+  return row.state === "cancelled_charged" ? [] : slices.map((slice) => slice.row.lineId);
+}
+
 export function rowAwaitsPayment(row: SentRow): boolean {
   const dish = row.lead.row;
   return (

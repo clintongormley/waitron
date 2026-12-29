@@ -120,7 +120,7 @@ export interface AdjustmentAsk {
   lineId: string | null;
   /** Every portion line of one till row, `lineId` among them (plan D31). */
   lineIds?: string[];
-  reasonId: string;
+  reasonId: string | null;
   action: AdjustmentAction;
   /** How much of the line; absent for all of it. An extra is taken only whole. */
   quantity?: string;
@@ -138,6 +138,7 @@ export interface AdjustmentArgs extends AdjustmentAsk {
   preparationStarted?: boolean;
   /** What a cancel row records as started; unlike `preparationStarted`, it touches no notice. */
   recordedPreparationStarted?: boolean;
+  unservedOnly?: boolean;
   /** Finish table queues the kitchen's slips and notices for its cancels together, and checks the
    * bill's payments on account once all its dishes are off. */
   atFinish?: true;
@@ -181,8 +182,8 @@ export interface AdjustmentPreview {
 }
 
 export interface Plan {
-  reason: AdjustmentReason;
-  reasonName: string;
+  reason: AdjustmentReason | null;
+  reasonName: string | null;
   maxBillComp: Decimal | null;
   /** Every line of the bill as {@link readRows} read it, before any dish was released. */
   rows: readonly Row[];
@@ -350,7 +351,8 @@ function rowsTotalLess(rows: readonly Row[], drop: Decimal): { before: Decimal; 
 export async function planAdjustment(
   tx: Transaction,
   cfg: TradingContext | null,
-  ask: AdjustmentAsk & Pick<AdjustmentArgs, "recordedPreparationStarted" | "paymentMode">,
+  ask: AdjustmentAsk &
+    Pick<AdjustmentArgs, "recordedPreparationStarted" | "paymentMode" | "unservedOnly">,
   fallbackLocale: string,
   giving?: Giving,
 ): Promise<Plan> {
@@ -369,7 +371,12 @@ export async function planAdjustment(
     ask.action === "cancel" ? ask.paymentMode : undefined,
   );
   await requireOrderBillEditor(tx, orderId, ask);
-  const reason = await findAdjustmentReason(tx, ask.reasonId);
+  if (
+    ask.reasonId === null &&
+    (ask.action !== "cancel" || ask.recordedPreparationStarted !== false)
+  )
+    throw invalid("reasonId");
+  const reason = ask.reasonId === null ? null : await findAdjustmentReason(tx, ask.reasonId);
   const read = await readRows(tx, orderId);
   const { rows, released } = await atReleasedPrices(tx, ask, read);
 
@@ -451,7 +458,10 @@ export async function planAdjustment(
         removed = partial ? covered : null;
       } else {
         const members = row.membersOf.get(target.id)!;
-        const taken = await takenPortions(tx, orderId, target, members, covered);
+        const eligible = ask.unservedOnly
+          ? members.filter((one) => one.servedQuantity === 0)
+          : members;
+        const taken = await takenPortions(tx, orderId, target, eligible, covered);
         portions = members.filter((one) => taken.has(one.id));
       }
       const left = familyAt(family, target.quantity - covered);
@@ -557,7 +567,7 @@ export async function planAdjustment(
     .from(persons)
     .where(eq(persons.id, ask.operatorId));
   if (actor === undefined) throw new AppError("person.not_found", { personId: ask.operatorId });
-  const reasonName = reasonNameIn(reason, actor.locale, fallbackLocale);
+  const reasonName = reason === null ? null : reasonNameIn(reason, actor.locale, fallbackLocale);
   const maxBillComp =
     ask.action === "cancel" ? null : (await readAdjustmentSettings(tx)).maxBillComp;
   const written = writes ?? changes;
@@ -601,15 +611,18 @@ export async function planAdjustment(
   const { verdict, floorUntried } =
     ask.action === "cancel"
       ? {
-          verdict: evaluateCancel(reason, {
-            actorPermissions,
-            note: ask.note,
-            // At Finish, sending a dish to the kitchen does not mean preparation started.
-            stage: ask.recordedPreparationStarted === false ? "unsent" : stage!,
-          }),
+          verdict:
+            reason === null
+              ? { kind: "allowed" as const }
+              : evaluateCancel(reason, {
+                  actorPermissions,
+                  note: ask.note,
+                  // At Finish, sending a dish to the kitchen does not mean preparation started.
+                  stage: ask.recordedPreparationStarted === false ? "unsent" : stage!,
+                }),
           floorUntried: false,
         }
-      : await judgeComp(tx, reason, {
+      : await judgeComp(tx, reason!, {
           orderId,
           action: ask.action,
           rows,
@@ -854,7 +867,7 @@ export async function applyAdjustment(
       const activity =
         attendance === undefined
           ? undefined
-          : { recorder: attendance.recorder, at: attendance.clock.now().instant.toISOString() };
+          : { recorder: attendance.recorder, at: at!.toISOString() };
       // Earlier cancellations can release this dish at its own list price.
       const { line } = plan;
       let listPrice = line?.list ?? line?.unit;
@@ -897,11 +910,14 @@ export async function applyAdjustment(
               },
         splits: [],
         quantity: plan.covered === null ? null : thousandthsToDecimal(plan.covered),
-        reason: {
-          id: plan.reason.id,
-          name: plan.reasonName,
-          policy: policySnapshotOf(plan.reason, { maxBillComp: plan.maxBillComp }),
-        },
+        reason:
+          plan.reason === null
+            ? null
+            : {
+                id: plan.reason.id,
+                name: plan.reasonName!,
+                policy: policySnapshotOf(plan.reason, { maxBillComp: plan.maxBillComp }),
+              },
         action: args.action,
         percentBp: null,
         beforeAmount: addDecimal(afterAmount, reduction),

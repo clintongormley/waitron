@@ -365,7 +365,6 @@ export const galicianOrderEntry = {
   "table.cancel_started": "A estación xa empezou a preparalo. Queres cancelalo e tiralo?",
   "table.cancelled_charged": "Cancelado, cobrado",
   "table.change_ask": "A cociña xa empezou a preparalo?",
-  "table.change_cancel_instead": "Cancélao…",
   "table.change_changed_elsewhere":
     "O pedido cambiou noutro dispositivo e {dish} non volveu a Novo pedido.",
   "table.change_choice_gone": "Xa non se ofrece {choice} para {dish}.",
@@ -654,5 +653,4 @@ export const galicianOrderEntry = {
   "table.unserve_n": "Desfai {n}",
   "table.view_menu": "Carta",
   "table.view_order": "Pedido",
-  "table.void_line": "Cancela…",
 } satisfies Partial<Record<StringKey, string>>;
