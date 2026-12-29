@@ -438,16 +438,22 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 - **Using the tip to pay a bill (A2604, 29 December 2026).**
   - On an open or printed bill it is offered only after some money went back. A deposit's own tip is
     never offered. There is no undo.
-  - It is neither offered nor taken while a card payment or refund is under way, while an invoice
-    correction is open, or on a copied bill staff have not answered for.
+  - It is neither offered nor taken while a card payment or refund is under way, while a
+    correction of the bill's own receipt is open (a deposit's correction does not stop it), or on a
+    copied bill staff have not answered for.
   - A tip that was paid in cash shows a line "cash 0.00, tips −€2.00" on the day it is used.
-  - "Bills closed" counts a closed bill at the moment its tip was used.
+  - "Bills closed" counts a bill closed after its tip was used at the moment of that use, not of
+    Close.
+  - A cancelled online order whose money went back in the card company's app can show an offer that the
+    press refuses. The order page sends no tip today.
   - A person's own data copy, the customer search by amount and the difference list of a copied bill
     show it as cash.
   - After an emergency switch, a card that the old box recorded a refund of, or whose tip it used, before
-    the last copy can give nothing more back on the new box, so its tip is not offered there.
+    the last copy can give nothing more back on the new box for a closed bill, so its tip is not
+    offered there.
   - A tip the old box used after the last copy on a bill it then closed counts on the new box as cash:
-    card 24.90 and cash 2.00 in place of card 26.90. The total and the tips are right.
+    card 24.90 and cash 2.00 in place of card 26.90. The total and the tips are right if the card was
+    also taken after the copy; if it was in the copy, both are too high by the tip used.
 
 - **A small ordinary refund paid on both boxes (A2576, watcher, 28 December 2026).** If a guest paid
   10.00, the bill was corrected to 9.00 and both boxes refund the 1.00 around an emergency switch, no
