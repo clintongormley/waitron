@@ -4051,7 +4051,8 @@ It also omits a list over 32,768 bytes. A later status check sends no list, so i
 for a replacement confirmed without one.
 Do not install the returned list. The startup renewal runs alongside the backup check within the
 same minute. Either source can stop the box. A planned restart skips the wait and the regular Cloud
-worker checks while serving. A box that has already saved a revocation stops asking.
+worker checks while serving. In safe mode the `cloud.takeover` job checks instead. A box that has
+already saved a revocation stops asking.
 See `cloud-installation.replaced.test.ts` and the solo Live cases in `boot.stop-mark.test.ts`.
 
 When there is no restart mark and the peer check counts no peer, `boot.ts` checks the configured

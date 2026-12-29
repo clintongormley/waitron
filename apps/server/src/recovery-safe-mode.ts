@@ -7,7 +7,7 @@ import { address } from "./start-failure-page.js";
 import { bottomText } from "./recovery-start-again.js";
 import { formLine } from "./guide-pages.js";
 import { escapeHtml as e } from "./html-page.js";
-import { safeModeOwner } from "./safe-mode.js";
+import { endSafeMode, safeModeOwner } from "./safe-mode.js";
 import { readStartFailureBox } from "./start-failure-box.js";
 import { causeUnknown } from "./start-failure-cause.js";
 import { SAFE_MODE_FILE, VENUE_FILE } from "@waitron/store";
@@ -56,16 +56,15 @@ export async function renderSafeModeRecovery(
   offered: () => Promise<boolean>,
 ): Promise<ChoiceDrawn> {
   const text = SAFE_MODE_RECOVERY_WORDS[view.locale];
-  if (view.stopped || !(await offered())) return choiceClosed(view, text);
+  if (view.stopped || view.message?.kind === "notFinished" || !(await offered()))
+    return choiceClosed(view, text);
   const { locale, message } = view;
   const error =
-    message?.kind === "notFinished"
-      ? text.notFinished
-      : message?.kind === "moveUnavailable"
-        ? text.unavailable
-        : message
-          ? bottomText(message, locale)
-          : "";
+    message?.kind === "moveUnavailable"
+      ? text.unavailable
+      : message
+        ? bottomText(message, locale)
+        : "";
   return {
     form: `<dl class="sizes"><dt>${e(text.works)}</dt><dd>${e(text.worksList)}</dd><dt>${e(text.off)}</dt><dd>${e(text.offList)}</dd></dl>
 ${[text.cards, text.bookings, text.ends].map((line) => `<p class="line">${e(line)}</p>`).join("")}
@@ -104,11 +103,16 @@ export function mountSafeModeRecovery(
             { nodeId, startedAt: new Date().toISOString() },
             1024,
           );
-          await updateRecoveryState(
-            { read: readRecoveryState, write: writeRecoveryState, lock: withRecoveryLock },
-            deps.roots.stateDir,
-            retryStart("safe"),
-          );
+          try {
+            await updateRecoveryState(
+              { read: readRecoveryState, write: writeRecoveryState, lock: withRecoveryLock },
+              deps.roots.stateDir,
+              retryStart("safe"),
+            );
+          } catch (error) {
+            await endSafeMode(deps.roots.stateDir);
+            throw error;
+          }
           return "";
         } finally {
           hold.release();

@@ -217,8 +217,6 @@ export const valencianRecovery = {
   "staff_notice.storage.disk_full": "No es pot guardar res perquè no queda espai en el servidor",
   "staff_notice.storage.space_low": "Queda poc espai en el servidor",
   "staff_notice.clock.device_wrong": "L’hora d’este dispositiu és incorrecta",
-  "staff_notice.box.safe_mode": "Mode segur",
-  "staff_notice.box.safe_mode_hint": "Sense lectors de targetes, reserves ni comandes en línia",
   "staff_notice.venue.sells_elsewhere": "Este restaurant ja ven en un altre servidor",
   "staff_notice.clock.unconfirmed":
     "Els cobraments estan en pausa. El servidor espera que els dispositius es connecten i confirmen que tenen la mateixa hora ({agreed} de 2 fins ara)",

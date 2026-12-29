@@ -99,6 +99,9 @@ You can still take orders, send them to the kitchen, print and take cash. To tak
 separate card machine. Bookings stay saved but hidden. Online orders and Waitron Cloud services,
 including Cloud backups and emails, are off.
 
+You can’t deduct a booking deposit from the bill in safe mode. You can refund it afterwards in **Bookings**.
+If your only backups are in Waitron Cloud, new versions won’t install automatically in safe mode.
+
 Safe mode stays on across restarts. When you can pause service, choose **End safe mode** in the
 Dashboard as an administrator and confirm. The box tries to start normally.
 

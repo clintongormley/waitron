@@ -265,6 +265,8 @@ export function bootCloud(
   if (!origin || !stop) return {};
   const { log } = peer;
   const environment = config.environment === "production" ? "production" : "test";
+  const connection = () =>
+    createCloudConnection({ ...venue, stateDir: config.stateDir, origin, environment });
   const takeover: JobDefinition = {
     name: "cloud.takeover",
     applies: isPrimary,
@@ -273,13 +275,7 @@ export function bootCloud(
     backoff: { firstMs: 60_000, maxMs: 60_000 },
     async pass({ signal }) {
       try {
-        const cloud = createCloudConnection({
-          ...venue,
-          stateDir: config.stateDir,
-          origin,
-          environment,
-        });
-        const chart = await cloud.startupReplacement(signal);
+        const chart = await connection().startupReplacement(signal);
         if (chart !== undefined && !signal.aborted && isPrimary()) {
           if (environment === "test") await applyCloudEmergencyChart(membership, chart, log);
           else {
@@ -294,5 +290,8 @@ export function bootCloud(
       return { nextDueAt: null };
     },
   };
-  return { takeover };
+  return {
+    takeover,
+    savedStatus: environment === "test" ? () => connection().status() : undefined,
+  };
 }

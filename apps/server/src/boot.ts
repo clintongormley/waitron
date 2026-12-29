@@ -45,7 +45,7 @@ import { mountCloudPublic } from "./cloud-remote.js";
 import { startCustomerMenuListener } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
-import { endSafeMode, inSafeMode } from "./safe-mode.js";
+import { endSafeMode, inSafeMode, modulesForStart } from "./safe-mode.js";
 import { bootCloud, cloudVenueSettings } from "./cloud-boot-connection.js";
 import { emergencySpareReader } from "./cloud-emergency-spare.js";
 import { cloudMove } from "./cloud-handover-box.js";
@@ -1587,12 +1587,8 @@ async function bootServer(
   let stopReplaced: (evidence: Replacement) => Promise<void> = () =>
     Promise.reject(new Error("replacement stop is not ready"));
   const safeMode = await inSafeMode(config.stateDir, node.nodeId);
-  // Handover, exports and backups still need every saved module's data.
-  const running = safeMode
-    ? enabledAtStart.filter(({ name }) => name !== "bookings" && name !== "payments")
-    : enabledAtStart;
-  const paymentsEnabled = running.some((module) => module.name === "payments");
-  const { cloudConnection, takeover } = bootCloud(
+  const { running, paymentsEnabled } = modulesForStart(enabledAtStart, safeMode);
+  const { cloudConnection, takeover, savedStatus } = bootCloud(
     safeMode,
     config,
     cloudOrigin,
@@ -2347,7 +2343,7 @@ async function bootServer(
           deviceSources: oneDeviceNoticeSources({
             printers: printerNotices,
             clock: { witness: (id) => clockWitnesses.witness(id), status: readClockService },
-            cloudStatus: cloudConnection?.status,
+            cloudStatus: cloudConnection?.status ?? savedStatus,
           }),
           clock: tillClock,
           filing: () => ({ enabled: filesRecords() }),

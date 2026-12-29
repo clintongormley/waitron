@@ -1824,6 +1824,7 @@ registry entries and unreadable spreads. The test header defines its limits.
 
 ### Safe mode (A2555)
 
+The page omits **Start in safe mode** for a full disk, a refused start, a spare or a replaced box.
 **Start in safe mode** takes an administrator’s password over HTTPS. **Cancel** returns to the
 failed-start page. Under the venue lock the server checks the box again, saves its node ID and
 start time in `safe-mode.json` and requests a retry. The saved module settings stay unchanged.

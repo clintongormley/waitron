@@ -57,7 +57,7 @@ en Sistema e escolle **Reinicia o servidor** cando poidas interromper o servizo.
 Os puntos de venda volven conectarse. Comproba e repite os envíos ás estacións que interrompese
 o reinicio. As reservas gardadas consérvanse neste servidor aínda que desactives Reservas.
 
-O [modo seguro](servers.md#safe-mode) agocha as túas reservas ata que arranques con normalidade.
+O [modo seguro](servers.md#safe-mode) agocha as túas reservas ata que un administrador desactive o modo seguro.
 
 ## Rexistra o pagamento dunha reserva {#booking-payment-record}
 

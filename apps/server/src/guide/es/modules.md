@@ -53,7 +53,7 @@ Como administrador, elige **Desactivar** o **Activar** en el menú de la fila de
 cuando puedas pausar el servicio. Las cajas se reconectan; comprueba y repite cualquier envío a la estación interrumpido por el reinicio.
 Las reservas guardadas permanecen en este servidor cuando Reservas está desactivado.
 
-El [modo seguro](servers.md#safe-mode) oculta tus reservas hasta que arranques con normalidad.
+El [modo seguro](servers.md#safe-mode) oculta tus reservas hasta que un administrador desactive el modo seguro.
 
 ## Registrar el pago de una reserva {#booking-payment-record}
 
