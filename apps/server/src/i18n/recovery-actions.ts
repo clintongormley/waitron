@@ -1,10 +1,12 @@
 import type { WaitingUiLocale } from "./waiting-page.js";
 const environmentCa = {
-  move: "Obre la configuració",
+  move: "Configura de nou",
   stop: "Atura",
-  detail:
-    "El servidor aparta aquestes dades i obre la configuració, on pots recuperar des d’una còpia de seguretat o tornar a configurar.",
-  unsent: "El servidor no envia a l’Agència Tributària factures de les dades apartades.",
+  detail: "Només si no hi ha cap còpia de seguretat. Es perdran totes les dades.",
+  recoverTitle: "Recupera des d’una còpia de seguretat",
+  recover: "Recupera",
+  unsentOne: "1 factura no s’ha enviat a l’Agència Tributària.",
+  unsentMany: "{count} factures no s’han enviat a l’Agència Tributària.",
   wrong: "No és la contrasenya de cap administrador.",
   unavailable: "No es poden apartar els fitxers en aquest servidor. No s’ha canviat res.",
 };
@@ -14,7 +16,10 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     {
       move: string;
       stop: string;
-      unsent: string;
+      recoverTitle: string;
+      recover: string;
+      unsentOne: string;
+      unsentMany: string;
       detail: string;
       wrong: string;
       unavailable: string;
@@ -25,45 +30,50 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
   "ca-ES-valencia": {
     ...environmentCa,
     stop: "Para",
-    detail:
-      "El servidor aparta estes dades i obri la configuració, on pots recuperar des d’una còpia de seguretat o tornar a configurar.",
-    move: "Obri la configuració",
     unavailable: "No es poden apartar els fitxers en este servidor. No s’ha canviat res.",
   },
   "en-GB": {
     unavailable: "These files cannot be moved aside on this box. Nothing was changed.",
-    move: "Open setup",
+    move: "Set up again",
     stop: "Stop",
-    detail:
-      "The box sets this data aside and opens setup, where you can recover from backup or set up again.",
-    unsent: "The box does not send invoices to the tax agency from the data it sets aside.",
+    detail: "Only if there is no backup. All data will be lost.",
+    recoverTitle: "Recover from backup",
+    recover: "Recover",
+    unsentOne: "1 invoice has not been sent to the tax agency.",
+    unsentMany: "{count} invoices have not been sent to the tax agency.",
     wrong: "This is not an administrator's password.",
   },
   "eu-ES": {
     unavailable: "Ezin dira fitxategi hauek bereizi Waitron zerbitzari honetan. Ez da ezer aldatu.",
-    move: "Ireki konfigurazioa",
+    move: "Konfiguratu berriro",
     stop: "Gelditu",
-    detail:
-      "Zerbitzariak datu hauek bereizi eta konfigurazioa irekiko du. Bertan, segurtasun-kopia batetik berreskuratu edo berriro konfiguratu ahal izango duzu.",
-    unsent: "Zerbitzariak ez dio Zerga Agentziari bereizitako datuen fakturarik bidaltzen.",
+    detail: "Babeskopiarik ez badago soilik. Datu guztiak galduko dira.",
+    recoverTitle: "Berreskuratu babeskopia batetik",
+    recover: "Berreskuratu",
+    unsentOne: "Faktura 1 ez zaio Zerga Agentziari bidali.",
+    unsentMany: "{count} faktura ez zaizkio Zerga Agentziari bidali.",
     wrong: "Ez da administratzaile baten pasahitza.",
   },
   "gl-ES": {
     unavailable: "Non se poden apartar estes ficheiros neste servidor. Non se cambiou nada.",
-    move: "Abre a configuración",
+    move: "Configurar de novo",
     stop: "Detén",
-    detail:
-      "O servidor aparta estes datos e abre a configuración, onde podes recuperar desde unha copia de seguridade ou configurar de novo.",
-    unsent: "O servidor non envía á Axencia Tributaria facturas dos datos apartados.",
+    detail: "Só se non hai copia de seguridade. Perderanse todos os datos.",
+    recoverTitle: "Recuperar desde unha copia de seguridade",
+    recover: "Recuperar",
+    unsentOne: "Hai 1 factura sen enviar á AEAT.",
+    unsentMany: "Hai {count} facturas sen enviar á AEAT.",
     wrong: "Non é o contrasinal de ningún administrador.",
   },
   "es-ES": {
     unavailable: "Estos archivos no se pueden apartar en este servidor. No se ha cambiado nada.",
-    move: "Abrir la configuración",
+    move: "Configurar de nuevo",
     stop: "Parar",
-    detail:
-      "El servidor aparta estos datos y abre la configuración, donde puedes recuperar desde una copia de seguridad o configurar de nuevo.",
-    unsent: "El servidor no envía a la AEAT facturas de los datos apartados.",
+    detail: "Solo si no hay copia de seguridad. Se perderán todos los datos.",
+    recoverTitle: "Recuperar desde una copia de seguridad",
+    recover: "Recuperar",
+    unsentOne: "Hay 1 factura sin enviar a la AEAT.",
+    unsentMany: "Hay {count} facturas sin enviar a la AEAT.",
     wrong: "No es la contraseña de ningún administrador.",
   },
 };

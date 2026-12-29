@@ -270,8 +270,9 @@ ${line ? `<p class="line">${escapeHtml(line)}</p>\n` : ""}<ol class="steps">${st
 /** The language is in each form's address, so that its answer keeps it without scripts. */
 const bodyIn = (locale: SupportedLocale, message: BoxMessage) =>
   messageBody(message).replace(
-    /(<form method="post" action="[^"?]+)/g,
-    `$1?${BOX_LANGUAGE}=${locale}`,
+    /(<form method="post" action="[^"?]+)(\?)?/g,
+    (_, action: string, query: string | undefined) =>
+      `${action}?${BOX_LANGUAGE}=${locale}${query ? "&amp;" : ""}`,
   );
 
 /** `links`: the open address, when it can be asked for again in another language. */

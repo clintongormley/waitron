@@ -5,8 +5,6 @@ import { isSecure } from "./encrypted-connection.js";
 import { mountSetupChoice, setupPasswords, movePath, type SetupChoice } from "./recovery-setup.js";
 import { OPEN_SETUP_WORDS, START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
-import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
-import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import {
   bookingsOffered,
   mountBookingsRecovery,
@@ -28,12 +26,22 @@ import {
 } from "./recovery-restore.js";
 import { Hono } from "hono";
 import { deploymentEnvironmentFor } from "@waitron/db";
-import { readVariable, type SupportedLocale } from "@waitron/shared";
+import {
+  BOX_CANNOT_START,
+  formatDecimalNumber,
+  readVariable,
+  type SupportedLocale,
+} from "@waitron/shared";
 import { loadBoxEnv } from "./box-env.js";
 import type { StartAgainSurvey, chooseStartAgainLeftovers } from "@waitron/provisioning";
 import type { Statfs } from "./free-bytes.js";
-import { GO_BACK_WORDS, RESTORE_DISCARD_WORDS } from "./i18n/recovery-actions.js";
+import {
+  ENVIRONMENT_RECOVERY_WORDS,
+  GO_BACK_WORDS,
+  RESTORE_DISCARD_WORDS,
+} from "./i18n/recovery-actions.js";
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
+import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { REPORT_TO_COME, causeUnknown, isStuck, startFailureText } from "./start-failure-cause.js";
 import type { Logger } from "./logger.js";
@@ -60,6 +68,7 @@ import {
 } from "./start-failure-box.js";
 import type { StartReports } from "./start-reports.js";
 import {
+  bottomText,
   mountStartAgainChoice,
   renderStartAgainSection,
   type StartAgainView,
@@ -67,6 +76,7 @@ import {
 
 import {
   mountEnvironmentChoice,
+  unsentOnDisk,
   type EnvironmentRecoveryDeps,
   type EnvironmentView,
 } from "./recovery-environment.js";
@@ -263,17 +273,18 @@ export function recoveryApp(given: RecoveryDeps) {
   let kept = false;
   const startAgainPage = startAgainDraw(deps, () => kept);
   let environmentUnfinished = false;
-  const drawEnvironment = async (view: EnvironmentView, around: PageParts = {}) => {
-    const { locale } = view;
-    if (view.unfinished) environmentUnfinished = true;
-    if (environmentUnfinished) {
-      const lastErrorCode = "setup.environment_move_unfinished";
-      return renderPage(deps, locale, { ...around, state: { ...deps.state, lastErrorCode } });
-    }
-    if (sellsElsewhere(await deps.place)) return renderPage(deps, locale, around);
-    const box = deps.environment && (await boxEnvironment(deps.environment));
-    const section = renderEnvironmentSection({ ...view, realSales: box === "preproduction" });
-    return renderPage(deps, locale, { ...around, section });
+  const elsewhere = async () => sellsElsewhere(await deps.place);
+  const environmentChoices = (locale: SupportedLocale) => {
+    const words = ENVIRONMENT_RECOVERY_WORDS[locale];
+    return [
+      {
+        query: "recover",
+        name: words.recoverTitle,
+        detail: BOX_CANNOT_START[locale].salesLost,
+        move: words.recover,
+      },
+      { query: "set-up", name: words.move, detail: words.detail, move: words.move },
+    ] as const;
   };
 
   const failedStart = deps.state.refused ? undefined : deps.failedStart;
@@ -287,6 +298,11 @@ export function recoveryApp(given: RecoveryDeps) {
     const start = secure ? failedStart : undefined;
     return {
       setup: once(async () => (start && deps.setup ? setupPasswords(start) : undefined)),
+      unsent: once(async () =>
+        deps.environment && (await boxEnvironment(deps.environment)) === "preproduction"
+          ? unsentOnDisk(deps.environment.roots)
+          : undefined,
+      ),
       bookings: once(async () => {
         if (start === undefined || !causeUnknown(deps.state)) return false;
         if ((await deps.place)?.is === "replaced") return false;
@@ -318,6 +334,14 @@ export function recoveryApp(given: RecoveryDeps) {
         name: RESTORE_DISCARD_WORDS[locale].move,
         detail: discard === "before" ? words.dataKept : words.dataLost,
       });
+    if (
+      secure &&
+      deps.environment &&
+      !environmentUnfinished &&
+      !(await elsewhere()) &&
+      !(await offers.discard())
+    )
+      rows.push(...environmentChoices(locale));
     let afterSteps = "";
     if (await offers.setup()) {
       const place = (await deps.place)?.is;
@@ -339,11 +363,31 @@ export function recoveryApp(given: RecoveryDeps) {
   const drawFirst = async ({ locale, secure, offers }: View, above = "") => {
     const view = { locale, secure, offers };
     const { rows, afterSteps } = await rowsFor(view);
-    const around = { above, rows };
-    const message = (await offers.discard())
-      ? await renderPage(deps, locale, around)
-      : await (deps.environment === undefined ? startAgainPage : drawEnvironment)(view, around);
+    const message = await drawChoices(view, { above, rows });
     return { ...message, body: message.body + afterSteps };
+  };
+  const drawChoices = async (view: View, around: { above: string; rows: string }) => {
+    const { locale, secure, offers } = view;
+    const { above } = around;
+    if (await offers.discard()) return renderPage(deps, locale, around);
+    if (!deps.environment) return startAgainPage(view, around);
+    if (environmentUnfinished)
+      return renderPage(deps, locale, {
+        ...around,
+        state: { ...deps.state, lastErrorCode: "setup.environment_move_unfinished" },
+      });
+    if (await elsewhere()) return renderPage(deps, locale, around);
+    const count = await offers.unsent();
+    const words = ENVIRONMENT_RECOVERY_WORDS[locale];
+    const warning = count
+      ? lineOf(
+          count === 1
+            ? words.unsentOne
+            : words.unsentMany.replace("{count}", formatDecimalNumber(count, locale, 0)),
+        )
+      : "";
+    const refusal = secure || above ? "" : lineOf(START_AGAIN_PAGE_WORDS[locale].insecureForm);
+    return renderPage(deps, locale, { ...around, section: warning + refusal });
   };
   const choicePage =
     (name: (locale: SupportedLocale) => string, render: (view: View) => Promise<ChoiceDrawn>) =>
@@ -385,7 +429,29 @@ export function recoveryApp(given: RecoveryDeps) {
         view.message?.kind === "moved",
       );
     };
-  const elsewhere = async () => sellsElsewhere(await deps.place);
+  const drawEnvironment = async (view: View): Promise<BoxMessage> => {
+    if (view.unfinished) environmentUnfinished = true;
+    if (
+      view.stopped ||
+      environmentUnfinished ||
+      (await elsewhere()) ||
+      (await view.offers.discard())
+    )
+      return drawFirst(view);
+    if (view.message?.kind === "notOffered" || view.message?.kind === "insecure")
+      return drawFirst(view, formLine(bottomText(view.message, view.locale)));
+    if (!view.secure) return drawFirst(view);
+    const choice = environmentChoices(view.locale)[view.recover ? 0 : 1];
+    return {
+      title: choice.name,
+      body: renderEnvironmentSection({
+        ...view,
+        path: "/recovery-api/environment/start-again" + (view.recover ? "?recover" : ""),
+        text: { ...ENVIRONMENT_RECOVERY_WORDS[view.locale], ...choice },
+        focusStop: true,
+      }),
+    };
+  };
   const pages: Record<string, (view: View) => Promise<BoxMessage>> = {};
   if (failedStart) {
     Object.assign(pages, { bookings: drawBookings, [GO_BACK_QUERY]: drawGoBack, reset: drawReset });
@@ -460,13 +526,16 @@ export function recoveryApp(given: RecoveryDeps) {
       kept = true;
     });
 
-  if (deps.environment !== undefined)
+  if (deps.environment !== undefined) {
+    pages.recover = (view) => drawEnvironment({ ...view, recover: true });
+    pages["set-up"] = drawEnvironment;
     mountEnvironmentChoice(
       app,
       { ...deps.environment, elsewhere },
-      formAnswer(async (view) => drawEnvironment(view, await rowsFor(view))),
+      formAnswer(drawEnvironment),
       deps.log,
     );
+  }
 
   app.get("/recovery-api/report", async (c) =>
     c.text(await renderStartFailureReport(deps), 200, {

@@ -1843,8 +1843,11 @@ After failed starts reach the existing recovery level, a page that names no caus
 
 ### Wrong-environment recovery (A1501, 11 November 2026)
 
-A failed start recorded as `deployment.environment_mismatch` offers Open setup and Stop on the
-recovery page, with no **Try again**; a spare (also while it takes over) or a replaced box has only **Try again**. Stop records no choice and shows the form again. If the host setting is wrong, correct it; the box
+On `deployment.environment_mismatch`, **Recover from backup** and **Set up again** each open a
+password page over HTTPS. **Stop** returns to the choices without recording one. A practice box
+with live data shows the count of pending records when the fiscal outbox reports a positive count.
+A spare (also while it takes over) or a replaced box has only **Try again**. If the host setting is wrong,
+correct it. Then the box
 tries again after five minutes without a page visit, report download or form submission. Over
 HTTPS, an active administrator's password authorises setting the installed venue's files aside;
 no sign-in session is written. The files and their old key ring stay in the set-aside folder.

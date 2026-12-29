@@ -35,6 +35,7 @@ export type AdministratorView = {
   secure: boolean;
   message?: StartAgainMessage;
   stopped?: boolean;
+  recover?: boolean;
   unfinished?: boolean;
   /** The choice is made, and the box restarts. */
   restarting?: boolean;
@@ -83,6 +84,7 @@ export function mountAdministratorChoice(
           locale,
           secure,
           ...(message === undefined ? {} : { message }),
+          ...(c.req.query("recover") !== undefined ? { recover: true } : {}),
           ...(stopped ? { stopped } : {}),
           ...(unfinished ? { unfinished } : {}),
           ...(completed ? { restarting: true } : {}),
@@ -199,8 +201,6 @@ export function renderEnvironmentSection(input: {
   variant?: "secondary" | "danger";
   /** Gives Stop the focus when the form opens. */
   focusStop?: boolean;
-  /** The data set aside is from real sales. */
-  realSales?: boolean;
 }): string {
   const { locale, secure, message } = input;
   const shared = START_AGAIN_PAGE_WORDS[locale];
@@ -225,7 +225,7 @@ export function renderEnvironmentSection(input: {
     default:
       if (message !== undefined) error = bottomText(message, locale);
   }
-  const explanation = `<p>${escapeHtml(text.detail)}</p>${input.realSales ? `<p>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].unsent)}</p>` : ""}`;
+  const explanation = `<p>${escapeHtml(text.detail)}</p>`;
   if (!secure)
     return `${explanation}${error === "" ? `<p>${escapeHtml(shared.insecureForm)}</p>` : formLine(error)}`;
   return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>

@@ -121,7 +121,9 @@ async function shown(app: Hono | undefined) {
   return {
     // The report's line stands empty until Waitron has the report.
     lines: texts(/<p class="line"[^>]*>(.*?)<\/p>/g).filter((line) => line !== ""),
-    ways: texts(/(?:<(?:h2|li)>|value="move">)(.*?)</g),
+    ways: texts(
+      /(?:<(?:h2|li)>|value="move">|class="row" href="[^"]+&amp;(?:recover|set-up)="><span>)(.*?)</g,
+    ),
   };
 }
 
@@ -539,7 +541,7 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
     paired,
     {
       [UNKNOWN]: page([], ...SWITCH),
-      [WRONG]: page([REAL], "Open setup"),
+      [WRONG]: page([REAL], "Recover from backup", "Set up again"),
       [FULL]: page([UNUSABLE], ...SWITCH),
       [MISSING]: page([], ...SWITCH),
       "migrations.incomplete": page(["The restaurant's data is still on this box."], ...SWITCH),
@@ -626,7 +628,7 @@ it.each<[string, Arrange, ((file: string) => Promise<unknown>) | null, boolean]>
   ["a spare whose node.db is damaged", spare, garbage, true],
   ["a main box whose node.db is damaged", all(), garbage, true],
   ["a main box whose node.db is a folder", all(), folder, true],
-])("after Open setup on %s, a restore asks about the other box", async (...given) => {
+])("after setting data aside on %s, a restore asks about the other box", async (...given) => {
   const [, arrange, damage, asks] = given;
   const roots = await failedBox("production", true, all(withAdmin, arrange));
   await damage?.(join(roots.venueDir, "node.db"));
