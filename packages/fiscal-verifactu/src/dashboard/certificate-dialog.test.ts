@@ -1245,11 +1245,8 @@ it("shows a personal holder on the card and keeps the saved name in Change", asy
     holder,
     nameDiffers: true,
   };
-  const { card, dialog } = await open({
-    details: true,
-    taxId: holder.taxId,
-    reads: [async () => view({ installed })],
-  });
+  const reads = [async () => view({ installed })];
+  const { card, dialog } = await open({ details: true, taxId: holder.taxId, reads });
   const row = (key: string) => text(card.shadowRoot!.querySelector(`dd[data-test=${key}]`));
   expect.soft(row("issued-to")).toBe(holder.legalName);
   expect.soft(row("tax-id")).toBe(holder.taxId);
@@ -1284,10 +1281,7 @@ it.each(["company", "person"] as const)(
       holder: { ...openedFile.holder, kind },
       stage: "expired" as const,
     };
-    const { dialog } = await open({
-      details: true,
-      reads: [async () => view({ installed })],
-    });
+    const { dialog } = await open({ details: true, reads: [async () => view({ installed })] });
     expect(q(dialog, "dl")).toBeNull();
     expect(expiry(dialog).error).toBe("Expired on 3 Oct 2027");
     expect(expiry(dialog).invalid).toBe(true);
@@ -1323,6 +1317,11 @@ it("corrects the Preparation ID before there is a certificate", async () => {
   const { dialog, persist } = await open({ details: true, reads: [empty] });
   const id = q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]");
   expect(id.disabled).toBe(false);
+  await userEvent.fill(id.shadowRoot!.querySelector("input")!, "");
+  await press(dialog);
+  expect(persist).not.toHaveBeenCalled();
+  expect(id.error).toBe(EMPTY_REQUIRED);
+  await vi.waitFor(() => expect(dialog.shadowRoot!.activeElement).toBe(id));
   await userEvent.fill(id.shadowRoot!.querySelector("input")!, "B98765432");
   await press(dialog);
   await vi.waitFor(() => expect(persist.mock.calls[0]?.[0].taxId).toBe("B98765432"));

@@ -340,6 +340,8 @@ Abre **Ajustes del local → Negocio**. Para actualizar la razón social, elige 
 En Preparación, comprueba tu NIF antes de instalar el certificado de tu asesor. Si no tienes
 un certificado instalado, elige **Cambiar** y escribe el NIF correcto. Al instalar el certificado
 de tu asesor, conserva tu NIF y elige **Validar certificado**.
+Si ya tienes un certificado instalado y el NIF es incorrecto, elige **Sustituir certificado**
+y abre el certificado del NIF correcto.
 Elige **Usar este nombre y este NIF** solo si los datos son los de tu negocio.
 Las facturas anteriores conservan el NIF antiguo.
 

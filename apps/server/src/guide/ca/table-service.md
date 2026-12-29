@@ -326,6 +326,8 @@ després de registrar el nom nou a Hisenda.
 A Preparació, comprova el NIF abans d’instal·lar el certificat del teu assessor. Si no tens cap
 certificat instal·lat, tria **Canvia** i escriu el NIF correcte. Quan instal·lis el certificat
 del teu assessor, conserva el teu NIF i tria **Valida el certificat**.
+Si ja tens un certificat instal·lat i el NIF és incorrecte, tria **Substitueix el certificat**
+i obre el certificat del NIF correcte.
 Tria **Fes servir aquest nom i aquest NIF** només si les dades són les del teu negoci.
 Les factures anteriors conserven el NIF antic.
 

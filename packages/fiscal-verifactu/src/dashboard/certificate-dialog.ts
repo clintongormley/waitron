@@ -270,8 +270,11 @@ export class AeatCertificateDialog extends LitElement {
         return;
       }
     }
-    if (details && !details.legalName) {
-      this.#detailError = { field: "legalName", message: EMPTY_REQUIRED };
+    if (details && (!details.legalName || !details.taxId.trim())) {
+      this.#detailError = {
+        field: details.legalName ? "taxId" : "legalName",
+        message: EMPTY_REQUIRED,
+      };
       this.requestUpdate();
       void this.feedback.focus(this.shadowRoot!);
       return;

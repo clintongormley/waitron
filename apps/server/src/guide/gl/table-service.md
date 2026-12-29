@@ -364,6 +364,8 @@ o novo nome na Axencia Tributaria. Logo escolle **Cambia** xunto a **Nome ou raz
 En Preparación, comproba o NIF antes de instalar o certificado do teu asesor. Se non tes
 un certificado instalado, escolle **Cambia** e escribe o NIF correcto. Ao instalar o certificado
 do teu asesor, conserva o teu NIF e escolle **Valida o certificado**.
+Se xa tes un certificado instalado e o NIF é incorrecto, escolle **Substitúe o certificado**
+e abre o certificado do NIF correcto.
 Escolle **Usa este nome e este NIF** só se os datos son os do teu negocio.
 As facturas anteriores conservan o NIF antigo.
 
