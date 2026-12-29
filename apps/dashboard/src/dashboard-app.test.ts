@@ -10674,7 +10674,10 @@ describe("dashboard-app: safe mode", () => {
     expect(bar).not.toBeNull();
     bar!.shadowRoot!.querySelector("wt-button")!.click();
     await flush(el);
-    expect(root.querySelector("[data-test=permission-sign-in]")).not.toBeNull();
+    expect(root.querySelector("wt-dialog[data-test=permission-sign-in]")).toHaveProperty(
+      "heading",
+      es["permission_sign_in.admin"].replace("{action}", es["mode.safe.end"].toLowerCase()),
+    );
     expect(root.querySelector("[data-test=box-restart-dialog]")).toBeNull();
     getMe.mockResolvedValue({
       ...meResponse,
