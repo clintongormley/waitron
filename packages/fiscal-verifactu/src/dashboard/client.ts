@@ -62,7 +62,7 @@ export class AeatCertificateClient {
       `${PATH}/validate`,
       "POST",
       { expectedRevision },
-      { signal, timeLimitMs: 45_000 },
+      { signal, timeLimitMs: 45_000, activity: "none" },
     );
   }
 

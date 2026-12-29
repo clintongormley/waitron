@@ -10,8 +10,6 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.validate.not_checked": "Ezin izan da egiaztatu",
   "aeat_certificate.validate.test_unreachable":
     "Waitron ezin izan da AEATren proba-zerbitzuarekin harremanetan jarri.",
-  "aeat_certificate.validate.cannot_submit":
-    "Ziurtagiri honekin ezin dira zure IFZri dagozkion erregistroak aurkeztu.",
   "aeat_certificate.validate.other_taxpayer": "Ziurtagiri hau beste IFZ batena da.",
   "aeat_certificate.validate.revision_changed": "Instalatutako ziurtagiria aldatu egin da.",
   "aeat_certificate.validate.sign_in": "Hasi saioa sistema kudeatzeko baimenarekin",
@@ -100,7 +98,7 @@ export const eu: Record<AeatCertificateKey, string> = {
     "AEATk ez du erantzun. Baliteke ziurtagiri hau baztertu izana.",
   "aeat_certificate.refused.not_accepted": "AEATk ez du ziurtagiri hau onartu.",
   "aeat_certificate.refused.aeat_refused":
-    "AEATk ziurtagiri hau baztertu du {taxpayerNif} IFZrako ({codigo}).",
+    "Ziurtagiri honekin ezin dira zure IFZri dagozkion erregistroak aurkeztu.",
   "aeat_certificate.refused.aeat_fault": "AEATk errore batekin erantzun du.",
   "aeat_certificate.refused.check_failed": "Eragiketak huts egin du, saiatu berriro.",
   "nav.fiscal_filing": "AEATri bidaltzea",

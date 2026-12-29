@@ -134,8 +134,8 @@ export interface FiscalCertificateSeat {
     body: unknown,
     now: Date,
   ): Promise<FiscalCertificateAnswer>;
-  /** Checks the stored certificate and writes nothing. `authorize` runs before the check and again
-   * after it. Rejects once `signal` aborts, asking the authority nothing more. */
+  /** Checks the stored certificate and writes nothing. `authorize` runs before the check and after
+   * it, `clock` once the authority accepts. Rejects, asking nothing more, once `signal` aborts. */
   validate?(
     deps: {
       db: Database;
@@ -143,6 +143,7 @@ export interface FiscalCertificateSeat {
       environment: DeploymentEnvironment;
       signal: AbortSignal;
       authorize(tx: Transaction): Promise<unknown>;
+      clock(): Date;
     },
     body: unknown,
     now: Date,

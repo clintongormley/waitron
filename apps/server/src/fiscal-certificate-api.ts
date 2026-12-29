@@ -132,6 +132,7 @@ export function mountFiscalCertificateApi(
               ring: deps.ring,
               environment: deps.environment,
               signal,
+              clock: deps.now,
               authorize: async (tx) => {
                 await authorizeManager(tx, {
                   managementSessionId,

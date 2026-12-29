@@ -25,12 +25,12 @@ vi.mock("@waitron/dashboard-modules", async (original) => {
         module: "fiscal-verifactu",
         strings: {
           ...real.strings,
-          en: { ...real.strings.en, "nav.diagnosis-test": "Certificate" },
-          es: { ...real.strings.es, "nav.diagnosis-test": "Certificado" },
+          en: { ...real.strings.en, "nav.certificate-test": "Certificate" },
+          es: { ...real.strings.es, "nav.certificate-test": "Certificado" },
         },
         screen: {
-          id: "diagnosis-test",
-          navLabelKey: "nav.diagnosis-test",
+          id: "certificate-test",
+          navLabelKey: "nav.certificate-test",
           group: "operations",
           order: 0,
           requiresPermission: "system.manage",
@@ -105,7 +105,7 @@ it.each(["same-account", "other-account", "no-permission"])(
       listAlerts: async () => ({ visible: false, alerts: [] }),
       getDiskStop: async () => ({ stopped: false, deleted: null }),
     } as unknown as DashboardApi;
-    history.replaceState(null, "", "/diagnosis-test");
+    history.replaceState(null, "", "/certificate-test");
     const { el: app } = await mountWidget<DashboardApp>("dashboard-app", {
       api,
       request: request as unknown as DashboardRequest,

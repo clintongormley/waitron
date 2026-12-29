@@ -12,8 +12,6 @@ const en = {
   "aeat_certificate.validate.not_valid": "Not valid",
   "aeat_certificate.validate.not_checked": "Could not be checked",
   "aeat_certificate.validate.test_unreachable": "Waitron could not reach AEAT's test service.",
-  "aeat_certificate.validate.cannot_submit":
-    "This certificate cannot submit records for your tax ID.",
   "aeat_certificate.validate.other_taxpayer": "This certificate is for another tax ID.",
   "aeat_certificate.validate.revision_changed": "The installed certificate changed.",
   "aeat_certificate.validate.sign_in": "Sign in with permission to manage the system",
@@ -99,7 +97,7 @@ const en = {
     "AEAT did not answer, so it may have refused this certificate.",
   "aeat_certificate.refused.not_accepted": "AEAT did not accept this certificate.",
   "aeat_certificate.refused.aeat_refused":
-    "AEAT refused this certificate for {taxpayerNif} ({codigo}).",
+    "This certificate cannot submit records for your tax ID.",
   "aeat_certificate.refused.aeat_fault": "AEAT answered with an error.",
   "aeat_certificate.refused.check_failed": "Request unsuccessful, please try again.",
   "nav.fiscal_filing": "Fiscal filing",
@@ -398,8 +396,6 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.validate.not_checked": "No se ha podido comprobar",
   "aeat_certificate.validate.test_unreachable":
     "Waitron no ha podido contactar con el servicio de pruebas de la AEAT.",
-  "aeat_certificate.validate.cannot_submit":
-    "Este certificado no permite enviar registros para tu NIF.",
   "aeat_certificate.validate.other_taxpayer": "Este certificado es de otro NIF.",
   "aeat_certificate.validate.revision_changed": "El certificado instalado ha cambiado.",
   "aeat_certificate.validate.sign_in": "Iniciar sesión con permiso para gestionar el sistema",
@@ -486,7 +482,7 @@ const es: Record<AeatCertificateKey, string> = {
     "La AEAT no ha respondido y puede haber rechazado este certificado.",
   "aeat_certificate.refused.not_accepted": "La AEAT no ha aceptado este certificado.",
   "aeat_certificate.refused.aeat_refused":
-    "La AEAT ha rechazado este certificado para el NIF {taxpayerNif} ({codigo}).",
+    "Este certificado no permite enviar registros para tu NIF.",
   "aeat_certificate.refused.aeat_fault": "La AEAT ha respondido con un error.",
   "aeat_certificate.refused.check_failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "nav.fiscal_filing": "Remisión a la AEAT",

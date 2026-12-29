@@ -127,15 +127,14 @@ function refused(
 function expiredBy(details: CertificateDetails, timeZone: string, at: Date) {
   // The same boundary as `certificateStage`: expired at the exact end instant.
   if (at.getTime() < details.validUntil.getTime()) return null;
-  return { reason: "expired", details: { date: localDate(details.validUntil, timeZone) } } as const;
+  return { reason: "expired", date: localDate(details.validUntil, timeZone) } as const;
 }
 
 export function dateFault(details: CertificateDetails, timeZone: string, at: Date) {
   const expired = expiredBy(details, timeZone, at);
   if (expired !== null) return expired;
   if (at.getTime() >= details.validFrom.getTime()) return null;
-  const date = localDate(details.validFrom, timeZone);
-  return { reason: "not_yet_valid", details: { date } } as const;
+  return { reason: "not_yet_valid", date: localDate(details.validFrom, timeZone) } as const;
 }
 
 export function taxpayerFault(details: CertificateDetails, taxId: string) {
@@ -159,7 +158,7 @@ async function checkLocally(
   }
   const { details } = opened;
   const badDate = dateFault(details, read.timeZone, now);
-  if (badDate !== null) return refused(badDate.reason, "file", badDate.details);
+  if (badDate !== null) return refused(badDate.reason, "file", { date: badDate.date });
   if (details.fingerprint === read.installedFingerprint) return refused("same", "file");
   const badTaxId = taxpayerFault(details, read.taxId);
   if (badTaxId !== null) return refused(badTaxId.reason, "file", badTaxId.details);
@@ -248,7 +247,7 @@ export async function installCertificate(
     const { personId } = await deps.authorize(tx);
     const writtenAt = clock();
     const tooLate = expiredBy(details, read.timeZone, writtenAt);
-    if (tooLate !== null) return refused(tooLate.reason, "file", tooLate.details).answer;
+    if (tooLate !== null) return refused(tooLate.reason, "file", { date: tooLate.date }).answer;
     const current = await credentialRevision(tx, { purpose: "fiscal.aeat" });
     if (current !== body.expectedRevision) throw new AppError("fiscal.certificate_changed", {});
     await putCredential(tx, deps.ring, {

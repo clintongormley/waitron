@@ -479,7 +479,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
         details: { codigo: "4112", taxpayerNif: "B12345678" },
       },
       "bottom",
-      "AEAT refused this certificate for B12345678 (4112).",
+      "This certificate cannot submit records for your tax ID.",
     ],
     [
       "a SOAP fault",
@@ -709,7 +709,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
         reason: "aeat_refused",
         details: { codigo: "4112", taxpayerNif: "B12345678" },
       },
-      "La AEAT ha rechazado este certificado para el NIF B12345678 (4112).",
+      "Este certificado no permite enviar registros para tu NIF.",
     ],
   ] satisfies Array<[InstallAnswerView, string]>)(
     "says AEAT's refusal in Spanish (%o)",

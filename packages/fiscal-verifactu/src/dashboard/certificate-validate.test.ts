@@ -90,7 +90,7 @@ it("opening sends nothing, and a fast double press sends one request", async () 
       "/management-api/fiscal-certificate/validate",
       "POST",
       { expectedRevision: "revision-1" },
-      { signal: calls[0]!.signal, timeLimitMs: 45_000 },
+      { signal: calls[0]!.signal, timeLimitMs: 45_000, activity: "none" },
     ],
   ]);
   expect(look()).toBe("primary Validate");
@@ -142,7 +142,10 @@ it("a failed check and a lost reply give the red line alone", async () => {
 it.each(["Close", "Escape", "removal", "account change", "new card"])(
   "%s stops the request and drops its late answer",
   async (how) => {
-    const { calls, press, card, onCard, auth, box, words, error, panel } = await open();
+    const { calls, find, press, card, onCard, auth, box, words, error, panel } = await open();
+    const native = find("validate")!.closest("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+    let stoppedFirst = false;
+    native.addEventListener("beforetoggle", () => (stoppedFirst = calls[0]!.signal.aborted));
     await press();
     if (how === "Close") await press("validate-close");
     else if (how === "Escape") await userEvent.keyboard("{Escape}");
@@ -158,6 +161,7 @@ it.each(["Close", "Escape", "removal", "account change", "new card"])(
     await panel.updateComplete;
     expect(words("[role=status]")).toEqual([""]);
     if (how === "Close" || how === "Escape") {
+      expect(stoppedFirst).toBe(true);
       expect(panel.isConnected).toBe(false);
       const opener = onCard("[data-test=certificate-validate]")!;
       await vi.waitFor(() => expect(opener.matches(":focus-within")).toBe(true));

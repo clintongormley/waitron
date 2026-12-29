@@ -10,8 +10,6 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.validate.not_checked": "No s’ha pogut comprovar",
   "aeat_certificate.validate.test_unreachable":
     "Waitron no ha pogut contactar amb el servei de proves de l’AEAT.",
-  "aeat_certificate.validate.cannot_submit":
-    "Aquest certificat no permet enviar registres per al teu NIF.",
   "aeat_certificate.validate.other_taxpayer": "Aquest certificat correspon a un altre NIF.",
   "aeat_certificate.validate.revision_changed": "El certificat instal·lat ha canviat.",
   "aeat_certificate.validate.sign_in": "Inicia la sessió amb permís per gestionar el sistema",
@@ -97,7 +95,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.closed": "L’AEAT no ha respost i pot haver rebutjat aquest certificat.",
   "aeat_certificate.refused.not_accepted": "L’AEAT no ha acceptat aquest certificat.",
   "aeat_certificate.refused.aeat_refused":
-    "L’AEAT ha rebutjat aquest certificat per al NIF {taxpayerNif} ({codigo}).",
+    "Aquest certificat no permet enviar registres per al teu NIF.",
   "aeat_certificate.refused.aeat_fault": "L’AEAT ha respost amb un error.",
   "aeat_certificate.refused.check_failed":
     "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
@@ -394,8 +392,6 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.detail.now": "Què passa ara",
 };
 export const valencia: Partial<Record<AeatCertificateKey, string>> = {
-  "aeat_certificate.validate.cannot_submit":
-    "Este certificat no permet enviar registres per al teu NIF.",
   "aeat_certificate.validate.other_taxpayer": "Este certificat correspon a un altre NIF.",
   "aeat_certificate.matches": "coincidix amb el negoci",
   "aeat_certificate.does_not_match": "no coincidix amb el negoci",
@@ -435,7 +431,7 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "aeat_certificate.refused.closed": "L’AEAT no ha respost i pot haver rebutjat este certificat.",
   "aeat_certificate.refused.not_accepted": "L’AEAT no ha acceptat este certificat.",
   "aeat_certificate.refused.aeat_refused":
-    "L’AEAT ha rebutjat este certificat per al NIF {taxpayerNif} ({codigo}).",
+    "Este certificat no permet enviar registres per al teu NIF.",
   "fiscal_filing.practice":
     "Les vendes de pràctica no s’envien mai a l’Agència Tributària. Este informe les mostra com a acceptades.",
   "fiscal_filing.practice_accepted": "Pràctica: es mostra com a acceptat.",

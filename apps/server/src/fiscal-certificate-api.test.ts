@@ -472,7 +472,7 @@ describe("POST /management-api/fiscal-certificate/validate", () => {
       await between();
       await deps.db.withWriteLock(() => deps.authorize(deps.db));
       seat.calls.push("answered");
-      return { reason: "expired", date: "2026-10-01" };
+      return { reason: "expired", date: deps.clock().toISOString().slice(0, 10) };
     };
     return seat;
   }
@@ -489,7 +489,7 @@ describe("POST /management-api/fiscal-certificate/validate", () => {
       const seat = validating();
       const response = await validate(mount(seat, options), venue.manager.cookie);
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ reason: "expired", date: "2026-10-01" });
+      expect(await response.json()).toEqual({ reason: "expired", date: "2026-10-18" });
       expect(seat.bodies).toEqual([{ expectedRevision: "r-1" }]);
       expect(await sessions()).toEqual(before);
     },

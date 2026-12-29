@@ -400,7 +400,7 @@ export class AeatCertificateCard extends LitElement {
             .readOnly=${this.readOnly}
             .permissionContinuation=${this.permissionContinuation}
             @aeat-certificate-changed=${this.#refresh}
-            @certificate-replace=${async () => (await this.#back("certificate-action"))?.click()}
+            @aeat-certificate-replace=${async () => (await this.#back("certificate-action"))?.click()}
             @wt-close=${(event: Event) => {
               event.stopPropagation();
               void this.#back("certificate-validate");

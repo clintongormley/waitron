@@ -76,12 +76,15 @@ async function fixture(file: Stored | null = good, answer: Partial<Answer> = {})
     environment: "preproduction",
     signal: controller.signal,
     authorize,
+    clock: () => NOW,
     transport: {
       endpointFor: () => server.origin,
       fetchFor: (material) => mtlsFetch(material, authority.caPem),
     },
   };
-  return { deps, server, controller, authorize, body: { expectedRevision } };
+  const run = (over: Partial<ValidateDeps> = {}, body: unknown = { expectedRevision }) =>
+    validateCertificate({ ...deps, ...over }, body, NOW);
+  return { run, server, controller, authorize };
 }
 
 function everything() {
@@ -130,7 +133,7 @@ describe("validateCertificate", () => {
     ["an unknown stored type", () => ({ ...good, certKind: "bogus" }), UNREADABLE],
   ])("answers %s without asking AEAT", async (_name, file, answer) => {
     const f = await fixture(file());
-    await expect(validateCertificate(f.deps, f.body, NOW)).resolves.toEqual(answer);
+    await expect(f.run()).resolves.toEqual(answer);
     expect(f.server.requests()).toBe(0);
     expect(f.authorize).toHaveBeenCalledTimes(2);
   });
@@ -141,9 +144,7 @@ describe("validateCertificate", () => {
       await tx.run(sql`update venue_credentials set ciphertext = x'00'`);
       return credentialRevision(tx, { purpose: "fiscal.aeat" });
     });
-    await expect(validateCertificate(f.deps, { expectedRevision }, NOW)).resolves.toEqual(
-      UNREADABLE,
-    );
+    await expect(f.run({}, { expectedRevision })).resolves.toEqual(UNREADABLE);
   });
 
   it.each<[string, Partial<Answer>]>([
@@ -155,13 +156,20 @@ describe("validateCertificate", () => {
     ["check_failed", { body: "<not-soap/>" }],
   ])("answers %s alone, with no tax ID, AEAT text or HTTP status", async (reason, answer) => {
     const f = await fixture(good, answer);
-    await expect(validateCertificate(f.deps, f.body, NOW)).resolves.toEqual({ reason });
+    await expect(f.run()).resolves.toEqual({ reason });
     expect(f.server.requests()).toBe(1);
   });
 
   it("answers closed when AEAT drops the connection over the certificate", async () => {
     const f = await fixture(authority.issue({ signedBy: "stranger" }));
-    await expect(validateCertificate(f.deps, f.body, NOW)).resolves.toEqual({ reason: "closed" });
+    await expect(f.run()).resolves.toEqual({ reason: "closed" });
+  });
+
+  it("answers expired when the certificate runs out while AEAT answers", async () => {
+    const f = await fixture();
+    const clock = () => new Date("2030-01-01T00:00:00Z");
+    await expect(f.run({ clock })).resolves.toEqual({ reason: "expired", date: "2030-01-01" });
+    expect(f.server.requests()).toBe(1);
   });
 
   it("asks the address of the stored type, in this box's environment, and answers unreachable", async () => {
@@ -170,14 +178,9 @@ describe("validateCertificate", () => {
       throw Object.assign(new Error("connect"), { code: "ECONNREFUSED" });
     });
     vi.mocked(mtlsFetch).mockReturnValueOnce({ fetch: ask, close: async () => {} });
-    await expect(
-      validateCertificate({ ...f.deps, transport: undefined }, f.body, NOW),
-    ).resolves.toEqual({
-      reason: "unreachable",
-    });
-    expect(ask.mock.calls.map(([address]) => String(address))).toEqual([
-      SOAP_ENDPOINTS_SELLO.preproduction,
-    ]);
+    await expect(f.run({ transport: undefined })).resolves.toEqual({ reason: "unreachable" });
+    const asked = ask.mock.calls.map(([address]) => String(address));
+    expect(asked).toEqual([SOAP_ENDPOINTS_SELLO.preproduction]);
   });
 
   it("writes nothing, and leaves waiting change notices alone", async () => {
@@ -188,20 +191,16 @@ describe("validateCertificate", () => {
       );
     });
     const before = await everything();
-    await expect(validateCertificate(f.deps, f.body, NOW)).resolves.toEqual({ reason: "valid" });
+    await expect(f.run()).resolves.toEqual({ reason: "valid" });
     expect(await everything()).toEqual(before);
     expect(FISCAL_SLOT.certificate?.validate).toBe(validateCertificate);
   });
 
   it("refuses when nothing is stored, and when the certificate is no longer the one shown", async () => {
     const none = await fixture(null);
-    await expect(validateCertificate(none.deps, none.body, NOW)).rejects.toMatchObject({
-      code: "credentials.missing",
-    });
+    await expect(none.run()).rejects.toMatchObject({ code: "credentials.missing" });
     await store(good);
-    await expect(validateCertificate(none.deps, none.body, NOW)).rejects.toMatchObject({
-      code: "fiscal.certificate_changed",
-    });
+    await expect(none.run()).rejects.toMatchObject({ code: "fiscal.certificate_changed" });
     expect(none.server.requests()).toBe(0);
   });
 
@@ -212,45 +211,37 @@ describe("validateCertificate", () => {
       hold,
       onRequest: () => void store(authority.issue()).then(release),
     });
-    await expect(validateCertificate(f.deps, f.body, NOW)).rejects.toMatchObject({
-      code: "fiscal.certificate_changed",
-    });
+    await expect(f.run()).rejects.toMatchObject({ code: "fiscal.certificate_changed" });
   });
 
   it.each([1, 2])("refuses when permission is refused at check %i", async (refusedAt) => {
     const f = await fixture();
     const refusal = new AppError("fiscal.certificate_changed", {});
-    let calls = 0;
-    const authorize = async () => {
-      if (++calls === refusedAt) throw refusal;
-    };
-    await expect(validateCertificate({ ...f.deps, authorize }, f.body, NOW)).rejects.toBe(refusal);
+    f.authorize.mockImplementation(async () => {
+      if (f.authorize.mock.calls.length === refusedAt) throw refusal;
+    });
+    await expect(f.run()).rejects.toBe(refusal);
     expect(f.server.requests()).toBe(refusedAt - 1);
   });
 
   it("asks AEAT nothing when it is stopped while the file is opened", async () => {
     const f = await fixture();
     f.authorize.mockImplementationOnce(async () => f.controller.abort());
-    await expect(validateCertificate(f.deps, f.body, NOW)).rejects.toMatchObject({
-      name: "AbortError",
-    });
+    await expect(f.run()).rejects.toMatchObject({ name: "AbortError" });
     expect(f.server.requests()).toBe(0);
   });
 
   it("gives no answer when it is stopped while AEAT is asked", async () => {
-    const stop = new AbortController();
-    const f = await fixture(good, { hold: new Promise(() => {}), onRequest: () => stop.abort() });
-    await expect(
-      validateCertificate({ ...f.deps, signal: stop.signal }, f.body, NOW),
-    ).rejects.toMatchObject({ name: "AbortError" });
+    const onRequest = () => f.controller.abort();
+    const f = await fixture(good, { hold: new Promise(() => {}), onRequest });
+    await expect(f.run()).rejects.toMatchObject({ name: "AbortError" });
     expect(f.authorize).toHaveBeenCalledTimes(1);
   }, 10_000);
 
   it.each([null, [], {}, { expectedRevision: 7 }])("refuses the body %j", async (body) => {
     const f = await fixture();
-    await expect(validateCertificate(f.deps, body, NOW)).rejects.toMatchObject({
-      code: "fiscal.certificate_request_invalid",
-    });
+    const refusal = { code: "fiscal.certificate_request_invalid" };
+    await expect(f.run({}, body)).rejects.toMatchObject(refusal);
     expect(f.authorize).not.toHaveBeenCalled();
   });
 });

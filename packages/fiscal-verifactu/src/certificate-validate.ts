@@ -73,9 +73,8 @@ async function examine(
   const opened = await openCertificate(material.pfx, material.passphrase, { prepare: true });
   if (!opened.ok || !opened.identity) return { reason: "unreadable" };
   const badDate = dateFault(opened.details, timeZone, now);
-  if (badDate !== null) return { reason: badDate.reason, date: badDate.details.date };
-  const badTaxId = taxpayerFault(opened.details, taxpayer.taxId);
-  if (badTaxId !== null) return { reason: badTaxId.reason };
+  if (badDate !== null) return badDate;
+  if (taxpayerFault(opened.details, taxpayer.taxId) !== null) return { reason: "other_taxpayer" };
   prepareCandidate(material, opened.identity, opened.details.fingerprint);
   const checked = await checkWithAuthority({
     material,
@@ -88,7 +87,8 @@ async function examine(
       fetchFor: mtlsFetch,
     },
   });
-  return { reason: checked.ok ? "valid" : checked.reason };
+  if (!checked.ok) return { reason: checked.reason };
+  return dateFault(opened.details, timeZone, deps.clock()) ?? { reason: "valid" };
 }
 
 /** Checks the stored certificate as filing would use it, and changes nothing. */

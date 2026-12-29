@@ -87,9 +87,14 @@ export class AeatCertificateValidate extends LitElement {
     if (changed.get("card")) this.#reset(this.error === CHANGED ? CHANGED : undefined);
   }
 
-  #reset(error?: AeatCertificateKey): void {
+  readonly #stop = async (): Promise<boolean> => {
     this.running?.abort();
     this.running = undefined;
+    return true;
+  };
+
+  #reset(error?: AeatCertificateKey): void {
+    void this.#stop();
     this.answer = undefined;
     this.#answered = false;
     this.denied = false;
@@ -173,7 +178,8 @@ export class AeatCertificateValidate extends LitElement {
     const [who, dates, fault] = this.#certificate();
     const label = this.#answered ? "again" : "run";
     const close = () => this.shadowRoot!.querySelector("wt-dialog")!.requestClose("cancel");
-    return html`<wt-dialog open form-width heading=${t("aeat_certificate.validate.title")}>
+    const title = t("aeat_certificate.validate.title");
+    return html`<wt-dialog open form-width heading=${title} .beforeClose=${this.#stop}>
       <div>
         <dl>
           <dt>${t("aeat_certificate.validate.installed")}</dt>
@@ -194,7 +200,7 @@ export class AeatCertificateValidate extends LitElement {
           variant=${settled || !authorized ? "secondary" : "primary"}
           ?loading=${this.running !== undefined}
           ?disabled=${!authorized}
-          @click=${() => (replace ? this.#tell("certificate-replace") : this.#validate())}
+          @click=${() => (replace ? this.#tell("aeat-certificate-replace") : this.#validate())}
           >${t(replace ? "aeat_certificate.replace" : `aeat_certificate.validate.${label}`)}</wt-button
         >
       </wt-form-actions>

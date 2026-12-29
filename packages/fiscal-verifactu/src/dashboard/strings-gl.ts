@@ -10,8 +10,6 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.validate.not_checked": "Non se puido comprobar",
   "aeat_certificate.validate.test_unreachable":
     "Waitron non puido contactar co servizo de probas da AEAT.",
-  "aeat_certificate.validate.cannot_submit":
-    "Este certificado non permite enviar rexistros para o teu NIF.",
   "aeat_certificate.validate.other_taxpayer": "Este certificado corresponde a outro NIF.",
   "aeat_certificate.validate.revision_changed": "O certificado instalado cambiou.",
   "aeat_certificate.validate.sign_in": "Inicia sesión con permiso para xestionar o sistema",
@@ -98,7 +96,7 @@ export const gl: Record<AeatCertificateKey, string> = {
     "A AEAT non respondeu. É posible que rexeitase este certificado.",
   "aeat_certificate.refused.not_accepted": "A AEAT non aceptou este certificado.",
   "aeat_certificate.refused.aeat_refused":
-    "A AEAT rexeitou este certificado para o NIF {taxpayerNif} ({codigo}).",
+    "Este certificado non permite enviar rexistros para o teu NIF.",
   "aeat_certificate.refused.aeat_fault": "A AEAT respondeu cun erro.",
   "aeat_certificate.refused.check_failed": "Non se puido completar a solicitude. Téntao de novo.",
   "nav.fiscal_filing": "Envío á AEAT",

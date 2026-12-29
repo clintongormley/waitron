@@ -21,7 +21,7 @@ const ANSWERS: Record<
   not_yet_valid: ["danger", "aeat_certificate.refused.not_yet_valid"],
   other_taxpayer: ["danger", "aeat_certificate.validate.other_taxpayer"],
   not_accepted: ["danger", "aeat_certificate.refused.not_accepted"],
-  aeat_refused: ["danger", "aeat_certificate.validate.cannot_submit"],
+  aeat_refused: ["danger", "aeat_certificate.refused.aeat_refused"],
   unreadable: ["warning", "aeat_certificate.refused.unreadable"],
   unreachable: ["warning", "aeat_certificate.refused.unreachable"],
   closed: ["warning", "aeat_certificate.refused.closed"],
