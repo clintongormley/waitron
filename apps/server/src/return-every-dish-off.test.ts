@@ -65,7 +65,6 @@ async function takeOff(box: AdvanceVenue, id: string, lines = lineNos(box, id)) 
   for (const line of lines)
     on(box).ok(
       await cancelItemHttp(box.venue.db, box.venue.app, box.venue.cookie, id, line, undefined, {
-        closeConfirmed: true,
         preparationStarted: true,
         reasonId: await inTx(box.venue, cancelReasonId),
         approver: { personId: box.venue.adminId, pin: "1234" },
