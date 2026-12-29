@@ -8,6 +8,7 @@ import type { CurrentOrderRow } from "../api/kitchen-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
+import { selectableIds } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
 import { sentDishText, sentExtraText } from "./dish-format.js";
 import {
@@ -141,9 +142,8 @@ export function sentRow(view: SentRowView): TemplateResult {
     : stateText(view);
   const open = view.opened;
   const selecting = Boolean(view.selection?.sentPicks?.size);
-  const ids = row.slices.map((slice) => slice.row.lineId);
-  const checked =
-    row.state !== "cancelled_charged" && ids.every((id) => view.selection?.sentPicks?.has(id));
+  const ids = selectableIds(row);
+  const checked = ids.length > 0 && ids.every((id) => view.selection?.sentPicks?.has(id));
   const folded = view.end !== undefined && view.end !== nothing;
   const more: (TemplateResult | string)[] = [...extraWords(dish), ...view.options];
   if (selecting && view.unfolded) more.push(t("table.family_unfolded"));
@@ -177,7 +177,7 @@ export function sentRow(view: SentRowView): TemplateResult {
     part=${open ? "opened-row" : nothing}
   >
     ${
-      view.selection?.toggleSent && row.state !== "cancelled_charged"
+      view.selection?.toggleSent && ids.length > 0
         ? html`<button
             type="button"
             class="draft-row-select"

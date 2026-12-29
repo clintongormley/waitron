@@ -698,10 +698,10 @@ export class ItemCancellation {
     ) {
       if (open.selected) {
         this.closeCancelItem();
-        this.host.errorKey = cancelRefusal(
-          outOfDate ? "working_order.out_of_date" : code,
-          open.selected.count,
-        );
+        this.host.errorKey =
+          code === "tab.free_item_with_dish" && reason === "not_listed"
+            ? { code, reason }
+            : cancelRefusal(outOfDate ? "working_order.out_of_date" : code, open.selected.count);
         await this.host.rereadAmounts(open.billId, open.visit);
         return;
       }

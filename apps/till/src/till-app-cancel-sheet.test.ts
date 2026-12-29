@@ -1732,6 +1732,18 @@ describe("a table's dish cancel", () => {
     expect(cancelItems.mock.calls[1]![2]).toHaveLength(2);
   });
 
+  it("names the missing free dish on a refused paid selection", async () => {
+    const cancelItems = vi
+      .fn()
+      .mockRejectedValue({ code: "tab.free_item_with_dish", reason: "not_listed" });
+    const { el, foot } = await selectedWineAndWater(cancelItems, undefined, "settled");
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
+    await expect
+      .poll(() => foot.querySelector("[data-selection-foot] [role=alert]")?.textContent)
+      .toContain("This dish can only be cancelled together with the free dish.");
+  });
+
   it("offers only cancellation for two ticked dishes on a settled bill", async () => {
     const cancelItems = vi.fn().mockResolvedValue({ revision: 4 });
     const { el, foot } = await selectedWineAndWater(cancelItems, undefined, "settled");

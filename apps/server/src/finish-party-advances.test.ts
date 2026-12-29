@@ -50,6 +50,7 @@ import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import {
   cancelItemHttp,
+  cancelItemsRequest,
   cancelReasonId,
   compWholeBill,
   reasonIdOf,
@@ -801,6 +802,22 @@ describe("a refund of a booking's payment", () => {
       advances.push(await issueBookingPayment({ venue: paid }, booking, { amount, ...opts }));
     return { billId, partyId: await partyOf(billId), advances };
   }
+
+  it("keeps both ticked dishes charged after goodwill on a reopened bill", async () => {
+    const v = venue();
+    const id = await bills.seated("Burger", "Side");
+    await steps.pay(id, "cash", "22.50");
+    await bills.giveBack(await bills.restId(id), "2.00");
+    ok(await reopenInPlace(v, id));
+    const ids = (await dishesOf(v, id)).map(({ id }) => id);
+    expect(ids).toHaveLength(2);
+    const { path, body } = await cancelItemsRequest(v.db, id, ids, {
+      outcome: "keep_charge",
+      preparationStarted: false,
+    });
+    ok(await send(v.app, v.cookie, "POST", path, body));
+    expect(bills.keptAndDeclared(id)).toEqual({ kept: 2050, declared: 2050 });
+  });
 
   it.each([false, true])(
     "keeps an unstarted dish charged after a partial goodwill refund, reopened %s",

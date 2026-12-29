@@ -768,8 +768,7 @@ En un tiquet anterior, tria **Devolució**. **Què es retorna?** ofereix tres op
   triar en quantes racions es basa el descompte. **Import per retornar** comença amb el valor d’aquestes racions i el pots
   abaixar. Si tornes a obrir **Devolució**, els plats amb un import disponible mostren la quantitat facturada i el
   descompte aplicat fins ara.
-  Si el plat encara no s’ha servit, cancel·la’l a la comanda si pots. Si un plat té racions cancel·lades i
-  servides, retorna primer les cancel·lades. Torna a obrir **Devolució** per descomptar de les servides.
+  Si el plat encara no s’ha servit, cancel·la’l a la comanda si pots.
   Tria **Un import** per retornar més del que valen els plats que has triat.
 - **Un import**. Introdueix l’import a **Import per retornar** amb el teclat numèric, fins al saldo indicat.
 - **Propina** o **Pagat de més**. Retorna una part o la totalitat de la propina o de l’import pagat de més. Si el mètode de devolució triat inclou tots dos imports, es retorna primer la propina. Si en tancar el dia va quedar un import pagat de més, retorna’l abans de retornar la propina.

@@ -21,6 +21,7 @@ import {
   type SentRow,
   type SentSection,
   rowAwaitsPayment,
+  selectableIds,
   sentPortionId,
 } from "../state/sent-sections.js";
 import { sentMenuDishes } from "../state/set-menus.js";
@@ -218,10 +219,11 @@ export class TillSentOrders extends LitElement {
         const press = this.#pressed;
         if (!press || target !== press.target) return;
         this.#suppressClick = true;
-        if (!this.busy && this.toggleSent && press.row.state !== "cancelled_charged") {
+        const ids = selectableIds(press.row);
+        if (!this.busy && this.toggleSent && ids.length) {
           this.#pressed = undefined;
           this.#releasePointer();
-          this.toggleSent(press.row.slices.map((slice) => slice.row.lineId));
+          this.toggleSent(ids);
         }
       },
       holdDrag: ({ target, x, y }) => {
@@ -696,8 +698,7 @@ export class TillSentOrders extends LitElement {
     } else if (this.sentPicks?.size) {
       event.preventDefault();
       this.#releasePointer();
-      if (!this.busy && row.state !== "cancelled_charged")
-        this.toggleSent?.(row.slices.map((slice) => slice.row.lineId));
+      if (!this.busy) this.toggleSent?.(selectableIds(row));
     } else this.#tapRow(row, portion);
   }
   #tapRow(row: SentRow, portion: boolean, held = false): void {

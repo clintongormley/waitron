@@ -6,7 +6,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { clockTime, countText, fill, t } from "../i18n/t.js";
 import { itemCount } from "../state/draft-groups.js";
-import type { SentSection } from "../state/sent-sections.js";
+import { selectableIds, type SentSection } from "../state/sent-sections.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 
 const UNDO_MS = 10_000;
@@ -153,11 +153,5 @@ export function coursePicked(section: SentSection, picks?: ReadonlySet<string>) 
 }
 
 function courseIds(section: SentSection) {
-  return [
-    ...new Set(
-      section.rows.flatMap((row) =>
-        row.state === "cancelled_charged" ? [] : row.slices.map((slice) => slice.row.lineId),
-      ),
-    ),
-  ];
+  return [...new Set(section.rows.flatMap(selectableIds))];
 }

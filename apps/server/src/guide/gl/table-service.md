@@ -845,9 +845,7 @@ Nun tícket anterior, escolle **Devolución**. En **Que se devolve?** tes tres o
   para escoller sobre cantas racións calculas o desconto. En **Importe que se devolve** aparece de entrada o
   valor desas racións. Podes reducilo. Cando volvas abrir a devolución, nos pratos que aínda
   teñan importe por devolver verás a cantidade facturada e o desconto aplicado ata ese momento.
-  Se o prato aínda non se serviu, cancélao no pedido se podes. Se dun prato hai racións
-  canceladas e outras servidas, devolve primeiro o importe das canceladas. Abre de novo a
-  devolución para aplicar o desconto ás servidas. Se queres devolver máis do que valen os pratos
+  Se o prato aínda non se serviu, cancélao no pedido se podes. Se queres devolver máis do que valen os pratos
   que escolliches, escolle **Un importe**.
 - **Un importe**. Introduce co teclado o importe en **Importe que se devolve**, ata o saldo indicado.
 - **Propina** ou **Pago de máis**. Devolve parte ou a totalidade da propina ou do importe pagado de máis. Se o método de devolución escollido inclúe os dous importes, devólvese primeiro a propina. Se ao pechar o día quedou un importe pagado de máis, devólveo antes de devolver a propina.
