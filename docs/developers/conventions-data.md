@@ -1384,6 +1384,19 @@ its bill (`returned_sale_bills`) only where this box holds that bill, so one tha
 not the full invoice made from a receipt (`sale_reissues`), counts as another bill's: a table opened
 on the old box after the last copy. No receipt counts once the old box's own receipt of the reopened
 bill came back too: the old box may have moved part of that bill onto the one it used the payment on.
+Two more cases count no receipt:
+
+- One that came back of a bill this box charged too, while this box's receipt of it stands above
+  zero: that guest paid twice, and the €10.00 is not asked of this one. Nothing is filed: €30.00
+  stays right where the old receipt's €5.00 was given back, and €35.00 stays until one of the two is
+  put right. Once this box's €15.00 is given back, Reopen bill brings €20.00 to €30.00. Where this
+  box charges the other bill only after the cure, the cured bill shows €10.00 overpaid (€45.00
+  filed); giving that and the old receipt's €5.00 back ends at €30.00.
+- One from a box whose return has begun and is not complete: its receipt of the reopened bill may be
+  still to come. A return that never completes leaves the bill as before A2601. It is read from
+  `handover_return_batches`, so a return that recorded no batch there is not seen as partial: one to
+  a box that did not itself take over from the sender, or one whose only batches so far were
+  incomplete.
 
 Limits, for a €15.00 table paid on the spare with a €10.00 booking payment and €5.00 cash. Where two
 figures are given, they are what AEAT holds before and after Reopen bill, then Print or payment:
@@ -1400,6 +1413,9 @@ figures are given, they are what AEAT holds before and after Reopen bill, then P
 - The old box used only €5.00 of the €10.00 on another bill and its day close left the rest over:
   €15.00 becomes €25.00, where €20.00 is right. Giving €5.00 back on the spare's receipt puts it
   right. Where staff there chose Keep the difference, €25.00 is right.
+- Part of the booking payment was given back on the spare first. The bill it was used on there took
+  €10.00 off where €5.00 still stands, and nobody is asked for the rest. A €5.00 dish came off the
+  table and €5.00 went back: €15.00 becomes €20.00, where €25.00 is right.
 - The old box's own receipt of the table came back too: nothing is asked and nothing is filed, as
   before A2601. A table it split stays at €20.00, where €15.00 is right. One it closed in cash and
   gave back in full, with the payment used on a separate table, stays at €20.00, where €30.00 is right.
