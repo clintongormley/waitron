@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { URL, fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readState, writeState } from "./state.mjs";
-import { prepareCopy } from "./update.mjs";
+import { prepareCopy, runStep } from "./update.mjs";
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -396,11 +396,57 @@ describe("refuses before it makes a copy", () => {
   });
 });
 
+describe("the service's restart step", () => {
+  const date = "2026-12-25";
+  const ready = {
+    schema: 1,
+    state: "ready",
+    step: null,
+    date,
+    system: "b",
+    reason: null,
+    passed: null,
+    at: "2026-12-26T02:00:00.000Z",
+  };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+  const restart = (box) => runStep("restart", { paths, env, ...box });
+  const command = async () => ({ status: 0, stdout: "/dev/mapper/data[/@rootfs-a]\n" });
+  beforeEach(async () => {
+    Object.assign(paths, { request: join(root, "run/date"), boot: join(root, "boot") });
+    Object.assign(paths, { cmdline: join(root, "cmdline"), run: join(root, "run") });
+    write("run/date", `${date}\n`);
+    write("cmdline", "quiet rd.waitron.system=a\n");
+    await writeState(paths, ready);
+  });
+
+  it("restarts into the copy of the asked date, and holds the upgrade lock until then", async () => {
+    let locked;
+    const checks = async () => {
+      const again = (busy) => busy.reason;
+      locked = await prepareCopy({ date, paths, env }).catch(again);
+      return ["docker"];
+    };
+    await restart({ checks, command });
+    expect(locked).toBe("busy");
+    expect(await readState(paths)).toMatchObject({ state: "trial", passed: ["docker"] });
+    write("run/date", "2026-12-26\n");
+    await writeState(paths, ready);
+    await expect(restart({ command })).rejects.toMatchObject({ reason: "not-ready" });
+  });
+
+  it("refuses while a Waitron upgrade waits, and a step the service does not have", async () => {
+    write("opt/waitron.upgrades/attempt/attempt.json", "");
+    await expect(restart({ command })).rejects.toMatchObject({ reason: "upgrade-waiting" });
+    await expect(runStep("settle", { paths })).rejects.toMatchObject({ reason: "arguments" });
+    expect(await readState(paths)).toEqual(ready);
+  });
+});
+
 describe("the box's image", () => {
   const deploy = (path) =>
     readFileSync(new URL(`../../../deploy/box/${path}`, import.meta.url), "utf8");
 
-  it("holds apt, its own date from the day before, and everything the service runs", () => {
+  it("holds apt and its own date from the day before, and its service has mounts of its own", () => {
     const build = deploy("build.sh");
     expect(deploy("mkosi.conf")).toMatch(/^ +apt$/m);
     // Read before the packages are fetched, so a build that passes midnight claims no later day.
@@ -409,18 +455,7 @@ describe("the box's image", () => {
     expect(date).toBeLessThan(build.indexOf(" mkosi --directory"));
     expect(build).toContain(`\nprintf '%s\\n' "$system_date" > "$root/etc/waitron-system"\n`);
 
-    const service = deploy("waitron-system-update@.service");
-    const [, script] = /^ExecStart=\/usr\/bin\/node \/opt\/waitron-host\/(\S+) %i$/m.exec(service);
-    // What copy.sh mounts must end with the service.
-    expect(service).toMatch(/^PrivateMounts=yes$/m);
-    expect(build).toContain(
-      `install -D -m 0644 "$repo/scripts/${script}" "$root/opt/waitron-host/${script}"\n`,
-    );
-    expect(build).toContain(
-      'install -m 0755 "$repo/scripts/box/system/copy.sh" "$root/opt/waitron-host/box/system/copy.sh"\n',
-    );
-    expect(build).toContain(
-      'install -m 0644 "$repo/deploy/box/waitron-system-update@.service" "$root/etc/systemd/system/"\n',
-    );
+    // What copy.sh and the restart step mount must end with the service.
+    expect(deploy("waitron-system-update@.service")).toMatch(/^PrivateMounts=yes$/m);
   });
 });

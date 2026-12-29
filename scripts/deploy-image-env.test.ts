@@ -1227,19 +1227,22 @@ describe("the host modules a box carries", () => {
     }
   });
 
+  /** The files one loop in build.sh installs under `folder`, which the shell writes as `target`. */
+  const imageSet = (target: string) =>
+    only(
+      BUILD,
+      new RegExp(
+        `^for file in ([\\w/. -]+); do\\n  install -D -m 0644 "\\$repo/scripts/box/\\$file" "${target}/\\$file"\\ndone$`,
+        "m",
+      ),
+      `file loop for ${target}`,
+    ).split(" ");
+
   it("the trial's services run from the system part, with exactly the modules they import, and are enabled", () => {
     const folder = "/usr/local/lib/waitron/box";
-    const modules = only(
-      BUILD,
-      /for module in ([\w/ -]+); do\n\s+install -D -m 0644 "\$repo\/scripts\/box\/\$module\.mjs" "\$root\/usr\/local\/lib\/waitron\/box\/\$module\.mjs"\ndone\n/,
-      "system part's module loop",
+    expect(imageSet(`\\$root${folder}`).sort()).toEqual(
+      [...importClosure("system/services.mjs")].sort(),
     );
-    expect(
-      modules
-        .split(" ")
-        .map((module) => `${module}.mjs`)
-        .sort(),
-    ).toEqual([...importClosure("system/services.mjs")].sort());
     for (const name of ["trial", "settle"]) {
       const unit = `waitron-system-${name}`;
       expect(read(`deploy/box/${unit}.service`)).toContain(
@@ -1250,6 +1253,20 @@ describe("the host modules a box carries", () => {
         new RegExp(`^systemctl --root="\\$root" enable .*\\b${unit}\\.service`, "m"),
       );
     }
+  });
+
+  it("the image carries the system-update files", () => {
+    const image = imageSet("\\$system_update");
+    expect([...image].sort()).toEqual(
+      [...importClosure("system/update.mjs"), "system/copy.sh"].sort(),
+    );
+    const box = "/opt/waitron-host/box";
+    expect(BUILD).toContain(`\nsystem_update="$root${box}/.system-update.recipe/set"\n`);
+    expect(BUILD).toContain(`\nln -s .system-update.recipe/set "$root${box}/system-update"\n`);
+    expect(BUILD).toMatch(/^install .*\/waitron-system-update@\.service" "\$root\/etc\/systemd/m);
+    expect(read("deploy/box/waitron-system-update@.service")).toContain(
+      `\nExecStart=/usr/bin/node ${box}/system-update/system/update.mjs %i\n`,
+    );
   });
 
   it("install and a checked upgrade copy storage-host.mjs and exactly what it imports into the folder the image carries them in", () => {

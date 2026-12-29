@@ -95,10 +95,12 @@ for module in disk-start disk-key disk-recovery-key preboot disk-state name-tag 
   install -m 0644 "$repo/scripts/box/$module.mjs" "$root/opt/waitron-host/box/"
 done
 install -D -m 0644 "$repo/scripts/box/upgrades/contracts.mjs" "$root/opt/waitron-host/box/upgrades/contracts.mjs"
-install -D -m 0644 "$repo/scripts/box/system/update.mjs" "$root/opt/waitron-host/box/system/update.mjs"
-install -D -m 0644 "$repo/scripts/box/system/state.mjs" "$root/opt/waitron-host/box/system/state.mjs"
-install -D -m 0644 "$repo/scripts/box/system/start-record.mjs" "$root/opt/waitron-host/box/system/start-record.mjs"
-install -m 0755 "$repo/scripts/box/system/copy.sh" "$root/opt/waitron-host/box/system/copy.sh"
+# The system update's own set, laid out as deploy/waitron.sh's install_upgrade_driver replaces it.
+system_update="$root/opt/waitron-host/box/.system-update.recipe/set"
+for file in system/update.mjs system/copy.sh system/start-record.mjs system/checks.mjs system/trial.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs; do
+  install -D -m 0644 "$repo/scripts/box/$file" "$system_update/$file"
+done
+ln -s .system-update.recipe/set "$root/opt/waitron-host/box/system-update"
 install -m 0644 "$repo/deploy/box/waitron-system-update@.service" "$root/etc/systemd/system/"
 printf '%s\n' "$system_date" > "$root/etc/waitron-system"
 # The USB drive module's own set, laid out as deploy/waitron.sh's install_storage_modules replaces it.
@@ -128,8 +130,8 @@ for unit in docker.service docker.socket; do
   install -D -m 0644 "$repo/deploy/box/docker-waitron-disk.conf" "$root/etc/systemd/system/$unit.d/waitron-disk.conf"
 done
 # On the system part itself: a trial's checks must run even if /opt is never mounted.
-for module in system/services system/checks system/trial system/notes system/state disk-start disk-key disk-recovery-key disk-state preboot network-manager upgrades/contracts upgrades/copy upgrades/transaction; do
-  install -D -m 0644 "$repo/scripts/box/$module.mjs" "$root/usr/local/lib/waitron/box/$module.mjs"
+for file in system/services.mjs system/checks.mjs system/trial.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs; do
+  install -D -m 0644 "$repo/scripts/box/$file" "$root/usr/local/lib/waitron/box/$file"
 done
 for unit in waitron-system-trial waitron-system-settle; do
   install -m 0644 "$repo/deploy/box/$unit.service" "$root/etc/systemd/system/"

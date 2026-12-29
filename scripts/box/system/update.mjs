@@ -4,12 +4,13 @@ import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { URL, fileURLToPath } from "node:url";
 import { changeOtherChipKey, startDisk } from "../disk-start.mjs";
+import { passingChecks } from "./checks.mjs";
 import { otherSystemRegisters } from "./start-record.mjs";
-import { STATE_PATH, isDay, readState, writeState } from "./state.mjs";
+import { isDay, readState, writeState } from "./state.mjs";
+import { SYSTEM_PATHS, restartIntoCopy } from "./trial.mjs";
 
 const PATHS = {
-  root: "",
-  state: STATE_PATH,
+  ...SYSTEM_PATHS,
   lock: "/opt/waitron.upgrade.lock",
   upgrades: "/opt/waitron.upgrades",
   systemDate: "/etc/waitron-system",
@@ -48,6 +49,24 @@ async function upgradeWaits(folder) {
   if (attempts.length > 1 || !attempts[0].isDirectory()) return true;
   const files = await fs.readdir(join(folder, attempts[0].name));
   return files.some((name) => name !== "attempt.json.tmp");
+}
+
+/** Tells `work` why the upgrade lock could not be taken, or null while it is held. */
+async function withUpgradeLock(path, env, work) {
+  const lock = await fs.open(path, "a", 0o600);
+  try {
+    // The lock belongs to the open file, which this process shares, so it outlives the tool.
+    const busy = await run("flock", ["-n", "3"], {
+      env,
+      stdio: ["ignore", "ignore", "inherit", lock.fd],
+    }).then(
+      () => null,
+      (error) => failed("busy", error),
+    );
+    return await work(busy);
+  } finally {
+    await lock.close();
+  }
 }
 
 /**
@@ -98,18 +117,12 @@ export async function prepareCopy({
     return { notLocked };
   };
 
-  const lock = await fs.open(paths.lock, "a", 0o600);
-  try {
-    // The lock belongs to the open file, which this process shares, so it outlives the tool.
-    const busy = await run("flock", ["-n", "3"], {
-      env,
-      stdio: ["ignore", "ignore", "inherit", lock.fd],
-    }).catch((error) => failed("busy", error));
+  await withUpgradeLock(paths.lock, env, async (busy) => {
     if ((await readState(paths))?.state === "trial") throw failed("trial_open");
     let step = null;
     let reason = "check";
     try {
-      if (busy instanceof Error) throw busy;
+      if (busy) throw busy;
       const checked = await refusal();
       if (typeof checked === "string") throw failed(checked);
 
@@ -156,16 +169,40 @@ export async function prepareCopy({
       await record("failed", step, failure.reason);
       throw failure;
     }
-  } finally {
-    await lock.close();
-  }
+  });
+}
+
+/** Restarts the box into the copy, under the same lock. */
+const restart = ({ date, paths, env = process.env, ...box }) =>
+  restartIntoCopy(
+    { date },
+    {
+      paths,
+      locked: (work) =>
+        withUpgradeLock(paths.lock, env, (busy) => {
+          if (busy) throw busy;
+          return work();
+        }),
+      upgradeWaiting: () => upgradeWaits(paths.upgrades),
+      checks: passingChecks,
+      ...box,
+    },
+  );
+
+const STEPS = { prepare: prepareCopy, restart };
+
+/** Runs the service's step for the day that was asked for. */
+export async function runStep(step, { paths = PATHS, ...box } = {}) {
+  if (!Object.hasOwn(STEPS, step)) throw failed("arguments");
+  const date = (await fs.readFile(paths.request, "utf8")).trim();
+  await STEPS[step]({ date, paths, ...box });
 }
 
 const isEntry = process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isEntry) {
   try {
-    if (process.getuid() !== 0 || process.argv[2] !== "prepare") throw failed("arguments");
-    await prepareCopy({ date: (await fs.readFile(PATHS.request, "utf8")).trim() });
+    if (process.getuid() !== 0) throw failed("arguments");
+    await runStep(process.argv[2]);
   } catch (error) {
     console.error("system_update.failed", { reason: error.reason, cause: error.cause ?? error });
     process.exitCode = 1;

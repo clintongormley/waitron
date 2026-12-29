@@ -2,7 +2,7 @@
 # One step of making the updated copy of the running system. update.mjs runs the steps in order, in a
 # service with mounts of its own, so what is mounted here ends with that service.
 set -euo pipefail
-step="$1" from="$2" to="$3" date="$4" disk="$5" root="${6:-}"
+step="$1" from="$2" to="$3" date="$4" disk="$5" root="${6%/}"
 [[ "$from$to" = ab || "$from$to" = ba ]] || exit 64
 top="$root/run/waitron-system-copy"
 copy="$top/@rootfs-$to"
