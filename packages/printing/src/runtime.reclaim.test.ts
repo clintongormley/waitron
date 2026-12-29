@@ -163,3 +163,79 @@ describe("print-job lease reclaim", () => {
     expect(row.claimedAt).toBe(firstClaimedAt);
   });
 });
+
+const HALFWAY = "print_job.stopped_answering";
+const NO_CONNECTION = "print_job.could_not_connect";
+const NUMBERED = {
+  version: 1,
+  builder: "collection_ticket",
+  input: { orderNumber: 7, language: "en" },
+};
+const TICKET = { version: 1, builder: "kitchen_ticket" };
+const MARK = { mayHavePrinted: true };
+
+describe("the mark a print that may have left paper carries", () => {
+  it.each([
+    ["an original on its first try", "queued", null, false, null, null],
+    ["an original whose agent went silent", "printing", null, false, null, MARK],
+    ["an original stopped halfway", "failed", HALFWAY, false, null, MARK],
+    ["an original failed for no known reason", "failed", null, false, null, MARK],
+    ["an original that never connected", "failed", NO_CONNECTION, false, null, null],
+    ["an original refused", "failed", "print_job.connection_refused", false, null, null],
+    ["an original already marked", "failed", NO_CONNECTION, false, MARK, MARK],
+    [
+      "an original with its order number",
+      "failed",
+      HALFWAY,
+      false,
+      NUMBERED,
+      { ...NUMBERED, ...MARK },
+    ],
+    ["a copy stopped halfway", "failed", HALFWAY, true, null, null],
+    ["another printout stopped halfway", "failed", HALFWAY, null, NUMBERED, NUMBERED],
+    ["a kitchen ticket on its first try", "queued", null, null, TICKET, TICKET],
+    [
+      "a kitchen ticket whose agent went silent",
+      "printing",
+      null,
+      null,
+      TICKET,
+      { ...TICKET, ...MARK },
+    ],
+    [
+      "a kitchen ticket that never connected",
+      "failed",
+      NO_CONNECTION,
+      null,
+      TICKET,
+      { ...TICKET, ...MARK },
+    ],
+  ] as const)("%s", async (_name, status, failure, receiptCopy, before, after) => {
+    await setup();
+    const agentId = await seedAgent();
+    const jobId = await seedPrinterAndJob();
+    const past = new Date(Date.now() - 120_000).toISOString();
+    await suite.db
+      .update(printJobs)
+      .set({
+        status,
+        receiptCopy,
+        reprintDocument: before,
+        claimedAt: status === "queued" ? null : past,
+        lastDeliveryFailure: failure,
+        lastDeliveryFailureAt: failure && past,
+      })
+      .where(eq(printJobs.id, jobId));
+
+    const claimed = await withTransaction(suite.db, (tx) =>
+      claimPrintJobs(tx, agentId, { visibleKeys: [] }),
+    );
+
+    expect(claimed.map(({ id }) => id)).toEqual([jobId]);
+    const [row] = await suite.db
+      .select({ document: printJobs.reprintDocument })
+      .from(printJobs)
+      .where(eq(printJobs.id, jobId));
+    expect(row!.document).toEqual(after);
+  });
+});
