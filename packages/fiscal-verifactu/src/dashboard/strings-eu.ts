@@ -260,6 +260,23 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.resend.confirm":
     "Waitronek berriro bidaliko dio AEATri {number} ({date}), zenbaki, data eta zenbateko berberekin.",
   "fiscal_filing.put_right.resend.send": "Bidali berriro",
+  "fiscal_filing.again.line": "AEATren {code} kodearekin baztertutako {count} faktura",
+  "fiscal_filing.again.send": "Bidali {count} berriro",
+  "fiscal_filing.again.ask": "{count} faktura berriro bidali nahi dituzu?",
+  "fiscal_filing.again.ask_one": "Faktura 1 berriro bidali nahi duzu?",
+  "fiscal_filing.again.said": "AEATk {code} kodearekin baztertu ditu",
+  "fiscal_filing.again.said_one": "AEATk {code} kodearekin baztertu du",
+  "fiscal_filing.again.same": "Zenbaki, data eta zenbateko berberak dituzte.",
+  "fiscal_filing.again.same_one": "Zenbaki, data eta zenbateko berberak ditu.",
+  "fiscal_filing.again.may": "AEATk berriro bazter ditzake, arrazoiak hor jarraitzen badu.",
+  "fiscal_filing.again.may_one": "AEATk berriro bazter dezake, arrazoiak hor jarraitzen badu.",
+  "fiscal_filing.again.preparing": "Prestatzen: {done}/{total}…",
+  "fiscal_filing.again.left": "{total} fakturetatik {left} ez dira berriro bidali.",
+  "fiscal_filing.again.left_one": "{total} fakturetatik 1 ez da berriro bidali.",
+  "fiscal_filing.again.done": "{count} faktura berriro bidaliko zaizkio AEATri.",
+  "fiscal_filing.again.done_one": "Faktura 1 berriro bidaliko zaio AEATri.",
+  "fiscal_filing.again.gone":
+    "Faktura hauek dagoeneko berriro bidali dira edo aldatu egin dira. Ez da beste ezer bidali.",
   "fiscal_filing.put_right.replace.heading": "Zuzendu",
   "fiscal_filing.put_right.replace.intro":
     "AEATk faktura sinplifikatu hau baztertu du etorkizuneko data zuelako. Salmenta benetan noiz egin zen adieraztean, Waitronek ordezko tiket zuzentzaile bat jaulkiko du.",

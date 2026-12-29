@@ -260,6 +260,23 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.resend.confirm":
     "Waitron volverá enviar {number} do {date} á AEAT, co mesmo número, a mesma data e os mesmos importes.",
   "fiscal_filing.put_right.resend.send": "Envía de novo",
+  "fiscal_filing.again.line": "{count} facturas rexeitadas co código {code} da AEAT",
+  "fiscal_filing.again.send": "Envía {count} de novo",
+  "fiscal_filing.again.ask": "Queres enviar {count} facturas de novo?",
+  "fiscal_filing.again.ask_one": "Queres enviar 1 factura de novo?",
+  "fiscal_filing.again.said": "A AEAT rexeitounas co código {code}",
+  "fiscal_filing.again.said_one": "A AEAT rexeitouna co código {code}",
+  "fiscal_filing.again.same": "Conservan os mesmos números, datas e importes.",
+  "fiscal_filing.again.same_one": "Conserva o mesmo número, data e importes.",
+  "fiscal_filing.again.may": "A AEAT pode volver rexeitalas se a causa continúa.",
+  "fiscal_filing.again.may_one": "A AEAT pode volver rexeitala se a causa continúa.",
+  "fiscal_filing.again.preparing": "Preparando {done} de {total}…",
+  "fiscal_filing.again.left": "{left} das {total} facturas non se enviaron de novo.",
+  "fiscal_filing.again.left_one": "1 das {total} facturas non se enviou de novo.",
+  "fiscal_filing.again.done": "{count} facturas enviaranse de novo á AEAT.",
+  "fiscal_filing.again.done_one": "1 factura enviarase de novo á AEAT.",
+  "fiscal_filing.again.gone":
+    "Estas facturas xa se enviaron de novo ou cambiaron. Non se enviou nada máis.",
   "fiscal_filing.put_right.replace.heading": "Corrixe",
   "fiscal_filing.put_right.replace.intro":
     "A AEAT rexeitou esta factura simplificada porque tiña unha data futura. Indica o día real da venda e Waitron emitirá un tícket rectificativo por substitución.",

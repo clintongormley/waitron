@@ -1,5 +1,6 @@
+import { codeMessage } from "@waitron/dashboard-kit";
 import type { RemedyRefusal } from "../remedy-refusals.js";
-import type { AeatCertificateKey } from "./strings.js";
+import { t, type AeatCertificateKey } from "./strings.js";
 
 /** The case dialog's sentence for each refusal the remedy route can give. */
 // refused.not_sent and .record_invalid call their codes a fault in Waitron because the dialog sends
@@ -46,6 +47,13 @@ export const REFUSAL_WORDS: Record<RemedyRefusal, AeatCertificateKey> = {
   "sale.correction_breakdown_invalid": "fiscal_filing.refused.correction_breakdown",
 };
 
+/** The hand-over's key across a sign-in that draws the page anew: one case, or one code's window. */
+export const CARRIED_CASE = "fiscal-filing.case";
+
+export const CASE_CHANGED: ReadonlySet<string> = new Set(
+  Object.keys(REFUSAL_WORDS).filter((code) => refusalKey(code) === "fiscal_filing.refused.changed"),
+);
+
 export function refusalKey(code: string, reason?: unknown): AeatCertificateKey | undefined {
   if (code === "venue.time_zone_not_ready" || code === "venue.time_zone_invalid") {
     if (reason === "missing") return "fiscal_filing.refused.zone_missing";
@@ -54,4 +62,9 @@ export function refusalKey(code: string, reason?: unknown): AeatCertificateKey |
     if (reason === "unchecked") return "fiscal_filing.refused.zone_unchecked";
   }
   return Object.hasOwn(REFUSAL_WORDS, code) ? REFUSAL_WORDS[code as RemedyRefusal] : undefined;
+}
+
+export function refusalSentence(code: string, reason: unknown): string {
+  const key = refusalKey(code, reason);
+  return key ? t(key) : codeMessage(code);
 }

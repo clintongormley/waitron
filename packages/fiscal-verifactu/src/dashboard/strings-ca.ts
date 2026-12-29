@@ -263,6 +263,24 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.resend.confirm":
     "Waitron tornarà a enviar {number} del {date} a l’AEAT, amb el mateix número, la mateixa data i els mateixos imports.",
   "fiscal_filing.put_right.resend.send": "Torna a enviar",
+  "fiscal_filing.again.line": "{count} factures rebutjades amb el codi {code} de l’AEAT",
+  "fiscal_filing.again.send": "Torna a enviar-ne {count}",
+  "fiscal_filing.again.ask": "Vols tornar a enviar {count} factures?",
+  "fiscal_filing.again.ask_one": "Vols tornar a enviar 1 factura?",
+  "fiscal_filing.again.said": "L’AEAT les ha rebutjades amb el codi {code}",
+  "fiscal_filing.again.said_one": "L’AEAT l’ha rebutjada amb el codi {code}",
+  "fiscal_filing.again.same": "Conserven els mateixos números, dates i imports.",
+  "fiscal_filing.again.same_one":
+    "Conserva el mateix número, la mateixa data i els mateixos imports.",
+  "fiscal_filing.again.may": "L’AEAT pot tornar a rebutjar-les si la causa continua.",
+  "fiscal_filing.again.may_one": "L’AEAT pot tornar a rebutjar-la si la causa continua.",
+  "fiscal_filing.again.preparing": "S’estan preparant: {done} de {total}…",
+  "fiscal_filing.again.left": "{left} de les {total} factures no s’han tornat a enviar.",
+  "fiscal_filing.again.left_one": "1 de les {total} factures no s’ha tornat a enviar.",
+  "fiscal_filing.again.done": "{count} factures es tornaran a enviar a l’AEAT.",
+  "fiscal_filing.again.done_one": "1 factura es tornarà a enviar a l’AEAT.",
+  "fiscal_filing.again.gone":
+    "Aquestes factures ja s’han tornat a enviar o han canviat. No s’ha enviat res més.",
   "fiscal_filing.put_right.replace.heading": "Corregeix",
   "fiscal_filing.put_right.replace.intro":
     "L’AEAT ha rebutjat aquesta factura simplificada perquè tenia una data futura. Quan indiquis el dia real de la venda, Waitron emetrà un tiquet rectificatiu que la substituirà.",
@@ -520,6 +538,8 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "fiscal_filing.put_right.intro":
     "L’AEAT ha rebutjat la descripció de l’operació d’este registre. Quan envies el registre amb la descripció corregida, la factura conservarà el número i els imports.",
   "fiscal_filing.put_right.stop": "Para",
+  "fiscal_filing.again.gone":
+    "Estes factures ja s’han tornat a enviar o han canviat. No s’ha enviat res més.",
   "fiscal_filing.put_right.replace.heading": "Corregix",
   "fiscal_filing.put_right.replace.intro":
     "L’AEAT ha rebutjat esta factura simplificada perquè tenia una data futura. Quan indiques el dia real de la venda, Waitron emetrà un tiquet rectificatiu que la substituirà.",

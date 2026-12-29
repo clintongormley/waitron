@@ -847,6 +847,13 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 - **A bill's own replacement that AEAT refuses again for a future date has no fix.** It needs the box's clock wrong twice and a change to a database rule. [Detail](backlog/fiscal.md#a-bills-own-replacement-that-aeat-refuses-again-for-a-future-date-has-no-fix)
 
+- **A refused invoice an old box had already sent again keeps an open filing case after an emergency
+  switch** (left open by A2571, 2026-12-28). The old box hands back the refusal and the invoice's new
+  record, but not that its case was closed (`packages/fiscal-verifactu/src/handover-return.ts`). The
+  "need someone to decide" alert and its email go on counting that case after AEAT accepts the new
+  record, and Fiscal filing offers no fix for it. If AEAT refuses the new record too, the one invoice
+  has two open cases, and the line for its code counts it as two; "Refused" counts it once.
+
 - **Resetting a box without a terminal** — open for boxes that joined another box and for production USB erase. [Detail](backlog/box.md#resetting-a-box-without-a-terminal)
 
 - **A venue preparing to go live sends real email through SMTP (A987) — BUILD.**

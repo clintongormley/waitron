@@ -2032,6 +2032,9 @@ records go meanwhile. No case opens, so Send again is never offered for them: a 
 with the first if AEAT had kept it. Shown against the stand-in agency. AEAT's test service
 (28 December) accepted a record sent again unchanged once the cause of a refusal had gone (1112, 3002)
 and late records; that it treats these four codes the same is our conclusion._
+_2026-12-28 (A2571): when two or more invoices that **Send again** takes were refused with one AEAT
+code, one press sends them all (owner, 28 December 13:14 and 14:09), each as a request and a saved
+step of its own. "Refused" in Sending progress counts only invoices still refused (owner, 14:09)._
 
 A simplified invoice AEAT refused for a future date is put right by a replacement corrective
 invoice, R5 with `TipoRectificativa` "S", offered on any day (owner's picker, 2026-11-13 22:09, same

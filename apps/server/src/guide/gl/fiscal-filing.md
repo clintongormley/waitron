@@ -25,8 +25,9 @@ Precisarás a chave mestra.
 
 **Progreso dos envíos** conta os rexistros do servidor por estado. Poden estar pendentes, en envío,
 aceptados, aceptados con erros, rexeitados ou apartados. **O pendente máis antigo** e
-**Último aceptado** axúdanche a ver se seguen saíndo rexistros. Para repetir o envío dos pendentes
-sen esperar a que remate a pausa do servidor, preme **Téntao de novo agora** en
+**Último aceptado** axúdanche a ver se seguen saíndo rexistros. **Rexeitados** non inclúe as
+facturas xa corrixidas ou enviadas de novo. Para repetir o envío dos pendentes sen esperar a que
+remate a pausa do servidor, preme **Téntao de novo agora** en
 [Estado do servidor](box-status.md#retry-now).
 
 Se a páxina indica que non se pode enviar nada ata que instales o certificado da AEAT,
@@ -85,6 +86,10 @@ de venda.
 
 Se a AEAT responde cun erro técnico propio, non se abre ningún caso e non hai que facer nada: o
 servidor volve enviar o rexistro por si só.
+
+Cando dúas facturas ou máis que ofrecen **Envía de novo** foron rexeitadas co mesmo código, unha liña
+enriba da lista di cantas son, cun só botón, por exemplo **Envía 200 de novo**. Un administrador
+prémeo, e outra vez na ventá, para envialas todas.
 
 Se a AEAT rexeita un tícket xa anulado en Waitron, o caso segue aberto xunto a outro de
 **Anulación apartada**. Envío á AEAT non ofrece unha corrección para ningún dos dous.

@@ -26,6 +26,7 @@ Necessites la clau mestra.
 A **Estat dels enviaments** veuràs quants registres del servidor hi ha en cada estat. Poden estar
 pendents, en curs, acceptats, acceptats amb errors, rebutjats o apartats.
 **Pendent més antic** i **Últim acceptat** t’indiquen si es continuen enviant registres.
+**Rebutjats** no inclou les factures ja corregides o tornades a enviar.
 Per a tornar a enviar els pendents sense esperar que acabe la pausa del servidor, tria
 **Torna-ho a provar ara** a [Estat del servidor](box-status.md#retry-now).
 
@@ -86,6 +87,10 @@ en la caixa.
 
 Si l’AEAT respon amb un error tècnic propi, no s’obri cap cas i no cal fer res: el servidor torna a
 enviar el registre per si sol.
+
+Quan dos factures o més que oferixen **Torna a enviar** s’han rebutjat amb el mateix codi, una línia
+damunt de la llista diu quantes són, amb un sol botó, per exemple **Torna a enviar-ne 200**. Un
+administrador el prem, i una altra vegada en la finestra, per a enviar-les totes.
 
 Si l’AEAT rebutja un tiquet ja anul·lat a Waitron, el cas queda obert al costat d’un cas
 d’**Anul·lació apartada**. Enviament fiscal no oferix cap correcció per a cap dels dos casos.
