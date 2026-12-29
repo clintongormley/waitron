@@ -233,8 +233,8 @@ export interface RecordCorrectionInput {
  * recorded against it (including a replacement deduction differing from its advance, or, for a
  * booking's payment, from the part of it the reopened bill took, and, closing a
  * reopened bill, a deduction reversed and not replaced while its advance stands above zero, unless
- * another bill's receipt still takes that advance off; the day close may take off less, or none,
- * where that brings the reopened bill to exactly 0.00),
+ * the bill gave that advance up to another ({@link advanceGivenUp}); the day close may take off
+ * less, or none, where that brings the reopened bill to exactly 0.00),
  * or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). A partial correction's lines may name a line
  * or not; without `partialVatBreakdown` they may name the same one, but none that an earlier
@@ -503,7 +503,7 @@ export async function recordApprovedCorrection(
     standsAt + totalCents === 0;
   for (const line of lines) {
     // A partial correction closing a reopened bill otherwise stops taking an advance off only once
-    // that advance stands at nothing or another bill's receipt still takes it off.
+    // that advance stands at nothing or the bill gave it up to another (`advanceGivenUp`).
     const dropped =
       partial !== undefined &&
       "reopeningId" in input.authz &&
