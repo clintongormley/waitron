@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
 import { billOrderRows, settled } from "../../test/find-bill-fixtures.js";
 import { checkBill, tabLine } from "../../test/party-app-fixture.js";
@@ -7,6 +7,13 @@ import type { BillBalance } from "../api/payments-api.js";
 import type { OwnScreenBill } from "../state/reopened-bill-session.js";
 import { mountWidget } from "../widgets/test-helpers.js";
 import { TillReopenedBillScreen } from "./till-reopened-bill-screen.js";
+
+beforeEach(() => {
+  vi.setSystemTime(new Date("2026-10-17T10:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const wine: TabLine = {
   ...tabLine,
@@ -219,7 +226,8 @@ it("discounts every portion a row stands for, and offers nothing on a dish alrea
   };
   read.bill = { ...read.bill, discounts: [held] };
   const { el } = await mount({ bill: { ...read }, discount });
-  expect(el.shadowRoot!.querySelectorAll("[data-sent-facts]")).toHaveLength(2);
+  expect(rows(el)).toHaveLength(2);
+  expect(el.shadowRoot!.querySelector("[data-sent-facts]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-sent-line-comp]")).toBeNull();
 });
 

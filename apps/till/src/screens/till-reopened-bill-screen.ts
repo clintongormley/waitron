@@ -83,9 +83,6 @@ export class TillReopenedBillScreen extends LitElement {
         --sent-row-bleed: var(--order-pane-inset);
         margin-block-start: calc(-1 * var(--wt-space-4));
       }
-      fieldset {
-        display: contents;
-      }
       .sent-row-open:disabled {
         opacity: 1;
         cursor: default;
@@ -162,9 +159,13 @@ export class TillReopenedBillScreen extends LitElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (!this.bill || this.#focused === this.billId) return;
+    // What held the focus, a dish's sheet or its Discount, can go without giving it back.
+    const lost = document.activeElement === document.body;
+    if (!this.bill || (this.#focused === this.billId && !lost)) return;
     this.#focused = this.billId;
-    this.renderRoot.querySelector<HTMLElement>(".order-table-title")?.focus();
+    this.renderRoot
+      .querySelector<HTMLElement>(".order-table-title")
+      ?.focus({ preventScroll: true });
   }
 
   #dishes(bill: OwnScreenBill, change: this["discount"]) {
@@ -195,10 +196,10 @@ export class TillReopenedBillScreen extends LitElement {
       const price = covered
         ? coursePriceText({ amount: decimal(row.amount), covered })
         : formatMoney(row.amount, currentLocale());
-      const opened = change !== undefined && this.opened === row.id;
       const on = portions.flatMap((slice) => lineOf(slice) ?? []);
       const target = discountTarget(on, lines, dish.name, named, named, discounts ?? []);
       const free = Number(target.total) <= 0 || heldLinesFree(on, lines, discounts ?? []);
+      const give = free ? undefined : change;
       return sentRow({
         row,
         heading: "fired",
@@ -212,57 +213,50 @@ export class TillReopenedBillScreen extends LitElement {
         press() {},
         open() {},
         opened: false,
-        sheetVisible: opened,
+        sheetVisible: give !== undefined && this.opened === row.id,
         under: sentRowDiscounts(view, row),
-        disabled: free,
-        end:
-          change && !free
-            ? html`<wt-icon class="served-mark" name="chevron-right" aria-hidden="true"></wt-icon>`
-            : nothing,
+        disabled: !give,
+        end: give
+          ? html`<wt-icon class="served-mark" name="chevron-right" aria-hidden="true"></wt-icon>`
+          : nothing,
         sheet: (opener) =>
-          html`<wt-row-actions
-            data-sent-dish-sheet
-            data-sent-more
-            panel
-            bottom-sheet
-            bottom-only
-            focus-sheet
-            label=${dish.name}
-            sheet-label=${dish.name}
-            @wt-row-actions-toggle=${({ detail }: CustomEvent<{ open: boolean }>) => {
-              if (detail.open) this.opened = row.id;
-              else if (this.opened === row.id) this.opened = null;
-            }}
-            >${opener}${
-              change
-                ? sentDishSheet({
-                    row: dish,
-                    ...sentFactsLines(dish, lines),
-                    group: undefined,
-                    station: undefined,
-                    quantity: row.quantity,
-                    price,
-                    state: nothing,
-                    served: undefined,
-                    allergy: undefined,
-                    disabled: false,
-                    choices: free
-                      ? []
-                      : [{ action: "comp", act: () => change({ kind: "comp", target }) }],
-                  })
-                : nothing
-            }</wt-row-actions
-          >`,
+          give
+            ? html`<wt-row-actions
+                data-sent-dish-sheet
+                data-sent-more
+                panel
+                bottom-sheet
+                bottom-only
+                focus-sheet
+                label=${dish.name}
+                sheet-label=${dish.name}
+                @wt-row-actions-toggle=${({ detail }: CustomEvent<{ open: boolean }>) => {
+                  if (detail.open) this.opened = row.id;
+                  else if (this.opened === row.id) this.opened = null;
+                }}
+                >${opener}${sentDishSheet({
+                  row: dish,
+                  ...sentFactsLines(dish, lines),
+                  group: undefined,
+                  station: undefined,
+                  quantity: row.quantity,
+                  price,
+                  state: nothing,
+                  served: undefined,
+                  allergy: undefined,
+                  disabled: false,
+                  choices: [{ action: "comp", act: () => give({ kind: "comp", target }) }],
+                })}</wt-row-actions
+              >`
+            : opener,
       });
     });
     const drawn = new Set(
       slices.flatMap(({ row }) => [row, ...row.extras]).map(({ lineId }) => lineId),
     );
-    return html`<fieldset ?disabled=${!change}>
-        <ul class="dishes">
-          ${rows}
-        </ul>
-      </fieldset>
+    return html`<ul class="dishes">
+        ${rows}
+      </ul>
       ${discountFoot(view, [], drawn)}`;
   }
 
