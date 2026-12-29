@@ -3944,7 +3944,10 @@ it("shows both parts of a collection refund", async () => {
     ]);
   expect(main.textContent).toContain("€13.00 refunded to your card");
   expect(main.textContent).toContain("€10.00 returned by the restaurant");
-  expect(collectionRows(main)?.querySelector("[data-pay-received] dd")?.textContent).toBe("€0.00");
+  expect(collectionRows(main)?.querySelector("[data-pay-received] dd")?.textContent).toBe("€23.00");
+  expect(collectionRows(main)?.querySelector("[data-pay-refund-total] dd")?.textContent).toBe(
+    "−\u2060€23.00",
+  );
 });
 
 it("reports a collection cancellation refusal", async () => {

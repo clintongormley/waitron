@@ -2432,7 +2432,7 @@ al compte o a la llista de pagaments que hi ha davall de la finestra. Tanca la l
 una altra vegada per a tornar al compte o a la comanda de **Taulell**.
 Quan ja s’ha emés la factura del compte, pots retornar
 com a màxim l’excés. Abans d’emetre-la, si introduïxes més que l’excés, tria un motiu.
-Obri **Mostra els pagaments** en el compte o en la comanda de **Taulell** per a vore cada pagament, cada import deixat de propina i cada devolució, i consultar els justificants de devolucions anteriors. En un compte reobert, **Descompte** mostra la suma de les devolucions anteriors que reduïxen l’import pendent. Cada devolució continua en l’historial de pagaments.
+Obri **Mostra els pagaments** en el compte o en la comanda de **Taulell** per a vore cada pagament, cada import deixat de propina i cada devolució, i consultar els justificants de devolucions anteriors. En un compte reobert, **Descompte** mostra la suma de les devolucions anteriors que reduïxen l’import pendent. Cada devolució continua en l’historial de pagaments. Per a comprovar quant ha quedat al local, resta **Retornat** de **Pagat**. No comptes **Devolució a la targeta en curs** fins que el proveïdor de la targeta la confirme.
 Després d’obrir la finestra de devolució del compte des de **Mostra els pagaments**, fes servir el
 botó Enrere o el gest de tornar arrere del navegador per a tornar a la llista.
 Fes servir el botó Enrere o el gest de tornar arrere del navegador per a tornar de **Retorna** a

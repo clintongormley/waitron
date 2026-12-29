@@ -1203,7 +1203,8 @@ it("offers Try again when the balance after a part refund at the Counter cannot 
   again.resolve(left);
   await expect
     .poll(() => text(totals()?.querySelector("[data-bill-received]")))
-    .toContain("€126.00");
+    .toContain("€130.00");
+  expect(text(totals()?.querySelector("[data-pay-refund-total]"))).toBe("Refunded −\u2060€4.00");
 });
 
 async function refundAtCounter(

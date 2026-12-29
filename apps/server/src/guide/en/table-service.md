@@ -2285,7 +2285,7 @@ to the bill or the payments list beneath the window. Close the list or go Back a
 the bill or Counter order.
 Once the bill's invoice has been issued, you can refund
 up to the extra. Before it is issued, if you enter more than the excess, choose a reason.
-Open **View payments** on the bill or Counter order to see each payment, kept tip and refund, and to open earlier refund acknowledgments. On a reopened bill, **Discount** shows the total of earlier refunds that reduce the amount due. Each refund still appears in the payment history.
+Open **View payments** on the bill or Counter order to see each payment, kept tip and refund, and to open earlier refund acknowledgments. On a reopened bill, **Discount** shows the total of earlier refunds that reduce the amount due. Each refund still appears in the payment history. To check how much you kept, subtract **Refunded** from **Paid**. Leave out **Card refund in progress** until the card provider confirms it.
 After opening the bill’s refund window from **View payments**, use your browser’s Back button or
 gesture to return to the list.
 Use your browser’s Back button or gesture to return from **Refund** to **Pay**.
