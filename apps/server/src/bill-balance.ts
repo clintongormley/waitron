@@ -32,6 +32,7 @@ import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
 import { keptTipShares } from "./kept-tip-shares.js";
 import { billCardRefundRemaining } from "./tender-refund-balance.js";
+import { hasStoredLines } from "./stored-order-lines.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import {
   type PaymentRow,
@@ -673,7 +674,21 @@ export async function readBillBalance(
     centsToDecimal(unissuedHold.reduce((sum, move) => sum + move.cents, 0)),
   );
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
-  const liveExcess = Math.max(0, -decimalToCents(outstanding) - (issued ? 0 : inReceipts));
+  // Until the first dish, the booking pays for the next order. Finish table handles a departure.
+  const booking = current.filter(({ row }) => row.method === "booking_advance");
+  const waitingForFood =
+    order.status === "open" &&
+    !issued &&
+    order.partyId !== null &&
+    booking.length &&
+    compareDecimal(funds.total, ZERO) === 0 &&
+    !(await hasStoredLines(tx, workingOrderId))
+      ? decimalToCents(fundsOf(workingOrderId, ZERO, booking).received)
+      : 0;
+  const liveExcess = Math.max(
+    0,
+    -decimalToCents(outstanding) - (issued ? 0 : inReceipts) - waitingForFood,
+  );
   const undecided =
     order.status === "open" && !issued
       ? unissuedHold
