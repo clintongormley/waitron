@@ -365,6 +365,7 @@ describe("a reopened bill's refund (A2428)", () => {
     const spare = await takeOver(venue, "N", async () => {
       await takeOff(venue, billId);
       await giveBack(venue, bill);
+      await close(venue, billId);
       await sale.makeFullInvoice(venue.app, venue.cookie, saleId);
     });
     await comesBack(venue, spare);
