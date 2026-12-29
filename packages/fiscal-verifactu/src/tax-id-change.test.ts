@@ -6,6 +6,7 @@ import { seedTaxpayers, TAXPAYER_A } from "../test/fixtures.js";
 import * as release from "./hour-release.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
 import * as changes from "./tax-id-change.js";
+import { FISCAL_SLOT } from "./slot.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 const { nodeId } = TAXPAYER_A;
@@ -118,4 +119,19 @@ it("rolls the whole change back when the minute's series already exists under a 
   ).rejects.toMatchObject({ params: { reason: "series_collision" } });
   expect(await suite.db.select().from(taxpayer)).toMatchObject([{ taxId: change.taxId }]);
   expect(await suite.db.select().from(verifactuIdentities)).toHaveLength(2);
+});
+
+it("keeps the previous installation and series if clearing payment settings fails", async () => {
+  const change = await preparation();
+  change.clearSettings.mockRejectedValue(new Error("payment settings unavailable"));
+  await expect(async () => FISCAL_SLOT.changePreparationTaxId!(suite.db, change)).rejects.toThrow(
+    "payment settings unavailable",
+  );
+  expect(await suite.db.select().from(taxpayer)).toMatchObject([{ taxId: change.expected }]);
+  expect(await suite.db.select().from(verifactuIdentities)).toMatchObject([
+    { nif: change.expected, revocadoEn: null },
+  ]);
+  expect(await suite.db.select().from(invoiceSeries)).toMatchObject([
+    { code: "F-00010", retiredAt: null },
+  ]);
 });

@@ -208,6 +208,16 @@ export interface FiscalDeclarationsSeat {
   text(tx: Transaction, version: string): Promise<string | null>;
 }
 
+export interface PreparationTaxIdChange {
+  nodeId: NodeId;
+  expected: string;
+  taxId: string;
+  operatorId: string;
+  readClock: () => Promise<boolean>;
+  check: (tx: Transaction) => Promise<void>;
+  clearSettings: (tx: Transaction) => Promise<void>;
+}
+
 /**
  * A module's contribution to the fiscal slot — the one provision-only, swappable slot. Exactly one
  * enabled module fills it; the framework selects it and refuses zero or two.
@@ -282,6 +292,7 @@ export interface FiscalContribution {
       readonly fullCorrectiveSeriesCode: string;
     }): void;
   };
+  changePreparationTaxId?(db: Database, change: PreparationTaxIdChange): Promise<void>;
   readonly certificate?: FiscalCertificateSeat;
   readonly outbox?: FiscalOutboxSeat;
   readonly declarations?: FiscalDeclarationsSeat;

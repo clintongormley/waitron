@@ -8,7 +8,8 @@ import {
   type Database,
   type Transaction,
 } from "@waitron/db";
-import { AppError, type NodeId } from "@waitron/shared";
+import type { PreparationTaxIdChange } from "@waitron/fiscal";
+import { AppError } from "@waitron/shared";
 import "./errors.js";
 
 import { withHourAdmission } from "./allocation-envelope.js";
@@ -33,21 +34,14 @@ import { currentSif } from "./registro-sif.js";
 import { deriveReservedSeriesCodes, liveSeriesBases } from "./reserved-series.js";
 import { WAITRON_ID_SISTEMA } from "./software.js";
 
-interface Change {
-  nodeId: NodeId;
-  expected: string;
-  taxId: string;
-  operatorId: string;
-  readClock: () => Promise<boolean>;
-  check: (tx: Transaction) => Promise<void>;
-  clearSettings: (tx: Transaction) => Promise<void>;
-}
-
 function refuse(reason: string): never {
   throw new AppError("sif.identity_change_waiting", { reason });
 }
 
-export async function changePreparationTaxId(db: Database, change: Change): Promise<void> {
+export async function changePreparationTaxId(
+  db: Database,
+  change: PreparationTaxIdChange,
+): Promise<void> {
   const { nodeId, expected, taxId, operatorId, readClock, check, clearSettings } = change;
   const environment = "preproduction";
   async function source(tx: Transaction) {
