@@ -67,6 +67,7 @@ it("keeps exact preview bytes across an offline restart and omits incident detai
     code: "storage.disk_full",
     severity: "error",
     detectedAt: "2026-01-01T00:00:00.000Z",
+    acknowledgedAt: "2026-01-01T00:00:00.000Z",
     params: { guestName: "Private Guest" },
   });
   const reports = f.reports();

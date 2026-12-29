@@ -70,11 +70,11 @@ describe.each([
   ["paid as a full invoice", false],
   ["made from an accepted receipt", true],
 ])("Change customer on a refused invoice of 42.00, %s", (_, fromReceipt) => {
-  it("files one updated invoice for 42.00 to the right number, and ends the case and its alert", async () => {
+  it("files one updated invoice for 42.00 to the right number, and ends the case", async () => {
     const bill = await invoiced(fromReceipt, unknownNumber);
     await bill.answer();
     expect(await bill.holds()).toBe("0.00");
-    expect(await bill.open()).toEqual({ cases: 1, alerts: 1 });
+    expect(await bill.open()).toEqual({ cases: 1, alerts: 0 });
     expect((await bill.form()).neverMoves).toBe(true);
     expect(await bill.change(RIGHT)).toBe("details");
     const updated = bill.newest();
@@ -109,7 +109,7 @@ describe.each([
     const bill = await invoiced(fromReceipt, unknownName);
     await bill.answer();
     await fileCorrectiveOf(venue, brandSaleId(bill.saleId), "12.00", sessionId);
-    expect(await bill.open()).toEqual({ cases: 1, alerts: 1 });
+    expect(await bill.open()).toEqual({ cases: 1, alerts: 0 });
     expect((await bill.form()).refusal).toEqual({ code: "customer_change.unanswered" });
     expect(await bill.change(RIGHT_NAME)).toBe("customer_change.unanswered");
     await bill.answer();
@@ -177,7 +177,7 @@ describe.each([
       expect(await bill.holds()).toBe("0.00");
       if (where === "the filing page") await pressOnPage(venue, first, "repeat-correction");
       else expect(await bill.change({ ...RIGHT, legalName: "Harbour Foods SL" })).toBe("details");
-      await settlesAt(bill, "42.00", where === "the filing page" ? 1 : 0);
+      await settlesAt(bill, "42.00");
     },
   );
 });

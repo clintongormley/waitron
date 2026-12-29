@@ -460,7 +460,7 @@ describe.each<Change>(["customer A to B", "A's name fixed"])("a refused invoice:
       if (answer === "unanswered" && name === HARBOUR.legalName) agency.refuse(main, id);
     await agency.file(main);
     expect((Number(agency.holds(main)) - others).toFixed(2)).toBe(holds);
-    expect(openRefusalsOf(venue().db, filed)).toEqual({ cases, alerts: cases });
+    expect(openRefusalsOf(venue().db, filed)).toEqual({ cases, alerts: 0 });
   });
 });
 

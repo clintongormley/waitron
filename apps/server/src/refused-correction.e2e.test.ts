@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { recordCorrection } from "@waitron/core";
 import { incidents, readLiveSeriesIdTx, readVenueClock, sales, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { FISCAL_ALERTS } from "@waitron/fiscal-verifactu";
 import type { VerifactuBackend } from "@waitron/fiscal-verifactu/src/backend.js";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
@@ -21,7 +22,9 @@ import { registerModulePermissions } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, saleId as brandSaleId, seriesId } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
+import { createAlertRegistry, readOpenAlerts } from "./alerts.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { readOpenEmailedIncidents } from "./box-alert-email.js";
 import { createJobRunner } from "./job-runner.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import { refusedCorrectionJob } from "./refused-correction-job.js";
@@ -690,7 +693,6 @@ const written = () => ({
   printed: count(sql`print_jobs`),
   alerts: count(sql`incidents`),
   resolved: count(sql`verifactu_submissions where case_resolved_at is not null`),
-  handled: count(sql`incidents where acknowledged_at is not null`),
 });
 const oneMore = (before: ReturnType<typeof written>) =>
   Object.fromEntries(Object.entries(before).map(([name, n]) => [name, n + 1]));
@@ -721,25 +723,35 @@ it("issues a refused correction again, prints it and says so once in Alerts, wit
   expect(log).not.toHaveBeenCalled();
 });
 
-it("marks the alert about the refusal handled when it issues the correction again, and no other's", async () => {
+it("closes the case of the refused correction it issues again, and no other's", async () => {
   await issuing().pass();
   const [first, other] = [await refusedOne(), await refusedOne()];
-  const refusalOf = (saleId: string) =>
-    venue.db
-      .select({ at: incidents.acknowledgedAt, by: incidents.acknowledgedBy })
-      .from(incidents)
-      .where(and(eq(incidents.saleId, saleId), eq(incidents.severity, "error")));
-  const open = [{ at: null, by: null }];
-  expect([await refusalOf(first), await refusalOf(other)]).toEqual([open, open]);
+  const openCases = (id: string) => records.openRefusalsOf(venue.db, [{ id }])!.cases;
+  expect([openCases(first), openCases(other)]).toEqual([1, 1]);
 
   const { sequence } = records.chainPlaceOf(venue.db, first);
-  const instant = venue.clock.now().instant;
-  const clock = { ...venue.clock, now: () => ({ ...venue.clock.now(), instant }) };
-  await issuing({ clock, settled: () => sequence }).pass();
+  await issuing({ settled: () => sequence }).pass();
 
   expect([repeatOf(first), repeatOf(other)]).toEqual([expect.any(String), undefined]);
-  expect(await refusalOf(first)).toEqual([{ at: instant.toISOString(), by: null }]);
-  expect(await refusalOf(other)).toEqual(open);
+  expect([openCases(first), openCases(other)]).toEqual([0, 1]);
+  await issuing().pass();
+});
+
+it("shows two refusals as one alert that counts them, and emails neither", async () => {
+  await issuing().pass();
+  const { events: claims = [], sources = [] } = FISCAL_ALERTS;
+  const registry = createAlertRegistry({ claims, sources });
+  const deps = { registry, now: new Date(), log: vi.fn() };
+  const refusals = async () =>
+    (await inTx(venue, (tx) => readOpenAlerts(tx, deps, new Set(["fiscal.view"]))))
+      .filter(({ screen, severity }) => screen === "fiscal-filing" && severity === "error")
+      .map(({ code, params }) => [code, params.count]);
+  const before = (await refusals())[0]?.[1] ?? 0;
+  await refusedOne();
+  await refusedOne();
+
+  expect(await refusals()).toEqual([["fiscal.filing_cases_open", Number(before) + 2]]);
+  expect(await readOpenEmailedIncidents(venue.db)).toEqual([]);
   await issuing().pass();
 });
 
