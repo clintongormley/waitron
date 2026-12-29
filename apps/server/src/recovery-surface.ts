@@ -79,7 +79,7 @@ import {
   restartingPage,
 } from "./start-failure-page.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
-import { renderStartFailureReport } from "./start-failure-report.js";
+import { renderStartFailureReport, type FailureReportDeps } from "./start-failure-report.js";
 import type { RecoveryState } from "./recovery-state.js";
 import {
   readStartFailureBox,
@@ -724,20 +724,7 @@ export function recoveryApp(given: RecoveryDeps) {
     );
   }
 
-  app.get("/recovery-api/report", async (c) =>
-    c.text(await renderStartFailureReport(deps, movedFolder?.()), 200, {
-      "Cache-Control": "no-store",
-      "Content-Disposition": 'attachment; filename="waitron-report.txt"',
-      "X-Content-Type-Options": "nosniff",
-    }),
-  );
-
-  app.get("/recovery-api/report-sent", async (c) => {
-    c.header("Cache-Control", "no-store");
-    c.header(START_HEADER, id);
-    if (!(await deps.reports?.acceptedFor(deps.state.lastErrorCode))) return c.body(null, 204);
-    return c.text(RECOVERY_PAGE_WORDS[boxMessageLocale(c)].reportSent);
-  });
+  mountFailureReport(app, deps, id, movedFolder);
 
   // Named one by one, to leave out the clear count and the trigger names.
   app.get("/recovery-api/status", (c) => {
@@ -756,4 +743,26 @@ export function recoveryApp(given: RecoveryDeps) {
   });
 
   return Object.assign(app, { startRetry });
+}
+
+export function mountFailureReport(
+  app: Hono,
+  deps: FailureReportDeps,
+  id: string,
+  movedFolder?: () => string | undefined,
+) {
+  app.get("/recovery-api/report", async (c) =>
+    c.text(await renderStartFailureReport(deps, movedFolder?.()), 200, {
+      "Cache-Control": "no-store",
+      "Content-Disposition": 'attachment; filename="waitron-report.txt"',
+      "X-Content-Type-Options": "nosniff",
+    }),
+  );
+
+  app.get("/recovery-api/report-sent", async (c) => {
+    c.header("Cache-Control", "no-store");
+    c.header(START_HEADER, id);
+    if (!(await deps.reports?.acceptedFor(deps.state.lastErrorCode))) return c.body(null, 204);
+    return c.text(RECOVERY_PAGE_WORDS[boxMessageLocale(c)].reportSent);
+  });
 }

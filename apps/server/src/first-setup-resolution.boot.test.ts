@@ -62,6 +62,7 @@ import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { closeListener } from "./close-listener.js";
 import { listener } from "./testing/ephemeral-listener.js";
 import {
+  PLANTED_SECRETS,
   MASKED_NOTES,
   VISIBLE_NODE_ID,
   plantSecrets,
@@ -1047,7 +1048,6 @@ it.each(MODES)(
       state: { ...FRESH, level: "recovery", failures: 3 },
       logDir: join(f.stateDir, "logs"),
       knownSecrets: NO_SECRETS,
-      onRetry: async () => {},
     });
     expect(later).toContain(`"folder":"${stem}"`);
     expect(later).not.toContain(START_AGAIN_ADMIN_PASSWORD);
@@ -1452,6 +1452,63 @@ describe("settings recovery", () => {
     },
   );
 
+  it("shows the same masked setup failure on the page and download and hides both logs without keys", async () => {
+    const { roots, env } = await soloSettings(true);
+    const { WAITRON_CREDENTIALS_KEY: key, ...identity } = env;
+    const keys = join(roots.stateDir, "secrets.env");
+    await writeFile(keys, `WAITRON_CREDENTIALS_KEY=${key}\n`);
+    const value = `${key} ${PLANTED_SECRETS.adminPassword} alice@example.com`;
+    const detail = {
+      event: "server.boot_failed",
+      at: "2026-12-29T08:00:00Z",
+      detail: `setup-cause ${value}`,
+    };
+    await writeFile(
+      join(roots.stateDir, LOG_FILE_NAME),
+      `setup-probe ${value}\n${JSON.stringify(detail)}\n`,
+    );
+    const start = async () => {
+      const result = await resolveFirstSetupEntry(
+        roots,
+        { ...identity, WAITRON_ADMIN_PASSWORD: PLANTED_SECRETS.adminPassword },
+        vi.fn(),
+        undefined,
+        { ...roots, logDir: roots.stateDir },
+      );
+      if (result.kind !== "resolution") throw new Error(result.kind);
+      return result.app;
+    };
+    const read = async (app: Hono, url: string) => {
+      const reply = await app.request(url, { headers: { "Accept-Language": "en-GB" } });
+      expect(reply.status).toBe(200);
+      expect(reply.headers.get("Cache-Control")).toBe("no-store");
+      const text = (await reply.text()).replaceAll("<wbr>", "");
+      expect(text).toContain("credentials.missing");
+      for (const secret of [key, ...plantedSpellings(), "alice@example.com"])
+        expect(text).not.toContain(secret);
+      return text;
+    };
+    const app = await start();
+    const urls = ["/?report&from-setup", "/recovery-api/report"];
+    for (const url of urls) {
+      const text = await read(app, url);
+      for (const label of ["setup-probe", "setup-cause"])
+        expect(text).toContain(`${label} *** *** a***e@e***e.com`);
+    }
+    await rm(keys);
+    for (const server of [app, await start()]) {
+      for (const url of urls) {
+        const text = await read(server, url);
+        expect(text).not.toMatch(/setup-probe |setup-cause /);
+        expect(text).toContain(
+          url === urls[0]
+            ? "The log is not shown because the box could not read its keys."
+            : "are hidden",
+        );
+      }
+    }
+  });
+
   it("reports lost settings once and shows acceptance only after delivery", async () => {
     const { roots, env } = await soloSettings(true);
     using reads = vi.spyOn(sealed, "readSealedStateRow").mockClear();
@@ -1467,9 +1524,21 @@ describe("settings recovery", () => {
     });
     if (entry.kind !== "resolution") throw new Error(entry.kind);
     const read = async () => (await entry.app.request("/setup-api/first-setup/status")).json();
+    const details = await entry.app.request("/?report&from-setup&box-language=en-GB");
+    const html = await details.text();
+    const id = html.match(/name="waitron-start" content="([^"]+)"/)?.[1];
+    expect(id).toBeTruthy();
+    expect(html).toContain("This box&#39;s settings are damaged or missing.");
+    expect(html).toContain("recover=");
+    expect((await entry.app.request("/recovery-api/status")).status).toBe(404);
+    const sent = () => entry.app.request("/recovery-api/report-sent?box-language=en-GB");
+    const pending = await sent();
+    expect(pending.status).toBe(204);
+    expect(pending.headers.get("X-Waitron-Recovery")).toBe(id);
     expect(await read()).toMatchObject({ settings: { reportSent: false } });
     delivered = true;
     expect(await read()).toMatchObject({ settings: { reportSent: true } });
+    expect(await (await sent()).text()).toContain("sent to Waitron");
     expect(reports.keepSending).toHaveBeenCalledExactlyOnceWith("credentials.missing");
     expect(reads).toHaveBeenCalledTimes(1);
   });

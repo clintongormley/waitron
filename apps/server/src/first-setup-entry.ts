@@ -1,3 +1,12 @@
+import { randomUUID } from "node:crypto";
+import type { FailureReportDeps } from "./start-failure-report.js";
+import { boxSecrets } from "./recovery-secrets.js";
+import { FRESH } from "./recovery-state.js";
+import { mountFailureReport } from "./recovery-surface.js";
+import { boxMessageLocale } from "./guide-pages.js";
+import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
+import { reportMessage, renderStartFailurePage, REPORT_QUERY } from "./start-failure-page.js";
 import type { StartReports } from "./start-reports.js";
 import { settingsRecovery } from "./settings-recovery.js";
 import { mountBoxScreen } from "./box-screen-page.js";
@@ -12,7 +21,7 @@ import { mountSetupSpa } from "./setup-spa.js";
 import { isUnset } from "./env-value.js";
 import { keyRingVariables } from "./box-env.js";
 import { Hono } from "hono";
-import { deploymentEnvironmentFor, lockVenueDatabase } from "@waitron/db";
+import { deploymentEnvironmentFor, lockVenueDatabase, resolveLogDir } from "@waitron/db";
 import { ALL_MODULES } from "@waitron/composition";
 import {
   assertStartAgainNotKept,
@@ -436,6 +445,43 @@ export async function resolutionApp(
     ...(spare === undefined ? {} : { restartDeletesLogs: () => restartDeletesLogs(spare) }),
     ...(requestRestart === undefined ? {} : { requestRestart }),
   });
+  if (settings) {
+    const id = randomUUID();
+    const deps: FailureReportDeps = {
+      state: {
+        ...FRESH,
+        lastErrorCode: "credentials.missing",
+        lastFailureAt: new Date().toISOString(),
+      },
+      refusedAtStart: true,
+      olderLog: true,
+      knownSecrets: await boxSecrets(environment, roots.stateDir),
+      logDir: spare?.logDir ?? resolveLogDir(environment, roots.stateDir),
+      freeSpace: () => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs),
+      ...(spare?.reports && { reports: { acceptedFor: spare.reports.acceptedFor } }),
+      log,
+    };
+    mountFailureReport(app, deps, id);
+    app.get("/", async (c, next) => {
+      if (c.req.query(REPORT_QUERY) === undefined) return next();
+      const locale = boxMessageLocale(c);
+      const links = new URLSearchParams({ recover: "" });
+      const first = {
+        title: RECOVERY_PAGE_WORDS[locale].heading,
+        red: START_FAILURE_CAUSE_WORDS[locale].settingsFault,
+      };
+      const report = await reportMessage(locale, links, deps, first, requestProvenFromBox(c));
+      links.set(REPORT_QUERY, "");
+      c.header("Cache-Control", "no-store");
+      c.header("Vary", "Accept-Language");
+      return c.html(
+        renderStartFailurePage(locale, report, links).replace(
+          "</head>",
+          `<meta name="waitron-start" content="${id}"></head>`,
+        ),
+      );
+    });
+  }
   if (!isUnset(readVariable(environment, "WAITRON_SETUP_APP_DIR")))
     mountSetupSpa(app, readVariable(environment, "WAITRON_SETUP_APP_DIR")!, log);
   return {

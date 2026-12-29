@@ -1,8 +1,7 @@
 import { guideRoot, readGuide, GUIDE_PAGES, type GUIDE_LANGUAGES } from "./guide-catalogue.js";
 import { renderGuide } from "./guide-markdown.js";
 import { GUIDE_FRAME_WORDS } from "./i18n/guide-pages.js";
-import { startFailureDetails } from "./start-failure-report.js";
-import type { RecoveryDeps } from "./recovery-surface.js";
+import { startFailureDetails, type FailureReportDeps } from "./start-failure-report.js";
 import { BOOT_INCOMPLETE } from "./i18n/recovery-page.js";
 import {
   guideLanguage,
@@ -453,7 +452,7 @@ export function renderStartFailurePage(
 export async function reportMessage(
   locale: SupportedLocale,
   links: URLSearchParams,
-  deps: RecoveryDeps,
+  deps: FailureReportDeps,
   first: { title: string; red?: string | undefined },
   onBox: boolean,
 ): Promise<BoxMessage> {
