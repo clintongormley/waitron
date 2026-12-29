@@ -2,9 +2,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { html, render } from "lit";
 import { applyTokens } from "@waitron/ui";
-import { currentLocale, setLocale } from "@waitron/dashboard-kit";
+import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { CERTIFICATE_MAX_BYTES } from "../certificate-limits.js";
+import { held } from "../../test/certificate-window-fixtures.js";
 import { CertificateFields } from "./certificate-fields.js";
+import { AeatCertificateClient } from "./client.js";
 
 let host: HTMLElement;
 let locale = "";
@@ -22,7 +24,12 @@ afterEach(() => {
 });
 
 function draw(fields: CertificateFields, pressed = false): void {
-  const state = { busy: false, pressed, changed: () => draw(fields, pressed) };
+  const state = {
+    timeZone: "Europe/Madrid",
+    busy: false,
+    pressed,
+    changed: () => draw(fields, pressed),
+  };
   render(html`${fields.render(state)}`, host);
 }
 
@@ -78,4 +85,60 @@ it("never sends the first file's passphrase with a replacement", async () => {
   expect(native("wt-input").value).toBe("");
   await userEvent.fill(native("wt-input"), "new secret");
   expect(await fields.value()).toEqual({ pfxBase64: btoa("next"), passphrase: "new secret" });
+});
+
+const answer = {
+  outcome: "read",
+  holder: { kind: "company", legalName: "Deli", taxId: "B12345674" },
+  validUntil: "2028-12-27T23:30:00Z",
+  fingerprint: "abc",
+  installed: false,
+  nameDiffers: true,
+};
+
+it("shows the opened file's holder and venue expiry day until a replacement is picked", async () => {
+  const fields = new CertificateFields();
+  draw(fields);
+  await fill(3);
+  const request = vi.fn<DashboardRequest>().mockResolvedValue(answer);
+  const signal = new AbortController().signal;
+  expect(await fields.read(new AeatCertificateClient(request as DashboardRequest), signal)).toEqual(
+    answer,
+  );
+  expect(request.mock.calls).toEqual([
+    [
+      "/management-api/fiscal-certificate/read",
+      "POST",
+      { pfxBase64: btoa("xxx"), passphrase: "secret" },
+      expect.objectContaining({ signal }),
+    ],
+  ]);
+  draw(fields);
+  await vi.waitFor(() => expect(native("wt-file-input").hidden).toBe(true));
+  expect(host.textContent).toContain("Deli · B12345674");
+  expect(host.textContent).toContain("28 Dec 2028");
+  expect(host.querySelector('[slot="trigger"]')?.textContent).toContain("Choose another file");
+  expect(native("wt-input").value).toBe("secret");
+  await userEvent.upload(native("wt-file-input"), new File(["next"], "other.p12"));
+  await vi.waitFor(() => expect(native("wt-file-input").hidden).toBe(false));
+  expect(host.textContent).not.toContain("Deli");
+  expect(native("wt-input").value).toBe("");
+});
+
+it("drops a read reply after the account clears the file", async () => {
+  const fields = new CertificateFields();
+  draw(fields);
+  await fill(3);
+  const pending = held();
+  const request = vi.fn<DashboardRequest>().mockReturnValue(pending.promise);
+  const read = fields.read(
+    new AeatCertificateClient(request as DashboardRequest),
+    new AbortController().signal,
+  );
+  await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+  fields.clear();
+  pending.resolve(answer);
+  expect(await read).toBeUndefined();
+  draw(fields);
+  expect(host.textContent).not.toContain("Deli");
 });
