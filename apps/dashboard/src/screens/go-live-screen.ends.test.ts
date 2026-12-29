@@ -336,8 +336,10 @@ describe("the restaurant is live", () => {
         expect(m.el.shadowRoot!.activeElement).toBe(m.find("h2"));
         await userEvent.click(m.main());
         expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "node.manage" }));
-      } else if (outcome === "signed out") expect(m.line()).toContain("Sign in again");
-      else expect(m.buttons()).toEqual(["primary Confirm the time"]);
+      } else if (outcome === "signed out") {
+        expect(m.find("h2 + p")?.textContent).toContain("Sign in again");
+        expect(m.line()).toBeFalsy();
+      } else expect(m.buttons()).toEqual(["primary Confirm the time"]);
     },
   );
 

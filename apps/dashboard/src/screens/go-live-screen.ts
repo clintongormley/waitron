@@ -76,6 +76,7 @@ const contributed = DASHBOARD_MODULES.find((module) => module.goLiveCause)?.goLi
 
 /** What a sign-in for the way back hands over: whoever takes it goes back. */
 const GO_BACK = "go-live.back";
+type TimeAction = boolean | "set" | "after-set";
 const ASK_AGAIN_MS = 2_000;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -170,10 +171,10 @@ export class GoLiveScreen extends LitElement {
    * run, why the way back did not work. */
   @state() private refused?: GoLiveError;
   @state() private clocks?: { box: number; at: number };
-  @state() private timeState?: "both" | "box" | "different";
+  @state() private timeState?: "signed-out" | "both" | "box" | "different";
   @state() private clockError?: () => string;
   @state() private understood = false;
-  @state() private busy = false;
+  @state() private busy: boolean | "check" | "set" = false;
   /** The answer to the press is lost, and the box does not say what became of it. */
   @state() private unreachable = false;
   /** The certificate's own field says what is wrong. */
@@ -194,15 +195,8 @@ export class GoLiveScreen extends LitElement {
   readonly #firstRead = new FirstListRead(
     this,
     () =>
-      ![
-        this.form,
-        this.failedRead,
-        this.refused,
-        this.run,
-        this.ended,
-        this.live,
-        this.checkingLive,
-      ].some(Boolean),
+      !this.checkingLive &&
+      ![this.form, this.failedRead, this.refused, this.run, this.ended, this.live].some(Boolean),
   );
   /** Watches the heading: as wide as the buttons' row, and stacking never changes its size. */
   readonly #width = new ResizeObserver(() => void this.#fitButtons());
@@ -541,7 +535,9 @@ export class GoLiveScreen extends LitElement {
     if (action === undefined) return nothing;
     const { label, page: address } = goLiveAction(action);
     const button = (press: () => unknown) =>
-      html`<wt-button variant=${variant} @click=${press}>${label}</wt-button>`;
+      html`<wt-button variant=${variant} ?loading=${this.busy === "check"} @click=${press}
+        >${label}</wt-button
+      >`;
     if (action === "check_time") return button(() => this.#checkTime());
     if (action === "try_again" || action === "start_again") return button(() => this.#load());
     const continuation = this.permissionContinuation;
@@ -551,10 +547,10 @@ export class GoLiveScreen extends LitElement {
     return page ? html`<wt-button variant=${variant} href=${page}>${label}</wt-button>` : nothing;
   }
 
-  async #liveTime(opened: "live" | "again", action: boolean | "set" = false): Promise<void> {
+  async #liveTime(opened: "live" | "again", action: TimeAction = false): Promise<void> {
     if (this.busy) return;
     const generation = this.#generation;
-    this.busy = true;
+    this.busy = typeof action === "string" ? "set" : "check";
     try {
       const { clock } = await this.api.getBoxHealth();
       if (generation !== this.#generation) return;
@@ -572,11 +568,11 @@ export class GoLiveScreen extends LitElement {
           if (generation !== this.#generation) return;
           if (Math.abs(stepMs) > SESSION_IDLE_MS) {
             this.clocks = undefined;
-            this.clockError = () => clockDoneWords("set-sign-in");
+            this.timeState = "signed-out";
             return;
           }
           this.busy = false;
-          return await this.#liveTime(opened);
+          return await this.#liveTime(opened, "after-set");
         } else if (
           action === true &&
           reading.agrees &&
@@ -594,7 +590,7 @@ export class GoLiveScreen extends LitElement {
       this.clocks = undefined;
       if (setRefusalReason(error) === "agrees") {
         this.busy = false;
-        return await this.#liveTime(opened);
+        return await this.#liveTime(opened, "after-set");
       }
       if (lacksTheRight(codeOf(error))) this.refused = asRefusal(error);
       this.clockError = () => (this.refused ? lostTheRight().text : setRefusal(error));
@@ -616,13 +612,18 @@ export class GoLiveScreen extends LitElement {
     await this.#focusHeading();
   }
 
-  async #checkTime(confirm: boolean | "set" = false): Promise<void> {
-    if (this.checkingLive) return this.#liveTime(this.checkingLive, confirm);
+  get #notice() {
+    if (this.timeState === "signed-out") return html`<p>${clockDoneWords("set-sign-in")}</p>`;
+  }
+
+  async #checkTime(confirm: TimeAction = false): Promise<void> {
     if (this.busy) return;
+    if (this.timeState === "signed-out") this.timeState = undefined;
+    if (this.checkingLive) return this.#liveTime(this.checkingLive, confirm);
     const generation = this.#generation;
-    this.busy = true;
+    this.busy = typeof confirm === "string" ? "set" : "check";
     try {
-      if (!confirm) {
+      if (!confirm || confirm === "after-set") {
         const page = await this.api.getGoLivePage();
         if (generation !== this.#generation) return;
         if (!("refusal" in page) || this.#cause(page.refusal).action !== "check_time")
@@ -640,10 +641,10 @@ export class GoLiveScreen extends LitElement {
         if (generation !== this.#generation) return;
         if (result === "set" && Math.abs(boxAt - device) > SESSION_IDLE_MS) {
           this.clocks = undefined;
-          this.clockError = () => clockDoneWords("set-sign-in");
+          this.timeState = "signed-out";
         } else if (result === "set" || result === "agrees" || result === "synchronised") {
           this.busy = false;
-          return await this.#checkTime();
+          return await this.#checkTime("after-set");
         } else if (result === "same_machine") {
           this.timeState = "box";
         } else {
@@ -693,9 +694,20 @@ export class GoLiveScreen extends LitElement {
       }
       this.clockError = () =>
         paramsOf(error)?.reason === "running" ? t("go_live.clock_busy") : this.#cause(refusal).text;
+      await this.#focusHeading();
     } finally {
       if (generation === this.#generation) this.busy = false;
     }
+  }
+
+  #checkButton(confirm = false, secondary = false) {
+    return html`<wt-button
+      variant=${secondary ? "secondary" : "primary"}
+      ?loading=${this.busy === "check"}
+      ?disabled=${this.busy === "set"}
+      @click=${() => this.#checkTime(confirm)}
+      >${confirm ? t("go_live.confirm_time") : boxTimeWord(currentLocale(), "box_time.check_again")}</wt-button
+    >`;
   }
 
   #times({ box, at }: { box: number; at: number }) {
@@ -735,18 +747,9 @@ export class GoLiveScreen extends LitElement {
             >`
       }
       <wt-form-actions .stacked=${this.stacked}>
-        ${offerSet ? html`<wt-button data-test="set-clock" variant="primary" ?loading=${this.busy} @click=${() => this.#checkTime("set")}>${t("go_live.set_time")}</wt-button>` : nothing}
         ${this.checkingLive ? nothing : this.#cancelButton()}
-        ${
-          onBox
-            ? nothing
-            : html`<wt-button
-                variant=${offerSet ? "secondary" : "primary"}
-                ?loading=${this.busy}
-                @click=${() => this.#checkTime(confirm)}
-                >${confirm ? t("go_live.confirm_time") : words("box_time.check_again")}</wt-button
-              >`
-        }
+        ${onBox ? nothing : this.#checkButton(confirm, offerSet)}
+        ${offerSet ? html`<wt-button data-test="set-clock" variant="primary" ?loading=${this.busy === "set"} ?disabled=${this.busy === "check"} @click=${() => this.#checkTime("set")}>${t("go_live.set_time")}</wt-button>` : nothing}
       </wt-form-actions>`;
   }
 
@@ -761,9 +764,11 @@ export class GoLiveScreen extends LitElement {
   }
 
   #refusal({ text, action }: GoLiveCause) {
-    return html`<wt-form-actions .error=${this.clockError?.() || text} .stacked=${this.stacked}
-      >${this.#cancelButton()}${this.#action(action, "primary")}</wt-form-actions
-    >`;
+    return html`${this.#notice}<wt-form-actions
+        .error=${this.timeState === "signed-out" ? "" : this.clockError?.() || text}
+        .stacked=${this.stacked}
+        >${this.#cancelButton()}${this.#action(action, "primary")}</wt-form-actions
+      >`;
   }
 
   #ended(ended: Exclude<GoLiveEnded, { live: true }>) {
@@ -793,7 +798,7 @@ export class GoLiveScreen extends LitElement {
   }
 
   #form({ legalName, taxId, certificate, stripe }: GoLiveForm) {
-    const { busy } = this;
+    const busy = !!this.busy;
     const pressed = this.#feedback.attempted;
     const changed = () => this.#edited();
     const cause = this.refused && this.#cause(this.refused);
@@ -844,7 +849,7 @@ export class GoLiveScreen extends LitElement {
       ${
         way === nothing
           ? nothing
-          : html`${formMessage(text)}
+          : html`${this.#notice ?? formMessage(text)}
               <div class="refusal-action">${way}</div>`
       }
       <wt-form-actions .error=${way === nothing ? text : ""} .stacked=${this.stacked}>
@@ -852,8 +857,8 @@ export class GoLiveScreen extends LitElement {
         <wt-button
           data-test="go-live"
           variant="primary"
-          ?loading=${busy}
-          ?disabled=${pressed && this.#invalid}
+          ?loading=${this.busy === true}
+          ?disabled=${this.busy === "check" || (pressed && this.#invalid)}
           @click=${() => void this.#press()}
           >${t("go_live.title")}</wt-button
         >
@@ -874,19 +879,9 @@ export class GoLiveScreen extends LitElement {
         ${
           this.clocks
             ? this.#times(this.clocks)
-            : html`<wt-form-actions .error=${this.clockError?.()}>
-                ${
-                  this.refused
-                    ? this.#action("sign_in_administrator", "primary")
-                    : html`<wt-button
-                        variant="primary"
-                        ?loading=${this.busy}
-                        @click=${() => this.#checkTime()}
-                      >
-                        ${boxTimeWord(currentLocale(), "box_time.check_again")}
-                      </wt-button>`
-                }
-              </wt-form-actions>`
+            : html`${this.#notice}<wt-form-actions .error=${this.clockError?.()}>
+                  ${this.refused ? this.#action("sign_in_administrator", "primary") : this.#checkButton()}
+                </wt-form-actions>`
         }`;
     const lead = this.form?.certificate === null ? "go_live.lead_no_agency" : "go_live.lead";
     const heading = this.run || this.ended ? "go_live.running_title" : "go_live.title";

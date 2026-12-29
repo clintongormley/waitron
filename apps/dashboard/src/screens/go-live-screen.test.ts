@@ -424,7 +424,12 @@ describe("stopped when the page opens", () => {
     m.read.mockResolvedValueOnce({ refusal });
     await send(m);
     await vi.waitFor(() => expect(m.find(".refusal-action wt-button")).not.toBeNull());
-    m.el.api.goLiveClockChallenge = vi.fn().mockRejectedValue(new Error("offline"));
+    m.el.api.goLiveClockChallenge = async () => {
+      await m.el.updateComplete;
+      expect.soft(m.find<WtButton>(".refusal-action wt-button").loading).toBe(true);
+      expect.soft(button(m).loading).toBe(false);
+      throw new Error("offline");
+    };
     await userEvent.click(m.find(".refusal-action wt-button"));
     await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(GENERAL));
     await userEvent.click(button(m));
@@ -509,10 +514,20 @@ describe("stopped when the page opens", () => {
     return { m, confirmGoLiveClock };
   }
 
-  it("does not offer confirmation when the clocks are 31 seconds apart", async () => {
+  it("offers a correction instead of confirmation and returns focus if the correction fails", async () => {
     const { m } = await checkClock(31_000);
+    expect(checkAgain(m).nextElementSibling).toBe(choice(m));
     expect(checkAgain(m).textContent!.trim()).toBe("Check again");
     expect(m.el.shadowRoot!.textContent).toContain(cannot("The two times do not match."));
+    m.el.api.setGoLiveClock = async () => {
+      await m.el.updateComplete;
+      expect.soft(choice(m).loading).toBe(true);
+      expect.soft(checkAgain(m).hasAttribute("loading")).toBe(false);
+      throw refused("running");
+    };
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
+    expect(m.el.shadowRoot!.textContent).toContain("The box is busy.");
   });
 
   it("sets from a new reading and waits for separate confirmation", async () => {
@@ -565,9 +580,9 @@ describe("stopped when the page opens", () => {
     const { m } = await checkClock(3_600_000);
     m.el.api.setGoLiveClock = async () => ({ result: "set" });
     await userEvent.click(m.find("[data-test=set-clock]"));
-    await vi.waitFor(() =>
-      expect(redLine(m)).toContain(t("box_status.clock.admin.set.sign_in_again")),
-    );
+    const notice = t("box_status.clock.admin.set.sign_in_again");
+    await vi.waitFor(() => expect(m.find("p")?.textContent).toContain(notice));
+    expect(redLine(m)).toBeFalsy();
     expect(m.find("[data-test=set-clock]")).toBeNull();
     expect(m.find("strong")).toBeNull();
   });
@@ -678,10 +693,10 @@ describe("stopped when the page opens", () => {
       await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
       expect(choice(m)).toBeNull();
       expect(m.find('wt-button[variant="link"]')).toBeNull();
-    } else
-      expect(m.find("wt-form-actions > :not([slot]):last-child").textContent!.trim()).toBe(
-        "Check again",
-      );
+    } else {
+      expect(m.find("wt-form-actions > :not([slot])").textContent!.trim()).toBe("Check again");
+      if (result === "differs") expect(checkAgain(m).nextElementSibling).toBe(choice(m));
+    }
   });
 
   it("says only why, with Cancel and the choice, and sends nothing", async () => {
