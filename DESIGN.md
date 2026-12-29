@@ -1700,7 +1700,7 @@ file alone is in `docs/superpowers/specs/`.
   it away at once and offers Undo above Cancel and Save. A saved zone's bin asks, then deletes at once
   and keeps everything else as typed. Table service shows only when the department has a saved table
   zone, and Counter service only when it has a saved counter; Online collection follows the same rule,
-  once guests can order. With two or more counters, Counter
+  once guests can order. Online table orders follows Table service, under the same condition, and stays hidden until guests can order. With two or more counters, Counter
   service ends with By zone: each folded section says "Same as the department" or names what differs.
   A counter can still take when customers pay and the numbered ticket from its department. The Service
   buttons on Details say «De mesa | En mostrador» in Spanish and «De mesa | De mostrador» in Galician;
@@ -2802,7 +2802,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Spec: `2026-12-01-till-sent-dish-sheets-design.md`; one-of-each round 13. Approved 1 Dec; dish
   facts 2 Dec. Set aside: `void-approaches.html` B and C. No answer in the Cancel sheet carries an
   amount, at a table or on the Counter (owner, 27 Dec 2026, 21:40, "should we remove the prices from
-  all the cancel / still charge etc lines"). A paid bill's dish has the same answers as an unpaid one, without amounts, and "Has the kitchen started it?" is not asked first. The dish's row, the window for changing a sent dish and the Cancel window's heading say **Cancel dish** («Cancelar plato»); the Counter, and one dish chosen from several, keep "Cancel Salad". Every answer leads to "Why? (optional)", which ends with No reason; only "Started, don't charge" needs a reason. The Back line names the dish as the lists do: "Not started yet · Salad", "Not started yet · Salad × 2". After a reason that needs a note, the button counts the portions: "Cancel dish" or "Cancel 2 dishes"; a weighed dish counts as one. The approval line reads "Cancel dish · Salad × 2 · −€20.00 · Not served", €0.00 when the charge stays, and no amount where the till cannot know it. For several ticked dishes it counts them, "Cancel 2 dishes · Salad · Water · Not served", with no amount unless the charge stays. When a booking's payment, a guest's own receipt, an earlier refund, a refund under way or a bill already corrected to zero is in the way, nothing is cancelled: the answers come back with the red line under them, "Not started yet" and "Started, don't charge" are grey until the quantity changes, and "Not started, still charge" («Sin empezar, se cobra») is added; where no "Started" answer stands beside it, it says "Cancel, still charge". A dish given free comes off a paid bill only with the last paid dish, and that dish only with the free one; the red line says so: "This dish can only be cancelled together with the free dish." Cancelling gives no money back; what follows is in "Taking dishes off a bill". (Owner, 26 Dec 2026, 13:10, "Yes, as drawn (Recommended)", drawings `~/waitron-campaign-p/designs/a2403/` `2a`, `2`, `2b`, `7b`, `8`; no amounts on the answers: owner, 27 Dec 2026, 21:40; the earlier refund and the line for several dishes: lane P's reads; the bill corrected to zero and the free dish: the watcher, 29 Dec 2026, 10:25 and 10:33; none of these last four is an owner decision; A2421.)
+  all the cancel / still charge etc lines"). A paid bill's dish has the same answers as an unpaid one, without amounts, and "Has the kitchen started it?" is not asked first. The dish's row, the window for changing a sent dish and the Cancel window's heading say **Cancel dish** («Cancelar plato»); the Counter, and one dish chosen from several, keep "Cancel Salad". Every answer leads to "Why? (optional)", which ends with No reason; only "Started, don't charge" needs a reason. The Back line names the dish as the lists do: "Not started yet · Salad", "Not started yet · Salad × 2". After a reason that needs a note, the button counts the portions: "Cancel dish" or "Cancel 2 dishes"; a weighed dish counts as one. The approval line reads "Cancel dish · Salad × 2 · −€20.00 · Not served", €0.00 when the charge stays, and no amount where the till cannot know it. For several ticked dishes it counts them, "Cancel 2 dishes · Salad · Water · Not served", with no amount unless the charge stays. When a booking's payment, an earlier refund, a refund under way or a bill already corrected to zero is in the way, nothing is cancelled: the answers come back with the red line under them, "Not started yet" and "Started, don't charge" are grey until the quantity changes, and "Not started, still charge" («Sin empezar, se cobra») is added; where no "Started" answer stands beside it, it says "Cancel, still charge". A dish given free comes off a paid bill only with the last paid dish, and that dish only with the free one; the red line says so: "This dish can only be cancelled together with the free dish." Cancelling gives no money back; what follows is in "Taking dishes off a bill". (Owner, 26 Dec 2026, 13:10, "Yes, as drawn (Recommended)", drawings `~/waitron-campaign-p/designs/a2403/` `2a`, `2`, `2b`, `7b`, `8`; no amounts on the answers: owner, 27 Dec 2026, 21:40; the earlier refund and the line for several dishes: lane P's reads; the bill corrected to zero and the free dish: the watcher, 29 Dec 2026, 10:25 and 10:33; none of these last four is an owner decision; A2421.)
 - **The allergy window (table Send, a table bill's Pay and Counter Pay):** `mockups/2026-12-14-allergy-window/` `a1`–`a5`
   (frames 1–16). Spec: `2026-12-14-allergy-window-design.md`. Approved 14 Dec, board by board.
   Built so far: the guest step's allergen buttons (frames 3–4, #6072; Patterns, "Tabs, pick-one bar
@@ -4424,8 +4424,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   modal over what a waiter is doing. instead it should add an alert bar to the top so they see it
   the next time they look at their phone (a buzz and a beep would be good too)" and "we should have
   an assigned device for it to go to, eg a counter"; drawings and the 90 seconds approved 24 Dec
-  2026 14:29, "Yes, with the 90 seconds (Recommended)"). No guest can send one yet. It covers the
-  first order a guest sends at a table no waiter has seated, an order from a phone that scans once
+  2026 14:29, "Yes, with the 90 seconds (Recommended)"). No guest can send one yet. It covers every order in a department or zone set to Every order; otherwise the first order a guest sends at a table no waiter has seated, an order from a phone that scans once
   the party has paid but is still waiting for food (the watcher, 27 Dec 2026 13:26; not an owner
   decision), and any order that takes the table past its limit of items or money in ten minutes.
   What the guest sees is "An order that waits for a waiter, on the guest's phone".
@@ -4434,9 +4433,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     which goes under the words when it does not fit beside them. It shows whichever room is open and
     pushes the page down. An open window or menu sheet stays in front of it. It has no ✕ and stays
     until the order is answered, taken back or its guest's visit ends. It gives no waiting time.
-  - **Where it shows:** at once on the room's assigned device; after 90 seconds unanswered, or with
-    no device assigned, on every open till serving that room. The device is chosen on the Dashboard
-    ("Table QR codes"); Any till assigns none, so the order waits the 90 seconds.
+  - **Where it shows:** at once on the tills chosen for the zone or, when the zone inherits, on its department's chosen tills that serve the zone; after 90 seconds unanswered, or with no such till, on every open till serving that room. The tills are chosen on the department's Online table orders tab; Any till names none, so the order waits the 90 seconds.
   - **With other notices:** a red box warning keeps its own line above the bar, and neither hides
     the other. The oldest waiting order comes first; further orders are behind "+N", each with its
     own Review. An amber or blue box notice has its own line under them, with its own "+N".
@@ -4482,7 +4479,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     paid" («Pedido en una mesa ya pagada»; the watcher, 27 Dec 2026 14:19, lane P's words; not an
     owner decision); "39 items sent in 10 minutes, 8 more now" («39 artículos enviados en 10
     minutos, 8 más ahora»), or "48 items in this order" («48 artículos en este pedido») when nothing
-    came before; the same with amounts for the money limit. Two reasons are two lines.
+    came before; the same with amounts for the money limit. "Every online order at this table needs approval" («Todos los pedidos en línea de esta mesa necesitan aprobación») where the department or zone is set to Every order (words not an owner decision). Two reasons are two lines.
   - **Buttons:** Decline («Rechazar») outlined at the left edge, Accept («Aceptar») teal at the
     right, 52 px. Where the table pays later, Accept puts a first order, or an order at a table that
     has paid, on the table's only open bill, and opens one without a name when none is open. With
@@ -4809,6 +4806,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   zone's own setting for how orders start wins over the department's. (The watcher, 28 Dec 2026
   02:33, 03:08 and 17:25; the place and the name without a counter: lane P; not owner decisions;
   #7603, #7664.)
+- **A department's Online table orders tab:** `mockups/2026-12-27-department-page/` `pictures-round-7`, 05 and 06. Approved 27 Dec 2026 ("yes, proceed"). It replaces the "In every zone" card and the zone's window on Table QR codes. From the top: the switches "Guests can order from their phones" and "Guests can pay from their phones"; **Print codes…** and **Replace codes…**; "Orders a waiter must accept", with **First order** or **Every order**; "And any order that takes a table over either limit in 10 minutes" over **Dishes and drinks** and **Amount**, both required; and "Orders are accepted on", which takes one or more tills, or **Any till**. While SumUp or email is missing, "To let guests pay from their phones" and the missing buttons stand in the second switch's place. The line about choosing a short web address stands above the two code buttons, under the conditions given in "Table QR codes".
+  **By zone** ends the tab, as on Counter service: each folded table zone says "Same as the department" or names what differs. Open, it offers Inherit beside each choice, and its own tills. An inherited till list names only the department's tills that serve that zone, or Any till when none does. The two limits belong to the department alone. They show, and are checked, while the department or any zone uses First order, with the same sentence. Choosing Any till clears the named tills.
+  A zone paid before sending can take phone orders only while its guests can pay from their phones. When the department turns phone orders on, a zone that cannot is left off, and its section says, before and after Save, "Terrace is paid before the order is sent. Guests cannot pay from their phones." A choice that conflicts with a zone is refused under the control that was changed, in ordinary secondary text, never red, and the control is not marked as wrong; a screen reader still hears the reason (owner, 29 Dec 2026, 14:49, "shouldn't be red - it's not an error"). A real mistake, such as an empty limit, stays red: "Terrace takes orders from phones and is paid before sending." When that control is a zone's, its section opens. When several zones conflict, the first is named.
+  Everything is saved with the page. The tab shows only when the department has a saved table zone, and stays hidden until guests can order. (The short words "Any till", the limits staying while a zone uses First order, the inherited tills, and the refusal beside the choice that caused it: the watcher, 29 Dec 2026 00:01. The reason in a zone's section and the place of the web-address line: lane P's read. No frame for these, except "Any till"; not owner decisions.)
 - **A department's Online collection tab:** `mockups/2026-12-27-department-page/` `pictures-round-7`, 02, 02-two and 18. Approved 27 Dec 2026 ("yes, proceed"). It replaces Collection's settings under Ways to order, and stands after Counter service in a department with a saved counter. From the top: the switch "Customers can order online for collection"; Orders go to, a list with two or more counters and plain text with one; Preparation time and Times every side by side, with Most orders at each time below; one grey line, "Paid when ordering. Today: Lunch 13:00–16:00, Dinner 20:00–23:30, as set on the Calendar.", naming the periods and leaving out the hours when the counter is closed, or "No times today, as set on the Calendar.", or, until collection is saved as on with that counter, "Collection times on the Calendar."; then Link and QR code, with Customer menu's address, link, Copy link, Download and Print, and no Embed code. The line and the link show only while the switch is on. Times every offers 5, 10, 15, 20, 30, 45 and 60 minutes, starts at 15, and adds a saved value that is not in the list. Two departments cannot have the same address, and a department that is switched off keeps its own. Save stays on the tab, because the link appears after it; Cancel leaves the department without asking, as on the other tabs, unless an opened period has unsaved changes, and Cancel on another tab asks first when this one has unsaved changes. Turning collection off asks first, with Cancel and Turn off, when a saved link could be in use; changing the address asks as on Customer menu. The tab is hidden until guests can order, and until then the address may be empty and has no star. (The list of minutes and the empty address: the watcher, 28 Dec 2026 23:21 and 22:20; what Save and Cancel do, and the buttons of the question: lane P's reads; not owner decisions; #7726.)
 - **A department's receipt printer:** as built (#6954),
   `~/waitron-campaign-n/receipts/a2011-ui/pr5/built/`. "Receipt printer" («Impresora de tickets») is
@@ -4877,7 +4878,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Save is grey until something changes. Deleting a menu says "{zone} will use the main menu for
   {department} · {period}."; deleting a zone says "Removes the zone's menu choice for {periods}."
   (No frame for either window, or for the menus left out of the lists; not owner decisions.)
-- **Table QR codes:** a page under Ways to order, not a window:
+- **Table QR codes:** a page, not a window:
   `~/waitron-campaign/receipts/a2373/draw/`, approved by the owner, 24 Dec 2026 16:11: "Yes, one
   choice for all (Recommended)"; the pictures' On their own and Once a waiter seats them are both
   replaced by **On**; Replace codes, `en-light-390-replace`, `en-light-1280-replace` and
@@ -4886,53 +4887,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   label, `mockups/2026-12-22-online-ordering/` `s1` 1. Spec:
   `2026-12-24-a2373-table-codes-design.md`, which replaces `d2`. The owner turned the window down on
   24 Dec 2026: "there is no way to turn it on. and why does it have a print codes button if it is
-  off?" Once a zone is on, the "In every zone" card stands under the zones, as wide as the list,
-  with its own Save, grey until something changes. It holds one switch for the whole restaurant,
-  "Guests can pay from their phones", then "If a table passes either limit in 10 minutes, a waiter
-  accepts the order first" over two required fields side by side, **Dishes and drinks** and
-  **Amount**, at most 26rem wide together. While SumUp or email is missing, "To let guests pay from
-  their phones" and **Connect SumUp**, **Set up email** or both, as plain buttons, stand in the
-  switch's place. Connect SumUp opens the list of card providers, and Set up email opens Email. If
-  somebody else saved first, the card keeps this person's changes and says "These settings changed
-  elsewhere." If the box can no longer offer phone payment, it says "Phone payment is unavailable."
-  and the missing buttons take the switch's place. One "Can't reach the box." panel speaks for the
-  zones and the card: over the list when the zones cannot be read, otherwise under the page heading,
-  12 px above "Orders from phones", with the zones at full strength. Its Try again repeats every
-  failed read, and what was typed in the card stays. A card that has never loaded is not drawn while
-  that panel speaks for it. When the card fails for another reason, its own panel sits under its
-  heading and says "These settings could not be loaded." (No frame for the field errors, the
-  refusals, the sign-in or the failed reads; lane P's read, not an owner decision.) The drawing's
-  sentence under the switch about codes already printed is not built, because the label never
-  mentions paying. Turning the switch off shows, before Save, one line for each zone that is on and
-  paid before sending: "Terrace will stop taking orders from phones.", in ordinary ink, 12 px under
-  the switch and 28 px above the limits, and read out when it appears (the measurements and the
-  reading out: lane P's read, not owner decisions). The page lists the zones under "Orders from
+  off?" The settings for phone orders and payment are on a department's Online table orders tab (its own entry above); this page has no card for every zone and no window for a zone. The page lists the zones under "Orders from
   phones", with no column chooser. Once a zone is on, a third column, **Orders to accept**, names
   the device or "Any till, alert after 90 seconds", with "—" for a zone that is not on. A phone row
   ends in On, Off or what is missing, and the grey line of a zone that is on, also while it needs
   Cloud, says "First orders: Counter till" (owner, 26 Dec 2026 11:18). The wide table's column keeps
-  **Orders to accept**. A zone's window offers **Off** and **On** (owner, 27 Dec 2026: "i think we
-  should remove that flag and just use "approve first order" instead"). While Off is chosen it says
-  "Codes on these tables only open the menu." On shows a required list of devices, "First orders are
-  accepted on", each with its profile's name under it and Any till last. Very large orders, and
-  orders at a table that has paid, go to the same device. The list starts on the device the zone
-  kept, else the one all the other zones that are on use, else the only one offered; otherwise it is
-  empty. It never starts on Any till, unless the zone is already on that way (not an owner
-  decision). Saving with none chosen turns the list red.
+  **Orders to accept**.
   A zone that cannot be on yet says why, with the hollow dot: "Needs Cloud", "Needs phone
   payment" or "No tables". On a phone, a long status wraps at the right of the row, so the zone's
-  name keeps its words whole. A zone paid before sending needs phone payment. Without it the zone
-  keeps its choice, its codes only open the menu, and its window says "Terrace is paid before the
-  order is sent. Guests cannot pay from their phones." over equal answers (Button row): **Turn on
-  phone payment in every zone**, which saves at once and then shows the zone's ordinary window, and
-  **Change how Terrace is paid**; Save or Cancel there returns to the zone's window. While SumUp or
-  email is missing, "To let guests pay from their phones" and **Connect SumUp**, **Set up email** or
-  both stand in place of the first answer, then the shared "or" line. While the payment settings are
-  not known, the row shows "—". A refusal is the red line above Back, and without the right the
-  first answer reads **Sign in for this action** (no frame). (The sentence: the A2373 spec; the
-  wrapping, the "—", the refusal and the sign-in: lane P's read; not owner decisions.) A zone that
-  is off and has no tables opens its floor plan; one that is on keeps its own window, so it can
-  always be turned off (the watcher, 24 Dec 2026 17:05; not an owner decision). With no zones, the
+  name keeps its words whole. A zone paid before sending needs phone payment. Without it, its codes only open the menu and its row says "Needs phone payment". While the payment settings are not known, the row shows "—" (lane P's read, not an owner decision). With no zones, the
   list says "No zones yet." above **Departments** (no frame; lane P's read, not an owner decision).
   **Print codes…** is the page's teal button once a zone is on, and prints only zones that are on.
   While the restaurant can still choose its web address in Waitron Cloud, "You can choose a short web
@@ -4940,7 +4903,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   link **Choose it in Waitron Cloud** («Elegirla en Waitron Cloud»), which opens a new tab and ends
   in the shared new-tab icon, stand under the page heading, in ordinary ink, while **Print codes…**
   shows and the box has Waitron Cloud's yes. They go once the box hears that an address is chosen,
-  normally within two minutes, also while that address is still being set up. They never show for a
+  normally within two minutes, also while that address is still being set up. The same line and link stand on a department's Online table orders tab, above **Print codes…**; there, if the link had the keyboard's focus when it goes, the "Orders a waiter must accept" heading takes it. They never show for a
   demo, with an own domain in use, or after Waitron switched a chosen address off. If the address
   cannot be read they are hidden and **Print codes…** stays. If the link had the keyboard's focus
   when it goes, the page heading takes it. (`~/waitron-campaign-p/designs/d800-reminder/`; owner,
@@ -4989,32 +4952,21 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   lines break between words. A character Noto Sans Bold lacks prints as a receipt prints it, "?" at
   worst. The code is 39.4 mm wide on 80 mm paper and 33.8 mm on 58 mm paper at 203 dpi, and 38.1 mm
   at 180 dpi, always in whole dots, with four white squares around it. Pay before sending can be
-  turned on in a zone taking phone orders only while guests can pay from their phones; otherwise it
-  is refused in red under that switch: "Guests can order from their phones in this zone." Switching
+  turned on in a zone taking phone orders only while guests can pay from their phones; otherwise it is refused under that switch, in the same ordinary text, never red: "Guests can order from their phones in this zone." (owner, 29 Dec 2026, 14:49; the watcher took it for this sentence too) Switching
   a zone to counter service sets its ordering to Off (the watcher, 23 Dec 2026 17:09; not an owner
   decision). The page stays hidden until guests can order (the watcher, 23 Dec 2026 10:13, of the
   window it replaces; not an owner decision). (The label built in #6977; the page's first part in
-  #7114; the device and the cutting lines in #7295; Off and On in #7529; the "In every zone" card in
-  #7307; choosing the tables to replace, and the two headings, in #7331; phone payment for zones
+  #7114; the device and the cutting lines in #7295; Off and On in #7529; choosing the tables to replace, and the two headings, in #7331; phone payment for zones
   paid before sending in #7635; the line about the web address in #7697.)
 - **Staff roles:** `mockups/2026-12-01-staff-roles-works-in/` `list-desktop`,
   `dialog-no-places`. Spec: `2026-12-01-staff-roles-works-in.md`. Approved 1 Dec. Set aside:
   `list-390`; on a phone, Staff roles, Access roles and the Stations tab of Prep stations follow
   "Dashboard lists on a phone", as built in #5819, approved 12 Dec.
-- **Ways to order, and Collection's settings:** `mockups/2026-12-22-online-ordering/` `b6` (top
-  half) and `d1`. Spec: `2026-12-22-online-ordering-design.md` §5, §9. Approved 22 Dec. Collection
-  has moved to each department's Online collection tab; only Table QR codes is listed, once that page
-  is no longer hidden. Later rules win over the pictures: the row ends in › and its name is in ordinary ink (List
-  rows); the column chooser sits above the table at the right, and Way is always shown (Tables and
-  their filters); the status is a dot and a word; numbers are centred with − and +; required fields
-  carry the red star; Save is grey until something changes. "Today" replaces "Times", because the
-  row shows today's hours, with Menu and Today on one line per period. In the Paid column, Table QR
-  codes shows "At the end", "When ordering", or both, one per line, joined with a comma on a phone.
-  On a phone, the grey line under the name gives the counter, the limit, each period's menu and
-  hours, and when it is paid (these two, lane P's reads, not an owner decision). The page and the
-  period editor's Online collection menu stay hidden until guests can order (the watcher, 23 Dec 2026 08:58;
-  not an owner decision). Online collection menu then shows only in departments that take
-  collection orders
+- **Ways to order:** the list and Collection's window are gone; each department's Online collection
+  and Online table orders tabs replace them (A2523, #7726, #7729), and with them
+  `mockups/2026-12-22-online-ordering/` `b6` (top half) and `d1`. The period editor's Online
+  collection menu stays hidden until guests can order (the watcher, 23 Dec 2026 08:58; not an owner
+  decision). It then shows only in departments that take collection orders
   (owner, 27 Dec 2026: "If it's turned off there, we should disable that"; A2522, #7521).
 - **Cancellations and discounts:** `mockups/2026-11-29-cancellations-and-comps/` `c1`–`c6`. Spec:
   `2026-11-29-cancellations-and-discounts-design.md` §3. Approved 29 Nov. Set aside: the approval
@@ -5726,7 +5678,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   sheet, 10+ opened, the allergens under a dish's name, the spinner, the order not sent, the table
   that has paid, the unanswered order, the refusals and the wide layout.
   **An order that waits for a waiter, on the guest's phone:** built in #7279 (A2360). No guest can
-  use it yet. It is the first order at a table no waiter has seated, an order from a phone that
+  use it yet. It is every order where the department or zone is set to Every order; otherwise the first order at a table no waiter has seated, an order from a phone that
   scans once the party has paid but is still waiting for food, and any order that takes the table
   past its limit of items or money in ten minutes. A waiter accepts or declines it on the till ("A
   guest's order that waits for a waiter"). While the order waits, the page stays the table's page
