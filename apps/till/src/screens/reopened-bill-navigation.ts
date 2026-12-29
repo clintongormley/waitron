@@ -136,7 +136,7 @@ export class ReopenedBillNavigation {
       if (why) refunds.app.say(why);
       await session.read();
     };
-    const found = { expectedEdit: null, label, table: true, refunded } as const;
+    const found = { expectedEdit: null, label, refunded } as const;
     void refunds.openRefund(excess, { surface: "counter", billId, visit, found }, { stillCurrent });
   }
 
