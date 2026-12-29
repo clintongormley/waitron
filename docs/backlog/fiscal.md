@@ -1225,6 +1225,8 @@ lane L's trials against the stand-in agency and the plan's reader:
 during this reopening and close against what both boxes left on the receipt. In the 42.00 cash example
 in `return-every-dish-off.test.ts`, the old box took 10.00 off. The new box credited 32.00. The meal
 goes on a new bill. Reopening an already empty bill and pressing Print does not do this.
+A closed bill at zero can still have amounts left at different VAT rates. In the late-record
+example in the same test, Reopen refuses with 10.00 at one rate and −10.00 at the other.
 
 A full invoice made on one box while the other corrected the receipt can still prevent that close.
 In the 42.00 example with a 10.00 credit here and a full invoice there, removing a further 6.00 and

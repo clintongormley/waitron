@@ -343,7 +343,7 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     await nothingLeft(now, id);
   });
 
-  it("reopens a receipt a late record left at 0.00 in all and wrong at each rate", async () => {
+  it("refuses to reopen a receipt a late record left at 0.00 in all and wrong at each rate", async () => {
     const { now, id } = await switched({
       setUp: cashPaid("20.00", takenAway("Wine", "Small plate", "Small plate")),
       there: async (box, bill) => {
@@ -357,12 +357,8 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     });
     expect(totals(now)).toEqual([2000, -2000, 0]);
     expect(on(now).onAdvance.filedByRate(id)).toEqual({ "10.00": 1000, "21.00": -1000 });
-    await offAndPrinted(now, id);
-    expect(on(now).onAdvance.filedByRate(id)).toEqual({ "10.00": 1000, "21.00": -1000 });
-    await on(now).reopen(id);
-    await addDish(now, id, "Snack");
-    await offAndPrinted(now, id);
-    await nothingLeft(now, id);
+    expect((await reopenInPlace(now.venue, id)).json.code).toBe("bill.closed_at_zero");
+    expect(isOpen(now, id)).toBe(false);
   });
 
   it("still refuses to reopen a bill the old box's records leave at nothing at every rate", async () => {
