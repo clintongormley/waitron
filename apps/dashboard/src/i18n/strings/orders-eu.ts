@@ -151,7 +151,6 @@ export const basqueOrders = {
   "orders.reprint.load_failed": "Ezin izan dira inprimagailuak kargatu.",
   "orders.reprint.refresh": "Freskatu inprimagailuak",
   "orders.reprint.print": "Inprimatu kopia",
-  "orders.reprint.sent": "Kopia bidali da hona: {printer}",
   "orders.print_invoice.title": "Inprimatu faktura",
   "orders.print_invoice.copy_title": "Inprimatu fakturaren kopia",
   "orders.print_invoice.print": "Inprimatu",

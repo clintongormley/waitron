@@ -62,7 +62,7 @@ export class OrderReprintDialog extends LitElement {
   @state() private readFailure: { error: unknown } | null = null;
   @state() private printerId = "";
   @state() private printing = false;
-  #sending: { printer: string; original: boolean } | null = null;
+  #sending: { printer: string; copy: boolean } | null = null;
   @state() private sentTo: string | null = null;
   @state() private printerError: string | null = null;
   /** Counts openings, so a print sent from an earlier one never updates this one. */
@@ -230,7 +230,7 @@ export class OrderReprintDialog extends LitElement {
     const printerName = this.printers?.find((printer) => printer.id === printerId)?.name ?? "";
     this.#sending = {
       printer: printerName,
-      original: this.row.invoiceType === "F1" && this.designation === "original",
+      copy: this.row.invoiceType === "F1" && this.designation === "duplicate",
     };
     this.printing = true;
     this.printerError = null;
@@ -296,11 +296,12 @@ export class OrderReprintDialog extends LitElement {
     const selected = printers.find((printer) => printer.id === this.printerId);
     const sending = this.printing ? this.#sending : null;
     const printerName = sending?.printer ?? selected?.name;
-    const original = sending?.original ?? (invoice && this.designation === "original");
+    // Known only for a full invoice: the server decides whether a receipt prints its original or a copy.
+    const copy = sending?.copy ?? (invoice && this.designation === "duplicate");
     const action =
       printerName === undefined
-        ? t(original ? "orders.print_invoice.print" : "orders.reprint.print")
-        : fill(original ? "orders.print_document.print_on" : "orders.print_document.copy_on", {
+        ? t(copy ? "orders.reprint.print" : "orders.print_invoice.print")
+        : fill(copy ? "orders.print_document.copy_on" : "orders.print_document.print_on", {
             printer: printerName,
           });
     const invoiceNumber = this.row?.invoiceNumber ?? "";
@@ -357,7 +358,7 @@ export class OrderReprintDialog extends LitElement {
           : this.#renderPrinters()
       }
       ${this.unavailablePrinter ? html`<p role="status">${t("orders.print_document.unavailable")}</p>` : nothing}
-      ${this.sentTo === null ? nothing : html`<p role="status">${fill("orders.reprint.sent", { printer: this.sentTo })}</p>`}
+      ${this.sentTo === null ? nothing : html`<p role="status">${fill("printers.reprint_sent", { printer: this.sentTo })}</p>`}
       ${
         !this.readFailure &&
         this.mode !== "choose" &&

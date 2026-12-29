@@ -110,14 +110,15 @@ it("prints a duplicate on the selected printer and says where it went", async ()
   );
   expect(el.shadowRoot!.textContent).toContain("Bill No. 12, invoice A/12");
   expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Reprint the receipt");
+  expect(printButton(el).textContent?.trim()).toBe("Print");
   el.shadowRoot!.querySelector("wt-combobox")!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "printer-2" }, bubbles: true, composed: true }),
   );
   await el.updateComplete;
-  expect(printButton(el).textContent?.trim()).toBe("Print a copy on Kitchen");
+  expect(printButton(el).textContent?.trim()).toBe("Print on Kitchen");
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
   await vi.waitFor(() => expect(api.reprintOrder).toHaveBeenCalledWith("bill-1", "printer-2"));
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Copy sent to Kitchen"));
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Reprint sent to Kitchen"));
 });
 
 it("says the printer the copy was sent to, though another was chosen while the request was on its way", async () => {
@@ -147,7 +148,9 @@ it("says the printer the copy was sent to, though another was chosen while the r
     new CustomEvent("wt-change", { detail: { value: "printer-2" }, bubbles: true, composed: true }),
   );
   finish({ jobId: "job-1" });
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Copy sent to Bar printer"));
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.textContent).toContain("Reprint sent to Bar printer"),
+  );
   expect(el.shadowRoot!.textContent).not.toContain("sent to Kitchen");
 });
 
@@ -168,7 +171,7 @@ it("puts a bill label holding the invoice placeholder, and a printer name holdin
   expect(el.shadowRoot!.textContent).toContain("Bill Terrace {invoice} $&, invoice A/12");
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain("Copy sent to Bar printer $&"),
+    expect(el.shadowRoot!.textContent).toContain("Reprint sent to Bar printer $&"),
   );
 });
 
@@ -1396,10 +1399,16 @@ describe("printing a full invoice", () => {
     setLocale(locale);
     const api = invoiceApi(
       invoiceDetail([BAR_PRINTER, OFFICE_PRINTER], OFFICE_PRINTER.id, designation),
+      { requestOrderPrintDelivery: heldPrint().request },
     );
     const el = await openInvoice(api);
+    await vi.waitFor(() => expect(chooser(el)).not.toBeNull());
+    expect(`${printButton(el).textContent?.trim()} `).toBe(action.split(/(?:on|en) Office/)[0]);
     await chooseListed(el, OFFICE_PRINTER.id);
     expect(el.shadowRoot!.querySelector("wt-dialog")!.getAttribute("heading")).toBe(title);
+    expect(printButton(el).textContent?.trim()).toBe(action);
+    printButton(el).click();
+    await vi.waitFor(() => expect(printButton(el).loading).toBe(true));
     expect(printButton(el).textContent?.trim()).toBe(action);
     if (locale === "es-ES") {
       expect(chooser(el)!.options[0]).toEqual({
@@ -1486,7 +1495,10 @@ describe("printing a full invoice", () => {
   );
 
   it("keeps receipt mode on the receipt printers when the same dialog later prints an invoice and back", async () => {
-    const api = invoiceApi(invoiceDetail([OFFICE_PRINTER], OFFICE_PRINTER.id));
+    setLocale("en-GB");
+    const api = invoiceApi(invoiceDetail([OFFICE_PRINTER], OFFICE_PRINTER.id), {
+      reprintOrder: heldPrint().request,
+    });
     const el = await openInvoice(api);
     await vi.waitFor(() => expect(chooser(el)?.value).toBe("page-1"));
     el.row = null;
@@ -1495,6 +1507,10 @@ describe("printing a full invoice", () => {
     el.row = row;
     await vi.waitFor(() => expect(chooser(el)?.value).toBe("printer-1"));
     expect(api.getOrderPrinters).toHaveBeenCalledTimes(1);
+    expect(printButton(el).textContent?.trim()).toBe("Print on Bar printer");
+    printButton(el).click();
+    await vi.waitFor(() => expect(printButton(el).loading).toBe(true));
+    expect(printButton(el).textContent?.trim()).toBe("Print on Bar printer");
   });
 
   it("says the printer the invoice was sent to, though another was chosen while the request was on its way", async () => {
@@ -1545,6 +1561,7 @@ describe("printing a full invoice", () => {
         "Print a copy of the invoice",
       ),
     );
+    expect(printButton(el).textContent?.trim()).toBe("Print on Office printer");
     held.answer(deliveryAttempt("queued", "original"));
     await vi.waitFor(() => expect(printButton(el).loading).toBe(false));
     expect(queued).toHaveBeenCalledExactlyOnceWith("Invoice A/12 queued for Office printer.");
