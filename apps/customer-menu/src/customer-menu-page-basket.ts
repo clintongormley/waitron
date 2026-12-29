@@ -72,7 +72,14 @@ export function focusAbove(field: HTMLElement, foot?: Element | null) {
   field.scrollIntoView({ block: "nearest" });
 }
 
+export function tablePayment(payFirst?: boolean, quote?: BasketCheck) {
+  if (!payFirst || quote?.owed === "0.00") return {};
+  return { owed: quote?.owed, needsWaiter: quote?.needsWaiter !== false };
+}
+
 export type Quote = {
+  paid?: string;
+  owed?: string;
   needsWaiter?: boolean;
   warnings?: { key: string; allergens: string[] }[];
   differences: { what: string; key: string | null }[];
@@ -182,6 +189,8 @@ export async function checkBasket(
 }
 
 export type BasketCheck = {
+  paid?: string;
+  owed?: string;
   needsWaiter?: boolean;
   warnings?: Quote["warnings"];
   what: string;
@@ -218,7 +227,12 @@ export function applyQuote(
     Object.assign(current, {
       priceChanged: quote.differences.some(({ what }) => what === "price"),
     });
-  Object.assign(current, { warnings: quote.warnings, needsWaiter: quote.needsWaiter });
+  Object.assign(current, {
+    warnings: quote.warnings,
+    needsWaiter: quote.needsWaiter,
+    paid: quote.paid,
+    owed: quote.owed,
+  });
 }
 
 export type SubmittedRow = {

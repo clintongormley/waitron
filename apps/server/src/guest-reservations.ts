@@ -1,3 +1,5 @@
+import { readBillBalance } from "./bill-balance.js";
+import { decimal, decimalToCents } from "@waitron/shared";
 import { bodyId, object } from "./menu-request-fields.js";
 import { bumpPartyRevision, survivingParty } from "./party-revision.js";
 import {
@@ -168,4 +170,29 @@ export function firstRoundSeat(
         ),
     ),
   );
+}
+
+export async function prepaidRound(
+  tx: Transaction,
+  partyId: string | null | undefined,
+  total: string,
+  pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
+) {
+  if (!partyId) return;
+  const seat = await tx
+    .select({ id: workingOrders.id })
+    .from(workingOrders)
+    .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
+    .where(firstRoundSeat(tx, partyId, pending))
+    .get();
+  if (!seat) return;
+  const { outstanding, received } = await readBillBalance(tx, seat.id, {
+    total: decimal(total),
+    now: null,
+  });
+  return {
+    billId: seat.id,
+    paid: received,
+    owed: decimalToCents(outstanding) > 0 ? outstanding : "0.00",
+  };
 }

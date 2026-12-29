@@ -132,12 +132,16 @@ export class TableCheckout {
 
   payOrder(
     id: string,
-    { total, needsWaiter }: { total: string; needsWaiter?: boolean },
+    { total, owed, needsWaiter }: { total: string; owed?: string; needsWaiter?: boolean },
     withdraw: (back?: boolean) => void,
   ) {
     if (needsWaiter === false && this.stoppedOrder === id) return withdraw(true);
     if (this.active && this.attempt?.orderId !== id) return;
-    this.order = { id, total, withdraw: needsWaiter === false ? withdraw : undefined };
+    this.order = {
+      id,
+      total: owed ?? total,
+      withdraw: needsWaiter === false ? withdraw : undefined,
+    };
     this.kind = "everything";
     this.update();
   }

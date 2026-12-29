@@ -2875,7 +2875,7 @@ it.each([
           dishes: basket.dishes.slice(1),
           expectedTotal: "8.00",
         }),
-      ).toMatchObject({ total: "8.00", owed: "0.00" });
+      ).toMatchObject({ total: "8.00", paid: "10.00", owed: "0.00" });
       expect.soft(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
         state: "pay",
         owed: "20.00",
