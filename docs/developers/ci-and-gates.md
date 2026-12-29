@@ -2259,7 +2259,7 @@ file-progress line. An unset or empty selector emits no detail lines. Existing f
 start/end lines still feed the outer deadline's unfinished-file report.
 
 The dashboard shard selects A1230's three unfinished files and sets `DEBUG=pw:api`
-for Playwright's API log. The Till job traces all parties files, line detail, wide order screen
+for Playwright's API log. The Till job traces all `till-app-parties*` files, line detail, wide order screen
 and the unsaved refund dialog and enables the same browser-call log. The GitHub-hosted group
 containing the wide order-screen file also logs Vitest viewport requests and replies. The
 watcher kept tracing on when relaying the owner’s nine-group choice on 4 December 2026.

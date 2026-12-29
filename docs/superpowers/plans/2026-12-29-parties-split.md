@@ -20,7 +20,7 @@ The watcher's sample puts this file at 58.2–64.2% of the Till 2 test step in 1
 | `till-app-parties-current-orders.test.ts` | Current orders (9473) and Fire now (11400) |
 | `till-app-parties-edits.test.ts` | Pending requests during updates (11340) and editing observations (11443–12388) |
 
-The baseline passed 615 distinct cases in 1.79 minutes on fd81be4518. Move the box update reference at docs/developers/conventions-ui.md:1083 to the edits file.
+The baseline passed 615 distinct cases on fd81be4518. From Vitest start to file finish it took 1.90 minutes, including 1.79 minutes in the file. Move the box update reference at docs/developers/conventions-ui.md:1083 to the edits file.
 Point docs/backlog/till.md:1069 to current orders. Check open PRs for the source path and share destinations with affected lanes. Refresh the baseline if a rebase changes the source. Compare every top-level suite and standalone case byte for byte with that base. Share every helper used in multiple files, including its types and dependencies.
 
 
