@@ -49,7 +49,7 @@ import { isPartPayment, moneyCents } from "./tender-refund-reservation.js";
 import { refundPermission, type RefundOf, type RefundPermission } from "./refund-permission.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
-import { anyReceivedOnEarlierDay, anyTipUsed } from "./trading-day.js";
+import { refundedTenderFacts } from "./trading-day.js";
 import "./errors.js";
 
 export interface GiveBackRequest {
@@ -379,9 +379,7 @@ export async function giveBackRefundOf(
     payout: !isCardWay(request.way) || request.cashInstead === true ? "cash" : "card",
     paidBy,
     manual,
-    includesTip: includesTip || (await anyTipUsed(tx, cashTenderIds)),
-    receivedOnEarlierDay:
-      paidBy === "cash" && (await anyReceivedOnEarlierDay(tx, cashTenderIds, now)),
+    ...(await refundedTenderFacts(tx, cashTenderIds, now, includesTip)),
   };
 }
 
