@@ -106,6 +106,7 @@ export const basqueRefunds = {
   "give_back.not_recorded": "Ezin izan da itzulketa erregistratu.",
   "give_back.print_later_invoice": "Fakturaren zuzenketa «Kontuak» atalean dago.",
   "give_back.print_later_cancellation_invoice": "Baliogabetze-faktura «Kontuak» atalean dago.",
+  "give_back.reopened_tip": "Kontua irekita dago oraindik. Ez da zuzenketa jaulki.",
   "give_back.reopened_bill": "Kontua irekita dago oraindik. Ez da itzulketaren dokumentua jaulki.",
   "give_back.printing_on_receipt_not_a4":
     "Fakturaren zuzenketa tiket-inprimagailuan inprimatzen ari da, A4an egin beharrean.",

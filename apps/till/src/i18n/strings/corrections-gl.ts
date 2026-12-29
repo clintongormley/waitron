@@ -206,6 +206,7 @@ export const galicianCorrections = {
     "A factura de anulación está a imprimirse en papel de tícket en lugar de papel A4.",
   "give_back.changed_while_checking": "A devolución cambiou mentres se comprobaba.",
   "give_back.check_again": "Comproba de novo",
+  "give_back.reopened_tip": "A conta segue aberta. Non se emitiu a corrección.",
   "give_back.reopened_bill": "A conta segue aberta. Non se emitiu o documento de devolución.",
   "give_back.corrective_change": "Cambia",
   "give_back.corrective_done_emailed":

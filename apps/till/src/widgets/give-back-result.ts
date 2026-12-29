@@ -23,6 +23,19 @@ export const money = (value: string) => formatMoney(value, currentLocale());
 export const sumOf = (amounts: readonly string[]) =>
   sumDecimals(amounts.map((amount) => decimal(amount)));
 
+/** On a reopened bill gross includes the tip, but moneyBack counts only refunds. */
+export function waitingAmounts(correction: InvoiceCorrectionView, earlier: EarlierPress | null) {
+  const { gross, moneyBack, pending, left } = correction;
+  const refund = correction.reopenedBill ? sumOf([moneyBack, pending, left]) : gross;
+  const kept = subtractDecimal(decimal(gross), decimal(refund));
+  const tipOnly = positive(kept) && !positive(refund) && !earlier?.given.length;
+  return { refund, kept, tipOnly };
+}
+
+export function withEarlier(amount: string, earlier: EarlierPress | null) {
+  return money(sumOf([amount, ...(earlier?.given ?? []).map((part) => part.amount)]));
+}
+
 /** Money one step gave back, and how; `way` is null when the box's answer does not say. */
 export interface GivenBack {
   amount: string;

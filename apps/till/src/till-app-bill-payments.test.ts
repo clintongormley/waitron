@@ -13504,7 +13504,7 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
     };
   }
 
-  it("explains when only advances hold the excess and hides Refund on the bill", async () => {
+  it("offers Keep alone when only advances hold the excess and no refund is available", async () => {
     const advance = withAdvance({
       total: "55.00",
       outstanding: "0.00",
@@ -13532,8 +13532,9 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
     const { el } = await mountApp(advance);
     const order = await openTable(el);
     await expect
-      .poll(() => text(order.shadowRoot!.querySelector("[data-overpaid] [role=status]")))
-      .toBe("The extra was paid as an advance.");
+      .poll(() => text(order.shadowRoot!.querySelector("[data-overpaid] [data-keep-as-tip]")))
+      .toBe("Keep €5.00 as tip");
+    expect(order.shadowRoot!.querySelector("[data-overpaid] [role=status]")).toBeNull();
     expect(order.shadowRoot!.querySelector("[data-give-back]")).toBeNull();
     expect(el.shadowRoot!.querySelector("till-give-back-dialog")).toBeNull();
     expect(dialog(el)).toBeNull();
