@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
-import { settled } from "../../test/find-bill-fixtures.js";
+import { billOrderRows, settled } from "../../test/find-bill-fixtures.js";
 import { checkBill, tabLine } from "../../test/party-app-fixture.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillBalance } from "../api/payments-api.js";
@@ -24,8 +24,9 @@ const bill = (lines: TabLine[], over: Partial<OwnScreenBill> = {}): OwnScreenBil
   bill: { ...checkBill, status: "open", reopened: true, discounts: [] },
   place: ["Table 12"],
   paidAt: null,
-  earlierDay: false,
+  reopened: true,
   atTable: false,
+  dishes: billOrderRows("wo-check", lines),
   edit: {
     billId: "wo-check",
     editorId: null,
@@ -96,6 +97,68 @@ it("lists the bill's dishes once each, with their extras, and none cancelled at 
   expect(listed[1]![0]).toContain("Steak");
   expect(listed[1]![1]).toContain("Sauce");
   expect(listed[1]![2]).toBe("€20.00");
+});
+
+it("words a dish as an ordinary one: its options and discount, no kitchen word, no allergen", async () => {
+  const held: PendingDiscountView = {
+    id: "d1",
+    action: "discount_amount",
+    percentBp: null,
+    amount: "5.00",
+    origin: "given",
+    reasonName: "Late",
+    target: { kind: "line", lineId: "steak" },
+    lines: [{ lineId: "steak", takes: "5.00" }],
+    takes: "5.00",
+    holds: "yes",
+  };
+  const nutrition = { allergens: { milk: { kinds: [] } }, dietaryDeclarations: [] } as never;
+  const read = bill([
+    {
+      ...wine,
+      id: "steak",
+      name: "Steak",
+      unitPriceGross: "18.00",
+      servedAt: "2026-10-15T20:00:00.000Z",
+      nutrition,
+      optionSnapshots: [
+        {
+          listName: { en: "Cooked" },
+          listCustomerName: null,
+          listKitchenName: null,
+          labelName: { en: "Rare" },
+          labelCustomerName: null,
+          labelKitchenName: null,
+        },
+      ],
+    },
+    { ...wine, id: "sauce", lineNo: 2, parentLineNo: 1, name: "Sauce", nutrition },
+    { ...wine, id: "gone", lineNo: 3, name: "Soup", cancelledQuantity: "1", unitPriceGross: "0" },
+  ]);
+  read.bill = { ...read.bill, discounts: [held] };
+  const { el, find } = await mount({ bill: read, discount: vi.fn() });
+
+  expect(rows(el)).toEqual([["Steak", "Sauce · Rare", "€38.00"]]);
+  expect(find(".sent-row till-bill-discount-row")).not.toBeNull();
+  find("[data-sent-row]")!.click();
+  const facts = find("[data-sent-facts]") as HTMLElementTagNameMap["wt-dish-facts"];
+  expect(facts.subtitle).toBe("€38.00");
+  expect(facts.nutrition?.allergens).toEqual({});
+  expect(facts.textContent).not.toContain("allerg");
+});
+
+it("counts what is left of a free dish partly taken off, and all of one still charged", async () => {
+  const beer = { ...wine, quantity: "3", cancelledQuantity: "1" };
+  const { el } = await mount({
+    bill: bill([
+      { ...beer, id: "free", name: "Free beer", unitPriceGross: "0" },
+      { ...beer, id: "charged", lineNo: 2, name: "Beer", unitPriceGross: "3.00" },
+    ]),
+  });
+  expect(rows(el)).toEqual([
+    [expect.stringMatching(/Free beer.*2/), "", "€0.00"],
+    [expect.stringMatching(/Beer.*3/), "", "€9.00"],
+  ]);
 });
 
 it("offers no change to a dish or the bill where nothing can take it, or while money moves", async () => {

@@ -55,7 +55,6 @@ import {
   billInvoiceDelivery,
 } from "./parties.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
-import { readReopenedAway } from "./reopened-bill-read.js";
 import { readReopenedChoices } from "./reopened-choices.js";
 import { INVOICE_CHOICE_SELECT } from "./working-order-invoice.js";
 import { soldProduct } from "./stored-order-lines.js";
@@ -67,8 +66,6 @@ import { heldTotalCents, readPendingOff } from "./bill-discounts-off-sql.js";
 /** One row of the held-orders list the counter shows to retrieve a parked order. */
 export interface HeldOrderSummary {
   unplaced?: true;
-  /** A paid bill reopened after its table finished: at no table, and no Counter order. */
-  reopenedAway?: true;
   items: OrderPreviewItem[];
   id: string;
   orderNumber: number;
@@ -269,7 +266,6 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
       rows.filter((row) => row.partyId === null).map((row) => row.id),
     );
     const former = await readFormerNumbers(tx, ids);
-    const away = await readReopenedAway(tx, ids);
     const items = await readOrderPreviewItems(tx, ids);
     const progress = await readOrderProgress(tx, ids);
     const zones = await VENUE_SERVICE.findOrderZones(tx, ids);
@@ -288,7 +284,6 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         label: row.partyId === null ? place.billName : null,
         partyId: row.partyId,
         ...(row.unplaced && row.partyId === null && { unplaced: true as const }),
-        ...(away.has(row.id) && { reopenedAway: true as const }),
         billNumber: identity?.number ?? null,
         billName: identity?.name ?? null,
         counts,

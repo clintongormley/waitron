@@ -142,7 +142,6 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           ...(await foundCancel(tx, id, bill, deps.cfg.nodeId)),
         };
       });
-      await correctionsDue(session, [result]);
       return c.json(result);
     }),
   );
