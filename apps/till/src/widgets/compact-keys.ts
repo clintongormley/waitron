@@ -172,7 +172,7 @@ export class DialogKeysFit implements ReactiveController {
     const pad = this.#pad();
     const style = getComputedStyle(scroller);
     const padding = [style.paddingBlockStart, style.paddingBlockEnd].map(parseFloat);
-    const overflow = scroller.scrollHeight - scroller.clientHeight;
+    let overflow = scroller.scrollHeight - scroller.clientHeight;
     const step = this.#step;
     const spare = step === 0 ? 0 : step < 3 ? padding[1]! : padding[0]! + padding[1]!;
     if (step < 4 && overflow > spare) {
@@ -183,6 +183,30 @@ export class DialogKeysFit implements ReactiveController {
       return;
     }
     if (pad === null) return;
+    const ways = this.#dialog?.querySelector<HTMLElement>(
+      ":is([data-how],p[data-way]):has([data-refunded])",
+    );
+    if (ways && overflow > spare) {
+      // Share the spare padding with the keys. A strip showing only one choice hides the others.
+      const room = ways.offsetHeight - overflow + Math.floor(spare * 0.75);
+      const tap = parseFloat(getComputedStyle(ways).getPropertyValue("--wt-tap-min"));
+      if (room >= 1.5 * tap) {
+        const opening = !ways.hasAttribute("data-scroll-refunds");
+        ways.toggleAttribute("data-scroll-refunds", true);
+        ways.style.setProperty("--refund-room", room + "px");
+        if (opening) {
+          const selected = [...ways.querySelectorAll("wt-choice-tile")].find(
+            (tile) => tile.selected,
+          );
+          if (selected)
+            ways.scrollTop = Math.max(
+              0,
+              selected.getBoundingClientRect().bottom - ways.getBoundingClientRect().bottom,
+            );
+        }
+        overflow = scroller.scrollHeight - scroller.clientHeight;
+      }
+    }
     if (
       overflow > padding[0]! + padding[1]! &&
       this.#dialog?.localName === "wt-step-sheet" &&
@@ -201,6 +225,9 @@ export class DialogKeysFit implements ReactiveController {
   }
 
   #release(): void {
+    const ways = this.#dialog?.querySelector<HTMLElement>("[data-scroll-refunds]");
+    ways?.removeAttribute("data-scroll-refunds");
+    ways?.style.removeProperty("--refund-room");
     this.#held?.style.removeProperty("min-block-size");
     this.#held = null;
     this.#gap = Infinity;

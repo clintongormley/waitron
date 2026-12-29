@@ -3900,7 +3900,7 @@ it.each([640, 844, 800])("shows the amount and keys, unmoved, at %i px high", as
   await pageAt(height === 800 ? 1280 : 390, height);
   const held = [{ paymentId: "card", amount: "5.00" }];
   const destinations = ["cash", "card", "outside_waitron"].map((way) => offer(way, "5.00", byCard));
-  const three = { payments: [{}], destinations };
+  const three = { payments: [{ refunds: [completedTip, completedTip] }], destinations };
   const { sheet } = await refundKeptTip("cash", held, () => json({}), true, [bar], "", three);
   await vi.waitFor(() => expect(sheet().querySelector("[name=drawer]")).toBeTruthy());
   const pad = sheet().querySelector("till-numeric-pad")!;
@@ -5501,4 +5501,19 @@ it("narrows open bills by place and clears only an incompatible zone", async () 
   expect(last()).not.toHaveProperty("zoneId");
   const zone = await openSheet(el, "zone");
   expect([...zone.querySelectorAll("[data-choice]")].map(rowLabel)).toEqual(["Any zone", "Bar"]);
+});
+
+it("shows a kept tip already returned in Bills before another refund", async () => {
+  const { sheet } = await refundKeptTip(
+    "cash",
+    [{ paymentId: "cash", amount: "5.00", refunds: [{ ...completedTip, keptTipAmount: "2.00" }] }],
+    () => json({}),
+    false,
+    null,
+    "",
+    true,
+  );
+  expect([...sheet().querySelectorAll("[data-refunded]")].map((line) => line.textContent)).toEqual([
+    expect.stringContaining("€2.00 refunded"),
+  ]);
 });

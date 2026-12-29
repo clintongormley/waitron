@@ -923,11 +923,19 @@ describe("till-bill-refund-dialog: how much and why", () => {
   );
 
   it.each([
-    ["6.00 and a 5.00 tip", "10.00", "5.00", "Paid by Card Paid off the bill €6.00 Tip €5.00"],
-    ["6.00 and no tip", "10.00", "0.00", "Paid by Card Paid off the bill €6.00"],
-  ])("shows what is left of a payment part refunded: %s", async (_, applied, tip, shown) => {
-    const refunds = [{ state: "completed", appliedAmount: "4.00", tipAmount: "0.00" }];
-    const el = await mount({ payment: { ...cardWithTip, applied, tip, refunds } as never });
+    ["6.00 and a 5.00 tip", "10.00", "5.00", "Paid by Card Paid €10.00 Tip €5.00", undefined],
+    ["6.00 and no tip", "10.00", "0.00", "Paid by Card Paid €10.00", undefined],
+    ["money set aside at day close", "10.00", "0.00", "Paid by Card Paid €15.00", "5.00"],
+  ])("shows the original payment with %s", async (_, applied, tip, shown, held) => {
+    const refunds = [
+      {
+        createdAt: "2026-09-30T20:10:00Z",
+        state: "completed",
+        appliedAmount: "4.00",
+        tipAmount: "0.00",
+      },
+    ];
+    const el = await mount({ payment: { ...cardWithTip, applied, tip, held, refunds } as never });
     expect(text(root(el).querySelector("[data-refund-payment]"))).toBe(shown);
   });
 
@@ -1033,6 +1041,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
     el.payment = { ...cardWithTip, applied: "30.00" };
     await el.updateComplete;
     expect(field(el, "amount")!.value).toBe("35.00");
+    expect.soft(root(el).querySelector("[role=status]")?.textContent).toBe("up to €35.00");
     await click(el, "[data-refund-continue]");
     expect(asked).toMatchObject([{ appliedAmount: "30.00", tipAmount: "5.00" }]);
 
@@ -1041,11 +1050,32 @@ describe("till-bill-refund-dialog: how much and why", () => {
     el.suggested = "10.00";
     await el.updateComplete;
     expect(field(el, "amount")!.value).toBe("25.00");
+    expect(root(el).querySelector("[role=status]")?.textContent).toBe(
+      t("bill_refund.amount_invalid").replace("{amount}", money("20.00")),
+    );
     await click(el, "[data-refund-continue]");
     expect(field(el, "amount")!.error).toBe(
       t("bill_refund.amount_invalid").replace("{amount}", money("20.00")),
     );
     expect(asked).toHaveLength(1);
+  });
+
+  it.each([
+    ["40.00", "10.00"],
+    ["30.00", ""],
+  ])("reduces a suggested excess when %s remains", async (applied, offered) => {
+    const el = await mount({ suggested: "20.00" });
+    el.payment = paymentOf({ applied });
+    await el.updateComplete;
+    expect(field(el, "amount")!.value).toBe(offered);
+  });
+
+  it("flags a typed amount that would now refund only part of the tip", async () => {
+    const el = await mount({ payment: cardWithTip });
+    await type(el, "amount", "32.00");
+    el.payment = { ...cardWithTip, applied: "30.00" };
+    await el.updateComplete;
+    expect(field(el, "amount")!.error).toBe(codeMessage("bill.refund_exceeds_payment"));
   });
 
   it("counts only what is left after earlier refunds", async () => {
@@ -1067,6 +1097,9 @@ describe("till-bill-refund-dialog: how much and why", () => {
       }),
     });
 
+    expect(
+      [...root(el).querySelectorAll("[data-refunded]")].map((line) => line.textContent),
+    ).toEqual([expect.stringContaining("€20.00 refunded")]);
     expect(field(el, "amount")!.value).toBe("30.00");
   });
 
@@ -1836,6 +1869,105 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     ...{ ...overpaid, payments: [cash, acme, digits] },
     destinations: [from("cash", "cash"), from("card", digits.id), from("outside_waitron", "acme")],
   };
+  const returned = {
+    id: "r",
+    paymentId: digits.id,
+    submissionId: "s",
+    state: "completed" as const,
+    appliedAmount: "1.00",
+    tipAmount: "0.00",
+    reason: "Error",
+    createdAt: digits.createdAt,
+    completedAt: digits.createdAt,
+  };
+  it.each([
+    [640, 2],
+    [844, 2],
+    [800, 2],
+    [640, 12],
+  ])("shows the amount and keys with three ways at %i with %i refunds", async (height, count) => {
+    const refunds = Array.from({ length: count }, (_, i) => ({ ...returned, id: String(i) }));
+    const refunded = { ...named, payments: [cash, acme, { ...digits, refunds }] };
+    await pageAt(height === 800 ? 1280 : 390, height);
+    const el = await mount({
+      payment: cash,
+      takesCash: true,
+      drawerApi: { refundDrawers: async () => [{ id: "bar", name: "Bar" }] },
+      suggested: "8.00",
+      overpaid: refunded,
+    });
+    sizeActionsAsTheTill(el);
+    const sheet = root(el).querySelector("wt-step-sheet")!;
+    await slidIn(slideOf(sheet).sheet);
+    await expect.poll(() => field(el, "drawer")).not.toBeNull();
+    await settled(el);
+    await settled(el);
+    const view = sheet.shadowRoot!.querySelector("[part=rows]")!.getBoundingClientRect();
+    expect(field(el, "amount")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(view.top - 0.5);
+    expect(
+      root(el).querySelector("till-numeric-pad")!.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(view.bottom + 0.5);
+    expect(root(el).querySelectorAll('[data-way="pay-1"] [data-refunded]')).toHaveLength(count);
+    if (count === 12) {
+      const ways = root(el).querySelector<HTMLElement>("[data-how]")!;
+      ways.scrollTop = ways.scrollHeight;
+      expect(ways.scrollTop).toBeGreaterThan(0);
+    }
+  });
+  it.each([
+    [390, 844],
+    [1280, 800],
+    [390, 640],
+  ])("shows whole choices at %i × %i", async (width, height) => {
+    await pageAt(width, height);
+    setLocale("es-ES");
+    const payment = paymentOf({ ...(height === 640 ? cash : digits), refunds: [returned] });
+    const el = await mount({ payment, takesCash: true });
+    sizeActionsAsTheTill(el);
+    await settled(el);
+    const ways = button(el, "[data-how]");
+    expect(ways.scrollHeight).toBe(ways.clientHeight);
+  });
+  it("opens on the selected booking method in a scrolling list", async () => {
+    await pageAt(390, 640);
+    const refunds = Array.from({ length: 8 }, (_, i) => ({ ...returned, id: String(i) }));
+    const payments = [acme, { ...digits, refunds }];
+    const destinations = [from("cash", acme.id), ...named.destinations.slice(1)];
+    const el = await mount({
+      payment: acme,
+      takesCash: true,
+      suggested: "8.00",
+      overpaid: { ...named, payments, destinations },
+    });
+    await slidIn(slideOf(root(el).querySelector("wt-step-sheet")!).sheet);
+    await settled(el);
+    const ways = button(el, "[data-how]");
+    const outside = button(el, '[data-way="outside_waitron"]');
+    expect(ways.scrollTop).toBeGreaterThan(0);
+    expect(outside.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      ways.getBoundingClientRect().bottom + 1,
+    );
+  });
+  it("keeps a refund choice reachable above the keys sideways", async () => {
+    await pageAt(844, 390);
+    const el = await mount({ payment: paymentOf({ refunds: [returned] }) });
+    await settled(el);
+    const ways = root(el).querySelector("[data-how]")!.getBoundingClientRect();
+    expect(ways.height).toBeGreaterThanOrEqual(44);
+    const list = button(el, "[data-how]");
+    expect(list.scrollHeight).toBe(list.clientHeight);
+  });
+  it("keeps earlier refunds under their own payment in the older picker", async () => {
+    const payment = { ...digits, held: "5.00" };
+    const el = await mount({
+      payment,
+      recordedPayments: [cash, { ...digits, refunds: [returned] }],
+      overpaid: { ...overpaid, payments: [payment, cash] },
+    });
+    expect(root(el).querySelector("wt-answer-row")!.description).toContain("Paid €50.00");
+    expect(root(el).querySelector("wt-answer-row")!.description).toContain("€1.00 refunded");
+    expect(root(el).querySelector("[data-way] [data-refunded]")).toBeNull();
+  });
   it.each([
     { window: "a payment's", width: 390, height: 640, most: 10, hidden: ["h2"] },
     { window: "a payment's", width: 390, height: 844, most: 5, hidden: [] },

@@ -53,9 +53,11 @@ export function refundChoices(
   choose: (offer: RefundDestination) => void,
   requested?: string | null,
   afterCash?: TemplateResult,
+  history?: { payments: readonly BillPaymentView[]; timeZone?: string },
 ) {
   return sharedChoices(offers, payments, {
     locale: currentLocale(),
+    history,
     chosen,
     busy,
     choose,
@@ -73,6 +75,8 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
   constructor(
     private readonly host: Pick<LitElement, "requestUpdate"> & {
       payment: P;
+      historyPayments?: readonly BillPaymentView[];
+      timeZone?: string;
       takesCash: boolean;
       noDrawer?: boolean;
       busy: boolean;
@@ -166,6 +170,10 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
       },
       overpaid?.destinations ? this.requested() : null,
       afterCash,
+      this.host.historyPayments && {
+        payments: this.host.historyPayments,
+        timeZone: this.host.timeZone,
+      },
     );
   }
 }

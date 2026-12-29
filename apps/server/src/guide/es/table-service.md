@@ -614,6 +614,7 @@ disponible para devolver.
 
 En la ventana de pagos de la cuenta, elige **Devolver** junto al pago. La ventana **Devolver un
 pago** te pide cuánto se devuelve y por qué. El campo **Importe a devolver** ya muestra el importe completo.
+Si ya se ha devuelto parte del pago, la ventana muestra cada devolución con su fecha y hora.
 Para devolver menos, escribe el importe en el teclado numérico. La propina solo se devuelve con el pago entero.
 Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la escribas, y la nota queda registrada como motivo.
 

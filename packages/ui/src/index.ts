@@ -8,6 +8,7 @@ export {
   refundMethodName,
   refundMaximum,
   refundChoices,
+  refundLines,
   refundWayStyles,
   wayLines,
   wayLinesStyles,

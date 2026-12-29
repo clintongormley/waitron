@@ -804,6 +804,8 @@ notice about a reader taking less than requested is centred above the amount que
 the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for the **Paid** screen
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
 
+Pass `history: { payments, timeZone }` to [`refundChoices`](../../packages/ui/src/bill-money/way-lines.ts) to show each completed refund once under its choice. Include payments with nothing left to refund. Use `refundWayStyles` for the detail lines. When staff choose the payment separately, use `refundLines` under that payment instead.
+
 Use [`paymentHistory(balance, locale, timeZone)`](../../packages/ui/src/bill-money/history.ts)
 for a read-only list in the venue’s time zone. On the Dashboard, pass a fourth argument with the row renderers and `paymentNote(payment)` to show the booking reference under its payment. Omit this function on guest pages. Use `refundNote(refund, keptTipOnly)` for the refund reason. Its second argument is true when the entire refund comes from a kept tip. Return an empty string to omit the note. When the bill also holds somebody else’s payment, the list itself starts a booking payment’s refund with “Booking payment · Acme SL”. On a page guests see, pass `false` as the fifth argument to leave that out. On the dashboard, include the drawer name in the note. When a completed refund has `drawer.opening` set to `failed`, the row shows “Drawer didn’t open” above the note and keeps the refunded amount. Put the list and totals inside `<section class="payments">` and include `billHistoryStyles` in the component’s styles.
 The amount column shows money received and subtracts completed refunds.

@@ -1,5 +1,5 @@
 import { keyed } from "lit/directives/keyed.js";
-import { EMPTY_REQUIRED, terminalNotice } from "@waitron/ui";
+import { EMPTY_REQUIRED, refundLines, terminalNotice } from "@waitron/ui";
 import { paymentTakenStyles, refundNotice, type RefundNotice } from "./payment-taken.js";
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
 import {
@@ -23,6 +23,8 @@ import {
   toScale,
 } from "@waitron/shared";
 import {
+  paymentTotal,
+  visuallyHiddenStyles,
   baseStyles,
   FormFeedback,
   PAYMENT_METHODS,
@@ -121,6 +123,11 @@ export class TillBillRefundDialog extends LitElement {
         min-inline-size: 0;
       }
 
+      [data-refund-payment-choice]::part(description) {
+        white-space: pre-line;
+        color: var(--wt-color-text);
+        font-size: var(--wt-font-size-md);
+      }
       [data-how] {
         display: grid;
         gap: var(--wt-space-2);
@@ -222,6 +229,9 @@ export class TillBillRefundDialog extends LitElement {
         color: var(--wt-color-text-muted);
       }
 
+      [data-refund-limit] {
+        ${visuallyHiddenStyles}
+      }
       [data-left-room] {
         margin: 0 0 var(--wt-space-2);
         text-align: center;
@@ -239,6 +249,12 @@ export class TillBillRefundDialog extends LitElement {
   @property({ attribute: false }) previous: RefundNotice | null = null;
   @property({ attribute: false }) panelInset = 0;
 
+  @property() timeZone?: string;
+  @property({ attribute: false }) recordedPayments?: readonly BillPaymentView[];
+  get historyPayments() {
+    if (this.overpaid && !this.overpaid.destinations) return undefined;
+    return this.recordedPayments ?? this.overpaid?.payments ?? [this.payment];
+  }
   @property({ attribute: false }) payment!: BillPaymentView;
   @property({ attribute: false }) noticeApi!: Pick<
     import("../api/client.js").TillApi,
@@ -320,6 +336,9 @@ export class TillBillRefundDialog extends LitElement {
   #leave?: LeaveCoordinator;
   #baseline?: RefundDraft;
   #paymentId?: string;
+  #limitNotice = "";
+  #lastLimit = "0.00";
+  #openingLimit = "0.00";
   #appliedLimit: string | null = null;
   /** The last excess offered. Once an issued bill is no longer overpaid it still caps the amount,
    * tip excluded, and the field opens empty so the same excess is not offered twice. */
@@ -436,6 +455,16 @@ export class TillBillRefundDialog extends LitElement {
         this.#appliedLimit = typedAmount(this.refusal.applied);
     }
     if (this.overpaid) this.#excess = this.suggested;
+    const limit = this.#most();
+    if (switched) {
+      this.#openingLimit = limit;
+      this.#limitNotice = "";
+    } else if (compareDecimal(decimal(limit), decimal(this.#lastLimit)) < 0) {
+      this.#limitNotice =
+        (this.typedAmountValue && this.#giving().error) ||
+        fill(t("give_back.method_limit"), { amount: this.#money(limit) });
+    }
+    this.#lastLimit = limit;
     const returned = this.overpaid?.destinations && this.previous?.amount;
     if (returned && returned !== this.#returned) {
       this.#returned = returned;
@@ -494,9 +523,17 @@ export class TillBillRefundDialog extends LitElement {
     };
   }
 
+  #reduction() {
+    return subtractDecimal(decimal(this.#openingLimit), decimal(this.#most()));
+  }
+
   #opensOn(): string {
     if (this.overpaid || this.#excess !== null)
       return (this.overpaid && this.overpaid.excess !== "0.00" && this.suggested) || "";
+    if (this.suggested && compareDecimal(this.#reduction(), decimal("0")) > 0) {
+      const left = subtractDecimal(decimal(this.suggested), this.#reduction());
+      return compareDecimal(left, decimal("0")) > 0 ? toScale(left, MONEY_SCALE) : "";
+    }
     return this.#canGivePart(this.suggested) ? this.suggested : this.#left().total;
   }
 
@@ -672,6 +709,7 @@ export class TillBillRefundDialog extends LitElement {
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       >
         ${this.billId ? keyed(ask ? null : this.refusal, html`${terminalNotice(this.noticeApi, this.billId, currentLocale(), ask ? moneyPlus(ask.appliedAmount, ask.tipAmount) : undefined)}`) : nothing}
+        <span data-refund-limit role="status">${this.#limitNotice}</span>
         ${payNotice(this.devices?.notice ?? null)}
         ${this.overpaid && !this.terminal ? nothing : refundNotice(this.previous)}
         ${this.overpaid ? (this.overpaid.destinations ? nothing : this.#payments(this.overpaid.payments)) : this.#summary(this.payment)}
@@ -722,7 +760,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #summary(payment: BillPaymentView): TemplateResult {
-    const { applied, tip } = refundableOf(payment);
+    const { applied, tip, held = "0.00" } = payment;
     const amount = (value: string) => html`<dd>${this.#money(value)}</dd>`;
     return html`<dl class="summary" data-refund-payment>
       <div>
@@ -730,8 +768,8 @@ export class TillBillRefundDialog extends LitElement {
         <dd>${t(PAYMENT_METHODS[payment.method])}</dd>
       </div>
       <div>
-        <dt>${t("bill_pay.applied")}</dt>
-        ${amount(applied)}
+        <dt>${t("bill_pay.paid")}</dt>
+        ${amount(moneyPlus(applied, held))}
       </div>
       ${
         isZeroDecimal(decimal(tip))
@@ -751,7 +789,7 @@ export class TillBillRefundDialog extends LitElement {
       payment.method !== "booking_advance"
         ? clockTime(Date.parse(payment.receivedAt ?? payment.createdAt))
         : day && formatAbsoluteDate(day, currentLocale(), "UTC").replaceAll(" ", "\u00a0");
-    const amount = this.#money(moneyPlus(payment.applied, payment.tip));
+    const amount = this.#money(paymentTotal(payment));
     const paid = fill(t("bill_refund.payment_paid"), { amount });
     return when ? `${paid} · ${when}` : paid;
   }
@@ -768,7 +806,7 @@ export class TillBillRefundDialog extends LitElement {
             ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
             : t(PAYMENT_METHODS[payment.method])
         }
-        .description=${this.#paid(payment)}
+        .description=${[this.#paid(payment), ...refundLines([this.recordedPayments?.find((p) => p.id === payment.id) ?? payment], currentLocale(), this.timeZone)].join("\n")}
         @click=${() => {
           if (!current) this.#emit("bill-refund-payment", payment);
         }}
@@ -798,8 +836,10 @@ export class TillBillRefundDialog extends LitElement {
 
   #form(): { fields: TemplateResult; actions: TemplateResult } {
     const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
-    const errors = this.#fieldErrors(own);
     const { applied, tip, error } = this.#giving();
+    if (error && this.typedAmountValue && compareDecimal(this.#reduction(), decimal("0")) > 0)
+      own.set("amount", error);
+    const errors = this.#fieldErrors(own);
     const giving = error ? null : moneyPlus(applied, tip);
     const fixedReason = this.#usesOverpaidReason();
     const reason = fixedReason
@@ -886,6 +926,7 @@ export class TillBillRefundDialog extends LitElement {
       change: (event) => {
         event.stopPropagation();
         if (!this.isConnected || !this.active || this.busy) return;
+        this.#limitNotice = "";
         this.typedAmountValue = event.detail.value;
         this.#changed("amount");
       },

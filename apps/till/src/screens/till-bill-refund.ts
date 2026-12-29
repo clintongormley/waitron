@@ -226,6 +226,7 @@ export function renderBillRefunding(view: {
   api: TillApi;
   open: BillRefunding;
   balance: BillBalance | null;
+  recorded?: BillBalance | null;
   previous?: RefundNotice | null;
   billLabel: string | undefined;
   panelInset: number;
@@ -275,6 +276,8 @@ export function renderBillRefunding(view: {
       .panelInset=${view.panelInset}
       .previous=${view.previous ?? null}
       .payment=${open.payment}
+      .timeZone=${view.recorded?.timeZone ?? balance?.timeZone}
+      .recordedPayments=${open.live?.balance.payments ?? view.recorded?.payments.filter((p) => p.id === open.payment.id)}
       .suggested=${overpaid?.destinations ? (open.live?.cashReturned ? open.suggested : excess) : (open.suggested ?? (overpaid && balance ? refundSuggested(balance, open.payment, open.most) : null))}
       .needsApproval=${{
         card: refundNeedsApproval(open.payment, false, view.permissions),
@@ -424,13 +427,20 @@ export class BillRefunds {
     const open = this.app.billRefunding;
     if (open === null || open.live?.current() === false) return leavingSheet(nothing);
     const pending = this.#unansweredRefund;
+    const balance = this.#balanceOf(open);
+    const latest = balance?.payments.find((p) => p.id === open.payment.id);
+    // A replay must send the original amounts even if the live list now shows that very refund.
+    const replay =
+      pending && latest?.refunds.some((r) => r.submissionId === pending.request.submissionId);
+    const payment = latest && !open.live && !replay && !open.terminal ? latest : open.payment;
     return leavingSheet(
       renderBillRefunding({
         drawerLocked:
           this.#sentFrom?.id === open.id && !!pending?.unconfirmed && !!pending.request.drawer,
         api: this.actions.api,
-        open,
-        balance: this.#balanceOf(open),
+        open: { ...open, payment },
+        balance,
+        recorded: refundBalance(open, this.app.billPaying),
         previous:
           open.live?.cashReturned && !open.busy
             ? {
@@ -458,7 +468,7 @@ export class BillRefunds {
             chooseRefundPayment(this.#billRefundingNow(open.id), payment) ?? this.app.billRefunding;
         },
         retryReasons: () => this.#loadBillRefundReasons(open.id),
-        ask: (event) => void this.#onRefundContinue(event),
+        ask: (event) => void this.#onRefundContinue(event, payment),
         close: () =>
           void this.app.navigation.backFromPayChild("refund", () => this.closeBillRefunding(true)),
         approve: (event) => void this.#onRefundApproverConfirm(event),
@@ -700,14 +710,15 @@ export class BillRefunds {
   }
 
   /** A separate-terminal refund needs confirmation that staff already made it there. */
-  async #onRefundContinue(event: Event): Promise<void> {
+  async #onRefundContinue(event: Event, payment: BillPaymentView): Promise<void> {
     const { receipt: chosen, ...asked } = (event as CustomEvent<RefundPress>).detail;
     const open = this.app.billRefunding;
     if (open === null || open.busy || open.live?.current() === false) return;
     const receipt = asked.manualConfirmed ? open.receipt : chosen;
     const toCard = !asked.cashInstead && !asked.outside;
     if (open.payment.entry === "manual" && toCard && asked.manualConfirmed !== true) {
-      this.app.billRefunding = { ...open, asked, receipt, terminal: true, refusal: null };
+      const shown = { ...open, payment };
+      this.app.billRefunding = { ...shown, asked, receipt, terminal: true, refusal: null };
       return;
     }
     const sending: BillRefunding = { ...open, asked, receipt, refusal: null, busy: true };

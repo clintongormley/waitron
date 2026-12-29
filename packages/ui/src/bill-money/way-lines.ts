@@ -1,5 +1,7 @@
 import { type TemplateResult, css, html, nothing } from "lit";
-import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import { moneyPlus } from "./balance.js";
+import type { DisplayPayment } from "./history.js";
+import { compareDecimal, decimal, formatMoney, formatRecentMinute } from "@waitron/shared";
 import "../components/wt-choice-tile.js";
 import { dotPartStyles } from "../dot-parts.js";
 import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
@@ -8,6 +10,7 @@ interface WayRow {
   id: string;
   name: string;
   detail?: TemplateResult | string;
+  refunds?: string[];
   most?: string;
   field?: TemplateResult;
   reason?: string;
@@ -43,12 +46,51 @@ export interface RefundOffer {
   reason?: { code: string } | null;
 }
 
+type RefundedPayment = Pick<DisplayPayment, "method" | "cardLast4" | "refunds"> & { id: string };
+
+export function refundLines(
+  payments: readonly RefundedPayment[],
+  locale: string,
+  timeZone?: string,
+  choice?: RefundOffer["method"],
+) {
+  const words = billMoneyWords(locale);
+  return payments
+    .flatMap((payment) =>
+      payment.refunds
+        .filter((r) => r.state === "completed")
+        .map((refund) => ({ payment, refund, at: refund.completedAt ?? refund.createdAt })),
+    )
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map(({ payment, refund, at }) => {
+      const method = refund.method ?? payment.method;
+      const key =
+        method === "outside_waitron"
+          ? "give_back.refunded_outside"
+          : method === "cash" && (payment.method !== "cash" || choice === "outside_waitron")
+            ? "give_back.refunded_cash"
+            : method === "card" && choice && choice !== "card"
+              ? payment.cardLast4
+                ? "give_back.refunded_card"
+                : "give_back.refunded_card_any"
+              : "give_back.refunded_any";
+      const what = fill(words[key], {
+        amount: formatMoney(moneyPlus(refund.appliedAmount, refund.tipAmount), locale),
+        card: payment.cardLast4 ?? "",
+      });
+      return (
+        what + "\u00a0· " + formatRecentMinute(at, locale, { timeZone }).replaceAll(" ", "\u00a0")
+      );
+    });
+}
+
 export function refundChoices<T extends RefundOffer>(
   offers: readonly T[],
   payments: readonly { id: string; cardLast4?: string | null }[],
   options: {
     locale: string;
     chosen: string;
+    history?: { payments: readonly RefundedPayment[]; timeZone?: string };
     invalid?: boolean;
     requiredLabel?: string;
     afterCash?: TemplateResult;
@@ -59,12 +101,28 @@ export function refundChoices<T extends RefundOffer>(
     reason: (code: string) => string;
   },
 ) {
+  const fallback =
+    offers.find((o) => o.method === "cash") ??
+    offers.find((o) => o.method === "outside_waitron") ??
+    offers[0];
   const rows = offers.map((offer) => {
     const payment = payments.find((p) => p.id === offer.paymentId);
     return {
       id: offer.method === "card" ? offer.paymentId! : offer.method,
       name: refundMethodName(options.locale, offer.method, payment?.cardLast4),
       detail: options.detail?.(offer),
+      refunds:
+        options.history &&
+        refundLines(
+          options.history.payments.filter(
+            (p) =>
+              (offers.find((o) => o.method === "card" && o.paymentId === p.id) ?? fallback) ===
+              offer,
+          ),
+          options.locale,
+          options.history.timeZone,
+          offer.method,
+        ),
       most: refundMaximum(offer.maximum, options.requested),
       reason: offer.available ? undefined : options.reason(offer.reason?.code ?? ""),
       choose: () => options.choose(offer),
@@ -91,9 +149,11 @@ export function wayLines(
     afterCash?: TemplateResult;
   } = {},
 ) {
+  const lines = (row: WayRow) =>
+    row.refunds?.map((line) => html`<span data-refunded>${line}</span>`);
   const field = (row: WayRow) => row.field ?? (row.id === "cash" ? afterCash : nothing);
   if (rows.length === 1 && !rows[0]!.reason)
-    return html`<p data-way=${rows[0]!.id}>${rows[0]!.name}</p>
+    return html`<p data-way=${rows[0]!.id}>${rows[0]!.name}${lines(rows[0]!)}</p>
       ${rows[0]!.detail ? html`<p data-way-detail>${rows[0]!.detail}</p>` : nothing}
       ${field(rows[0]!)}`;
   return html`<fieldset
@@ -117,7 +177,7 @@ export function wayLines(
             @click=${() => {
               if (!busy && !row.reason) row.choose();
             }}
-            >${row.detail ? html`<span slot="detail">${row.detail}</span>` : nothing}</wt-choice-tile
+            >${row.detail || row.refunds?.length ? html`<span slot="detail">${row.detail}${lines(row)}</span>` : nothing}</wt-choice-tile
           >
           ${field(row)}
           ${row.reason ? html`<p class="reason" data-way-reason=${row.id}>${row.reason}</p>` : nothing}`,
@@ -131,6 +191,21 @@ export const refundWayStyles = css`
   [data-way-detail] {
     margin: 0;
     font-size: var(--wt-font-size-md);
+  }
+  [data-refunded] {
+    display: block;
+    font-size: var(--wt-font-size-md);
+    color: var(--wt-color-text);
+    overflow-wrap: anywhere;
+  }
+  :is([data-how], p[data-way])[data-scroll-refunds]:has([data-refunded]) {
+    max-block-size: var(--refund-room);
+    overflow-y: auto;
+    grid-auto-rows: max-content;
+  }
+
+  [data-scroll-refunds] wt-choice-tile::part(button) {
+    outline-offset: calc(-1 * var(--wt-focus-offset));
   }
   [data-how] wt-choice-tile::part(detail) {
     color: var(--wt-color-text);
