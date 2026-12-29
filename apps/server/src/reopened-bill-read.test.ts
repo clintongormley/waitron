@@ -666,6 +666,19 @@ describe("a finished table's reopened bill in the lists", () => {
     expect(one).toMatchObject({ tables: [table], paid: "45.00", offTable: { paidAt } });
   });
 
+  it("says a corrected receipt is due once it is changed and exactly paid", async () => {
+    const bill = await finished();
+    ok(await refund(bill.tabId, bill.cardId, "9.50"));
+    await reopen(bill.tabId);
+    expect((await openRowOf(bill.tabId))!.bill!.offTable).not.toHaveProperty("correctionDue");
+
+    ok(await discountDish(bill.tabId, "Octopus", "9.50"));
+
+    expect((await openRowOf(bill.tabId))!.bill).toMatchObject({
+      offTable: { correctionDue: true },
+    });
+  });
+
   it("lists two bills of one finished table apart", async () => {
     const first = await finished();
     const second = await finished();
