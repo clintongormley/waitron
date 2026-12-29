@@ -346,37 +346,6 @@ export async function cancelItemsRequest(
   });
 }
 
-/**
- * Cancels all of line `lineNo` of a settled bill keeping its charge, with the Refund tick, through
- * {@link cancelItem}, as Cancel and refund does; answers the cancel's id for a refund to name.
- */
-export async function refundableCancel(
-  db: Database,
-  cfg: TradingContext,
-  orderId: string,
-  lineNo: number,
-  operatorId?: string,
-): Promise<string> {
-  return withTransaction(db, async (tx) => {
-    const answer = await cancelItemForTest(
-      tx,
-      cfg,
-      orderId,
-      lineNo,
-      undefined,
-      operatorId,
-      undefined,
-      {
-        outcome: "keep_charge",
-        refundHandoff: true,
-      },
-    );
-    const linked = answer.refundLinks?.[0]?.adjustmentId;
-    if (linked === undefined) throw new Error(`cancel of line ${lineNo} named no refund link`);
-    return linked;
-  });
-}
-
 export async function settleCancelledCash(venue: AdjustmentVenue, billId: string, amount: string) {
   const payments = await venue.db
     .select()

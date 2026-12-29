@@ -20,7 +20,7 @@ import {
   takeContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
-import { cancelItemForTest, refundableCancel } from "./testing/cancel-line.js";
+import { cancelItemForTest } from "./testing/cancel-line.js";
 import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { saleOf } from "./testing/full-invoice-give-back.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
@@ -111,7 +111,7 @@ async function rowOf(billId: string) {
   return shown((await listCounterWaiting({ db: venue.db })).find((order) => order.id === billId)!);
 }
 
-/** Cancels all of line `lineNo` of the unpaid bill, already being made, keeping its charge. */
+/** Cancels all of line `lineNo` of the bill, already being made, keeping its charge. */
 async function cancelKeepingCharge(billId: string, lineNo: number) {
   await inTx(venue, (tx) =>
     cancelItemForTest(tx, venue.cfg, billId, lineNo, undefined, venue.adminId, undefined, {
@@ -160,7 +160,7 @@ describe("a paid order's row on the Counter", () => {
     const party = await table49();
     const billId = party.tabId;
     await takeContribution(venue, billId, "49.00");
-    await refundableCancel(venue.db, venue.cfg, billId, 1, venue.adminId);
+    await cancelKeepingCharge(billId, 1);
     await toCounter(party);
     const dishes = ["1.000 Test burger", "1.000 Test steak"];
 
@@ -211,7 +211,7 @@ describe("a paid order's row on the Counter", () => {
     const billId = party.tabId;
     const paymentId = await takeContribution(venue, billId, "49.00");
     await reopenedForLess(billId, "Test steak", "9.00");
-    await refundableCancel(venue.db, venue.cfg, billId, 1, venue.adminId);
+    await cancelKeepingCharge(billId, 1);
     const overpaid = await steps.refund(billId, paymentId, "9.00", { overpaid: true });
     expect(overpaid.status, JSON.stringify(overpaid.json)).toBe(200);
     await giveBack(await saleOf(venue, billId), "3.00");
@@ -240,7 +240,7 @@ describe("a paid order's row on the Counter", () => {
     const billId = party.tabId;
     await takeContribution(venue, billId, "20.00", { ownReceipt: true });
     await takeContribution(venue, billId, "30.00");
-    await refundableCancel(venue.db, venue.cfg, billId, 2, venue.adminId);
+    await cancelKeepingCharge(billId, 2);
     await giveBack(await saleOf(venue, billId), "12.00");
     await toCounter(party);
 
@@ -340,7 +340,7 @@ async function keep9({ tabId }: Paid49) {
 const AFTER_PAYING: Record<string, (bill: Paid49) => Promise<void>> = {
   "in full": async () => {},
   "for a dish then cancelled and refunded": async ({ tabId }) => {
-    await refundableCancel(venue.db, venue.cfg, tabId, 1, venue.adminId);
+    await cancelKeepingCharge(tabId, 1);
     const saleId = await saleOf(venue, tabId);
     await giveBack(saleId, "12.00", await tenderOf(saleId));
   },

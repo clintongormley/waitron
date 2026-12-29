@@ -1,3 +1,4 @@
+import { cancelItemForTest } from "./testing/cancel-line.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -204,13 +205,23 @@ describe("full invoice corrections by dish", () => {
     await fixture.chooseFullInvoice(venue, billId);
     await fixture.payPart(venue, billId, { cash: "38.00" });
     const saleId = await fixture.saleOf(venue, billId);
-    const id = await fixture.refundableCancelFor(venue, billId, 1, reasonId);
+    const cancellation = await inTx(venue, (tx) =>
+      cancelItemForTest(tx, venue.cfg, billId, 1, "1", venue.adminId, undefined, {
+        outcome: "keep_charge",
+        reasonId,
+      }),
+    );
+    expect(cancellation).not.toHaveProperty("refundLinks");
+    expect(
+      venue.db.all(
+        sql`select charge_kept, reason_id from adjustments where working_order_id = ${billId} and action = 'cancel'`,
+      ),
+    ).toEqual([{ charge_kept: 1, reason_id: reasonId }]);
     await press(saleId, ask("goodwill", "19.00"));
     expect(correctivesOf(saleId)).toEqual([restatedR1(-1900)]);
     expect(refundsOf(saleId)).toEqual([{ method: "cash", refund: 1900 }]);
-    expect(
-      venue.db.all(sql`select amount from adjustment_refunds where adjustment_id = ${id}`),
-    ).toEqual([]);
+    expect(await lineOf(saleId, "18.00")).toMatchObject({ left: "9.00", credited: "9.00" });
+    expect(await lineOf(saleId, "20.00")).toMatchObject({ left: "10.00", credited: "10.00" });
   });
 
   it("shares goodwill across both dishes", async () => {

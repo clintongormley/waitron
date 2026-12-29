@@ -45,7 +45,7 @@ import {
   COMP_BILL_REASON,
   GIVE_AWAY_REASON,
   reasonIdOf,
-  refundableCancel,
+  cancelItemForTest,
 } from "./testing/cancel-line.js";
 import { inTx, cashContribution, type PartyVenue } from "./testing/party-venue.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
@@ -391,20 +391,38 @@ describe("money given back on a set menu", () => {
   });
 });
 
-describe("a covered dish cancelled with a refund after payment", () => {
-  async function refundOf(billId: string, name: string) {
-    const lineNo = (await specRows(spec, billId)).find((row) => row.name === name)!.lineNo;
-    const adjustmentId = await refundableCancel(venue.db, venue.cfg, billId, lineNo);
-    const [cancel] = await venue.db
-      .select({ refundValue: adjustments.refundValue })
-      .from(adjustments)
-      .where(eq(adjustments.id, adjustmentId));
-    return cancel!.refundValue;
+describe("a covered dish on a paid menu", () => {
+  async function cancelCoveredDish(billId: string, saleId: string, name: string) {
+    const line = (await specRows(spec, billId)).find((row) => row.name === name)!;
+    return inTx(venue, async (tx) => {
+      const value = refundValueIn(await readBillFiling(tx, billId, saleId), line.id);
+      const answer = await cancelItemForTest(
+        tx,
+        venue.cfg,
+        billId,
+        line.lineNo,
+        undefined,
+        undefined,
+        undefined,
+        { outcome: "keep_charge" },
+      );
+      expect(answer).not.toHaveProperty("refundLinks");
+      expect(
+        await tx
+          .select({ kept: adjustments.chargeKept })
+          .from(adjustments)
+          .where(and(eq(adjustments.lineId, line.id), eq(adjustments.action, "cancel"))),
+      ).toEqual([{ kept: true }]);
+      return value;
+    });
   }
 
-  it("refunds nothing for the lemonade, and files no corrective", async () => {
+  it("values the lemonade at zero and files no corrective on cancellation", async () => {
     const { tabId, saleId } = await paidLunch();
-    expect(await refundOf(tabId, "Lemonade")).toBe(0);
+    expect(await cancelCoveredDish(tabId, saleId, "Lemonade")).toEqual({
+      quantity: "1.000",
+      gross: "0.00",
+    });
     expect(await correctivesOf(saleId)).toEqual([]);
   });
 
@@ -421,7 +439,7 @@ describe("a covered dish cancelled with a refund after payment", () => {
     expect(value).toEqual({ quantity: "1.000", gross: "0.00" });
   });
 
-  it("refunds the hake's 2.00 supplement, from its row at 10%", async () => {
+  it("values the hake at its 2.00 supplement, from its row at 10%", async () => {
     const [before] = await venue.db
       .select({ grossPrice: menuItems.grossPrice })
       .from(menuItems)
@@ -434,7 +452,10 @@ describe("a covered dish cancelled with a refund after payment", () => {
         setMenuPart: 814,
         vatRate: 1000,
       });
-      expect(await refundOf(tabId, "Hake")).toBe(200);
+      expect(await cancelCoveredDish(tabId, saleId, "Hake")).toEqual({
+        quantity: "1.000",
+        gross: "2.00",
+      });
       expect(await correctivesOf(saleId)).toEqual([]);
     } finally {
       lunch.versionId = await hakeSupplement(before!.grossPrice);
