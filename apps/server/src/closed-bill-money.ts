@@ -503,8 +503,13 @@ export function paymentMove(payment: {
 
 // The tender already excludes pre-settlement refunds. Only add them back
 // when comparing against the bill payment's original gross.
+// Two boxes can also give one tip back twice within the payment. A box taken over may have kept, and
+// given back, tips never heard of here: its kept-tip refunds beyond the tips kept by the time it was
+// taken over count as more tip on the payment, unless the tender's own tip is higher still.
 // Leaves out a payment whose alert, open or handled, already names at least this much.
 export function excessRefunds(tx: Transaction) {
+  const knownToRefunder = (at: SQL) => sql`not exists (select 1 from handover_activations h
+    where h.source_node_id = o.node_id and h.activated_at < ${at})`;
   return tx.all<{
     paymentId: string;
     filed: string;
@@ -517,9 +522,19 @@ export function excessRefunds(tx: Transaction) {
     select coalesce(p.id,t.id) as paymentId, s.id as filed, i.code, s.invoice_number as number,
       case when ${listedWithoutOrder(sql`s`)} then s.id else s.working_order_id end as orderId,
       s.counterparty_tax_id is null as receipt,
-      sum(r.applied_amount + r.tip_amount) - coalesce(${receivedBeforeTip(sql`p`)} + p.tip, t.amount)
+      max(sum(r.applied_amount + r.tip_amount) - coalesce(${receivedBeforeTip(sql`p`)} + p.tip, t.amount)
         + coalesce((select sum(b.applied_amount + b.tip_amount) from refunds b
-          where b.bill_payment_id = p.id and b.state = 'completed'), 0) as excess
+          where b.bill_payment_id = p.id and b.state = 'completed'), 0),
+        sum(r.tip_amount) + coalesce((select sum(b.tip_amount) from refunds b
+            where b.bill_payment_id = p.id and b.state = 'completed'), 0)
+        - max(t.tip_amount, coalesce(p.tip, t.tip_amount)
+          + (select sum(unheard) from (select max(0, sum(o.kept_tip_amount)
+              + coalesce((select sum(b.kept_tip_amount) from refunds b where b.bill_payment_id = p.id
+                and b.state = 'completed' and ${knownToRefunder(sql`b.created_at`)}), 0)
+              - coalesce((select sum(k.amount) from bill_kept_tips k where k.bill_payment_id = p.id
+                and ${knownToRefunder(sql`k.kept_at`)}), 0)) as unheard
+            from refunds o where o.sale_id = s.id and o.tender_id = t.id and o.state = 'completed'
+            group by o.node_id)))) as excess
     from refunds r join tenders t on r.tender_id = t.id
     join sales s on s.id = t.sale_id join invoice_series i on i.id = s.series_id
     left join bill_payments p on p.id = t.bill_payment_id

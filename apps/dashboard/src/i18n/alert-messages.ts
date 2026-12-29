@@ -1750,10 +1750,9 @@ export const ALERT_MESSAGES: Readonly<
       "Cancelouse o pedido {orderNumber}. En SumUp xa constan devoltos {amount:money}. Este servidor non ten rexistrada esa devolución.",
   },
   "bill.excess_refund": {
-    en: "Refunds on a payment for invoice {invoice} exceeded the payment by {amount:money}.",
+    en: "{amount:money} too much was refunded on a payment for invoice {invoice}.",
     es: "Se devolvieron {amount:money} de más en un pago de la factura {invoice}.",
-    "eu-ES":
-      "{invoice} fakturaren ordainketa batean ordaindutakoa baino {amount:money} gehiago itzuli dira.",
+    "eu-ES": "{invoice} fakturaren ordainketa batean {amount:money} gehiegi itzuli dira.",
     "gl-ES": "Devolvéronse {amount:money} de máis nun pagamento da factura {invoice}.",
     "ca-ES": "S’han retornat {amount:money} de més en un pagament de la factura {invoice}.",
     "ca-ES-valencia":
@@ -1761,13 +1760,12 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       receipt: {
         mode: "replace",
-        en: "Refunds on a payment for receipt {invoice} exceeded the payment by {amount:money}.",
+        en: "{amount:money} too much was refunded on a payment for receipt {invoice}.",
         es: "Se devolvieron {amount:money} de más en un pago del ticket {invoice}.",
         "ca-ES": "S’han retornat {amount:money} de més en un pagament del tiquet {invoice}.",
         "ca-ES-valencia":
           "S’han retornat {amount:money} de més en un pagament del tiquet {invoice}.",
-        "eu-ES":
-          "{invoice} tiketaren ordainketa batean ordaindutakoa baino {amount:money} gehiago itzuli dira.",
+        "eu-ES": "{invoice} tiketaren ordainketa batean {amount:money} gehiegi itzuli dira.",
         "gl-ES": "Devolvéronse {amount:money} de máis nun pagamento do tícket {invoice}.",
       },
     },

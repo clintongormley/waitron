@@ -2525,8 +2525,9 @@ it("keeps Valencian invoice and printer wording together", () => {
 it("names the document whose payment was over-refunded", () => {
   const message = (receipt = false) =>
     alertMessage("bill.excess_refund", { invoice: "A/12", amount: "10.00", receipt }, "en");
-  expect(message()).toContain("invoice A/12");
-  expect(message(true)).toContain("receipt A/12");
+  const start = "€10.00 too much was refunded on a payment for";
+  expect(message()).toBe(`${start} invoice A/12.`);
+  expect(message(true)).toBe(`${start} receipt A/12.`);
 });
 
 it("says a receipt or an invoice was corrected on more than one box", () => {

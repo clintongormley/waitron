@@ -7,9 +7,17 @@ import { receiptLabelsFor } from "@waitron/country-packs";
 import { printedLines } from "./testing/decode-ticket.js";
 import { overpaidBillAlertSource } from "./alert-sources.js";
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { activityLog, billPayments, printJobs, refunds, sales, workingOrders } from "@waitron/db";
+import {
+  activityLog,
+  billPayments,
+  printJobs,
+  refunds,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -2909,6 +2917,17 @@ it("alerts once for only the excess across refunds before and after settlement",
   await handle("15.00");
   await handle("1.00");
   expect(await alerts()).toEqual([]);
+});
+
+it("finds each box's refunds of a payment by its sale, not by reading every completed refund", async () => {
+  const plan = await inTx(venue, async (tx) => {
+    const explain = { all: (query: SQL) => tx.all(sql`explain query plan ${query}`) };
+    return excessRefunds(explain as unknown as Transaction) as unknown as { detail: string }[];
+  });
+  const steps = plan.map((step) => step.detail).filter((detail) => /^\w+ o\b/.test(detail));
+  expect([...new Set(steps)]).toEqual([
+    "SEARCH o USING INDEX refunds_sale_submission_key (sale_id=?)",
+  ]);
 });
 
 it.each(["overpaid", "keptTip"] as const)(

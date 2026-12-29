@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
 import { loadKeyRing, nodeSigningPublicKey } from "@waitron/credentials";
 import {
@@ -40,6 +40,7 @@ import {
   tabWith,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import * as cancel from "./testing/cancel-line.js";
 import { changeThenPress } from "./testing/exactly-paid-fixture.js";
@@ -50,6 +51,7 @@ import {
   printed,
   printReopened,
   reopenInPlace,
+  serve,
 } from "./testing/split-after-print-fixture.js";
 import { takeOver as recordSuccessor } from "./testing/taken-over.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -81,8 +83,8 @@ async function sell(on: BillVenue) {
 }
 type Bill = Awaited<ReturnType<typeof sell>>;
 
-async function saladOff(on: BillVenue, billId: string, line = 2) {
-  ok(await reopenInPlace(on, billId));
+async function saladOff(on: BillVenue, billId: string, line = 2, closed = true) {
+  if (closed) ok(await reopenInPlace(on, billId));
   const reasonId = await inTx(on, cancel.cancelReasonId);
   const allowed = { reasonId, approver: manager(on) };
   ok(await cancel.cancelItemHttp(on.db, on.app, on.cookie, billId, line, undefined, allowed));
@@ -105,7 +107,8 @@ async function takeOver(
   const { venue: db, close } = await openVenueDatabase(folder);
   onTestFinished(close);
   const cfg = { ...from.cfg };
-  const switched = { series: "N", standard: true, scenario } as const;
+  const activatedAt = new Date().toISOString();
+  const switched = { series: "N", standard: true, scenario, activatedAt } as const;
   await recordSuccessor({ ...from, db, cfg }, switched);
   const environment = "preproduction";
   const seat = { clock: from.clock, db, environment, deploymentEnvironment: environment } as const;
@@ -120,6 +123,7 @@ async function returning(
   spare: BillVenue,
   returnStops: ReturnStops = new Map(),
   now = () => new Date(),
+  afterBatch = async () => {},
 ) {
   const [source, receiver] = [old.cfg.nodeId, spare.cfg.nodeId];
   const sourceKey = await readNodeIdentityKey(first.node, ring, source);
@@ -155,7 +159,11 @@ async function returning(
       node: first.node,
       nodeId: source,
       stopped: () => false,
-      fetch: async (url, init) => app.request(String(url), init),
+      fetch: async (url, init) => {
+        const answer = await app.request(String(url), init);
+        await afterBatch();
+        return answer;
+      },
     });
 }
 
@@ -437,6 +445,331 @@ it("says nothing of a tip refund, which no invoice counts", async () => {
   expect(await uncorrected(spare)).toEqual([]);
 });
 
+async function keepAsTip(on: BillVenue, billId: string, overpaid: string) {
+  const url = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+  ok(await send(on.app, on.cookie, "POST", url, { submissionId: randomUUID(), overpaid }));
+}
+
+const addedTip = { tip: "1.00", addedTip: "1.00" };
+type Way = "cash" | "outside" | "card";
+/** A 25.00 bill whose payment also holds a 1.00 tip: added by the guest, kept by staff, or one of
+ * each. */
+async function tipped(on: BillVenue, how: "added" | "kept" | "both", way: Way = "card") {
+  const added = how === "kept" ? {} : addedTip;
+  const billId = await tabWith(on, "Steak", ...(how === "added" ? [] : ["House salad"]));
+  const paidBy = (amount: string) => (way === "cash" ? { cash: amount } : { reader: amount });
+  const part = paidBy(how === "added" ? "25.00" : "26.00");
+  const paid = (await sale.payPart(on, billId, part, added))!;
+  if (how !== "added") {
+    await saladOff(on, billId, 2, false);
+    await keepAsTip(on, billId, "1.00");
+  }
+  return { billId, paid };
+}
+
+async function tipBack(on: BillVenue, { billId, paid }: Bill, tip: string, way: Way = "card") {
+  const outside = way === "outside" ? { outside: true as const } : {};
+  ok(await refundAsManager(on, billId, paid, "0.00", { tip, ...outside }));
+}
+
+const undoKept = async (on: BillVenue, { billId, paid }: Bill, tip: string) =>
+  ok(await refundAsManager(on, billId, paid, "0.00", { tip, keptTip: true }));
+
+/** Serves the steak and ends the day, which closes the bill and sets aside what it is overpaid. */
+async function closeDay(
+  on: BillVenue,
+  party: Awaited<ReturnType<typeof seatedWith>>,
+  billId: string,
+) {
+  ok(await serve(on, party, billId, "Steak"));
+  const at = new Date(Date.now() + 24 * 3_600_000);
+  vi.useFakeTimers({ toFake: ["Date"], now: at });
+  onTestFinished(() => void vi.useRealTimers());
+  expect(await newDayCloseJob(on, { at }).pass()).toBeNull();
+}
+
+/** What each box gave back, and the too-much-refunded amounts the new box names once `old` is back. */
+async function afterReturn(old: BillVenue, spare: BillVenue, afterBatch?: () => Promise<void>) {
+  const out = [old, spare].map(
+    ({ db, cfg }) =>
+      db.all<{ cents: number }>(sql`select coalesce(sum(applied_amount + tip_amount), 0) as cents
+        from refunds where state = 'completed' and node_id = ${cfg.nodeId}`)[0]!.cents,
+  );
+  const pass = await returning(old, spare, undefined, undefined, afterBatch);
+  for (let n = 0; n < 2; n++) {
+    expect(await pass()).toBe("confirmed");
+    await check(spare);
+  }
+  const open = await inTx(spare, listOpenIncidents);
+  const tooMuch = open.filter(({ code }) => code === "bill.excess_refund");
+  return { out, tooMuch: tooMuch.map(({ params }) => params.amount) };
+}
+
+it.each([
+  ["kept", "cash", "1.00", 100, "1.00"],
+  ["kept", "outside", "1.00", 100, "1.00"],
+  ["kept", "card", "1.00", 100, "1.00"],
+  ["kept", "cash", "0.40", 40, "0.40"],
+  ["added", "card", "1.00", 100, "1.00"],
+] as const)(
+  "tells staff once of a tip %s, given back by %s on both boxes, %s of it on the old one",
+  async (how, way, first, cents, amount) => {
+    const old = await oldBox();
+    const bill = await tipped(old, how, way);
+    const spare = await takeOver(old);
+    await tipBack(old, bill, first, way);
+    await tipBack(spare, bill, "1.00", way);
+    expect(await afterReturn(old, spare)).toEqual({ out: [cents, 100], tooMuch: [amount] });
+  },
+);
+
+it("tells staff of an added tip both gave back though the old box then kept 12.00 more", async () => {
+  const old = await oldBox();
+  const billId = await tabWith(old, "Steak", "House salad");
+  const paid = (await sale.payPart(old, billId, { reader: "37.00" }, addedTip))!;
+  const spare = await takeOver(old);
+  for (const box of [old, spare]) await tipBack(box, { billId, paid }, "1.00");
+  await saladOff(old, billId);
+  await keepAsTip(old, billId, "12.00");
+  expect(await afterReturn(old, spare)).toEqual({ out: [100, 100], tooMuch: ["1.00"] });
+});
+
+it("tells staff of an added tip both gave back after one kept from money set aside", async () => {
+  const old = await oldBox();
+  const party = await seatedWith(old, "Steak", "House salad");
+  const billId = party.tabId;
+  const paid = (await sale.payPart(old, billId, { reader: "26.00" }, addedTip))!;
+  await saladOff(old, billId, 2, false);
+  await closeDay(old, party, billId);
+  await keepAsTip(old, billId, "1.00");
+  const bill = { billId, paid };
+  await undoKept(old, bill, "1.00");
+  const spare = await takeOver(old);
+  for (const box of [old, spare]) await tipBack(box, bill, "1.00");
+  expect(await afterReturn(old, spare)).toEqual({ out: [200, 100], tooMuch: ["1.00"] });
+});
+
+it("says nothing when each box gave back one of a payment's two tips", async () => {
+  const old = await oldBox();
+  const bill = await tipped(old, "both");
+  const spare = await takeOver(old);
+  for (const box of [old, spare]) await tipBack(box, bill, "1.00");
+  expect(await afterReturn(old, spare)).toEqual({ out: [100, 100], tooMuch: [] });
+});
+
+it.each([
+  ["nothing", 0, []],
+  ["the added tip", 100, []],
+  ["the added tip twice over", 200, ["1.00"]],
+] as const)(
+  "with tips kept and undone twice on the old box since the copy, the new box giving back %s",
+  async (_what, cents, tooMuch) => {
+    const old = await oldBox();
+    const billId = await tabWith(old, "Steak", "House salad", "House salad");
+    const paid = (await sale.payPart(old, billId, { reader: "49.00" }, addedTip))!;
+    const bill = { billId, paid };
+    const spare = await takeOver(old);
+    for (const line of [3, 2]) {
+      await saladOff(old, billId, line);
+      await keepAsTip(old, billId, "12.00");
+      await undoKept(old, bill, "12.00");
+    }
+    if (cents) await tipBack(spare, bill, "1.00");
+    if (cents > 100) await tipBack(old, bill, "1.00");
+    const out = [cents > 100 ? 2500 : 2400, Math.min(cents, 100)];
+    expect(await afterReturn(old, spare)).toEqual({ out, tooMuch });
+  },
+);
+
+/** A 37.00 bill for a steak and a salad whose payment also holds a 1.00 tip staff kept. */
+async function keptThenSalad(on: BillVenue) {
+  const billId = await tabWith(on, "Steak", "House salad", "House salad");
+  const paid = (await sale.payPart(on, billId, { reader: "38.00" }))!;
+  await saladOff(on, billId, 3, false);
+  await keepAsTip(on, billId, "1.00");
+  return { billId, paid };
+}
+
+it("tells staff of a kept tip both gave back after the new box alone kept 12.00 more", async () => {
+  const old = await oldBox();
+  const bill = await keptThenSalad(old);
+  const spare = await takeOver(old);
+  await saladOff(spare, bill.billId);
+  await keepAsTip(spare, bill.billId, "12.00");
+  await tipBack(spare, bill, "13.00");
+  await tipBack(old, bill, "1.00");
+  expect(await afterReturn(old, spare)).toEqual({ out: [100, 1300], tooMuch: ["1.00"] });
+});
+
+it("limit: wrongly says 1.00 too much when the old box undid only a newer 12.00 tip and the new box the 1.00 both knew", async () => {
+  const old = await oldBox();
+  const bill = await keptThenSalad(old);
+  const spare = await takeOver(old);
+  await saladOff(old, bill.billId);
+  await keepAsTip(old, bill.billId, "12.00");
+  await tipBack(old, bill, "12.00");
+  await tipBack(spare, bill, "1.00");
+  expect(await afterReturn(old, spare)).toEqual({ out: [1200, 100], tooMuch: ["1.00"] });
+});
+
+/** An open bill for a steak and a salad, 37.00, whose payment also holds a 1.00 tip staff kept, and
+ * any the guest `added`. `sendDraft` sends the second salad whose unsent order holds the bill open. */
+async function keptWhileOpen(on: BillVenue, added = {}) {
+  const party = await seatedWith(on, "Steak", "House salad", "House salad");
+  const { partyId, tabId: billId } = party;
+  const paid = (await sale.payPart(on, billId, { reader: "38.00" }, added))!;
+  await saladOff(on, billId, 3, false);
+  const drafts = `/api/parties/${partyId}/drafts`;
+  const edit = () => inTx(on, (tx) => readBillEditState(tx, billId));
+  const saved = await send(on.app, on.cookie, "PUT", drafts, {
+    ...{ billId, draftId: null, revision: 0, expectedEdit: await edit() },
+    lines: [{ menuItemId: on.offerFor("House salad"), quantity: "1" }],
+  });
+  ok(saved);
+  await keepAsTip(on, billId, "1.00");
+  const { id, revision, lines } = saved.json.draft as {
+    id: string;
+    revision: number;
+    lines: { id: string }[];
+  };
+  const sendDraft = async () =>
+    ok(
+      await send(on.app, on.cookie, "POST", `${drafts}/${id}/submit`, {
+        ...{ dining: "eat_in", submissionId: randomUUID(), draftRevision: revision },
+        expectedPartyRevision: await billRevisionOf(on, billId),
+        groups: [{ lineIds: [lines[0]!.id], release: "fire" }],
+        expectedEdit: await edit(),
+      }),
+    );
+  return { party, billId, paid, sendDraft };
+}
+
+it("says nothing of a tip kept and undone before the invoice, nor of a newer one by the old box", async () => {
+  const old = await oldBox();
+  const { sendDraft, ...bill } = await keptWhileOpen(old, addedTip);
+  await undoKept(old, bill, "1.00");
+  expect(old.db.all(sql`select id from sales`)).toEqual([]);
+  await sendDraft();
+  await sale.payPart(old, bill.billId, { cash: "12.00" });
+  const spare = await takeOver(old);
+  for (const line of [3, 2]) await saladOff(old, bill.billId, line, line === 3);
+  // Half of it comes from the cash.
+  await keepAsTip(old, bill.billId, "24.00");
+  await tipBack(old, bill, "12.00");
+  await tipBack(spare, bill, "1.00");
+  expect(await afterReturn(old, spare)).toEqual({ out: [1300, 100], tooMuch: [] });
+});
+
+it("tells staff of a kept tip both gave back after the new box alone undid one from money set aside", async () => {
+  const old = await oldBox();
+  const { sendDraft, party, ...bill } = await keptWhileOpen(old);
+  await sendDraft();
+  for (const line of [3, 2]) await saladOff(old, bill.billId, line, false);
+  await closeDay(old, party, bill.billId);
+  const spare = await takeOver(old);
+  vi.setSystemTime(Date.now() + 1000);
+  await keepAsTip(spare, bill.billId, "12.00");
+  await undoKept(spare, bill, "12.00");
+  expect(spare.db.all(sql`select tender_id as tender from refunds`)).toEqual([{ tender: null }]);
+  for (const box of [old, spare]) await tipBack(box, bill, "1.00");
+  expect(await afterReturn(old, spare)).toEqual({ out: [100, 1300], tooMuch: ["1.00"] });
+});
+
+it("tells a third box of both tips given back by the first box and again by the second", async () => {
+  const old = await oldBox();
+  const bill = await tipped(old, "both");
+  const second = await takeOver(old);
+  await tipBack(second, bill, "2.00");
+  await recordSuccessor(second, {
+    scenario: "emergency",
+    activatedAt: new Date().toISOString(),
+  });
+  const { db, cfg, backend } = second;
+  const third = { ...second, app: old.appWith({ backend, box: { db, cfg } }) };
+  await tipBack(old, bill, "2.00");
+  expect((await afterReturn(old, third)).tooMuch).toEqual(["2.00"]);
+});
+
+it("tells staff of a kept tip both gave back on a bill the switch found open, the old box having kept more before the invoice", async () => {
+  const old = await oldBox();
+  const { sendDraft, ...bill } = await keptWhileOpen(old);
+  const spare = await takeOver(old);
+  await saladOff(old, bill.billId, 2, false);
+  await keepAsTip(old, bill.billId, "12.00");
+  await sendDraft();
+  await sale.payPart(old, bill.billId, { cash: "12.00" });
+  await tipBack(old, bill, "13.00");
+  await undoKept(spare, bill, "1.00");
+  expect(spare.db.all(sql`select tender_id as tender from refunds`)).toEqual([{ tender: null }]);
+  expect(await afterReturn(old, spare)).toEqual({ out: [1300, 100], tooMuch: ["1.00"] });
+});
+
+it("tells staff of a kept tip both gave back after the new box’s first try failed", async () => {
+  const old = await oldBox();
+  const bill = await tipped(old, "kept");
+  const spare = await takeOver(old);
+  spare.card.scriptNextRefund({ made: "failed", answer: "made" });
+  await refundAsManager(spare, bill.billId, bill.paid, "0.00", { tip: "1.00" });
+  expect(refundsOn(spare)).toEqual([{ state: "failed", amount: 100 }]);
+  for (const box of [old, spare]) await tipBack(box, bill, "1.00");
+  expect(await afterReturn(old, spare)).toEqual({ out: [100, 100], tooMuch: ["1.00"] });
+});
+
+it("says nothing of a tip the old box took and gave back on a bill this box never held", async () => {
+  const old = await oldBox();
+  const spare = await takeOver(old);
+  await tipBack(old, await tipped(old, "added"), "1.00");
+  expect(await afterReturn(old, spare)).toEqual({ out: [100, 0], tooMuch: [] });
+  expect(refundsOn(spare)).toEqual([{ state: "completed", amount: 100 }]);
+});
+
+it("tells staff of a kept tip both gave back, the old box then giving back part of another", async () => {
+  const old = await oldBox();
+  const bill = await keptThenSalad(old);
+  const spare = await takeOver(old);
+  for (const box of [old, spare]) await tipBack(box, bill, "1.00");
+  await saladOff(old, bill.billId);
+  await keepAsTip(old, bill.billId, "12.00");
+  await tipBack(old, bill, "5.00");
+  expect(await afterReturn(old, spare)).toEqual({ out: [600, 100], tooMuch: ["1.00"] });
+});
+
+it("says nothing when each box took off a dish of its own, kept the money and gave it back", async () => {
+  const old = await oldBox();
+  const billId = await tabWith(old, "Steak", "House salad", "House salad");
+  const paid = (await sale.payPart(old, billId, { reader: "49.00" }))!;
+  const spare = await takeOver(old);
+  for (const [box, line] of [
+    [old, 3],
+    [spare, 2],
+  ] as const) {
+    await saladOff(box, billId, line);
+    await keepAsTip(box, billId, "12.00");
+    await tipBack(box, { billId, paid }, "12.00");
+  }
+  expect(await afterReturn(old, spare)).toEqual({ out: [1200, 1200], tooMuch: [] });
+});
+
+it("says nothing of a kept tip whose correction the old box is still sending", async () => {
+  const old = await oldBox();
+  const billId = await tabWith(old, "Steak", "House salad");
+  const paid = (await sale.payPart(old, billId, { reader: "37.00" }, addedTip))!;
+  const spare = await takeOver(old);
+  for (let n = 0; n < 25; n++)
+    await sale.payPart(old, await tabWith(old, "Steak"), { cash: "25.00" });
+  await saladOff(old, billId);
+  await keepAsTip(old, billId, "12.00");
+  await tipBack(old, { billId, paid }, "12.00");
+  await tipBack(spare, { billId, paid }, "1.00");
+  const seen = new Set<string>();
+  const checked = async () => {
+    await check(spare);
+    seen.add(`${refundsOn(spare).length} refunds, ${correctedOn(spare).length} corrections`);
+  };
+  expect(await afterReturn(old, spare, checked)).toEqual({ out: [1200, 100], tooMuch: [] });
+  expect([...seen]).toEqual(["2 refunds, 0 corrections", "2 refunds, 1 corrections"]);
+});
+
 it.each(["paid", "reopened", "reopened without refund", "split refund"])(
   "returns later invoices with the bill %s here",
   async (local) => {
@@ -573,11 +906,7 @@ it.each(["refunded", "kept as a tip", "given back"])(
     await check(old);
     if (how === "refunded")
       ok(await refundAsManager(old, billId, paid, "12.00", { overpaid: true }));
-    if (how === "kept as a tip") {
-      const url = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
-      const body = { submissionId: randomUUID(), overpaid: "12.00" };
-      ok(await send(old.app, old.cookie, "POST", url, body));
-    }
+    if (how === "kept as a tip") await keepAsTip(old, billId, "12.00");
     expect(correctedOn(old)).toEqual([{ total: -1200 }]);
     const spare = await takeOver(old);
     if (how === "given back") ok(await reopenInPlace(old, billId));
