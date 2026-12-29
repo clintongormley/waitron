@@ -146,13 +146,13 @@ vi.mock("@waitron/module", async (importOriginal) => {
 const migrations = migrationOptionsFor(manifestSets(), null);
 const suite = useVenueDb({ migrations });
 
-function hostReporting(synchronised: boolean): BoxHostClient {
+function synchronisedHost(): BoxHostClient {
   return {
     clockStatus: async () => ({
       available: true,
       service: "on",
       unit: "chrony.service",
-      synchronised,
+      synchronised: true,
       lastSyncAt: null,
     }),
     setClock: async () => ({ available: false, reason: "missing" }),
@@ -226,7 +226,7 @@ describe("boot with internet time confirmed", () => {
         WAITRON_CLOUD_ORIGIN: "https://cloud.example",
         WAITRON_FISCAL_TEST_SUBMISSIONS: "enabled",
       };
-      server = await startServer(env, env, { boxHost: hostReporting(true) });
+      server = await startServer(env, env, { boxHost: synchronisedHost() });
       await vi.waitFor(async () => {
         expect((await fetch(`http://127.0.0.1:${httpPort()}/health`)).status).toBe(200);
       });

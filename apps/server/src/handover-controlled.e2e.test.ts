@@ -30,7 +30,7 @@ import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js"
 // What is a stand-in for the outside world, here and later in the run:
 // - AEAT is `createFakeAeat`, reached through the real drain, one record to a batch, and records what
 //   each box sent. The drain opens the sealed certificate with the box's own keys first, as the real
-//   transport does, but no TLS uses it. The fake clock runs 60 seconds ahead.
+//   transport does, but no TLS uses it. The fake AEAT's clock runs 60 seconds ahead.
 //   `WAITRON_FISCAL_TEST_SUBMISSIONS` lets a preproduction box file to it.
 // - The card provider is `FakePaymentProvider` behind the held Stripe credential, and Stripe's
 //   reconciler finds nothing. A sweep on M1 hears no answer for an open payment; one on M2 captures.
