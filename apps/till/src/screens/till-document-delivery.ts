@@ -45,6 +45,8 @@ export type HistoricalReceipt =
       returnTo: "find-bill" | "origin";
       /** The Find a bill row's place, time and person, when it was opened from one. */
       found?: string;
+      /** How this till has just closed its bill. */
+      closed?: string;
     }
   | {
       kind: "refund";
@@ -63,6 +65,7 @@ export interface HistoricalReceiptOpening {
   returnTo?: "origin";
   giveBack?: false | "collection";
   found?: string | ((issued: TransactionReceipt) => string);
+  closed?: string;
 }
 
 interface ReceiptCopyChoice {

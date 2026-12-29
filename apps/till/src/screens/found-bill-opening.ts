@@ -192,6 +192,7 @@ export class FoundBillOpening {
           workingOrderId: billId,
           returnTo: row.returnTo ?? "find-bill",
           found: typeof row.found === "function" ? row.found(result) : row.found,
+          closed: row.closed,
         });
       }
       if (
@@ -855,7 +856,7 @@ export class FoundBillOpening {
       .customerChangeApi=${h.capabilities().includes("take-orders") ? h.api() : undefined}
       @customer-change-open=${(event: CustomEvent<CustomerChangeOpen>) => h.customerChange().start(event.detail)}
       .saleId=${h.historicalReceipt?.saleId ?? ""}
-      .fullInvoiceLine=${h.fullInvoice().lineFor(h.historicalReceipt) || h.customerChange().lineFor(h.historicalReceipt)}
+      .fullInvoiceLine=${h.fullInvoice().lineFor(h.historicalReceipt) || h.customerChange().lineFor(h.historicalReceipt) || (h.historicalReceipt?.closed ?? "")}
       .fullInvoiceLineParts=${this.reopen.parts(h.fullInvoice().lineFor(h.historicalReceipt) ? h.fullInvoice().partsFor(h.historicalReceipt) : h.customerChange().partsFor(h.historicalReceipt))}
       .reopen=${this.reopen.row()}
       .fullInvoiceMade=${h.fullInvoice().madeFrom(h.historicalReceipt?.saleId)}

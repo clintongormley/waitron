@@ -11,6 +11,13 @@ export const basqueOrderEntry = {
   "close_paid.no_changes": "Itxi aldaketarik gabe",
   "close_paid.not_reopened": "Ez da berriro ireki.",
   "close_paid.payment_waiting": "Txartel bidezko ordainketa batek ez du erantzunik oraindik.",
+  "close_paid.nothing_changed": "Ez da ezer aldatu.",
+  "close_paid.receipt_printing": "Tiket zuzendua inprimatzen ari da.",
+  "close_paid.receipt_emailing":
+    "Tiket zuzendua posta elektronikoz bidaltzen ari da helbide honetara: {email}.",
+  "close_paid.invoice_printing": "Faktura zuzendua inprimatzen ari da.",
+  "close_paid.invoice_emailing":
+    "Faktura zuzendua posta elektronikoz bidaltzen ari da helbide honetara: {email}.",
   "deferred_close.close": "Itxi kontua",
   "deferred_close.unanswered": "Waitron zerbitzariak ez du erantzun.",
   "document.no_printers_note": "Gailu honek ez du tiket-inprimagailurik erabilgarri.",
