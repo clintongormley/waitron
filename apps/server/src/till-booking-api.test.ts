@@ -2,7 +2,9 @@ import { openStuckBills } from "./overpaid-bills.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { clockAt, deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { serveSent } from "./testing/serve-line.js";
+import { mergeBills } from "./testing/bill-action-fixture.js";
+import { partyRevisionOfOrder } from "./parties.js";
+import { splitPartyBill, serveSent } from "./testing/serve-line.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { advanceBills } from "./testing/advance-bills.js";
 import { insertAttempting, payments } from "@waitron/payments";
@@ -878,20 +880,71 @@ it.each(["declined", "received"])(
   },
 );
 
-it("flags an unused booking advance when day close invoices an unpaid meal", async () => {
+it("completes the booking when a second charge declines after the first was used", async () => {
   const { id, take } = await readerBooking();
-  expect((await take({ ...approve(), amount: "10.00" })).json.outcome).toBe("received");
-  const [advance] = await suite.db.select().from(sales);
-  const { tableId, tabId } = await seatedWith(venue, TORTE);
-  serveSent(venue, tabId);
-  await suite.db
-    .update(bookings)
-    .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
-    .where(eq(bookings.id, id));
-  const alerts = () => inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
-  expect(await alerts()).toEqual([]);
-  expect(await closeDay(tabId)).toMatchObject({ kind: "issued" });
-  expect(await alerts()).toMatchObject([
-    { code: "bill.booking_refund_owed", params: { orderId: advance!.id, amount: "10.00" } },
-  ]);
+  const advanceSaleId = await deposit(id);
+  const { tableId, tabId } = await seatedWith(venue, TORTE, TORTE, TORTE);
+  venue.card.failNextCollect();
+  const release = venue.card.holdNextCollect();
+  const taking = take();
+  try {
+    await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+    await suite.db
+      .update(bookings)
+      .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+      .where(eq(bookings.id, id));
+    const applied = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${tabId}/booking-payments`,
+      { submissionId: randomUUID(), advanceSaleId },
+    );
+    expect(applied.status).toBe(200);
+    expect((await stored(id)).status).toBe("seated");
+  } finally {
+    release();
+    await taking;
+  }
+  expect((await taking).json.outcome).toBe("declined");
+  expect((await stored(id)).status).toBe("completed");
 });
+
+it.each(["single", "split", "merged"])(
+  "flags an unused booking advance only after the last invoice for a %s meal",
+  async (mode) => {
+    const { id, take } = await readerBooking();
+    expect((await take({ ...approve(), amount: "10.00" })).json.outcome).toBe("received");
+    const [advance] = await suite.db.select().from(sales);
+    const { tableId, tabId } = await seatedWith(venue, TORTE, TORTE);
+    await suite.db
+      .update(bookings)
+      .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+      .where(eq(bookings.id, id));
+    const alerts = () =>
+      inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
+    let last = tabId;
+    if (mode !== "single") {
+      last = (await inTx(venue, (tx) => splitPartyBill(tx, venue.cfg, tabId, [{ lineNo: 2 }])))
+        .billId;
+      if (mode === "merged") {
+        await inTx(venue, async (tx) =>
+          mergeBills(tx, venue.cfg, last, tabId, {
+            operatorId: venue.operatorId,
+            expectedPartyRevision: (await partyRevisionOfOrder(tx, tabId))!.revision,
+          }),
+        );
+      }
+    }
+    serveSent(venue);
+    expect(await alerts()).toEqual([]);
+    if (mode === "split") {
+      expect(await closeDay(tabId)).toMatchObject({ kind: "issued" });
+      expect(await alerts()).toEqual([]);
+    }
+    expect(await closeDay(last)).toMatchObject({ kind: "issued" });
+    expect(await alerts()).toMatchObject([
+      { code: "bill.booking_refund_owed", params: { orderId: advance!.id, amount: "10.00" } },
+    ]);
+  },
+);

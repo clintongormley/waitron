@@ -56,9 +56,15 @@ export function overpaidBillAlertSource(
           select advance.id, advance.issued_at as since
           from working_orders charge
           join bookings b on b.id = charge.advance_booking_id
+          join working_orders original on original.id = b.tab_id
           join sales advance on advance.working_order_id = charge.id
           where charge.advance_booking_id is not null
-            and exists (select 1 from sales meal where meal.working_order_id = b.tab_id)`);
+            and exists (select 1 from working_orders bill
+              join sales meal on meal.working_order_id = bill.id
+              where bill.party_id = original.party_id)
+            and not exists (select 1 from working_orders bill
+              where bill.party_id = original.party_id and bill.status in ('open', 'placed')
+                and not exists (select 1 from sales s where s.working_order_id = bill.id))`);
         const left = await advancesLeftWaiting(
           tx,
           late.map(({ id }) => id),

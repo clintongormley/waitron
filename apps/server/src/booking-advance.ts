@@ -1,6 +1,6 @@
 import { ZERO } from "./bill-allocation.js";
 import "./errors.js";
-import { storeBookingAdvance } from "@waitron/bookings";
+import { bookingAdvances, BOOKINGS_PAYMENTS, storeBookingAdvance } from "@waitron/bookings";
 import { readIssueZone } from "@waitron/fiscal";
 import { civilDateOf } from "@waitron/reporting";
 import { linkCardBillPayments, type PaymentRow } from "./bill-payment-rows.js";
@@ -136,7 +136,7 @@ export async function bookingDocument(
 }
 
 export async function abandonBookingCard(tx: Transaction, orderId: string) {
-  await tx
+  const [charge] = await tx
     .update(workingOrders)
     .set({ status: "abandoned" })
     .where(
@@ -145,6 +145,22 @@ export async function abandonBookingCard(tx: Transaction, orderId: string) {
         isNotNull(workingOrders.advanceBookingId),
         eq(workingOrders.status, "open"),
       ),
+    )
+    .returning({ bookingId: workingOrders.advanceBookingId });
+  if (!charge?.bookingId) return;
+
+  // Applying an earlier advance leaves completion waiting for this reader reply.
+  const [used] = await tx
+    .select({ saleId: bookingAdvances.advanceSaleId })
+    .from(bookingAdvances)
+    .innerJoin(billAdvances, eq(billAdvances.advanceSaleId, bookingAdvances.advanceSaleId))
+    .where(eq(bookingAdvances.bookingId, charge.bookingId))
+    .limit(1);
+  if (used)
+    await BOOKINGS_PAYMENTS.usedOnBill(
+      tx,
+      used.saleId,
+      async (ids) => (await advancesLeftWaiting(tx, ids)).size > 0,
     );
 }
 
