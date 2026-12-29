@@ -947,7 +947,8 @@ clock on 50 ms each time. The code is readable as `advanceFakeTimersWhilePending
 `dist/context.js`; a click runs the minified copy in `dist/locators-*.js`. So a test of an exact
 cutoff can pass when the click is quick and fail when it is slow. On 27 December 2026 "retries only
 the current seated basket after editing during a busy spell"
-(`apps/customer-menu/src/customer-menu-app.test.ts`) failed in
+(now in `apps/customer-menu/src/customer-menu-table-order.test.ts`, then in
+`customer-menu-app.test.ts`) failed in
 [CI](https://github.com/clintongormley/waitron/actions/runs/52107497781/job/161133874487), where the
 click on "Increase Roast pepper" took 51 ms. With Chromium slowed twelve times
 (`Emulation.setCPUThrottlingRate`) it failed the same way in 20 of 20 runs, and passed 20 of 20 with
