@@ -264,7 +264,7 @@ a second press where a one-tap Free stops, with one difference: when the till's 
 hold the bill (a Counter order missing from the parked orders, or a table whose bills could not be
 read), Free stops, but a typed amount goes by what the box says the bill has taken, and stops only
 if that cannot be read or leaves nothing to pay. A percentage keeps its two
-presses, and Enter in the amount field still only asks the box.
+presses. Enter in the typed field does what the button does; a held Enter counts as one press.
 
 ### 4. Change… takes the dish back to New order (owner)
 

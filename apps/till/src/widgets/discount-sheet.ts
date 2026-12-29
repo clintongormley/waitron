@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { literal } from "lit/static-html.js";
 import { formatPercent } from "@waitron/shared";
-import { formMessage, baseStyles } from "@waitron/ui";
+import { formMessage, baseStyles, submitOnEnter } from "@waitron/ui";
 import { holdPressesWhileBusy } from "@waitron/ui/src/busy-press.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -62,9 +62,10 @@ const same = (asked: DiscountPreviewDetail, choice: AdjustmentChoice) =>
 /**
  * Discount… as a step sheet: How many and the reasons, a few words where the reason needs them,
  * then How much. It sends `adjust-preview` once a choice is whole and `adjust-confirm` from its
- * button once the preview for that same choice is back, except that the host may apply a
- * `oneTap` preview itself (`appliesAtOnce`); Back on the reasons sends `adjust-back`,
- * and a dismiss `adjust-close`. Every amount and word about money comes from `discount-answers`.
+ * button, or Enter in the typed field or on its keypad, once the preview for that same choice is
+ * back, except that the host may apply a `oneTap` preview itself (`appliesAtOnce`); Back on the
+ * reasons sends `adjust-back`, and a dismiss `adjust-close`. Every amount and word about money
+ * comes from `discount-answers`.
  */
 @customElement("till-discount-sheet")
 export class TillDiscountSheet extends LitElement {
@@ -398,16 +399,12 @@ export class TillDiscountSheet extends LitElement {
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>("wt-price-input")?.focus();
   }
-  #enter(oneTap = false): void {
-    if (this.busy) return;
-    if (!this.#whole()) this.#feedback.refuse(this.renderRoot);
-    else this.#ask(oneTap);
-  }
   #press(): void {
     const state = this.#state();
     if (this.busy || state === null) return;
     if (this.#current() === null) {
-      this.#enter(this.kind === "amount");
+      if (!this.#whole()) this.#feedback.refuse(this.renderRoot);
+      else this.#ask(this.kind === "amount");
       return;
     }
     this.shownRefusal = "";
@@ -534,12 +531,9 @@ export class TillDiscountSheet extends LitElement {
         this.value = event.detail.value;
         this.shownRefusal = "";
       },
-      keydown: (event) => {
-        if (event.key !== "Enter") return;
-        event.preventDefault();
-        this.#enter();
-      },
-      enter: () => this.#enter(),
+      keydown: (event) =>
+        submitOnEnter(event, this.renderRoot.querySelector("[data-discount-confirm]")),
+      enter: () => this.#press(),
     });
     return html`<div class="entry">${entry.field}${entry.pad}</div>`;
   }
