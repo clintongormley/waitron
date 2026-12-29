@@ -1087,7 +1087,7 @@ describe("working_orders state machine (enforce_transition)", () => {
 
   // Weaker than its name: it reads the trigger's stored TEXT, which is why the refusals above
   // change one column at a time beside it.
-  it("the exception names every column", () => {
+  it("the trigger protects every column outside the settled bill exception", () => {
     const columns = suite.db
       .all<{ name: string }>(sql`select name from pragma_table_info('working_orders')`)
       .map((c) => c.name);
@@ -1108,6 +1108,21 @@ describe("working_orders state machine (enforce_transition)", () => {
     for (const column of columns.filter(
       (c) => !["party_id", "bill_number", "bill_name", "editor_id", "editor_version"].includes(c),
     )) {
+      if (
+        [
+          "advance_booking_id",
+          "advance_booking_date",
+          "advance_party_size",
+          "advance_table_id",
+        ].includes(column)
+      ) {
+        const firstCondition = text.slice(
+          text.indexOf("  WHERE "),
+          text.indexOf("    OR (old.copied_fingerprint"),
+        );
+        expect(firstCondition, column).toContain(`new.${column} IS NOT old.${column}`);
+        continue;
+      }
       if (
         [
           "allergy_answer",
