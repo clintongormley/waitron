@@ -108,7 +108,6 @@ and run [the till's physical power-cut test before go-live](backlog/architecture
 **4. Handover bundles.** A760 lifted the hold (#2539). Keep this build order.
 A446’s pre-bill is unscheduled (owner, 2026-11-17).
 
-- [Finish the clock work: a check at every start and every change](backlog/box.md#bundle-finish-the-clock-work-a-check-at-every-start-and-every-change)
 - [Remaining setup and failover gaps](backlog/replication-cloud.md#bundle-remaining-setup-and-failover-gaps)
 - [Everything needing a third box or a Cloud peer](backlog/replication-cloud.md#bundle-everything-needing-a-third-box-or-a-cloud-peer)
 - [Get ready for A1308's history rewrite (A1306 and CI's concurrency groups)](backlog/ci.md#bundle-get-ready-for-a1308s-history-rewrite-a1306-and-cis-concurrency-groups)
@@ -823,7 +822,6 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   [Earlier detail](backlog/box.md#2026-10-23-a799-build-authority-and-history-selection).
   [Detail](backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart)
 
-- **Finish the clock work: a check at every start and every change** (1 entry, size L, waits for another entry). Holds A798. [Detail](backlog/box.md#bundle-finish-the-clock-work-a-check-at-every-start-and-every-change)
 
 - **Try the search by guest, phone and email on the spare box before the first restaurant (A2374)** (size S, needs a physical box). After five years of trade its list may take 420 MB. [Figures](backlog/box.md#b3-the-bootable-usb-installer)
 
