@@ -208,6 +208,7 @@ it.each([false, true])(
       sales ? "Sales made after the last backup" : "Setup stopped before it finished",
     );
     expect(!!q(el, "recover-backup")).toBe(sales);
+    expect(!!q(el, "technical-details")).toBe(sales);
     expect(q(el, "back")).toBeNull();
     if (sales) {
       const rows = [...el.shadowRoot!.querySelectorAll("wt-choice-row")];
@@ -427,6 +428,7 @@ it("opens connection help when the stopped box refuses an insecure request", asy
 it("offers only Retry until the box can check its files", async () => {
   let blocked = true;
   const { el, requests } = await stopped(true, undefined, () => blocked, undefined, true);
+  expect(q(el, "technical-details")).toBeTruthy();
   expect(shown(el)).toContain("Waitron did not start");
   expect(q(el, "start-again")).toBeNull();
   expect(q(el, "recover-backup")).toBeNull();
@@ -437,9 +439,11 @@ it("offers only Retry until the box can check its files", async () => {
   vi.spyOn(el.api, "firstSetupStatus").mockReturnValueOnce(pending);
   el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await expect.poll(() => q(el, "loading")).not.toBeNull();
+  expect(q(el, "technical-details")).toBeTruthy();
   expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
   offline(new TypeError("offline"));
   await expect.poll(() => shown(el)).toContain("reach the box");
+  expect(q(el, "technical-details")).toBeNull();
   blocked = false;
   el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
@@ -576,6 +580,7 @@ it.each(["recover-backup", "start-again"])(
     const rows = [...el.shadowRoot!.querySelectorAll("wt-choice-row")];
     await click(el, name);
     expect(rows).toHaveLength(2);
+    expect(q(el, "technical-details")).toBeNull();
     for (const row of rows) {
       expect(row.closest("[inert]")).not.toBeNull();
       expect(getComputedStyle(row.parentElement!).opacity).toBe("0.5");
@@ -667,6 +672,7 @@ it("offers the secure connection instead of a key field on HTTP", async () => {
   const { el } = await damaged(true, "http:");
   expect(shown(el)).toContain("Restoring them needs a secure connection.");
   expect(q(el, "secure-connection")?.getAttribute("href")).toBe("/setup/connection");
+  expect(q(el, "technical-details")?.textContent?.trim()).toBe("Technical details");
   expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
 });
 
@@ -684,6 +690,9 @@ it("restores only after key and confirmation, keeps the tick across a wrong key 
   expect(root.querySelector("small.error")).toBeNull();
   const masterKey = encodeMasterKeyCode(new Uint8Array(16).fill(7));
   await typeMasterKey(el, masterKey);
+  expect(q(el, "technical-details")?.getAttribute("href")).toBe(
+    "/?report&from-setup&box-language=en-GB",
+  );
   expect(q(el, "restore-settings")!.hasAttribute("disabled")).toBe(true);
   await userEvent.click(tick);
   let answer!: (response: Response) => void;
@@ -698,6 +707,7 @@ it("restores only after key and confirmation, keeps the tick across a wrong key 
     { inspectionId: "a".repeat(64), revision: 1, ownerGeneration: 1, masterKey, confirmed: true },
   ]);
   expect(key.disabled && tick.disabled).toBe(true);
+  expect(q(el, "technical-details")).toBeNull();
   answer(
     Response.json(
       { error: { code: "promotion.break_glass_invalid", params: { keyName: "April" } } },
@@ -728,6 +738,7 @@ it("offers the existing backup choices for an unusable copy after the right key"
   replies.push(refusal("backup.artifact_invalid", 409));
   await click(el, "restore-settings");
   await expect.poll(() => shown(el)).toContain("could not be restored.");
+  expect(q(el, "technical-details")).toBeTruthy();
   expect(q(el, "recover-backup")).toBeTruthy();
   expect(el.shadowRoot!.activeElement).toBe(q(el, "recovery-title"));
 });
@@ -751,6 +762,7 @@ it.each(["setup", "health", "recovery"])(
     using clock = vi.spyOn(performance, "now");
     await click(el, "restore-settings");
     await expect.poll(() => shown(el)).toContain("The box is restarting");
+    expect(q(el, "technical-details")).toBeNull();
     expect(shown(el)).not.toContain("This page will continue");
     clock.mockReturnValue(now + 65000);
     await expect

@@ -95,6 +95,14 @@ it("keeps a damaged sales file and its log together on confirmed Move", async ()
     mayHaveSales: true,
     salesReadable: false,
   });
+  const page = await entry.app.request("/?report&from-setup&box-language=en-GB");
+  expect(page.status).toBe(200);
+  const html = (await page.text()).replaceAll("<wbr>", "");
+  expect(html).toContain("Waitron cannot open this restaurant");
+  expect(html).toContain("provisioning.database_unreachable");
+  const download = await (await entry.app.request("/recovery-api/report")).text();
+  expect(download).toContain("Last error: provisioning.database_unreachable");
+  expect(download).toContain("was not counted");
   expect((await confirmRecovery(entry.app, true)).status).toBe(200);
   const [folder] = await readdir(join(f.roots.stateDir, START_AGAIN_SET_ASIDE_DIR));
   const saved = join(f.roots.stateDir, setAsideDestinations(folder!).venue, "venue.db");
@@ -494,6 +502,14 @@ it("counts unsent records from the readable copy with a leftover journal", async
     moveUnavailable: true,
     salesReadable: true,
   });
+  blocked.mockRejectedValueOnce(new Error("second inspection"));
+  await entry.app.request(first + "/status");
+  const report = await (await entry.app.request("/recovery-api/report")).text();
+  expect(report).toContain("Error: blocked");
+  expect(report).not.toContain("second inspection");
+  expect(report).toContain("Last error: none");
+  const page = await entry.app.request("/?report&from-setup&box-language=en-GB");
+  expect(await page.text()).toContain("Waitron did not start");
   unchanged();
 });
 

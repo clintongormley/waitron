@@ -1,3 +1,4 @@
+import { failureDetail, pageLog } from "./node-entry-failure-log.js";
 import { randomUUID } from "node:crypto";
 import type { FailureReportDeps } from "./start-failure-report.js";
 import { boxSecrets } from "./recovery-secrets.js";
@@ -112,6 +113,8 @@ export async function resolveFirstSetupEntry(
       errorCode: "provisioning.database_unreachable",
       file: VENUE_FILE,
     });
+    const refusal = databaseRefusal(roots);
+    const { error } = refusal;
     const joined = await joinedAnotherBox(roots.stateDir).catch(() => true);
     if (
       !joined &&
@@ -124,9 +127,9 @@ export async function resolveFirstSetupEntry(
         kind: "resolution" as const,
         retry: undefined,
         roots,
-        ...(await resolutionApp(roots, environment, requestRestart, log, spare)),
+        ...(await resolutionApp(roots, environment, requestRestart, log, spare, undefined, error)),
       };
-    return databaseRefusal(roots);
+    return refusal;
   }
   return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
 }
@@ -281,10 +284,10 @@ async function resolveLegacyFirstSetupEntry(
     };
   }
   const canonical = roots;
-  const resolution = async (retry?: boolean) => ({
+  const resolution = async (retry?: boolean, error?: unknown) => ({
     retry,
     kind: "resolution" as const,
-    ...(await resolutionApp(canonical, environment, requestRestart, log, spare)),
+    ...(await resolutionApp(canonical, environment, requestRestart, log, spare, undefined, error)),
     roots: canonical,
   });
   const host = createFirstSetupModuleHost({ ...roots, environment, modules: ALL_MODULES });
@@ -293,8 +296,8 @@ async function resolveLegacyFirstSetupEntry(
     const admission = await needsResolution(host, roots);
     claimed = admission.claimed;
     if (admission.unresolved) return resolution(admission.retry);
-  } catch {
-    return resolution();
+  } catch (error) {
+    return resolution(undefined, error);
   }
   const settings = async () => {
     const pair = await host.store.readResumable();
@@ -352,6 +355,7 @@ export async function resolutionApp(
     initial: NonNullable<Awaited<ReturnType<typeof settingsRecovery>>>;
     read: () => ReturnType<typeof settingsRecovery>;
   },
+  failure?: unknown,
 ) {
   const host = createFirstSetupModuleHost({
     ...roots,
@@ -402,6 +406,30 @@ export async function resolutionApp(
     if (!current) return initial.status;
     return { copy: current.status.copy, spare: initial.status.spare || current.status.spare };
   };
+  const freeSpace = () => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs);
+  const logDir = spare?.logDir ?? resolveLogDir(environment, roots.stateDir);
+  let unreadable = false;
+  const state = { ...FRESH, lastFailureAt: new Date().toISOString() };
+  if (settings) state.lastErrorCode = "credentials.missing";
+  let recorded = false;
+  const record = (error: unknown) => {
+    if (recorded || spare?.mayRecover) return;
+    recorded = true;
+    const errorCode = (state.lastErrorCode ??=
+      error instanceof AppError ? error.code : (errnoOf(error) ?? null));
+    const page = pageLog(logDir, () => new Date(), log);
+    page("info", "server.boot_started");
+    page("error", "server.boot_failed", { errorCode, detail: failureDetail(error) });
+  };
+  if (failure !== undefined) record(failure);
+  const readStatus = async () => {
+    const result = await actions.recoveryStatus(freeSpace).catch((error: unknown) => {
+      record(error);
+      return { mayHaveSales: true, moveUnavailable: true };
+    });
+    unreadable = "salesReadable" in result && result.salesReadable === false;
+    return result;
+  };
   app.get("/setup-api/first-setup/status", async (c) =>
     c.json(
       {
@@ -414,9 +442,7 @@ export async function resolutionApp(
             reportSent: (await spare?.reports?.acceptedFor("credentials.missing")) ?? false,
           },
         }),
-        ...(await actions
-          .recoveryStatus(() => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs))
-          .catch(() => ({ mayHaveSales: true, moveUnavailable: true }))),
+        ...(await readStatus()),
       },
       200,
       {
@@ -428,6 +454,7 @@ export async function resolutionApp(
     ...roots,
     host,
     log,
+    inspectionFailed: record,
     ...(spare?.mayRecover && { mayRecover: spare.mayRecover }),
   });
   mountFirstSetupResolutionApi(app, host, log, {
@@ -441,37 +468,35 @@ export async function resolutionApp(
           await spare?.settingsRestored?.();
         }),
     }),
-    freeSpace: () => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs),
+    freeSpace,
     ...(spare === undefined ? {} : { restartDeletesLogs: () => restartDeletesLogs(spare) }),
     ...(requestRestart === undefined ? {} : { requestRestart }),
   });
-  if (settings) {
+  if (!spare?.mayRecover) {
     const id = randomUUID();
     const deps: FailureReportDeps = {
-      state: {
-        ...FRESH,
-        lastErrorCode: "credentials.missing",
-        lastFailureAt: new Date().toISOString(),
-      },
+      state,
       refusedAtStart: true,
       olderLog: true,
       knownSecrets: await boxSecrets(environment, roots.stateDir),
-      logDir: spare?.logDir ?? resolveLogDir(environment, roots.stateDir),
-      freeSpace: () => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs),
-      ...(spare?.reports && { reports: { acceptedFor: spare.reports.acceptedFor } }),
+      logDir,
+      freeSpace,
+      ...(settings && spare?.reports && { reports: { acceptedFor: spare.reports.acceptedFor } }),
       log,
     };
     mountFailureReport(app, deps, id);
     app.get("/", async (c, next) => {
       if (c.req.query(REPORT_QUERY) === undefined) return next();
       const locale = boxMessageLocale(c);
-      const links = new URLSearchParams({ recover: "" });
+      const back = new URLSearchParams({ recover: "" });
       const first = {
-        title: RECOVERY_PAGE_WORDS[locale].heading,
-        red: START_FAILURE_CAUSE_WORDS[locale].settingsFault,
+        title: unreadable
+          ? START_FAILURE_CAUSE_WORDS[locale].dataClosed
+          : RECOVERY_PAGE_WORDS[locale].heading,
+        red: settings ? START_FAILURE_CAUSE_WORDS[locale].settingsFault : undefined,
       };
-      const report = await reportMessage(locale, links, deps, first, requestProvenFromBox(c));
-      links.set(REPORT_QUERY, "");
+      const report = await reportMessage(locale, back, deps, first, requestProvenFromBox(c));
+      const links = new URLSearchParams({ "from-setup": "", [REPORT_QUERY]: "" });
       c.header("Cache-Control", "no-store");
       c.header("Vary", "Accept-Language");
       return c.html(
@@ -487,9 +512,7 @@ export async function resolutionApp(
   return {
     app,
     canMove: async () => {
-      const status = await actions.recoveryStatus(() =>
-        lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs),
-      );
+      const status = await actions.recoveryStatus(freeSpace);
       return !status.moveUnavailable;
     },
   };

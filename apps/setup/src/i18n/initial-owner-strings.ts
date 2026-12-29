@@ -1,8 +1,15 @@
 import { BOX_CANNOT_START } from "@waitron/shared";
 
 const shared = (locale: keyof typeof BOX_CANNOT_START) => {
-  const { settingsFault, restartTitle, restartSlow, dataClosed } = BOX_CANNOT_START[locale];
-  return { settingsFault, restartTitle, settingsSlow: restartSlow, restaurantClosed: dataClosed };
+  const { settingsFault, restartTitle, restartSlow, dataClosed, technicalDetails } =
+    BOX_CANNOT_START[locale];
+  return {
+    settingsFault,
+    restartTitle,
+    settingsSlow: restartSlow,
+    restaurantClosed: dataClosed,
+    technicalDetails,
+  };
 };
 
 export const initialOwnerStrings = {

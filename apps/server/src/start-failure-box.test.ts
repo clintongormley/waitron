@@ -253,6 +253,10 @@ it("only the browser that last opened setup can use it, until Back", async () =>
   expect(await (await secureRequest(app, "/?recover", first)).text()).toBe("setup entry");
   expect((await secureRequest(app, setupStatus, first)).status).toBe(200);
   expect((await secureRequest(app, setupStatus)).status).toBe(404);
+  const details = await secureRequest(app, "/?report&from-setup&box-language=es-ES", first);
+  const html = (await details.text()).replaceAll("<wbr>", "");
+  expect(html).toContain("server.config_invalid");
+  expect(html).toContain('href="/?box-language=es-ES&amp;recover="');
   const second = await openSetup(app);
   expect((await secureRequest(app, setupStatus, first)).status).toBe(404);
   expect((await secureRequest(app, setupStatus, second)).status).toBe(200);

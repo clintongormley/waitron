@@ -3076,6 +3076,7 @@ export class SetupApp extends LitElement {
           ${!sales ? t.setupStopped : this.#firstSession?.salesReadable === false ? t.restaurantClosed : t.didNotStart}
         </h1>
         ${notice}
+        ${sales && (reading || this.firstOwnerError !== unreachableWords) ? SetupRecovery.details() : nothing}
       </section>`;
     }
     const snapshot = this.firstInspection;

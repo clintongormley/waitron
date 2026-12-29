@@ -684,7 +684,10 @@ export function recoveryApp(given: RecoveryDeps) {
     if (result) links.set("preparing", "");
     if (c.req.query(REPORT_QUERY) !== undefined) {
       const first = await drawFirst({ locale, secure, offers: offersFor(secure) });
-      const report = await reportMessage(locale, links, deps, first, onBox);
+      const fromSetup = deps.setup && c.req.query("from-setup") !== undefined;
+      const back = fromSetup ? new URLSearchParams({ recover: "" }) : links;
+      const report = await reportMessage(locale, back, deps, first, onBox);
+      if (fromSetup) links.set("from-setup", "");
       links.set(REPORT_QUERY, "");
       return c.html(renderStartFailurePage(locale, report, links));
     }

@@ -29,7 +29,7 @@ export class RestoreSettings {
   private wrong?: string | null;
   private expectedName?: string;
   constructor(private failure?: "shell.configuration.disk_full" | "shell.provision.failed") {}
-  private sending = false;
+  sending = false;
   private restarting = false;
   private slow = false;
 

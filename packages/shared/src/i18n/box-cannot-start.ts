@@ -1,6 +1,7 @@
 /** What the page of a box that did not start says; setup's pages share some of it. */
 export const BOX_CANNOT_START = {
   "en-GB": {
+    technicalDetails: "Technical details",
     unusable: "This box cannot be used.",
     diskFull: "The box's disk is full",
     dataClosed: "Waitron cannot open this restaurant's data",
@@ -21,6 +22,7 @@ export const BOX_CANNOT_START = {
     ifNoOther: "If no other box is set up for this restaurant",
   },
   "es-ES": {
+    technicalDetails: "Detalles técnicos",
     unusable: "Este servidor no se puede usar.",
     diskFull: "El disco del servidor está lleno",
     dataClosed: "Waitron no puede abrir los datos de este restaurante",
@@ -42,6 +44,7 @@ export const BOX_CANNOT_START = {
     ifNoOther: "Si no hay ningún otro servidor configurado para este restaurante",
   },
   "ca-ES": {
+    technicalDetails: "Detalls tècnics",
     unusable: "Aquest servidor no es pot fer servir.",
     diskFull: "El disc del servidor és ple",
     dataClosed: "Waitron no pot obrir les dades d’aquest restaurant",
@@ -63,6 +66,7 @@ export const BOX_CANNOT_START = {
     ifNoOther: "Si no hi ha cap altre servidor configurat per a aquest restaurant",
   },
   "ca-ES-valencia": {
+    technicalDetails: "Detalls tècnics",
     unusable: "Este servidor no es pot fer servir.",
     diskFull: "El disc del servidor està ple",
     dataClosed: "Waitron no pot obrir les dades d’este restaurant",
@@ -84,6 +88,7 @@ export const BOX_CANNOT_START = {
     ifNoOther: "Si no hi ha cap altre servidor configurat per a este restaurant",
   },
   "gl-ES": {
+    technicalDetails: "Detalles técnicos",
     unusable: "Este servidor non se pode usar.",
     diskFull: "O disco do servidor está cheo",
     dataClosed: "Waitron non pode abrir os datos deste restaurante",
@@ -105,6 +110,7 @@ export const BOX_CANNOT_START = {
     ifNoOther: "Se non hai ningún outro servidor configurado para este restaurante",
   },
   "eu-ES": {
+    technicalDetails: "Xehetasun teknikoak",
     unusable: "Ezin da zerbitzari hau erabili.",
     diskFull: "Waitron zerbitzariaren diskoa beteta dago",
     dataClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",

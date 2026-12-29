@@ -92,12 +92,28 @@ export class SetupRecovery {
     return matchBrowserLocale(language ? [language, ...languages] : languages);
   }
 
+  static details() {
+    return html`<p class="technical-details">
+      <a
+        data-test="technical-details"
+        href="/?report&amp;from-setup&amp;box-language=${currentLocale()}"
+        >${initialOwnerWords(currentLocale()).technicalDetails}</a
+      >
+    </p>`;
+  }
+
   static styles = [
     pageTitleStyles,
     fieldStyles,
     tickListStyles,
     oldBoxStyles,
     css`
+      .technical-details {
+        margin-block-start: var(--wt-space-5);
+      }
+      .technical-details a {
+        color: var(--wt-color-primary-text);
+      }
       .recovery-write time {
         white-space: nowrap;
       }
@@ -224,6 +240,10 @@ export class SetupRecovery {
     const full = this.phase === "full";
     const waiting = this.phase === "waiting";
     const sending = this.phase === "sending";
+    const details =
+      sales && !sending && !waiting && !offline && !this.repair.sending && !this.repair.waiting
+        ? SetupRecovery.details()
+        : nothing;
     const readable = status.salesReadable;
     const unsent = readable ? status.unsentRecords : undefined;
     const title = !sales
@@ -292,8 +312,10 @@ export class SetupRecovery {
               : html`${spare ? summary : heading}${steps}`
           }
           ${this.repair.render(host, inspection, focus, () => arrive("retry"), spare?.alternative)}
+          ${details}
         </section>`;
-      if (spare) return html`<section data-test="screen-first-owner">${summary}${steps}</section>`;
+      if (spare)
+        return html`<section data-test="screen-first-owner">${summary}${steps}${details}</section>`;
       return html`<section data-test="screen-first-owner">
         ${summary} ${formMessage(error)}
         <div class="recovery-choices" ?inert=${sending}>
@@ -333,6 +355,7 @@ export class SetupRecovery {
               </form>`
             : nothing
         }
+        ${details}
       </section>`;
     }
     return html`<section data-test="screen-first-owner">
@@ -381,6 +404,7 @@ export class SetupRecovery {
               }
             </wt-form-actions>`
       }
+      ${details}
     </section>`;
   }
 }
