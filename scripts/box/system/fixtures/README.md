@@ -1,10 +1,10 @@
 # Two recorded starts
 
-Real starts of systems `a` and `b` on one emulated PC, recorded on 2026-12-26. The tests in
+Real starts of systems `a` and `b` on one emulated PC, recorded on 2026-12-29. The tests in
 `../start-record.test.mjs` read them.
 
 - **The PC:** qemu with Secure Boot on, an emulated chip (swtpm), and Debian 13's signed shim, GRUB
-  2.12 and 6.12.122 kernels. System `b` used the `rt` kernel.
+  2.12, and kernels 6.12.107 (`a`) and 6.12.122 (`b`).
 - **`boot/`:** the menu and `a/start.cfg` were written by the lines of `deploy/box/install-dev.sh`,
   with made-up disk identifiers. `b/start.cfg` has one more option, `nowatchdog`.
 - **`record-*.bin` and `registers-*/`:** each system's own small start-up image printed the start's
