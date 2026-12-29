@@ -9964,11 +9964,12 @@ describe("alerts in the shell", () => {
     ["bills", "bill.day_close_stuck"],
     ["bills", "bill.corrected_twice"],
     ["bills", "bill.collection_refund_owed"],
+    ["bills", "bill.booking_refund_owed"],
     ["bills", "bill.collection_refunded_elsewhere"],
     ["bills", "bill.returned_refund_uncorrected"],
     ["bills", "bill.returned_payment_conflict"],
     ["bills", "bill.refund_found"],
-  ])("opens a filtered-out order from both %s alert surfaces", async (area, code) => {
+  ])("opens a filtered-out order from both %s alert surfaces for %s", async (area, code) => {
     history.replaceState(null, "", "/orders/status/open");
     const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";
     const getOrder = vi.fn(() => new Promise(() => undefined));
