@@ -17,6 +17,7 @@ import {
   invoiceCorrections,
   invoiceSeries,
   standingDocumentId,
+  givenUpAdvanceSql,
   sales,
   refunds,
   workingOrders,
@@ -261,7 +262,8 @@ export interface AdvancePaymentMoney {
   fullInvoiceSaleId?: string;
   ticket: AdvanceTicket;
   /** What is left of its advance: the advance's total plus its correctives; once they bring it to
-   * zero, what its payment took less the refunds filed corrections gave back from it. */
+   * zero, what its payment took less the refunds filed corrections gave back from it; nothing once
+   * the bill gave it up to another ({@link givenUpAdvanceSql}). */
   left: Decimal;
   /** Still part of the issued advance until the correction is filed. */
   waitingTip?: Decimal;
@@ -318,6 +320,7 @@ export async function readBillAdvances(
         vatBreakdown: fullInvoiceSales.vatBreakdown,
       },
       fullInvoiceCode: fullInvoiceSeries.code,
+      givenUp: givenUpAdvanceSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`),
     })
     .from(billPayments)
     .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
@@ -379,8 +382,10 @@ export async function readBillAdvances(
       saleId: advance.saleId,
       invoiceNumber,
       issuedAt: paper.issuedAt,
-      groups,
-      gross,
+      // Listed at nothing, so that a reopened bill's close reverses the deduction.
+      ...(advance.givenUp
+        ? { gross: ZERO, groups: groups.map(({ rate }) => ({ rate, base: ZERO, tax: ZERO })) }
+        : { groups, gross }),
     });
     credits.set(advance.workingOrderId, list);
     const givenBack = refundsBack.find((row) => row.saleId === advance.saleId);
@@ -398,8 +403,9 @@ export async function readBillAdvances(
       },
       // A backed-out advance stands at zero, yet what is left on its payment pays the invoice that
       // took it off.
-      left:
-        compareDecimal(gross, ZERO) === 0
+      left: advance.givenUp
+        ? ZERO
+        : compareDecimal(gross, ZERO) === 0
           ? centsToDecimal(advance.applied - (givenBack?.filed ?? 0))
           : gross,
       tipGivenBack: givenBack?.tips ?? 0,

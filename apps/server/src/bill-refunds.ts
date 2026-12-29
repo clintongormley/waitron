@@ -19,7 +19,14 @@ import {
 } from "./acting-person.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { and, eq } from "drizzle-orm";
-import { billAdvances, refunds, billPayments, sales, withTransaction } from "@waitron/db";
+import {
+  advanceGivenUp,
+  billAdvances,
+  refunds,
+  billPayments,
+  sales,
+  withTransaction,
+} from "@waitron/db";
 import { refuseAdvanceRefund } from "./advance-taken-off.js";
 import type { Transaction } from "@waitron/db";
 import { authorize, type PinAttempts, type SecretCheck } from "@waitron/identity";
@@ -207,25 +214,6 @@ async function resultOf(
     ...(receipt === undefined ? {} : { receipt }),
     replayed,
   };
-}
-
-export function parseRefundSource(body: Record<string, unknown>, req: BillRefundRequest) {
-  if (body.drawer !== undefined) {
-    if (typeof body.drawer !== "string") throw invalid("drawer");
-    req.drawer = body.drawer;
-  }
-  if (body.split !== undefined) {
-    if (
-      body.split !== true ||
-      (!req.outside && (req.drawer === undefined || req.manualConfirmed)) ||
-      (req.keptTip
-        ? req.overpaid || Number(req.appliedAmount)
-        : !req.overpaid || Number(req.tipAmount))
-    )
-      throw invalid("split");
-    req.split = true;
-  }
-  return req;
 }
 
 /** The bill payment a refund names, with the advance it paid if any, and its card's provider
@@ -438,7 +426,11 @@ export async function refundPayment(
                 { sessionId: operator.sessionId, permission, override },
                 operator.attempts,
               );
-        if (advanceTotal !== null && tookLessThanPaid({ ...payment, kept, total: advanceTotal }))
+        if (
+          advanceTotal !== null &&
+          (tookLessThanPaid({ ...payment, kept, total: advanceTotal }) ||
+            advanceGivenUp(tx, advanceSaleId!, workingOrderId))
+        )
           return refuseAdvanceRefund(tx, advanceSaleId!, "bill.refund_of_advance", { paymentId });
         const advanceExcess = advanceSaleId !== null && req.overpaid && !req.keptTip && tip === 0;
         const advanceBalance =

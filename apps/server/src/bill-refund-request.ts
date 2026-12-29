@@ -1,5 +1,5 @@
 import { invalid } from "./bill-allocation.js";
-import { parseRefundSource, type BillRefundRequest } from "./bill-refunds.js";
+import type { BillRefundRequest } from "./bill-refunds.js";
 import {
   moneyField,
   parseOutsideNote,
@@ -7,6 +7,25 @@ import {
   parseReason,
   submissionIdOf,
 } from "./till-request-fields.js";
+
+function parseRefundSource(body: Record<string, unknown>, req: BillRefundRequest) {
+  if (body.drawer !== undefined) {
+    if (typeof body.drawer !== "string") throw invalid("drawer");
+    req.drawer = body.drawer;
+  }
+  if (body.split !== undefined) {
+    if (
+      body.split !== true ||
+      (!req.outside && (req.drawer === undefined || req.manualConfirmed)) ||
+      (req.keptTip
+        ? req.overpaid || Number(req.appliedAmount)
+        : !req.overpaid || Number(req.tipAmount))
+    )
+      throw invalid("split");
+    req.split = true;
+  }
+  return req;
+}
 
 export function parseRefund(body: Record<string, unknown>): BillRefundRequest {
   const submissionId = submissionIdOf(body);

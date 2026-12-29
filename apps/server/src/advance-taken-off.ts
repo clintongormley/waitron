@@ -2,6 +2,7 @@ import "./errors.js";
 import { and, eq, inArray, isNull, notExists, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
+  givenUpAdvanceSql,
   invoiceSeries,
   saleLines,
   saleReissues,
@@ -88,6 +89,7 @@ export async function advancesTakenOff(
           inArray(saleLines.deductsSaleId, advanceSaleIds.slice(start, start + SQL_VARIABLE_LIMIT)),
           isNull(sales.correctsSaleId),
           isNull(sales.creditsSaleId),
+          sql`not ${givenUpAdvanceSql(sql`${saleLines.deductsSaleId}`, sql`${sales.workingOrderId}`)}`,
           notExists(
             tx
               .select({ id: reissuedFrom.id })

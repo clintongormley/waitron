@@ -1485,6 +1485,17 @@ the cent and agrees with its own total and lines, the invoice and the correction
 against it, and with `sale.correction_history_unusable` when what is stored about the invoice or
 those corrections cannot be checked.
 
+_2026-12-29 (A2601):_ a reopened bill may stop taking off an advance that still stands above zero
+where the receipt of another bill still takes it off (`givenUpAdvanceSql`), as when two boxes used
+one booking payment on two bills. It then counts for nothing on the reopened bill, whose guest is
+asked for the money, and a refund of it from that bill is refused. A receipt that comes back names
+its bill (`returned_sale_bills`) only where this box holds that bill, so one that names none, and is
+not the full invoice made from a receipt (`sale_reissues`), counts as another bill's: a table opened
+on the old box after the last copy. Two cases are not told apart from that and were not run: a table
+the old box split off the same bill after the last copy, and a receipt passed on by a box that did
+not hold its bill. Guards: `packages/core/src/record-correction.two-boxes.test.ts`,
+`packages/db/src/correctives-of.test.ts` and `apps/server/src/return-booking-payment-twice.test.ts`.
+
 _2026-11-29: `record-substitution.ts` was removed with the F3 writer (kept on `archive/f3-canje`); `record-sale.ts` and `record-correction.ts` remain._
 
 **A guard got quietly weaker and had to be shored up.** With `quantity` and `rate` converted, the

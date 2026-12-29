@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
+  advanceGivenUp,
+  advanceUsedElsewhereSql,
   cameBackSql,
   closedReopeningSql,
   correctivesOf,
@@ -12,6 +14,7 @@ import {
   movedOn,
   ownCorrectivesOf,
 } from "./correctives-of.js";
+import { withTransaction } from "./tenancy.js";
 import { triggerRaised } from "./constraint-target.js";
 import { COVERAGE_REFUSAL } from "./trigger-refusals.js";
 import { captureError } from "./testing/errors.js";
@@ -475,4 +478,178 @@ it("came back when it has no lines or its return named its bill, and is only a c
     { back: 1, closed: 1 },
     { back: 1, closed: 1 },
   ]);
+});
+
+describe("advanceGivenUp", () => {
+  /** An advance, and a way to sell bills whose receipts take it off. */
+  async function anAdvance() {
+    const sell = await seller();
+    const line = async (saleId: string, lineGross: number, of: string, corrects?: string) => {
+      const [stored] = await suite.db
+        .insert(saleLines)
+        .values({
+          saleId,
+          lineNo: 1,
+          name: "Payment on account",
+          descriptions: { es: "Payment on account" },
+          quantity: corrects ? -1000 : 1000,
+          unitPrice: -909,
+          vatRate: 1000,
+          lineTotal: lineGross < 0 ? -909 : 909,
+          lineGross,
+          advanceRole: "deduction",
+          deductsSaleId: of,
+          correctsLineId: corrects ?? null,
+        })
+        .returning({ id: saleLines.id });
+      return stored!.id;
+    };
+    const advance = await sell(1000);
+    const nodeId = suite.db.get<{ id: string }>(sql`select node_id as id from sales limit 1`)!.id;
+    const placed = async () =>
+      (await seedWorkingOrder(suite.db, { deviceId: null, nodeId, status: "placed" })).id;
+    const taking = (receipt: string, deduction: string) => ({
+      receipt,
+      /** A correction that stops taking it off. */
+      reverse: async () =>
+        void (await line(await sell(1000, { correctsSaleId: receipt }), 1000, advance, deduction)),
+      /** A later correction that takes it off again. */
+      again: async () =>
+        void (await line(await sell(-1000, { correctsSaleId: receipt }), -1000, advance)),
+      /** Made a full invoice, as here or as it comes back: neither the credit nor the invoice names a bill. */
+      invoiced: async () => {
+        const credit = await sell(-500, { creditsSaleId: receipt });
+        const invoice = await sell(500, CUSTOMER);
+        await line(credit, 1000, advance, deduction);
+        const taken = await line(invoice, -1000, advance);
+        await reissue(receipt, credit, invoice);
+        return taking(invoice, taken);
+      },
+    });
+    const bill = async (of = advance) => {
+      const id = await placed();
+      const receipt = await sell(500, { workingOrderId: id });
+      const reopen = async () =>
+        void (await suite.db.insert(billReopenings).values({
+          workingOrderId: id,
+          reopenedAt: "2026-11-01T12:00:00.000Z",
+          reopenedByClose: true,
+          statusBefore: "placed",
+          reopenedVersionId: receipt,
+        }));
+      const givenUp = () =>
+        withTransaction(suite.db, async (tx) => advanceGivenUp(tx, advance, id));
+      return { id, ...taking(receipt, await line(receipt, -1000, of)), reopen, givenUp };
+    };
+    /** A receipt from another box, naming `workingOrderId` where this box holds its bill. */
+    const cameBack = async (workingOrderId?: string) => {
+      const saleId = await sell(500);
+      const deduction = await line(saleId, -1000, advance);
+      if (workingOrderId)
+        await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId });
+      return taking(saleId, deduction);
+    };
+    return { sell, advance, placed, bill, cameBack };
+  }
+
+  it("holds for a bill reopened, or that no longer takes it off, while another's receipt does", async () => {
+    const { bill } = await anAdvance();
+    const [mine, other] = [await bill(), await bill()];
+    expect([await mine.givenUp(), await other.givenUp()]).toEqual([false, false]);
+    await mine.reopen();
+    expect([await mine.givenUp(), await other.givenUp()]).toEqual([true, false]);
+    await other.reverse();
+    expect([await mine.givenUp(), await other.givenUp()]).toEqual([false, true]);
+  });
+
+  it("is over once the bill is closed with it still taken off", async () => {
+    const { bill } = await anAdvance();
+    const mine = await bill();
+    await bill();
+    await mine.reopen();
+    expect(await mine.givenUp()).toBe(true);
+    await suite.db
+      .update(billReopenings)
+      .set({ closedAt: "2026-11-01T13:00:00.000Z", closedHow: "day_close" });
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it("does not hold for a bill with no receipt", async () => {
+    const { bill, placed, advance } = await anAdvance();
+    await bill();
+    const unpaid = await placed();
+    expect(await withTransaction(suite.db, async (tx) => advanceGivenUp(tx, advance, unpaid))).toBe(
+      false,
+    );
+  });
+
+  it("does not count a receipt taking another advance off", async () => {
+    const { bill, sell } = await anAdvance();
+    const mine = await bill();
+    await bill(await sell(1000));
+    await mine.reopen();
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it.each(["another bill held here", "a bill not held here"])(
+    "counts a receipt that came back of %s, until it stops taking it off",
+    async (whose) => {
+      const { bill, placed, cameBack } = await anAdvance();
+      const mine = await bill();
+      await mine.reopen();
+      const back = await cameBack(whose.startsWith("another") ? await placed() : undefined);
+      expect(await mine.givenUp()).toBe(true);
+      await back.reverse();
+      expect(await mine.givenUp()).toBe(false);
+    },
+  );
+
+  it("counts a receipt of a bill not held here that was made a full invoice, until that stops", async () => {
+    const { bill, cameBack } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    const invoice = await (await cameBack()).invoiced();
+    expect(await mine.givenUp()).toBe(true);
+    await invoice.reverse();
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it("does not count another box's receipt of the same bill, nor the full invoice made from it", async () => {
+    const { bill, cameBack } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    const theirs = await cameBack(mine.id);
+    expect(await mine.givenUp()).toBe(false);
+    await theirs.invoiced();
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it("does not count the bill's own full invoice", async () => {
+    const { bill } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    await mine.invoiced();
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it("does not count a bill's own correction that took it off again", async () => {
+    const { bill } = await anAdvance();
+    const mine = await bill();
+    await mine.reverse();
+    await mine.again();
+    await mine.reopen();
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it("looks the other receipts up by the advance they take off", async () => {
+    const { advance } = await anAdvance();
+    const plan = suite.db.all<{ detail: string }>(
+      sql`explain query plan select ${advanceUsedElsewhereSql(sql`${advance}`, sql`${randomUUID()}`)}`,
+    );
+    const steps = plan.map(({ detail }) => detail);
+    expect(steps).toContain(
+      "SEARCH tl USING INDEX sale_lines_deducts_sale_idx (deducts_sale_id=?)",
+    );
+    expect(steps.filter((step) => step.startsWith("SCAN t"))).toEqual([]);
+  });
 });

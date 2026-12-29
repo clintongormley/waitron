@@ -1,0 +1,304 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { invoiceSeries } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import type { AdvanceVenue } from "./testing/advance-bills.js";
+import { send } from "./testing/bill-venue.js";
+import { bookedParty, issueBookingPayment, venueToday } from "./testing/booked-party.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
+import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
+import { chooseFullInvoice, madeFullInvoiceOf } from "./testing/full-invoice-give-back.js";
+import {
+  answerNotPaid,
+  provisionOldBox,
+  returnedTo,
+  standInAgency,
+  takeOverOnCopy,
+} from "./testing/taken-over-box.js";
+import "./errors.js";
+
+const main = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 120_000,
+});
+
+const on = (box: AdvanceVenue) => dayCloseReopenedSteps(() => box);
+
+interface Setup {
+  /** Small plates on each table, 5.00 each. */
+  plates?: number;
+  /** The booking's payments; the first is Mia's. */
+  paid?: string[];
+  invoice?: "full";
+  /** What each bill's own cash or card comes to, how it is paid here, and on which paper here. */
+  rest?: string;
+  how?: "cash" | "card";
+  paper?: "full";
+}
+
+/** Mia's booked table, and another beside it with the same dishes. */
+async function twoTables({ plates = 3, paid = ["10.00"], invoice }: Setup = {}) {
+  const old = await provisionOldBox(main.db);
+  const dishes = Array<string>(plates).fill("Small plate");
+  const kind = { invoice: invoice ?? "ticket" } as const;
+  const party = { dishes, amount: paid[0]!, ...kind };
+  const { billId, tableId, bookingId, advanceSaleId } = await bookedParty(old, "Set dinner", party);
+  const payments = [advanceSaleId];
+  for (const amount of paid.slice(1)) {
+    const booking = { bookingId, tableId, day: venueToday() };
+    payments.push(await issueBookingPayment(old, booking, { amount, ...kind }));
+  }
+  return { old, billId, other: await on(old).advances.seated(...dishes), payments };
+}
+
+/** Takes each of `payments` off the bill, then pays the rest. */
+async function paidWith(
+  box: AdvanceVenue,
+  billId: string,
+  payments: string[],
+  rest = "5.00",
+  how: "cash" | "card" = "cash",
+) {
+  const { venue } = box;
+  for (const advanceSaleId of payments) {
+    const path = `/api/working-orders/${billId}/booking-payments`;
+    const body = { submissionId: randomUUID(), advanceSaleId };
+    on(box).ok(await send(venue.app, venue.cookie, "POST", path, body));
+  }
+  if (rest !== "0.00") await pay(box, billId, rest, how);
+}
+async function pay(box: AdvanceVenue, billId: string, amount: string, how: "cash" | "card") {
+  if (how === "cash") return void (await on(box).settled.pay(billId, "cash", amount));
+  const { venue } = box;
+  const body = { submissionId: randomUUID(), kind: "contribution", amount, applied: amount };
+  const typed = { ...body, method: "card", entry: "manual", tip: "0.00" };
+  const path = `/api/working-orders/${billId}/payments`;
+  on(box).ok(await send(venue.app, venue.cookie, "POST", path, typed));
+}
+
+/** The papers of what was filed so far come out of the printer. */
+function papersGone({ venue: { db } }: AdvanceVenue) {
+  db.run(sql`update print_jobs set status = 'done', delivered_at = created_at
+    where status = 'queued'`);
+  db.run(sql`update invoice_deliveries set status = 'sent' where status = 'queued'`);
+}
+
+/** Mia's 10.00 taken off another bill by each box, 5.00 more paid on each, the old box's records
+ * back `when` this box has closed its own. */
+async function usedTwice(setup: Setup = {}, when: "after" | "before" | "never" = "after") {
+  const { old, billId, other, payments } = await twoTables(setup);
+  const now = await takeOverOnCopy(old);
+  await paidWith(old, other, payments, setup.rest);
+  if (when === "before") await returnedTo(now, old);
+  await answerNotPaid(now, billId);
+  if (setup.paper) {
+    const { nodeId } = now.venue.cfg;
+    await now.venue.db.insert(invoiceSeries).values({ nodeId, code: "NX", purpose: "full" });
+    await chooseFullInvoice(now.venue, billId);
+  }
+  await paidWith(now, billId, payments, setup.rest, setup.how);
+  papersGone(now);
+  if (when === "after") await returnedTo(now, old);
+  return { old, now, billId, other, mia: payments[0]! };
+}
+
+const totals = ({ venue: { db } }: AdvanceVenue) =>
+  db.all<{ total: number }>(sql`select total from sales order by rowid`).map(({ total }) => total);
+const isOpen = (box: AdvanceVenue, billId: string) => on(box).reopeningOf(billId).how === null;
+const agencyHolds = async (box: AdvanceVenue, agency = standInAgency()) => {
+  await agency.file(box);
+  return agency.holds(box);
+};
+/** What the till shows of the bill: its total, what is to pay and what is paid over. */
+async function shown(box: AdvanceVenue, billId: string) {
+  const { total, outstanding, overpaid } = await on(box).onAdvance.balance(billId);
+  return { total, outstanding, overpaid };
+}
+const paidUp = { outstanding: "0.00", overpaid: "0.00" };
+
+it.each<[string, Setup, string, string, string]>([
+  ["", {}, "20.00", "10.00", "30.00"],
+  [", the rest by card", { how: "card" }, "20.00", "10.00", "30.00"],
+  [", on a full invoice here", { paper: "full" }, "20.00", "10.00", "30.00"],
+  [", its receipt a full invoice", { invoice: "full" }, "20.00", "10.00", "30.00"],
+  [" for the whole meal", { plates: 2, rest: "0.00" }, "10.00", "10.00", "20.00"],
+  [" with a second of 4.00", { paid: ["5.00", "4.00"], rest: "6.00" }, "21.00", "9.00", "30.00"],
+])(
+  "asks for a booking payment another box used on another bill, once Reopen bill is pressed%s",
+  async (_, setup, before, asked, right) => {
+    const { now, billId } = await usedTwice(setup);
+    const agency = standInAgency();
+    expect(await agencyHolds(now, agency)).toBe(before);
+    expect(await shown(now, billId)).toMatchObject(paidUp);
+    const filed = totals(now);
+
+    await on(now).reopen(billId);
+    expect(await shown(now, billId)).toMatchObject({ outstanding: asked, overpaid: "0.00" });
+    await pay(now, billId, asked, setup.how ?? "cash");
+    expect(isOpen(now, billId)).toBe(false);
+    const cured = [...filed, Math.round(Number(asked) * 100)];
+    expect(totals(now)).toEqual(cured);
+    expect(await agencyHolds(now, agency)).toBe(right);
+    expect(await shown(now, billId)).toMatchObject(paidUp);
+    expect(await on(now).listed(billId)).toBe(0);
+
+    papersGone(now);
+    await on(now).reopen(billId);
+    expect(await shown(now, billId)).toMatchObject(paidUp);
+    on(now).ok(await on(now).onAdvance.close(billId));
+    expect(totals(now)).toEqual(cured);
+  },
+);
+
+it("asks for the one of two booking payments another box used, and keeps the other", async () => {
+  const { old, billId, other, payments } = await twoTables({ paid: ["5.00", "4.00"] });
+  const now = await takeOverOnCopy(old);
+  await paidWith(old, other, payments.slice(0, 1), "10.00");
+  await answerNotPaid(now, billId);
+  await paidWith(now, billId, payments, "6.00");
+  await returnedTo(now, old);
+  await on(now).reopen(billId);
+  expect(await shown(now, billId)).toMatchObject({ outstanding: "5.00", overpaid: "0.00" });
+  await pay(now, billId, "5.00", "cash");
+  expect(totals(now).slice(-1)).toEqual([500]);
+  expect(await agencyHolds(now)).toBe("30.00");
+});
+
+it("asks for it when the old box used it on a table opened after the last copy", async () => {
+  const { old, billId, payments } = await twoTables();
+  const now = await takeOverOnCopy(old);
+  const later = await on(old).advances.seated("Small plate", "Small plate", "Small plate");
+  await paidWith(old, later, payments);
+  await answerNotPaid(now, billId);
+  await paidWith(now, billId, payments);
+  await returnedTo(now, old);
+  const agency = standInAgency();
+  expect(await agencyHolds(now, agency)).toBe("20.00");
+  await on(now).reopen(billId);
+  expect(await shown(now, billId)).toMatchObject({ outstanding: "10.00", overpaid: "0.00" });
+  await pay(now, billId, "10.00", "cash");
+  expect(totals(now).slice(-1)).toEqual([1000]);
+  expect(await agencyHolds(now, agency)).toBe("30.00");
+  expect(await shown(now, billId)).toMatchObject(paidUp);
+});
+
+it("shows nothing left of the booking payment on the bill that gave it up", async () => {
+  const { now, billId, mia } = await usedTwice();
+  const left = async () =>
+    (await on(now).onAdvance.balance(billId)).payments.find(({ saleId }) => saleId === mia)!.left;
+  expect(await left()).toBe("10.00");
+  await on(now).reopen(billId);
+  expect(await left()).toBe("0.00");
+  await pay(now, billId, "10.00", "cash");
+  expect(await left()).toBe("0.00");
+});
+
+it("asks for it on a bill already reopened when the other box's records come back", async () => {
+  const { old, now, billId } = await usedTwice({}, "never");
+  await on(now).reopen(billId);
+  expect(await shown(now, billId)).toMatchObject(paidUp);
+  await returnedTo(now, old);
+  expect(await shown(now, billId)).toMatchObject({ outstanding: "10.00" });
+  await pay(now, billId, "10.00", "cash");
+  expect(await agencyHolds(now)).toBe("30.00");
+});
+
+it.each(["Print", "the day close"])("files it unpaid at %s, the money still owed", async (how) => {
+  const { now, billId } = await usedTwice({}, "before");
+  await on(now).reopen(billId);
+  if (how === "Print") on(now).ok(await on(now).onAdvance.close(billId));
+  else await newDayCloseJob(now.venue, { at: new Date(Date.now() + 86_400_000) }).pass();
+  expect(isOpen(now, billId)).toBe(false);
+  expect(await shown(now, billId)).toMatchObject({ outstanding: "10.00", overpaid: "0.00" });
+  expect(await agencyHolds(now)).toBe("30.00");
+});
+
+it.each([
+  "only this box used it",
+  "only this box used it, its receipt then made a full invoice",
+  "both boxes closed the same bill with it",
+  "both boxes closed the same bill with it, the old box's receipt then made a full invoice",
+])("changes nothing at Reopen bill, then Print, when %s", async (which) => {
+  const { old, billId, payments } = await twoTables();
+  const now = await takeOverOnCopy(old);
+  const invoiced = which.endsWith("full invoice");
+  if (which.startsWith("both")) {
+    await paidWith(old, billId, payments);
+    if (invoiced) await madeFullInvoiceOf(old.venue, billId);
+  }
+  await answerNotPaid(now, billId);
+  await paidWith(now, billId, payments);
+  if (invoiced && which.startsWith("only")) {
+    const { nodeId } = now.venue.cfg;
+    await now.venue.db.insert(invoiceSeries).values({ nodeId, code: "NX", purpose: "full" });
+    await madeFullInvoiceOf(now.venue, billId);
+    papersGone(now);
+  }
+  await returnedTo(now, old);
+  const filed = totals(now);
+  await on(now).reopen(billId);
+  expect(await shown(now, billId)).toMatchObject({ total: "15.00", ...paidUp });
+  on(now).ok(await on(now).onAdvance.close(billId));
+  expect(totals(now)).toEqual(filed);
+});
+
+describe("giving money back from the bill that stopped using the booking payment", () => {
+  const paymentOf = async (box: AdvanceVenue, billId: string, mine: (saleId: string) => boolean) =>
+    (await on(box).onAdvance.balance(billId)).payments.find(({ saleId }) => mine(saleId!))!;
+  /** Refuses 10.00 of the booking payment, naming the old box's receipt. */
+  async function refusesMias(box: AdvanceVenue, billId: string, mia: string) {
+    const { id } = await paymentOf(box, billId, (saleId) => saleId === mia);
+    expect(await on(box).settled.refund(billId, id, "10.00", { overpaid: true })).toMatchObject({
+      status: 409,
+      json: { code: "advance.taken_off_final_invoice", params: { invoiceNumber: "A/2" } },
+    });
+  }
+  async function cured() {
+    const twice = await usedTwice();
+    const { now, billId } = twice;
+    await on(now).reopen(billId);
+    await pay(now, billId, "10.00", "cash");
+    return twice;
+  }
+  const cashOf = async (box: AdvanceVenue, billId: string) =>
+    (await on(box).onAdvance.balance(billId)).payments.filter(({ method }) => method === "cash");
+
+  it("refuses the booking payment, closed, reopened and with every dish off", async () => {
+    const { now, billId, mia } = await cured();
+    await refusesMias(now, billId, mia);
+    await on(now).reopen(billId);
+    await refusesMias(now, billId, mia);
+    for (const plate of Array<string>(3).fill("Small plate"))
+      await on(now).onAdvance.cancel(billId, plate);
+    await refusesMias(now, billId, mia);
+
+    const cash = await cashOf(now, billId);
+    expect(cash.map(({ applied }) => applied)).toEqual(["5.00", "10.00"]);
+    for (const { id, applied } of cash)
+      on(now).ok(await on(now).settled.refund(billId, id, applied, { overpaid: true }));
+    expect(isOpen(now, billId)).toBe(false);
+    expect(await agencyHolds(now)).toBe("15.00");
+  });
+
+  it("refuses it before the 10.00 is paid, every dish off", async () => {
+    const { now, billId, mia } = await usedTwice();
+    await on(now).reopen(billId);
+    for (const plate of Array<string>(3).fill("Small plate"))
+      await on(now).onAdvance.cancel(billId, plate);
+    await refusesMias(now, billId, mia);
+    const [five] = await cashOf(now, billId);
+    on(now).ok(await on(now).settled.refund(billId, five!.id, "5.00", { overpaid: true }));
+    expect(await agencyHolds(now)).toBe("15.00");
+  });
+
+  it("gives back a dish's 5.00 from the cash", async () => {
+    const { now, billId } = await cured();
+    await on(now).reopen(billId);
+    await on(now).onAdvance.cancel(billId, "Small plate");
+    const ten = (await cashOf(now, billId)).at(-1)!;
+    on(now).ok(await on(now).settled.refund(billId, ten.id, "5.00", { overpaid: true }));
+    expect(await agencyHolds(now)).toBe("25.00");
+  });
+});
