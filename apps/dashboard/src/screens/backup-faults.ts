@@ -312,9 +312,9 @@ export function placeRows(status: BackupStatusView, places = placesOf(status)): 
     const row = placeRow(place);
     if (!mode) return row;
     if (place.id === "cloud" && mode === "now") row.weekly = true;
+    if (status.activeRun || row.badge || (place.id === "cloud" && !row.time)) return row;
     const { dueAt } = place;
-    if (!status.activeRun && !row.badge && row.time && dueAt && Date.parse(dueAt) > Date.now())
-      row.dueAt = dueAt;
+    if (dueAt && Date.parse(dueAt) > Date.now()) row.dueAt = dueAt;
     return row;
   });
 }
@@ -425,12 +425,8 @@ function scheduledRow(
   if (onlyOnBox) rows.unshift({ ...NO_OFF_BOX });
   const quiet = rows.every((row) => row.badge === null && row.oldBackups === null);
   const times = rows.flatMap(({ time }) => (time === null ? [] : [time]));
-  if (
-    quiet &&
-    !splitSchedule(status) &&
-    !onlyOnBox &&
-    (times.length === 0 || times.length === rows.length)
-  ) {
+  const together = quiet && !onlyOnBox && !splitSchedule(status);
+  if (together && (times.length === 0 || times.length === rows.length)) {
     const oldest = times.sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
     return { ...stopped, time: oldest, word: oldest === null ? "not_yet" : null, places: [] };
   }

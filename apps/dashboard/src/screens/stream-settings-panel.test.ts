@@ -779,6 +779,15 @@ describe("stream-settings-panel: once set up", () => {
     expect(field(el, "bucket-region").value).toBe("eu-west-1");
   });
 
+  it("keeps a confirmed copy in the past when the device clock is behind", async () => {
+    vi.setSystemTime(new Date("2026-09-23T10:15:55Z"));
+    onTestFinished(() => void vi.useRealTimers());
+    const { el } = await mount(stubApi({}, ON));
+    expect.soft(text(el, "[data-test=stream-last]")).toBe("0 min ago");
+    const age = q(el, "[data-test=stream-last] wt-relative-time")!;
+    expect(getComputedStyle(age).fontWeight).toBe("600");
+  });
+
   it.each([
     ["en-GB", "2 min ago"],
     ["es-ES", "hace 2 min"],

@@ -44,9 +44,9 @@ Elige los días y la hora y establece cuántas copias guardar y qué antigüedad
 
 Si el aviso que hay encima de los botones indica que el servidor no ha podido cargar los ajustes nuevos y puedes elegir **Activar las copias**, vuelve a seleccionarlo.
 
-Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Waitron Cloud puede leer las ventas, los datos del personal y de los clientes, las reservas y las notas de alergias de estas copias, porque guarda la clave de su base de datos. Selecciona **Todos los días** para el servidor. Waitron Cloud decide cuándo caducan sus copias antiguas.
+Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Waitron Cloud puede leer las ventas, los datos del personal y de los clientes, las reservas y las notas de alergias de estas copias, porque guarda la clave de su base de datos. Selecciona **Todos los días** en el servidor para activar las copias en Cloud, aunque Cloud reciba una por semana. Waitron Cloud decide cuándo caducan sus copias antiguas.
 
-Si ves **Waitron Cloud · semanal**, Waitron elige el día de la copia en Cloud. Consulta cada destino por separado. La primera fecha indica cuándo recibió la última copia y **Próxima copia** indica cuándo está prevista la siguiente. Si pierdes los dos servidores y tienes que restaurar la copia semanal, puedes perder las ventas de una semana o más si fallaron los envíos.
+Si ves **Waitron Cloud · semanal**, Waitron elige el día de la copia en Cloud. Consulta cada destino por separado. La primera fecha indica cuándo recibió la última copia y **Próxima copia** indica cuándo está prevista la siguiente. Si pierdes el servidor y también el de reserva, si lo tienes, y tienes que restaurar la copia semanal, puedes perder las ventas de una semana o más si fallaron los envíos.
 
 Con las copias activadas, cambia lo que necesites en la página **Copia programada** y elige **Guardar cambios**, o elige **Cancelar** para volver a los ajustes guardados. La parte superior de la página muestra cuándo se guardó la última copia en cada destino y, debajo, cualquier fallo y su motivo. En **Copias de seguridad**, revisa la primera línea de cada parte y la hora de cada fila, y atiende los fallos que se muestren.
 

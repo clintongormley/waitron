@@ -120,17 +120,20 @@ it("says backups are up to date, with each copy's time, and offers no button to 
 });
 
 it("shows last and next by place and links the confirmed copy's age", async () => {
-  const status = scheduled([place("cloud", { dueAt: "2026-12-27T02:50Z" })], {
-    cloud: true,
-    cloudWeekly: "now",
-  });
+  const status = scheduled(
+    [place("cloud", { dueAt: "2026-12-27T02:50Z", pruneErrorCode: "unknown" })],
+    {
+      cloud: true,
+      cloudWeekly: "now",
+    },
+  );
   const { el } = await mount({
     status,
     stream: stream(running({ lastConfirmedUploadAt: "2026-12-24T12:29Z" })),
   });
   await vi.waitFor(() => expect(first(el)).not.toBe(""));
   expect(says(el, "scheduled")[2]).toBe(
-    "Waitron Cloud · weekly Today 01:52 Next backup Sun 27 Dec 02:50",
+    "Waitron Cloud · weekly Today 01:52 Next backup Sun 27 Dec 02:50 Old backups here could not be removed.",
   );
   expect(says(el, "continuous")[1]).toBe("2 min ago");
   expect(link(row(el, "continuous")!)?.getAttribute("href")).toBe("/backup/view/continuous");

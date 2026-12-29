@@ -44,9 +44,9 @@ Tria els dies i l’hora, quantes còpies vols conservar i quina antiguitat màx
 
 Si el missatge de damunt dels botons indica que el servidor no ha pogut carregar els ajustos nous i pots triar **Activa les còpies**, torna a triar esta opció per a tornar-ho a provar.
 
-Si pots triar **Waitron Cloud**, les còpies utilitzen la connexió del servidor a Cloud. Waitron Cloud pot llegir les vendes, les dades del personal i dels clients, les reserves i les notes d’al·lèrgies d’estes còpies, perquè conserva la clau de la base de dades. Tria **Cada dia** per al servidor. Waitron Cloud decidix quan caduquen les còpies antigues que conserva.
+Si pots triar **Waitron Cloud**, les còpies utilitzen la connexió del servidor a Cloud. Waitron Cloud pot llegir les vendes, les dades del personal i dels clients, les reserves i les notes d’al·lèrgies d’estes còpies, perquè conserva la clau de la base de dades. Tria **Cada dia** al servidor per a activar les còpies a Cloud, encara que Cloud en reba una per setmana. Waitron Cloud decidix quan caduquen les còpies antigues que conserva.
 
-Si veus **Waitron Cloud · setmanal**, Waitron tria el dia de la còpia a Cloud. Consulta cada destinació per separat. La primera data indica quan va rebre l’última còpia i **Pròxima còpia** indica quan està prevista la següent. Si perds els dos servidors i has de restaurar la còpia setmanal, pots perdre les vendes d’una setmana o més si han fallat els enviaments.
+Si veus **Waitron Cloud · setmanal**, Waitron tria el dia de la còpia a Cloud. Consulta cada destinació per separat. La primera data indica quan va rebre l’última còpia i **Pròxima còpia** indica quan està prevista la següent. Si perds el servidor i també el de reserva, si en tens, i has de restaurar la còpia setmanal, pots perdre les vendes d’una setmana o més si han fallat els enviaments.
 
 Una vegada activades les còpies, canvia el que necessites a la pàgina **Còpia programada** i tria **Guarda els canvis**, o tria **Cancel·la** per a tornar als ajustos guardats. La part superior de la pàgina mostra quan es va guardar l’última còpia a cada destinació i, a sota, qualsevol error i el motiu. A **Còpies de seguretat**, comprova la primera línia de cada part i l’hora de cada fila, i resol els errors que hi apareguen.
 

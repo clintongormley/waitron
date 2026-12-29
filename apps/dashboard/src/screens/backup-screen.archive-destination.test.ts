@@ -161,13 +161,19 @@ describe("each place's row", () => {
       cloudBackups: "available",
       backupStatus: {
         configured: true,
-        destinations: [{ ...quiet, ...good, id: "cloud", dueAt: "2026-10-12T23:00Z" }],
+        destinations: [
+          { ...quiet, ...good, id: "cloud", dueAt: "2026-10-12T23:00Z", pruneErrorCode: "unknown" },
+        ],
       },
     });
     const label = cloudWeekly === "now" ? "Waitron Cloud · weekly" : "Waitron Cloud";
     expect(q(el, "[data-test=archive-cloud]")?.getAttribute("label")).toBe(label);
-    expect(placeRows(el)).toEqual([[label, "Today 02:00"]]);
-    expect(words(q(el, "[data-test=place-cloud] [slot=below]"))).toContain("Today 23:00");
+    expect(placeRows(el)).toEqual([
+      [label, "Today 02:00", "Old backups here could not be removed."],
+    ]);
+    expect(words(q(el, "[data-test=place-cloud] [slot=below]"))).toMatch(
+      /Next backup\s*Today 23:00\s*Old backups/,
+    );
   });
 
   it("names the places in the order of the form, each with its own time", async () => {

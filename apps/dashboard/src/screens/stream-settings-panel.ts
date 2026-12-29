@@ -688,7 +688,9 @@ export class StreamSettingsPanel extends LitElement {
                                 <wt-menu-row
                                   data-test="stream-last"
                                   .label=${t("stream.status.last")}
-                                  >${relativeTime("{time}", last)}${fault ? html`<div slot="below" class="under">${warning}</div>` : nothing}</wt-menu-row
+                                  ><span class="value"
+                                    >${relativeTime("{time}", last, { now: () => new Date(Math.max(Date.now(), Date.parse(last))) })}</span
+                                  >${fault ? html`<div slot="below" class="under">${warning}</div>` : nothing}</wt-menu-row
                                 >
                               </div>`
                             : nothing

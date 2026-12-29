@@ -3463,7 +3463,7 @@ describe("BackupSupervisor says why a place holds no backup it can show", () => 
 
   it.each([true, false])("reports the weekly deadline with a local folder: %s", async (local) => {
     const cloud = await installationFixture(undefined, { snapshots: () => "ready" });
-    let saved = true;
+    let saved: boolean | Error = true;
     let live: boolean | undefined;
     const outcomes: BackupOutcomeHolder = { failed: new Map() };
     const { sup, clock } = await prepared(
@@ -3474,14 +3474,16 @@ describe("BackupSupervisor says why a place holds no backup it can show", () => 
         readCloudStatus: cloud.client.status,
         cloudTarget: {
           id: "cloud",
-          readCaptureState: async () =>
-            saved
+          readCaptureState: async () => {
+            if (saved instanceof Error) throw saved;
+            return saved
               ? {
                   storedAt: Date.parse("2026-11-16T23:00Z"),
                   pending: false,
                   weeklyVenueId: "venue",
                 }
-              : undefined,
+              : undefined;
+          },
           roomNeeded: async () => 0,
           store: async () => ({ stored: true, errorCode: null }),
         },
@@ -3527,6 +3529,8 @@ describe("BackupSupervisor says why a place holds no backup it can show", () => 
       cloud.offline();
       await cloud.client.refresh().catch(() => undefined);
       expect((await dates()).at(-1)).toEqual({ ...weekly, readErrorCode: "cloud.unavailable" });
+      saved = new Error("no timing");
+      expect((await dates()).at(-1)?.readErrorCode).toBe("cloud.unavailable");
       await sup.reload();
       if (local) expect((await dates())[0]).toEqual({ id: "primary", readErrorCode: null });
     } finally {

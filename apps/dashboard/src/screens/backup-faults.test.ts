@@ -742,6 +742,12 @@ describe("the scheduled backup's row", () => {
     const local = place("primary", { dueAt });
     const status = scheduled([local, cloud], { cloud: true, cloudWeekly: "paused" });
     const rows = (given = status) => front({ status: given }).scheduled!.places;
+    expect(rows(scheduled([local], { cloud: false, cloudWeekly: "now" }))).toEqual([]);
+    const awaiting = scheduled([cloud, { ...local, ...FIRST }], {
+      cloud: true,
+      cloudWeekly: "now",
+    });
+    expect(rows(awaiting)[1]!.dueAt).toBe(dueAt);
     expect(rows().map((p) => p.dueAt)).toEqual([dueAt, dueAt]);
     for (const kind of ["manual", "scheduled"] as const)
       expect(
