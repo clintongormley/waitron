@@ -1815,6 +1815,31 @@ it("runs a networkless read-only online capture and copy-only trial before disab
   await expect(t.fs.access(leftover)).rejects.toMatchObject({ code: "ENOENT" });
 });
 
+it("reads both cleanly closed databases before the read-only capture opens them", async () => {
+  const helpers = ["venue.db", "node.db"].flatMap((name) => [`${name}-shm`, `${name}-wal`]).sort();
+  let venue;
+  const present = async () =>
+    (await readdir(venue)).filter((name) => helpers.includes(name)).sort();
+  let atCapture;
+  const t = await imageFixture({
+    prepare: false,
+    onlineTrial: "pass",
+    onOnlineRun: async (mode) => {
+      if (mode === "capture") atCapture = await present();
+    },
+  });
+  venue = join(t.root, "state", "venue");
+  await mkdir(venue);
+  for (const name of ["venue.db", "node.db"]) {
+    const db = new DatabaseSync(join(venue, name));
+    db.exec("pragma journal_mode = wal; create table kept (id integer)");
+    db.close();
+  }
+  expect(await present()).toEqual([]);
+  await t.f.host.prepareImages();
+  expect(atCapture).toEqual(helpers);
+});
+
 it.each(["failed", "malformed"])(
   "aborts %s online advice before any writer stops or installed file changes",
   async (onlineTrial) => {

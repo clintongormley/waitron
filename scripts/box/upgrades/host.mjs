@@ -1221,6 +1221,19 @@ async function runOnlineTrial({ work, state, image, environment, identityNote, r
     await fs.chown(copy, owner.uid, owner.gid);
     const envFile = join(work, "app.env");
     await writeFileDurable(envFile, upgradeEnvironment(environment));
+    // The read-only mount cannot create SQLite's -wal and -shm files, which a clean close removes;
+    // a read-only connection creates them and leaves them behind.
+    for (const name of ["venue.db", "node.db"]) {
+      let db;
+      try {
+        db = new DatabaseSync(join(state, "venue", name), { readOnly: true });
+        db.prepare("select 1 from sqlite_master").get();
+      } catch {
+        // The capture reports a missing or unreadable database.
+      } finally {
+        db?.close();
+      }
+    }
     for (operation of ["capture", "trial"]) {
       if (operation === "trial" && identityNote !== null)
         await writeIdentityNote(copy, identityNote);
