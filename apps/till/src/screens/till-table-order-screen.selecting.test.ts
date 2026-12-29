@@ -1094,7 +1094,7 @@ it.each(["en", "es"] as const)(
   },
 );
 
-it("opens a paid dish on hold without offering sent selection", async () => {
+it("selects a paid dish on hold for cancellation only", async () => {
   const { el } = await open();
   el.party = switcherParty;
   el.bills = [partyBill("wo-4", 1, "0.00", { status: "settled" })];
@@ -1105,8 +1105,11 @@ it("opens a paid dish on hold without offering sent selection", async () => {
   vi.useRealTimers();
   pointer(window, "pointerup", at);
   await frames(3);
-  expect(panel.shadowRoot!.querySelector("[data-sent-select]")).toBeNull();
-  expect(target.closest("li")!.hasAttribute("data-open")).toBe(true);
+  expect(panel.shadowRoot!.querySelector("[data-sent-select]")).not.toBeNull();
+  expect(target.closest("li")!.hasAttribute("data-open")).toBe(false);
+  expect(status(el)).toBe("4 selected");
+  expect(el.shadowRoot!.querySelector("[data-selected-cancel]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-selected-station]")).toBeNull();
 });
 
 it("keeps the selection when Escape belongs to a dialog", async () => {

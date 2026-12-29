@@ -131,13 +131,17 @@ export class SentSelecting implements ReactiveController {
         @click=${cancel}
         >${this.count === 1 ? t("cancel.one") : fill(t("cancel.count"), { n })}</wt-button
       >
-      <wt-button
-        data-selected-station
-        variant="secondary"
-        .unavailable=${Boolean(refusal)}
-        @click=${move}
-        >${t("station.pick")}</wt-button
-      >
+      ${
+        this.#billStatus === "open"
+          ? html`<wt-button
+              data-selected-station
+              variant="secondary"
+              .unavailable=${Boolean(refusal)}
+              @click=${move}
+              >${t("station.pick")}</wt-button
+            >`
+          : nothing
+      }
     </wt-foot-button-bar>`;
   }
 
@@ -173,13 +177,17 @@ export class SentSelecting implements ReactiveController {
     host.addController(this);
   }
 
+  get #billStatus() {
+    return this.host.bills.find((bill) => bill.workingOrderId === this.host.orderId)?.status;
+  }
+
   get available(): boolean {
-    const { party, bills, orderId, currentOrders } = this.host;
+    const { party, currentOrders } = this.host;
     return (
       party !== null &&
       currentOrders !== null &&
       !this.drafting() &&
-      bills.some((bill) => bill.workingOrderId === orderId && bill.status === "open")
+      (this.#billStatus === "open" || this.#billStatus === "settled")
     );
   }
 
@@ -227,7 +235,8 @@ export class SentSelecting implements ReactiveController {
   };
 
   hostUpdate(): void {
-    const scope = JSON.stringify([this.host.serviceVisit, this.host.party?.id, this.host.orderId]);
+    const { serviceVisit, party, orderId } = this.host;
+    const scope = JSON.stringify([serviceVisit, party?.id, orderId, this.#billStatus]);
     this.count = 0;
     if (this.active) {
       const live = new Set<string>();

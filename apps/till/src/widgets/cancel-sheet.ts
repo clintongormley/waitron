@@ -368,7 +368,7 @@ export class TillCancelSheet extends LitElement {
                   quantity,
                 );
     return [
-      this.#named(t("cancel.one")),
+      this.#named(this.selected ? this.#confirm() : t("cancel.one")),
       ...(amount === undefined ? [] : [formatMoney(negateDecimal(amount), currentLocale())]),
       sent.reason?.name,
     ]

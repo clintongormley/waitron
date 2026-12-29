@@ -60,7 +60,9 @@ export async function readSelected(
     reads.some(
       (row) =>
         row.consent.billId !== bill.billId ||
-        row.consent.context.billStatus !== "open" ||
+        (row.consent.context.billStatus !== "open" &&
+          row.consent.context.billStatus !== "settled") ||
+        row.consent.context.billStatus !== reads[0]!.consent.context.billStatus ||
         row.consent.revision !== bill.revisions.expectedPartyRevision ||
         row.consent.billRevision !== selection.revision ||
         !cancelLeft(row),
