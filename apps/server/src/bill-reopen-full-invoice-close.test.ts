@@ -638,7 +638,7 @@ async function moveThenPrint(billId: string, invoiceId: string): Promise<string>
   const cookie = await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue));
   const path = `/api/transactions/${invoiceId}/customer-change`;
   const body = { submissionId: randomUUID(), recipient: LIGHTHOUSE };
-  expect(await send(venue.app, cookie, "POST", path, body)).toMatchObject({
+  expect(await fixture.pressChange(venue.app, cookie, path, body)).toMatchObject({
     status: 200,
     json: { kind: "waiting" },
   });

@@ -169,7 +169,11 @@ describe.each([
 
   it.each([
     ["the credit alone, which staff send again", 1243, "84.00"],
-    ["both papers for a future date, and no refused credit is sent again", 1112, "42.00"],
+    [
+      "both papers for a future date, and the move does not send the refused credit again",
+      1112,
+      "42.00",
+    ],
   ])(
     "files a later move and ends at 42.00 when AEAT refused, of the move before it, %s",
     async (_, code, held) => {
@@ -307,6 +311,19 @@ it.each([
     expect(bill.documents()).toHaveLength(length + filed);
   },
 );
+
+it("refuses a change that names no latest number, filing nothing", async () => {
+  const bill = await invoiced(false, () => undefined);
+  const { length } = bill.documents();
+  const path = `/api/transactions/${bill.saleId}/customer-change`;
+  const body = { submissionId: randomUUID(), recipient: LIGHTHOUSE };
+
+  expect(await send(venue.app, admin, "POST", path, body)).toMatchObject({
+    status: 400,
+    json: { params: { field: "latestNumber" } },
+  });
+  expect(bill.documents()).toHaveLength(length);
+});
 
 it("files one updated invoice when AEAT refused the last of two moves of an invoice replaced and then refunded", async () => {
   const bill = await invoiced(false, refusesUnknown);

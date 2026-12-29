@@ -141,7 +141,7 @@ const change = (
   saleId: string,
   body: Record<string, unknown>,
   { app = venue.app, cookie = adminCookie }: { app?: Hono; cookie?: string } = {},
-) => send(app, cookie, "POST", `/api/transactions/${saleId}/customer-change`, body);
+) => fixture.pressChange(app, cookie, `/api/transactions/${saleId}/customer-change`, body);
 
 const renamed = (legalName: string) => ({
   submissionId: randomUUID(),

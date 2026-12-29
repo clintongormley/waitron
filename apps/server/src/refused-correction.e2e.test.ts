@@ -112,10 +112,8 @@ const change =
 
 const moveToAnotherCustomer: Change = async ({ id }) => {
   const path = `/api/transactions/${id}/customer-change`;
-  const read = await send(venue.app, adminTill, "GET", path);
-  const moved = await send(venue.app, adminTill, "POST", path, {
+  const moved = await gb.pressChange(venue.app, adminTill, path, {
     submissionId: randomUUID(),
-    revision: read.json.revision,
     recipient: {
       taxId: "B65410011",
       legalName: "Another Company",

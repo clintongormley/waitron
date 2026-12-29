@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { saleReissues, sales } from "@waitron/db";
 import { readOrderRevision } from "../working-order-context.js";
-import { inTx, seatedWith, send } from "./bill-venue.js";
+import { inTx, seatedWith } from "./bill-venue.js";
 import { RECIPIENT, type DeferredCloseKit } from "./deferred-close-fixture.js";
 import { correctCustomer } from "./customer-fix.js";
-import { adminTillCookie, payPart, type Part } from "./full-invoice-give-back.js";
+import { adminTillCookie, payPart, pressChange, type Part } from "./full-invoice-give-back.js";
 import { setOrderInvoiceChoice } from "./order-writer-fixture.js";
 
 export const LIGHTHOUSE = {
@@ -23,10 +23,9 @@ export async function moveTo(
   recipient = LIGHTHOUSE,
 ): Promise<string> {
   const cookie = await inTx(t.venue, (tx) => adminTillCookie(tx, t.venue));
-  const moved = await send(
+  const moved = await pressChange(
     t.venue.app,
     cookie,
-    "POST",
     `/api/transactions/${saleId}/customer-change`,
     { submissionId: randomUUID(), recipient },
   );

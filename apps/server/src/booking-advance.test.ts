@@ -30,16 +30,12 @@ import { createDepartment, createServiceZone } from "@waitron/venue-service";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { moduleCoreServices } from "./parties.js";
-import {
-  inTx,
-  provisionBillVenue,
-  send as sendAsTill,
-  type BillVenue,
-} from "./testing/bill-venue.js";
+import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import {
   adminTillCookie,
   CUSTOMER_TAX_ID,
   makeFullInvoice,
+  pressChange,
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
 import { filedDescriptions } from "./testing/department-description.js";
@@ -566,10 +562,9 @@ describe("emailing a booking's receipt made a full invoice", () => {
     const { invoiceSaleId } = await makeFullInvoice(venue.app, tillCookie, saleId);
     const before = written();
 
-    const moved = await sendAsTill(
+    const moved = await pressChange(
       venue.app,
       tillCookie,
-      "POST",
       `/api/transactions/${invoiceSaleId}/customer-change`,
       {
         submissionId: randomUUID(),

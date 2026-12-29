@@ -722,6 +722,43 @@ describe("sale_reissues — the pair check on a full invoice moved to another cu
     expect(insertReissue(await move(root, root, BETA, GAMMA, old))).toHaveLength(1);
   });
 
+  it.each([
+    ["first", "the rename"],
+    ["first", "the move"],
+    ["later", "the rename"],
+    ["later", "the move"],
+  ])(
+    "a third box stores one old box's rename and another's %s move, %s first",
+    async (nth, order) => {
+      const boxA = await seedNode(suite.db);
+      const boxB = await seedNode(suite.db);
+      const root = await insertSale({ ...CUSTOMER, nodeId: boxA });
+      let cancelled = root;
+      if (nth === "later") {
+        const before = await move(root, root, CUSTOMER, CUSTOMER, boxA);
+        insertReissue(before);
+        cancelled = before.invoice;
+      }
+      await takeOver(boxA, boxB);
+      await takeOver(boxB, nodeId);
+      if (order === "the rename") await rename(cancelled, BETA, boxA);
+      await expectRefused(await move(root, cancelled, GAMMA, CUSTOMER, boxB), PAIR_REFUSAL);
+      expect(insertReissue(await move(root, cancelled, CUSTOMER, GAMMA, boxB))).toHaveLength(1);
+      if (order === "the move") await rename(cancelled, BETA, boxA);
+    },
+  );
+
+  it("asks a box serving again for the newest version, as before it was taken over", async () => {
+    const other = await seedNode(suite.db);
+    const root = await insertSale(CUSTOMER);
+    await takeOver(nodeId, other);
+    await rename(root, BETA, other);
+    await takeOver(other, nodeId);
+    await rename(root, GAMMA);
+    await expectRefused(await move(root, root, CUSTOMER, BETA), PAIR_REFUSAL);
+    expect(insertReissue(await move(root, root, GAMMA, BETA))).toHaveLength(1);
+  });
+
   it("asks a move for the serving box's rename where its own box made none", async () => {
     const old = await seedNode(suite.db);
     const serving = await seedNode(suite.db);

@@ -9,6 +9,7 @@ import { correctionTargetsFor, latestVersionOf, markIncidentHandled } from "@wai
 import { invoiceSeries, stampDeployment } from "@waitron/db";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
 import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { refusedWithCaseOpen } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { computeVatReturn } from "@waitron/reporting";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { partPaymentsAmong, readAccountantInvoices } from "./accountant-export.js";
@@ -383,10 +384,9 @@ it.each(["Lighthouse SA", "Harbour SL"])(
     );
     const change = async (box: BillVenue, legalName: string) => {
       const cookie = await inTx(box, (tx) => sale.adminTillCookie(tx, box));
-      const answer = await send(
+      const answer = await sale.pressChange(
         box.app,
         cookie,
-        "POST",
         `/api/transactions/${saleId}/customer-change`,
         {
           submissionId: randomUUID(),
@@ -1096,4 +1096,51 @@ it("keeps the full invoice’s 130 dishes when the third box already holds the r
     json: { parts: [{ kind: "correction", amount: "5.00", way: "cash" }] },
   });
   expect(third.db.all(lines)).toEqual(venue.db.all(lines));
+});
+
+it("stores one old box's rename of an invoice, then another old box's move of it", async () => {
+  const boxA = await preparedVenue();
+  const billId = await tabWith(boxA, "Steak");
+  await sale.chooseFullInvoice(boxA, billId);
+  await sale.payPart(boxA, billId, { cash: "25.00" });
+  const root = await sale.saleOf(boxA, billId);
+  const boxB = await takeOver(boxA, "N", undefined, true);
+  await inTx(boxB, (tx) =>
+    tx.insert(invoiceSeries).values({ nodeId: boxB.cfg.nodeId, code: "NX", purpose: "full" }),
+  );
+  const boxC = await takeOver(boxB, "M", undefined, true);
+  const invoiceSaleId = await moveTo({ venue: boxB }, root);
+  await inTx(boxA, (tx) => refusedWithCaseOpen(tx, brandSaleId(root), new Date(), 1239));
+  const admin = await inTx(boxA, (tx) => sale.adminTillCookie(tx, boxA));
+  const path = `/api/transactions/${root}/customer-change`;
+  const recipient = { ...LIGHTHOUSE, taxId: "B65410011", legalName: "Corner Bakery SL" };
+  const press = { submissionId: randomUUID(), recipient };
+  const renamed = await sale.pressChange(boxA.app, admin, path, press);
+  expect(renamed).toMatchObject({ status: 200, json: { kind: "details" } });
+
+  await comesBack(boxA, boxC);
+  await comesBack(boxB, boxC);
+
+  const links = sql`select original_sale_id as root, invoice_sale_id as invoice from sale_reissues`;
+  expect(boxC.db.all(links)).toEqual([{ root, invoice: invoiceSaleId }]);
+});
+
+it("the accountant's list says nothing on the old box's own invoice of a deposit the serving box took off", async () => {
+  const { venue, offerFor } = await provisionAdvanceVenue(first.db);
+  await stampDeployment(first.db, "preproduction");
+  const table = advanceBills(() => ({ venue, offerFor }));
+  const billId = await table.seated("Burger");
+  await table.advance(billId, "5.00");
+  const spare = await takeOver(venue, "N", undefined, true);
+  await sale.payPart(venue, billId, { cash: "11.50" });
+  await sale.payPart(spare, billId, { cash: "11.50" });
+  const old = await table.restId(billId);
+  const { invoiceSaleId } = await sale.makeFullInvoice(venue.app, venue.cookie, old);
+  await comesBack(venue, spare);
+
+  const saleIds = [old, invoiceSaleId];
+  const rows = await inTx(spare, (tx) => readAccountantInvoices(tx, { saleIds }));
+  expect(rows.map((row) => [row.id, row.takesOff]).sort()).toEqual(
+    saleIds.map((id) => [id, undefined]).sort(),
+  );
 });

@@ -3709,10 +3709,10 @@ BEGIN
          AND node_id <> new.node_id));
 END;
 --> statement-breakpoint
--- The original is the first sale of the line, never a corrective: every later move of a moved invoice
--- names it too, and a replacement's reissue is recorded against the sale it replaces. The credit
--- names the customer on the newest version of the document it cancels, its own box's first: another
--- box's rename may be one it never saw.
+-- The original is the sale first invoiced again, never a corrective: every later move names it too, and so does
+-- the move of a replacement. A full invoice's credit names the customer on the newest version of the
+-- document it corrects, its own box's first; one issued by a box now taken over, on any version, since
+-- another box's rename may be one it never saw.
 CREATE TRIGGER sale_reissues_check_pair
 BEFORE INSERT ON sale_reissues
 FOR EACH ROW
@@ -3736,7 +3736,13 @@ BEGIN
           SELECT version.id FROM sales version
           WHERE version.id = named.id
             OR (version.corrects_sale_id = named.id AND version.restates_sale_id IS NOT NULL)
-          ORDER BY version.node_id <> c.node_id,
+          ORDER BY (version.counterparty_tax_id, version.counterparty_identifier_type,
+              version.counterparty_identifier_country_code) IS (c.counterparty_tax_id,
+              c.counterparty_identifier_type, c.counterparty_identifier_country_code)
+            AND EXISTS (SELECT 1 FROM handover_activations a WHERE a.source_node_id = c.node_id
+              AND NOT EXISTS (SELECT 1 FROM handover_activations b
+                              WHERE b.destination_node_id = c.node_id AND b.rowid > a.rowid)) DESC,
+            version.node_id <> c.node_id,
             (SELECT max(taken.rowid) FROM handover_activations taken
               WHERE taken.source_node_id = version.node_id) DESC NULLS FIRST,
             version.rowid DESC LIMIT 1)

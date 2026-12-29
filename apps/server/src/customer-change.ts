@@ -83,7 +83,7 @@ export interface CustomerChangeView {
   waiting?: WaitingView;
   delivery: CorrectiveChoice;
   /** What the form offers for the new invoice of a move: as `delivery`, but by default never to
-   * the address the original went to, which is the old customer's ({@link fileCustomer}). */
+   * the address the invoice being left went to, which is the old customer's ({@link fileCustomer}). */
   moveDelivery: CorrectiveChoice;
 }
 
@@ -252,8 +252,8 @@ export async function changeCustomer(
     recipient: InvoiceRecipient;
     delivery?: CorrectiveDelivery;
     shownReopened?: boolean;
-    /** The {@link CustomerChangeView} number the till showed; unchecked when absent. */
-    shownNumber?: string;
+    /** The {@link CustomerChangeView} number the till showed. */
+    shownNumber: string;
   },
   actor: { device: DeviceBinding; personId: string; authz: AuthzInput },
 ): Promise<CustomerChangeFiled | WaitingChange> {
@@ -267,7 +267,7 @@ export async function changeCustomer(
     await checkCorrectiveDelivery(tx, deps, cfg, actor.device, ids.contactId, ask.delivery);
   if (
     (reopened === undefined && ask.shownReopened) ||
-    (ask.shownNumber !== undefined && ask.shownNumber !== (await latestNumberOf(tx, ids.saleId)))
+    ask.shownNumber !== (await latestNumberOf(tx, ids.saleId))
   )
     throw new AppError("bill.changed", { workingOrderId: workingOrderIds[0]! });
   if (reopened !== undefined) {

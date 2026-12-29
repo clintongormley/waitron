@@ -117,7 +117,7 @@ useVenueDb({
 });
 
 const change = (saleId: string, body: Record<string, unknown>, app = later) =>
-  send(app, adminCookie, "POST", `/api/transactions/${saleId}/customer-change`, body);
+  fixture.pressChange(app, adminCookie, `/api/transactions/${saleId}/customer-change`, body);
 const getOrder = (billId: string) =>
   send(venue.orders, venue.adminDashboard, "GET", `/management-api/orders/${billId}`);
 
@@ -785,7 +785,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     expect(shown).toMatchObject({ customer: LIGHTHOUSE, offered: true, alwaysMoves: true });
     expect(shown).not.toHaveProperty("refusal");
 
-    const again = await send(later, adminCookie, "POST", path, {
+    const again = await fixture.pressChange(later, adminCookie, path, {
       submissionId: randomUUID(),
       recipient: HARBOUR,
     });

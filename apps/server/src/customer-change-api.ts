@@ -80,8 +80,7 @@ export function mountCustomerChangeApi(
           ? undefined
           : parseCorrectiveDelivery(body.correctiveDelivery);
       const { latestNumber: shownNumber } = body;
-      if (shownNumber !== undefined && typeof shownNumber !== "string")
-        throw invalid("latestNumber");
+      if (typeof shownNumber !== "string") throw invalid("latestNumber");
       const override = overrideOf(body);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       const toCheck = await overrideToCheck(
@@ -121,7 +120,7 @@ export function mountCustomerChangeApi(
                     recipient,
                     ...(delivery !== undefined && { delivery }),
                     shownReopened: body.reopened === true,
-                    ...(shownNumber !== undefined && { shownNumber }),
+                    shownNumber,
                   },
                   { device, personId: session.personId, authz },
                 ),
