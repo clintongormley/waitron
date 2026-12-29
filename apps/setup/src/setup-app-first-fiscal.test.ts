@@ -2791,19 +2791,24 @@ it("replaces only the personal suggestions and leaves imported details intact", 
     configurationImport: true,
   } as const;
 
+  const own = { ...adviser, person: { taxId: "X0000000T", legalName: "OWNER TEST" } };
+  const held = certificateVenue(own.person, own, undefined, undefined, false, false);
+  expect(certificateVenue(held, { ...adviser }, own, undefined, false, false)).toEqual(held);
   const suggested = certificateVenue({}, adviser, undefined, undefined, false, false);
   expect(suggested).toEqual(adviser.person);
+  const bare = { taxId: null, legalName: null };
+  expect(certificateVenue(suggested, bare, adviser, undefined, false, false)).toEqual({});
   const typed = { legalName: venue.legalName };
-  expect(certificateVenue(typed, adviser, undefined, undefined, false, false)).toEqual(typed);
+  expect(certificateVenue(typed, { ...adviser }, undefined, undefined, false, false)).toEqual(
+    typed,
+  );
   expect(certificateVenue(suggested, company, adviser, undefined, false, false)).toEqual(company);
   expect(certificateVenue(venue, company, adviser, undefined, false, false)).toEqual(venue);
   const replace = (draft: typeof company) =>
     certificateVenue(draft, company, adviser, undefined, false, false);
   expect(replace({ ...adviser.person, taxId: company.taxId })).toEqual(company);
-  expect(replace({ ...adviser.person, legalName: venue.legalName })).toEqual({
-    ...company,
-    legalName: venue.legalName,
-  });
-  expect(certificateVenue(venue, adviser, undefined, imported, false, true)).toEqual(venue);
-  expect(certificateVenue(venue, adviser, company, imported, false, true)).toEqual(venue);
+  const corrected = { ...company, legalName: venue.legalName };
+  expect(replace({ ...adviser.person, legalName: venue.legalName })).toEqual(corrected);
+  expect(certificateVenue(venue, { ...adviser }, undefined, imported, false, true)).toEqual(venue);
+  expect(certificateVenue(venue, { ...adviser }, company, imported, false, true)).toEqual(venue);
 });

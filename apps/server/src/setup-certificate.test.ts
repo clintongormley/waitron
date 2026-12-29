@@ -7,7 +7,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { ALL_MODULES } from "@waitron/composition";
 import { assertOtherFirstSetupAllowed, START_AGAIN_MARKER_FILE } from "@waitron/provisioning";
-import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
+import {
+  makeAuthority,
+  personalSubject,
+} from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { RC4_CANDIDATE } from "@waitron/fiscal-verifactu/test/openssl-certificates.js";
 import { mountSetup } from "./setup-api.js";
 import { createFirstSetupModuleHost } from "./module-operation-host.js";
@@ -116,6 +119,11 @@ it.each([false, true])(
       body: { status: "accepted" },
     });
     expect(runFiscalTest).toHaveBeenCalledTimes(1);
+    if (owned) {
+      expect((await post(body(authority.issue(personalSubject).pfx))).status).toBe(200);
+      const saved = (await host.store.read())!.frozen.request;
+      expect(saved).toMatchObject({ taxId: request.taxId, legalName: request.legalName });
+    }
   },
 );
 

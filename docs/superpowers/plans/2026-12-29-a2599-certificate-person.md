@@ -25,3 +25,4 @@ files:
 - apps/setup/src/api/client.ts
 - apps/setup/src/screens/cert-screen.ts
 - apps/setup/src/setup-app*.ts
+- apps/server/src/setup-certificate.test.ts

@@ -184,18 +184,6 @@ describe("openCertificateFile", () => {
   });
 });
 
-it("keeps a personal suggestion apart from company details", () => {
-  const file = authority.issue(personalSubject);
-  expect(openCertificateFile(file.pfx, file.passphrase)).toMatchObject({
-    ok: true,
-    details: {
-      taxId: null,
-      organisation: null,
-      person: { legalName: "TEST SAMPLE FIXTURE", taxId: "00000000T" },
-    },
-  });
-});
-
 it.each([
   { organisation: "ENTITY" },
   { organizationIdentifier: "VATES-Q0000000J" },

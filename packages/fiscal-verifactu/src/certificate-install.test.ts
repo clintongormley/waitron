@@ -354,14 +354,11 @@ describe("installing a file Node refuses that node-forge reads", () => {
 });
 
 describe("installCertificate's live check", () => {
-  it.each([{}, personalSubject])("installs without a company ID %j", async (subject) => {
+  const bare = { organizationIdentifier: null, organisation: null };
+  it.each([bare, personalSubject])("installs without a company ID %j", async (subject) => {
     const v = await venue();
     const server = await serve();
-    const file = authority.issue({
-      organizationIdentifier: null,
-      organisation: null,
-      ...subject,
-    });
+    const file = authority.issue(subject);
 
     const answer = await installCertificate(depsFor(v, server), bodyFor(v, file), NOW);
 

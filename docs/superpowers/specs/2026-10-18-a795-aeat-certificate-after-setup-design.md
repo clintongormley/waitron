@@ -1,6 +1,7 @@
 # A795 — installing or renewing the AEAT certificate after setup — design
 2026-12-29 update. [A2599](../plans/2026-12-29-a2599-certificate-person.md) lets first setup
 suggest an editable name and tax ID from a personal certificate. The holder may be an adviser.
+This is a setup-only exception to “No personal ID number or personal name from the certificate is shown or kept” below.
 Only the company identifier is compared locally with the venue’s tax ID.
 
 2026-10-22 update: A852 adds file-opening and date checks to setup. See the
