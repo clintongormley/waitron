@@ -6,6 +6,7 @@ import { TillApi } from "../api/client.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
 import type { DepartmentTransferDetail } from "../api/department-transfers-api.js";
 import type { TableState } from "../api/floor-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 
@@ -232,6 +233,28 @@ it.each([true, false])(
     }
   },
 );
+
+it("keeps a table required for this transfer when the box refuses counter pickup", async () => {
+  const code = "department_transfer.table_required";
+  const { el } = await mount(code, [tableRow()], { field: "tableId" }, [], true);
+  el.serviceZones = [...zones, { ...zones[1]!, departmentId: "restaurant" }];
+  click(el, "[data-accept]");
+  const root = el.shadowRoot!;
+  await vi.waitFor(() => expect(root.querySelector("[name=zoneId]")).toBeTruthy());
+  await change(el, "zoneId", "terrace");
+  const table = root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=tableId]")!;
+  const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save-transfer]")!;
+  expect(table.required).toBe(false);
+  click(el, "[data-save-transfer]");
+  await expect.poll(() => table.error).toBe(codeMessage(code));
+  expect(table.required).toBe(true);
+  expect(table.options.some((option) => option.value === "")).toBe(false);
+  expect(save.disabled).toBe(true);
+  await change(el, "tableId", tableRow().id);
+  expect(table.error).toBe("");
+  expect(table.required).toBe(true);
+  expect(save.disabled).toBe(false);
+});
 
 it("acceptance requires an explicit receiving zone and submits the displayed tab revision", async () => {
   const { el, writes } = await mount();

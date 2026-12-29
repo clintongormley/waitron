@@ -135,6 +135,7 @@ export class TillDepartmentTransfers extends LitElement {
   @state() private requested?: DepartmentTransfer;
   @state() private destinations: { id: string; name: string }[] = [];
   @state() private zoneId = "";
+  #pickupRefused = false;
   @state() private tableId = "";
   @state() private reason = "";
   @state() private tables: TableState[] = [];
@@ -181,6 +182,7 @@ export class TillDepartmentTransfers extends LitElement {
     this.zoneId = "";
     this.destinationDepartmentId = "";
     this.destinations = [];
+    this.#pickupRefused = false;
     this.tableId = "";
     this.reason = "";
     this.tables = [];
@@ -315,6 +317,7 @@ export class TillDepartmentTransfers extends LitElement {
   }
 
   #tableRequired(): boolean {
+    if (this.#pickupRefused) return true;
     return (
       this.detail?.tab.status === "settled" &&
       !this.serviceZones.some(
@@ -473,6 +476,11 @@ export class TillDepartmentTransfers extends LitElement {
             ? ["zoneId", "tableId"].includes(field)
             : field === "reason")
       ) {
+        if (
+          field === "tableId" &&
+          asRefusal(error)?.refused === "department_transfer.table_required"
+        )
+          this.#pickupRefused = true;
         const refusal = { field, message };
         this.fieldRefusal = refusal;
         void this.updateComplete.then(async () => {
@@ -764,7 +772,7 @@ export class TillDepartmentTransfers extends LitElement {
       this.attempted && !this.#validTable()
         ? this.tableId
           ? t("department_transfer.choose_table")
-          : EMPTY_REQUIRED
+          : refusal("tableId") || EMPTY_REQUIRED
         : refusal("tableId");
     const reasonError = this.attempted && !this.reason.trim() ? EMPTY_REQUIRED : refusal("reason");
     const destinationError =

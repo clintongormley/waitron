@@ -1790,7 +1790,7 @@ Para revisar unha conta entrante, toca **Acepta o traspaso** en **Mesas** ou na 
 **Mostrador**. Tamén podes abrir **Traspasos entre departamentos** e escoller **Mostra a conta
 actual** a carón da solicitude entrante. Revisa **Produtos do pedido** e **Traballo pendente na
 estación**. Escolle **Acepta o traspaso**. Confirma ou escolle a **Zona de destino** e, se cómpre,
-unha **Mesa de destino (opcional)**. Toca **Garda**. Se escolles unha mesa, confirma as alerxias
+unha **Mesa de destino**. Toca **Garda**. Se escolles unha mesa, confirma as alerxias
 cando cho pidan. O pedido pasa a ser unha conta nesa mesa e conserva os pagamentos. Se a mesa
 xa tiña unha conta, a nova queda á parte.
 
