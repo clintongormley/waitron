@@ -214,10 +214,9 @@ export class GoLiveScreen extends LitElement {
     this.#certificate.value?.clear();
   }
 
-  async #load(): Promise<void> {
+  /** `retried` from the failed read's own button, which places the focus itself. */
+  async #load(retried = false): Promise<void> {
     const generation = ++this.#generation;
-    // That panel's own Try again places the focus.
-    const retried = this.failedRead !== undefined;
     this.#empty();
     this.form = undefined;
     this.failedRead = undefined;
@@ -422,7 +421,7 @@ export class GoLiveScreen extends LitElement {
       ${this.#firstRead.render()}
       ${
         this.failedRead
-          ? dashboardReadNotice(this.failedRead.error, () => this.#load())
+          ? dashboardReadNotice(this.failedRead.error, () => this.#load(true))
           : this.form
             ? this.#form(this.form)
             : this.refused

@@ -103,7 +103,7 @@ it("a second proof refusal is returned without another prompt", async () => {
 it.each([
   ["/api/box/shutdown", { allowRecoveryCode: false, passwordOnly: true }],
   ["/api/box/go-live", { allowRecoveryCode: false, goLive: true }],
-])("asks again for %s even when an easier fresh sign-in is open", async (strict, context) => {
+])("asks again for %s over an easier prompt, and then shares it", async (strict, context) => {
   const genericAnswer = pending<boolean>();
   const passwordAnswer = pending<boolean>();
   const prompt = vi
@@ -112,7 +112,7 @@ it.each([
     .mockReturnValueOnce(passwordAnswer.promise);
   let usedPassword = false;
   const raw: DashboardRequest = async <T>(path: string) => {
-    if (path === strict ? !usedPassword : true) throw refusal;
+    if (path === "/other" || !usedPassword) throw refusal;
     return "started" as T;
   };
   const request = createFreshSignInGate({ sessionGeneration: () => 0, prompt }).wrap(raw);
@@ -121,9 +121,12 @@ it.each([
   const shutdown = request(strict, "POST").catch((error: unknown) => error);
   try {
     await expect.poll(() => prompt.mock.calls[1]?.[1]).toEqual(context);
+    const easier = request("/easier", "POST").catch((error: unknown) => error);
+    await new Promise((asked) => setTimeout(asked));
     usedPassword = true;
     passwordAnswer.resolve(true);
-    expect(await shutdown).toBe("started");
+    expect(await Promise.all([shutdown, easier])).toEqual(["started", "started"]);
+    expect(prompt).toHaveBeenCalledTimes(2);
   } finally {
     genericAnswer.resolve(false);
     passwordAnswer.resolve(false);
