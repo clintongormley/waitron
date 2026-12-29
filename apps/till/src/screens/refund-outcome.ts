@@ -205,8 +205,7 @@ export function refundIn(
   return balance && refund && { refund, balance, replayed: true };
 }
 
-/** The last refund sent without an answer, or null when `balance`, the bill a refund window opens
- * on, already lists it. Checked only as the window opens. */
+/** The last refund sent without an answer, or null when `balance` lists it. */
 export const stillUnanswered = (sent: RefundSubmission | null, balance: BillBalance | null) =>
   sent && balance && refundIn(balance, sent.request.submissionId) ? null : sent;
 
@@ -294,18 +293,20 @@ export function unansweredOf(
   open: BillRefunding,
   sent: RefundSubmission | null,
   from: { id: number; key: string } | null,
+  balance: BillBalance | null,
 ) {
   if (!sent?.unconfirmed) return {};
   const { key, request } = sent;
   const [billId, paymentId] = JSON.parse(key);
   const own = from?.key === key && billId === open.billId;
+  const doubt = own && stillUnanswered(sent, balance);
   const whole = open.live?.balance.refundDestinations?.overpaid.length;
   const again = request.outside
     ? own && paymentId === refundParts({ ...open, asked: request }, "send")[0]!.paymentId
     : from?.id === open.id;
   return {
     unanswered: again ? request : undefined,
-    inDoubt: own && (whole || paymentId === open.payment.id) ? sent : undefined,
+    inDoubt: doubt && (whole || paymentId === open.payment.id) ? doubt : undefined,
   };
 }
 

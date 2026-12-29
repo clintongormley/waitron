@@ -442,7 +442,7 @@ export class BillRefunds {
     const payment = latest && !open.live && !replay && !open.terminal ? latest : open.payment;
     return leavingSheet(
       renderBillRefunding({
-        ...unansweredOf(open, pending, this.#sentFrom),
+        ...unansweredOf(open, pending, this.#sentFrom, balance),
         api: this.actions.api,
         open: { ...open, payment },
         balance,
@@ -538,7 +538,7 @@ export class BillRefunds {
     }
     const { balance } = now;
     if (order !== undefined && !perPayment && balance?.cancelled !== true) {
-      const sent = stillUnanswered(this.#unansweredRefund, balance);
+      const sent = this.#sentFrom && stillUnanswered(this.#unansweredRefund, balance);
       const direct = directBillRefund(++this.#billRefunds, now, order, current, most, sent);
       this.app.billPaying = null;
       this.app.refundedOn = undefined;

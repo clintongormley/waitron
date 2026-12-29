@@ -2768,7 +2768,8 @@ keeps the key's resting border on touchscreens without hover. A window holding i
 compact keys where full-size keys would make its body scroll (`DialogKeysFit` in
 `apps/till/src/widgets/compact-keys.ts`; name the window when the screen draws others too), and then
 `tight` and `tightest`, which the refund windows draw with `[data-tight]` and `[data-tightest]`
-(`bill-refund-compact.ts`). A `wt-full-screen-panel` holding it, such as Cash or the guest's custom
+(`bill-refund-compact.ts`), and then the list of refund ways scrolls (`refundWayStyles`): always in
+Bills, elsewhere only with earlier refunds. A `wt-full-screen-panel` holding it, such as Cash or the guest's custom
 amount, uses `PanelKeysFit` from the same file, naming the panel, the content it holds and, if
 only the keys must end above the foot, the keys: compact keys first, then `crowded`, which each
 screen draws with its own `[data-crowded]` styles, then `tight`, which a screen may draw. A guest's
