@@ -508,8 +508,8 @@ the installed certificate, when there is one. Otherwise nothing is saved and the
 `fiscal.certificate_not_validated` (409). A certificate that changed since the page was read is
 refused with `fiscal.certificate_changed` (409), and another name or tax ID with
 `venue.detail_changed` (409). A new tax ID opens a new installation, and is refused where
-`venue-details/tax-id` refuses it, with `sif.identity_change_waiting`. A successful save forgets the
-remembered answer; a refused one keeps it.
+`venue-details/tax-id` refuses it, with `sif.identity_change_waiting`. A successful save of a
+certificate or a new tax ID forgets the remembered answer; a refused one keeps it.
 
 `waitron-credentials set --purpose fiscal.aeat` still writes the certificate, but it stores the
 file as given, so a file exported by macOS (40-bit RC2, or a `security` export under a passphrase outside ASCII, which plain Node cannot open) must be
