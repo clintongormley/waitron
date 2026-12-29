@@ -41,13 +41,14 @@ vi.mock("@waitron/provisioning", async (original) => {
 /** Makes the clean-up's looks follow at once, each a minute after the last by its own clock. */
 const cleanup = vi.hoisted(() => ({ fast: false }));
 vi.mock("./go-live-cleanup.js", async (original) => {
-  const { goLiveCleanupJob: real } = await original<typeof import("./go-live-cleanup.js")>();
+  const actual = await original<typeof import("./go-live-cleanup.js")>();
+  const real = actual.goLiveCleanupJob;
   const goLiveCleanupJob: typeof real = (deps) => {
     let minute = 0;
     if (!cleanup.fast) return real(deps);
     return { ...real({ ...deps, steadyMs: () => minute++ * 60_000 }), maxSleepMs: 1 };
   };
-  return { goLiveCleanupJob };
+  return { ...actual, goLiveCleanupJob };
 });
 vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
   readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
@@ -333,6 +334,10 @@ it("deletes practice once live has opened, and then has no such job", LONG, asyn
   expect(await diskKeys()).toEqual([slots[1]!.split("/")[1]]);
   cleanup.fast = false;
   expect(await jobs()).not.toContain("go_live.cleanup");
+  host.slots.push(slots[0]!);
+  await writeFile(at("disk-root/0123456789abcdef"), "left");
+  await jobs(() => vi.waitFor(async () => expect(await diskKeys()).toHaveLength(1), 20_000));
+  expect(host.slots).toEqual([slots[1]]);
   expect(await sale()).toMatchObject({ fiscalRecords: 2 });
 });
 

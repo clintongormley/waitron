@@ -12,7 +12,7 @@ import { readGoLiveSwap, writeGoLiveSwap } from "@waitron/provisioning";
 import { AppError } from "@waitron/shared";
 import { createTurns } from "./backup-turns.js";
 import { saveDiskRoot } from "./disk-root.js";
-import { goLiveCleanupJob, type GoLiveCleanupDeps } from "./go-live-cleanup.js";
+import { goLiveCleanupJob, leftDiskKeyJob, type GoLiveCleanupDeps } from "./go-live-cleanup.js";
 import { createJobRunner } from "./job-runner.js";
 import { recoveryPackAlertSource } from "./recovery-pack-alert.js";
 import { confirmMasterKey, diskHost } from "./testing/go-live.js";
@@ -344,4 +344,41 @@ it("still ends after the box handed over", async () => {
   await newKey();
   await runUntil(2, { stepdown: true });
   expect(there()).toEqual([]);
+});
+
+/** A later start's one try, on a box that is in no swap. */
+async function nextStart() {
+  const job = await leftDiskKeyJob(deps);
+  await job?.pass({ now: new Date(), signal: new AbortController().signal });
+  return job !== undefined;
+}
+
+it("removes at a later start the old key that the disk would not give up", async () => {
+  await newKey();
+  await pend({ pending: true, carriedKey: 1 });
+  await runUntil(2);
+  const slot = await takenKey(2);
+  deps.writeDiskMasterSlot = () => Promise.reject(new AppError("box_host.busy", {}));
+  expect(await nextStart()).toBe(true);
+  expect(log).toHaveBeenLastCalledWith("warn", "go_live.disk_slot_retire_failed", {
+    errorCode: "box_host.busy",
+  });
+  expect(host.slots).toHaveLength(2);
+  deps.writeDiskMasterSlot = host.writeDiskMasterSlot;
+  expect(await nextStart()).toBe(true);
+  expect(host.slots).toEqual([slot]);
+  expect(await keyFiles()).toEqual([keyOf(slot)]);
+  expect(await nextStart()).toBe(false);
+});
+
+it.each<[string, () => Promise<unknown>]>([
+  ["the current key was shown to nobody", withRecord({ pending: true })],
+  ["there is no current key", async () => {}],
+  ["the current key has no slot", () => newKey().then(() => host.slots.pop())],
+])("keeps the old key at a later start while %s", async (_, prepare) => {
+  await prepare();
+  const held = [...host.slots];
+  await nextStart();
+  expect(host.slots).toEqual(held);
+  expect(await keyFiles()).toContain(PRACTICE_KEY);
 });

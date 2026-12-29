@@ -196,7 +196,7 @@ import type { BackupStatus } from "./backup-status.js";
 import { createTtlCache } from "./ttl-cache.js";
 import { mountGoLiveApi } from "./go-live-api.js";
 import { createServerGoLive } from "./go-live-boot.js";
-import { goLiveCleanupJob } from "./go-live-cleanup.js";
+import { goLiveCleanupJob, leftDiskKeyJob } from "./go-live-cleanup.js";
 import { createHealthState, healthApp, type HealthState } from "./health.js";
 import { abandonMailClaims, mailSendJob, type MailSenderDeps } from "./mail-sender.js";
 import { securityChangeMail } from "./security-change-mail.js";
@@ -3900,20 +3900,22 @@ async function bootServer(
     }),
   );
 
+  const cleanup = {
+    stateDir: config.stateDir,
+    live: db,
+    nodeId: node.nodeId,
+    log,
+    turns: backupTurns,
+    writeDiskMasterSlot: localHost.writeDiskMasterSlot,
+    clockUnconfirmed: startClockHolds,
+    clockHoldsBegun,
+  };
   // Ahead of every listener that takes a sale.
-  if (await openGoLiveSwap(config.stateDir, node.nodeId))
-    jobRunner.add(
-      goLiveCleanupJob({
-        stateDir: config.stateDir,
-        live: db,
-        nodeId: node.nodeId,
-        log,
-        turns: backupTurns,
-        writeDiskMasterSlot: localHost.writeDiskMasterSlot,
-        clockUnconfirmed: startClockHolds,
-        clockHoldsBegun,
-      }),
-    );
+  if (await openGoLiveSwap(config.stateDir, node.nodeId)) jobRunner.add(goLiveCleanupJob(cleanup));
+  else if (!fencedOrMirror) {
+    const leftKeys = await leftDiskKeyJob(cleanup);
+    if (leftKeys) jobRunner.add(leftKeys);
+  }
 
   const staffConfigured = !isMirror && config.staff !== undefined;
   if (staffConfigured && existsSync(join(config.stateDir, CLOUD_STAFF_CERT_FILE)))

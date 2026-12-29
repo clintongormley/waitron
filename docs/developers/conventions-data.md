@@ -8085,7 +8085,9 @@ write that makes the box live. The next start moves the files, before the server
   meanwhile, once the time has again been confirmed for two minutes. If an
   earlier start had already deleted practice, the slots are tried once more and the swap file goes
   either way. Practice's recovery pack opens the disk until somebody makes a new recovery pack on live,
-  and after that only through a slot left behind.
+  and after that only through a slot left behind. Once the clean-up is over, a full start of a box that is neither a
+  spare nor fenced tries once more to remove such a slot (`leftDiskKeyJob`), if `disk-root/` holds a file other than the
+  current key's and that key is not one shown to nobody.
 - The box restarts as live as soon as `save` is done, without waiting for the page. Test: "restarts as
   live as soon as it is saved, where nobody has saved its pack" in `go-live-api.boot.test.ts`.
 - Live starts under practice's master key and backup key, with a disk slot of its own for that key
