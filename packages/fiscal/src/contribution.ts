@@ -223,6 +223,8 @@ export interface FiscalContribution {
   readonly id: string;
   /** The server-controlled evidence required before first production activation. */
   readonly activationReadiness: "accepted-test-submission" | "not-applicable";
+  /** Test service reachable before anyone has supplied a certificate. */
+  readonly testServiceHost?: string;
   /** The exact preproduction authority endpoint bound into activation evidence. */
   activationReadinessTarget?(secret: unknown): string | null;
   /** Regimes with stored fiscal records probe their environment before boot migrates anything.

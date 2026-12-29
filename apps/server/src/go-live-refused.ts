@@ -8,6 +8,7 @@ export type GoLiveRefusal =
   | "change_unfinished"
   | "business_day_waiting"
   | "time_not_synchronised"
+  | "no_internet"
   | "venue_folder"
   | "environment_fixed"
   | "cloud_connected"

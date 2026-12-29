@@ -30,7 +30,13 @@ import type { DashboardApi } from "../api/client.js";
 import type { GoLiveForm, GoLivePage, GoLiveView } from "../api/servers-api.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { boxTimeWord } from "@waitron/ui/src/i18n/box-time.js";
-import { clockDoneWords, SESSION_IDLE_MS, setRefusal } from "./box-status-clock.js";
+import {
+  clockDoneWords,
+  readBoxTime,
+  SESSION_IDLE_MS,
+  setRefusal,
+  STILL_SHOWN_WITHIN_MS,
+} from "./box-status-clock.js";
 import { boxStatusAbsoluteTime } from "./box-status-rows.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -52,7 +58,14 @@ import {
   type GoLiveError,
 } from "./go-live-causes.js";
 import "./go-live-pack.js";
-import { UNKNOWN, startFailed, type GoLiveEnded } from "./go-live-progress.js";
+import { progressStepsStyles } from "@waitron/ui/src/progress-steps.js";
+import {
+  ALL_STEPS,
+  goLiveSteps,
+  UNKNOWN,
+  startFailed,
+  type GoLiveEnded,
+} from "./go-live-progress.js";
 import { staffPersonHref } from "./staff-address.js";
 
 const certificatePart = DASHBOARD_MODULES.find(
@@ -82,6 +95,7 @@ const asRefusal = (error: unknown): GoLiveError => ({
 export class GoLiveScreen extends LitElement {
   static override styles = [
     FirstListRead.styles,
+    progressStepsStyles,
     baseStyles,
     pageTitleStyles,
     dashboardReadNoticeStyles,
@@ -170,6 +184,7 @@ export class GoLiveScreen extends LitElement {
   /** The page opened on the failure, whose own action no longer helps. */
   @state() private mayStart = false;
   /** The restaurant is live: "live" at the end of the run, "again" when opened later. */
+  @state() private checkingLive?: "live" | "again";
   @state() private live?: "live" | "again";
   /** Cancel and the button beside it do not fit on one line. */
   @state() private stacked = false;
@@ -178,7 +193,15 @@ export class GoLiveScreen extends LitElement {
   readonly #firstRead = new FirstListRead(
     this,
     () =>
-      ![this.form, this.failedRead, this.refused, this.run, this.ended, this.live].some(Boolean),
+      ![
+        this.form,
+        this.failedRead,
+        this.refused,
+        this.run,
+        this.ended,
+        this.live,
+        this.checkingLive,
+      ].some(Boolean),
   );
   /** Watches the heading: as wide as the buttons' row, and stacking never changes its size. */
   readonly #width = new ResizeObserver(() => void this.#fitButtons());
@@ -229,7 +252,7 @@ export class GoLiveScreen extends LitElement {
 
   async #focusHeading(): Promise<void> {
     await this.updateComplete;
-    const heading = this.renderRoot.querySelector("h1");
+    const heading = this.renderRoot.querySelector<HTMLElement>(this.checkingLive ? "h2" : "h1");
     if (heading && document.activeElement === document.body) focusAsHeading(heading);
   }
 
@@ -270,6 +293,7 @@ export class GoLiveScreen extends LitElement {
     this.refused = undefined;
     this.run = undefined;
     this.ended = undefined;
+    this.checkingLive = undefined;
     this.live = undefined;
     this.fieldRefused = false;
     this.#feedback.reset();
@@ -345,12 +369,12 @@ export class GoLiveScreen extends LitElement {
     if (generation !== this.#generation) return;
     if (open !== true && !open.includes("pack")) return this.#emit("go-live-done");
     this.#dropForm();
-    this.live = pressed ? "live" : "again";
+    await this.#liveTime(pressed ? "live" : "again");
   }
 
   async #end(ended: GoLiveEnded): Promise<void> {
     if ("failed" in ended) await this.#fail(ended);
-    else if ("live" in ended) this.live = "live";
+    else if ("live" in ended) await this.#liveTime("live");
     else this.ended = ended;
     await this.#focusHeading();
   }
@@ -513,7 +537,50 @@ export class GoLiveScreen extends LitElement {
     return page ? html`<wt-button variant=${variant} href=${page}>${label}</wt-button>` : nothing;
   }
 
+  async #liveTime(opened: "live" | "again", action: boolean | "set" = false): Promise<void> {
+    if (this.busy) return;
+    const generation = this.#generation;
+    this.busy = true;
+    try {
+      const { clock } = await this.api.getBoxHealth();
+      if (generation !== this.#generation) return;
+      if (clock.waiting?.cause === "start") {
+        const { challengeId, reading } = await readBoxTime(this.api);
+        if (generation !== this.#generation) return;
+        const shown = this.clocks;
+        const at = performance.now();
+        this.clocks = { box: reading.boxAt, at };
+        this.clockError = undefined;
+        this.timeState = reading.agrees ? undefined : "different";
+        if (action === "set" && !reading.agrees)
+          await this.api.clockSet({ challengeId, deviceAt: Date.now() });
+        else if (
+          action === true &&
+          reading.agrees &&
+          shown &&
+          Math.abs(reading.boxAt - (shown.box + at - shown.at)) <= STILL_SHOWN_WITHIN_MS
+        )
+          await this.api.clockConfirm({ challengeId, asShown: true });
+        else return;
+        if (generation !== this.#generation) return;
+      }
+      this.clocks = undefined;
+      this.live = opened;
+    } catch (error) {
+      if (generation !== this.#generation) return;
+      this.clocks = undefined;
+      this.clockError = () => setRefusal(error);
+    } finally {
+      if (generation === this.#generation) {
+        this.busy = false;
+        this.checkingLive = this.live ? undefined : opened;
+        this.run = undefined;
+      }
+    }
+  }
+
   async #checkTime(confirm: boolean | "set" = false): Promise<void> {
+    if (this.checkingLive) return this.#liveTime(this.checkingLive, confirm);
     if (this.busy) return;
     const generation = this.#generation;
     this.busy = true;
@@ -605,7 +672,7 @@ export class GoLiveScreen extends LitElement {
           >${boxStatusAbsoluteTime(Date.now(), seconds)}</strong
         >
       </p>
-      ${formMessage(this.clockError?.() || (reason ? fill("go_live.cannot_start", { cause: reason }) : t("go_live.time_needed")))}
+      ${formMessage(this.clockError?.() || (this.checkingLive ? reason : reason ? fill("go_live.cannot_start", { cause: reason }) : t("go_live.time_needed")))}
       ${
         both || onBox
           ? nothing
@@ -622,7 +689,7 @@ export class GoLiveScreen extends LitElement {
       }
       <wt-form-actions .stacked=${this.stacked}>
         ${different && !this.clockError ? html`<wt-button data-test="set-clock" variant="secondary" ?disabled=${this.busy} @click=${() => this.#checkTime("set")}>${t("go_live.set_time")}</wt-button>` : nothing}
-        ${this.#cancelButton()}
+        ${this.checkingLive ? nothing : this.#cancelButton()}
         ${
           onBox
             ? nothing
@@ -752,6 +819,23 @@ export class GoLiveScreen extends LitElement {
         .name=${this.venueName}
         .opened=${this.live}
       ></dashboard-go-live-pack>`;
+    if (this.checkingLive)
+      return html`<h1 ${ref(this.#watch)}>${t("go_live.running_title")}</h1>
+        ${goLiveSteps(ALL_STEPS)}
+        <h2>${boxTimeWord(currentLocale(), "box_time.title")}</h2>
+        ${
+          this.clocks
+            ? this.#times(this.clocks)
+            : html`<wt-form-actions .error=${this.clockError?.()}>
+                <wt-button
+                  variant="primary"
+                  ?loading=${this.busy}
+                  @click=${() => this.#checkTime()}
+                >
+                  ${boxTimeWord(currentLocale(), "box_time.check_again")}
+                </wt-button></wt-form-actions
+              >`
+        }`;
     const heading = this.run || this.ended ? "go_live.running_title" : "go_live.title";
     return html`<h1 ${ref(this.#watch)}>${t(heading)}</h1>
       ${this.#firstRead.render()}

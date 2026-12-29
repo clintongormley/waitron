@@ -1,4 +1,5 @@
 import "./errors.js";
+import { createConnection } from "node:net";
 import { join } from "node:path";
 import { SETUP_CLOCK_STEP_FILE, GO_LIVE_DIR } from "@waitron/store";
 import { writeFileDurable, mkdirDurable } from "./fs-atomic.js";
@@ -17,6 +18,7 @@ import {
   AppError,
   diskFullIn,
   firstCodeInCauseChain,
+  hasCode,
   isAppError,
   steadyNow,
 } from "@waitron/shared";
@@ -34,7 +36,7 @@ import {
   stripeOn,
   tooLittleSpace,
 } from "./go-live-refusals.js";
-import { refuseGoLive } from "./go-live-refused.js";
+import { refuseGoLive, type GoLiveRefused } from "./go-live-refused.js";
 import { createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
 import { restartAfterResponse } from "./restart-after-response.js";
 
@@ -47,7 +49,23 @@ export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onWait">
   readBoot: () => BootReading;
   correction: Pick<ReturnType<typeof clockCorrection>, "set" | "steps">;
   restart: () => void;
+  testServiceHost?: string | undefined;
 };
+
+// A wrong clock can fail certificate validation even when the service answers.
+function answers(host: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = createConnection({ host, port: 443 });
+    const timer = setTimeout(() => finish(false), 3000);
+    function finish(answer: boolean) {
+      clearTimeout(timer);
+      socket.destroy();
+      resolve(answer);
+    }
+    socket.once("connect", () => finish(true));
+    socket.once("error", () => finish(false));
+  });
+}
 
 type Run =
   | { status: "idle" | "running" | "saved" }
@@ -198,6 +216,20 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
         return { legalName, taxId, certificate, stripe: await stripeOn(deps.practice.venue) };
       } catch (error) {
         if (!isAppError(error)) throw error;
+        if (
+          hasCode(error, "go_live.refused") &&
+          error.params.reason === "time_not_synchronised" &&
+          deps.testServiceHost
+        ) {
+          const replies = await Promise.all([answers(deps.testServiceHost), answers("github.com")]);
+          if (!replies.some(Boolean))
+            return {
+              refusal: {
+                code: error.code,
+                params: { reason: "no_internet" } satisfies GoLiveRefused,
+              },
+            };
+        }
         const { code, params }: { code: string; params: object } = error;
         return { refusal: { code, params } };
       }

@@ -59,6 +59,7 @@ async function mount(run: Box["run"], props: Props = {}, page: object = goLivePa
   };
   const api = {
     ...packApi(),
+    getBoxHealth: async () => ({ clock: {} }),
     getGoLive: vi.fn(() => answer(box.run)),
     getGoLivePage: vi.fn(() => answer(box.page)),
     getRecoveryStatus: vi.fn(async (): Promise<unknown> => undefined),
@@ -295,6 +296,89 @@ describe("a press whose answer is lost", () => {
 });
 
 describe("the restaurant is live", () => {
+  it("asks again on Live and confirms only a fresh reading before offering the pack", async () => {
+    const m = await mount(saved);
+    const clockConfirm = vi.fn(async () => ({}));
+    let offset = 0;
+    let count = 0;
+    Object.assign(m.el.api, {
+      getBoxHealth: async () => ({ clock: { waiting: { cause: "start" } } }),
+      clockChallenge: async () => ({
+        challengeId: String(++count),
+        boxAt: new Date(Date.now() - offset).toISOString(),
+      }),
+      clockConfirm,
+    });
+    await m.end({ live: true });
+    expect(m.pack()).toBeNull();
+    expect(m.find("h2").textContent).toBe("Check the time");
+    expect(m.el.shadowRoot!.activeElement).toBe(m.find("h2"));
+    expect(m.buttons()).toEqual(["primary Confirm the time"]);
+    expect(clockConfirm).not.toHaveBeenCalled();
+    offset = 120_000;
+    await userEvent.click(m.main());
+    await vi.waitFor(() => expect(m.find("[data-test=set-clock]")).not.toBeNull());
+    expect(clockConfirm).not.toHaveBeenCalled();
+    offset = 0;
+    await userEvent.click(m.main());
+    await vi.waitFor(() => expect(m.main().textContent!.trim()).toBe("Confirm the time"));
+    await userEvent.click(m.main());
+    await vi.waitFor(() => expect(m.pack()?.opened).toBe("live"));
+    expect(clockConfirm.mock.calls).toEqual([[{ challengeId: "4", asShown: true }]]);
+  });
+
+  it("sets a waiting Live box from a new device reading on an explicit press", async () => {
+    const m = await mount(saved);
+    const clockSet = vi
+      .fn<(input: { challengeId: string; deviceAt: number }) => Promise<{ stepMs: number }>>()
+      .mockResolvedValue({ stepMs: 120_000 });
+    let count = 0;
+    Object.assign(m.el.api, {
+      getBoxHealth: async () => ({ clock: { waiting: { cause: "start" } } }),
+      clockChallenge: async () => ({
+        challengeId: String(++count),
+        boxAt: new Date(Date.now() - 120_000).toISOString(),
+      }),
+      clockSet,
+    });
+    await m.end({ live: true });
+    expect(m.el.shadowRoot!.textContent).not.toContain("Nothing has changed");
+    const before = Date.now();
+    expect(m.find("[data-test=set-clock]")).not.toBeNull();
+    await userEvent.click(m.find("[data-test=set-clock]"));
+    await vi.waitFor(() => expect(m.pack()?.opened).toBe("live"));
+    expect(clockSet.mock.calls).toEqual([[{ challengeId: "2", deviceAt: expect.any(Number) }]]);
+    expect(clockSet.mock.calls[0]![0].deviceAt).toBeGreaterThanOrEqual(before);
+  });
+
+  it("keeps the reopened pack when internet time returns during the check", async () => {
+    const m = await mount(goLiveIdle);
+    Object.assign(m.el.api, {
+      getBoxHealth: vi
+        .fn()
+        .mockResolvedValueOnce({ clock: { waiting: { cause: "start" } } })
+        .mockResolvedValue({ clock: {} }),
+      clockChallenge: async () => ({ challengeId: "fresh", boxAt: new Date().toISOString() }),
+    });
+    m.box.page = { live: true };
+    m.el.sessionKey = "reopened";
+    await vi.waitFor(() => expect(m.buttons()).toEqual(["primary Confirm the time"]));
+    await userEvent.click(m.main());
+    await vi.waitFor(() => expect(m.pack()?.opened).toBe("again"));
+  });
+
+  it("retries a lost Live clock read without starting over", async () => {
+    const m = await mount(saved);
+    Object.assign(m.el.api, {
+      getBoxHealth: vi.fn().mockRejectedValueOnce(LOST).mockResolvedValue({ clock: {} }),
+    });
+    await m.end({ live: true });
+    expect(m.pack()).toBeNull();
+    await userEvent.click(m.main());
+    await vi.waitFor(() => expect(m.pack()?.opened).toBe("live"));
+    expect(m.api.goLive).not.toHaveBeenCalled();
+  });
+
   it("says so at the end of the run, in place of the steps", async () => {
     const m = await mount(saved);
     await m.end({ live: true });

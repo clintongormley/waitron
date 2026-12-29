@@ -67,11 +67,29 @@ const held = vi.hoisted(() => ({
   beforeWrite: undefined as (() => void) | undefined,
   setting: undefined as (() => Promise<void>) | undefined,
   step: 0,
+  reachable: undefined as string | undefined,
   looks: 0,
   asks: [] as string[],
   survey: undefined as Promise<void> | undefined,
   unreadable: false,
 }));
+vi.mock("node:net", async (original) => {
+  const net = await original<typeof import("node:net")>();
+  return {
+    ...net,
+    createConnection(options: import("node:net").NetConnectOpts) {
+      if (typeof options === "object" && "port" in options && options.port === 443) {
+        const socket = new net.Socket();
+        if (held.reachable !== "silent")
+          queueMicrotask(() =>
+            socket.emit(options.host === (held.reachable ?? "github.com") ? "connect" : "error"),
+          );
+        return socket;
+      }
+      return net.createConnection(options);
+    },
+  };
+});
 vi.mock("./go-live-refusals.js", async (original) => {
   const real = await original<typeof import("./go-live-refusals.js")>();
   const readDetails: typeof real.readDetails = (deps) => {
@@ -119,7 +137,7 @@ vi.mock("./go-live-boot.js", async (original) => {
       readBoot: () => ({ id: held.bootId, ms: clock.monotonic() - held.step }),
       timeServiceSynchronised: async () => (
         held.asks.push("time"),
-        held.offline ? false : deps.timeServiceSynchronised()
+        held.offline || held.reachable !== undefined ? false : deps.timeServiceSynchronised()
       ),
       moveIo: { ...fs, rename: (from, to) => (held.asks.push("move"), fs.rename(from, to)) },
       leftovers: async () => (await held.survey, deps.leftovers()),
@@ -184,6 +202,7 @@ beforeEach(async () => {
   Object.assign(held, { beforeWrite: undefined, timeAsked: undefined, keep: undefined });
   Object.assign(held, { survey: undefined, unreadable: false });
   Object.assign(held, { offline: false, onBox: false, bootId: "boot", step: 0 });
+  held.reachable = undefined;
   held.wait = async (ms) => clock.advance(ms);
   restart.mockClear();
   clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
@@ -250,6 +269,23 @@ const press = async (status: "saved" | "failed") => {
   expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
   return ended(status);
 };
+
+it(
+  "offers time confirmation if either internet service answers, and Network otherwise",
+  LONG,
+  async () => {
+    await served(async () => {
+      held.reachable = "silent";
+      expect(await page(owner)).toEqual(pageSays(refusedPage("no_internet")));
+      held.reachable = "neither";
+      expect(await page(owner)).toEqual(pageSays(refusedPage("no_internet")));
+      for (const host of ["prewww1.aeat.es", "github.com"]) {
+        held.reachable = host;
+        expect(await page(owner)).toEqual(pageSays(refusedPage("time_not_synchronised")));
+      }
+    });
+  },
+);
 
 it("makes the live restaurant after one press, and answers the press first", LONG, async () => {
   let release!: () => void;
@@ -704,6 +740,11 @@ async function live<T>(during: () => Promise<T>): Promise<T> {
   expect(await readGoLiveSwap(box.stateDir)).toMatchObject({ to: "live", opened: true });
   return given;
 }
+
+const liveAlerts = async () => {
+  const got = await live(() => box.read("/management-api/alerts", { headers: { cookie: owner } }));
+  return (got as { alerts: { code: string }[] }).alerts.map(({ code }) => code);
+};
 
 it("restarts as live as soon as it is saved, where nobody has saved its pack", LONG, async () => {
   const value = {
