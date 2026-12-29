@@ -309,6 +309,10 @@ mounts modules without naming one, exactly as generic provisioning does not.
 **What the guard does not see.** `scripts/module-seams.test.ts` blanks comments then reads text; the
 shared reader guesses whether `/` opens a regular expression, and import-like strings can still
 match.
+`scripts/fiscal-regime-imports.test.ts` also reads `packages/fiscal/src`, `packages/dashboard-kit/src`
+and `apps/server/src`, and there sees side-effect and dynamic imports. It does not blank comments,
+misses indirect imports, and does not read `packages/provisioning/src`, so neither guard sees a
+side-effect or dynamic import there.
 
 ### Modules can describe staff shifts
 
@@ -8141,7 +8145,7 @@ Certificate admission uses a dedicated child with a ten-second deadline and the 
 returning certificate details, a local file refusal, or an unavailable check. Passwords travel on stdin, outside
 arguments and logs; the parent waits for child closure after a forced stop. The ordinary and
 hostile-MAC-cost cases in `certificate-open.test.ts` exercise the source entry;
-`fiscal-certificate-diagnosis-bundle.test.ts` opens through the built host and sibling child.
+`apps/server/src/certificate-open.bundle.test.ts` opens through the built host and sibling child.
 A launch failure, deadline or unusable child reply refuses sealing before its transaction; setup
 and renewal offer a retry without marking a bad field. The fiscal backup check in
 `backup-verification-certificates.ts` compares installation rows and checks credential presence.
@@ -8150,13 +8154,13 @@ For Dashboard installation and filing connections the child can return a private
 certificate chain on its output pipe. The box keeps the checked key in memory after installation
 commits. Filing and reconciliation share an opening per database and credential revision. A new
 revision replaces the previous entry and a missing row clears it on the next read. An existing
-client keeps its certificate. The diagnosis process still makes its own connection.
+client keeps its certificate.
 See `certificate-install.concurrency.test.ts` for a sale committed during opening and a
 replacement between two passes, and `aeat-transport.test.ts` for a retry after a local failure.
 
 The source loader must resolve from the owning module, independently of the command's working
 directory: provisioning's CLI has no direct `tsx` dependency. Its settings and CLI tests exercise
-that source caller; the diagnosis-bundle suite also runs the declared provisioning build and
+that source caller; `certificate-open.bundle.test.ts` also runs the declared provisioning build and
 opens through a bundled validation host beside its outputs. Passing only the fiscal package's
 source test would miss a missing child in the provisioning build.
 

@@ -52,14 +52,13 @@ const BINDING: HandoverBinding = {
 
 const ABORTS = ["jobRunner"] as const;
 const STOPPERS = [
-  "certificateDiagnosis",
   "spareSettings",
   "handoverDestinationDuty",
   "chartPost",
   "spareStore",
   "mainSilence",
 ] as const;
-const AT_STEPDOWN = ["certificateDiagnosis", "spareSettings", "handoverDestinationDuty"];
+const AT_STEPDOWN = ["spareSettings", "handoverDestinationDuty"];
 
 /** Stand-in duties that record, by table name, each stop or wait as it is called. */
 function fakeDuties(overrides: Partial<Record<string, unknown>> = {}) {
@@ -238,7 +237,7 @@ describe("a stepdown", () => {
   it("the early stops' source text sets the stop flag before the first await", async () => {
     // Reads the source as text: calling a stop inside the request is safe only while its first
     // effect comes before its first await, so a reordering of any of these fails here.
-    const files = ["fiscal-certificate-diagnosis-runner.ts", "spare-settings.ts"];
+    const files = ["spare-settings.ts"];
     for (const file of files) {
       const text = await readFile(join(import.meta.dirname, file), "utf8");
       const starts = [...text.matchAll(/(async stop\(\) \{|stop: async \(\) => \{)\n/g)];
@@ -375,11 +374,7 @@ describe("a stepdown", () => {
     const response = await r.app.request("/stepdown", { method: "POST" });
     expect(response.status).toBe(500);
     expect(r.deps.gate.isClosed()).toBe(true);
-    expect(r.calls.slice(0, 3)).toEqual([
-      "certificateDiagnosis",
-      "spareSettings",
-      "handoverDestinationDuty",
-    ]);
+    expect(r.calls.slice(0, 2)).toEqual(["spareSettings", "handoverDestinationDuty"]);
     await vi.waitFor(() => expect(r.restart).toHaveBeenCalledTimes(1));
     expect(await readHandoverRestriction(suite.node, SOURCE)).not.toBeNull();
   });

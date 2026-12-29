@@ -2,7 +2,6 @@ import { createClient, VerifactuTransportError } from "@waitron/verifactu";
 import { firstCodeInCauseChain } from "@waitron/shared";
 import type { CertKind, CertMaterial, AeatTransport } from "./aeat-transport.js";
 import { localDate } from "./certificate-dates.js";
-import { normaliseTaxId } from "./certificate-file.js";
 import { certificateNotAccepted } from "./certificate-refusal.js";
 import { CLOSED_CONNECTION_CODES } from "./certificate-closed-codes.js";
 
@@ -10,7 +9,7 @@ export type CheckRefusal =
   | { reason: "unreachable" }
   | { reason: "closed" }
   | { reason: "not_accepted" }
-  | { reason: "aeat_refused"; details: { codigo: string; taxpayerNif: string } }
+  | { reason: "aeat_refused" }
   | { reason: "aeat_fault"; details: { faultCode: string; faultReason: string } }
   | { reason: "aeat_http"; details: { status: number } }
   | { reason: "check_failed" };
@@ -33,15 +32,10 @@ const UNREACHABLE_CODES = new Set([
   "UND_ERR_CONNECT_TIMEOUT",
 ]);
 
-function classify(error: unknown, timedOut: boolean, taxId: string): CheckRefusal {
+function classify(error: unknown, timedOut: boolean): CheckRefusal {
   if (!(error instanceof VerifactuTransportError)) return { reason: "check_failed" };
   if (error.kind === "soap") {
-    if (REFUSED_FAULT.test(error.faultReason ?? "")) {
-      return {
-        reason: "aeat_refused",
-        details: { codigo: "4112", taxpayerNif: normaliseTaxId(taxId) },
-      };
-    }
+    if (REFUSED_FAULT.test(error.faultReason ?? "")) return { reason: "aeat_refused" };
     return {
       reason: "aeat_fault",
       details: { faultCode: error.faultCode ?? "", faultReason: error.faultReason ?? "" },
@@ -90,7 +84,7 @@ export async function checkWithAuthority(input: {
     );
     return { ok: true, endpoint };
   } catch (error) {
-    return { ok: false, ...classify(error, timedOut, input.taxpayer.taxId) };
+    return { ok: false, ...classify(error, timedOut) };
   } finally {
     clearTimeout(timer);
     input.signal?.removeEventListener("abort", stop);

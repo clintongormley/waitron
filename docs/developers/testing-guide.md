@@ -2189,7 +2189,7 @@ When a failure appears only sometimes, keep the failed attempt instead of replac
 successful rerun. You can repeat one command with a fresh log for each attempt:
 
 ```bash
-node scripts/repeat-test.mjs 10 60 -- pnpm --filter @waitron/server exec vitest run src/fiscal-certificate-diagnosis-process.test.ts --reporter=default --silent=false
+node scripts/repeat-test.mjs 10 60 -- pnpm --filter @waitron/server exec vitest run src/certificate-open.bundle.test.ts --reporter=default --silent=false
 ```
 
 The first two arguments are the attempt count and each attempt's limit in seconds. The tool
@@ -2201,7 +2201,7 @@ also captures the existing wrapper's snapshot before termination.
 To investigate under a chosen load, put its command before the test command:
 
 ```bash
-node scripts/repeat-test.mjs 10 60 --load node -e 'const { Worker } = require("node:worker_threads"); for (let i = 0; i < 2; i++) new Worker("for (;;) {}", { eval: true });' -- pnpm --filter @waitron/server exec vitest run src/fiscal-certificate-diagnosis-process.test.ts --reporter=default --silent=false
+node scripts/repeat-test.mjs 10 60 --load node -e 'const { Worker } = require("node:worker_threads"); for (let i = 0; i < 2; i++) new Worker("for (;;) {}", { eval: true });' -- pnpm --filter @waitron/server exec vitest run src/certificate-open.bundle.test.ts --reporter=default --silent=false
 ```
 
 Measure memory headroom and check other running tests before adding load. An early load exit
@@ -2245,6 +2245,8 @@ that sample; it does not explain the older interruption.
 
 ## A child’s exit can precede its readable output
 
+**29 December 2026 (A2595):** the certificate diagnosis tests named here were removed with their engine.
+
 A1257 reproduced the unavailable result reported in main run `41195102945`
 by pausing a real child's pipe until after its exit event. The former exit handler
 discarded both successful results and last-progress frames in that experiment.
@@ -2252,11 +2254,11 @@ The historical run did not record its pipe ordering.
 The runner tests retain those two delayed-output cases and controlled checks for
 pipe end, close, cancellation, late messages and a pipe that outlives the child.
 Child evidence is delivered only after the recorded process exits; pipe draining
-stays within the existing total attempt budget. Run the server's
-`fiscal-certificate-diagnosis-runner.test.ts`
-and `fiscal-certificate-diagnosis-process.test.ts` together.
+stays within the existing total attempt budget.
 
 ## Real-process tests need time to observe child exit
+
+**29 December 2026 (A2595):** the certificate diagnosis tests named here were removed with their engine.
 
 The certificate process suite uses production's 2,000 ms cleanup allowance. Its exact timer
 ordering remains covered by the controlled-timer suite.
@@ -2290,6 +2292,8 @@ and 43717151594 (#3342), `~/waitron-campaign-l/ci-logs/pr3342-run43717151594-att
 
 ## Compile a process-lifetime fixture before starting its cleanup clock
 
+**29 December 2026 (A2595):** the certificate diagnosis tests named here were removed with their engine.
+
 **12 November 2026:** The two naturally exiting process cases now use a 2,000 ms cleanup
 allowance and a controlled 300 ms delay after the dispatch channel closes. Both fail with
 200 ms and pass with 2,000 ms. The cache-housekeeping case keeps its 200 ms allowance, so its
@@ -2315,10 +2319,6 @@ With the source fixture it received `interrupted`/`unavailable` after a valid re
 `SIGTERM`; the standalone fixture completes. The original result, process-death, admission,
 cancellation, output-held and deadline assertions keep their existing bounds.
 
-Run it together with `fiscal-certificate-diagnosis-runner.test.ts` and
-`fiscal-certificate-diagnosis-bundle.test.ts`. The runner suite still launches the source fixture through `tsx`; this change does not
-qualify AEAT or alter the production runner.
-
 **28 December 2026 (A2574):** loading counts against a child's whole time limit too. Two recovery
 cases, in `hour-recovery-placement-1.test.ts` and `hour-recovery-placement-3.test.ts`, started a
 child that loaded about 1,500 source files through `tsx`, which took 3.5 to 5.8 s on a Mac.
@@ -2332,15 +2332,6 @@ A test that gives a real file copy a short deadline also measures the machine ru
 Use controlled `setTimeout` and `clearTimeout` callbacks when checking cancellation and settlement
 ordering. Keep the filesystem real, wait for the destination result, then advance the timer.
 Keep real-time deadline coverage in tests that check cancellation itself.
-
-A1257's one-millisecond certificate startup case kept that same work budget for
-its subsequent no-child admission check. Main run `41032398364` refused that
-second check from the runner's elapsed-work guard. A controlled monotonic-clock
-probe reproduced the refusal by advancing two milliseconds during the second
-attempt, then accepted the same `"next"` result with a fixed clock. The startup
-case now keeps the real clock through child termination and its elapsed-time
-assertion, then fixes only the follow-up check's clock. Its original assertions
-and deadline values remain unchanged.
 
 A1035 reproduced the folder failure from main run `39976326621` with 150 ms of synchronous work
 after both destinations started. Each had its own 100 ms timer: both fired at about 150 ms,

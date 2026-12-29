@@ -1,5 +1,8 @@
 # A1089: explain persistent AEAT certificate-check failures
 
+_2026-12-29 (A2595): **Validate certificate** replaced this panel, and its server engine was removed.
+The text below describes what was built then._
+
 _2026-10-29 qualification checkpoint: both guide twins now explain diagnosis and
 its limits. Local built-browser tests connect the module through HTTP and an
 isolated native child, checking both material sources, safe copy and unchanged

@@ -152,8 +152,11 @@ are relative to this file.
   `scripts/alert-codes.test.ts`, weaker than its name.
 - **The composition list lives in `@waitron/composition`, and it is the only place that names every
   module.** Generic code reaches the regime through the descriptor's `provisioning` and `fiscal`
-  seats. The boundary is the swappable SLOT, not "any module". Guard: `scripts/module-seams.test.ts`,
-  weaker than its name — shrink its allowlist, never grow it.
+  seats. The boundary is the swappable SLOT, not "any module". Guards:
+  `scripts/module-seams.test.ts` (shrink its allowlist, never grow it) and
+  `scripts/fiscal-regime-imports.test.ts` (`apps/server`, `packages/fiscal` and
+  `packages/dashboard-kit` only; there it also sees side-effect and dynamic imports), weaker than
+  their names.
   `@waitron/dashboard-modules` is the browser-side twin.
 - **A configuration bundle value that is not a setup field stays out of `venue`'s own keys** (the
   privacy contact and content languages travel as top-level fields). Cost: from #1752 to A980 S1a2

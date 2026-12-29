@@ -233,13 +233,7 @@ export async function installCertificate(
     },
     ...(deps.checkTimeoutMs === undefined ? {} : { timeoutMs: deps.checkTimeoutMs }),
   });
-  if (!checked.ok) {
-    return refuse({
-      outcome: "refused",
-      reason: checked.reason,
-      ...("details" in checked ? { details: checked.details } : {}),
-    });
-  }
+  if (!checked.ok) return refuse({ outcome: "refused", reason: checked.reason });
 
   const checkedAt = clock();
 

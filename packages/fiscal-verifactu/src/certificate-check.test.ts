@@ -217,7 +217,7 @@ describe("checkWithAuthority", () => {
   const faultBody = (faultstring: string) =>
     `<?xml version="1.0"?><env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body><env:Fault><faultcode>env:Client</faultcode><faultstring>${faultstring}</faultstring></env:Fault></env:Body></env:Envelope>`;
 
-  it("reports aeat_refused with AEAT's number and the venue's tax number for a 4112 fault", async () => {
+  it("reports aeat_refused for a 4112 fault", async () => {
     const server = await serve({
       status: 200,
       body: faultBody("Codigo[4112].El titular del certificado debe ser Obligado Emisión."),
@@ -225,7 +225,6 @@ describe("checkWithAuthority", () => {
     await expect(check(transportTo(server.origin))).resolves.toEqual({
       ok: false,
       reason: "aeat_refused",
-      details: { codigo: "4112", taxpayerNif: "89890001K" },
     });
   });
 

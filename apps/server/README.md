@@ -483,9 +483,6 @@ while it shows an answer with `unrecorded: true`, when it says "not recorded" in
 check (`check_failed`) shows no answer, and a file that cannot be opened is `unreadable` without
 `unrecorded`, so the window goes on naming the previous certificate after either.
 
-`POST /management-api/fiscal-certificate/diagnose` is an older route that is still mounted. It is due
-to be removed.
-
 To check a real certificate against AEAT without installing it,
 run the operator harness `src/aeat-certificate-check.preprod.test.ts`. It sends one read-only
 `consultar` and files nothing. Set:

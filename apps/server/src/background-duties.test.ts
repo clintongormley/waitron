@@ -11,7 +11,6 @@ const ABORTS = ["jobRunner"];
 
 const CLOSERS = [
   "jobRunner",
-  "certificateDiagnosis",
   "unsubscribeFromChanges",
   "spareSettings",
   "liveEvents",
@@ -28,7 +27,6 @@ function recordingHandles(
 ): BackgroundDutyHandles {
   const stopper = (name: string) => ({ stop: () => void calls.push(`stop ${name}`) });
   return {
-    certificateDiagnosis: stopper("certificateDiagnosis"),
     unsubscribeFromChanges: () => void calls.push("call unsubscribeFromChanges"),
     jobRunner: {
       signalStepdown: () => void calls.push("abort jobRunner"),
@@ -88,7 +86,6 @@ describe("background duties", () => {
     expect(calls).toEqual([
       ...ABORTS.map((name) => `abort ${name}`),
       "stop jobRunner",
-      "stop certificateDiagnosis",
       "call unsubscribeFromChanges",
       "stop spareSettings",
       "close liveEvents",
@@ -148,12 +145,10 @@ describe("background duties", () => {
   it("skips the duties a box did not start", async () => {
     const calls: string[] = [];
     const handles = recordingHandles(calls, {
-      certificateDiagnosis: undefined,
       handoverDestinationDuty: undefined,
       spareStore: undefined,
     });
     await stopBackgroundDuties(backgroundDuties(handles));
-    expect(calls).not.toContain("stop certificateDiagnosis");
     expect(calls).not.toContain("stop handoverDestinationDuty");
     expect(calls).not.toContain("stop spareStore");
     expect(calls.at(-1)).toBe("stop jobRunnerServices");

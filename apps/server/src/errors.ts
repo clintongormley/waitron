@@ -125,8 +125,6 @@ declare module "@waitron/shared" {
     "fiscal.correction_issued_again": { number: string; newNumber: string };
     "fiscal.certificate_not_used": Record<string, never>;
     "fiscal.certificate_too_large": Record<string, never>;
-    "fiscal.certificate_diagnosis_busy": Record<string, never>;
-    "fiscal.certificate_diagnosis_unavailable": Record<string, never>;
     "cloud.owner_recovery_admin_required": Record<string, never>;
     "cloud.owner_recovery_not_available": Record<string, never>;
     "cloud.address_lookup_expired": Record<string, never>;
