@@ -1,4 +1,15 @@
 export const galicianGoLive = {
+  "go_live.no_internet": "o servidor non está conectado a internet.",
+  "go_live.connect": "Conectar o servidor a internet",
+  "go_live.set_time": "Usar a hora deste dispositivo",
+  "go_live.time_wrong": "As dúas horas non coinciden.",
+  "go_live.time_intro":
+    "O servidor non puido comprobar a hora por internet. Se as dúas horas son correctas, confírmaas para continuar.",
+  "go_live.box_time": "Hora do servidor",
+  "go_live.device_time": "Hora deste dispositivo",
+  "go_live.time_needed":
+    "Non se pode pasar a En servizo ata que se confirme a hora. Non cambiou nada.",
+  "go_live.confirm_time": "Confirma a hora",
   "go_live.title": "Pasa a En servizo",
   "go_live.lead":
     "En servizo, todas as vendas son reais e envíanse á Axencia Tributaria a nome de:",

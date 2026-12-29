@@ -8,8 +8,9 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { LEAST_TO_FREE } from "../least-to-free.js";
 
 export const DETAILS = "/venue-settings/view/business";
-/** Each action's words, and its own page where it has one. `check_time` has none yet. */
+/** Each action's words, and its own page where it has one. */
 const ACTIONS = {
+  connect: ["go_live.connect", "/box-status?view=box"],
   try_again: ["cloud.try_again"],
   start_again: ["cloud.restart"],
   check_card_payments: ["nav.check_card_payments", "/check-card-payments"],
@@ -76,6 +77,7 @@ const ADMIN: ByWhen = { before: "sign_in_administrator", failed: undefined };
 const CAUSES = new Map<string, [StringKey, GoLiveAction | ByWhen]>([
   ["business_day_waiting", ["go_live.business_day_waiting", "open_venue_settings"]],
   ["reader_test", ["go_live.reader_test", "card_readers"]],
+  ["no_internet", ["go_live.no_internet", "connect"]],
   ["time_not_synchronised", ["go_live.clock_unchecked", "check_time"]],
   ["another_box", ["go_live.another_box", "servers"]],
   ["change_unfinished", ["go_live.change_unfinished", AGAIN]],
@@ -168,6 +170,8 @@ export function goLiveCause(error: GoLiveError, context: GoLiveContext): GoLiveC
       action: typeof action === "string" ? action : action[when],
     };
   }
+  if (code === "setup.clock_step_unsaved")
+    return { text: t("box_status.clock.admin.set.refused.pending_step"), action: AGAIN[when] };
   const clock = code === "sif.allocation_invalid" && CLOCK_REASONS.includes(params.reason ?? "");
   const key = code === "go_live.refused" ? (params.reason ?? "") : code;
   const found =

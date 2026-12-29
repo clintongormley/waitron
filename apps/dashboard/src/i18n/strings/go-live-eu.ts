@@ -1,5 +1,16 @@
 /** `[one|other]`: the first after "Going live cannot start.", the other after "failed because". */
 export const basqueGoLive = {
+  "go_live.no_internet": "Waitron zerbitzaria ez dago Internetera konektatuta.",
+  "go_live.connect": "Konektatu Waitron zerbitzaria Internetera",
+  "go_live.set_time": "Erabili gailu honen ordua",
+  "go_live.time_wrong": "Bi orduak ez datoz bat.",
+  "go_live.time_intro":
+    "Waitron zerbitzariak ezin izan du ordua Internet bidez egiaztatu. Bi orduak zuzenak badira, berretsi jarraitzeko.",
+  "go_live.box_time": "Waitron zerbitzariaren ordua",
+  "go_live.device_time": "Gailu honen ordua",
+  "go_live.time_needed":
+    "Ezin da «Zerbitzuan» modura pasatu ordua berretsi arte. Ez da ezer aldatu.",
+  "go_live.confirm_time": "Berretsi ordua",
   "go_live.title": "Pasatu «Zerbitzuan» modura",
   "go_live.lead":
     "«Zerbitzuan» moduan, salmenta guztiak benetakoak dira, eta izen honekin bidaltzen dira Zerga Agentziara:",

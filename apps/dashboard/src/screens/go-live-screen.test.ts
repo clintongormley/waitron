@@ -3,7 +3,7 @@ import { page as browserPage, userEvent } from "vitest/browser";
 import { EMPTY_REQUIRED, type WtButton } from "@waitron/ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
 import {
@@ -377,13 +377,240 @@ describe("stopped when the page opens", () => {
     [refused("person_no_email"), "/staff/person/p%2F1"],
     [{ code: "server.unreleased_build", params: {} }, "/box-status"],
     [{ code: "cloud.registration_conflict", params: {} }, "/cloud"],
-    // The time has no page yet, and this page was given no way to sign in.
-    [refused("time_not_synchronised"), undefined],
+
     [refused("person_not_allowed", { person: null }), undefined],
   ])("leads from %o to %s", async (refusal, href) => {
     const m = await stopped(refusal, { personId: "p/1" });
     expect(choice(m)?.href).toBe(href);
     if (!href) expect(choice(m)).toBeNull();
+  });
+
+  it("offers the Network tab instead of time confirmation when both services are unreachable", async () => {
+    const m = await stopped(refused("no_internet"));
+    expect(redLine(m)).toBe(
+      "Going live cannot start. The box is not connected to the internet. Nothing has changed.",
+    );
+    expect(choice(m).textContent!.trim()).toBe("Connect the box to the internet");
+    expect(choice(m).href).toBe("/box-status?view=box");
+  });
+
+  it("asks again on confirmation and returns to the details without starting Go live", async () => {
+    const getGoLivePage = vi
+      .fn()
+      .mockResolvedValueOnce({
+        refusal: refused("time_not_synchronised"),
+      })
+      .mockResolvedValueOnce({ refusal: refused("time_not_synchronised") })
+      .mockResolvedValue(goLivePage);
+    const goLiveClockChallenge = vi.fn(async () => ({
+      challengeId: crypto.randomUUID(),
+      boxAt: Date.now(),
+    }));
+    const confirmGoLiveClock = vi.fn(async () => ({ result: "confirmed" }));
+    const goLive = vi.fn();
+    const m = await mount(undefined, undefined, {
+      api: goLiveApi({
+        getGoLivePage,
+        goLiveClockChallenge,
+        confirmGoLiveClock,
+        goLive,
+      }),
+    });
+    await vi.waitFor(() => expect(choice(m)?.textContent?.trim()).toBe("Check the time"));
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(choice(m)?.textContent?.trim()).toBe("Confirm the time"));
+    expect(m.el.shadowRoot!.textContent).toContain("Time on the box");
+    expect(m.el.shadowRoot!.textContent).toContain("Time on this device");
+    expect(confirmGoLiveClock).not.toHaveBeenCalled();
+    const earliest = Date.now();
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(button(m)).not.toBeNull());
+    expect(goLiveClockChallenge).toHaveBeenCalledTimes(2);
+    const fresh = await goLiveClockChallenge.mock.results[1]!.value;
+    expect(confirmGoLiveClock).toHaveBeenCalledWith(fresh.challengeId, expect.any(Number));
+    expect(vi.mocked(m.el.api.confirmGoLiveClock).mock.calls[0]![1]).toBeGreaterThanOrEqual(
+      earliest,
+    );
+    expect(tick(m).checked).toBe(false);
+    expect(goLive).not.toHaveBeenCalled();
+  });
+
+  async function checkClock(offset: number, result = "confirmed") {
+    const confirmGoLiveClock = vi.fn(async () => ({ result }));
+    const m = await stopped(refused("time_not_synchronised"), {
+      api: goLiveApi({
+        getGoLivePage: async () => ({ refusal: refused("time_not_synchronised") }),
+        goLiveClockChallenge: async () => ({ boxAt: Date.now() - offset, challengeId: "fresh" }),
+        confirmGoLiveClock,
+      }),
+    });
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain("Time on the box"));
+    return { m, confirmGoLiveClock };
+  }
+
+  it("does not offer confirmation when the clocks are 31 seconds apart", async () => {
+    const { m } = await checkClock(31_000);
+    expect(choice(m).textContent!.trim()).toBe("Check again");
+    expect(m.el.shadowRoot!.textContent).toContain(cannot("The two times do not match."));
+  });
+
+  it("sets from a new reading and waits for separate confirmation", async () => {
+    const { m, confirmGoLiveClock } = await checkClock(31_000);
+    const set = vi.fn(async () => ({ result: "set" }));
+    m.el.api.setGoLiveClock = set;
+    m.el.api.goLiveClockChallenge = vi
+      .fn()
+      .mockImplementationOnce(async () => ({ boxAt: Date.now() - 31_000, challengeId: "second" }))
+      .mockImplementation(async () => ({ boxAt: Date.now(), challengeId: "third" }));
+    const button = m.find("[data-test=set-clock]");
+    expect(button?.textContent?.trim()).toBe("Use this device's time");
+    await userEvent.click(button);
+    await vi.waitFor(() => expect(choice(m).textContent!.trim()).toBe("Confirm the time"));
+    expect(set).toHaveBeenCalledWith("second", expect.any(Number));
+    expect(confirmGoLiveClock).not.toHaveBeenCalled();
+    expect(m.find("[data-test=set-clock]")).toBeNull();
+  });
+
+  it("only offers confirmation if the clocks agree by the time the correction is pressed", async () => {
+    const { m, confirmGoLiveClock } = await checkClock(31_000);
+    m.el.api.goLiveClockChallenge = async () => ({ boxAt: Date.now(), challengeId: "fresh" });
+    const set = vi.fn();
+    m.el.api.setGoLiveClock = set;
+    await userEvent.click(m.find("[data-test=set-clock]"));
+    await vi.waitFor(() => expect(choice(m).textContent!.trim()).toBe("Confirm the time"));
+    expect(set).not.toHaveBeenCalled();
+    expect(confirmGoLiveClock).not.toHaveBeenCalled();
+  });
+
+  it("does not claim the time was set when the change could not be saved", async () => {
+    const { m } = await checkClock(31_000);
+    m.el.api.setGoLiveClock = async () => ({ result: "pending_step" });
+    await userEvent.click(m.find("[data-test=set-clock]"));
+    await vi.waitFor(() =>
+      expect(redLine(m)).toBe(t("box_status.clock.admin.set.refused.pending_step")),
+    );
+    expect(m.find("[data-test=set-clock]")).toBeNull();
+    expect(m.find("strong")).toBeNull();
+  });
+
+  it("shows the sign-in notice after a large correction without reusing the old session", async () => {
+    const { m } = await checkClock(3_600_000);
+    m.el.api.setGoLiveClock = async () => ({ result: "set" });
+    await userEvent.click(m.find("[data-test=set-clock]"));
+    await vi.waitFor(() =>
+      expect(redLine(m)).toContain(t("box_status.clock.admin.set.sign_in_again")),
+    );
+    expect(m.find("[data-test=set-clock]")).toBeNull();
+    expect(m.find("strong")).toBeNull();
+  });
+
+  it("keeps a clock change that was not saved out of the generic refusal", async () => {
+    const m = await stopped({ code: "setup.clock_step_unsaved", params: {} });
+    expect(redLine(m)).toBe(t("box_status.clock.admin.set.refused.pending_step"));
+    expect(choice(m).textContent!.trim()).toBe("Try again");
+  });
+
+  it("shows seconds and focuses the heading when the times disagree", async () => {
+    const { m } = await checkClock(31_000);
+    const times = [...m.el.shadowRoot!.querySelectorAll("strong")];
+    expect(times).toHaveLength(2);
+    for (const time of times) expect(time.textContent).toMatch(/\d+:\d+:\d+/);
+    expect(m.el.shadowRoot!.textContent).not.toContain("confirm them");
+    await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
+    await userEvent.click(m.find('wt-button[variant="link"]'));
+    expect(m.find("strong").textContent).toMatch(/\d+:\d+:\d+/);
+  });
+
+  it("keeps the clock refusal in the page language", async () => {
+    const { m } = await checkClock(31_000);
+    setLocale("es-ES");
+    await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(t("go_live.time_wrong")));
+  });
+
+  it("offers an administrator sign-in when the clock check refuses permission", async () => {
+    let networkFailure = true;
+    const signIn = vi.fn(async () => "stopped");
+    const refusal = refused("time_not_synchronised");
+    const m = await stopped(refusal, {
+      permissionContinuation: { signIn } as unknown as GoLiveScreen["permissionContinuation"],
+      api: goLiveApi({
+        getGoLivePage: async () => ({ refusal }),
+        goLiveClockChallenge: async () => {
+          if (networkFailure) throw new Error("offline");
+          throw { code: "authorization.not_permitted", params: { permission: "node.manage" } };
+        },
+      }),
+    });
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(redLine(m)).toBe(GENERAL));
+    networkFailure = false;
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(redLine(m)).toBe(cannot("Only an administrator can go live.")));
+    await userEvent.click(choice(m));
+    expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "node.manage" }));
+  });
+
+  it("reads again before asking when the box found internet time", async () => {
+    const refusal = refused("time_not_synchronised");
+    const goLiveClockChallenge = vi.fn();
+    const m = await stopped(refusal, {
+      api: goLiveApi({
+        getGoLivePage: vi.fn().mockResolvedValueOnce({ refusal }).mockResolvedValue(goLivePage),
+        goLiveClockChallenge,
+      }),
+    });
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(button(m)).not.toBeNull());
+    expect(goLiveClockChallenge).not.toHaveBeenCalled();
+  });
+
+  it("keeps both readings moving while the page is open", async () => {
+    const { m } = await checkClock(31_000);
+    const times = () => [...m.el.shadowRoot!.querySelectorAll("strong")].map((e) => e.textContent);
+    const first = times();
+    await vi.waitFor(() => {
+      expect(times()[0]).not.toBe(first[0]);
+      expect(times()[1]).not.toBe(first[1]);
+    }, 2500);
+  });
+
+  it("keeps rejected times rejected if sign-in is cancelled on Check again", async () => {
+    const { m } = await checkClock(31_000);
+    const check = vi.fn().mockRejectedValue({ code: "management_session.proof_required" });
+    m.el.api.goLiveClockChallenge = check;
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(check).toHaveBeenCalledOnce());
+    expect(choice(m).textContent!.trim()).toBe("Check again");
+    expect(m.el.shadowRoot!.textContent).toContain(cannot("The two times do not match."));
+  });
+
+  it("withdraws confirmation when both times are wrong", async () => {
+    const { m, confirmGoLiveClock } = await checkClock(0);
+    await userEvent.click(m.find('wt-button[variant="link"]'));
+    expect(m.find("p").textContent).toContain("Please correct the time on this device");
+    expect(m.find('wt-button[variant="link"]')).toBeNull();
+    await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
+    expect(choice(m).textContent!.trim()).toBe("Check again");
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(choice(m).textContent!.trim()).toBe("Confirm the time"));
+    expect(confirmGoLiveClock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["same_machine", cannot("This screen is on the box itself, so it cannot confirm the time.")],
+    ["boot_unavailable", "The box could not check its time."],
+    ["differs", cannot("The two times do not match.")],
+  ])("keeps the form closed after %s", async (result, message) => {
+    const { m } = await checkClock(0, result);
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(message));
+    expect(button(m)).toBeNull();
+    if (result === "same_machine") {
+      await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
+      expect(choice(m)).toBeNull();
+      expect(m.find('wt-button[variant="link"]')).toBeNull();
+    } else expect(choice(m).textContent!.trim()).toBe("Check again");
   });
 
   it("says only why, with Cancel and the choice, and sends nothing", async () => {

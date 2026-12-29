@@ -2103,9 +2103,19 @@ it("reads and presses the box's Go live routes", async () => {
   const api = new DashboardApi("", fetchImpl);
   const body = { shown: { legalName: "Casa Delgado S.L.", taxId: "B12345674" } };
   await api.getGoLivePage();
+  await api.goLiveClockChallenge();
+  await api.confirmGoLiveClock("read", 123);
+  await api.setGoLiveClock("new", 456);
   await api.goLive(body);
   expect(callsOf(fetchImpl)).toEqual([
     ["/api/box/go-live/page", "GET", undefined],
+    ["/api/box/go-live/clock/challenge", "POST", {}],
+    [
+      "/api/box/go-live/clock/confirm",
+      "POST",
+      { challengeId: "read", instantMs: 123, confirmed: true },
+    ],
+    ["/api/box/go-live/clock/set", "POST", { challengeId: "new", instantMs: 456, confirmed: true }],
     ["/api/box/go-live", "POST", body],
   ]);
 });

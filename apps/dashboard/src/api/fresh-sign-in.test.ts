@@ -103,6 +103,9 @@ it("a second proof refusal is returned without another prompt", async () => {
 it.each([
   ["/api/box/shutdown", { allowRecoveryCode: false, passwordOnly: true }],
   ["/api/box/go-live", { allowRecoveryCode: false, goLive: true }],
+  ["/api/box/go-live/clock/challenge", { allowRecoveryCode: false, goLive: true }],
+  ["/api/box/go-live/clock/confirm", { allowRecoveryCode: false, goLive: true }],
+  ["/api/box/go-live/clock/set", { allowRecoveryCode: false, goLive: true }],
 ])("asks again for %s over an easier prompt, and then shares it", async (strict, context) => {
   const genericAnswer = pending<boolean>();
   const passwordAnswer = pending<boolean>();

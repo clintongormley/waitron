@@ -497,6 +497,23 @@ export class ServersApi extends PrintingApi {
     const followed = passive ? FOLLOWED : undefined;
     return this.#request("/api/box/go-live/page", "GET", undefined, followed);
   }
+  goLiveClockChallenge(): Promise<{ challengeId: string; boxAt: number }> {
+    return this.#request("/api/box/go-live/clock/challenge", "POST", {});
+  }
+  confirmGoLiveClock(challengeId: string, instantMs: number): Promise<{ result: string }> {
+    return this.#request("/api/box/go-live/clock/confirm", "POST", {
+      challengeId,
+      instantMs,
+      confirmed: true,
+    });
+  }
+  setGoLiveClock(challengeId: string, instantMs: number): Promise<{ result: string }> {
+    return this.#request("/api/box/go-live/clock/set", "POST", {
+      challengeId,
+      instantMs,
+      confirmed: true,
+    });
+  }
   /** Needs a fresh sign-in. `aeatCert` only where the box has no certificate it can use. */
   goLive(body: {
     shown: { legalName: string; taxId: string };
