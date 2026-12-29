@@ -126,6 +126,8 @@ export interface DrainDeps {
 type DueRow = RegistroRow & {
   technical_incidence: number;
   intentos: number;
+  /** The business's name as saved now; `nombre_razon_emisor` is the name at issue. */
+  taxpayer_name: string;
 };
 
 /**
@@ -229,8 +231,6 @@ export async function drain(deps: DrainDeps, now: Date): Promise<DrainResult> {
  *   - Otherwise the pass sends its first chunk, and keeps sending full chunks back to back while at
  *     least `maxPorEnvio` rows remain due. A sub-cap tail left after a chunk has gone is neither a
  *     full envío nor past the wait, so it is deferred to a later pass gated on `t`.
- *   - An envío carries one taxpayer name (see `claimBatch`). Before the wait has passed, and after
- *     a chunk has gone, a chunk a name change would cut short is not sent; the pass ends there.
  *   - Once `signal` is aborted no further chunk is claimed; a chunk already claimed is still sent.
  */
 async function drainDue(
@@ -265,7 +265,7 @@ async function drainDue(
 
   let t = flujo.tiempoEsperaSeg || TIEMPO_ESPERA_INICIAL_SEG;
   let dueCount = dueCount0;
-  // Until AEAT's wait has passed, a name change may not cut an envío short (see `claimBatch`).
+  // Until AEAT's wait has passed, only a full envío is sent.
   let waitPending = !gateOpen;
   // Chains the environment guard refused anywhere in this pass, shared across every claim so a
   // later chunk does not re-discover (and re-incident) them. Fresh each pass, so a chain is
@@ -279,7 +279,7 @@ async function drainDue(
     let claimed: {
       sendable: DueRow[];
       rawCount: number;
-      deferred: boolean;
+      deferred?: true;
       stopped?: true;
       incidentToken?: string | null;
     };
@@ -289,23 +289,14 @@ async function drainDue(
         claimed = await countOnCommit(db, result, async (tx, counts) => {
           // Read once this claim holds the write lock, so a stop raised while it waited claims nothing.
           if (signal?.aborted === true) {
-            return { sendable: [], rawCount: 0, deferred: false, stopped: true };
+            return { sendable: [], rawCount: 0, stopped: true };
           }
           flushedFailure = technicalFailures.get(db)?.get(environment);
           if (flushedFailure !== undefined) {
             await openTechnicalIncident(tx, environment, flushedFailure);
           }
-          const c = await claimBatch(
-            tx,
-            now,
-            environment,
-            counts,
-            blockedSifIds,
-            maxPorEnvio,
-            waitPending,
-          );
-          if (c.deferred) return c;
-          // Queue counts include rows that a set-aside or taxpayer-name boundary can exclude. Roll the
+          const c = await claimBatch(tx, now, environment, counts, blockedSifIds, maxPorEnvio);
+          // Queue counts include rows of a refused chain and cancellations set aside. Roll the
           // claim back before committing attempt stamps unless the early send really fills the cap.
           const sendable = await setAsideRefusedCancellations(tx, c.sendable, now, counts);
           if (waitPending && sendable.length > 0 && sendable.length < maxPorEnvio) {
@@ -322,7 +313,6 @@ async function drainDue(
           return {
             sendable,
             rawCount: c.rawCount,
-            deferred: c.deferred,
             incidentToken,
           };
         });
@@ -600,22 +590,6 @@ async function requeueClaims(
  *
  * The `sif_id not in (...)` exclusion stops a window filled by refused rows from coming back on
  * every retry, which would starve sendable work sorting behind it.
- *
- * **One taxpayer name per envío.** `drainDue` builds the envío's `Cabecera` from its first row, and
- * a rename leaves rows of the old and the new name due together. A row "leads its name" when no
- * earlier row that holds it back waits under another name. The call claims one name, that of
- * the earliest-generated candidate row that leads its name (`fecha_hora_huso_gen_registro`, a `ts`
- * column, so one ISO spelling and text order is time order), and from every chain only the rows of
- * that name that lead it. Those rows sort first, so the limit fills with them before any other row;
- * the rest stay `pendiente`, with no incident. Choosing by generation rather than by `sif_id`
- * keeps an old name's rows, which stop growing at a rename, from waiting behind a chain that keeps
- * adding rows under the new name. With `fullOnly`, a window in which rows not claimable this time
- * follow the claimable ones claims nothing and returns `deferred`.
- *
- * `drainDue`'s retry loop relies on `target` never being empty when the query returns rows. A
- * chain's earliest candidate row has no earlier waiting row, since any such row is a candidate
- * itself or excludes it, so it leads its name. A window then keeps no claimable row only when the
- * environment guard refused them all, which grows `blockedSifIds` for the next try.
  */
 async function claimBatch(
   tx: Transaction,
@@ -624,22 +598,11 @@ async function claimBatch(
   result: CommittedCounts,
   blockedSifIds: Set<string>,
   maxPorEnvio: number,
-  fullOnly: boolean,
-): Promise<{ sendable: DueRow[]; rawCount: number; deferred: boolean }> {
+): Promise<{ sendable: DueRow[]; rawCount: number }> {
   const alreadyBlocked = blockedSifIds.size > 0 ? [...blockedSifIds] : null;
   const claimed = (
     await tx.execute<Record<string, unknown>>(sql`
-    with waiting as materialized (
-      select r.id,
-        min(r.nombre_razon_emisor) over chain = r.nombre_razon_emisor
-          and max(r.nombre_razon_emisor) over chain = r.nombre_razon_emisor as leads_its_name
-      from verifactu_submissions e
-      join verifactu_records r on r.id = e.registro_id
-      where e.estado in ('pendiente', 'enviando')
-        and not ${letsLaterRecordsGo("e", "r", retryDue(sql`e.proximo_intento_en`, now))}
-      window chain as (partition by r.sif_id order by r.secuencia)
-    ),
-    holding as materialized (
+    with holding as materialized (
       -- Each chain's first record that keeps every later one waiting, found once for the whole claim.
       select prior.sif_id, min(prior.secuencia) as secuencia
       from verifactu_submissions earlier
@@ -650,13 +613,10 @@ async function claimBatch(
           or (prior.tipo_registro = 'anulacion' and not ${originalSettled("prior", "prior_original")}))
           and not ${letsLaterRecordsGo("earlier", "prior", retryDue(sql`earlier.proximo_intento_en`, now))})
       group by prior.sif_id
-    ),
-    candidate as materialized (
-      select r.id, r.sif_id, r.secuencia, r.nombre_razon_emisor, r.fecha_hora_huso_gen_registro,
-        e.intentos, e.technical_incidence, w.leads_its_name
+    ), candidate as materialized (
+      select r.id, r.sif_id, r.secuencia, e.intentos, e.technical_incidence
       from verifactu_submissions e
       join verifactu_records r on r.id = e.registro_id
-      join waiting w on w.id = r.id
       where e.estado = 'pendiente' and ${retryDue(sql`e.proximo_intento_en`, now)}
         ${alreadyBlocked === null ? sql`` : sql`and r.sif_id not in ${alreadyBlocked}`}
         -- A cancellation can alter the authority's row under this invoice key before the current alta's
@@ -666,32 +626,20 @@ async function claimBatch(
           select 1 from holding
           where holding.sif_id = r.sif_id and holding.secuencia < r.secuencia
         )
-    ),
-    target as (
-      select nombre_razon_emisor from candidate
-      where leads_its_name
-      order by fecha_hora_huso_gen_registro, sif_id, secuencia
-      limit 1
     )
     select r.*, c.intentos, c.technical_incidence,
-      (c.leads_its_name and c.nombre_razon_emisor = (select nombre_razon_emisor from target))
-        as claimable
+      (select legal_name from taxpayer) as taxpayer_name
     from candidate c
     join verifactu_records r on r.id = c.id
-    order by claimable desc, c.sif_id, c.secuencia
+    order by c.sif_id, c.secuencia
     limit ${maxPorEnvio}`)
   ).rows;
   // `r.*` reaches no drizzle column mapper, so the registro's JSON columns arrive as text and
   // `primer_registro` as `0`/`1` — see `decodeRegistroRow`. `intentos` is not this table's
   // column and passes through untouched.
-  const decoded = claimed.map(({ claimable, ...columns }) => ({
-    row: decodeRegistroRow<DueRow>(columns),
-    claimable: claimable === 1,
-  }));
-  const rows = decoded.map(({ row }) => row);
-  const claimableRows = new Set(decoded.filter((entry) => entry.claimable).map(({ row }) => row));
+  const rows = claimed.map((columns) => decodeRegistroRow<DueRow>(columns));
 
-  let sendable: DueRow[] = [];
+  const sendable: DueRow[] = [];
   for (const row of rows) {
     // A successor of a refusal found earlier in this same call; the SQL exclusion covers earlier
     // calls only.
@@ -718,12 +666,6 @@ async function claimBatch(
     }
   }
 
-  const leading = sendable.filter((row) => claimableRows.has(row));
-  if (leading.length > 0 && leading.length < sendable.length && fullOnly) {
-    return { sendable: [], rawCount: rows.length, deferred: true };
-  }
-  sendable = leading;
-
   if (sendable.length > 0) {
     const ids = sendable.map((r) => r.id);
     // drizzle expands an array parameter into an already-parenthesised list, so `in ${ids}` takes
@@ -738,7 +680,6 @@ async function claimBatch(
   return {
     sendable: sendable.map((r) => ({ ...r, intentos: r.intentos + 1 })),
     rawCount: rows.length,
-    deferred: false,
   };
 }
 
@@ -763,9 +704,7 @@ async function pendingWasSendable(
         counts,
         blocked,
         MAX_REGISTROS_POR_ENVIO,
-        !gateOpen,
       );
-      if (claimed.deferred) return false;
       const size = (await setAsideRefusedCancellations(tx, claimed.sendable, now, counts)).length;
       if (size > 0) return gateOpen || size >= MAX_REGISTROS_POR_ENVIO;
       if (claimed.rawCount === 0) return false;
@@ -998,10 +937,10 @@ function toEnvioRegistro(row: RegistroRow): EnvioRegistro {
   return { RegistroAlta: { ...(record as RegistroAlta), RefExterna: row.id } };
 }
 
-/** The obligado emisor is on every stored row (`nombre_razon_emisor`/`id_emisor_factura`). */
-function cabeceraFor(row: RegistroRow, technicalIncidence: boolean): Cabecera {
+/** The heading names the business as saved now; each record keeps the name it was issued with. */
+function cabeceraFor(row: DueRow, technicalIncidence: boolean): Cabecera {
   return {
-    ObligadoEmision: { NombreRazon: row.nombre_razon_emisor, NIF: row.id_emisor_factura },
+    ObligadoEmision: { NombreRazon: row.taxpayer_name, NIF: row.id_emisor_factura },
     ...(technicalIncidence ? { RemisionVoluntaria: { Incidencia: "S" as const } } : {}),
   };
 }
@@ -1448,7 +1387,7 @@ async function routeB(
   // Rotating page keys must not keep a claimed record inside one network pass forever.
   for (let pagesRead = 0; pagesRead < MAX_CONSULTA_PAGES; pagesRead += 1) {
     const respuesta: RespuestaConsulta = await client.consultar(
-      { ObligadoEmision: { NombreRazon: row.nombre_razon_emisor, NIF: row.id_emisor_factura } },
+      { ObligadoEmision: { NombreRazon: row.taxpayer_name, NIF: row.id_emisor_factura } },
       {
         Ejercicio: ejercicio,
         Periodo: periodo,

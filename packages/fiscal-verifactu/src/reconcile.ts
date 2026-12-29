@@ -69,7 +69,7 @@ type PeriodRow = {
   csv: string | null;
   reconciled_resubmit_at: string | null;
   id_emisor_factura: string;
-  nombre_razon_emisor: string;
+  taxpayer_name: string;
   num_serie_factura: string;
   fecha_expedicion_factura: string;
 };
@@ -341,7 +341,8 @@ async function rowsForPeriod(
       ) as known_records,
       r.huella, r.tipo_registro, r.sistema_informatico,
       e.estado, e.intentos, e.csv, e.reconciled_resubmit_at,
-      r.id_emisor_factura, r.nombre_razon_emisor, r.num_serie_factura,
+      r.id_emisor_factura, r.num_serie_factura,
+      (select legal_name from taxpayer) as taxpayer_name,
       r.fecha_expedicion_factura
     from verifactu_submissions e
     join verifactu_records r on r.id = e.registro_id
@@ -369,7 +370,7 @@ function reportedThroughAnulacion(
 }
 
 function cabeceraFor(row: PeriodRow): Cabecera {
-  return { ObligadoEmision: { NombreRazon: row.nombre_razon_emisor, NIF: row.id_emisor_factura } };
+  return { ObligadoEmision: { NombreRazon: row.taxpayer_name, NIF: row.id_emisor_factura } };
 }
 
 /** An incomplete period lookup cannot establish that an accepted record is missing. */

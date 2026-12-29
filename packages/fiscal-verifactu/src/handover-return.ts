@@ -27,6 +27,7 @@ import { refundFigure, paymentFigures } from "./handover-return-figures.js";
 import { checkFiscalChains } from "./handover-chain-check.js";
 import type { ChainRange } from "./handover-unreturned.js";
 import { openFilingCase, openAcceptedWithErrorsCase } from "./filing-cases.js";
+import { closeRefusedCases } from "./refused-versions.js";
 import { AppError } from "@waitron/shared";
 import { CLOCK_BEHIND_MARGIN_MS } from "./clock-behind.js";
 import "./errors.js";
@@ -708,6 +709,11 @@ async function storeBatch(
         evidence: { codigo: null, mensaje: null, csv: null },
         now,
       });
+    // The old box put this case right with the record just stored.
+    const putRight = tx.all<{ id: string }>(sql`select registro_id as id
+      from verifactu_submissions where registro_id = ${record.corrects_registro_id}
+        and case_opened_at is not null and case_resolved_at is null`);
+    await closeRefusedCases(tx, putRight, String(record.id), now, "returned-correction");
   }
   const cancelledHereToo = new Set<ReturnRow>();
   for (const row of returned.voids) {

@@ -2286,9 +2286,7 @@ a line with no operation is not refused for that.
 - **What a legal-name change leaves reading the current name (A494, 2026-10-11).** On a venue with
   no tax regime, a reprinted receipt and an emailed invoice show the current name, since none is
   stored with them (`apps/server/src/receipt-print.ts`, `apps/server/src/invoice-document.ts`). The
-  card payment slip, the Modelo 303 export and the till's start-up read the current name. A
-  reconcile query across a rename takes its header name from whichever of its rows comes first
-  (`packages/fiscal-verifactu/src/reconcile.ts`).
+  card payment slip, the Modelo 303 export and the till's start-up read the current name.
 - **Full invoices by email or on A4: the owner's answers in place of the asesor's (2026-10-07, A231d's
   plan Task 0.1, so A231p could be built).** The owner dropped the enablement prerequisites on
   2026-10-27 (A948 above); the asesor is still asked to confirm these as [Q44](../compliance/asesor-questions.md#q44-sending-a-full-invoice-as-a-pdf-by-email-or-on-a4--the-owners-interim-answers-added-2026-10-07):
