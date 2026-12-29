@@ -22,7 +22,7 @@ export interface PackRecord {
   copiesDigest?: string;
 }
 
-/** Nobody has saved the current master key's pack. `carriedKey` is the number of the master key that
+/** Nobody has downloaded, printed or copied this restaurant's own pack. `carriedKey` is the number of the master key that
  * Go live brought from practice: using its pack leaves `pending`, which only a later key ends. */
 type Pending = { pending: true; carriedKey?: number };
 
