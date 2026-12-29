@@ -74,7 +74,8 @@ interface BillOrderTotals {
   busy: boolean;
   onGiveBack: (excess: string | null) => void;
   onKeepAsTip: (excess: string) => void;
-  /** The screen settles what is overpaid itself: only View payments is offered. */
+  /** The screen settles what is overpaid itself: only View payments is offered, and a waiting card
+   * refund is still named. */
   settledElsewhere?: boolean;
 }
 

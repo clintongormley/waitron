@@ -9,7 +9,7 @@ import { PaidBillClose, type CloseWay, type PaidBillCloseTill } from "../state/c
 import { shownInvoiceFor } from "../state/pay-invoice-choice.js";
 import { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import { counterZeroTender, type PayingOrder } from "../state/table-pay-quote.js";
-import { receiptLine } from "./find-bill-row.js";
+import { receiptSubtitle } from "./find-bill-row.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
 import type { TillApp } from "../till-app.js";
 import { renderCloseEmailDialog } from "../widgets/invoice-email-dialog.js";
@@ -151,7 +151,7 @@ export class ReopenedBillNavigation {
   async #showReceipt(receipt: NewestReceipt | undefined): Promise<void> {
     const { bill, timeZone } = this.session ?? {};
     const found = ({ issuedAt, issuedBy }: TransactionReceipt) =>
-      receiptLine(bill?.place.join(", "), issuedAt, issuedBy, timeZone);
+      receiptSubtitle(bill?.place.join(", "), issuedAt, issuedBy, timeZone);
     this.#toBills();
     if (receipt)
       await this.app.opening().openHistoricalReceipt({ ...receipt, refundId: null, found });

@@ -2,6 +2,7 @@ import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
 import { dotParts, dotPartStyles } from "@waitron/ui/src/dot-parts.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
+  browserTimeZone,
   calendarDateKey,
   compareDecimal,
   decimal,
@@ -53,10 +54,7 @@ function earlierDay(at: Date, timeZone: string) {
 }
 
 /** The day of `issuedAt` where it is not today, else its time. */
-export function dayOrTime(
-  issuedAt: string,
-  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
-): string {
+export function dayOrTime(issuedAt: string, timeZone = browserTimeZone()): string {
   const at = new Date(issuedAt);
   return earlierDay(at, timeZone) ?? clockTime(at, timeZone);
 }
@@ -94,15 +92,17 @@ export function placeName(row: SalePlace): string | null {
 
 /** The opened receipt's subtitle: where, when and by whom. */
 export function foundLine(row: TransactionRow, timeZone: string): string {
-  return receiptLine(placeName(row), row.issuedAt, row.staff?.name, timeZone);
+  return receiptSubtitle(placeName(row), row.issuedAt, row.staff?.name, timeZone);
 }
 
-export const receiptLine = (
+export function receiptSubtitle(
   place: string | null | undefined,
   issuedAt: string,
   by: string | null | undefined,
   timeZone?: string,
-): string => [place, dayOrTime(issuedAt, timeZone), by].filter(Boolean).join(" · ");
+): string {
+  return [place, dayOrTime(issuedAt, timeZone), by].filter(Boolean).join(" · ");
+}
 
 function wayIcon(row: TransactionRow): string | null {
   if (row.type === "refund") return "undo";
@@ -219,7 +219,6 @@ export function paymentRow(
       ? fill(label("card_digits"), { last4: p.last4 })
       : label(p.method);
   const unavailable = !p.bill && !p.saleId;
-  const at = new Date(row.issuedAt);
   const description = dotParts([
     ...(p.state === "received"
       ? []
@@ -245,9 +244,7 @@ export function paymentRow(
       );
     emit("find-payment-open", {
       payment: p,
-      found: [place, earlierDay(at, timeZone) ?? clockTime(at, timeZone), p.name]
-        .filter(Boolean)
-        .join(" · "),
+      found: receiptSubtitle(place, row.issuedAt, p.name, timeZone),
     });
   };
   return documentRow(
