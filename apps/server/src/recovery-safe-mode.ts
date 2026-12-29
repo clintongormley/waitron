@@ -107,7 +107,7 @@ export function mountSafeModeRecovery(
           await updateRecoveryState(
             { read: readRecoveryState, write: writeRecoveryState, lock: withRecoveryLock },
             deps.roots.stateDir,
-            retryStart("pressed"),
+            retryStart("safe"),
           );
           return "";
         } finally {

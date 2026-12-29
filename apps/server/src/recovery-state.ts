@@ -11,6 +11,7 @@ export type RecoveryLevel = "normal" | "recovery";
 export interface RecoveryState {
   setupRetried?: true;
   triedAgain?: true;
+  triedSafeMode?: true;
   failures: number;
   level: RecoveryLevel;
   lastErrorCode: string | null;
@@ -67,6 +68,7 @@ function failureRecord(
     clears: state.clears,
   };
   if (state.triedAgain) record.triedAgain = true;
+  if (state.triedSafeMode) record.triedSafeMode = true;
   if (holderKind !== undefined) record.holderKind = holderKind;
   if (refused) {
     record.refused = true;
@@ -106,6 +108,7 @@ export async function readRecoveryState(stateDir: string): Promise<RecoveryState
     // is kept.
     const kind = VENUE_HOLDER_KINDS.find((known) => known === raw.holderKind);
     if (raw.triedAgain === true) state.triedAgain = true;
+    if (state.triedAgain && raw.triedSafeMode === true) state.triedSafeMode = true;
     if (raw.setupRetried === true) state.setupRetried = true;
     if (kind !== undefined) state.holderKind = kind;
     if (refused) {
@@ -170,10 +173,12 @@ export function cleared(current: RecoveryState): RecoveryState {
   return { ...FRESH, clears: current.clears + 1 };
 }
 
-export function retryStart(source: "pressed" | "automatic") {
+export function retryStart(source: "pressed" | "automatic" | "safe") {
   return (current: RecoveryState): RecoveryState => {
     const next = cleared(current);
-    if (source === "pressed" || current.triedAgain) next.triedAgain = true;
+    if (source !== "automatic" || current.triedAgain) next.triedAgain = true;
+    if (source === "safe" || (source === "automatic" && current.triedSafeMode))
+      next.triedSafeMode = true;
     return next;
   };
 }
@@ -196,6 +201,7 @@ export function stayedUpClear(current: RecoveryState): RecoveryState {
 function sameState(a: RecoveryState, b: RecoveryState): boolean {
   return (
     a.triedAgain === b.triedAgain &&
+    a.triedSafeMode === b.triedSafeMode &&
     a.setupRetried === b.setupRetried &&
     a.failures === b.failures &&
     a.clears === b.clears &&

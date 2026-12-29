@@ -158,6 +158,7 @@ export const RESTORE_DISCARD_WORDS = {
 
 const safeCa = {
   move: "Inicia en mode segur",
+  failed: "Waitron tampoc no ha arrencat en mode segur.",
   row: "Ven sense lectors de targetes, reserves ni comandes en línia.",
   works: "Funciona",
   worksList: "Comandes, cuina, impressió, efectiu i factures",
@@ -180,6 +181,7 @@ export const SAFE_MODE_RECOVERY_WORDS = {
   },
   "en-GB": {
     move: "Start in safe mode",
+    failed: "Waitron did not start in safe mode either.",
     row: "Sell without card readers, bookings or online orders.",
     works: "Works",
     worksList: "Orders, kitchen, printing, cash and invoices",
@@ -194,6 +196,7 @@ export const SAFE_MODE_RECOVERY_WORDS = {
   },
   "es-ES": {
     move: "Arrancar en modo seguro",
+    failed: "Waitron tampoco ha arrancado en modo seguro.",
     row: "Vende sin lectores de tarjetas, reservas ni pedidos en línea.",
     works: "Funciona",
     worksList: "Pedidos, cocina, impresión, efectivo y facturas",
@@ -209,6 +212,7 @@ export const SAFE_MODE_RECOVERY_WORDS = {
   },
   "gl-ES": {
     move: "Inicia en modo seguro",
+    failed: "Waitron tampouco arrancou en modo seguro.",
     row: "Vende sen lectores de tarxetas, reservas nin pedidos en liña.",
     works: "Funciona",
     worksList: "Pedidos, cociña, impresión, efectivo e facturas",
@@ -224,6 +228,7 @@ export const SAFE_MODE_RECOVERY_WORDS = {
   },
   "eu-ES": {
     move: "Abiarazi modu seguruan",
+    failed: "Waitron ez da modu seguruan ere abiarazi.",
     row: "Saldu txartel-irakurgailurik, erreserbarik eta lineako eskaerarik gabe.",
     works: "Martxan",
     worksList: "Eskaerak, sukaldea, inprimaketa, eskudirua eta fakturak",

@@ -150,9 +150,12 @@ async function renderPage(
   const place = await deps.place;
   const text = startFailureText(state, locale, { sent, wayOut: rows !== "", box, place });
   const lines = (text.red ? formLine(text.red) : "") + text.lines.map(lineOf).join("");
+  const failure = state.triedSafeMode
+    ? SAFE_MODE_RECOVERY_WORDS[locale].failed
+    : START_FAILURE_FRAME_WORDS[locale].triedAgain;
   const retry = text.retry
     ? `<form method="post" action="/recovery-api/retry" class="box-form">
-${state.triedAgain ? formLine(START_FAILURE_FRAME_WORDS[locale].triedAgain) : ""}<button type="submit">${escapeHtml(page.retry)}</button>
+${state.triedAgain ? formLine(failure) : ""}<button type="submit"${state.triedSafeMode ? ' class="secondary"' : ""}>${escapeHtml(page.retry)}</button>
 </form>\n`
     : "";
   return {
@@ -228,8 +231,7 @@ export function startAgainDraw(
 
 /**
  * Served instead of trading once boot has failed past the retry threshold, or on the first start
- * after the running server stopped itself (`refused`). There is no
- * degraded-but-trading mode.
+ * after the running server stopped itself (`refused`).
  */
 export function recoveryApp(given: RecoveryDeps) {
   // The files of a box with a part still running may be in use, and its page says nothing of them.

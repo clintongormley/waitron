@@ -77,15 +77,17 @@ async function fixture(
   await writeRecoveryState(stateDir, state);
   await writeFile(join(stateDir, "waitron.log"), '{"event":"a line of the log"}\n');
   const restart = vi.fn();
-  const app = recoveryApp({
-    knownSecrets: NO_SECRETS,
-    state,
-    logDir: stateDir,
-    onRetry: async () => {},
-    box: { roots: { stateDir, venueDir }, baseEnv: {} },
-    failedStart: { roots: { stateDir, venueDir }, baseEnv: {}, onFinished: restart },
-    environment: { roots: { stateDir, venueDir }, baseEnv: {}, onFinished: async () => {} },
-  });
+  const pageFor = (state: RecoveryState) =>
+    recoveryApp({
+      knownSecrets: NO_SECRETS,
+      state,
+      logDir: stateDir,
+      onRetry: async () => {},
+      box: { roots: { stateDir, venueDir }, baseEnv: {} },
+      failedStart: { roots: { stateDir, venueDir }, baseEnv: {}, onFinished: restart },
+      environment: { roots: { stateDir, venueDir }, baseEnv: {}, onFinished: async () => {} },
+    });
+  let app = pageFor(state);
   const request = async (
     body?: string,
     secure = true,
@@ -108,7 +110,16 @@ async function fixture(
       socket.destroy();
     }
   };
-  return { stateDir, venueDir, request, restart, state };
+  return {
+    stateDir,
+    venueDir,
+    request,
+    restart,
+    state,
+    reopen(next: RecoveryState) {
+      app = pageFor(next);
+    },
+  };
 }
 it("opens Start in safe mode from its row, in both languages, with Cancel", async () => {
   const f = await fixture();
@@ -243,6 +254,29 @@ it.each(["sole", "primary"] as const)(
     expect(f.restart).toHaveBeenCalledTimes(1);
   },
 );
+it("names the failed safe start until someone presses Try again", async () => {
+  const f = await fixture();
+  await f.request("choice=move&password=administrator+password");
+  const failedPage = async (attempt: RecoveryState) => {
+    await writeRecoveryState(
+      f.stateDir,
+      recoveryState.afterFailure(attempt, "server.internal", new Date()),
+    );
+    const state = await readRecoveryState(f.stateDir);
+    expect(state.level).toBe("recovery");
+    f.reopen(state);
+    return (await f.request(undefined, true, "en-GB", "/")).text();
+  };
+  const page = await failedPage(await readRecoveryState(f.stateDir));
+  expect(page).toContain(formLine("Waitron did not start in safe mode either."));
+  expect(page).toContain('class="secondary">Try again');
+  const retry = await failedPage(
+    recoveryState.retryStart("pressed")(await readRecoveryState(f.stateDir)),
+  );
+  expect(retry).toContain(formLine("Waitron tried again and did not start."));
+  expect(retry).not.toContain("in safe mode either");
+});
+
 it("hides unreadable settings without hiding recovery or altering the database", async () => {
   const f = await fixture();
   await writeFile(join(f.venueDir, "venue.db"), "not a database");
