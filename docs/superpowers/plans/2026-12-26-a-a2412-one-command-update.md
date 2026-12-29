@@ -265,7 +265,7 @@ After it, a manager or administrator can prepare and start an update on a box in
 - [x] **C2. The date and the release.** `tested-date.mjs`, `waitron-release.mjs`, `docs/operations/release.md`. `prepare shows the box system's date before it asks for yes`; `the tested date is a real day`.
 - [x] **C3. The server.** New `box-system.ts` with the routes, the date rules and the wiring; `box-host-client.ts`, `box-host-api.ts`, `box-health.ts`, `boot.ts`, `errors.ts`, `box-scripts.d.ts`. `offers an update only when the release's date is later than the system's`; `a ready copy of an older date reads as available`; `updated ends with the next venue day`; `a failed trial's reason stays until the next prepare or a newer date`; `a spare has no system member`; `a manager and an administrator may prepare and restart, a waiter may not`; `a waiting Waitron upgrade refuses the restart`. Two alerts in `upgrade-alert.ts`, for `system.manage`: `upgrade.system_available` when an update becomes available, and `upgrade.system_waiting` instead of it 14 days after the end of the tested day. That day always counts, never the day Waitron was upgraded; a release with a later tested day starts the 14 days again. Until the night update exists, the first is sent whatever **Allow automatic installation** says (watcher, 26 December 23:14); the second does the same (our choice, not asked). They go when the update is installed.
 - [x] **C4. The row and its window.** New `box-system-row.ts` and test; `box-status-rows.ts`, `box-status-screen.ts` (1,338 lines, cap 1,500), `servers-api.ts`, `client.ts`. One test for each of the nine frames, and `the page that pressed shows Updating before the next read`; `Restart the box and Shut down this box are greyed while the box checks itself`; `a refusal stays in the window`; `focus goes to the row's name when the button goes`; an accessibility case.
-- [ ] **C4, the pictures.** Compare them with the frames, both themes, at 390 and 1280. The commits do not record it.
+- [x] **C4, the pictures.** Lane P compared them with the frames, both themes, at 390 and 1280, and passed the build on 29 December.
 - [x] **C5. The words.** About 26 sentences, and the two alerts, in all six staff languages: English and Spanish from `builder-notes.md`, the other four from words Box status already uses (`strings.ts`, `strings/box-status.ts`, `-gl.ts`, `-eu.ts`, `codes.ts`).
 - [x] **C6. The guide and docs.** One section, `{#box-system}`, in the five guide languages (there is no Basque guide), saying "Managers and Admins" as Restart the box does, and its line in `guide-content.test.ts`; `docs/backlog/box.md`. Nothing in `deploy/README.md` or `docs/backlog.md` had become untrue. When it is opened, the PR carries lane P's `Design rule change:` line.
 
@@ -395,8 +395,8 @@ Product lines, beside real counts (**Ran**): the host requests, the date, the re
 
 ```
 Land-check:
-product: 620-960
-tests: 500-850
+product: 620-1150
+tests: 500-1320
 files:
 - scripts/box/system/*
 - scripts/box/host-*.mjs
@@ -425,7 +425,16 @@ files:
 - docs/superpowers/plans/2026-12-26-a-a2412-one-command-update.md
 - docs/backlog/box.md
 - docs/backlog.md
+- apps/dashboard/src/navigation.ts
+- apps/dashboard/src/widgets/alert-format*.ts
+- scripts/box/rig-contract*.mjs
+- scripts/changed-scope.mjs
+- docs/developers/conventions-data.md
+- docs/superpowers/plans/2026-12-27-a-a950-nightly-install.md
+- docs/superpowers/specs/2026-10-21-b3-usb-installer-design.md
 ```
+
+The sizes are the watcher's of 29 December: 1,150 product lines (13:31) and 1,320 test lines (14:41). The last seven files were added as the build and its review needed them.
 
 ## Questions
 
