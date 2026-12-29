@@ -1,6 +1,9 @@
 # Online table booking
 
 Status: **approved by the owner on 30 December 2026** ("The rest is approved. Build the plan and queue with the watcher"). Nothing is built.
+Plans: [the diary](../plans/2026-12-30-a1013-1-diary-that-counts.md), then [the guest's page](../plans/2026-12-30-a1013-2-guest-page.md).
+
+Note, 30 December 2026: "At the upgrade" (table types) and [Bookings that already exist](#bookings-that-already-exist) are not built, because no old data is converted before Waitron is in production (`CLAUDE.md`, section 3). A venue is set up again instead. So nothing shows "Needs a type" or "Choose a department".
 Drawings: `~/waitron-campaign-shared/mockups/2026-12-29-online-booking/` (`all.html` shows every picture; `design.md` explains them). Numbers such as "picture 02" are file names there.
 
 Backlog entry: A1013. This design covers stages 1 and 2 in full and stages 3 and 4 in outline.
