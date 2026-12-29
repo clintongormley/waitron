@@ -249,9 +249,8 @@ export function excessShares(
   if (whole) return [{ row: whole.row, cents: left }];
 
   const moves: { row: PaymentRow; cents: number }[] = [];
-  for (const { row, cents: amount } of available.sort(
-    (a, b) => tipUsedLast(a.row, b.row) || b.cents - a.cents,
-  )) {
+  available.sort((a, b) => tipUsedLast(a.row, b.row) || b.cents - a.cents);
+  for (const { row, cents: amount } of available) {
     if (left === 0) break;
     const cents = Math.min(left, amount);
     if (cents <= 0) continue;

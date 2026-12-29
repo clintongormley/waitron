@@ -157,6 +157,7 @@ interface Press {
   submissionId?: string;
   deviceId?: string;
   dashboard?: { personId: string; sessionId: string };
+  sessionId?: string;
   admission?: ReturnType<typeof testTradingAdmission>;
   at?: AdvanceVenue;
 }
@@ -165,7 +166,8 @@ interface Press {
 async function press(billId: string, amount: string, outstanding: string, more: Press = {}) {
   const { venue } = more.at ?? box;
   const deviceId = more.deviceId ?? venue.deviceId;
-  const operator = more.dashboard ?? (await counterFixtureOperator(venue.db, deviceId));
+  const signedIn = more.dashboard ?? (await counterFixtureOperator(venue.db, deviceId));
+  const operator = { ...signedIn, ...(more.sessionId && { sessionId: more.sessionId }) };
   const cfg: ActingConfig = more.dashboard
     ? { ...venue.cfg, origin: jobOrigin("dashboard") }
     : { ...venue.cfg, origin: deviceOrigin(deviceId) };
@@ -439,6 +441,14 @@ describe("paying with the tip", () => {
       code: "authorization.not_permitted",
     });
     expect(await press(id, "2.00", "2.00", { dashboard })).toMatchObject({ outstanding: "0.00" });
+  });
+
+  it("refuses a person no longer signed in on the till", async () => {
+    const { id } = await closedOwing();
+    await expect(press(id, "2.00", "2.00", { sessionId: randomUUID() })).rejects.toMatchObject({
+      code: "session.required",
+    });
+    expect(stored(id)).toEqual(NOTHING);
   });
 
   it("refuses while the box may not trade or its time waits to be confirmed", async () => {
