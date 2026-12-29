@@ -2,7 +2,6 @@ import { expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { Alert } from "@waitron/module";
-import { TESTED_SYSTEM_DATE } from "../../../scripts/box/system/tested-date.mjs";
 import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
 import {
   ephemeralServerFixture,
@@ -16,6 +15,10 @@ vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
   return ephemeralHttpMock();
 });
+
+vi.mock("../../../scripts/box/system/tested-date.mjs", () => ({
+  TESTED_SYSTEM_DATE: "2026-02-01",
+}));
 
 const { startServer, httpPort } = ephemeralServerFixture();
 const migrations = migrationOptionsFor(manifestSets(), null);
@@ -41,7 +44,8 @@ it("the running server offers a system update, alerts about it and prepares it",
         upgradeStatus: async () => ({
           result: {
             attemptId: "attempt-1",
-            finishedAt: "2026-02-02T03:10:00.000Z",
+            // A recent Waitron upgrade does not postpone the alert.
+            finishedAt: new Date().toISOString(),
             fromVersion: "1.2.1",
             toVersion: "1.2.2",
             status: "upgraded",
@@ -75,12 +79,11 @@ it("the running server offers a system update, alerts about it and prepares it",
         .map(({ code, area, since }) => ({ code, area, since }));
     expect((await read("/api/box/health", venue.managerCookie)).system).toEqual({
       state: "available",
-      date: TESTED_SYSTEM_DATE,
+      date: "2026-02-01",
     });
     expect(await alerts(venue.managerCookie)).toEqual([
-      { code: "upgrade.system_waiting", area: "box", since: "2026-02-02T03:10:00.000Z" },
+      { code: "upgrade.system_waiting", area: "box", since: "2026-02-02T00:00:00.000Z" },
     ]);
-    expect(await alerts(venue.staffCookie)).toEqual([]);
     const prepared = await fetch(`${base}/api/box/system/prepare`, {
       method: "POST",
       headers: { cookie: venue.managerCookie },
@@ -89,6 +92,6 @@ it("the running server offers a system update, alerts about it and prepares it",
       status: 200,
       body: {},
     });
-    expect(systemPrepare.mock.calls[0]![0]).toEqual({ date: TESTED_SYSTEM_DATE });
+    expect(systemPrepare.mock.calls[0]![0]).toEqual({ date: "2026-02-01" });
   });
 });

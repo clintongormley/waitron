@@ -1700,14 +1700,14 @@ describe("an upgrade that went back or keeps waiting", () => {
   });
 });
 
-it("says in every language that a system update is there, and after 14 days that it waits", () => {
+it("says in every language that a system update is there, and when it is over 14 days old", () => {
   const told = ["en", "es", "eu-ES", "gl-ES", "ca-ES", "ca-ES-valencia"].map((locale) => [
     alertMessage("upgrade.system_available", {}, locale),
     alertMessage("upgrade.system_waiting", {}, locale),
   ]);
   expect(told[0]).toEqual([
     "A system update is available for this box.",
-    "A system update for this box has been waiting for more than 14 days.",
+    "A system update for this box is more than 14 days old and not installed.",
   ]);
   expect(new Set(told.flat()).size).toBe(12);
   for (const [available, waiting] of told) {

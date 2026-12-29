@@ -70,37 +70,26 @@ export function upgradeAlertSource(deps: {
   };
 }
 
-/** When the update became available: at the offered upgrade that brought the running release. Without
- * that record (a console upgrade, or a later one that went back) the end of the tested day stands
- * in, which is earlier. */
-function availableSince(tested: string, result: UpgradeStatus["result"], release: BuiltRelease) {
-  if (result && release.bundled && result.toVersion === release.version) return result.finishedAt;
-  return `${addDay(tested, 1)}T00:00:00.000Z`;
-}
-
+/** Counted from the end of the tested day, so upgrading Waitron often never postpones the wait. */
 export function systemUpdateAlertSource({
   updateWaits,
-  status,
-  release,
   tested = TESTED_SYSTEM_DATE,
 }: {
   updateWaits: () => Promise<boolean>;
-  status: () => Promise<UpgradeStatus>;
-  release: BuiltRelease;
   tested?: string;
 }): AlertSource {
+  const since = `${addDay(tested, 1)}T00:00:00.000Z`;
   return {
     area: "box",
     permission: "system.manage",
     readOutsideTransaction: true,
     async read({ now }) {
       if (!(await updateWaits())) return [];
-      const since = availableSince(tested, (await status()).result, release);
-      const named =
+      const code =
         now.getTime() - Date.parse(since) < 14 * DAY_MS
-          ? ({ key: "upgrade.system_available", code: "upgrade.system_available" } as const)
-          : ({ key: "upgrade.system_waiting", code: "upgrade.system_waiting" } as const);
-      return [{ ...named, severity: "warning", since, screen: "box-status", params: {} }];
+          ? "upgrade.system_available"
+          : "upgrade.system_waiting";
+      return [{ key: code, code, severity: "warning", since, screen: "box-status", params: {} }];
     },
   };
 }

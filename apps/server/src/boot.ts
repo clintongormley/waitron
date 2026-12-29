@@ -3272,7 +3272,7 @@ async function bootServer(
       production: config.environment === "production",
     }),
     upgradeAlertSource({ status: upgrades.status, release }),
-    systemUpdateAlertSource({ updateWaits: system.updateWaits, status: upgrades.status, release }),
+    systemUpdateAlertSource({ updateWaits: system.updateWaits }),
     backupSource,
     recoveryPackAlertSource(config.stateDir),
     storageAlertSource({ space: freeSpace, disk: diskFull }),
