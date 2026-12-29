@@ -781,3 +781,33 @@ it.each(["here, unchanged", "here, with a correction", "elsewhere"])(
     );
   },
 );
+
+it.each([true, false])(
+  "shows the totals and payments of the bill a correction names, and Pay only where it is offered: %s",
+  async (offered) => {
+    const invoice = { invoiceType: "F2", recipient: null } as const;
+    box.balance = {
+      total: "40.00",
+      received: "30.00",
+      outstanding: "10.00",
+      ...(offered && { payAgain: { edit: null, invoice } }),
+    };
+    const { el, api } = await openReceipt(
+      {
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          capabilities: ["print-receipt", "take-cash", "take-orders"],
+        }),
+        getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, billId: ID }),
+      },
+      null,
+    );
+    const shown = receipt(el)!.shadowRoot!;
+    expect(api.getBillBalance!).toHaveBeenCalledWith(ID);
+    expect(shown.querySelector(".closed-history")!.textContent).toContain("€40.00");
+    expect(shown.querySelector(".closed-history")!.textContent).toContain("€60.00");
+    expect(shown.querySelector("[data-pay]")?.textContent.trim()).toBe(
+      offered ? "Pay €10.00" : undefined,
+    );
+  },
+);

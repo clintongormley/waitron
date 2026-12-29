@@ -273,10 +273,11 @@ export class FoundBillOpening {
     const session = this.host.operatorSession();
     const api = this.host.api();
     const read = ++this.#tenderRefundRead;
-    const bill = receipt.workingOrderId ?? this.host.result()?.workingOrderId;
+    const result = this.host.result();
+    const bill = receipt.workingOrderId ?? result?.workingOrderId ?? result?.billId;
     const pay = collection.payAgainFrom(this.host, this);
     this.#history = closedBillHistory(api, bill, paymentId, pay);
-    this.reopen.read(receipt, bill ?? this.host.result()?.billId);
+    this.reopen.read(receipt, bill);
     const current = () =>
       this.host.isConnected() &&
       this.host.historicalReceipt === receipt &&
