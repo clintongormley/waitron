@@ -158,6 +158,14 @@ const handovers = Object.fromEntries(
     .map((code) => [code, code === WAITING ? NOTHING : RECOVER]),
 );
 const handedOver: Arrange = (_databases, stateDir) => writeRelinquishmentMark(stateDir, nodeId);
+/** Without its key the box has lost its settings, and an unread venue.db gets another page. */
+const withKey = inNode((tx) =>
+  tx.update(box).set({
+    ...{ signingKeyCiphertext: new Uint8Array(1), signingKeyIv: new Uint8Array(12) },
+    ...{ signingKeyAuthTag: new Uint8Array(16), signingKeyVersion: 1 },
+    signingKeyChangedAt: new Date(),
+  }),
+);
 const chart: Arrange = ({ db }) => {
   const nodes = [{ nodeId, contactUrl: "https://box.test", standing: "sell-only" as const }];
   return writeNodeMembership(db, signedMembershipDoc(2, { nodes }));
@@ -294,7 +302,7 @@ it.each([
 
 it.each([
   ["node.db", spare],
-  ["venue.db", chart],
+  ["venue.db", all(withKey, chart)],
 ])("asks about any other box, and changes nothing, when %s cannot be read", async (file, given) => {
   const roots = await failedBox("production", true, given);
   await writeFile(join(roots.venueDir, file), "x".repeat(4096));
