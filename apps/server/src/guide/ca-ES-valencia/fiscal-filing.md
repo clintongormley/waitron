@@ -90,6 +90,20 @@ en la caixa.
 Si l’AEAT respon amb un error tècnic propi, no s’obri cap cas i no cal fer res: el servidor torna a
 enviar el registre per si sol.
 
+Quan l’AEAT rebutja tot el que envia el servidor, a **Avisos** veuràs el codi i el missatge de
+l’AEAT. Les vendes continuen i el servidor ho torna a provar com a mínim cada hora. La solució depèn
+de la causa:
+
+- **El nom no és el que l’AEAT té per a este NIF:** a **Ajustos del local → Negoci**, tria
+  **Canvia** al costat de **Nom o raó social** i corregix-lo.
+- **El certificat no permet enviar en nom d’este negoci:** instal·la’n un altre a **Ajustos del
+  local → Negoci** o registra a l’AEAT l’apoderament del titular.
+- **L’AEAT no reconeix el NIF o ha suspès l’accés del negoci:** només l’AEAT ho pot resoldre.
+- **Qualsevol altre codi:** normalment ningú del local no ho pot resoldre. Ho ha de corregir Waitron.
+
+Després, els registres ixen en l’intent següent, o abans amb **Torna-ho a provar ara** a
+[Estat del servidor](box-status.md#retry-now).
+
 Quan dos factures o més que oferixen **Torna a enviar** s’han rebutjat amb el mateix codi, una línia
 damunt de la llista diu quantes són, amb un sol botó, per exemple **Torna a enviar-ne 200**. Un
 administrador el prem, i una altra vegada en la finestra, per a enviar-les totes.

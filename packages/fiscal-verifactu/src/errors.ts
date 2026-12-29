@@ -412,9 +412,17 @@ declare module "@waitron/shared" {
 
     /**
      * An ongoing-alert code from ./submission-alerts.ts, never thrown: `count` records are still
-     * waiting to reach AEAT and `hours` is the oldest one's age. `codigo` is AEAT's own fault with it.
+     * waiting to reach AEAT and `hours` is the oldest one's age. `codigo` is
+     * AEAT's own fault with it (`faulted`), or why AEAT refused a whole sending (`refused`).
      */
-    "fiscal.submission_delayed": { count: number; hours: number; faulted?: true; codigo?: string };
+    "fiscal.submission_delayed": {
+      count: number;
+      hours: number;
+      faulted?: true;
+      refused?: true;
+      codigo?: string;
+      mensaje?: string;
+    };
 
     /**
      * An ongoing alert, never thrown: `count` filing cases (./filing-cases.ts) are unresolved.

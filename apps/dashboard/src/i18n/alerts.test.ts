@@ -2374,6 +2374,19 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"])(
   },
 );
 
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"])(
+  "names AEAT's code and words, and not the certificate, when AEAT refused a whole sending (%s)",
+  (locale) => {
+    const refusal = { refused: true, codigo: "4107", mensaje: "El NIF no está identificado." };
+    const params = { count: 3, hours: 0, ...refusal };
+    const text = alertMessage("fiscal.submission_delayed", params, locale);
+    expect(text).toMatch(/[“«]El NIF no está identificado\.[”»].*\b4107\b.*\b3\b/);
+    expect(text).not.toMatch(/certifi|ziurtagiri/i);
+    const one = alertMessage("fiscal.submission_delayed", { ...params, count: 1 }, locale);
+    expect(one).toBe(text.replace("3", "1"));
+  },
+);
+
 it("shows the differing-records words, and the missing-records words when recordsMissing is true", () => {
   const params = { nodeId: "old-box", orderId: "order-1" };
   expect(alertMessage("chain.set_aside_on_reset", { ...params, recordsMissing: false }, "en")).toBe(

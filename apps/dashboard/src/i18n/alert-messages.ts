@@ -1333,6 +1333,19 @@ export const ALERT_MESSAGES: Readonly<
         "gl-ES":
           "A Axencia Tributaria (AEAT) respondeu ao rexistro fiscal pendente máis antigo cun erro técnico propio (código {codigo}). Leva {hours} horas á espera e o servidor segue enviándoo. Rexistros fiscais pendentes: {count}.",
       },
+      refused: {
+        mode: "replace",
+        en: "AEAT refused everything in this box's last sending: “{mensaje}” (code {codigo}). Sales continue. Fiscal records waiting: {count}.",
+        es: "La AEAT ha rechazado todo el último envío de este servidor: «{mensaje}» (código {codigo}). Las ventas continúan. Registros fiscales pendientes: {count}.",
+        "ca-ES":
+          "L’AEAT ha rebutjat tot l’últim enviament d’aquest servidor: «{mensaje}» (codi {codigo}). Les vendes continuen. Registres fiscals pendents: {count}.",
+        "ca-ES-valencia":
+          "L’AEAT ha rebutjat tot l’últim enviament d’este servidor: «{mensaje}» (codi {codigo}). Les vendes continuen. Registres fiscals pendents: {count}.",
+        "eu-ES":
+          "AEATk Waitron zerbitzari honen azken bidalketa osoa baztertu du: «{mensaje}» ({codigo} kodea). Salmentek aurrera jarraitzen dute. Zain dauden zerga-erregistroak: {count}.",
+        "gl-ES":
+          "A AEAT rexeitou todo o último envío deste servidor: «{mensaje}» (código {codigo}). As vendas continúan. Rexistros fiscais pendentes: {count}.",
+      },
     },
   },
   "fiscal.filing_cases_open": {

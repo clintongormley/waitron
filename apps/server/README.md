@@ -365,7 +365,7 @@ Preproduction fiscal submission is off by default. A dedicated integration targe
 `WAITRON_FISCAL_TEST_SUBMISSIONS=enabled`; a Demo or Prepare installation still refuses to drain even
 with that switch present. Production always runs the fiscal drain. On a Demo or Prepare box, or a
 preproduction box without that switch, the dashboard leaves out the records-waiting alert
-(`fiscal.submission_delayed`); the stopped, filing-case and repeated-refusal alerts still show.
+(`fiscal.submission_delayed`); the filing-case alert still shows.
 
 On a Demo or Prepare box, the till uses the local card simulator for card payments on orders.
 

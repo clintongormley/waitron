@@ -449,6 +449,8 @@ copies do not carry it. Q13(d), Q49 and Q50, on tips and service charges, were a
   accepted two such late records without a warning, 28 and 29 December. The hold after three refusals
   in a row is gone too: only the wait behind an unknown answer remains. Neither is in the Spanish
   text, which was already sent.)*
+  *(2026-12-29, A2571: records also wait while AEAT refuses the whole sending. This is not in the
+  Spanish text already sent either.)*
 
 **Review list: read, and correct only where we are wrong.**
 
@@ -3850,6 +3852,10 @@ unknown, a later record not yet sent waits, and goes with that retry or after th
 *(2026-12-28, A2571: the hold after three refusals in a row with one code is gone, by the owner's
 decision.)*
 
+*(2026-12-29, A2571: records also wait while AEAT refuses the whole sending, for example because it
+does not recognise the business's tax number (4107) or its certificate may not send for the business
+(4112). The same records are tried again at up to hourly intervals.)*
+
 *(2026-12-28, A2571: when AEAT answers with a technical error of its own, 1241, 1243, 1256 or 1288,
 Waitron sends the same record again, unchanged, after a minute and then at up to hourly intervals,
 and goes on sending the later ones. That record can so reach AEAT after its successors.
@@ -3866,8 +3872,11 @@ admissible). Only a remedy that is switched off sets `SinRegistroPrevio` (Q40(c)
 
 > Cada registro de facturación lleva la huella del registro anterior de su cadena. Cuando un
 > registro no puede darse por resuelto, nuestro SIF retiene sin remitir los registros posteriores
-> de esa cadena en un solo caso: mientras se desconoce la respuesta de la AEAT a un registro
-> anterior y está pendiente su reenvío. Se remiten junto con ese reenvío o tras su respuesta.
+> de esa cadena en dos casos. El primero, mientras se desconoce la respuesta de la AEAT a un
+> registro anterior y está pendiente su reenvío: se remiten junto con ese reenvío o tras su
+> respuesta. El segundo, mientras la AEAT rechaza el envío completo, por ejemplo porque no identifica
+> el NIF del obligado (4107) o porque el titular del certificado no está facultado (4112): los mismos
+> registros se vuelven a enviar, como máximo, cada hora.
 >
 > Tras uno o varios rechazos seguidos, seguimos remitiendo los posteriores, también tras un
 > rechazo por duplicado (error 3000) cuando la AEAT conserva con ese número y fecha otro registro
@@ -3882,7 +3891,7 @@ admissible). Only a remedy that is switched off sets `SinRegistroPrevio` (Q40(c)
 >
 > **(a)** La FAQ de desarrolladores, §5, dice que «no pueden quedar RF generados sin remitir a la
 > AEAT», y la OM, art. 16.4, exige reintentar al menos cada hora el envío de los registros
-> pendientes de remitir. ¿Es admisible retener los registros posteriores en ese caso?
+> pendientes de remitir. ¿Es admisible retener los registros posteriores en esos casos?
 > ¿Influye que la espera sea breve?
 >
 > **(b)** Si deben remitirse, ¿es correcto hacerlo en su orden, encadenados a un registro que la

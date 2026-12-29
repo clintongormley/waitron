@@ -81,6 +81,20 @@ invoice again. Use **Change customer** on the till instead.
 When AEAT answers with a technical error of its own, no case opens and there is nothing to do: the box
 sends the record again by itself.
 
+When AEAT refuses everything the box sends, **Alerts** shows AEAT's code and words. Sales go on, and
+the box tries again at least every hour. What clears it depends on the cause:
+
+- **The name is not the one AEAT has for the tax number:** in **Venue settings → Business**, choose
+  **Change** next to **Legal name** and correct it.
+- **The certificate may not send for this business:** install another in **Venue settings →
+  Business**, or have its holder registered at AEAT with power to act for the business.
+- **AEAT does not know the tax number, or has suspended the business's access:** only AEAT can clear
+  it.
+- **Any other code:** usually nobody at the venue can clear it. Waitron must correct it.
+
+The records then go at the next try, or sooner with **Retry now** on
+[Box status](box-status.md#retry-now).
+
 When two or more invoices that offer **Send again** were refused with the same code, a line above the
 list says how many, with one button, for example **Send 200 again**. An administrator presses it,
 then again in the window, to send them all.
