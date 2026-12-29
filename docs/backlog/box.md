@@ -81,19 +81,22 @@ installation to keep up with security updates."
 
 - **Update Debian on a second copy of the system**, so that a bad update can go back to the old one.
   Built: the disk has room for two systems, and starts through Debian's signed files;
-  the box updates the second system, tries it once and returns to the old one if a check fails. On
+  the box updates the second system, tries it once and returns to the old one if a check fails.
+  A manager starts it on Box status. On
   2026-12-29 the emulator showed an update that is kept, from `a` to `b` and from `b` to a new `a`,
   and the return to the old system: when Waitron did not start, when the copy's key, disk entry or
   kernel was broken, and after a power cut. The box's time limits were three times longer there,
   because the emulator is slow. Open, in the
-  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the button on Box status for
-  managers and administrators (PR C), without which nobody can start an update; and an update in the
-  emulator on a disk that is not locked, which was never run. A restaurant also needs the installer
-  for real machines (B3-REAL).
+  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the emulator case that asks
+  for the update as Box status does (`system-update-asked`) has not passed yet; an update on a disk
+  that is not locked was never run there; and one update on a real box, with its real time limits and
+  the plug pulled twice, is needed before the first restaurant (on the list for the
+  [next session at the real box](printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)),
+  which also needs the installer for real machines (B3-REAL).
 - **Update Docker itself**, before the first restaurant. The update above leaves Docker at the
   version the box was installed with.
-- **Update a spare box's system too**, before the first restaurant with two boxes. PR B2 updates only
-  the main box.
+- **Update a spare box's system too**, before the first restaurant with two boxes. Only the main box
+  offers an update.
 - **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
   upgrades already have.
 
@@ -546,7 +549,7 @@ The [development rehearsal](../../bench/box-installer/README.md) covers installa
 retaining the recovery key, virtual chip unlock and reaching Prepare without Demo.
 This remains a disposable development image, with no theft-protection or release-readiness
 claim. **2026-12-26 (A2412):** the disk now has room for two systems, and starts through
-Debian's signed files; the button that starts an update of the second system is open ([A2412](#a2412-security-fixes-for-the-boxs-own-system)).
+Debian's signed files; Box status offers an update of the second system. What is open: [A2412](#a2412-security-fixes-for-the-boxs-own-system).
 Secure Boot on physical machines, parent experiments (b) and (i), failure/recovery screens, key sheets,
 update resealing and real stick/box/Android checks remain release gates. On the physical box, also check that
 a network read finishes inside its shipped limit of 3 seconds, a Wi-Fi scan, join and forget inside 12 seconds
