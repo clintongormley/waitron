@@ -328,7 +328,9 @@ describe("a step that fails leaves the running system and deletes the copy", () 
 
 it.each([
   ["missing", undefined, "No such file"],
-  ["empty", "\n", "names no packages"],
+  ["empty", "\n", "does not name five packages"],
+  ["blank", " \t\n\t \n", "does not name five packages"],
+  ["cut short", DOCKER.split(" ", 1)[0], "does not name five packages"],
 ])("stops when the list of Docker versions is %s", (_, list, message) => {
   const system = join(root, "system");
   mkdirSync(system);

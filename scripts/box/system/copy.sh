@@ -56,9 +56,12 @@ download() {
 
 # Named versions, so that apt fails when one is gone instead of keeping the old Docker.
 install_docker() {
-  local packages
+  local packages line='[^[:space:]=]+=[^[:space:]=]+'
   packages="$(cat "${0%/*}/docker-packages.txt")"
-  : "${packages:?docker-packages.txt names no packages}"
+  if ! [[ "$packages" =~ ^($line$'\n'){4}$line$ ]]; then
+    echo "copy.sh: docker-packages.txt does not name five packages, each as name=version" >&2
+    exit 1
+  fi
   # shellcheck disable=SC2086 # One word for each package.
   "$@" --no-install-recommends install $packages
 }
