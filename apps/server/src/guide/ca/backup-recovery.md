@@ -127,11 +127,16 @@ Per a Waitron Cloud, tria **Restaura des d’una còpia de seguretat** i despré
 **Inicia la recuperació de Cloud**. Amb **Obre Waitron Cloud**, introdueix al compte de Waitron Cloud el codi que
 mostra la pàgina i aprova la sol·licitud. Torna al servidor i tria **Comprova l’aprovació**.
 
-El servidor selecciona la còpia indicada a l’aprovació o, si no se n’ha indicat cap, l’última còpia verificada.
-Si hi ha més de cinc còpies, tria **Mostra’n més** per veure còpies anteriors. Comprova’n la data i l’hora. Escriu la **Clau mestra** d’aquesta còpia o tria el paquet de recuperació. També pots
+Si hi ha còpies verificades, el servidor selecciona la còpia indicada a l’aprovació o, si no se n’ha indicat cap, l’última còpia verificada.
+Si hi ha més de cinc còpies, tria **Mostra’n més** per veure còpies anteriors.
+
+Per fer servir una còpia mensual sense verificar, tria el mes que vulguis. Cloud verifica la còpia.
+Si supera la verificació, torna a triar la còpia.
+Si no apareix cap còpia, torna a triar **Comprova l’aprovació** quan n’hi hagi una.
+
+Comprova la data i l’hora de la còpia seleccionada. Escriu la **Clau mestra** d’aquesta còpia o tria el paquet de recuperació. També pots
 canviar de còpia després de triar **Revisa la còpia**. Si la pàgina mostra «Vols restaurar aquesta còpia de seguretat?»,
-tria **Enrere** fins que vegis la llista. Selecciona l’altra còpia, escriu-ne la clau mestra i torna a triar **Revisa la còpia**. Si
-encara no hi ha cap còpia verificada, torna a triar **Comprova l’aprovació** quan n’hi hagi una.
+tria **Enrere** fins que vegis la llista. Selecciona l’altra còpia, escriu-ne la clau mestra i torna a triar **Revisa la còpia**.
 
 Amb **Afegeix un servidor de reserva**, aquest servidor s’uneix al principal i manté una còpia de les dades del restaurant.
 Un cop incorporat, pot prendre el relleu. Consulta [Traspassa el local a un servidor de reserva](servers.md#hand-over)
