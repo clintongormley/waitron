@@ -278,6 +278,7 @@ export class AeatCertificateDialog extends LitElement {
     }
     const saving = details && this.#fields.canSave(details, window.saved, this.revision);
     const auth = this.permissionContinuation;
+    const edits = this.#beforeAdoption ?? this.#edits;
     const ask = (permission: string) =>
       signInInPlace(
         auth!,
@@ -289,8 +290,8 @@ export class AeatCertificateDialog extends LitElement {
             : "permission_sign_in.read_certificate",
         {
           key: TAX_WINDOW,
-          value: Object.keys(this.#edits).length
-            ? { step: details && !this.#opened ? "details" : "file", edits: { ...this.#edits } }
+          value: Object.keys(edits).length
+            ? { step: details && !this.#opened ? "details" : "file", edits: { ...edits } }
             : "file",
           draft: this.#scope?.id,
         },

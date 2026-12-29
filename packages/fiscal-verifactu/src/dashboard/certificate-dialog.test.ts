@@ -1,4 +1,4 @@
-import { taxWindow, openedFile } from "../../test/certificate-window-fixtures.js";
+import { permission, taxWindow, openedFile } from "../../test/certificate-window-fixtures.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "lit";
@@ -1291,3 +1291,21 @@ it.each(["company", "person"] as const)(
     expect(id.value).toBe("B12345674");
   },
 );
+
+it("leaves an adopted ID with the file when sign-in drops the file", async () => {
+  const { dialog, request } = await open({});
+  dialog.permissionContinuation = permission().hook;
+  const signIn = vi.spyOn(dialog.permissionContinuation, "signIn");
+  const holder = { ...openedFile.holder, taxId: "B87654323" };
+  request
+    .mockResolvedValueOnce({ ...openedFile, holder })
+    .mockResolvedValueOnce({ reason: "valid" });
+  await filled(dialog);
+  await press(dialog);
+  await vi.waitFor(() => expect(q(dialog, ".form > wt-button")).toBeTruthy());
+  await userEvent.click(q(dialog, ".form > wt-button"));
+  await press(dialog);
+  await vi.waitFor(() => expect(text(save(dialog))).toBe("Save"));
+  await press(dialog);
+  expect(signIn.mock.calls[0]?.[0].handOver?.value).toBe("file");
+});
