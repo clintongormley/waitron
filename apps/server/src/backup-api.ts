@@ -347,7 +347,7 @@ export function mountBackupApi(app: Hono, deps: BackupApiDeps, log: Logger): voi
     return {
       venueName: (await readVenueSettings(deps.db)).doc.name,
       cloudBackups: cloudArchiveAvailable(cloud) ? "available" : "unavailable",
-      ...projectStatus(await deps.supervisor.status()),
+      ...projectStatus(await deps.supervisor.status(cloud?.installation?.weekly)),
       ...(key.fileKey === undefined
         ? {}
         : { keyFingerprint: keyFingerprint(key.fileKey), keyRotatedAt: loadKeyRotatedAt(env) }),

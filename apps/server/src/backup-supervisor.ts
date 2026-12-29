@@ -37,6 +37,8 @@ import {
   readDestinationStatus,
   unreadDestination,
   type DestinationStatus,
+  type SupervisedBackupStatus,
+  type SupervisedDestinationStatus,
   type PlannedAfter,
 } from "./backup-status.js";
 import { StatusClients } from "./backup-status-clients.js";
@@ -45,6 +47,7 @@ import { backupKeyFrameInput } from "./backup-key-record.js";
 import {
   captureBackupDownload,
   createBackupSchedule,
+  needsNightlyCloud,
   type ActiveBackupRun,
   type BackupSchedulePass,
   type DestinationResult,
@@ -120,17 +123,7 @@ export interface BackupRuntimeStatus {
   recoveryKey: string | undefined;
 }
 
-/** A destination's freshness plus what the sweep under the reported settings did there:
- * `storedUnderCurrentKey` once it stored, and the latest upload and pruning codes. */
-export type SupervisedDestinationStatus = DestinationStatus & {
-  storedUnderCurrentKey: boolean;
-  uploadErrorCode: string | null;
-  pruneErrorCode: string | null;
-};
-
-export type SupervisedBackupStatus =
-  | { configured: false; loadErrorCode?: string }
-  | { configured: true; destinations: SupervisedDestinationStatus[] };
+export type { SupervisedDestinationStatus, SupervisedBackupStatus } from "./backup-status.js";
 
 type SweepRecord = Omit<SupervisedDestinationStatus, keyof DestinationStatus>;
 
@@ -138,7 +131,6 @@ type SweepRecord = Omit<SupervisedDestinationStatus, keyof DestinationStatus>;
  * a config, so a status read holding the old one keeps the settings and the record together. */
 type SweepRecords = Map<string, SweepRecord>;
 
-/** The kept load failures, newest first, and when the settings last loaded without one. */
 export interface BackupLoadHistory {
   failures: Readonly<LoadFailure>[];
   lastCleanLoadAt: string | null;
@@ -162,33 +154,23 @@ export interface BackupSupervisorDeps {
   buildConfig: () => Promise<BackupConfig | BackupConfigUnusable | undefined>;
   /** The live singleton role, read fresh each reload/status so a promotion is followed. */
   readSingletonRole: () => SingletonRole;
-  /** `config.venueDir`. The supervisor opens it ITSELF rather than taking boot's handle — see this
-   * file's header. */
   venueDir: string;
   modules: readonly WaitronModule[];
   environment: DeploymentEnvironment;
   stateDir: string;
   nodeId: string;
   jitterSeed: string;
-  /** The venue's wall clock (tz + business-day cutover). */
   readClock: () => Promise<ScheduleClock>;
-  /** In-memory outcome holder: each destination's last result, and a run that stopped before any
-   * destination. Passed straight to the sweep; optional so tests that
-   * ignore alerts omit it. */
   outcomes?: BackupOutcomeHolder;
   log: Logger;
-  /** DI for tests; defaults to `openVenueDatabase`. */
   openVenue?: (directory: string) => Promise<VenueDatabase>;
   onScheduled?: (at: number | null, cloud: boolean) => void;
   cloudTarget?: CloudArchiveTarget;
   liveCopy?: () => boolean | undefined;
   readCloudStatus?: () => Promise<CloudConnectionStatus>;
-  /** DI for tests; defaults to `buildBackupBackend`. */
   buildBackend?: (dest: BackupDestination) => StorageBackend;
-  /** DI for tests; defaults to `readDestinationStatus`'s own limit. */
   statusReadTimeoutMs?: number;
   now?: () => Date;
-  /** DI for tests; defaults to `steadyNow`. */
   steadyNow?: () => number;
   onReloaded?: () => void;
   stagingTurn?: StagingTurn;
@@ -196,11 +178,8 @@ export interface BackupSupervisorDeps {
   readInstallationStart?: () => Promise<Date | null>;
   /** Passed to each run as `latestClockStep`; absent, no archive is held across a step. */
   latestClockStep?: () => Promise<LatestClockStep>;
-  /** Passed to each run as `onArchivesDeleted`. */
   recordArchivesDeleted?: (deleted: readonly DeletableArchive[], at: Date) => Promise<void>;
-  /** DI for tests; passed to each run. */
   statfs?: Statfs;
-  /** DI for tests; decides which folders the note names as on the venue's disk. */
   deviceOf?: DeviceOf;
 }
 
@@ -224,6 +203,7 @@ export class BackupSupervisor {
   #running: Promise<BackupSchedulePass> | undefined;
   #download: { controller: AbortController; pending: Promise<unknown> } | undefined;
   #schedule: ReturnType<typeof createBackupSchedule> | undefined;
+  #dueAt?: string;
   #loadedAsPrimary = false;
   #backends: StorageBackend[] = [];
   #db: VenueDatabase | undefined;
@@ -375,7 +355,10 @@ export class BackupSupervisor {
         latestClockStep: this.#deps.latestClockStep,
         onArchivesDeleted: this.#deps.recordArchivesDeleted,
         signal: controller.signal,
-        onScheduled: (at) => this.#deps.onScheduled?.(at, cfg.cloud === true),
+        onScheduled: (at) => {
+          this.#dueAt = at === null ? undefined : new Date(at).toISOString();
+          this.#deps.onScheduled?.(at, cfg.cloud === true);
+        },
         onDestinationResult: (result) => {
           // A replaced sweep is aborted before `reload()` waits for it, and its in-flight tick can
           // still report a store under the OLD key during that wait.
@@ -740,12 +723,10 @@ export class BackupSupervisor {
     return this.#schedule?.activeRun !== undefined;
   }
 
-  /** The limit each status read of a destination answers by. */
   get statusReadTimeoutMs(): number {
     return this.#deps.statusReadTimeoutMs ?? STATUS_READ_TIMEOUT_MS;
   }
 
-  /** The clock the kept load failures are timed by. */
   now(): Date {
     return this.#now();
   }
@@ -766,19 +747,29 @@ export class BackupSupervisor {
     );
   }
 
-  /** `current()` plus the async per-destination freshness read and the derived `archiveUnderCurrentKey`. */
-  async status(): Promise<
+  async status(weekly = false): Promise<
     BackupRuntimeStatus & {
+      cloudWeekly?: "now" | "paused";
       backupStatus: SupervisedBackupStatus;
       archiveUnderCurrentKey: boolean;
       activeRun?: ActiveBackupRun;
       runStoppedCode?: string;
     }
   > {
-    const base = this.current();
     const cfg = this.#config;
+    // An unknown startup state alone does not mean the live copy has failed.
+    const paused =
+      weekly &&
+      cfg?.enabled &&
+      cfg.cloud &&
+      needsNightlyCloud(this.#deps.liveCopy?.() ?? true, this.#deps.outcomes?.failed);
+    const base = {
+      ...this.current(),
+      ...(weekly && { cloudWeekly: paused ? ("paused" as const) : ("now" as const) }),
+    };
     // Taken with the settings: a reload during the read replaces `#sweep`, not this one.
     const sweep = this.#sweep;
+    const dueAt = this.#dueAt;
     const activeRun = this.#schedule?.activeRun;
     const runStoppedCode = this.#deps.outcomes?.runStopped?.code;
     const archiveUnderCurrentKey = () => [...sweep.values()].some((r) => r.storedUnderCurrentKey);
@@ -802,6 +793,7 @@ export class BackupSupervisor {
       ));
     const supervised = async (read: DestinationStatus): Promise<SupervisedDestinationStatus> => ({
       ...read,
+      ...(dueAt && read.id !== "cloud" && { dueAt }),
       ...(read.lastBackupAt === null &&
       read.readErrorCode === null &&
       (activeRun !== undefined || (await firstNotDue()))
@@ -816,7 +808,9 @@ export class BackupSupervisor {
       ),
     );
     if (cfg.cloud) {
-      destinations.push(await supervised(await this.#readCloudDestination(cfg.staleAfterMs, now)));
+      destinations.push(
+        await supervised(await this.#readCloudDestination(cfg.staleAfterMs, now, dueAt, paused)),
+      );
     }
     return {
       ...base,
@@ -848,7 +842,12 @@ export class BackupSupervisor {
     return { storedAt, lost, lastGood, due };
   }
 
-  async #readCloudDestination(staleAfterMs: number, now: Date): Promise<DestinationStatus> {
+  async #readCloudDestination(
+    staleAfterMs: number,
+    now: Date,
+    dueAt?: string,
+    paused = false,
+  ): Promise<DestinationStatus> {
     try {
       const status = await this.#deps.readCloudStatus?.();
       if (cloudDisconnected(status)) {
@@ -866,10 +865,13 @@ export class BackupSupervisor {
           ...(status?.installation?.wentLive ? { cloudElsewhere: true } : {}),
         };
       }
-      if (!cloudArchiveAvailable(status)) {
-        return unreadDestination("cloud", "cloud.unavailable");
-      }
-      const timing = await this.cloudTiming();
+      const available = cloudArchiveAvailable(status);
+      const timing = await this.cloudTiming().catch((error) => {
+        if (available) throw error;
+      });
+      const weekly =
+        timing?.due === undefined || paused ? {} : { dueAt: new Date(timing.due).toISOString() };
+      if (!available) return { ...unreadDestination("cloud", "cloud.unavailable"), ...weekly };
       if (!timing) return unreadDestination("cloud", null);
       const { storedAt } = timing;
       const last =
@@ -879,6 +881,7 @@ export class BackupSupervisor {
         timing.due === undefined ? ageMs > staleAfterMs : now.getTime() - timing.due > 86400000;
       return {
         id: "cloud",
+        ...(timing.due === undefined || paused ? dueAt && { dueAt } : weekly),
         lastBackupAt: last,
         // The cloud records the capture's `capturedAt`, the run's start, as its stored time.
         lastBackupStartedAt: last,
@@ -954,6 +957,7 @@ export class BackupSupervisor {
     const pass = this.#running;
     const run = this.#schedule?.running;
     await Promise.allSettled([pass, run, this.#download?.pending]);
+    this.#dueAt = undefined;
     if (this.#schedule !== undefined) this.#deps.onScheduled?.(null, false);
     this.#closeBackends(this.#backends.splice(0));
     if (this.#db !== undefined) await this.#db.close().catch(() => {});

@@ -1,9 +1,10 @@
 import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import { formatRecentMinute } from "@waitron/shared";
+import { formatRecentMinute, formatUpcomingMinute } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
+import { relativeTime } from "../widgets/relative-time.js";
 import type { CopyRow } from "./backup-faults.js";
 
 const PLACES: Record<string, StringKey> = {
@@ -11,7 +12,22 @@ const PLACES: Record<string, StringKey> = {
   cloud: "backup.destination.choice_cloud",
   primary: "backup.destination.local",
 };
-export const placeName = (id: string): string => t(PLACES[id] ?? "backup.destination.local");
+export function placeName(id: string, weekly = false): string {
+  const name = t(PLACES[id] ?? "backup.destination.local");
+  return weekly ? `${name} · ${t("backup.destination.weekly")}` : name;
+}
+
+export function confirmedAge(at: string) {
+  const now = () => new Date(Math.max(Date.now(), Date.parse(at)));
+  return html`<span class="value">${relativeTime("{time}", at, { now })}</span>`;
+}
+
+export function nextBackup(dueAt?: string) {
+  return dueAt
+    ? html`<span class="next">${t("backup.front.next_backup")}</span
+        ><span class="next value quiet">${formatUpcomingMinute(dueAt, currentLocale())}</span>`
+    : nothing;
+}
 
 /** The time a copy was last made, or the word that stands for it. */
 export function copyValue({ time, word }: Pick<CopyRow, "time" | "word">): string {
@@ -91,6 +107,14 @@ export const copyRowStyles = css`
   }
   wt-menu-row:has(> .under) {
     --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
+  }
+  .under > .next {
+    margin-block-start: calc(-1 * var(--wt-space-1));
+    color: var(--wt-color-text-muted);
+    font-weight: var(--wt-font-weight-normal);
+  }
+  .next:has(+ .next + span) {
+    margin-block-end: var(--wt-space-1);
   }
   .fault {
     grid-column: 1 / -1;

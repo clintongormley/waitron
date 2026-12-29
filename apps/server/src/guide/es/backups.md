@@ -44,7 +44,9 @@ Elige los días y la hora y establece cuántas copias guardar y qué antigüedad
 
 Si el aviso que hay encima de los botones indica que el servidor no ha podido cargar los ajustes nuevos y puedes elegir **Activar las copias**, vuelve a seleccionarlo.
 
-Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Waitron Cloud puede leer las ventas, los datos del personal y de los clientes, las reservas y las notas de alergias de estas copias, porque guarda la clave de su base de datos. Selecciona **Todos los días** para que Cloud reciba las copias según la programación de tu local. Waitron Cloud decide cuándo caducan sus copias antiguas.
+Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Waitron Cloud puede leer las ventas, los datos del personal y de los clientes, las reservas y las notas de alergias de estas copias, porque guarda la clave de su base de datos. En **Días**, selecciona **Todos los días** para activar las copias en Cloud, aunque Cloud reciba una por semana. Waitron Cloud decide cuándo caducan sus copias antiguas.
+
+Si ves **Waitron Cloud · semanal**, Waitron elige el día de la copia en Cloud. Consulta cada destino por separado. La primera fecha indica cuándo recibió la última copia y **Próxima copia** indica cuándo está prevista la siguiente. Si pierdes el servidor y también el de reserva, si hay uno, y necesitas restaurar la copia semanal, puedes perder las ventas de una semana o más si fallaron los envíos.
 
 Con las copias activadas, cambia lo que necesites en la página **Copia programada** y elige **Guardar cambios**, o elige **Cancelar** para volver a los ajustes guardados. La parte superior de la página muestra cuándo se guardó la última copia en cada destino y, debajo, cualquier fallo y su motivo. En **Copias de seguridad**, revisa la primera línea de cada parte y la hora de cada fila, y atiende los fallos que se muestren.
 
@@ -72,7 +74,7 @@ Conserva las claves y los paquetes antiguos de las copias que aún guardes. Cons
 
 Demostración no ofrece esta copia.
 
-En **Copias de seguridad**, elige **Configurar** bajo **Copia continua sin configurar** e introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios por copiar** para saber cómo de reciente es tu copia. Si pierdes el servidor, pierdes las ventas posteriores a la hora que figura en **Última copia confirmada**.
+En **Copias de seguridad**, elige **Configurar** bajo **Copia continua sin configurar** e introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios por copiar** para saber cómo de reciente es tu copia. Si pierdes el servidor, pierdes las ventas posteriores a esa copia. **Última copia confirmada** indica cuánto tiempo ha pasado desde que se hizo.
 
 Usa **Cambiar la ubicación** para actualizar la conexión. Si necesitas restaurar la copia en otro servidor, sigue [Elige tu copia](backup-recovery.md#source).
 

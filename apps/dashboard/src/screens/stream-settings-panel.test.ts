@@ -107,6 +107,8 @@ const field = (el: StreamSettingsPanel, name: string) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`wt-input[name=${name}]`)!;
 function text(el: StreamSettingsPanel, sel: string) {
   const node = q(el, sel);
+  const age = node?.querySelector("wt-relative-time");
+  if (age) return age.shadowRoot?.querySelector("time")?.textContent;
   const reason = node?.querySelector(".fault > span");
   if (reason && !node?.matches("wt-menu-row")) return reason.textContent?.trim();
   return node?.matches("wt-menu-row")
@@ -677,7 +679,7 @@ describe("stream-settings-panel: once set up", () => {
           }),
         ),
       );
-      expect(text(el, "[data-test=stream-last]")).toBe(known ? "Today 10:16" : undefined);
+      expect(text(el, "[data-test=stream-last]")).toBe(known ? "1 h 44 min ago" : undefined);
       expect(q(el, "[data-test=stream-lag]")).toBeNull();
       expect(text(el, "wt-lozenge")).toBe("Stopped");
       expect(text(el, "[data-test=stream-state]")).toContain("New changes are not reaching it.");
@@ -777,12 +779,21 @@ describe("stream-settings-panel: once set up", () => {
     expect(field(el, "bucket-region").value).toBe("eu-west-1");
   });
 
+  it("keeps a confirmed copy in the past when the device clock is behind", async () => {
+    vi.setSystemTime(new Date("2026-09-23T10:15:55Z"));
+    onTestFinished(() => void vi.useRealTimers());
+    const { el } = await mount(stubApi({}, ON));
+    expect.soft(text(el, "[data-test=stream-last]")).toBe("0 min ago");
+    const age = q(el, "[data-test=stream-last] wt-relative-time")!;
+    expect(getComputedStyle(age).fontWeight).toBe("600");
+  });
+
   it.each([
-    ["en-GB", "Today 10:16"],
-    ["es-ES", "Hoy 10:16"],
+    ["en-GB", "2 min ago"],
+    ["es-ES", "hace 2 min"],
   ])("shows how current the copy is in %s", async (locale, label) => {
     const previous = currentLocale();
-    vi.setSystemTime(new Date("2026-09-23T12:00:00Z"));
+    vi.setSystemTime(new Date("2026-09-23T10:18:00Z"));
     onTestFinished(() => {
       vi.useRealTimers();
       setLocale(previous);

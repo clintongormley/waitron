@@ -4,6 +4,16 @@ import { BACKUP_KEY_PREFIX, ownArchiveStamp } from "./backup-keys.js";
 import type { StorageBackend, StoredObject } from "./storage-backend.js";
 import "./errors.js";
 
+export type SupervisedDestinationStatus = DestinationStatus & {
+  storedUnderCurrentKey: boolean;
+  uploadErrorCode: string | null;
+  pruneErrorCode: string | null;
+};
+
+export type SupervisedBackupStatus =
+  | { configured: false; loadErrorCode?: string }
+  | { configured: true; destinations: SupervisedDestinationStatus[] };
+
 export const STATUS_READ_TIMEOUT_MS = 30_000;
 
 /**
@@ -20,6 +30,7 @@ export const STATUS_READ_TIMEOUT_MS = 30_000;
  */
 export type DestinationStatus = {
   id: string;
+  dueAt?: string;
   lastBackupAt: string | null;
   lastBackupStartedAt: string | null;
   ageSeconds: number | null;

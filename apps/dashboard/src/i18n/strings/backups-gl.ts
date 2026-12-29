@@ -79,6 +79,8 @@ export const galicianBackups = {
   "backup.destination.remove_cloud": "Retira Waitron Cloud",
   "backup.destination.stop_cloud_copy":
     "Ao gardar, tamén se detén a copia continua en Waitron Cloud.",
+  "backup.front.next_backup": "Próxima copia",
+  "backup.destination.weekly": "semanal",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamento compatible con S3",
   "backup.destination.secret_keep": "Déixaa baleira para non cambiala.",

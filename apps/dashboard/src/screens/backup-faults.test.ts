@@ -736,6 +736,40 @@ describe("the scheduled backup's row", () => {
     });
   });
 
+  it("splits by saved schedule even on matching days, hiding unavailable next times", () => {
+    const dueAt = "2099-12-27T02:50Z";
+    const cloud = place("cloud", { dueAt });
+    const local = place("primary", { dueAt });
+    const status = scheduled([local, cloud], { cloud: true, cloudWeekly: "paused" });
+    const rows = (given = status) => front({ status: given }).scheduled!.places;
+    expect(rows(scheduled([local], { cloud: false, cloudWeekly: "now" }))).toEqual([]);
+    const awaiting = scheduled([cloud, { ...local, ...FIRST }], {
+      cloud: true,
+      cloudWeekly: "now",
+    });
+    expect(rows(awaiting)[1]!.dueAt).toBeUndefined();
+    expect(rows().map((p) => p.dueAt)).toEqual([dueAt, dueAt]);
+    for (const kind of ["manual", "scheduled"] as const)
+      expect(
+        rows({ ...status, activeRun: { kind, startedAt: NIGHT } }).map((p) => p.dueAt),
+      ).toEqual([undefined, undefined]);
+    for (const change of [
+      FAILED,
+      LATE,
+      UNREAD,
+      FIRST,
+      { dueAt: "2001-01-01T00:00Z" },
+      { dueAt: undefined },
+    ]) {
+      const places = rows(
+        scheduled([{ ...cloud, ...change }], { cloud: true, cloudWeekly: "now" }),
+      );
+      expect(places).toHaveLength(1);
+      expect(places[0]!.dueAt).toBeUndefined();
+    }
+    expect(rows({ ...status, cloudWeekly: undefined })).toEqual([]);
+  });
+
   it("shows the oldest place's time", () => {
     const status = scheduled([place("bucket"), place("primary", { lastBackupAt: BEFORE })]);
     expect(front({ status }).scheduled).toMatchObject({ time: BEFORE, word: null, places: [] });
