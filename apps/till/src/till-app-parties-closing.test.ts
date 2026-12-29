@@ -62,7 +62,7 @@ import {
   held,
 } from "../test/party-app-fixture.js";
 
-describe("till-app: reopening a printed bill", () => {
+describe("till-app: reopening a bill left unpaid", () => {
   const invoiced: PartyBill = {
     ...checkBill,
     status: "placed",
@@ -4667,7 +4667,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 });
 
-describe("till-app: a printed full invoice naming a customer", () => {
+describe("till-app: a full invoice left unpaid, naming a customer", () => {
   const recipient = {
     taxId: "B12345678",
     legalName: "Acme SL",

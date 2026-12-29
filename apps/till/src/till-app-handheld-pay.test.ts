@@ -1865,12 +1865,17 @@ describe("payment choices on an issued table bill", () => {
 
   it.each([
     ["Split equally on a bill already reopened sends no reopen", "share", "till-split-equally"],
-    ["An amount on a bill already reopened sends no reopen", "contribution", "[data-amount-pay]"],
+    [
+      "An amount on a bill already reopened sends no reopen and offers no Separate receipt",
+      "contribution",
+      "[data-amount-pay]",
+    ],
   ] as const)("%s", async (_, way, step) => {
     const again = { ...printed, status: "open" as const, reopened: true };
     const { el, splitAfterPrint } = await openPrintedPay(false, true, false, false, again);
     await choosePayWay(el, way);
     await expect.poll(() => inDialog(el, step)).not.toBeNull();
+    expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toBeNull();
     expect(reopenDialog(el)).toBeNull();
     expect(splitAfterPrint).not.toHaveBeenCalled();
     expect(tableOrder(el).orderId).toBe("wo-4");
