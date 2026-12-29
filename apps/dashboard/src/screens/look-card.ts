@@ -3,6 +3,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
+  guideLinkStyles,
   bottomMessage,
   baseStyles,
   draftScopeFor,
@@ -212,6 +213,7 @@ function savePromptLine(warning: ThemeWarning, choices: ThemeChoices, fixed?: Th
 export class LookCard extends LitElement {
   static override styles = [
     baseStyles,
+    guideLinkStyles,
     settingsCardStyles,
     colourValueStyles,
     fixLineStyles,
@@ -269,17 +271,6 @@ export class LookCard extends LitElement {
       .shows-on a {
         color: var(--wt-color-primary-text);
         font-weight: var(--wt-font-weight-bold);
-      }
-      .guide-link {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-      }
-      .guide-link wt-icon {
-        flex: none;
-        width: var(--wt-help-badge-target);
-        height: var(--wt-help-badge-target);
-        color: inherit;
       }
       /* The note moves under the logo whole rather than breaking around it. */
       .logo-value {

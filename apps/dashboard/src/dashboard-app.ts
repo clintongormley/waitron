@@ -93,6 +93,7 @@ import "@waitron/ui/src/components/wt-powered-by.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { currentLocale, pickLocale, setLocale, t, fill } from "./i18n/t.js";
+import { openTaxWindow } from "./tax-window.js";
 import { codeOf, codeMessage } from "./i18n/codes.js";
 import { applyVenueTheme, readVenueTheme, setContentLanguages } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
@@ -1846,6 +1847,7 @@ export class DashboardApp extends LitElement {
         renderPanel: this.#renderPanel,
         calendarViews,
         calendarPainter,
+        taxWindow: () => openTaxWindow(this.api, () => this.onboardingIntent),
         invoicePreviewHref: invoicePreviewHref(this.#canOpenScreen("invoices")),
       };
       this.#moduleContexts.set(c.module, ctx);
@@ -2835,6 +2837,9 @@ export class DashboardApp extends LitElement {
           this.#sessionPermissions.includes("menu.manage"),
           onConnectionFailure,
           this.#permissionContinuation,
+          this.#activePanels.find(
+            ({ panel, handle }) => this.#mayRead(panel) && handle.changeTaxDetails,
+          )?.handle.changeTaxDetails,
         ),
     }));
     const modules = this.#activePanels

@@ -1,3 +1,4 @@
+import { held, taxWindow } from "../../test/certificate-window-fixtures.js";
 import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
@@ -59,6 +60,7 @@ async function mount(
 ): Promise<{ card: AeatCertificateCard; request: ReturnType<typeof vi.fn> }> {
   const request = vi.fn(answer);
   const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
+    taxWindow,
     request: request as unknown as DashboardRequest,
   });
   const host = document.createElement("div");
@@ -350,6 +352,58 @@ describe("dashboard-aeat-certificate-card", () => {
     expect(root.querySelector(".read-list-shapes")).toBeNull();
   });
 
+  it.each(["pending", "failed", "unreadable", "nonfiling"])(
+    "opens Business Change when the first certificate read is %s",
+    async (state) => {
+      const first = held();
+      const request = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(view({}));
+      const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({ request, taxWindow });
+      const host = document.createElement("div");
+      document.body.append(host);
+      hosts.push(host);
+      render(handle.render(), host);
+      const card = host.querySelector("dashboard-aeat-certificate-card")!;
+      await card.updateComplete;
+      if (state === "failed" || state === "unreadable") {
+        if (state === "unreadable") request.mockRejectedValue({ code: "server.internal" });
+        first.reject({ code: "server.internal" });
+        await expect
+          .poll(() => card.shadowRoot!.querySelector("[data-first-read-failed]"))
+          .toBeTruthy();
+      }
+      handle.changeTaxDetails!();
+      first.resolve(state === "nonfiling" ? view(null, { filing: false }) : view({}));
+      await expect
+        .poll(
+          () =>
+            card
+              .shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")
+              ?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-input"]>(
+                "wt-input[name=legalName]",
+              )?.value,
+        )
+        .toBe("Bar");
+      expect(request).toHaveBeenCalledTimes(state === "failed" || state === "unreadable" ? 2 : 1);
+      const root = card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")!.shadowRoot!;
+      expect(!!root.querySelector("[data-test=choose-certificate]")).toBe(
+        state === "pending" || state === "failed",
+      );
+      if (state === "unreadable") {
+        expect(
+          root.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=taxId]")!.disabled,
+        ).toBe(true);
+        await userEvent.fill(
+          root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
+          "New name",
+        );
+        await userEvent.click(root.querySelector("[data-test=certificate-save]")!);
+        await expect
+          .poll(() => card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog"))
+          .toBeNull();
+      }
+    },
+  );
+
   it("names a failed read and retries the certificate from the keyboard", async () => {
     const { card, request } = await mount(async () => {
       throw { code: "server.internal", status: 500 };
@@ -406,13 +460,18 @@ describe("dashboard-aeat-certificate-card", () => {
     const report = vi.fn<VenueConnectionFailure>();
     const { card, request } = await mount(async () => view({}), false, report);
     button(card)!.click();
+    await vi.waitFor(() =>
+      expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).not.toBeNull(),
+    );
     await card.updateComplete;
     const dialog = card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")!;
     expect(dialog).not.toBeNull();
     request.mockRejectedValueOnce({ code: "connection.timed_out" });
     report.mockClear();
     dialog.dispatchEvent(
-      new CustomEvent("aeat-certificate-installed", {
+      new CustomEvent("venue-identity-changed", {
+        bubbles: true,
+        composed: true,
         detail: { checkedAt: "2026-12-20T10:00:00Z" },
       }),
     );
@@ -553,17 +612,22 @@ describe("the certificate card on a Preparation box", () => {
 
   it("says AEAT accepted a certificate this card just installed", async () => {
     const { card } = await mount(async () => practice({}));
+    expect(card.shadowRoot!.querySelector("[data-test=certificate-installed]")).toBeNull();
     button(card)!.click();
+    await vi.waitFor(() =>
+      expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).not.toBeNull(),
+    );
     await card.updateComplete;
     card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")!.dispatchEvent(
-      new CustomEvent("aeat-certificate-installed", {
-        detail: { checkedAt: "2026-12-16T10:20:00.000Z" },
+      new CustomEvent("venue-identity-changed", {
+        bubbles: true,
+        composed: true,
+        detail: { replaced: true },
       }),
     );
-    await card.updateComplete;
-    expect(text(card, "[data-test=certificate-installed]")).toBe(
-      "Installed. AEAT accepted this certificate.",
-    );
+    await expect
+      .poll(() => text(card, "[data-test=certificate-installed]"))
+      .toBe("Installed. AEAT accepted this certificate.");
   });
 
   it.each([

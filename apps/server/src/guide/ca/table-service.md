@@ -320,10 +320,10 @@ a **Departaments**, al tauler.
 
 ## Configura les dades de l’empresa per a les factures {#business-details}
 
-Obre **Ajustos del local → Negoci**. Per actualitzar el nom fiscal, tria **Canvia** al costat de **Nom o raó social**
+Obre **Ajustos del local → Negoci**. Per actualitzar el nom fiscal, tria **Canvia** al costat de **Nom o raó social i NIF**
 després de registrar el nom nou a Hisenda.
 
-Si has fet les proves amb un NIF incorrecte, tria **Canvia** al costat de **NIF** mentre encara
+Si has fet les proves amb un NIF incorrecte, tria **Canvia** al costat de **Nom o raó social i NIF** mentre encara
 siguis a Preparació.
 Les factures anteriors conserven el NIF antic.
 

@@ -20,6 +20,8 @@ import {
 import { queueReminders, currentReminderInstall, wordReminder } from "./certificate-reminders.js";
 import { readCertificateCard } from "./certificate-card.js";
 import { installCertificate } from "./certificate-install.js";
+import { checkCertificate } from "./certificate-check-file.js";
+import { prepareCertificateSave } from "./certificate-save.js";
 import { readCertificateFile } from "./certificate-read.js";
 import { validateCertificate } from "./certificate-validate.js";
 import { drain as runDrain, resetInFlightClaims } from "./drain.js";
@@ -181,6 +183,8 @@ export const FISCAL_SLOT: FiscalContribution = {
     readFile: readCertificateFile,
     install: installCertificate,
     validate: validateCertificate,
+    check: checkCertificate,
+    prepareSave: prepareCertificateSave,
     refusal: {
       installed: async (tx, nodeId) => (await latestInstall(tx, nodeId))?.fingerprint ?? null,
       mark: markCertificateRefused,

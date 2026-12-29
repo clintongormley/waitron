@@ -1,3 +1,4 @@
+import { held, taxWindow, openedFile } from "../../test/certificate-window-fixtures.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -16,17 +17,25 @@ const card: CertificateCardView = {
   installed: null,
 };
 
-const install = vi.fn<() => Promise<InstallAnswerView>>(async () => ({
-  outcome: "installed",
-  reason: "installed",
-  details: { checkedAt: "2026-10-18T11:05:00.000Z" },
-}));
+const install = vi.fn<(signal?: AbortSignal) => Promise<InstallAnswerView | typeof openedFile>>(
+  async () => openedFile,
+);
 
 class CertificateLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   readonly panel = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
-    request: ((_path: string, method: string) =>
-      method === "GET" ? Promise.resolve(card) : install()) as unknown as DashboardRequest,
+    taxWindow,
+    request: ((
+      _path: string,
+      method: string,
+      _body: unknown,
+      options?: { signal?: AbortSignal },
+    ) =>
+      method === "GET"
+        ? Promise.resolve(card)
+        : _path.endsWith("/read")
+          ? install(options?.signal)
+          : Promise.resolve({ reason: "valid" })) as unknown as DashboardRequest,
   });
   override render() {
     return html`${this.panel.render(false)}
@@ -52,7 +61,7 @@ afterEach(() => {
   setLocale(locale);
 });
 
-async function open() {
+async function open(details = false) {
   app = document.createElement("aeat-certificate-leave-test") as CertificateLeaveApp;
   applyTokens(app);
   document.body.append(app);
@@ -63,7 +72,8 @@ async function open() {
   await vi.waitFor(() =>
     expect(el.shadowRoot?.querySelector("[data-test=certificate-action]")).not.toBeNull(),
   );
-  await userEvent.click(el.shadowRoot!.querySelector("[data-test=certificate-action]")!);
+  if (details) app.panel.changeTaxDetails!();
+  else await userEvent.click(el.shadowRoot!.querySelector("[data-test=certificate-action]")!);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).not.toBeNull(),
   );
@@ -139,6 +149,46 @@ it("closes an untouched dialog at once", async () => {
   expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).toBeNull();
 });
 
+it.each(["Cancel", "Escape"])("%s stops an unfinished read", async (action) => {
+  const read = held<typeof openedFile>();
+  install.mockReturnValueOnce(read.promise);
+  const { dialog } = await open();
+  await choose(dialog);
+  const root = dialog.shadowRoot!;
+  root
+    .querySelector("wt-input")!
+    .dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "secret" }, bubbles: true, composed: true }),
+    );
+  const advance = () => userEvent.click(root.querySelector("[data-test=certificate-save]")!);
+  await advance();
+  await vi.waitFor(() => expect(install).toHaveBeenCalledOnce());
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=certificate-cancel]")!
+      .disabled,
+  ).toBe(false);
+  if (action === "Cancel") {
+    const close = closed(dialog);
+    await cancel(dialog);
+    await close;
+    expect(install.mock.calls[0]![0]?.aborted).toBe(true);
+    read.resolve(openedFile);
+    expect(unload()).toBe(false);
+    return;
+  }
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(async () => expect((await question()).open).toBe(true));
+  expect(install.mock.calls[0]![0]?.aborted).toBe(true);
+  read.resolve(openedFile);
+  await userEvent.click((await question()).shadowRoot!.querySelector("[data-choice=keep]")!);
+  await vi.waitFor(async () => expect((await question()).open).toBe(false));
+  expect(root.querySelector("wt-file-input")!.files[0]?.name).toBe("bar-lucia-2026.p12");
+  expect(root.querySelector("wt-input")!.value).toBe("secret");
+  await advance();
+  await vi.waitFor(() => expect(root.querySelector("dl")).not.toBeNull());
+  expect(install).toHaveBeenCalledTimes(2);
+});
+
 it("after a successful install nothing is asked", async () => {
   const { dialog } = await open();
   await choose(dialog);
@@ -150,9 +200,17 @@ it("after a successful install nothing is asked", async () => {
   await dialog.updateComplete;
   expect(unload()).toBe(true);
   const atInstall: boolean[] = [];
-  dialog.addEventListener("aeat-certificate-installed", () => {
+  dialog.addEventListener("venue-identity-changed", () => {
     atInstall.push(unload(), app.leave.coordinator.isDirty());
   });
+  const advance = () =>
+    userEvent.click(dialog.shadowRoot!.querySelector("[data-test=certificate-save]")!);
+  await advance();
+  await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector("dl")).not.toBeNull());
+  await advance();
+  await vi.waitFor(() =>
+    expect(dialog.shadowRoot!.querySelector("[role=status]")?.textContent).toContain("Valid"),
+  );
   const close = closed(dialog);
   await userEvent.click(dialog.shadowRoot!.querySelector("[data-test=certificate-save]")!);
   await close;
@@ -210,3 +268,31 @@ it.each(["en", "es"])(
     expect(unload()).toBe(false);
   },
 );
+
+it("protects the name draft when Change opens directly on Details", async () => {
+  const { dialog } = await open(true);
+  const input = dialog.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "Different");
+  expect(unload()).toBe(true);
+  await userEvent.fill(input, "Bar");
+  expect(unload()).toBe(false);
+});
+
+it("Cancel stops a pending Save from Business Change", async () => {
+  const { dialog } = await open(true);
+  const pending = held<void>();
+  const save = vi.spyOn(dialog.taxWindow, "save").mockReturnValue(pending.promise);
+  const root = dialog.shadowRoot!;
+  await userEvent.fill(
+    root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
+    "Different",
+  );
+  await userEvent.click(root.querySelector("[data-test=certificate-save]")!);
+  await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+  const close = closed(dialog);
+  await userEvent.click(root.querySelector("[slot=cancel]")!);
+  expect(save.mock.calls[0]![1].aborted).toBe(true);
+  pending.resolve();
+  await close;
+  expect(unload()).toBe(false);
+});

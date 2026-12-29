@@ -3,7 +3,7 @@ import type {
   CloudAddressReply,
   RequiredContentLanguageNote,
 } from "@waitron/country-packs";
-import type { DashboardRequest } from "@waitron/dashboard-kit";
+import type { DashboardRequest, TaxDetailsSave } from "@waitron/dashboard-kit";
 import type {
   BusinessDayClock,
   ContentLanguageRules,
@@ -14,6 +14,7 @@ import type {
 import type { PlanPlacement } from "@waitron/ui";
 import type { DepartmentReceiptModel as DepartmentReceiptSettings } from "./department-receipts.js";
 import { codeOf, paramsOf } from "../i18n/codes.js";
+import { waitForDelay } from "../widgets/read-after-save.js";
 import { PaymentsApi } from "./payments-api.js";
 import type { PrintJobPreview, PrintPaperWidth } from "./printing-api.js";
 
@@ -281,14 +282,65 @@ export class VenueApi extends PaymentsApi {
   taxIdChangeState(): Promise<{ available: boolean }> {
     return this.#request(taxIdPath, "GET", undefined, { passive: true });
   }
-  async changeTaxId(
+  saveTaxDetails(input: TaxDetailsSave, signal: AbortSignal, installed?: () => Promise<boolean>) {
+    return this.#saveTaxChange(
+      async () => {
+        const reply = await this.#request<{ model: VenueDetailsModel }>(
+          "/management-api/venue-details/tax-details",
+          "PUT",
+          input,
+          {
+            signal,
+            timeLimitMs: 30_000,
+            activity: "none",
+          },
+        );
+        if (!reply?.model) throw { code: "connection.failed" };
+        return reply;
+      },
+      () => !signal.aborted,
+      (ms) => waitForDelay(ms, signal),
+    ).catch(async (error: unknown) => {
+      if (
+        signal.aborted ||
+        !["connection.failed", "connection.timed_out", "server.internal"].includes(codeOf(error))
+      )
+        throw error;
+      const model = await this.#request<VenueDetailsModel>(
+        "/management-api/venue-details",
+        "GET",
+        undefined,
+        { passive: true, signal },
+      );
+      if (
+        signal.aborted ||
+        model.issuer.legalName !== input.legalName ||
+        model.issuer.taxId !== input.taxId
+      )
+        throw error;
+      if (input.certificate && !(await installed?.())) throw error;
+      return { model };
+    });
+  }
+  changeTaxId(
     input: { taxId: string; expected: string },
     current = () => true,
     wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
   ) {
+    return this.#saveTaxChange(
+      () => this.#request<{ model: VenueDetailsModel }>(taxIdPath, "PUT", input),
+      current,
+      wait,
+    );
+  }
+  async #saveTaxChange(
+    save: () => Promise<{ model: VenueDetailsModel }>,
+    current: () => boolean,
+    wait: (ms: number) => Promise<unknown>,
+  ) {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.#request<{ model: VenueDetailsModel }>(taxIdPath, "PUT", input);
+        return await save();
       } catch (error) {
         const code = codeOf(error);
         const reason = paramsOf(error)?.reason;

@@ -81,8 +81,6 @@ export const GO_LIVE_CAUSE_STRINGS = {
 
 type Words = keyof typeof GO_LIVE_CAUSE_STRINGS;
 const NOT_ACCEPTED = "fiscal.certificate_not_accepted";
-/** The tax ID itself is wrong. */
-const INCORRECT_ID = ["4109", "4115", "4116"];
 const IN_DETAILS = new Set<Words>(["unknown_id", "incorrect_id"]);
 
 interface Params {
@@ -97,8 +95,8 @@ function wordsFor(code: string, params: Params, when: "before" | "failed"): Word
   if (code === "go_live.refused" && reason === "fiscal_test") {
     if (status === "uncertain") return "uncertain";
     const answer = codes.includes(NOT_ACCEPTED) ? NOT_ACCEPTED : (codes[0] ?? null);
-    if (answer !== null && INCORRECT_ID.includes(answer)) return "incorrect_id";
-    return agencyAnswer(answer).words;
+    const { words } = agencyAnswer(answer);
+    return words === "id_format" ? "incorrect_id" : words;
   }
   if (code === "setup.certificate_refused")
     return reason === "expired" || reason === "other_taxpayer" ? reason : "unusable";

@@ -1,6 +1,5 @@
 // Copied from apps/setup (certificate-export-help.ts and i18n/strings/venue.ts), which a module may
-// not import; scripts/certificate-export-guides.test.ts keeps the copy equal. Each step 3 says
-// "above" because the dashboard shows the guides under the file field.
+// not import; scripts/certificate-export-guides.test.ts keeps the copy equal.
 
 import type { RegionalStaffText } from "@waitron/shared";
 
@@ -39,12 +38,12 @@ export const EXPORT_GUIDE_STRINGS = {
     es: "Exporta tu certificado de firma",
   },
   "cert_help.heading": {
-    "eu-ES": "Lortu ziurtagiriaren fitxategia",
-    "gl-ES": "Obtén o ficheiro do teu certificado",
-    "ca-ES": "Obtén el fitxer del certificat",
-    "ca-ES-valencia": "Obtín el fitxer del certificat",
-    en: "Get your certificate file",
-    es: "Consigue el archivo de tu certificado",
+    "eu-ES": "Non aurkitu zure ziurtagiria",
+    "gl-ES": "Onde atopar o teu certificado",
+    "ca-ES": "On trobar el teu certificat",
+    "ca-ES-valencia": "On trobar el teu certificat",
+    en: "Where to find your certificate",
+    es: "Dónde encontrar tu certificado",
   },
   "cert_help.intro": {
     "eu-ES": "Esportatu sinadura-ziurtagiria instalatuta dagoen ordenagailuan.",
@@ -117,15 +116,15 @@ export const EXPORT_GUIDE_STRINGS = {
   },
   "cert_help.windows.step3": {
     "eu-ES":
-      "Ezarri eta berretsi esportatzeko pasahitza, aukeratu non gorde fitxategia eta amaitu morroia. Hautatu goian sortu berri duzun .pfx edo .p12 fitxategia eta idatzi esportatzeko pasahitza.",
+      "Ezarri eta berretsi esportatzeko pasahitza, aukeratu non gorde fitxategia eta amaitu morroia. Hautatu sortu berri duzun .pfx edo .p12 fitxategia eta idatzi esportatzeko pasahitza.",
     "gl-ES":
-      "Escribe e confirma un contrasinal de exportación, escolle onde gardar o ficheiro e remata o asistente. Escolle arriba o ficheiro .pfx ou .p12 resultante e introduce ese contrasinal de exportación.",
+      "Escribe e confirma un contrasinal de exportación, escolle onde gardar o ficheiro e remata o asistente. Escolle o ficheiro .pfx ou .p12 resultante e introduce ese contrasinal de exportación.",
     "ca-ES":
-      "Escriu i confirma una contrasenya d’exportació, tria on desar el fitxer i acaba l’assistent. Tria més amunt el fitxer .pfx o .p12 que has desat i escriu la contrasenya d’exportació.",
+      "Escriu i confirma una contrasenya d’exportació, tria on desar el fitxer i acaba l’assistent. Tria el fitxer .pfx o .p12 que has desat i escriu la contrasenya d’exportació.",
     "ca-ES-valencia":
-      "Escriu i confirma una contrasenya d’exportació, tria on guardar el fitxer i acaba l’assistent. Tria més amunt el fitxer .pfx o .p12 que has guardat i escriu la contrasenya d’exportació.",
-    en: "Set and confirm an export password, choose where to save the file, then finish the wizard. Choose the resulting .pfx or .p12 file above and enter that export password.",
-    es: "Escribe y confirma una contraseña de exportación, elige dónde guardar el archivo y termina el asistente. Elige arriba el archivo .pfx o .p12 resultante e introduce esa contraseña de exportación.",
+      "Escriu i confirma una contrasenya d’exportació, tria on guardar el fitxer i acaba l’assistent. Tria el fitxer .pfx o .p12 que has guardat i escriu la contrasenya d’exportació.",
+    en: "Set and confirm an export password, choose where to save the file, then finish the wizard. Choose the resulting .pfx or .p12 file and enter that export password.",
+    es: "Escribe y confirma una contraseña de exportación, elige dónde guardar el archivo y termina el asistente. Elige el archivo .pfx o .p12 resultante e introduce esa contraseña de exportación.",
   },
   "cert_help.mac.title": {
     "eu-ES": "macOS (Keychain Access)",
@@ -156,15 +155,15 @@ export const EXPORT_GUIDE_STRINGS = {
   },
   "cert_help.mac.step3": {
     "eu-ES":
-      "Ezarri eta berretsi esportatzeko pasahitza. Hautatu goian gordetako .p12 fitxategia eta idatzi pasahitz hori.",
+      "Ezarri eta berretsi esportatzeko pasahitza. Hautatu gordetako .p12 fitxategia eta idatzi pasahitz hori.",
     "gl-ES":
-      "Escribe e confirma un contrasinal de exportación. Escolle arriba o ficheiro .p12 gardado e introduce ese contrasinal.",
+      "Escribe e confirma un contrasinal de exportación. Escolle o ficheiro .p12 gardado e introduce ese contrasinal.",
     "ca-ES":
-      "Escriu i confirma una contrasenya d’exportació. Tria més amunt el fitxer .p12 que has desat i escriu la contrasenya.",
+      "Escriu i confirma una contrasenya d’exportació. Tria el fitxer .p12 que has desat i escriu la contrasenya.",
     "ca-ES-valencia":
-      "Escriu i confirma una contrasenya d’exportació. Tria més amunt el fitxer .p12 que has guardat i escriu la contrasenya.",
-    en: "Set and confirm an export password. Choose the saved .p12 file above and enter that password.",
-    es: "Escribe y confirma una contraseña de exportación. Elige arriba el archivo .p12 guardado e introduce esa contraseña.",
+      "Escriu i confirma una contrasenya d’exportació. Tria el fitxer .p12 que has guardat i escriu la contrasenya.",
+    en: "Set and confirm an export password. Choose the saved .p12 file and enter that password.",
+    es: "Escribe y confirma una contraseña de exportación. Elige el archivo .p12 guardado e introduce esa contraseña.",
   },
   "cert_help.firefox.title": {
     "eu-ES": "Firefox",
@@ -199,13 +198,13 @@ export const EXPORT_GUIDE_STRINGS = {
   },
   "cert_help.firefox.step3": {
     "eu-ES":
-      "Eskatuz gero, idatzi Firefoxen pasahitz nagusia. Gero, ezarri eta berretsi esportatutako kopiaren pasahitza. Hautatu goian .p12 fitxategi hori eta idatzi esportatzeko pasahitza.",
+      "Eskatuz gero, idatzi Firefoxen pasahitz nagusia. Gero, ezarri eta berretsi esportatutako kopiaren pasahitza. Hautatu .p12 fitxategi hori eta idatzi esportatzeko pasahitza.",
     "gl-ES":
-      "Introduce o contrasinal principal de Firefox se cho pide e, despois, escribe e confirma un contrasinal para a copia de seguridade exportada. Escolle arriba ese ficheiro .p12 e introduce o contrasinal de exportación.",
+      "Introduce o contrasinal principal de Firefox se cho pide e, despois, escribe e confirma un contrasinal para a copia de seguridade exportada. Escolle ese ficheiro .p12 e introduce o contrasinal de exportación.",
     "ca-ES":
-      "Si Firefox et demana la contrasenya principal, escriu-la. Després, escriu i confirma una contrasenya per a la còpia exportada. Tria més amunt el fitxer .p12 i escriu la contrasenya d’exportació.",
-    en: "Enter Firefox's primary password if requested, then set and confirm a password for the exported copy. Choose that .p12 file above and enter the export password.",
-    es: "Introduce la contraseña principal de Firefox si te la pide y, después, escribe y confirma una contraseña para la copia exportada. Elige arriba ese archivo .p12 e introduce la contraseña de exportación.",
+      "Si Firefox et demana la contrasenya principal, escriu-la. Després, escriu i confirma una contrasenya per a la còpia exportada. Tria el fitxer .p12 i escriu la contrasenya d’exportació.",
+    en: "Enter Firefox's primary password if requested, then set and confirm a password for the exported copy. Choose that .p12 file and enter the export password.",
+    es: "Introduce la contraseña principal de Firefox si te la pide y, después, escribe y confirma una contraseña para la copia exportada. Elige ese archivo .p12 e introduce la contraseña de exportación.",
   },
 } as const satisfies Record<string, { en: string; es: string } & RegionalStaffText>;
 

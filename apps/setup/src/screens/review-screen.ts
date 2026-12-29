@@ -15,18 +15,12 @@ import "@waitron/ui/src/components/wt-text-preview.js";
 import { modePill } from "../mode-pill.js";
 import { dispatchProvisionRequested, dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
 import type { DeepPartial, Screen } from "../setup-app.js";
-import { currentLocale, format, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { RECEIPT_LANGUAGES } from "../receipt-languages.js";
 import { formatAbsoluteTime } from "@waitron/shared";
 import type { FiscalReadinessResult, ProvisionBody } from "../api/client.js";
-
-const aeatReasons: Record<string, StringKey> = {
-  "4109": "review.aeat_id_format",
-  "4116": "review.aeat_id_format",
-  "4115": "review.aeat_incorrect_id",
-};
 
 /** Never renders a secret: no PIN, password, certificate passphrase or PFX bytes — the certificate
  * appears only as attached or not. */
@@ -201,25 +195,19 @@ export class SetupReviewScreen extends LitElement {
     </section>`;
   }
 
-  #correction(withName: boolean, taxId: string, edit: "cert" | "venue"): TemplateResult {
-    const legalName = this.draft.venue?.legalName ?? "";
-    const row = (field: "taxId" | "legalName", value: string) => {
-      const target = field === "taxId" ? edit : "venue";
-      const label = field === "taxId" ? "review.tax_id" : "review.legal_name";
-      return this.#row(
-        label,
-        html`<span>${value}</span
+  #correction(taxId: string, edit: "cert" | "venue"): TemplateResult {
+    return html`<dl slot="corrections" class="corrections">
+      ${this.#row(
+        "review.tax_id",
+        html`<span>${taxId}</span
           ><wt-button
             variant="ghost"
-            aria-label=${t("review.edit") + " " + t(target === "cert" ? "review.cert" : label)}
-            @click=${() => dispatchSetupGoto(this, target, target === "venue" ? field : undefined)}
+            aria-label=${t("review.edit") + " " + t(edit === "cert" ? "review.cert" : "review.tax_id")}
+            @click=${() => dispatchSetupGoto(this, edit, edit === "venue" ? "taxId" : undefined)}
             >${t("review.edit")}</wt-button
           >`,
-        "correct-" + field,
-      );
-    };
-    return html`<dl slot="corrections" class="corrections">
-      ${row("taxId", taxId)}${withName ? row("legalName", legalName) : nothing}
+        "correct-taxId",
+      )}
     </dl>`;
   }
 
@@ -234,27 +222,13 @@ export class SetupReviewScreen extends LitElement {
     const code = reasons.some(({ code }) => code === certificate)
       ? certificate
       : (reasons[0]?.code ?? null);
-    const explanation =
-      taxId && code && Object.hasOwn(aeatReasons, code) ? aeatReasons[code] : undefined;
-    const answer = explanation
-      ? undefined
-      : this.contributions
-          .find((module) => module.testRefusal)
-          ?.testRefusal?.({
-            locale: currentLocale(),
-            code,
-            taxId: taxId ?? "",
-            legalName: this.draft.venue?.legalName ?? "",
-          });
+    const answer = this.contributions
+      .find((module) => module.testRefusal)
+      ?.testRefusal?.({ locale: currentLocale(), code, taxId: taxId ?? "" });
     const corrects = answer?.corrects;
     const edit = corrects === "certificate" || this.certificateTaxId ? "cert" : "venue";
-    const rows =
-      taxId && (explanation || corrects)
-        ? this.#correction(corrects === "name", taxId, edit)
-        : undefined;
-    const reason = explanation
-      ? format(explanation, { taxId: taxId! })
-      : (answer?.text ?? t("shell.provision.failed"));
+    const rows = taxId && corrects ? this.#correction(taxId, edit) : undefined;
+    const reason = answer?.text ?? t("shell.provision.failed");
     const details = reasons.filter(
       ({ code, message }) => code !== certificate && (code || message),
     );

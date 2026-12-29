@@ -67,6 +67,7 @@ export function mountFiscalCertificateApi(
       const card = await deps.seat.read(
         {
           db: deps.db,
+          ring: deps.ring,
           nodeId: deps.nodeId,
           authorize: async (tx) => {
             await authorizeManager(tx, { managementSessionId, permission: "fiscal.view" });

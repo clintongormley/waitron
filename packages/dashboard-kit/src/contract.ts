@@ -13,6 +13,9 @@ export type NavGroupId = string;
 
 export type PermissionSignInTitle =
   | "permission_sign_in.cloud"
+  | "permission_sign_in.install_certificate"
+  | "permission_sign_in.replace_certificate"
+  | "permission_sign_in.read_certificate"
   | "permission_sign_in.certificate"
   | "permission_sign_in.filing"
   | "permission_sign_in.print"
@@ -69,6 +72,7 @@ export function signInInPlace(
 
 /** What a contributed screen is handed at construction. */
 export interface DashboardModuleContext {
+  taxWindow?(): Promise<TaxWindow>;
   request: DashboardRequest;
   liveData?: LiveData;
   renderPanel?: DashboardPanelRenderer;
@@ -204,6 +208,25 @@ export interface CalendarViewEntry {
   canWrite: boolean;
 }
 
+export type TaxDetails = { legalName: string; taxId: string };
+export interface TaxWindow {
+  taxRefusal?(error: unknown): { field: keyof TaxDetails; message: string } | undefined;
+  wasSignInCancelled?(error: unknown): boolean;
+  saved: TaxDetails;
+  mode: "preparation" | "live" | "demo";
+  labels: { name: string; live: string; note: string; continue: string };
+  save(
+    body: TaxDetailsSave,
+    signal: AbortSignal,
+    installed?: () => Promise<boolean>,
+  ): Promise<unknown>;
+}
+
+export type TaxDetailsSave = TaxDetails & {
+  expected: TaxDetails;
+  certificate?: { pfxBase64: string; passphrase: string; expectedRevision: string | null };
+};
+
 /** A Venue settings tab key; the app validates each contributed panel's tab against its own list. */
 export type SettingsTabId = string;
 
@@ -219,6 +242,7 @@ export interface DashboardSettingsPanel {
   requiresPermission: string;
   readPermission?: string;
   create(ctx: DashboardModuleContext): {
+    changeTaxDetails?(): void;
     render(readOnly?: boolean, onConnectionFailure?: VenueConnectionFailure): TemplateResult;
   };
 }

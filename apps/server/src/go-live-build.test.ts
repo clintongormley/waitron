@@ -575,7 +575,8 @@ async function certificateTested(code: string) {
   agency.accepts = false;
   agency.code = code;
   const card = async () => {
-    const seat = { db: source.db, nodeId, authorize: async () => {}, nameOf: async () => null };
+    const { db } = source;
+    const seat = { db, ring, nodeId, authorize: async () => {}, nameOf: async () => null };
     return (await certificate!.read(seat, new Date(clock.wall()))).installed;
   };
   return { ...practice, install, card };

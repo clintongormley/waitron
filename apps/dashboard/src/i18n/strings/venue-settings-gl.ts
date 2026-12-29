@@ -51,6 +51,8 @@ export const galicianVenueSettings = {
   "venue_details.dayCutover": "Inicio da xornada comercial",
   "venue_details.address": "Enderezo",
   "venue_details.legal_name": "Nome ou razón social",
+  "venue_details.tax_details": "Nome ou razón social e NIF",
+  "venue_details.change_tax_details": "Cambia os datos fiscais",
   "venue_details.change_tax_id": "Cambia o NIF",
   "venue_details.tax_id_invalid": "Este NIF non é válido.",
   "venue_details.tax_id_unchanged": "Este xa é o NIF.",

@@ -438,6 +438,14 @@ other box: a Demo box, a preproduction box in neither mode without
 `WAITRON_FISCAL_TEST_SUBMISSIONS=enabled`, or a node that is not the primary. On such a box the POST
 is refused with `fiscal.certificate_not_used` (409).
 
+The read's `installed` says whom the certificate is issued to (`holder`) and whether that name
+differs from the saved legal name (`nameDiffers`), both as in the `/read` answer below. No screen
+shows them yet. A company's come from the install record. A person's name is not recorded, so it
+comes from the stored file. The box keeps what the file says in memory, together with what filing
+uses, until the certificate changes or the server restarts. A file that did not open is tried again
+at the next read. When the stored file cannot be read, or is not the certificate the install record
+names, the `holder` has no name and no tax ID, and the rest of the card is answered as usual.
+
 The POST body carries `pfxBase64`, `passphrase` and `expectedRevision`, the revision the card read.
 The certificate's type (`sello` or `representante`) is read from the file's policies: a file naming
 no seal policy, or whose policies cannot be read, is a representative's. Before anything is saved it checks, in order
@@ -454,7 +462,8 @@ no seal policy, or whose policies cannot be read, is a representative's. Before 
 A refusal is the request's normal answer, `outcome: "refused"` with a `reason` and, where it
 belongs, the `field` it concerns. When every check passes, one transaction seals the certificate
 under `fiscal.aeat` and records the install, unless the vault changed after the card was read, which
-is refused with `fiscal.certificate_changed` (409). The next filing pass reads the new certificate,
+is refused with `fiscal.certificate_changed` (409), or the tax ID changed while AEAT answered, which
+is refused as `other_taxpayer`. The next filing pass reads the new certificate,
 so no restart is needed.
 
 `POST /management-api/fiscal-certificate/read` says whose certificate a file holds
@@ -474,6 +483,46 @@ holder's name with the saved legal name, ignoring capitals, accents, dots, comma
 1 to 3 above are refused as an install refuses them. Check 5 is made only in production; elsewhere
 another company's file is read. A refused file that could be opened still answers `holder` and
 `validUntil`.
+
+`POST /management-api/fiscal-certificate/check` sends AEAT a read-only question with a certificate,
+for a name and tax ID that need not be the saved ones (`checkCertificate`,
+`packages/fiscal-verifactu/src/certificate-check-file.ts`). It sends no invoice; a sample invoice in
+Preparation comes later. No screen calls it yet. The body carries
+`legalName` and `taxId`, and `pfxBase64` and `passphrase`; without those two it checks the installed
+certificate. It has the same permission, sign-in and box rules as `read`. It saves nothing.
+
+A bad name or tax ID is refused with `venue.detail_invalid`, naming the field. In production, a tax
+ID other than the saved one is refused with `sif.identity_change_waiting`, reason `live`. Both come
+before the file is opened. Otherwise the answer is a `reason`, with a `date` when it is `expired` or
+`not_yet_valid`. `tax_id_unknown`, with `field: "taxId"`, means AEAT answered with error 4104, 4107
+or 1109. `nameBound: true` comes with `valid` for a personal tax ID outside production: the answer
+then holds for that name only.
+
+The server remembers a `valid` answer in memory for that person for 15 minutes, on a clock that a
+change of the box's time does not move (`certificate-valid-answer.ts`). It keeps the certificate's
+fingerprint, or the stored certificate's revision, its dates, the tax ID, a bound name, when AEAT
+answered and at which address. It never keeps the file or passphrase. The person's next check forgets
+it, unless that check is refused for its form, rights, name or tax ID before the file is opened. Of
+two checks that overlap, only the one that began last is remembered.
+
+`PUT /management-api/venue-details/tax-details` saves the legal name, the tax ID and a certificate
+together, or none of them, and asks AEAT nothing (`tax-details-api.ts`; the certificate's part is
+`prepareCertificateSave`, `packages/fiscal-verifactu/src/certificate-save.ts`). No screen calls it
+yet. The body carries `legalName`, `taxId`, `expected` with the two saved values the page showed
+and, for a new file only, `certificate` with `pfxBase64`, `passphrase` and `expectedRevision`. It
+needs `venue.configure` and a sign-in from the last 15 minutes, and with a certificate also
+`system.manage` and a box that may use one. It answers `{ model }`, as the other venue details
+requests do.
+
+A certificate is saved only when the remembered answer of `check` is for that file, that tax ID and,
+where the answer was bound to one, that name. A new tax ID sent without a file needs an answer for
+the installed certificate, when there is one. The write asks again whether that answer is still the
+remembered one and under 15 minutes old, and whether the certificate's dates hold. Otherwise nothing
+is saved and the answer is `fiscal.certificate_not_validated` (409). A certificate that changed since the page was read is
+refused with `fiscal.certificate_changed` (409), and another name or tax ID with
+`venue.detail_changed` (409). A new tax ID opens a new installation, and is refused where
+`venue-details/tax-id` refuses it, with `sif.identity_change_waiting`. A successful save of a
+certificate or a new tax ID forgets the answer it used, never a newer one; a refused one keeps it.
 
 `waitron-credentials set --purpose fiscal.aeat` still writes the certificate, but it stores the
 file as given, so a file exported by macOS (40-bit RC2, or a `security` export under a passphrase outside ASCII, which plain Node cannot open) must be
@@ -496,10 +545,11 @@ certificate replaced meanwhile is refused with `fiscal.certificate_changed`, and
 answers `credentials.missing` (both 409). The check does not extend the session.
 
 After `waitron-credentials set`, the check uses the certificate just written, while the card still
-names the previous one, because that command records no install. The window names it too, except
-while it shows an answer with `unrecorded: true`, when it says "not recorded" in its place. A failed
-check (`check_failed`) shows no answer, and a file that cannot be opened is `unreadable` without
-`unrecorded`, so the window goes on naming the previous certificate after either.
+names the previous one (for a person, without a name), because that command records no install. The
+window names it too, except while it shows an answer with `unrecorded: true`, when it says "not
+recorded" in its place. A failed check (`check_failed`) shows no answer, and a file that cannot be
+opened is `unreadable` without `unrecorded`, so the window goes on naming the previous certificate
+after either.
 
 To check a real certificate against AEAT without installing it,
 run the operator harness `src/aeat-certificate-check.preprod.test.ts`. It sends one read-only

@@ -13,12 +13,14 @@ import {
   subscribeLocale,
   type DashboardPermissionContinuation,
   type VenueConnectionFailure,
+  type TaxWindow,
+  type TaxDetails,
 } from "@waitron/dashboard-kit";
 import type { AeatCertificateClient, CertificateCardView } from "./client.js";
 import { t, type AeatCertificateKey } from "./strings.js";
 import { day, time } from "./dates.js";
 import { agencyAnswer } from "./agency-test.js";
-import "./certificate-dialog.js";
+import { certificateAccess, TAX_WINDOW } from "./certificate-dialog.js";
 import { VALIDATE_WINDOW } from "./certificate-validate.js";
 import { guideHref } from "./help-guide.js";
 
@@ -207,21 +209,38 @@ export class AeatCertificateCard extends LitElement {
   readonly #firstRead = new FirstListRead(this, () => !this.card && !this.loadError, {
     locale: currentLocale,
   });
-  @state() private dialog?: { revision: string | null };
-  /** When AEAT answered the check of a certificate this card just installed. */
-  @state() private checkedAt?: string;
+  @property({ attribute: false }) taxWindow!: () => Promise<TaxWindow>;
+  @state() private opening = false;
+  @state() private dialog?: {
+    card?: CertificateCardView;
+    window: TaxWindow;
+    details: boolean;
+    edits?: Partial<TaxDetails>;
+  };
   /** Set when the open dialog learned the vault changed under it; closing it then reads again. */
   #stale = false;
   #generation = 0;
   #unsubscribeLocale?: () => void;
 
-  readonly #refresh = () => void this.#load();
+  @state() private justInstalled = false;
+  readonly #refresh = (event: Event) => {
+    this.#stale = false;
+    void this.#load((event as CustomEvent).detail?.replaced === true);
+  };
   override connectedCallback(): void {
     super.connectedCallback();
     document.addEventListener("venue-identity-changed", this.#refresh);
     this.#unsubscribeLocale = subscribeLocale(() => this.requestUpdate());
     if (this.permissionContinuation?.takeHandOver(VALIDATE_WINDOW)) this.validating = true;
     void this.#load();
+    const resume = this.permissionContinuation?.takeHandOver(TAX_WINDOW) as
+      "file" | { step: string; edits: Partial<TaxDetails> } | undefined;
+    const step = typeof resume === "object" ? resume.step : resume;
+    if (step === "file" || step === "details")
+      void this.openWindow(
+        step === "details",
+        typeof resume === "object" ? resume.edits : undefined,
+      );
   }
 
   override disconnectedCallback(): void {
@@ -232,11 +251,18 @@ export class AeatCertificateCard extends LitElement {
     super.disconnectedCallback();
   }
 
-  async #load(): Promise<void> {
+  #reading?: Promise<void>;
+  #load(replaced = false): Promise<void> {
+    this.#reading = this.#read(replaced);
+    return this.#reading;
+  }
+
+  async #read(replaced: boolean): Promise<void> {
     const generation = ++this.#generation;
     try {
       const card = await this.client.read();
       if (generation !== this.#generation) return;
+      this.justInstalled = replaced;
       this.card = card;
       if (!card.filing || card.revision === null) this.validating = false;
       this.#setLoadError(undefined);
@@ -251,18 +277,37 @@ export class AeatCertificateCard extends LitElement {
     this.onConnectionFailure?.(failure?.unreachable ?? false, () => this.#load());
   }
 
+  async openWindow(details: boolean, edits?: Partial<TaxDetails>) {
+    if (this.opening) return;
+    this.opening = true;
+    const reading = this.loadError ? this.#load() : this.#reading;
+    const generation = this.#generation;
+    try {
+      await reading;
+      const card = this.loadError ? undefined : this.card;
+      if (generation !== this.#generation) return;
+      if (!details && (!card || !certificateAccess(this.permissionContinuation, card.revision)))
+        return;
+      const window = await this.taxWindow();
+      if (generation === this.#generation) this.dialog = { card, window, details, edits };
+    } catch (error) {
+      if (generation === this.#generation)
+        this.#setLoadError(readFailure(error, t("aeat_certificate.load_error")));
+    } finally {
+      this.opening = false;
+    }
+  }
+
   #action(card: CertificateCardView): TemplateResult | typeof nothing {
-    if (this.readOnly || !card.filing) return nothing;
+    if ((this.readOnly && !this.permissionContinuation) || !card.filing) return nothing;
     const stage = card.installed === null ? undefined : cardStatus(card.installed, card)?.stage;
     const urgent = stage === "urgent" || stage === "expired" || stage === "not-accepted";
     const label = card.revision === null ? "aeat_certificate.install" : "aeat_certificate.replace";
     return html`<wt-button
       data-test="certificate-action"
       variant=${urgent ? "primary" : "secondary"}
-      @click=${() => {
-        this.checkedAt = undefined;
-        this.dialog = { revision: card.revision };
-      }}
+      ?loading=${this.opening}
+      @click=${() => void this.openWindow(false)}
       >${t(label)}</wt-button
     >`;
   }
@@ -273,6 +318,8 @@ export class AeatCertificateCard extends LitElement {
   }
 
   #taxId(c: Installed): TemplateResult {
+    if (c.holder?.kind === "person")
+      return html`${c.holder.taxId ?? t("aeat_certificate.not_recorded")}`;
     if (c.taxId === null)
       return html`<span class="muted">${t("aeat_certificate.no_tax_id")}</span>`;
     if (c.taxIdMatches === false) {
@@ -332,12 +379,12 @@ export class AeatCertificateCard extends LitElement {
           ? day(c.validUntil, zone)
           : `${day(c.validUntil, zone)} · ${remaining(c, zone)}`;
     return html`${
-        this.checkedAt === undefined
+        !this.justInstalled || !c.checkedAt
           ? nothing
           : html`<p class="status" data-test="certificate-installed" data-stage="installed">
               <span class="dot" aria-hidden="true"></span
               ><span
-                >${card.practice ? t("aeat_certificate.practice.installed_line") : t("aeat_certificate.installed_line", { time: time(this.checkedAt, zone) })}</span
+                >${card.practice ? t("aeat_certificate.practice.installed_line") : t("aeat_certificate.installed_line", { time: time(c.checkedAt, zone) })}</span
               >
             </p>`
       }${
@@ -350,9 +397,9 @@ export class AeatCertificateCard extends LitElement {
             </wt-notice>`
       }
       <dl>
-        ${this.#row("aeat_certificate.issued_to", "issued-to", c.organisation ?? "—")}
+        ${this.#row("aeat_certificate.issued_to", "issued-to", c.holder?.legalName ?? c.organisation ?? (c.holder?.kind === "person" ? t("aeat_certificate.not_recorded") : "—"))}
         ${this.#row("aeat_certificate.tax_id", "tax-id", this.#taxId(c))}
-        ${this.#row("aeat_certificate.type", "type", t(`aeat_certificate.kind.${c.kind}`))}
+        ${c.holder?.kind === "person" ? nothing : this.#row("aeat_certificate.type", "type", t(`aeat_certificate.kind.${c.kind}`))}
         ${this.#row("aeat_certificate.issued_by", "issued-by", c.issuer ?? "—")}
         ${this.#row("aeat_certificate.valid_from", "valid-from", day(c.validFrom, zone))}
         ${this.#row("aeat_certificate.valid_until", "valid-until", until, c.stage ?? undefined)}
@@ -379,14 +426,12 @@ export class AeatCertificateCard extends LitElement {
         ? nothing
         : html`<dashboard-aeat-certificate-dialog
             .client=${this.client}
-            .revision=${this.dialog.revision}
-            .savedCard=${card!}
+            .resumedEdits=${this.dialog.edits}
+            .startDetails=${this.dialog.details}
+            .revision=${this.dialog.card?.revision ?? null}
+            .taxWindow=${this.dialog.window}
+            .savedCard=${this.dialog.card}
             .permissionContinuation=${this.permissionContinuation}
-            @aeat-certificate-installed=${(event: CustomEvent<{ checkedAt: string }>) => {
-              event.stopPropagation();
-              this.checkedAt = event.detail.checkedAt;
-              void this.#load();
-            }}
             @aeat-certificate-changed=${(event: Event) => {
               event.stopPropagation();
               this.#stale = true;

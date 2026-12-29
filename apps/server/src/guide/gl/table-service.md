@@ -359,9 +359,9 @@ na lapela **Tíckets** do departamento.
 ## Configurar os datos da empresa para as facturas {#business-details}
 
 Abre **Axustes do local → Negocio**. Para actualizar o nome ou razón social, rexistra primeiro
-o novo nome na Axencia Tributaria. Logo escolle **Cambia** xunto a **Nome ou razón social**.
+o novo nome na Axencia Tributaria. Logo escolle **Cambia** xunto a **Nome ou razón social e NIF**.
 
-Se fixeches as probas cun NIF incorrecto, escolle **Cambia** xunto a **NIF** mentres sigas en
+Se fixeches as probas cun NIF incorrecto, escolle **Cambia** xunto a **Nome ou razón social e NIF** mentres sigas en
 Preparación.
 As facturas anteriores conservan o NIF antigo.
 

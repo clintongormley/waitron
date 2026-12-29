@@ -1194,7 +1194,8 @@ credentials' `node-signing-key.ts` append role-change and rotation events throug
 (`PUT /management-api/venue-details/registered-address`) and Preparation tax ID change
 (`PUT /management-api/venue-details/tax-id`) reach `taxpayer` through
 `packages/provisioning/src/taxpayer-name.ts`, each updating its own column (`legal_name`,
-`taxpayer_domicile` or `tax_id`) alone; and the
+`taxpayer_domicile` or `tax_id`) alone, and `PUT /management-api/venue-details/tax-details` writes the
+name and tax ID in one transaction with the same two functions; and the
 dashboard's privacy contact (`PUT /management-api/venue-privacy`) and configuration imports use
 `packages/provisioning/src/privacy-contact.ts` to save the two privacy fields in `settings.venue`.
 Only `taxpayer-name.ts` and `venue-apply.ts` write `taxpayer`, as

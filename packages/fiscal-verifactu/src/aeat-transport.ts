@@ -14,6 +14,7 @@ import type { ClientOptions, VerifactuClient } from "@waitron/verifactu";
 import type { FiscalDutyDeps, FiscalDutyLog } from "@waitron/fiscal";
 import { watchedClient } from "./unreadable-reply.js";
 import { openCertificate } from "./certificate-open.js";
+import type { CertificateDetails } from "./certificate-file.js";
 import type { Identity } from "./certificate-open-answer.js";
 import { AGENCY_SENDING_FAULT_CODES } from "./sent-again.js";
 import { createSecureContext, getCACertificates, type SecureContext } from "node:tls";
@@ -68,7 +69,7 @@ export function certMaterialFrom(
 
 interface Prepared {
   identity: Identity;
-  fingerprint: string;
+  details: CertificateDetails;
   context?: SecureContext;
 }
 
@@ -83,15 +84,36 @@ function unusable() {
 async function prepare(material: CertMaterial): Promise<Prepared | null> {
   const opened = await openCertificate(material.pfx, material.passphrase, { prepare: true });
   if (!opened.ok || !opened.identity) return null;
-  return { identity: opened.identity, fingerprint: opened.details.fingerprint };
+  return { identity: opened.identity, details: opened.details };
 }
 
-export function prepareCandidate(material: CertMaterial, identity: Identity, fingerprint: string) {
-  connections.set(material, { identity, fingerprint });
+export function prepareCandidate(
+  material: CertMaterial,
+  identity: Identity,
+  details: CertificateDetails,
+) {
+  connections.set(material, { identity, details });
 }
 
 export function rememberInstalled(db: Database, revision: string, material: CertMaterial) {
   current.set(db, { revision, opening: Promise.resolve(connections.get(material) ?? null) });
+}
+
+/** Opens the stored certificate once per revision; a failure is not remembered. */
+async function openOnce(db: Database, revision: string, material: CertMaterial) {
+  let entry = current.get(db);
+  if (entry?.revision !== revision) {
+    entry = { revision, opening: prepare(material) };
+    current.set(db, entry);
+  }
+  const prepared = await entry.opening;
+  if (!prepared && current.get(db) === entry) current.delete(db);
+  return prepared;
+}
+
+/** What the stored certificate says, or null when its file does not open. */
+export async function installedDetails(db: Database, revision: string, material: CertMaterial) {
+  return (await openOnce(db, revision, material))?.details ?? null;
 }
 
 export async function readCertMaterial(db: Database, ring: KeyRing): Promise<CertMaterial> {
@@ -104,14 +126,7 @@ export async function readCertMaterial(db: Database, ring: KeyRing): Promise<Cer
     }
     return { revision, material: certMaterialFrom(await getCredential(tx, ring, ref), ref) };
   });
-  let entry = current.get(db);
-  if (entry?.revision !== revision) {
-    entry = { revision, opening: prepare(material) };
-    current.set(db, entry);
-  }
-  const prepared = await entry.opening;
-  if (!prepared && current.get(db) === entry) current.delete(db);
-  connections.set(material, prepared);
+  connections.set(material, await openOnce(db, revision, material));
   return material;
 }
 
@@ -262,7 +277,7 @@ export function aeatClientResolver(deps: TransportDeps, log?: FiscalDutyLog): Cl
       };
       const report = deps.reportUnreadableReply;
       const client = report ? watchedClient(options, report) : createClient(options);
-      const certificateFingerprint = () => connections.get(material)?.fingerprint ?? null;
+      const certificateFingerprint = () => connections.get(material)?.details.fingerprint ?? null;
       return { ...client, certificateFingerprint };
     },
     closeAll: async () => {

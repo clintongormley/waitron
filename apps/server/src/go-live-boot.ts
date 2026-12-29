@@ -152,8 +152,8 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     if (setting || run.status === "running" || run.status === "saved") refuseGoLive("running");
   };
   const readCertificate = async () => {
-    const { practiceNodeId: nodeId, practice, now } = deps;
-    const seat = { db: practice.venue, nodeId, authorize: null, nameOf };
+    const { practiceNodeId: nodeId, practice, ring, now } = deps;
+    const seat = { db: practice.venue, ring, nodeId, authorize: null, nameOf };
     return (await deps.certificate?.read(seat, now())) ?? null;
   };
   /** What anybody signed in may know. */

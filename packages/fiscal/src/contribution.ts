@@ -69,10 +69,12 @@ export interface FiscalCertificateReminder {
 export interface FiscalCertificateSeat {
   /** The card, as JSON of which the host reads only `revision`: it tells one certificate from another,
    * and is null when none is held. One transaction; `authorize` runs first in it.
-   * When `authorize` is null, for a caller that let the person in, nothing is locked or written. */
+   * When `authorize` is null, for a caller that let the person in, nothing is locked or written.
+   * A stored file is opened only once the transaction has ended. */
   read(
     deps: {
       db: Database;
+      ring: KeyRing;
       nodeId: string;
       authorize: ((tx: Transaction) => Promise<void>) | null;
       nameOf(tx: Transaction, personId: string): Promise<string | null>;
@@ -124,6 +126,33 @@ export interface FiscalCertificateSeat {
     body: unknown,
     now: Date,
   ): Promise<{ readonly reason: string; readonly date?: string; readonly unrecorded?: true }>;
+  /** Asks the authority whether a file, or the installed certificate when the body carries none, may
+   * file for a name and tax ID that need not be the saved ones. It writes nothing; an accepted
+   * answer is kept in memory for that person, for 15 minutes. `authorize` runs before the file is
+   * opened, and answers the tidied, checked name and tax ID. Aborting `signal` rejects. */
+  check?(
+    deps: {
+      db: Database;
+      ring: KeyRing;
+      nodeId: string;
+      environment: DeploymentEnvironment;
+      signal: AbortSignal;
+      authorize(tx: Transaction): Promise<{ personId: string; legalName: string; taxId: string }>;
+      clock(): Date;
+    },
+    body: unknown,
+    now: Date,
+  ): Promise<{ reason: string; field?: "taxId"; date?: string; nameBound?: true }>;
+  /** Opens a file to install and finds the accepted answer `check` kept for it, asking the authority
+   * nothing; it throws when they do not fit `asked`. The caller runs `write` in its own transaction,
+   * before its other writes, where it can still throw, and `committed` once that has committed. An
+   * undefined `certificate` is a new tax ID saved without a file: `write` then only throws, unless
+   * no certificate is installed or the installed one was accepted for it. */
+  prepareSave?(
+    deps: { db: Database; ring: KeyRing; nodeId: string; clock(): Date; log?: FiscalDutyLog },
+    asked: { personId: string; legalName: string; taxId: string },
+    certificate: unknown | undefined,
+  ): Promise<{ write(tx: Transaction, personId: string): Promise<void>; committed(): void }>;
   /** Remembers that the authority did not accept a certificate, for the card to say. */
   refusal?: {
     /** Names the certificate of the newest install that `nodeId` finds, or null; `mark` takes it. */
