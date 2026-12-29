@@ -199,6 +199,8 @@ export class ReopenedBillNavigation {
       closed: (billId, ticket, undelivered) => {
         const session = this.session;
         if (session?.billId !== billId) return;
+        // Only a bill never filed closes with no document, and a reopened one was.
+        if (!ticket) return session.read();
         const { correction } = ticket;
         if (!undelivered)
           return this.#showReceipt(

@@ -27,6 +27,7 @@ import {
 import { cookieOfPersonHolding } from "./testing/cancel-invoice-venue.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
+import { changeThenPress, pressClose } from "./testing/exactly-paid-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import {
   billRevisionOf,
@@ -133,6 +134,12 @@ const heldDiscounts = (billId: string) =>
 
 const refundOverpaid = (billId: string, cardId: string, amount: string) =>
   refund(billId, cardId, amount, { overpaid: true });
+
+/** Refunds the whole extra, which leaves the bill open with nothing filed, then closes it. */
+const refundThenClose = (bill: { tabId: string; cardId: string }, amount: string) =>
+  changeThenPress(venue, bill.tabId, async () =>
+    ok(await refundOverpaid(bill.tabId, bill.cardId, amount)),
+  );
 
 /** A card refund the provider has not answered; its submission id. */
 async function waitingRefund(
@@ -326,7 +333,7 @@ describe("GET /api/working-orders/:id/reopening on a reopened bill", () => {
     const bill = await finished();
     await reopen(bill.tabId);
     ok(await billDiscount(bill.tabId, "4.00"));
-    ok(await refundOverpaid(bill.tabId, bill.cardId, "4.00"));
+    await refundThenClose(bill, "4.00");
     await reopen(bill.tabId);
     ok(await billDiscount(bill.tabId, "3.00"));
 
@@ -484,6 +491,8 @@ describe("the receipt GET /api/working-orders/:id/reopening names", () => {
     expect(await receipt()).toEqual(own);
     ok(await discountDish(bill.tabId, "Octopus", "9.50"));
     ok(await refundOverpaid(bill.tabId, bill.cardId, "9.50"));
+    expect(await receipt()).toEqual(own);
+    ok(await pressClose(venue, venue.cookie, bill.tabId));
 
     const corrected = { saleId: corrections(bill.tabId)[0]!.id, workingOrderId: null };
     expect(await receipt()).toEqual(corrected);
@@ -522,6 +531,17 @@ describe("a finished table's reopened bill", () => {
     const before = fiscalRecordCount(venue);
 
     ok(await refundOverpaid(bill.tabId, bill.cardId, "18.00"));
+    expect(ok(await reopening(bill.tabId))).toMatchObject({ reopened: true, atTable: false });
+    expect(ok(await get(`/api/working-orders/${bill.tabId}/payments`))).toMatchObject({
+      status: "open",
+      total: "30.00",
+      received: "30.00",
+      overpaid: "0.00",
+    });
+    expect((await openRowOf(bill.tabId))!.bill).toHaveProperty("offTable");
+    expect(fiscalRecordCount(venue)).toBe(before);
+
+    ok(await pressClose(venue, venue.cookie, bill.tabId));
 
     expect(await statusOf(venue, bill.tabId)).toBe("settled");
     expect(fiscalRecordCount(venue)).toBe(before + 1);
@@ -532,7 +552,17 @@ describe("a finished table's reopened bill", () => {
     ]);
   });
 
-  it("stays open while its card refund waits, and is closed with one correction once the card pays it back", async () => {
+  it("stays open once made free and refunded whole, until staff close it with one correction", async () => {
+    const bill = await finished();
+    await reopen(bill.tabId);
+    ok(await billDiscount(bill.tabId, "48.00"));
+
+    await refundThenClose(bill, "48.00");
+
+    expect(corrections(bill.tabId)).toEqual([expect.objectContaining({ total: -4800 })]);
+  });
+
+  it("stays open while its card refund waits, and after the card pays it back, until staff close it with one correction", async () => {
     const bill = await finished();
     await reopen(bill.tabId);
     ok(await discountDish(bill.tabId, TORTE, "18.00"));
@@ -542,7 +572,10 @@ describe("a finished table's reopened bill", () => {
 
     venue.card.scriptNextRefund({ made: "completed", answer: "made" });
     ok(await refund(bill.tabId, bill.cardId, "18.00", { overpaid: true, submissionId }));
+    expect(ok(await reopening(bill.tabId))).toMatchObject({ reopened: true });
+    expect(corrections(bill.tabId)).toEqual([]);
 
+    ok(await pressClose(venue, venue.cookie, bill.tabId));
     const filed = corrections(bill.tabId);
     expect(filed).toEqual([expect.objectContaining({ total: -1800 })]);
     expect(ok(await reopening(bill.tabId))).toMatchObject({
@@ -568,7 +601,7 @@ describe("a finished table's reopened bill", () => {
     const bill = await finished();
     await reopen(bill.tabId);
     ok(await discountDish(bill.tabId, "Octopus", "9.50"));
-    ok(await refundOverpaid(bill.tabId, bill.cardId, "9.50"));
+    await refundThenClose(bill, "9.50");
     const receipt = ok(await get(`/api/transactions/${corrections(bill.tabId)[0]!.id}/receipt`));
     expect(receipt).toMatchObject({ billId: bill.tabId });
     expect(receipt).not.toHaveProperty("workingOrderId");
@@ -584,7 +617,9 @@ describe("a finished table's reopened bill", () => {
     ok(await discountDish(bill.tabId, "Octopus", "9.50"));
     const cookie = await cookieOfPersonHolding({ venue }, "payment.take");
     const closer = { ...venue, cookie };
-    ok(await refundAsManager(closer, bill.tabId, bill.cardId, "9.50", { overpaid: true }));
+    await changeThenPress(closer, bill.tabId, async () =>
+      ok(await refundAsManager(closer, bill.tabId, bill.cardId, "9.50", { overpaid: true })),
+    );
     const issuedBy = async (saleId: string) =>
       ok(await get(`/api/transactions/${saleId}/receipt`)).issuedBy;
     expect(await issuedBy(saleOf(bill.tabId))).toBe("Anna");

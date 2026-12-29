@@ -1537,7 +1537,8 @@ seva taula ja no està oberta.
   descompte al compte**. La **×** del costat d’un descompte aplicat després de reobrir el compte el treu, fins que
   es retornin diners.
 - **Si els clients han pagat de més,** el botó de baix diu **Retorna** i l’import. Quan s’ha retornat tot aquest
-  import, el compte es tanca sol i s’emet el tiquet o la factura corregits.
+  import, tria **Imprimeix el tiquet corregit** o **Envia el tiquet corregit** per tancar el compte. Amb una factura
+  completa, els botons diuen factura. La correcció no s’emet fins aleshores.
 - **Si no has canviat res,** tria **Tanca sense canvis**. Tornar a **Comptes** també tanca un compte que acabes de
   reobrir des del tiquet.
 

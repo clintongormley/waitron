@@ -77,7 +77,29 @@ const refundOf = (over: Partial<BillRefundView> = {}): BillRefundView => ({
   ...over,
 });
 
-/** The box once the refund has gone through: it closed the bill with one correction. */
+/** An overpaid bill that also holds a booking's payment, so the box closes it at the refund. */
+function overpaidWithBooking() {
+  overpaid();
+  const [paid] = box.balance.payments!;
+  const booking = { ...paid!, id: "booking", method: "booking_advance", applied: "10.00" } as const;
+  box.balance.payments = [
+    { ...paid!, applied: "50.00" },
+    { ...booking, hasTicket: true },
+  ];
+}
+
+/** The box once the refund has gone through on any other bill: exactly paid, and still open. */
+function paidExactly() {
+  const money = { total: "40.00", outstanding: "0.00", overpaid: "0.00" };
+  box.bill = { ...box.bill, ...money };
+  box.balance = { ...money, received: "40.00", payments: [paidCard([refundOf()])] };
+}
+const TO_CLOSE = [
+  ["Print corrected receipt", "primary"],
+  ["Email corrected receipt", "secondary"],
+];
+
+/** The bill once it is closed with one correction. */
 function closedByRefund() {
   box.reopened = false;
   box.receipt = { saleId: "sale-r", workingOrderId: null };
@@ -117,9 +139,9 @@ const receiptsRead = (api: Awaited<ReturnType<typeof openFromBills>>["api"]) =>
 
 describe("Refund on a finished table's reopened bill", () => {
   it.each(["after", "before"])(
-    "closes the bill and opens its corrected receipt once, when the box's news comes %s its answer",
+    "closes a bill with a booking's payment and opens its corrected receipt once, when the box's news comes %s its answer",
     async (order) => {
-      overpaid();
+      overpaidWithBooking();
       const stream = liveReadFixture();
       const sent = deferred<BillRefundResult>();
       const refundBillPayment = vi.fn(() => {
@@ -161,7 +183,7 @@ describe("Refund on a finished table's reopened bill", () => {
   );
 
   it("opens the Customer document window instead when the corrected receipt did not go", async () => {
-    overpaid();
+    overpaidWithBooking();
     const stream = liveReadFixture();
     const sent = deferred<BillRefundResult>();
     const { el, api } = await openFromBills({
@@ -399,18 +421,31 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     box.removable = ["d-1"];
   };
 
-  it("is refunded and closed, and its corrected receipt opens", async () => {
+  it("stays open once refunded, saying nothing was issued, until staff print its corrected receipt", async () => {
     const { el, api } = await openFromBills({
       ...discounts(),
       refundBillPayment: vi.fn(async () => {
-        closedByRefund();
+        paidExactly();
         return answer(refundOf());
       }),
     });
     await giveFree(el, "Red wine");
     await openRefund(el);
+    await flush(el, 6);
+    expect(window(el)!.receiptOffer).toBeNull();
+    expect(window(el)!.shadowRoot!.querySelector(".receipt-way, .receipt-unavailable")).toBeNull();
     await sendRefund(el);
+
+    await expect.poll(() => foot(el)).toEqual(TO_CLOSE);
+    expect(api.refundBillPayment!.mock.lastCall![2]).not.toHaveProperty("receipt");
+    expect(window(el)).toBeNull();
+    expect(banner(el)).toBeNull();
+    expect(receiptsRead(api)).toEqual([]);
+    expect(api.closeZeroBill!).not.toHaveBeenCalled();
+
+    press(el, '[data-foot="close-print"]');
     await expect.poll(() => receipt(el)).not.toBeNull();
+    expect(api.closeZeroBill!).toHaveBeenCalledOnce();
     expect(receiptsRead(api)).toEqual(["sale-r"]);
   });
 
@@ -715,20 +750,20 @@ describe("a card refund still waiting on a finished table's reopened bill", () =
   });
   const NOTHING = { foot: undefined, menu: false, dish: false, x: false };
 
-  it("offers nothing, and shows the corrected receipt once the card has paid it back", async () => {
+  it("offers nothing, and its closing buttons once the card has paid it back", async () => {
     const { el, api, news } = await waiting();
     expect(offered(el)).toEqual(NOTHING);
     expect(banner(el)).toBeNull();
     expect(receipt(el)).toBeNull();
 
-    closedByRefund();
+    paidExactly();
     news();
-    await expect.poll(() => receipt(el)).not.toBeNull();
-    expect(receiptsRead(api)).toEqual(["sale-r"]);
-    expect(own(el)).toBeNull();
+    await expect.poll(() => foot(el)).toEqual(TO_CLOSE);
+    expect(receiptsRead(api)).toEqual([]);
+    expect(receipt(el)).toBeNull();
   });
 
-  it("shows the corrected receipt though the read the box's news asked for failed", async () => {
+  it("shows the corrected receipt of a bill closed meanwhile though the read the box's news asked for failed", async () => {
     const { el, api, news } = await waiting();
     closedByRefund();
     api.getBillReopening!.mockRejectedValueOnce(new TypeError("Failed to fetch"));

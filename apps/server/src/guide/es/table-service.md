@@ -1600,7 +1600,8 @@ mesa ya no está abierta.
   cuenta**. La **×** junto a un descuento aplicado después de reabrir la cuenta lo quita, hasta que se devuelva
   algo de dinero.
 - **Si los clientes han pagado de más,** el botón de abajo dice **Devolver** y el importe. Cuando se ha devuelto
-  todo ese importe, la cuenta se cierra sola y se emite el ticket o la factura corregidos.
+  todo ese importe, elige **Imprimir ticket corregido** o **Enviar ticket corregido** para cerrar la cuenta. Con una
+  factura completa, los botones dicen factura. La corrección no se emite hasta entonces.
 - **Si no has cambiado nada,** elige **Cerrar sin cambios**. Volver a **Cuentas** también cierra una cuenta que
   acabas de reabrir desde su ticket.
 

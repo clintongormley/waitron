@@ -1652,7 +1652,8 @@ está aberta.
   na conta**. O **×** ao lado dun desconto aplicado despois de reabrir a conta retírao, ata que se devolvan
   cartos.
 - **Se os comensais pagaron de máis,** o botón de abaixo di **Devolve** e o importe. Cando se devolveu todo ese
-  importe, a conta péchase soa e emítese o tícket ou a factura corrixidos.
+  importe, escolle **Imprime o tícket corrixido** ou **Envía o tícket corrixido** para pechar a conta. Cunha factura
+  completa, os botóns din factura. A corrección non se emite ata entón.
 - **Se non cambiaches nada,** escolle **Pecha sen cambios**. Volver a **Contas** tamén pecha unha conta que acabas
   de reabrir desde o seu tícket.
 

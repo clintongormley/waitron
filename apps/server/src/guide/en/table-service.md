@@ -1535,7 +1535,8 @@ table is no longer open.
   The **×** beside a discount given since you reopened the bill takes it off again, until any money has been
   refunded.
 - **When the guests have paid too much,** the button at the bottom says **Refund** and the amount. Once the whole
-  amount has gone back, the bill closes by itself and its corrected receipt or invoice is issued.
+  amount has gone back, choose **Print corrected receipt** or **Email corrected receipt** to close the bill. A full
+  invoice's buttons say invoice. The correction is issued only then.
 - **If you changed nothing,** choose **Close, no changes**. Going back to **Bills** also closes a bill you have
   just reopened from its receipt.
 
