@@ -1,3 +1,4 @@
+import { phoneDefaults as phone } from "./screens/table-codes-page.test-helpers.js";
 // Dashboard search and navigation connect available modules to screens and browser history.
 import { deep, venueServiceModel } from "./testing/department-receipt-app-fixture.js";
 import { deferred } from "./testing/backup-settings-evidence-fixture.js";
@@ -1317,24 +1318,41 @@ it.each([
     const minutes = () => editor()!.querySelector("wt-number-stepper")!;
     view = { ...view, revision: 4, doc: { ...view.doc, limit: 10 } };
     await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "25");
-    const form = deep(root, "department-settings") as HTMLElementTagNameMap["department-settings"];
-    expect(form.hasUnsavedChanges).toBe(true);
-    const department = deep(root, "department-page")!.shadowRoot!;
-    const save = () => department.querySelector<HTMLElement>("wt-form-actions [data-test=save]");
+    const form = () =>
+      deep(root, "department-settings") as HTMLElementTagNameMap["department-settings"];
+    expect(form().hasUnsavedChanges).toBe(true);
+    const department = () => deep(root, "department-page")!.shadowRoot!;
+    const save = () => department().querySelector<HTMLElement>("wt-form-actions [data-test=save]");
     expect(save()).not.toBeNull();
     await userEvent.click(save()!);
     await expect.poll(() => editor()?.querySelectorAll("wt-number-stepper")[1]?.value).toBe("10");
     await userEvent.click(save()!);
     await expect.poll(() => view.doc.preparationMinutes).toBe(25);
     expect(location.pathname).toBe(address);
-    await expect.poll(() => form.hasUnsavedChanges).toBe(false);
+    await expect.poll(() => form().hasUnsavedChanges).toBe(false);
     expect(minutes().value).toBe("25");
     if (change) {
+      const limit = () => editor()!.querySelectorAll("wt-number-stepper")[1]!;
+      await userEvent.fill(limit().shadowRoot!.querySelector("input")!, "9");
+      const question = root.querySelector("wt-unsaved-changes")!;
+      for (const choice of ["keep", "discard"]) {
+        root.querySelector<HTMLElement>("[data-test=nav-venue-operations]")!.click();
+        await expect.poll(() => question.open).toBe(true);
+        await userEvent.click(question.shadowRoot!.querySelector(`[data-choice=${choice}]`)!);
+        await expect.poll(() => question.open).toBe(false);
+        if (choice === "keep") {
+          expect(location.pathname).toBe(address);
+          expect(limit().value).toBe("9");
+        }
+      }
+      await expect.poll(() => location.pathname).toBe("/venue-operations");
+      history.back();
+      await expect.poll(() => editor()?.querySelectorAll("wt-number-stepper")[1]?.value).toBe("10");
       await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "30");
-      expect(form.hasUnsavedChanges).toBe(true);
+      expect(form().hasUnsavedChanges).toBe(true);
     }
     await userEvent.click(
-      department.querySelector<HTMLElement>('wt-form-actions [slot="cancel"]')!,
+      department().querySelector<HTMLElement>('wt-form-actions [slot="cancel"]')!,
     );
     await expect.poll(() => location.pathname).toBe("/venue-operations");
   },
@@ -1359,11 +1377,13 @@ const TABLE_CODES = "/ways-to-order/way/tables";
 /** A box with these zones on, passing whatever is not about them to `other`. */
 const withZonesOn = (names: string[], other = request) =>
   (async (path, method, body, options) => {
-    if (path.endsWith("/table-codes/address")) return { status: "ready" };
+    if (path.endsWith("/table-codes/address"))
+      return {
+        status: "ready",
+        publicAddressUrl: "https://cloud.example/account/remote-access/venue#public-address",
+      };
     if (path.endsWith("/table-codes/printers")) return [];
-    if (path.endsWith("/table-codes/approval")) return { dishes: 40, cents: 40000, revision: 0 };
-    if (path.endsWith("/table-codes/payment"))
-      return { phonePayment: false, card: true, email: true, revision: 0 };
+    if (path.endsWith("/table-codes/availability")) return { card: true, email: true };
     if (path.endsWith("/table-ordering"))
       return names.map((name) => ({
         id: name.toLowerCase(),
@@ -1380,6 +1400,49 @@ const withZonesOn = (names: string[], other = request) =>
     if (path.includes("/opening-hours/month")) return { days: [] };
     return other(path, method, body, options);
   }) as DashboardRequest;
+
+it.each([
+  [false, true],
+  [true, false],
+  [true, true],
+])(
+  "opens the department phone link with availability %s and edit rights %s",
+  async (available, edit) => {
+    if (available) openOnlineOrdering("tableCodes");
+    const department = "/venue-operations/department/deli";
+    const room = { id: "bar", name: "Bar", departmentId: "deli", departmentName: "Deli" };
+    const venue = venueServiceModel(
+      [{ id: "deli", name: "Deli" }],
+      [{ ...room, serviceMode: "table_tab" }],
+    );
+    const zones = [{ zoneId: "bar", orderStart: "table" }];
+    const salePolicies = { ...venue.salePolicies, zones };
+    const settings = { ...venue, phoneByDepartment: { deli: phone }, salePolicies };
+    const { el } = await mount({
+      path: department + "/view/phone",
+      permissions: edit ? ["venue.view", "venue.configure"] : ["venue.view"],
+      waitForScreen: edit ? "department-settings" : "department-viewer",
+      request: withZonesOn(["Bar"], (async (path, ...args) =>
+        path === "/management-api/venue-service"
+          ? settings
+          : request(path, ...args)) as DashboardRequest),
+    });
+    const panel = () => deep(el.shadowRoot!, "dashboard-table-codes-page");
+    if (!available || !edit) {
+      await expect.poll(() => location.pathname).toBe(edit ? department : "/venue-operations");
+      expect(panel()).toBeNull();
+      expect(deep(el.shadowRoot!, 'button[data-key="phone"]')).toBeNull();
+      return;
+    }
+    await expect.poll(panel).toMatchObject({
+      departmentId: "deli",
+      phoneDraft: { phone, zones: [expect.objectContaining({ id: "bar" })] },
+    });
+    expect(location.pathname).toBe(department + "/view/phone");
+    await expect.poll(() => panel()?.shadowRoot?.querySelector(".choose-address a")).toBeTruthy();
+    await expect.poll(() => panel()?.shadowRoot?.textContent).toContain("Print codes…");
+  },
+);
 
 it("keeps table codes out of navigation and direct links before they open", async () => {
   const { el } = await mount({
@@ -1404,99 +1467,20 @@ it("keeps table codes out of direct links when only collection has opened", asyn
   expect(el.shadowRoot!.querySelector("dashboard-table-codes-page")).toBeNull();
 });
 
-it("opens the table codes page from its address with edit rights", async () => {
+it("retires the old table codes address even for editors with phone orders enabled", async () => {
   openOnlineOrdering("tableCodes");
   const { el } = await mount({
     path: TABLE_CODES,
-    permissions: ["venue.configure"],
-    request: zonesLoading,
-    waitForScreen: "dashboard-table-codes-page",
-  });
-  const root = el.shadowRoot!;
-  expect(root.querySelector("[data-test=nav-ways-to-order]")).toBeTruthy();
-  expect(
-    root.querySelector("dashboard-table-codes-page")!.shadowRoot!.querySelector("h1")?.textContent,
-  ).toBe("Table QR codes");
-});
-
-it("opens table codes from its row, and Back stays true after leaving a zone's window", async () => {
-  openOnlineOrdering("tableCodes");
-  const { el } = await mount({
-    path: "/ways-to-order",
-    request: withZonesOn(["Bar"]),
-    waitForScreen: "dashboard-ways-to-order",
-  });
-  const root = el.shadowRoot!;
-  const row = () =>
-    root
-      .querySelector("dashboard-ways-to-order")!
-      .shadowRoot!.querySelector("wt-data-table")!
-      .shadowRoot!.querySelector("tbody a");
-  await expect.poll(() => row()?.getAttribute("href")).toBe(TABLE_CODES);
-  await userEvent.click(row()!);
-  await expect.poll(() => root.querySelector("dashboard-table-codes-page")).toBeTruthy();
-  expect(location.pathname).toBe(TABLE_CODES);
-
-  const codes = () => root.querySelector("dashboard-table-codes-page")?.shadowRoot;
-  const zoneRow = () =>
-    codes()?.querySelector("wt-data-table")?.shadowRoot?.querySelector("tbody a");
-  const cancel = () =>
-    codes()
-      ?.querySelector("dashboard-table-codes-zone-dialog")
-      ?.shadowRoot?.querySelector("wt-button[slot=cancel]");
-  await expect.poll(zoneRow).toBeTruthy();
-  await userEvent.click(zoneRow()!);
-  await expect.poll(cancel).toBeTruthy();
-  await navigationGuardFor(window)!.write("/venue-operations");
-  await expect.poll(codes).toBeUndefined();
-  history.back();
-  await expect.poll(cancel).toBeTruthy();
-  await userEvent.click(cancel()!);
-  await expect.poll(() => location.pathname).toBe(TABLE_CODES);
-  history.back();
-  await expect.poll(() => location.pathname).toBe("/ways-to-order");
-});
-
-it("keeps table codes out of Ways for a person who may only look", async () => {
-  openOnlineOrdering("collection", "tableCodes");
-  const { el } = await mount({
-    path: TABLE_CODES,
-    permissions: ["venue.view"],
+    permissions: ["venue.configure", "venue.view"],
     request: zonesLoading,
     waitForScreen: "[data-test=nav-overview]",
   });
-  expect(el.shadowRoot!.querySelector("[data-test=nav-ways-to-order]")).toBeNull();
-  expect(el.shadowRoot!.querySelector("dashboard-table-codes-page")).toBeNull();
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-test=nav-ways-to-order]")).toBeNull();
+  expect(root.querySelector("dashboard-table-codes-page")).toBeNull();
+  expect(root.querySelector("dashboard-overview-screen")).toBeTruthy();
 });
 
-it.each(["the link above the title", "the sidebar"])(
-  "leaves neither the page nor the zone in the address, by %s",
-  async (by) => {
-    openOnlineOrdering("collection", "tableCodes");
-    const { el } = await mount({
-      path: `${TABLE_CODES}/zone/terrace`,
-      request: zonesLoading,
-      waitForScreen: "dashboard-table-codes-page",
-    });
-    const root = el.shadowRoot!;
-    const tableCodes = () => root.querySelector("dashboard-table-codes-page");
-    expect(location.pathname).toBe(`${TABLE_CODES}/zone/terrace`);
-    await userEvent.click(
-      by === "the sidebar"
-        ? root.querySelector("[data-test=nav-ways-to-order]")!
-        : tableCodes()!.shadowRoot!.querySelector("nav a")!,
-    );
-    await expect.poll(() => location.pathname).toBe("/ways-to-order");
-    await expect.poll(tableCodes).toBeNull();
-    expect(root.querySelector("dashboard-ways-to-order")).toBeTruthy();
-    history.back();
-    await expect.poll(tableCodes).toBeTruthy();
-    expect(location.pathname).toBe(`${TABLE_CODES}/zone/terrace`);
-  },
-);
-
-/** The shell on the codes page as a person whose right to set up the restaurant can be taken away,
- *  over a box that refuses as Waitron's does. `signIn` goes through the shell's own sign-in. */
 async function openTableCodesSignedIn() {
   openOnlineOrdering("tableCodes");
   const labels: Record<string, string[]> = { bar: ["1", "2", "3"], terrace: ["20", "21"] };
@@ -1517,10 +1501,24 @@ async function openTableCodesSignedIn() {
   const box = {
     allowed: true,
     replaced: [] as unknown[],
-    savedLimits: [] as unknown[],
     zonesRead: Promise.resolve(),
   };
+  const rooms = ["Bar", "Terrace"].map((name) => ({
+    id: name.toLowerCase(),
+    name,
+    departmentId: "deli",
+    departmentName: "Deli",
+    serviceMode: "table_tab" as const,
+  }));
+  const venue = venueServiceModel([{ id: "deli", name: "Deli" }], rooms);
+  const zones = rooms.map(({ id }) => ({ zoneId: id, orderStart: "table" }));
   const answer = withZonesOn(["Bar", "Terrace"], (async (path, method, body, options) => {
+    if (path === "/management-api/venue-service")
+      return {
+        ...venue,
+        phoneByDepartment: { deli: phone },
+        salePolicies: { ...venue.salePolicies, zones },
+      };
     const zone = /\/zones\/(\w+)\/table-codes$/.exec(path)?.[1];
     if (!zone && !path.endsWith("/table-codes/replace"))
       return request(path, method, body, options);
@@ -1534,21 +1532,15 @@ async function openTableCodesSignedIn() {
     };
   }) as DashboardRequest);
   const { el, session } = await mount({
-    path: TABLE_CODES,
+    path: "/venue-operations/department/deli/view/phone",
     request: (async (...args) => {
-      const [path, method, body] = args;
-      if (path.endsWith("/table-ordering")) await box.zonesRead;
-      if (path.endsWith("/table-codes/approval") && method === "PUT") {
-        if (!box.allowed) throw NOT_PERMITTED;
-        box.savedLimits.push(body);
-        return body;
-      }
+      if (args[0].endsWith("/table-ordering")) await box.zonesRead;
       return answer(...args);
     }) as DashboardRequest,
-    waitForScreen: "dashboard-table-codes-page",
+    waitForScreen: "department-settings",
   });
   const root = el.shadowRoot!;
-  const codes = () => root.querySelector("dashboard-table-codes-page")?.shadowRoot;
+  const codes = () => deep(root, "dashboard-table-codes-page")?.shadowRoot;
   const paper = () => codes()?.querySelector("dashboard-table-codes-paper-dialog")?.shadowRoot;
   /** The window that prints or replaces codes, only while it has this heading. */
   const dialog = (heading: string) =>
@@ -1656,23 +1648,4 @@ it("returns to Replace with its tables after signing in, and replaces only when 
   await expect.poll(() => box.replaced).toEqual([{ tables: ["bar-2"] }]);
   await expect.poll(() => actions("Print codes")).toEqual(["Cancel", "Print 1 code"]);
   expect(printed).toEqual([]);
-});
-
-it("returns to the card with its changes after signing in", async () => {
-  const { codes, press, box, signIn } = await openTableCodesSignedIn();
-  const card = () => codes()?.querySelector("dashboard-table-codes-limits-card")?.shadowRoot;
-  const dishes = () => card()?.querySelector("wt-number-stepper");
-  await expect.poll(() => dishes()?.value).toBe("40");
-  await userEvent.fill(dishes()!.shadowRoot!.querySelector("input")!, "30");
-  box.allowed = false;
-  await press(card, "Save");
-  await press(card, "Sign in for this action");
-  const before = codes();
-  await signIn();
-  await expect.poll(() => dishes()?.value).toBe("30");
-  expect(codes()).not.toBe(before);
-  await wouldHaveActed();
-  expect(box.savedLimits).toEqual([]);
-  await press(card, "Save");
-  await expect.poll(() => box.savedLimits).toEqual([{ dishes: 30, cents: 40000, revision: 0 }]);
 });

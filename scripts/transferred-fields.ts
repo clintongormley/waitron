@@ -239,7 +239,6 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
     ...all("moves", "a choice", "preparationMinutes intervalMinutes limit"),
   },
   collection_pause: all("stays", "a pause is working state", "paused until"),
-  table_approval: all("moves", "the restaurant’s order limits", "dishes cents"),
   menu: {
     ...all("moves", "a choice", "defaultTakeawayVatRate defaultColor"),
     starterUnitsCreated: ["moves", "the units move"],
@@ -248,7 +247,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
   workforce: { closeGraceDays: ["moves", "a choice"] },
   payments: {
     providers: ["box", "card providers are connected again on a new box"],
-    ...all("moves", "a choice", "phonePayment tipsEnabled tipRates"),
+    ...all("moves", "a choice", "tipsEnabled tipRates"),
     otherCardMachines: ["moves", "standalone machines need no connection"],
   },
   mail: { from: ["box", "the mail server is set up again on a new box"] },

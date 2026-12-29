@@ -15,7 +15,6 @@ export interface OtherCardMachine {
 }
 interface PaymentsDocument {
   providers: Record<string, boolean>;
-  phonePayment?: boolean;
   tipsEnabled: boolean;
   tipRates: string[];
   otherCardMachines: OtherCardMachine[];
@@ -58,12 +57,7 @@ function parseOtherCardMachines(value: unknown): OtherCardMachine[] | null {
 export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
   module: "payments",
   version: 1,
-  transfers: [
-    "phonePayment",
-    "tipsEnabled",
-    "tipRates",
-    "otherCardMachines",
-  ] satisfies (keyof PaymentsDocument)[],
+  transfers: ["tipsEnabled", "tipRates", "otherCardMachines"] satisfies (keyof PaymentsDocument)[],
   defaults: () => ({
     providers: {},
     tipsEnabled: false,
@@ -75,15 +69,10 @@ export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
       return { ok: false, field: "doc" };
     const value = doc as Record<string, unknown>;
     const extra = Object.keys(value).find(
-      (key) =>
-        !["providers", "phonePayment", "tipsEnabled", "tipRates", "otherCardMachines"].includes(
-          key,
-        ),
+      (key) => !["providers", "tipsEnabled", "tipRates", "otherCardMachines"].includes(key),
     );
     if (extra !== undefined) return { ok: false, field: extra };
-    const { phonePayment, tipsEnabled = false, tipRates = DEFAULT_TIP_RATES } = value;
-    if (phonePayment !== undefined && typeof phonePayment !== "boolean")
-      return { ok: false, field: "phonePayment" };
+    const { tipsEnabled = false, tipRates = DEFAULT_TIP_RATES } = value;
     if (typeof tipsEnabled !== "boolean") return { ok: false, field: "tipsEnabled" };
     if (
       typeof value.providers !== "object" ||
@@ -103,7 +92,6 @@ export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
       ok: true,
       doc: {
         providers: { ...value.providers } as Record<string, boolean>,
-        ...(phonePayment === undefined ? {} : { phonePayment }),
         tipsEnabled,
         tipRates: rates.rates,
         otherCardMachines,

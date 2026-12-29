@@ -4362,7 +4362,7 @@ describe("table ordering", () => {
       tablePayFirst: true,
     };
     expect((await save(true)).status).toBe(200);
-    expect(await read()).toMatchObject([{ mode: "on" }]);
+    expect(await read()).toMatchObject([{ mode: "on", phonePayment: true }]);
     expect((await save(true, [zone])).status).toBe(400);
     expect((await save(false, [zone])).status).toBe(200);
     expect((await save(true, [{ ...zone, tableOrdering: null }])).status).toBe(200);
@@ -4373,7 +4373,7 @@ describe("table ordering", () => {
     expect((await save(true)).status).toBe(200);
     expect(await read()).toMatchObject([{ mode: "off" }]);
     expect((await save(true, [{ ...zone, tableOrdering: null }])).status).toBe(200);
-    expect(await read()).toMatchObject([{ mode: "on" }]);
+    expect(await read()).toMatchObject([{ mode: "on", phonePayment: true }]);
   });
 
   it("checks each room's payment choice when enabling phone orders", async () => {
@@ -4393,6 +4393,9 @@ describe("table ordering", () => {
         zones: [{ ...zone, phonePayment: override, tableOrdering: null }],
       });
     expect((await save(false, true, false)).status).toBe(200);
+    expect(await (await send(fx.app, "GET", url, fx.managerCookie)).json()).toMatchObject([
+      { phonePayment: false },
+    ]);
     const enabled = await save(true, true, false);
     expect(enabled.status).toBe(200);
     expect((await enabled.json()).zones).toContainEqual(
@@ -4400,6 +4403,9 @@ describe("table ordering", () => {
     );
     expect((await save(true, true, false)).status).toBe(400);
     expect((await save(true, false, true)).status).toBe(200);
+    expect(await (await send(fx.app, "GET", url, fx.managerCookie)).json()).toMatchObject([
+      { phonePayment: true },
+    ]);
     expect((await save(true, false, null)).status).toBe(400);
   });
 
@@ -4424,7 +4430,9 @@ describe("table ordering", () => {
       expect.objectContaining({ name: "Patio", approveEveryOrder: true }),
     );
     available = true;
-    expect((await save(false)).status).toBe(400);
+    const conflict = await save(false);
+    expect(conflict.status).toBe(400);
+    expect(await conflict.json()).toMatchObject({ error: { params: { zoneId: fx.zoneId } } });
     expect((await save(false, [zone])).status).toBe(400);
     expect((await settingsSnapshot(fx)).model.phoneByDepartment[fx.departmentId]).toMatchObject({
       phonePayment: true,
@@ -4436,29 +4444,47 @@ describe("table ordering", () => {
     );
   });
 
+  function order(
+    fx: Awaited<ReturnType<typeof settingsFixture>>,
+    tableOrdering: string,
+    extra: object = {},
+    cookie = fx.managerCookie,
+  ) {
+    const room = { ...zoneSettings, id: fx.zoneId, name: "Terrace", orderStart: "table" };
+    const zone = { ...room, tableOrdering, ...extra };
+    return send(fx.app, "PUT", fx.departmentPath, cookie, { ...departmentSettings, zones: [zone] });
+  }
   it("excludes counter zones and refuses to enable table ordering there", async () => {
-    const { app, managerCookie, zoneId } = await settingsFixture();
+    const fx = await settingsFixture();
+    const { app, managerCookie, zoneId } = fx;
     await db.update(floorZones).set({ orderStart: "counter" }).where(eq(floorZones.id, zoneId));
     expect(await (await send(app, "GET", url, managerCookie)).json()).toEqual([]);
-    expect((await send(app, "PUT", url + "/" + zoneId, managerCookie, { mode: "on" })).status).toBe(
-      400,
-    );
+    expect((await order(fx, "on", { orderStart: "counter" })).status).toBe(400);
   });
 
   it("limits reading and changing the area to venue configuration and saves only available ways", async () => {
-    const { app, managerCookie, staffCookie, zoneId } = await settingsFixture();
-    const save = (mode: string, cookie = managerCookie) =>
-      send(app, "PUT", url + "/" + zoneId, cookie, { mode });
+    const fx = await settingsFixture();
+    const { app, managerCookie, staffCookie, zoneId } = fx;
+    const save = (mode: string, cookie = managerCookie) => order(fx, mode, {}, cookie);
+    for (const cookie of [managerCookie, staffCookie])
+      expect((await send(app, "PUT", url + "/" + zoneId, cookie, { mode: "on" })).status).toBe(404);
     const read = async () => (await send(app, "GET", url, managerCookie)).json();
     expect((await send(app, "GET", url, staffCookie)).status).toBe(403);
     expect((await save("on", staffCookie)).status).toBe(403);
     for (const invalid of ["unknown", "once_seated", "on_their_own"])
       expect((await save(invalid)).status).toBe(400);
-    const area = { id: zoneId, name: "Terrace", tablePayFirst: false, deviceId: null, devices: [] };
+    const area = {
+      id: zoneId,
+      name: "Terrace",
+      tablePayFirst: false,
+      phonePayment: false,
+      deviceId: null,
+      devices: [],
+    };
     expect(await read()).toEqual([{ ...area, mode: "off" }]);
-    expect((await save("on")).status).toBe(204);
+    expect((await save("on")).status).toBe(200);
     expect(await read()).toEqual([{ ...area, mode: "on" }]);
-    expect((await save("off")).status).toBe(204);
+    expect((await save("off")).status).toBe(200);
     expect(await read()).toEqual([{ ...area, mode: "off" }]);
   });
 
@@ -4536,7 +4562,8 @@ describe("table ordering", () => {
   });
 
   it("keeps an optional order till across mode edits and checks its room on every read and save", async () => {
-    const { app, managerCookie, staffCookie, zoneId, departmentId } = await settingsFixture();
+    const fx = await settingsFixture();
+    const { app, managerCookie, staffCookie, zoneId, departmentId } = fx;
     const [profile] = await seedDeviceProfiles(db, {
       name: "Counter tills",
       formFactor: "pos",
@@ -4546,22 +4573,20 @@ describe("table ordering", () => {
     const other = await seedDevice(db, { label: "Clock" });
     const read = async () => (await send(app, "GET", url, managerCookie)).json();
     const save = (id: string | null, cookie = managerCookie) =>
-      send(app, "PUT", url + "/" + zoneId, cookie, { mode: "on", deviceId: id });
+      order(fx, "on", { orderDeviceIds: id ? [id] : [] }, cookie);
     expect((await save(deviceId, staffCookie)).status).toBe(403);
-    expect((await save(deviceId)).status).toBe(204);
+    expect((await save(deviceId)).status).toBe(200);
     const invalid = await save(other.deviceId);
     expect(invalid.status).toBe(400);
     expect(await invalid.json()).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "deviceId" } },
+      error: { code: "management.request_invalid", params: { field: "orderDeviceIds" } },
     });
-    expect(
-      (await send(app, "PUT", url + "/" + zoneId, managerCookie, { mode: "off" })).status,
-    ).toBe(204);
+    expect((await order(fx, "off")).status).toBe(200);
     const devices = [{ id: deviceId, name: "Bar", profile: "Counter tills" }];
     expect(await read()).toMatchObject([{ mode: "off", deviceId, devices }]);
-    expect((await save(null)).status).toBe(204);
+    expect((await save(null)).status).toBe(200);
     expect(await read()).toMatchObject([{ mode: "on", deviceId: null, devices }]);
-    expect((await save(deviceId)).status).toBe(204);
+    expect((await save(deviceId)).status).toBe(200);
     await withTransaction(db, async (tx) => {
       const room = await createServiceZone(tx, { name: "Dining room", departmentId });
       await setProfileServiceAccess(tx, profile!.id, {
@@ -4589,9 +4614,7 @@ describe("table ordering", () => {
     };
     const zone = "zones/" + fx.zoneId;
     const mode = async () => (await send(fx.app, "GET", url, fx.managerCookie)).json();
-    expect(
-      (await send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "on" })).status,
-    ).toBe(204);
+    expect((await order(fx, "on")).status).toBe(200);
     await change("departments/" + fx.departmentId, "counter", 400);
     expect(await mode()).toMatchObject([{ mode: "on" }]);
     await change(zone, "counter");
@@ -4608,8 +4631,7 @@ describe("table ordering", () => {
         .update(departments)
         .set({ phonePayment: true })
         .where(eq(departments.id, fx.departmentId));
-      const order = () =>
-        send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "on" });
+      const enable = () => order(fx, "on");
       const payment = () =>
         send(
           fx.app,
@@ -4624,8 +4646,8 @@ describe("table ordering", () => {
             tablePayFirst: true,
           },
         );
-      for (const change of route === "settings" ? [order, payment] : [payment, order])
-        expect((await change()).status).toBe(204);
+      for (const change of route === "settings" ? [enable, payment] : [payment, enable])
+        expect((await change()).status).toBe(change === payment ? 204 : 200);
       expect(await (await send(fx.app, "GET", url, fx.managerCookie)).json()).toMatchObject([
         { id: fx.zoneId, mode: "on", tablePayFirst: true },
       ]);
@@ -4641,24 +4663,21 @@ describe("table ordering", () => {
         collectionNumber: null,
         tablePayFirst,
       });
-    const enable = () =>
-      send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "on" });
+    const enable = () => order(fx, "on");
     const read = async () => (await send(fx.app, "GET", url, fx.managerCookie)).json();
-    expect((await enable()).status).toBe(204);
+    expect((await enable()).status).toBe(200);
     const conflict = await policy("table", true);
     expect(conflict.status).toBe(400);
     expect(await conflict.json()).toMatchObject({
       error: { params: { field: "tablePayFirst", reason: "tableOrdering" } },
     });
-    expect(
-      (await send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "off" })).status,
-    ).toBe(204);
+    expect((await order(fx, "off")).status).toBe(200);
     expect((await policy("table", true)).status).toBe(204);
     expect((await enable()).status).toBe(400);
     expect(await read()).toEqual([expect.objectContaining({ mode: "off", tablePayFirst: true })]);
     expect((await policy("counter", false)).status).toBe(204);
     expect(await read()).toEqual([]);
-    expect((await enable()).status).toBe(400);
+    expect((await order(fx, "on", { orderStart: "counter" })).status).toBe(400);
   });
 });
 

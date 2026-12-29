@@ -4,13 +4,9 @@ import {
   isReceiptPrinter,
   printers,
   receiptRollColumns,
-  readSettings,
-  saveSettings,
   readVenueSettings,
 } from "@waitron/db";
-import { PAYMENTS_SETTINGS, readPaymentsSettings } from "@waitron/payments";
-import { sumUpConnectedIn } from "./outside-card.js";
-import { tableReceiptEmailAvailable } from "./table-payment.js";
+import { tablePaymentOffered, tableReceiptEmailAvailable } from "./table-payment.js";
 import { enqueuePrintJob } from "@waitron/printing";
 import {
   type Logger,
@@ -27,7 +23,7 @@ import {
   OUTPUT_LANGUAGES,
   type OutputLanguage,
 } from "@waitron/shared";
-import { TABLE_APPROVAL_SETTINGS, readZoneDeleteImpact, deleteZone } from "@waitron/venue-service";
+import { readZoneDeleteImpact, deleteZone } from "@waitron/venue-service";
 import { and, asc, eq } from "drizzle-orm";
 import type { Hono } from "hono";
 // Error declarations for host codes thrown here, including `zone.not_found`.
@@ -221,79 +217,15 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
     }),
   );
 
-  const approvalPath = "/management-api/table-codes/approval";
-  app.get(approvalPath, (c) =>
-    run(c, log, async () => {
-      c.header("Cache-Control", "no-store");
-      const { doc, revision } = await withVenueAuth(deps, requireManagementSession(c), (tx) =>
-        readSettings(tx, TABLE_APPROVAL_SETTINGS),
-      );
-      return c.json({ ...doc, revision });
-    }),
-  );
-  app.put(approvalPath, (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const body = await readJsonBody<unknown>(c);
-      const saved = await withVenueAuth(deps, sessionId, (tx, personId) => {
-        if (!isRecord(body)) throw new AppError("management.request_invalid", { field: "body" });
-        const { revision, ...limits } = body;
-        if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0)
-          throw new AppError("management.request_invalid", { field: "revision" });
-        const parsed = TABLE_APPROVAL_SETTINGS.parse(limits);
-        if (!parsed.ok) throw new AppError("management.request_invalid", { field: parsed.field });
-        return saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-          doc: parsed.doc,
-          expectedRevision: revision,
-          personId,
-        });
-      });
-      return c.json({ ...saved.doc, revision: saved.revision });
-    }),
-  );
-
-  const paymentPath = "/management-api/table-codes/payment";
-  const payment = { ...deps, log };
-  const availability = async (tx: Transaction, providers: Record<string, boolean>) => ({
-    card: await sumUpConnectedIn(tx, providers, deps.paymentsEnabled),
-    email: await tableReceiptEmailAvailable(tx, payment),
-  });
-  app.get(paymentPath, (c) =>
+  app.get("/management-api/table-codes/availability", (c) =>
     run(c, log, async () => {
       c.header("Cache-Control", "no-store");
       return c.json(
-        await withVenueAuth(deps, requireManagementSession(c), async (tx) => {
-          const { doc, revision } = await readPaymentsSettings(tx);
-          return {
-            revision,
-            phonePayment: doc.phonePayment === true,
-            ...(await availability(tx, doc.providers)),
-          };
-        }),
+        await withVenueAuth(deps, requireManagementSession(c), async (tx) => ({
+          card: await tablePaymentOffered(tx, deps.paymentsEnabled),
+          email: await tableReceiptEmailAvailable(tx, { ...deps, log }),
+        })),
       );
-    }),
-  );
-  app.put(paymentPath, (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const body = await readJsonBody<unknown>(c);
-      return withVenueAuth(deps, sessionId, async (tx, personId) => {
-        if (!isRecord(body) || typeof body.phonePayment !== "boolean")
-          throw new AppError("management.request_invalid", { field: "phonePayment" });
-        const { phonePayment, revision } = body;
-        if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0)
-          throw new AppError("management.request_invalid", { field: "revision" });
-        const { doc } = await readPaymentsSettings(tx);
-        const ready = await availability(tx, doc.providers);
-        if (phonePayment && !(ready.card && ready.email))
-          return c.json({ error: { code: "payment.not_offered", params: ready } }, 409);
-        const saved = await saveSettings(tx, PAYMENTS_SETTINGS, {
-          doc: { ...doc, phonePayment },
-          expectedRevision: revision,
-          personId,
-        });
-        return c.json({ revision: saved.revision, phonePayment, ...ready });
-      });
     }),
   );
 

@@ -597,6 +597,7 @@ export const catalanOrderEntry = {
   "table.reread_failed":
     "S’ha actualitzat la comanda, però no s’ha pogut tornar a llegir la taula.",
   "table.first_online": "Primera comanda en línia",
+  "table.every_online": "Cal aprovar totes les comandes en línia de la taula",
   "table.paid_table": "Comanda en una taula ja pagada",
   "table.more_item": "1 article enviat en 10 minuts, {now} més ara",
   "table.more_items": "{before} articles enviats en 10 minuts, {now} més ara",

@@ -51,7 +51,6 @@ import {
   COLLECTION_PAUSE,
   COLLECTION_SETTINGS,
   readCollectionTimes,
-  TABLE_APPROVAL_SETTINGS,
 } from "@waitron/venue-service";
 import { bookings } from "@waitron/bookings";
 import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
@@ -1615,22 +1614,10 @@ it.each(["taken off", "inactive", "moving", "new layout"])(
   },
 );
 
-it("registers positive whole dish and cent limits for table orders", () => {
-  const limits = ALL_MODULES.flatMap((m) => m.settings ?? []).find(
-    (d) => d.module === "table_approval",
+it("does not register venue-wide table approval limits", () => {
+  expect(ALL_MODULES.flatMap((m) => m.settings ?? []).map((d) => d.module)).not.toContain(
+    "table_approval",
   );
-  expect(limits?.defaults()).toEqual({ dishes: 40, cents: 40000 });
-  for (const doc of [
-    { dishes: 0, cents: 1 },
-    { dishes: 1, cents: 1.5 },
-    { dishes: 1, cents: 1, extra: true },
-  ]) {
-    expect(limits!.parse(doc).ok).toBe(false);
-  }
-  expect(limits!.parse({ dishes: 2, cents: 4401 })).toEqual({
-    ok: true,
-    doc: { dishes: 2, cents: 4401 },
-  });
 });
 
 it("checks first orders and only crosses a seated table's limits above the last dish or cent", async () => {
@@ -1669,11 +1656,6 @@ it("checks first orders and only crosses a seated table's limits above the last 
     expect(await decide(38, 35600)).toEqual({ dishes: 2, cents: 4400, reason: null, reasons: [] });
     expect((await decide(39, 0)).reason).toBe("dishes");
     expect((await decide(0, 35601)).reason).toBe("cents");
-    await saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-      doc: { dishes: 2, cents: 4399 },
-      expectedRevision: 0,
-      personId: ALEX,
-    });
     const [other] = await tx
       .insert(departments)
       .values({

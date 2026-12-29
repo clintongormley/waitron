@@ -592,6 +592,7 @@ export const basqueOrderEntry = {
   "table.remove_selected": "Kendu {n}",
   "table.reread_failed": "Eskaera eguneratu da, baina ezin izan da mahaia berriro irakurri.",
   "table.first_online": "Lineako lehen eskaera",
+  "table.every_online": "Mahai honetako lineako eskaera guztiak onartu behar dira",
   "table.paid_table": "Ordaindu duen mahai bateko eskaera",
   "table.more_item": "Produktu bat bidali da 10 minutuan, beste {now} orain",
   "table.more_items": "{before} produktu bidali dira 10 minutuan, beste {now} orain",

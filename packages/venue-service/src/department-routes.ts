@@ -50,7 +50,10 @@ export async function saveDepartmentZones(
           })
         ).id;
       await saveZoneSettings(tx, zoneId, edit, phonePaymentAvailable, { enabling, paymentChanged });
-      const ids = edit.orderDeviceIds?.filter((device) => !previous?.includes(device));
+      const ids =
+        edit.orderStart === "table"
+          ? edit.orderDeviceIds
+          : edit.orderDeviceIds?.filter((device) => !previous?.includes(device));
       if (ids?.length) overrides.set(zoneId, { zoneIndex, ids });
     } catch (error) {
       refuseZoneRow(error, zoneIndex);
@@ -165,7 +168,10 @@ export function zonePhoneSettings(row: Record<string, unknown>) {
     throw new AppError("management.request_invalid", { field: "phonePayment" });
   if (approveEveryOrder != null && typeof approveEveryOrder !== "boolean")
     throw new AppError("management.request_invalid", { field: "approveEveryOrder" });
-  if (tableOrdering != null && tableOrdering !== "on" && tableOrdering !== "off")
+  if (
+    (tableOrdering === "on" && row.orderStart === "counter") ||
+    (tableOrdering != null && tableOrdering !== "on" && tableOrdering !== "off")
+  )
     throw new AppError("management.request_invalid", { field: "tableOrdering" });
   return {
     orderDeviceIds: row.orderDeviceIds === null ? null : deviceIds(row.orderDeviceIds),

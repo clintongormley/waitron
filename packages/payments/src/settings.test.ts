@@ -62,19 +62,15 @@ it("saves the tips setting with the explicit provider choice", async () => {
   });
 });
 
-it.each([true, false])("keeps an explicit phone payment choice of %s", (phonePayment) => {
-  expect(payments.PAYMENTS_SETTINGS.parse({ providers: {}, phonePayment })).toMatchObject({
-    ok: true,
-    doc: { phonePayment },
-  });
-});
-
-it("refuses a text value for phone payment", () => {
-  expect(payments.PAYMENTS_SETTINGS.parse({ providers: {}, phonePayment: "false" })).toEqual({
-    ok: false,
-    field: "phonePayment",
-  });
-});
+it.each([true, false, "false"])(
+  "refuses a venue-wide phone payment choice of %s",
+  (phonePayment) => {
+    expect(payments.PAYMENTS_SETTINGS.parse({ providers: {}, phonePayment })).toEqual({
+      ok: false,
+      field: "phonePayment",
+    });
+  },
+);
 
 it("names a malformed tips switch", () => {
   expect(payments.PAYMENTS_SETTINGS.parse({ providers: {}, tipsEnabled: "yes" })).toEqual({

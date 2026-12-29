@@ -27,7 +27,6 @@ import {
 import {
   boxStatusAddress,
   clearedDayAddress,
-  clearedWay,
   dashboardPath,
   invoicePreviewHref,
   movedDashboardPage,
@@ -95,12 +94,7 @@ import "@waitron/ui/src/components/wt-venue-logo.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { currentLocale, pickLocale, setLocale, t, fill } from "./i18n/t.js";
 import { codeOf, codeMessage } from "./i18n/codes.js";
-import {
-  applyVenueTheme,
-  DialogEntryHistory,
-  readVenueTheme,
-  setContentLanguages,
-} from "@waitron/ui";
+import { applyVenueTheme, readVenueTheme, setContentLanguages } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
 import { DashboardQueries } from "./api/query-controller.js";
 import { createSessionEpoch, type SessionEpoch } from "./session-signals.js";
@@ -165,7 +159,7 @@ import { UnitsAddress } from "./screens/units-address.js";
 import "./screens/units-screen.js";
 import { CoursesAddress } from "./screens/courses-address.js";
 import { StaffAddress } from "./screens/staff-address.js";
-import "./screens/ways-to-order.js";
+import "./screens/ways-to-order-dialog.js";
 import "./screens/table-codes-page.js";
 import "./screens/courses-screen.js";
 import "./screens/department-receipt-editor.js";
@@ -245,7 +239,6 @@ const CORE_SCREENS = [
   "options",
   "menus",
   "set-menus",
-  "ways-to-order",
   "courses",
   "units",
   "appearance",
@@ -306,7 +299,6 @@ const navPageKey = (page: NavPage) => navKey(page.screen, page.calendarView);
 const navKey = (screen: ScreenId, calendarView?: string): string =>
   calendarView === undefined ? screen : `${screen}-${calendarView}`;
 
-const ways: NavItem = { screen: "ways-to-order", labelKey: "nav.ways", order: 10 };
 const NAV_GROUPS: NavGroup[] = [
   overviewNav,
   {
@@ -377,12 +369,6 @@ const NAV_GROUPS: NavGroup[] = [
       { screen: "courses", labelKey: "nav.courses", order: 70, requiresPermission: "venue.view" },
       { screen: "units", labelKey: "nav.units", order: 80 },
     ],
-  },
-  {
-    id: "online",
-    headerKey: "nav.group.online",
-    icon: "section-service",
-    items: [ways],
   },
   {
     id: "operations",
@@ -1897,14 +1883,21 @@ export class DashboardApp extends LitElement {
     this.#searchDestinations();
   }
 
-  #renderPanel = (panel: string, subject: { id: string; name: string }) =>
-    panel === "department-receipt" && this.#sessionPermissions.includes("venue.configure")
+  #renderPanel = (panel: string, subject: { id: string; name: string }) => {
+    if (panel === "department-phone" && this.#tableCodes)
+      return html`<dashboard-table-codes-page
+        .provider=${this.#tableCodes}
+        .departmentId=${subject.id}
+        .permissionContinuation=${this.#permissionContinuation}
+      ></dashboard-table-codes-page>`;
+    return panel === "department-receipt" && this.#sessionPermissions.includes("venue.configure")
       ? html`<dashboard-department-receipt-editor
           .api=${this.api}
           .venueCountry=${this.#venueCountry}
           .subject=${subject}
         ></dashboard-department-receipt-editor>`
       : null;
+  };
 
   /** Gathered before any module's screens are created, because each module gets its own `ctx`. */
   #calendarViews(enabled: readonly string[]): CalendarViewEntry[] {
@@ -2678,8 +2671,6 @@ export class DashboardApp extends LitElement {
             : this.#writeScreenUrl(destination, false, removeQuery);
         case "venue-operations":
           return this.#writeNavigationPath("/venue-operations", removeQuery);
-        case "ways-to-order":
-          return this.#url.write({ dashboard: destination, ...clearedWay }, false, removeQuery);
         case "products":
           return this.#url.write(
             { dashboard: destination, "rename-folder": null, "folder-color": null },
@@ -2774,7 +2765,6 @@ export class DashboardApp extends LitElement {
   }
 
   #mayOpen(item: AccessRule): boolean {
-    if (item === ways) return !!this.#tableCodes;
     if (item.everyone) return !this.#confinedToInvoices();
     return mayOpenRule(this.#sessionPermissions, item);
   }
@@ -2931,7 +2921,6 @@ export class DashboardApp extends LitElement {
   readonly #coursesAddress = new CoursesAddress(this.#url);
   readonly #staffAddress = new StaffAddress(this.#url);
   readonly #accessRoleAddress = new AccessRoleAddress(this.#url);
-  readonly #orderingZone = new DialogEntryHistory(this.#url, "orderingZone");
 
   #departingViewQuery(destination: ScreenId): readonly string[] {
     return destination === this.screen
@@ -3031,7 +3020,6 @@ export class DashboardApp extends LitElement {
     this.#writeCurrentUrl(true);
     this.drawerOpen = false;
     this.#historyNavigationCount++;
-    if (this.screen === "ways-to-order") this.requestUpdate();
     diag.record("info", "nav", { screen: this.screen });
   };
 
@@ -3774,18 +3762,6 @@ export class DashboardApp extends LitElement {
           .api=${this.api}
           .address=${this.#unitsAddress}
         ></dashboard-units-screen>`;
-      case "ways-to-order":
-        if (this.#tableCodes && this.#url.read("way") === "tables")
-          return html`<dashboard-table-codes-page
-            .provider=${this.#tableCodes}
-            .address=${this.#url}
-            .zoneId=${this.#url.read("orderingZone")}
-            .zoneEntry=${this.#orderingZone}
-            .permissionContinuation=${this.#permissionContinuation}
-          ></dashboard-table-codes-page>`;
-        return html`<dashboard-ways-to-order
-          .tableCodes=${this.#tableCodes}
-        ></dashboard-ways-to-order>`;
       case "courses":
         return html`<dashboard-courses-screen
           .api=${this.api}

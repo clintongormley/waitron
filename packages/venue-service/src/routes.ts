@@ -55,7 +55,7 @@ import {
   setZoneSalePolicyOverride,
   updateDepartment,
 } from "./operations.js";
-import { saveTableOrdering, tableOrderingAreas } from "./operations-table-ordering.js";
+import { tableOrderingAreas } from "./operations-table-ordering.js";
 import { readOpeningHoursModel, saveMenuPeriod, updateMenuPeriod } from "./menu-timetable.js";
 import { readLastOrderChoices } from "./last-order-routing.js";
 import { isLocalDate, parseCalendarMonth, parseCalendarYear } from "./hours-rules.js";
@@ -788,19 +788,6 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
       run(c, log, async () =>
         c.json(await gated(requireManagementSession(c), (tx) => tableOrderingAreas(tx))),
       ),
-    );
-
-    app.put("/management-api/venue-service/table-ordering/:zoneId", (c) =>
-      run(c, log, async () => {
-        const sessionId = requireManagementSession(c);
-        const zoneId = requireUuidParam(c.req.param("zoneId"), "ServiceZoneId");
-        const body = await readJsonBody<Record<string, unknown>>(c);
-        onlyKeys(body, ["mode", "deviceId"]);
-        await gated(sessionId, (tx) =>
-          saveTableOrdering(tx, zoneId, body.mode, body.deviceId, ctx.phonePaymentAvailable),
-        );
-        return c.body(null, 204);
-      }),
     );
 
     app.put("/management-api/venue-service/zones/:zoneId/settings", (c) =>

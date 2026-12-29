@@ -13,6 +13,7 @@ const en = {
     "{name} is not on sale until {date}. Until then nothing can be ordered from this menu.",
   "period.unpublished":
     "{name} is not published. Nothing can be ordered from this menu until it is.",
+  "venue.phone_conflict": "{zone} takes orders from phones and is paid before sending.",
   "table_codes.ordering_active": "Guests can order from their phones in this zone.",
   "calendar.selection": "Selected days",
   "calendar.selection_count": "{count} days selected",
@@ -536,6 +537,7 @@ const en = {
   "venue.zone_table": "Table service",
   "venue.zone_counter": "Counter service",
   "venue.department_tab.tables": "Table service",
+  "venue.department_tab.phone": "Online table orders",
   "venue.meal_seated": "Party seated",
   "venue.meal_bill": "Bill requested",
   "venue.meal_leaves": "Party leaves",
@@ -1066,6 +1068,7 @@ const es: Record<keyof typeof en, string> = {
     "{name} no estará a la venta hasta el {date}. Hasta entonces no se podrá pedir nada de esta carta.",
   "period.unpublished":
     "{name} está sin publicar. No se podrá pedir nada de esta carta hasta que se publique.",
+  "venue.phone_conflict": "{zone} recibe pedidos desde el móvil y se cobra antes de enviarlos.",
   "table_codes.ordering_active": "En esta zona los clientes pueden pedir desde el móvil.",
   "calendar.selection": "Días seleccionados",
   "calendar.selection_count": "{count} días seleccionados",
@@ -1603,6 +1606,7 @@ const es: Record<keyof typeof en, string> = {
   "venue.zone_table": "De mesa",
   "venue.zone_counter": "En mostrador",
   "venue.department_tab.tables": "Servicio de mesa",
+  "venue.department_tab.phone": "Pedidos en línea en mesa",
   "venue.meal_seated": "Grupo sentado",
   "venue.meal_bill": "Cuenta solicitada",
   "venue.meal_leaves": "El grupo se va",
@@ -2151,6 +2155,7 @@ const ca = {
     "{name} no estarà a la venda fins al dia {date}. Fins aleshores no es podrà demanar res d’aquesta carta.",
   "period.unpublished":
     "{name} està sense publicar. No es podrà demanar res d’aquesta carta fins que es publiqui.",
+  "venue.phone_conflict": "{zone} rep comandes des del mòbil i es cobra abans d’enviar-les.",
   "table_codes.ordering_active": "En aquesta zona els clients poden demanar des del mòbil.",
   "floor_plans.default_period_name": "«{period}»",
   "venue.delete_zone_heading": "Vols eliminar {name}?",
@@ -2273,6 +2278,7 @@ const ca = {
   "venue.zone_table": "Servei a taula",
   "venue.zone_counter": "Servei de taulell",
   "venue.department_tab.tables": "Servei a taula",
+  "venue.department_tab.phone": "Comandes en línia a taula",
   "venue.meal_seated": "Comensals asseguts",
   "venue.meal_bill": "Demanen el compte",
   "venue.meal_leaves": "Marxen els comensals",
@@ -3227,6 +3233,7 @@ const valencian = {
     "{name} no estarà a la venda fins al dia {date}. Fins aleshores no es podrà demanar res d’esta carta.",
   "period.unpublished":
     "{name} està sense publicar. No es podrà demanar res d’esta carta fins que es publique.",
+  "venue.phone_conflict": "{zone} rep comandes des del mòbil i es cobra abans d’enviar-les.",
   "table_codes.ordering_active": "En esta zona els clients poden demanar des del mòbil.",
   "venue.readiness.date_shared": "{otherLink} i {nameLink} coincidixen el {date}. S’aplica {name}.",
   "venue.delete_counter_empty":
@@ -3579,6 +3586,7 @@ const gl = {
     "{name} non estará á venda ata o {date}. Ata entón non se poderá pedir nada desta carta.",
   "period.unpublished":
     "{name} está sen publicar. Non se poderá pedir nada desta carta ata que se publique.",
+  "venue.phone_conflict": "{zone} recibe pedidos desde o móbil e cóbrase antes de envialos.",
   "table_codes.ordering_active": "Nesta zona os clientes poden pedir desde o móbil.",
   "opening.title": "Horario de apertura",
   "opening.all_departments": "Todos os departamentos",
@@ -4257,6 +4265,7 @@ const gl = {
   "venue.zone_table": "De mesa",
   "venue.zone_counter": "De mostrador",
   "venue.department_tab.tables": "Servizo de mesa",
+  "venue.department_tab.phone": "Pedidos en liña na mesa",
   "venue.meal_seated": "Sentan os comensais",
   "venue.meal_bill": "Piden a conta",
   "venue.meal_leaves": "Marchan os comensais",
@@ -4644,6 +4653,8 @@ const eu = {
     "{name} ez da salgai egongo egun honetara arte: {date}. Ordura arte ezin da ezer eskatu karta honetatik.",
   "period.unpublished":
     "{name} ez dago argitaratuta. Argitaratu arte ezin da ezer eskatu karta honetatik.",
+  "venue.phone_conflict":
+    "{zone} eremuak mugikorreko eskaerak hartzen ditu, eta bidali aurretik kobratzen da.",
   "table_codes.ordering_active": "Bezeroek mugikorretik egin dezakete eskaera eremu honetan.",
   "opening.title": "Irekiera-ordutegia",
   "opening.show": "Erakutsi",
@@ -4696,6 +4707,7 @@ const eu = {
   "venue.zone_table": "Mahaian",
   "venue.zone_counter": "Mostradorean",
   "venue.department_tab.tables": "Mahaiko zerbitzua",
+  "venue.department_tab.phone": "Mahaiko lineako eskaerak",
   "venue.meal_seated": "Taldea eseri da",
   "venue.meal_bill": "Kontua eskatu dute",
   "venue.meal_leaves": "Taldea joan da",
