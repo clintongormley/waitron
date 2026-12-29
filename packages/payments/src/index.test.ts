@@ -70,6 +70,7 @@ describe("package public surface (./index.js)", () => {
     expect(typeof listAttempting).toBe("function");
     expect(typeof stampAttemptingRef).toBe("function");
     const attempting: AttemptingPayment = {
+      bookingId: null,
       billPaymentId: null,
       paymentRef: "ref-a",
       workingOrderId: "w",
@@ -251,7 +252,7 @@ describe("schema constraint declarations (forces the lazy extraConfig callbacks)
     const config = getTableConfig(payments);
 
     const uniqueNames = config.uniqueConstraints.map((u) => u.getName());
-    expect(uniqueNames).toEqual(["payments_provider_ref_key"]);
+    expect(uniqueNames).toEqual(["payments_booking_submission_key", "payments_provider_ref_key"]);
 
     const fkNames = config.foreignKeys.map((fk) => fk.getName());
     expect(fkNames).toContain("payments_working_order_fk");

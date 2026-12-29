@@ -32,10 +32,13 @@ export async function recordCaptureMismatch(
   now: Date,
 ): Promise<boolean> {
   if (await hasCaptureMismatch(tx, input)) return false;
-  const [order] = await tx
-    .select({ orderNumber: workingOrders.orderNumber })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, input.workingOrderId));
+  const [order] =
+    input.workingOrderId === null
+      ? []
+      : await tx
+          .select({ orderNumber: workingOrders.orderNumber })
+          .from(workingOrders)
+          .where(eq(workingOrders.id, input.workingOrderId));
   const evidence = { ...input, ...(order === undefined ? {} : { orderNumber: order.orderNumber }) };
   const rows = await tx.select().from(incidents).where(eq(incidents.code, CODE));
   const open = rows.find((row) => row.acknowledgedAt === null);
@@ -67,7 +70,7 @@ export async function findCaptureWarning(
     .reverse()
     .find((entry) =>
       "orderIds" in filter
-        ? filter.orderIds.includes(entry.workingOrderId)
+        ? entry.workingOrderId !== null && filter.orderIds.includes(entry.workingOrderId)
         : entry.provider === filter.payment.provider &&
           entry.paymentRef === filter.payment.paymentRef,
     );

@@ -563,7 +563,7 @@ export class StripeTerminalProvider implements PaymentProvider {
           compareDecimal(extra, resolved.tipAmount) === 0;
         if (compareDecimal(resolved.amount, resolved.requestedAmount) !== 0 && !expectedTip) {
           const [payment] = await tx
-            .select({ workingOrderId: payments.workingOrderId })
+            .select({ workingOrderId: payments.workingOrderId, bookingId: payments.bookingId })
             .from(payments)
             .where(eq(payments.id, row.id));
           if (
@@ -573,6 +573,7 @@ export class StripeTerminalProvider implements PaymentProvider {
               {
                 ...key,
                 workingOrderId: payment!.workingOrderId,
+                ...(payment!.bookingId && { bookingId: payment!.bookingId }),
                 externalRef: resolved.externalRef,
                 requestedAmount: resolved.requestedAmount,
                 reportedAmount: resolved.amount,

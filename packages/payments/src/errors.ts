@@ -37,7 +37,8 @@ declare module "@waitron/shared" {
       payments: {
         provider: string;
         paymentRef: string;
-        workingOrderId: string;
+        workingOrderId: string | null;
+        bookingId?: string;
         externalRef: string;
         requestedAmount: string;
         reportedAmount: string;
@@ -105,7 +106,8 @@ declare module "@waitron/shared" {
     "payment.reconcile_held": {
       payments: {
         paymentRef: string;
-        workingOrderId: string;
+        workingOrderId: string | null;
+        bookingId?: string;
         amount: string;
         providerAmount: string;
       }[];

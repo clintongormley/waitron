@@ -14,6 +14,7 @@ import {
   insertCapturedPayment,
   insertFailedPayment,
   listCapturesMissingCard,
+  listAttempting,
   fillCapturedCard,
 } from "./store.js";
 import { freshNif, seedHeldReader, seedSale, seedWorkingOrder } from "../test/seed.js";
@@ -332,5 +333,71 @@ describe("late card details", () => {
       cardEntryMode: "chip",
       cardAuthCode: "A123",
     });
+  });
+});
+
+describe("booking reader attempts", () => {
+  it("keeps a booking as the sole owner through capture and refuses a second start", async () => {
+    const seeded = await seedWorkingOrder(suite.db, freshNif());
+    const { deviceId, nodeId, workingOrderId } = seeded;
+    const bookingId = crypto.randomUUID();
+    const attempt = {
+      origin: deviceOrigin(deviceId),
+      nodeId,
+      bookingId,
+      submissionId: crypto.randomUUID(),
+      provider: "stripe",
+      paymentRef: "deposit",
+      amount: decimal("10.00"),
+    };
+    const start = (paymentRef: string, submissionId: string) =>
+      withTransaction(suite.db, (tx) =>
+        insertAttempting(tx, { ...attempt, paymentRef, submissionId }),
+      );
+    await start(attempt.paymentRef, attempt.submissionId);
+    expect(
+      await withTransaction(suite.db, (tx) =>
+        listAttempting(tx, "stripe", { nodeId, takenOverFrom: [], unowned: false }),
+      ),
+    ).toMatchObject([{ bookingId, workingOrderId: null, paymentRef: "deposit" }]);
+    await expect(start("competing", crypto.randomUUID())).rejects.toThrow(/booking_id/);
+    await withTransaction(suite.db, (tx) =>
+      captureAttempting(tx, { ...attempt, settledAt: SETTLED, externalRef: "charged" }),
+    );
+    expect(await suite.db.select().from(payments)).toMatchObject([
+      {
+        bookingId,
+        workingOrderId: null,
+        bookingSubmissionId: attempt.submissionId,
+        state: "captured",
+      },
+    ]);
+    await expect(start("unfiled", crypto.randomUUID())).rejects.toThrow(/booking_id/);
+    const saleId = await seedSale(suite.db, seeded);
+    await withTransaction(suite.db, (tx) => associatePaymentWithSale(tx, { ...attempt, saleId }));
+    await expect(start("retry", attempt.submissionId)).rejects.toThrow(/booking_submission_id/);
+    await expect(suite.db.update(payments).set({ bookingId: crypto.randomUUID() })).rejects.toThrow(
+      /a payment cannot make that change/,
+    );
+    await expect(suite.db.update(payments).set({ workingOrderId })).rejects.toThrow(
+      /a payment cannot make that change/,
+    );
+    for (const owner of [
+      {},
+      { workingOrderId, bookingId, bookingSubmissionId: crypto.randomUUID() },
+    ]) {
+      await expect(
+        suite.db.insert(payments).values({
+          ...owner,
+          ...attempt.origin,
+          nodeId,
+          provider: "stripe",
+          paymentRef: "invalid",
+          amount: 1000,
+          state: "attempting",
+        }),
+      ).rejects.toThrow(/payments_owner_ck/);
+    }
+    await start("another", crypto.randomUUID());
   });
 });

@@ -90,6 +90,7 @@ function raise(
       payments: held.map((hold) => ({
         paymentRef: hold.paymentRef,
         workingOrderId: hold.workingOrderId,
+        ...(hold.bookingId && { bookingId: hold.bookingId }),
         amount: hold.amount,
         providerAmount: hold.providerAmount,
       })),
@@ -182,7 +183,7 @@ export async function saveLateCharge(
       requested: payments.amount,
       startedAt: payments.createdAt,
     });
-  if (late) {
+  if (late && late.workingOrderId !== null) {
     if (result instanceof CheckoutAmountMismatch) {
       await recordCaptureMismatch(
         tx,

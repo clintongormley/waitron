@@ -667,6 +667,7 @@ export class SumUpCloudProvider implements PaymentProvider {
                 {
                   ...key,
                   workingOrderId: row.workingOrderId,
+                  ...(row.bookingId && { bookingId: row.bookingId }),
                   externalRef: outcome.transactionId,
                   requestedAmount: row.amount,
                   reportedAmount: outcome.amount,

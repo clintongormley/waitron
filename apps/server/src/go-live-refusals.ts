@@ -127,7 +127,9 @@ export async function moneyOpen(db: Transaction): Promise<MoneyOpen | null> {
   );
   const charges = taken ? await db.select().from(payments).where(charging) : [];
   // A payment and its bill are one.
-  const paying = new Map(bills.map((bill) => [bill.id, bill]));
+  const paying = new Map<string, { id: string; workingOrderId: string | null; cents: number }>(
+    bills.map((bill) => [bill.id, bill]),
+  );
   for (const { id, billPaymentId, workingOrderId, amount: cents } of charges)
     paying.set(billPaymentId ?? id, { id, workingOrderId, cents });
   if (paying.size > 0) return openMoney(db, "payment", [...paying.values()]);

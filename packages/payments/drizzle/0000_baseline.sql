@@ -30,7 +30,9 @@ CREATE TABLE `payment_refunds` (
 CREATE INDEX `payment_refunds_payment_idx` ON `payment_refunds` (`payment_id`);--> statement-breakpoint
 CREATE TABLE `payments` (
 	`id` text PRIMARY KEY NOT NULL,
-	`working_order_id` text NOT NULL,
+	`working_order_id` text,
+	`booking_id` text,
+	`booking_submission_id` text,
 	`source` text NOT NULL,
 	`device_id` text,
 	`sale_id` text,
@@ -78,6 +80,10 @@ CREATE TABLE `payments` (
 	FOREIGN KEY (`bill_payment_id`) REFERENCES `bill_payments`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`resolved_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`hold_decided_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "payments_owner_ck" CHECK(
+      ("payments"."working_order_id" is not null and "payments"."booking_id" is null and "payments"."booking_submission_id" is null)
+      or ("payments"."working_order_id" is null and "payments"."booking_id" is not null and "payments"."booking_submission_id" is not null
+        and "payments"."bill_payment_id" is null and "payments"."source" <> 'customer' and "payments"."state" <> 'initiated')),
 	CONSTRAINT "payments_customer_claim_ck" CHECK("payments"."source" <> 'customer' or "payments"."reconcile_remediated_at" is null
         or ("payments"."resolution_outcome" is 'failed' and "payments"."sale_id" is null
           and "payments"."external_ref" is not null and "payments"."checkout_id" is not null)),
@@ -100,6 +106,7 @@ CREATE TABLE `payments` (
 	CONSTRAINT "payments_source_device_ck" CHECK(("payments"."source" = 'device') = ("payments"."device_id" is not null))
 );
 --> statement-breakpoint
+CREATE UNIQUE INDEX `payments_pending_booking_key` ON `payments` (`booking_id`) WHERE "payments"."booking_id" is not null and "payments"."sale_id" is null and "payments"."state" in ('attempting', 'captured', 'partially_refunded');--> statement-breakpoint
 CREATE UNIQUE INDEX `payments_provider_checkout_key` ON `payments` (`provider`,`checkout_id`) WHERE "payments"."checkout_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX `payments_provider_external_ref_key` ON `payments` (`provider`,`external_ref`) WHERE "payments"."external_ref" is not null and "payments"."provider" <> 'manual';--> statement-breakpoint
 CREATE UNIQUE INDEX `payments_bill_payment_key` ON `payments` (`bill_payment_id`) WHERE "payments"."bill_payment_id" is not null;--> statement-breakpoint
@@ -109,6 +116,7 @@ CREATE INDEX `payments_reader_idx` ON `payments` (`reader_id`);--> statement-bre
 CREATE INDEX `payments_reconcile_idx` ON `payments` (`provider`,`settled_at`);--> statement-breakpoint
 CREATE INDEX `payments_open_hold_idx` ON `payments` (`held_at`) WHERE "payments"."held_at" is not null and "payments"."hold_outcome" is null;--> statement-breakpoint
 CREATE INDEX `payments_unfiled_resolution_idx` ON `payments` (`working_order_id`) WHERE "payments"."resolution_outcome" = 'captured' and "payments"."resolved_by" is null and "payments"."sale_id" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX `payments_booking_submission_key` ON `payments` (`booking_submission_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `payments_provider_ref_key` ON `payments` (`provider`,`payment_ref`);--> statement-breakpoint
 CREATE TABLE `reconciliation_runs` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -141,6 +149,8 @@ BEGIN
   SELECT raise(abort, 'a payment cannot make that change')
   WHERE NOT (
     new.id IS old.id
+    AND new.booking_id IS old.booking_id
+    AND new.booking_submission_id IS old.booking_submission_id
     -- A card's row follows its bill payment off an abandoned bill (Reopen bill's carry).
     AND (new.working_order_id IS old.working_order_id
       OR (EXISTS (SELECT 1 FROM bill_payments

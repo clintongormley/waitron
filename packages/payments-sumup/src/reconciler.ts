@@ -130,7 +130,7 @@ export class SumUpReconciler implements PaymentReconciler {
           checkoutId: payments.checkoutId,
           externalRef: payments.externalRef,
           amount: payments.amount,
-          workingOrderId: payments.workingOrderId,
+          workingOrderId: workingOrders.id,
           orderNumber: workingOrders.orderNumber,
           claimed: payments.reconcileRemediatedAt,
           startedAt: payments.createdAt,
@@ -402,7 +402,7 @@ export class SumUpReconciler implements PaymentReconciler {
             backupMatches.push({
               ...common,
               paymentRef: row!.paymentRef,
-              workingOrderId: row!.workingOrderId,
+              workingOrderId: row!.workingOrderId!,
               externalMachine: row!.externalMachine,
               externalRef: row!.externalRef,
             });
@@ -423,6 +423,7 @@ export class SumUpReconciler implements PaymentReconciler {
             continue;
           backupUnmatched.push({
             ...row,
+            workingOrderId: row.workingOrderId!,
             settledAt: row.settledAt!,
             references: [],
             kind: "recorded",

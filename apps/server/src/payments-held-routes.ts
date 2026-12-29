@@ -71,7 +71,7 @@ export function mountPaymentsHeldRoutes(
             paymentId: payments.id,
             paymentRef: payments.paymentRef,
             provider: payments.provider,
-            workingOrderId: payments.workingOrderId,
+            workingOrderId: workingOrders.id,
             orderNumber: workingOrders.orderNumber,
             ...paymentOrderLabelFields,
             settledAt: payments.settledAt,

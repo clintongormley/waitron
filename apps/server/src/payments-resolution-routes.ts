@@ -171,18 +171,18 @@ export function mountPaymentsResolutionRoutes(
     remaining: string,
   ) => {
     // Only the bill's sums are read here, never a payment's refund advice, so no clock is read.
-    const balance = await readBillBalance(tx, payment.workingOrderId, { now: null });
+    const balance = await readBillBalance(tx, payment.workingOrderId!, { now: null });
     const own = balance.payments.find((row) => row.id === payment.billPaymentId);
     const reserved = subtractDecimal(
       decimal(balance.reserved),
       own?.state === "pending" && own.readerChoice !== "replace" ? decimal(own.applied) : ZERO,
     );
     if (compareDecimal(reserved, ZERO) > 0)
-      throw new AppError("order.payment_in_flight", { workingOrderId: payment.workingOrderId });
-    await refuseRefundInProgress(tx, [payment.workingOrderId]);
+      throw new AppError("order.payment_in_flight", { workingOrderId: payment.workingOrderId! });
+    await refuseRefundInProgress(tx, [payment.workingOrderId!]);
     const preview = previewAllocation(
       {
-        workingOrderId: payment.workingOrderId,
+        workingOrderId: payment.workingOrderId!,
         total: decimal(balance.total),
         received: decimal(balance.received),
         reserved,
@@ -314,7 +314,7 @@ export function mountPaymentsResolutionRoutes(
         const allocation = await retentionPreview(tx, payment, facts.partialRefund.remaining);
         for (const field of ["remaining", "applied", "tip"] as const)
           if (compareDecimal(decimal(seen[field]), allocation[field]) !== 0)
-            throw allocationChanged(payment.workingOrderId, allocation);
+            throw allocationChanged(payment.workingOrderId!, allocation);
         return { ...row, replay: false as const, allocation, refunds: facts.refunds };
       };
       const before = await gated(sessionId, read);
@@ -339,7 +339,7 @@ export function mountPaymentsResolutionRoutes(
         if (compareDecimal(nowFacts.partialRefund.remaining, allocation.remaining) !== 0) {
           // Keep identified provider refunds visible on refresh; the bill stays held for a new confirmation.
           changedEvidence = allocationChanged(
-            payment.workingOrderId,
+            payment.workingOrderId!,
             await retentionPreview(tx, payment, nowFacts.partialRefund.remaining),
           );
           return allocation;

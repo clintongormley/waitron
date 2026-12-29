@@ -6,7 +6,12 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError, decimal, deviceOrigin, jobOrigin } from "@waitron/shared";
 import { currentIncidentsOf, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { PAYMENTS_MIGRATIONS } from "./migrations.js";
-import { getPaymentByRef, insertCapturedPayment } from "./store.js";
+import {
+  captureAttempting,
+  insertAttempting,
+  getPaymentByRef,
+  insertCapturedPayment,
+} from "./store.js";
 import { listOpenHolds, recordHold, recordHoldOutcome } from "./holds.js";
 import { refreshHeldAlert, recordOnlineIssue, saveLateCharge } from "./held-alert.js";
 import type { HeldAlertSink } from "./held-alert.js";
@@ -493,4 +498,34 @@ describe("saveLateCharge", () => {
     expect(await saved()).toEqual(before);
     expect(await incidentRows()).toEqual([]);
   });
+});
+
+it("identifies a held booking charge without a bill", async () => {
+  const { deviceId, nodeId } = await seedWorkingOrder(suite.db, freshNif());
+  const bookingId = crypto.randomUUID();
+  const key = { provider: "stripe", paymentRef: "booking" };
+  await withTransaction(suite.db, async (tx) => {
+    await insertAttempting(tx, {
+      ...key,
+      origin: deviceOrigin(deviceId),
+      nodeId,
+      bookingId,
+      submissionId: crypto.randomUUID(),
+      amount: decimal("12.10"),
+    });
+    const payment = await captureAttempting(tx, {
+      ...key,
+      settledAt: SETTLED,
+      externalRef: "charge",
+    });
+    await recordHold(tx, {
+      paymentId: payment.id,
+      providerAmount: decimal("11.95"),
+      foundAt: SETTLED,
+    });
+  });
+  await refresh(SETTLED.toISOString());
+  expect(await incidentRows()).toMatchObject([
+    { params: { payments: [{ bookingId, paymentRef: "booking" }] } },
+  ]);
 });

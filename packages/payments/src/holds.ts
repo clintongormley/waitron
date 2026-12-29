@@ -13,7 +13,8 @@ export interface OpenHold {
   amount: Decimal;
   providerAmount: Decimal;
   settledAt: string | null;
-  workingOrderId: string;
+  workingOrderId: string | null;
+  bookingId?: string;
   heldAt: string;
 }
 
@@ -80,6 +81,7 @@ export function openHoldsQuery(tx: Transaction) {
       providerAmount: payments.holdProviderAmount,
       settledAt: payments.settledAt,
       workingOrderId: payments.workingOrderId,
+      bookingId: payments.bookingId,
       heldAt: payments.heldAt,
     })
     .from(payments)
@@ -89,8 +91,9 @@ export function openHoldsQuery(tx: Transaction) {
 
 export async function listOpenHolds(tx: Transaction): Promise<OpenHold[]> {
   const rows = await openHoldsQuery(tx);
-  return rows.map((row) => ({
+  return rows.map(({ bookingId, ...row }) => ({
     ...row,
+    ...(bookingId === null ? {} : { bookingId }),
     amount: centsToDecimal(row.amount),
     providerAmount: centsToDecimal(row.providerAmount!),
     heldAt: row.heldAt!,

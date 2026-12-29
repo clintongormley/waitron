@@ -1,4 +1,5 @@
 import "./errors.js";
+import { associatePaymentWithSale, payments } from "@waitron/payments";
 import { recordBookingCash } from "./booking-drawer.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { advancePlacesOf, refundDrawers } from "./refund-drawers.js";
@@ -182,15 +183,37 @@ export function issueCapturedBookingAdvance(
   deps: BookingAdvanceDeps,
   cfg: SaleOriginConfig,
   seat: BookingPayments,
-  req: CapturedBookingAdvance & {
+  req: Omit<CapturedBookingAdvance, "amount" | "card"> & {
     submissionId: string;
     paymentId: string;
     purpose: "deposit" | "advance";
   },
 ) {
-  return seat.recordCaptured(tx, { ...req, recordedBy: req.operatorId }, () =>
-    issueBookingAdvance(tx, deps, cfg, req),
-  );
+  return seat.recordCaptured(tx, { ...req, recordedBy: req.operatorId }, async () => {
+    const [payment] = await tx.select().from(payments).where(eq(payments.id, req.paymentId));
+    if (
+      !payment ||
+      payment.bookingId !== req.bookingId ||
+      payment.bookingSubmissionId !== req.submissionId
+    )
+      throw new AppError("submission.id_reused", { submissionId: req.submissionId });
+    if (payment.state !== "captured" || payment.settledAt === null)
+      throw new AppError("payment.outcome_unknown", {
+        paymentId: req.paymentId,
+        reason: "ambiguous",
+      });
+    const sale = await issueBookingAdvance(tx, deps, cfg, {
+      ...req,
+      amount: centsToDecimal(payment.amount),
+      card: { ...payment, settledAt: payment.settledAt },
+    });
+    await associatePaymentWithSale(tx, {
+      provider: payment.provider,
+      paymentRef: payment.paymentRef,
+      saleId: sale.saleId,
+    });
+    return sale;
+  });
 }
 
 async function issueBookingAdvance(

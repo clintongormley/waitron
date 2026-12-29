@@ -50,7 +50,10 @@ export const payments = table(
   "payments",
   {
     id: id("id").primaryKey().$defaultFn(newId),
-    workingOrderId: id("working_order_id").notNull(),
+    workingOrderId: id("working_order_id"),
+    // A foreign key would require the optional bookings module on every box.
+    bookingId: id("booking_id"),
+    bookingSubmissionId: id("booking_submission_id"),
     // The device that started the payment; a stuck payment's sale is filed under it.
     source: customerSaleSourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
@@ -109,6 +112,19 @@ export const payments = table(
     requestedBy: id("requested_by"),
   },
   (t) => [
+    check(
+      "payments_owner_ck",
+      sql`
+      (${t.workingOrderId} is not null and ${t.bookingId} is null and ${t.bookingSubmissionId} is null)
+      or (${t.workingOrderId} is null and ${t.bookingId} is not null and ${t.bookingSubmissionId} is not null
+        and ${t.billPaymentId} is null and ${t.source} <> 'customer' and ${t.state} <> 'initiated')`,
+    ),
+    unique("payments_booking_submission_key").on(t.bookingSubmissionId),
+    uniqueIndex("payments_pending_booking_key")
+      .on(t.bookingId)
+      .where(
+        sql`${t.bookingId} is not null and ${t.saleId} is null and ${t.state} in ('attempting', 'captured', 'partially_refunded')`,
+      ),
     foreignKey({
       columns: [t.requestedBy],
       foreignColumns: [persons.id],

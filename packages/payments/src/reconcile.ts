@@ -38,7 +38,7 @@ export interface SettlementRecord {
   providerRefunded?: true;
   /** Our own identifiers, when the processor carried them back. Present = a settlement with no
    * local row can still be attributed to a till and raise an incident; absent = report-only. */
-  hint?: { workingOrderId: string; paymentRef: string };
+  hint?: { workingOrderId: string | null; paymentRef: string };
 }
 
 /**

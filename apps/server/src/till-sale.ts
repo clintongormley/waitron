@@ -451,7 +451,7 @@ export async function ordersWithUnfiledPayment(
         ),
       ),
     );
-  return new Set(rows.map((row) => row.id));
+  return new Set(rows.map((row) => row.id!));
 }
 
 /**

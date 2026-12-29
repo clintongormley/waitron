@@ -461,7 +461,7 @@ async function startCheckout(
     if (saved!.state !== "initiated" || saved!.externalRef !== null || saved!.cancelRequestedAt)
       return waiting;
     const due = () =>
-      onlinePaymentDue(deps.db, saved!.workingOrderId, deps.clock.now().instant, saved!.id);
+      onlinePaymentDue(deps.db, saved!.workingOrderId!, deps.clock.now().instant, saved!.id);
     if (await due()) return waiting;
     const input = { paymentRef, amount: addDecimal(request.applied, request.tip), currency: "EUR" };
     const result = await (
@@ -977,14 +977,14 @@ export function collectionPaymentWriter(
     if (!row) return { status: 401, error: { code: "pass.invalid", params: {} } };
     if (
       !start &&
-      (await refreshOnlinePayment(deps, provider, row.billId, row.paymentId, "back")) === null
+      (await refreshOnlinePayment(deps, provider, row.billId!, row.paymentId, "back")) === null
     )
       return null;
     const status = await collectionPaymentReader(deps.db)(row.paymentId);
     if (!status) return null;
     if (!start && press.leave && status.state === "stopped")
       await withTransaction(deps.db, (tx) =>
-        leaveCollection(tx, row.billId, deps.clock.now().instant),
+        leaveCollection(tx, row.billId!, deps.clock.now().instant),
       );
     const pending = checkout?.result.state === "pending" ? checkout.result : null;
     return {

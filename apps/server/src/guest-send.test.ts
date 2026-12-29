@@ -101,7 +101,7 @@ import {
   readVenueClock,
 } from "@waitron/db";
 import { eq, inArray, sql } from "drizzle-orm";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { assert, expect, it, onTestFinished, vi } from "vitest";
 import { readCurrentOrders } from "./order-group-reads.js";
 import { placeGuestGroups } from "./order-group-submission.js";
 import {
@@ -2257,6 +2257,7 @@ it.each([true, false])(
     const { visit, pay, paymentDeps, provider } = await approvedCheckout();
     await pay(visit.pass);
     const { workingOrderId, paymentRef, billPaymentId } = (await db.select().from(payments).get())!;
+    assert.isNotNull(workingOrderId);
     if (back)
       expect(
         await refreshOnlinePayment(paymentDeps, undefined, workingOrderId, paymentRef, "back"),
@@ -2289,6 +2290,7 @@ it.each(["Back", "visit end", "provider expiry"])(
     );
     await pay(visit.pass);
     const { workingOrderId, paymentRef, createdAt } = (await db.select().from(payments).get())!;
+    assert.isNotNull(workingOrderId);
     const bill = () =>
       db.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId)).get();
     const order = () => db.select().from(guestTableOrders).get();
@@ -2486,6 +2488,7 @@ it.each(["paid", "cancelled"])(
     const { visit, v, pay, recover, paymentDeps, provider } = await approvedCheckout(false, true);
     expect(await pay(visit.pass)).toMatchObject({ payment: { amount: "31.00" } });
     const { workingOrderId, billPaymentId } = (await db.select().from(payments).get())!;
+    assert.isNotNull(workingOrderId);
     const order = (await db.select().from(guestTableOrders).get())!;
     const partyId = order.pending!.partyId!;
     expect(await stopPhonePayment(paymentDeps, workingOrderId, billPaymentId!)).toBe("requested");
@@ -3556,6 +3559,7 @@ it.each(["payment", "cancellation"])(
         .from(payments)
         .where(eq(payments.checkoutId, page.checkoutId))
         .get())!;
+      assert.isNotNull(workingOrderId);
       if (soldOut)
         await inTx((tx) => updateProduct(tx, v.productId[soldOut], { available: false }));
       expect(await stopPhonePayment(paymentDeps, workingOrderId, billPaymentId!)).toBe("requested");

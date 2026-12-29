@@ -9,7 +9,7 @@ type AuditCandidate = {
   state: string;
   paymentRef: string;
   externalRef: string | null;
-  workingOrderId: string;
+  workingOrderId: string | null;
 };
 const incomplete = () => new AppError("payment.audit_incomplete", { providerId: "sumup" });
 const completed = (status: string | undefined) => status === "SUCCESSFUL" || status === "REFUNDED";

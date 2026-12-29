@@ -6,6 +6,8 @@ BEGIN
   SELECT raise(abort, 'a payment cannot make that change')
   WHERE NOT (
     new.id IS old.id
+    AND new.booking_id IS old.booking_id
+    AND new.booking_submission_id IS old.booking_submission_id
     -- A card's row follows its bill payment off an abandoned bill (Reopen bill's carry).
     AND (new.working_order_id IS old.working_order_id
       OR (EXISTS (SELECT 1 FROM bill_payments

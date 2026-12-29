@@ -38,6 +38,10 @@ interface Key {
   paymentRef: string;
 }
 
+type ReaderOwner =
+  | { workingOrderId: string; bookingId?: never; submissionId?: never }
+  | { workingOrderId?: never; bookingId: string; submissionId: string; billPaymentId?: never };
+
 interface NewPayment {
   requestedBy?: string;
   /** The device the payment was started on. */
@@ -92,7 +96,8 @@ export type CapturedOrigin =
 
 async function insertPayment(
   tx: Transaction,
-  params: Omit<NewPayment, "origin"> & { origin: CapturedOrigin | CustomerPayment["origin"] },
+  params: Omit<NewPayment, "origin" | "workingOrderId"> &
+    ReaderOwner & { origin: CapturedOrigin | CustomerPayment["origin"] },
   state: PaymentState,
   settledAt: string | null,
 ): Promise<void> {
@@ -100,6 +105,8 @@ async function insertPayment(
     source: params.origin.source,
     deviceId: params.origin.deviceId,
     workingOrderId: params.workingOrderId,
+    bookingId: params.bookingId,
+    bookingSubmissionId: params.submissionId,
     requestedBy: params.requestedBy ?? null,
     nodeId: params.nodeId,
     provider: params.provider,
@@ -161,11 +168,12 @@ export async function assertReaderStartable(
  * reader is checked by {@link assertReaderStartable}, after the profile. */
 export async function insertAttempting(
   tx: Transaction,
-  params: NewPayment & {
-    /** The profile the route checked the request under; the attempt is refused
-     * `device.profile_changed` if the device is no longer on it. */
-    deviceProfileId?: string;
-  },
+  params: Omit<NewPayment, "workingOrderId"> &
+    ReaderOwner & {
+      /** The profile the route checked the request under; the attempt is refused
+       * `device.profile_changed` if the device is no longer on it. */
+      deviceProfileId?: string;
+    },
 ): Promise<void> {
   if (params.deviceProfileId !== undefined) {
     const [device] = await tx
@@ -512,7 +520,8 @@ export async function findPaymentByRef(
 export interface AttemptingPayment {
   paymentRef: string;
   billPaymentId: string | null;
-  workingOrderId: string;
+  workingOrderId: string | null;
+  bookingId: string | null;
   amount: string;
   externalRef: string | null;
   createdAt: string;
@@ -616,6 +625,7 @@ export async function listAttempting(
     .select({
       paymentRef: payments.paymentRef,
       billPaymentId: payments.billPaymentId,
+      bookingId: payments.bookingId,
       workingOrderId: payments.workingOrderId,
       amount: payments.amount,
       externalRef: payments.externalRef,
@@ -692,7 +702,9 @@ export async function settleInitiated(
       amount: payments.amount,
       paymentRef: payments.paymentRef,
     });
-  return row === undefined ? null : withDecimalAmount(row);
+  return row === undefined
+    ? null
+    : withDecimalAmount({ ...row, workingOrderId: row.workingOrderId! });
 }
 
 export async function expireInitiated(
@@ -823,7 +835,7 @@ export async function listReconcilable(
         settledAt: payments.settledAt,
         createdAt: payments.createdAt,
         auditedAt: sql<string>`coalesce(${payments.settledAt}, ${payments.createdAt})`,
-        workingOrderId: payments.workingOrderId,
+        workingOrderId: workingOrders.id,
         workingOrderStatus: workingOrders.status,
         reconcileRemediatedAt: payments.reconcileRemediatedAt,
         held: sql<boolean>`${payments.heldAt} is not null`.mapWith(Boolean),
@@ -900,6 +912,7 @@ export async function listAbandonedRefundOutcomes(
     .orderBy(payments.reconcileRemediatedAt, payments.paymentRef);
   return rows.map(({ state, ...row }) => ({
     ...withDecimalAmount(row),
+    workingOrderId: row.workingOrderId!,
     outcome: state === "refunded" ? ("confirmed" as const) : ("unconfirmed" as const),
   }));
 }
@@ -1172,7 +1185,7 @@ export async function claimAbandonedCapture(
       saleId: payments.saleId,
       settledAt: payments.settledAt,
       createdAt: payments.createdAt,
-      workingOrderId: payments.workingOrderId,
+      workingOrderId: sql<string>`${payments.workingOrderId}`,
       reconcileRemediatedAt: payments.reconcileRemediatedAt,
     });
   if (!row) return undefined;

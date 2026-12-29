@@ -374,7 +374,8 @@ export async function checkCheckout(
   if (row.externalRef !== null) return;
   const { db } = deps;
   const due =
-    row.cancelRequestedAt !== null || (await onlinePaymentDue(db, row.workingOrderId, now, row.id));
+    row.cancelRequestedAt !== null ||
+    (await onlinePaymentDue(db, row.workingOrderId!, now, row.id));
   if (due && !row.cancelRequestedAt) await requestCheckoutCancellation(db, row.id, now);
   if (stopped()) return;
   const provider = await getProvider();
@@ -448,7 +449,7 @@ export async function releaseCheckout(
   if (failed.cancelRequestedAt)
     await abandonOrAlert(
       tx,
-      and(eq(workingOrders.id, failed.workingOrderId), not(scheduled(tx)))!,
+      and(eq(workingOrders.id, failed.workingOrderId!), not(scheduled(tx)))!,
       now,
     );
   return true;

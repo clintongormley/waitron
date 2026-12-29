@@ -1,5 +1,6 @@
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { createHash, randomUUID } from "node:crypto";
+import { payments } from "@waitron/payments";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -588,16 +589,39 @@ describe("emailing a booking's receipt made a full invoice", () => {
 });
 
 describe("a confirmed booking card payment", () => {
+  async function charged(bookingId: string, moved: string, pending = false) {
+    const submissionId = randomUUID();
+    const paymentId = randomUUID();
+    const recovered = !pending && moved < RECORDED_AT;
+    await venue.db.insert(payments).values({
+      id: paymentId,
+      bookingId,
+      bookingSubmissionId: submissionId,
+      ...venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      requestedBy: venue.adminId,
+      provider: "stripe",
+      paymentRef: randomUUID(),
+      requestedAmount: 1000,
+      amount: pending ? 1000 : 900,
+      state: pending ? "attempting" : "captured",
+      createdAt: moved,
+      settledAt: pending ? null : recovered ? RECORDED_AT : moved,
+      ...(recovered && {
+        resolutionOutcome: "captured" as const,
+        resolvedAt: RECORDED_AT,
+        resolutionCancelledAtProvider: false,
+      }),
+    });
+    return { bookingId, submissionId, paymentId };
+  }
+
   async function issue(
     moved: string,
     delivery: BookingDocumentDelivery,
     saved?: { bookingId: string; submissionId: string; paymentId: string },
   ) {
-    const attempt = saved ?? {
-      bookingId: await booking(null),
-      submissionId: randomUUID(),
-      paymentId: randomUUID(),
-    };
+    const attempt = saved ?? (await charged(await booking(null), moved));
     return inTx(venue, (tx) =>
       issueCapturedBookingAdvance(
         tx,
@@ -615,27 +639,40 @@ describe("a confirmed booking card payment", () => {
           tableId: null,
           bookingDate: "2026-12-14",
           partySize: 40,
-          amount: decimal("9.00"),
           operatorId: venue.adminId,
           invoice: { kind: "ticket" },
           delivery,
-          card: {
-            createdAt: moved,
-            providerCheckoutStartedAt: null,
-            resolutionOutcome: moved < RECORDED_AT ? "captured" : null,
-            settledAt: moved < RECORDED_AT ? RECORDED_AT : moved,
-          },
         },
       ),
     );
   }
 
+  it("issues nothing for an unanswered charge or a different booking", async () => {
+    const pending = await charged(await booking(null), RECORDED_AT, true);
+    const paid = await charged(await booking(null), RECORDED_AT);
+    const delivery = { medium: "email", recipient: "ana@example.com" } as const;
+    const before = written();
+    await expect(issue(RECORDED_AT, delivery, pending)).rejects.toMatchObject({
+      code: "payment.outcome_unknown",
+    });
+    await expect(
+      issue(RECORDED_AT, delivery, { ...paid, bookingId: pending.bookingId }),
+    ).rejects.toMatchObject({ code: "submission.id_reused" });
+    expect(written()).toEqual(before);
+  });
+
   it("links a late capture after seating and replays its receipt only for that charge", async () => {
     const bookingId = await booking(await tableIn());
-    const attempt = { bookingId, submissionId: randomUUID(), paymentId: randomUUID() };
+    const attempt = await charged(bookingId, RECORDED_AT);
     expect((await send("POST", `/management-api/bookings/${bookingId}/seat`)).status).toBe(200);
     const delivery = { medium: "email", recipient: "ana@example.com" } as const;
     const first = await issue(RECORDED_AT, delivery, attempt);
+    expect(
+      await venue.db
+        .select({ saleId: payments.saleId })
+        .from(payments)
+        .where(eq(payments.id, attempt.paymentId)),
+    ).toEqual([first]);
     const after = written();
     expect(await issue(RECORDED_AT, delivery, attempt)).toEqual(first);
     await expect(
