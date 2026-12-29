@@ -311,6 +311,7 @@ export class AeatCertificateCard extends LitElement {
   }
 
   #taxId(c: Installed): TemplateResult {
+    if (c.holder?.kind === "person" && c.holder.taxId) return html`${c.holder.taxId}`;
     if (c.taxId === null)
       return html`<span class="muted">${t("aeat_certificate.no_tax_id")}</span>`;
     if (c.taxIdMatches === false) {
@@ -388,7 +389,7 @@ export class AeatCertificateCard extends LitElement {
             </wt-notice>`
       }
       <dl>
-        ${this.#row("aeat_certificate.issued_to", "issued-to", c.organisation ?? "—")}
+        ${this.#row("aeat_certificate.issued_to", "issued-to", c.holder?.legalName ?? c.organisation ?? "—")}
         ${this.#row("aeat_certificate.tax_id", "tax-id", this.#taxId(c))}
         ${this.#row("aeat_certificate.type", "type", t(`aeat_certificate.kind.${c.kind}`))}
         ${this.#row("aeat_certificate.issued_by", "issued-by", c.issuer ?? "—")}

@@ -12,6 +12,7 @@ export interface CertificateCardView {
   installed: null | {
     kind: CertificateKind;
     holder?: CertificateFacts["holder"];
+    nameDiffers?: boolean;
     organisation: string | null;
     taxId: string | null;
     taxIdMatches: boolean | null;
