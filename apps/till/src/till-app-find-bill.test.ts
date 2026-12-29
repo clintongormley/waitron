@@ -1640,6 +1640,15 @@ describe("A737 Find a bill page", () => {
         expect(reprintTransaction).toHaveBeenCalledWith("sale-9", undefined, first.toLowerCase());
       },
     );
+    it("Print again prints a listed bill's receipt on another printer when the device has none", async () => {
+      const opened = await openUndelivered("bill-7", wentNoWay, notQueued, false, true, [], null);
+      const { el, root, reprintTransaction } = opened;
+      await userEvent.click(root.querySelector("[data-test=reprint]")!);
+      await flush(el);
+      await userEvent.click(root.querySelector("[data-print-again]")!);
+      await vi.waitFor(() => expect(reprintTransaction).toHaveBeenCalledOnce());
+      expect(reprintTransaction).toHaveBeenCalledWith("sale-9", undefined, BAR_PRINTER.id);
+    });
     it.each([
       ["a bill's receipt", "bill-7", true, []],
       ["a payer's own receipt", payersOwn, true, []],

@@ -24,6 +24,7 @@ import {
   foundPrintAgainView,
   printAgainPrinters,
   printAgainSheetStyles,
+  type FoundReceiptPrint,
   type PrintAgain,
   type PrintAgainView,
 } from "./print-again-sheet.js";
@@ -374,6 +375,7 @@ function foundView(
     receiptCopiesOnly: boolean;
     result: { invoiceType: "F1" | "F2" | "R1" };
     deliveries: InvoiceDeliveryStatus;
+    printAgain: FoundReceiptPrint;
   }> = {},
 ) {
   const opened = vi.fn();
@@ -426,6 +428,20 @@ it("offers a bill's original no other receipt printer when the device has none a
 const deliveryOf = (status: "queued" | "sending" | "failed") =>
   ({ current: { status }, actions: { print: null } }) as unknown as InvoiceDeliveryStatus;
 const own = { receiptCopiesOnly: true };
+
+it("offers a bill's original listed as not delivered every usable receipt printer, by the route that takes one", async () => {
+  const printAgain = vi.fn(async () => undefined);
+  const { view } = foundView(roleOf("receipt", null, [bar]), {}, "original", {
+    deliveries: { ...deliveryOf("failed"), undelivered: true },
+    printAgain,
+  });
+  const { root, box, button } = await opened(view);
+  expect(box("printerId")!.options.map((option) => option.label)).toEqual(["Bar"]);
+  expect(button().hasAttribute("disabled")).toBe(false);
+  expect(root.querySelector("[data-test=receipt-no-printer]")).toBeNull();
+  await view.print({ whole: false, printerId: bar.id });
+  expect(printAgain).toHaveBeenCalledExactlyOnceWith({ whole: false, printerId: bar.id }, false);
+});
 
 it.each([
   ["a bill's receipt that is queued", {}, "queued"],

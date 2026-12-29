@@ -113,7 +113,8 @@ export function foundPrintAgainView(
   const role = ticket.receiptEquipment ?? ticket.deviceReceiptRole;
   const stuck = ticket.deliveries?.stuckPrinterId;
   const designation = stuck === undefined ? offered : "original";
-  const first = stuck === undefined && offered === "original";
+  // One listed as not delivered goes by the copies' route, which prints its original on any printer.
+  const first = offered === "original" && !ticket.deliveries?.undelivered;
   // A bill's original receipt goes by a route that takes no printer: only the device's own prints it.
   const billOriginal = first && !ticket.receiptCopiesOnly;
   const receipt = billOriginal && role ? { ...role, choices: [] } : role;
