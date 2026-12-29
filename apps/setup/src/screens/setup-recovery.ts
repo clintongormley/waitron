@@ -301,7 +301,13 @@ export class SetupRecovery {
                     variant="ghost"
                     data-test="back"
                     ?disabled=${sending}
-                    @click=${(event: Event) => (event.currentTarget as HTMLElement).closest("form")!.requestSubmit()}
+                    @click=${async (event: Event) => {
+                      const form = (event.currentTarget as HTMLElement).closest("form")!;
+                      const health = await api.getBoxHealth(AbortSignal.timeout(3000));
+                      if (!form.isConnected) return;
+                      if (health === "waiting") form.requestSubmit();
+                      else host.page.assign("/");
+                    }}
                     >${t("connect.back")}</wt-button
                   >
                 </wt-form-actions>

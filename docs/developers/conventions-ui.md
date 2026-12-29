@@ -1546,7 +1546,8 @@ error or an answer of 500 or more that has no `X-Waitron-Waiting`. It stays whil
 reset word is typed, and once a reset is accepted, which has its own wait
 (`apps/setup/src/screens/recovery-reset.ts`).
 
-**Try again**, and every accepted password form except **Start again**'s Move, answer with a page titled
+**Open setup** on a failed-start page goes straight to setup. Apart from that form and **Start again**'s Move,
+accepted password forms and **Try again** answer with a page titled
 "The box is restarting" with a spinner, and after a minute "Restarting is taking longer than expected."
 Until the program stops, `/` shows that page too. `POST /recovery-api/retry` answers `{"ok":true}` to a
 request that does not accept `text/html`, such as `curl`'s. The page shows no error code,

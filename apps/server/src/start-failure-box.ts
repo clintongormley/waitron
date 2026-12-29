@@ -98,6 +98,8 @@ export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise
   // A join mark survives promotion. Only the chart can distinguish those roles here.
   if (found === "unknown" && venue?.standing === "serving-secondary")
     return { is: "spare", practice: environment === "preproduction" };
+  if (found === "unknown" && venue?.standing === "serving-primary" && venue.hasSpare)
+    return { is: "paired", practice: environment === "preproduction" };
   // Its chart, in the same file, may say that another box sells now.
   const is = found === "main" && !venue?.stamp ? "unknown" : found;
   return { is, practice: environment === "preproduction" };
@@ -110,6 +112,7 @@ async function readVenue(roots: BoxFiles["roots"], nodeId: string | undefined) {
     return {
       stamp: await readDeploymentEnvironment(db),
       fenced: !!nodeId && isFenced(chart, nodeId),
+      hasSpare: chart?.body.nodes.some((n) => standingOf(chart, n.nodeId) === "serving-secondary"),
       standing: nodeId && chart ? standingOf(chart, nodeId) : undefined,
     };
   });

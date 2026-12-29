@@ -841,7 +841,11 @@ it.each(["running", "recovery"])(
     expect(new FormData(form).get("choice")).toBe("keep");
     const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => {});
     await click(el, "back");
-    expect(submit).toHaveBeenCalledOnce();
+    if (box === "running") {
+      await expect.poll(() => assign.mock.calls).toEqual([["/"]]);
+      expect(submit).not.toHaveBeenCalled();
+      assign.mockClear();
+    } else await expect.poll(() => submit.mock.calls.length).toBe(1);
     await click(el, "recover-backup");
     await expect.poll(() => assign.mock.calls).toEqual([["/"]]);
     expect(sessionStorage.getItem(destination)).toBeNull();

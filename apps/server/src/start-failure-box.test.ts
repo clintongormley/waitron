@@ -179,6 +179,12 @@ it("only the browser that last opened setup can use it, until Back", async () =>
   expect(await (await app.request("/")).text()).not.toContain("setup=");
   expect((await reportAndPage(app)).page.body).toContain("setup=");
   expect(await (await secureRequest(app, "/?setup")).text()).toContain("Administrator password");
+  const http = await app.request("/recovery-api/setup", {
+    method: "POST",
+    body: typed,
+    headers: { "Accept-Language": "en-GB" },
+  });
+  expect(await http.text()).toContain("The choice was sent over an insecure connection.");
   const wrong = new URLSearchParams({ choice: "move", password: "bad" });
   expect((await secureRequest(app, "/recovery-api/setup", "", wrong)).status).toBe(403);
   const accepted = await secureRequest(app, "/recovery-api/setup?box-language=es-ES", "", typed);
@@ -347,7 +353,8 @@ it.each([
       WAITRON_TLS_CERT_FILE: "/cert",
       WAITRON_TLS_KEY_FILE: "/key",
     });
-    if (place === "promoted") expect((await shown(app)).ways).toEqual([...IF_OTHER, IF_NONE]);
+    if (place === "promoted")
+      expect((await shown(app)).ways).toEqual([...SWITCH, "If the spare box does not work"]);
     expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(expected);
     expect((await app.request("/recovery-api/status")).status).toBe(200);
   },
@@ -402,6 +409,9 @@ it.each(["missing role", "damaged node database", "spare readable again"])(
       expect(existsSync(file)).toBe(true);
       if (recovered) {
         await writeFile(nodeFile, intact);
+        expect(await (await secureRequest(app, "/recovery-api/setup", "", typed)).text()).toContain(
+          "Request unsuccessful, please try again.",
+        );
         expect(await (await send(true)).json()).toMatchObject({
           error: { code: "setup.attempt_conflict" },
         });

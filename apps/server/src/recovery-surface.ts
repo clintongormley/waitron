@@ -4,6 +4,8 @@ import { mountRecoveryReset, renderRecoveryReset, resetName } from "./recovery-r
 import { isSecure } from "./encrypted-connection.js";
 import { mountSetupChoice, setupPasswords, movePath, type SetupChoice } from "./recovery-setup.js";
 import { OPEN_SETUP_WORDS, START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
+import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import {
   bookingsOffered,
@@ -395,7 +397,11 @@ export function recoveryApp(given: RecoveryDeps) {
         if (!hashes)
           return {
             above: view.message
-              ? formLine(ENVIRONMENT_RECOVERY_WORDS[view.locale].unavailable)
+              ? formLine(
+                  view.secure
+                    ? WAITING_PAGE_WORDS[view.locale].carryOn.failed
+                    : START_AGAIN_PAGE_WORDS[view.locale].insecure,
+                )
               : "",
           };
         return {
