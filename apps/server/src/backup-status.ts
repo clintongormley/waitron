@@ -20,6 +20,8 @@ export const STATUS_READ_TIMEOUT_MS = 30_000;
  */
 export type DestinationStatus = {
   id: string;
+  dueAt?: string;
+  weeklyDueAt?: string;
   lastBackupAt: string | null;
   lastBackupStartedAt: string | null;
   ageSeconds: number | null;

@@ -22,6 +22,8 @@ export type BackupSchedule =
 
 export type BackupDestinationStatus = {
   id: string;
+  dueAt?: string;
+  weeklyDueAt?: string;
   lastBackupAt: string | null;
   ageSeconds: number | null;
   stale: boolean;
