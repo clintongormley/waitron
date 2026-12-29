@@ -1592,6 +1592,8 @@ restauración, a conta e a mesa seguen abertas aínda que respondas, ata que pec
 
 Se o servidor emite un tícket ao peche da xornada sen o nome de ninguén do persoal, **Amosa os detalles**, en **Pedidos**, mostra **O servidor, ao peche da xornada** a carón do tícket.
 
+Cando abres o tícket rectificativo dunha conta reaberta, unha liña enriba do tícket indica se o servidor pechou a conta ao final da xornada e a que hora.
+
 En **Grupo**, se a mesa se pechou ao final da xornada, verás **ao pechar a xornada** despois da hora de peche. Se a pechou alguén do persoal, verás o seu nome. Verás **En liña** cando un pedido desde o móbil sente o grupo.
 
 Para atopar unha conta emitida ao rematar o día, escolle o día en que se abriu en **Vendas e

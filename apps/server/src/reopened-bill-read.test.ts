@@ -744,6 +744,7 @@ describe("a finished table's reopened bill", () => {
     await refundThenClose(bill, "9.50");
     const receipt = ok(await get(`/api/transactions/${corrections(bill.tabId)[0]!.id}/receipt`));
     expect(receipt).toMatchObject({ billId: bill.tabId });
+    expect(receipt).not.toHaveProperty("closedByBox");
     expect(receipt).not.toHaveProperty("workingOrderId");
 
     expect(ok(await reopening(receipt.billId as string))).toMatchObject({ mayReopen: true });

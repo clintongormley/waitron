@@ -4,6 +4,7 @@ export const galicianFindBill = {
   "reprint_language.title": "Imprime de novo o tícket",
   "reprint_language.legend": "Idioma do tícket",
   "find_bill.kind": "Busca",
+  "find_bill.closed_by_box": "Pechada polo servidor ao peche da xornada, ás {time}.",
   "find_bill.unpaid": "Contas sen pagar",
   "find_bill.invoices": "Facturas completas",
   "find_bill.invoice_search": "Número de factura ou nome do cliente",

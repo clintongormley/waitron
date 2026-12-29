@@ -1,5 +1,11 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
-import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  formatClockTime,
+  formatMoney,
+  sumDecimals,
+} from "@waitron/shared";
 import { formMessage } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -199,6 +205,16 @@ export async function focusEndLine(root: ShadowRoot, control?: string): Promise<
     offer?.shadowRoot!.querySelector<HTMLElement>("wt-choice-tile") ??
     root.querySelector("wt-top-bar")?.shadowRoot?.querySelector<HTMLElement>("wt-button")
   )?.focus();
+}
+
+export function dayCloseNote(receipt: TransactionReceipt) {
+  if (!receipt.closedByBox || receipt.issuedOffsetMinutes === undefined) return nothing;
+  const local = Date.parse(receipt.issuedAt) + receipt.issuedOffsetMinutes * 60_000;
+  return fullInvoiceLineNote(
+    fill(t("find_bill.closed_by_box"), {
+      time: formatClockTime(local, "UTC", currentLocale()),
+    }),
+  );
 }
 
 /** The end line over a ticket in normal text, then what failed as the form's one red refusal line

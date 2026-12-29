@@ -1542,6 +1542,8 @@ oberts encara que respongues, fins que tanques el compte.
 
 Si el servidor emet un tiquet al tancament de la jornada sense el nom de ningú del personal, **Mostra els detalls**, en **Comandes**, mostra **El servidor, al tancament de la jornada** al costat del tiquet.
 
+Quan obris el tiquet rectificatiu d’un compte reobert, una línia damunt del tiquet t’indica si el servidor va tancar el compte al final de la jornada i a quina hora.
+
 En **Grup**, si la taula es va tancar al final de la jornada, veuràs **en tancar la jornada** després de l’hora de tancament. Si la va tancar algú del personal, en veuràs el nom. Veuràs **En línia** quan una comanda des del mòbil assega el grup.
 
 Per a trobar un compte emés quan va acabar el dia de treball, tria el dia en què es va obrir en

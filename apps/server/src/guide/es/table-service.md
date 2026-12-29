@@ -1541,6 +1541,8 @@ traspaso o de la restauración, la cuenta y su mesa siguen abiertas aunque respo
 
 Si el servidor emite un ticket al cierre del día sin el nombre de nadie del personal, **Ver detalle**, en **Pedidos**, muestra **El servidor, al cierre del día** junto al ticket.
 
+Cuando abres el ticket rectificativo de una cuenta reabierta, una línea encima del ticket te indica si el servidor cerró la cuenta al final del día y a qué hora.
+
 En **Grupo**, si la mesa se cerró al terminar el día, verás **al cerrar el día** después de la hora de cierre. Si la cerró alguien del personal, verás su nombre. Verás **En línea** cuando un pedido desde el móvil siente al grupo.
 
 Si la cuenta se emitió al terminar el día de trabajo, selecciona el día en que se abrió en

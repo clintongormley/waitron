@@ -1479,6 +1479,8 @@ switch or restore, the bill and its table stay open even after you answer, until
 
 If the box issues a receipt at day end without a staff name, **View details** in **Orders** shows **The box, at the day close** beside it.
 
+When you open the corrected receipt for a reopened bill, a line above it tells you if the box closed it at the end of the day and at what time.
+
 Under **Party**, a table finished at day end says **when the day closed** after the closing time. If a member of staff finished it, you’ll see their name. You’ll see **Online** when a phone order seats the guests.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
