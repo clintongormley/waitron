@@ -2325,6 +2325,8 @@ it.each([
     );
     if (!initial) {
       const line = controls[1]!.nextElementSibling!;
+      const label = controls[1]!.shadowRoot!.querySelector("label")!;
+      expect(line.getBoundingClientRect().left).toBe(label.getBoundingClientRect().left);
       expect(getComputedStyle(line).color).toBe(
         getComputedStyle(line.closest("section")!.querySelector("h2 + .hint")!).color,
       );
