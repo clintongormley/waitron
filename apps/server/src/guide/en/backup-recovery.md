@@ -44,18 +44,18 @@ If Waitron did not start and offers **Open setup**, choose it to see the two rec
 
 If the page offers **Recover from backup** and **Set up again**, choose **Recover from backup** and have the backup’s master key ready. You may lose sales made after that backup. Without a backup, choose **Set up again** to enter the restaurant’s details from scratch.
 
-Both choices set the old files aside on the box. If the box is set up for practice but holds real sales, or the other way round, enter an administrator’s password. After the restart, choose the recovery option in setup to use your backup. On the interrupted setup page, you can start the move without a password. If another box is running Waitron, choose **Add this box as a spare** to open the join page after the restart. Set up this box as the main box only when any replacement box is switched off for good.
+Both choices set the old files aside on the box. If the box is set up for practice but holds real sales, or the other way round, enter an administrator’s password. If the page says that first setup was interrupted or that Waitron cannot open the restaurant’s data, you don’t need a password. After **Recover from backup**, setup opens the backup choices. If another box is running Waitron, choose **Add this box as a spare** to open the join page after the restart. Set up this box as the main box only when any replacement box is switched off for good.
 
 Reload the tab you used for setup. If you see **Stop this setup**, choose **Cancel** to let the other person continue. Stopping ends their setup and restarts the box. Choose **Reconnect** when it comes back.
 
 If setup stopped before it finished, choose **Start again**. After the restart you can set up a new restaurant or restore a backup.
 
-If **Start again** was interrupted and the box finds data that may belong to a restaurant, choose
+If the page says **Setting up this box again did not finish**, choose
 **Recover from backup**. Choose **Set up again** only if you have no backup. Enter the administrator
 password from the interrupted setup. **Stop** returns to the two choices without changing any files.
 
 Confirming either choice moves the files unchanged into a new folder on the box and restarts setup.
-To recover your backup, choose recovery when setup opens. Protect the folder. It includes a copy of
+Protect the folder. It includes a copy of
 the box’s key file, so anyone who copies it can read the secrets in those files. If files are added, removed or
 written to after the page opens, the box refuses the choice and changes nothing: restart the box to check the files again. From the sixth wrong password on, the page makes you wait before the next try,
 never more than 15 minutes, and each 15 minutes without a wrong password forgives one. If the box

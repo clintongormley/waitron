@@ -61,19 +61,19 @@ Si Waitron no s’ha iniciat i veus **Obri la configuració**, tria esta opció 
 
 Si la pàgina oferix **Recupera una còpia de seguretat** i **Torna a configurar**, tria **Recupera una còpia de seguretat** i tingues a mà la clau mestra de la còpia. Pots perdre les vendes posteriors a la còpia. Si no tens cap còpia, tria **Torna a configurar** per introduir les dades des de zero.
 
-Totes dues opcions aparten els fitxers anteriors al servidor. Si el servidor està configurat per a practicar però conté vendes reals, o a l’inrevés, introduïx la contrasenya d’un administrador. Després del reinici, tria l’opció de recuperació en la configuració per a usar la còpia de seguretat. En la pàgina de configuració interrompuda pots iniciar el trasllat sense contrasenya. Si hi ha un altre servidor amb Waitron en marxa, tria **Afig este servidor com a reserva** per a obrir la pàgina d’incorporació després del reinici. Tria **Configura este com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
+Totes dues opcions aparten els fitxers anteriors al servidor. Si el servidor està configurat per a practicar però conté vendes reals, o a l’inrevés, introduïx la contrasenya d’un administrador. Si la pàgina indica que s’ha interromput la configuració inicial o que Waitron no pot obrir les dades del restaurant, no necessites contrasenya. Si tries **Recupera una còpia de seguretat**, veuràs les opcions de recuperació quan es reinicie el servidor. Si hi ha un altre servidor amb Waitron en marxa, tria **Afig este servidor com a reserva** per a obrir la pàgina d’incorporació després del reinici. Tria **Configura este com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
 
 Torna a carregar la pestanya que has fet servir per configurar el servidor. Si veus **Para la configuració**, tria **Cancel·la** perquè l’altra persona puga continuar. Si l’atures, s’acaba la seua configuració i el servidor es reinicia. Tria **Torna a connectar** quan arranque.
 
 Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un restaurant nou o restaurar una còpia.
 
-Si s’ha interromput **Torna a començar** i el servidor troba dades que poden ser d’un restaurant,
-tria **Recupera des d’una còpia de seguretat**. Tria **Configura de nou** només si no tens cap còpia.
+Si la pàgina diu **La nova configuració d’este servidor no ha acabat**,
+tria **Recupera una còpia de seguretat**. Tria **Torna a configurar** només si no tens cap còpia.
 Introduïx la contrasenya d’administrador de la configuració que no va acabar. **Para** et torna
 a les dues opcions sense canviar els fitxers.
 
 Quan confirmes qualsevol de les dues opcions, el servidor mou els fitxers sense canvis a una carpeta
-nova i reinicia la configuració. Per recuperar la còpia, tria la recuperació quan s’òbriga la configuració.
+nova i reinicia la configuració.
 Protegix la carpeta. Conté una còpia del fitxer de claus del servidor i qui la copie podrà llegir els secrets
 desats als fitxers.
 

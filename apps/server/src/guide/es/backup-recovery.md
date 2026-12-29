@@ -44,19 +44,19 @@ Si Waitron no se ha iniciado y ves **Abrir la configuración**, elige esta opci�
 
 Si la página ofrece **Recuperar desde una copia de seguridad** y **Configurar de nuevo**, elige **Recuperar desde una copia de seguridad** y ten a mano la clave maestra de la copia. Puedes perder las ventas posteriores a esa copia. Si no tienes una copia, elige **Configurar de nuevo** para introducir los datos desde cero.
 
-Ambas opciones apartan los archivos anteriores en el servidor. Si el servidor está configurado para practicar pero contiene ventas reales, o al revés, introduce la contraseña de un administrador. Tras el reinicio, elige la opción de recuperación en la configuración para usar tu copia de seguridad. En la página de configuración interrumpida puedes iniciar el traslado sin contraseña. Si hay otro servidor con Waitron en marcha, elige **Añadir este servidor como reserva** para abrir la página de unión tras el reinicio. Elige **Configurar este como servidor Waitron principal** solo si el servidor de sustitución, de haberlo, está apagado definitivamente.
+Ambas opciones apartan los archivos anteriores en el servidor. Si el servidor está configurado para practicar pero contiene ventas reales, o al revés, introduce la contraseña de un administrador. Si la página indica que se interrumpió la configuración inicial o que Waitron no puede abrir los datos del restaurante, no necesitas contraseña. Tras elegir **Recuperar desde una copia de seguridad**, verás las opciones de recuperación al reiniciarse el servidor. Si hay otro servidor con Waitron en marcha, elige **Añadir este servidor como reserva** para abrir la página de unión tras el reinicio. Elige **Configurar este como servidor Waitron principal** solo si el servidor de sustitución, de haberlo, está apagado definitivamente.
 
 Vuelve a cargar la pestaña que usaste para la configuración. Si ves **Detener esta configuración**, elige **Cancelar** para que la otra persona pueda continuar. Si la detienes, termina su configuración y el servidor se reinicia. Pulsa **Reconectar** cuando vuelva a arrancar.
 
 Si la configuración se detuvo antes de terminar, elige **Empezar de nuevo**. Tras el reinicio podrás configurar un restaurante nuevo o restaurar una copia.
 
-Si se interrumpió **Empezar de nuevo** y el servidor encuentra datos que pueden ser de un restaurante,
+Si la página dice **La nueva configuración de este servidor no terminó**,
 elige **Recuperar desde una copia de seguridad**. Elige **Configurar de nuevo** solo si no tienes copia.
 Introduce la contraseña de administrador de la configuración que no terminó. **Parar** te devuelve a
 las dos opciones sin cambiar los archivos.
 
 Al confirmar cualquiera de las dos opciones, el servidor mueve los archivos sin cambios a una carpeta
-nueva y reinicia la configuración. Para recuperar la copia, elige la recuperación al abrirse la configuración.
+nueva y reinicia la configuración.
 Protege la carpeta. Contiene una copia del archivo de claves del servidor y quien la copie podrá leer
 los secretos guardados en esos archivos. Si se añaden, quitan o modifican archivos después de abrir la página,
 el servidor rechaza la elección y no cambia nada: apaga y vuelve a encender el

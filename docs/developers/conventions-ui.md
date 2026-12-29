@@ -1631,8 +1631,8 @@ can refuse the start four ways:
 For `setup.start_again_files_found`, **Recover from backup** and **Set up again** each open a
 confirmation over TLS. Both submit Move with the interrupted setup's administrator password.
 **Stop** is the first submit button. It returns to the choices without recording a Keep or a Move,
-even with a password filled in. The server still handles a submitted Keep. On HTTP the page shows
-the connection warning and neither form. The password field works without scripts.
+even with a password filled in. The server still handles a submitted Keep. On HTTP the page offers
+neither choice. A full disk during Move leaves both choices available over HTTPS. The password field works without scripts.
 `POST /recovery-api/start-again` refuses an insecure or cross-origin request (403). After a Move
 finishes or is recorded without finishing, the route answers 409 before either check.
 
@@ -1838,7 +1838,9 @@ HTTPS, an active administrator's password authorises setting the installed venue
 no sign-in session is written. The files and their old key ring stay in the set-aside folder.
 Where they show, or cannot rule out, that another box took over, the box first writes its relinquishment
 mark, so a later restore of its own backup still asks whether the other box is gone. A box with no `WAITRON_NODE_ID` writes none.
-The box restarts into ordinary first setup, where you can recover from backup or set up again.
+After either kind of Move, the browser that chose **Recover from backup** carries `?recover`
+through the restart. On an unclaimed box, Setup consumes it and opens **Join or recover an
+existing restaurant**. **Set up again** opens ordinary setup.
 
 The Move inventory derives from `STATE_LAYOUT` and `FIRST_SETUP_HOST_FILES`, keeping locks,
 records, logs and spare files. An unjoined box keeps its TLS authority; a joined box sets that

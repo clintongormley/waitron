@@ -1,9 +1,9 @@
 import type { WaitingUiLocale } from "./waiting-page.js";
 const environmentCa = {
-  move: "Configura de nou",
+  move: "Torna a configurar",
   stop: "Atura",
   detail: "Només si no hi ha cap còpia de seguretat. Es perdran totes les dades.",
-  recoverTitle: "Recupera des d’una còpia de seguretat",
+  recoverTitle: "Recupera una còpia de seguretat",
   recover: "Recupera",
   unsentOne:
     "En aquest servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
@@ -74,7 +74,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     move: "Configurar de novo",
     stop: "Detén",
     detail: "Só se non hai copia de seguridade. Perderanse todos os datos.",
-    recoverTitle: "Recuperar desde unha copia de seguridade",
+    recoverTitle: "Recupera unha copia de seguridade",
     recover: "Recuperar",
     unsentOne:
       "Neste servidor hai 1 rexistro de facturación que non se enviou á Axencia Tributaria.",
