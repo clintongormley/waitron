@@ -236,6 +236,10 @@ export const galicianSignInAndShell = {
   "permission_sign_in.certificate":
     "Inicia sesión como administrador para comprobar este certificado",
   "permission_sign_in.filing": "Inicia sesión como administrador para corrixir este envío",
+  "permission_sign_in.print_codes":
+    "Inicia sesión como responsable para imprimir os códigos en papel",
+  "permission_sign_in.replace_codes":
+    "Inicia sesión como responsable para substituír os códigos en papel",
   "permission_sign_in.save": "Inicia sesión como responsable para gardar este cambio",
   "permission_sign_in.open_page": "Inicia sesión como responsable para abrir esta páxina",
   "permission_sign_in.take": "Inicia sesión como responsable para cobrar",

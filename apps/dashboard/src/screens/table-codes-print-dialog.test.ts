@@ -304,7 +304,10 @@ it("offers the sign-in when the right to print is lost, keeping the choices", as
   await press("Sign in for this action");
   await expect.poll(() => button("Print 1 code")?.disabled).toBe(false);
   expect(signIn).toHaveBeenCalledWith(
-    expect.objectContaining({ title: "permission_sign_in.save", permission: "venue.configure" }),
+    expect.objectContaining({
+      title: "permission_sign_in.print_codes",
+      permission: "venue.configure",
+    }),
   );
   expect(refusal()).toBeUndefined();
   expect(chosen()).toBe("Bar");

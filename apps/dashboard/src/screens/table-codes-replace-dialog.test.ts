@@ -210,7 +210,10 @@ it("offers the sign-in when the right to replace is lost, and replaces only when
   await press("Sign in for this action");
   await expect.poll(() => button("Replace 2 codes")?.disabled).toBe(false);
   expect(signIn).toHaveBeenCalledWith(
-    expect.objectContaining({ title: "permission_sign_in.save", permission: "venue.configure" }),
+    expect.objectContaining({
+      title: "permission_sign_in.replace_codes",
+      permission: "venue.configure",
+    }),
   );
   expect(refusal()).toBeUndefined();
   expect(pills()).toEqual(["All", "1", "2*", "3*"]);

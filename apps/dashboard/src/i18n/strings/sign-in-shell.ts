@@ -236,6 +236,10 @@ export const catalanSignInAndShell = {
   "permission_sign_in.certificate":
     "Inicia la sessió com a administrador per comprovar aquest certificat",
   "permission_sign_in.filing": "Inicia la sessió com a administrador per corregir aquest enviament",
+  "permission_sign_in.print_codes":
+    "Inicia la sessió com a responsable per imprimir els codis en paper",
+  "permission_sign_in.replace_codes":
+    "Inicia la sessió com a responsable per substituir els codis en paper",
   "permission_sign_in.save": "Inicia la sessió com a responsable per desar aquest canvi",
   "permission_sign_in.open_page": "Inicia la sessió com a responsable per obrir aquesta pàgina",
   "permission_sign_in.take": "Inicia la sessió com a responsable per cobrar",
@@ -335,6 +339,10 @@ export const valencianSignInAndShell = {
   "permission_sign_in.certificate":
     "Inicia la sessió com a administrador per a comprovar este certificat",
   "permission_sign_in.filing": "Inicia la sessió com a administrador per a corregir este enviament",
+  "permission_sign_in.print_codes":
+    "Inicia la sessió com a responsable per a imprimir els codis en paper",
+  "permission_sign_in.replace_codes":
+    "Inicia la sessió com a responsable per a substituir els codis en paper",
   "permission_sign_in.save": "Inicia la sessió com a responsable per a guardar este canvi",
   "permission_sign_in.open_page": "Inicia la sessió com a responsable per a obrir esta pàgina",
   "permission_sign_in.take": "Inicia la sessió com a responsable per a cobrar",

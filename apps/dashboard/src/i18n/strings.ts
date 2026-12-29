@@ -399,6 +399,8 @@ export const en = {
   "permission_sign_in.cloud": "Sign in as an administrator to change Waitron Cloud",
   "permission_sign_in.certificate": "Sign in as an administrator to check this certificate",
   "permission_sign_in.filing": "Sign in as an administrator to correct this filing",
+  "permission_sign_in.print_codes": "Sign in as a manager to print the paper codes",
+  "permission_sign_in.replace_codes": "Sign in as a manager to replace the paper codes",
   "permission_sign_in.save": "Sign in as a manager to save this change",
   "permission_sign_in.open_page": "Sign in as a manager to open this page",
   "permission_sign_in.take": "Sign in as a manager to take this payment",
@@ -5988,6 +5990,10 @@ export const es: Record<StringKey, string> = {
   "permission_sign_in.certificate":
     "Inicia sesión como administrador para comprobar este certificado",
   "permission_sign_in.filing": "Inicia sesión como administrador para corregir este envío",
+  "permission_sign_in.print_codes":
+    "Inicia sesión como encargado para imprimir los códigos en papel",
+  "permission_sign_in.replace_codes":
+    "Inicia sesión como encargado para sustituir los códigos en papel",
   "permission_sign_in.save": "Inicia sesión como encargado para guardar este cambio",
   "permission_sign_in.open_page": "Inicia sesión como encargado para abrir esta página",
   "permission_sign_in.take": "Inicia sesión como encargado para cobrar",

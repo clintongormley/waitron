@@ -235,6 +235,8 @@ export const basqueSignInAndShell = {
   "permission_sign_in.cloud": "Hasi saioa administratzaile gisa Waitron Cloud aldatzeko",
   "permission_sign_in.certificate": "Hasi saioa administratzaile gisa ziurtagiri hau egiaztatzeko",
   "permission_sign_in.filing": "Hasi saioa administratzaile gisa bidalketa hau zuzentzeko",
+  "permission_sign_in.print_codes": "Hasi saioa arduradun gisa paperezko kodeak inprimatzeko",
+  "permission_sign_in.replace_codes": "Hasi saioa arduradun gisa paperezko kodeak ordezteko",
   "permission_sign_in.save": "Hasi saioa arduradun gisa aldaketa hau gordetzeko",
   "permission_sign_in.open_page": "Hasi saioa arduradun gisa orri hau irekitzeko",
   "permission_sign_in.take": "Hasi saioa arduradun gisa ordainketa hau kobratzeko",
