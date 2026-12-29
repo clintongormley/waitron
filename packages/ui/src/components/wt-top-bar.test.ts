@@ -198,6 +198,7 @@ test("cuts the start of a long subtitle and keeps its end whole, or wraps both i
   const right = () => kept!.getBoundingClientRect().right;
   expect(right()).toBeLessThanOrEqual(line.getBoundingClientRect().right + 0.5);
   expect(kept!.getClientRects()).toHaveLength(1);
+  expect(kept!.scrollWidth).toBeLessThanOrEqual(kept!.clientWidth);
 
   host.style.inlineSize = "320px";
   expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);

@@ -6,6 +6,7 @@ import { reopenedBillKind, reopenedBillOf } from "../navigation.js";
 import { expectedEditOf } from "../state/bill-edit.js";
 import { moneyMoves, overpaidOf } from "../state/bill-state.js";
 import { PaidBillClose, type CloseWay, type PaidBillCloseTill } from "../state/close-paid-bill.js";
+import { heldInvoiceOf } from "../state/held-invoice.js";
 import { shownInvoiceFor } from "../state/pay-invoice-choice.js";
 import { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import { counterZeroTender, type PayingOrder } from "../state/table-pay-quote.js";
@@ -165,8 +166,8 @@ export class ReopenedBillNavigation {
       this.session?.billId === billId ? this.session.bill : undefined;
     return {
       ...tablePaidBillTill(app),
-      // The box says which document closes the bill, and delivers it itself.
-      invoice: () => null,
+      // The box itself delivers the document that closes the bill.
+      invoice: (billId) => heldInvoiceOf(undefined, read(billId)?.bill),
       request: (billId) => {
         const { bill: row, edit } = read(billId)!;
         return {

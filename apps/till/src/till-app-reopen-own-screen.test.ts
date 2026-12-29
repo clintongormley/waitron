@@ -258,6 +258,25 @@ it("closes a full invoice by the customer the bill has", async () => {
     });
 });
 
+it.each([
+  ["cannot be read", () => Promise.reject(new Error("down"))],
+  ["does not say what closing files", async () => ({ emailAvailable: true, printers: [] })],
+])("names a full invoice on the closing buttons when the box's answer %s", async (_, read) => {
+  box.bill = {
+    invoiceType: "F1",
+    recipient: {
+      taxId: "B12345674",
+      legalName: "Acme SL",
+      address: "Calle 1",
+      countryCode: "ES",
+    },
+  };
+  const { el } = await openFromBills({ getInvoiceDeliveryOptions: vi.fn(read) });
+  await expect
+    .poll(() => foot(el).map(([words]) => words))
+    .toEqual(["Print corrected invoice", "Email corrected invoice"]);
+});
+
 it("Print corrected receipt shows the correction the close filed", async () => {
   box.unchanged = false;
   const { el, api } = await openFromBills();
