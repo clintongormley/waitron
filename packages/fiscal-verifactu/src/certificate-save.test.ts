@@ -72,8 +72,7 @@ async function save(prepared: Prepared, personId = "ana") {
 }
 const revision = () => withTransaction(suite.db, (tx) => credentialRevision(tx, ref));
 const installed = () => latestInstall(suite.db, TAXPAYER_A.nodeId);
-const refusal = (code: string) => ({ code });
-const NOT_VALIDATED = refusal("fiscal.certificate_not_validated");
+const NOT_VALIDATED = { code: "fiscal.certificate_not_validated" };
 
 beforeEach(async () => {
   vi.mocked(openCertificate).mockClear();
@@ -111,7 +110,6 @@ describe("prepareCertificateSave", () => {
   it.each<[string, () => unknown, unknown?, typeof asked?]>([
     ["none", () => forgetValidAnswer(suite.db, "ana")],
     ["one for another file", () => {}, bodyOf(otherFile)],
-    ["one for another tax ID", () => {}, bodyOf(file), { ...asked, taxId: "B87654323" }],
     ["one of another person", () => {}, bodyOf(file), { ...asked, personId: "eva" }],
     ["one that holds for another name", () => remember({ boundName: "Ana Pérez" })],
     ["one for the installed certificate", () => remember({ certificate: { revision: "1" } })],
@@ -142,7 +140,7 @@ describe("prepareCertificateSave", () => {
   });
 
   it("refuses when the installed certificate changed before the file is opened or before the write", async () => {
-    const changed = refusal("fiscal.certificate_changed");
+    const changed = { code: "fiscal.certificate_changed" };
     await expect(prepare(bodyOf(file, "stale"))).rejects.toMatchObject(changed);
     expect(openCertificate).not.toHaveBeenCalled();
 
@@ -163,6 +161,8 @@ describe("prepareCertificateSave", () => {
 
     it("needs the valid answer for the installed certificate, writes nothing and forgets it", async () => {
       const certificate = await install(file);
+      await expect(save(await prepareWithoutFile())).rejects.toMatchObject(NOT_VALIDATED);
+      remember({ certificate, taxId: "B87654323" });
       await expect(save(await prepareWithoutFile())).rejects.toMatchObject(NOT_VALIDATED);
       remember({ certificate });
       await save(await prepareWithoutFile());
