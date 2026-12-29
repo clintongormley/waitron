@@ -16,7 +16,7 @@ import type { serve } from "@hono/node-server";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createStaffApp } from "./cloud-remote.js";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   menus,
   saveCloudVenueId,
@@ -658,6 +658,9 @@ it("lets a till on an allowed origin read the device live endpoint's answer", as
 });
 
 it("protects a real Ready write while accepting own and membership-listed pages", async () => {
+  // A day close at startup would remove the ticket before the origin check.
+  vi.setSystemTime(new Date("2026-12-29T12:00:00Z"));
+  onTestFinished(() => void vi.useRealTimers());
   const orderId = randomUUID();
   let cookie: string;
   const listed = "https://spare.venue.test";
