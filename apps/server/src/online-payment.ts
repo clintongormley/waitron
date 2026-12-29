@@ -104,7 +104,6 @@ import { withdrawChangedOrder, reserveApprovedOrder } from "./guest-send.js";
 
 const QUESTION_MS = 3000;
 
-/** Carries a question's answer out of the payment's own steps. */
 class Answered extends Error {
   constructor(readonly reply: { toBill: string } | { busy: true }) {
     super("answered");
