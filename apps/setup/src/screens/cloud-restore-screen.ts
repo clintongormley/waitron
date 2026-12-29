@@ -89,6 +89,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       .month-refusal {
         --wt-form-message-margin: 0;
         padding: 0 var(--wt-space-3) var(--wt-space-2);
+        padding-inline-start: calc(var(--wt-space-3) * 0.75);
       }
       a {
         display: inline-flex;
@@ -420,7 +421,8 @@ export class SetupCloudRestoreScreen extends LitElement {
     return html`
       <span class="month-announcement" role="status"
         >${choices
-          ?.map((p) => this.#result(p))
+          ?.filter((p) => !this.#failed(p))
+          .map((p) => this.#result(p))
           .filter(Boolean)
           .join(" ")}</span
       >

@@ -136,10 +136,18 @@ describe("Cloud restore screen", () => {
       };
       await el.updateComplete;
       expect(root.querySelector("li:last-child")?.textContent).toContain(words);
-      if (status !== "checking") {
-        expect(root.querySelector("li:last-child [role=alert]")?.textContent).toContain(words);
+      const announcement = root.querySelector("[role=status]")?.textContent;
+      if (status === "checking") {
+        expect(announcement).toContain(words);
+      } else {
+        const row = root.querySelector("li:last-child")!;
+        const reason = row.querySelector("[role=alert] > span")!;
+        expect(reason.textContent).toContain(words);
+        expect.soft(announcement).not.toContain(words);
+        expect
+          .soft(reason.getBoundingClientRect().left)
+          .toBe(row.querySelector("time")!.getBoundingClientRect().left);
       }
-      expect(root.querySelector("[role=status]")?.textContent).toContain(words);
       expect(!!root.querySelector("wt-spinner[size=sm][decorative]")).toBe(status === "checking");
       expect(root.querySelector<HTMLInputElement>("li:last-child input")?.disabled).toBe(
         status !== "failed",
