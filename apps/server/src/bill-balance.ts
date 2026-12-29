@@ -1,6 +1,6 @@
 import {
   receivedBeforeTip,
-  tipUsedOf,
+  isTipUsed,
   type Transaction,
   billPayments,
   drawerEntries,
@@ -34,6 +34,9 @@ import { money, cashChange, ZERO } from "./bill-allocation.js";
 import { keptTipShares } from "./kept-tip-shares.js";
 import { billCardRefundRemaining } from "./tender-refund-balance.js";
 import { CANCELLED } from "./cancelled-bill.js";
+import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
+import { correctionOpenRefusal, openCorrectionOf } from "./invoice-correction-legs.js";
+import { tendersOfPayments } from "./bill-payment-tenders.js";
 import {
   type PaymentRow,
   type RefundRow,
@@ -215,7 +218,6 @@ interface RefundDestination {
   reason: { code: string } | null;
 }
 
-const isTipUsed = (row: { fingerprint: string }) => tipUsedOf(row.fingerprint) !== undefined;
 /** Orders a tip used for the bill after the money guests paid, which goes back first. */
 const tipUsedLast = (a: PaymentRow, b: PaymentRow) => Number(isTipUsed(a)) - Number(isTipUsed(b));
 
@@ -229,9 +231,7 @@ export function excessShares(
   // received at the same instant first.
   const newestFirst = [...received]
     .reverse()
-    .sort(
-      (a, b) => tipUsedLast(a.row, b.row) || b.row.receivedAt!.localeCompare(a.row.receivedAt!),
-    );
+    .sort((a, b) => b.row.receivedAt!.localeCompare(a.row.receivedAt!));
   let left = decimalToCents(excess);
   if (!left) return [];
   const available = newestFirst.map(({ row }) => {
@@ -245,7 +245,7 @@ export function excessShares(
   // A discount after reopening can go back with the money held at day close.
   const whole =
     available.find(({ row, cents }) => booked.has(row.id) && cents >= left) ??
-    available.find(({ cents }) => cents >= left);
+    available.find(({ row, cents }) => cents >= left && !isTipUsed(row));
   if (whole) return [{ row: whole.row, cents: left }];
 
   const moves: { row: PaymentRow; cents: number }[] = [];
@@ -569,7 +569,7 @@ const wasRefunded = ({ refunds }: BillPaymentView) =>
 
 /** The payments whose tip may pay what their bill owes, the first to use first: those refunded,
  * then the oldest. Not one that paid an advance or is on an old box's receipt (`returned`), whose
- * tip belongs to that receipt. */
+ * tip belongs to that receipt. Nor one whose card its provider shows returned in full. */
 export function usableTips(
   payments: readonly BillPaymentView[],
   returned: ReadonlySet<string>,
@@ -583,6 +583,24 @@ export function usableTips(
         compareDecimal(payment.refundable.tip, ZERO) > 0,
     )
     .sort((a, b) => Number(wasRefunded(b)) - Number(wasRefunded(a)));
+}
+
+/** Why `tips` may not pay what the bill owes now, or null. */
+export async function tipUseRefusal(
+  tx: Transaction,
+  { workingOrderId, payments }: BillBalance,
+  tips: readonly BillPaymentView[],
+): Promise<AppError | null> {
+  if (payments.some(({ refunds }) => refunds.some((refund) => refund.state === "pending")))
+    return new AppError("bill.refund_in_progress", { workingOrderId });
+  if (payments.some((payment) => payment.state === "pending"))
+    return new AppError("order.payment_in_flight", { workingOrderId });
+  const ids = tips.map((payment) => payment.id);
+  for (const { saleId } of await tendersOfPayments(tx, ids)) {
+    const open = await openCorrectionOf(tx, saleId);
+    if (open !== undefined) return correctionOpenRefusal(saleId, open);
+  }
+  return unansweredCopiedBillRefusal(tx, [workingOrderId]);
 }
 
 /** What is left to refund of a received payment: for an advance, what is left of it; for any other,
@@ -781,45 +799,13 @@ export async function readBillBalance(
     issued === undefined && (order.status === "open" || order.status === "placed"),
     excesses,
   );
-  const payments = held.map((payment) =>
-    toView(
-      payment.row,
-      refunds,
-      cards.get(payment.row.id),
-      advanceOf(payment),
-      earlierDay && payment.row.receivedAt !== null && earlierDay(payment.row.receivedAt),
-      {
-        tx,
-        names,
-        kept: kept.get(payment.row.id) ?? 0,
-        tendered: tendered.has(payment.row.id),
-        overpaid: undecided.length
-          ? centsToDecimal(
-              mealExtra + (undecided.find(({ row }) => row.id === payment.row.id)?.cents ?? 0),
-            )
-          : overpaid,
-        now,
-        uncounted: uncounted.has(payment.row.id),
-        payer: payers.get(advances.payments.get(payment.row.id)?.saleId ?? ""),
-      },
-    ),
-  );
-  const owing = order.status === "abandoned" ? ZERO : money(outstanding);
-  const tipsUsed = rows.flatMap((row) => {
-    const used = tipUsedOf(row.fingerprint);
-    if (!used) return [];
-    const { requestId: id, cents } = used;
-    const by = names.get(row.requestedBy!)!;
-    return [{ id, at: row.receivedAt!, by, amount: centsToDecimal(cents) }];
-  });
-  // On an open bill the guest may still be paying, unless some of their money went back.
-  const tips =
-    order.status === "settled" || reopened !== undefined || payments.some(wasRefunded)
-      ? usableTips(payments, returned)
-      : [];
-  const usable = sumDecimals(tips.map(({ refundable }) => refundable.tip));
-  const tipToUse = compareDecimal(usable, owing) < 0 ? money(usable) : owing;
-  return {
+  const tipsUsed = rows.filter(isTipUsed).map((row) => ({
+    id: row.submissionId,
+    at: row.receivedAt!,
+    by: names.get(row.requestedBy!)!,
+    amount: centsToDecimal(row.tendered!),
+  }));
+  const bill: BillBalance = {
     ...(destinations ? { refundDestinations: destinations } : {}),
     ...(captureWarning === undefined ? {} : { captureWarning }),
     ...(beingPaidOn === undefined ? {} : { beingPaidOn }),
@@ -837,7 +823,7 @@ export async function readBillBalance(
     ...(alreadyRefunded && compareDecimal(alreadyRefunded, ZERO) > 0 && { alreadyRefunded }),
     received: money(received),
     reserved: money(funds.reserved),
-    outstanding: owing,
+    outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
     overpaid: addDecimal(overpaid, inAdvance),
     ...(inAdvances && {
       overpaidInAdvances: inAdvance,
@@ -850,11 +836,41 @@ export async function readBillBalance(
     ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),
     ...(keeps.size && { keeps: [...keeps.values()] }),
-    ...(compareDecimal(tipToUse, ZERO) > 0 && { tipToUse }),
     ...(tipsUsed.length > 0 && { tipsUsed }),
-    payments,
+    payments: held.map((payment) =>
+      toView(
+        payment.row,
+        refunds,
+        cards.get(payment.row.id),
+        advanceOf(payment),
+        earlierDay && payment.row.receivedAt !== null && earlierDay(payment.row.receivedAt),
+        {
+          tx,
+          names,
+          kept: kept.get(payment.row.id) ?? 0,
+          tendered: tendered.has(payment.row.id),
+          overpaid: undecided.length
+            ? centsToDecimal(
+                mealExtra + (undecided.find(({ row }) => row.id === payment.row.id)?.cents ?? 0),
+              )
+            : overpaid,
+          now,
+          uncounted: uncounted.has(payment.row.id),
+          payer: payers.get(advances.payments.get(payment.row.id)?.saleId ?? ""),
+        },
+      ),
+    ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
   };
+  // On an open bill the guest may still be paying, unless some of their money went back.
+  if (order.status === "settled" || reopened !== undefined || bill.payments.some(wasRefunded)) {
+    const tips = usableTips(bill.payments, returned);
+    const usable = money(sumDecimals(tips.map(({ refundable }) => refundable.tip)));
+    const tipToUse = compareDecimal(usable, bill.outstanding) < 0 ? usable : bill.outstanding;
+    if (compareDecimal(tipToUse, ZERO) > 0 && !(await tipUseRefusal(tx, bill, tips)))
+      bill.tipToUse = tipToUse;
+  }
+  return bill;
 }
 
 /** What the bill's own payments hold over its total. */

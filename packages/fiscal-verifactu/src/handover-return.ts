@@ -8,6 +8,7 @@ import {
   allocateOrderNumber,
   COVERAGE_REFUSAL,
   foldForUniqueness,
+  isTipUsed,
   liveBackupQuery,
   POST_SETTLEMENT_REFUSAL,
   refusalOn,
@@ -17,7 +18,6 @@ import {
   returnedRows,
   returnedSaleBills,
   saleReissues,
-  tipUsedOf,
   triggerRaised,
   UNIQUE_VIOLATION,
   workingOrders,
@@ -360,10 +360,11 @@ async function storeBatch(
     throw new AppError("fiscal.return_invalid", { reason: "batch exceeds bounds" });
   returned = unpackPayments(returned);
   // The payment a used tip made does not come back with its refund, so on a receipt of this box's own
-  // bill the tip is still unused. A receipt that came back names no bill, whenever it arrived.
+  // bill only this box's own use of the tip counts. A receipt that came back names no bill, whenever
+  // it arrived.
   const refunds = returned.refunds.filter(
     (row) =>
-      tipUsedOf(String(row.fingerprint)) === undefined ||
+      !isTipUsed({ fingerprint: String(row.fingerprint) }) ||
       held(tx, "refunds", row.id) ||
       !held(tx, "sales", row.sale_id)?.working_order_id,
   );
