@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { eq } from "drizzle-orm";
-import { readWaitingCustomers, withIssuanceTransaction } from "@waitron/core";
+import { readWaitingCustomers, withIssuanceTransaction, type WaitingCustomer } from "@waitron/core";
 import { withTransaction, workingOrders, type Transaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
@@ -18,7 +18,9 @@ import {
   type ReopenCloseHow,
 } from "./bill-reopen-close.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
+import { readEmailNow } from "./corrective-delivery.js";
 import { assertMayReopenPrinted, assertProfileAction } from "./device-session.js";
+import { readOfferedPrinters } from "./document-printer-offers.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import type { Logger } from "./logger.js";
 import { deliverOwedEarlier } from "./owed-earlier-documents.js";
@@ -125,10 +127,10 @@ export function mountBillReopenApi(
               : readBill(tx, cfg, id, bill.partyId);
           const waiting = (await readWaitingCustomers(tx, [id])).get(id);
           if (how !== "unchanged" && waiting !== undefined) {
-            const way = waiting.delivery?.way.medium;
-            // One printed on a printer chosen for the customer needs no receipt printer.
-            if (how === "printed" && way !== "a4" && way !== "print")
+            if (how === "printed" && !(await printsWhereChosen(tx, waiting)))
               await requireReceiptPrinter(tx, cfg);
+            if (email && !(await readEmailNow(tx, deps, await ownSaleOf(tx, id))).emailAvailable)
+              throw new AppError("invoice_delivery.email_unavailable", {});
             const pressed = { ...cfg, receiptWay: { billId: id, email: email?.recipient ?? null } };
             await closeAndDeliverReopenedBill(tx, deps, pressed, id, session.personId, () => how);
             return answered();
@@ -197,6 +199,15 @@ export function mountBillReopenApi(
     const bills = await readTillPartyBills(tx, deps, cfg, log, partyId);
     return bills.find((bill) => bill.workingOrderId === id)!;
   }
+}
+
+/** Whether staff chose a printer for the customer waiting that is switched on, so their invoice needs
+ * no receipt printer. */
+async function printsWhereChosen(tx: Transaction, { delivery }: WaitingCustomer): Promise<boolean> {
+  const way = delivery?.way;
+  if (way?.medium !== "print" && way?.medium !== "a4") return false;
+  const chosen = way.medium === "a4" ? way.pagePrinterId : way.printerId;
+  return (await readOfferedPrinters(tx, null, "invoice")).printers.some(({ id }) => id === chosen);
 }
 
 const CLOSE_HOW = {

@@ -710,6 +710,27 @@ describe("where a reopened bill's documents go when it closes with a customer wa
     expect((await wentSince(before)).at(-1)).toBe("office");
   });
 
+  it.each([
+    [
+      "Print once the office printer chosen is switched off and the till has none",
+      "print",
+      "receipt.no_printer",
+    ],
+    ["Email once this box cannot send email", "email", "invoice_delivery.email_unavailable"],
+  ])("refuses %s, filing nothing", async (_, how, code) => {
+    const way = { medium: "print", printerId: office } as const;
+    const { tabId } = await cut("customer A to B", false, { by: "customer_change", way });
+    noPrinter();
+    const { db, app } = venue();
+    db.run(sql`update printers set active = 0 where id = ${office}`);
+    onTestFinished(() => void db.run(sql`update printers set active = 1 where id = ${office}`));
+    const before = lastSaleRowid(venue());
+    const sent = { recipient: TYPED, requestKey: randomUUID() };
+    expect(await closeBy(tabId, how, sent, app)).toMatchObject({ status: 409, json: { code } });
+    expect(await filedSince(before)).toEqual([]);
+    expect(await statusOf(venue(), tabId)).toBe("open");
+  });
+
   it.each<[Change, Close, string[]]>([
     ["receipt to full", "print", ["till", "till", "office"]],
     ["customer A to B", "print", ["till", "till", "office"]],
