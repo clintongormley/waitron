@@ -3123,7 +3123,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   goes through and the extra is refunded. Only a move or a split that leaves dishes worth less than
   it is refused: "Part of this bill was paid with its own receipt or invoice (€10.00), so it cannot
   come to less than that." (Move and split: the watcher, 25 Dec 2026, 14:18; the places: lane P's
-  reads; not owner decisions; A2353, #7142; A2395, #7242; no frame.) Opened from a new dish, it
+  reads; not owner decisions; A2353, #7142; A2395, #7242; no frame.) On a bill that has not had its receipt yet, a guest's
+  payment with its own receipt or invoice stops no cancelled dish or discount: the bill shows
+  Overpaid, with Refund and Keep as tip. The Move sheet still greys Move as above. A booking's
+  payment still limits the bill. While a card refund waits, a change is refused with "A card refund
+  on this bill is still waiting for the card provider." If the correction of that receipt stays
+  open, a change that would bring the bill below the payment is refused with "Part of this bill was
+  paid with its own receipt or invoice (€40.00), so it cannot come to less than that." (A bill may
+  come to less than its advances: spec of 2 Dec 2026 §7, approved by the owner. The two refusals:
+  the watcher, 29 Dec 2026 08:31 and 08:42, not owner decisions; 3b, #7787; no frame.) Opened from a new dish, it
   lists that dish alone,
   with its extras, then its options, and no "Sent". A row of several opens with all of them chosen
   and "n on the bill"; one dish, or a weighed one, has its count fixed at one and its price instead.
@@ -3840,9 +3848,38 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   A receipt recorded as not delivered shows **Send by email**, where the box can send it, in an
   amber outline between the receipt and Print again. So do a receipt correction, cancellation
   receipt or credit of a receipt recorded the same way or whose print gave up, and a guest's own
-  receipt recorded the same way or whose email failed or may not have arrived. A guest's own receipt
-  whose automatic print gave up does not offer it, and a guest's own full invoice offers it only
-  when recorded as not delivered. When a receipt's email failed the outline says "Not delivered.";
+  receipt recorded the same way or whose email failed or may not have arrived. So do a guest's own
+  receipt whose print gave up, a guest's own full invoice recorded as not delivered or whose print
+  or email failed or may not have arrived, and any of these documents whose print is stuck. A print
+  is stuck while it waits at a printer that is switched off, or when, a minute after it was asked
+  for, no printer has taken it or its printer cannot be reached. It is never stuck when one of its
+  tries may have left paper. Asking for the email ends the stuck print, so no second original comes
+  out. A receipt recorded as not delivered, or whose print is stuck, says "Not delivered." («No se
+  ha entregado.») in the same amber outline, also when the box cannot send email and the outline has
+  no button. If a printer answered late, it says "May not have been delivered." When the last try
+  failed and the box will try again, it says "Printing failed. Automatic retry is pending." («La
+  impresión falló. Hay un reintento automático pendiente.») instead, and when the print gave up,
+  "Printing failed." A full invoice keeps its own line, "Full invoice not delivered". The words go
+  by themselves once a printer takes the receipt, its email is asked for or it is sent to another
+  printer; those of an email that failed stay until the original has printed. A receipt since made a
+  full invoice does not show them. When a receipt's print is stuck, Print again's sheet lists the
+  device's other receipt printers and never the one it is stuck at. "Print on Comedor" («Imprimir en
+  Comedor») prints the original there and ends the stuck print, so the first printer never prints
+  it; nothing more is said about the cancelled print. With no other printer, or while a bill's
+  receipt is being printed or emailed, the sheet lists no printer and says "This receipt is already
+  waiting for delivery." («Este ticket ya está pendiente de entrega.») 12 px above its pale button.
+  While a print that may have left paper waits, no email is offered and the receipt does not say
+  "Not delivered.", unless an earlier email failed. A bill's sheet then says that the receipt is
+  already waiting, unless an earlier delivery of it failed: then it offers a copy marked DUPLICADO.
+  A guest's own receipt prints only such a copy. The Print again row names the first of the other
+  printers when the print is stuck, and no printer when a waiting receipt's sheet lists none. On any
+  other receipt it names this device's own receipt printer, also while that is switched off; the
+  sheet then says that it is off. (Emailing a stuck or failed document, and the words for a stuck
+  print: the watcher, 29 Dec 2026 02:48 and 03:13. Printing a stuck receipt at another printer: the
+  watcher, 29 Dec 2026 05:27 and 06:41. A printer that cannot be reached: the watcher, 29 Dec 2026
+  09:17. A print that may have left paper: the watcher, 29 Dec 2026 10:33, after lane L's read. The
+  Spanish words, the sheet's sentence and its place, and the row's printer: lane P's reads. Not
+  owner decisions; A2011.) When a receipt's email failed the outline says "Not delivered.";
   when the box never learned whether the email arrived, "May not have been delivered."; under
   either, **Send the email again** (left out when the mail server refused the address) and **Send to
   another address**. Once it is emailed the outline is grey and says "Receipt sent by email." Once
@@ -4190,7 +4227,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   The Overpaid label is 22 px like its amount, and Total, Discount, Tip and Paid are 14, label and amount alike,
   where the frame draws them larger (owner, 20 Dec 2026, A1988-2).
   Spec: `2026-12-02-overpaid-bills-simpler-design.md` §12 and §13. Approved 2 Dec; §13, 20 Dec.
-  Keep as tip stands beside Refund on every overpaid bill, open, reopened or closed, cash or card, whether or not the venue takes tips, always for the whole amount (owner, 20 Dec 2026), also when a payment with its own receipt or invoice holds part or all of it (owner, 26 Dec 2026, 13:18; a booking's payment too: the watcher's reading; A2576). To keep only part, staff refund the rest first. On the till, someone without Take payments sees Refund alone. Keep corrects that payment's receipt or invoice, at once on a closed bill and when the bill closes on a reopened one. The corrected document is printed or emailed, or listed under Alerts, and no drawer opens. A tip kept from a booking's payment goes back through the bill's own Refund; the booking's invoice does not offer it. Every place that names the bill's extra names the whole of it: the totals, the bill list and the ⋮ heading ("€9.00 overpaid", «9,00 € de más»; grey in the list, with no tick after it), Finish, Bills and the Dashboard. The bill list, the ⋮ heading and Finish say the same of a closed bill whose extra the day close set aside. Refund names what the box can give back, so it can be less than Keep, or missing, for example when another box refunded part of the payment before an emergency switch; Keep then stands alone in the same place. Where the venue kept the difference of a booking's payment, a closed bill offers no Keep for that part. No line says why Refund is missing beside Keep, or why the two amounts differ. In Finish and under the order, someone without Take payments still reads why when Refund is missing too. While a card refund or a card payment waits, Finish says so and switches the buttons off. (One figure everywhere: the watcher, 26 Dec 2026 09:48. The booking's invoice: the watcher, 29 Dec 2026 04:29. No line, and Keep alone: lane P's reads. Not owner decisions. A2397, #7392; A2576.) On
+  Keep as tip stands beside Refund on every overpaid bill, open, reopened or closed, cash or card, whether or not the venue takes tips, always for the whole amount (owner, 20 Dec 2026), also when a payment with its own receipt or invoice holds part or all of it (owner, 26 Dec 2026, 13:18; a booking's payment too: the watcher's reading; A2576). To keep only part, staff refund the rest first. On the till, someone without Take payments sees Refund alone. Keep corrects that payment's receipt or invoice, at once on a closed bill and when the bill closes on a reopened one. On an open bill that has not had its receipt yet, Refund and Keep both correct a guest's payment that has its own receipt or invoice, for the amount refunded or kept: at once, or for a card refund when the card provider confirms it. The refund window does not mention that payment's receipt (spec of 2 Dec 2026 §7, approved by the owner; 3b, #7787). Neither closes the bill: staff close it (owner, 29 Dec 2026 10:47, "Stays open, always (Recommended)"). Not yet true: until A2395 lands, such a bill still closes by itself when nothing is left over and every dish has been sent. The corrected document is printed or emailed, or listed under Alerts, and no drawer opens. A tip kept from a booking's payment goes back through the bill's own Refund; the booking's invoice does not offer it. Every place that names the bill's extra names the whole of it: the totals, the bill list and the ⋮ heading ("€9.00 overpaid", «9,00 € de más»; grey in the list, with no tick after it), Finish, Bills and the Dashboard. The bill list, the ⋮ heading and Finish say the same of a closed bill whose extra the day close set aside. Refund names what the box can give back, so it can be less than Keep, or missing, for example when another box refunded part of the payment before an emergency switch; Keep then stands alone in the same place. Where the venue kept the difference of a booking's payment, a closed bill offers no Keep for that part. No line says why Refund is missing beside Keep, or why the two amounts differ. In Finish and under the order, someone without Take payments still reads why when Refund is missing too. While a card refund or a card payment waits, Finish says so and switches the buttons off. (One figure everywhere: the watcher, 26 Dec 2026 09:48. The booking's invoice: the watcher, 29 Dec 2026 04:29. No line, and Keep alone: lane P's reads. Not owner decisions. A2397, #7392; A2576.) On
   a bill the day close closed with its extra undecided, Keep as
   tip and the refunds are in Bills and in the Dashboard's View details; if another bill keeps its table open, the table shows that
   bill's Total, Paid and Overpaid with no Refund or Keep button (A2209, #6787; not an owner
