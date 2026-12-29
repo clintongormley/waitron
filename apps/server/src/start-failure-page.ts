@@ -129,7 +129,13 @@ h2 { margin: var(--wt-space-5) 0 var(--wt-space-2); }
 h2 + .rows { margin-block-start: var(--wt-space-3); }
 h2 + .line { margin-block-start: 0; }
 .steps { margin: var(--wt-space-3) 0 0; padding-inline-start: var(--wt-space-5); display: grid; gap: var(--wt-space-2); }
-.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--wt-space-2); margin-block: 25px var(--wt-space-2); }
+.box-form:has(.field) { max-width: none; }
+.box-form .field { position: relative; margin-block-start: var(--wt-space-4); }
+.box-form .field label { position: absolute; inset-inline: var(--wt-space-3); top: var(--wt-space-2); margin: 0; }
+.box-form .field input[required] { min-height: var(--wt-field-height); padding: var(--wt-space-5) var(--wt-space-3) var(--wt-space-2); }
+.box-form .field:has([aria-invalid]) label { color: var(--wt-color-danger); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--wt-space-2); }
+.foot, .box-form .field + .recovery-actions { margin-block: 25px var(--wt-space-2); }
 .foot .quiet { margin-inline-end: auto; }
 @media (max-width: 640px) {
 .logo { flex-grow: 0; }

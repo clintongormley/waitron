@@ -376,7 +376,15 @@ it("shows a destructive restore discard in red with an outlined Stop", async () 
         document.title = (event.submitter as HTMLButtonElement).value;
       }),
     );
-    await page.locator('input[type="password"]').press("Enter");
+    const passwordField = page.getByLabel("Administrator password");
+    const spacing = await passwordField.evaluate((element: HTMLInputElement) => {
+      const field = element.getBoundingClientRect();
+      const label = element.labels![0]!.getBoundingClientRect();
+      const stop = element.form!.querySelector('button[value="keep"]')!.getBoundingClientRect();
+      return { labelInset: label.top - field.top, toStop: stop.top - field.bottom };
+    });
+    expect.soft(spacing).toEqual({ labelInset: 8, toStop: 25 });
+    await passwordField.press("Enter");
     expect.soft(await page.title()).toBe("keep");
     expect
       .soft(

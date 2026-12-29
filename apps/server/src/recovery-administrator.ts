@@ -165,6 +165,22 @@ export function mountAdministratorChoice(
   });
 }
 
+export function administratorPasswordField(
+  locale: SupportedLocale,
+  message: StartAgainMessage | undefined,
+  wrong: string,
+  id?: string,
+): string {
+  const shared = START_AGAIN_PAGE_WORDS[locale];
+  const passwordId = id ?? "start-again-password";
+  const errorId = id ? `${passwordId}-error` : "environment-password-error";
+  const passwordError = message?.kind === "wrongPassword" ? wrong : "";
+  const passwordMark = message?.kind === "passwordMissing" ? ' autofocus aria-invalid="true"' : "";
+  return `<div class="field"><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} <span class="required">*</span></label>
+${passwordInput(passwordError === "" ? passwordMark : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}
+${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}</div>`;
+}
+
 export function renderEnvironmentSection(input: {
   locale: SupportedLocale;
   secure: boolean;
@@ -189,11 +205,7 @@ export function renderEnvironmentSection(input: {
 }): string {
   const { locale, secure, message } = input;
   const shared = START_AGAIN_PAGE_WORDS[locale];
-  const passwordId = input.passwordId ?? "start-again-password";
-  const errorId = input.passwordId ? `${passwordId}-error` : "environment-password-error";
   const text = input.text ?? ENVIRONMENT_RECOVERY_WORDS[locale];
-  const passwordError = message?.kind === "wrongPassword" ? text.wrong : "";
-  const passwordMark = message?.kind === "passwordMissing" ? ' autofocus aria-invalid="true"' : "";
   let error = "";
   switch (message?.kind) {
     case "moveUnavailable":
@@ -218,13 +230,7 @@ export function renderEnvironmentSection(input: {
   if (!secure)
     return `${explanation}${error === "" ? `<p>${escapeHtml(shared.insecureForm)}</p>` : formLine(error)}`;
   return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
-${
-  input.withoutPassword
-    ? ""
-    : `<p><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} <span class="required">*</span></label></p>
-<p>${passwordInput(passwordError === "" ? passwordMark : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>`
-}
-${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}
+${input.withoutPassword ? "" : administratorPasswordField(locale, message, text.wrong, input.passwordId)}
 ${error === "" ? "" : formLine(error)}
 <p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="keep" formnovalidate${input.focusStop && message === undefined ? " autofocus" : ""}>${escapeHtml(text.stop)}</button>
 <button class="${input.variant ?? "danger"}" type="submit" name="choice" value="move">${escapeHtml(text.move)}</button></p>
