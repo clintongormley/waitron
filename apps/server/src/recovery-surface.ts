@@ -230,7 +230,9 @@ export function recoveryApp(given: RecoveryDeps) {
   };
   app.use(async (c, next) => {
     const { method, path } = c.req;
-    const form = method === "POST" && path.startsWith("/recovery-api/");
+    const move = method === "POST" && path === "/setup-api/first-setup/resolution/recover";
+    if (move && (requested || restarting)) return c.json({ restarting: true }, 409);
+    const form = move || (method === "POST" && path.startsWith("/recovery-api/"));
     if (!form && !(method === "GET" && ["/", "/recovery-api/report"].includes(path))) return next();
     clearTimeout(timer);
     active++;

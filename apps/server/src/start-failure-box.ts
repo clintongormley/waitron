@@ -14,14 +14,17 @@ import {
 import { readRestoreFlowPhase } from "@waitron/provisioning";
 import { readVariable } from "@waitron/shared";
 import {
+  HANDOVER_DIR,
   NODE_FILE,
   PENDING_ADOPTION_FILE,
   REPLACED_RESET_FILE,
   RESET_REQUEST_FILE,
 } from "@waitron/store";
+import { standingOf } from "@waitron/membership";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { loadBoxEnv } from "./box-env.js";
-import { fileExists, joinedAnotherBox } from "./box-tls-install.js";
+import { fileExists } from "./box-tls-install.js";
 import { isUnset } from "./env-value.js";
 import { isFenced } from "./membership-fence.js";
 import {
@@ -47,6 +50,11 @@ export interface StartFailureBox {
 /** The restaurant sells, or may sell, on another box, so this one may not open a second one. */
 export const sellsElsewhere = (box?: StartFailureBox) =>
   box?.is === "spare" || box?.is === "moving" || box?.is === "replaced";
+
+export async function mayOpenSetup(files: BoxFiles) {
+  const box = await readStartFailureBox(files);
+  return box.is === "main" || box.is === "paired" || box.is === "unknown";
+}
 
 /** Reads a box that is not running, writing nothing. Never rejects. */
 export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise<StartFailureBox> {
@@ -80,24 +88,33 @@ export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise
         NODE_FILE,
       ).catch(() => (gone ? "none" : "unknown"));
     }
+    const marks = await readdir(join(stateDir, HANDOVER_DIR)).catch(() => []);
+    if (marks.some((name) => name.startsWith("relinquished-") && !name.endsWith(".tmp")))
+      return "replaced";
     const empty = venue?.stamp === null && (await readRestoreFlowPhase(stateDir)) === null;
     return empty ? "none" : "unknown";
   };
   const found = await which().catch(() => "unknown" as const);
-  // A join survives promotion, so it rules out starting over without proving a current role.
-  if (found === "unknown" && (await joinedAnotherBox(stateDir).catch(() => true)))
-    return { is: "none", practice: environment === "preproduction" };
+  // A join mark survives promotion. Only the chart can distinguish those roles here.
+  if (found === "unknown" && venue?.standing === "serving-secondary")
+    return { is: "spare", practice: environment === "preproduction" };
+  if (found === "unknown" && venue?.standing === "serving-primary")
+    return { is: "main", practice: environment === "preproduction" };
   // Its chart, in the same file, may say that another box sells now.
   const is = found === "main" && !venue?.stamp ? "unknown" : found;
   return { is, practice: environment === "preproduction" };
 }
 
 async function readVenue(roots: BoxFiles["roots"], nodeId: string | undefined) {
-  if ((await venueFile(roots)) === null) return { stamp: null, fenced: false };
-  return readRecoveryDatabase(roots, async (db) => ({
-    stamp: await readDeploymentEnvironment(db),
-    fenced: !!nodeId && isFenced(await readNodeMembership(db), nodeId),
-  }));
+  if ((await venueFile(roots)) === null) return { stamp: null, fenced: false, standing: undefined };
+  return readRecoveryDatabase(roots, async (db) => {
+    const chart = nodeId ? await readNodeMembership(db) : null;
+    return {
+      stamp: await readDeploymentEnvironment(db),
+      fenced: !!nodeId && isFenced(chart, nodeId),
+      standing: nodeId && chart ? standingOf(chart, nodeId) : undefined,
+    };
+  });
 }
 
 /** `gone`: its files outside `node.db` say that another box replaced it. */

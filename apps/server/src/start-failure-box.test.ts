@@ -29,7 +29,7 @@ import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.j
 import { requireSuccessorGone } from "./restore-handover.js";
 import { START_FAILURE_CAUSES } from "./start-failure-cause.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
-import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
+import { holdChartNamingMainBox, signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { confirmReset, nodeId, useFailedBox } from "./testing/recovery-reset.js";
 import { reportAndPage } from "./testing/start-failure-report.js";
 
@@ -171,24 +171,48 @@ it.each<[string, Arrange]>([
   }
 });
 
-it("a joined box with unreadable role data cannot open setup", async () => {
-  const roots = await failedBox("production", true, all(spare, mark(TLS_JOINED_FILE)));
+it("a box that handed over stays out of setup after losing its ID and node database", async () => {
+  const roots = await failedBox("production", true, handedOver);
   await garbage(join(roots.venueDir, "node.db"));
-  // Operator TLS keeps a lone join mark from opening connection repair first.
-  const app = await failedApp(roots, "provisioning.database_unreachable", {
-    WAITRON_TLS_CERT_FILE: "/cert",
-    WAITRON_TLS_KEY_FILE: "/key",
-  });
+  await writeFile(join(roots.stateDir, "trading.env"), "WAITRON_ENV=production\n");
+  const app = await failedApp(roots, "server.config_invalid");
   expect((await app.request("/setup-api/first-setup/status")).status).toBe(404);
-  expect((await app.request("/recovery-api/status")).status).toBe(200);
 });
 
-it.each(["missing role", "damaged node database"])(
+it.each([
+  ["spare", false, 404],
+  ["promoted", true, 200],
+  ["unknown", true, 200],
+] as const)(
+  "a damaged node database with %s membership and joined=%s",
+  async (place, joined, expected) => {
+    const roots = await failedBox("production", true, async (databases, stateDir) => {
+      if (joined) await mark(TLS_JOINED_FILE)(databases, stateDir);
+      const self = { nodeId, contactUrl: "https://self.test" };
+      const peer = { nodeId: other, contactUrl: "https://peer.test" };
+      if (place === "spare") await holdChartNamingMainBox(databases.db, peer, self);
+      if (place === "promoted") await holdChartNamingMainBox(databases.db, self, peer);
+    });
+    await garbage(join(roots.venueDir, "node.db"));
+    // Operator TLS keeps a lone join mark from opening connection repair first.
+    const app = await failedApp(roots, "provisioning.database_unreachable", {
+      WAITRON_TLS_CERT_FILE: "/cert",
+      WAITRON_TLS_KEY_FILE: "/key",
+    });
+    expect((await app.request("/setup-api/first-setup/status")).status).toBe(expected);
+    expect((await app.request("/recovery-api/status")).status).toBe(200);
+  },
+);
+
+it.each(["missing role", "damaged node database", "spare readable again"])(
   "a %s requires the other-box answer before the shared recovery request moves the files",
   async (scenario) => {
-    const roots = await failedBox("production", false);
+    const recovered = scenario === "spare readable again";
+    const roots = await failedBox("production", recovered, recovered ? spare : undefined);
     const nodeFile = join(roots.venueDir, "node.db");
-    if (scenario === "damaged node database") await garbage(nodeFile);
+    const intact = await readFile(nodeFile);
+    if (scenario !== "missing role") await garbage(nodeFile);
+    if (recovered) await writeFile(join(roots.stateDir, "trading.env"), "WAITRON_ENV=production\n");
     const original = await readFile(nodeFile);
     const app = await failedApp(roots, "node.state_missing");
     const url = "https://box.test/setup-api/first-setup/resolution";
@@ -218,6 +242,15 @@ it.each(["missing role", "damaged node database"])(
       });
       const file = join(roots.venueDir, "venue.db");
       expect(existsSync(file)).toBe(true);
+      if (recovered) {
+        await writeFile(nodeFile, intact);
+        expect(await (await send(true)).json()).toMatchObject({
+          error: { code: "setup.attempt_conflict" },
+        });
+        expect(await readFile(nodeFile)).toEqual(intact);
+        expect(existsSync(file)).toBe(true);
+        return;
+      }
       expect(await (await send(true)).json()).toEqual({ restarting: true });
       expect(existsSync(file)).toBe(false);
       const [folder] = await readdir(join(roots.stateDir, START_AGAIN_SET_ASIDE_DIR));

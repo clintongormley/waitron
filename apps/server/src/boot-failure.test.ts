@@ -128,12 +128,12 @@ describe("classifyBootFailure", () => {
     ).toBe("migrations.apply_failed");
   });
 
-  it("pins the unreachable-database codes to SQLITE_CANTOPEN and SQLITE_NOTADB", () => {
-    expect(UNREACHABLE_RESULT_CODES).toEqual([14, 26]);
+  it("pins the unreachable-database codes to SQLITE_CANTOPEN, SQLITE_NOTADB and SQLITE_CORRUPT", () => {
+    expect(UNREACHABLE_RESULT_CODES).toEqual([14, 26, 11]);
   });
 
   it("names every pinned result code as an unreachable database", () => {
-    for (const errcode of UNREACHABLE_RESULT_CODES) {
+    for (const errcode of [14, 26, 11]) {
       expect(classifyBootFailure(Object.assign(new Error("sqlite"), { errcode }))).toBe(
         "provisioning.database_unreachable",
       );

@@ -129,6 +129,7 @@ export interface SpareOption {
   logDir: string;
   statfs?: Statfs;
   reports?: Pick<StartReports, "keepSending" | "acceptedFor">;
+  mayRecover?: () => Promise<boolean>;
   settingsRestored?: () => Promise<void>;
 }
 
@@ -413,7 +414,12 @@ export async function resolutionApp(
       },
     ),
   );
-  const actions = createFirstSetupResolutionActions({ ...roots, host, log });
+  const actions = createFirstSetupResolutionActions({
+    ...roots,
+    host,
+    log,
+    ...(spare?.mayRecover && { mayRecover: spare.mayRecover }),
+  });
   mountFirstSetupResolutionApi(app, host, log, {
     recover: actions.recover,
     ...(settings && {

@@ -5,7 +5,7 @@ import { freeBytes, type Statfs } from "./free-bytes.js";
 import type { MiddlewareHandler } from "hono";
 import { lowestFreeBytes } from "./start-space.js";
 
-export const UNREACHABLE_RESULT_CODES: readonly number[] = [14, 26];
+export const UNREACHABLE_RESULT_CODES: readonly number[] = [14, 26, 11];
 
 /**
  * Matched on the MESSAGE because a missing table or column and an ordinary query mistake share
