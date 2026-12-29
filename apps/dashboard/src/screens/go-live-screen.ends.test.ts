@@ -16,6 +16,7 @@ import {
 } from "./go-live-screen.test-support.js";
 import "./go-live-screen.js";
 
+type Continuation = GoLiveScreen["permissionContinuation"];
 const GENERAL = "Request unsuccessful, please try again.";
 const FULL = "Going live failed because the box does not have enough free space.";
 const LOST = { code: "connection.failed" };
@@ -206,12 +207,8 @@ describe("a run that failed, with Preparation still closed", () => {
       given = undefined;
       return value;
     };
-    const m = await mount(full, {
-      permissionContinuation: {
-        signIn,
-        takeHandOver,
-      } as unknown as GoLiveScreen["permissionContinuation"],
-    });
+    const permissionContinuation = { signIn, takeHandOver } as unknown as Continuation;
+    const m = await mount(full, { permissionContinuation });
     m.api.cancelBoxShutdown.mockRejectedValueOnce(NO_RIGHT);
     await vi.waitFor(() => expect(m.back_()).not.toBeNull());
     await userEvent.click(m.back_());
@@ -320,7 +317,7 @@ describe("the restaurant is live", () => {
 it("tells somebody who lost the right during the run only that, for the run may go on", async () => {
   const signIn = vi.fn(async () => "signed-in");
   const m = await mount(goLiveChecking, {
-    permissionContinuation: { signIn } as unknown as GoLiveScreen["permissionContinuation"],
+    permissionContinuation: { signIn } as unknown as Continuation,
   });
   await m.end({ refused: true });
   expect(m.line()).toBe("Only an administrator can go live.");

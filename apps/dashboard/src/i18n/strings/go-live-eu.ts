@@ -65,9 +65,6 @@ export const basqueGoLive = {
   "go_live.wait_long":
     "Waitron zerbitzariak itxaron egin behar du faktura-zenbaki berriak sortu ahal izateko.",
   "go_live.continues_in": "Jarraitzeko falta den denbora",
-  "go_live.step_done": "Eginda:",
-  "go_live.step_working": "Abian:",
-  "go_live.step_waiting": "Hasi gabe:",
   "go_live.is_live": "{name} «Zerbitzuan» moduan dago orain",
   "go_live.next_pack": "Hurrengoa: berreskuratze-paketea",
   "go_live.to_dashboard": "Joan Kontrol-panelera",

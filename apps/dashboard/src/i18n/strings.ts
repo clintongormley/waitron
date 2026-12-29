@@ -3336,6 +3336,8 @@ export const en = {
   "backup.fault.pack_copies.reason": "It does not say where your copies are now.",
   "backup.fault.pack_cloud.reason": "It has no Waitron Cloud QR code.",
   "backup.fault.pack_unreadable.reason": "The box cannot read where your copies are now.",
+  "backup.fault.pack_not_received.first":
+    "The recovery pack has not been downloaded, printed or copied",
   "backup.fault.sealed_state.first":
     "The box could not update the locked copy of its own keys and settings that it keeps with your data",
   "backup.fault.old_copies_kept.first": "Your backup location is not being tidied",
@@ -9015,6 +9017,8 @@ export const es: Record<StringKey, string> = {
   "backup.fault.pack_copies.reason": "No dice dónde están ahora tus copias.",
   "backup.fault.pack_cloud.reason": "Le falta el código QR de Waitron Cloud.",
   "backup.fault.pack_unreadable.reason": "El servidor no puede leer dónde están ahora tus copias.",
+  "backup.fault.pack_not_received.first":
+    "El paquete de recuperación no se ha descargado, impreso ni copiado",
   "backup.fault.sealed_state.first":
     "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos",
   "backup.fault.old_copies_kept.first":

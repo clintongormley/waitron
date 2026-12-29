@@ -1,8 +1,7 @@
 import { css, html } from "lit";
 import { visuallyHiddenStyles } from "./base-styles.js";
 import "./components/wt-spinner.js";
-
-export type ProgressState = "done" | "working" | "waiting";
+import { progressWord, type ProgressState } from "./i18n/progress-words.js";
 
 export interface ProgressStep {
   /** Its row carries `data-test="step-<name>"`. */
@@ -43,11 +42,8 @@ export const progressStepsStyles = css`
   }
 `;
 
-/** What the box is doing, step by step. `spoken` is said before each label, for a screen reader. */
-export const progressSteps = (
-  steps: readonly ProgressStep[],
-  spoken: Readonly<Record<ProgressState, string>>,
-) =>
+/** What the box is doing, step by step, each step's state said before its label for a screen reader. */
+export const progressSteps = (steps: readonly ProgressStep[], locale: string) =>
   html`<ol class="progress">
     ${steps.map(
       ({ name, label, state }) =>
@@ -55,7 +51,7 @@ export const progressSteps = (
           <span class="mark" aria-hidden="true"
             >${state === "done" ? "✓" : state === "working" ? html`<wt-spinner decorative size="sm"></wt-spinner>` : "–"}</span
           ><span
-            ><span class="visually-hidden">${spoken[state]} </span
+            ><span class="visually-hidden">${progressWord(locale, state)} </span
             ><span class="label">${label}</span></span
           >
         </li>`,

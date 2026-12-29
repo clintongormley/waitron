@@ -60,9 +60,6 @@ export const galicianGoLive = {
   "go_live.wait_long":
     "O servidor necesita agardar antes de poder xerar os números de factura novos.",
   "go_live.continues_in": "Continúa dentro de",
-  "go_live.step_done": "Feito:",
-  "go_live.step_working": "En curso:",
-  "go_live.step_waiting": "Pendente:",
   "go_live.is_live": "{name} xa está En servizo",
   "go_live.next_pack": "Seguinte: paquete de recuperación",
   "go_live.to_dashboard": "Vai ao Panel",

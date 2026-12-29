@@ -7,37 +7,43 @@ import { cleanup, host } from "./test-helpers.js";
 
 afterEach(cleanup);
 
-const words = { done: "Done:", working: "In progress:", waiting: "Not started:" };
 const steps = [
   { name: "check", label: "Copy checked", state: "done" },
   { name: "switch", label: "Switching", state: "working" },
   { name: "start", label: "Starting", state: "waiting" },
 ] as const;
 
-async function drawn(theme?: "light" | "dark") {
+async function drawn(theme?: "light" | "dark", locale = "en-GB") {
   const el = await mountThemed("<div></div>", theme);
   const root = el.attachShadow({ mode: "open" });
   root.adoptedStyleSheets = [baseStyles.styleSheet!, progressStepsStyles.styleSheet!];
-  render(html`${progressSteps(steps, words)}`, root);
+  render(html`${progressSteps(steps, locale)}`, root);
   return { el, row: (name: string) => root.querySelector(`[data-test=step-${name}]`)! };
 }
 
-it("says each step's state in the caller's words, unseen, and marks it for the eye alone", async () => {
-  const { row } = await drawn();
-  const said = (name: string) =>
-    row(name).querySelector(".mark + span")!.textContent!.replace(/\s+/g, " ").trim();
-  expect(["check", "switch", "start"].map(said)).toEqual([
-    "Done: Copy checked",
-    "In progress: Switching",
-    "Not started: Starting",
-  ]);
-  const unseen = row("check").querySelector(".visually-hidden")!.getBoundingClientRect();
-  expect([unseen.width, unseen.height]).toEqual([1, 1]);
-  const mark = (name: string) => row(name).querySelector(".mark[aria-hidden=true]")!;
-  expect(mark("check").textContent!.trim()).toBe("✓");
-  expect(mark("switch").querySelector("wt-spinner")).not.toBeNull();
-  expect(mark("start").textContent!.trim()).toBe("–");
-});
+it.each([
+  ["en-GB", "Done:", "In progress:", "Not started:"],
+  ["es-ES", "Hecho:", "En curso:", "Pendiente:"],
+  ["ca-ES", "Fet:", "En curs:", "Pendent:"],
+  ["ca-ES-valencia", "Fet:", "En curs:", "Pendent:"],
+  ["gl-ES", "Feito:", "En curso:", "Pendente:"],
+  ["eu-ES", "Eginda:", "Abian:", "Hasi gabe:"],
+])(
+  "says each step's state in %s, unseen, and marks it for the eye alone",
+  async (locale, ...words) => {
+    const { row } = await drawn("light", locale);
+    const said = (name: string) =>
+      row(name).querySelector(".mark + span")!.textContent!.replace(/\s+/g, " ").trim();
+    const labels = steps.map(({ label }, at) => `${words[at]} ${label}`);
+    expect(["check", "switch", "start"].map(said)).toEqual(labels);
+    const unseen = row("check").querySelector(".visually-hidden")!.getBoundingClientRect();
+    expect([unseen.width, unseen.height]).toEqual([1, 1]);
+    const mark = (name: string) => row(name).querySelector(".mark[aria-hidden=true]")!;
+    expect(mark("check").textContent!.trim()).toBe("✓");
+    expect(mark("switch").querySelector("wt-spinner")).not.toBeNull();
+    expect(mark("start").textContent!.trim()).toBe("–");
+  },
+);
 
 it("paints from the tokens, and centres the spinner on its label's first line", async () => {
   const { el, row } = await drawn();

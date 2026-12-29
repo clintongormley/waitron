@@ -201,6 +201,8 @@ export const basqueBackups = {
   "backup.fault.pack_cloud.reason": "Ez du Waitron Clouden QR koderik.",
   "backup.fault.pack_unreadable.reason":
     "Waitron zerbitzariak ezin du irakurri non dauden orain kopiak.",
+  "backup.fault.pack_not_received.first":
+    "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu",
   "backup.fault.sealed_state.first":
     "Waitron zerbitzariak ezin izan du eguneratu zure datuekin batera gordetzen duen bere gakoen eta ezarpenen kopia zifratua",
   "backup.fault.old_copies_kept.first":
