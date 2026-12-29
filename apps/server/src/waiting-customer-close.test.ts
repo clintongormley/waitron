@@ -718,23 +718,30 @@ describe("where a reopened bill's documents go when it closes with a customer wa
     "prints each document once when Check again finds the added dish's card charged, and none at the till's own ask: %s",
     async (change) => {
       const { tabId, partyId } = await waitingOn(change);
+      const post = (path: string, body: object) =>
+        okd(send(venue().app, venue().cookie, "POST", path, body));
+      const ask = () => post(`/api/sales/${tabId}/receipt`, { ifOwed: true });
+      await ask();
       await receipts.sendDish(partyId, tabId);
       const id = await capturedPendingPayment(venue(), tabId, 500);
       const [payment] = await venue()
         .db.select({ submissionId: billPayments.submissionId })
         .from(billPayments)
         .where(eq(billPayments.id, id));
-      const post = (path: string, body: object) =>
-        okd(send(venue().app, venue().cookie, "POST", path, body));
       const before = lastSaleRowid(venue());
+      const { jobs } = venue().db.get<{ jobs: number }>(
+        sql`select max(rowid) as jobs from print_jobs`,
+      )!;
       const check = `/api/working-orders/${tabId}/payments/${payment!.submissionId}/check`;
       await post(check, {});
       const filed = [dishes(change, 500, 3500), ...customerDocuments(change, 3500)];
       expect(await filedSince(before)).toEqual(filed);
       expect(await wentSince(before)).toEqual(filed.map(() => "till"));
 
-      await post(`/api/sales/${tabId}/receipt`, { ifOwed: true });
-      expect(await wentSince(before)).toEqual(filed.map(() => "till"));
+      await ask();
+      expect(
+        venue().db.all(sql`select sale_id as id from print_jobs where rowid > ${jobs} order by id`),
+      ).toEqual(venue().db.all(sql`select id from sales where rowid > ${before} order by id`));
     },
   );
 

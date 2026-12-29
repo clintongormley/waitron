@@ -2278,7 +2278,10 @@ it("checks Charge again before sending and looks up the exact unanswered payment
   expectReaderChecks(api, 2);
 });
 
-it("opens Paid and prints once when Check again finds a Counter card approved after Back", async () => {
+it.each([
+  ["opens Paid and prints once", "35.00", "0.00"],
+  ["opens no Paid and prints nothing", "34.00", "1.00"],
+])("%s when Check again after Back finds %s in", async (_, received, outstanding) => {
   const id = "placed-order";
   let balance = balanceOf({ workingOrderId: id, total: "35.00", outstanding: "35.00" });
   const answer = (state: "pending" | "received", over: Partial<BillBalance>) => {
@@ -2305,7 +2308,7 @@ it("opens Paid and prints once when Check again finds a Counter card approved af
     getBillBalance: vi.fn(async () => balance),
     takeBillPayment: vi.fn(async () => answer("pending", { reserved: "35.00" })),
     checkBillReaderPayment: vi.fn(async () =>
-      answer("received", { received: "35.00", status: "settled" }),
+      answer("received", { received, outstanding, reserved: "0.00", status: "settled" }),
     ),
     getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("35.00")),
     printReceipt,
@@ -2320,6 +2323,14 @@ it("opens Paid and prints once when Check again finds a Counter card approved af
     .poll(() => dialog(el) && text(inDialog(el, "[data-quiet-pay-card]")))
     .toBe(t("bill_pay.recheck"));
   await press(el, "[data-quiet-pay-card]");
+  if (outstanding !== "0.00") {
+    await expect.poll(() => dialog(el) && inDialog(el, "[data-pay-reserved]")).toBeNull();
+    await flush(el);
+    expect(counterPaidScreen(el)).toBeFalsy();
+    expect(dialog(el)).toBeTruthy();
+    expect(printReceipt).not.toHaveBeenCalled();
+    return;
+  }
   await expect.poll(() => counterPaidScreen(el)).toBeTruthy();
   expect(dialog(el)).toBeNull();
   emit(el.shadowRoot!.querySelector("till-settlement-document-dialog")!, "settlement-close");
