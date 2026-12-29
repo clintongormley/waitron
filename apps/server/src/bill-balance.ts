@@ -187,6 +187,8 @@ export interface BillBalance {
   keepAsTip?: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;
+  /** The most of the tip that may pay what the bill owes; absent when none may. */
+  tipToUse?: Decimal;
   refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
   payments: BillPaymentView[];
   /** On an open bill, or a sent Counter order with no receipt: the open bill its chosen items moved
@@ -546,6 +548,27 @@ function toView(
     }),
   };
 }
+const wasRefunded = ({ refunds }: BillPaymentView) =>
+  refunds.some((refund) => refund.state === "completed");
+
+/** The payments whose tip may pay what their bill owes, the first to use first: those refunded,
+ * then the oldest. Not one that paid an advance or is on an old box's receipt (`returned`), whose
+ * tip belongs to that receipt. */
+export function usableTips(
+  payments: readonly BillPaymentView[],
+  returned: ReadonlySet<string>,
+): BillPaymentView[] {
+  return payments
+    .filter(
+      (payment) =>
+        !payment.hasTicket &&
+        !returned.has(payment.id) &&
+        !payment.refunds.some((refund) => refund.returned) &&
+        compareDecimal(payment.refundable.tip, ZERO) > 0,
+    )
+    .sort((a, b) => Number(wasRefunded(b)) - Number(wasRefunded(a)));
+}
+
 /** What is left to refund of a received payment: for an advance, what is left of it; for any other,
  * its amount and tip less every refund of it that has not failed. */
 export function refundableOf(
@@ -742,6 +765,37 @@ export async function readBillBalance(
     issued === undefined && (order.status === "open" || order.status === "placed"),
     excesses,
   );
+  const payments = held.map((payment) =>
+    toView(
+      payment.row,
+      refunds,
+      cards.get(payment.row.id),
+      advanceOf(payment),
+      earlierDay && payment.row.receivedAt !== null && earlierDay(payment.row.receivedAt),
+      {
+        tx,
+        names,
+        kept: kept.get(payment.row.id) ?? 0,
+        tendered: tendered.has(payment.row.id),
+        overpaid: undecided.length
+          ? centsToDecimal(
+              mealExtra + (undecided.find(({ row }) => row.id === payment.row.id)?.cents ?? 0),
+            )
+          : overpaid,
+        now,
+        uncounted: uncounted.has(payment.row.id),
+        payer: payers.get(advances.payments.get(payment.row.id)?.saleId ?? ""),
+      },
+    ),
+  );
+  const owing = order.status === "abandoned" ? ZERO : money(outstanding);
+  // On an open bill the guest may still be paying, unless some of their money went back.
+  const tips =
+    order.status === "settled" || reopened !== undefined || payments.some(wasRefunded)
+      ? usableTips(payments, returned)
+      : [];
+  const usable = sumDecimals(tips.map(({ refundable }) => refundable.tip));
+  const tipToUse = compareDecimal(usable, owing) < 0 ? money(usable) : owing;
   return {
     ...(destinations ? { refundDestinations: destinations } : {}),
     ...(captureWarning === undefined ? {} : { captureWarning }),
@@ -760,7 +814,7 @@ export async function readBillBalance(
     ...(alreadyRefunded && compareDecimal(alreadyRefunded, ZERO) > 0 && { alreadyRefunded }),
     received: money(received),
     reserved: money(funds.reserved),
-    outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
+    outstanding: owing,
     overpaid: addDecimal(overpaid, inAdvance),
     ...(inAdvances && {
       overpaidInAdvances: inAdvance,
@@ -773,29 +827,8 @@ export async function readBillBalance(
     ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),
     ...(keeps.size && { keeps: [...keeps.values()] }),
-    payments: held.map((payment) =>
-      toView(
-        payment.row,
-        refunds,
-        cards.get(payment.row.id),
-        advanceOf(payment),
-        earlierDay && payment.row.receivedAt !== null && earlierDay(payment.row.receivedAt),
-        {
-          tx,
-          names,
-          kept: kept.get(payment.row.id) ?? 0,
-          tendered: tendered.has(payment.row.id),
-          overpaid: undecided.length
-            ? centsToDecimal(
-                mealExtra + (undecided.find(({ row }) => row.id === payment.row.id)?.cents ?? 0),
-              )
-            : overpaid,
-          now,
-          uncounted: uncounted.has(payment.row.id),
-          payer: payers.get(advances.payments.get(payment.row.id)?.saleId ?? ""),
-        },
-      ),
-    ),
+    ...(compareDecimal(tipToUse, ZERO) > 0 && { tipToUse }),
+    payments,
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
   };
 }
