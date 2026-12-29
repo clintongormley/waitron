@@ -66,6 +66,7 @@ export const JOB_CATALOGUE = {
   "cloud.problem_reports": stop,
   housekeeping: stop,
   "cloud.suggestions": stop,
+  "cloud.takeover": stop,
   "demo.printer": stop,
   "fiscal.reconciliation": stop,
   "tax_office.month_zip": stop,
