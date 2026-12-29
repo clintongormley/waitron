@@ -351,7 +351,7 @@ export function recoveryApp(given: RecoveryDeps) {
       const words = OPEN_SETUP_WORDS[locale];
       const row = {
         query: "setup",
-        name: ENVIRONMENT_RECOVERY_WORDS[locale].move,
+        name: words.move,
         detail: words.line,
       };
       if (place === "paired" || place === "unknown") {
@@ -370,8 +370,7 @@ export function recoveryApp(given: RecoveryDeps) {
     return { ...message, body: message.body + afterSteps };
   };
   const drawChoices = async (view: View, around: { above: string; rows: string }) => {
-    const { locale, secure, offers } = view;
-    const { above } = around;
+    const { locale, offers } = view;
     if (await offers.discard()) return renderPage(deps, locale, around);
     if (!deps.environment) return startAgainPage(view, around);
     if (environmentUnfinished)
@@ -467,7 +466,7 @@ export function recoveryApp(given: RecoveryDeps) {
   }
   if (failedStart && deps.setup) {
     const draw = choicePage(
-      (locale) => ENVIRONMENT_RECOVERY_WORDS[locale].move,
+      (locale) => OPEN_SETUP_WORDS[locale].move,
       async (view) => {
         const hashes = await view.offers.setup();
         if (!hashes)
@@ -476,7 +475,7 @@ export function recoveryApp(given: RecoveryDeps) {
               ? formLine(
                   view.secure
                     ? WAITING_PAGE_WORDS[view.locale].carryOn.failed
-                    : START_AGAIN_PAGE_WORDS[view.locale].insecure,
+                    : OPEN_SETUP_WORDS[view.locale].insecure,
                 )
               : "",
           };
@@ -485,11 +484,13 @@ export function recoveryApp(given: RecoveryDeps) {
             ...view,
             path: "/recovery-api/setup",
             focusStop: true,
-            realSales: !(await deps.place)?.practice,
+            secureDetail: (await deps.place)?.practice
+              ? undefined
+              : OPEN_SETUP_WORDS[view.locale].unsent,
             withoutPassword: !hashes.length,
             text: {
               ...ENVIRONMENT_RECOVERY_WORDS[view.locale],
-              detail: OPEN_SETUP_WORDS[view.locale].detail,
+              ...OPEN_SETUP_WORDS[view.locale],
             },
           }),
         };

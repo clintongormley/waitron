@@ -188,7 +188,12 @@ it("only the browser that last opened setup can use it, until Back", async () =>
   expect((await secureRequest(app, setupStatus)).status).toBe(404);
   expect(await (await app.request("/")).text()).not.toContain("setup=");
   expect((await reportAndPage(app)).page.body).toContain("setup=");
-  expect(await (await secureRequest(app, "/?setup")).text()).toContain("Administrator password");
+  const setup = await (await secureRequest(app, "/?setup")).text();
+  expect(setup).toContain("Administrator password");
+  expect(setup).toContain("Open setup");
+  expect(setup).toContain(
+    "The box does not send invoices to the tax agency from the data it sets aside.",
+  );
   const http = await app.request("/recovery-api/setup", {
     method: "POST",
     body: typed,
