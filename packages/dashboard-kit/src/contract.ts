@@ -298,6 +298,7 @@ export interface DepartmentPhoneDraft {
   attempted?: boolean;
   refusal?: {
     field: keyof DepartmentPhone | keyof ZonePhoneSettings;
+    zoneConflict?: boolean;
     zoneId?: string;
     message: string;
   };

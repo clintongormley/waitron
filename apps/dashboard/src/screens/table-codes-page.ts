@@ -32,6 +32,7 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { customerMenuLink } from "../widgets/customer-menu-link.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
 import { PanelRetry } from "./panel-retry.js";
 import { centsToDecimal } from "@waitron/shared";
 import {
@@ -99,6 +100,7 @@ export class TableCodesPage extends LitElement {
   static override styles = [
     baseStyles,
     fieldFeedbackStyles,
+    switchHintStyles,
     FirstListRead.styles,
     approvalLimitStyles,
     pageTitleStyles,
@@ -130,6 +132,10 @@ export class TableCodesPage extends LitElement {
         display: grid;
         gap: var(--wt-space-4);
         grid-template-columns: minmax(0, 1fr);
+      }
+      .zone-hint {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
       }
       .phone-settings h2 {
         margin: var(--wt-space-2) 0 0;
@@ -218,7 +224,16 @@ export class TableCodesPage extends LitElement {
     if (restart || !this.#stop) void this.#watch();
   }
 
-  override updated() {
+  override updated(changed: PropertyValues<this>) {
+    const refusal = this.phoneDraft?.refusal;
+    if (
+      changed.has("phoneDraft") &&
+      refusal?.zoneConflict &&
+      changed.get("phoneDraft")?.refusal !== refusal
+    ) {
+      const control = this.renderRoot.querySelector<LitElement>("[data-zone-conflict]");
+      if (control) void control.updateComplete.then(() => control.focus());
+    }
     if (this.#addressFocused && !this.renderRoot.querySelector(".choose-address"))
       this.renderRoot.querySelector<HTMLElement>("h2[tabindex]")?.focus();
   }
@@ -353,17 +368,20 @@ export class TableCodesPage extends LitElement {
 
   #phoneSwitch(field: "phoneOrders" | "phonePayment", label: string) {
     const { phone, refusal } = this.phoneDraft!;
-    const error = refusal?.field === field && !refusal.zoneId ? refusal.message : "";
+    const message = refusal?.field === field && !refusal.zoneId ? refusal.message : "";
+    const hint = message && refusal?.zoneConflict;
+    const control = html`<wt-switch
+      name=${field}
+      label=${label}
+      ?data-zone-conflict=${hint}
+      aria-invalid=${message && !hint ? "true" : nothing}
+      .description=${message}
+      .checked=${phone[field]}
+      @wt-change=${({ detail }: CustomEvent<{ checked: boolean }>) => this.#editPhone({ [field]: detail.checked })}
+    ></wt-switch>`;
+    if (hint) return switchWithHint(control, message);
     return html`<div>
-      <wt-switch
-        name=${field}
-        label=${label}
-        aria-invalid=${error ? "true" : nothing}
-        .description=${error}
-        .checked=${phone[field]}
-        @wt-change=${({ detail }: CustomEvent<{ checked: boolean }>) => this.#editPhone({ [field]: detail.checked })}
-      ></wt-switch>
-      ${error ? html`<p class="error" role="alert">${error}</p>` : nothing}
+      ${control} ${message ? html`<p class="error" role="alert">${message}</p>` : nothing}
     </div>`;
   }
 
@@ -503,6 +521,7 @@ export class TableCodesPage extends LitElement {
       const inherited = follows ? yes : no;
       if (value && value !== inherited)
         fields.push({ label, value: options.find((o) => o.value === value)!.label });
+      const feedback = error?.field === field ? error : undefined;
       return html`<wt-segmented-control
         name=${field}
         label=${label}
@@ -510,7 +529,9 @@ export class TableCodesPage extends LitElement {
         .value=${value}
         .inheritedValue=${inherited}
         inherited-suffix=${t("inherit.suffix")}
-        .error=${error?.field === field ? error.message : ""}
+        ?data-zone-conflict=${feedback?.zoneConflict}
+        .hint=${feedback?.zoneConflict ? feedback.message : ""}
+        .error=${feedback && !feedback.zoneConflict ? feedback.message : ""}
         @wt-change=${({ detail: { value } }: CustomEvent<{ value: string }>) => this.#editZone(zone.id, { [field]: value === "" ? null : field === "tableOrdering" ? value : value === yes })}
       ></wt-segmented-control>`;
     };
@@ -545,7 +566,7 @@ export class TableCodesPage extends LitElement {
       ?has-error=${!!error}
     >
       <div class="group">
-        ${orders}${excluded ? html`<span>${fill("table_codes.zone_paid_first", { zone: zone.name })}</span>` : nothing}${payment}${approval}${this.#tills(zone)}
+        ${orders}${excluded ? html`<span class="zone-hint">${fill("table_codes.zone_paid_first", { zone: zone.name })}</span>` : nothing}${payment}${approval}${this.#tills(zone)}
       </div>
     </wt-disclosure>`;
   }

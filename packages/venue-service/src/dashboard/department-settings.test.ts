@@ -2357,7 +2357,10 @@ it.each([
   await el.updateComplete;
   save(el).click();
   await expect.poll(() => el.tab).toBe("phone");
+  expect(strip(el).items.some((item) => item.marked)).toBe(!conflict);
+  if (conflict) expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBeFalsy();
   expect(editor).toHaveProperty("phoneDraft.refusal", {
+    ...(conflict ? { zoneConflict: true } : {}),
     field,
     zoneId: zoneIndex === undefined ? undefined : "z3",
     message: conflict

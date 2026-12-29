@@ -842,7 +842,7 @@ export class DepartmentSettings extends LitElement {
     const { zones, phone, ...errors } = this.shownErrors;
     const invalidZones = zones
       ? zone.missingZoneFields(this.draft.zones, this.baseline!.zones)
-      : Number(!!this.zoneError || !!this.phoneError);
+      : Number(!!this.zoneError || (!!this.phoneError && !this.phoneError.zoneConflict));
     const invalidLimits = phone ? zone.invalidLimits(this.draft.phone, this.draft.zones) : 0;
     const count = slot === "footer" ? 0 : Object.keys(errors).length + invalidZones + invalidLimits;
     return html`<wt-form-actions
@@ -913,7 +913,7 @@ export class DepartmentSettings extends LitElement {
     const marked = new Set(
       Object.keys(errors).map((field) => tabFor(field as Field, this.offeredTabs)),
     );
-    if (this.phoneError) marked.add("phone");
+    if (this.phoneError && !this.phoneError.zoneConflict) marked.add("phone");
     if (this.zoneError) marked.add(this.zoneErrorTab);
     if (this.receipt?.invalid) marked.add("receipt");
     const offered = this.offeredTabs;

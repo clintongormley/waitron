@@ -255,11 +255,13 @@ export function phoneRefusal(
       return {
         field: row.phonePayment !== undefined ? "phonePayment" : "tableOrdering",
         zoneId: zone.id,
+        zoneConflict: true,
         message,
       };
     if (submitted.phonePayment !== undefined || submitted.phoneOrders !== undefined)
       return {
         field: submitted.phonePayment !== undefined ? "phonePayment" : "phoneOrders",
+        zoneConflict: true,
         message,
       };
     return;

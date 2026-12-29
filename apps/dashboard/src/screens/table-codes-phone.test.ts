@@ -111,6 +111,34 @@ it("offers each eligible till once across the department and sends named or unre
   await expect.poll(paperWindow(opened).chosen).toBe("Patio");
 });
 
+it("explains a zone restriction without marking the switch or zone choice invalid", async () => {
+  const { el, root } = await openPaper({ departmentId: "restaurant", ...live(zone("Bar")) });
+  const message = "Bar takes orders from phones and is paid before sending.";
+  const draft = {
+    phone: { ...phoneDefaults, phoneOrders: true, phonePayment: false },
+    zones: [{ id: "bar", name: "Bar", tablePayFirst: true }],
+  };
+  const refusal = { field: "phonePayment", zoneConflict: true, message } as const;
+  el.phoneDraft = { ...draft, refusal };
+  await el.updateComplete;
+  const toggle = root.querySelector("wt-switch[name=phonePayment]")!;
+  await expect.poll(() => root.activeElement === toggle).toBe(true);
+  expect.soft(toggle.hasAttribute("aria-invalid")).toBe(false);
+  expect.soft(toggle.shadowRoot!.querySelector("input")!).toHaveAccessibleDescription(message);
+  const hint = toggle.parentElement!.querySelector("p")!;
+  expect(hint.textContent).toBe(message);
+  expect.soft(getComputedStyle(hint).color).toBe(getComputedStyle(root.querySelector("h2")!).color);
+
+  el.phoneDraft = { ...draft, refusal: { ...refusal, zoneId: "bar" } };
+  await el.updateComplete;
+  const section = root.querySelector("wt-disclosure")!;
+  const choice = section.querySelector("wt-segmented-control[name=phonePayment]")!;
+  expect(section.open).toBe(true);
+  await expect.poll(() => root.activeElement === choice).toBe(true);
+  expect.soft(choice).toHaveProperty("error", "");
+  expect.soft(choice).toHaveProperty("hint", message);
+});
+
 it.each([false, true])(
   "edits ordering and payment independently with approveEveryOrder=%s",
   async (approveEveryOrder) => {
