@@ -25,6 +25,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { refuseSourcesNotClosing } from "./bill-reopen-close.js";
 import { readBillsToCorrect } from "./bill-reopen-state.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { reprintJobOn } from "./print-job-reprint.js";
 import { readClosingCorrection } from "./refund-receipt-way.js";
 import { paidUncorrected } from "./day-close-reopened.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -61,7 +62,7 @@ import {
 } from "./testing/taken-over-box.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { undeliveredSaleIds } from "./testing/undelivered-alerts.js";
-import { useDepartmentPrinters } from "./testing/venue-printing.js";
+import { receiptPrinter, useDepartmentPrinters } from "./testing/venue-printing.js";
 import { storeWaitingCustomer } from "./waiting-customer.js";
 import "./errors.js";
 
@@ -759,6 +760,42 @@ describe("where a reopened bill's documents go when it closes with a customer wa
       expect(json.receipt).toEqual(listed);
       const closed = await inTx(venue(), (tx) => readClosingCorrection(tx, tabId));
       expect(closed).toEqual({ ...listed, fullInvoice: true });
+    },
+  );
+
+  it.each(Object.keys(CHANGES) as Change[])(
+    "answers a refund sent again with what replaced its stuck print: %s",
+    async (change) => {
+      const { tabId, paymentId } = await cut(change, false, null);
+      const { db, adminId } = venue();
+      const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+      const sent = { overpaid: true as const, app, receipt: PRINT, submissionId: randomUUID() };
+      const refund = async () =>
+        (await settled.refund(tabId, paymentId, "9.50", sent)).json.receipt;
+      const switchOff = (id: string) => {
+        db.run(sql`update printers set active = 0 where id = ${id}`);
+        onTestFinished(() => void db.run(sql`update printers set active = 1 where id = ${id}`));
+      };
+      expect(await refund()).toEqual({ way: "printed" });
+      const saleId = lastSaleId();
+      const { id: other } = await receiptPrinter(venue());
+      switchOff(printer(main));
+      const [job] = await db.select().from(printJobs).where(eq(printJobs.saleId, saleId));
+      const layOut = () => Promise.resolve(Buffer.from("receipt"));
+      await inTx(venue(), (tx) =>
+        reprintJobOn(tx, layOut, job!.id, other, adminId, new Date(), { seen: () => true }),
+      );
+      expect(await refund()).toEqual({ way: "printed" });
+
+      switchOff(other);
+      const admin = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
+      const body = { ...EMAIL, requestKey: randomUUID() };
+      await okd(send(app, admin, "POST", `/api/transactions/${saleId}/deliveries`, body));
+      expect(await refund()).toEqual({ way: "emailed", recipient: TYPED });
+
+      db.run(sql`update invoice_deliveries set status = 'failed', reported_at = created_at
+        where sale_id = ${saleId}`);
+      expect(await refund()).toEqual({ way: "listed", saleId });
     },
   );
 

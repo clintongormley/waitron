@@ -117,7 +117,8 @@ async function closingDocument(
 }
 
 /** How `saleId` first went out, its own delivery being the one under `ownKey`: a later copy to another
- * address is not read. `waited`, for a waiting customer's document, answers any failed one as listed. */
+ * address is not read. `waited`, for a waiting customer's document, reads a failed one's replacement,
+ * an original that did not fail, and answers it as listed when there is none. */
 async function firstDeliveryOf(
   tx: Transaction,
   saleId: string,
@@ -128,7 +129,9 @@ async function firstDeliveryOf(
     .select()
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.saleId, saleId));
-  const own = deliveries.find(({ requestKey }) => requestKey === ownKey);
+  let own = deliveries.find(({ requestKey }) => requestKey === ownKey);
+  if (waited && own?.status === "failed")
+    own = deliveries.find((d) => d.designation === "original" && d.status !== "failed") ?? own;
   const listed = waited ? own?.status === "failed" : own?.failureCode === "printer_disabled";
   if (own?.medium === "email" && !listed) return { way: "emailed", recipient: own.recipient! };
   if (listed || deliveries.some(({ requestKey }) => requestKey === `${UNDELIVERED_KEY}${saleId}`))
