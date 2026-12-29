@@ -9962,6 +9962,7 @@ describe("alerts in the shell", () => {
     ["invoice_delivery", "invoice_delivery.uncertain"],
     ["bills", "bill.excess_refund"],
     ["bills", "bill.advance_used_twice"],
+    ["bills", "bill.advance_given_back"],
     ["bills", "bill.day_close_stuck"],
     ["bills", "bill.corrected_twice"],
     ["bills", "bill.collection_refund_owed"],

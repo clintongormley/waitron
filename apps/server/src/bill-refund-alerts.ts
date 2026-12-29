@@ -15,6 +15,7 @@ import type { Decimal, Origin } from "@waitron/shared";
 import { collectionRefundsOwed, excessRefunds, readRefundCoverage } from "./closed-bill-money.js";
 import { openAlert } from "./correction-incidents.js";
 import {
+  advancesGivenBack,
   advancesUsedTwice,
   correctedByBothBoxes,
   differsUnsaid,
@@ -275,20 +276,30 @@ export async function raiseExcessRefunds(db: Database, now: Date): Promise<void>
     });
 }
 
-/** Ends once either bill no longer takes the payment off, as after Reopen bill; not raised again once
- * a person marked it handled. */
-export async function raiseAdvanceUsedTwice(db: Database, now: Date): Promise<void> {
+/** Tells of booking payments that the old box used or gave back and a bill here took off. */
+export async function raiseAdvancesElsewhere(db: Database, now: Date): Promise<void> {
   if (!db.get(sql`select 1 from handover_activations limit 1`)) return;
-  const code = "bill.advance_used_twice";
+  await raiseOnBills(db, now, "bill.advance_used_twice", advancesUsedTwice);
+  await raiseOnBills(db, now, "bill.advance_given_back", advancesGivenBack);
+}
+
+/** Ends once `read` no longer finds the bill, as after Reopen bill; not raised again once a person
+ * marked it handled. */
+async function raiseOnBills(
+  db: Database,
+  now: Date,
+  code: "bill.advance_used_twice" | "bill.advance_given_back",
+  read: typeof advancesUsedTwice,
+): Promise<void> {
   await withTransaction(db, async (tx) => {
-    const twice = advancesUsedTwice(tx);
+    const found = read(tx);
     const told = tx.all<{ id: string; sale: string; open: number }>(sql`
       select id, sale_id as sale, acknowledged_at is null as open from incidents
       where code = ${code}`);
     for (const { id, sale, open } of told)
-      if (open && !twice.some(({ filed }) => filed === sale))
+      if (open && !found.some(({ filed }) => filed === sale))
         await markIncidentHandled(tx, { id, personId: null, handledAt: now });
-    for (const row of twice) {
+    for (const row of found) {
       if (told.some(({ sale }) => sale === row.filed)) continue;
       const error = new AppError(code, {
         orderId: row.orderId,

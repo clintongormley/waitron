@@ -1,14 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
+import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
 import { invoiceSeries } from "@waitron/db";
 import { listOpenIncidents, markIncidentHandled } from "@waitron/core";
+import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { bookedParty, issueBookingPayment, venueToday } from "./testing/booked-party.js";
+import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { madeFullInvoiceOf } from "./testing/full-invoice-give-back.js";
 import {
@@ -21,6 +24,7 @@ import {
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
+registerModulePermissions(BOOKINGS_PERMISSIONS);
 const main = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 120_000,
@@ -254,4 +258,73 @@ it("waits for this box's bill to close when the old box's records come back firs
   expect(await said(now)).toEqual([]);
   await on(now).settled.pay(billId, "cash", "5.00");
   expect(await said(now)).toEqual([ALERT]);
+});
+
+it("says nothing of a table the old box split, its new bill paid with the booking payment", async () => {
+  const { old, billId, payments } = await twoTables();
+  const now = await takeOverOnCopy(old);
+  const half = await on(old).moveToNewBill(billId, 3);
+  await on(old).moveDish(billId, half, 2);
+  await take(old, half, payments);
+  await on(old).settled.pay(billId, "cash", "5.00");
+  await answerNotPaid(now, billId);
+  await paidWith(now, billId, payments);
+  await returnedTo(now, old);
+  expect(await usedTwiceSaid(now)).toEqual([]);
+});
+
+/** The old box gives back or keeps `settled` of the booking's payments, on its Dashboard, and the
+ * spare closes its bill with all of them, `rest` in cash. */
+async function settledOnOldBox(
+  outcome: "given_back" | "kept",
+  { paid = ["10.00"], settled = paid.length, rest = "5.00" } = {},
+) {
+  const { old, billId, other, payments } = await twoTables(3, paid);
+  const now = await takeOverOnCopy(old);
+  const administrator = { method: "password", personId: old.venue.adminId } as const;
+  const { token } = await inTx(old.venue, (tx) => startManagementSession(tx, administrator));
+  const { credit } = bookingPaymentCredit(
+    () => old.venue,
+    () => token,
+  );
+  await credit(payments.slice(0, settled), { outcome });
+  await answerNotPaid(now, billId);
+  await paidWith(now, billId, payments, rest);
+  papersGone(now);
+  return { old, now, billId, other, payments };
+}
+const GIVEN_BACK = "bill.advance_given_back 10.00 NS/1 R/1";
+
+it("tells once that the old box gave the payment back, until Reopen bill has filed the money", async () => {
+  const { old, now, billId } = await settledOnOldBox("given_back");
+  expect(await said(now)).toEqual([]);
+  await returnedTo(now, old);
+  expect(await said(now)).toEqual([GIVEN_BACK]);
+  expect(await alertsOn(now)).toMatchObject([{ severity: "error", params: { orderId: billId } }]);
+  const agency = standInAgency();
+  expect(await agencyHolds(now, agency)).toBe("5.00");
+
+  await on(now).reopen(billId);
+  expect(await said(now)).toEqual([GIVEN_BACK]);
+  await on(now).settled.pay(billId, "cash", "10.00");
+  expect(await said(now)).toEqual([]);
+  expect(await agencyHolds(now, agency)).toBe("15.00");
+});
+
+it("says nothing of money given back when the old box kept the payment", async () => {
+  const { old, now } = await settledOnOldBox("kept");
+  await returnedTo(now, old);
+  expect(await said(now)).toEqual([]);
+  expect(await agencyHolds(now)).toBe("5.00");
+});
+
+it("tells of both when the old box gave one booking payment back and used the other", async () => {
+  const options = { paid: ["5.00", "4.00"], settled: 1, rest: "6.00" };
+  const { old, now, other, payments } = await settledOnOldBox("given_back", options);
+  await paidWith(old, other, payments.slice(1), "11.00");
+  await returnedTo(now, old);
+  expect((await said(now)).sort()).toEqual([
+    "bill.advance_given_back 5.00 NS/1 R/1",
+    "bill.advance_used_twice 4.00 NS/1 A/3",
+  ]);
 });
