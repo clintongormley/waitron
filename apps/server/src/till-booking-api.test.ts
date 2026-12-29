@@ -1,3 +1,4 @@
+import { readBillEditState } from "./bill-editing.js";
 import { openStuckBills } from "./overpaid-bills.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { clockAt, deferredCloseKit } from "./testing/deferred-close-fixture.js";
@@ -47,6 +48,7 @@ import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import * as pinCheck from "./pin-check-ahead.js";
 import {
+  refundAsManager,
   capturedPendingPayment,
   paymentRows,
   strandedPending,
@@ -391,11 +393,18 @@ it("checks a pending booking charge twice through the bill and shows one advance
   });
   expect((await read(await book())).json.booking).not.toHaveProperty("pendingReaderPayment");
   expect(await cancel(id)).toEqual(refused(409, "booking.payments_changed"));
-  const { tableId, tabId } = await seatedWith(venue, TORTE);
+  const { tableId, tabId, partyId, revision } = await seatedWith(venue);
   await suite.db
     .update(bookings)
     .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
     .where(eq(bookings.id, id));
+  const first = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+    submissionId: randomUUID(),
+    expectedPartyRevision: revision,
+    groups: [{ lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }], release: "fire" }],
+  });
+  expect(first.status, JSON.stringify(first.json)).toBe(200);
   expect(await inTx(venue, (tx) => openStuckBills(tx, [order.id, tabId]))).toMatchObject([
     { id: tabId },
   ]);
@@ -909,6 +918,23 @@ it("shows only the cash owed back after a split while the booking charge waits",
       reserved: "10.00",
       overpaid: "12.00",
     });
+    const [cashRow] = await suite.db
+      .select()
+      .from(billPayments)
+      .where(eq(billPayments.workingOrderId, tabId));
+    const refund = await refundAsManager(venue, tabId, cashRow!.id, "22.00", { overpaid: true });
+    expect(refund.json).toMatchObject({
+      code: "bill.overpaid_changed",
+      params: { overpaid: "12.00" },
+    });
+    const kept = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${tabId}/overpaid/keep-as-tip`,
+      { submissionId: randomUUID(), overpaid: "12.00" },
+    );
+    expect(kept.status, JSON.stringify(kept.json)).toBe(200);
   } finally {
     release();
     await taking;
@@ -952,7 +978,7 @@ it.each([
   },
 );
 
-it.each(["single", "split", "merged", "counter", "merged then joined"])(
+it.each(["single", "split", "merged", "counter", "merged then joined", "split then counter"])(
   "flags an unused booking advance only after the last invoice for a %s meal",
   async (mode) => {
     const { id, take } = await readerBooking();
@@ -966,7 +992,10 @@ it.each(["single", "split", "merged", "counter", "merged then joined"])(
     const alerts = () =>
       inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
     let last = tabId;
-    if (mode === "counter") {
+    if (mode === "split then counter")
+      last = (await inTx(venue, (tx) => splitPartyBill(tx, venue.cfg, tabId, [{ lineNo: 2 }])))
+        .billId;
+    if (mode === "counter" || mode === "split then counter") {
       await inTx(venue, async (tx) =>
         moveBill(
           tx,
@@ -1007,6 +1036,11 @@ it.each(["single", "split", "merged", "counter", "merged then joined"])(
     }
     serveSent(venue);
     expect(await alerts()).toEqual([]);
+    if (mode === "split then counter") {
+      const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+      expect((await cash(tabId, "18.00")).status).toBe(200);
+      expect(await alerts()).toEqual([]);
+    }
     if (mode === "split") {
       expect(await closeDay(tabId)).toMatchObject({ kind: "issued" });
       expect(await alerts()).toEqual([]);
