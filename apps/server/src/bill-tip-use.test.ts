@@ -466,7 +466,10 @@ describe("paying with the tip", () => {
     await refused(press(open, "2.00", "7.90", { dashboard }), "working_order.not_settled");
     const { id } = await closedOwing();
     const refunder = await holding("sale.refund");
-    await refused(press(id, "2.00", "2.00", { dashboard: refunder }), "authorization.not_permitted");
+    await refused(
+      press(id, "2.00", "2.00", { dashboard: refunder }),
+      "authorization.not_permitted",
+    );
     expect(await press(id, "2.00", "2.00", { dashboard })).toMatchObject({ outstanding: "0.00" });
   });
 
@@ -492,7 +495,10 @@ describe("paying with the tip", () => {
     expect(stored(id)).toEqual(NOTHING);
     const submissionId = randomUUID();
     await press(id, "2.00", "2.00", { submissionId });
-    await refused(press(id, "2.00", "2.00", { submissionId, admission }), "venue.time_zone_not_ready");
+    await refused(
+      press(id, "2.00", "2.00", { submissionId, admission }),
+      "venue.time_zone_not_ready",
+    );
   });
 
   it("refuses a bill copied from another box until staff answer for it", async () => {
@@ -650,7 +656,8 @@ describe("a tip used on a box another took over from", () => {
     expect(await balance(id, next)).toMatchObject(PAID_OFF);
     // The two copies of its refund are still compared.
     await returnedTo(next, box, ({ refunds }) => {
-      refunds.find((row) => isTipUsed({ fingerprint: String(row.fingerprint) }))!.reason = "Changed";
+      refunds.find((row) => isTipUsed({ fingerprint: String(row.fingerprint) }))!.reason =
+        "Changed";
     });
     expect(await next.venue.db.$count(handoverPaymentDifferences)).toBe(1);
   });
