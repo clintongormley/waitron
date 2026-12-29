@@ -10,7 +10,7 @@ datos del local. Revisa el nombre legal porque aparece en los recibos. Completa 
 
 Con un certificado personal, revisa el nombre y el NIF sugeridos. Si son los de tu asesor,
 sustituye ambos por los de tu negocio. Con un certificado de empresa, puedes corregir el nombre.
-Para cambiar un NIF de solo lectura, vuelve atrás y elige el certificado de empresa correcto.
+Para cambiar un NIF de solo lectura, vuelve atrás y elige el certificado correcto.
 
 ## Corrige un archivo rechazado {#refusals}
 

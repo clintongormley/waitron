@@ -11,7 +11,7 @@ introducir os datos do local. Revisa o nome legal porque aparece nos tíckets. C
 
 Cun certificado persoal, revisa o nome e o NIF suxeridos. Se son os do teu asesor,
 substitúeos polos do teu negocio. Cun certificado de empresa, podes corrixir o nome.
-Para cambiar un NIF de só lectura, volve atrás e escolle o certificado de empresa correcto.
+Para cambiar un NIF de só lectura, volve atrás e escolle o certificado correcto.
 
 ## Corrixe un rexeitamento do ficheiro {#refusals}
 

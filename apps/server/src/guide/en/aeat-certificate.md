@@ -10,7 +10,7 @@ details. Check the legal name because it appears on receipts. Fill in any missin
 
 With a personal certificate, check both the suggested name and tax ID. If they belong to your
 adviser, replace both with your business’s details. With a company certificate, you can correct
-the name. To change a read-only tax ID, go back and choose the right company certificate.
+the name. To change a read-only tax ID, go back and choose the right certificate.
 
 ## Correct a refused file {#refusals}
 

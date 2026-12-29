@@ -2787,6 +2787,12 @@ it("replaces only the personal suggestions and leaves imported details intact", 
   const session = { ...initial, status: "claimed", environment: "production" } as const;
   const imported = { ...session, configurationImport: true } as const;
   const own = { ...adviser, person: { taxId: "X0000000T", legalName: "OWNER TEST" } };
+  const switchToPerson = (draft: typeof company) =>
+    certificateVenue(draft, { ...own }, company, undefined, false, false);
+  expect.soft(switchToPerson(company)).toEqual(own.person);
+  expect(switchToPerson({ ...company, legalName: venue.legalName })).toEqual({
+    legalName: venue.legalName,
+  });
   const held = certificateVenue(own.person, own, undefined, undefined, false, false);
   expect(certificateVenue(held, { ...adviser }, own, undefined, false, false)).toEqual(held);
   const suggested = certificateVenue({}, adviser, undefined, undefined, false, false);

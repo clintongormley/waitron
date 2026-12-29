@@ -10,7 +10,7 @@ local. Revisa el nom legal perquè ix als tiquets. Completa les dades que falten
 
 Amb un certificat personal, revisa el nom i el NIF suggerits. Si són els del teu assessor,
 substituïx-los pels del teu negoci. Amb un certificat d’empresa, pots corregir el nom.
-Per a canviar un NIF de només lectura, torna arrere i tria el certificat d’empresa correcte.
+Per a canviar un NIF de només lectura, torna arrere i tria el certificat correcte.
 
 ## Corregix un fitxer rebutjat {#refusals}
 

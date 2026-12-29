@@ -104,17 +104,17 @@ export function certificateVenue(
         },
       };
   }
-  if (previous?.person) {
+  const suggested = previous?.person ?? (identity.person && !held ? previous : undefined);
+  if (suggested) {
     if (
-      identity.person?.taxId === previous.person.taxId &&
-      identity.person.legalName === previous.person.legalName
+      identity.person?.taxId === suggested.taxId &&
+      identity.person.legalName === suggested.legalName
     )
       return venue;
-    if (venue.taxId === previous.person.taxId) delete venue.taxId;
-    if (venue.legalName === previous.person.legalName) delete venue.legalName;
+    if (venue.taxId === suggested.taxId) delete venue.taxId;
+    if (venue.legalName === suggested.legalName) delete venue.legalName;
   }
   if (identity.person) {
-    // Never pair an adviser's number with a name already entered for the business.
     if (!venue.taxId && !venue.legalName) return { ...venue, ...identity.person };
     // Only an applied suggestion may be cleared when the certificate changes.
     delete identity.person;
