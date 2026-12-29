@@ -3106,7 +3106,6 @@ export class DashboardApp extends LitElement {
     });
   }
 
-  /** `#permittedNav` narrowed by the search; `pages` is undefined when none is left. */
   #shownNav(): { group: NavGroup; current: boolean; pages?: NavPage[] }[] {
     const searchHidden = this.#searchHidden();
     return this.#permittedNav().map(({ group, pages }) => {
