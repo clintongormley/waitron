@@ -2962,12 +2962,11 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O destino das copias de seguridade non é válido.",
   },
   "backup.cloud_needs_daily": {
-    "eu-ES":
-      "Waitron Cloudek egunean kopia bat gordetzen du. Egunero behar du segurtasun-kopia bat.",
-    en: "Waitron Cloud keeps one copy a day, so it needs a backup every day.",
-    es: "Waitron Cloud guarda una copia al día, así que necesita una copia de seguridad cada día.",
-    "ca-ES": "Waitron Cloud conserva una còpia al dia i necessita una còpia de seguretat cada dia.",
-    "gl-ES": "Waitron Cloud garda unha copia ao día e precisa copias de seguridade diarias.",
+    "eu-ES": "Waitron Cloudek zerbitzariak egunero segurtasun-kopia bat egitea behar du.",
+    en: "Waitron Cloud needs the box to back up every day.",
+    es: "Waitron Cloud necesita que el servidor haga una copia de seguridad cada día.",
+    "ca-ES": "Waitron Cloud necessita que el servidor faci una còpia de seguretat cada dia.",
+    "gl-ES": "Waitron Cloud precisa que o servidor faga unha copia de seguridade cada día.",
   },
   "backup.cloud_unavailable": {
     "eu-ES":

@@ -44,7 +44,7 @@ Choose the days and time, then set how many backups to keep and how old they may
 
 If the message above the buttons says the box could not load the new settings and **Turn on backups** is available, select it again to retry.
 
-If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Waitron Cloud can read the sales, staff and customer details, bookings and allergy notes in these copies, because it keeps the key to their database. Under **Days**, select **Every day** to enable Cloud backups, even when Cloud receives one a week. Waitron Cloud decides when its old copies expire.
+If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Waitron Cloud can read the sales, staff and customer details, bookings and allergy notes in these copies, because it keeps the key to their database. Under **Days**, select **Every day** to turn on Cloud backups, even when Cloud receives one a week. Waitron Cloud decides when its old copies expire.
 
 If you see **Waitron Cloud · weekly**, Waitron chooses the day for Cloud. Check each place separately. The time beside its name tells you when it last received a backup. **Next backup** tells you when the next one is due. If you lose your box and any spare and have to restore from the weekly backup, you could lose a week’s sales, or more if uploads failed.
 
