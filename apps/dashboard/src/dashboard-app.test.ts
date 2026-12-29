@@ -10687,6 +10687,46 @@ describe("dashboard-app: safe mode", () => {
     expect(endSafeMode).not.toHaveBeenCalled();
   });
 
+  it("offers Reload only after a confirmed failed start and keeps checking", async () => {
+    const { el, root, bar, getMe } = await mount(true);
+    el.reload = vi.fn();
+    bar!.shadowRoot!.querySelector("wt-button")!.click();
+    await flush(el);
+    root.querySelector<HTMLElement>("[data-test=box-restart-confirm]")!.click();
+    await flush(el);
+    getMe.mockRejectedValue({ code: "server.internal", status: 404 });
+    let recovery = false;
+    el.request = async (path, method) =>
+      path === "/recovery-api/status" && method === "GET"
+        ? ({ level: recovery ? "recovery" : "normal", failures: 1 } as never)
+        : stubRequest(path, method);
+    await expect.poll(() => getMe.mock.calls.length, { timeout: 3500 }).toBeGreaterThan(1);
+    expect(bar!.getAttribute("message")).toBe(t("box_status.restart.done"));
+    expect(bar!.shadowRoot!.querySelector("wt-button")).toBeNull();
+    recovery = true;
+    await expect
+      .poll(() => bar!.getAttribute("message"), { timeout: 3500 })
+      .toBe(t("mode.safe.failed"));
+    expect(overview(el)).not.toBeNull();
+    expect(el.reload).not.toHaveBeenCalled();
+    expect(bar!.getAttribute("action-label")).toBe(t("update.reload"));
+    bar!.shadowRoot!.querySelector("wt-button")!.click();
+    expect(el.reload).toHaveBeenCalledOnce();
+    getMe.mockResolvedValue(meResponse);
+    await expect.poll(() => bar!.isConnected, { timeout: 3500 }).toBe(false);
+  });
+
+  it("returns keyboard focus to End safe mode on Stop", async () => {
+    const { el, root, bar } = await mount(true);
+    const button = bar!.shadowRoot!.querySelector("wt-button")!;
+    button.focus();
+    button.click();
+    await flush(el);
+    root.querySelector<HTMLElement>("[data-test=box-restart-stop]")!.click();
+    await flush(el);
+    expect(bar!.shadowRoot!.activeElement).toBe(button);
+  });
+
   it.each([true, false])(
     "lets an administrator stop, retry and see the box back (safe mode %s)",
     async (safeMode) => {

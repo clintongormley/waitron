@@ -277,9 +277,10 @@ export const catalanSignInAndShell = {
   "mode.safe.message":
     "Waitron està en mode segur, sense lectors de targetes, reserves, comandes en línia ni Waitron Cloud.",
   "mode.safe.end": "Acaba el mode segur",
-  "mode.safe.read_only": "Aquest servidor no pot vendre. Aquí no es pot acabar el mode segur.",
+  "mode.safe.failed": "Waitron no s’ha iniciat",
+  "mode.safe.read_only": "Aquest servidor no pot vendre, per això no pots acabar el mode segur.",
   "mode.safe.question": "Vols acabar el mode segur?",
-  "mode.safe.again": "Si Waitron no arrenca, el pots tornar a iniciar en mode segur.",
+  "mode.safe.again": "Si Waitron no s’inicia, el pots tornar a iniciar en mode segur.",
   "update.message": "Waitron s’ha actualitzat.",
   "update.reload": "Torna a carregar",
   "zone_repair.sign_in": "Inicia la sessió com a responsable",
@@ -288,6 +289,7 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "mode.safe.read_only": "Este servidor no pot vendre, per això no pots acabar el mode segur.",
   "collection.online": "Els clients poden demanar en línia per a recollir",
   "collection.no_times": "Hui no hi ha recollides",
   "collection.address_taken": "Un altre departament ja usa esta adreça.",

@@ -2,7 +2,7 @@ import { BOX_CANNOT_START } from "@waitron/shared";
 import type { WaitingUiLocale } from "./waiting-page.js";
 
 const catalan = {
-  triedAgain: "Waitron ho ha tornat a intentar i no ha arrencat.",
+  triedAgain: "Waitron ho ha tornat a intentar i no s’ha iniciat.",
   report: "Informa d’un problema",
   reportSaved:
     "Aquest informe explica amb detall què ha fallat en aquest servidor. Es desa en aquest dispositiu i no s’envia.",
@@ -60,7 +60,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     dataKept: "Este servidor conserva les dades que tenia abans de la recuperació.",
   },
   "gl-ES": {
-    triedAgain: "Waitron volveuno intentar e non arrancou.",
+    triedAgain: "Waitron volveuno intentar e non se iniciou.",
     report: "Informa dun problema",
     reportSaved:
       "Este informe explica en detalle o que fallou neste servidor. Gárdase neste dispositivo e non se envía.",
