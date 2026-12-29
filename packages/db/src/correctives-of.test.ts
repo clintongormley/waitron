@@ -624,6 +624,30 @@ describe("advanceGivenUp", () => {
     expect(await mine.givenUp()).toBe(false);
   });
 
+  it("does not count a receipt naming no bill once the other box's receipt of this bill came back", async () => {
+    const { bill, placed, cameBack } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    await cameBack();
+    expect(await mine.givenUp()).toBe(true);
+    const theirs = await cameBack(mine.id);
+    await theirs.reverse();
+    expect(await mine.givenUp()).toBe(false);
+    await cameBack(await placed());
+    expect(await mine.givenUp()).toBe(true);
+  });
+
+  it("counts a receipt naming no bill where only a correction of this bill, or another's receipt, came back", async () => {
+    const { bill, placed, sell, cameBack } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    await cameBack();
+    const saleId = await sell(-100, { correctsSaleId: mine.receipt });
+    await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId: mine.id });
+    await (await cameBack(await placed())).reverse();
+    expect(await mine.givenUp()).toBe(true);
+  });
+
   it("does not count the bill's own full invoice", async () => {
     const { bill } = await anAdvance();
     const mine = await bill();

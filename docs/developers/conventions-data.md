@@ -1491,10 +1491,20 @@ one booking payment on two bills. It then counts for nothing on the reopened bil
 asked for the money, and a refund of it from that bill is refused. A receipt that comes back names
 its bill (`returned_sale_bills`) only where this box holds that bill, so one that names none, and is
 not the full invoice made from a receipt (`sale_reissues`), counts as another bill's: a table opened
-on the old box after the last copy. Two cases are not told apart from that and were not run: a table
-the old box split off the same bill after the last copy, and a receipt passed on by a box that did
-not hold its bill. Guards: `packages/core/src/record-correction.two-boxes.test.ts`,
-`packages/db/src/correctives-of.test.ts` and `apps/server/src/return-booking-payment-twice.test.ts`.
+on the old box after the last copy. It does not count where the old box's receipt of the reopened bill
+came back too: the old box may have split that table. Three limits, for a €15.00 table paid on the
+spare with a €10.00 booking payment and €5.00 cash, each figure what AEAT holds before and after Reopen
+bill, then Print or payment:
+
+- The old box moved every dish to a new bill: no receipt that comes back names the first bill, so
+  €20.00 becomes €30.00, where €15.00 is right.
+- A box that never held the bill passed its receipt on, which takes two lost boxes and then an older
+  backup: the same figures.
+- The old box used only €5.00 of the €10.00 on another bill: €15.00 becomes €25.00, where €20.00 is
+  right. Giving €5.00 back on the spare's receipt puts it right.
+
+Guards: `packages/core/src/record-correction.two-boxes.test.ts`, `packages/db/src/correctives-of.test.ts`
+and `apps/server/src/return-booking-payment-twice.test.ts`.
 
 _2026-11-29: `record-substitution.ts` was removed with the F3 writer (kept on `archive/f3-canje`); `record-sale.ts` and `record-correction.ts` remain._
 
