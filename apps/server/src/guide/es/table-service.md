@@ -2571,6 +2571,7 @@ por Acme SL** o **Comensales 5,00 € · Acme SL 3,00 €**.
 
 Si en la cuenta hay pagos de varias empresas, Waitron elige cuál devolver. Para elegirlo tú, abre
 **Ver pagos** y elige **Devolver** junto al pago de esa empresa.
+En una cuenta reabierta cuando su mesa ya ha terminado, **Ver pagos** solo muestra los pagos.
 
 **Quedarse con la diferencia.** Cuando el pago de la reserva es mayor que lo que queda por pagar de la
 cuenta, puede que el local haya acordado con la empresa quedarse con todo el pago. Elige **Quedarse con la diferencia**.

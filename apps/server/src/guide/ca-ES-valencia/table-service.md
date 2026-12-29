@@ -2607,6 +2607,7 @@ diners dels comensals, cada opció diu de qui són, per exemple **Pagat per Acme
 
 Si en el compte hi ha pagaments de diverses empreses, Waitron tria quin es retorna. Per a triar-lo tu,
 obri **Mostra els pagaments** i tria **Fes una devolució** al costat del pagament d’eixa empresa.
+En un compte reobert quan la seua taula ja ha acabat, **Mostra els pagaments** només mostra els pagaments.
 
 **Conserva la diferència.** Quan el pagament de la reserva és més del que encara es deu del compte, pot
 ser que el local haja acordat amb l’empresa quedar-se tot el pagament. Tria **Conserva la diferència**.

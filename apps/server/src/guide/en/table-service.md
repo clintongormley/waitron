@@ -2448,6 +2448,7 @@ refunds, for example **Paid by Acme SL** or **Guests €5.00 · Acme SL €3.00*
 
 When several companies' payments are on the bill, Waitron chooses which to refund. To choose yourself,
 open **View payments** and choose **Refund** beside that company's payment.
+On a bill reopened after its table finished, **View payments** only shows the payments.
 
 **Keep the difference.** When the booking's payment is more than the bill still owes, the venue may
 have agreed with the company to keep the whole payment. Choose **Keep the difference**. You need
