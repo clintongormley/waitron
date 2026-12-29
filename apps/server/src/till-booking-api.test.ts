@@ -2,6 +2,8 @@ import { openStuckBills } from "./overpaid-bills.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { clockAt, deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { joinTables } from "./testing/table-action-fixture.js";
+import { moveBill } from "./testing/move-bill-fixture.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
 import { partyRevisionOfOrder } from "./parties.js";
 import { splitPartyBill, serveSent } from "./testing/serve-line.js";
@@ -880,43 +882,83 @@ it.each(["declined", "received"])(
   },
 );
 
-it("completes the booking when a second charge declines after the first was used", async () => {
+it("shows only the cash owed back after a split while the booking charge waits", async () => {
   const { id, take } = await readerBooking();
-  const advanceSaleId = await deposit(id);
-  const { tableId, tabId } = await seatedWith(venue, TORTE, TORTE, TORTE);
-  venue.card.failNextCollect();
+  const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const { tableId, tabId } = await seatedWith(venue, TORTE, TORTE);
+  serveSent(venue);
+  expect((await cash(tabId, "30.00")).status).toBe(200);
   const release = venue.card.holdNextCollect();
-  const taking = take();
+  const taking = take({ ...approve(), amount: "10.00" });
   try {
     await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
     await suite.db
       .update(bookings)
       .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
       .where(eq(bookings.id, id));
-    const applied = await send(
+    await inTx(venue, (tx) => splitPartyBill(tx, venue.cfg, tabId, [{ lineNo: 2 }]));
+    const bill = await send(
       venue.app,
       venue.cookie,
-      "POST",
-      `/api/working-orders/${tabId}/booking-payments`,
-      { submissionId: randomUUID(), advanceSaleId },
+      "GET",
+      `/api/working-orders/${tabId}/payments`,
     );
-    expect(applied.status).toBe(200);
-    expect((await stored(id)).status).toBe("seated");
+    expect(bill.json).toMatchObject({
+      total: "18.00",
+      received: "30.00",
+      reserved: "10.00",
+      overpaid: "12.00",
+    });
   } finally {
     release();
     await taking;
   }
-  expect((await taking).json.outcome).toBe("declined");
-  expect((await stored(id)).status).toBe("completed");
 });
 
-it.each(["single", "split", "merged"])(
+it.each([
+  { remaining: 0, expected: "completed" },
+  { remaining: 1, expected: "seated" },
+])(
+  "after a decline the booking is $expected (unused advances remaining: $remaining)",
+  async ({ remaining, expected }) => {
+    const { id, take } = await readerBooking();
+    const advanceSaleId = await deposit(id);
+    if (remaining) await deposit(id);
+    const { tableId, tabId } = await seatedWith(venue, TORTE, TORTE, TORTE);
+    venue.card.failNextCollect();
+    const release = venue.card.holdNextCollect();
+    const taking = take();
+    try {
+      await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+      await suite.db
+        .update(bookings)
+        .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+        .where(eq(bookings.id, id));
+      const applied = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${tabId}/booking-payments`,
+        { submissionId: randomUUID(), advanceSaleId },
+      );
+      expect(applied.status).toBe(200);
+      expect((await stored(id)).status).toBe("seated");
+    } finally {
+      release();
+      await taking;
+    }
+    expect((await taking).json.outcome).toBe("declined");
+    expect((await stored(id)).status).toBe(expected);
+  },
+);
+
+it.each(["single", "split", "merged", "counter", "merged then joined"])(
   "flags an unused booking advance only after the last invoice for a %s meal",
   async (mode) => {
     const { id, take } = await readerBooking();
     expect((await take({ ...approve(), amount: "10.00" })).json.outcome).toBe("received");
     const [advance] = await suite.db.select().from(sales);
-    const { tableId, tabId } = await seatedWith(venue, TORTE, TORTE);
+    const { tableId, tabId, partyId } = await seatedWith(venue, TORTE, TORTE);
     await suite.db
       .update(bookings)
       .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
@@ -924,10 +966,24 @@ it.each(["single", "split", "merged"])(
     const alerts = () =>
       inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
     let last = tabId;
-    if (mode !== "single") {
+    if (mode === "counter") {
+      await inTx(venue, async (tx) =>
+        moveBill(
+          tx,
+          venue.cfg,
+          tabId,
+          { counter: { zoneId: venue.counterZone } },
+          {
+            operatorId: venue.operatorId,
+            partyId,
+            expectedPartyRevision: (await partyRevisionOfOrder(tx, tabId))!.revision,
+          },
+        ),
+      );
+    } else if (mode !== "single") {
       last = (await inTx(venue, (tx) => splitPartyBill(tx, venue.cfg, tabId, [{ lineNo: 2 }])))
         .billId;
-      if (mode === "merged") {
+      if (mode !== "split") {
         await inTx(venue, async (tx) =>
           mergeBills(tx, venue.cfg, last, tabId, {
             operatorId: venue.operatorId,
@@ -936,13 +992,32 @@ it.each(["single", "split", "merged"])(
         );
       }
     }
+    if (mode === "merged then joined") {
+      const other = await seatedWith(venue, TORTE);
+      serveSent(venue);
+      await inTx(venue, async (tx) =>
+        joinTables(tx, venue.cfg, other.partyId, tableId, {
+          operatorId: venue.operatorId,
+          otherPartyId: partyId,
+          expectedPartyRevision: (await partyRevisionOfOrder(tx, other.tabId))!.revision,
+          expectedOtherPartyRevision: (await partyRevisionOfOrder(tx, last))!.revision,
+        }),
+      );
+      expect(await closeDay(other.tabId)).toMatchObject({ kind: "issued" });
+    }
     serveSent(venue);
     expect(await alerts()).toEqual([]);
     if (mode === "split") {
       expect(await closeDay(tabId)).toMatchObject({ kind: "issued" });
       expect(await alerts()).toEqual([]);
     }
-    expect(await closeDay(last)).toMatchObject({ kind: "issued" });
+    if (mode === "counter") {
+      const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+      expect((await cash(last, "36.00")).status).toBe(200);
+      expect(
+        await suite.db.select().from(sales).where(eq(sales.workingOrderId, last)),
+      ).toHaveLength(1);
+    } else expect(await closeDay(last)).toMatchObject({ kind: "issued" });
     expect(await alerts()).toMatchObject([
       { code: "bill.booking_refund_owed", params: { orderId: advance!.id, amount: "10.00" } },
     ]);
