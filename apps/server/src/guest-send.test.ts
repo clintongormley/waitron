@@ -1,3 +1,6 @@
+import { readBillBalance } from "./bill-balance.js";
+import { issueBookingPayment } from "./testing/booked-party.js";
+import { linkBookingAdvance } from "./bill-advances.js";
 import { cancelLine } from "./testing/cancel-line.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { seedManager } from "@waitron/identity/test/fixtures.js";
@@ -2435,9 +2438,18 @@ async function checkGuestHold(
         },
       });
   });
+  await refundGuestHold(bill, amount, deps, v);
+  expect(await inTx((tx) => overpaidBillAlertSource().read({ tx, now: confirmed }))).toEqual([]);
+}
+
+async function refundGuestHold(bill: string, amount: string, deps: BillRefundDeps, v: Venue) {
   const card = new FakePaymentProvider(db);
   Object.defineProperty(card, "provider", { value: "sumup" });
-  const payment = (await db.select().from(billPayments).get())!;
+  const payment = (await db
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.method, "card"))
+    .get())!;
   const personId = await seedManager(db, { email: "manager@example.org", role: "admin" });
   const sessionId = await openTillSession(db, { deviceId: v.cfg.origin.deviceId, personId });
   const result = await refundPayment(
@@ -2456,7 +2468,7 @@ async function checkGuestHold(
   );
   expect(result.refund.state).toBe("completed");
   expect(card.refundCalls).toMatchObject([{ amount }]);
-  expect(await inTx((tx) => overpaidBillAlertSource().read({ tx, now: confirmed }))).toEqual([]);
+  return { sessionId, personId };
 }
 
 it.each(["0.00", "1.00"])(
@@ -2743,6 +2755,137 @@ it.each(["sold_out", "time_closed"])("withdraws before charging (%s)", async (wh
   expect(await db.select().from(billPayments)).toEqual([]);
   expect(initiate).not.toHaveBeenCalled();
 });
+
+it.each([
+  { missing: "none", applied: 2000, held: 0, sent: 2 },
+  { missing: "cold", applied: 1200, held: 800, sent: 1 },
+  { missing: "steak", applied: 0, held: 2000, sent: 0 },
+  { missing: "both", applied: 0, held: 2000, sent: 0 },
+])(
+  "reserves only the balance of a first round on a prepaid seating bill (sold out: $missing)",
+  async ({ missing, applied, held, sent }) => {
+    const { table, visit, paymentDeps, pay, initiate, recover, v, deps, id } =
+      await approvedCheckout(false, true);
+    const partyId = (await db.select().from(guestTableOrders).get())!.pending!.partyId!;
+    const billId = (await seatFor(partyId))!.id;
+    const day = "2026-12-23";
+    const booking = await db
+      .insert(bookings)
+      .values({
+        tableId: table.id,
+        bookingDate: day,
+        bookingTime: "13:00",
+        partySize: 2,
+        contactName: "Mia",
+        createdBy: ALEX,
+      })
+      .returning()
+      .get();
+    await db
+      .insert(invoiceSeries)
+      .values({ nodeId: deps.cfg.nodeId, code: "R", purpose: "corrective" });
+    const advanceSaleId = await issueBookingPayment(
+      { venue: { ...paymentDeps, adminId: ALEX } },
+      { bookingId: booking.id, tableId: table.id, day },
+      { invoice: "ticket", amount: "10.00" },
+    );
+    const payment = await db
+      .insert(billPayments)
+      .values({
+        workingOrderId: billId,
+        submissionId: randomUUID(),
+        fingerprint: "booking",
+        kind: "contribution",
+        method: "booking_advance",
+        applied: 1000,
+        state: "received",
+        receivedAt: at.toISOString(),
+        requestedBy: ALEX,
+        source: "operator_script",
+      })
+      .returning()
+      .get();
+    await inTx((tx) =>
+      linkBookingAdvance(tx, { workingOrderId: billId, billPaymentId: payment.id }, advanceSaleId),
+    );
+    expect(await pay(visit.pass, "0.00")).toMatchObject({
+      status: 409,
+      error: { code: "payment.amount_changed" },
+    });
+    expect(initiate).not.toHaveBeenCalled();
+    await pay(visit.pass, "0.00", "20.00");
+    expect(
+      await db.select().from(billPayments).where(eq(billPayments.state, "pending")),
+    ).toMatchObject([{ workingOrderId: billId, applied: 2000 }]);
+    expect(initiate).toHaveBeenCalledTimes(1);
+    expect(await firedTicketLineIds(partyId)).toEqual([]);
+    for (const dish of ["cold", "steak"] as const) {
+      if (missing === dish || missing === "both")
+        await inTx((tx) => updateProduct(tx, v.productId[dish], { available: false }));
+    }
+    expect(await recover()).toMatchObject({ received: 1, errors: [] });
+    expect(
+      await db.select().from(billPayments).where(eq(billPayments.method, "card")),
+    ).toMatchObject([{ applied, held, state: "received" }]);
+    expect(await seatFor(partyId)).toMatchObject({ status: sent ? "settled" : "open" });
+    expect(await firedTicketLineIds(partyId)).toHaveLength(sent);
+    expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
+      state: sent ? "sent" : "paid",
+      ...(held && { changes: { held: held === 800 ? "8.00" : "20.00" } }),
+    });
+    const balance = () => inTx((tx) => readBillBalance(tx, billId, { now: at }));
+    if (!sent) {
+      const overpaid = missing === "both" ? "30.00" : "22.00";
+      expect.soft(await balance()).toMatchObject({
+        total: missing === "both" ? "0.00" : "8.00",
+        received: "30.00",
+        overpaid,
+      });
+      expect
+        .soft(await inTx((tx) => overpaidBillAlertSource().read({ tx, now: at })))
+        .toMatchObject([{ code: "bill.overpaid", params: { billIds: [billId] } }]);
+      const query = parseTransactionsQuery(
+        new URLSearchParams({ preset: "any", type: "overpaid" }),
+      );
+      expect
+        .soft((await inTx((tx) => readFindTransactions(tx, query))).rows)
+        .toMatchObject([{ workingOrderId: billId, amount: overpaid }]);
+    }
+    const actor = held
+      ? await refundGuestHold(billId, held === 800 ? "8.00" : "20.00", paymentDeps, v)
+      : undefined;
+    expect(await db.select().from(sales)).toMatchObject([
+      { total: 1000 },
+      ...(sent ? [{ total: applied }] : []),
+    ]);
+    if (!sent) {
+      const left = missing === "both" ? "10.00" : "2.00";
+      expect(await balance()).toMatchObject({ status: "open", received: "10.00", overpaid: left });
+      const result = await refundPayment(
+        paymentDeps,
+        v.cfg,
+        billId,
+        payment.id,
+        {
+          submissionId: randomUUID(),
+          appliedAmount: left,
+          tipAmount: "0.00",
+          reason: "sold out",
+          overpaid: true,
+          outside: true,
+        },
+        actor!,
+      );
+      expect(result.refund.state).toBe("completed");
+      expect(await balance()).toMatchObject({
+        status: "open",
+        received: missing === "both" ? "0.00" : "8.00",
+        overpaid: "0.00",
+      });
+      expect(await inTx((tx) => overpaidBillAlertSource().read({ tx, now: at }))).toEqual([]);
+    }
+  },
+);
 
 it("reserves payment and approved dishes together and replays the same checkout", async () => {
   const { deps, id, visit, paymentDeps } = await approvedCheckout();

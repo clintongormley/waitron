@@ -187,15 +187,17 @@ export async function holdGuestCharge(
   tx: Transaction,
   payment: PaymentRow,
   change: CheckoutChange,
+  alreadyPaid: number,
   log: Logger | undefined,
 ) {
   const bill = payment.workingOrderId;
+  const applied = Math.min(payment.applied, Math.max(0, change.meal - alreadyPaid));
   const [held] = await tx
     .update(billPayments)
     .set({
-      applied: change.meal,
-      held: payment.applied - change.meal,
-      receiptEmail: change.empty ? null : undefined,
+      applied,
+      held: payment.applied - applied,
+      receiptEmail: applied === 0 ? null : undefined,
     })
     .where(eq(billPayments.id, payment.id))
     .returning();
@@ -214,12 +216,13 @@ export async function holdGuestCharge(
       } satisfies Changes,
     },
   });
-  if (change.empty) {
+  if (applied === 0) {
     await tx
       .update(guestTableOrders)
       .set({ pending: null, reason: "order.changed" })
       .where(eq(guestTableOrders.acceptedBillId, bill));
-    await settleEmptyBill(tx, bill, payment.receivedAt!, false, log);
+    if (change.empty && !alreadyPaid)
+      await settleEmptyBill(tx, bill, payment.receivedAt!, false, log);
   }
   return held!;
 }
