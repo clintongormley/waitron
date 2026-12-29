@@ -3400,6 +3400,8 @@ async function bootServer(
     writeDiskMasterKey: localHost.writeDiskMasterKey,
     writeDiskMasterSlot: localHost.writeDiskMasterSlot,
     cloud: cloudConnection,
+    certificate: enabledFiscal.certificate,
+    leftovers: () => surveyLeftovers(leftoverDeps),
     testClock: seams.testClock,
     ...{ ring, config, build, timeServiceSynchronised, shutdown, restart, now, log },
   });

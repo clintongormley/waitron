@@ -29,9 +29,11 @@ function box() {
   const app = new Hono();
   app.use(shutdown.middleware);
   app.post("/management-api/session", (c) => c.body(null, 204));
-  const signIn = async () =>
-    (await app.request("/management-api/session", { method: "POST" })).status;
-  return { shutdown, page, jobs, removed, signIn };
+  app.post("/api/box/free-space", (c) => c.body(null, 204));
+  const post = async (path: string) => (await app.request(path, { method: "POST" })).status;
+  const signIn = () => post("/management-api/session");
+  const freeSpace = () => post("/api/box/free-space");
+  return { shutdown, page, jobs, removed, signIn, freeSpace };
 }
 
 function ownWork(over: Partial<ShutdownWork> = {}) {
@@ -57,7 +59,7 @@ it("a stop with its own work runs that check, save and clear, and never powers o
   const first = shutdown.stopFor(broken);
   expect(await first.done).toEqual({ result: "failed", error: failure });
   expect(broken.check).toHaveBeenCalledOnce();
-  expect(await first.cancel()).toBe(true);
+  await first.cancel();
   expect(broken.clear).toHaveBeenCalledOnce();
 
   jobs.length = 0;
@@ -108,9 +110,9 @@ it("Cancel on the page, then a new Shut down, while a failed Go live is tidying 
   clearing.open();
   await cancelledOnPage;
   shutdown.start(actor);
-  expect(await tidying).toBe(true);
+  await tidying;
   await vi.waitFor(() => expect(shutdown.status().phase).toBe("download"));
-  expect(await stop.cancel()).toBe(true);
+  await stop.cancel();
   expect(shutdown.status().phase).toBe("download");
   expect(removed).not.toHaveBeenCalled();
   expect(work.clear).toHaveBeenCalledOnce();
@@ -132,7 +134,7 @@ it.each(["check", "save"] as const)(
   },
 );
 
-it("while the server closes, a failed save is still told and cancel answers that the stop is not over", async () => {
+it("while the server closes, a failed save is still told and cancel leaves the box stopped", async () => {
   const { shutdown, jobs } = box();
   const saving = gate();
   const release = gate();
@@ -149,7 +151,8 @@ it("while the server closes, a failed save is still told and cancel answers that
   release.open();
   await closed;
   expect(await stop.done).toEqual({ result: "failed", error: failure });
-  expect(await stop.cancel()).toBe(false);
+  await stop.cancel();
+  expect(shutdown.status()).toMatchObject({ phase: "paused", goLive: true });
   expect(work.clear).not.toHaveBeenCalled();
   expect(jobs).not.toContain("resumed");
 });
@@ -176,4 +179,32 @@ it("a Dashboard sign-in is answered once a Go live has failed, and throughout an
   expect(await signIn()).toBe(204);
   await vi.waitFor(() => expect(shutdown.status().phase).toBe("download"));
   expect(await signIn()).toBe(204);
+});
+
+it("Free up space is answered only while a failed Go live holds the box closed", async () => {
+  const { shutdown, page, freeSpace } = box();
+  const checking = gate();
+  onTestFinished(checking.open);
+  const stop = shutdown.stopFor(ownWork({ check: () => checking.opened.then(fails) }));
+  expect(await freeSpace()).toBe(503);
+  checking.open();
+  await stop.done;
+  expect(await freeSpace()).toBe(204);
+  await stop.cancel();
+
+  const refusedWhile = async (phase: string) => {
+    await vi.waitFor(() => expect(shutdown.status().phase).toBe(phase));
+    expect(await freeSpace(), phase).toBe(503);
+  };
+  shutdown.start(actor);
+  await refusedWhile("checking");
+  await refusedWhile("download");
+  await shutdown.cancel();
+  page.check.mockRejectedValueOnce(failure);
+  shutdown.start(actor);
+  await refusedWhile("paused");
+  await shutdown.cancel();
+
+  await shutdown.stopFor(ownWork()).done;
+  await refusedWhile("ready");
 });

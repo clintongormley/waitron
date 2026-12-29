@@ -10,7 +10,12 @@ import { VerifactuBackend } from "./backend.js";
 import { runningIdentity } from "./software-identity.js";
 import { aeatClientResolver, aeatEndpointFor, mtlsFetch } from "./aeat-transport.js";
 import { certificateAlerts } from "./certificate-alerts.js";
-import { currentCertificateRefusedAt } from "./certificate-refusal.js";
+import { latestInstall } from "./certificate-record.js";
+import {
+  clearCertificateRefusal,
+  currentCertificateRefusedAt,
+  markCertificateRefused,
+} from "./certificate-refusal.js";
 import { queueReminders, currentReminderInstall, wordReminder } from "./certificate-reminders.js";
 import { readCertificateCard } from "./certificate-card.js";
 import { installCertificate } from "./certificate-install.js";
@@ -179,6 +184,11 @@ export const FISCAL_SLOT: FiscalContribution = {
     // The spread gives the card's interface the index signature the seat's opaque JSON needs.
     read: async (deps, now) => ({ ...(await readCertificateCard(deps, now)) }),
     install: installCertificate,
+    refusal: {
+      installed: async (tx, nodeId) => (await latestInstall(tx, nodeId))?.fingerprint ?? null,
+      mark: markCertificateRefused,
+      clear: clearCertificateRefusal,
+    },
     alerts: certificateAlerts,
     reminders: { queue: queueReminders, current: currentReminderInstall, word: wordReminder },
   },

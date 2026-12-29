@@ -121,6 +121,7 @@ async function practiceBox() {
     ...{ environment: {}, baseEnv: {}, build: "test", turns, log },
     release: { bundled: true, version: "1.2.3" },
     ...{ nameWait: createNameWait(clock.monotonic), testClock: clock, shutdown },
+    leftovers: async () => ({ bytes: 0 }),
     now: () => new Date(clock.wall()),
     cloud: { status: async () => ({ state: "not_connected", code: "" }) as CloudConnectionStatus },
     async timeServiceSynchronised() {
@@ -278,7 +279,7 @@ it.each(steps)(
 
 it("a clear that fails: practice stays stopped, another run is refused, and the live folder is kept until Cancel on the page", async () => {
   const box = await practiceBox();
-  box.at.look = fails;
+  box.at.save = fails;
   box.at.clear = () => Promise.reject(new AppError("storage.disk_full", {}, { reason: "ENOSPC" }));
   expect(await box.ending()).toBe(failure.code);
   const undone = { errorCode: "storage.disk_full", logReason: "ENOSPC" };
@@ -293,10 +294,23 @@ it("a clear that fails: practice stays stopped, another run is refused, and the 
   expect(existsSync(join(kept, VENUE_HOLDER_FILE))).toBe(false);
   expect(await box.ending()).toBe("box.shutdown_in_progress");
   expect(existsSync(kept)).toBe(true);
+  expect(box.host.slots).toHaveLength(2);
   box.at.clear = async () => {};
   await box.shutdown.cancel();
-  expect(box.cleared).toHaveLength(2);
+  expect(box.cleared).toEqual([true, true]);
+  expect(existsSync(box.folder)).toBe(false);
+  expect(box.host.slots).toEqual([box.own]);
+  expect(box.openAtSlot).not.toContain(true);
   await box.sellsAgain();
+});
+
+it("Cancel on the shutdown page during the wait changes nothing, and the run goes on", async () => {
+  const box = await practiceBox();
+  box.at.wait = () => box.shutdown.cancel();
+  expect(await box.ending()).toBe("made");
+  expect(box.saved).toHaveLength(1);
+  expect(box.cleared).toEqual([]);
+  expect(existsSync(box.folder)).toBe(true);
 });
 
 it("a failed Go live, refused because Shut down is under way, leaves that Shut down alone", async () => {

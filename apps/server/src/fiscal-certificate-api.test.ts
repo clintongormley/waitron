@@ -114,7 +114,7 @@ function fakeSeat(): FakeSeat {
     async read(deps) {
       seat.calls.push("read");
       return withTransaction(deps.db, async (tx) => {
-        await deps.authorize(tx);
+        await deps.authorize!(tx);
         seat.calls.push("read.authorized");
         const [first] = await tx.select({ id: persons.id }).from(persons).limit(1);
         return {
@@ -202,7 +202,7 @@ describe("GET /management-api/fiscal-certificate", () => {
     const seat = fakeSeat();
     seat.read = async (deps) =>
       withTransaction(deps.db, async (tx) => {
-        await deps.authorize(tx);
+        await deps.authorize!(tx);
         return { installedBy: await deps.nameOf(tx, venue.manager.personId) };
       });
     const response = await get(mount(seat), venue.manager.cookie);

@@ -34,7 +34,7 @@ export interface CertificateCard {
 export interface CertificateCardDeps {
   db: Database;
   nodeId: string;
-  authorize(tx: Transaction): Promise<void>;
+  authorize: ((tx: Transaction) => Promise<void>) | null;
   nameOf(tx: Transaction, personId: string): Promise<string | null>;
 }
 
@@ -68,8 +68,8 @@ export async function readCertificateCard(
   deps: CertificateCardDeps,
   now: Date,
 ): Promise<CertificateCard> {
-  return withTransaction(deps.db, async (tx) => {
-    await deps.authorize(tx);
+  const read = async (tx: Transaction): Promise<CertificateCard> => {
+    await deps.authorize?.(tx);
     const revision = await credentialRevision(tx, { purpose: "fiscal.aeat" });
     const timeZone = await venueTimeZone(tx);
     const row = await latestInstall(tx, deps.nodeId);
@@ -102,5 +102,6 @@ export async function readCertificateCard(
         ...(notAcceptedAt === null ? {} : { notAcceptedAt: notAcceptedAt.toISOString() }),
       },
     };
-  });
+  };
+  return deps.authorize ? withTransaction(deps.db, read) : deps.db.withReadTransaction(read);
 }

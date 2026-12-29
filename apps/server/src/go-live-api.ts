@@ -10,13 +10,13 @@ import { createErrorBoundary, requireManagementSession } from "@waitron/server-k
 import { GO_LIVE_PACK_RECEIVED_PATH } from "./admin-shutdown.js";
 import { parseEmailSettings } from "./email-settings-api.js";
 import type { ServerGoLive } from "./go-live-boot.js";
+import { checkedForLive, refuseChanged } from "./go-live-refusals.js";
 import type { GoLiveRun } from "./go-live.js";
 import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
 import { outgoingOf } from "./restart-after-response.js";
 import { readFirstFiscalBody } from "./setup-first-fiscal-api.js";
-import { checkVenueDetails, parseVenueDetails } from "./setup-provision-input.js";
-import { asObject, invalidRequest } from "./setup-request-fields.js";
+import { asObject, asString, invalidRequest } from "./setup-request-fields.js";
 
 const GO_LIVE_PATH = "/api/box/go-live";
 
@@ -34,15 +34,20 @@ const run = createErrorBoundary(
   "go_live.failed",
 );
 
-/** A certificate or a mail server left out are the ones practice has saved. */
+/** `shown` is the name and tax ID the page showed; practice's own are the ones used. A certificate or
+ * a mail server left out are the ones practice has saved. */
 async function parseDetails(
   raw: unknown,
   look: ServerGoLive["look"],
 ): Promise<Omit<GoLiveRun, "personId" | "sessionId">> {
-  const { aeatCert, email } = asObject(raw, "body");
+  const { aeatCert, email, shown } = asObject(raw, "body");
   const before = await look();
-  const venue = parseVenueDetails(before.venue);
-  const { provisioningSecret } = checkVenueDetails(venue, "live");
+  const page = asObject(shown, "shown");
+  const legalName = asString(page.legalName, "legalName");
+  const taxId = asString(page.taxId, "taxId");
+  refuseChanged(before, { ...before, venue: { ...before.venue, legalName, taxId } });
+  const { venue, contribution } = checkedForLive(before);
+  const { provisioningSecret } = contribution;
   if (aeatCert !== undefined) {
     if (!provisioningSecret?.required("production")) invalidRequest("aeatCert");
     await provisioningSecret.validate(aeatCert, { taxId: venue.taxId });
@@ -60,7 +65,7 @@ export function mountGoLiveApi(
     c.header("Cache-Control", "no-store");
     requireNodeOperationHttps(c);
     const managementSessionId = requireManagementSession(c);
-    const permission = "system.manage";
+    const permission = "node.manage";
     await authorizeManager(db, { managementSessionId, permission, touch: false });
     return managementSessionId;
   }
@@ -75,8 +80,8 @@ export function mountGoLiveApi(
   app.post(GO_LIVE_PATH, (c) =>
     run(c, log, async () => {
       const token = await authorize(c);
-      const noCode = { allowRecoveryCode: false };
-      const { personId, sessionRowId } = await requireFreshManagementSignIn(db, token, noCode);
+      const proof = { allowRecoveryCode: false, loginCounts: false };
+      const { personId, sessionRowId } = await requireFreshManagementSignIn(db, token, proof);
       // Room for the largest certificate, in base64.
       const details = await parseDetails(await readFirstFiscalBody(c, 256 * 1024), goLive.look);
       // Stopping practice waits for this request to be answered.
@@ -85,18 +90,20 @@ export function mountGoLiveApi(
     }),
   );
 
-  const sessionIdOf = async (c: Context) => {
-    const token = await authorize(c);
-    return (await resolveManagementSession(db, token, { touch: false })).sessionRowId;
-  };
+  const sessionOf = async (c: Context) =>
+    resolveManagementSession(db, await authorize(c), { touch: false });
+
+  app.get(`${GO_LIVE_PATH}/page`, (c) =>
+    run(c, log, async () => c.json(await goLive.page((await sessionOf(c)).personId))),
+  );
 
   app.get(`${GO_LIVE_PATH}/pack`, (c) =>
-    run(c, log, async () => c.json(goLive.pack(await sessionIdOf(c)))),
+    run(c, log, async () => c.json(goLive.pack((await sessionOf(c)).sessionRowId))),
   );
 
   app.post(GO_LIVE_PACK_RECEIVED_PATH, (c) =>
     run(c, log, async () => {
-      await goLive.packReceived(await sessionIdOf(c), outgoingOf(c));
+      await goLive.packReceived((await sessionOf(c)).sessionRowId, outgoingOf(c));
       return c.body(null, 204);
     }),
   );

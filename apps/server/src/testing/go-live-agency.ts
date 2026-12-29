@@ -1,9 +1,14 @@
 import type { Database } from "@waitron/db";
-import { emptyDrainResult } from "@waitron/fiscal";
+import { emptyDrainResult, type FiscalContribution } from "@waitron/fiscal";
 import { rowsIn } from "./missing-ids.js";
 
-/** What the tax agency's test answers, whether a certificate is saved, and the series tested. */
-export const agency = { accepts: true, saves: true, series: [] as string[] };
+/** What the tax agency's test answers and with which `code`, what happens `during` it, whether a
+ * certificate is saved, and the series tested. */
+export const agency = {
+  ...{ accepts: true, saves: true, series: [] as string[] },
+  code: null as string | null,
+  during: async (): Promise<unknown> => undefined,
+};
 /** The one certificate that needs no real file. */
 export const CERTIFICATE = { pfxBase64: "c3ludGhldGlj", passphrase: "synthetic" };
 
@@ -28,9 +33,16 @@ export function withAgency(actual: typeof import("@waitron/composition")) {
               if (agency.saves) await secret.seal(held, raw);
             },
           },
+          readinessRejections: async (
+            ...asked: Parameters<NonNullable<FiscalContribution["readinessRejections"]>>
+          ) =>
+            agency.code === null
+              ? module.fiscal!.readinessRejections!(...asked)
+              : [{ code: agency.code, message: null }],
           drain: async ({ db }: { db: Database }) => {
             const series = rowsIn(db, "invoice_series");
             agency.series.push(String(series.find((row) => row.purpose === "standard")?.code));
+            await agency.during();
             const answer = agency.accepts ? { recordsAccepted: 1 } : { recordsHalted: 1 };
             return { ...emptyDrainResult(), ...answer };
           },

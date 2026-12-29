@@ -112,12 +112,13 @@ export interface FiscalCertificateSeat {
     signal: AbortSignal,
     report: (progress: FiscalCertificateJson) => void,
   ): Promise<FiscalCertificateJson>;
-  /** The card, as JSON the host passes on unread. One transaction; `authorize` runs first in it. */
+  /** The card, as JSON the host passes on unread. One transaction; `authorize` runs first in it.
+   * When it is null, for a caller that has already let the person in, nothing is locked or written. */
   read(
     deps: {
       db: Database;
       nodeId: string;
-      authorize(tx: Transaction): Promise<void>;
+      authorize: ((tx: Transaction) => Promise<void>) | null;
       nameOf(tx: Transaction, personId: string): Promise<string | null>;
     },
     now: Date,
@@ -138,6 +139,13 @@ export interface FiscalCertificateSeat {
     body: unknown,
     now: Date,
   ): Promise<FiscalCertificateAnswer>;
+  /** Remembers that the authority did not accept a certificate, for the card to say. */
+  refusal?: {
+    /** Names the certificate of the newest install that `nodeId` finds, or null; `mark` takes it. */
+    installed(tx: Transaction, nodeId: string): Promise<string | null>;
+    mark(tx: Transaction, certificate: string, at: Date): Promise<void>;
+    clear(tx: Transaction): Promise<void>;
+  };
   /** AEAT's refusal of, and the ongoing expiry alerts for, the newest certificate install on
    * `nodeId` or any box it took over from, read in `tx`. */
   alerts(

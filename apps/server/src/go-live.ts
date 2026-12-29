@@ -38,14 +38,16 @@ export function createGoLive(deps: GoLiveDeps) {
   const closing = new AbortController();
   let running: Promise<BuiltLive> | undefined;
 
+  const discard = () =>
+    discardLive({ ...deps, practice: practice.venue, stateDir: config.stateDir });
+
   async function undo(prepared?: PreparedLive, stop?: GoLiveStop): Promise<void> {
     try {
-      // First, because what `keep.clear` removes may still name the folder.
-      if (stop !== undefined && !(await stop.cancel())) return;
+      await stop?.cancel();
     } finally {
       await prepared?.close();
     }
-    await discardLive({ ...deps, practice: practice.venue, stateDir: config.stateDir });
+    if (stop === undefined) await discard();
   }
 
   async function make(request: GoLiveRun, keep: GoLiveKeep): Promise<BuiltLive> {
@@ -66,7 +68,13 @@ export function createGoLive(deps: GoLiveDeps) {
           built = await live.finish();
         },
         save: () => keep.save(built),
-        clear: () => keep.clear(),
+        // A Cancel on the shutdown page runs this again after a failure.
+        async clear() {
+          // First, because what it removes may still name the folder.
+          await keep.clear();
+          await live.close();
+          await discard();
+        },
       });
       const ended = await stop.done;
       if (ended.result === "failed") throw ended.error;

@@ -29,6 +29,14 @@ export interface FiscalCertificateApiDeps {
 
 const path = "/management-api/fiscal-certificate";
 
+export async function nameOf(tx: Transaction, personId: string): Promise<string | null> {
+  const [person] = await tx
+    .select({ name: persons.displayName })
+    .from(persons)
+    .where(eq(persons.id, personId));
+  return person?.name ?? null;
+}
+
 /** Opens no transaction of its own: the seat opens each one and calls `authorize` first inside it. */
 export function mountFiscalCertificateApi(
   app: Hono,
@@ -47,13 +55,6 @@ export function mountFiscalCertificateApi(
     },
     "fiscal_certificate.failed",
   );
-  const nameOf = async (tx: Transaction, personId: string): Promise<string | null> => {
-    const [person] = await tx
-      .select({ name: persons.displayName })
-      .from(persons)
-      .where(eq(persons.id, personId));
-    return person?.name ?? null;
-  };
   app.get(path, (c) =>
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);

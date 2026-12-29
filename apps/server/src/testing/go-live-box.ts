@@ -170,6 +170,7 @@ export async function goLive(
     ...{ release: { bundled: true, version: "1.2.3" }, now: () => new Date(clock.wall()) },
     shutdown: createAdminShutdown({ check: nothing, save: nothing, clear: nothing }),
     cloud: { status: async () => ({ state: "not_connected" }) as never },
+    leftovers: async () => ({ bytes: 0 }),
     ...{ timeServiceSynchronised: async () => true, writeDiskMasterSlot: host.writeDiskMasterSlot },
     writeDiskMasterKey: (...asked) =>
       host.writeDiskMasterKey(...asked).then(() => at("after the disk slot")),

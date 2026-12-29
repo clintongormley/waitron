@@ -3,7 +3,15 @@ import { lstat, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { KeyRing } from "@waitron/credentials";
-import { openVenueDatabase, recordActivity, type Database, type VenueDatabase } from "@waitron/db";
+import {
+  openVenueDatabase,
+  recordActivity,
+  withTransaction,
+  type Database,
+  type Transaction,
+  type VenueDatabase,
+} from "@waitron/db";
+import type { FiscalCertificateSeat } from "@waitron/fiscal";
 import { hashPasswordAsync, hashPinAsync } from "@waitron/identity";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ModuleConfig, ModuleOperationHost } from "@waitron/module";
@@ -50,6 +58,8 @@ export interface LiveBuildDeps {
   writeDiskMasterKey?: WriteDiskMasterKey;
   turns: PracticeSlotDeps["turns"];
   writeDiskMasterSlot?: PracticeSlotDeps["writeDiskMasterSlot"];
+  /** Where practice remembers whether its certificate was not accepted. */
+  certificate?: Pick<FiscalCertificateSeat, "refusal"> | undefined;
   log: Logger;
   now: () => Date;
   testClock?: ModuleOperationHost["testClock"];
@@ -261,11 +271,17 @@ export async function prepareLive(
     const provision = firstFiscalProvisionRequest(state);
     // The claim has tidied the tax ID as setup tidied practice's.
     const asked = { ...request, venue: provision.venue };
-    const settings = async () => ({
+    const settings = async (tx: Transaction) => ({
       mode: "live",
-      ...(await practice.venue.withReadTransaction((tx) => carriedSettings(tx, deps.ring, asked))),
+      ...(await carriedSettings(tx, deps.ring, asked)),
     });
-    const early = await firstFiscalPayload(host, state, await settings());
+    const refusal = request.aeatCert === undefined ? deps.certificate?.refusal : undefined;
+    // One read, so the certificate marked below can only be the one the test is made with.
+    const { saved, tested } = await practice.venue.withReadTransaction(async (tx) => ({
+      saved: await settings(tx),
+      tested: await refusal?.installed(tx, practiceNodeId),
+    }));
+    const early = await firstFiscalPayload(host, state, saved);
     const { contribution, aeatCert } = early;
     const copy = copyOf(deps, nodeId, request.sessionId, provision.venue.timeZone);
     await assertHoursMove(practice, copy, provision.venue.dayCutover);
@@ -274,18 +290,24 @@ export async function prepareLive(
     const sample = { ...provision, venue: { ...provision.venue, seriesCode } };
     signal.throwIfAborted();
     const test = await setup.runFiscalTest({ request: sample, contribution, secret: aeatCert });
-    if (test.status !== "accepted" && test.status !== "not-applicable") {
-      const rejected = "rejections" in test ? (test.rejections ?? []) : [];
-      const rejectionCodes = rejected.map(({ code }) => code);
-      const { status } = test;
+    const { status } = test;
+    const rejected = "rejections" in test ? (test.rejections ?? []) : [];
+    const rejectionCodes = rejected.map(({ code }) => code);
+    // Any other answer came after the agency had let the certificate in, as `closeOnAnswer` has it.
+    if (tested && (status === "accepted" || rejected.length > 0))
+      await withTransaction(practice.venue, (tx) =>
+        rejectionCodes.includes("fiscal.certificate_not_accepted")
+          ? refusal!.mark(tx, tested, deps.now())
+          : refusal!.clear(tx),
+      );
+    if (status !== "accepted" && status !== "not-applicable")
       throw new AppError("go_live.refused", { reason: "fiscal_test", status, rejectionCodes });
-    }
     const owner = await chooseNames(deps, host, claimed, venue.fiscalTerritory, signal);
     return {
       ...{ folder, practiceNodeId, nodeId, close },
       async finish() {
         // Practice may have saved others during the wait.
-        const body = await settings();
+        const body = await practice.venue.withReadTransaction(settings);
         const output: FirstSetupOutput = { log: deps.log };
         await host.coordinator.run((hold) =>
           activateFirstFiscal(host, setup, owner, body, hold, output),

@@ -511,6 +511,20 @@ describe("FISCAL_SLOT.certificate", () => {
     });
   });
 
+  it("a refusal is remembered for the installed certificate, and shown on its card", async () => {
+    await setupSeal();
+    const { read, refusal } = FISCAL_SLOT.certificate!;
+    const { nodeId } = TAXPAYER_A;
+    const card = async () => {
+      const deps = { db: suite.db, nodeId, authorize: async () => {}, nameOf: async () => null };
+      return (await read(deps, NOW)).installed;
+    };
+    const tested = await withTransaction(suite.db, (tx) => refusal!.installed(tx, nodeId));
+    expect(tested).toBe(installed.fingerprint);
+    await withTransaction(suite.db, (tx) => refusal!.mark(tx, tested!, NOW));
+    expect(await card()).toMatchObject({ notAcceptedAt: NOW.toISOString() });
+  });
+
   it("install refuses a wrong passphrase without reaching the network", async () => {
     const ring = await setupSeal();
     const before = await revision();
