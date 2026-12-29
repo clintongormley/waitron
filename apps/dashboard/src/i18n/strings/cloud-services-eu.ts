@@ -2,6 +2,14 @@ import { basqueUsersAndAccessRoles } from "./users-and-access-roles-eu.js";
 
 export const basqueCloudServices = {
   "cloud.access_disconnected": "Waitron Cloudera konektatu gabe",
+  "cloud.connecting": "Waitron Cloudera konektatzen",
+  "cloud.sales_continue": "Saltzen jarrai dezakezu.",
+  "cloud.billing_business_change":
+    "Jatetxe honen Waitron Cloudeko plana beste enpresa batena da oraindik.",
+  "cloud.permission_denied": "Waitron Cloudeko kontu honek ez du jabe aktiborik.",
+  "cloud.backup_settings_missing":
+    "Waitron Cloudek ezin ditu gorde jatetxe honen segurtasun-kopiak.",
+  "cloud.try_again": "Saiatu berriro",
   "cloud.replacement_intro":
     "Konektatu berriro leheneratutako Waitron zerbitzari hau Clouden duen jatetxera.",
   "cloud.replacement_request": "Eskatu berriz konektatzea",

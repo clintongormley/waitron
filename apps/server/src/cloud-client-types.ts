@@ -94,6 +94,9 @@ export interface SavedCloudState extends CloudInstallationCredentials {
   emergencyHints?: SavedEmergencyHints;
   goLive?: {
     confirmedBy?: string;
+    automatic?: true;
+    refused?: true;
+    retryReason?: "billing_business_change" | "permission_denied" | "backup_settings_missing";
     sourceInstallationId: string;
     nodeId: string;
     tunnelPublicKey: string;

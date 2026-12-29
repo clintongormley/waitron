@@ -17,6 +17,12 @@ export interface CloudConnectionStatus extends Partial<Omit<CloudPairingView, "s
   remoteAccessPlanRequired?: true;
   /** This connection takes over from the preparation box, and waits only for its last press. */
   replacesPreparation?: true;
+  automaticGoLive?:
+    | "waiting"
+    | "refused"
+    | "billing_business_change"
+    | "permission_denied"
+    | "backup_settings_missing";
   state: "not_connected" | "awaiting_cloud" | "awaiting_local" | "complete";
   code: string;
   installation?: CloudInstallationStatus;
@@ -33,6 +39,13 @@ export function projectCloudConnection(
   state: SavedCloudState,
   options: Pick<CloudConnectionOptions, "origin" | "nodeId">,
 ): CloudConnectionStatus {
+  if (state.goLive?.automatic && !state.view?.registration)
+    return {
+      state: "awaiting_local",
+      code: "",
+      automaticGoLive: state.goLive.refused ? "refused" : (state.goLive.retryReason ?? "waiting"),
+      ...(state.goLive.retryReason && { accountUrl: options.origin + "/account" }),
+    };
   const installation = projectCloudInstallation(state);
   const remoteAccessEnabled = remoteAccessEnabledFor(state);
   const outsideDashboardEnabled =

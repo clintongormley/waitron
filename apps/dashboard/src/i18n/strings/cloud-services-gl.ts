@@ -2,6 +2,14 @@ import { galicianUsersAndAccessRoles } from "./users-and-access-roles-gl.js";
 
 export const galicianCloudServices = {
   "cloud.access_disconnected": "Sen conexión con Waitron Cloud",
+  "cloud.connecting": "Conectando con Waitron Cloud",
+  "cloud.sales_continue": "Podes seguir vendendo.",
+  "cloud.billing_business_change":
+    "O plan deste restaurante en Waitron Cloud aínda pertence a outra empresa.",
+  "cloud.permission_denied": "Esta conta de Waitron Cloud non ten ningún propietario activo.",
+  "cloud.backup_settings_missing":
+    "Waitron Cloud non pode gardar as copias de seguridade deste restaurante.",
+  "cloud.try_again": "Téntao de novo",
   "cloud.replacement_intro": "Volve conectar este servidor restaurado co seu restaurante en Cloud.",
   "cloud.replacement_request": "Solicita a reconexión",
   "cloud.replacement_reissue": "Obtén unha nova solicitude",

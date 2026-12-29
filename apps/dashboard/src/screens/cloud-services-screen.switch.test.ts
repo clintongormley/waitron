@@ -47,8 +47,10 @@ async function fixture(status: Partial<CloudConnectionStatus> = { replacesPrepar
   };
   let complete: () => Promise<Response> = connect;
   let check = async () => Response.json(current);
+  let failRead = false;
   let service = async () => refusal("cloud.unavailable");
   const api = new DashboardApi("", async (url, init) => {
+    if (failRead || String(url).endsWith("/start")) return refusal("cloud.unavailable");
     if (String(url).endsWith("/complete")) {
       completions.push(JSON.parse(String(init!.body)));
       return complete();
@@ -69,6 +71,10 @@ async function fixture(status: Partial<CloudConnectionStatus> = { replacesPrepar
     host,
     api,
     completions,
+    failRead: () => {
+      failRead = true;
+      api.liveData.refresh();
+    },
     find,
     show: (next: Partial<CloudConnectionStatus>) => {
       current = { ...current, ...next };
@@ -349,4 +355,78 @@ it("does not reopen Stop under closed More when the venue reconnects", async () 
   f.show(connected);
   await showsOnlyConnected(f);
   expect(f.find("#stop-dialog")).toBeNull();
+});
+
+it("shows progress during automatic Go live and Start again only on refusal", async () => {
+  const f = await fixture();
+  f.show({ automaticGoLive: "waiting", expiresAt: "2000-01-01T00:00:00Z" });
+  await expect.poll(() => f.el.shadowRoot?.textContent).toContain("Connecting to Waitron Cloud");
+  expect(f.el.shadowRoot?.textContent).toContain(t("cloud.sales_continue"));
+  expect(f.find("#restart, #check, #confirm")).toBeNull();
+  f.show({ automaticGoLive: "refused", expiresAt: waiting.expiresAt });
+  await expect.poll(() => f.find("#restart")?.textContent).toContain(t("cloud.restart"));
+  expect(f.el.shadowRoot?.textContent).toContain(t("cloud.sign_in_retry"));
+  expect(f.find("#confirm")).toBeNull();
+  f.show({ automaticGoLive: undefined, state: "complete" });
+  await expect.poll(() => f.find("#restart")).toBeNull();
+  expect(f.el.shadowRoot?.textContent).not.toContain(t("cloud.access_disconnected"));
+});
+
+it.each(["billing_business_change", "permission_denied", "backup_settings_missing"] as const)(
+  "keeps sales open and retries %s without changing business",
+  async (automaticGoLive) => {
+    const f = await fixture();
+    const accountUrl = "https://cloud.example.test/account";
+    f.show({ automaticGoLive, accountUrl });
+    await expect.poll(() => f.el.shadowRoot?.textContent).toContain(t(`cloud.${automaticGoLive}`));
+    const account = f.find("#cloud-account");
+    if (automaticGoLive === "backup_settings_missing") {
+      expect(account).toBeNull();
+    } else {
+      expect(account?.getAttribute("href")).toBe(accountUrl);
+      expect(account?.localName).toBe("wt-button");
+      expect(account?.getAttribute("target")).toBe("_blank");
+    }
+    expect(f.el.shadowRoot?.textContent).toContain(t("cloud.sales_continue"));
+    expect(f.find("#restart, #confirm")).toBeNull();
+    f.answerService(async () => Response.json({ ...waiting, state: "complete" }));
+    await userEvent.click(f.find("#retry-switch")!);
+    await expect.poll(() => f.find("#retry-switch")).toBeNull();
+  },
+);
+
+it("reports a failed background read while automatic completion waits", async () => {
+  const f = await fixture();
+  f.show({ automaticGoLive: "waiting" });
+  await expect.poll(() => f.find("#check")).toBeNull();
+  f.failRead();
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.status_load_error"));
+});
+
+it("shows a failed reports switch once on the pending card", async () => {
+  const f = await fixture();
+  f.show({ automaticGoLive: "waiting", errorReportsEnabled: false });
+  await expect.poll(() => f.find("#error-reports-toggle")).not.toBeNull();
+  await userEvent.click(f.find("#error-reports-toggle")!);
+  await expect.poll(f.pageError).toBe(codeMessage("cloud.unavailable"));
+  expect(f.el.shadowRoot!.querySelectorAll("[data-test=cloud-error]")).toHaveLength(1);
+});
+
+it("clears a failed restart when automatic completion succeeds", async () => {
+  const f = await fixture();
+  f.show({ automaticGoLive: "refused" });
+  await expect.poll(() => f.find("#restart")).not.toBeNull();
+  await userEvent.click(f.find("#restart")!);
+  await expect.poll(f.pageError).toBe(codeMessage("cloud.unavailable"));
+  f.show({ automaticGoLive: undefined, state: "complete" });
+  await expect.poll(() => f.find("#restart")).toBeNull();
+  expect(f.pageError()).toBeUndefined();
+});
+
+it("offers no switch or selling assurance on another box", async () => {
+  const f = await fixture();
+  f.show({ automaticGoLive: "billing_business_change", isPrimary: false });
+  await expect.poll(() => f.el.shadowRoot?.textContent).toContain(t("cloud.not_primary"));
+  expect(f.el.shadowRoot?.textContent).not.toContain(t("cloud.sales_continue"));
+  expect(f.find("#retry-switch, #restart")).toBeNull();
 });

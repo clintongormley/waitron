@@ -9,7 +9,7 @@ import { rememberEmailConfiguration } from "./cloud-email.js";
 import type { BillingRefusal } from "./cloud-billing.js";
 import { createCloudClientServices } from "./cloud-client-services.js";
 import { createCloudClientSignIn } from "./cloud-client-sign-in.js";
-import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
+import { signCloudPayload } from "./cloud-signed-request.js";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { CLOUD_DIR, CLOUD_CONNECTION_FILE } from "@waitron/store";
 import {
@@ -17,7 +17,16 @@ import {
   projectCloudConnection,
   type CloudConnectionStatus,
 } from "./cloud-connection-status.js";
-import { leaveEndedPairing, newPairing, pairingBytes, resumeGoLive } from "./cloud-pairing.js";
+import {
+  finishAutomaticPairing,
+  pairingKeyConflict,
+  pairingRefusal,
+  requestPairing,
+  leaveEndedPairing,
+  newPairing,
+  pairingBytes,
+  resumeGoLive,
+} from "./cloud-pairing.js";
 import { cloudCaptureMethods } from "./cloud-backup.js";
 import {
   checkedCloudOptions,
@@ -123,7 +132,8 @@ function readView(value: unknown, state: SavedCloudState): CloudPairingView {
   if (
     state.view?.organisationId &&
     (view.organisationId !== state.view.organisationId ||
-      view.legalBusinessId !== state.view.legalBusinessId)
+      (view.legalBusinessId !== state.view.legalBusinessId &&
+        !(state.goLive?.automatic && view.state === "complete")))
   )
     throw new AppError("cloud.unavailable", {});
   if (
@@ -330,58 +340,21 @@ export function createCloudConnection(input: CloudConnectionOptions) {
     state: SavedCloudState,
     action: "start" | "status" | "complete",
     choice?: CloudChoice,
+    beforeSend?: () => Promise<void>,
+    signal?: AbortSignal,
   ): Promise<CloudPairingView> {
     const bytes = await pairingBytes(options, state, action, choice);
+    if (beforeSend) await beforeSend();
     return requestPairing(
+      options.origin,
       action,
       bytes,
       state.privateKey,
       (value) => readView(value, state),
       state.goLive !== undefined,
       true,
+      signal,
     );
-  }
-  async function requestPairing<T>(
-    action: string,
-    bytes: Buffer,
-    privateKey: string,
-    readReply: (value: unknown) => T,
-    reportBindingConflict = false,
-    byCode = false,
-  ): Promise<T> {
-    const signature = signCloudPayload(bytes, privateKey);
-    try {
-      const response = await fetch(`${options.origin}/api/pairing/${action}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ payload: bytes.toString("base64url"), signature }),
-        redirect: "error",
-        signal: AbortSignal.timeout(8000),
-      });
-      const replyBytes = await readCloudResponseBytes(response, 16384);
-      const value: unknown = JSON.parse(replyBytes.toString());
-      if (!response.ok) {
-        if (record(value)) {
-          if (value.error === "pairing_unavailable")
-            throw new AppError("cloud.request_unavailable", {});
-          // When signing in, the same refusal concerns the account, not another box.
-          if (byCode && value.error === "registration_conflict")
-            throw new AppError("cloud.registration_conflict", {});
-          if (
-            reportBindingConflict &&
-            (value.error === "business_match_ambiguous" ||
-              value.error === "binding_conflict" ||
-              value.error === "placement_conflict")
-          )
-            throw new AppError("cloud.binding_conflict", {});
-        }
-        throw new Error();
-      }
-      return readReply(value);
-    } catch (error) {
-      if (error instanceof AppError) throw error;
-      throw new AppError("cloud.unavailable", {});
-    }
   }
   async function run<T>(
     work: () => Promise<T>,
@@ -454,7 +427,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
     remoteAccessWasOff,
     writeState,
     save,
-    requestPairing,
+    requestPairing: (...args) => requestPairing(options.origin, ...args),
   });
   const statusOf = async (state: SavedCloudState | CloudSignInState | undefined) =>
     state?.version === 2 ? project(state) : signInStatus(state);
@@ -786,6 +759,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       signal?: AbortSignal,
       onTunnelError?: (error: unknown) => void,
       authorize?: () => Promise<void>,
+      isPrimary?: () => boolean,
     ) {
       const work = async () => {
         let state: SavedCloudState | undefined;
@@ -811,6 +785,24 @@ export function createCloudConnection(input: CloudConnectionOptions) {
             return await statusOf(state);
           }
           state = stored;
+          if (
+            state?.goLive?.automatic &&
+            !state.view?.registration &&
+            ((signal && isPrimary) || (authorize && state.goLive.retryReason))
+          ) {
+            if (!uuid(state.goLive.confirmedBy)) throw new AppError("cloud.binding_conflict", {});
+            const checkPrimary = async () => {
+              if (authorize) return authorize();
+              signal!.throwIfAborted();
+              if (!isPrimary!()) throw new AppError("cloud.not_primary", {});
+            };
+            try {
+              await finishAutomaticPairing(state, checkPrimary, exchange, savePairing, signal);
+            } catch (error) {
+              if (authorize && pairingRefusal(error)) return project(state);
+              throw error;
+            }
+          }
           if (!state?.view?.registration) return await statusOf(state);
           const client = installationClient(state, save, options, rememberEmailConfiguration);
           await client.refresh(signal);
@@ -878,6 +870,9 @@ export function createCloudConnection(input: CloudConnectionOptions) {
             return project(state);
           state = undefined;
         } else if (state?.view?.state === "complete") return project(state);
+        const repair = state?.goLive?.automatic && state.goLive.refused;
+        if (state?.goLive?.automatic && !(repair && restart))
+          throw new AppError("cloud.binding_conflict", {});
         if (state && restart) {
           try {
             const latest = await exchange(state, "status");
@@ -886,9 +881,12 @@ export function createCloudConnection(input: CloudConnectionOptions) {
               await savePairing(state);
               return project(state);
             }
-            throw new AppError("cloud.binding_conflict", {});
+            if (!repair) throw new AppError("cloud.binding_conflict", {});
           } catch (error) {
-            if (!(error instanceof AppError) || error.code !== "cloud.request_unavailable")
+            if (
+              !(error instanceof AppError) ||
+              (error.code !== "cloud.request_unavailable" && !(repair && pairingKeyConflict(error)))
+            )
               throw error;
           }
           if (await signIn.signInDue()) return signIn.resetSignIn();
@@ -916,7 +914,8 @@ export function createCloudConnection(input: CloudConnectionOptions) {
     async check() {
       return run(async () => {
         const state = await readState();
-        if (state?.version !== 2 || state.signedIn) return statusOf(state);
+        if (state?.version !== 2 || state.signedIn || state.goLive?.automatic)
+          return statusOf(state);
         state.view = await exchange(state, "status");
         await savePairing(state);
         return project(state);
@@ -931,6 +930,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         const state = await read();
         if (!state) throw new AppError("cloud.request_not_found", {});
         if (
+          state.goLive?.automatic ||
           choice.requestId !== state.requestId ||
           state.view?.organisationId !== choice.organisationId ||
           state.view?.legalBusinessId !== choice.legalBusinessId

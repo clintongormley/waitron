@@ -1,3 +1,4 @@
+import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { generateKeyPairSync, randomInt, randomUUID } from "node:crypto";
 import {
   pairingPayload,
@@ -111,7 +112,10 @@ export async function pairingBytes(
   choice?: CloudChoice,
 ) {
   if (state.goLive) {
-    const source = await preparation(options, action !== "status" || !state.goLive.confirmedBy);
+    const source = await preparation(
+      options,
+      !state.goLive.automatic && (action !== "status" || !state.goLive.confirmedBy),
+    );
     // The venue transaction clears the source before the connection file can be replaced.
     if (
       state.goLive.nodeId !== options.preparation?.nodeId ||
@@ -123,11 +127,10 @@ export async function pairingBytes(
           (await options.readVenueId()) !== state.venueId)
     )
       throw new AppError("cloud.binding_conflict", {});
-    if (
-      !options.tunnelDir ||
-      (await readTunnelPublicKey(options.tunnelDir)) !== state.goLive.tunnelPublicKey
-    )
-      throw new AppError("cloud.tunnel_unavailable", {});
+    const key = options.tunnelDir && (await readTunnelPublicKey(options.tunnelDir));
+    if (!key) throw new AppError("cloud.tunnel_unavailable", {});
+    if (key !== state.goLive.tunnelPublicKey)
+      throw new AppError("cloud.tunnel_unavailable", {}, { reason: "placement_conflict" });
   }
   // Read before stamping issuedAt: a slow read must not age the proof past Cloud's 60-second window.
   const venueName = action === "start" ? pairingVenueName(await options.readVenueName()) : "";
@@ -168,4 +171,143 @@ export async function resumeGoLive(
   if (resumed === false) return;
   delete state.goLive;
   await write(state);
+}
+
+export async function requestPairing<T>(
+  origin: string,
+  action: string,
+  bytes: Buffer,
+  privateKey: string,
+  readReply: (value: unknown) => T,
+  reportBindingConflict = false,
+  byCode = false,
+  signal?: AbortSignal,
+): Promise<T> {
+  const signature = signCloudPayload(bytes, privateKey);
+  try {
+    const response = await fetch(`${origin}/api/pairing/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ payload: bytes.toString("base64url"), signature }),
+      redirect: "error",
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(8000)])
+        : AbortSignal.timeout(8000),
+    });
+    const replyBytes = await readCloudResponseBytes(response, 16384);
+    const value: unknown = JSON.parse(replyBytes.toString());
+    if (!response.ok) {
+      if (value && typeof value === "object" && "error" in value) {
+        if (value.error === "pairing_unavailable")
+          throw new AppError("cloud.request_unavailable", {});
+        // When signing in, the same refusal concerns the account, not another box.
+        if (byCode && value.error === "registration_conflict")
+          throw new AppError("cloud.registration_conflict", {});
+        if (
+          reportBindingConflict &&
+          (retryableRefusal(value.error) ||
+            value.error === "binding_conflict" ||
+            value.error === "placement_conflict")
+        )
+          throw new AppError("cloud.binding_conflict", {}, { reason: value.error });
+      }
+      throw new Error();
+    }
+    return readReply(value);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError("cloud.unavailable", {});
+  }
+}
+
+function retryableRefusal(reason: unknown) {
+  return (
+    reason === "billing_business_change" ||
+    reason === "permission_denied" ||
+    reason === "backup_settings_missing"
+  );
+}
+
+export function pairingKeyConflict(error: AppError) {
+  return error.reason === "placement_conflict" || error.reason === "binding_conflict";
+}
+
+export function pairingRefusal(error: unknown) {
+  return (
+    error instanceof AppError &&
+    error.code === "cloud.binding_conflict" &&
+    (pairingKeyConflict(error) || retryableRefusal(error.reason))
+  );
+}
+
+export async function finishAutomaticPairing(
+  state: SavedCloudState,
+  checkPrimary: () => Promise<void>,
+  exchange: (
+    state: SavedCloudState,
+    action: "status" | "complete",
+    choice?: CloudChoice,
+    beforeSend?: () => Promise<void>,
+    signal?: AbortSignal,
+  ) => Promise<CloudPairingView>,
+  save: Save,
+  signal?: AbortSignal,
+) {
+  const attempt = state.goLive!;
+  let checking = true;
+  try {
+    await checkPrimary();
+    const view = await exchange(state, "status", undefined, undefined, signal);
+    await checkPrimary();
+    if (view.state === "complete") state.view = view;
+    else {
+      if (attempt.refused) throw new AppError("cloud.binding_conflict", {});
+      if (
+        view.state !== "awaiting_local" ||
+        !view.organisationId ||
+        !view.legalBusinessId ||
+        state.view?.state !== "awaiting_local"
+      )
+        throw new AppError("cloud.unavailable", {});
+      checking = false;
+      state.view = await exchange(
+        state,
+        "complete",
+        {
+          requestId: state.requestId,
+          organisationId: view.organisationId,
+          legalBusinessId: view.legalBusinessId,
+        },
+        checkPrimary,
+      );
+      await checkPrimary();
+      if (!state.view.registration) throw new AppError("cloud.unavailable", {});
+    }
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    if (
+      !checking &&
+      error.code === "cloud.unavailable" &&
+      attempt.retryReason &&
+      !state.view?.registration
+    ) {
+      delete attempt.retryReason;
+      await save(state);
+    }
+    if (retryableRefusal(error.reason) && attempt.retryReason !== error.reason) {
+      attempt.retryReason = error.reason;
+      await save(state);
+    }
+    // At expiry a refused complete can still be renewed by the next signed status.
+    if (
+      !attempt.refused &&
+      ((checking && error.code === "cloud.request_unavailable") || pairingKeyConflict(error))
+    ) {
+      delete attempt.retryReason;
+      attempt.refused = true;
+      await save(state);
+    }
+    throw error;
+  }
+  await save(state);
 }

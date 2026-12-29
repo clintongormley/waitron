@@ -863,6 +863,13 @@ export const en = {
 
   "nav.cloud": "Cloud services",
   "cloud.access_disconnected": "Not connected to Waitron Cloud",
+  "cloud.connecting": "Connecting to Waitron Cloud",
+  "cloud.sales_continue": "You can keep selling.",
+  "cloud.billing_business_change":
+    "This restaurant’s plan in Waitron Cloud still belongs to another business.",
+  "cloud.permission_denied": "This Waitron Cloud account has no active owner.",
+  "cloud.backup_settings_missing": "Waitron Cloud cannot store this restaurant’s backups.",
+  "cloud.try_again": "Try again",
   "cloud.replacement_intro": "Reconnect this restored box to its restaurant in Cloud.",
   "cloud.replacement_request": "Request reconnection",
   "cloud.replacement_reissue": "Get a fresh reconnection request",
@@ -6423,6 +6430,14 @@ export const es: Record<StringKey, string> = {
 
   "nav.cloud": "Servicios Cloud",
   "cloud.access_disconnected": "Sin conexión con Waitron Cloud",
+  "cloud.connecting": "Conectando con Waitron Cloud",
+  "cloud.sales_continue": "Puedes seguir vendiendo.",
+  "cloud.billing_business_change":
+    "El plan de este restaurante en Waitron Cloud todavía pertenece a otro negocio.",
+  "cloud.permission_denied": "Esta cuenta de Waitron Cloud no tiene ningún propietario activo.",
+  "cloud.backup_settings_missing":
+    "Waitron Cloud no puede guardar las copias de seguridad de este restaurante.",
+  "cloud.try_again": "Reintentar",
   "cloud.replacement_intro":
     "Vuelve a conectar este servidor restaurado con su restaurante en Cloud.",
   "cloud.replacement_request": "Solicitar reconexión",

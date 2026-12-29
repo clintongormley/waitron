@@ -870,6 +870,11 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 ### Replication, failover and the cloud
 
+- **A2581. Keep the Cloud connection when you go live.** The primary can finish a saved
+  switch in server tests. Go live still refuses a connected practice box. Prepare the switch
+  before closing practice, carry it into Live and check the printed menu address, email,
+  snapshot upload and restore with the test Cloud before enabling it.
+
 - **A1438. Code Waitron and Cloud share, published like ui-core (owner, 2026-11-08).** Remaining: the sign-in
   rules (with A1437 and Cloud's D608), then the message list and texts (with Cloud's D610 and the
   email relay). [Detail](backlog/replication-cloud.md#a1438-code-waitron-and-cloud-share-published-like-ui-core-owner-2026-11-08)

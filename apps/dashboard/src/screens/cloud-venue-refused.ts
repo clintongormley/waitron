@@ -78,3 +78,42 @@ export function connectAgainAsking(
       </wt-form-actions>
     </wt-modal>`;
 }
+
+export function cloudSignup(s: CloudConnectionStatus) {
+  return s.signupUrl
+    ? html`<wt-button id="cloud-signup" variant="secondary" href=${s.signupUrl} target="_blank"
+        >${t("cloud.signup")}</wt-button
+      >`
+    : nothing;
+}
+
+export function automaticSwitch(
+  s: CloudConnectionStatus,
+  button: (id: string, label: string, request: Press) => TemplateResult,
+  api: DashboardApi,
+) {
+  const reason = s.automaticGoLive;
+  if (!s.isPrimary || !reason || reason === "waiting") return nothing;
+  const restart = reason === "refused";
+  return html`<div class="act">
+    ${formMessage(t(restart ? "cloud.sign_in_retry" : `cloud.${reason}`))}
+    <div class="buttons">
+      ${
+        restart
+          ? button("restart", t("cloud.restart"), () => api.startCloudConnection(true))
+          : html`${button("retry-switch", t("cloud.try_again"), () => api.refreshCloudConnection())}
+            ${
+              reason === "backup_settings_missing"
+                ? nothing
+                : html`<wt-button
+                    id="cloud-account"
+                    variant="secondary"
+                    href=${s.accountUrl!}
+                    target="_blank"
+                    >${t("suggestions.open_cloud")}</wt-button
+                  >`
+            }`
+      }
+    </div>
+  </div>`;
+}
