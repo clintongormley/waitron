@@ -30,10 +30,18 @@ function box() {
   app.use(shutdown.middleware);
   app.post("/management-api/session", (c) => c.body(null, 204));
   app.post("/api/box/free-space", (c) => c.body(null, 204));
+  app.post("/management-api/passkey/:rest{.+}", (c) => c.body(null, 204));
   const post = async (path: string) => (await app.request(path, { method: "POST" })).status;
   const signIn = () => post("/management-api/session");
   const freeSpace = () => post("/api/box/free-space");
-  return { shutdown, page, jobs, removed, signIn, freeSpace };
+  /** What each of the four passkey requests is answered. */
+  const passkeys = async () => {
+    const answers: Record<string, number> = {};
+    for (const step of ["auth/options", "auth/verify", "register/options", "register/verify"])
+      answers[step] = await post(`/management-api/passkey/${step}`);
+    return answers;
+  };
+  return { shutdown, page, jobs, removed, signIn, passkeys, freeSpace };
 }
 
 function ownWork(over: Partial<ShutdownWork> = {}) {
@@ -166,6 +174,29 @@ it("a Dashboard sign-in is refused while a Go live is checked and once it is sav
   await stop.done;
   expect(shutdown.status().phase).toBe("ready");
   expect([during, await signIn()]).toEqual([503, 503]);
+});
+
+it("a passkey signs in exactly where a password does while the box is stopped, and none is added", async () => {
+  const { shutdown, passkeys } = box();
+  const registering = { "register/options": 503, "register/verify": 503 };
+  const refused = { "auth/options": 503, "auth/verify": 503, ...registering };
+  const answered = { "auth/options": 204, "auth/verify": 204, ...registering };
+  const checking = gate();
+  const failing = shutdown.stopFor(ownWork({ check: () => checking.opened.then(fails) }));
+  const during = await passkeys();
+  checking.open();
+  await failing.done;
+  expect(during).toEqual(refused);
+  expect(await passkeys()).toEqual(answered);
+  await failing.cancel();
+
+  shutdown.start(actor);
+  expect(await passkeys()).toEqual(answered);
+  await shutdown.cancel();
+
+  await shutdown.stopFor(ownWork()).done;
+  expect(shutdown.status().phase).toBe("ready");
+  expect(await passkeys()).toEqual(refused);
 });
 
 it("a Dashboard sign-in is answered once a Go live has failed, and throughout an ordinary Shut down", async () => {

@@ -7,6 +7,12 @@ import "./errors.js";
 
 export const SHUTDOWN_PATH = "/api/box/shutdown";
 const FREE_SPACE_PATH = "/api/box/free-space";
+/** A password or recovery code, and the two requests of a passkey. */
+const SIGN_IN_PATHS = new Set([
+  "/management-api/session",
+  "/management-api/passkey/auth/options",
+  "/management-api/passkey/auth/verify",
+]);
 
 export type ShutdownMode = { paired?: true; downloadOnly?: true; directBucket?: true };
 
@@ -120,7 +126,7 @@ export function createAdminShutdown(deps: {
       // A recovery code used while live is made would stay unused there. Once a Go live has failed,
       // pressing Cancel may need a sign-in.
       const signInAllowed = attempt.work === undefined || goLiveFailed;
-      const signIn = post && c.req.path === "/management-api/session";
+      const signIn = post && SIGN_IN_PATHS.has(c.req.path);
       if (signIn && signInAllowed) return next();
       // A full disk can be what failed it.
       if (post && c.req.path === FREE_SPACE_PATH && goLiveFailed) return next();
