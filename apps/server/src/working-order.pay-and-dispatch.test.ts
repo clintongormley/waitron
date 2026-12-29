@@ -109,7 +109,7 @@ describe("counter handover timing", () => {
   });
 });
 
-// The working-order verbs driven on a venue provisioned through `applyVenue`, with a real
+// The working-order verbs driven on a venue, with a real
 // `VerifactuBackend` on the settle path, so a case here can follow an order through
 // pay/place/collect to the record it files and on to the kitchen queue.
 //
