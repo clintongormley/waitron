@@ -312,7 +312,7 @@ export function mountStartAgainChoice(
   render: StartAgainRender,
   log?: Logger,
   onKept?: () => void,
-): void {
+): () => string | undefined {
   const choose = deps.choose ?? chooseStartAgainLeftovers;
   const now = deps.now ?? (() => new Date());
   // A recorded Move that did not finish is resumed by the next start, so no second choice may be
@@ -409,4 +409,5 @@ export function mountStartAgainChoice(
     restartAfterResponse(outgoingOf(c), deps.onFinished, log);
     return recorded({ code, secure: true, message: moved }, movedPage(locale, moved.folder));
   });
+  return () => moved?.folder;
 }

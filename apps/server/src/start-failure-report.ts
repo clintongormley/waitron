@@ -146,9 +146,14 @@ function* detailLines(deps: RecoveryDeps, freeBytes: FreeSpaceReading): Generato
 }
 
 /** What Waitron needs to find the fault, in English whatever the page's language. */
-export async function renderStartFailureReport(deps: RecoveryDeps): Promise<string> {
+export async function renderStartFailureReport(
+  deps: RecoveryDeps,
+  movedFolder?: string,
+): Promise<string> {
   const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
-  const lines = ["Waitron problem report", "", ...detailLines(deps, freeBytes), ""];
+  const lines = ["Waitron problem report", "", ...detailLines(deps, freeBytes)];
+  if (movedFolder) lines.push(`Files moved to: ${movedFolder}`);
+  lines.push("");
   if (log.hidden)
     lines.push(
       "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.",

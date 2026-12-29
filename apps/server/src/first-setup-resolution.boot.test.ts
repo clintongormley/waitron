@@ -1010,6 +1010,7 @@ it.each(MODES)(
   async (mode) => {
     const f = await foundFilesBox();
     const started = await startIn(mode, f);
+    expect(await reportOver(started.port)).not.toContain("Files moved to:");
     const answer = await postFormOverHttps(started.port, "/recovery-api/start-again", {
       password: START_AGAIN_ADMIN_PASSWORD,
       choice: "move",
@@ -1028,6 +1029,9 @@ it.each(MODES)(
         venue: `${START_AGAIN_SET_ASIDE_DIR}/${stem}/venue`,
       },
     });
+    expect(await reportOver(started.port)).toContain(
+      `Files moved to: state/${START_AGAIN_SET_ASIDE_DIR}/${stem}`,
+    );
     expect(answer.body).toContain(
       escapeHtml(
         START_AGAIN_PAGE_WORDS["en-GB"].moved(`state/${START_AGAIN_SET_ASIDE_DIR}/${stem}`),

@@ -521,7 +521,8 @@ export function recoveryApp(given: RecoveryDeps) {
     return c.html(renderStartFailurePage(locale, page, links));
   });
 
-  if (startAgain !== undefined)
+  const movedFolder =
+    startAgain &&
     mountStartAgainChoice(app, startAgain, formAnswer(startAgainPage), deps.log, () => {
       kept = true;
     });
@@ -538,7 +539,7 @@ export function recoveryApp(given: RecoveryDeps) {
   }
 
   app.get("/recovery-api/report", async (c) =>
-    c.text(await renderStartFailureReport(deps), 200, {
+    c.text(await renderStartFailureReport(deps, movedFolder?.()), 200, {
       "Cache-Control": "no-store",
       "Content-Disposition": 'attachment; filename="waitron-report.txt"',
       "X-Content-Type-Options": "nosniff",
