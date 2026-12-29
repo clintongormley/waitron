@@ -23,7 +23,8 @@ interface ChangeLine {
   face: number | null;
   /** It may charge again a dish the bill already charged. */
   again: number;
-  /** Another box's, or filed here since the takeover. */
+  /** Come back from the box a takeover left behind, or filed here since: the latest takeover that
+   * found the bill reopened and whose box's corrections of it are back. */
   from: "theirs" | "ours" | null;
   copied: string | null;
 }
@@ -36,8 +37,8 @@ interface ChangeLine {
  * - a row both boxes took off whole cannot come off again. What was charged again for a dish may be
  *   that row's, so it lowers the answer: every charge that came back, as it names no dish, and here
  *   one naming no dish or a dish another row links;
- * - on a bill nobody changed here since the last copy, all this box filed is in what the box taken
- *   over filed after that copy.
+ * - on a bill nobody changed here since the copy of a takeover that found it reopened, all filed here
+ *   since is in what the box taken over filed after that copy.
  *
  * Anything else both took off, as part of a row each, may be two changes and is not counted.
  */
@@ -54,13 +55,18 @@ export async function takenOffTwice(
         or exists (select 1 from sale_line_dishes d join sale_line_dishes o on o.dish_line_id = d.dish_line_id
           and o.sale_line_id <> d.sale_line_id where d.sale_line_id = l.id) as again,
       case when ${cameBackSql(sql`c`)} then iif(c.node_id = a.source_node_id, 'theirs', null)
-        when c.node_id = a.destination_node_id and c.issued_at > a.activated_at then 'ours' end as "from",
+        when c.issued_at > a.activated_at then 'ours' end as "from",
       wo.copied_fingerprint as copied
     from sales s join working_orders wo on wo.id = s.working_order_id
     join sales c on ${correctivesOf(sql`c`, sql`s.id`)}
     join sale_lines l on l.sale_id = c.id
     left join sale_lines r on r.id = l.corrects_line_id
-    join handover_activations a on a.rowid = (select max(rowid) from handover_activations)
+    left join handover_activations a on a.rowid = (select max(h.rowid) from handover_activations h
+      join bill_reopenings b on b.working_order_id = wo.id and b.reopened_at <= h.activated_at
+        and coalesce(b.closed_at > h.activated_at, 1)
+      where exists (select 1 from returned_sale_bills rb
+        join sales rs on rs.id = rb.sale_id
+        where rb.working_order_id = wo.id and rs.node_id = h.source_node_id))
     where s.working_order_id in (select value from json_each(${JSON.stringify(billIds)}))
       and l.deducts_sale_id is null and not ${givenBackSql(sql`c`)}`);
   const bills = groupBy(lines, ({ bill }) => bill);

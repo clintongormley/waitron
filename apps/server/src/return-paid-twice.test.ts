@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { listOpenIncidents } from "@waitron/core";
 import { kitchenCourses, products } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -594,6 +594,7 @@ it("leaves out what this box filed before it took over", async () => {
   await on(old).onAdvance.reopen(bill.billId);
   await offLine("Wine")(old, bill.billId);
   const at = Date.now();
+  onTestFinished(() => void vi.useRealTimers());
   vi.setSystemTime(at + 3_600_000);
   const now = await takeOverOnCopy(old);
   vi.setSystemTime(at);
@@ -639,4 +640,90 @@ it("counts once what the box before last took off too, on a third box", async ()
   const now = await takeOverOnCopy(second, "M");
   await comesBack(old, now, daysOn(1));
   expect(await offered({ now, billId: bill.billId })).toEqual(all("0.00"));
+});
+
+/** A set menu's Wine taken off before the copy, its 4.00 given back off the first of two payments
+ * once both boxes had closed the bill, and the old box's records back. */
+async function menuOnBoth() {
+  const old = await provisionOldBox(main.db);
+  await putOnSetMenu(old);
+  const billId = await on(old).advances.seated(...MENU.dishes);
+  const cashId = await on(old).settled.pay(billId, "cash", "8.00");
+  const otherId = await on(old).settled.pay(billId, "cash", "16.00");
+  await on(old).onAdvance.reopen(billId);
+  await offLine("Wine")(old, billId);
+  const now = await takeOverOnCopy(old);
+  await dayClose(old, 1);
+  await answerNotPaid(now, billId);
+  await giveCash({ now, billId, cashId }, "4.00");
+  if (isOpen(now, billId)) on(now).ok(await on(now).onAdvance.close(billId));
+  await comesBack(old, now, daysOn(1));
+  expect(await offered({ now, billId })).toEqual(all("0.00"));
+  return { now, billId, otherId };
+}
+
+it.each([
+  ["another emergency switch", "emergency"],
+  ["a planned handover to the repaired box", "controlled"],
+] as const)("does not pay the same money again after %s", async (_, scenario) => {
+  const { now, billId, otherId } = await menuOnBoth();
+  const third = await takeOverOnCopy(now, "M", scenario);
+  const refund = await on(third).settled.refund(billId, otherId, "4.00", { overpaid: true });
+  expect.soft(refund).toMatchObject({ status: 409, json: { code: "bill.overpaid_changed" } });
+  expect.soft((await keepAsTip(third, billId, "4.00")).status).toBe(409);
+  expect(given(third)).toEqual([{ applied_amount: 400 }]);
+  expect(await offered({ now: third, billId })).toEqual(all("0.00"));
+});
+
+it("counts once a bill the next box closed, still open when it was handed over", async () => {
+  const old = await provisionOldBox(main.db);
+  const bill = await paidTable(old, MENU);
+  await on(old).onAdvance.reopen(bill.billId);
+  await offLine("Wine")(old, bill.billId);
+  const second = await takeOverOnCopy(old);
+  await dayClose(old, 1);
+  await answerNotPaid(second, bill.billId);
+  const now = await takeOverOnCopy(second, "M", "controlled");
+  await giveCash({ now, ...bill }, "4.00");
+  if (isOpen(now, bill.billId)) on(now).ok(await on(now).onAdvance.close(bill.billId));
+  await comesBack(old, now, daysOn(1));
+  expect(await offered({ now, ...bill })).toEqual(all("0.00"));
+});
+
+// The second switch's fingerprint of the bill says nothing about the first switch's copy.
+it("still offers different changes on a bill paid at the first switch and open at the second", async () => {
+  const old = await provisionOldBox(main.db);
+  const bill = await paidTable(old, CASH);
+  await on(old).onAdvance.reopen(bill.billId);
+  on(old).ok(await on(old).onAdvance.close(bill.billId, "unchanged"));
+  const second = await takeOverOnCopy(old);
+  await on(old).onAdvance.reopen(bill.billId);
+  await off("Wine")(old, bill.billId);
+  await dayClose(old, 1);
+  await takeOffPlate(second, bill.billId);
+  await giveCash({ now: second, ...bill }, "5.00");
+  if (isOpen(second, bill.billId)) on(second).ok(await on(second).onAdvance.close(bill.billId));
+  await on(second).onAdvance.reopen(bill.billId);
+  const now = await takeOverOnCopy(second, "M");
+  await answerNotPaid(now, bill.billId);
+  on(now).ok(await on(now).onAdvance.close(bill.billId, "unchanged"));
+  await comesBack(old, now, daysOn(1));
+  expect(await offered({ now, ...bill })).toEqual(all("10.00"));
+});
+
+it("does not count as filed twice what the old box filed before the copy", async () => {
+  const old = await provisionOldBox(main.db);
+  const bill = await paidTable(old, MENU);
+  await on(old).onAdvance.reopen(bill.billId);
+  await offLine("Wine")(old, bill.billId);
+  await giveCash({ now: old, ...bill }, "4.00");
+  if (isOpen(old, bill.billId)) on(old).ok(await on(old).onAdvance.close(bill.billId));
+  await on(old).onAdvance.reopen(bill.billId);
+  const now = await takeOverOnCopy(old);
+  await offLine("Salad bowl")(old, bill.billId);
+  await dayClose(old, 1);
+  await answerNotPaid(now, bill.billId);
+  on(now).ok(await on(now).onAdvance.close(bill.billId, "unchanged"));
+  await comesBack(old, now, daysOn(1));
+  expect(await offered({ now, ...bill })).toEqual(all("20.00"));
 });
