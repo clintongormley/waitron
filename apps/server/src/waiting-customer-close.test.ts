@@ -698,12 +698,19 @@ describe("where a reopened bill's documents go when it closes with a customer wa
     },
   );
 
-  it("prints the bill on the office printer chosen for its customer, on a till with no receipt printer", async () => {
-    const { tabId } = await reopened(true);
-    await wait(tabId, LIGHTHOUSE, main, {
-      by: "customer_change",
-      way: { medium: "print", printerId: office },
-    });
+  it.each([
+    ["a changed customer", true],
+    ["a receipt becoming a full invoice", false],
+  ])("prints on the office printer chosen for %s, on a till with none", async (_, fullInvoice) => {
+    const { tabId } = await reopened(fullInvoice);
+    const personId = venue().operatorId;
+    const chosen = fullInvoice
+      ? { by: "customer_change" as const, way: { medium: "print" as const, printerId: office } }
+      : {
+          by: "full_invoice" as const,
+          way: { medium: "a4" as const, pagePrinterId: office, personId },
+        };
+    await wait(tabId, LIGHTHOUSE, main, chosen);
     noPrinter();
     const before = lastSaleRowid(venue());
     await okd(closeBy(tabId, "print"));
