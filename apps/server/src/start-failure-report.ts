@@ -187,7 +187,9 @@ export async function renderStartFailureReport(
   lines.push("");
   if (log.hidden)
     lines.push(
-      "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.",
+      log.hidden === "keys"
+        ? "The log, and why the last start failed, are hidden: the box could not read its keys."
+        : "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.",
     );
   else {
     if (log.lastFailure !== null) {

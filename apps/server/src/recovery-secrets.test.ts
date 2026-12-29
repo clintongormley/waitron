@@ -21,6 +21,8 @@ import {
 import { reportAndPage, waitingRecovery } from "./testing/start-failure-report.js";
 
 const state = afterFailure(FRESH, "unknown", new Date());
+const KEYS_HIDDEN =
+  "The log, and why the last start failed, are hidden: the box could not read its keys.";
 const NO_LOG = "(no log yet)";
 const LOG_HIDDEN =
   "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.";
@@ -40,10 +42,13 @@ async function page(
 }
 
 /** The page rendered, with its fixed heading, and the report says the log is hidden in its place. */
-function expectLogHidden({ status, body, details, both }: Awaited<ReturnType<typeof page>>) {
+function expectLogHidden(
+  { status, body, details, both }: Awaited<ReturnType<typeof page>>,
+  reason = LOG_HIDDEN,
+) {
   expect(status).toBe(200);
   expect(both).toContain("Waitron did not start");
-  expect(body).toContain(LOG_HIDDEN);
+  expect(body).toContain(reason);
   expect(details).toContain("The log is not shown");
   expect(both).not.toContain(NO_LOG);
   expect(both).not.toContain("Why the last start failed");
@@ -104,7 +109,7 @@ describe("neither the page nor the report ever shows a value the box knows is se
       const view = await page(dir, read);
       expect(view.both).not.toContain(PLANTED_SECRETS.credentialsKey);
       expect(view.both).not.toContain("private reason");
-      expectLogHidden(view);
+      expectLogHidden(view, KEYS_HIDDEN);
       expect(view.details).toContain(
         "The log is not shown because the box could not read its keys.",
       );
@@ -112,7 +117,7 @@ describe("neither the page nor the report ever shows a value the box knows is se
     }
     await mkdir(join(dir, "secrets.env"));
     const unreadable = await page(dir, await boxSecrets(env, dir));
-    expectLogHidden(unreadable);
+    expectLogHidden(unreadable, KEYS_HIDDEN);
     expect(unreadable.details).toContain(
       "The log is not shown because the box could not read its keys.",
     );
@@ -125,7 +130,9 @@ describe("neither the page nor the report ever shows a value the box knows is se
     for (const output of [visible.details, visible.body])
       expect(output).toContain("credentialsKey *** end");
     await rename(join(dir, "aside"), join(dir, "secrets.env"));
-    expectLogHidden(await page(dir, restarted));
+    expectLogHidden(await page(dir, restarted), KEYS_HIDDEN);
+    await writeFile(join(dir, "secrets.env"), "WAITRON_CREDENTIALS_KEY=damaged-key");
+    expectLogHidden(await page(dir, running), KEYS_HIDDEN);
   });
 
   it("hides the log, rather than showing it unmasked, when the secrets cannot be read", async () => {
