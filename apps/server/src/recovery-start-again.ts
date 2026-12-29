@@ -1,4 +1,4 @@
-import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { START_AGAIN_PAGE_WORDS, type StartAgainPageWords } from "./i18n/start-again-page.js";
 import { isSecure } from "./encrypted-connection.js";
@@ -17,7 +17,7 @@ import type { Logger } from "./logger.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { escapeHtml } from "./html-page.js";
 import { boxMessageLocale, formLine } from "./guide-pages.js";
-import { renderBoxFormAnswer } from "./start-failure-page.js";
+import { renderBoxFormAnswer, restartingPage } from "./start-failure-page.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { lowestFreeBytes } from "./start-space.js";
@@ -282,18 +282,6 @@ export function movedFolder(setAside: { state: string; venue: string }): string 
   return `state/${parent}`;
 }
 
-/** Drawn without the page's `render`, for a recorded Move whose answer page failed to draw. */
-export function movedPage(locale: SupportedLocale, folder: string): Promise<string> {
-  return renderBoxFormAnswer(
-    locale,
-    (lang) => ({
-      title: RECOVERY_PAGE_WORDS[lang].heading,
-      body: `<p>${escapeHtml(START_AGAIN_PAGE_WORDS[lang].moved(folder))}</p>\n`,
-    }),
-    true,
-  );
-}
-
 function keptPage(locale: SupportedLocale): Promise<string> {
   return renderBoxFormAnswer(locale, (lang) => {
     const kept = OPERATOR_WORDS["setup.start_again_kept"]![lang];
@@ -386,12 +374,15 @@ export function mountStartAgainChoice(
         // The choice is answered either way.
       }
     };
-    const recorded = async (view: Omit<StartAgainView, "locale">, fallback: Promise<string>) => {
+    const recorded = async (
+      view: Omit<StartAgainView, "locale">,
+      fallback: () => string | Promise<string>,
+    ) => {
       let answer: Response;
       try {
         answer = await page(200, view);
       } catch {
-        answer = c.html(await fallback, 200);
+        answer = c.html(await fallback(), 200);
         try {
           log?.("warn", "recovery.start_again_draw_failed", { choice: result.choice });
         } catch {
@@ -403,11 +394,11 @@ export function mountStartAgainChoice(
     };
     if (result.choice === "keep") {
       onKept?.();
-      return recorded({ code: "setup.start_again_kept", secure: true }, keptPage(locale));
+      return recorded({ code: "setup.start_again_kept", secure: true }, () => keptPage(locale));
     }
     moved = { kind: "moved", folder: movedFolder(result.setAside) };
     restartAfterResponse(outgoingOf(c), deps.onFinished, log);
-    return recorded({ code, secure: true, message: moved }, movedPage(locale, moved.folder));
+    return recorded({ code, secure: true, message: moved }, () => restartingPage(locale));
   });
   return () => moved?.folder;
 }

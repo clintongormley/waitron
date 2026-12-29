@@ -1057,7 +1057,7 @@ describe("recoveryApp's Start again choice", () => {
       tls(),
     );
 
-  it("switches the recorded Move answer in place without submitting the choice again", async () => {
+  it("switches the refusal in place and shows the restart after Move without submitting the choice again", async () => {
     const chooser = vi.fn<NonNullable<StartAgain["choose"]>>(MOVED);
     chooser.mockRejectedValueOnce(new AppError("setup.owner_required", {}));
     const { app: surface } = app(chooser);
@@ -1126,33 +1126,13 @@ describe("recoveryApp's Start again choice", () => {
     expect(await page.getByText(WORDS.forgotten, { exact: true }).count()).toBe(0);
     await page.getByRole("radio", { name: WORDS.moveTitle }).check();
     await page.getByRole("button", { name: WORDS.continue }).click();
-    const folder = "state/records/set-aside/s1";
     expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
-    // A reload then asks for the page, and does not send the form again.
     expect(page.url()).toBe("https://box.example/");
-    expect(await page.getByText(WORDS.moved(folder), { exact: true }).isVisible()).toBe(true);
-    await page.locator(".box-languages summary").click();
-    await page.getByRole("button", { name: "Español" }).click({ timeout: 1_000 });
-    expect(await page.getByText(spanish.moved(folder), { exact: true }).isVisible()).toBe(true);
-    await page.locator(".box-languages summary").click();
-    await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
-    expect(await page.title()).toBe(await page.getByRole("heading", { level: 1 }).innerText());
-    await page.locator(".box-languages summary").click();
-    expect(await page.getByRole("button", { name: "English", pressed: true }).isVisible()).toBe(
-      true,
-    );
-    expect(await page.getByRole("button", { name: "Español", pressed: false }).isVisible()).toBe(
-      true,
-    );
-    expect(await page.getByRole("navigation", { name: "Language", exact: true }).isVisible()).toBe(
-      true,
-    );
-    expect(await page.getByText(WORDS.moved(folder), { exact: true }).isVisible()).toBe(true);
-    await page.getByRole("button", { name: "Español" }).click({ timeout: 1_000 });
-    expect(await page.getByRole("navigation", { name: "Idioma", exact: true }).isVisible()).toBe(
-      true,
-    );
-    expect(await page.getByText(spanish.moved(folder), { exact: true }).isVisible()).toBe(true);
+    await page.reload();
+    expect(await page.title()).toBe("The box is restarting");
+    expect(await page.locator("h1").innerText()).toBe(await page.title());
+    expect(await page.locator(".spinner").isVisible()).toBe(true);
+    expect(await page.locator(".box-languages").isVisible()).toBe(false);
     expect(chooser).toHaveBeenCalledTimes(2);
     expect(await page.context().cookies()).toEqual([]);
   });
@@ -1215,7 +1195,7 @@ describe("recoveryApp's Start again choice", () => {
     expect(onFinished).not.toHaveBeenCalled();
   });
 
-  it("after Move, the answer names the folder and draws no form", async () => {
+  it("after Move, the answer shows the restart and draws no form", async () => {
     const { app: surface, onFinished } = app(() =>
       Promise.resolve({
         choice: "move" as const,
@@ -1228,7 +1208,7 @@ describe("recoveryApp's Start again choice", () => {
     const answer = await choose(surface, "move");
     expect(answer.status).toBe(200);
     const page = await answer.text();
-    expect(page).toContain(escapeHtml(WORDS.moved("state/records/set-aside/s1")));
+    expect(page).toContain("<h1>The box is restarting</h1>");
     expect(page).not.toContain(FORM_ACTION);
     expect(onFinished).toHaveBeenCalledOnce();
   });
@@ -1332,9 +1312,8 @@ describe("recoveryApp's Start again choice", () => {
     expect(page).not.toContain('type="password"');
   });
 
-  it("after Move, the answer in each language says only that Start again finished: no files-found title or action, and no Retry", async () => {
+  it("after Move, the answer in each language shows the restart: no files-found title or action, and no Retry", async () => {
     for (const locale of ["en-GB", "es-ES"] as const) {
-      const words = START_AGAIN_PAGE_WORDS[locale];
       const { app: surface } = app(MOVED);
       const answer = await surface.request(
         "/recovery-api/start-again",
@@ -1354,9 +1333,11 @@ describe("recoveryApp's Start again choice", () => {
       );
       expect(answer.status, locale).toBe(200);
       const page = await answer.text();
-      const moved = page.indexOf(escapeHtml(words.moved("state/records/set-aside/s1")));
-      expect(moved, locale).toBeGreaterThan(-1);
-      expect(page.indexOf("<li>venue/venue.db</li>"), locale).toBeGreaterThan(moved);
+      expect(page, locale).toContain(
+        `<h1>${escapeHtml(START_FAILURE_CAUSE_WORDS[locale].restartTitle)}</h1>`,
+      );
+      expect(page).not.toContain("venue/venue.db");
+      expect(page).not.toContain("records/set-aside/");
       expect(page, locale).not.toContain(AGAIN[locale]);
       expect(page, locale).not.toContain(FOUND[locale]);
       expect(page, locale).not.toContain(RETRY_ACTION);
@@ -1364,14 +1345,15 @@ describe("recoveryApp's Start again choice", () => {
     }
   });
 
-  it("after Move, GET / in each language draws the moved answer: no files-found title or action, no form, no Retry", async () => {
+  it("after Move, GET / in each language draws the restart page: no files-found title or action, no form, no Retry", async () => {
     for (const locale of ["en-GB", "es-ES"] as const) {
-      const words = START_AGAIN_PAGE_WORDS[locale];
       const { app: surface } = app(MOVED);
       expect((await choose(surface, "move")).status, locale).toBe(200);
       const after = await surface.request("/", { headers: { "Accept-Language": locale } }, tls());
       const page = await after.text();
-      expect(page, locale).toContain(escapeHtml(words.moved("state/records/set-aside/s1")));
+      expect(page, locale).toContain(
+        `<h1>${escapeHtml(START_FAILURE_CAUSE_WORDS[locale].restartTitle)}</h1>`,
+      );
       expect(page, locale).not.toContain(AGAIN[locale]);
       expect(page, locale).not.toContain(FOUND[locale]);
       expect(page, locale).not.toContain(RETRY_ACTION);
@@ -1380,16 +1362,16 @@ describe("recoveryApp's Start again choice", () => {
     }
   });
 
-  it("a logger that throws on the recorded choice still leaves GET / on the moved answer after a Move", async () => {
+  it("a logger that throws on the recorded choice still leaves GET / on the restart page after a Move", async () => {
     const { app: surface } = app(MOVED, throwingOnChoice);
     await choose(surface, "move");
     const page = await (await surface.request("/", {}, tls())).text();
-    expect(page).toContain(escapeHtml(WORDS.moved("state/records/set-aside/s1")));
+    expect(page).toContain("<h1>The box is restarting</h1>");
     expect(page).not.toContain(FORM_ACTION);
     expect(page).not.toContain('type="password"');
   });
 
-  it("after Move, a later Keep or Move is answered 409 with the moved answer and chooses nothing", async () => {
+  it("after Move, a later Keep or Move is answered 409 with the restart page and chooses nothing", async () => {
     const chooser = vi.fn<NonNullable<StartAgain["choose"]>>(MOVED);
     const { app: surface, onFinished } = app(chooser);
     expect((await choose(surface, "move")).status).toBe(200);
@@ -1397,7 +1379,7 @@ describe("recoveryApp's Start again choice", () => {
       const again = await choose(surface, choice);
       expect(again.status, choice).toBe(409);
       const page = await again.text();
-      expect(page, choice).toContain(escapeHtml(WORDS.moved("state/records/set-aside/s1")));
+      expect(page, choice).toContain("<h1>The box is restarting</h1>");
       expect(page, choice).not.toContain(escapeHtml(KEPT.title));
       expect(page, choice).not.toContain(FOUND["en-GB"]);
       expect(page, choice).not.toContain(FORM_ACTION);

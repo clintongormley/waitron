@@ -1546,8 +1546,8 @@ error or an answer of 500 or more that has no `X-Waitron-Waiting`. It stays whil
 reset word is typed, and once a reset is accepted, which has its own wait
 (`apps/setup/src/screens/recovery-reset.ts`).
 
-**Open setup** for damaged data or settings goes straight to setup. Apart from that form and **Start again**'s Move,
-accepted password forms and **Try again** answer with a page titled
+**Open setup** for damaged data or settings goes straight to setup.
+**Try again** and a completed **Move** answer with a page titled
 "The box is restarting" with a spinner, and after a minute "Restarting is taking longer than expected."
 Until the program stops, `/` shows that page too. `POST /recovery-api/retry` answers `{"ok":true}` to a
 request that does not accept `text/html`, such as `curl`'s. The page shows no error code,
@@ -1691,11 +1691,10 @@ A development venue on another filesystem is refused by the rename probe before 
 
 After a Keep, the process serves the kept page on `GET /` (the `onKept` latch in `recoveryApp`,
 drawn by `startAgainDraw`, `apps/server/src/recovery-surface.ts`); the next start reads the
-recorded Keep from disk. After a Move, the answer names the set-aside folder, above the list of
-found files, in place of the files-found title and line (`startAgainDraw`), and the
-process restarts once the answer is written or the connection closes, as **Try again** does. Until it has
-restarted, the process keeps serving that answer on `GET /`, and every later
-`POST /recovery-api/start-again` answers 409 with the same answer without choosing again, so a
+recorded Keep from disk. After a Move, the answer shows the restart page. The report names
+the set-aside folder while this process still serves it. The process restarts once the answer is
+written or the connection closes, as **Try again** does. Until then, `GET /` shows the restart
+page and every later `POST /recovery-api/start-again` answers 409 with that same page, so a
 stale form cannot record a choice over the moved files. A Move refused
 `setup.start_again_move_unfinished` answers 409 with that code's recovery page and no list or form,
 does not restart, and the process keeps serving that page on `GET /`; every later `POST
@@ -1724,7 +1723,7 @@ separate case "never suggests wiping anything in any language", with narrower pa
 "This box has not been reset" and the kept page's title and does not read Galician or Basque.
 
 Strings on the page that come from outside the image: on the Start again page the found
-files' paths and, after a Move, the set-aside folder's name, all HTML-escaped. The report's are the error CODE, `lastFailureAt`, the LOG TAIL,
+files' paths, all HTML-escaped. The report names the set-aside folder after a Move. It includes the error CODE, `lastFailureAt`, the LOG TAIL,
 the last failure's detail and the recorded trigger names, which
 also pass through `redactSecrets`. None is escaped: the report is sent as `text/plain`, as an attachment, with
 `X-Content-Type-Options: nosniff`. The failure count also comes from outside, read as a number, as does the free
@@ -3010,6 +3009,8 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 `59be31e3b72b2db0bc5e26f47a1ef305ea052d4c`. They are not new measurements.
 
 ### The recovery page's fixed strings, log tail and password form
+
+For the Move answer since 29 December 2026, see [the restart page](#the-unauthenticated-recovery-page-curated-title-and-action-the-failed-starts-report-and-the-logs-last-lines).
 
 - **The unauthenticated recovery page's title and action are fixed strings chosen by the error
   code (after a Start again Move, an answer naming the set-aside folder takes their place); its log

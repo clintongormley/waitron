@@ -326,12 +326,9 @@ export function reportMessage(locale: SupportedLocale, links: URLSearchParams): 
 
 const OWN_ADDRESS = `<script>history.replaceState(null, "", "/")</script>`;
 
-/** The answer to one of the page's forms. Once `finished`, a reload opens "/" instead of sending
- * the form again. */
 export async function renderBoxFormAnswer(
   locale: SupportedLocale,
   message: (locale: SupportedLocale) => BoxMessage | Promise<BoxMessage>,
-  finished = false,
 ): Promise<string> {
   const answer = (lang: SupportedLocale, shown: BoxMessage) =>
     `<div id="box-answer">${bodyIn(lang, shown)}</div>`;
@@ -341,7 +338,7 @@ export async function renderBoxFormAnswer(
     const other = code === locale ? "" : controls(code) + answer(code, await message(code));
     body += `<template id="answer-${code}">${other}</template>`;
   }
-  const head = hideWithoutScripts("nav.box-languages") + (finished ? OWN_ADDRESS : "");
+  const head = hideWithoutScripts("nav.box-languages");
   return renderFrame(locale, current, body, undefined, head);
 }
 

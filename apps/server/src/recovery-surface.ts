@@ -130,8 +130,6 @@ interface PageParts {
   /** Stands right over Try again. */
   above?: string;
   rows?: string;
-  /** A finished choice's line, in place of everything below the title. */
-  answer?: string;
 }
 const lineOf = (line: string) =>
   line.endsWith(REPORT_TO_COME)
@@ -146,9 +144,8 @@ async function renderPage(
   locale: SupportedLocale,
   parts: PageParts = {},
 ): Promise<BoxMessage> {
-  const { state = deps.state, section = "", above = "", rows = "", answer } = parts;
+  const { state = deps.state, section = "", above = "", rows = "" } = parts;
   const page = RECOVERY_PAGE_WORDS[locale];
-  if (answer !== undefined) return { title: page.heading, body: answer };
   // A page over a cause of its own has no report: Waitron was told of the start's failure only.
   const ownCause = state.lastErrorCode !== deps.state.lastErrorCode;
   const sent = ownCause ? undefined : await deps.reports?.acceptedFor(state.lastErrorCode);
@@ -167,11 +164,6 @@ ${state.triedAgain ? formLine(START_FAILURE_FRAME_WORDS[locale].triedAgain) : ""
   };
 }
 
-/**
- * The recovery page, drawn as the kept page once `isKept()` answers true or the view's code is the
- * kept one, and as the move-unfinished page or the moved answer, with no choice, from the first view
- * that asks for it.
- */
 export function startAgainDraw(
   deps: PageDeps,
   isKept: () => boolean,
@@ -182,12 +174,9 @@ export function startAgainDraw(
   const { startAgain } = deps;
   // A recorded Move has changed the files the survey listed, so its form must not come back.
   let moveUnfinished = false;
-  let moved: StartAgainView["message"];
   return async (view, around = {}) => {
     if (startAgain === undefined) return renderPage(deps, view.locale, around);
     if (view.code === "setup.start_again_move_unfinished") moveUnfinished = true;
-    if (view.message?.kind === "moved") moved = view.message;
-    if (moved !== undefined) view = { ...view, message: moved };
     const settled = moveUnfinished
       ? "setup.start_again_move_unfinished"
       : isKept() || view.code === "setup.start_again_kept"
@@ -204,7 +193,6 @@ export function startAgainDraw(
       ...(view.message === undefined ? {} : { message: view.message }),
       ...(view.chosen === undefined ? {} : { chosen: view.chosen }),
     });
-    if (view.message?.kind === "moved") return renderPage(deps, view.locale, { answer: section });
     return renderPage(deps, view.locale, { ...around, section });
   };
 }
@@ -420,14 +408,10 @@ export function recoveryApp(given: RecoveryDeps) {
       render: (view: Asked & Pick<View, "offers">) => Promise<BoxMessage>,
     ) =>
     async (view: Asked) => {
-      if (view.restarting) restarting = true;
+      if (view.restarting || view.message?.kind === "moved") restarting = true;
       if (restarting) return restartingPage(view.locale);
       const offers = offersFor(view.secure);
-      return renderBoxFormAnswer(
-        view.locale,
-        (locale) => render({ ...view, locale, offers }),
-        view.message?.kind === "moved",
-      );
+      return renderBoxFormAnswer(view.locale, (locale) => render({ ...view, locale, offers }));
     };
   const drawEnvironment = async (view: View): Promise<BoxMessage> => {
     if (view.unfinished) environmentUnfinished = true;

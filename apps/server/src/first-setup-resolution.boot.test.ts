@@ -890,8 +890,8 @@ it.each(MODES)(
       listed: listed!,
     });
     expect(answer.status).toBe(200);
-    const [movedLead] = START_AGAIN_PAGE_WORDS["en-GB"].moved("\0").split("\0");
-    expect(answer.body).toContain(`${escapeHtml(movedLead!)}state/records/set-aside/`);
+    expect(answer.body).toContain("<h1>The box is restarting</h1>");
+    expect(answer.body).not.toContain("records/set-aside/");
     await vi.waitFor(() => expect(started.restart).toHaveBeenCalledOnce());
     if (mode === "supervised") expect(started.restart).toHaveBeenCalledWith(0);
     await gone(join(f.venueDir, "venue.db"));
@@ -1032,11 +1032,8 @@ it.each(MODES)(
     expect(await reportOver(started.port)).toContain(
       `Files moved to: state/${START_AGAIN_SET_ASIDE_DIR}/${stem}`,
     );
-    expect(answer.body).toContain(
-      escapeHtml(
-        START_AGAIN_PAGE_WORDS["en-GB"].moved(`state/${START_AGAIN_SET_ASIDE_DIR}/${stem}`),
-      ),
-    );
+    expect(answer.body).toContain("<h1>The box is restarting</h1>");
+    expect(answer.body).not.toContain("records/set-aside/");
     await vi.waitFor(() => expect(started.restart).toHaveBeenCalledOnce());
     if (mode === "supervised") expect(started.restart).toHaveBeenCalledWith(0);
 

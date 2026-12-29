@@ -80,8 +80,8 @@ are relative to this file.
 - **The unauthenticated recovery page's title, lines and buttons are fixed, chosen by the error code
   from one table (`apps/server/src/start-failure-cause.ts`), with the way to a spare or another box
   where the box's own closed files allow it (`apps/server/src/start-failure-box.ts`); after a Start again
-  Move, an answer naming the set-aside folder takes their place, and each way out opens a page of its
-  own. It shows no error code, failure time, free space,
+  Move, the restart page takes their place. The report names the set-aside folder until the process
+  stops. Each way out opens a page of its own. The page shows no error code, failure time, free space,
   trigger name or log line. Those are in the English text file its **Report a problem** saves without
   sign-in (`apps/server/src/start-failure-report.ts`), whose log
   tail is written through `redactSecrets` and the personal-data mask (except the frozen-process

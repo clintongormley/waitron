@@ -20,12 +20,12 @@ import { AppError, type SupportedLocale } from "@waitron/shared";
 import { FULL_DISK_BYTES } from "./boot-failure.js";
 import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
-import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
+import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import {
   mountStartAgainChoice,
-  movedFolder,
   renderStartAgainSection,
   type StartAgainMessage,
   type StartAgainView,
@@ -1028,13 +1028,8 @@ describe("mountStartAgainChoice", () => {
     expect(response.status).toBe(200);
     const body = await response.text();
     expect(body).not.toContain("notFinished");
-    expect(body).toContain(
-      escapeHtml(
-        START_AGAIN_PAGE_WORDS["en-GB"].moved(
-          movedFolder({ state: "records/set-aside/s1/state", venue: "records/set-aside/s1/venue" }),
-        ),
-      ),
-    );
+    expect(body).toContain("<h1>The box is restarting</h1>");
+    expect(body).not.toContain("records/set-aside/");
     expect(render).toHaveBeenCalledOnce();
     outgoing.emit("finish");
     expect(onFinished).toHaveBeenCalledOnce();
@@ -1056,15 +1051,8 @@ describe("mountStartAgainChoice", () => {
           "move",
           MOVED,
           [
-            `<h1>${escapeHtml(RECOVERY_PAGE_WORDS[locale].heading)}</h1>`,
-            `<p>${escapeHtml(
-              START_AGAIN_PAGE_WORDS[locale].moved(
-                movedFolder({
-                  state: "records/set-aside/s1/state",
-                  venue: "records/set-aside/s1/venue",
-                }),
-              ),
-            )}</p>`,
+            `<h1>${escapeHtml(START_FAILURE_CAUSE_WORDS[locale].restartTitle)}</h1>`,
+            'class="spinner"',
           ],
         ],
       ] as const) {
