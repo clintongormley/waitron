@@ -132,7 +132,7 @@ it("shows a booking's facts and payments, with no link and no line for a missing
     "Notes Birthday",
   ]);
   expect(words(el.shadowRoot!.querySelector('[part="booking-payment-line"]'))).toBe(
-    "Deposit: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",
+    "Advance payment: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",
   );
   expect(el.shadowRoot!.querySelector("a")).toBeNull();
   cleanupWidgets();
@@ -145,31 +145,19 @@ it("shows a booking's facts and payments, with no link and no line for a missing
   ]);
 });
 
-it.each([
-  ["deposit", "This booking has a €40.00 deposit."],
-  ["advance", "This booking has a €40.00 advance payment."],
-  ["paid", "This booking has €60.00 paid."],
-] as const)(
-  "greys Cancel booking with a deposit and says why on a press (%s)",
-  async (kind, said) => {
-    const payments = [
-      waitingDeposit({ purpose: kind === "advance" ? "advance" : "deposit" }),
-      ...(kind === "paid"
-        ? [waitingDeposit({ purpose: "advance", total: "25.00", left: "20.00" })]
-        : []),
-    ];
-    for (const locale of ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"]) {
-      setLocale(locale);
-      const { el, box } = await opened({ payments });
-      expect(button(el, "cancel").unavailable).toBe(true);
-      expect(refusal(el)).toBe("");
-      await press(el, "cancel");
-      const amount = formatMoney(kind === "paid" ? "60.00" : "40.00", locale);
-      expect(refusal(el)).toBe(fill(t(`found_booking.has_${kind}`), { amount }));
-      expect(refusal(el) === said).toBe(locale === "en-GB");
-      expect(box.writes).toEqual([]);
-      cleanupWidgets();
-    }
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+  "shows the remaining advance when Cancel booking is unavailable in %s",
+  async (locale) => {
+    setLocale(locale);
+    const payments = [waitingDeposit(), waitingDeposit({ total: "25.00", left: "20.00" })];
+    const { el, box } = await opened({ payments });
+    expect(button(el, "cancel").unavailable).toBe(true);
+    expect(refusal(el)).toBe("");
+    await press(el, "cancel");
+    const amount = formatMoney("60.00", locale);
+    expect(refusal(el)).toBe(fill(t("found_booking.has_advance"), { amount }));
+    if (locale === "en-GB") expect(refusal(el)).toBe("This booking has a €60.00 advance payment.");
+    expect(box.writes).toEqual([]);
   },
 );
 

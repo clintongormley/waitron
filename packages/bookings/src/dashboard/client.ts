@@ -66,7 +66,6 @@ export interface BookingPaymentInput {
   /** Absent or null: no way was chosen, refused while {@link PaymentDeliveryWays} offers one for
    * the document. */
   delivery?: PaymentDelivery | null;
-  purpose: "deposit" | "advance";
   /** One per opening of Record a payment, so a retry records the payment once. */
   submissionId: string;
 }

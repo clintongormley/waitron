@@ -25,7 +25,6 @@ const S4: BookingPayment = {
   kind: "ticket",
   waiting: true,
   left: "40.00",
-  purpose: "deposit",
   outcome: null,
   correctiveGoes: "none",
   place: "outside_waitron" as const,
@@ -40,7 +39,6 @@ const F3: BookingPayment = {
   total: "1000.00",
   left: "1000.00",
   kind: "full",
-  purpose: "advance",
 };
 
 const ANA: Booking = {
@@ -180,7 +178,7 @@ describe("Refund… on a booking's payment", () => {
     expect(rowButtons(el, "sale-s4")).toEqual(["Email"]);
   });
 
-  it("the phone's ⋮ lists 'Refund €40.00 deposit…' above that payment's Email item, and it opens the dialog", async () => {
+  it("the phone's ⋮ lists 'Refund €40.00 advance payment…' above that payment's Email item, and it opens the dialog", async () => {
     const el = await mount(stubApi([{ ...ANA, status: "seated", payments: [S4, F3] }]));
     await page.viewport(390, 900);
     await page.getByRole("button", { name: "Booking actions: Ana Lopez" }).click();
@@ -189,16 +187,16 @@ describe("Refund… on a booking's payment", () => {
     ].filter((b) => /^(Refund|Email)/.test(b.textContent!.trim()));
     expect(items[0]!.getAttribute("icon")).toBe("menu-undo");
     expect(items.map((b) => b.textContent!.trim())).toEqual([
-      "Refund €40.00 deposit…",
+      "Refund €40.00 advance payment…",
       "Email Receipt S/4…",
       "Refund €1,000.00 advance payment…",
       "Email Full invoice F/3…",
     ]);
-    const item = page.getByRole("button", { name: "Refund €40.00 deposit…" });
+    const item = page.getByRole("button", { name: "Refund €40.00 advance payment…" });
     await expect.element(item).toBeVisible();
     await userEvent.click(item);
     await flush(el);
-    expect(openDialog(el)?.heading).toBe("Refund deposit");
+    expect(openDialog(el)?.heading).toBe("Refund advance payment");
   });
 });
 
@@ -236,11 +234,11 @@ describe("the refund dialog", () => {
     },
   );
 
-  it("names the deposit, says what to refund to whom, the outside source, and has Back at the left and one teal confirmation at the right", async () => {
+  it("names the advance payment, says what to refund to whom, the outside source, and has Back at the left and one teal confirmation at the right", async () => {
     const el = await mount(stubApi([{ ...ANA, payments: [{ ...S4, correctiveGoes: "email" }] }]));
     await openRefund(el);
     const dialog = openDialog(el)!;
-    expect(dialog.heading).toBe("Refund deposit");
+    expect(dialog.heading).toBe("Refund advance payment");
     expect(dialog.getAttribute("size")).toBe("compact");
     expect(text(el)).toContain("Refund €40.00 to Ana Lopez.");
     expect(text(el)).not.toContain("The corrected receipt will be emailed to the customer.");
@@ -272,7 +270,7 @@ describe("the refund dialog", () => {
     const el = await mount(stubApi([ANA]));
     await openRefund(el);
     const words = BOOKINGS_STRINGS.es;
-    expect(openDialog(el)!.heading).toBe(words["payment.refund_heading_deposit"]);
+    expect(openDialog(el)!.heading).toBe(words["payment.refund_heading_advance"]);
     const amount = formatMoney("40.00", "es");
     expect(openDialog(el)!.querySelector("p")!.textContent!.trim()).toBe(
       words["payment.refund_to"].replace("{left}", amount).replace("{name}", "Ana Lopez"),

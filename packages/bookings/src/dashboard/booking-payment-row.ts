@@ -47,7 +47,7 @@ export function paymentMenuItems(b: Booking, on: PaymentHandlers): TemplateResul
       html`${
           payment.waiting
             ? html`<wt-button icon="menu-undo" @click=${() => on.refund(payment)}
-                >${tf(`payment.refund_item_${payment.purpose}`, {
+                >${tf("payment.refund_item_advance", {
                   amount: formatMoney(payment.left!, currentLocale()),
                 })}…</wt-button
               >`

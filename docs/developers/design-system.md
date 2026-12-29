@@ -3559,7 +3559,7 @@ value never pushes the page sideways. The value can be text or markup. Name a st
 ### A booking's payments
 
 Import `paymentLines(payments, locale, href?, showNotes?)` from `@waitron/ui/src/booking-payment-line.js`. It
-draws a line for each payment and, under it, what became of the payment once it is used, kept or
+labels each payment **Advance payment** and shows, under it, what became of the payment once it is used, kept or
 refunded, in its own words for the locale. `href(payment)` returns the document's address and makes
 its number a link. Leave it out for plain text, as the till does. Pass `true` for `showNotes` on
 the Dashboard to show `payment.note` and `payment.outcome.note` under their respective lines.

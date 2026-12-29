@@ -193,7 +193,7 @@ describe("one row for each visit", () => {
           partySize: 4,
           status: "booked",
           notes: "Window",
-          payments: [{ saleId, total: "5.00", waiting: true, purpose: "deposit" }],
+          payments: [{ saleId, total: "5.00", waiting: true }],
         },
       },
     ]);

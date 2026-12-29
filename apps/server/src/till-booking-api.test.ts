@@ -125,7 +125,6 @@ it("everybody reads name, phone and note, the payments, and who may approve a ch
       payments: [
         expect.objectContaining({
           saleId,
-          purpose: "deposit",
           total: "40.00",
           waiting: true,
           left: "40.00",
@@ -134,6 +133,7 @@ it("everybody reads name, phone and note, the payments, and who may approve a ch
     },
     authorizers: expect.arrayContaining([expect.objectContaining({ personId: venue.adminId })]),
   });
+  expect(json).not.toHaveProperty("booking.payments.0.purpose");
   expect(JSON.stringify(json.authorizers)).not.toContain(venue.operatorId);
 });
 

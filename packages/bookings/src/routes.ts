@@ -31,7 +31,6 @@ import {
   type UpdateBookingPatch,
 } from "./bookings.js";
 import { BOOKINGS_PERMISSIONS } from "./permissions.js";
-import { bookingAdvancePurpose, type BookingAdvancePurpose } from "./schema/booking-advances.js";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { readJsonBody } from "@waitron/server-kit";
 import { requireManagementSession } from "@waitron/server-kit";
@@ -212,16 +211,6 @@ function paymentPlace(body: Record<string, unknown>): { place: string; note?: st
   return { place: body.place, ...(note && { note }) };
 }
 
-function requirePurpose(v: unknown): BookingAdvancePurpose {
-  if (
-    typeof v === "string" &&
-    (bookingAdvancePurpose.enumValues as readonly string[]).includes(v)
-  ) {
-    return v as BookingAdvancePurpose;
-  }
-  throw new AppError("management.request_invalid", { field: "purpose" });
-}
-
 /** No-show's or Cancel's choice for the payments it names: required when it names any, refused
  * otherwise. */
 function requireDeposit(v: unknown, named: boolean): "keep" | "give_back" | undefined {
@@ -385,7 +374,6 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           receivedOn: requirePeriod(body.receivedOn, "receivedOn"),
           invoice: requireInvoice(body.invoice),
           delivery: requireDelivery(body.delivery),
-          purpose: requirePurpose(body.purpose),
           submissionId: requireBodyUuid(body.submissionId, "submissionId"),
         };
         const recorded = await gated(

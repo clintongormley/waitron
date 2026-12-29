@@ -1,6 +1,6 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LiveData, codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { BOOKINGS_STRINGS, t } from "./strings.js";
 import { cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
@@ -32,7 +32,6 @@ const F3 = {
   kind: "full" as const,
   waiting: true,
   left: "1000.00",
-  purpose: "deposit" as const,
   outcome: null,
   correctiveGoes: "none" as const,
   place: "outside_waitron" as const,
@@ -42,14 +41,9 @@ const F3 = {
 const es = BOOKINGS_STRINGS.es;
 
 /** A Spanish payment line as the strings file words it, paid on 7 Dec 2026. */
-function esLine(
-  purpose: keyof typeof es,
-  kind: keyof typeof es,
-  number: string,
-  amount: string,
-): string {
+function esLine(kind: keyof typeof es, number: string, amount: string): string {
   return es["payment.line"]
-    .replace("{purpose}", es[purpose])
+    .replace("{purpose}", es["payment.purpose_advance"])
     .replace("{kind}", es[kind])
     .replace("{number}", number)
     .replace("{amount}", amount)
@@ -106,8 +100,8 @@ const paymentDialog = (el: BookingsScreen) =>
 
 describe("a booking's payments", () => {
   it.each([
-    ["en", "Deposit: Full invoice F/3 · €1,000.00 · outside Waitron · 7 Dec 2026"],
-    ["es", esLine("payment.purpose_deposit", "payment.full_invoice", "F/3", "1000,00 €")],
+    ["en", "Advance payment: Full invoice F/3 · €1,000.00 · outside Waitron · 7 Dec 2026"],
+    ["es", esLine("payment.full_invoice", "F/3", "1000,00 €")],
   ])("lists each payment on its booking (%s)", async (language, expected) => {
     setLocale(language);
     const el = await mount(
@@ -141,7 +135,6 @@ describe("a booking's payments", () => {
     saleId: "sale-s7",
     invoiceNumber: "S/7",
     total: "150.00",
-    purpose: "advance" as const,
     outcome: {
       kind: "given_back" as const,
       on: "2026-12-14",
@@ -153,7 +146,6 @@ describe("a booking's payments", () => {
     waiting: false,
     left: null,
     correctiveGoes: null,
-    purpose: "advance" as const,
     usedOn: { table: "Terrace 3" },
   };
   const ON_BILL = {
@@ -190,11 +182,11 @@ describe("a booking's payments", () => {
       ),
     );
 
-  it("shows a failed opening even before the deposit has been used or refunded", async () => {
+  it("shows a failed opening even before the advance payment has been used or refunded", async () => {
     const payment = { ...S118, place: { id: "p", name: "Bar", opening: "failed" as const } };
     const el = await mount(stubApi([{ ...ACME, payments: [payment] }]));
     expect(wideRows(el)).toEqual([
-      ["Deposit: Receipt S/118 · €1,000.00 · Bar drawer · 7 Dec 2026"],
+      ["Advance payment: Receipt S/118 · €1,000.00 · Bar drawer · 7 Dec 2026"],
     ]);
     expect(el.shadowRoot!.querySelector('[part="booking-drawer-failed"]')?.textContent).toContain(
       "Drawer didn’t open",
@@ -268,7 +260,7 @@ describe("a booking's payments", () => {
       "en",
       [
         [
-          "Deposit: Receipt S/2 · €1,000.00 · outside Waitron · 7 Dec 2026",
+          "Advance payment: Receipt S/2 · €1,000.00 · outside Waitron · 7 Dec 2026",
           "Kept by the restaurant",
         ],
         [
@@ -279,30 +271,27 @@ describe("a booking's payments", () => {
           "Advance payment: Full invoice F/3 · €1,000.00 · outside Waitron · 7 Dec 2026",
           "Used on Terrace 3's bill",
         ],
-        ["Deposit: Receipt S/9 · €1,000.00 · outside Waitron · 7 Dec 2026", "Used on a bill"],
-        ["Deposit: Receipt S/118 · €1,000.00 · outside Waitron · 7 Dec 2026"],
+        [
+          "Advance payment: Receipt S/9 · €1,000.00 · outside Waitron · 7 Dec 2026",
+          "Used on a bill",
+        ],
+        ["Advance payment: Receipt S/118 · €1,000.00 · outside Waitron · 7 Dec 2026"],
       ],
     ],
     [
       "es",
       [
+        [esLine("payment.receipt", "S/2", "1000,00 €"), es["payment.state_kept"]],
         [
-          esLine("payment.purpose_deposit", "payment.receipt", "S/2", "1000,00 €"),
-          es["payment.state_kept"],
-        ],
-        [
-          esLine("payment.purpose_advance", "payment.receipt", "S/7", "150,00 €"),
+          esLine("payment.receipt", "S/7", "150,00 €"),
           es["payment.state_drawer"].replace("{printer}", "Bar").replace("{date}", "14 dic 2026"),
         ],
         [
-          esLine("payment.purpose_advance", "payment.full_invoice", "F/3", "1000,00 €"),
+          esLine("payment.full_invoice", "F/3", "1000,00 €"),
           es["payment.state_on_table_bill"].replace("{table}", "Terrace 3"),
         ],
-        [
-          esLine("payment.purpose_deposit", "payment.receipt", "S/9", "1000,00 €"),
-          es["payment.state_on_bill"],
-        ],
-        [esLine("payment.purpose_deposit", "payment.receipt", "S/118", "1000,00 €")],
+        [esLine("payment.receipt", "S/9", "1000,00 €"), es["payment.state_on_bill"]],
+        [esLine("payment.receipt", "S/118", "1000,00 €")],
       ],
     ],
   ])(
@@ -350,9 +339,9 @@ describe("a booking's payments", () => {
       (line) => line.textContent!.replace(/\s+/g, " ").trim(),
     );
     expect(lines).toEqual([
-      "Deposit: Receipt S/2 · €1,000.00 · outside Waitron · 7 Dec 2026",
+      "Advance payment: Receipt S/2 · €1,000.00 · outside Waitron · 7 Dec 2026",
       "Kept by the restaurant",
-      "Deposit: Receipt S/118 · €1,000.00 · outside Waitron · 7 Dec 2026",
+      "Advance payment: Receipt S/118 · €1,000.00 · outside Waitron · 7 Dec 2026",
     ]);
   });
 
@@ -506,10 +495,6 @@ describe("a booking's payments", () => {
         .shadowRoot!.querySelector("input")!;
       input.value = "1000.00";
       input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-      await chooseOption(
-        dialog.shadowRoot!.querySelector("wt-segmented-control[name=purpose]")!,
-        "deposit",
-      );
       await dialog.updateComplete;
       return () => dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment]")!;
     };
@@ -556,10 +541,6 @@ describe("a booking's payments", () => {
     input.value = "3500.00";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await dialog.updateComplete;
-    await chooseOption(
-      dialog.shadowRoot!.querySelector("wt-segmented-control[name=purpose]")!,
-      "deposit",
-    );
     expect(dialog.shadowRoot!.querySelector("wt-input[name=taxId]")).toBeNull();
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment]")!.click();
     await flush(el);

@@ -602,7 +602,6 @@ describe("Bookings API: a booking's payments", () => {
     place: "outside_waitron",
     receivedOn: "2026-12-05",
     invoice: { kind: "full", recipient: ACME },
-    purpose: "deposit",
   };
   const e1 = () => ({ ...E1, submissionId: randomUUID() });
 
@@ -626,6 +625,7 @@ describe("Bookings API: a booking's payments", () => {
     });
     expect(res.status).toBe(201);
     const { saleId } = (await res.json()) as { saleId: string };
+    expect(core.issued[0]).not.toHaveProperty("purpose");
     expect(core.issued).toEqual([
       expect.objectContaining({
         bookingId: id,
@@ -654,44 +654,11 @@ describe("Bookings API: a booking's payments", () => {
         kind: "full",
         waiting: true,
         left: "1000.00",
-        purpose: "deposit",
         outcome: null,
         correctiveGoes: "none",
         usedOn: null,
       },
     ]);
-  });
-
-  it("records an advance payment's purpose and lists it, asking core for the same sale as a deposit", async () => {
-    const { ctx, core, managerCookie } = await setupVenue();
-    const app = mountApp(ctx);
-    const deposit = await acmeBooking(app, managerCookie);
-    const advance = await acmeBooking(app, managerCookie);
-    for (const [id, purpose] of [
-      [deposit, "deposit"],
-      [advance, "advance"],
-    ] as const) {
-      const res = await send(
-        app,
-        "POST",
-        `/management-api/bookings/${id}/payments`,
-        managerCookie,
-        { ...e1(), purpose },
-      );
-      expect(res.status).toBe(201);
-    }
-    const listed = (await (
-      await send(app, "GET", "/management-api/bookings?date=2026-12-14", managerCookie)
-    ).json()) as { id: string; payments: { purpose: string }[] }[];
-    expect(listed.find((b) => b.id === deposit)!.payments.map((p) => p.purpose)).toEqual([
-      "deposit",
-    ]);
-    expect(listed.find((b) => b.id === advance)!.payments.map((p) => p.purpose)).toEqual([
-      "advance",
-    ]);
-    const [first, second] = core.issued;
-    expect(second).toEqual({ ...first, bookingId: advance });
-    expect(first).not.toHaveProperty("purpose");
   });
 
   it("refuses a person without booking.manage and issues nothing", async () => {
@@ -722,10 +689,6 @@ describe("Bookings API: a booking's payments", () => {
     ["invoice", { invoice: { kind: "receipt" } }],
     ["invoice.recipient", { invoice: { kind: "full" } }],
     ["submissionId", { submissionId: "1" }],
-    ["purpose", { purpose: undefined }],
-    ["purpose", { purpose: null }],
-    ["purpose", { purpose: "tip" }],
-    ["purpose", { purpose: "Deposit" }],
   ] as const)("refuses a bad %s and issues nothing", async (field, change) => {
     const { ctx, core, managerCookie } = await setupVenue();
     const app = mountApp(ctx);
@@ -1071,7 +1034,6 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
     place: "outside_waitron",
     receivedOn: "2026-08-10",
     invoice: { kind: "ticket" },
-    purpose: "deposit",
     submissionId: randomUUID(),
   });
 

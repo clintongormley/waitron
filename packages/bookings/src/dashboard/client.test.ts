@@ -269,7 +269,6 @@ describe("BookingApi — a booking's payments", () => {
       place: "outside_waitron",
       receivedOn: "2026-12-05",
       invoice: { kind: "ticket" as const },
-      purpose: "deposit" as const,
       submissionId: "11111111-1111-4111-8111-111111111111",
       delivery: { medium: "email" as const, recipient: "ana@example.com" },
     };
