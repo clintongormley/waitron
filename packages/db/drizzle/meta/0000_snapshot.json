@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ced78549-cb54-4222-8fc5-b7d53c97fc2b",
+  "id": "0dbbf126-49ed-4cbc-8bf3-c32ad57b7f19",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1469,6 +1469,34 @@
           "notNull": false,
           "autoincrement": false
         },
+        "advance_booking_id": {
+          "name": "advance_booking_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "advance_booking_date": {
+          "name": "advance_booking_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "advance_party_size": {
+          "name": "advance_party_size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "advance_table_id": {
+          "name": "advance_table_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "order_number": {
           "name": "order_number",
           "type": "integer",
@@ -1797,6 +1825,14 @@
           ],
           "isUnique": false,
           "where": "\"working_orders\".\"collected_at\" is null and \"working_orders\".\"status\" <> 'abandoned' and \"working_orders\".\"kitchen_ticketed\" = 1"
+        },
+        "working_orders_advance_booking_idx": {
+          "name": "working_orders_advance_booking_idx",
+          "columns": [
+            "advance_booking_id"
+          ],
+          "isUnique": false,
+          "where": "\"working_orders\".\"advance_booking_id\" is not null"
         },
         "working_orders_status_idx": {
           "name": "working_orders_status_idx",

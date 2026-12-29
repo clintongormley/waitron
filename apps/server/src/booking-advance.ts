@@ -1,4 +1,11 @@
 import "./errors.js";
+import { bookingAdvances } from "@waitron/bookings";
+import { readIssueZone } from "@waitron/fiscal";
+import { civilDateOf } from "@waitron/reporting";
+import { linkCardBillPayments, type PaymentRow } from "./bill-payment-rows.js";
+import { paymentStaffId } from "./request-config.js";
+import { storedBillRecipient } from "./parties.js";
+import { cardSaleMoment, type CardTiming } from "./sale-day.js";
 import { recordBookingCash } from "./booking-drawer.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { advancePlacesOf, refundDrawers } from "./refund-drawers.js";
@@ -14,7 +21,12 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { correctionTargetsFor, recordSale, withIssuanceTransaction } from "@waitron/core";
+import {
+  type SettleSaleTender,
+  correctionTargetsFor,
+  recordSale,
+  withIssuanceTransaction,
+} from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { prepareIssueClock, type FiscalBackend, type TrustedClock } from "@waitron/fiscal";
 import type {
@@ -29,6 +41,7 @@ import {
   jobOrigin,
   localCalendarDate,
   saleId as brandSaleId,
+  workingOrderId as brandWorkingOrderId,
   type Decimal,
 } from "@waitron/shared";
 import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
@@ -89,17 +102,72 @@ async function receiptFacts(tx: Transaction, tableId: string | null) {
   };
 }
 
-/**
- * A booking's payment before its day: one line of `amount` at the dine-in rate of the day it
- * arrived, filed from the dashboard with that day as its operation date, settled by one `other`
- * tender at the recording moment. A `req.delivery` this box cannot use is refused before anything is
- * filed; a filed payment whose document then reaches nobody stays filed, its document listed.
- */
+export async function settleBookingCard(
+  tx: Transaction,
+  deps: BookingAdvanceDeps,
+  cfg: SaleOriginConfig,
+  payment: PaymentRow,
+  provided: CardTiming | undefined,
+): Promise<boolean> {
+  const [order] = await tx
+    .select()
+    .from(workingOrders)
+    .where(eq(workingOrders.id, payment.workingOrderId));
+  if (!order?.advanceBookingId) return false;
+  const operatorId = paymentStaffId(payment);
+  const moment = provided && cardSaleMoment(provided);
+  const receivedOn = civilDateOf(
+    new Date(moment ?? payment.receivedAt!),
+    await readIssueZone(tx, cfg),
+  );
+  const recipient = storedBillRecipient(order);
+  const delivery = order.invoiceDelivery;
+  const printerId =
+    delivery?.medium === "a4"
+      ? delivery.pagePrinterId
+      : delivery?.medium === "receipt"
+        ? delivery.printerId
+        : undefined;
+  const { saleId } = await issueBookingAdvance(
+    tx,
+    deps,
+    cfg,
+    {
+      bookingId: order.advanceBookingId,
+      bookingDate: order.advanceBookingDate!,
+      tableId: order.advanceTableId,
+      partySize: order.advancePartySize!,
+      invoice: recipient ? { kind: "full", recipient } : { kind: "ticket" },
+      delivery:
+        delivery?.medium === "email" ? delivery : printerId ? { medium: "print", printerId } : null,
+      operatorId,
+      receivedOn,
+      amount: centsToDecimal(payment.applied),
+      place: "outside_waitron",
+    },
+    payment,
+  );
+  await tx.insert(bookingAdvances).values({
+    bookingId: order.advanceBookingId,
+    advanceSaleId: saleId,
+    recordedBy: operatorId,
+    submissionId: payment.submissionId,
+    fingerprint: payment.fingerprint,
+  });
+  await linkCardBillPayments(tx, [payment], saleId, new Set());
+  await tx
+    .update(workingOrders)
+    .set({ status: "settled", settledAt: payment.receivedAt })
+    .where(eq(workingOrders.id, order.id));
+  return true;
+}
+
 export async function issueBookingAdvance(
   tx: Transaction,
   deps: BookingAdvanceDeps,
   cfg: SaleOriginConfig,
   req: IssueBookingAdvanceRequest,
+  card?: PaymentRow,
 ): Promise<{ saleId: string }> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   const clock = await prepareIssueClock(tx, cfg, deps.clock);
@@ -147,7 +215,16 @@ export async function issueBookingAdvance(
     kind: "department",
     departmentId: receipt.departmentId,
   });
+  const tender: SettleSaleTender = {
+    method: card ? "card" : "other",
+    billPaymentId: card?.id,
+    amount: req.amount,
+    tipAmount: "0.00",
+    cashTendered: null,
+    settledAt: card ? new Date(card.receivedAt!) : reading.instant,
+  };
   const { saleId } = await recordSale(tx, deps.backend, {
+    workingOrderId: card && brandWorkingOrderId(card.workingOrderId),
     receipt: { ...receipt, guestCount: null },
     origin: cfg.origin,
     nodeId: cfg.nodeId,
@@ -160,22 +237,12 @@ export async function issueBookingAdvance(
     clock: pinnedAt(clock, reading),
     operatorId: req.operatorId,
     operationDate: req.receivedOn,
-    settlement: {
-      kind: "immediate",
-      tenders: [
-        {
-          method: "other",
-          amount: req.amount,
-          tipAmount: "0.00",
-          cashTendered: null,
-          settledAt: reading.instant,
-        },
-      ],
-    },
+    settlement: { kind: "immediate", tenders: [tender] },
   });
-  await tx
-    .insert(advancePlaces)
-    .values({ advanceSaleId: saleId, printerId, note: printerId === null ? req.note : null });
+  if (!card)
+    await tx
+      .insert(advancePlaces)
+      .values({ advanceSaleId: saleId, printerId, note: printerId === null ? req.note : null });
   if (printerId !== null)
     await recordBookingCash(tx, {
       printerId,
