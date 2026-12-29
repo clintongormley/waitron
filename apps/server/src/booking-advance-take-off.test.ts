@@ -1056,6 +1056,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
           await expectClosedByButton(venue, venue.cookie, id, closed);
         } else if (seated) {
           await expectClosedByButton(venue, venue.cookie, id, seat);
+          expect(await bookingStatus(bookingId)).toBe("completed");
         } else {
           const applied = await apply();
           expect(read()).toEqual([sent]);

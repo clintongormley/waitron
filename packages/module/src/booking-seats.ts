@@ -198,6 +198,7 @@ export interface WaitingBookingPayment {
 }
 
 export interface BookingPayments {
+  completeSeatedBill(tx: Transaction, billId: string): Promise<void>;
   /**
    * The payments of bookings dated the venue's day at `now` or the day before that are booked or
    * seated, whether or not a bill has taken them off since.
