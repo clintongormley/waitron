@@ -34,6 +34,12 @@ export async function adminTillCookie(
   return `${SESSION_COOKIE}=${session.token}; ${proof}`;
 }
 
+/** Presses Change customer on the page `path`, naming the latest number that page shows. */
+export async function pressChange(app: Hono, cookie: string, path: string, body: object) {
+  const { latestNumber = "" } = (await send(app, cookie, "GET", path)).json;
+  return send(app, cookie, "POST", path, { latestNumber, ...body });
+}
+
 /** Makes the receipt `saleId` a full invoice naming Acme SL, through `app` under `cookie`; the
  * credit's and the full invoice's ids. */
 export async function makeFullInvoice(

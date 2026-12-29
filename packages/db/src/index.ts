@@ -33,9 +33,11 @@ export {
   cameBackSql,
   closedReopeningSql,
   correctivesOf,
+  documentCancelledBy,
   earliestOfRepeats,
   firstOfRepeatsSql,
-  originalIsReceipt,
+  linkFromReceipt,
+  movedOn,
   ownCorrectivesOf,
 } from "./correctives-of.js";
 export { newestVersionFirst, standingDocumentId } from "./standing-document.js";

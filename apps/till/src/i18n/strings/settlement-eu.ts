@@ -66,8 +66,6 @@ export const basqueSettlement = {
     "Faktura honetan bezero bati fakturatutako aurrerakina kendu da. Ezin da beste bezero baten izenean jarri.",
   "customer_change.is_advance":
     "Aurrerakin baten faktura da. Ezin da beste bezero baten izenean jarri.",
-  "customer_change.already_moved":
-    "Faktura honek beste bat ordezkatu du edo beste batek ordezkatu du hau. Ezin da beste bezero baten izenean jarri.",
   "customer_change.reissue":
     "Aurreko bezeroaren faktura ({old}) baliogabetu eta datu hauekin faktura berria jaulkiko da.",
   "customer_change.invoice_heading": "Faktura berria",

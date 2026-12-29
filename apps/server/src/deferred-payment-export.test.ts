@@ -15,8 +15,8 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
-import { inTx, seatedWith, send } from "./testing/bill-venue.js";
-import { adminTillCookie, payPart } from "./testing/full-invoice-give-back.js";
+import { inTx, seatedWith } from "./testing/bill-venue.js";
+import { adminTillCookie, payPart, pressChange } from "./testing/full-invoice-give-back.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { credit } from "./testing/order-venue.js";
 import {
@@ -332,10 +332,9 @@ describe("listDeferredPaymentInvoices", () => {
       sql`select id from sales where working_order_id = ${party.tabId}`,
     );
     const cookie = await inTx(t.venue, (tx) => adminTillCookie(tx, t.venue));
-    const changed = await send(
+    const changed = await pressChange(
       t.venue.app,
       cookie,
-      "POST",
       `/api/transactions/${sale!.id}/customer-change`,
       {
         submissionId: randomUUID(),

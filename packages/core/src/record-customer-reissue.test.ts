@@ -50,6 +50,8 @@ const ANA: Counterparty = { taxId: "12345678Z", legalName: "Ana Garcia", country
 const ANA_ADDRESS = "2 Main Street, 28013 Madrid, Spain";
 const BOB: Counterparty = { taxId: "B12345674", legalName: "Bob Foods SL", countryCode: "ES" };
 const BOB_ADDRESS = "9 Quay Street, 08001 Barcelona, Spain";
+const CAL: Counterparty = { taxId: "A58818501", legalName: "Cal Hotels SA", countryCode: "ES" };
+const CAL_ADDRESS = "1 Hill Road, 28013 Madrid, Spain";
 const SOLD = new Date("2026-03-01T13:05:00+01:00");
 const MOVED = new Date("2026-04-02T10:00:00+02:00");
 
@@ -246,6 +248,41 @@ async function seriesNext(id: SeriesId): Promise<number | undefined> {
   return series?.n;
 }
 
+async function openGiveBack(originalId: SaleId): Promise<void> {
+  await suite.db.insert(invoiceCorrections).values({
+    originalSaleId: originalId,
+    submissionId: newId(),
+    fingerprint: "f",
+    gross: 300,
+    reason: "Wrong dish",
+    requestedBy: personId,
+    authorizedBy: personId,
+    viaOverride: false,
+    source: "device",
+    deviceId,
+    nodeId,
+    state: "open",
+  });
+}
+
+async function refundPending(originalId: SaleId): Promise<void> {
+  const [tender] = await suite.db.select().from(tenders).where(eq(tenders.saleId, originalId));
+  await suite.db.insert(refunds).values({
+    submissionId: newId(),
+    fingerprint: "refund",
+    appliedAmount: 300,
+    reason: "Goodwill",
+    authorizedBy: personId,
+    requestedBy: personId,
+    source: "operator_script",
+    nodeId,
+    method: "cash",
+    state: "pending",
+    saleId: originalId,
+    tenderId: tender!.id,
+  });
+}
+
 /** What a refused move must leave as it was. */
 async function written() {
   const [counted] = suite.db.all<{ sales: number; links: number; records: number }>(sql`select
@@ -399,16 +436,36 @@ describe("recordCustomerReissue", () => {
     expect(await written()).toEqual(before);
   });
 
-  it("refuses moving a moved invoice again, from its new invoice or its original, with nothing written", async () => {
-    const originalId = await sellFull();
-    const { invoiceSaleId } = await move(originalId);
+  it.each(["its new invoice", "its original"])(
+    "moves a moved invoice again, from %s: the credit cancels the new invoice, and the payment stays",
+    async (page) => {
+      const originalId = await sellFull();
+      const first = await move(originalId);
 
-    for (const saleId of [invoiceSaleId, originalId])
-      await expectRefused(saleId, {
-        code: "sale.reissue_not_admitted",
-        params: { saleId, reason: "already_moved" },
+      const second = await move(page === "its original" ? originalId : first.invoiceSaleId, {
+        counterparty: CAL,
+        recipientAddress: CAL_ADDRESS,
       });
-  });
+
+      expect(await stored(second.creditSaleId)).toMatchObject({
+        correctsSaleId: first.invoiceSaleId,
+        counterpartyTaxId: BOB.taxId,
+        total: -3630,
+      });
+      expect(await stored(second.invoiceSaleId)).toMatchObject({
+        counterpartyTaxId: CAL.taxId,
+        total: 3630,
+        supplyDay: "2026-03-01",
+      });
+      expect(await suite.db.select().from(saleReissues)).toMatchObject([
+        { originalSaleId: originalId, ...first },
+        { originalSaleId: originalId, ...second },
+      ]);
+      expect(await suite.db.select({ saleId: tenders.saleId }).from(tenders)).toEqual([
+        { saleId: originalId },
+      ]);
+    },
+  );
 
   it("moves an F1 not paid yet, writing no settlement", async () => {
     const originalId = await sellFull({ settlement: { kind: "deferred" } });
@@ -486,7 +543,7 @@ describe("recordCustomerReissue", () => {
     });
   });
 
-  it("refuses an F1 issued as an advance, though no invoice has taken it off yet, with nothing written", async () => {
+  it("refuses an F1 issued as an advance, or its later move, though no invoice has taken it off yet, with nothing written", async () => {
     const advanceId = await sellFull();
     const { id: billId } = await seedWorkingOrder(suite.db, {
       source: "device",
@@ -521,6 +578,21 @@ describe("recordCustomerReissue", () => {
       code: "sale.reissue_not_admitted",
       params: { saleId: advanceId, reason: "is_advance" },
     });
+
+    const movedId = await sellFull();
+    const { invoiceSaleId } = await move(movedId);
+    const [held] = await suite.db.select().from(billPayments);
+    const [other] = await suite.db
+      .insert(billPayments)
+      .values({ ...held!, id: newId(), submissionId: newId() })
+      .returning({ id: billPayments.id });
+    await suite.db
+      .insert(billAdvances)
+      .values({ workingOrderId: billId, advanceSaleId: movedId, billPaymentId: other!.id });
+    await expectRefused(invoiceSaleId, {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: invoiceSaleId, reason: "is_advance" },
+    });
   });
 
   it("refuses a corrective of an F1, naming it, with nothing written", async () => {
@@ -550,20 +622,7 @@ describe("recordCustomerReissue", () => {
 
   it("refuses an F1 with a give-back open with nothing written", async () => {
     const originalId = await sellFull();
-    await suite.db.insert(invoiceCorrections).values({
-      originalSaleId: originalId,
-      submissionId: newId(),
-      fingerprint: "f",
-      gross: 300,
-      reason: "Wrong dish",
-      requestedBy: personId,
-      authorizedBy: personId,
-      viaOverride: false,
-      source: "device",
-      deviceId,
-      nodeId,
-      state: "open",
-    });
+    await openGiveBack(originalId);
 
     await expectRefused(originalId, {
       code: "sale.reissue_not_admitted",
@@ -573,25 +632,26 @@ describe("recordCustomerReissue", () => {
 
   it("refuses an F1 with a refund of its tender still pending with nothing written", async () => {
     const originalId = await sellFull();
-    const [tender] = await suite.db.select().from(tenders).where(eq(tenders.saleId, originalId));
-    await suite.db.insert(refunds).values({
-      submissionId: newId(),
-      fingerprint: "refund",
-      appliedAmount: 300,
-      reason: "Goodwill",
-      authorizedBy: personId,
-      requestedBy: personId,
-      source: "operator_script",
-      nodeId,
-      method: "cash",
-      state: "pending",
-      saleId: originalId,
-      tenderId: tender!.id,
-    });
+    await refundPending(originalId);
 
     await expectRefused(originalId, {
       code: "sale.reissue_not_admitted",
       params: { saleId: originalId, reason: "refund_pending" },
+    });
+  });
+
+  it.each<[string, "first" | "moved", (saleId: SaleId) => Promise<void>, string]>([
+    ["a refund of the first sale's tender pending", "first", refundPending, "refund_pending"],
+    ["a give-back of the first sale open", "first", openGiveBack, "correction_open"],
+    ["a give-back of the moved invoice open", "moved", openGiveBack, "correction_open"],
+  ])("refuses a later move with %s, with nothing written", async (_, on, begin, reason) => {
+    const originalId = await sellFull();
+    const { invoiceSaleId } = await move(originalId);
+    await begin(on === "first" ? originalId : invoiceSaleId);
+
+    await expectRefused(invoiceSaleId, {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: invoiceSaleId, reason },
     });
   });
 
@@ -609,11 +669,18 @@ describe("recordCustomerReissue", () => {
 });
 
 /** A payment on account of `gross` at `rate` on a receipt naming nobody (FS/12's shape). */
-async function sellAdvanceReceipt(base: string, gross: string, rate = "10.00"): Promise<SaleId> {
-  return sellFull({
+async function sellAdvanceReceipt(
+  base: string,
+  gross: string,
+  rate = "10.00",
+  customer: Partial<RecordSaleInput> = {
     seriesId: receiptSeriesId,
     counterparty: undefined,
     recipientAddress: undefined,
+  },
+): Promise<SaleId> {
+  return sellFull({
+    ...customer,
     total: gross,
     lines: [
       {
@@ -633,6 +700,25 @@ async function sellAdvanceReceipt(base: string, gross: string, rate = "10.00"): 
       tenders: [{ method: "cash", amount: gross, tipAmount: "0", settledAt: SOLD }],
     },
   });
+}
+
+function makeFull(receiptSaleId: SaleId) {
+  return withTransaction(suite.db, (tx) =>
+    recordReissue(tx, backend, {
+      origin: deviceOrigin(deviceId),
+      nodeId,
+      receiptSaleId,
+      receiptSeriesId,
+      fullSeriesId,
+      counterparty: ANA,
+      recipientAddress: ANA_ADDRESS,
+      operatorId: personId,
+      clock: clockAt(SOLD.toISOString(), 60),
+      locale: "es-ES",
+      invoiceLocales: ["es-ES"],
+      operationDescription: "Sale on premises",
+    }),
+  );
 }
 
 interface TakenOff {
@@ -710,6 +796,41 @@ async function expectLinesAddUpToBase(saleId: SaleId): Promise<void> {
     ),
   );
 }
+
+describe("recordCustomerReissue of a payment on account not taken off yet", () => {
+  const isAdvance = (saleId: SaleId) => ({
+    code: "sale.reissue_not_admitted",
+    params: { saleId, reason: "is_advance" },
+  });
+
+  it("refuses one whose receipt was made a full invoice, from that invoice or its receipt, with nothing written", async () => {
+    const receiptId = await sellAdvanceReceipt("27.27", "30.00");
+    const { invoiceSaleId } = await makeFull(receiptId);
+
+    await expectRefused(invoiceSaleId, isAdvance(invoiceSaleId));
+    await expectRefused(receiptId, isAdvance(receiptId));
+  });
+
+  it("moves one issued as a full invoice from the start once, and refuses a second move", async () => {
+    const depositId = await sellAdvanceReceipt("27.27", "30.00", "10.00", {});
+
+    const { invoiceSaleId } = await move(depositId);
+
+    expect(await stored(invoiceSaleId)).toMatchObject({
+      counterpartyTaxId: BOB.taxId,
+      total: 3000,
+    });
+    await expectRefused(invoiceSaleId, isAdvance(invoiceSaleId));
+  });
+
+  it("refuses a later move of an invoice another invoice has taken off, with nothing written", async () => {
+    const firstId = await sellFull();
+    const { invoiceSaleId } = await move(firstId);
+    await sellTakingOff("83.70", [{ advanceId: firstId, base: "33.00", gross: "36.30" }]);
+
+    await expectRefused(invoiceSaleId, isAdvance(invoiceSaleId));
+  });
+});
 
 describe("recordCustomerReissue of a full invoice that took an advance off (P16-P19)", () => {
   it("FF/20, 120.00 of dishes with FS/12's 30.00 taken off: the credit reverses the deduction at +30.00, the new invoice takes FS/12 off again, and no money moves", async () => {
@@ -941,22 +1062,7 @@ describe("recordCustomerReissue of a full invoice that took an advance off (P16-
 
   it("P17: refuses advance_taken_off when the advance taken off is a receipt since made a full invoice, with nothing written", async () => {
     const madeFull = await sellAdvanceReceipt("27.27", "30.00");
-    await withTransaction(suite.db, (tx) =>
-      recordReissue(tx, backend, {
-        origin: deviceOrigin(deviceId),
-        nodeId,
-        receiptSaleId: madeFull,
-        receiptSeriesId,
-        fullSeriesId,
-        counterparty: ANA,
-        recipientAddress: ANA_ADDRESS,
-        operatorId: personId,
-        clock: clockAt(SOLD.toISOString(), 60),
-        locale: "es-ES",
-        invoiceLocales: ["es-ES"],
-        operationDescription: "Sale on premises",
-      }),
-    );
+    await makeFull(madeFull);
     const takingMadeFull = await sellTakingOff("90.00", [
       { advanceId: madeFull, base: "27.27", gross: "30.00" },
     ]);

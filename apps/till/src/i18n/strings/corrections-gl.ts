@@ -81,8 +81,6 @@ export const galicianCorrections = {
   "close_without_paying.total_unpaid": "Sen pagar",
   "customer_change.advance_taken_off":
     "Non se pode cambiar o cliente porque a factura desconta un pagamento a conta facturado a un cliente.",
-  "customer_change.already_moved":
-    "Non se pode cambiar o cliente porque esta factura substitúe outra ou xa foi substituída.",
   "customer_change.confirm_other": "Emite a factura nova",
   "customer_change.confirm_same": "Emite a factura actualizada",
   "customer_change.done_cancels": "A factura {corrective} anula a {old}.",

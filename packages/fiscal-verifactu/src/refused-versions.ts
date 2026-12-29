@@ -6,9 +6,9 @@ import { AUTOMATIC_KEY_PREFIX, recordCaseEvent } from "./filing-cases.js";
 import { handleRefusalAlert } from "./refusal-alert.js";
 import { openSifId } from "./registro-sif.js";
 
-/** What AEAT holds of `saleId`'s invoice, added up over it, its corrections and the document it was
- * made or moved from with that one's credit ({@link AuthorityHolds}). `refused` are the records with an
- * open case. */
+/** What AEAT holds of `saleId`'s invoice, added up over it, its corrections and every document its
+ * bill was made or moved from, each with its credit ({@link AuthorityHolds}). `refused` are the records
+ * with an open case. */
 export async function heldOf(tx: Transaction, saleId: string, nodeId: NodeId) {
   const sifId = (await openSifId(tx, nodeId)) ?? null;
   // `unclear`: 3000 says AEAT holds one; 1112 has its own fix, which asks for the day of the sale;
@@ -18,7 +18,8 @@ export async function heldOf(tx: Transaction, saleId: string, nodeId: NodeId) {
       select ${saleId}
       union select corrects_sale_id from sales join invoice on sales.id = invoice.id
         where replaces_original = 1
-      union select original_sale_id from sale_reissues join invoice on invoice_sale_id = invoice.id
+      union select coalesce(credit.credits_sale_id, credit.corrects_sale_id) from sale_reissues
+        join invoice on invoice_sale_id = invoice.id join sales credit on credit.id = credit_sale_id
       union select credit_sale_id from sale_reissues join invoice on invoice_sale_id = invoice.id)
     select r.id, r.sale_id as sale, cast(round(100 * (r.importe_total
         - coalesce(r.importe_rectificacion ->> '$.BaseRectificada', 0)
@@ -42,7 +43,7 @@ export async function heldOf(tx: Transaction, saleId: string, nodeId: NodeId) {
   const anyRefused = refused.length > 0 || answers.has("refused");
   let holds: AuthorityHolds = "other";
   if (answers.has("unclear")) return { holds, refused };
-  if (answers.has("unanswered")) holds = anyRefused ? "waiting" : "unanswered";
+  if (answers.has("unanswered")) holds = anyRefused ? "waiting" : "other";
   else if (anyRefused && [...held.values()].reduce((a, b) => a + b, 0) === 0) holds = "nothing";
   return { holds, refused };
 }

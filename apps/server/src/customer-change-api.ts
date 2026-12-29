@@ -4,6 +4,7 @@ import { withTransaction } from "@waitron/db";
 import { authorize, type PinThrottle } from "@waitron/identity";
 import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { saleId as brandSaleId } from "@waitron/shared";
+import { invalid } from "./bill-allocation.js";
 import { asObject } from "./bill-payments-api.js";
 import { parseCorrectiveDelivery } from "./corrective-delivery.js";
 import {
@@ -78,6 +79,8 @@ export function mountCustomerChangeApi(
         body.correctiveDelivery === undefined
           ? undefined
           : parseCorrectiveDelivery(body.correctiveDelivery);
+      const { latestNumber: shownNumber } = body;
+      if (typeof shownNumber !== "string") throw invalid("latestNumber");
       const override = overrideOf(body);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       const toCheck = await overrideToCheck(
@@ -117,6 +120,7 @@ export function mountCustomerChangeApi(
                     recipient,
                     ...(delivery !== undefined && { delivery }),
                     shownReopened: body.reopened === true,
+                    shownNumber,
                   },
                   { device, personId: session.personId, authz },
                 ),

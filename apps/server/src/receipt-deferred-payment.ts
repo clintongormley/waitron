@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import { originalIsReceipt, saleReissues, sales, tenders, type Transaction } from "@waitron/db";
+import { movedOn, saleReissues, sales, tenders, type Transaction } from "@waitron/db";
 import { readBankAccount } from "@waitron/provisioning";
 import { centsToDecimal } from "@waitron/shared";
 import { closedBillMoney } from "./closed-bill-money.js";
@@ -10,9 +10,9 @@ import type { DeferredPayment } from "./receipt-facts.js";
  * venue's bank account as it is now, and, when that sale also holds other payments, its deferred
  * line's amount as what is still owed: `saleId`'s total less the money the bill has received, no
  * more than was deferred and no less than 0.00. It follows a sale back through replacements and
- * restatements, and from a full invoice to the receipt it was made from or the full invoice it was
- * moved from; never through corrections by differences, nor from the credit that cancelled
- * either. A version a later restatement restates answers nothing. A full invoice moved to another
+ * restatements, and from a full invoice made or moved from another document to the sale the first
+ * of those moves started from; never through corrections by differences, nor from a credit that
+ * cancelled one of its documents. A version a later restatement restates answers nothing. A full invoice moved to another
  * customer, and every version of it, answers nothing: the new invoice carries the debt, and the old
  * customer must not be asked to pay it too.
  */
@@ -66,8 +66,8 @@ export function deferredTenderQuery(saleId: string): SQL {
     where t.method = 'deferred'
       and not exists (select 1 from ${sales} later where later.restates_sale_id = ${saleId})
       and not exists (
-        select 1 from versions v cross join ${saleReissues} m on m.original_sale_id = v.id
-        where not ${originalIsReceipt(sql`m.original_sale_id`)}
+        select 1 from versions v cross join ${sales} m on m.id = v.id
+        where m.counterparty_tax_id is not null and ${movedOn(sql`v.id`)}
       )
     limit 1
   `;

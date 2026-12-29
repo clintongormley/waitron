@@ -10,6 +10,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { computeCategorySales, currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import { nodeId as brandNodeId } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
+import { readAccountantInvoices } from "./accountant-export.js";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery } from "./find-bill-query.js";
 import type { TransactionRow } from "./find-bill-types.js";
@@ -20,6 +21,7 @@ import {
 } from "./testing/full-invoice-give-back.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { LIGHTHOUSE, moveTo } from "./testing/moved-deferred-invoice.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -314,6 +316,41 @@ describe("a full invoice made from the table's ticket after Give money back", ()
       total: "16.50",
       payments: [["cash", "16.50", ["5.50"]]],
     });
+  });
+
+  it("moved to another customer after €55.00 back on it, the new invoice lists the €16.50 kept from the deposit's payment and the one it left keeps its €49.50", async () => {
+    const { saleId } = await exampleTable("cash");
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
+    await giveBack(invoiceSaleId, "55.00", "cash", adminCookie);
+
+    const movedId = await moveTo({ venue: venue() }, invoiceSaleId);
+
+    expect(await paperPayments(movedId)).toEqual({
+      total: "16.50",
+      payments: [["cash", "16.50", ["5.50"]]],
+    });
+    expect(await paperPayments(invoiceSaleId)).toEqual({
+      total: "49.50",
+      payments: [["cash", "49.50", []]],
+    });
+  });
+
+  it("the accountant's list says an invoice takes off the deposit only while its own lines do", async () => {
+    const { saleId, advanceId } = await exampleTable("cash");
+    const { invoiceSaleId: made } = await makeFullInvoice(venue().app, adminCookie, saleId);
+    await giveBack(made, "55.00", "cash", adminCookie);
+    const moved = await moveTo({ venue: venue() }, made);
+    const again = await moveTo({ venue: venue() }, moved, { ...LIGHTHOUSE, taxId: "B65410011" });
+
+    const saleIds = [saleId, made, moved, again];
+    const rows = await inTx(venue(), (tx) => readAccountantInvoices(tx, { saleIds }));
+    const note = [await numberOf(advanceId)];
+    expect(saleIds.map((id) => rows.find((row) => row.id === id)!.takesOff)).toEqual([
+      note,
+      note,
+      undefined,
+      undefined,
+    ]);
   });
 
   it("reads the refunds it lists from the ticket's corrections by index, never through every refund", async () => {

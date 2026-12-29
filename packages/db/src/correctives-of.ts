@@ -10,8 +10,9 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
  * invoice (`sale_reissues`) adds the same two for its full invoice: the full invoice's correctives
  * except its replacement, and that replacement's. The credit and the full invoice themselves are
  * left out, so the receipt still carries the sale. A full invoice reissued by Change customer
- * (`recordCustomerReissue`) is a link too, its credit a corrective of the original or of its
- * replacement; that credit is left out of every branch, so the original still carries the sale.
+ * (`recordCustomerReissue`) is a link too, its credit a corrective of the original, of an earlier
+ * link's invoice, or of either's replacement; that credit is left out of every branch, so the
+ * original still carries the sale.
  * Guard, with the lines it allows to read correctives directly: `scripts/corrective-sums.test.ts`.
  *
  * A condition on the caller's row rather than a list of ids: SQLite plans an id list with an extra
@@ -48,14 +49,29 @@ export function ownCorrectivesOf(corrective: SQL, saleId: SQL): SQL {
           where correctives_of_r.corrects_sale_id = ${saleId} and correctives_of_r.replaces_original = 1))`;
 }
 
-/**
- * A condition true when `originalSaleId`, a `sale_reissues` row's original, is a receipt: the link
- * made a receipt a full invoice. False when the original is a full invoice (it names a customer),
- * which the link invoiced again, to another customer or to the same one with corrected details.
- */
-export function originalIsReceipt(originalSaleId: SQLWrapper): SQL {
-  return sql`exists (select 1 from sales original_is_receipt_o
-    where original_is_receipt_o.id = ${originalSaleId} and original_is_receipt_o.counterparty_tax_id is null)`;
+/** The id of the document the credit `creditSaleId` cancelled when a bill was invoiced again: the
+ * receipt, or the full invoice, even where the credit corrects that invoice's replacement. */
+export function documentCancelledBy(creditSaleId: SQLWrapper): SQL<string | null> {
+  return sql`(select coalesce(cancelled_k.credits_sale_id, cancelled_r.corrects_sale_id, cancelled_k.corrects_sale_id)
+    from sales cancelled_k left join sales cancelled_r
+      on cancelled_r.id = cancelled_k.corrects_sale_id and cancelled_r.replaces_original = 1
+    where cancelled_k.id = ${creditSaleId})`;
+}
+
+/** A condition true when the `sale_reissues` row whose credit is `creditSaleId` made a receipt a full
+ * invoice. A later move of that invoice names the receipt as its original too, and is false. */
+export function linkFromReceipt(creditSaleId: SQLWrapper): SQL {
+  return sql`exists (select 1 from sales link_credit
+    where link_credit.id = ${creditSaleId} and link_credit.credits_sale_id is not null)`;
+}
+
+/** A condition true when the receipt or full invoice `saleId` was invoiced again: a link's credit
+ * cancels it or its replacement. False for the replacement's own id. */
+export function movedOn(saleId: SQLWrapper): SQL {
+  return sql`exists (select 1 from sale_reissues moved_on
+    where moved_on.original_sale_id = coalesce((select moved_from.original_sale_id
+        from sale_reissues moved_from where moved_from.invoice_sale_id = ${saleId}), ${saleId})
+      and ${documentCancelledBy(sql`moved_on.credit_sale_id`)} = ${saleId})`;
 }
 
 /** The id of the sale stamped earliest, by its own local time, among `saleId` and the sales issuing

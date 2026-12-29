@@ -44,7 +44,11 @@ import { cancelItemHttp } from "./testing/cancel-line.js";
 import { createTable } from "./testing/live-table.js";
 import { lineIdOf } from "./testing/adjustment-venue.js";
 import { observedTableActionBody } from "./testing/table-action-fixture.js";
-import { adminTillCookie, chooseFullInvoice } from "./testing/full-invoice-give-back.js";
+import {
+  adminTillCookie,
+  chooseFullInvoice,
+  pressChange,
+} from "./testing/full-invoice-give-back.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
 import { REISSUE_CUSTOMER } from "./testing/reissued-receipt.js";
@@ -416,7 +420,7 @@ describe("a marked bill refuses money and invoices until it is answered", () => 
     }
 
     function changeTo(saleId: string, recipient: typeof LIGHTHOUSE) {
-      return send(venue.app, cookie, "POST", `/api/transactions/${saleId}/customer-change`, {
+      return pressChange(venue.app, cookie, `/api/transactions/${saleId}/customer-change`, {
         submissionId: randomUUID(),
         recipient,
       });

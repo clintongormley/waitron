@@ -11,6 +11,7 @@ import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import {
   adminTillCookie,
   fullInvoice,
+  pressChange,
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
 import {
@@ -75,7 +76,7 @@ const LIGHTHOUSE = {
 };
 
 const changeCustomer = (saleId: string) =>
-  send(venue().app, admin, "POST", `/api/transactions/${saleId}/customer-change`, {
+  pressChange(venue().app, admin, `/api/transactions/${saleId}/customer-change`, {
     submissionId: randomUUID(),
     recipient: LIGHTHOUSE,
   });

@@ -443,8 +443,6 @@ export const en = {
     "This invoice took off an advance payment invoiced to a customer, so it cannot go to another customer.",
   "customer_change.is_advance":
     "This invoice is an advance payment, so it cannot go to another customer.",
-  "customer_change.already_moved":
-    "This invoice already replaces another invoice, or was replaced by one, so it cannot go to another customer.",
   "customer_change.reissue":
     "This cancels the invoice to {old} and issues a new invoice with these details.",
   "customer_change.invoice_heading": "New invoice",
@@ -3635,8 +3633,6 @@ export const es: Record<StringKey, string> = {
     "Esta factura descontó un pago a cuenta facturado a un cliente, así que no puede pasar a otro cliente.",
   "customer_change.is_advance":
     "Esta factura es un pago a cuenta, así que no puede pasar a otro cliente.",
-  "customer_change.already_moved":
-    "Esta factura ya sustituye a otra factura, o fue sustituida por otra, así que no puede pasar a otro cliente.",
   "customer_change.reissue":
     "Esto anula la factura a {old} y emite una factura nueva con estos datos.",
   "customer_change.invoice_heading": "Factura nueva",

@@ -37,6 +37,7 @@ import {
   adminTillCookie,
   chooseFullInvoice,
   CUSTOMER_TAX_ID,
+  pressChange,
 } from "./testing/full-invoice-give-back.js";
 import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
 import { serveSent } from "./testing/serve-line.js";
@@ -905,11 +906,11 @@ describe("changing the customer of a reopened bill", () => {
     const [route, cookie] = fullInvoice
       ? ["customer-change", adminCookie]
       : ["full-invoice", venue().cookie];
-    return send(venue().app, cookie, "POST", `/api/transactions/${saleId}/${route}`, {
-      ...(fullInvoice && { submissionId: randomUUID() }),
-      recipient,
-      ...more,
-    });
+    const path = `/api/transactions/${saleId}/${route}`;
+    const body = { recipient, ...more };
+    return fullInvoice
+      ? pressChange(venue().app, cookie, path, { submissionId: randomUUID(), ...body })
+      : send(venue().app, cookie, "POST", path, body);
   }
 
   /** What a till reads before it offers the change. */
@@ -1197,7 +1198,7 @@ describe("changing the customer of a reopened bill", () => {
     const { tabId } = await reopened(true);
     const path = `/api/transactions/${await receipts.ownSale(tabId)}/customer-change`;
     const ask = (more: object) =>
-      send(venue().app, venue().cookie, "POST", path, {
+      pressChange(venue().app, venue().cookie, path, {
         submissionId: randomUUID(),
         recipient: LIGHTHOUSE,
         ...more,
@@ -1248,7 +1249,7 @@ describe("changing the customer of a reopened bill", () => {
     const correctiveDelivery = { medium: "print", printerId: printer(main), byDefault: true };
     const body = { submissionId: randomUUID(), recipient: LIGHTHOUSE, correctiveDelivery };
 
-    await okd(send(venue().app, adminCookie, "POST", path, body));
+    await okd(pressChange(venue().app, adminCookie, path, body));
 
     expect((await row(tabId))?.delivery).toBeNull();
   });
@@ -1352,26 +1353,39 @@ describe("changing the customer of a reopened bill", () => {
   });
 
   it.each<[Change, string, (tabId: string) => Promise<unknown>]>([
-    ["customer A to B", "by hand", (tabId) => okd(closeBy(tabId, "unchanged"))],
+    ["customer A to B", "by hand", (tabId) => okd(press(tabId))],
     ["customer A to B", "at the day close", (tabId) => dayClose(tabId)],
-    ["receipt to full", "by hand", (tabId) => okd(closeBy(tabId, "unchanged"))],
+    ["receipt to full", "by hand", (tabId) => okd(press(tabId))],
     ["receipt to full", "at the day close", (tabId) => dayClose(tabId)],
-  ])("refuses a second move after %s, and the bill still closes %s", async (kind, _, close) => {
-    const { tabId } = await waitingOn(kind);
-    await okd(press(tabId));
-    await agency.file(main);
-    await onAdvance.reopen(tabId);
+  ])(
+    "a second move after %s waits, and is filed when the bill closes %s",
+    async (kind, _, close) => {
+      const { tabId } = await waitingOn(kind);
+      await okd(press(tabId));
+      await agency.file(main);
+      await onAdvance.reopen(tabId);
+      const db = venue().db;
+      const { id } = db.get<{ id: string }>(sql`select id from sales order by rowid desc limit 1`)!;
+      const shown = { latestNumber: filedInvoiceOf(db, id).number };
 
-    for (const customer of [BAKERY, HARBOUR])
-      expect(
-        await tablesChangedBy(async () =>
-          expect(await change(tabId, true, customer)).toMatchObject(refusedAs("already_moved")),
-        ),
-      ).toEqual([]);
+      for (const customer of [BAKERY, HARBOUR]) {
+        expect(
+          await filedBy(async () =>
+            expect(await change(tabId, true, customer, shown)).toMatchObject({
+              json: { kind: "waiting" },
+            }),
+          ),
+        ).toEqual([]);
+        expect(await waitingFor(tabId)).toEqual(customer);
+      }
 
-    expect(await filedBy(() => close(tabId))).toEqual([]);
-    expect(await statusOf(venue(), tabId)).toBe("settled");
-  });
+      expect(await filedBy(() => close(tabId))).toEqual([
+        ["R4", -3000, null, LIGHTHOUSE],
+        ["F1", 3000, null, HARBOUR],
+      ]);
+      expect(await statusOf(venue(), tabId)).toBe("settled");
+    },
+  );
 
   it.each<Change>(["receipt to full", "customer A to B"])(
     "lets a till change the customer of a bill reopened again after %s, starting from the sale Find a bill names",
@@ -1400,7 +1414,7 @@ describe("changing the customer of a reopened bill", () => {
         reopened: true,
       });
       const body = { submissionId: randomUUID(), recipient: LIGHTHOUSE_FIXED, reopened: true };
-      await okd(send(venue().app, adminCookie, "POST", path, body));
+      await okd(pressChange(venue().app, adminCookie, path, body));
 
       expect(await waitingFor(tabId)).toEqual(LIGHTHOUSE_FIXED);
     },
@@ -1417,37 +1431,29 @@ describe("changing the customer of a reopened bill", () => {
     await emailsAllOnceCut(tabId, paymentId);
   });
 
-  it("refuses a name fix that the cut before it leaves no way to file, writing nothing", async () => {
-    const { tabId } = await movedOnce();
-    ok(await settled.billDiscount(tabId, "54.95"));
+  it.each(["before", "after"])(
+    "files a name fix as a credit and a new invoice when a cut %s it leaves 0.05",
+    async (cut) => {
+      const { tabId, paymentId } = await movedOnce();
+      const cutTo5c = async () => ok(await settled.billDiscount(tabId, "54.95"));
+      if (cut === "before") await cutTo5c();
+      expect(
+        await filedBy(async () =>
+          expect(await change(tabId, true, LIGHTHOUSE_FIXED)).toMatchObject({
+            json: { kind: "waiting" },
+          }),
+        ),
+      ).toEqual([]);
+      if (cut === "after") await cutTo5c();
 
-    expect(
-      await tablesChangedBy(async () =>
-        expect(await change(tabId, true, LIGHTHOUSE_FIXED)).toMatchObject(refusedAs("unanswered")),
-      ),
-    ).toEqual([]);
-    expect(await statusOf(venue(), tabId)).toBe("open");
-  });
-
-  it("files nothing while a later cut leaves a name fix no way to file, until changed back", async () => {
-    const { tabId, paymentId } = await movedOnce();
-    await okd(change(tabId, true, LIGHTHOUSE_FIXED));
-    expect(await row(tabId)).toMatchObject({ files: "corrected" });
-    ok(await settled.billDiscount(tabId, "54.95"));
-
-    expect(
-      await filedBy(async () =>
-        expect(await closeBy(tabId, "print")).toMatchObject(refusedAs("unanswered")),
-      ),
-    ).toEqual([]);
-    expect(await statusOf(venue(), tabId)).toBe("open");
-    await okd(change(tabId, true, LIGHTHOUSE));
-
-    expect(await filedBy(() => okd(settled.refund(tabId, paymentId, "54.95")))).toEqual([
-      ["R1", -5495, null, LIGHTHOUSE],
-    ]);
-    expect(await statusOf(venue(), tabId)).toBe("settled");
-  });
+      expect(await filedBy(() => okd(settled.refund(tabId, paymentId, "54.95")))).toEqual([
+        ["R1", -5495, null, LIGHTHOUSE],
+        ["R4", -5, null, LIGHTHOUSE],
+        ["F1", 5, null, LIGHTHOUSE_FIXED],
+      ]);
+      expect(await statusOf(venue(), tabId)).toBe("settled");
+    },
+  );
 
   it.each([false, true])(
     "refuses once every dish is cancelled, keeping whoever waited (a full invoice before: %s)",
@@ -1599,7 +1605,7 @@ describe("changing the customer of a reopened bill", () => {
     const path = `/api/transactions/${advanceId!}/customer-change`;
     const body = { submissionId: randomUUID(), recipient: LIGHTHOUSE };
 
-    expect(await filedBy(() => okd(send(venue().app, adminCookie, "POST", path, body)))).toEqual([
+    expect(await filedBy(() => okd(pressChange(venue().app, adminCookie, path, body)))).toEqual([
       ["R4", 0, 2000, LIGHTHOUSE],
     ]);
     expect(await statusOf(venue(), tabId)).toBe("open");
@@ -1618,7 +1624,7 @@ describe("changing the customer of a reopened bill", () => {
     const path = `/api/transactions/${advanceId!}/customer-change`;
     const body = { submissionId: randomUUID(), recipient: HARBOUR_FIXED };
 
-    expect(await filedBy(() => okd(send(venue().app, adminCookie, "POST", path, body)))).toEqual([
+    expect(await filedBy(() => okd(pressChange(venue().app, adminCookie, path, body)))).toEqual([
       ["R4", 0, 2000, HARBOUR_FIXED],
     ]);
     expect(await statusOf(venue(), tabId)).toBe("open");

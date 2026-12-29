@@ -297,6 +297,10 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   over both on a corrected receipt (A1642 PR 3; watcher, 2026-12-05 04:21).
   [Detail](backlog/fiscal.md#correcting-a-paid-invoice-what-a802-left-open)
 
+- **A €42.00 bill can end at €84.00 at AEAT with no button to put it right** (left open by A2572). A receipt's
+  credit is refused as dated in the future, its full invoice for the customer's number, and the customer is
+  then changed. [Detail](backlog/fiscal.md#a-4200-bill-can-end-at-8400-at-aeat-with-no-button-to-put-it-right)
+
 - **Probe a replacement R5 "S" for a refused receipt, with the real day as its date of operation and after the refused original's date has passed, on AEAT's test service (go-live; watcher, 2026-11-14 18:22).** It needs a `live-aeat` mode in the `verifactu` repo, which needs the owner's approval, by
   A985's precedent. Left open by Q37-FIX. [Detail](backlog/fiscal.md#probe-a-replacement-r5-s-for-a-refused-receipt-with-the-real-day-as-its-date-of-operation-and-after-the-refused-originals-date-has-passed-on-aeats-test-service-go-live-watcher-2026-11-14-1822)
 

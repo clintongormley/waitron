@@ -16,9 +16,9 @@ import { versionFigureColumns } from "./restatement-figures.js";
 export { newestVersionFirst };
 
 /**
- * The invoice a correction of `saleId` is filed against. A link's original (`sale_reissues`:
- * a receipt made a full invoice, or a full invoice Change customer moved), or its replacement,
- * answers the link's new invoice. That invoice, or any other sale, then answers
+ * The invoice a correction of `saleId` is filed against. A sale invoiced again (`sale_reissues`),
+ * an invoice made or moved from it, or a replacement of either, answers the newest of those invoices
+ * (`standingDocumentId`). That invoice, or any other sale, then answers
  * `replacementOrSelf`, a credit included; correcting a credit or its replacement is refused by
  * `refuseCreditCorrection`.
  */

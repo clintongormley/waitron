@@ -83,7 +83,7 @@ export interface CustomerChangeView {
   waiting?: WaitingView;
   delivery: CorrectiveChoice;
   /** What the form offers for the new invoice of a move: as `delivery`, but by default never to
-   * the address the original went to, which is the old customer's ({@link fileCustomer}). */
+   * the address the invoice being left went to, which is the old customer's ({@link fileCustomer}). */
   moveDelivery: CorrectiveChoice;
 }
 
@@ -230,13 +230,16 @@ export async function readCustomerChange(
   };
 }
 
+const latestNumberOf = async (tx: Transaction, saleId: SaleId) =>
+  readInvoiceNumber(tx, await latestVersionOf(tx, await correctionTargetFor(tx, saleId)));
+
 /**
  * Files the customer `ask.recipient` on `ids.saleId` ({@link fileCustomer}). While the invoice's bill
  * is reopened nothing is filed: the customer waits for its close ({@link leaveWaiting}), or, changed
  * back to the one the invoice names, stops waiting. A payment on account's own invoice is filed now,
  * leaving such a bill as it is. Refused before anything is written on a bill copied from the old box whose
  * table's payment is unanswered (`copied_bill.unanswered`), when the till showed the bill reopened and
- * it no longer is (`bill.changed`), while a give-back is open or a card
+ * it no longer is, or showed another latest number (`bill.changed`), while a give-back is open or a card
  * refund pending on the invoice, or when the way chosen is not offered to `actor.device`; core refuses details that
  * change nothing. On an invoice the authority refused, {@link standingRefusal} refuses first.
  */
@@ -245,7 +248,13 @@ export async function changeCustomer(
   deps: CustomerChangeDeps,
   cfg: DeviceRequestConfig,
   ids: CustomerChangeIds,
-  ask: { recipient: InvoiceRecipient; delivery?: CorrectiveDelivery; shownReopened?: boolean },
+  ask: {
+    recipient: InvoiceRecipient;
+    delivery?: CorrectiveDelivery;
+    shownReopened?: boolean;
+    /** The {@link CustomerChangeView} number the till showed. */
+    shownNumber: string;
+  },
   actor: { device: DeviceBinding; personId: string; authz: AuthzInput },
 ): Promise<CustomerChangeFiled | WaitingChange> {
   const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
@@ -256,7 +265,10 @@ export async function changeCustomer(
   await requireEconomicWrite(tx, cfg, deps.admission);
   if (ask.delivery !== undefined)
     await checkCorrectiveDelivery(tx, deps, cfg, actor.device, ids.contactId, ask.delivery);
-  if (reopened === undefined && ask.shownReopened)
+  if (
+    (reopened === undefined && ask.shownReopened) ||
+    ask.shownNumber !== (await latestNumberOf(tx, ids.saleId))
+  )
     throw new AppError("bill.changed", { workingOrderId: workingOrderIds[0]! });
   if (reopened !== undefined) {
     const { billId, invoiceSaleId } = reopened;
