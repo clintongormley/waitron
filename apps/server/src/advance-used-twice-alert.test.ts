@@ -470,7 +470,11 @@ async function correctInCash({ venue }: AdvanceVenue, saleId: string) {
  * spare closes its bill with all of them, `rest` in cash. */
 async function settledOnOldBox(
   outcome: "given_back" | "kept",
-  { paid = ["10.00"], settled = paid.length, rest = "5.00" } = {},
+  {
+    paid = ["10.00"],
+    settled = paid.length,
+    rest = "5.00",
+  }: { paid?: string[]; settled?: number; rest?: string } = {},
 ) {
   const { old, billId, other, payments } = await twoTables(3, paid);
   const now = await takeOverOnCopy(old);
