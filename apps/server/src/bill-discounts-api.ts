@@ -58,7 +58,8 @@ import "./errors.js";
  * discount, every row given with it, off a bill that is open with no sale or reopened, or placed
  * with no sale. A Remove sent again under its
  * submission id is answered as it was the first time. One naming a discount the bill no longer
- * holds, sent against an older revision, is `working_order.out_of_date`, so the till reads again.
+ * holds, sent against an older revision, is `working_order.out_of_date`, so the till reads again; so is
+ * one {@link removableDiscounts} bars off the table.
  * A Remove that would take another held discount past its limit needs an approver's PIN, as the
  * comp window's discount would (`adjustment.approval_required`, naming those discounts).
  */

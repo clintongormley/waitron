@@ -319,6 +319,17 @@ describe("GET /api/working-orders/:id/reopening on a reopened bill", () => {
 
     expect(ok(await reopening(bill.tabId))).toMatchObject({ reopened: true, removable: [] });
   });
+
+  it("lets a discount go on a bill reopened again after a refund in its first reopening", async () => {
+    const bill = await finished();
+    await reopen(bill.tabId);
+    ok(await billDiscount(bill.tabId, "4.00"));
+    ok(await refundOverpaid(bill.tabId, bill.cardId, "4.00"));
+    await reopen(bill.tabId);
+    ok(await billDiscount(bill.tabId, "3.00"));
+
+    expect(ok(await reopening(bill.tabId)).removable).toHaveLength(1);
+  });
 });
 
 describe("× pressed on a till that has not read the bill since", () => {
