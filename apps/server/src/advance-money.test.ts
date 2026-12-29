@@ -792,15 +792,9 @@ describe("a card for the rest while the advance has a correction open", () => {
   });
 });
 
-it("blocks a second payout from ordinary cash while a guest advance correction is open", async () => {
-  const bill = await seated("Tasting menu", "Side dish");
-  const id = bill.billId;
-  const advanceId = await advanceOf(id, await cash(id, "20.00", { ownReceipt: true }));
-  const plain = await cash(id, "5.00");
-  const paymentId = (plain.json.payment as { id: string }).id;
-  expect(await removeDish(bill, "Tasting menu")).toMatchObject({ status: 200 });
+async function openTenBack(advanceId: string) {
   const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
-  const correctionId = await openedCorrection(
+  return openedCorrection(
     venue,
     advanceId,
     {
@@ -813,6 +807,16 @@ it("blocks a second payout from ordinary cash while a guest advance correction i
     },
     venue.cookie,
   );
+}
+
+it("blocks a second payout from ordinary cash while a guest advance correction is open", async () => {
+  const bill = await seated("Tasting menu", "Side dish");
+  const id = bill.billId;
+  const advanceId = await advanceOf(id, await cash(id, "20.00", { ownReceipt: true }));
+  const plain = await cash(id, "5.00");
+  const paymentId = (plain.json.payment as { id: string }).id;
+  expect(await removeDish(bill, "Tasting menu")).toMatchObject({ status: 200 });
+  const correctionId = await openTenBack(advanceId);
   const back = () => refundAsManager(venue, id, paymentId, "5.00", { overpaid: true });
   expect(await back()).toMatchObject({ status: 409, json: { code: "advance.correction_open" } });
   const filed = await send(
@@ -840,4 +844,31 @@ it("issues a zero bill when a manual correction returns exactly the guest's exce
   expect(await removeDish(bill, "Tasting menu")).toMatchObject({ status: 200 });
   await correctAdvance(advanceId, "10.00", { base: "9.09", tax: "0.91" });
   expect(await restOf(id)).toMatchObject({ total: 0 });
+});
+
+it("refuses Keep as tip after part of a guest's open correction has gone back", async () => {
+  const bill = await seated("Tasting menu", "Side dish");
+  const id = bill.billId;
+  const advanceId = await advanceOf(id, await cash(id, "20.00", { ownReceipt: true }));
+  expect(await removeDish(bill, "Tasting menu")).toMatchObject({ status: 200 });
+  const correctionId = await openTenBack(advanceId);
+  const give = (amount: string) =>
+    send(venue.app, venue.cookie, "POST", `/api/invoice-corrections/${correctionId}/cash`, {
+      submissionId: randomUUID(),
+      amount,
+      override: supervisor(),
+    });
+  expect(await give("4.00")).toMatchObject({ status: 200 });
+  expect(
+    await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/overpaid/keep-as-tip`, {
+      submissionId: randomUUID(),
+      overpaid: "10.00",
+    }),
+  ).toMatchObject({ status: 409, json: { code: "advance.correction_open" } });
+  expect(await give("6.00")).toMatchObject({ json: { correction: { state: "filed" } } });
+  expect(await restOf(id)).toMatchObject({ total: 0 });
+  expect(await inTx(venue, (tx) => readBillBalance(tx, id, { now: null }))).toMatchObject({
+    tips: "0.00",
+    outstanding: "0.00",
+  });
 });

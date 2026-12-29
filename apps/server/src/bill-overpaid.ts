@@ -24,6 +24,7 @@ import type { Decimal } from "@waitron/shared";
 import { ZERO, money } from "./bill-allocation.js";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { checkGuestRefund } from "./guest-advance-refund.js";
 import { fileCorrectionIn } from "./invoice-corrections.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
 import {
@@ -148,6 +149,7 @@ export async function keepOverpaidAsTip(
   const earlier = await findSubmission(tx, workingOrderId, submissionId);
   if (earlier.payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
+  await checkGuestRefund(tx, workingOrderId, null);
   const reopened = !settled && (await isReopenedIn(tx, null, workingOrderId));
   const excess = settled
     ? centsToDecimal(own + heldInAdvances(extra))
