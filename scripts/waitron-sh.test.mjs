@@ -1052,8 +1052,11 @@ describe("waitron.sh and a system update", () => {
     installedBox(sb);
     writeFileSync(join(sb.root, "etc/os-release"), "ID=debian\n");
     if (twoSystems) writeFileSync(join(sb.root, "etc/waitron-system"), "2026-12-20\n");
+    const noQrencode = join(sb.root, "no-qrencode.sh");
+    writeFileSync(noQrencode, 'command() { [ "$*" != "-v qrencode" ] && builtin command "$@"; }\n');
     const result = run(sb, ["install", "my-branch"], {
       WAITRON_SH_REFRESHED: "1",
+      BASH_ENV: noQrencode,
       WT_LIBATOMIC_MISSING: "1",
       WT_BLUEZ_MISSING: "1",
       WT_REALTEK_FIRMWARE_MISSING: "1",
@@ -1063,7 +1066,7 @@ describe("waitron.sh and a system update", () => {
     const apt = loggedCalls(sb).filter((call) => call.startsWith("apt-get "));
     const packages = apt.filter((call) => / install /.test(call)).map((c) => c.split(" ").at(-1));
     if (twoSystems) expect(apt).toEqual([]);
-    else expect(packages).toEqual(["libatomic1", "bluez", "firmware-realtek"]);
+    else expect(packages).toEqual(["qrencode", "libatomic1", "bluez", "firmware-realtek"]);
   });
 });
 

@@ -187,7 +187,7 @@ ensure_docker() {
     apt_get update
     apt_get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   fi
-  if ! command -v qrencode >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
+  if ! has_two_systems && ! command -v qrencode >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
     apt_get install -y --no-install-recommends qrencode
   fi
   if command -v systemctl >/dev/null 2>&1; then as_root systemctl enable --now docker; fi
