@@ -198,6 +198,7 @@ export function startAgainDraw(
     if (message?.kind === "diskFull")
       return renderPage(deps, locale, {
         state: { ...deps.state, lastErrorCode: "storage.disk_full" },
+        rows: choiceRows(locale, environmentChoices(locale)),
       });
     const words = START_AGAIN_PAGE_WORDS[locale];
     if (!secure)

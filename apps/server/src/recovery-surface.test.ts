@@ -1194,6 +1194,9 @@ describe("recoveryApp's Start again choice", () => {
     expect(response.status).toBe(409);
     const html = await response.text();
     expect(html).toContain("<h1>The box&#39;s disk is full</h1>");
+    expect(html).not.toContain("This box cannot be used.");
+    expect(html).toContain('&amp;recover="');
+    expect(html).toContain('&amp;set-up="');
     expect(html).not.toContain(FORM_ACTION);
   });
 
