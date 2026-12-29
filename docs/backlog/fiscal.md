@@ -1014,7 +1014,7 @@ connected leaves the next paper the original. Limits:
 - Print queue's preview shows such a waiting print without DUPLICADO until it is handed to the printer,
   or for good if its DUPLICADO could not be laid out; sent again, it prints DUPLICADO. An office page's preview stays
   without it, even after a DUPLICADO page has printed (previews read, not run).
-- If staff print on another printer while the first is switched off, two DUPLICADO papers come out once it is on again.
+- If staff print on another printer while the first is switched off, two DUPLICADO papers can come out once it is on again.
 - A full invoice that an old box returns while it was still printing refuses **Print again**, as today. An invoice printer
   or an email works.
 - A paper an old box hands back as failed, but which may have come out, carries the reason `timeout`, so the new box's
