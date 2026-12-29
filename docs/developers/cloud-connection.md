@@ -33,9 +33,16 @@ added to the sale path.
 
 ## Finishing a signed switch to Live
 
-Go live still refuses a connected practice box. To test completion with a saved switch,
-run the server’s `cloud-client-go-live.test.ts`. The test supplies the pending request
-that Go live will need to save in `cloud/connection.json`.
+On a connected Preparation box, Go live asks Cloud to start the switch while practice
+can still sell. It checks the signed status before it stops practice. You need the built-in
+Administrator role when you press Go live and again at shutdown. The box also
+checks the registration and expiry again at shutdown.
+
+Live gets a new signing key. Its `cloud/connection.json` holds the pending request
+and the existing tunnel public key. If Live fails to open and you go back to
+Preparation, the box restores the original connection. The server tests
+`go-live-swap.boot.test.ts` and `cloud-client-go-live.test.ts` cover recovery
+on the box and completion with a test Cloud service.
 
 With `goLive.automatic` set, the primary asks for signed status before it
 confirms the saved organisation and business. If Cloud already registered the box, the
@@ -254,8 +261,8 @@ origin, because Cloud refuses a box's email until it holds that address. Every r
 `configuration` states it too. The reply to Provision says
 in `cloudEmail` whether Cloud sends, `false` when Cloud cannot be reached, and setup's last page shows
 it. Nothing has to be enabled: Cloud sends for a connected box, practice or live, that has no mail server of its own. You can leave
-the mail server blank in the Live wizard without signing in to Cloud. Going live starts with
-practice disconnected from Cloud and keeps any saved server unless you supply another.
+the mail server blank in the Live wizard without signing in to Cloud. When you go live on the same box,
+you keep any saved mail server unless you supply another.
 Command-line Live setup still requires a mail server (`first-setup-settings.ts`).
 
 The page names the box by its short name, such as `box-cfac`. The box keeps those four characters in

@@ -6,6 +6,7 @@ import { expect, it } from "vitest";
 import { tryGetCredential } from "@waitron/credentials";
 import {
   devices,
+  menus,
   readSettings,
   readStreamId,
   readVenueSettings,
@@ -24,6 +25,14 @@ import {
   resolveManagementSession,
   verifyPersonCredential,
 } from "@waitron/identity";
+import {
+  createMenu,
+  createProduct,
+  addProductToMenu,
+  previewMenu,
+  publishMenu,
+  updateProduct,
+} from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { PAYMENTS_SETTINGS } from "@waitron/payments";
 import { boxBundle } from "@waitron/provisioning";
@@ -97,6 +106,44 @@ const deviceOf = async (db: Database, till: string) => {
 };
 const inHand = async (db: Database) =>
   (await readDeviceEquipment(db, TILLS.bar)).roles.map(({ resolved }) => resolved?.id);
+
+it("keeps the printed menu on its published price and carries Cloud choices to the Live box", async () => {
+  const { administrator } = await practiceVenue(source);
+  const cloud = {
+    origin: "https://cloud.example.test",
+    venueId: randomUUID(),
+    installationId: randomUUID(),
+    remoteAccess: true,
+  };
+  const id = await withTransaction(source.db, async (tx) => {
+    await storeArchivePart(tx, { cloud: true, enabled: true, destinations: [] });
+    const { id } = await createMenu(tx, { name: "Lunch" });
+    const soup = await createProduct(tx, {
+      name: "Soup",
+      categoryId: null,
+      unitId: null,
+      unitPrice: "5.00",
+    });
+    await addProductToMenu(tx, { menuId: id, productId: soup.id });
+    await publishMenu(tx, id, (await previewMenu(tx, id)).hash, administrator);
+    await tx
+      .update(menus)
+      .set({ onlineEnabled: true, onlineAddress: "lunch" })
+      .where(sql`${menus.id} = ${id}`);
+    await updateProduct(tx, soup.id, { unitPrice: "7.25" });
+    return id;
+  });
+  const { nodeId } = await copyPractice(source, target, administrator, { ...today, cloud });
+  expect((await readVenueSettings(target.db)).doc.preparation).toMatchObject({
+    ...cloud,
+    nodeId,
+    cloudBackups: true,
+    menus: [{ id, address: "lunch", online: true, published: true }],
+  });
+  expect((await withTransaction(target.db, (tx) => previewMenu(tx, id))).changes).toContainEqual(
+    expect.objectContaining({ kind: "price_changed", from: "5.00", to: "7.25" }),
+  );
+});
 
 it("live's saved settings have Stripe off and a backup schedule without Cloud", async () => {
   const { administrator } = await practiceVenue(source);

@@ -18,6 +18,9 @@ import type { ModuleConfig, ModuleOperationHost } from "@waitron/module";
 import type { FirstSetupOwnerAttempt, NameWait, VenueRequest } from "@waitron/provisioning";
 import { AppError, calendarDateKey } from "@waitron/shared";
 import { SCRATCH_DIR } from "@waitron/store";
+import { writeCloudConnection } from "./cloud-client.js";
+import type { SavedCloudState } from "./cloud-client-types.js";
+import { remoteAccessEnabledFor } from "./cloud-tunnel.js";
 import type { ServerConfig } from "./config.js";
 import type { WriteDiskMasterKey } from "./disk-master-key.js";
 import {
@@ -89,7 +92,7 @@ export interface PreparedLive {
   folder: string;
   practiceNodeId: string;
   nodeId: string;
-  finish(): Promise<BuiltLive>;
+  finish(connection?: SavedCloudState): Promise<BuiltLive>;
   close(): Promise<void>;
 }
 
@@ -136,7 +139,13 @@ function copyOf(deps: LiveBuildDeps, liveNodeId: string, sessionId: string, time
 
 function setupDeps(
   deps: LiveBuildDeps,
-  live: { folder: string; store: VenueDatabase; host: LiveHost; moduleConfig: ModuleConfig },
+  live: {
+    folder: string;
+    store: VenueDatabase;
+    host: LiveHost;
+    moduleConfig: ModuleConfig;
+    connection?: SavedCloudState;
+  },
   { personId, sessionId }: GoLiveRequest,
 ) {
   const { ring, config, practice, writeDiskMasterKey } = deps;
@@ -159,7 +168,18 @@ function setupDeps(
           beforeTransaction,
           async beforeCommit(tx, { nodeId }) {
             const copy = copyOf(deps, nodeId!, sessionId, req.venue.timeZone);
-            await copyVenueForGoLive(practice, tx, copy);
+            const { connection } = live;
+            await copyVenueForGoLive(
+              practice,
+              tx,
+              copy,
+              connection && {
+                origin: connection.origin,
+                venueId: connection.venueId,
+                installationId: connection.goLive!.sourceInstallationId,
+                remoteAccess: remoteAccessEnabledFor(connection),
+              },
+            );
             const line = { kind: "venue.live_started", subjectId: nodeId!, personId } as const;
             await recordActivity(tx, { ...line, data: {} });
           },
@@ -258,7 +278,8 @@ export async function prepareLive(
       testClock: deps.testClock,
       timeServiceSynchronised: deps.timeServiceSynchronised,
     });
-    const setup = setupDeps(deps, { folder, store, host, moduleConfig }, request);
+    const live: Parameters<typeof setupDeps>[1] = { folder, store, host, moduleConfig };
+    const setup = setupDeps(deps, live, request);
     const venue = { ...request.venue, admin };
     const { capability, state: claim } = await host.owner.claimPreparedFirstSetup(
       { environment: "production", request: venue },
@@ -305,7 +326,11 @@ export async function prepareLive(
     const owner = await chooseNames(deps, host, claimed, venue.fiscalTerritory, signal);
     return {
       ...{ folder, practiceNodeId, nodeId, close },
-      async finish() {
+      async finish(connection) {
+        if (connection) {
+          await writeCloudConnection(folder, connection);
+          live.connection = connection;
+        }
         // Practice may have saved others during the wait.
         const body = await practice.venue.withReadTransaction(settings);
         const output: FirstSetupOutput = { log: deps.log };

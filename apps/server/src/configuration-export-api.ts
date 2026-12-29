@@ -1,10 +1,8 @@
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { menuStatus, previewMenu } from "@waitron/menu";
-import { eq } from "drizzle-orm";
-import { BACKUP_SETTINGS } from "./backup-settings-document.js";
+import { readPreparation } from "./go-live-preparation.js";
 import type { CloudConnectionStatus } from "./cloud-client.js";
-import { menus, readSettings, withTransaction, type Database } from "@waitron/db";
+import { withTransaction, type Database } from "@waitron/db";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
 import type { WaitronModule } from "@waitron/module";
 import { AppError } from "@waitron/shared";
@@ -96,53 +94,16 @@ export function mountConfigurationExportApi(
           cloud.registration
         ) {
           const { venueId, installationId } = cloud.registration;
-          const { archive } = (await readSettings(tx, BACKUP_SETTINGS)).doc;
-
-          const rows = await tx
-            .select({
-              id: menus.id,
-              name: menus.name,
-              address: menus.onlineAddress,
-              online: menus.onlineEnabled,
-            })
-            .from(menus)
-            .where(eq(menus.active, true));
-          const statuses = await menuStatus(
+          result.preparation = await readPreparation(
             tx,
-            rows.map((row) => row.id),
+            {
+              origin: deps.cloudOrigin!,
+              venueId,
+              installationId,
+              remoteAccess: cloud.remoteAccessEnabled === true,
+            },
+            "file",
           );
-          const published = (id: string) => statuses.get(id)?.state === "current";
-          for (const { id, name } of rows) {
-            if (statuses.get(id)?.state !== "changed") continue;
-            const preview = await previewMenu(tx, id);
-            const price = preview.changes
-              .filter((change) => change.kind === "price_changed")
-              .find((change) => change.from !== change.to);
-            throw new AppError("configuration_export.menu_changed", {
-              menuId: id,
-              menu: name,
-              ...(price && {
-                dish: price.variant ? [price.name, price.variant.name].join(" · ") : price.name,
-                draft: price.to,
-                live: price.from,
-              }),
-            });
-          }
-          result.preparation = {
-            origin: deps.cloudOrigin!,
-            venueId,
-            installationId,
-            remoteAccess: cloud.remoteAccessEnabled === true,
-            cloudBackups: archive?.enabled === true && archive.cloud === true,
-            menus: rows
-              .filter((row) => row.address !== null || published(row.id))
-              .map(({ id, address, online }) => ({
-                id,
-                address,
-                online,
-                published: published(id),
-              })),
-          };
         }
         return result;
       });

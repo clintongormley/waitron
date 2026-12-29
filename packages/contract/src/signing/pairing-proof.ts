@@ -402,10 +402,21 @@ function verifyPairingVersionProof<Operation extends PairingV4Operation | Pairin
 export function pairingGoLivePayload(
   c: PairingClaims & { environment: "production" },
   target: { sourceInstallationId: string; nodeId: string; tunnelPublicKey: string },
+  business?: { country: string; taxId: string; legalName: string },
 ): Buffer {
   const args =
     c.action === "start"
-      ? [c.code, c.venueName]
+      ? business
+        ? [
+            c.code,
+            c.venueName,
+            c.organisationId,
+            c.legalBusinessId,
+            business.country,
+            business.taxId,
+            business.legalName,
+          ]
+        : [c.code, c.venueName]
       : c.action === "complete"
         ? [c.organisationId, c.legalBusinessId]
         : [];

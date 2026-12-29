@@ -4,6 +4,7 @@ import {
   saveVenueFields,
   venueCredentials,
   type Database,
+  type PreparationSource,
   type Transaction,
 } from "@waitron/db";
 import type { WaitronModule } from "@waitron/module";
@@ -27,6 +28,7 @@ export interface GoLiveCopy {
 }
 
 export interface GoLiveParts {
+  readonly preparation?: (tx: Transaction) => Promise<PreparationSource>;
   readonly modules: readonly WaitronModule[];
   readonly documents: readonly GoLiveDocument[];
   readonly versions: Record<string, number>;
@@ -72,6 +74,7 @@ export async function boxBundle(
   );
   const box: BoxBundle = {
     ...bundle,
+    ...(parts.preparation && { preparation: await parts.preparation(source) }),
     settings: changedSettings(bundle.settings, copy, sameTaxpayer, parts.documents),
     tables: {
       ...bundle.tables,
@@ -115,7 +118,7 @@ export async function copyVenue(
     bundle,
     scopeOf(copy, sameTaxpayer, parts),
     parts.versions,
-    undefined,
+    copy.liveNodeId,
     { box: true },
   );
   await saveVenueFields(target, { staffLanguage }, null);

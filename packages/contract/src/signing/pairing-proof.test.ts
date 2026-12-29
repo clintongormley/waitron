@@ -569,3 +569,28 @@ it("binds every go-live action to the preparation installation and both new keys
     );
   }
 });
+
+it("signs practice's business IDs and the Live taxpayer only on a connected start", () => {
+  const organisationId = randomUUID();
+  const legalBusinessId = randomUUID();
+  const target = {
+    sourceInstallationId: randomUUID(),
+    nodeId: randomUUID(),
+    tunnelPublicKey: Buffer.alloc(32, 7).toString("base64"),
+  };
+  const business = { country: "ES", taxId: "B12345674", legalName: "Oak Ltd" };
+  for (const action of ["start", "status", "complete"] as const) {
+    const bytes = pairingGoLivePayload(
+      { ...claims, environment: "production", action, organisationId, legalBusinessId },
+      target,
+      business,
+    );
+    expect(JSON.parse(bytes.toString())[11]).toEqual(
+      action === "start"
+        ? ["12345678", "Bar Pepe", organisationId, legalBusinessId, "ES", "B12345674", "Oak Ltd"]
+        : action === "status"
+          ? []
+          : [organisationId, legalBusinessId],
+    );
+  }
+});

@@ -32,7 +32,7 @@ import { AppError, PERSON_HEADER, VENUE_MODE_HEADER } from "@waitron/shared";
 import { GO_LIVE_DIR, GO_LIVE_PACK_NOTE_FILE } from "@waitron/store";
 import { request as venue } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
-import type { GoLiveKeep } from "./go-live.js";
+import { NO_CLOUD, type GoLiveKeep } from "./go-live.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import * as box from "./testing/go-live-box.js";
@@ -72,7 +72,7 @@ vi.mock("./go-live-refusals.js", async (original) => {
   return { ...real, readDetails };
 });
 vi.mock("./go-live.js", async (original) => {
-  const { createGoLive: real } = await original<typeof import("./go-live.js")>();
+  const { createGoLive: real, NO_CLOUD } = await original<typeof import("./go-live.js")>();
   const createGoLive: typeof real = (deps) => {
     const timeServiceSynchronised = async () => {
       await held.timeAsked?.();
@@ -80,7 +80,7 @@ vi.mock("./go-live.js", async (original) => {
     };
     return real({ ...deps, wait: held.wait, timeServiceSynchronised });
   };
-  return { createGoLive };
+  return { createGoLive, NO_CLOUD };
 });
 vi.mock("./go-live-keep.js", async (original) => {
   const { createGoLiveKeep: real } = await original<typeof import("./go-live-keep.js")>();
@@ -95,9 +95,10 @@ vi.mock("./go-live-boot.js", async (original) => {
       moveIo: { ...fs, rename: (from, to) => (held.asks.push("move"), fs.rename(from, to)) },
       leftovers: async () => (await held.survey, deps.leftovers()),
       cloud: {
-        async status() {
-          held.asks.push("cloud");
-          return deps.cloud?.status() ?? { state: "not_connected", code: "" };
+        ...(deps.cloud ?? NO_CLOUD),
+        async status(purpose) {
+          held.asks.push(purpose ?? "cloud");
+          return (deps.cloud ?? NO_CLOUD).status(purpose);
         },
       },
     });
@@ -236,7 +237,7 @@ it("makes the live restaurant after one press, and answers the press first", LON
       shutdown: { phase: "ready", goLive: true },
     });
     const looksMoved = [firstLook, held.asks.slice(length)];
-    expect(looksMoved).toEqual(Array(2).fill(expect.arrayContaining(["move"])));
+    expect(looksMoved).toEqual(Array(2).fill(expect.arrayContaining(["move", "go-live"])));
     expect(await taken()).toBe(503);
     pages.push(await page(owner));
     expect(pages).toEqual([pageSays({ running: true }), pageSays({ running: true })]);

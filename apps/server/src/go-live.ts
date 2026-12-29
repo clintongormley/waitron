@@ -2,6 +2,7 @@ import "./errors.js";
 import { codeOf } from "@waitron/server-kit";
 import { AppError, isAppError } from "@waitron/shared";
 import type { AdminShutdown, GoLiveStop } from "./admin-shutdown.js";
+import type { CloudConnection } from "./cloud-client.js";
 import { errnoOf } from "./errno.js";
 import {
   prepareLive,
@@ -20,7 +21,17 @@ import {
 import { refuseGoLive } from "./go-live-refused.js";
 
 export type GoLiveDeps = LiveBuildDeps &
-  GoLiveRefusalDeps & { shutdown: Pick<AdminShutdown, "status" | "stopFor"> };
+  GoLiveRefusalDeps & {
+    cloud: Pick<CloudConnection, "startGoLive">;
+    shutdown: Pick<AdminShutdown, "status" | "stopFor">;
+  };
+
+export const NO_CLOUD: GoLiveDeps["cloud"] = {
+  status: async () => ({ state: "not_connected", code: "" }),
+  startGoLive: async () => {
+    throw new AppError("cloud.not_configured", {});
+  },
+};
 
 /** `before` is practice at the press, and the only business details live is made from. */
 export type GoLiveRun = Omit<GoLiveRequest, "venue"> & { before: PracticeDetails };
@@ -52,20 +63,42 @@ export function createGoLive(deps: GoLiveDeps) {
 
   async function make(request: GoLiveRun, keep: GoLiveKeep): Promise<BuiltLive> {
     if (shutdown.status().phase !== "idle") throw new AppError("box.shutdown_in_progress", {});
-    await assertMayGoLive(deps, request.personId);
+    const registration = await assertMayGoLive(deps, request.personId);
     let prepared: PreparedLive | undefined;
     let stop: GoLiveStop | undefined;
     try {
       // The press has refused a practice with an address field missing.
       const venue = request.before.venue as GoLiveRequest["venue"];
       const live = (prepared = await prepareLive(deps, { ...request, venue }, closing.signal));
+      const { country, legalName, taxId } = venue;
+      const connection =
+        registration &&
+        (await deps.cloud.startGoLive(
+          {
+            registration,
+            nodeId: live.nodeId,
+            confirmedBy: request.personId,
+            business: { country, legalName, taxId },
+          },
+          closing.signal,
+        ));
       let built!: BuiltLive;
       stop = shutdown.stopFor({
         async check(signal) {
-          await assertMayGoLive(deps, request.personId);
+          const current = await assertMayGoLive(deps, request.personId);
+          if (
+            current?.installationId !== registration?.installationId ||
+            current?.venueId !== registration?.venueId
+          )
+            throw new AppError("cloud.registration_conflict", {});
           await assertDetailsUnchanged(deps, request.before);
           signal.throwIfAborted();
-          built = await live.finish();
+          if (
+            connection &&
+            (!connection.view || Date.parse(connection.view.expiresAt) <= Date.now())
+          )
+            throw new AppError("cloud.unavailable", {});
+          built = await live.finish(connection);
         },
         save: () => keep.save(built),
         // A Cancel on the shutdown page runs this again after a failure.

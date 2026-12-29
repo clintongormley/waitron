@@ -10,7 +10,6 @@ export type GoLiveRefusal =
   | "time_not_synchronised"
   | "venue_folder"
   | "environment_fixed"
-  | "cloud_connected"
   | "reader_test"
   | "cancelled"
   | "running"
