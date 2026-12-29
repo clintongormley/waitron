@@ -79,7 +79,7 @@ it.each(["secret", ""])("starts empty and hidden once cleared, after '%s'", asyn
 
 it.each([
   [true, ""],
-  [false, "Drop the certificate file here"],
+  [false, "Drag the certificate file here, or"],
 ])("offers dropping a file only where one can be dragged: touch %s", (touch, words) => {
   vi.spyOn(window, "matchMedia").mockReturnValue({ matches: touch } as MediaQueryList);
   draw(new CertificateFields());
