@@ -1,3 +1,4 @@
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { dirname, join } from "node:path";
 import { mkdtemp, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -879,15 +880,12 @@ it.each(MODES)(
   async (mode) => {
     const f = await foundFilesBox();
     const started = await startIn(mode, f);
-    const page = (await overHttps(started.port, "/", "en-GB")).body;
-    expect(page).toContain("<li>venue/venue.db</li>");
-    const listed = /name="listed" value="([0-9a-f]{64})"/.exec(page)?.[1];
-    expect(listed).toBeDefined();
+    const listed = await listedOn(started.port);
     expect(started.restart).not.toHaveBeenCalled();
     const answer = await postFormOverHttps(started.port, "/recovery-api/start-again", {
       password: START_AGAIN_ADMIN_PASSWORD,
       choice: "move",
-      listed: listed!,
+      listed,
     });
     expect(answer.status).toBe(200);
     expect(answer.body).toContain("<h1>The box is restarting</h1>");
@@ -910,10 +908,10 @@ const titleOf = (code: typeof FOUND_FILES | typeof KEPT, locale: "en-GB" | "es-E
       : START_FAILURE_CAUSE_WORDS[locale].mayBelong,
   );
 
-/** The digest the page's form carries for the files it lists. */
+/** The digest the page's form carries for the files found. */
 async function listedOn(port: number) {
   const listed = /name="listed" value="([0-9a-f]{64})"/.exec(
-    (await overHttps(port, "/", "en-GB")).body,
+    (await overHttps(port, "/?set-up", "en-GB")).body,
   )?.[1];
   expect(listed).toBeDefined();
   return listed!;
@@ -933,7 +931,7 @@ async function filesUnder(base: string): Promise<Record<string, string>> {
 const baseOf = (f: { stateDir: string }) => join(f.stateDir, "..");
 
 it.each(MODES)(
-  "the owner's example: the page lists venue/venue.db and asks for the administrator password, in English and Spanish (%s)",
+  "a found venue.db prompts two choices before asking for the administrator password, in English and Spanish (%s)",
   async (mode) => {
     const f = await foundFilesBox();
     const started = await startIn(mode, f);
@@ -941,15 +939,21 @@ it.each(MODES)(
       const page = await overHttps(started.port, "/", locale);
       expect(page.status).toBe(200);
       expect(page.body).toContain(titleOf(FOUND_FILES, locale));
-      expect(page.body).toContain(escapeHtml(START_AGAIN_PAGE_WORDS[locale].filesFound));
-      expect(page.body).toContain("<li>venue/venue.db</li>");
-      expect(page.body).toContain(CHOICE_FORM);
-      expect(page.body).toContain(
-        `${escapeHtml(START_AGAIN_PAGE_WORDS[locale].password)} <span class="required">*</span>`,
-      );
-      expect(page.body).toContain('type="password"');
-      expect(page.body).toContain(escapeHtml(START_AGAIN_PAGE_WORDS[locale].keepTitle));
-      expect(page.body).toContain(escapeHtml(START_AGAIN_PAGE_WORDS[locale].moveTitle));
+      expect(page.body).not.toContain("venue/venue.db");
+      expect(page.body).not.toContain(CHOICE_FORM);
+      const words = ENVIRONMENT_RECOVERY_WORDS[locale];
+      for (const [query, title] of [
+        ["recover", words.recoverTitle],
+        ["set-up", words.move],
+      ]) {
+        expect(page.body).toContain(escapeHtml(title));
+        const confirmation = await overHttps(started.port, "/?" + query, locale);
+        expect(confirmation.body).toContain(CHOICE_FORM);
+        expect(confirmation.body).toContain(
+          `${escapeHtml(START_AGAIN_PAGE_WORDS[locale].password)} <span class="required">*</span>`,
+        );
+        expect(confirmation.body).toContain('type="password"');
+      }
     }
     expect(JSON.parse((await overHttps(started.port, "/recovery-api/status")).body)).toMatchObject({
       level: "recovery",
@@ -1096,7 +1100,7 @@ it.each(MODES)(
         listed,
       });
       expect(answer.status).toBe(403);
-      expect(answer.body).toContain(escapeHtml(START_AGAIN_PAGE_WORDS["en-GB"].wrongPassword));
+      expect(answer.body).toContain(escapeHtml(ENVIRONMENT_RECOVERY_WORDS["en-GB"].wrong));
     }
     const retry = await overHttps(started.port, "/recovery-api/retry", "en-GB", "POST");
     expect(retry).toEqual({ status: 200, body: JSON.stringify({ ok: true }) });

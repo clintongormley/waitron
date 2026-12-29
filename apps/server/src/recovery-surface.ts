@@ -67,12 +67,7 @@ import {
   type StartFailureBox,
 } from "./start-failure-box.js";
 import type { StartReports } from "./start-reports.js";
-import {
-  bottomText,
-  mountStartAgainChoice,
-  renderStartAgainSection,
-  type StartAgainView,
-} from "./recovery-start-again.js";
+import { bottomText, mountStartAgainChoice, type StartAgainView } from "./recovery-start-again.js";
 
 import {
   mountEnvironmentChoice,
@@ -164,6 +159,19 @@ ${state.triedAgain ? formLine(START_FAILURE_FRAME_WORDS[locale].triedAgain) : ""
   };
 }
 
+const environmentChoices = (locale: SupportedLocale) => {
+  const words = ENVIRONMENT_RECOVERY_WORDS[locale];
+  return [
+    {
+      query: "recover",
+      name: words.recoverTitle,
+      detail: BOX_CANNOT_START[locale].salesLost,
+      move: words.recover,
+    },
+    { query: "set-up", name: words.move, detail: words.detail, move: words.move },
+  ] as const;
+};
+
 export function startAgainDraw(
   deps: PageDeps,
   isKept: () => boolean,
@@ -186,14 +194,32 @@ export function startAgainDraw(
       const state: RecoveryState = { ...deps.state, lastErrorCode: settled };
       return renderPage(deps, view.locale, { ...around, state });
     }
-    const section = renderStartAgainSection({
-      survey: startAgain.survey,
-      locale: view.locale,
-      secure: view.secure,
-      ...(view.message === undefined ? {} : { message: view.message }),
-      ...(view.chosen === undefined ? {} : { chosen: view.chosen }),
-    });
-    return renderPage(deps, view.locale, { ...around, section });
+    const { locale, secure, message } = view;
+    if (message?.kind === "diskFull")
+      return renderPage(deps, locale, {
+        state: { ...deps.state, lastErrorCode: "storage.disk_full" },
+      });
+    const words = START_AGAIN_PAGE_WORDS[locale];
+    if (!secure)
+      return renderPage(deps, locale, {
+        ...around,
+        section: message ? formLine(bottomText(message, locale)) : lineOf(words.insecureForm),
+      });
+    const choices = environmentChoices(locale);
+    if (!view.confirmation && !message)
+      return renderPage(deps, locale, { ...around, rows: choiceRows(locale, choices) });
+    const choice = choices[view.recover ? 0 : 1];
+    return {
+      title: choice.name,
+      body: renderEnvironmentSection({
+        ...view,
+        path: "/recovery-api/start-again" + (view.recover ? "?recover" : ""),
+        text: { ...ENVIRONMENT_RECOVERY_WORDS[locale], ...choice },
+        secureDetail: words.interrupted,
+        listed: startAgain.survey.digest,
+        focusStop: true,
+      }),
+    };
   };
 }
 
@@ -262,19 +288,6 @@ export function recoveryApp(given: RecoveryDeps) {
   const startAgainPage = startAgainDraw(deps, () => kept);
   let environmentUnfinished = false;
   const elsewhere = async () => sellsElsewhere(await deps.place);
-  const environmentChoices = (locale: SupportedLocale) => {
-    const words = ENVIRONMENT_RECOVERY_WORDS[locale];
-    return [
-      {
-        query: "recover",
-        name: words.recoverTitle,
-        detail: BOX_CANNOT_START[locale].salesLost,
-        move: words.recover,
-      },
-      { query: "set-up", name: words.move, detail: words.detail, move: words.move },
-    ] as const;
-  };
-
   const failedStart = deps.state.refused ? undefined : deps.failedStart;
   const reset = failedStart && mountRecoveryReset(app, failedStart, deps.log);
   /** What this box allows now, each looked up at the first call only. Make new ones for each request. */
@@ -505,6 +518,10 @@ export function recoveryApp(given: RecoveryDeps) {
     return c.html(renderStartFailurePage(locale, page, links));
   });
 
+  if (startAgain) {
+    pages.recover = (view) => startAgainPage({ ...view, confirmation: true, recover: true });
+    pages["set-up"] = (view) => startAgainPage({ ...view, confirmation: true });
+  }
   const movedFolder =
     startAgain &&
     mountStartAgainChoice(app, startAgain, formAnswer(startAgainPage), deps.log, () => {

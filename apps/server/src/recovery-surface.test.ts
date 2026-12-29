@@ -1,3 +1,4 @@
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { EventEmitter, once } from "node:events";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
@@ -934,7 +935,7 @@ describe("a start refused before it began", () => {
     }
   });
 
-  it("never suggests deleting in the Start again choices, except the one owner-approved sentence", () => {
+  it("never suggests deleting in the Start again choices or confirmation prompts", () => {
     const NEVER_DELETE_CA = new RegExp(`${NEVER_WIPE_CA.source}|\\btre[tu]|\\btrau`, "i");
     const NEVER_DELETE_EN = /\bwipe\b|\berase\b|\bdelet|\breset\b|\bremov/i;
     const NEVER_DELETE_ES = new RegExp(`${NEVER_WIPE_ES.source}|\\bquit|\\bquít|\\bsuprim`, "i");
@@ -945,28 +946,18 @@ describe("a start refused before it began", () => {
     const strings = (text: (typeof START_AGAIN_PAGE_WORDS)[keyof typeof START_AGAIN_PAGE_WORDS]) =>
       Object.entries({
         ...text,
-        more: text.more(3),
         throttled: `${text.throttled(1)} ${text.throttled(5)}`,
-        moved: text.moved("state/records/set-aside/2026-10-27T10-00-00Z"),
       });
     const checked = { "en-GB": NEVER_DELETE_EN, "es-ES": NEVER_DELETE_ES } as const;
     for (const lang of ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"] as const) {
       const pattern = lang === "en-GB" || lang === "es-ES" ? checked[lang] : NEVER_DELETE_CA;
       const entries = strings(START_AGAIN_PAGE_WORDS[lang]);
-      expect(entries.length, lang).toBe(24);
+      expect(entries.length, lang).toBe(12);
       for (const [key, value] of entries) {
         expect(typeof value, `${lang} ${key}`).toBe("string");
-        if (key === "moveDetail") continue;
         expect(value, `${lang} ${key}`).not.toMatch(pattern);
       }
-      expect(START_AGAIN_PAGE_WORDS[lang].moveDetail, lang).toMatch(pattern);
     }
-    expect(START_AGAIN_PAGE_WORDS["en-GB"].moveDetail).toBe(
-      "The files are moved, unchanged, into a new folder on the box, and the rest of the interrupted setup is removed. The box then starts a new first setup, where you can recover from a backup or set up again.",
-    );
-    expect(START_AGAIN_PAGE_WORDS["es-ES"].moveDetail).toBe(
-      "Los archivos se mueven, sin cambios, a una carpeta nueva del servidor, y se quita el resto de la configuración interrumpida. Después el servidor empieza una configuración inicial nueva, donde puedes recuperar desde una copia de seguridad o configurar de nuevo.",
-    );
   });
 });
 
@@ -1046,7 +1037,7 @@ describe("recoveryApp's Start again choice", () => {
   const throwingOnChoice: RecoveryDeps["log"] = (_level, event) => {
     if (event === "recovery.start_again_choice") throw new Error("log sink failed");
   };
-  const choose = (target: ReturnType<typeof app>["app"], choice: "keep" | "move") =>
+  const choose = (target: ReturnType<typeof app>["app"], choice: "keep" | "move" | "stop") =>
     target.request(
       "/recovery-api/start-again",
       {
@@ -1083,29 +1074,28 @@ describe("recoveryApp's Start again choice", () => {
     await page.goto("https://box.example/");
     await page.locator(".box-languages summary").click();
     await page.getByRole("link", { name: "Español" }).click({ timeout: 1_000 });
-    const spanish = START_AGAIN_PAGE_WORDS["es-ES"];
-    await page.getByRole("button", { name: spanish.continue }).click();
+    page.setDefaultTimeout(2000);
+    await page.locator('a.row[href*="set-up"]').click();
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Parar");
+    await page.locator("#start-again-password").fill("pw");
+    await page.locator("#start-again-password").press("Enter");
+    expect(await page.locator("a.row").count()).toBe(2);
+    expect(chooser).not.toHaveBeenCalled();
+    await page.locator('a.row[href*="recover"]').click();
+    const proceed = page.locator('button[value="move"]');
+    await proceed.click();
     const marked = page.locator("input[required][aria-invalid=true]");
-    expect(await marked.count()).toBe(3);
-    const danger = "rgb(179, 38, 30)";
-    expect(await page.locator("legend").evaluate((n) => getComputedStyle(n).color)).toBe(danger);
-    const choices = page.locator("fieldset label");
-    expect(
-      await choices.evaluateAll((rows) => rows.map((n) => getComputedStyle(n).borderColor)),
-    ).toEqual([danger, danger]);
-    expect(await page.locator(".box-form [id$=-error]").count()).toBe(0);
-    const proceed = page.getByRole("button", { name: spanish.continue });
+    expect(await marked.count()).toBe(1);
     expect(await proceed.isEnabled()).toBe(false);
-    expect.soft(await page.evaluate(() => document.activeElement?.id)).toBe("start-again-password");
-    await page.getByLabel(spanish.password).fill("pw");
-    expect(await marked.count()).toBe(2);
-    expect(await proceed.isEnabled()).toBe(false);
-    await page.getByRole("radio", { name: spanish.moveTitle }).check();
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("start-again-password");
+    await page.locator("#start-again-password").fill("pw");
     expect(await marked.count()).toBe(0);
     expect(await proceed.isEnabled()).toBe(true);
-    await page.getByRole("button", { name: spanish.continue }).click();
+    await proceed.click();
     expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
-    expect(await page.getByText(spanish.wrongPassword, { exact: true }).isVisible()).toBe(true);
+    expect(
+      await page.getByText(ENVIRONMENT_RECOVERY_WORDS["es-ES"].wrong, { exact: true }).isVisible(),
+    ).toBe(true);
     const language = page.locator(".box-languages summary");
     const theme = page.locator(".theme-menu summary");
     await theme.click();
@@ -1119,13 +1109,13 @@ describe("recoveryApp's Start again choice", () => {
     expect(await language.evaluate((el) => el === document.activeElement)).toBe(true);
     expect(await theme.getAttribute("aria-label")).toBe("Theme: Dark");
     expect(await page.getByRole("link", { name: "Report a problem" }).count()).toBe(1);
-    expect(await page.getByText(WORDS.wrongPassword, { exact: true }).isVisible()).toBe(true);
-    expect(await page.getByText(WORDS.forgotten, { exact: true }).isVisible()).toBe(true);
+    expect(
+      await page.getByText(ENVIRONMENT_RECOVERY_WORDS["en-GB"].wrong, { exact: true }).isVisible(),
+    ).toBe(true);
+    expect(await page.locator("h1").innerText()).toBe("Recover from backup");
     expect(new URL(page.url()).pathname).toBe("/recovery-api/start-again");
     await page.getByLabel(WORDS.password).fill("pw");
-    expect(await page.getByText(WORDS.forgotten, { exact: true }).count()).toBe(0);
-    await page.getByRole("radio", { name: WORDS.moveTitle }).check();
-    await page.getByRole("button", { name: WORDS.continue }).click();
+    await page.getByRole("button", { name: "Recover", exact: true }).click();
     expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
     expect(page.url()).toBe("https://box.example/");
     await page.reload();
@@ -1137,30 +1127,45 @@ describe("recoveryApp's Start again choice", () => {
     expect(await page.context().cookies()).toEqual([]);
   });
 
-  it("recoveryApp with startAgain draws the section below the line, without Try again, and mounts the route", async () => {
+  it("offers two choices without revealing file names and confirms each separately over HTTPS", async () => {
     const { app: surface } = app();
     const body = await (await surface.request("/", {}, tls())).text();
-    const action = body.indexOf(FOUND["en-GB"]);
-    const found = body.indexOf(escapeHtml(WORDS.filesFound));
-    const form = body.indexOf(FORM_ACTION);
-    expect(action).toBeGreaterThan(-1);
-    expect(found).toBeGreaterThan(action);
-    expect(form).toBeGreaterThan(found);
+    expect(body).toContain(FOUND["en-GB"]);
+    expect(body).not.toContain("venue.db");
+    expect(body).not.toContain(FORM_ACTION);
     expect(body).not.toContain(RETRY_ACTION);
-    expect(body).toContain("<li>venue/venue.db</li>");
+    for (const [query, title] of [
+      ["recover", "Recover from backup"],
+      ["set-up", "Set up again"],
+    ] as const) {
+      expect(body).toContain(`<strong>${title}</strong>`);
+      const confirmation = await (await surface.request("/?" + query, {}, tls())).text();
+      expect(confirmation).toContain(`<h1>${title}</h1>`);
+      expect(confirmation).toContain(
+        "Use the administrator password from the setup that did not finish.",
+      );
+      expect(confirmation).toContain(FORM_ACTION);
+      expect(confirmation).toContain('name="password" autocomplete="current-password" required');
+      expect(confirmation).not.toContain("venue.db");
+      expect(confirmation).toContain(`name="listed" value="${SURVEY.digest}"`);
+      expect(confirmation).toContain('value="stop" formnovalidate autofocus');
+      expect(confirmation).toContain('value="move"');
+      expect(confirmation).not.toMatch(/<input\b[^>]*type="radio"/);
+      const plain = await (await surface.request("/?" + query)).text();
+      expect(plain).toContain(escapeHtml(WORDS.insecureForm));
+      expect(plain).not.toContain(FORM_ACTION);
+      expect(plain).not.toContain('type="password"');
+    }
+  });
 
-    const plain = await (await surface.request("/")).text();
-    expect(plain).toContain(escapeHtml(WORDS.insecureForm));
-    expect(plain).not.toContain(FORM_ACTION);
-    expect(plain).not.toContain('type="password"');
-
-    const refused = app(() => Promise.reject(new AppError("setup.owner_required", {})));
-    const answer = await choose(refused.app, "keep");
-    expect(answer.status).toBe(403);
-    const page = await answer.text();
-    expect(page).toContain(AGAIN["en-GB"]);
-    expect(page).toContain(escapeHtml(WORDS.wrongPassword));
-    expect(page).toContain(FORM_ACTION);
+  it("an insecure submission shows the refusal instead of another password form", async () => {
+    const { app: surface } = app();
+    const response = await surface.request("/recovery-api/start-again", { method: "POST" });
+    expect(response.status).toBe(403);
+    const html = await response.text();
+    expect(html).toContain(escapeHtml(WORDS.insecure));
+    expect(html).not.toContain(escapeHtml(WORDS.insecureForm));
+    expect(html).not.toContain('type="password"');
   });
 
   it("recoveryApp without startAgain answers the route 404 and draws no section", async () => {
@@ -1173,8 +1178,32 @@ describe("recoveryApp's Start again choice", () => {
     });
     expect((await choose(surface, "keep")).status).toBe(404);
     const body = await (await surface.request("/", {}, tls())).text();
-    expect(body).not.toContain(escapeHtml(WORDS.filesFound));
+    expect(body).not.toContain('class="row"');
     expect(body).not.toContain(FORM_ACTION);
+  });
+
+  it("a full disk during Move shows the full-disk page without another confirmation", async () => {
+    const { startAgain } = startAgainOf(() =>
+      Promise.reject(new AppError("setup.attempt_invalid", {})),
+    );
+    const surface = recoveryApp(
+      filesFoundDeps({ ...startAgain, statfs: async () => ({ bavail: 0, frsize: 4096 }) }),
+    );
+    const response = await choose(surface, "move");
+    expect(response.status).toBe(409);
+    const html = await response.text();
+    expect(html).toContain("<h1>The box&#39;s disk is full</h1>");
+    expect(html).not.toContain(FORM_ACTION);
+  });
+
+  it("Stop with a filled password returns to the choices without recording Keep or Move", async () => {
+    const chooser = vi.fn(MOVED);
+    const { app: surface, onFinished } = app(chooser);
+    const answer = await choose(surface, "stop");
+    expect(answer.status).toBe(200);
+    expect(await answer.text()).toContain(FOUND["en-GB"]);
+    expect(chooser).not.toHaveBeenCalled();
+    expect(onFinished).not.toHaveBeenCalled();
   });
 
   it("after Keep, GET / shows the kept page and no form", async () => {
@@ -1188,7 +1217,7 @@ describe("recoveryApp's Start again choice", () => {
       expect(page).toContain(escapeHtml(KEPT.title));
       expect(page).toContain(escapeHtml(KEPT.action));
       expect(page).not.toContain(FOUND["en-GB"]);
-      expect(page).not.toContain(escapeHtml(WORDS.filesFound));
+      expect(page).not.toContain('class="row"');
       expect(page).not.toContain(FORM_ACTION);
       expect(page).not.toContain('type="password"');
     }
@@ -1239,7 +1268,7 @@ describe("recoveryApp's Start again choice", () => {
       for (const page of [await answer.text(), await after.text()]) {
         expect(page, locale).toContain(AGAIN[locale]);
         expect(page, locale).not.toContain(FOUND[locale]);
-        expect(page, locale).not.toContain(escapeHtml(START_AGAIN_PAGE_WORDS[locale].filesFound));
+        expect(page, locale).not.toContain('class="row"');
         expect(page, locale).not.toContain(FORM_ACTION);
         expect(page, locale).not.toContain("<fieldset");
         expect(page, locale).not.toContain('type="password"');
@@ -1307,7 +1336,7 @@ describe("recoveryApp's Start again choice", () => {
     });
     expect(title).toBe(KEPT.title);
     expect(page).not.toContain(FOUND["en-GB"]);
-    expect(page).not.toContain(escapeHtml(WORDS.filesFound));
+    expect(page).not.toContain('class="row"');
     expect(page).not.toContain(FORM_ACTION);
     expect(page).not.toContain('type="password"');
   });
@@ -1389,37 +1418,19 @@ describe("recoveryApp's Start again choice", () => {
     expect(onFinished).toHaveBeenCalledOnce();
   });
 
-  it("fits the file list and choice labels on a phone, with one filled button", async () => {
+  it("fits both choice rows on a phone with full size tap targets", async () => {
     const { app: surface } = app();
-    const body = await (await surface.request("/", {}, tls())).text();
     await using browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await page.setContent(body);
-    const file = page.getByText("venue/venue.db", { exact: true });
-    expect(await file.evaluate((item) => getComputedStyle(item).overflowWrap)).toBe("anywhere");
-    const widths = await page
-      .getByRole("radio")
-      .evaluateAll((radios) => radios.map((radio) => radio.getBoundingClientRect().width));
-    expect(widths).toHaveLength(2);
-    expect.soft(widths).toEqual([20, 20]);
-    const radio = page.getByRole("radio").first();
-    const choice = await radio.evaluate((node) => ({
-      accent: getComputedStyle(node).accentColor,
-      height: node.closest("label")!.getBoundingClientRect().height,
-    }));
-    expect(choice.accent).toBe("rgb(0, 115, 146)");
-    expect(choice.height).toBeGreaterThanOrEqual(44);
-    await page.getByText(WORDS.keepDetail, { exact: true }).click();
-    expect.soft(await radio.isChecked()).toBe(true);
-    expect
-      .soft(await radio.evaluate((node) => getComputedStyle(node.closest("label")!).borderColor))
-      .toBe("rgb(0, 115, 146)");
-    expect(
-      await page
-        .locator(".box-form button")
-        .evaluateAll((buttons) =>
-          buttons.map((button) => getComputedStyle(button).backgroundColor),
-        ),
-    ).toEqual(["rgb(0, 115, 146)"]);
+    await page.setContent(await (await surface.request("/", {}, tls())).text());
+    const rows = await page
+      .locator("a.row")
+      .evaluateAll((links) => links.map((link) => link.getBoundingClientRect()));
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.height).toBeGreaterThanOrEqual(44);
+      expect(row.left).toBeGreaterThanOrEqual(0);
+      expect(row.right).toBeLessThanOrEqual(390);
+    }
   });
 });

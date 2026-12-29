@@ -1,10 +1,10 @@
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { chromium } from "playwright";
 import { expect, it, vi } from "vitest";
 import { AppError } from "@waitron/shared";
 import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
-import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { FRESH, refusedAtStart } from "./recovery-state.js";
 import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
@@ -80,11 +80,11 @@ it("switches the Move refusal and restarts in the chosen language without replay
     }
   });
   await page.goto("https://box.example/?box-language=ca-ES");
-  const move = page.locator('input[value="move"]');
-  await move.check();
+  await page.locator('a.row[href*="set-up"]').click();
+  const move = page.locator('button[value="move"]');
   const submit = async () => {
     await page.locator("#start-again-password").fill("pw");
-    await page.locator('form[action^="/recovery-api/start-again"] button[type="submit"]').click();
+    await move.click();
   };
   await submit();
   let initial = true;
@@ -108,15 +108,13 @@ it("switches the Move refusal and restarts in the chosen language without replay
     if (tag === "eu-ES")
       expect(await page.locator(".box-languages").getAttribute("aria-label")).toBe("Hizkuntza");
     const language = tag;
-    const heading = START_FAILURE_CAUSE_WORDS[language].again;
+    const heading = ENVIRONMENT_RECOVERY_WORDS[language].move;
     expect(await page.title()).toBe(heading);
     expect(await page.locator("h1").innerText()).toBe(heading);
     expect(
-      await page
-        .getByText(START_AGAIN_PAGE_WORDS[language].wrongPassword, { exact: true })
-        .isVisible(),
+      await page.getByText(ENVIRONMENT_RECOVERY_WORDS[language].wrong, { exact: true }).isVisible(),
     ).toBe(true);
-    expect(await move.isChecked()).toBe(true);
+    expect(await move.innerText()).toBe(heading);
   }
   expect(posts).toEqual(["ca-ES"]);
   await submit();

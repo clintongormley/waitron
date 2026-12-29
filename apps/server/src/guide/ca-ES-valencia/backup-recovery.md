@@ -67,17 +67,18 @@ Torna a carregar la pestanya que has fet servir per configurar el servidor. Si v
 
 Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un restaurant nou o restaurar una còpia.
 
-Si s’interromp **Torna a començar** i el servidor troba fitxers que esta operació no ha creat, com ara un local copiat
-d’una còpia de seguretat, el servidor no s’inicia. Si la pàgina mostra els fitxers, també et demana, per la connexió
-segura del servidor, la contrasenya d’administrador que vas triar durant la configuració.
+Si s’ha interromput **Torna a començar** i el servidor troba dades que poden ser d’un restaurant,
+tria **Recupera des d’una còpia de seguretat**. Tria **Configura de nou** només si no tens cap còpia.
+Introduïx la contrasenya d’administrador de la configuració que no va acabar. **Para** et torna
+a les dues opcions sense canviar els fitxers.
 
-**Conservar-ho tot i parar** deixa els fitxers com estan. La pàgina es manté fins que tornes a instal·lar Waitron.
-**Apartar estos fitxers i acabar «Torna a començar»** trasllada els fitxers sense canviar-los a una carpeta nova del
-servidor i completa l’operació. El servidor inicia una primera configuració nova. La carpeta també conté una còpia del
-fitxer de claus del servidor. Qui copie la carpeta fora del servidor podrà llegir els secrets guardats als fitxers.
+Quan confirmes qualsevol de les dues opcions, el servidor mou els fitxers sense canvis a una carpeta
+nova i reinicia la configuració. Per recuperar la còpia, tria la recuperació quan s’òbriga la configuració.
+Protegix la carpeta. Conté una còpia del fitxer de claus del servidor i qui la copie podrà llegir els secrets
+desats als fitxers.
 
 Si s’afig, s’esborra o es modifica algun fitxer després d’obrir la pàgina, el servidor rebutja la tria i no canvia
-res. Apaga i torna a encendre el servidor per tornar a veure els fitxers. A partir del sisé intent amb una
+res. Apaga i torna a encendre el servidor per tornar a comprovar els fitxers. A partir del sisé intent amb una
 contrasenya incorrecta, hauràs d’esperar abans de tornar-ho a provar, com a màxim 15 minuts. Cada 15 minuts sense
 errors es descompta un intent fallet. Si el servidor no pot acabar de moure els fitxers, la pàgina
 oferix **Torna-ho a provar**, que acaba de moure’ls. El servidor inicia una primera configuració nova.

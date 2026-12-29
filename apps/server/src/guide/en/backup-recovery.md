@@ -50,16 +50,14 @@ Reload the tab you used for setup. If you see **Stop this setup**, choose **Canc
 
 If setup stopped before it finished, choose **Start again**. After the restart you can set up a new restaurant or restore a backup.
 
-If a Start again was cut off and the box then finds files that Start again did not create, such as
-a venue copied from a backup, the box does not start. If its page lists the files, it also asks,
-over the box's secure connection, for the administrator password you chose during setup. **Keep everything
-and stop** leaves the files as they are, and the page then stays until Waitron is reinstalled.
-**Move these files aside and finish Start again** moves the files, unchanged, into a new folder on
-the box and finishes Start again; the box then starts a new first setup. It also keeps a copy of the
-box's key file in the set-aside folder: anyone who copies that folder off the box can open the
-secrets saved in those files. If files are added, removed or
-written to after the page opens, the box refuses the choice and changes nothing: turn the box off and on
-to see them again. From the sixth wrong password on, the page makes you wait before the next try,
+If **Start again** was interrupted and the box finds data that may belong to a restaurant, choose
+**Recover from backup**. Choose **Set up again** only if you have no backup. Enter the administrator
+password from the interrupted setup. **Stop** returns to the two choices without changing any files.
+
+Confirming either choice moves the files unchanged into a new folder on the box and restarts setup.
+To recover your backup, choose recovery when setup opens. Protect the folder. It includes a copy of
+the box’s key file, so anyone who copies it can read the secrets in those files. If files are added, removed or
+written to after the page opens, the box refuses the choice and changes nothing: restart the box to check the files again. From the sixth wrong password on, the page makes you wait before the next try,
 never more than 15 minutes, and each 15 minutes without a wrong password forgives one. If the box
 cannot finish moving the files, its page offers **Try again**, which finishes moving them; the box then starts a new first setup.
 

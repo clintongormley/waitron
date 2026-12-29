@@ -1,22 +1,16 @@
 import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
-import { START_AGAIN_PAGE_WORDS, type StartAgainPageWords } from "./i18n/start-again-page.js";
+import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { isSecure } from "./encrypted-connection.js";
 import type { Context, Hono } from "hono";
-import {
-  chooseStartAgainLeftovers,
-  errnoOf,
-  rootRelativePath,
-  type StartAgainSurvey,
-  type StartAgainUnit,
-} from "@waitron/provisioning";
+import { chooseStartAgainLeftovers, errnoOf, rootRelativePath } from "@waitron/provisioning";
 import { AppError, hasCode, isAppError, type SupportedLocale } from "@waitron/shared";
 import { FULL_DISK_BYTES, fullDiskFailure } from "./boot-failure.js";
 import "./errors.js";
 import type { Logger } from "./logger.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { escapeHtml } from "./html-page.js";
-import { boxMessageLocale, formLine } from "./guide-pages.js";
+import { boxMessageLocale } from "./guide-pages.js";
 import { renderBoxFormAnswer, restartingPage } from "./start-failure-page.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
@@ -42,31 +36,6 @@ export type StartAgainMessage =
   | { kind: "throttled"; minutes: number }
   | { kind: "moved"; folder: string };
 
-type Choice = Extract<StartAgainSurvey, { kind: "choice" }>;
-
-const MAX_LISTED = 50;
-
-/** The unit's top path first (a folder with a trailing `/`), then a database's side files. */
-function unitLines(unit: StartAgainUnit): string[] {
-  const top = unit.entries.find((entry) => entry.path === unit.path);
-  const head = `${unit.root}/${unit.path}${top?.type === "folder" ? "/" : ""}`;
-  const sides = unit.pieces
-    .filter((piece) => piece !== unit.path)
-    .map((piece) => `${unit.root}/${piece}`);
-  return [head, ...sides];
-}
-
-function foundList(survey: Choice, text: StartAgainPageWords): string {
-  const lines = survey.units.flatMap(unitLines);
-  const shown = lines.slice(0, MAX_LISTED);
-  if (lines.length > MAX_LISTED) shown.push(text.more(lines.length - MAX_LISTED));
-  return `<p>${escapeHtml(text.filesFound)}</p>
-<ul>
-${shown.map((line) => `<li>${escapeHtml(line)}</li>`).join("\n")}
-</ul>
-`;
-}
-
 export function bottomText(message: StartAgainMessage, locale: SupportedLocale): string {
   const text = START_AGAIN_PAGE_WORDS[locale];
   switch (message.kind) {
@@ -76,11 +45,11 @@ export function bottomText(message: StartAgainMessage, locale: SupportedLocale):
     case "failed":
       return WAITING_PAGE_WORDS[locale].carryOn.failed;
     case "wrongPassword":
-      return text.forgotten;
-    case "throttled":
-      return `${text.throttled(message.minutes)} ${text.forgotten}`;
+    case "diskFull":
     case "moved":
-      return text.moved(message.folder);
+      return "";
+    case "throttled":
+      return text.throttled(message.minutes);
     default:
       return text[message.kind];
   }
@@ -88,57 +57,6 @@ export function bottomText(message: StartAgainMessage, locale: SupportedLocale):
 
 export function passwordInput(passwordInvalid: string, id = "start-again-password"): string {
   return `<input type="password" id="${escapeHtml(id)}" name="password" autocomplete="current-password" required${passwordInvalid}>`;
-}
-
-export function renderStartAgainSection(input: {
-  survey: Choice;
-  locale: SupportedLocale;
-  secure: boolean;
-  message?: StartAgainMessage;
-  chosen?: "keep" | "move";
-}): string {
-  const { survey, locale, secure, message, chosen } = input;
-  const text = START_AGAIN_PAGE_WORDS[locale];
-  const list = foundList(survey, text);
-  const bottomMessage = message === undefined ? "" : bottomText(message, locale);
-  const bottom =
-    bottomMessage === ""
-      ? ""
-      : message?.kind === "moved"
-        ? `<p id="start-again-message">${escapeHtml(bottomMessage)}</p>\n`
-        : `${formLine(bottomMessage, "start-again-message")}\n`;
-  if (message?.kind === "moved") return `${bottom}${list}`;
-  if (!secure) return `${list}${bottom || `<p>${escapeHtml(text.insecureForm)}</p>\n`}`;
-
-  const passwordError = message?.kind === "wrongPassword" ? text.wrongPassword : null;
-  const missingPassword = message?.kind === "passwordMissing";
-  const choiceInvalid =
-    message?.kind === "choiceMissing" || (missingPassword && chosen === undefined)
-      ? ' aria-invalid="true"'
-      : "";
-  const passwordInvalid = missingPassword
-    ? ' autofocus aria-invalid="true"'
-    : passwordError === null
-      ? ""
-      : ' autofocus aria-invalid="true" aria-describedby="start-again-password-error"';
-  // A Move this box cannot do is not offered back as the person's choice.
-  const preselected = message?.kind === "moveUnavailable" ? undefined : chosen;
-  const checked = (value: "keep" | "move") => (preselected === value ? " checked" : "");
-  const fieldError = (id: string, value: string | null) =>
-    value === null ? "" : `<p id="${id}">${escapeHtml(value)}</p>\n`;
-
-  return `${list}<form method="post" action="/recovery-api/start-again" class="box-form" novalidate>
-<p><label for="start-again-password">${escapeHtml(text.password)} <span class="required">*</span></label></p>
-<p>${passwordInput(passwordInvalid)}</p>
-${fieldError("start-again-password-error", passwordError)}<fieldset>
-<legend>${escapeHtml(text.choiceLegend)} <span class="required">*</span></legend>
-<label><input type="radio" name="choice" value="keep" required${checked("keep")}${choiceInvalid && !missingPassword ? " autofocus" : ""}${choiceInvalid}><span><strong>${escapeHtml(text.keepTitle)}</strong><small>${escapeHtml(text.keepDetail)}</small></span></label>
-<label><input type="radio" name="choice" value="move" required${checked("move")}${choiceInvalid}><span><strong>${escapeHtml(text.moveTitle)}</strong><small>${escapeHtml(text.moveDetail)}</small><small>${escapeHtml(text.moveUnsent)}</small></span></label>
-</fieldset>
-<input type="hidden" name="listed" value="${escapeHtml(survey.digest)}">
-${bottom}<p><button type="submit">${escapeHtml(text.continue)}</button></p>
-</form>
-`;
 }
 
 export interface StartAgainView {
@@ -149,6 +67,8 @@ export interface StartAgainView {
   locale: SupportedLocale;
   secure: boolean;
   message?: StartAgainMessage;
+  recover?: boolean;
+  confirmation?: boolean;
   chosen?: "keep" | "move";
 }
 
@@ -198,7 +118,7 @@ export async function formBody(c: Context, maxBytes = MAX_FORM_BYTES): Promise<s
 
 interface Form {
   password: string | undefined;
-  choice: "keep" | "move" | undefined;
+  choice: "keep" | "move" | "stop" | undefined;
   listed: string | undefined;
 }
 
@@ -214,7 +134,7 @@ function parseForm(body: string): Form {
   const choice = value("choice");
   return {
     password: value("password"),
-    choice: choice === "keep" || choice === "move" ? choice : undefined,
+    choice: choice === "keep" || choice === "move" || choice === "stop" ? choice : undefined,
     listed: value("listed"),
   };
 }
@@ -290,7 +210,7 @@ function keptPage(locale: SupportedLocale): Promise<string> {
 }
 
 /**
- * `POST /recovery-api/start-again`: the Keep or Move form `renderStartAgainSection` draws. Refuses
+ * `POST /recovery-api/start-again`: the interrupted setup form. Refuses
  * before choosing unless the request came over TLS from this page; the password goes to `choose`
  * alone and is never logged.
  */
@@ -320,12 +240,13 @@ export function mountStartAgainChoice(
       return page(409, { code: "setup.start_again_move_unfinished", secure: isSecure(c) });
     if (moved !== undefined) return page(409, { code, secure: isSecure(c), message: moved });
 
-    let chosen: Form["choice"];
+    let chosen: StartAgainView["chosen"];
     let result: Awaited<ReturnType<typeof choose>>;
     try {
       if (!isSecure(c)) throw new Refusal(403, { kind: "insecure" }, false);
       if (!sentFromThisOrigin(c)) throw new Refusal(403, { kind: "otherPage" });
       const form = parseForm(await formBody(c));
+      if (form.choice === "stop") return page(200, { code, secure: true });
       chosen = form.choice;
       if (form.password === undefined) invalid("password");
       if (form.choice === undefined) invalid("choice");
@@ -357,6 +278,7 @@ export function mountStartAgainChoice(
         code,
         secure: refusal.secure,
         message: refusal.message,
+        ...(c.req.query("recover") !== undefined ? { recover: true } : {}),
         ...(chosen === undefined ? {} : { chosen }),
       });
     }

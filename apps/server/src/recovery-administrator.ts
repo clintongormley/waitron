@@ -197,6 +197,7 @@ export function renderEnvironmentSection(input: {
   path?: string;
   withoutPassword?: boolean;
   passwordId?: string;
+  listed?: string;
   secureDetail?: string;
   variant?: "secondary" | "danger";
   /** Gives Stop the focus when the form opens. */
@@ -208,7 +209,7 @@ export function renderEnvironmentSection(input: {
   let error = "";
   switch (message?.kind) {
     case "moveUnavailable":
-      error = text.unavailable;
+      error = input.listed === undefined ? text.unavailable : shared.moveUnavailable;
       break;
     case "notFinished":
       error = input.text?.notFinished ?? shared.notFinished;
@@ -229,9 +230,10 @@ export function renderEnvironmentSection(input: {
   if (!secure)
     return `${explanation}${error === "" ? `<p>${escapeHtml(shared.insecureForm)}</p>` : formLine(error)}`;
   return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
+${input.listed === undefined ? "" : `<input type="hidden" name="listed" value="${escapeHtml(input.listed)}">`}
 ${input.withoutPassword ? "" : administratorPasswordField(locale, message, input.passwordId)}
 ${error === "" ? "" : formLine(error)}
-<p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="keep" formnovalidate${input.focusStop && message === undefined ? " autofocus" : ""}>${escapeHtml(text.stop)}</button>
+<p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="${input.listed === undefined ? "keep" : "stop"}" formnovalidate${input.focusStop && message === undefined ? " autofocus" : ""}>${escapeHtml(text.stop)}</button>
 <button class="${input.variant ?? "danger"}" type="submit" name="choice" value="move">${escapeHtml(text.move)}</button></p>
 </form>`;
 }

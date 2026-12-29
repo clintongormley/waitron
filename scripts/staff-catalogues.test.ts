@@ -4695,10 +4695,8 @@ function recoveryWords(locale: keyof typeof recoveryPage.RECOVERY_PAGE_WORDS) {
     frame: START_FAILURE_FRAME_WORDS[locale],
     start: {
       ...start,
-      more: start.more(3),
       throttled: start.throttled(1),
       many: start.throttled(2),
-      moved: start.moved("{folder}"),
     },
     failures: {
       ...START_FAILURE_CAUSE_WORDS[locale],
