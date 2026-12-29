@@ -36,7 +36,7 @@ import {
   isAppError,
   diskFullIn,
 } from "@waitron/shared";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, isNotNull } from "drizzle-orm";
 import type { AdvanceCredit } from "./advance-deduction.js";
 import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
@@ -896,6 +896,16 @@ export async function failBillPayment(
     })
     .where(eq(billPayments.id, billPaymentId))
     .returning();
+  await tx
+    .update(workingOrders)
+    .set({ status: "abandoned" })
+    .where(
+      and(
+        eq(workingOrders.id, payment!.workingOrderId),
+        isNotNull(workingOrders.advanceBookingId),
+        eq(workingOrders.status, "open"),
+      ),
+    );
   await putItemsBack(tx, deps, cfg, payment!);
   await reconcileOldReceipt(tx, cfg, payment!, deps.log);
   return payment!;

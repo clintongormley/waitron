@@ -110,6 +110,32 @@ async function receiptFacts(tx: Transaction, tableId: string | null) {
   };
 }
 
+export async function bookingDocument(
+  tx: Transaction,
+  deps: BookingAdvanceDeps,
+  cfg: SaleOriginConfig,
+  req: Pick<
+    IssueBookingAdvanceRequest,
+    "bookingId" | "tableId" | "amount" | "invoice" | "delivery"
+  >,
+) {
+  const recipient = req.invoice.kind === "full" ? req.invoice.recipient : null;
+  const invoice = await selectOrderInvoice(tx, deps.backend, cfg, req.bookingId, req.amount, {
+    invoiceType: recipient === null ? "F2" : "F1",
+    ...recipientColumns(recipient),
+    receiptLocale: null,
+  });
+  const receipt = await receiptFacts(tx, req.tableId);
+  const printer = await checkBookingDelivery(
+    tx,
+    deps,
+    receipt.departmentId,
+    recipient === null ? "receipt" : "invoice",
+    req.delivery,
+  );
+  return { invoice, receipt, printer, recipient };
+}
+
 export async function settleBookingCard(
   tx: Transaction,
   deps: BookingAdvanceDeps,
@@ -205,20 +231,7 @@ export async function issueBookingAdvance(
     req.amount,
     req.receivedOn,
   );
-  const recipient = req.invoice.kind === "full" ? req.invoice.recipient : null;
-  const invoice = await selectOrderInvoice(tx, deps.backend, cfg, req.bookingId, req.amount, {
-    invoiceType: recipient === null ? "F2" : "F1",
-    ...recipientColumns(recipient),
-    receiptLocale: null,
-  });
-  const receipt = await receiptFacts(tx, req.tableId);
-  const printer = await checkBookingDelivery(
-    tx,
-    deps,
-    receipt.departmentId,
-    recipient === null ? "receipt" : "invoice",
-    req.delivery,
-  );
+  const { invoice, receipt, printer, recipient } = await bookingDocument(tx, deps, cfg, req);
   const configured = await readSaleOperationDescription(tx, cfg, {
     kind: "department",
     departmentId: receipt.departmentId,
