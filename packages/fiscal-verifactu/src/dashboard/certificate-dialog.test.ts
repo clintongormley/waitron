@@ -65,6 +65,7 @@ afterEach(() => {
 
 async function open(options: {
   details?: boolean;
+  taxId?: string;
   reads?: Reads;
   install?: (body: InstallBody) => Promise<InstallAnswerView>;
 }) {
@@ -86,6 +87,7 @@ async function open(options: {
   const window = await taxWindow();
   if (currentLocale() === "es") window.labels.continue = "Continuar";
   const saved = window.saved;
+  if (options.taxId) saved.taxId = options.taxId;
   const persist = vi.fn(window.save);
   const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
     taxWindow: async () => ({ ...window, save: persist }),
@@ -1208,6 +1210,28 @@ describe("certificate check self-service choices", () => {
       );
     });
   });
+});
+
+it("shows a personal holder on the card and suggests the different name in Change", async () => {
+  const holder = { kind: "person" as const, legalName: "Sample Alex", taxId: "12345678Z" };
+  const installed = {
+    ...view().installed!,
+    organisation: null,
+    taxId: null,
+    taxIdMatches: null,
+    holder,
+    nameDiffers: true,
+  };
+  const { card, dialog } = await open({
+    details: true,
+    taxId: holder.taxId,
+    reads: [async () => view({ installed })],
+  });
+  const row = (key: string) => text(card.shadowRoot!.querySelector(`dd[data-test=${key}]`));
+  expect.soft(row("issued-to")).toBe(holder.legalName);
+  expect.soft(row("tax-id")).toBe(holder.taxId);
+  expect.soft(passField(dialog).value).toBe(holder.legalName);
+  expect(passField(dialog).helpText).toBe("Currently saved: Bar");
 });
 
 it("omits Issued to when the installed holder is unknown", async () => {

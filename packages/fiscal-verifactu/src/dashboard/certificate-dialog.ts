@@ -439,11 +439,11 @@ export class AeatCertificateDialog extends LitElement {
               taxId: installed.taxId,
             },
             validUntil: installed.validUntil,
-            nameDiffers: false,
+            nameDiffers: installed.nameDiffers ?? false,
           }
         : undefined);
-    const draft = read
-      ? certificateDetails(window.saved, this.#edits, read)
+    const draft = facts
+      ? certificateDetails(window.saved, this.#edits, facts)
       : { ...window.saved, ...this.#edits };
     const details = { ...draft, legalName: draft.legalName.trim() };
     const unchanged =
