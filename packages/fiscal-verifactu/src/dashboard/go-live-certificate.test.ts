@@ -44,11 +44,8 @@ afterEach(() => {
   setLocale(locale);
 });
 
-async function draw(
-  certificate: unknown,
-  pressed = false,
-  failure?: { code: string; params: object },
-) {
+type Failure = { code: string; params: object };
+async function draw(certificate: unknown, pressed = false, failure?: Failure) {
   const ref = createRef<GoLiveCertificatePart>();
   const changed = vi.fn();
   const again = async (nowPressed: boolean) => {
@@ -244,10 +241,7 @@ const refusedTest = (code: string) => ({
   code: "go_live.refused",
   params: { reason: "fiscal_test", status: "rejected", rejectionCodes: [code] },
 });
-const refusedCertificate = {
-  code: "setup.certificate_refused",
-  params: { reason: "unreadable" },
-};
+const refusedCertificate = { code: "setup.certificate_refused", params: { reason: "unreadable" } };
 
 it.each([
   [holding(), refusedTest("4112"), "Cannot be used for tax ID B12345674"],

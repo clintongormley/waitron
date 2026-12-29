@@ -13,14 +13,14 @@ export const TAKEN = {
 };
 
 /** The box's answer when it reads which key it uses: the shown pack's, or an older one. */
-export const boxStatus = (current: boolean, waiting = false): RecoveryPackStatus => ({
+export const boxStatus = (current: boolean): RecoveryPackStatus => ({
   latest: null,
   cloudMissing: false,
   copiesChanged: false,
   keep: null,
   backupsUseOlderKey: false,
   masterKey: { name: current ? NAME : "2026-10-12 · ABCD", pack: 4 },
-  newKeyWaiting: waiting,
+  newKeyWaiting: false,
   timeZone: "Europe/Madrid",
   backupKey: null,
 });

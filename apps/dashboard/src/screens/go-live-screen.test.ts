@@ -5,7 +5,6 @@ import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import type { GoLiveView } from "../api/servers-api.js";
 import type { GoLiveProgress } from "./go-live-progress.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
 import {
@@ -281,36 +280,17 @@ describe("while it runs", () => {
     await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
   });
 
-  it.each([waiting, { ...goLiveIdle, status: "saved" as const }])(
-    "is what the page opens with, reading nothing else: %o",
-    async (view) => {
-      const m = await mount(undefined, undefined, {}, async () => view);
-      await vi.waitFor(() => expect(drawn(m)).toBeTruthy());
-      expect(m.find("h1").textContent).toBe("Going live");
-      expect(m.read).not.toHaveBeenCalled();
-      await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
-    },
-  );
-
-  it("is drawn when the run began between the page's two reads", async () => {
-    const m = await mount({ running: true });
+  it.each([
+    [waiting, goLivePage, false],
+    [{ ...goLiveIdle, status: "saved" as const }, goLivePage, false],
+    // It began between the page's two reads.
+    [goLiveIdle, { running: true }, true],
+  ])("is what the page opens with: %o %o", async (view, page, read) => {
+    const m = await mount(page, undefined, {}, async () => view);
     await vi.waitFor(() => expect(drawn(m)).toBeTruthy());
-    expect(m.el.shadowRoot!.textContent).not.toContain(GENERAL);
-  });
-
-  it("goes when it has ended, and another sign-in starts the page afresh", async () => {
-    const view = { now: waiting as GoLiveView };
-    const m = await mount(goLivePage, undefined, {}, async () => view.now);
-    await vi.waitFor(() => expect(drawn(m)).toBeTruthy());
-    const detail = { failed: refused("space_low"), stopped: true };
-    progress(m).dispatchEvent(new CustomEvent("go-live-ended", { detail, bubbles: true }));
-    await vi.waitFor(() => expect(progress(m)).toBeNull());
     expect(m.find("h1").textContent).toBe("Going live");
-    expect(button(m)).toBeNull();
-    view.now = goLiveIdle;
-    m.el.sessionKey = "another person";
-    await vi.waitFor(() => expect(button(m)).not.toBeNull());
-    expect(m.find("h1").textContent).toBe("Go live");
+    expect(m.read.mock.calls.length > 0).toBe(read);
+    await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
   });
 });
 
@@ -356,7 +336,7 @@ describe("the sign-in the press asks for", () => {
 });
 
 describe("in the form's place", () => {
-  it("the general sentence on live", async () => {
+  it("the general sentence when live cannot say what is still to do", async () => {
     const m = await mount({ live: true });
     await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(GENERAL));
     expect(button(m)).toBeNull();

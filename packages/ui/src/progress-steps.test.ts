@@ -1,5 +1,5 @@
 import { html, render } from "lit";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { expectNoA11yViolations, mountThemed } from "./a11y-helpers.js";
 import { baseStyles } from "./base-styles.js";
 import { progressSteps, progressStepsStyles } from "./progress-steps.js";
@@ -39,16 +39,12 @@ it("says each step's state in the caller's words, unseen, and marks it for the e
   expect(mark("start").textContent!.trim()).toBe("–");
 });
 
-it("paints the tick and a step not started from the tokens", async () => {
+it("paints from the tokens, and centres the spinner on its label's first line", async () => {
   const { el, row } = await drawn();
   el.style.setProperty("--wt-color-success", "rgb(0, 120, 80)");
   el.style.setProperty("--wt-color-text-muted", "rgb(90, 91, 92)");
   expect(getComputedStyle(row("check").querySelector(".mark")!).color).toBe("rgb(0, 120, 80)");
   expect(getComputedStyle(row("start")).color).toBe("rgb(90, 91, 92)");
-});
-
-it("centres the spinner on its label's first line", async () => {
-  const { row } = await drawn();
   const middle = (selector: string) => {
     const { top, height } = row("switch").querySelector(selector)!.getBoundingClientRect();
     return top + height / 2;
@@ -56,9 +52,7 @@ it("centres the spinner on its label's first line", async () => {
   expect(Math.abs(middle("wt-spinner") - middle(".label"))).toBeLessThanOrEqual(1);
 });
 
-describe.each(["light", "dark"] as const)("in %s", (theme) => {
-  it("has no accessibility violations", async () => {
-    await drawn(theme);
-    await expectNoA11yViolations(host);
-  });
+it.each(["light", "dark"] as const)("has no accessibility violations in %s", async (theme) => {
+  await drawn(theme);
+  await expectNoA11yViolations(host);
 });

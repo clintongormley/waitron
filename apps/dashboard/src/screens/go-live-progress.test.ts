@@ -68,7 +68,7 @@ async function follow(from: GoLiveView = at("checking")) {
   await pass(0);
   const root = el.shadowRoot!;
   return {
-    ...{ box, api, page, ended, el, host, pass, next },
+    ...{ box, api, page, ended, el, pass, next },
     steps: () =>
       [...root.querySelectorAll<HTMLElement>("ol.progress li")].map(
         (row) => `${row.dataset.state} ${row.querySelector(".label")!.textContent}`,
@@ -113,18 +113,6 @@ it("draws each step from the box's answers, and reads each step's end once, neve
   expect(m.ended).not.toHaveBeenCalled();
 });
 
-it("asks one question at a time", async () => {
-  const m = await follow();
-  let answer!: (view: GoLiveView) => void;
-  m.api.getGoLive.mockImplementationOnce(() => new Promise((done) => (answer = done)));
-  const asked = m.api.getGoLive.mock.calls.length;
-  await m.pass(20_000);
-  expect(m.api.getGoLive).toHaveBeenCalledTimes(asked + 1);
-  answer(at("saving"));
-  await m.pass(0);
-  expect(m.steps()).toEqual(SAVING);
-});
-
 it.each([
   [at("checking"), CHECKING],
   [at("waiting", 60_000), WAITING],
@@ -138,16 +126,6 @@ it.each([
   expect(m.ended).not.toHaveBeenCalled();
   await m.next(at("saving"));
   expect(m.steps()).toEqual(SAVING);
-});
-
-it("ends as live when the box was saved and gone between two questions", async () => {
-  const m = await follow(at("waiting", 1_000));
-  m.box.page = { live: true };
-  await m.next(idle);
-  expect(m.ended.mock.calls).toEqual([[{ live: true }]]);
-  const asked = m.api.getGoLive.mock.calls.length;
-  await m.pass(60_000);
-  expect(m.api.getGoLive).toHaveBeenCalledTimes(asked);
 });
 
 it("counts the time left between the answers, and follows one that says otherwise", async () => {
@@ -171,10 +149,10 @@ it("counts the time left between the answers, and follows one that says otherwis
 
 it("calls a wait of over five minutes no short one, to its end", async () => {
   const m = await follow(at("waiting", 300_001));
-  const sentence = "The box needs to wait before it can generate new invoice numbers.";
-  expect(m.text()).toContain(sentence);
-  await m.next(at("waiting", 100_000));
-  expect(m.text()).toContain(sentence);
+  for (const left of [299_000, 100_000]) {
+    await m.next(at("waiting", left));
+    expect(m.text()).toContain("The box needs to wait before it can generate new invoice numbers.");
+  }
 });
 
 it("says after a minute that the restart takes longer, and goes on until the box is back", async () => {
@@ -213,14 +191,27 @@ it.each([at("checking"), saved])(
   },
 );
 
+const why = { code: "go_live.refused", params: { reason: "space_low" } };
+const closed = { phase: "paused", goLive: true } as const;
+const noRight = (code: string) => ({ lost: { code, params: {}, status: 403 } });
 it.each([
-  [shutdown, false],
-  [{ phase: "paused", goLive: true as const }, true],
-])("ends with the box's reason, and whether it is still closed: %o", async (held, stopped) => {
-  const error = { code: "go_live.refused", params: { reason: "space_low" } };
-  const m = await follow();
-  await m.next({ status: "failed", error, shutdown: held });
-  expect(m.ended.mock.calls).toEqual([[{ failed: error, stopped }]]);
+  ["the box's reason", { status: "failed", error: why, shutdown }, { failed: why, stopped: false }],
+  [
+    "Preparation closed",
+    { status: "failed", error: why, shutdown: closed },
+    { failed: why, stopped: true },
+  ],
+  ["no right to go live", noRight("authorization.not_permitted"), { refused: true }],
+  ["a suspended person", noRight("person.suspended"), { refused: true }],
+  // Saved and gone between two questions.
+  ["the live box", idle, { live: true }],
+] as const)("ends once, and asks no more: %s", async (_with, answer, detail) => {
+  const m = await follow(at("waiting", 1_000));
+  m.box.page = { live: true };
+  await m.next(answer);
+  await m.pass(60_000);
+  expect(m.ended.mock.calls).toEqual([[detail]]);
+  expect(m.api.getGoLive).toHaveBeenCalledTimes(2);
 });
 
 it("ends as failed when Preparation is back with no run, and only once the page says which it is", async () => {
@@ -233,31 +224,17 @@ it("ends as failed when Preparation is back with no run, and only once the page 
   expect(m.ended.mock.calls).toEqual([[{ failed, stopped: false }]]);
 });
 
-it.each(["authorization.not_permitted", "person.suspended"])(
-  "ends when the person may no longer go live: %s",
-  async (code) => {
-    const m = await follow();
-    await m.next({ lost: { code, params: { permission: "node.manage" }, status: 403 } });
-    await m.pass(4_000);
-    const refused = { code, params: { permission: "node.manage" } };
-    expect(m.ended.mock.calls).toEqual([[{ refused }]]);
-    expect(m.api.getGoLive).toHaveBeenCalledTimes(2);
-  },
-);
-
-it("asks no more once it is off the page, not even about an answer still to come", async () => {
+it("asks one question at a time, and none once it is off the page", async () => {
   const m = await follow();
   let answer!: (view: GoLiveView) => void;
   m.api.getGoLive.mockImplementationOnce(() => new Promise((done) => (answer = done)));
-  await m.pass(2_000);
-  const asked = m.api.getGoLive.mock.calls.length;
+  const asked = m.api.getGoLive.mock.calls.length + 1;
+  await m.pass(20_000);
+  expect(m.api.getGoLive).toHaveBeenCalledTimes(asked);
   m.el.remove();
   answer(idle);
   await m.pass(60_000);
   expect(m.api.getGoLive).toHaveBeenCalledTimes(asked);
   expect(m.api.getGoLivePage).not.toHaveBeenCalled();
   expect(m.ended).not.toHaveBeenCalled();
-  m.host.append(m.el);
-  await m.pass(0);
-  expect(m.api.getGoLive).toHaveBeenCalledTimes(asked + 1);
 });

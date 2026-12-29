@@ -68,8 +68,6 @@ export const englishGoLive = {
   "go_live.next_pack": "Next: recovery pack",
   "go_live.to_dashboard": "Go to Dashboard",
   "go_live.back": "Go back to Preparation",
-  "go_live.pack_unsaved":
-    "The recovery pack has not been downloaded, printed or copied. You need it to open your backups.",
 };
 
 export const spanishGoLive = {
@@ -140,8 +138,6 @@ export const spanishGoLive = {
   "go_live.next_pack": "Siguiente: paquete de recuperación",
   "go_live.to_dashboard": "Ir al Panel",
   "go_live.back": "Volver a Preparación",
-  "go_live.pack_unsaved":
-    "El paquete de recuperación no se ha descargado, impreso ni copiado. Lo necesitas para abrir tus copias de seguridad.",
 };
 
 export const catalanGoLive = {
@@ -213,8 +209,6 @@ export const catalanGoLive = {
   "go_live.next_pack": "Següent: paquet de recuperació",
   "go_live.to_dashboard": "Ves al Tauler",
   "go_live.back": "Torna a Preparació",
-  "go_live.pack_unsaved":
-    "El paquet de recuperació no s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
 };
 
 export const valencianGoLive = {
@@ -229,6 +223,4 @@ export const valencianGoLive = {
     "Deixa el servidor encés i esta pàgina oberta. Quan torne el servidor, la pàgina continua sola o avisa que el reinici ha fallat.",
   "go_live.keep_open": "Mantín esta pàgina oberta.",
   "go_live.continues_in": "Continua d’ací a",
-  "go_live.pack_unsaved":
-    "El paquet de recuperació no s’ha descarregat, imprés ni copiat. El necessites per a obrir les còpies de seguretat.",
 } satisfies Partial<Record<StringKey, string>>;

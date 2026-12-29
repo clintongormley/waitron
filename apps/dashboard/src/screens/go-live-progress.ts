@@ -7,15 +7,14 @@ import { isRecoveryAnswer } from "@waitron/ui/src/recovery-answer.js";
 import { createWaitCountdown, formatRemaining } from "@waitron/ui/src/wait-countdown.js";
 import type { DashboardApi } from "../api/client.js";
 import type { GoLiveView } from "../api/servers-api.js";
-import { codeOf, paramsOf } from "../i18n/codes.js";
+import { codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { lacksTheRight, type GoLiveError } from "./go-live-causes.js";
 
-/** `stopped`: the box still holds Preparation closed. `refused`: the person may no longer go live, and
- * the run may go on. */
+/** `stopped`: the box still holds Preparation closed. `refused`: the person may no longer go live. */
 export type GoLiveEnded =
-  { live: true } | { failed: GoLiveError; stopped: boolean } | { refused: GoLiveError };
+  { live: true } | { failed: GoLiveError; stopped: boolean } | { refused: true };
 
 const ASK_EVERY_MS = 2_000;
 const LONG_RESTART_MS = 60_000;
@@ -85,8 +84,6 @@ export class GoLiveProgress extends LitElement {
   #longWait = false;
   #restartingSince = 0;
   #over = false;
-  /** Another number once the element has left the page. */
-  #life = 0;
   readonly #asking = new TickingClock(this, ASK_EVERY_MS, undefined, { startOnConnect: false });
   readonly #left = createWaitCountdown(this, () => undefined);
 
@@ -100,11 +97,6 @@ export class GoLiveProgress extends LitElement {
     this.#askIn(0);
   }
 
-  override disconnectedCallback(): void {
-    this.#life++;
-    super.disconnectedCallback();
-  }
-
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("from") && this.from) this.#show(this.from);
   }
@@ -114,30 +106,26 @@ export class GoLiveProgress extends LitElement {
   }
 
   async #ask(): Promise<void> {
-    const life = this.#life;
-    const gone = () => life !== this.#life;
     try {
       const run = await this.api.getGoLive();
-      if (gone()) return;
+      if (!this.isConnected) return;
       const stopped = run.shutdown.goLive === true;
       if (run.status === "failed") this.#end({ failed: run.error ?? UNKNOWN, stopped });
       else if (run.status !== "idle") this.#show(run);
       else {
         const page = await this.api.getGoLivePage();
-        if (gone()) return;
+        if (!this.isConnected) return;
         if ("live" in page) this.#end({ live: true });
         else if (!("running" in page)) this.#end({ failed: UNKNOWN, stopped });
       }
     } catch (error) {
-      if (gone()) return;
-      const code = codeOf(error);
-      if (lacksTheRight(code))
-        return this.#end({ refused: { code, params: paramsOf(error) ?? {} } });
+      if (!this.isConnected) return;
+      if (lacksTheRight(codeOf(error))) return this.#end({ refused: true });
       if (this.step === "saving") this.#reach("restarting");
       const start = isUnreachableReadError(error)
         ? undefined
         : await this.api.getRecoveryStatus().catch(() => undefined);
-      if (gone()) return;
+      if (!this.isConnected) return;
       if (isRecoveryAnswer(start)) {
         this.#over = true;
         this.page.assign("/");
