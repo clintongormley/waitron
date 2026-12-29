@@ -216,8 +216,7 @@ export class FinishTable {
         return;
       }
       if (isPaymentsReceived(error)) {
-        this.host.errorKey = "table.finish_bill_holds_money";
-        await this.#readAfterFinishRefused(asked.visit);
+        await this.#openOverpaid(asked, false, true);
         return;
       }
       if (code === "draft.out_of_date" || code === "draft.taken_over")
@@ -250,7 +249,11 @@ export class FinishTable {
     );
   }
 
-  async #openOverpaid(asked: BillComposition, rereadFloor = false): Promise<void> {
+  async #openOverpaid(
+    asked: BillComposition,
+    rereadFloor = false,
+    holdsMoney = false,
+  ): Promise<void> {
     const open = overpaidFinish(asked);
     const read = await this.host.loadPartyBills();
     if (!this.#overpaidCurrent(open)) return;
@@ -261,6 +264,11 @@ export class FinishTable {
     );
     if (!this.#overpaidCurrent(open)) return;
     open.balances = balances;
+    if (holdsMoney && !opens) {
+      this.host.errorKey = "table.finish_bill_holds_money";
+      await this.#readAfterFinishRefused(asked.visit, rereadFloor);
+      return;
+    }
     if (!opens) {
       this.host.finishRefused = true;
       if (rereadFloor || this.host.settlementOnTable())
@@ -665,11 +673,7 @@ export class FinishTable {
         await this.#changedTable(asked, error);
       } else if (code === "party.bill_outstanding" || isPaymentsReceived(error)) {
         this.closeFinishTable();
-        if (code === "party.bill_outstanding") await this.#openOverpaid(asked, true);
-        else {
-          this.host.errorKey = "table.finish_bill_holds_money";
-          await this.#readAfterFinishRefused(asked.visit, true);
-        }
+        await this.#openOverpaid(asked, true, isPaymentsReceived(error));
       } else if (code === "party.unserved_dishes" || code === "tab.free_item_with_dish") {
         const opening = { composition: asked, controller: new AbortController() };
         this.#finishOpening = opening;
