@@ -60,7 +60,11 @@ import { readFamilyBills } from "./party-close.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { refreshWaitingOriginals } from "./receipt-print.js";
 import { recordUndeliveredUnlessPrintable } from "./receipt-undelivered.js";
-import { refusePlacedPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
+import {
+  refusePendingBookingPayment,
+  refusePlacedPaymentInFlight,
+  settleIssuedOrder,
+} from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { CloseDeferredRequest, CloseDeferredResult } from "./deferred-close-types.js";
@@ -294,6 +298,7 @@ async function refuseUndeferrableBill(
   )
     throw new AppError("bill.pay_before_send", {});
   await refusePendingPartPayment(tx, [billId], "any");
+  await refusePendingBookingPayment(tx, billId);
   const sold = await chargedForASale(tx, billId);
   if (sold !== undefined)
     throw new AppError("deferred_close.ineligible", {

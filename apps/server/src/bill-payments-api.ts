@@ -13,7 +13,7 @@ import {
   seatedReservations,
 } from "./bill-payment-rows.js";
 import type { Context, Hono } from "hono";
-import { billPayments, withTransaction } from "@waitron/db";
+import { billPayments, type Transaction, withTransaction } from "@waitron/db";
 import { withIssuanceTransaction } from "@waitron/core";
 import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
 import { findPaymentByBillPayment, type RequestReaderStop } from "@waitron/payments";
@@ -657,6 +657,11 @@ export function mountBillPaymentsApi(
     }),
   );
 
+  async function bookingReservation(tx: Transaction, id: string, submissionId: string) {
+    return (await seatedReservations(tx, [id])).find(({ row }) => row.submissionId === submissionId)
+      ?.row;
+  }
+
   const checkReader = (c: Context, choice?: "count-paid" | "replace") =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, choice ? { permission: "payment.take" } : {});
@@ -671,10 +676,8 @@ export function mountBillPaymentsApi(
       const result = await withTransaction(deps.db, async (tx) => {
         const direct = await findSubmission(tx, id, submissionId);
         if (direct.payment !== undefined) return { payment: direct.payment, sourceId: undefined };
-        const reservation = (await seatedReservations(tx, [id])).find(
-          ({ row }) => row.submissionId === submissionId,
-        );
-        if (reservation) return { payment: reservation.row, sourceId: id };
+        const reservation = await bookingReservation(tx, id, submissionId);
+        if (reservation) return { payment: reservation, sourceId: id };
         const earlier = await earlierItemsBill(tx, id, submissionId);
         if (close && !direct.refund && !earlier) {
           deps.admission.require();
@@ -820,7 +823,12 @@ export function mountBillPaymentsApi(
         return c.json({ outcome: await stopPhonePayment(deps, id, payment.id) });
       }
       assertTakesTender(session.device, "reader-card");
-      const active = readerStops.get(`${id}/${submissionId}`);
+      const reservation = payment
+        ? undefined
+        : await withTransaction(deps.db, (tx) => bookingReservation(tx, id, submissionId));
+      const billId = reservation?.workingOrderId ?? id;
+      if (billId !== id) await gateZones(deps, session, [{ orderId: billId }]);
+      const active = readerStops.get(`${billId}/${submissionId}`);
       if (active?.sessionId !== session.sessionId || active.deviceId !== session.deviceId)
         return c.json({ outcome: "unavailable" });
       return c.json({ outcome: await active.stop() });

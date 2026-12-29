@@ -419,6 +419,11 @@ export async function refusePlacedPaymentInFlight(
   }
 }
 
+export async function refusePendingBookingPayment(tx: Transaction, billId: string): Promise<void> {
+  if ((await seatedReservations(tx, [billId])).some(({ row }) => row.readerChoice !== "replace"))
+    throw new AppError("order.payment_in_flight", { workingOrderId: billId });
+}
+
 /** Refuse while a bill's payment or refund is still moving. */
 export async function refuseBillPaymentInFlight(
   tx: Transaction,
@@ -427,8 +432,7 @@ export async function refuseBillPaymentInFlight(
 ): Promise<void> {
   await refuseRefundInProgress(tx, [billId]);
   await refusePendingPartPayment(tx, [billId], "any");
-  if ((await seatedReservations(tx, [billId])).some(({ row }) => row.readerChoice !== "replace"))
-    throw new AppError("order.payment_in_flight", { workingOrderId: billId });
+  await refusePendingBookingPayment(tx, billId);
   if (status !== "open") await refusePlacedPaymentInFlight(tx, [billId]);
 }
 
