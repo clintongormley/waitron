@@ -155,10 +155,8 @@ describe("dashboard-aeat-certificate-dialog", () => {
   it("opens from the card with the two required fields and a help step that keeps both entries", async () => {
     const { dialog } = await open({});
     const wtDialog = q(dialog, "wt-modal");
-    expect(wtDialog.getAttribute("heading")).toBe("Replace AEAT certificate");
-    expect(text(dialog.shadowRoot!.querySelector("[data-test=certificate-intro]"))).toBe(
-      "Waitron checks the new certificate with AEAT before it replaces the current one. Sales are not affected.",
-    );
+    expect(wtDialog.getAttribute("heading")).toBe("Change tax details");
+    expect(q(dialog, "[data-test=certificate-intro]")).toBeNull();
     const file = fileField(dialog);
     expect(file.getAttribute("name")).toBe("certificate-file");
     expect(file.accept).toBe(".pfx,.p12");
@@ -187,20 +185,17 @@ describe("dashboard-aeat-certificate-dialog", () => {
   it.each([
     ["live", {}],
     ["Preparation", { practice: true as const }],
-  ])(
-    "titles a first certificate Install certificate and says nothing more (%s)",
-    async (_, box) => {
-      const { dialog } = await open({
-        reads: [async () => view({ revision: null, installed: null, ...box })],
-      });
-      expect(q(dialog, "wt-modal").getAttribute("heading")).toBe("Install certificate");
-      expect(q(dialog, "[data-test=certificate-intro]")).toBeNull();
-    },
-  );
+  ])("uses the same tax details title for a first certificate (%s)", async (_, box) => {
+    const { dialog } = await open({
+      reads: [async () => view({ revision: null, installed: null, ...box })],
+    });
+    expect(q(dialog, "wt-modal").getAttribute("heading")).toBe("Change tax details");
+    expect(q(dialog, "[data-test=certificate-intro]")).toBeNull();
+  });
 
-  it("keeps the title and drops the first line for a replacement in Preparation", async () => {
+  it("uses the tax details title alone for a replacement in Preparation", async () => {
     const { dialog } = await open({ reads: [async () => view({ practice: true })] });
-    expect(q(dialog, "wt-modal").getAttribute("heading")).toBe("Replace AEAT certificate");
+    expect(q(dialog, "wt-modal").getAttribute("heading")).toBe("Change tax details");
     expect(q(dialog, "[data-test=certificate-intro]")).toBeNull();
   });
 
@@ -891,9 +886,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await dialog.updateComplete;
     await fileField(dialog).updateComplete;
     expect(fileField(dialog).shadowRoot!.querySelector(".size")!.textContent).toBe("2 kB");
-    expect(q(dialog, "wt-modal").getAttribute("heading")).toBe(
-      "Sustituir el certificado de la AEAT",
-    );
+    expect(q(dialog, "wt-modal").getAttribute("heading")).toBe("Cambiar datos fiscales");
     expect(passField(dialog).label).toBe("Contraseña del certificado");
     expect(text(q(dialog, ".guide-link"))).toBe("Dónde encontrar tu certificado");
   });

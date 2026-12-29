@@ -64,9 +64,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.practice.accepted": "Acceptat per l’AEAT",
   "aeat_certificate.kind.sello": "Segell electrònic",
   "aeat_certificate.kind.representante": "Representant",
-  "aeat_certificate.dialog.title": "Substitueix el certificat de l’AEAT",
-  "aeat_certificate.dialog.intro":
-    "Waitron comprova el certificat nou amb l’AEAT abans de substituir l’actual. Les vendes continuen.",
+  "aeat_certificate.dialog.title": "Canvia les dades fiscals",
   "aeat_certificate.dialog.file_label": "Fitxer del certificat (.pfx o .p12)",
   "aeat_certificate.dialog.file_drop": "Deixa anar aquí el fitxer del certificat",
   "aeat_certificate.dialog.file_choose": "Tria un fitxer",
@@ -420,7 +418,7 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
     "Certificat instal·lat. L’AEAT ha respost a una comprovació amb este certificat a les {time}. El proper enviament el farà servir.",
   "aeat_certificate.practice.installed_line":
     "Certificat instal·lat. L’AEAT ha acceptat este certificat.",
-  "aeat_certificate.dialog.title": "Substituïx el certificat de l’AEAT",
+  "aeat_certificate.dialog.title": "Canvia les dades fiscals",
   "aeat_certificate.dialog.file_drop": "Deixa anar ací el fitxer del certificat",
   "aeat_certificate.dialog.save": "Guarda",
   "aeat_certificate.refused.unavailable": "El servidor no ha pogut comprovar este certificat.",

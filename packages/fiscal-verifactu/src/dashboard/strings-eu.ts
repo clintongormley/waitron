@@ -64,9 +64,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.practice.accepted": "AEATk onartua",
   "aeat_certificate.kind.sello": "Enpresaren zigilu elektronikoa (sello)",
   "aeat_certificate.kind.representante": "Ordezkaria (representante)",
-  "aeat_certificate.dialog.title": "Ordeztu AEATren ziurtagiria",
-  "aeat_certificate.dialog.intro":
-    "Waitronek ziurtagiri berria AEATrekin egiaztatzen du oraingoa ordeztu aurretik. Horrek ez die salmentei eragiten.",
+  "aeat_certificate.dialog.title": "Aldatu zerga-datuak",
   "aeat_certificate.dialog.file_label": "Ziurtagiriaren fitxategia (.pfx edo .p12)",
   "aeat_certificate.dialog.file_drop": "Jaregin hemen ziurtagiriaren fitxategia",
   "aeat_certificate.dialog.file_choose": "Aukeratu fitxategia",

@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { LitElement, css, html, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -222,11 +222,10 @@ export class AeatCertificateDialog extends LitElement {
 
   override render(): TemplateResult {
     const action = saveActionState(this.#scope);
-    const first = this.revision === null;
     return html`<wt-modal
       size="compact"
       open
-      heading=${this.help ? exportGuidesHeading() : t(first ? "aeat_certificate.install" : "aeat_certificate.dialog.title")}
+      heading=${this.help ? exportGuidesHeading() : t("aeat_certificate.dialog.title")}
       .dismissible=${!this.busy}
       .beforeClose=${this.#beforeClose}
       @keydown=${(event: KeyboardEvent) => {
@@ -248,13 +247,6 @@ export class AeatCertificateDialog extends LitElement {
                 >
               </wt-form-actions>`
           : html`<div class="form">
-                ${
-                  first || this.savedCard?.practice
-                    ? nothing
-                    : html`<p data-test="certificate-intro">
-                        ${t("aeat_certificate.dialog.intro")}
-                      </p>`
-                }
                 ${this.#fields.render({
                   busy: this.busy,
                   pressed: this.feedback.attempted,

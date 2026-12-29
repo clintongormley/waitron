@@ -64,9 +64,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.practice.accepted": "Aceptado pola AEAT",
   "aeat_certificate.kind.sello": "Selo electrónico",
   "aeat_certificate.kind.representante": "Representante",
-  "aeat_certificate.dialog.title": "Substitúe o certificado da AEAT",
-  "aeat_certificate.dialog.intro":
-    "Waitron comproba o novo certificado coa AEAT antes de substituír o actual. As vendas non se ven afectadas.",
+  "aeat_certificate.dialog.title": "Cambia os datos fiscais",
   "aeat_certificate.dialog.file_label": "Ficheiro do certificado (.pfx ou .p12)",
   "aeat_certificate.dialog.file_drop": "Solta aquí o ficheiro do certificado",
   "aeat_certificate.dialog.file_choose": "Escolle un ficheiro",
