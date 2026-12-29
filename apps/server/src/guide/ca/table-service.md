@@ -433,10 +433,11 @@ Prem **Imprimeix a {printer}**. El botó o el gest de tornar enrere del navegado
 i deixa el tiquet obert. Les opcions s’apliquen a aquesta impressió. La impressora del dispositiu
 es manté. En el cas d’un tiquet, s’imprimeix l’original si és segur que al client no li ha arribat
 ni en paper ni per correu; si no, surt una còpia. Si el compte encara no s’ha pagat, pot sortir una
-còpia marcada. Si **Comptes** mostra **No s’ha lliurat.** o **No s’ha pogut imprimir.** en un
-tiquet, la finestra mostra les impressores de tiquets actives que pot fer servir aquest dispositiu.
-Abans d’això, el tiquet d’un compte normalment només s’imprimeix a la impressora de tiquets d’aquest
-dispositiu. Si al cap d’un minut cap impressora no ha recollit l’original d’un tiquet, o no es pot connectar amb la seva, la finestra mostra les altres impressores de tiquets. L’original surt llavors per la que triïs, i ja no per la primera. Totes dues versions d’una factura completa conserven les dades del client registrades.
+còpia marcada. El tiquet original d’un compte normalment només s’imprimeix a la impressora de
+tiquets d’aquest dispositiu. Si **Comptes** mostra **No s’ha lliurat.** o
+**No s’ha pogut imprimir.** en un tiquet, la finestra mostra les impressores de tiquets actives que
+pot fer servir aquest dispositiu. Si el que ha fallat és l’enviament per correu, pot ser que només
+mostri la d’aquest dispositiu, o cap. Si al cap d’un minut cap impressora no ha recollit l’original d’un tiquet, o no es pot connectar amb la seva, la finestra mostra les altres impressores de tiquets. L’original surt llavors per la que triïs, i ja no per la primera. Totes dues versions d’una factura completa conserven les dades del client registrades.
 
 Si és possible que ja s’hagi imprès una factura completa vinculada a un compte, obre-la a **Comptes**
 i comprova primer la impressora d’oficina que hi consta. Si no s’ha imprès, tria **Torna a imprimir**. La
@@ -1279,7 +1280,8 @@ Mentre un pagament amb targeta pendent cobreix tot el que queda per pagar, la fi
 A la comanda veus els plats del compte actual. Als altres comptes, la llista indica qui té plats
 per enviar i marca amb **Sense enviar** els que tenen plats teus. Tria
 un compte per obrir-ne la comanda. Tria **Compte nou** al final de la llista o a **⋮** per començar-ne un altre.
-Pots donar un nom a un compte pagat i imprimir-ne una còpia si té tiquet. També pots obrir el tiquet amb **Factura completa**. Posa els plats nous en un compte separat, o tria **Reobre el compte** a **⋮** per canviar el compte pagat.
+Pots donar un nom a un compte pagat. Si té tiquet, pots imprimir-lo o obrir-lo amb
+**Factura completa**. Posa els plats nous en un compte separat, o tria **Reobre el compte** a **⋮** per canviar el compte pagat.
 
 Amb el teclat, prem Retorn per obrir el selector, fes servir les fletxes amunt i avall per arribar al compte i prem
 Retorn per mostrar-lo. Inici i Fi et porten a la primera i a l’última opció. Esc tanca la llista.

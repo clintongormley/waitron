@@ -484,9 +484,10 @@ Preme **Imprime en {printer}**. Co botón ou xesto de retroceso do navegador pec
 deixas o tícket aberto. O que escollas só vale para esa impresión. A impresora do dispositivo
 segue a ser a mesma. No caso dun tícket, imprímese o orixinal se é seguro que ao cliente non
 lle chegou nin en papel nin por correo; se non, sae unha copia. Se a conta segue sen pagar, pode saír
-unha copia marcada. Se **Contas** mostra **Non se entregou.** ou **Non se puido imprimir.** nun
-tícket, a ficha mostra as impresoras de tíckets activas que pode usar este dispositivo. Antes diso,
-o tícket dunha conta normalmente só se imprime na impresora de tíckets deste dispositivo. Se pasado un minuto ningunha impresora recolleu o orixinal dun
+unha copia marcada. O tícket orixinal dunha conta normalmente só se imprime na impresora de tíckets
+deste dispositivo. Se **Contas** mostra **Non se entregou.** ou **Non se puido imprimir.** nun
+tícket, a ficha mostra as impresoras de tíckets activas que pode usar este dispositivo. Se o que
+fallou foi o envío por correo, pode que só mostre a deste dispositivo, ou ningunha. Se pasado un minuto ningunha impresora recolleu o orixinal dun
 tícket, ou non se pode conectar coa súa, a ficha mostra as demais impresoras de tíckets. O orixinal sae entón pola
 que escollas, e xa non pola primeira. As dúas versións da factura completa conservan os datos rexistrados do cliente.
 
@@ -1388,8 +1389,8 @@ pagamento, verás **Pago aprazado**. Unha conta que volve estar aberta e que ten
 queda por pagar, a fila di **Pagamento con tarxeta en curso**. Os pratos da conta actual están no
 propio pedido. Nas demais contas, a lista indica quen ten pratos por enviar. Se son teus, verás **Sen enviar**.
 Escolle unha conta para abrir o pedido. Para abrir outra, escolle **Conta nova** ao final da
-lista ou en **⋮**. Podes poñerlle un nome a unha conta pagada. Se ten tícket, podes imprimir
-unha copia ou abrilo con **Factura completa**. Anota os pratos novos noutra conta, ou escolle **Reabre a conta** en **⋮** para cambiar a conta pagada.
+lista ou en **⋮**. Podes poñerlle un nome a unha conta pagada. Se ten tícket, podes imprimilo ou
+abrilo con **Factura completa**. Anota os pratos novos noutra conta, ou escolle **Reabre a conta** en **⋮** para cambiar a conta pagada.
 
 Co teclado, preme Intro para abrir a lista, usa as frechas arriba e abaixo para chegar a unha
 conta e preme Intro para vela. Inicio e Fin lévante á primeira e á última opción. Esc pecha a lista.

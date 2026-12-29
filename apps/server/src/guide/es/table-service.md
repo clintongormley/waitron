@@ -455,10 +455,11 @@ del ticket. Pulsa **Imprimir en {printer}**. El botón o el gesto Atrás del
 navegador cierra la hoja y deja el ticket abierto. Lo que eliges vale solo
 para esa impresión: la impresora de este dispositivo no cambia. En el caso de
 un ticket, se imprime el original si es seguro que al cliente no le ha llegado ni en papel ni por
-correo; si no, se imprime una copia. Si la cuenta sigue sin pagar, puede salir una copia marcada. Si
-**Cuentas** muestra **No se ha entregado.** o **La impresión falló.** en un ticket, la hoja muestra
-las impresoras de tickets activas que puede usar este dispositivo. Antes de eso, el ticket de una
-cuenta normalmente solo se imprime en la impresora de tickets de este dispositivo. Si al cabo de un minuto ninguna
+correo; si no, se imprime una copia. Si la cuenta sigue sin pagar, puede salir una copia marcada. El
+ticket original de una cuenta normalmente solo se imprime en la impresora de tickets de este
+dispositivo. Si **Cuentas** muestra **No se ha entregado.** o **La impresión falló.** en un ticket,
+la hoja muestra las impresoras de tickets activas que puede usar este dispositivo. Si lo que falló
+fue el envío por correo, puede que solo muestre la de este dispositivo, o ninguna. Si al cabo de un minuto ninguna
 impresora ha recogido el original de un ticket, o no se puede conectar con la suya, la hoja muestra las demás
 impresoras de tickets. El original sale entonces por la que elijas, y ya no por la primera. Ambas versiones de una factura
 completa conservan los datos del cliente registrados.
@@ -1333,8 +1334,8 @@ dice **Pago aplazado**. Una cuenta que vuelve a estar abierta y cuyo ticket o fa
 pagar, la fila dice **Pago con tarjeta en curso**. En el pedido ves los platos de la cuenta
 abierta. En las demás cuentas, la lista indica quién tiene platos por enviar y marca con **Sin enviar** cada
 cuenta que tiene platos tuyos. Elige una cuenta para abrir su pedido. Usa **Cuenta nueva** al final
-de la lista o en **⋮** para abrir otra. Puedes poner nombre a una cuenta pagada e imprimir una copia
-si tiene ticket. También puedes abrir el ticket con **Factura completa**. Añade los platos nuevos a una cuenta aparte, o elige **Reabrir cuenta** en **⋮** para cambiar la cuenta pagada.
+de la lista o en **⋮** para abrir otra. Puedes poner nombre a una cuenta pagada. Si tiene ticket,
+puedes imprimirlo o abrirlo con **Factura completa**. Añade los platos nuevos a una cuenta aparte, o elige **Reabrir cuenta** en **⋮** para cambiar la cuenta pagada.
 
 Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y abajo para llegar
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.

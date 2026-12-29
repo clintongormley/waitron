@@ -438,9 +438,10 @@ Press **Print on {printer}**. Your browser's Back button or gesture closes the s
 and keeps the receipt open. Your choices apply to that print only: this device's
 printer stays the same. For a receipt, the original prints if
 no paper or email of it can have reached the guest; otherwise a copy prints. If the bill is still
-unpaid, a marked copy can print instead. If **Bills** says **Not delivered.** or
-**Printing failed.** on a receipt, the sheet lists the receipt printers this device can use that are
-switched on. Before that, a bill's receipt normally prints only on this device's receipt printer. If, after a minute, no printer has taken a receipt's original or its printer cannot be reached, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
+unpaid, a marked copy can print instead. A bill's original receipt normally prints only on this
+device's receipt printer. If **Bills** says **Not delivered.** or **Printing failed.** on a receipt,
+the sheet lists the receipt printers this device can use that are switched on. After a failed email,
+it may list only this device's own printer, or none. If, after a minute, no printer has taken a receipt's original or its printer cannot be reached, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
 
 If a full invoice linked to a bill may have printed, open it in **Bills**
 and check the named office printer first. If it did not print, choose **Print it again**. The
@@ -1281,7 +1282,7 @@ While a waiting card payment covers all that is left, the row says **Card paymen
 You can see the current bill’s dishes on the order itself. For other bills, the list shows who
 has dishes to send and marks bills with your dishes **Unsent**. Choose
 a bill to open its order. Choose **New bill** at the end of the list or in **⋮** to start another.
-You can name a paid bill. If it has a receipt, you can print a copy or open it with **Full invoice**. Put new dishes on a separate bill, or choose **Reopen bill** in **⋮** to change the paid one.
+You can name a paid bill. If it has a receipt, you can print it or open it with **Full invoice**. Put new dishes on a separate bill, or choose **Reopen bill** in **⋮** to change the paid one.
 
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.
