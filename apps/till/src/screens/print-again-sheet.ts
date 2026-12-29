@@ -79,14 +79,16 @@ export function printAgainPrinters(
   ];
 }
 
-/** Prints a found receipt from Print again's sheet: its original when `original`, else a copy. */
+/** Prints a found receipt from Print again's sheet. `original`: it is a first original, which a bill
+ * prints by its own route. All else goes by the copies' route, which also moves a stuck original. */
 export type FoundReceiptPrint = (
   choice: PrintAgainChoice,
   original: boolean,
 ) => Promise<string | undefined>;
 
-/** Print again on a found receipt. `designation` is what a receipt print would be, as the receipt
- * screen decides it; null when no receipt can print, leaving a full invoice's own printers. */
+/** Print again on a found receipt. `offered` is what a receipt print would be, as the receipt
+ * screen decides it; null when none can, leaving a full invoice's own printers. A stuck
+ * original can move whatever it says. */
 export function foundPrintAgainView(
   ticket: {
     invoicePrintersEnabled: boolean;
@@ -104,25 +106,31 @@ export function foundPrintAgainView(
     invoicePrinterReadFailed: boolean;
     printAgain?: FoundReceiptPrint;
   },
-  designation: "original" | "duplicate" | null,
+  offered: "original" | "duplicate" | null,
   opened: () => void,
 ): PrintAgainView {
   const choosesPrinter = ticket.invoicePrintersEnabled && ticket.canPrintReceipt;
   const role = ticket.receiptEquipment ?? ticket.deviceReceiptRole;
+  const stuck = ticket.deliveries?.stuckPrinterId;
+  const designation = stuck === undefined ? offered : "original";
+  const first = stuck === undefined && offered === "original";
   // A bill's original receipt goes by a route that takes no printer: only the device's own prints it.
-  const billOriginal = designation === "original" && !ticket.receiptCopiesOnly;
+  const billOriginal = first && !ticket.receiptCopiesOnly;
   const receipt = billOriginal && role ? { ...role, choices: [] } : role;
   const full = choosesPrinter && deliversAsFullInvoice(ticket.result);
   const whole = (full && ticket.deliveries?.actions.print?.printers) || [];
-  const printers = printAgainPrinters(receipt, designation !== null, whole);
+  const printers = printAgainPrinters(receipt, designation !== null, whole).filter(
+    ({ id }) => id !== stuck,
+  );
   const receiptOffered = printers.some((printer) => !printer.whole);
   const delivery = ticket.deliveries?.current?.status;
-  const receiptWaiting =
-    designation === null &&
-    !deliversAsFullInvoice(ticket.result) &&
-    (delivery === "queued" || delivery === "sending");
+  const receiptWaiting = stuck
+    ? !receiptOffered && !ticket.invoicePrinterLoading && !ticket.invoicePrinterReadFailed
+    : designation === null &&
+      !deliversAsFullInvoice(ticket.result) &&
+      (delivery === "queued" || delivery === "sending");
   return {
-    hint: role?.resolved?.name ?? "",
+    hint: (stuck || receiptWaiting ? printers[0] : role?.resolved)?.name ?? "",
     printers,
     languages: designation === "duplicate" ? ticket.copyLanguages : [],
     defaultLanguage: ticket.result.locale ?? ticket.invoiceLocale,
@@ -148,14 +156,15 @@ export function foundPrintAgainView(
             designation,
           )
         : nothing,
-    print: async (choice) => ticket.printAgain?.(choice, designation === "original"),
+    print: async (choice) => ticket.printAgain?.(choice, first),
     opened,
   };
 }
 
 /** What the receipt screen gives Print again's sheet each time it draws. */
 export interface PrintAgainView {
-  /** The device's own receipt printer, named on the row. */
+  /** The printer named on the row: the device's own receipt printer, or, while the receipt's
+   * original waits, the first one listed; empty when none is. */
   hint: string;
   printers: PrintAgainPrinter[];
   /** The languages a copy may print in; Language shows only with more than one. */

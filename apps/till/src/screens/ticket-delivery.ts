@@ -68,7 +68,7 @@ export function standsAsFullInvoice(
 
 interface TicketOriginal {
   historical?: boolean;
-  result: Pick<TillSaleResult, "invoiceType" | "deliveryTracked"> | undefined;
+  result: Pick<TillSaleResult, "invoiceType"> | undefined;
   originalReceiptPrint?: OriginalReceiptPrint;
   deliveries?: InvoiceDeliveryStatus | null;
 }
@@ -119,11 +119,6 @@ export function receiptUndelivered(ticket: TicketOriginal): boolean {
     ticket.originalReceiptPrint?.status !== "failed"
   );
 }
-
-/** What Print again prints while a receipt's original is under way: the box still prints a copy of a
- * receipt with no bill of its own whose print is stuck. */
-export const waitingDesignation = (ticket: TicketOriginal): "duplicate" | null =>
-  ticket.deliveries?.undelivered && ticket.result?.deliveryTracked ? "duplicate" : null;
 
 export type TicketDeliveryTarget = { id: string; transaction: boolean };
 

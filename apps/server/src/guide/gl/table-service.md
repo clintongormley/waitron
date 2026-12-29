@@ -238,7 +238,7 @@ enderezo, xa non podes repetir o envío a ese enderezo.
 Desde **Pagado** podes volver atrás, cobrar a seguinte conta ou comezar outra venda. Se se abre
 **Documento para o cliente**, preme **Feito**. Ao saír, o servidor solicita os tíckets pendentes.
 Se a impresora está apagada ou avariada, o tícket imprímese en canto volve funcionar. Se ao día
-seguinte aínda non se imprimiu, imprímeo desde a venda. Para envialo antes, ábreo en **Contas** e escolle **Envía por correo electrónico**, se se ofrece. Se ao saír o punto de venda di **Non se puido imprimir o tícket.**, o servidor rexeitou a impresión ou non respondeu; a conta segue pechada e o servidor imprime o tícket por si só uns dez minutos despois do cobro. Non volvas cobrar.
+seguinte aínda non se imprimiu, imprímeo desde a venda. Para entregalo antes, ábreo en **Contas** e escolle **Imprime de novo**, se aparece outra impresora, ou **Envía por correo electrónico**, se se ofrece. Se ao saír o punto de venda di **Non se puido imprimir o tícket.**, o servidor rexeitou a impresión ou non respondeu; a conta segue pechada e o servidor imprime o tícket por si só uns dez minutos despois do cobro. Non volvas cobrar.
 
 Se o dispositivo non ten impresora de tíckets, escolle unha ou envía o correo antes de pechar.
 Se non o fas, o tícket figura como non entregado no panel de control. Se o dispositivo pasa a ter
@@ -478,8 +478,10 @@ varios idiomas para a copia, en **Idioma** aparece de entrada o do tícket.
 Preme **Imprime en {printer}**. Co botón ou xesto de retroceso do navegador pechas a ficha e
 deixas o tícket aberto. O que escollas só vale para esa impresión. A impresora do dispositivo
 segue a ser a mesma. Se aínda non se imprimiu o orixinal, imprímese agora. Se xa se imprimiu,
-sae unha copia. O tícket orixinal dunha conta só se imprime na impresora de tíckets deste
-dispositivo. As dúas versións da factura completa conservan os datos rexistrados do cliente.
+sae unha copia. O tícket orixinal dunha conta normalmente só se imprime na impresora de tíckets deste
+dispositivo. Se pasado un minuto ningunha impresora recolleu o orixinal dun
+tícket, ou non se pode conectar coa súa, a ficha mostra as demais impresoras de tíckets. O orixinal sae entón pola
+que escollas, e xa non pola primeira. As dúas versións da factura completa conservan os datos rexistrados do cliente.
 
 Se hai dúbidas de se xa se imprimiu unha factura completa vinculada a unha conta, ábrea en **Contas** e comproba primeiro a impresora de oficina que se indica. Se a factura non saíu,
 escolle **Volve imprimir**. Na xanela verás o que sucede a continuación. Para enviala a outra
@@ -516,9 +518,9 @@ tíckets que se indica.
 Se o correo está configurado, desde **Contas** tamén podes enviar por correo un tícket ou unha factura
 completa que non chegou ao cliente, incluídos os propios dun comensal, se alí se ofrece o envío por
 correo. Tamén podes facelo se o documento aínda agarda por unha impresora de tíckets desactivada ou
-se, pasado un minuto, ningunha impresora de tíckets o recolleu. O
+se, pasado un minuto, ningunha impresora de tíckets o recolleu ou non se pode conectar coa súa. O
 correo cancela a impresión pendente, así que non sairá máis tarde. **Contas** mostra **Non se entregou.**
-nun tícket así, agás se fallou a súa impresión. Tamén pode aparecer en **Avisos** do panel de control.
+nun tícket así, agás se fallou a súa impresión. Tamén pode aparecer en **Avisos** do panel de control. Se a impresión pendente xa puido saír, non se ofrece o correo.
 
 Se o punto de venda avisa de que a impresora de oficina quedou sen papel, ponlle papel e agarda pola
 factura. Se o punto de venda se bloquea, o aviso pode seguir na pantalla de inicio de sesión. Se hai
@@ -548,8 +550,7 @@ punto de venda, se se ofrece, ou escoller **Imprime noutra impresora** na
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación
 ou de abono dun tícket non teñen botón. Abre o documento en **Contas**
 nun punto de venda para imprimilo ou envialo por correo. Cada aviso desaparece cando o documento se imprime
-ou se envía por correo ou, se agardaba por unha impresora desactivada, cando volves activala ou o envías a outra desde a
-Cola de impresión.
+ou se envía por correo ou, se agardaba por unha impresora desactivada, cando volves activala ou o envías a outra.
 
 Tamén recibes un aviso se un día despois de emitir un tícket aínda non se pode imprimir ou se
 a súa impresora está desactivada ou se eliminou.
@@ -561,7 +562,7 @@ Os avisos desaparecen en canto configuras o correo, mesmo antes de que Waitron e
 
 Se escolles **Dar por pagado** e non se pode imprimir o tícket nin envialo por correo, tamén
 recibes un aviso de entrega. Se a impresora está desactivada, o tícket queda na cola. O aviso
-desaparece cando volves activala ou envías o tícket por correo desde **Contas** nun punto de venda.
+desaparece cando volves activala, ou imprimes o tícket noutra ou o envías por correo desde **Contas** nun punto de venda.
 
 Para buscar unha conta anterior, escolle **Calquera data** ou un intervalo no selector de data
 **Apertura**. Abre **Filtros** para limitar os resultados por **Estado**, **Só con abono**,

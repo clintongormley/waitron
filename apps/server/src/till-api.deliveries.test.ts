@@ -40,6 +40,7 @@ import {
   createPrinter,
   enqueuePrintJob,
 } from "@waitron/printing";
+import type { PrintSendFailureCode } from "@waitron/print-agent";
 import { recordSale } from "@waitron/core";
 import {
   CAPABILITY_FLAGS,
@@ -67,7 +68,7 @@ import { createOpenOrder } from "./working-order-open.js";
 import { decodeTicket, opensDrawer, printedLines } from "./testing/decode-ticket.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
-import { claimJobs } from "./testing/venue-printing.js";
+import { claimJobs, printNextJob } from "./testing/venue-printing.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readInvoiceDeliveries } from "./invoice-delivery-status.js";
 import {
@@ -2195,6 +2196,16 @@ describe("a receipt original that failed before an email original was sent", () 
 describe("a receipt whose first print waits", () => {
   const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
+  /** Its first try failed as `reason`, and it is still tried again. */
+  const failedAs = (reason: PrintSendFailureCode) => () => ({
+    createdAt: ago(120_000),
+    status: "failed" as const,
+    attempts: 1,
+    claimedAt: ago(90_000),
+    lastDeliveryFailure: reason,
+    lastDeliveryFailureAt: ago(90_000),
+  });
+
   /** A bill's receipt whose original print waits on a network printer of its own. */
   async function waitingReceipt(set: () => Partial<typeof printJobs.$inferInsert>, active = true) {
     const v = await venue();
@@ -2215,6 +2226,8 @@ describe("a receipt whose first print waits", () => {
   it.each([
     ["at a switched-off printer", () => ({}), false],
     ["at a printer it was never handed to", () => ({ createdAt: ago(120_000) }), true],
+    ["at a printer with no power", failedAs("print_job.could_not_connect"), true],
+    ["at a printer that refuses to connect", failedAs("print_job.connection_refused"), true],
   ])(
     "emails a bill's receipt waiting %s, and the printer prints nothing once back on",
     async (_, set, active) => {
@@ -2250,6 +2263,12 @@ describe("a receipt whose first print waits", () => {
       "failed once and is tried again",
       () => ({ createdAt: ago(120_000), status: "failed", attempts: 1 }),
     ],
+    ["stopped halfway", failedAs("print_job.stopped_answering")],
+    ["failed for an unknown reason", failedAs("print_job.delivery_failed")],
+    [
+      "was queued seconds ago and could not connect",
+      () => ({ ...failedAs("print_job.could_not_connect")(), createdAt: ago(5_000) }),
+    ],
   ])("neither offers nor accepts the email of one whose print %s", async (_, set) => {
     const { v, orderId, saleId, read } = await waitingReceipt(set);
     const status = await read();
@@ -2261,19 +2280,44 @@ describe("a receipt whose first print waits", () => {
     expect(await jobsOf(saleId)).toEqual(jobs);
   });
 
-  it("refuses the email, leaving the print alone, when an agent takes it after the offer was read", async () => {
-    const { v, orderId, saleId, read, claim } = await waitingReceipt(() => ({
-      createdAt: ago(120_000),
-    }));
-    expect(await read()).toMatchObject({ actions: { email: { designation: "original" } } });
-    expect(await claim()).toHaveLength(1);
-    const jobs = await jobsOf(saleId);
-    expect(jobs).toEqual([expect.objectContaining({ status: "printing" })]);
+  it.each([
+    ["never handed out", () => ({ createdAt: ago(120_000) })],
+    ["that could not connect", failedAs("print_job.could_not_connect")],
+  ])(
+    "refuses the email, leaving a print %s alone, when an agent takes it after the offer was read",
+    async (_, set) => {
+      const { v, orderId, saleId, read, claim } = await waitingReceipt(set);
+      expect(await read()).toMatchObject({ actions: { email: { designation: "original" } } });
+      expect(await claim()).toHaveLength(1);
+      const jobs = await jobsOf(saleId);
+      expect(jobs).toEqual([expect.objectContaining({ status: "printing" })]);
+      expect(await read()).not.toHaveProperty("undelivered");
 
-    expect(await emailIt(v, orderId)).toEqual(refusal(409, "invoice_delivery.active"));
-    expect(await jobsOf(saleId)).toEqual(jobs);
-    expect(await deliveryRows(saleId)).toEqual([]);
-  });
+      expect(await emailIt(v, orderId)).toEqual(refusal(409, "invoice_delivery.active"));
+      expect(await jobsOf(saleId)).toEqual(jobs);
+      expect(await deliveryRows(saleId)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["the try before could not connect either", "print_job.could_not_connect", true],
+    ["the try before stopped halfway", "print_job.stopped_answering", false],
+    ["an agent took it before and never reported", undefined, false],
+  ] as const)(
+    "offers the email of one that could not connect only if none of its tries may have printed: %s",
+    async (_, first, offered) => {
+      const { v, printerId, read, claim } = await waitingReceipt(() => ({
+        createdAt: ago(300_000),
+      }));
+      const fails = (error: string) =>
+        printNextJob(suite, v.agentId, printerId, () => ({ status: "failed", error }));
+      if (first) await fails(first);
+      else expect(await claim()).toHaveLength(1);
+      await suite.db.update(printJobs).set({ claimedAt: ago(90_000), nextAttemptAt: null });
+      await fails("print_job.could_not_connect");
+      expect((await read()).undelivered).toBe(offered || undefined);
+    },
+  );
 
   it("leaves a copy waiting at a switched-off printer when the receipt is emailed", async () => {
     const { v, printerId, orderId, saleId, switchTo } = await waitingReceipt(() => ({}));

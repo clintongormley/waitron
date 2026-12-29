@@ -486,15 +486,22 @@ it.each([
   expect(root.querySelector(".print-again-content")!.textContent).toContain(words);
 });
 
-it("says the printers could not be read, and Retry reads them again", async () => {
-  const { view, opened: read } = foundView(undefined, { failed: true });
-  const { root } = await opened(view);
-  const notice = root.querySelector("[data-test=receipt-printers-unread]")!;
-  expect(notice.textContent).toContain("The receipt printers could not be loaded.");
-  read.mockClear();
-  await userEvent.click(notice.querySelector("wt-button")!);
-  expect(read).toHaveBeenCalledOnce();
-});
+const stuckAtBar = { deliveries: { ...deliveryOf("queued"), stuckPrinterId: "bar" } };
+it.each([
+  ["a copy", "duplicate", {}],
+  ["an original stuck at a printer", "original", stuckAtBar],
+] as const)(
+  "says for %s the printers could not be read, and Retry reads them again",
+  async (_, designation, ticket) => {
+    const { view, opened: read } = foundView(undefined, { failed: true }, designation, ticket);
+    const { root } = await opened(view);
+    const notice = root.querySelector("[data-test=receipt-printers-unread]")!;
+    expect(notice.textContent).toContain("The receipt printers could not be loaded.");
+    read.mockClear();
+    await userEvent.click(notice.querySelector("wt-button")!);
+    expect(read).toHaveBeenCalledOnce();
+  },
+);
 
 it("draws Print as the filled primary button with its printer icon, in both themes", async () => {
   for (const theme of ["light", "dark"] as const) {

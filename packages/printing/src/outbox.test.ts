@@ -377,6 +377,59 @@ describe("resendPrintJob", () => {
     },
   );
 
+  const HALFWAY = "print_job.stopped_answering";
+  const NO_CONNECTION = "print_job.could_not_connect";
+  const NUMBERED = { version: 1, builder: "collection_ticket" };
+  const MARK = { mayHavePrinted: true };
+  it.each([
+    ["an original stopped halfway", false, true, HALFWAY, null, MARK],
+    [
+      "a numbered original stopped halfway",
+      false,
+      true,
+      HALFWAY,
+      NUMBERED,
+      { ...NUMBERED, ...MARK },
+    ],
+    ["an original taken and never reported", false, true, null, null, MARK],
+    ["an original that never connected", false, true, NO_CONNECTION, null, null],
+    ["an original refused", false, true, "print_job.connection_refused", null, null],
+    ["an original already marked", false, true, NO_CONNECTION, MARK, MARK],
+    ["an original no agent took", false, false, null, null, null],
+    ["a copy stopped halfway", true, true, HALFWAY, null, null],
+    ["another printout stopped halfway", null, true, HALFWAY, NUMBERED, NUMBERED],
+  ] as const)(
+    "marks as possibly printed the resend of %s only when paper may be out",
+    async (_name, receiptCopy, taken, failure, before, after) => {
+      await setup();
+      await withTransaction(suite.db, async (tx) => {
+        const printer = await createPrinter(tx, {
+          name: "Receipts",
+          transport: "network_tcp",
+          host: "printer.local",
+        });
+        const { jobId } = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null, {
+          receiptCopy,
+          reprintDocument: before,
+        });
+        const at = new Date().toISOString();
+        await tx
+          .update(printJobs)
+          .set({
+            status: "failed",
+            attempts: MAX_DELIVERY_ATTEMPTS,
+            claimedAt: taken ? at : null,
+            lastDeliveryFailure: failure,
+            lastDeliveryFailureAt: failure && at,
+          })
+          .where(eq(printJobs.id, jobId));
+        const resent = await resendPrintJob(tx, jobId);
+        const [row] = await tx.select().from(printJobs).where(eq(printJobs.id, resent.jobId));
+        expect(row!.reprintDocument).toEqual(after);
+      });
+    },
+  );
+
   it("stores the sale a job is enqueued with, and every resend in its chain carries it", async () => {
     await setup();
     const nodeId = await seedNode(suite.db);

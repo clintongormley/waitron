@@ -214,7 +214,7 @@ has refused the address.
 
 Go back, pay the next bill or start a new sale from **Paid**. If the **Customer document**
 window opens, press **Done**. The box requests any receipt still owed when you leave. If the printer is switched off or not working, it prints by itself when it is back; if it has
-not printed by the next day, print it from the sale. To send it sooner, open it in **Bills** and choose **Send by email**, if it is offered. If the till says **Receipt could not print.** after you leave, the box refused the print or did not answer; the bill stays closed, and the box prints the receipt by itself about ten minutes after the payment. Do not take the payment again. If the device has no receipt printer, choose one
+not printed by the next day, print it from the sale. To give it sooner, open it in **Bills** and choose **Print again**, if it lists another printer, or **Send by email**, if it is offered. If the till says **Receipt could not print.** after you leave, the box refused the print or did not answer; the bill stays closed, and the box prints the receipt by itself about ten minutes after the payment. Do not take the payment again. If the device has no receipt printer, choose one
 or send the email before closing; otherwise the dashboard lists the receipt as not delivered, and it prints if the device gets one within a day, unless you have printed it from **Orders** by then. You close the table separately.
 If the guest already has a receipt, print a copy only if they ask for another one.
 For a document later, open the sale in **Bills** and choose **Print again**.
@@ -430,7 +430,7 @@ more than one language is offered for a copy, **Language** starts on the receipt
 Press **Print on {printer}**. Your browser's Back button or gesture closes the sheet
 and keeps the receipt open. Your choices apply to that print only: this device's
 printer stays the same. If the original has not printed, it prints; otherwise a copy prints. On a
-bill, the original receipt prints only on this device's receipt printer. Both versions of a full invoice keep the recorded customer details.
+bill, the original receipt normally prints only on this device's receipt printer. If, after a minute, no printer has taken a receipt's original or its printer cannot be reached, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
 
 If a full invoice linked to a bill may have printed, open it in **Bills**
 and check the named office printer first. If it did not print, choose **Print it again**. The
@@ -462,9 +462,9 @@ fails, check the destination named by **Retry original** or choose the named rec
 
 If email is set up, you can also email a receipt or full invoice that did not reach its customer, a
 guest's own included, from **Bills**, if sending by email is offered there. That covers one still waiting for
-a receipt printer that is switched off, or one no receipt printer has taken after a minute. The email cancels the waiting print, so it does not
+a receipt printer that is switched off, or one that, after a minute, no receipt printer has taken or whose printer cannot be reached. The email cancels the waiting print, so it does not
 come out later. **Bills** says **Not delivered.** on such a receipt, unless its print failed. It may
-also be listed under **Alerts** on the dashboard.
+also be listed under **Alerts** on the dashboard. If a waiting print may already have come out, email is not offered.
 
 If the till says the office printer is out of paper, add paper and wait for the invoice. The notice
 can stay on the sign-in screen if the till locks. If the invoice may have printed, check the printer
@@ -486,7 +486,7 @@ printer prints once you switch that printer back on. You can also email it from 
 An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Bills** on a till to print or email it. Each alert goes once its document
 is printed or emailed or, if it was waiting for a switched-off printer, once you switch that printer back on or move the
-print in Print queue.
+print to another printer.
 
 You also get an alert if a receipt still fails to print a day after issue, or if its printer
 is switched off or has been deleted.
@@ -498,7 +498,7 @@ even before Waitron sends the messages.
 
 If you use **Count as paid** and the receipt cannot print or go by email, you also get a delivery
 alert. If the printer is switched off, the receipt waits in the queue. The alert clears when you
-switch the printer back on or email the receipt from **Bills** on a till.
+switch the printer back on, or print the receipt on another printer or email it from **Bills** on a till.
 
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
 Open **Filters** to narrow the results by **Status**, **Only credited**,

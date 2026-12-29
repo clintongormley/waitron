@@ -25,7 +25,6 @@ import {
   receiptUndelivered,
   receiptWentOutSince,
   ticketDeliveryWords,
-  waitingDesignation,
 } from "./ticket-delivery.js";
 import { billBalanceStyles } from "../widgets/bill-pay-dialog-styles.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
@@ -190,7 +189,7 @@ export class TillTicketView extends LitElement {
   protected receiptDesignation(): "original" | "duplicate" | null {
     if (!deliversAsFullInvoice(this.result)) {
       const attempt = this.deliveries?.current?.status;
-      if (attempt === "queued" || attempt === "sending") return waitingDesignation(this);
+      if (attempt === "queued" || attempt === "sending") return null;
       if (this.deliveries?.originalCompleted || receiptEmailUnknown(this)) return "duplicate";
       if (this.historical && !this.historicalDelivery) return "duplicate";
       if (this.originalReceiptReadFailed) return null;

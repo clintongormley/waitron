@@ -88,6 +88,8 @@ export interface InvoiceDeliveryStatus {
   /** A receipt that stands, whose original has gone out no way: recorded as not delivered, or with
    * a print {@link originalsEmailMayEnd} names, and nothing else under way or of unknown outcome. */
   undelivered?: true;
+  /** The printer an `undelivered` receipt's original print waits at; absent when none waits. */
+  stuckPrinterId?: string;
   /**
    * The printer of the original that was sent, else of the newest original attempt; null when that
    * attempt was an email, or there is none.
@@ -156,6 +158,8 @@ export interface InvoiceDeliveryState {
    * `printers`, so it may not be sent there again.
    */
   receiptPrinterWithdrawn: boolean;
+  /** What {@link listableDocument} says of the sale. */
+  stands: boolean;
   /** How the original went out (see {@link originalWent}). */
   original: OriginalWay | null;
 }
@@ -360,6 +364,7 @@ async function readStates(
       printers,
       receipt,
       receiptPrinterWithdrawn: withdrawn,
+      stands: sale.stands === 1,
       original,
     });
   }
@@ -519,6 +524,7 @@ function deliveryStatus(
     !emailBusy &&
     !rows.some((row) => row.designation === "original" && row.status === "unknown") &&
     (busy || rows.some((row) => row.medium === "receipt" && row.printJobId === null));
+  const stuckPrinterId = undelivered ? jobs.find(inFlight)?.printerId : undefined;
   const receiptRetryable = receipt.status !== "not_queued" && receipt.canRetry && !receiptWithdrawn;
   const latest = rows[0];
   const canRetryOriginal =
@@ -553,6 +559,7 @@ function deliveryStatus(
     current,
     originalCompleted,
     ...(undelivered ? { undelivered } : {}),
+    ...(stuckPrinterId === undefined ? {} : { stuckPrinterId }),
     originalPrinterId: original?.printerId ?? null,
     actions: {
       retryOriginal: retryMedium === null ? null : { medium: retryMedium },
