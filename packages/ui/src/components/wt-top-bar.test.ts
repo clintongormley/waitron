@@ -215,6 +215,34 @@ test("cuts the start of a long subtitle and keeps its end whole, or wraps both i
   );
 });
 
+test("a subtitle's end too long for the bar keeps its start and is cut with an ellipsis", async () => {
+  const end = " · Yesterday 09:15 · Maximiliano Fernández de Córdoba y Villanueva";
+  const element = await mountThemed(
+    `<wt-top-bar heading="A/1042" back-label="Bills" subtitle="Terrace${end}" subtitle-end="${end}"></wt-top-bar>`,
+    "light",
+  );
+  host.style.inlineSize = "390px";
+  const line = element.shadowRoot!.querySelector<HTMLElement>(".subtitle")!;
+  const kept = line.lastElementChild as HTMLElement;
+  const box = line.getBoundingClientRect();
+  expect(kept.getBoundingClientRect().left).toBeGreaterThanOrEqual(box.left - 0.5);
+  expect(kept.getBoundingClientRect().right).toBeLessThanOrEqual(box.right + 0.5);
+  expect(kept.scrollWidth).toBeGreaterThan(kept.clientWidth);
+  expect(getComputedStyle(kept).textOverflow).toBe("ellipsis");
+
+  host.style.inlineSize = "320px";
+  expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
+  expect(kept.getClientRects().length).toBeGreaterThan(1);
+});
+
+test("keeps the whole subtitle when the end given is not its end", async () => {
+  const element = await mountThemed(
+    `<wt-top-bar heading="A/1042" subtitle="Today" subtitle-end="Tomorrow"></wt-top-bar>`,
+    "light",
+  );
+  expect(element.shadowRoot!.querySelector(".subtitle")!.textContent).toBe("Today");
+});
+
 test("a Back label wrapped onto several lines starts each line beside the chevron", async () => {
   await page.viewport(390, 844);
   const wrap = document.createElement("style");

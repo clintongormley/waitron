@@ -789,6 +789,8 @@ then takes at least the Back button's width, up to about a third of the bar, and
 trailing action wider than the Back label can pull a long title off centre.
 When the bar’s width is less than 18.7 times the title font size, the default title and subtitle
 wrap without moving the controls down. Set `single-line` on Order to prevent automatic wrapping.
+In a wider bar a long subtitle is cut at its end. Set `subtitle-end` to the last words of `subtitle` to
+cut what comes before them first.
 `focusHeading()` focuses the heading without making it a Tab stop.
 Style `::part(bar)` when the approved screen uses the Back control on a transparent surface.
 The till’s `renderDishOptionsPanel` uses `wt-top-bar`’s icon-only Back with the dialog’s leave

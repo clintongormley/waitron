@@ -1538,6 +1538,9 @@ table is no longer open.
 - **If you changed nothing,** choose **Close, no changes**. Going back to **Bills** also closes a bill you have
   just reopened from its receipt.
 
+To make the receipt a full invoice, or to change the customer, do it from the receipt in **Bills** before you
+reopen the bill. If the bill is already open and you have changed nothing, choose **Close, no changes** first.
+
 While a card payment or refund on the bill is under way, you cannot change or close it. Until it is closed, the
 bill says **Reopened** in the **Open** list in **Bills**: tap it to carry on. The receipt of a Counter order does
 not offer **Reopen bill**.

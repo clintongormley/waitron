@@ -1602,6 +1602,9 @@ mesa ya no está abierta.
 - **Si no has cambiado nada,** elige **Cerrar sin cambios**. Volver a **Cuentas** también cierra una cuenta que
   acabas de reabrir desde su ticket.
 
+Para pasar el ticket a factura completa, o para cambiar el cliente, hazlo desde el ticket en **Cuentas** antes
+de reabrir la cuenta. Si la cuenta ya está abierta y no has cambiado nada, elige antes **Cerrar sin cambios**.
+
 Mientras hay un pago con tarjeta o una devolución en curso, no puedes cambiar ni cerrar la cuenta. Hasta que se
 cierra, la cuenta dice **Reabierta** en la lista **Abiertas** de **Cuentas**: tócala para continuar. El ticket de
 un pedido de mostrador no ofrece **Reabrir cuenta**.

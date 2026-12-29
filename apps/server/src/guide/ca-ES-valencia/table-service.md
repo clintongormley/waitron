@@ -1605,6 +1605,9 @@ la seua taula ja no està oberta.
 - **Si no has canviat res,** tria **Tanca sense canvis**. Tornar a **Comptes** també tanca un compte que acabes de
   reobrir des del tiquet.
 
+Per a passar el tiquet a factura completa, o per a canviar el client, fes-ho des del tiquet en **Comptes** abans
+de reobrir el compte. Si el compte ja està obert i no has canviat res, tria abans **Tanca sense canvis**.
+
 Mentres hi ha un pagament amb targeta o una devolució en curs, no pots canviar ni tancar el compte. Fins que no es
 tanca, el compte diu **Reobert** en la llista **Oberts** de **Comptes**: toca’l per a continuar. El tiquet d’una
 comanda de taulell no oferix **Reobri el compte**.

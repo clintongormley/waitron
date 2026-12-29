@@ -1655,6 +1655,9 @@ está aberta.
 - **Se non cambiaches nada,** escolle **Pecha sen cambios**. Volver a **Contas** tamén pecha unha conta que acabas
   de reabrir desde o seu tícket.
 
+Para converter o tícket en factura completa, ou para cambiar o cliente, faino desde o tícket en **Contas** antes
+de abrir de novo a conta. Se a conta xa está aberta e non cambiaches nada, escolle antes **Pecha sen cambios**.
+
 Mentres hai un pagamento con tarxeta ou unha devolución en curso, non podes cambiar nin pechar a conta. Ata que se
 pecha, a conta di **Reaberta** na lista **Abertas** de **Contas**: tócaa para continuar. O tícket dun pedido de
 mostrador non ofrece **Reabre a conta**.

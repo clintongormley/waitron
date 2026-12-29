@@ -165,7 +165,7 @@ export class ReopenedBillNavigation {
       this.session?.billId === billId ? this.session.bill : undefined;
     return {
       ...tablePaidBillTill(app),
-      // The box corrects a reopened bill as the kind it was issued as, and delivers it itself.
+      // The box says which document closes the bill, and delivers it itself.
       invoice: () => null,
       request: (billId) => {
         const { bill: row, edit } = read(billId)!;
