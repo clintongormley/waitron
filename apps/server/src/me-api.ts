@@ -65,6 +65,7 @@ export interface MeApiDeps {
   /** The language the dashboard defaults to before a signed-in person's own preference is known. */
   venueLocale: string;
   onboardingIntent?: OnboardingIntent;
+  safeMode?: boolean;
   simulatedCardPayments?: boolean;
   changePosition?: () => string;
   /** The enabled module names, `core` included. */
@@ -398,6 +399,7 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
         venueName: venue.legalName,
         venueCountry: venue.country,
         onboardingIntent: deps.onboardingIntent,
+        safeMode: deps.safeMode || undefined,
         simulatedCardPayments: deps.simulatedCardPayments === true,
         permissions: [...authority.permissions],
         modules: deps.modules,

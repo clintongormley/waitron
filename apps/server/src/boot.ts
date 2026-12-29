@@ -2813,6 +2813,7 @@ async function bootServer(
       readTradingAdmission: () => tradingAdmission.snapshot(),
       venueLocale,
       onboardingIntent: config.onboardingIntent,
+      safeMode,
       simulatedCardPayments: cardSimulator !== undefined,
       changePosition: () => liveEvents.position,
       modules: running.map((m) => m.name),

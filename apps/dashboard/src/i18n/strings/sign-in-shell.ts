@@ -274,6 +274,11 @@ export const catalanSignInAndShell = {
   "unsaved.message": "Els canvis encara no s’han desat.",
   "unsaved.keep": "Continua editant",
   "unsaved.discard": "Descarta els canvis",
+  "mode.safe.message":
+    "Waitron està en mode segur, sense lectors de targetes, reserves, comandes en línia ni Waitron Cloud.",
+  "mode.safe.end": "Acaba el mode segur",
+  "mode.safe.question": "Vols acabar el mode segur?",
+  "mode.safe.again": "Si Waitron no arrenca, el pots tornar a iniciar en mode segur.",
   "update.message": "Waitron s’ha actualitzat.",
   "update.reload": "Torna a carregar",
   "zone_repair.sign_in": "Inicia la sessió com a responsable",

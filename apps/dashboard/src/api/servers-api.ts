@@ -516,6 +516,9 @@ export class ServersApi extends PrintingApi {
   cancelBoxShutdown(): Promise<ShutdownStatus> {
     return this.#request("/api/box/shutdown", "DELETE", {});
   }
+  async endSafeMode(): Promise<void> {
+    await this.#request<Record<string, never>>("/api/box/end-safe-mode", "POST", {});
+  }
   async restartBox(): Promise<void> {
     await this.#request<Record<string, never>>("/api/box/restart", "POST", {});
   }

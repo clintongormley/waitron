@@ -272,6 +272,11 @@ export const basqueSignInAndShell = {
   "unsaved.message": "Aldaketak oraindik ez dira gorde.",
   "unsaved.keep": "Jarraitu editatzen",
   "unsaved.discard": "Baztertu aldaketak",
+  "mode.safe.message":
+    "Waitron modu seguruan dago, txartel-irakurgailurik, erreserbarik, lineako eskaerarik eta Waitron Cloud zerbitzurik gabe.",
+  "mode.safe.end": "Amaitu modu segurua",
+  "mode.safe.question": "Modu segurua amaitu nahi duzu?",
+  "mode.safe.again": "Waitron abiarazten ez bada, berriro abiaraz dezakezu modu seguruan.",
   "update.message": "Waitron eguneratu da.",
   "update.reload": "Kargatu berriro",
   "zone_repair.sign_in": "Hasi saioa arduradun gisa",

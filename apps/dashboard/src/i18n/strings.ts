@@ -1597,6 +1597,11 @@ export const en = {
   "demo_bar.navigation": "Demo navigation",
   "demo_bar.dashboard": DASHBOARD_NAMES.en,
   "demo_bar.device": "Device",
+  "mode.safe.message":
+    "Waitron is in safe mode, without card readers, bookings, online orders or Waitron Cloud.",
+  "mode.safe.end": "End safe mode",
+  "mode.safe.question": "End safe mode?",
+  "mode.safe.again": "If Waitron does not start, you can start it in safe mode again.",
   "update.message": "Waitron was updated.",
   "update.reload": "Reload",
   "mode.prepare": "Preparation",
@@ -7232,6 +7237,11 @@ export const es: Record<StringKey, string> = {
   "demo_bar.navigation": "Navegación de demostración",
   "demo_bar.dashboard": DASHBOARD_NAMES.es,
   "demo_bar.device": "Dispositivo",
+  "mode.safe.message":
+    "Waitron está en modo seguro, sin lectores de tarjetas, reservas, pedidos en línea ni Waitron Cloud.",
+  "mode.safe.end": "Terminar el modo seguro",
+  "mode.safe.question": "¿Terminar el modo seguro?",
+  "mode.safe.again": "Si Waitron no arranca, puedes volver a arrancarlo en modo seguro.",
   "update.message": "Waitron se ha actualizado.",
   "update.reload": "Recargar",
   "mode.prepare": "Preparación",
