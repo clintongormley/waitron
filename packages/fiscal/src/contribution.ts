@@ -146,6 +146,16 @@ export interface FiscalCertificateSeat {
     readonly date?: string;
     readonly nameBound?: true;
   }>;
+  /** Opens a file to install and finds the accepted answer `check` kept for it, asking the authority
+   * nothing; it throws when they do not fit `asked`, tidied and checked. The caller then runs
+   * `write` in its own transaction, before its other writes: it throws unless the certificate is
+   * still the one shown and the file still in date. `committed` is called once that transaction has
+   * committed. */
+  prepareSave?(
+    deps: { db: Database; ring: KeyRing; nodeId: string; clock(): Date; log?: FiscalDutyLog },
+    asked: { personId: string; legalName: string; taxId: string },
+    certificate: unknown,
+  ): Promise<{ write(tx: Transaction, personId: string): Promise<void>; committed(): void }>;
   /** Remembers that the authority did not accept a certificate, for the card to say. */
   refusal?: {
     /** Names the certificate of the newest install that `nodeId` finds, or null; `mark` takes it. */
