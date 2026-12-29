@@ -344,9 +344,10 @@ Abre **Axustes do local → Negocio**. Para actualizar o nome ou razón social, 
 o novo nome na Axencia Tributaria. Logo escolle **Cambia** xunto a **Nome ou razón social**.
 
 Se fixeches as probas cun NIF incorrecto, escolle **Cambia** xunto a **NIF** mentres sigas en
-Preparación. Ao gardar, desconéctase o teu provedor de pagamentos con tarxeta e bórranse os
-datos da conta bancaria. As facturas anteriores conservan o NIF antigo. Comproba que o
-certificado corresponde ao novo NIF.
+Preparación.
+Se tes un lector de tarxetas configurado, elimínao primeiro en [Lectores de tarxetas](card-readers.md#remove).
+Ao gardar, desconéctase o teu provedor de pagamentos con tarxeta e bórranse os
+datos da conta bancaria. As facturas anteriores conservan o NIF antigo.
 
 Todas as facturas completas levan impreso o domicilio fiscal da empresa. Se é incorrecto ou está
 incompleto, escolle **Cambia** xunto a **Domicilio fiscal**. Se marcaches **Usa o enderezo do

@@ -283,7 +283,11 @@ export class VenueApi extends PaymentsApi {
   > {
     return this.#request(taxIdPath, "GET", undefined, { passive: true });
   }
-  async changeTaxId(input: { taxId: string; expected: string }, current = () => true) {
+  async changeTaxId(
+    input: { taxId: string; expected: string },
+    current = () => true,
+    wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  ) {
     for (let attempt = 0; ; attempt++) {
       try {
         return await this.#request<{ model: VenueDetailsModel }>(taxIdPath, "PUT", input);
@@ -294,7 +298,7 @@ export class VenueApi extends PaymentsApi {
           (code === "sif.allocation_invalid" && reason === "series_collision") ||
           (code === "sif.identity_change_waiting" && reason === "minute_in_use");
         if (!used || attempt >= 2) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 60_000 - (Date.now() % 60_000)));
+        if (current()) await wait(60_000 - (Date.now() % 60_000));
         if (!current()) throw new DOMException("Dialog closed", "AbortError");
       }
     }

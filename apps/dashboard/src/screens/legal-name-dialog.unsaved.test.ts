@@ -1,3 +1,4 @@
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { LitElement, html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -133,4 +134,36 @@ it("asks before discarding a changed tax ID", async () => {
   input.shadowRoot!.querySelector("input")!.focus();
   await userEvent.keyboard("{End}2{Escape}");
   await expect.poll(async () => (await question(app)).open).toBe(true);
+});
+
+it.each(["cancel", "escape"])("%s stops a waiting save", async (action) => {
+  const { app, dialog, input } = await fixture("tax-id");
+  let pause!: Promise<void>;
+  const request = deferred<void>();
+  app.api.changeTaxId = async (_input, _current, wait) => {
+    await request.promise;
+    pause = wait!(60000);
+    await pause;
+    expect.unreachable("retried");
+  };
+  input.shadowRoot!.querySelector("input")!.focus();
+  await userEvent.keyboard("{End}2{Enter}");
+  const save = dialog.querySelector("wt-button:not([slot])")!;
+  await expect.poll(() => save.hasAttribute("loading")).toBe(true);
+  expect(dialog.dismissible).toBe(false);
+  request.resolve();
+  await expect.poll(() => dialog.dismissible).toBe(true);
+  if (action === "cancel") {
+    const closed = dialogClosed(dialog);
+    dialog.querySelector<HTMLElement>("[slot=cancel]")!.click();
+    await closed;
+    await expect(pause).rejects.toMatchObject({ name: "AbortError" });
+    return;
+  }
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(async () => (await question(app)).open).toBe(true);
+  await choose(app, "keep");
+  await expect(pause).rejects.toMatchObject({ name: "AbortError" });
+  await expect.poll(() => save.hasAttribute("loading")).toBe(false);
+  expect(input.disabled).toBe(false);
 });

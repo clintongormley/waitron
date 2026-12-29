@@ -20,6 +20,8 @@ import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 
+const waitCancelled = new DOMException("Retry cancelled", "AbortError");
+
 export interface VenueIdentityChanged {
   model: VenueDetailsModel;
 }
@@ -125,6 +127,9 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
       :host {
         display: contents;
       }
+      wt-dialog::part(dialog) {
+        width: var(--wt-modal-compact-width);
+      }
       .note {
         margin: var(--wt-space-3) 0 0;
         color: var(--wt-color-text-muted);
@@ -151,6 +156,19 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
   #scope?: DraftScope<Snapshot<Draft, V>>;
   #leave?: LeaveCoordinator;
   #opening = 0;
+  @state() private cancelWait?: () => void;
+  protected readonly wait = (ms: number) =>
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.cancelWait = undefined;
+        resolve();
+      }, ms);
+      this.cancelWait = () => {
+        clearTimeout(timer);
+        this.cancelWait = undefined;
+        reject(waitCancelled);
+      };
+    });
   protected currentOpening() {
     const id = this.#opening;
     return () => this.#opening === id;
@@ -202,6 +220,7 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
   }
 
   #close(): void {
+    this.cancelWait?.();
     this.#opening += 1;
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -214,6 +233,10 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
     return this.renderRoot.querySelector<WtDialog>("wt-dialog");
   }
 
+  readonly #stopAndClose = (reason: LeaveReason) => {
+    this.cancelWait?.();
+    return this.#beforeClose(reason);
+  };
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
     !this.#leave ||
     !this.#scope ||
@@ -289,6 +312,7 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
         return;
       }
       this.busy = false;
+      if (error === waitCancelled) return;
       const params =
         typeof error === "object" && error !== null
           ? (error as { params?: Record<string, unknown> }).params
@@ -339,8 +363,8 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
       data-test="${settings.dataTest}-dialog"
       heading=${t(settings.heading)}
       .open=${open}
-      .dismissible=${!this.busy}
-      .beforeClose=${this.#beforeClose}
+      .dismissible=${!this.busy || !!this.cancelWait}
+      .beforeClose=${this.#stopAndClose}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (event.target === event.currentTarget) this.#close();
@@ -371,12 +395,13 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
           slot="cancel"
           variant="secondary"
           data-test="cancel-${settings.dataTest}"
-          ?disabled=${this.busy}
+          ?disabled=${this.busy && !this.cancelWait}
           @click=${() => void this.#dialog()?.requestClose("cancel")}
           >${t("action.cancel")}</wt-button
         >
         <wt-button
           data-test="save-${settings.dataTest}"
+          ?loading=${this.busy}
           variant=${action.variant}
           ?disabled=${action.unchanged || this.busy || Object.keys(own).length > 0}
           @click=${() => void this.#save()}

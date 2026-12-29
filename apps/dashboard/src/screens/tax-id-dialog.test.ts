@@ -69,6 +69,8 @@ it("shows what saving removes and updates the ID and account together", async ()
   const { open, root, changeTaxId } = await business();
   const { dialog, input, save, submit } = await open();
   expect(input.value).toBe("B12345678");
+  const box = dialog.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+  expect(parseFloat(getComputedStyle(box).width)).toBeCloseTo(Math.min(448, innerWidth * 0.9), 1);
   expect(save.disabled).toBe(true);
   expect(dialog.textContent).toContain(
     "Saving disconnects your card provider and removes the bank account.",
@@ -91,7 +93,9 @@ it("locks the field and links to Card readers before typing", async () => {
     "The tax ID cannot be changed while a card reader is set up.",
   );
   expect(dialog.textContent).not.toContain("Saving");
-  expect(dialog.querySelector('[href="/payments"]')?.textContent?.trim()).toBe("Card readers");
+  const link = dialog.querySelector('[href="/payments"]')!;
+  expect(link.shadowRoot!.querySelector("a")!.ariaLabel).toContain("while a card reader");
+  expect(link.textContent?.trim()).toBe("Card readers");
 });
 
 const waiting = "sif.identity_change_waiting";
@@ -125,15 +129,17 @@ it.each([
   expect(current()).toBe(false);
 });
 
-it("locks before typing and reopens for a manager with both rights", async () => {
+it.each([false, true])("asks for sign-in first with reader %s", async (reader) => {
   const right = lostRight(true);
   right.let();
-  const mount = () => business(false, false, true, right.continuation);
+  const mount = () => business(reader, false, true, right.continuation);
   const { dialog, input, save } = await (await mount()).open();
   expect(input.disabled).toBe(true);
   expect(save.disabled).toBe(true);
   expect(dialog.textContent).toContain("Sign in as a manager to save this change");
-  dialog.querySelector<HTMLElement>("[data-test=tax-id-sign-in]")!.click();
+  const signIn = dialog.querySelector("wt-button")!.shadowRoot!.querySelector("button")!;
+  expect(signIn.ariaDescription).toContain("save this change");
+  signIn.click();
   expect(right.signIn.mock.calls[0]?.[0].permission).toBe("hardware.manage");
   right.continuation.snapshot = () => ({
     accountGeneration: 2,
@@ -142,5 +148,18 @@ it("locks before typing and reopens for a manager with both rights", async () =>
   });
   const { root } = await mount();
   const host = root.querySelector("dashboard-tax-id-dialog")!;
-  await expect.poll(() => host.shadowRoot?.querySelector("wt-input")?.disabled).toBe(false);
+  await expect.poll(() => host.shadowRoot?.querySelector("wt-input")?.disabled).toBe(reader);
+});
+
+it("offers administrator sign-in when Servers is unavailable", async () => {
+  const right = lostRight(false);
+  const snapshot = right.continuation.snapshot();
+  right.continuation.snapshot = () => ({ ...snapshot, permissions: ["hardware.manage"] });
+  const { open, changeTaxId } = await business(false, false, true, right.continuation);
+  changeTaxId.mockRejectedValueOnce({ code: waiting, params: { reason: "spare" } });
+  const { dialog, submit } = await open();
+  await submit();
+  expect(dialog.querySelector('[href="/servers"]')).toBeNull();
+  dialog.querySelector<HTMLElement>("wt-button.note")!.click();
+  expect(right.signIn.mock.calls[0]?.[0].permission).toBe("node.manage");
 });

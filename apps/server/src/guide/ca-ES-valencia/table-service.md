@@ -307,9 +307,10 @@ Obri **Ajustos del local → Negoci**. Per a actualitzar la teua raó social, tr
 després de registrar el nom nou en l’Agència Tributària.
 
 Si has fet les proves amb un NIF incorrecte, tria **Canvia** al costat de **NIF** mentre encara
-estigues en Preparació. En guardar, es desconnecta el proveïdor de pagaments amb targeta i
-s’esborren les dades del compte bancari. Les factures anteriors conserven el NIF antic. Comprova
-que el certificat correspon al NIF nou.
+estigues en Preparació.
+Si tens un lector de targetes configurat, elimina’l primer en [Lectors de targetes](card-readers.md#remove).
+En guardar, es desconnecta el proveïdor de pagaments amb targeta i
+s’esborren les dades del compte bancari. Les factures anteriors conserven el NIF antic.
 
 Cada factura completa imprimix el domicili fiscal del teu negoci. Si és incorrecte o incomplet,
 tria **Canvia** al costat de **Domicili fiscal**. Si uses **Fes servir l’adreça del local**, corrigix primer l’adreça

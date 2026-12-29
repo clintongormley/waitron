@@ -5,15 +5,11 @@ import { customElement } from "lit/decorators.js";
 import type { VenueDetailsModel } from "../api/venue-api.js";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import {
-  TaxpayerFieldDialog,
-  type TaxpayerFieldSettings,
-  type TaxpayerFieldsView,
-} from "./taxpayer-field-dialog.js";
+import * as fields from "./taxpayer-field-dialog.js";
 
 @customElement("dashboard-tax-id-dialog")
-export class TaxIdDialog extends TaxpayerFieldDialog {
-  protected readonly settings: TaxpayerFieldSettings = {
+export class TaxIdDialog extends fields.TaxpayerFieldDialog {
+  protected readonly settings: fields.TaxpayerFieldSettings = {
     field: "taxId",
     dataTest: "tax-id",
     heading: "venue_details.change_tax_id",
@@ -23,20 +19,20 @@ export class TaxIdDialog extends TaxpayerFieldDialog {
       unchanged: "venue_details.tax_id_unchanged",
       invalid: "venue_details.tax_id_invalid",
     },
-    send: (api, taxId, expected) => api.changeTaxId({ taxId, expected }, this.currentOpening()),
+    send: (api, taxId, expected) =>
+      api.changeTaxId({ taxId, expected }, this.currentOpening(), this.wait),
   };
   #locked = false;
-  #login?: DashboardPermissionContinuation;
+  #continuation?: DashboardPermissionContinuation;
   #reason?: StringKey;
-
   start(
     model: VenueDetailsModel,
     { activeReader, connected }: { activeReader: boolean; connected: boolean },
     continuation?: DashboardPermissionContinuation,
   ) {
     const allowed = continuation?.snapshot().permissions.includes("hardware.manage");
-    this.#login = activeReader || allowed ? undefined : continuation;
-    this.#locked = activeReader || !!this.#login;
+    this.#continuation = continuation;
+    this.#locked = activeReader || (!!continuation && !allowed);
     const bank = model.bankAccount !== null;
     if (this.#locked) this.settings.note = undefined;
     else if (connected)
@@ -64,13 +60,21 @@ export class TaxIdDialog extends TaxpayerFieldDialog {
           : undefined;
     return this.#reason ? t(this.#reason) : super.refusalMessage(code, reason);
   }
-  protected override renderFields(view: TaxpayerFieldsView<string>) {
+  protected override renderFields(view: fields.TaxpayerFieldsView<string>) {
     const reason = this.bottom ? this.#reason : undefined;
-    const link = (href: string, label: StringKey) =>
-      html`<wt-button class="note" variant="secondary" href=${href}>${t(label)}</wt-button>`;
-    const login = this.#login;
+    const auth = this.#continuation;
+    const rights = auth?.snapshot().permissions;
+    const login = rights && !rights.includes("hardware.manage");
+    const spare = reason === "venue_details.tax_id_spare";
     const reader = this.#locked || reason === "venue_details.tax_id_reader";
-    const note = login ? "venue_details.tax_id_sign_in" : "venue_details.tax_id_reader";
+    const statusLink =
+      reason === "venue_details.tax_id_clock" || reason === "venue_details.tax_id_busy";
+    const note = t(login ? "venue_details.tax_id_sign_in" : "venue_details.tax_id_reader");
+    const admin = spare && rights && !rights.includes("node.manage");
+    const href = reader ? "/payments" : spare ? "/servers" : "/box-status";
+    const label = t(reader ? "nav.payments" : spare ? "nav.servers" : "nav.box_status");
+    const signIn = auth && (login || admin);
+    const action = login ? "disk_stop.sign_in_as_manager" : "staff.sign_in_as_admin";
     return html`<wt-input
         name="taxId"
         required
@@ -84,23 +88,26 @@ export class TaxIdDialog extends TaxpayerFieldDialog {
           if (!this.#locked) view.change(event.detail.value);
         }}
       ></wt-input>
-      ${this.#locked ? html`<p class="note">${t(note)}</p>` : nothing}
+      ${this.#locked ? html`<p class="note">${note}</p>` : nothing}
       ${
-        login
+        reader || spare || statusLink
           ? html`<wt-button
               class="note"
               variant="secondary"
-              data-test="tax-id-sign-in"
-              @click=${() => signInInPlace(login, "hardware.manage", { key: "taxId", value: true })}
-              >${t("disk_stop.sign_in_as_manager")}</wt-button
+              href=${signIn ? nothing : href}
+              aria-label=${!signIn && this.#locked ? label + ". " + note : nothing}
+              aria-description=${login ? note : this.bottom || nothing}
+              @click=${async () => {
+                if (!auth || !signIn) return;
+                if (login)
+                  return signInInPlace(auth, "hardware.manage", { key: "taxId", value: true });
+                const result = await signInInPlace(auth, "node.manage");
+                if (result === "signed-in" && auth.snapshot().permissions.includes("node.manage"))
+                  location.assign("/servers");
+              }}
+              >${signIn ? t(action) : label}</wt-button
             >`
-          : reader
-            ? link("/payments", "nav.payments")
-            : reason === "venue_details.tax_id_spare"
-              ? link("/servers", "nav.servers")
-              : reason === "venue_details.tax_id_clock" || reason === "venue_details.tax_id_busy"
-                ? link("/box-status", "nav.box_status")
-                : nothing
+          : nothing
       }`;
   }
 }
