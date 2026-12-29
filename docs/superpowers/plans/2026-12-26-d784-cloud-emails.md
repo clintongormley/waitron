@@ -68,6 +68,10 @@ files:
 
 ## PR 3 — Waitron, preserve the chosen language
 
+**29 December 2026, 16:29 CET.** The watcher lifted the merge hold below. Before the Madrid Cloud takes emails from boxes it must be updated to c38938115 or later, email worker first.
+
+Lane P passed the clock wording at `30f5b6cbda`. The rebase preserved that patch and kept the separate sign-in requirements and hours link from main.
+
 The watcher added clock corrections with no person named on 27 December at 16:43 CET. Keep the till name when known. Cloud takes this wording with the next shared package release. At 18:53 the watcher cleared work on this branch while deployment waits. Keep it unmerged until Cloud runs 0ac849b05 and the new requests have been verified.
 
 Only after the Cloud version that accepts cancellation details is deployed, send the order number and refund amount together with the invoice email. One box test checks that the outgoing request includes the value only for a cancelled collection order.
