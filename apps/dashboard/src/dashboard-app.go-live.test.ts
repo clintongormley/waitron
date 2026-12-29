@@ -104,6 +104,24 @@ it("opens without menu or bar, and Cancel goes back to Preparation's Dashboard",
   expect(location.pathname).toBe("/overview");
 });
 
+it("opens the tax details' window from Change, with the saved details", async () => {
+  const issuer = { legalName: "Casa Delgado S.L.", taxId: "B12345674" };
+  const getVenueDetails = async () => ({ issuer });
+  const { goLive } = await mount(
+    "/go-live",
+    { modules: ["fiscal-verifactu"] },
+    { getVenueDetails },
+  );
+  const change = () => goLive()?.querySelector("[data-test=change-tax-details]");
+  await vi.waitFor(() => expect(change()).toBeTruthy());
+  await userEvent.click(change()!);
+  const window = () =>
+    goLive()!
+      .querySelector("vf-go-live-certificate-row")!
+      .shadowRoot!.querySelector("dashboard-aeat-certificate-dialog");
+  await vi.waitFor(() => expect(window()?.taxWindow?.saved).toEqual(issuer));
+});
+
 it("asks before the browser's Back leaves a filled-in form, and Discard leaves", async () => {
   const { find, goLive, link } = await mount("/overview");
   await vi.waitFor(() => expect(link()).not.toBeNull());

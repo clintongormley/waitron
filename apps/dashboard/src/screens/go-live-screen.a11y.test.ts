@@ -5,7 +5,13 @@ import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/
 import type { GoLivePack } from "./go-live-pack.js";
 import { LOST, button, packApi, press } from "./go-live-pack.test-support.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
-import { goLiveApi, goLiveIdle, goLivePage, noCertificate } from "./go-live-screen.test-support.js";
+import {
+  goLiveApi,
+  goLiveCertificate,
+  goLiveIdle,
+  goLivePage,
+  noCertificate,
+} from "./go-live-screen.test-support.js";
 import "./go-live-screen.js";
 
 registerIcons(DASHBOARD_ICONS);
@@ -15,24 +21,33 @@ afterEach(() => {
 });
 
 const { certificate } = goLivePage;
-const expired = {
+const holding = (over: object) => ({
   ...goLivePage,
-  certificate: { ...certificate, installed: { ...certificate.installed, stage: "expired" } },
-};
+  certificate: { ...certificate, installed: { ...certificate.installed, ...over } },
+});
+const company = { kind: "company", legalName: "Delgado Catering S.L.", taxId: "B12345674" };
 
 for (const theme of ["light", "dark"] as const) {
   it.each([
-    ["with a certificate it can use", goLivePage, false],
-    ["with an expired one", expired, false],
-    ["pressed with everything empty", noCertificate, true],
+    ["with a certificate it can use", { ...goLivePage, stripe: true }, false],
+    ["with one that ends soon", holding({ stage: "urgent", daysLeft: 9 }), false],
+    ["with one in another name", holding({ nameDiffers: true, holder: company }), false],
+    ["with an expired one", holding({ stage: "expired" }), false],
+    ["with none", noCertificate, false],
+    ["pressed without the tick", goLivePage, true],
   ])(`has no accessibility violations %s, in ${theme}`, async (_state, page, press) => {
-    const api = goLiveApi({ getGoLivePage: async () => page });
-    const { el, host } = await mountWidget<GoLiveScreen>("dashboard-go-live", { api }, theme);
-    const button = () => el.shadowRoot!.querySelector<WtButton>("[data-test=go-live]");
-    await vi.waitFor(() => expect(button()).not.toBeNull());
+    const props = {
+      api: goLiveApi({ getGoLivePage: async () => page }),
+      certificate: goLiveCertificate(),
+    };
+    const { el, host } = await mountWidget<GoLiveScreen>("dashboard-go-live", props, theme);
+    const main = () =>
+      el.shadowRoot!.querySelector<WtButton>("wt-form-actions > [variant=primary]");
+    await vi.waitFor(() => expect(main()).not.toBeNull());
+    expect(el.shadowRoot!.querySelector("vf-go-live-certificate-row")).not.toBeNull();
     if (press) {
-      button()!.click();
-      await vi.waitFor(() => expect(button()!.disabled).toBe(true));
+      main()!.click();
+      await vi.waitFor(() => expect(main()!.disabled).toBe(true));
     }
     await expectNoA11yViolations(host);
   });

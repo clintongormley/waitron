@@ -110,12 +110,6 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.go_live.not_for_tax_id": "Ez du balio {taxId} IFZrako",
   "aeat_certificate.go_live.unusable": "Ziurtagiri hau ezin da erabili",
   "aeat_certificate.go_live.valid_from": "Balioaldiaren hasiera: {date}",
-  "aeat_certificate.go_live.new": "Ziurtagiri berria",
-  "aeat_certificate.go_live.another": "Erabili beste ziurtagiri bat",
-  "aeat_certificate.go_live.needed":
-    "Waitron zerbitzariak {name} negozioaren ziurtagiria behar du zure salmentak Zerga Agentziari bidaltzeko.",
-  "aeat_certificate.go_live.refused_expired": "Ziurtagiri hau iraungi da.",
-  "aeat_certificate.go_live.refused_not_yet_valid": "Ziurtagiri hau oraindik ez da baliozkoa.",
   "aeat_certificate.refused.passphrase_wrong": "Pasahitz honek ez du fitxategia irekitzen.",
   "aeat_certificate.refused.expired": "Ziurtagiri hau iraungita dago. Iraungitze-data: {date}.",
   "aeat_certificate.refused.not_yet_valid":

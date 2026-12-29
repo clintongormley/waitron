@@ -135,6 +135,12 @@ const pressed = { taxId: "B12345674", certificateRevision: "1" };
 
 it.each([
   ["good", card(), "Valid until 14 Mar 2028"],
+  // The box says whether it is valid yet: the browser's own clock may be behind.
+  [
+    "good by the box's clock",
+    card({ validFrom: "2099-03-14T09:00:00.000Z" }),
+    "Valid until 14 Mar 2028",
+  ],
   ["30 days from its end", card({ stage: "warning" }), "Valid until 14 Mar 2028"],
   ["not recorded", noRecord, "not recorded"],
 ])("shows a certificate that is %s, with Replace certificate in its row", async (...row) => {
@@ -205,6 +211,13 @@ it.each([
     { error: fiscalTest("4112") },
     "Cannot be used for tax ID B12345674",
   ],
+  // What the box reads in the certificate says more.
+  [
+    "unusable in the last run and for another tax ID",
+    card(otherTaxId),
+    { error: unreadable, pressed },
+    "For tax ID B87654321, not B12345674",
+  ],
 ])("asks for another in the main button alone when it is %s", async (...row) => {
   const [, certificate, failure, line] = row;
   const drawn = await draw({ certificate, failure });
@@ -229,6 +242,10 @@ it.each([
   [
     "about a certificate since replaced",
     { error: unreadable, pressed: { ...pressed, certificateRevision: "0" } },
+  ],
+  [
+    "about having had no certificate",
+    { error: unreadable, pressed: { ...pressed, certificateRevision: null } },
   ],
 ])("forgets a failed run %s", async (_what, failure) => {
   const drawn = await draw({ failure });

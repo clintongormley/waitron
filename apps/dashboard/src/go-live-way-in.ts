@@ -1,5 +1,10 @@
 import { html, type TemplateResult } from "lit";
-import type { DashboardPermissionContinuation } from "@waitron/dashboard-kit";
+import type {
+  DashboardModuleContext,
+  DashboardPermissionContinuation,
+  GoLiveCertificate,
+} from "@waitron/dashboard-kit";
+import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import type { DemoBarLink } from "@waitron/ui/src/components/wt-demo-bar.js";
 import { capturePhoneLink, openOnPhone } from "@waitron/ui/src/open-on-phone.js";
 import type { DashboardApi } from "./api/client.js";
@@ -29,10 +34,26 @@ export function captureBoxScreenLink(
   openOnPhone({ ...options, heading: t("go_live.from_phone") }, link, new URL(link.href));
 }
 
+const certificates = new WeakMap<DashboardModuleContext, GoLiveCertificate>();
+
+/** The tax module's part of the page, one for as long as its context lasts. */
+function certificateFor(
+  contexts: ReadonlyMap<string, DashboardModuleContext>,
+): GoLiveCertificate | undefined {
+  for (const { module, goLiveCertificate } of DASHBOARD_MODULES) {
+    const context = contexts.get(module);
+    if (!context || !goLiveCertificate) continue;
+    const made = certificates.get(context) ?? goLiveCertificate.create(context);
+    certificates.set(context, made);
+    return made;
+  }
+}
+
 /** The page in its frame, which has neither the menu nor the Preparation bar. */
 export function goLivePage(page: {
   banner: TemplateResult;
   api: DashboardApi;
+  moduleContexts: ReadonlyMap<string, DashboardModuleContext>;
   sessionKey: string;
   personId: string;
   venueName: string;
@@ -46,6 +67,7 @@ export function goLivePage(page: {
     <main class="body">
       <dashboard-go-live
         .api=${page.api}
+        .certificate=${certificateFor(page.moduleContexts)}
         .sessionKey=${page.sessionKey}
         .personId=${page.personId}
         .venueName=${page.venueName}

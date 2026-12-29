@@ -486,7 +486,8 @@ export interface CustomerBookingsView {
 
 export type PublicPageLocale = "eu-ES" | "en" | "es" | "gl-ES" | "ca-ES" | "ca-ES-valencia";
 
-export interface GoLiveCertificateState {
+/** What the certificate's row on the Go live page is drawn from. */
+export interface GoLiveCertificateRowState {
   /** As the box's answer carries it: the tax module's own. */
   certificate: unknown;
   legalName: string;
@@ -497,27 +498,6 @@ export interface GoLiveCertificateState {
     pressed?: { taxId: string; certificateRevision?: string | null };
   };
   busy: boolean;
-  /** The page's own checks show once it was pressed. */
-  pressed: boolean;
-  changed(): void;
-}
-
-/** The tax module's part of the Go live page. */
-export interface GoLiveCertificatePart extends HTMLElement {
-  readonly typed: boolean;
-  readonly failsOwnChecks: boolean;
-  /** What the press sends; undefined where the box uses the certificate it holds. */
-  value(): Promise<unknown>;
-  /** Puts a refusal of the press under its field; false when it is about no field here. */
-  refuse(error: unknown): boolean;
-  clear(): void;
-}
-
-/** What the certificate's row on the Go live page is drawn from. */
-export interface GoLiveCertificateRowState extends Pick<
-  GoLiveCertificateState,
-  "certificate" | "legalName" | "taxId" | "failure" | "busy"
-> {
   /** What `readAgain` was last given, until the page is next pressed. */
   installed: boolean;
   /** The window closed and the saved details may have changed; `installed` says whether a Save put
@@ -534,25 +514,20 @@ export interface GoLiveCertificateRow extends HTMLElement {
   open(step: "details" | "file", button: HTMLElement): Promise<void>;
 }
 
+/** The tax module's part of the Go live page. */
+export interface GoLiveCertificate {
+  /** The main button's word while there is no certificate Go live can use. */
+  needed(state: GoLiveCertificateRowState): string | undefined;
+  render(state: GoLiveCertificateRowState, part: Ref<GoLiveCertificateRow>): TemplateResult;
+}
+
 interface DashboardContributionBase {
   module: string; // == the server descriptor name
   strings: { en: Record<string, string>; es: Record<string, string> };
   /** Mounted, listed, searched and permission-gated exactly as `screen` is. */
   moreScreens?: readonly DashboardFurtherScreen[];
   settingsPanels?: readonly DashboardSettingsPanel[];
-  /** `between` stands after the certificate the box holds and before the fields for another. */
-  goLiveCertificate?: {
-    create(ctx: DashboardModuleContext): {
-      /** The main button's word while there is no certificate Go live can use. */
-      needed(state: GoLiveCertificateRowState): string | undefined;
-      render(state: GoLiveCertificateRowState, part: Ref<GoLiveCertificateRow>): TemplateResult;
-    };
-    render(
-      state: GoLiveCertificateState,
-      between: TemplateResult,
-      part: Ref<GoLiveCertificatePart>,
-    ): TemplateResult;
-  };
+  goLiveCertificate?: { create(ctx: DashboardModuleContext): GoLiveCertificate };
   calendarViews?: readonly DashboardCalendarView[];
   calendarPainter?: DashboardCalendarPainter;
   collection?: {

@@ -1,3 +1,5 @@
+import type { DashboardModuleContext, TaxWindow } from "@waitron/dashboard-kit";
+import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import type { DashboardApi } from "../api/client.js";
 import type { GoLiveView } from "../api/servers-api.js";
 
@@ -12,6 +14,20 @@ export const goLiveApi = (api: object) =>
     getRecoveryStatus: async () => undefined,
     ...api,
   }) as unknown as DashboardApi;
+
+const taxWindow = async (): Promise<TaxWindow> => ({
+  saved: { legalName: "Casa Delgado S.L.", taxId: "B12345674" },
+  mode: "preparation",
+  labels: { name: "Legal name", live: "", note: "", continue: "Continue" },
+  save: async () => {},
+});
+/** The tax module's row and window, as the Dashboard gives them to the page. */
+export const goLiveCertificate = (ctx: Partial<DashboardModuleContext> = {}) =>
+  DASHBOARD_MODULES.find((module) => module.goLiveCertificate)!.goLiveCertificate!.create({
+    request: () => new Promise<never>(() => {}),
+    taxWindow,
+    ...ctx,
+  });
 
 export const goLivePage = {
   legalName: "Casa Delgado S.L.",

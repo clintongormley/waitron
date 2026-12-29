@@ -21,13 +21,13 @@ export const englishGoLive = {
     "Once you go live, every sale is real and is sent to the tax agency under this name:",
   "go_live.lead_no_agency": "Once you go live, every sale is real, under this name:",
   "go_live.change": "Change in Venue settings",
-  "go_live.changes": "What changes",
+  "go_live.deleted_title": "Deleted for good",
   "go_live.deleted":
-    "All sales, bookings, hours worked and purchases from the preparation installation are deleted, including future bookings.",
-  "go_live.stays": "Your products, tables, tills and staff stay. PINs and passwords do not change.",
+    "All sales, bookings, hours worked and purchases from Preparation, including future bookings.",
+  "go_live.stays_title": "Not deleted",
+  "go_live.stays": "Products, tables, tills and staff. PINs and passwords do not change.",
   "go_live.stripe": "Your card readers stop working until you connect Stripe again.",
   "go_live.understand": "I understand this cannot be undone",
-  "go_live.not_started": "Going live did not start. Nothing has changed.",
   "go_live.cannot_start": "Going live cannot start. {cause} Nothing has changed.",
   "go_live.failed": "Going live failed because {cause}",
   "go_live.details_changed":
@@ -91,15 +91,14 @@ export const spanishGoLive = {
   "go_live.lead": "En vivo, todas las ventas son reales y se envían a Hacienda a nombre de:",
   "go_live.lead_no_agency": "En vivo, todas las ventas son reales, a nombre de:",
   "go_live.change": "Cambiar en Ajustes del local",
-  "go_live.changes": "Qué cambia",
+  "go_live.deleted_title": "Se borra para siempre",
   "go_live.deleted":
-    "Se borran todas las ventas, reservas, horas trabajadas y compras de la instalación de preparación, incluidas las reservas futuras.",
-  "go_live.stays":
-    "Tus productos, mesas, cajas y personal se quedan. Los PIN y las contraseñas no cambian.",
+    "Todas las ventas, reservas, horas trabajadas y compras de Preparación, incluidas las reservas futuras.",
+  "go_live.stays_title": "No se borra",
+  "go_live.stays": "Productos, mesas, cajas y personal. Los PIN y las contraseñas no cambian.",
   "go_live.stripe":
     "Tus lectores de tarjetas dejan de funcionar hasta que vuelvas a conectar Stripe.",
   "go_live.understand": "Entiendo que no se puede deshacer",
-  "go_live.not_started": "El paso a En vivo no ha empezado. No ha cambiado nada.",
   "go_live.cannot_start": "No se puede pasar a En vivo. {cause} No ha cambiado nada.",
   "go_live.failed": "El paso a En vivo ha fallado porque {cause}",
   "go_live.details_changed":
@@ -164,15 +163,14 @@ export const catalanGoLive = {
     "En servei, totes les vendes són reals i s’envien a l’Agència Tributària a nom de:",
   "go_live.lead_no_agency": "En servei, totes les vendes són reals, a nom de:",
   "go_live.change": "Canvia-ho a Ajustos del local",
-  "go_live.changes": "Què canvia",
+  "go_live.deleted_title": "S’esborra per sempre",
   "go_live.deleted":
-    "S’esborren totes les vendes, reserves, hores treballades i compres de la instal·lació de preparació, incloses les reserves futures.",
-  "go_live.stays":
-    "Els teus productes, taules, caixes i personal es queden. Els PIN i les contrasenyes no canvien.",
+    "Totes les vendes, reserves, hores treballades i compres de Preparació, incloses les reserves futures.",
+  "go_live.stays_title": "No s’esborra",
+  "go_live.stays": "Productes, taules, caixes i personal. Els PIN i les contrasenyes no canvien.",
   "go_live.stripe":
     "Els teus lectors de targetes deixen de funcionar fins que tornis a connectar Stripe.",
   "go_live.understand": "Entenc que no es pot desfer",
-  "go_live.not_started": "El pas a En servei no ha començat. No ha canviat res.",
   "go_live.cannot_start": "No es pot passar a En servei. {cause} No ha canviat res.",
   "go_live.failed": "El pas a En servei ha fallat perquè {cause}",
   "go_live.details_changed":
@@ -221,6 +219,7 @@ export const catalanGoLive = {
 };
 
 export const valencianGoLive = {
+  "go_live.deleted_title": "S’esborra per a sempre",
   "go_live.set_time": "Usa l’hora d’este dispositiu",
   "go_live.time_wrong": "Les dos hores no coincideixen.",
   "go_live.time_intro":

@@ -10,6 +10,7 @@ import { UNKNOWN, type GoLiveEnded } from "./go-live-progress.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
 import {
   goLiveApi,
+  goLiveCertificate,
   goLiveChecking,
   goLiveIdle,
   goLivePage,
@@ -70,6 +71,7 @@ async function mount(run: Box["run"], props: Props = {}, page: object = goLivePa
   const [back, done] = [vi.fn(), vi.fn()];
   const { el, host } = await mountWidget<GoLiveScreen>("dashboard-go-live", {
     api: goLiveApi(api),
+    certificate: goLiveCertificate(),
     venueName: "Casa Delgado",
     ...props,
   });
@@ -126,8 +128,8 @@ describe("a run that failed", () => {
     ["opened again", agency, goLivePage, TAX_ID, AGAIN, undefined, renewed],
     ["opened again", agency, renewed, TAX_ID, AGAIN, undefined, renewed],
     ["ended", agency, LOST, TAX_ID, AGAIN, BAD],
-    // What was refused, not what somebody saved since.
-    ["ended", agency, corrected, TAX_ID, AGAIN, BAD, corrected],
+    // The line says what was refused, not what somebody saved since, which has not failed.
+    ["ended", agency, corrected, TAX_ID, AGAIN, undefined, corrected],
     ["opened again", misspelt, corrected, NAME, AGAIN, undefined, corrected],
     ["ended", noRoom, goLivePage, FULL, SEE],
     ["opened again", noRoom, counted, FULL, "Free up space"],
@@ -160,11 +162,14 @@ describe("a run that failed", () => {
       const counted = refused("space_low", { freeable: 5e6 });
       Object.assign(m.box, { run: failed(error === noRoom ? counted : error), page: then });
       await userEvent.click(m.main());
-      await vi.waitFor(() => expect(m.find("vf-go-live-certificate")).not.toBeNull());
-      const part = m.find("vf-go-live-certificate").shadowRoot!;
-      expect(part.querySelector(".another wt-file-input") !== null).toBe(bad !== undefined);
-      expect(part.querySelector(".another") !== null).toBe(bad !== undefined);
-      expect(part.querySelector(".bad")?.textContent).toBe(bad);
+      await vi.waitFor(() => expect(m.find("vf-go-live-certificate-row")).not.toBeNull());
+      const row = m.find("vf-go-live-certificate-row").shadowRoot!;
+      expect(row.querySelector(".bad")?.textContent).toBe(bad);
+      expect(m.buttons()).toEqual([
+        "secondary Cancel",
+        `primary ${bad === undefined ? "Go live" : "Replace certificate"}`,
+      ]);
+      expect(m.find("input[name=understand]") === null).toBe(bad !== undefined);
       if (error !== noRoom) return;
       m.el.sessionKey = "another person";
       await vi.waitFor(() => expect(m.line()).toBe(FULL));

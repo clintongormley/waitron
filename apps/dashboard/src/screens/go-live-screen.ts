@@ -2,10 +2,12 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import {
+  actionRowStyles,
   signInInPlace,
   type DashboardPermissionContinuation,
-  type GoLiveCertificatePart,
-  type GoLiveCertificateState,
+  type GoLiveCertificate,
+  type GoLiveCertificateRow,
+  type GoLiveCertificateRowState,
 } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import {
@@ -48,6 +50,7 @@ import {
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { answeredByBox } from "../widgets/new-recovery-pack.js";
 import { refusalActionStyles } from "../widgets/refusal-action.js";
+import { settingsCardStyles } from "../widgets/settings-card.js";
 import {
   DETAILS,
   goLiveAction,
@@ -69,9 +72,6 @@ import {
 } from "./go-live-progress.js";
 import { staffPersonHref } from "./staff-address.js";
 
-const certificatePart = DASHBOARD_MODULES.find(
-  (module) => module.goLiveCertificate,
-)?.goLiveCertificate;
 const contributed = DASHBOARD_MODULES.find((module) => module.goLiveCause)?.goLiveCause;
 
 /** What a sign-in for the way back hands over: whoever takes it goes back. */
@@ -103,6 +103,8 @@ export class GoLiveScreen extends LitElement {
     tickListStyles,
     formMessageStyles,
     refusalActionStyles,
+    settingsCardStyles,
+    actionRowStyles,
     css`
       :host {
         display: block;
@@ -123,12 +125,46 @@ export class GoLiveScreen extends LitElement {
       ol + h2 {
         margin-block-start: var(--wt-space-5);
       }
-      .business {
-        margin-block-end: var(--wt-space-2);
+      .lead {
+        margin-block-end: var(--wt-space-4);
       }
-      .business strong {
-        display: block;
+      .settings-card + .settings-card {
+        margin-block-start: var(--wt-space-4);
+      }
+      .settings-card + :not(.settings-card) {
+        margin-block-start: var(--wt-space-5);
+      }
+      .business,
+      .settings-card h2 {
+        margin: 0;
         font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
+        line-height: 1.3;
+      }
+      .settings-card p {
+        margin: 0;
+      }
+      .settings-card h2 + p {
+        margin-block-start: var(--wt-space-1);
+      }
+      .caption {
+        color: var(--wt-color-text-muted);
+      }
+      .value {
+        font-variant-numeric: tabular-nums;
+      }
+      .kept {
+        margin-block-start: var(--wt-space-3);
+      }
+      .settings-card .apart {
+        margin-block-start: var(--wt-space-3);
+        padding-block-start: var(--wt-space-3);
+        border-block-start: 1px solid var(--wt-color-border);
+      }
+      .agree {
+        margin-block: var(--wt-space-3) calc(-1 * var(--wt-space-2));
+        padding-block-start: var(--wt-space-2);
+        border-block-start: 1px solid var(--wt-color-border);
       }
       wt-button[variant="link"] {
         margin-block-start: calc(-1 * var(--wt-space-4));
@@ -142,19 +178,6 @@ export class GoLiveScreen extends LitElement {
         min-height: var(--wt-tap-min);
         color: var(--wt-color-primary-text);
       }
-      section {
-        margin-block-start: var(--wt-space-5);
-      }
-      .changes {
-        margin: 0 0 var(--wt-space-3);
-        padding-inline-start: var(--wt-space-5);
-      }
-      .changes li + li {
-        margin-block-start: var(--wt-space-2);
-      }
-      .tick-list {
-        margin-block-end: var(--wt-space-2);
-      }
     `,
   ];
 
@@ -165,6 +188,8 @@ export class GoLiveScreen extends LitElement {
   @property() personId?: string;
   @property() venueName = "";
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
+  /** The tax module's row and window; without them Change leads to Venue settings. */
+  @property({ attribute: false }) certificate?: GoLiveCertificate;
   @property({ attribute: false }) page: Pick<Location, "assign"> = location;
   @state() private form?: GoLiveForm;
   /** A failed read, in the form's place. */
@@ -179,8 +204,10 @@ export class GoLiveScreen extends LitElement {
   @state() private busy: boolean | "check" | "set" = false;
   /** The answer to the press is lost, and the box does not say what became of it. */
   @state() private unreachable = false;
-  /** The certificate's own field says what is wrong. */
-  @state() private fieldRefused = false;
+  /** The window's last Save put in a certificate. */
+  @state() private installed = false;
+  /** The button whose window is being opened. */
+  @state() private opening?: "details" | "file";
   /** Going live runs: the box's answer that said so. */
   @state() private run?: GoLiveView;
   /** The run failed, or the person may no longer follow one that may go on. */
@@ -192,7 +219,7 @@ export class GoLiveScreen extends LitElement {
   @state() private live?: "live" | "again";
   /** Cancel and the button beside it do not fit on one line. */
   @state() private stacked = false;
-  readonly #certificate = createRef<GoLiveCertificatePart>();
+  readonly #row = createRef<GoLiveCertificateRow>();
   readonly #feedback = new FormFeedback(this);
   readonly #firstRead = new FirstListRead(
     this,
@@ -205,7 +232,7 @@ export class GoLiveScreen extends LitElement {
   #scope?: DraftScope<boolean>;
   #generation = 0;
   /** The failed run this page has told of, until it follows another or opens again. */
-  #failure?: GoLiveCertificateState["failure"];
+  #failure?: GoLiveCertificateRowState["failure"];
   readonly #watch = (heading?: Element) =>
     heading ? this.#width.observe(heading) : this.#width.disconnect();
 
@@ -219,10 +246,12 @@ export class GoLiveScreen extends LitElement {
     super.connectedCallback();
     this.#scope = draftScopeFor(this, {
       id: this,
-      current: () => this.understood || (this.#certificate.value?.typed ?? false),
-      snapshot: (typed: boolean) => typed,
+      current: () => this.understood,
+      snapshot: (understood: boolean) => understood,
       equal: (a, b) => a === b,
-      restore: () => this.#empty(),
+      restore: () => {
+        this.understood = false;
+      },
     }).scope;
     // The first update starts the first read.
     if (!this.hasUpdated) return;
@@ -271,15 +300,6 @@ export class GoLiveScreen extends LitElement {
     this.stacked = needed > line.getBoundingClientRect().width;
   }
 
-  get #invalid(): boolean {
-    return !this.understood || (this.#certificate.value?.failsOwnChecks ?? false);
-  }
-
-  #empty(): void {
-    this.understood = false;
-    this.#certificate.value?.clear();
-  }
-
   /** `retried` from the failed read's own button, which places the focus itself. */
   async #load(retried = false, page?: GoLivePage): Promise<void> {
     const generation = ++this.#generation;
@@ -294,7 +314,7 @@ export class GoLiveScreen extends LitElement {
     if (!(this.ended && "failed" in this.ended && this.ended.stopped)) this.ended = undefined;
     this.checkingLive = undefined;
     this.live = undefined;
-    this.fieldRefused = false;
+    this.installed = false;
     this.#feedback.reset();
     await this.#read(false, page);
     if (!retried && generation === this.#generation) await this.#focusHeading();
@@ -325,6 +345,7 @@ export class GoLiveScreen extends LitElement {
       if (this.form && !("legalName" in page)) this.#dropForm();
       if (
         this.form &&
+        !reread &&
         "legalName" in page &&
         (this.form.legalName !== page.legalName || this.form.taxId !== page.taxId)
       ) {
@@ -334,6 +355,10 @@ export class GoLiveScreen extends LitElement {
         this.#scope?.changed();
       }
       this.form = "legalName" in page ? page : undefined;
+      if (this.form && this.certificate?.needed(this.#certificateState(this.form))) {
+        this.understood = false;
+        this.#scope?.changed();
+      }
       if ("refusal" in page) this.refused = page.refusal;
       else if (!this.form) this.failedRead = { error: page };
     } catch (error) {
@@ -345,7 +370,7 @@ export class GoLiveScreen extends LitElement {
         if (generation !== this.#generation) return;
         if (over) {
           this.#generation++;
-          // What is typed is given up, so the browser asks nothing.
+          // The tick is given up, so the browser asks nothing.
           this.#scope?.commit(true);
           return this.page.assign("/");
         }
@@ -359,9 +384,9 @@ export class GoLiveScreen extends LitElement {
     }
   }
 
-  /** Nothing typed is kept, so leaving asks no question. */
+  /** The tick is not kept, so leaving asks no question. */
   #dropForm(): void {
-    this.#empty();
+    this.understood = false;
     this.form = undefined;
     this.busy = false;
     this.unreachable = false;
@@ -462,8 +487,8 @@ export class GoLiveScreen extends LitElement {
     this.#feedback.press();
     this.clockError = undefined;
     this.refused = undefined;
-    this.fieldRefused = false;
-    if (this.#invalid) {
+    this.installed = false;
+    if (!this.understood) {
       await this.#feedback.focus(this.renderRoot);
       return;
     }
@@ -471,12 +496,7 @@ export class GoLiveScreen extends LitElement {
     const { legalName, taxId } = this.form;
     this.busy = true;
     try {
-      const aeatCert = await this.#certificate.value?.value();
-      if (generation !== this.#generation) return;
-      const run = await this.api.goLive({
-        shown: { legalName, taxId },
-        ...(aeatCert === undefined ? {} : { aeatCert }),
-      });
+      const run = await this.api.goLive({ shown: { legalName, taxId } });
       if (generation !== this.#generation) return;
       // An answer cut off before its first letter reads as no body.
       if (!run) throw UNKNOWN;
@@ -500,40 +520,40 @@ export class GoLiveScreen extends LitElement {
       this.busy = false;
       // The person closed the sign-in that the press asked for.
       if (cancelled) return;
-      if (!this.#certificate.value?.refuse(error)) {
-        this.refused = asRefusal(error);
-        if (paramsOf(error)?.reason === "details_changed") await this.#showNewDetails();
-        return;
-      }
-      this.fieldRefused = true;
-      const field = await this.#feedback.focus(this.renderRoot);
-      if (field instanceof HTMLInputElement) field.select();
+      this.refused = asRefusal(error);
+      if (paramsOf(error)?.reason === "details_changed") await this.#readAgain(false);
     }
   }
 
-  /** Nobody has agreed to the new details, so the tick goes; the file and the password stay. Where
-   * the new ones cannot be read the old ones stay drawn, and the box refuses them again. */
-  async #showNewDetails(): Promise<void> {
+  /** The details may have changed, so nobody has agreed to what is drawn next. Where they cannot be
+   * read the old ones stay drawn, and the box refuses them again. */
+  async #readAgain(installed: boolean): Promise<void> {
     const generation = this.#generation;
     this.understood = false;
+    this.installed = false;
     this.#feedback.reset();
     this.#scope?.changed();
     this.busy = true;
     await this.#read(false, undefined, true);
     if (generation !== this.#generation) return;
     this.busy = false;
+    this.installed = installed;
     if (!this.form) await this.#focusHeading();
+    await this.updateComplete;
+  }
+
+  async #openWindow(step: "details" | "file", event: Event): Promise<void> {
+    if (this.opening) return;
+    const button = event.currentTarget as HTMLElement;
+    this.opening = step;
+    await this.#row.value?.open(step, button);
+    this.opening = undefined;
   }
 
   #cancel(): void {
-    this.#empty();
+    this.understood = false;
     this.#scope?.changed();
     this.#emit("go-live-cancelled");
-  }
-
-  #edited(): void {
-    this.#scope?.changed();
-    this.requestUpdate();
   }
 
   /** The control for `action`; nothing where there is none to give. */
@@ -803,37 +823,58 @@ export class GoLiveScreen extends LitElement {
     >`;
   }
 
-  #form({ legalName, taxId, certificate, stripe }: GoLiveForm) {
-    const busy = !!this.busy;
-    const pressed = this.#feedback.attempted;
-    const changed = () => this.#edited();
-    const cause = this.refused && this.#cause(this.refused);
-    // Go live itself tries again.
-    const way = cause?.action === "try_again" ? nothing : this.#action(cause?.action, "secondary");
-    const refusal = this.fieldRefused ? t("go_live.not_started") : (cause?.text ?? "");
-    const text = this.unreachable
-      ? readStateCopy(currentLocale()).unreachable
-      : this.clockError?.() || refusal;
-    const link = html`<a href=${DETAILS}>${t("go_live.change")}</a>`;
-    return html`<p class="business">
-        <strong>${legalName}</strong> ${t("venue_details.tax_id")} ${taxId}
-      </p>
-      ${
-        certificatePart && certificate !== null
-          ? certificatePart.render(
-              { certificate, legalName, taxId, busy, pressed, changed, failure: this.#failure },
-              link,
-              this.#certificate,
-            )
-          : link
-      }
-      <section>
-        <h2>${t("go_live.changes")}</h2>
-        <ul class="changes">
-          <li>${t("go_live.deleted")}</li>
-          <li>${t("go_live.stays")}</li>
-          ${stripe ? html`<li>${t("go_live.stripe")}</li>` : nothing}
-        </ul>
+  #certificateState({ certificate, legalName, taxId }: GoLiveForm): GoLiveCertificateRowState {
+    return {
+      ...{ certificate, legalName, taxId, failure: this.#failure },
+      busy: !!this.busy,
+      installed: this.installed,
+      readAgain: (installed) => {
+        this.refused = undefined;
+        this.clockError = undefined;
+        return this.#readAgain(installed);
+      },
+      openFailed: (error) => {
+        this.refused = asRefusal(error);
+      },
+    };
+  }
+
+  #business(form: GoLiveForm) {
+    return html`<section class="settings-card" aria-label=${t("venue_settings.card.business")}>
+      <div class="action-row">
+        <div class="fact">
+          <div class="business">${form.legalName}</div>
+          <div class="value">${t("venue_details.tax_id")} ${form.taxId}</div>
+        </div>
+        ${
+          this.certificate
+            ? html`<wt-button
+                data-test="change-tax-details"
+                variant="secondary"
+                aria-label=${t("venue_details.change_tax_details")}
+                ?disabled=${!!this.busy}
+                ?loading=${this.opening === "details"}
+                @click=${(event: Event) => this.#openWindow("details", event)}
+                >${t("action.change")}</wt-button
+              >`
+            : html`<a href=${DETAILS}>${t("go_live.change")}</a>`
+        }
+      </div>
+      ${this.certificate?.render(this.#certificateState(form), this.#row)}
+    </section>`;
+  }
+
+  #deleted({ stripe }: GoLiveForm) {
+    const missing = this.#feedback.attempted && !this.understood;
+    return html`<section class="settings-card" aria-labelledby="deleted">
+      <h2 id="deleted">${t("go_live.deleted_title")}</h2>
+      <p>${t("go_live.deleted")}</p>
+      <div class="kept">
+        <div class="caption">${t("go_live.stays_title")}</div>
+        <p>${t("go_live.stays")}</p>
+      </div>
+      ${stripe ? html`<p class="apart">${t("go_live.stripe")}</p>` : nothing}
+      <div class="agree">
         ${tickGroup({
           name: "understand",
           rows: [
@@ -841,17 +882,29 @@ export class GoLiveScreen extends LitElement {
               id: "understand",
               label: t("go_live.understand"),
               required: true,
-              error: pressed && !this.understood ? EMPTY_REQUIRED : undefined,
+              error: missing ? EMPTY_REQUIRED : undefined,
             },
           ],
-          disabled: busy,
+          disabled: !!this.busy,
           getSelected: () => new Set(this.understood ? ["understand"] : []),
           change: (selected) => {
             this.understood = selected.has("understand");
-            changed();
+            this.#scope?.changed();
           },
         })}
-      </section>
+      </div>
+    </section>`;
+  }
+
+  #form(form: GoLiveForm) {
+    const needed = this.certificate?.needed(this.#certificateState(form));
+    const cause = this.refused && this.#cause(this.refused);
+    // Go live itself tries again.
+    const way = cause?.action === "try_again" ? nothing : this.#action(cause?.action, "secondary");
+    const text = this.unreachable
+      ? readStateCopy(currentLocale()).unreachable
+      : this.clockError?.() || (cause?.text ?? "");
+    return html`${this.#business(form)}${needed ? nothing : this.#deleted(form)}
       ${
         way === nothing
           ? nothing
@@ -860,14 +913,25 @@ export class GoLiveScreen extends LitElement {
       }
       <wt-form-actions .error=${way === nothing ? text : ""} .stacked=${this.stacked}>
         ${this.#cancelButton()}
-        <wt-button
-          data-test="go-live"
-          variant="primary"
-          ?loading=${this.busy === true}
-          ?disabled=${this.busy === "check" || (pressed && this.#invalid)}
-          @click=${() => void this.#press()}
-          >${t("go_live.title")}</wt-button
-        >
+        ${
+          needed
+            ? html`<wt-button
+                data-test="certificate-needed"
+                variant="primary"
+                ?disabled=${!!this.busy}
+                ?loading=${this.opening === "file"}
+                @click=${(event: Event) => this.#openWindow("file", event)}
+                >${needed}</wt-button
+              >`
+            : html`<wt-button
+                data-test="go-live"
+                variant="primary"
+                ?loading=${this.busy === true}
+                ?disabled=${this.busy === "check" || (this.#feedback.attempted && !this.understood)}
+                @click=${() => void this.#press()}
+                >${t("go_live.title")}</wt-button
+              >`
+        }
       </wt-form-actions>`;
   }
 
@@ -907,7 +971,7 @@ export class GoLiveScreen extends LitElement {
               : this.failedRead
                 ? dashboardReadNotice(this.failedRead.error, () => this.#load(true))
                 : this.form
-                  ? html`<p>${t(lead)}</p>`
+                  ? html`<p class="lead">${t(lead)}</p>`
                   : this.refused
                     ? this.#refusal(this.#cause(this.refused))
                     : nothing

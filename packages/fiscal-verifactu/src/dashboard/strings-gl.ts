@@ -110,12 +110,6 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.go_live.not_for_tax_id": "Non serve para o NIF {taxId}",
   "aeat_certificate.go_live.unusable": "Este certificado non se pode usar",
   "aeat_certificate.go_live.valid_from": "Válido só a partir do {date}",
-  "aeat_certificate.go_live.new": "Certificado novo",
-  "aeat_certificate.go_live.another": "Usa outro certificado",
-  "aeat_certificate.go_live.needed":
-    "O servidor necesita o certificado de {name} para enviar as túas vendas á Axencia Tributaria.",
-  "aeat_certificate.go_live.refused_expired": "Este certificado caducou.",
-  "aeat_certificate.go_live.refused_not_yet_valid": "Este certificado aínda non é válido.",
   "aeat_certificate.refused.passphrase_wrong": "Este contrasinal non abre o ficheiro.",
   "aeat_certificate.refused.expired": "Este certificado caducou o {date}.",
   "aeat_certificate.refused.not_yet_valid": "Este certificado só é válido a partir do {date}.",

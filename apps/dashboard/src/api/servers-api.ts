@@ -511,11 +511,8 @@ export class ServersApi extends PrintingApi {
       confirmed: true,
     });
   }
-  /** Needs a fresh sign-in. `aeatCert` only where the box has no certificate it can use. */
-  goLive(body: {
-    shown: { legalName: string; taxId: string };
-    aeatCert?: unknown;
-  }): Promise<GoLiveView> {
+  /** Needs a fresh sign-in. */
+  goLive(body: { shown: { legalName: string; taxId: string } }): Promise<GoLiveView> {
     return this.#request("/api/box/go-live", "POST", body, { refusals: "envelope" });
   }
   getBoxNetwork(): Promise<BoxNetwork> {

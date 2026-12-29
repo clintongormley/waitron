@@ -16,15 +16,14 @@ export const galicianGoLive = {
     "En servizo, todas as vendas son reais e envíanse á Axencia Tributaria a nome de:",
   "go_live.lead_no_agency": "En servizo, todas as vendas son reais, a nome de:",
   "go_live.change": "Cambia en Axustes do local",
-  "go_live.changes": "Que cambia",
+  "go_live.deleted_title": "Bórrase para sempre",
   "go_live.deleted":
-    "Bórranse todas as vendas, reservas, horas traballadas e compras da instalación de preparación, incluídas as reservas futuras.",
-  "go_live.stays":
-    "Os teus produtos, mesas, caixas e persoal quedan. Os PIN e os contrasinais non cambian.",
+    "Todas as vendas, reservas, horas traballadas e compras de Preparación, incluídas as reservas futuras.",
+  "go_live.stays_title": "Non se borra",
+  "go_live.stays": "Produtos, mesas, caixas e persoal. Os PIN e os contrasinais non cambian.",
   "go_live.stripe":
     "Os teus lectores de tarxetas deixan de funcionar ata que volvas conectar Stripe.",
   "go_live.understand": "Entendo que non se pode desfacer",
-  "go_live.not_started": "O paso a En servizo non comezou. Non cambiou nada.",
   "go_live.cannot_start": "Non se pode pasar a En servizo. {cause} Non cambiou nada.",
   "go_live.failed": "O paso a En servizo fallou porque {cause}",
   "go_live.details_changed":

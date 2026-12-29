@@ -2227,6 +2227,7 @@ export class DashboardApp extends LitElement {
       return goLivePage({
         banner: this.#banner(false, false),
         api: this.api,
+        moduleContexts: this.#moduleContexts,
         sessionKey: `${this.myPersonId}:${this.sessionGeneration}`,
         personId: this.myPersonId,
         venueName: this.venueName,

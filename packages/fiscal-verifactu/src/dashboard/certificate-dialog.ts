@@ -93,7 +93,7 @@ const REFUSAL_KEYS: Record<string, AeatCertificateKey> = {
   other_taxpayer: "aeat_certificate.refused.other_taxpayer",
 };
 
-export function refusalText(reason: string, details: Record<string, string | number>): string {
+function refusalText(reason: string, details: Record<string, string | number>): string {
   const key = Object.hasOwn(REFUSAL_KEYS, reason)
     ? REFUSAL_KEYS[reason]!
     : "aeat_certificate.refused.check_failed";

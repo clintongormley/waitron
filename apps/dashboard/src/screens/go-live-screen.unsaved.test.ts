@@ -7,7 +7,12 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLivePack } from "./go-live-pack.js";
 import { LOST, button, packApi, press, shownKey } from "./go-live-pack.test-support.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
-import { goLiveApi, goLivePage } from "./go-live-screen.test-support.js";
+import {
+  goLiveApi,
+  goLiveCertificate,
+  goLivePage,
+  noCertificate,
+} from "./go-live-screen.test-support.js";
 import "./go-live-screen.js";
 
 class GoLiveLeaveApp extends LitElement {
@@ -87,6 +92,16 @@ const failedStart = {
   getGoLive: async () => Promise.reject({ ...LOST, status: 404 }),
   getRecoveryStatus: async () => ({ failures: 3, level: "" }),
 };
+it("asks nothing once the tick has gone with its card", async () => {
+  const { coordinator, screen, root, tick } = await open();
+  screen.certificate = goLiveCertificate();
+  await userEvent.click(tick);
+  Object.assign(screen.api, { goLive: lost, getGoLivePage: async () => noCertificate });
+  await userEvent.click(root.querySelector("[data-test=go-live]")!);
+  await vi.waitFor(() => expect(tick.isConnected).toBe(false));
+  expect(coordinator.isDirty()).toBe(false);
+});
+
 it.each([
   ["once going live started", {}, [], 0],
   ["for the page of a failed start", { goLive: lost, ...failedStart }, [false], 0],

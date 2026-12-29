@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page as browserPage, userEvent } from "vitest/browser";
-import { EMPTY_REQUIRED, type WtButton } from "@waitron/ui";
-import type { DashboardRequest } from "@waitron/dashboard-kit";
+import type { WtButton } from "@waitron/ui";
+import type {
+  DashboardRequest,
+  GoLiveCertificateRow,
+  GoLiveCertificateRowState,
+} from "@waitron/dashboard-kit";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
 import {
   goLiveApi,
+  goLiveCertificate,
   goLiveChecking,
   goLiveIdle,
   goLivePage,
@@ -15,8 +20,6 @@ import {
 } from "./go-live-screen.test-support.js";
 import "./go-live-screen.js";
 
-type Input = HTMLElementTagNameMap["wt-input"];
-type FileInput = HTMLElementTagNameMap["wt-file-input"];
 const shown = { legalName: "Casa Delgado S.L.", taxId: "B12345674" };
 const GENERAL = "Request unsuccessful, please try again.";
 const cannot = (cause: string) => `Going live cannot start. ${cause} Nothing has changed.`;
@@ -45,6 +48,7 @@ async function mount(
   const send = (body: unknown) => press(body).catch((e) => Promise.reject({ ...e, status: 409 }));
   const { el } = await mountWidget<GoLiveScreen>("dashboard-go-live", {
     api: goLiveApi({ getGoLivePage: read, goLive: send, getGoLive }),
+    certificate: goLiveCertificate(),
     ...props,
   });
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -61,61 +65,195 @@ const button = ({ find }: Mounted) => find<WtButton>("[data-test=go-live]");
 const tick = ({ find }: Mounted) => find<HTMLInputElement>("input[name=understand]");
 const redLine = ({ find }: Mounted) =>
   (find("wt-form-actions") as HTMLElementTagNameMap["wt-form-actions"]).error;
-const part = ({ find }: Mounted) => find("vf-go-live-certificate").shadowRoot!;
-const file = (m: Mounted) => part(m).querySelector<FileInput>("wt-file-input")!;
-const password = (m: Mounted) => part(m).querySelector<Input>("wt-input")!;
-const native = (field: HTMLElement) => field.shadowRoot!.querySelector("input")!;
+const words = (node: Element | null) => node?.textContent!.replace(/\s+/g, " ").trim();
+const cards = ({ el }: Mounted) => [...el.shadowRoot!.querySelectorAll(".settings-card")];
+const change = ({ find }: Mounted) => find<WtButton>("[data-test=change-tax-details]");
+type Row = GoLiveCertificateRow & { view: GoLiveCertificateRowState };
+const row = ({ find }: Mounted) => find<Row>("vf-go-live-certificate-row");
+const inRow = (m: Mounted, selector: string) => row(m).shadowRoot!.querySelector(selector);
+const taxWindow = (m: Mounted) =>
+  row(m).shadowRoot!.querySelector("dashboard-aeat-certificate-dialog");
 const choice = ({ find }: Mounted) => find<WtButton>("wt-form-actions > [variant=primary]");
 const focused = ({ el }: Mounted) => el.shadowRoot!.activeElement;
-const lines = ({ find }: Mounted) =>
-  [...find("ul.changes").children].map((line) => line.textContent!.trim());
-async function fill(m: Mounted) {
-  await vi.waitFor(() => expect(native(password(m))).not.toBeNull());
-  await userEvent.upload(native(file(m)), new File(["xxx"], "live.p12"));
-  await userEvent.fill(native(password(m)), "secret");
-  await userEvent.click(tick(m));
-}
 async function send(m: Mounted) {
-  await fill(m);
+  await userEvent.click(tick(m));
   await userEvent.click(button(m));
 }
+const { certificate } = goLivePage;
+const holding = (over: object) => ({
+  ...goLivePage,
+  certificate: { ...certificate, installed: { ...certificate.installed, ...over } },
+});
 
 describe("the form", () => {
-  it("says who the sales go under and what changes", async () => {
+  it("says who the sales go under and with which certificate, and then what is deleted", async () => {
     const m = await opened();
     expect(m.find("h1").textContent).toBe("Go live");
     await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
-    expect(m.find(".business").textContent!.replace(/\s+/g, " ").trim()).toBe(
-      "Casa Delgado S.L. Tax ID B12345674",
-    );
-    expect(m.el.shadowRoot!.textContent).toContain(
+    expect(m.find("h1 ~ p").textContent).toBe(
       "Once you go live, every sale is real and is sent to the tax agency under this name:",
     );
-    expect(m.find("a").getAttribute("href")).toBe("/venue-settings/view/business");
-    expect(m.find("a").textContent).toBe("Change in Venue settings");
-    expect(lines(m)).toEqual([
-      "All sales, bookings, hours worked and purchases from the preparation installation are deleted, including future bookings.",
-      "Your products, tables, tills and staff stay. PINs and passwords do not change.",
+    expect(cards(m)).toHaveLength(2);
+    const [who, what] = cards(m);
+    expect(who!.getAttribute("aria-label")).toBe("Business");
+    expect(words(who!.querySelector(".fact"))).toBe("Casa Delgado S.L. Tax ID B12345674");
+    expect(change(m).textContent!.trim()).toBe("Change");
+    expect(change(m).getAttribute("aria-label")).toBe("Change tax details");
+    expect(who!.contains(row(m))).toBe(true);
+    expect(inRow(m, ".value")!.textContent).toContain("Valid until 14\u00a0Mar\u00a02028");
+    const heading = what!.querySelector("h2")!;
+    expect(what!.getAttribute("aria-labelledby")).toBe(heading.id);
+    expect([...what!.children].slice(0, -1).map(words)).toEqual([
+      "Deleted for good",
+      "All sales, bookings, hours worked and purchases from Preparation, including future bookings.",
+      "Not deleted Products, tables, tills and staff. PINs and passwords do not change.",
     ]);
+    expect(what!.lastElementChild!.contains(tick(m))).toBe(true);
+    expect(choice(m)).toBe(button(m));
   });
+
+  it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "changes language with the page: %s",
+    async (locale) => {
+      const m = await opened();
+      const said = () => [...cards(m)[1]!.children].slice(0, -1).map(words);
+      const english = said();
+      setLocale(locale);
+      const kept = `${t("go_live.stays_title")} ${t("go_live.stays")}`;
+      await vi.waitFor(() =>
+        expect(said()).toEqual([t("go_live.deleted_title"), t("go_live.deleted"), kept]),
+      );
+      for (const line of said()) expect(english).not.toContain(line);
+    },
+  );
 
   it("asks for no certificate where the tax agency takes none, and speaks of Stripe's readers", async () => {
     const m = await opened({ ...goLivePage, certificate: null, stripe: true });
-    expect(lines(m)).toHaveLength(3);
-    expect(lines(m)[2]).toBe("Your card readers stop working until you connect Stripe again.");
-    expect(m.find("vf-go-live-certificate")).toBeNull();
+    expect(words(cards(m)[1]!.querySelector(".apart"))).toBe(
+      "Your card readers stop working until you connect Stripe again.",
+    );
+    expect(inRow(m, ".action-row")).toBeNull();
     expect(m.find("h1 ~ p").textContent).toBe(
       "Once you go live, every sale is real, under this name:",
     );
-    expect(m.find("a").textContent).toBe("Change in Venue settings");
-    await userEvent.click(tick(m));
-    await userEvent.click(button(m));
+    await send(m);
     expect(m.press.mock.calls).toEqual([[{ shown }]]);
+  });
+
+  it("leads to Venue settings where the tax module is off", async () => {
+    const m = await opened(undefined, undefined, { certificate: undefined });
+    expect(row(m)).toBeNull();
+    expect(change(m)).toBeNull();
+    expect(m.find("a").getAttribute("href")).toBe("/venue-settings/view/business");
+    expect(m.find("a").textContent).toBe("Change in Venue settings");
+  });
+
+  it.each([
+    [
+      "none",
+      noCertificate,
+      "Install certificate",
+      "No certificate installed. The box needs one to send your sales to the tax agency.",
+    ],
+    [
+      "an expired one",
+      holding({ stage: "expired", validUntil: "2027-01-03T09:00:00.000Z", daysLeft: -8 }),
+      "Replace certificate",
+      "Expired on 3 Jan 2027",
+    ],
+    [
+      "one the tax agency refused",
+      holding({ notAcceptedAt: "2027-01-11T09:00:00.000Z" }),
+      "Replace certificate",
+      "Not accepted by the tax agency on 11 Jan 2027. It gave no reason.",
+    ],
+  ])(
+    "offers a certificate in Go live's place, and nothing to agree to, with %s",
+    async (_held, page, label, line) => {
+      const m = await mount(page);
+      await vi.waitFor(() => expect(row(m)).not.toBeNull());
+      expect(cards(m)).toHaveLength(1);
+      expect(tick(m)).toBeNull();
+      expect(button(m)).toBeNull();
+      expect(words(inRow(m, ".value"))).toBe(line);
+      expect(inRow(m, "wt-button")).toBeNull();
+      expect([...m.find("wt-form-actions").children].map(words)).toEqual(["Cancel", label]);
+      await userEvent.click(choice(m));
+      await vi.waitFor(() => expect(taxWindow(m)?.startDetails).toBe(false));
+    },
+  );
+});
+
+describe("the window for the tax details", () => {
+  it.each([goLivePage, { ...goLivePage, certificate: null }])(
+    "opens at the details for Change, and closes when another person signs in",
+    async (page) => {
+      const m = await opened(page);
+      await userEvent.click(change(m));
+      await vi.waitFor(() => expect(taxWindow(m)?.startDetails).toBe(true));
+      expect(cards(m)).toHaveLength(2);
+      expect(change(m).loading).toBe(false);
+      m.el.sessionKey = "another person";
+      await vi.waitFor(() => expect(row(m) && taxWindow(m)).toBeNull());
+    },
+  );
+
+  it.each([
+    [{ code: "server.internal" }, GENERAL],
+    [{ code: "authorization.not_permitted" }, cannot("Only an administrator can go live.")],
+  ])("says above the buttons why it cannot open: %o", async (error, line) => {
+    const m = await opened(undefined, undefined, {
+      certificate: goLiveCertificate({ taxWindow: () => Promise.reject(error) }),
+    });
+    await userEvent.click(change(m));
+    await vi.waitFor(() => expect(redLine(m)).toBe(line));
+    expect(taxWindow(m)).toBeNull();
+    expect(change(m).loading).toBe(false);
+  });
+
+  it("empties the tick, takes the old red line away and draws the new answer before it is done", async () => {
+    let answer!: (page: unknown) => void;
+    const reads = [async () => goLivePage, () => new Promise((done) => (answer = done))];
+    const m = await opened(
+      () => reads.shift()!(),
+      async () => {
+        throw refused("another_box");
+      },
+    );
+    await send(m);
+    await vi.waitFor(() => expect(m.find(".form-message")).not.toBeNull());
+    const kept = row(m);
+    let done = false;
+    const reading = kept.view.readAgain(true).then(() => (done = true));
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    await m.el.updateComplete;
+    expect(tick(m).checked).toBe(false);
+    expect(m.find(".form-message")).toBeNull();
+    expect(button(m).loading).toBe(true);
+    expect(change(m).disabled).toBe(true);
+    expect(done).toBe(false);
+    answer({
+      ...holding({ checkedAt: "2026-12-29T09:00:00.000Z", validUntil: "2028-12-28T09:00:00.000Z" }),
+      legalName: "Nueva S.L.",
+    });
+    await reading;
+    expect(words(m.find(".business"))).toBe("Nueva S.L.");
+    expect(row(m)).toBe(kept);
+    await vi.waitFor(() => expect(words(inRow(m, ".value"))).toBe("Valid until 28 Dec 2028"));
+    const strip = () => words(inRow(m, "[role=status]"));
+    expect(strip()).toBe("Installed. AEAT accepted this certificate.");
+    expect(redLine(m)).toBe("");
+    expect(button(m).loading).toBe(false);
+    expect(tick(m).getAttribute("aria-invalid")).not.toBe("true");
+    // The box counts the wait for an invoice code from an opening, which this reading is not.
+    expect(m.read.mock.calls).toEqual([[false], [false, true]]);
+    await userEvent.click(button(m));
+    await vi.waitFor(() => expect(strip()).toBe(""));
   });
 });
 
 describe("the press", () => {
-  it("needs only the tick with a certificate in the box, and sends once, without it", async () => {
+  it("needs only the tick, and sends once what was shown and no certificate", async () => {
     const m = await opened();
     await userEvent.click(button(m));
     await vi.waitFor(() => expect(focused(m)).toBe(tick(m)));
@@ -127,55 +265,16 @@ describe("the press", () => {
     expect(m.press.mock.calls).toEqual([[{ shown }]]);
   });
 
-  it("sends no chosen file once the box holds a certificate it can use", async () => {
-    const reads: unknown[] = [noCertificate, goLivePage];
-    const m = await opened(
-      async () => reads.shift(),
-      async () => {
-        if (m.press.mock.calls.length === 1) throw refused("details_changed");
-        return goLiveChecking;
-      },
-    );
-    await send(m);
-    await vi.waitFor(() => expect(file(m)).toBeNull());
-    await vi.waitFor(() => expect(button(m).loading).toBe(false));
-    await userEvent.click(tick(m));
+  it("marks the empty tick, puts the cursor in it and sends nothing when pressed too early", async () => {
+    const m = await opened();
     await userEvent.click(button(m));
-    await vi.waitFor(() => expect(m.press).toHaveBeenCalledTimes(2));
-    expect(m.press.mock.calls[1]).toEqual([{ shown }]);
-  });
-
-  it("marks everything empty, puts the cursor in the first and sends nothing when pressed too early", async () => {
-    const m = await opened(noCertificate);
-    await userEvent.click(button(m));
-    await vi.waitFor(() => expect(file(m).error).toBe(EMPTY_REQUIRED));
-    expect(password(m).error).toBe(EMPTY_REQUIRED);
-    expect(tick(m).getAttribute("aria-invalid")).toBe("true");
+    await vi.waitFor(() => expect(tick(m).getAttribute("aria-invalid")).toBe("true"));
     expect(redLine(m)).toBe("");
-    await vi.waitFor(() => expect(part(m).activeElement).toBe(file(m)));
+    await vi.waitFor(() => expect(focused(m)).toBe(tick(m)));
     await vi.waitFor(() => expect(button(m).disabled).toBe(true));
-    await fill(m);
+    await userEvent.click(tick(m));
     await vi.waitFor(() => expect(button(m).disabled).toBe(false));
     expect(m.press).not.toHaveBeenCalled();
-  });
-
-  it("puts a wrong password under its field, selected, and says that going live did not start", async () => {
-    const m = await opened(noCertificate, async () => {
-      throw {
-        code: "setup.certificate_refused",
-        params: { field: "passphrase", reason: "passphrase_wrong" },
-      };
-    });
-    await send(m);
-    await vi.waitFor(() =>
-      expect(redLine(m)).toBe("Going live did not start. Nothing has changed."),
-    );
-    expect(password(m).error).toBe("This password does not open the file.");
-    await vi.waitFor(() => expect(part(m).activeElement).toBe(password(m)));
-    const typed = native(password(m));
-    await vi.waitFor(() => expect([typed.selectionStart, typed.selectionEnd]).toEqual([0, 6]));
-    await userEvent.click(button(m));
-    await vi.waitFor(() => expect(m.press).toHaveBeenCalledTimes(2));
   });
 
   it.each([
@@ -186,26 +285,29 @@ describe("the press", () => {
       undefined,
     ],
     [refused("another_box"), cannot("This restaurant has another box."), ["Servers", "/servers"]],
-  ])("says above the buttons why a refusal about no field came: %o", async (error, text, way) => {
-    const m = await opened(noCertificate, async () => {
-      throw error;
-    });
-    await send(m);
-    // With a way to the cause, the sentence stands over that way's button.
-    const said = () => [redLine(m), m.find(".form-message")?.textContent!.trim()];
-    await vi.waitFor(() => expect(said()).toEqual(way ? ["", text] : [text, undefined]));
-    const led = m.find<WtButton>(".form-message + .refusal-action > wt-button");
-    expect(led ? [led.textContent!.trim(), led.href] : undefined).toEqual(way);
-    if (!way) expect(m.find(".refusal-action")).toBeNull();
-    expect(file(m).files).toHaveLength(1);
-    expect(tick(m).checked).toBe(true);
-  });
+  ])(
+    "says above the buttons why a refusal came, and keeps the tick: %o",
+    async (error, text, way) => {
+      const m = await opened(undefined, async () => {
+        throw error;
+      });
+      await send(m);
+      // With a way to the cause, the sentence stands over that way's button.
+      const said = () => [redLine(m), m.find(".form-message")?.textContent!.trim()];
+      await vi.waitFor(() => expect(said()).toEqual(way ? ["", text] : [text, undefined]));
+      const led = m.find<WtButton>(".form-message + .refusal-action > wt-button");
+      expect(led ? [led.textContent!.trim(), led.href] : undefined).toEqual(way);
+      if (!way) expect(m.find(".refusal-action")).toBeNull();
+      expect(tick(m).checked).toBe(true);
+    },
+  );
 
-  it("keeps the file and shows the new details once it can read them, and asks for the tick again", async () => {
+  it("shows the new details once it can read them, and asks for the tick again", async () => {
+    const renewed = { ...certificate, revision: "2" };
     const reads: unknown[] = [
-      noCertificate,
+      goLivePage,
       undefined,
-      { ...noCertificate, legalName: "Nueva SL" },
+      { ...goLivePage, legalName: "Nueva SL", certificate: renewed },
     ];
     const m = await opened(
       async () => reads.shift() ?? Promise.reject({ code: "server.internal" }),
@@ -214,7 +316,7 @@ describe("the press", () => {
         return goLiveChecking;
       },
     );
-    await fill(m);
+    await userEvent.click(tick(m));
     for (const name of ["Casa Delgado S.L.", "Nueva SL"]) {
       await userEvent.click(button(m));
       await vi.waitFor(() => expect(tick(m)?.checked).toBe(false));
@@ -223,20 +325,17 @@ describe("the press", () => {
       expect(redLine(m)).toBe(
         "Going live did not start. The restaurant's details changed in the meantime.",
       );
-      expect(file(m).files).toHaveLength(1);
-      expect(password(m).value).toBe("secret");
       expect(tick(m).getAttribute("aria-invalid")).not.toBe("true");
       await userEvent.click(tick(m));
     }
     await userEvent.click(button(m));
     await vi.waitFor(() => expect(m.press).toHaveBeenCalledTimes(3));
-    const aeatCert = { pfxBase64: btoa("xxx"), passphrase: "secret" };
     // The box counts the wait for an invoice code from an opening, which these two reads are not.
     expect(m.read.mock.calls).toEqual([[false], [false, true], [false, true]]);
     expect(m.press.mock.calls).toEqual([
-      [{ shown, aeatCert }],
-      [{ shown, aeatCert }],
-      [{ shown: { ...shown, legalName: "Nueva SL" }, aeatCert }],
+      [{ shown }],
+      [{ shown }],
+      [{ shown: { ...shown, legalName: "Nueva SL" } }],
     ]);
   });
 
@@ -305,20 +404,18 @@ describe("the sign-in the press asks for", () => {
       sent(...args);
       throw { code: "management_session.proof_required" };
     }) as DashboardRequest);
-    const m = await opened(noCertificate, (body) => request("/api/box/go-live", "POST", body));
+    const m = await opened(undefined, (body) => request("/api/box/go-live", "POST", body));
     await send(m);
     await vi.waitFor(() => expect(prompt).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(button(m).loading).toBe(false));
     expect(sent).toHaveBeenCalledTimes(1);
     expect(redLine(m)).toBe("");
-    expect(file(m).files).toHaveLength(1);
-    expect(password(m).value).toBe("secret");
     expect(tick(m).checked).toBe(true);
   });
 
-  it("empties the file and the password when another person signs in, and drops the first one's answer", async () => {
+  it("empties the tick when another person signs in, and drops the first one's answer", async () => {
     let refuse!: (error: unknown) => void;
-    const m = await opened(noCertificate, () => new Promise((_done, no) => (refuse = no)));
+    const m = await opened(undefined, () => new Promise((_done, no) => (refuse = no)));
     await send(m);
     await vi.waitFor(() => expect(m.press).toHaveBeenCalled());
     const elsewhere = m.el.parentElement!.appendChild(document.createElement("input"));
@@ -328,8 +425,6 @@ describe("the sign-in the press asks for", () => {
     refuse({ code: "go_live.refused" });
     await vi.waitFor(() => expect(m.read).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(button(m)).not.toBeNull());
-    expect(file(m).files).toEqual([]);
-    expect(password(m).value).toBe("");
     expect(tick(m).checked).toBe(false);
     expect(redLine(m)).toBe("");
     expect(button(m).loading).toBe(false);
@@ -398,11 +493,11 @@ describe("stopped when the page opens", () => {
     expect(choice(m).href).toBe("/box-status/view/box");
   });
 
-  it.each([false, true])("keeps the certificate, details changed: %s", async (changed) => {
+  it.each([false, true])("keeps the tick unless the details changed: %s", async (changed) => {
     const refusal = refused("time_not_synchronised");
-    const m = await opened(noCertificate, async () => Promise.reject(refusal));
+    const m = await opened(undefined, async () => Promise.reject(refusal));
     m.read.mockResolvedValueOnce({ refusal });
-    if (changed) m.read.mockResolvedValueOnce({ ...noCertificate, legalName: "New name" });
+    if (changed) m.read.mockResolvedValueOnce({ ...goLivePage, legalName: "New name" });
     Object.assign(m.el.api, {
       goLiveClockChallenge: async () => ({ boxAt: Date.now(), challengeId: "fresh" }),
       confirmGoLiveClock: async () => ({ result: "confirmed" }),
@@ -414,16 +509,14 @@ describe("stopped when the page opens", () => {
     expect(focused(m)).toBe(m.find("h1"));
     await userEvent.click(choice(m));
     await vi.waitFor(() => expect(m.read).toHaveBeenCalledTimes(3));
-    expect(native(password(m)).value).toBe("secret");
-    expect(file(m).files[0]?.name).toBe("live.p12");
-    expect(tick(m).checked).toBe(!changed);
+    await vi.waitFor(() => expect(tick(m).checked).toBe(!changed));
     expect(tick(m).getAttribute("aria-invalid")).not.toBe("true");
     expect(m.press).toHaveBeenCalledOnce();
   });
 
   it("replaces a failed clock read with the next refusal", async () => {
     const refusal = refused("time_not_synchronised");
-    const m = await opened(noCertificate, async () => Promise.reject(refused("another_box")));
+    const m = await opened(undefined, async () => Promise.reject(refused("another_box")));
     m.press.mockRejectedValueOnce(refusal);
     m.read.mockResolvedValueOnce({ refusal });
     await send(m);
@@ -710,7 +803,7 @@ describe("stopped when the page opens", () => {
       "Cancel",
       "Servers",
     ]);
-    expect(m.find(".business")).toBeNull();
+    expect(cards(m)).toEqual([]);
     expect(m.find("[data-first-read-failed]")).toBeNull();
     const cancelled = vi.fn();
     m.el.addEventListener("go-live-cancelled", cancelled);

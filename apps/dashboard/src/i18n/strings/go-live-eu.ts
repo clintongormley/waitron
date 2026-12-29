@@ -17,15 +17,15 @@ export const basqueGoLive = {
     "«Zerbitzuan» moduan, salmenta guztiak benetakoak dira, eta izen honekin bidaltzen dira Zerga Agentziara:",
   "go_live.lead_no_agency": "«Zerbitzuan» moduan, salmenta guztiak benetakoak dira, izen honekin:",
   "go_live.change": "Aldatu «Lokalaren ezarpenak» atalean",
-  "go_live.changes": "Zer aldatzen da",
+  "go_live.deleted_title": "Betiko ezabatzen da",
   "go_live.deleted":
-    "Prestaketako instalazioko salmenta, erreserba, lan-ordu eta erosketa guztiak ezabatzen dira, etorkizuneko erreserbak barne.",
+    "Prestaketa moduko salmenta, erreserba, lan-ordu eta erosketa guztiak, etorkizuneko erreserbak barne.",
+  "go_live.stays_title": "Ez da ezabatzen",
   "go_live.stays":
-    "Zure produktuak, mahaiak, kutxak eta langileak gorde egiten dira. PINak eta pasahitzak ez dira aldatzen.",
+    "Produktuak, mahaiak, kutxak eta langileak. PINak eta pasahitzak ez dira aldatzen.",
   "go_live.stripe":
     "Zure txartel-irakurgailuek ez dute funtzionatuko Stripe berriro konektatu arte.",
   "go_live.understand": "Ulertzen dut ezin dela atzera egin",
-  "go_live.not_started": "«Zerbitzuan» modurako aldaketa ez da hasi. Ez da ezer aldatu.",
   "go_live.cannot_start": "Ezin da «Zerbitzuan» modura pasatu. {cause} Ez da ezer aldatu.",
   "go_live.failed": "Ezin izan da «Zerbitzuan» modura pasatu, {cause}",
   "go_live.details_changed":
