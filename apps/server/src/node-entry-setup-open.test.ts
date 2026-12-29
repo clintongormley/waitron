@@ -63,11 +63,7 @@ it.each(["complete", "partial"])(
     await mkdir(join(roots.stateDir, "logs"), { recursive: true });
     await writeFile(
       join(roots.stateDir, "logs", "waitron.log"),
-      JSON.stringify({
-        event: "server.boot_failed",
-        at: "2025-01-02T03:04:05Z",
-        detail: "setup-marker",
-      }),
+      '{"event":"server.boot_failed","at":"2025-01-02T03:04:05Z","detail":"setup-marker"}',
     );
     const report = async (url: string) => (await entry.app.request(url)).text();
     expect(await report("/recovery-api/report")).not.toContain("setup-marker");

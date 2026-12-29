@@ -1745,8 +1745,8 @@ set secret is shorter than eight characters, because masking every match of a fo
 show where it is. Once the reader sees a node ID in the environment or settings, it also checks
 the credential keys with `loadKeyRing` at that read and each later read. Setup also checks the
 keys when sales may exist, even if the ID is missing. Before the first status read, direct setup
-assumes sales are possible. A counted failure with setup available checks on the first report
-if setup has not yet checked. A refusal outside setup has no such sales check. Nonempty environment
+assumes sales are possible. After a counted failure with setup available, the first report checks for sales only if setup has
+not yet checked, there is no ID and the keys cannot be read. A refusal outside setup has no such sales check. Nonempty environment
 settings take precedence. If the keys are missing or invalid, both the page and the download hide
 the log and the reason taken from it. The check cannot tell whether an absent optional `backup.env`
 ever existed. With no log file the tail still reads "(no log yet)". A secret outside the inventory (such as the

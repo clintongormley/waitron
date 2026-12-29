@@ -35,15 +35,15 @@ export async function boxSecrets(
 ): Promise<() => Promise<readonly string[]>> {
   const known = new Set(secretValues(baseEnv));
   let configured = !isUnset(readVariable(baseEnv, "WAITRON_NODE_ID"));
-  const remember = async (sales = false) => {
+  const remember = async (inspect?: typeof mayHaveSales) => {
     const files = await readBoxFilesStrictly(stateDir);
     for (const value of secretValues(files)) known.add(value);
     configured ||= !isUnset(readVariable(files, "WAITRON_NODE_ID"));
-    if (configured || sales) {
+    if (configured || inspect) {
       try {
         loadKeyRing({ ...files, ...keyRingVariables(baseEnv) });
       } catch {
-        throw new UnreadableKeys();
+        if (configured || (await inspect?.())) throw new UnreadableKeys();
       }
     }
   };
@@ -55,7 +55,7 @@ export async function boxSecrets(
   }
   return async () => {
     if (unread !== null) throw unread.error;
-    await remember(await mayHaveSales?.());
+    await remember(mayHaveSales);
     return [...known];
   };
 }
