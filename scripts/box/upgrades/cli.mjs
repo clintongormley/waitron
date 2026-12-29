@@ -356,11 +356,11 @@ async function checkUpgradeOffer(
   } catch {
     return deferred("upgrade-pending");
   }
-  let blocked, window;
+  let blocked, window, page;
   if (offeredInstall) {
     try {
       window = await checkUpgradeWindow(boxDirectory, run, true);
-      await checkInstalledUpgradeQuiet(boxDirectory, run);
+      page = await checkInstalledUpgradeQuiet(boxDirectory, run);
     } catch (error) {
       blocked = error.message;
     }
@@ -377,7 +377,7 @@ async function checkUpgradeOffer(
   if (!offeredInstall) return nothingWaits(selected) ? { status: "none" } : selected;
   const returned = selected.version && (await wentBack(boxDirectory, selected.version));
   if (selected.version) blocked ??= returned ? "version-returned" : selected.reason;
-  if (selected.version && window !== undefined) {
+  if (selected.version && window !== undefined && !page) {
     const last = await readableJson(upgradeWaitingPath(boxDirectory));
     if (
       last?.installed === installedVersion &&

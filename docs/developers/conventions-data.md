@@ -3831,7 +3831,8 @@ variable set it writes no file, and neither does a program that did not name its
 line to their own error output only. The recovery page's report reads only `waitron.log`.
 
 **`recovery.json` has a lock of its own.** Every change to the recovery count (the count before a
-boot, the start's write-back of an unchanged count below the free-space floor, the classified failure, a refused start's undo, the stayed-up clear, the recovery page's
+boot, a start's clear of a failure another version saved, the same version's one try after a machine restart, the
+start's write-back of an unchanged count below the free-space floor, the classified failure, a refused start's undo, the stayed-up clear, the recovery page's
 retry, the append-only check's refusal while trading) is one read and one write while holding `recovery.lock` in the state folder
 (`apps/server/src/recovery-lock.ts`). It is the same `begin immediate` technique, but it polls
 instead of setting a busy timeout, because the engine's busy wait stops the whole thread: a second
@@ -3846,7 +3847,8 @@ without one clash on `recovery.json.tmp` and crash, which is not the failure bei
 
 The lock orders the writes; it does not decide what a refused start's undo takes off. For that,
 `recovery.json` carries `clears`, how many times the count has been cleared, and every clear (the
-stayed-up clear, the recovery page's retry, a finished environment move or a finished way back to
+stayed-up clear, the recovery page's retry, a start by another version, the same version's one try after a
+machine restart, a finished environment move or a finished way back to
 practice) moves it on by one.
 An undo whose own count was made before the latest clear takes nothing off, because the clear already
 removed it; without that, a start refused after a clear took off the failure a later start had counted

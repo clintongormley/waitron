@@ -1538,7 +1538,9 @@ sent to Waitron.” once Cloud has accepted a report of that failure
 ([how](cloud-connection.md#reports-of-failed-starts)). An open page asks for that sentence itself at
 `GET /recovery-api/report-sent` (204 until then), three seconds after the last answer or its five-second
 time-out. It opens `/` only as said below, because a visit to `/` restarts the five minutes after which the box
-tries again. Each served page names its start in `<meta name="waitron-start">`, and that address names
+tries again. A cause that waits for another version has no such five minutes
+([which causes](../../deploy/README.md#when-the-app-will-not-boot)). Each served page names its start
+in `<meta name="waitron-start">`, and that address names
 the start that answers in `X-Waitron-Recovery`. When the two differ, or the header is missing, the page
 opens `/` in its own language, or `/box-screen` in the box's own browser. It asks again after a network
 error or an answer of 500 or more that has no `X-Waitron-Waiting`. It stays while a password or the

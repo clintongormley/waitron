@@ -371,6 +371,11 @@ If a final stopped-copy check fails, the box stays stopped. Read `sudo bash wait
 `sudo bash waitron.sh restore` to return to the stopped copy, or `sudo bash waitron.sh keep`
 to start the candidate despite the failed checks. Keep refuses an upgrade to a numbered release
 that has a change of software producer to make, and still uses the ordinary boot guards.
+On a box that has been set up, the copy itself must hold `trading.env`, `venue.db` and `node.db`, and
+both databases must open, before the new version is put in place. If it does not, Keep is refused.
+Restore then puts nothing back and starts the old version again. If the old version does not become
+healthy, for example because it shows the recovery page, Restore reports that and the attempt stays
+held.
 Restore puts back the copied data, Compose configuration and old images; the host clock
 service, the host's USB drive module, AppArmor policy and retained upgrade runtime stay updated. An interrupted restore
 starts again from its copy. On a box that has been set up, Restore first checks that the copy still holds
@@ -463,6 +468,21 @@ for being given arguments. `docker compose logs` keeps it across the container's
 but `docker compose up -d` on a fresh image starts a new container and the previous boot's output
 goes with the old one, so read it before pulling a new image. The failed start's report is also in
 `waitron.log` on the `logs` volume, which a new container keeps.
+
+After three failed starts, the box normally tries again by itself once five minutes pass without a
+page visit, report download or form submission. A numbered release does not do that for a cause that
+the same version meets again at every start: `provisioning.database_ahead`,
+`provisioning.schema_mismatch`, `migrations.set_missing`, `migrations.incomplete`,
+`sif.producer_unset`, `sif.producer_invalid`, `sif.producer_changed` and `software_producer.invalid`.
+A build without a release number, such as one that stops with `server.unreleased_build`, still tries
+again after those five minutes. A version with a different release number starts at once, as does a
+change between a numbered release and a build without a number, unless Waitron stopped itself while
+trading (next section). The same numbered version tries once more after the machine restarts. If you corrected a setting, restart the machine or ask for a new start from the
+box's terminal:
+
+```bash
+curl -k -X POST https://127.0.0.1/recovery-api/retry
+```
 
 #### When the report names `append_only.triggers_changed`
 
@@ -689,7 +709,8 @@ sudo journalctl -u waitron-upgrade.service
 The timer wakes every half hour. While Waitron is running and the time is within the saved hours, it
 runs [`install-offered-upgrade`](#rehearsing-an-offered-install), which may take up to 60 minutes. A
 deferred attempt exits with status 75, which the service does not count as a failure. The timer
-tries again in half an hour unless it deferred for a failed backup. In that case it waits until the next night. In **System → Box status → Upgrades → Automatic upgrades**, set the hours in the venue’s
+tries again in half an hour unless it deferred for a failed backup. In that case it waits until the next night, unless the
+box shows the recovery page ([what it then skips](#rehearsing-an-offered-install)). In **System → Box status → Upgrades → Automatic upgrades**, set the hours in the venue’s
 local time. The default is 03:00–05:00. Turning off **Allow automatic installation** keeps the saved
 hours and installs nothing. Clearing both hours also stops installation.
 
@@ -724,9 +745,20 @@ sudo bash /opt/waitron-host/waitron.sh install-offered-upgrade
 ```
 
 The installer checks the signed offer and requires ten minutes without trading activity.
-An open order or unresolved payment or refund puts off the attempt. The installer checks the
-offer again after the migration trial. It asks the running server to confirm a current backup
-outside the box, as for a manual upgrade. With no remote backup configured, it carries on.
+An open order or unresolved payment or refund puts off the attempt.
+
+A box that shows the recovery page cannot sell, settle a bill or confirm a backup, so the installer
+waits for none of these. It asks the page itself, and waits as usual if the answer is anything else,
+if Waitron stopped itself while trading (`append_only.triggers_changed`), or if another part of Waitron still holds the data
+(`provisioning.database_holder_stalled`). The hours, the pause and Waitron Cloud's pause still apply.
+If the box opens again, or a sale is recorded, or an order or payment dated after the installer's look
+appears before the stop is complete, the old version stays. If the clock went back, an order or payment
+can carry an earlier time and not stop the upgrade. It is kept, because the box copies its data after
+the stop.
+
+The installer checks the offer again after the migration trial. It asks the running server to
+confirm a current backup outside the box, as for a manual upgrade. With no remote backup configured,
+it carries on.
 It allows up to 20 minutes for the backup, reserving the last half hour of the venue’s window
 and the installation service’s hour. If it cannot confirm the backup, the old version normally keeps
 running and the bell warns managers.
@@ -742,7 +774,9 @@ The installer checks the offer, time and trading activity
 again before stopping. If trading resumes during shutdown, the old version
 reopens before Waitron copies any data. The old version has up to 25 seconds to close, or 8 if it
 is a release from before this longer limit. If the old version does not confirm that it closed,
-Waitron copies nothing, reopens it and records the result as `rolled-back`. If the candidate fails
+Waitron copies nothing, reopens it and records the result as `rolled-back`. Before the new version
+is put in place, the box's own copy must pass [Restore's check](#checked-manual-upgrades); if it does
+not, the old version reopens and that version is not offered again. If the candidate fails
 its checks, Waitron restores the old version automatically. If the saved copy then fails
 [Restore's check](#checked-manual-upgrades), Waitron
 stays closed. Waitron also restores the old version when the candidate passes its checks but does not open: the
@@ -1019,6 +1053,13 @@ command against it treat that entrypoint differently:
   docker compose stop app
   docker compose run --rm --entrypoint node app /app/bin-restore.js <args>
   docker compose start app
+  ```
+
+  A restore from the command line does not clear the failed starts the box saved. If it was waiting
+  at the recovery page for another version, the page comes back; ask for a new start:
+
+  ```bash
+  curl -k -X POST https://127.0.0.1/recovery-api/retry
   ```
 
   The same `--entrypoint node` applies to `docker compose run app /app/bin-rejoin.js …` and to

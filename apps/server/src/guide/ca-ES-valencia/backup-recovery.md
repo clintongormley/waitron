@@ -290,6 +290,7 @@ La restauració continua sola.
 Si Waitron no s’inicia, tria **Torna-ho a provar** si la pàgina ho oferix, o
 **Descarta esta recuperació** i torna a restaurar.
 Després de tres intents d’arrancada fallits, el servidor ho torna a provar automàticament si passen cinc minuts sense que ningú òbriga la pàgina de recuperació, en descarregue l’informe ni hi envie cap formulari.
+Si la causa és la pròpia versió instal·lada, el servidor espera que se n’instal·le una altra i només fa un altre intent cada vegada que l’apagues i el tornes a encendre.
 Si tries **Torna-ho a provar** i Waitron encara no arranca, la pàgina de recuperació torna a aparéixer després d’este únic intent.
 
 Si la pàgina no troba el servidor després de restaurar, mostra **Tauler** i **Punt de venda**. Obri’n un. Pot ser que

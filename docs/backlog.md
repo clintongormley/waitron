@@ -821,6 +821,9 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   [Earlier detail](backlog/box.md#2026-10-23-a799-build-authority-and-history-selection).
   [Detail](backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart)
 
+- **Can the version before still read the data? Decide before the first real venue.** Once something is
+  written after an upgrade that changed the data, the box can only go forward.
+  [Detail](backlog/box.md#can-the-version-before-still-read-the-data)
 
 - **Try the search by guest, phone and email on the spare box before the first restaurant (A2374)** (size S, needs a physical box). After five years of trade its list may take 420 MB. [Figures](backlog/box.md#b3-the-bootable-usb-installer)
 
