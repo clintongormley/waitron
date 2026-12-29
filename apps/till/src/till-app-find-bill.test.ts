@@ -1631,6 +1631,8 @@ describe("A737 Find a bill page", () => {
         await flush(el);
         const box = root.querySelector<WtCombobox>("wt-combobox[name=printerId]")!;
         expect(box.options.map(({ label }) => label)).toEqual([first, second]);
+        const sheet = root.querySelector(".print-again-content")!;
+        expect(sheet.textContent).not.toContain(t("paid.receipt_active"));
         const button = root.querySelector<HTMLElement>("[data-print-again]")!;
         expect(button.textContent!.trim()).toBe(fill(t("invoice.print_on"), { printer: first }));
         await userEvent.click(button);

@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import {
   invoiceDeliveries,
   isReceiptPrinter,
@@ -468,14 +468,27 @@ export function mountTransactionReceiptApi(
             ? own
             : await offeredReceiptPrinter(tx, session.device, printerId);
         if (printer === undefined) throw new AppError("receipt.no_printer", {});
-        const [stuck] = await originalsEmailMayEnd(tx, [id]);
+        // After any other failure the paper may be out, so only a copy may follow.
+        const reachedNoPrinter = or(
+          isNull(printJobs.lastDeliveryFailure),
+          inArray(printJobs.lastDeliveryFailure, [
+            "print_job.could_not_connect",
+            "print_job.connection_refused",
+          ]),
+        );
+        const [stuck] = await tx
+          .select({ id: printJobs.id })
+          .from(printJobs)
+          .where(
+            and(inArray(printJobs.id, await originalsEmailMayEnd(tx, [id])), reachedNoPrinter),
+          );
         if (stuck !== undefined) {
           const { stuckPrinterId } = await readReceiptEmailDeliveries(tx, id, {
             emailAvailable: false,
           });
           if (stuckPrinterId !== undefined && stuckPrinterId !== printer.id) {
             const layOut = saleReceiptLayout(deps.backend, cfg);
-            await reprintJobOn(tx, layOut, stuck, printer.id, session.personId, undefined, {
+            await reprintJobOn(tx, layOut, stuck.id, printer.id, session.personId, undefined, {
               // No agent holds the print, so its printer counts as out of reach even if an agent sees it.
               seen: () => false,
             });

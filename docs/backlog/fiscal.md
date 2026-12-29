@@ -37,6 +37,8 @@ arrive can hold two. At a printer that is switched on, neither an email nor
 **Print again** at another printer can replace a print queued under a minute ago, or one an
 agent has already taken or tried (`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`). A network printer with no
 power counts as tried, since the agent takes its jobs and fails to connect: **Print again** elsewhere then gives a copy, marked DUPLICADO.
+Only a print's last failure is kept: one that stopped halfway, then could not connect, at a printer since switched off moves as an
+original though its first paper may be out.
 A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
 `apps/server/src/owed-receipts.ts`), except one an old box returns, which is listed as soon as its records are back,
 whatever its age. After a restore, a receipt printed since the backup is listed too, and printing it

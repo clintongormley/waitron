@@ -2737,7 +2737,9 @@ in the transaction that queues the reprint.
 An email of the original ends such a print too, at a disabled printer or once it has been queued for
 over a minute and never handed to an agent (`originalsEmailMayEnd`,
 `apps/server/src/owed-receipts.ts`). If that email then fails, a receipt's next `/reprint` is the original.
-For a receipt that stands, `/reprint` on another printer moves such a print there, still as the original.
+For a receipt that stands, `/reprint` on another printer moves such a print there, still as the original,
+unless its last try failed for a reason other than not connecting; that paper may be out, so it prints a
+marked copy.
 
 For retries, the dashboard combines `canResendPrintJob`, or a waiting job's `stuck`, with a
 sale-wide reservation read in `print-jobs-routes.ts` that skips the job itself. For a completed thermal

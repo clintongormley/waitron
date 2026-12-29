@@ -2528,6 +2528,28 @@ describe("a receipt whose original is stuck at a printer", () => {
     ]);
   });
 
+  const COPIED = ["old failed original", "bar queued DUPLICADO"];
+  it.each([
+    ["moves the original", "could_not_connect", MOVED],
+    ["moves the original", "connection_refused", MOVED],
+    ["prints a copy", "stopped_answering", COPIED],
+    ["prints a copy", "delivery_failed", COPIED],
+  ] as const)("%s after %s at a printer switched off since", async (_, reason, papers) => {
+    const { saleId, jobId, press } = await stuck();
+    await setJob(jobId, {
+      status: "failed",
+      attempts: 1,
+      lastDeliveryFailure: `print_job.${reason}`,
+      lastDeliveryFailureAt: minutesAgo(1),
+    });
+    await switched(false);
+    const original = async () => (await jobs()).prints.find(({ id }) => id === jobId);
+    const before = await original();
+    expect(await press()).toBe(200);
+    expect(await papersOf(saleId)).toEqual(papers);
+    if (papers === COPIED) expect(await original()).toEqual(before);
+  });
+
   it.each(["queued", "done"] as const)(
     "moves the original though a copy at the old printer is %s",
     async (status) => {
