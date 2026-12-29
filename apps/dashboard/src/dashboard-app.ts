@@ -3694,7 +3694,10 @@ export class DashboardApp extends LitElement {
           .settledFile=${this.#monthNotice.settled}
           .canOpenBackups=${this.#canOpenScreen("backup")}
           @admin-sign-in=${() => void this.#onLogout("backup")}
-          @wt-alert-go-to=${this.#onAlertGoTo}
+          @wt-alert-go-to=${(event: CustomEvent<AlertDestination>) => {
+            this.#monthNotice.dismissRefusal();
+            this.#onAlertGoTo(event);
+          }}
         ></dashboard-tax-office-screen>`;
       case "orders":
         return html`<dashboard-orders-screen

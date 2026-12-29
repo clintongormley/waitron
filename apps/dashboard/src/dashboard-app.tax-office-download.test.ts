@@ -575,7 +575,7 @@ describe("the shell's notice for the tax office's month file", () => {
     expect(location.pathname).toBe("/backup");
   });
 
-  it("offers Backups itself on the low-disk notice to a session that can open it", async () => {
+  async function mountWithBackupAccess() {
     const background = vi
       .fn()
       .mockResolvedValueOnce(building())
@@ -608,6 +608,24 @@ describe("the shell's notice for the tax office's month file", () => {
     );
     const { el } = await mount(api);
     await expect.poll(() => background.mock.calls.length).toBe(1);
+    return { el, api, liveData };
+  }
+
+  it("dismisses the month refusal when its page button opens Backups", async () => {
+    history.replaceState(null, "", "/invoices");
+    const { el, liveData } = await mountWithBackupAccess();
+    changed(liveData);
+    const action = () =>
+      monthLine(el)?.querySelector<HTMLElement>("[data-test=space-go-to-backups]");
+    await expect.poll(action).toBeTruthy();
+    action()!.click();
+    await expect.poll(() => el.shadowRoot!.querySelector("dashboard-backup-screen")).toBeTruthy();
+    await flush(el);
+    expect(refusal(el)).toBeNull();
+  });
+
+  it("offers Backups itself on the low-disk notice to a session that can open it", async () => {
+    const { el, api, liveData } = await mountWithBackupAccess();
     changed(liveData);
     await expect.poll(() => refusal(el)?.variant).toBe("floating-dismissible");
     expect(refusal(el)!.querySelector("[data-test=toast-admin-sign-in]")).toBeNull();

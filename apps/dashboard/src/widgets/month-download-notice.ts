@@ -43,6 +43,10 @@ export class MonthDownloadNotice extends DownloadNotice<MonthDownloadDto> {
     this.shell.requestUpdate();
   };
 
+  dismissRefusal(): void {
+    if (this.notice?.kind === "refused") this.replace(null);
+  }
+
   get monthFile(): MonthDownloadDto {
     return this.file ?? { status: "none" };
   }
