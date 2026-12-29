@@ -59,7 +59,6 @@ const ordinary = (dish: CurrentOrderRow): CurrentOrderRow => ({
   released: true,
 });
 
-/** The reopened bill of a finished table: its dishes, its money and the way to close it. */
 @customElement("till-reopened-bill-screen")
 export class TillReopenedBillScreen extends LitElement {
   static override styles = [
@@ -143,7 +142,6 @@ export class TillReopenedBillScreen extends LitElement {
   @property({ attribute: false }) viewPayments!: () => void;
   /** Opens the discount of a dish or of the bill; without it neither is offered. */
   @property({ attribute: false }) discount?: (on: AdjustDetail) => void;
-  /** The discount being taken off. */
   @property({ attribute: false }) removing: string | null = null;
   /** Opens the refund of what is overpaid; without it the foot offers none. */
   @property({ attribute: false }) refund?: (excess: string) => void;

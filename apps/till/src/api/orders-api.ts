@@ -686,7 +686,6 @@ export class OrdersApi extends FloorApi {
   ): Promise<PartyBill & { atTable?: false }> {
     return this.#request(`/api/working-orders/${id}/reopen`, "POST", body, options.signal);
   }
-  /** Whether a bill is reopened and where it is, with what its own screen shows. */
   getBillReopening(id: string, options: ReadOptions = {}): Promise<BillReopening> {
     return this.#request(`/api/working-orders/${id}/reopening`, "GET", undefined, options.signal);
   }

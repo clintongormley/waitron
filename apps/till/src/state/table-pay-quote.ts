@@ -49,6 +49,8 @@ export interface PayingOrder {
     finished?: true;
     /** The bill is a table's, named as one though opened without its table. */
     table?: true;
+    /** View payments offers no refund. */
+    readOnly?: true;
     /** Takes over once a refund has saved: `sent` says why its document did not go, and opens it. */
     refunded?: (sent: Promise<{ show?: () => unknown; why?: string }>) => unknown;
   };

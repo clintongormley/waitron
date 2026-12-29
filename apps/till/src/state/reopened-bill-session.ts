@@ -10,13 +10,11 @@ import { failedTillRead, watchFirstRead, type FirstReadView } from "./first-read
 import { liveGate } from "./live-gate.js";
 import { withinLimit } from "./write-answer.js";
 
-/** A reopened bill of a finished table, as last read. */
 export type OwnScreenBill = Extract<BillReopening, { reopened: true }> & {
   tab: TabLines;
   balance: BillBalance;
 };
 
-/** Reads one reopened bill of a finished table while its own screen is open. */
 export class ReopenedBillSession {
   bill?: OwnScreenBill;
   /** The first read's stage, until it has answered. */
@@ -26,6 +24,13 @@ export class ReopenedBillSession {
   readonly #stop = new AbortController();
   #reading?: Promise<void> | undefined;
   #again = false;
+  /** Quiet while the box's news is connected, except from a failed read to the next that succeeds. */
+  readonly #polling = {
+    types: TILL_LIVE_TYPES.tableOrder!,
+    intervalMs: 5000,
+    quietWhileConnected: true,
+    run: () => void this.read(),
+  };
 
   constructor(
     readonly billId: string,
@@ -42,12 +47,7 @@ export class ReopenedBillSession {
       this.stage = stage;
       host.changed();
     });
-    const gate = liveGate(live, {
-      types: TILL_LIVE_TYPES.tableOrder!,
-      intervalMs: 5000,
-      quietWhileConnected: true,
-      run: () => void this.read(),
-    });
+    const gate = liveGate(live, this.#polling);
     this.#stop.signal.addEventListener("abort", () => {
       stages();
       gate.stop();
@@ -65,7 +65,6 @@ export class ReopenedBillSession {
     return this.#stop.signal.aborted;
   }
 
-  /** What a discount is given on or taken off, once read. */
   get change(): DiscountRemoval | undefined {
     const { api, billId: orderId, bill } = this;
     if (!bill) return undefined;
@@ -113,10 +112,12 @@ export class ReopenedBillSession {
       );
       if (this.ended) return;
       if (read === undefined) throw new TypeError("no answer");
+      this.#polling.quietWhileConnected = true;
       if (!("tab" in read)) return this.host.left(read);
       this.bill = read;
     } catch (error) {
       if (this.ended) return;
+      this.#polling.quietWhileConnected = false;
       if (!this.bill) this.stage = failedTillRead(error, "held.open_failed");
     }
     this.host.changed();

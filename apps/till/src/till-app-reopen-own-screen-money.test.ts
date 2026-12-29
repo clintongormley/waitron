@@ -508,6 +508,24 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     await expect.poll(() => banner(el)?.textContent).toContain(codeMessage("server.internal"));
   });
 
+  it("says somebody else changed the bill, and offers the rest, when × comes after their refund", async () => {
+    given("20.00");
+    const { el } = await openFromBills({
+      ...discounts(),
+      removeDiscount: vi.fn(async () => {
+        given("16.00");
+        box.removable = [];
+        throw { code: "working_order.out_of_date", status: 409 };
+      }),
+    });
+    removes(el)[0]![1].click();
+    await expect
+      .poll(() => banner(el)?.textContent)
+      .toContain(codeMessage("working_order.out_of_date"));
+    expect(foot(el)).toEqual([["Refund €16.00", "primary"]]);
+    expect(removable(el)).toEqual([]);
+  });
+
   it("opens the receipt alone where another till had closed the bill", async () => {
     given("20.00");
     const { el, api } = await openFromBills({
@@ -606,6 +624,15 @@ describe("a card refund still waiting on a finished table's reopened bill", () =
     expect(receiptsRead(api)).toEqual(["sale-r"]);
     expect(own(el)).toBeNull();
   });
+
+  it("shows the corrected receipt though the read the box's news asked for failed", async () => {
+    const { el, api, news } = await waiting();
+    closedByRefund();
+    api.getBillReopening!.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    news();
+    await expect.poll(() => receipt(el), { timeout: 8_000 }).not.toBeNull();
+    expect(receiptsRead(api)).toEqual(["sale-r"]);
+  }, 20_000);
 
   it("offers Refund again once the card has refused it", async () => {
     const { el, paid, pending, news } = await waiting();
