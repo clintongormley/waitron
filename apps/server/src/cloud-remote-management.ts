@@ -55,6 +55,7 @@ tax-office/invoices/:saleId/preview tax-office/month-download tax-office/month-d
 theme-logo-print themes themes/:id/fonts/:file units units/:id units/:id/attached-extras-count
 units/:id/delete-impact units/:id/extra-usage units/:id/products venue-defaults venue-details
 venue-details/business-day-start/preview venue-details/time-zone-repair
+venue-details/tax-id
 venue-languages venue-printers venue-privacy
 venue-service venue-service/collection venue-service/departments-and-zones
 venue-service/departments/:departmentId/delete-impact
@@ -147,6 +148,7 @@ staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-ro
 staffing/staff-roles/:staffRoleId/holders still-to-do table-codes/approval table-codes/payment theme-in-use
 themes/:id venue-default-menu venue-defaults venue-details/bank-account
 venue-details/business-day-start venue-details/legal-name venue-details/registered-address
+venue-details/tax-id
 venue-languages venue-printers venue-privacy venue-service/collection
 venue-service/departments/:departmentId/settings venue-service/departments/:departmentId/transfers
 venue-service/departments/:id/receipt venue-service/holiday-area venue-service/routing/cell
