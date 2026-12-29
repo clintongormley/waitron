@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
-import { held, permission, savedCard } from "../../test/certificate-window-fixtures.js";
+import { held, permission, savedCard, taxWindow } from "../../test/certificate-window-fixtures.js";
 import { AeatCertificateClient, type CertificateCardView } from "./client.js";
 import "./certificate-card.js";
 
@@ -48,7 +48,7 @@ async function open({
     calls.push({ args, signal: (args[3] as { signal: AbortSignal }).signal, wait });
     return wait.promise;
   }) as DashboardRequest);
-  Object.assign(card, { permissionContinuation: auth.hook, readOnly });
+  Object.assign(card, { taxWindow, permissionContinuation: auth.hook, readOnly });
   host.append(card);
   const onCard = (selector: string) => card.shadowRoot!.querySelector<HTMLElement>(selector);
   await vi.waitFor(() => expect(onCard("[data-state=loaded]")).not.toBeNull());

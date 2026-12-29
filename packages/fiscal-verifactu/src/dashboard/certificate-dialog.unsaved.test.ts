@@ -1,4 +1,4 @@
-import { taxWindow, openedFile } from "../../test/certificate-window-fixtures.js";
+import { held, taxWindow, openedFile } from "../../test/certificate-window-fixtures.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -17,17 +17,24 @@ const card: CertificateCardView = {
   installed: null,
 };
 
-const install = vi.fn<() => Promise<InstallAnswerView | typeof openedFile>>(async () => openedFile);
+const install = vi.fn<(signal?: AbortSignal) => Promise<InstallAnswerView | typeof openedFile>>(
+  async () => openedFile,
+);
 
 class CertificateLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   readonly panel = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
     taxWindow,
-    request: ((_path: string, method: string) =>
+    request: ((
+      _path: string,
+      method: string,
+      _body: unknown,
+      options?: { signal?: AbortSignal },
+    ) =>
       method === "GET"
         ? Promise.resolve(card)
         : _path.endsWith("/read")
-          ? install()
+          ? install(options?.signal)
           : Promise.resolve({ reason: "valid" })) as unknown as DashboardRequest,
   });
   override render() {
@@ -139,6 +146,46 @@ it("closes an untouched dialog at once", async () => {
   expect((await question()).open).toBe(false);
   await card.updateComplete;
   expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).toBeNull();
+});
+
+it.each(["Cancel", "Escape"])("%s stops an unfinished read", async (action) => {
+  const read = held<typeof openedFile>();
+  install.mockReturnValueOnce(read.promise);
+  const { dialog } = await open();
+  await choose(dialog);
+  const root = dialog.shadowRoot!;
+  root
+    .querySelector("wt-input")!
+    .dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "secret" }, bubbles: true, composed: true }),
+    );
+  const advance = () => userEvent.click(root.querySelector("[data-test=certificate-save]")!);
+  await advance();
+  await vi.waitFor(() => expect(install).toHaveBeenCalledOnce());
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=certificate-cancel]")!
+      .disabled,
+  ).toBe(false);
+  if (action === "Cancel") {
+    const close = closed(dialog);
+    await cancel(dialog);
+    await close;
+    expect(install.mock.calls[0]![0]?.aborted).toBe(true);
+    read.resolve(openedFile);
+    expect(unload()).toBe(false);
+    return;
+  }
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(async () => expect((await question()).open).toBe(true));
+  expect(install.mock.calls[0]![0]?.aborted).toBe(true);
+  read.resolve(openedFile);
+  await userEvent.click((await question()).shadowRoot!.querySelector("[data-choice=keep]")!);
+  await vi.waitFor(async () => expect((await question()).open).toBe(false));
+  expect(root.querySelector("wt-file-input")!.files[0]?.name).toBe("bar-lucia-2026.p12");
+  expect(root.querySelector("wt-input")!.value).toBe("secret");
+  await advance();
+  await vi.waitFor(() => expect(root.querySelector("dl")).not.toBeNull());
+  expect(install).toHaveBeenCalledTimes(2);
 });
 
 it("after a successful install nothing is asked", async () => {
