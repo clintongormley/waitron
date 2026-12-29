@@ -174,6 +174,16 @@ function byId(destinations: SupervisedDestinationStatus[], id: string) {
   return found;
 }
 
+function nextRun() {
+  let scheduled: string | undefined;
+  return {
+    onScheduled(at: number | null) {
+      scheduled = at === null ? undefined : new Date(at).toISOString();
+    },
+    read: () => poll(() => scheduled),
+  };
+}
+
 async function destinations(sup: BackupSupervisor) {
   const s = await sup.status();
   if (!s.backupStatus.configured) throw new Error("not configured");
@@ -209,7 +219,8 @@ describe("BackupSupervisor status, one destination at a time", () => {
       // a few hundred milliseconds; only the stalled remote may reach it.
       { destinationTimeoutMs: 5_000 },
     );
-    const sup = await supervisor(() => cfg, logs, 400);
+    const next = nextRun();
+    const sup = await supervisor(() => cfg, logs, 400, undefined, next);
     try {
       await sup.reload();
       await poll(() =>
@@ -219,6 +230,7 @@ describe("BackupSupervisor status, one destination at a time", () => {
           : undefined,
       );
 
+      const dueAt = await next.read();
       const started = Date.now();
       const { status, destinations: ds } = await destinations(sup);
       const elapsed = Date.now() - started;
@@ -237,6 +249,7 @@ describe("BackupSupervisor status, one destination at a time", () => {
       );
       expect(byId(ds, "remote")).toEqual({
         id: "remote",
+        dueAt,
         lastBackupAt: null,
         lastBackupStartedAt: null,
         ageSeconds: null,
@@ -550,13 +563,15 @@ describe("BackupSupervisor status, one destination at a time", () => {
     const logs: LogLine[] = [];
     const keyOne = KEY_ONE.key;
     let cfg = config([{ id: "usb", dir: dirA }], backupKeyFields(KEY_ONE));
-    const sup = await supervisor(() => cfg, logs);
+    const next = nextRun();
+    const sup = await supervisor(() => cfg, logs, undefined, undefined, next);
     try {
       await sup.reload();
       await poll(() =>
         count(logs, "backup.destination_failed", "usb") > 0 && !sup.running ? true : undefined,
       );
 
+      const dueAt = await next.read();
       holdListingA = true;
       const reading = sup.status();
       await listingA.reached;
@@ -580,6 +595,7 @@ describe("BackupSupervisor status, one destination at a time", () => {
         archive: false,
         usb: {
           id: "usb",
+          dueAt,
           lastBackupAt: null,
           lastBackupStartedAt: null,
           ageSeconds: null,
