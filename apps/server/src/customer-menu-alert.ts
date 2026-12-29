@@ -13,7 +13,7 @@ type Down = { since: Date; from: number };
  * five minutes without a "ready" answer about it. Every look reads what the box already holds and
  * asks nothing of the network. */
 export function createCustomerMenuAlert(
-  { environment }: Pick<ServerConfig, "environment">,
+  { environment, safeMode }: Pick<ServerConfig, "environment"> & { safeMode?: boolean },
   db: Database,
   connection: Pick<CloudConnection, "customerMenuStatus" | "status"> | undefined,
   isMain: () => boolean,
@@ -25,6 +25,7 @@ export function createCustomerMenuAlert(
 
   async function read(since: Date, from: number) {
     const notReady =
+      !safeMode &&
       environment === "production" &&
       isMain() &&
       (await hasOnlineMenu(db)) &&

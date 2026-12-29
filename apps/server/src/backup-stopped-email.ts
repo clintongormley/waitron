@@ -193,12 +193,13 @@ export function createBackupWatch(
     const day = (at: string) => dayIn(at, timeZone);
     const copies = noteCopy(stream, follow, before, day);
     // Without a revision the settings did not load, which says nothing about a person's choice.
-    const archives = settings.storedDisabled
+    const configured = settings.storedDisabled
       ? []
       : settings.revision === null
         ? Object.keys(before).filter((id) => !isCopy(id))
         : [...settings.destinations.map(({ id }) => id), ...(settings.cloud ? ["cloud"] : [])];
-    const ids = [...archives, ...copies];
+    const archives = deps.safeMode ? configured.filter((id) => id !== "cloud") : configured;
+    const ids = [...configured, ...copies];
     for (const id of Object.keys(before).filter((id) => !ids.includes(id))) {
       outcomes.failed.delete(id);
       outcomes.stored?.delete(id);
@@ -209,6 +210,7 @@ export function createBackupWatch(
     const weekly = timing?.due !== undefined ? timing : undefined;
     const places: Record<string, WatchedPlace> = {};
     for (const id of ids) {
+      if (deps.safeMode && id === "cloud") continue;
       // An upload alone cannot end a warning while its confirmation is unreadable.
       if (id === "cloud" && !timing && before[id]?.told) {
         places[id] = before[id];
@@ -235,7 +237,9 @@ export function createBackupWatch(
     let mails = await readTold(deps.db);
     const naming = (place: WatchedPlace | undefined) =>
       mails.filter((mail) => place?.told?.includes(mail.episode));
-    const ended = Object.entries(saved.doc.places).filter(([id]) => !places[id]?.told);
+    const ended = Object.entries(saved.doc.places).filter(
+      ([id]) => !places[id]?.told && !(deps.safeMode && id === "cloud"),
+    );
     if (deps.quiet() && !ended.some(([, place]) => naming(place).some((mail) => mail.waiting)))
       return;
     const untold = (id: string) => !naming(places[id]).some((mail) => mail.waiting || mail.reached);
@@ -270,6 +274,8 @@ export function createBackupWatch(
       } else if (!openFailed && status.loadErrorCode === undefined)
         failing = failing.filter(isCopy);
     }
+    // Pausing Cloud must not forget a failure already reported before this start.
+    if (deps.safeMode && before.cloud) places.cloud = before.cloud;
     const notify = recipients.length > 0 && failing.some(untold);
     if (!notify && JSON.stringify(places) === JSON.stringify(saved.doc.places)) return;
 
@@ -310,7 +316,7 @@ export function createBackupWatch(
           {
             code: "backup.resumed",
             working: back.map(([id]) => ({ place: placeOf(id), day: day(places[id]!.lastGood!) })),
-            failing: ids
+            failing: [...archives, ...copies]
               .filter((id) => places[id]?.told && (!isCopy(id) || copy?.state === "bad"))
               .map((id) => ({ place: placeOf(id) })),
           },

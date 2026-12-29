@@ -61,7 +61,7 @@ import {
   STREAM_BEHIND_AFTER_MS,
   storageAlertSource,
 } from "./alert-sources.js";
-import type { BackupStatus, DestinationStatus } from "./backup-status.js";
+import { unreadDestination, type BackupStatus, type DestinationStatus } from "./backup-status.js";
 import {
   provisionBillVenue,
   refundAsManager,
@@ -482,6 +482,26 @@ describe("backupAlertSource", () => {
         screen: "backup",
       });
       expect(await alertFor({})).toEqual({ params, severity: "error", screen: "backup" });
+    });
+
+    it("in safe mode only warns about backups outside Cloud", async () => {
+      const source = backupAlertSource({
+        safeMode: true,
+        listStatus: async () => ({
+          configured: true,
+          destinations: [
+            unreadDestination("cloud", "cloud.unavailable"),
+            unreadDestination("local", null),
+          ],
+        }),
+        outcomes: { failed: new Map([["cloud", { at: NOW.toISOString() }]]) },
+        now: () => NOW,
+        readStream: () => stream({ lagMs: 16 * 60_000 }),
+      });
+      expect((await source.read(ctx)).map((a) => a.key)).toEqual([
+        "backup.stream_behind",
+        "backup.destination_overdue:local",
+      ]);
     });
 
     it("reports the ended connection once and keeps unrelated storage alerts", async () => {
