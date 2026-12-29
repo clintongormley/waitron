@@ -134,6 +134,21 @@ export interface FiscalCertificateSeat {
     body: unknown,
     now: Date,
   ): Promise<FiscalCertificateAnswer>;
+  /** Checks the stored certificate and writes nothing. `authorize` runs before the check and after
+   * it, `clock` once the authority accepts. Aborting `signal` before the second `authorize` rejects. */
+  validate?(
+    deps: {
+      db: Database;
+      ring: KeyRing;
+      nodeId: string;
+      environment: DeploymentEnvironment;
+      signal: AbortSignal;
+      authorize(tx: Transaction): Promise<unknown>;
+      clock(): Date;
+    },
+    body: unknown,
+    now: Date,
+  ): Promise<{ readonly reason: string; readonly date?: string; readonly unrecorded?: true }>;
   /** Remembers that the authority did not accept a certificate, for the card to say. */
   refusal?: {
     /** Names the certificate of the newest install that `nodeId` finds, or null; `mark` takes it. */

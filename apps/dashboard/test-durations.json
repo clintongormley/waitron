@@ -21,7 +21,7 @@
   "src/dashboard-app.a11y.test.ts": 17.7,
   "src/dashboard-app.attendance.test.ts": 3.7,
   "src/dashboard-app.backup-unsaved.test.ts": 3,
-  "src/dashboard-app.certificate-diagnosis.test.ts": 4.6,
+  "src/dashboard-app.certificate-validate.test.ts": 4.6,
   "src/dashboard-app.disk-stop.test.ts": 5.1,
   "src/dashboard-app.handover.test.ts": 3.5,
   "src/dashboard-app.help.test.ts": 4.7,

@@ -52,72 +52,35 @@ mai a l’Agència Tributària.
 Si després d’instal·lar-lo no es carreguen les dades del certificat, tria **Torna-ho a provar** per a
 llegir el certificat guardat sense haver de tornar a instal·lar-lo.
 
-Si la substitució falla per un error HTTP o per una fallada inesperada de la comprovació, el
-certificat actual continua instal·lat. Comprova la connexió a internet o tria un altre fitxer
-a la finestra. Prem **Guarda** per a repetir la comprovació o **Cancel·la** per a eixir sense
-substituir el certificat actual.
-El codi d’estat HTTP per si sol no et diu si val la pena esperar.
+Si en substituir el certificat l’AEAT respon amb un error o la comprovació falla de manera
+inesperada, el certificat actual continua instal·lat. Tria un altre fitxer a la finestra o prem
+**Guarda** per a repetir la comprovació. Prem **Cancel·la** per a eixir sense substituir el certificat
+actual.
 
 Si la fitxa indica que l’AEAT no ha acceptat el certificat, els registres fiscals queden
 pendents. Instal·la un certificat nou.
 
-## Consulta què s’ha observat {#diagnosis}
+## Valida el certificat instal·lat {#validate}
 
-Si tornes a prémer **Guarda** i encara no saps què ha fallat, obri **Diagnostica la connexió**
-des de la fitxa del certificat a **Ajustos del local → Negoci** o després que es rebutge un certificat.
-Obrir el tauler no envia cap consulta. El tauler separa **Observació**, **Causa** i
-**Opcions disponibles**. Un codi d’estat HTTP o una connexió tancada no expliquen per si sols
-per què ha fallat la sol·licitud. Si la comprovació troba què li passa al fitxer, el tauler ho diu
-i no mostra **Causa**.
+Quan hi ha un certificat instal·lat, la seua fitxa a **Ajustos del local → Negoci** té
+**Valida el certificat**. Prem-lo i després prem **Valida**. Waitron comprova les dates i el NIF del
+certificat. Si són correctes, ho consulta a l’AEAT.
 
-## Tria què vols examinar {#diagnosis-source}
+Reps una d’estes tres respostes:
 
-Tria **Certificat instal·lat** per a examinar el fitxer guardat en este servidor o
-**Substitut triat, sense instal·lar** per a examinar el fitxer i la contrasenya que tries ací.
-Prem **Utilitza este certificat** i després **Torna a llegir**. El servidor comprova el fitxer
-triat sense fer cap consulta per la xarxa. No fa servir el certificat instal·lat en lloc del substitut.
-Si no hi ha cap certificat instal·lat, el tauler demana directament el fitxer i la contrasenya.
+- **Vàlid**: l’AEAT ha acceptat el certificat.
+- **No vàlid**: el certificat ha caducat, encara no és vàlid, correspon a un altre NIF, l’AEAT no l’ha
+  acceptat o no permet enviar registres per al teu NIF. Prem **Substituïx el certificat** per a
+  instal·lar-ne un altre.
+- **No s’ha pogut comprovar**: Waitron no ha pogut llegir el fitxer del certificat, no ha pogut
+  contactar amb l’AEAT o ha rebut un error de l’AEAT. Si l’AEAT no ha respost, pot haver rebutjat el
+  certificat.
 
-El **Registre d’instal·lació guardat** descriu una instal·lació anterior. El tipus de certificat
-i l’hora d’instal·lació només es confirmen per al certificat actual quan el tauler indica que el
-fitxer coincidix amb el registre. Si la comprovació local va bé, veuràs l’entorn configurat,
-la destinació i el tipus de fitxer del certificat.
+La finestra indica quin és el motiu. Si hi apareix **Torna a validar**, prem-lo per a repetir
+la comprovació.
 
-## Inicia la sessió des del mateix tauler {#diagnosis-authority}
+Si pots llegir la fitxa però no pots gestionar el sistema, prem
+**Inicia la sessió amb permís per gestionar el sistema**. Això pot canviar el compte del tauler.
 
-Si pots llegir la fitxa però no pots gestionar el sistema, tria **Inicia la sessió amb permís per gestionar el sistema**
-o **Para**. Si inicies la sessió, pot canviar el compte del tauler. Després de qualsevol canvi
-de compte o de permisos, torna a triar el fitxer i a introduir la contrasenya, prem
-**Utilitza este certificat** i després **Torna a llegir**.
-Iniciar la sessió no reprén la comprovació ni l’acció de guardar.
-
-## Interpreta el resultat {#diagnosis-results}
-
-Si la comprovació local va bé, **Comprova** envia una sola consulta de lectura amb el fitxer
-del certificat triat. No envia cap factura ni instal·la res. **Torna a comprovar** inicia un altre
-intent. El tauler no ho torna a provar automàticament. El resultat de la consulta descriu aquell
-intent i no garantix que el proper enviament vaja bé.
+**Vàlid** descriu el certificat en aquell moment i no garantix que un enviament posterior vaja bé.
 [Estat del servidor explica quins registres estan pendents](box-status.md#retry-now).
-
-La comprovació disposa de 30 segons per a obrir el fitxer, connectar-se i llegir la resposta, i
-de fins a dos segons més per a alliberar els recursos. Una resposta massa gran, un temps d’espera
-esgotat, una resposta il·legible i una resposta HTTP són observacions diferents. Si el navegador
-perd la resposta, el resultat no està disponible i no s’ha determinat cap causa remota.
-Pots triar **Torna a llegir** per a repetir la comprovació local o **Para**.
-
-Si mentrestant ha canviat el certificat instal·lat, tria **Para i torna a carregar la fitxa guardada**.
-Es tanca el diagnòstic i es llig la fitxa com de costum amb la sessió iniciada. Torna a obrir
-el diagnòstic, prem **Utilitza este certificat** i torna a examinar el fitxer abans de repetir
-la consulta. **Torna a llegir** no pot reutilitzar la versió anterior.
-
-## Para el diagnòstic, copia les dades o tria un substitut {#diagnosis-stop}
-
-Prem **Para** o la tecla Esc per a cancel·lar l’intent i tancar el tauler. El diagnòstic no canvia
-el certificat instal·lat ni els registres fiscals. Si tries **Copia les dades observades**, es
-copia un resum del diagnòstic sense el fitxer, la contrasenya ni les dades d’identitat del certificat.
-
-Tria **Instal·la el certificat**, **Substituïx el certificat** o **Canvia el fitxer triat** per a tornar a l’editor.
-Només el botó **Guarda** de l’editor pot instal·lar un certificat després de fer les seues comprovacions.
-El tauler de diagnòstic no pot reparar la configuració de xarxa del servidor ni resoldre un rebuig
-extern persistent. Les dades et poden ajudar a decidir què fer, però repetir la mateixa comprovació
-no resol el problema.

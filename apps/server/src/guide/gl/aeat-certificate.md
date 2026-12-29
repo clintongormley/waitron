@@ -53,70 +53,33 @@ Nun servidor de preparación podes instalalo cando queiras. As vendas de prácti
 Se os datos do certificado non se cargan despois de instalalo, preme **Téntao de novo**
 para ler o certificado gardado sen volver instalalo.
 
-Se a substitución falla por un erro HTTP ou por un fallo inesperado na comprobación, o
-certificado actual segue instalado. Comproba a conexión a Internet ou escolle outro ficheiro
-na xanela. Preme **Garda** para repetir a comprobación ou **Cancela** para saír sen substituír
-o certificado. O estado HTTP por si só non indica se paga a pena esperar.
+Se ao substituír o certificado a AEAT responde cun erro ou a comprobación falla de xeito
+inesperado, o certificado actual segue instalado. Escolle outro ficheiro na xanela ou preme
+**Garda** para repetir a comprobación. Preme **Cancela** para saír sen substituír o certificado.
 
 Se a ficha indica que a AEAT non aceptou o certificado, os rexistros fiscais quedan á espera.
 Instala un certificado novo.
 
-## Consulta o resultado da comprobación {#diagnosis}
+## Valida o certificado instalado {#validate}
 
-Se ao volver premer **Garda** segues sen saber que fallou, abre **Diagnostica a conexión** na
-ficha do certificado de **Axustes do local → Negocio** ou despois de que se rexeite un certificado.
-Abrir o panel non envía ningunha consulta. O panel separa **Resultado observado**, **Causa**
-e **Opcións dispoñibles**. Nin un estado HTTP nin unha conexión pechada abondan para saber
-por que fallou a solicitude. Se a comprobación atopa o que lle pasa ao ficheiro, o panel dio
-e non mostra **Causa**.
+Cando hai un certificado instalado, a súa ficha en **Axustes do local → Negocio** ten
+**Valida o certificado**. Prémeo e despois preme **Valida**. Waitron comproba as datas e o NIF do
+certificado. Se son correctos, consulta a AEAT.
 
-## Escolle o que queres examinar {#diagnosis-source}
+Recibes unha destas tres respostas:
 
-Escolle **Certificado instalado** para examinar o ficheiro gardado neste servidor ou
-**Substituto seleccionado, sen instalar** para usar o ficheiro e o contrasinal que escollas aquí.
-Preme **Usa este certificado** e despois **Volve ler**. O servidor comproba o ficheiro escollido
-sen consultar a rede. Se escolliches un substituto, non usa o certificado instalado no seu lugar.
-Se non hai ningún certificado instalado, o panel pide directamente o ficheiro e o contrasinal.
+- **Válido**: a AEAT aceptou o certificado.
+- **Non válido**: o certificado caducou, aínda non é válido, corresponde a outro NIF, a AEAT non o
+  aceptou ou non permite enviar rexistros para o teu NIF. Preme **Substitúe o certificado** para
+  instalar outro.
+- **Non se puido comprobar**: Waitron non puido ler o ficheiro do certificado, non puido contactar coa
+  AEAT ou recibiu un erro da AEAT. Se a AEAT non respondeu, é posible que rexeitase o certificado.
 
-O **Rexistro da instalación gardado** describe unha instalación anterior. Non deas por actuais
-o tipo e a hora de instalación ata que o panel confirme que o ficheiro coincide co rexistro.
-Se a comprobación local remata con éxito, verás o contorno configurado, o destino e
-o tipo de ficheiro do certificado.
+A xanela indica cal é o motivo. Se aparece **Valida de novo**, prémeo para repetir a
+comprobación.
 
-## Inicia sesión desde o panel {#diagnosis-authority}
+Se podes ler a ficha pero non xestionar o sistema, preme
+**Inicia sesión con permiso para xestionar o sistema**. Isto pode cambiar a conta do Panel.
 
-Se podes ler a ficha pero non xestionar o sistema, escolle **Inicia sesión con permiso para xestionar o sistema**
-ou **Detén**. Ao iniciar sesión pode cambiar a conta do Panel. Cada vez que cambien a conta ou os permisos,
-volve escoller o ficheiro e introducir o contrasinal. Preme **Usa este certificado** e **Volve ler**.
-Iniciar sesión non retoma a comprobación nin a acción de gardar.
-
-## Interpreta o resultado {#diagnosis-results}
-
-Se o ficheiro supera a comprobación local, **Executa a comprobación** envía unha única consulta
-de só lectura con ese ficheiro. Non envía facturas nin instala nada. Para repetir a consulta,
-preme **Comproba de novo**. O panel non a repite por si só. O resultado describe ese intento.
-Non garante que un envío posterior vaia saír ben.
+**Válido** describe o certificado nese momento e non garante que un envío posterior vaia saír ben.
 [Estado do servidor explica que rexistros quedan á espera](box-status.md#retry-now).
-
-A comprobación dispón de 30 segundos para abrir o ficheiro, conectar e ler a resposta, e de
-ata dous segundos máis para pechar os recursos. O panel distingue entre unha resposta demasiado
-grande, o esgotamento do tempo, unha resposta ilexible e unha resposta HTTP. Se o navegador
-perde a resposta, o resultado non está dispoñible e descoñécese a causa no destino.
-Preme **Volve ler** para repetir a comprobación local ou **Detén** para saír.
-
-Se o certificado instalado cambiou mentres tanto, preme **Detén e volve cargar a ficha gardada**.
-Péchase o diagnóstico e o Panel le a ficha coa túa sesión. Abre de novo o diagnóstico, preme
-**Usa este certificado** e examínao antes de repetir a consulta. **Volve ler** non pode usar
-a versión anterior.
-
-## Detén a comprobación, copia os datos ou escolle un substituto {#diagnosis-stop}
-
-Preme **Detén** ou a tecla Esc para cancelar o intento e pechar o panel. O diagnóstico deixa
-intactos o certificado instalado e os rexistros fiscais. **Copia os datos da comprobación** copia
-un resumo cando o pides. Exclúe o ficheiro, o contrasinal e os datos de identidade do certificado.
-
-Usa **Instala o certificado**, **Substitúe o certificado** ou **Edita o ficheiro seleccionado** para volver ao editor.
-Só **Garda** no editor pode instalar un certificado, despois das súas propias comprobacións.
-O panel non pode reparar a configuración de rede do servidor nin resolver un rexeitamento
-externo persistente. O resumo pode axudarche a decidir que facer. Repetir a mesma comprobación
-non soluciona o problema.

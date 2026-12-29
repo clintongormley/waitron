@@ -178,9 +178,9 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   distinct serving-node and data-node contexts, including practice marking. The A1156 review's
   print-delivery override survived the reprint-only controls; existing delivery/PDF suites remain.
 
-- **A1089: repair persistent AEAT certificate-check failures in the app.** Read-only
-  diagnosis distinguishes saved facts, current material and observed query results, with
-  sign-in, Stop and explicit copy at the action. It does not repair network/configuration
+- **A1089: repair persistent AEAT certificate-check failures in the app.** **Validate
+  certificate** says whether the installed certificate is valid, not valid and why, or could not
+  be checked and why, with sign-in at the action. It does not repair network/configuration
   problems or a persistent external refusal. Design the applicable repair choices without
   treating an HTTP status, another check or a completed query as proof of the cause.
   Keep the installed certificate until a replacement passes its checks.

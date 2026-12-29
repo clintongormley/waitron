@@ -1290,6 +1290,7 @@ What each element sends, and what its code does not show at a glance:
   those buttons still wins. The main group fills the room the Cancel group leaves, so a button
   in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui` or `@waitron/ui-core`). `wt-form-error` — `{ message }`.
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".
+  With a guide link and no text, the box holds the link alone and the button has no description.
   `wt-guide-open` — `{ href }`, cancelable, so an app can show the guide its own way.
 - `wt-menu-row`: a leading `wt-icon` sits 14 px before the label. Use the `leading` slot for decorative content before the label, for example
   `wt-initials` in a person row. Use `description` for a short muted second line under the label.
@@ -1329,6 +1330,9 @@ What each element sends, and what its code does not show at a glance:
   button is too narrow for both. Its window is `wt-modal class="pairing-dialog" size="standard"`.
   While it is open, give the window behind it `class="pairing-underlay"`, which hides it and its
   scrim.
+- `answerView(answer)`: pass the result of `certificateAnswer(answer, practice)`, or `null` before
+  there is an answer, and keep it on the page so that screen readers announce the change. Add
+  `answerStyles` to the window.
 - `wt-tabs`: the arrows move focus without selecting, because selecting can add a history entry or
   ask to leave unsaved changes. `wt-tab-change` carries `{ value }`. Set `leading` and add a
   decorative node to `leading-<key>` for a leading icon or station dot. The strip marks that node with

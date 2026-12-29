@@ -19,7 +19,10 @@ import "./errors.js";
 export interface FiscalCertificateApiDeps {
   db: Database;
   ring: KeyRing;
-  seat: Pick<FiscalCertificateSeat, "read" | "install" | "diagnose" | "diagnoseInChild">;
+  seat: Pick<
+    FiscalCertificateSeat,
+    "read" | "install" | "validate" | "diagnose" | "diagnoseInChild"
+  >;
   diagnosisRunner?: CertificateDiagnosisRunner;
   nodeId: string;
   environment: DeploymentEnvironment;
@@ -54,6 +57,7 @@ export function mountFiscalCertificateApi(
       "fiscal.certificate_not_used": 409,
       "fiscal.certificate_changed": 409,
       "fiscal.certificate_request_invalid": 400,
+      "credentials.missing": 409,
     },
     "fiscal_certificate.failed",
   );
@@ -113,6 +117,42 @@ export function mountFiscalCertificateApi(
         return c.json(answer);
       }),
   );
+
+  const validate = deps.seat.validate;
+  if (validate !== undefined)
+    app.post(`${path}/validate`, bodyLimit({ maxSize: 1024 }), (c) =>
+      run(c, log, async () => {
+        const { signal } = c.req.raw;
+        try {
+          const managementSessionId = requireManagementSession(c);
+          const body = await readJsonBody<unknown>(c);
+          const answer = await validate(
+            {
+              db: deps.db,
+              ring: deps.ring,
+              nodeId: deps.nodeId,
+              environment: deps.environment,
+              signal,
+              clock: deps.now,
+              authorize: async (tx) => {
+                await authorizeManager(tx, {
+                  managementSessionId,
+                  permission: "system.manage",
+                  touch: false,
+                });
+                if (!mayUseCertificate()) throw new AppError("fiscal.certificate_not_used", {});
+              },
+            },
+            body,
+            deps.now(),
+          );
+          return c.json(answer);
+        } catch (error) {
+          if (signal.aborted) return new Response(null, { status: 499 });
+          throw error;
+        }
+      }),
+    );
 
   const diagnose = deps.seat.diagnose;
   const runner = deps.diagnosisRunner;

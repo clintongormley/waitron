@@ -4,19 +4,17 @@ import { userEvent } from "vitest/browser";
 import { LeaveController, applyTokens } from "@waitron/ui";
 import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { VERIFACTU_DASHBOARD } from "./index.js";
-import { evidence, held, permission, savedCard } from "../../test/diagnosis-browser-fixtures.js";
-import type { CertificateDiagnosisRequest } from "../certificate-diagnosis-contract.js";
+import { held, permission, savedCard } from "../../test/certificate-window-fixtures.js";
 import type { AeatCertificateDialog } from "./certificate-dialog.js";
 const auth = permission();
 const requests: { path: string; body: unknown }[] = [];
-class DiagnosisLeaveApp extends LitElement {
+class CertificateAccountApp extends LitElement {
   readonly leave = new LeaveController(this);
   readonly handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
     permissionContinuation: auth.hook,
     request: (async (path: string, method: string, body: unknown) => {
       requests.push({ path, body });
       if (method === "GET") return savedCard;
-      if (path.endsWith("diagnose")) return evidence(body as CertificateDiagnosisRequest);
       return { outcome: "refused", reason: "check_failed" };
     }) as DashboardRequest,
   });
@@ -24,14 +22,14 @@ class DiagnosisLeaveApp extends LitElement {
     return html`${this.handle.render(false)}${this.leave.render({ heading: "Unsaved changes", message: "Discard unsaved changes?", keepLabel: "Keep editing", discardLabel: "Discard changes" })}`;
   }
 }
-customElements.define("diagnosis-leave-app", DiagnosisLeaveApp);
-let app: DiagnosisLeaveApp;
+customElements.define("certificate-account-app", CertificateAccountApp);
+let app: CertificateAccountApp;
 let locale = "";
 beforeEach(() => {
   locale = currentLocale();
   setLocale("en");
   requests.length = 0;
-  app = new DiagnosisLeaveApp();
+  app = new CertificateAccountApp();
   applyTokens(app);
   document.body.append(app);
 });
@@ -64,49 +62,15 @@ async function fill(dialog: AeatCertificateDialog) {
   await userEvent.fill(query(pass, "input"), "PRIVATE_PASSPHRASE");
   await dialog.updateComplete;
 }
-async function diagnose(dialog: AeatCertificateDialog) {
-  await userEvent.click(query(dialog, "[data-test=certificate-save]"));
-  await vi.waitFor(() => expect(query(dialog, "[data-test=editor-diagnose]")).not.toBeNull());
-  await userEvent.click(query(dialog, "[data-test=editor-diagnose]"));
-  await dialog.updateComplete;
-  const panel = query<HTMLElementTagNameMap["dashboard-aeat-certificate-diagnosis"]>(
-    dialog,
-    "dashboard-aeat-certificate-diagnosis",
-  );
-  await panel.updateComplete;
-  return panel;
-}
-it("keeps the unsaved editor across diagnosis Stop, suspends Save/Enter, and saves separately", async () => {
+it("a second Save after a refusal sends the same file, and leaving still asks", async () => {
   const dialog = await editor();
   await fill(dialog);
-  const panel = await diagnose(dialog);
-  expect(panel.source).toBe("candidate");
-  expect(panel.candidate?.passphrase).toBe("PRIVATE_PASSPHRASE");
-  expect(
-    query<HTMLElementTagNameMap["wt-button"]>(dialog, "[data-test=certificate-save]").disabled,
-  ).toBe(true);
-  panel.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
-  );
-  await dialog.updateComplete;
-  expect(
-    requests.filter((r) => r.path === "/management-api/fiscal-certificate" && r.body),
-  ).toHaveLength(1);
-  await userEvent.click(query(panel, "[data-test=diagnosis-confirm]"));
-  await userEvent.click(query(panel, "[data-test=diagnosis-inspect]"));
+  await userEvent.click(query(dialog, "[data-test=certificate-save]"));
   await vi.waitFor(() =>
     expect(
-      query<HTMLElementTagNameMap["wt-button"]>(panel, "[data-test=diagnosis-check]").disabled,
-    ).toBe(false),
+      query<HTMLElementTagNameMap["wt-form-actions"]>(dialog, "wt-form-actions").error,
+    ).not.toBe(""),
   );
-  await userEvent.click(query(panel, "[data-test=diagnosis-check]"));
-  await vi.waitFor(() => expect(panel.shadowRoot!.textContent).toContain("This query completed"));
-  const closed = new Promise<void>((resolve) =>
-    panel.addEventListener("wt-close", () => resolve(), { once: true }),
-  );
-  await userEvent.click(query(panel, "[data-test=diagnosis-stop]"));
-  await closed;
-  await dialog.updateComplete;
   expect(query<HTMLElementTagNameMap["wt-input"]>(dialog, "wt-input").value).toBe(
     "PRIVATE_PASSPHRASE",
   );
@@ -148,10 +112,8 @@ it("keeps the unsaved editor across diagnosis Stop, suspends Save/Enter, and sav
 it("authentication epoch discards native editor secrets and its old draft snapshot", async () => {
   const dialog = await editor();
   await fill(dialog);
-  const panel = await diagnose(dialog);
   auth.change();
   await dialog.updateComplete;
-  await panel.updateComplete;
   const file = query<HTMLElementTagNameMap["wt-file-input"]>(dialog, "wt-file-input");
   const pass = query<HTMLElementTagNameMap["wt-input"]>(dialog, "wt-input");
   await file.updateComplete;
@@ -160,11 +122,9 @@ it("authentication epoch discards native editor secrets and its old draft snapsh
   expect(query<HTMLInputElement>(file, "input").files!.length).toBe(0);
   expect(pass.value).toBe("");
   expect(query<HTMLInputElement>(pass, "input").value).toBe("");
-  expect(panel.candidate).toBeNull();
   expect(
     await app.leave.coordinator.request({ scopes: "all", reason: "navigation", proceed() {} }),
   ).toBe("proceeded");
-  expect(requests.filter((r) => r.path.endsWith("diagnose"))).toHaveLength(0);
 });
 
 it.each(["account", "detach"] as const)(

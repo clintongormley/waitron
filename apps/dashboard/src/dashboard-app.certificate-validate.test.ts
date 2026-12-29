@@ -15,28 +15,6 @@ const savedCard = {
   timeZone: "Europe/Madrid",
   installed: null,
 };
-function evidence(body: Record<string, unknown>) {
-  return {
-    schemaVersion: 1,
-    attemptLabel: "d01cf106-38b9-4df4-9d02-f44059a6c166",
-    operation: body.operation,
-    source: body.source,
-    binding: { sourceGeneration: body.sourceGeneration, expectedRevision: body.expectedRevision },
-    environment: "preproduction",
-    kind: "sello",
-    endpointLabel: "preproduction-sello",
-    saved: null,
-    association: "unverified",
-    startedAt: "2026-10-29T09:00:00.000Z",
-    completedAt: "2026-10-29T09:00:01.000Z",
-    durationMs: 1000,
-    stage: "complete",
-    category: "local-ready",
-    httpStatus: null,
-    localFinding: null,
-    cause: "not-established",
-  };
-}
 vi.mock("@waitron/dashboard-modules", async (original) => {
   const registry = await original<typeof import("@waitron/dashboard-modules")>();
   const real = registry.DASHBOARD_MODULES.find((module) => module.module === "fiscal-verifactu")!;
@@ -47,12 +25,12 @@ vi.mock("@waitron/dashboard-modules", async (original) => {
         module: "fiscal-verifactu",
         strings: {
           ...real.strings,
-          en: { ...real.strings.en, "nav.diagnosis-test": "Certificate" },
-          es: { ...real.strings.es, "nav.diagnosis-test": "Certificado" },
+          en: { ...real.strings.en, "nav.certificate-test": "Certificate" },
+          es: { ...real.strings.es, "nav.certificate-test": "Certificado" },
         },
         screen: {
-          id: "diagnosis-test",
-          navLabelKey: "nav.diagnosis-test",
+          id: "certificate-test",
+          navLabelKey: "nav.certificate-test",
           group: "operations",
           order: 0,
           requiresPermission: "system.manage",
@@ -102,12 +80,12 @@ function identity(permissions = ["fiscal.view"], personId = "operator") {
   };
 }
 it.each(["same-account", "other-account", "no-permission"])(
-  "real shell %s sign-in resumes an empty module diagnosis and requires source reconfirmation and click",
+  "real shell %s sign-in reopens Validate certificate for its permission, and waits for a press",
   async (kind) => {
     let me = identity();
     const login = vi.fn(async () => ({ personId: "ignored", offerPasskey: false }));
-    const request = vi.fn(async (_path: string, method: string, body?: unknown) =>
-      method === "GET" ? savedCard : evidence(body as Record<string, unknown>),
+    const request = vi.fn(async (...[, method]: [string, string, unknown?]) =>
+      method === "GET" ? savedCard : { reason: "valid" },
     );
     const api = {
       getMe: async () => me,
@@ -127,18 +105,18 @@ it.each(["same-account", "other-account", "no-permission"])(
       listAlerts: async () => ({ visible: false, alerts: [] }),
       getDiskStop: async () => ({ stopped: false, deleted: null }),
     } as unknown as DashboardApi;
-    history.replaceState(null, "", "/diagnosis-test");
+    history.replaceState(null, "", "/certificate-test");
     const { el: app } = await mountWidget<DashboardApp>("dashboard-app", {
       api,
       request: request as unknown as DashboardRequest,
     });
     await vi.waitFor(() => expect(q(app, "dashboard-aeat-certificate-card")).not.toBeNull());
     let card = q(app, "dashboard-aeat-certificate-card");
-    await vi.waitFor(() => expect(q(card, "[data-test=certificate-diagnose]")).not.toBeNull());
-    await userEvent.click(q(card, "[data-test=certificate-diagnose]"));
-    let panel = q(card, "dashboard-aeat-certificate-diagnosis");
-    await vi.waitFor(() => expect(q(panel, "[data-test=diagnosis-sign-in]")).not.toBeNull());
-    await userEvent.click(q(panel, "[data-test=diagnosis-sign-in]"));
+    await vi.waitFor(() => expect(q(card, "[data-test=certificate-validate]")).not.toBeNull());
+    await userEvent.click(q(card, "[data-test=certificate-validate]"));
+    let panel = q(card, "dashboard-aeat-certificate-validate");
+    await vi.waitFor(() => expect(q(panel, "[data-test=validate-sign-in]")).not.toBeNull());
+    await userEvent.click(q(panel, "[data-test=validate-sign-in]"));
     await vi.waitFor(() => expect(q(app, "dashboard-login-screen")).not.toBeNull());
     const screen = q(app, "dashboard-login-screen");
     await vi.waitFor(() => expect(q(screen, "[name=email]")).not.toBeNull());
@@ -158,26 +136,19 @@ it.each(["same-account", "other-account", "no-permission"])(
     await vi.waitFor(() => expect(q(app, "[data-test=permission-sign-in]")).toBeNull());
     await vi.waitFor(() => expect(q(app, "dashboard-aeat-certificate-card")).not.toBeNull());
     card = q(app, "dashboard-aeat-certificate-card");
-    await vi.waitFor(() => expect(q(card, "dashboard-aeat-certificate-diagnosis")).not.toBeNull());
-    panel = q(card, "dashboard-aeat-certificate-diagnosis");
-    await (panel as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    expect(request.mock.calls.filter((call) => call[1] === "POST")).toHaveLength(0);
-    expect(
-      q<HTMLElementTagNameMap["wt-button"]>(panel, "[data-test=diagnosis-inspect]").disabled,
-    ).toBe(true);
     if (kind === "no-permission") {
-      expect(q(panel, "[data-test=diagnosis-sign-in]")).not.toBeNull();
+      await vi.waitFor(() => expect(q(card, "[data-test=certificate-validate]")).not.toBeNull());
+      expect(q(card, "dashboard-aeat-certificate-validate")).toBeNull();
       return;
     }
-    await userEvent.click(q(panel, "[data-test=diagnosis-confirm]"));
-    await userEvent.click(q(panel, "[data-test=diagnosis-inspect]"));
-    await vi.waitFor(() =>
-      expect(request.mock.calls.filter((call) => call[1] === "POST")).toHaveLength(1),
-    );
-    expect(request.mock.calls.at(-1)![2]).toMatchObject({
-      operation: "inspect",
-      source: "installed",
-    });
+    await vi.waitFor(() => expect(q(card, "dashboard-aeat-certificate-validate")).not.toBeNull());
+    panel = q(card, "dashboard-aeat-certificate-validate");
+    await (panel as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    const posts = () => request.mock.calls.filter((call) => call[1] === "POST");
+    expect(posts()).toHaveLength(0);
+    await userEvent.click(q(panel, "[data-test=validate]"));
+    await vi.waitFor(() => expect(q(panel, "[role=status]").textContent.trim()).toBe("Valid"));
+    expect(posts().map((call) => call[2])).toEqual([{ expectedRevision: "revision-1" }]);
     expect(q<HTMLInputElement>(password, "input").value).toBe("");
   },
 );

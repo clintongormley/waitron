@@ -124,14 +124,23 @@ function refused(
   };
 }
 
-function expiredBy(
-  details: CertificateDetails,
-  timeZone: string,
-  at: Date,
-): { ok: false; answer: InstallAnswer } | null {
+function expiredBy(details: CertificateDetails, timeZone: string, at: Date) {
   // The same boundary as `certificateStage`: expired at the exact end instant.
   if (at.getTime() < details.validUntil.getTime()) return null;
-  return refused("expired", "file", { date: localDate(details.validUntil, timeZone) });
+  return { reason: "expired", date: localDate(details.validUntil, timeZone) } as const;
+}
+
+export function dateFault(details: CertificateDetails, timeZone: string, at: Date) {
+  const expired = expiredBy(details, timeZone, at);
+  if (expired !== null) return expired;
+  if (at.getTime() >= details.validFrom.getTime()) return null;
+  return { reason: "not_yet_valid", date: localDate(details.validFrom, timeZone) } as const;
+}
+
+export function taxpayerFault(details: CertificateDetails, taxId: string) {
+  const taxpayerNif = normaliseTaxId(taxId);
+  if (details.taxId === null || details.taxId === taxpayerNif) return null;
+  return { reason: "other_taxpayer", details: { nif: details.taxId, taxpayerNif } } as const;
 }
 
 async function checkLocally(
@@ -148,16 +157,11 @@ async function checkLocally(
     return refused(opened.reason, opened.reason === "passphrase_wrong" ? "passphrase" : "file");
   }
   const { details } = opened;
-  const expired = expiredBy(details, read.timeZone, now);
-  if (expired !== null) return expired;
-  if (now.getTime() < details.validFrom.getTime()) {
-    return refused("not_yet_valid", "file", { date: localDate(details.validFrom, read.timeZone) });
-  }
+  const badDate = dateFault(details, read.timeZone, now);
+  if (badDate !== null) return refused(badDate.reason, "file", { date: badDate.date });
   if (details.fingerprint === read.installedFingerprint) return refused("same", "file");
-  const taxpayerNif = normaliseTaxId(read.taxId);
-  if (details.taxId !== null && details.taxId !== taxpayerNif) {
-    return refused("other_taxpayer", "file", { nif: details.taxId, taxpayerNif });
-  }
+  const badTaxId = taxpayerFault(details, read.taxId);
+  if (badTaxId !== null) return refused(badTaxId.reason, "file", badTaxId.details);
   const pfxBase64 = opened.rewritten?.toString("base64") ?? body.pfxBase64;
   if (!opened.identity) return { ok: false, answer: { outcome: "refused", reason: "unavailable" } };
   const material = {
@@ -243,7 +247,7 @@ export async function installCertificate(
     const { personId } = await deps.authorize(tx);
     const writtenAt = clock();
     const tooLate = expiredBy(details, read.timeZone, writtenAt);
-    if (tooLate !== null) return tooLate.answer;
+    if (tooLate !== null) return refused(tooLate.reason, "file", { date: tooLate.date }).answer;
     const current = await credentialRevision(tx, { purpose: "fiscal.aeat" });
     if (current !== body.expectedRevision) throw new AppError("fiscal.certificate_changed", {});
     await putCredential(tx, deps.ring, {
