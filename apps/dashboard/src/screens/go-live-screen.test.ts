@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page as browserPage, userEvent } from "vitest/browser";
 import { EMPTY_REQUIRED, type WtButton } from "@waitron/ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
@@ -15,6 +15,11 @@ type FileInput = HTMLElementTagNameMap["wt-file-input"];
 const shown = { legalName: "Casa Delgado S.L.", taxId: "B12345674" };
 const started = { status: "running" };
 const GENERAL = "Request unsuccessful, please try again.";
+const cannot = (cause: string) => `Going live cannot start. ${cause} Nothing has changed.`;
+const refused = (reason: string, params = {}) => ({
+  code: "go_live.refused",
+  params: { reason, ...params },
+});
 
 beforeEach(() => setLocale("en-GB"));
 afterEach(() => {
@@ -25,6 +30,7 @@ afterEach(() => {
 async function mount(
   page: unknown = goLivePage,
   goLive: (body: unknown) => Promise<unknown> = async () => started,
+  props: Partial<GoLiveScreen> = {},
 ) {
   const read = vi.fn(
     typeof page === "function" ? (page as () => Promise<unknown>) : async () => page,
@@ -32,6 +38,7 @@ async function mount(
   const press = vi.fn(goLive);
   const { el } = await mountWidget<GoLiveScreen>("dashboard-go-live", {
     api: { getGoLivePage: read, goLive: press } as unknown as DashboardApi,
+    ...props,
   });
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
     el.shadowRoot!.querySelector<T>(selector)!;
@@ -51,6 +58,7 @@ const part = ({ find }: Mounted) => find("vf-go-live-certificate").shadowRoot!;
 const file = (m: Mounted) => part(m).querySelector<FileInput>("wt-file-input")!;
 const password = (m: Mounted) => part(m).querySelector<Input>("wt-input")!;
 const native = (field: HTMLElement) => field.shadowRoot!.querySelector("input")!;
+const choice = ({ find }: Mounted) => find<WtButton>("wt-form-actions > [variant=primary]");
 const lines = ({ find }: Mounted) =>
   [...find("ul.changes").children].map((line) => line.textContent!.trim());
 async function fill(m: Mounted) {
@@ -161,16 +169,85 @@ describe("the press", () => {
   });
 
   it.each([
-    { code: "go_live.refused", params: { reason: "another_box" } },
-    { code: "setup.certificate_refused", params: { field: "body", reason: "unavailable" } },
-  ])("gives the general sentence for a refusal about no field: $code", async (error) => {
+    [{ code: "cloud.unavailable" }, cannot("The box could not reach Waitron Cloud.")],
+    [
+      { code: "setup.certificate_refused", params: { field: "body", reason: "unavailable" } },
+      cannot("The box cannot use this certificate."),
+    ],
+    [refused("running"), GENERAL],
+  ])("says above the buttons why a refusal about no field came: %o", async (error, text) => {
     const m = await opened(noCertificate, async () => {
       throw error;
     });
     await fill(m);
     await userEvent.click(button(m));
-    await vi.waitFor(() => expect(redLine(m)).toBe(GENERAL));
+    await vi.waitFor(() => expect(redLine(m)).toBe(text));
+    expect(m.find(".refusal-action")).toBeNull();
     expect(file(m).files).toHaveLength(1);
+    expect(tick(m).checked).toBe(true);
+  });
+
+  it("puts the way to the cause under the sentence", async () => {
+    const m = await opened(noCertificate, async () => {
+      throw refused("another_box");
+    });
+    await fill(m);
+    await userEvent.click(button(m));
+    await vi.waitFor(() => expect(m.find(".form-message")).not.toBeNull());
+    expect(m.find(".form-message").textContent!.trim()).toBe(
+      cannot("This restaurant has another box."),
+    );
+    const way = m.find<WtButton>(".form-message + .refusal-action > wt-button");
+    expect([way.textContent!.trim(), way.href]).toEqual(["Servers", "/servers"]);
+    expect(redLine(m)).toBe("");
+    expect(file(m).files).toHaveLength(1);
+  });
+
+  it("shows the new details when they changed, keeps the file and asks for the tick again", async () => {
+    let page = noCertificate;
+    let refuse = true;
+    const m = await opened(
+      async () => page,
+      async () => {
+        if (refuse) throw refused("details_changed", { field: "legal_name" });
+        return started;
+      },
+    );
+    await fill(m);
+    page = { ...noCertificate, legalName: "Casa Nueva S.L." };
+    await userEvent.click(button(m));
+    await vi.waitFor(() => expect(m.find(".business").textContent).toContain("Casa Nueva S.L."));
+    expect(redLine(m)).toBe(
+      "The restaurant's details changed in the meantime. Nothing has changed.",
+    );
+    expect(file(m).files).toHaveLength(1);
+    expect(password(m).value).toBe("secret");
+    expect(tick(m).checked).toBe(false);
+    expect(tick(m).getAttribute("aria-invalid")).not.toBe("true");
+    refuse = false;
+    await userEvent.click(tick(m));
+    await userEvent.click(button(m));
+    await vi.waitFor(() => expect(m.press).toHaveBeenCalledTimes(2));
+    expect(m.press.mock.calls[1]).toEqual([
+      {
+        shown: { ...shown, legalName: "Casa Nueva S.L." },
+        aeatCert: { pfxBase64: btoa("xxx"), passphrase: "secret" },
+      },
+    ]);
+  });
+
+  it("puts what stops it by now in the form's place when the details are read again", async () => {
+    const reads: unknown[] = [goLivePage, { refusal: refused("another_box") }];
+    const m = await opened(
+      async () => reads.shift(),
+      async () => {
+        throw refused("details_changed", { field: null });
+      },
+    );
+    await userEvent.click(tick(m));
+    await userEvent.click(button(m));
+    await vi.waitFor(() => expect(button(m)).toBeNull());
+    expect(redLine(m)).toBe(cannot("This restaurant has another box."));
   });
 });
 
@@ -218,7 +295,6 @@ describe("the sign-in the press asks for", () => {
 
 describe("in the form's place", () => {
   it.each([
-    ["a refusal", { refusal: { code: "go_live.refused", params: { reason: "another_box" } } }],
     ["a run under way", { running: true }],
     ["a live box", { live: true }],
   ])("the general sentence for %s", async (_name, answer) => {
@@ -237,6 +313,103 @@ describe("in the form's place", () => {
     fails = false;
     await userEvent.click(m.find("[data-first-read-failed] wt-button"));
     await vi.waitFor(() => expect(button(m)).not.toBeNull());
+  });
+});
+
+describe("stopped when the page opens", () => {
+  const stopped = async (refusal: object, props?: Partial<GoLiveScreen>) => {
+    const m = await mount({ refusal }, undefined, props);
+    await vi.waitFor(() => expect(m.find("wt-form-actions")).not.toBeNull());
+    return m;
+  };
+
+  it.each([
+    [refused("money_open", { kind: "payment", count: 3 }), "/check-card-payments"],
+    [refused("space_low", { freeable: 5e6 }), "/box-status"],
+    [refused("space_low", { freeable: null }), "/box-status"],
+    [refused("business_day_waiting"), "/venue-settings"],
+    [refused("fiscal_test", { rejectionCodes: ["4104"] }), "/venue-settings/view/business"],
+    [refused("reader_test"), "/payments"],
+    [refused("another_box"), "/servers"],
+    [refused("person_no_email"), "/staff/person/p%2F1"],
+    [{ code: "server.unreleased_build", params: {} }, "/box-status"],
+    [{ code: "cloud.registration_conflict", params: {} }, "/cloud"],
+  ])("leads from %o to %s", async (refusal, href) => {
+    const m = await stopped(refusal, { personId: "p/1" });
+    expect(choice(m).href).toBe(href);
+  });
+
+  it("says only why, with Cancel and the choice, and sends nothing", async () => {
+    const m = await stopped(refused("another_box"));
+    expect(redLine(m)).toBe(cannot("This restaurant has another box."));
+    expect([...m.find("wt-form-actions").children].map((b) => b.textContent!.trim())).toEqual([
+      "Cancel",
+      "Servers",
+    ]);
+    expect(m.find("h1").textContent).toBe("Go live");
+    expect(m.find(".business")).toBeNull();
+    expect(m.find("[data-first-read-failed]")).toBeNull();
+    const cancelled = vi.fn();
+    m.el.addEventListener("go-live-cancelled", cancelled);
+    await userEvent.click(m.find("[slot=cancel]"));
+    expect(cancelled).toHaveBeenCalledTimes(1);
+    expect(m.press).not.toHaveBeenCalled();
+  });
+
+  it("reads the page again on Try again, and shows the form", async () => {
+    const reads: unknown[] = [{ refusal: { code: "cloud.unavailable", params: {} } }, goLivePage];
+    const m = await mount(async () => reads.shift());
+    await vi.waitFor(() => expect(choice(m)?.textContent!.trim()).toBe("Try again"));
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(button(m)).not.toBeNull());
+    expect(redLine(m)).toBe("");
+  });
+
+  it("offers no page for the time yet", async () => {
+    const m = await stopped(refused("time_not_synchronised"));
+    expect(redLine(m)).toBe(cannot("The box could not check its time."));
+    expect(choice(m)).toBeNull();
+  });
+
+  it.each(["signed-in", "stopped"] as const)(
+    "lets an administrator sign in in place, for a read refused for want of the right: %s",
+    async (outcome) => {
+      const signIn = vi.fn(async () => outcome);
+      const reads = [
+        async () => {
+          throw { code: "authorization.not_permitted", params: { permission: "system.manage" } };
+        },
+        async () => goLivePage,
+      ];
+      const m = await mount(() => reads.shift()!(), undefined, {
+        permissionContinuation: { signIn } as unknown as GoLiveScreen["permissionContinuation"],
+      });
+      await vi.waitFor(() => expect(choice(m)).not.toBeNull());
+      expect(redLine(m)).toBe(cannot("Only an administrator can go live."));
+      await userEvent.click(choice(m));
+      expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "node.manage" }));
+      if (outcome === "signed-in") await vi.waitFor(() => expect(button(m)).not.toBeNull());
+      else {
+        await signIn.mock.results[0]!.value;
+        await m.el.updateComplete;
+        expect(m.read).toHaveBeenCalledTimes(1);
+        expect(redLine(m)).toBe(cannot("Only an administrator can go live."));
+      }
+    },
+  );
+
+  it("stacks the pair on a phone only where the words would not fit beside Cancel", async () => {
+    await browserPage.viewport(390, 844);
+    const stacked = (m: Mounted) => m.find("wt-form-actions").hasAttribute("stacked");
+    expect(stacked(await stopped(refused("person_not_allowed", { person: null })))).toBe(true);
+    expect(stacked(await stopped(refused("another_box")))).toBe(false);
+    await browserPage.viewport(1280, 800);
+    expect(stacked(await stopped(refused("person_not_allowed", { person: null })))).toBe(false);
+  });
+
+  it("offers no sign-in where the page cannot give one", async () => {
+    const m = await stopped(refused("person_not_allowed", { person: null }));
+    expect(choice(m)).toBeNull();
   });
 });
 
