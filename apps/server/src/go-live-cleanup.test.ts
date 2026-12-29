@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { removePackRecord, savePackRecord, withTransaction } from "@waitron/db";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readGoLiveSwap, writeGoLiveSwap } from "@waitron/provisioning";
@@ -42,7 +43,7 @@ const there = () => [PRACTICE, NEW, SWAP].filter((path) => existsSync(at(path)))
 const keyFiles = () => readdir(at("disk-root"));
 const keyOf = (slot: string) => slot.split("/")[1]!;
 /** Makes live a new master key as the Dashboard does: its slot, its key file, then its row. */
-const newKey = (during?: () => Promise<unknown>) =>
+const newKey = (during?: () => Promise<unknown>, madeBy?: string) =>
   confirmMasterKey(
     { turns: deps.turns, practice: live.db, practiceNodeId: "live-box" },
     {
@@ -53,6 +54,7 @@ const newKey = (during?: () => Promise<unknown>) =>
       },
     },
     during,
+    madeBy,
   );
 
 beforeEach(async () => {
@@ -218,18 +220,68 @@ it.each<[string, () => Promise<unknown>, string[], string?]>([
 
 const alerts = () => recoveryPackAlertSource.read({ tx: live.db as never, now: new Date() });
 
-it("leaves practice's slot, and says so, while nobody has saved live's pack", async () => {
+const drawn = { madeAt: "2026-12-29T09:00:00.000Z", madeBy: null, cloudQr: false };
+const pend = (record: Parameters<typeof savePackRecord>[1]) =>
+  withTransaction(live.db, (tx) => savePackRecord(tx, record, undefined, true));
+/** Makes a key that a person took from live's Dashboard, whose pack is unused. */
+const takenKey = async (number: number) => {
+  const madeBy = await seedPerson(live.db);
+  const slot = await newKey(undefined, madeBy);
+  await pend({ ...drawn, madeBy, number, masterKeyPack: number });
+  return slot;
+};
+const withRecord = (record: Parameters<typeof savePackRecord>[1]) => async () => {
   const slot = await newKey();
-  await withTransaction(live.db, (tx) => savePackRecord(tx, { pending: true }));
+  await pend(record);
+  return slot;
+};
+
+it.each<[string, string, () => Promise<string>, string[]]>([
+  ["removes", "has practice's own key", withRecord({ pending: true, carriedKey: 1 }), []],
+  ["removes", "has a key somebody took from it", () => takenKey(1), []],
+  ["leaves", "has a key nobody was shown", withRecord({ pending: true }), [PRACTICE_KEY]],
+  [
+    "leaves",
+    "has a key nobody was shown, with its pack drawn",
+    withRecord({ ...drawn, number: 1, masterKeyPack: 1 }),
+    [PRACTICE_KEY],
+  ],
+])("%s practice's slot while live %s and nobody has saved its pack", async (...row) => {
+  const [, , make, left] = row;
+  const slot = await make();
   await runUntil(2);
   expect(there()).toEqual([]);
-  expect(host.slots).toEqual([`practice-box/${PRACTICE_KEY}`, slot]);
-  expect(await keyFiles()).toHaveLength(2);
+  expect(host.slots).toEqual([...left.map((key) => `practice-box/${key}`), slot]);
+  expect((await keyFiles()).sort()).toEqual([...left, keyOf(slot)].sort());
   expect(log).not.toHaveBeenCalled();
   const code = "backup.recovery_pack_not_received";
   expect(await alerts()).toEqual([
     { key: code, code, params: {}, severity: "error", since: null, screen: "backup" },
   ]);
+});
+
+it("removes the slots a new key's confirmation could not, before its pack is used", async () => {
+  await newKey();
+  await pend({ pending: true, carriedKey: 1 });
+  const slot = await takenKey(2);
+  expect(host.slots).toHaveLength(3);
+  await runUntil(2);
+  expect(there()).toEqual([]);
+  expect(host.slots).toEqual([slot]);
+  expect(await keyFiles()).toEqual([keyOf(slot)]);
+  expect(await alerts()).toHaveLength(1);
+});
+
+it("leaves practice's slot while live has none of its own for the key they share", async () => {
+  await newKey();
+  await pend({ pending: true, carriedKey: 1 });
+  const practices = `practice-box/${PRACTICE_KEY}`;
+  host.slots.splice(0, host.slots.length, practices);
+  await runUntil(3);
+  await runUntil(6);
+  expect(there()).toEqual([]);
+  expect(host.slots).toEqual([practices]);
+  expect(await keyFiles()).toHaveLength(2);
 });
 
 it("forgets a lost pack once a new one is saved, though that comes in the job's turn", async () => {

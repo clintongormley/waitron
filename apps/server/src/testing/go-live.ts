@@ -102,12 +102,13 @@ export async function confirmMasterKey(
   { turns, practice, practiceNodeId }: Confirming,
   host: DiskHost,
   during?: () => Promise<unknown>,
+  madeBy?: string,
 ): Promise<string> {
   const bytes = makeMasterKey();
   await turns(async () => {
     await host.writeDiskMasterKey(practiceNodeId, bytes, false);
     await during?.();
-    await mintMasterKey(practice, { bytes });
+    await mintMasterKey(practice, { bytes, madeBy });
   });
   return `${practiceNodeId}/${diskKeyId(bytes)}`;
 }
