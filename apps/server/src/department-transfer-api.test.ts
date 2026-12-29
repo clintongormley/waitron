@@ -891,6 +891,25 @@ describe("department transfer till writes", () => {
         },
       });
       await expectPaidServiceOnly(f, before.tab!.revision);
+      if (!occupied) {
+        const party = `/api/parties/${partyId}`;
+        const revision = async () =>
+          (await suite.db.select().from(parties).where(eq(parties.id, partyId!)))[0]!.revision;
+        expect((await get(f.desk.cookie, `${party}/bills`)).body).toMatchObject([
+          { workingOrderId: f.tab, status: "settled", outstanding: "0.00" },
+        ]);
+        const lines = await get(f.desk.cookie, `/api/working-orders/${f.tab}/lines`);
+        const served = await post(f.desk.cookie, `${party}/served`, {
+          submissionId: randomUUID(),
+          expectedPartyRevision: await revision(),
+          items: [{ lineId: lines.body.lines[0].id, quantity: "1" }],
+        });
+        expect(served.status, JSON.stringify(served.body)).toBe(200);
+        const finished = await post(f.desk.cookie, `${party}/finish`, {
+          expectedPartyRevision: await revision(),
+        });
+        expect(finished.body).toMatchObject({ state: "closed" });
+      }
       expect(await history()).toEqual(saved);
     },
   );
