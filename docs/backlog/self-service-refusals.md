@@ -1129,7 +1129,7 @@ child exit. Whole-branch review and current-head CI remain pending; persistent
 network/configuration and external-refusal repair remain open. The audit and
 proposal below retain their original publication state._
 
-_2026-12-29 update (A2595): **Validate certificate** replaces the diagnosis panel. It checks only the
+_2026-12-29 update (A2595): **Validate certificate** replaces the diagnosis panel and its engine. It checks only the
 installed certificate and answers Valid, Not valid and why, or Could not be checked and why. Repair of
 persistent network, configuration and external-refusal failures remains open._
 

@@ -8141,7 +8141,7 @@ Certificate admission uses a dedicated child with a ten-second deadline and the 
 returning certificate details, a local file refusal, or an unavailable check. Passwords travel on stdin, outside
 arguments and logs; the parent waits for child closure after a forced stop. The ordinary and
 hostile-MAC-cost cases in `certificate-open.test.ts` exercise the source entry;
-`fiscal-certificate-diagnosis-bundle.test.ts` opens through the built host and sibling child.
+`apps/server/src/certificate-open.bundle.test.ts` opens through the built host and sibling child.
 A launch failure, deadline or unusable child reply refuses sealing before its transaction; setup
 and renewal offer a retry without marking a bad field. The fiscal backup check in
 `backup-verification-certificates.ts` compares installation rows and checks credential presence.
@@ -8150,13 +8150,13 @@ For Dashboard installation and filing connections the child can return a private
 certificate chain on its output pipe. The box keeps the checked key in memory after installation
 commits. Filing and reconciliation share an opening per database and credential revision. A new
 revision replaces the previous entry and a missing row clears it on the next read. An existing
-client keeps its certificate. The diagnosis process still makes its own connection.
+client keeps its certificate.
 See `certificate-install.concurrency.test.ts` for a sale committed during opening and a
 replacement between two passes, and `aeat-transport.test.ts` for a retry after a local failure.
 
 The source loader must resolve from the owning module, independently of the command's working
 directory: provisioning's CLI has no direct `tsx` dependency. Its settings and CLI tests exercise
-that source caller; the diagnosis-bundle suite also runs the declared provisioning build and
+that source caller; `certificate-open.bundle.test.ts` also runs the declared provisioning build and
 opens through a bundled validation host beside its outputs. Passing only the fiscal package's
 source test would miss a missing child in the provisioning build.
 

@@ -2189,7 +2189,7 @@ When a failure appears only sometimes, keep the failed attempt instead of replac
 successful rerun. You can repeat one command with a fresh log for each attempt:
 
 ```bash
-node scripts/repeat-test.mjs 10 60 -- pnpm --filter @waitron/server exec vitest run src/fiscal-certificate-diagnosis-process.test.ts --reporter=default --silent=false
+node scripts/repeat-test.mjs 10 60 -- pnpm --filter @waitron/server exec vitest run src/certificate-open.bundle.test.ts --reporter=default --silent=false
 ```
 
 The first two arguments are the attempt count and each attempt's limit in seconds. The tool
@@ -2201,7 +2201,7 @@ also captures the existing wrapper's snapshot before termination.
 To investigate under a chosen load, put its command before the test command:
 
 ```bash
-node scripts/repeat-test.mjs 10 60 --load node -e 'const { Worker } = require("node:worker_threads"); for (let i = 0; i < 2; i++) new Worker("for (;;) {}", { eval: true });' -- pnpm --filter @waitron/server exec vitest run src/fiscal-certificate-diagnosis-process.test.ts --reporter=default --silent=false
+node scripts/repeat-test.mjs 10 60 --load node -e 'const { Worker } = require("node:worker_threads"); for (let i = 0; i < 2; i++) new Worker("for (;;) {}", { eval: true });' -- pnpm --filter @waitron/server exec vitest run src/certificate-open.bundle.test.ts --reporter=default --silent=false
 ```
 
 Measure memory headroom and check other running tests before adding load. An early load exit
@@ -2245,6 +2245,8 @@ that sample; it does not explain the older interruption.
 
 ## A child’s exit can precede its readable output
 
+**29 December 2026 (A2595):** the certificate diagnosis tests named here were removed with their engine.
+
 A1257 reproduced the unavailable result reported in main run `41195102945`
 by pausing a real child's pipe until after its exit event. The former exit handler
 discarded both successful results and last-progress frames in that experiment.
@@ -2257,6 +2259,8 @@ stays within the existing total attempt budget. Run the server's
 and `fiscal-certificate-diagnosis-process.test.ts` together.
 
 ## Real-process tests need time to observe child exit
+
+**29 December 2026 (A2595):** the certificate diagnosis tests named here were removed with their engine.
 
 The certificate process suite uses production's 2,000 ms cleanup allowance. Its exact timer
 ordering remains covered by the controlled-timer suite.
@@ -2289,6 +2293,8 @@ Earlier sightings and retained logs: run 43532895318 (#3121),
 and 43717151594 (#3342), `~/waitron-campaign-l/ci-logs/pr3342-run43717151594-attempt1-test-server-5.log`.
 
 ## Compile a process-lifetime fixture before starting its cleanup clock
+
+**29 December 2026 (A2595):** the certificate diagnosis tests named here were removed with their engine.
 
 **12 November 2026:** The two naturally exiting process cases now use a 2,000 ms cleanup
 allowance and a controlled 300 ms delay after the dispatch channel closes. Both fail with
