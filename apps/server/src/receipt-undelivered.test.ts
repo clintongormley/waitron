@@ -23,7 +23,7 @@ import {
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { enqueuePrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { enqueuePrintJob, MAX_DELIVERY_ATTEMPTS, PRINTER_DELETED } from "@waitron/printing";
 import { businessDayAt, businessDayBounds, deviceOrigin } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { completeBillPayment, issueIfFullyPaid } from "./bill-payment-settlement.js";
@@ -1200,6 +1200,15 @@ describe("a payer's own receipt", () => {
       expect(await alertsOf(venue, saleId)).toEqual([]);
     },
   );
+
+  it("whose printer was deleted, and may have printed it, prints a copy after its email failed", async () => {
+    const saleId = await own().then(gaveUp);
+    await reportJob((await receiptsOf(saleId))[0]!.id, { lastError: PRINTER_DELETED });
+    ok(await email(saleId));
+    await mailEnds(venue, "failed", saleId);
+    ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+    expect((await receiptsOf(saleId)).map(({ copy }) => copy)).toEqual([false, true]);
+  });
 
   it("whose print was never handed out can be emailed, and still prints a copy from Find a bill", async () => {
     const saleId = await own();
