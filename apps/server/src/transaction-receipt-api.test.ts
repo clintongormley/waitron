@@ -2517,6 +2517,19 @@ describe("a receipt whose original is stuck at a printer", () => {
     },
   );
 
+  it("still reads how a guest's own receipt goes out once its original has moved", async () => {
+    const { saleId, press } = await stuck();
+    expect(await press()).toBe(200);
+    const read = (path: string) => send(venue.app, venue.cookie, "GET", path);
+    const state = await read(deliveriesPath(saleId));
+    expect(state).toMatchObject({ status: 200, json: { current: { status: "queued" } } });
+    expect(state.json).not.toHaveProperty("undelivered");
+    expect(await read(`/api/transactions/${saleId}/receipt-print`)).toMatchObject({
+      status: 200,
+      json: { status: "queued" },
+    });
+  });
+
   it("prints one original when Print is pressed three times at once", async () => {
     const { saleId, press } = await stuck();
     expect(await Promise.all([press(), press(), press()])).toEqual([200, 200, 200]);

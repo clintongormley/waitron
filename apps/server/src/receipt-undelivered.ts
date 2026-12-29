@@ -162,6 +162,12 @@ async function advanceHasDelivery(tx: Transaction, id: string, matching: SQL): P
 const recordedUndelivered = (id: string) =>
   inArray(invoiceDeliveries.requestKey, [restoredAdvanceKey(id), `${UNDELIVERED_KEY}${id}`]);
 
+/** Whether sale `id` is the receipt or invoice of a payment of its own. */
+export async function isAdvanceSale(tx: Transaction, id: string): Promise<boolean> {
+  const advance = eq(billAdvances.advanceSaleId, id);
+  return (await tx.select().from(billAdvances).where(advance)).length > 0;
+}
+
 /** Whether sale `id` is the receipt or invoice of a bill payment, or of a booking payment a bill has
  * taken off, with an original delivery that failed or ended unknown, whatever became of it since, or
  * whose original the box would now offer by email. */
@@ -171,8 +177,7 @@ export async function isUndeliveredAdvance(tx: Transaction, id: string): Promise
     inArray(invoiceDeliveries.status, ["failed", "unknown"]),
   )!;
   if (await advanceHasDelivery(tx, id, failed)) return true;
-  const advance = eq(billAdvances.advanceSaleId, id);
-  if ((await tx.select().from(billAdvances).where(advance)).length === 0) return false;
+  if (!(await isAdvanceSale(tx, id))) return false;
   const { actions } = await readReceiptEmailDeliveries(tx, id, { emailAvailable: true });
   return actions.email?.designation === "original";
 }

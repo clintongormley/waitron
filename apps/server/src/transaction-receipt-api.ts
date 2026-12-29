@@ -40,7 +40,7 @@ import { originalsEmailMayEnd, owesFirstPaper } from "./owed-receipts.js";
 import { reprintJobOn } from "./print-job-reprint.js";
 import {
   deliveryTracked,
-  isUndeliveredAdvance,
+  isAdvanceSale,
   listedCorrection,
   owesRecordedAdvance,
   owesUndeliveredAdvance,
@@ -174,7 +174,7 @@ export function mountTransactionReceiptApi(
   ) {
     const state = await readInvoiceDeliveryState(tx, id, {
       includeSimplifiedEmail:
-        (await isUndeliveredAdvance(tx, id)) || (await listedCorrection(tx, id)) !== null,
+        (await isAdvanceSale(tx, id)) || (await listedCorrection(tx, id)) !== null,
       emailAvailable: options.withEmail
         ? async (sale) =>
             canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, await readEmailTransport(tx))
