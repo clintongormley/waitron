@@ -12,13 +12,13 @@ export async function readAfterSave(
 ): Promise<void> {
   if (await read()) return;
   for (const delay of READ_AFTER_SAVE_RETRY_MS) {
-    if (!(await wait(delay, signal))) return;
+    if (!(await waitForDelay(delay, signal))) return;
     if (!wanted()) return;
     if (await read()) return;
   }
 }
 
-function wait(delay: number, signal: AbortSignal): Promise<boolean> {
+export function waitForDelay(delay: number, signal: AbortSignal): Promise<boolean> {
   return new Promise((resolve) => {
     if (signal.aborted) return resolve(false);
     const stop = () => {

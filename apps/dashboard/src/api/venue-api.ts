@@ -3,7 +3,7 @@ import type {
   CloudAddressReply,
   RequiredContentLanguageNote,
 } from "@waitron/country-packs";
-import type { DashboardRequest } from "@waitron/dashboard-kit";
+import type { DashboardRequest, TaxDetailsSave } from "@waitron/dashboard-kit";
 import type {
   BusinessDayClock,
   ContentLanguageRules,
@@ -14,6 +14,7 @@ import type {
 import type { PlanPlacement } from "@waitron/ui";
 import type { DepartmentReceiptModel as DepartmentReceiptSettings } from "./department-receipts.js";
 import { codeOf, paramsOf } from "../i18n/codes.js";
+import { waitForDelay } from "../widgets/read-after-save.js";
 import { PaymentsApi } from "./payments-api.js";
 import type { PrintJobPreview, PrintPaperWidth } from "./printing-api.js";
 
@@ -281,14 +282,42 @@ export class VenueApi extends PaymentsApi {
   taxIdChangeState(): Promise<{ available: boolean }> {
     return this.#request(taxIdPath, "GET", undefined, { passive: true });
   }
-  async changeTaxId(
+  saveTaxDetails(input: TaxDetailsSave, signal: AbortSignal) {
+    return this.#saveTaxChange(
+      () =>
+        this.#request<{ model: VenueDetailsModel }>(
+          "/management-api/venue-details/tax-details",
+          "PUT",
+          input,
+          {
+            signal,
+            timeLimitMs: 30_000,
+            activity: "none",
+          },
+        ),
+      () => !signal.aborted,
+      (ms) => waitForDelay(ms, signal),
+    );
+  }
+  changeTaxId(
     input: { taxId: string; expected: string },
     current = () => true,
     wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
   ) {
+    return this.#saveTaxChange(
+      () => this.#request<{ model: VenueDetailsModel }>(taxIdPath, "PUT", input),
+      current,
+      wait,
+    );
+  }
+  async #saveTaxChange(
+    save: () => Promise<{ model: VenueDetailsModel }>,
+    current: () => boolean,
+    wait: (ms: number) => Promise<unknown>,
+  ) {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.#request<{ model: VenueDetailsModel }>(taxIdPath, "PUT", input);
+        return await save();
       } catch (error) {
         const code = codeOf(error);
         const reason = paramsOf(error)?.reason;

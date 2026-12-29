@@ -1,4 +1,4 @@
-import type { DashboardRequest } from "@waitron/dashboard-kit";
+import type { DashboardRequest, TaxDetails, TaxDetailsSave } from "@waitron/dashboard-kit";
 import type { CertificateValidation } from "../certificate-validate-types.js";
 
 export type CertificateKind = "sello" | "representante";
@@ -31,11 +31,7 @@ export interface CertificateCardView {
   };
 }
 
-export interface InstallBody {
-  pfxBase64: string;
-  passphrase: string;
-  expectedRevision: string | null;
-}
+export type InstallBody = NonNullable<TaxDetailsSave["certificate"]>;
 
 export interface InstallAnswerView {
   outcome: "installed" | "refused";
@@ -57,6 +53,11 @@ export type CertificateRead =
       nameDiffers: boolean;
     })
   | (Partial<CertificateFacts> & InstallAnswerView & { outcome: "refused" });
+
+export type CertificateCheck =
+  | (CertificateValidation & { nameBound?: true })
+  | { reason: "tax_id_unknown"; field: "taxId" }
+  | { reason: "same" };
 
 const PATH = "/management-api/fiscal-certificate";
 
@@ -80,6 +81,19 @@ export class AeatCertificateClient {
       timeLimitMs: 30_000,
       activity: "none",
     });
+  }
+
+  check(
+    { legalName, taxId }: TaxDetails,
+    file: Omit<InstallBody, "expectedRevision"> | undefined,
+    signal: AbortSignal,
+  ): Promise<CertificateCheck> {
+    return this.#request(
+      `${PATH}/check`,
+      "POST",
+      { legalName, taxId, ...file },
+      { signal, timeLimitMs: 90_000, activity: "none" },
+    );
   }
 
   validate(expectedRevision: string | null, signal: AbortSignal): Promise<CertificateValidation> {
