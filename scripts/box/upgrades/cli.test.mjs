@@ -1045,7 +1045,7 @@ it.each([
   let text = "";
   const output = { write: (chunk) => (text += chunk) };
   input.write(expected ? "\n" : "upgrade\n");
-  const choice = confirmUpgrade("Backup failed.", "upgrade", input, output);
+  const choice = confirmUpgrade("Backup failed.", "upgrade", { stdin: input, stderr: output });
   input.end(answer + "\n");
   if (expected) expect(await choice).toBe(true);
   else await expect(choice).rejects.toThrow(isTTY ? "not confirmed" : "no terminal to confirm at");
@@ -1053,20 +1053,25 @@ it.each([
   if (isTTY) expect(text).toContain('type "upgrade" within 60 seconds');
 });
 
-it("asks once for an explicit keep after the new version failed its check", async () => {
-  const { PassThrough } = await import("node:stream");
-  const input = new PassThrough();
-  input.isTTY = true;
-  let text = "";
-  input.write("keep\n");
-  const choice = confirmUpgrade("The new version did not pass its check.", "keep", input, {
-    write: (chunk) => (text += chunk),
-  });
-  input.end("keep\n");
-  expect(await choice).toBe(true);
-  expect(text.match(/type "keep"/g)).toHaveLength(1);
-  expect(text).not.toContain("sales");
-});
+it.each(["keep", "no"])(
+  "asks once for an explicit keep after a failed check (%s)",
+  async (answer) => {
+    const { PassThrough } = await import("node:stream");
+    const input = new PassThrough();
+    input.isTTY = true;
+    let text = "";
+    input.write("keep\n");
+    const choice = confirmUpgrade("The new version did not pass its check.", "keep", {
+      stdin: input,
+      stderr: { write: (chunk) => (text += chunk) },
+    });
+    input.end(answer + "\n");
+    if (answer === "keep") expect(await choice).toBe(true);
+    else await expect(choice).rejects.toThrow("Keep was not confirmed");
+    expect(text.match(/type "keep"/g)).toHaveLength(1);
+    expect(text).not.toContain("sales");
+  },
+);
 
 it("refuses a silent terminal after one minute", async () => {
   const { PassThrough } = await import("node:stream");
@@ -1074,7 +1079,10 @@ it("refuses a silent terminal after one minute", async () => {
   input.isTTY = true;
   vi.useFakeTimers();
   onTestFinished(() => vi.useRealTimers());
-  const choice = confirmUpgrade("Backup failed.", "upgrade", input, new PassThrough());
+  const choice = confirmUpgrade("Backup failed.", "upgrade", {
+    stdin: input,
+    stderr: new PassThrough(),
+  });
   const refused = expect(choice).rejects.toThrow("not confirmed");
   await vi.advanceTimersByTimeAsync(60_000);
   input.end("upgrade\n");

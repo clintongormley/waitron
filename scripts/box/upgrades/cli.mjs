@@ -488,14 +488,11 @@ export async function recheckOfferedUpgrade(
   return budget;
 }
 
-export async function confirmUpgrade(
-  reason,
-  word = "upgrade",
-  input = process.stdin,
-  output = process.stderr,
-) {
+export async function confirmUpgrade(reason, word = "upgrade", io = process) {
+  const { stdin: input, stderr: output } = io;
   output.write(reason + "\n");
   if (!input.isTTY) {
+    if (word === "keep") throw new Error("Keep was not confirmed.");
     throw new Error("waitron.sh: no terminal to confirm at — Waitron was not upgraded");
   }
   while (input.read() !== null) {
@@ -518,6 +515,7 @@ export async function confirmUpgrade(
       lines.once("close", finish);
       lines.once("error", finish);
     });
+    if (!confirmed && word === "keep") throw new Error("Keep was not confirmed.");
     if (!confirmed) throw new Error("\nwaitron.sh: not confirmed — Waitron was not upgraded");
     return confirmed;
   } finally {

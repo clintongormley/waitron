@@ -1260,6 +1260,7 @@ describe("waitron.sh manual upgrade invocation", () => {
       expect(composeCalls(sb).some((call) => /^up\b/.test(call))).toBe(false);
       if (held) {
         expect(result.stderr).toContain("upgrade pending");
+        expect(calls).not.toContain("restart waitron-app.service");
         expect(result.stdout).not.toContain("Waitron is ready");
       }
     },

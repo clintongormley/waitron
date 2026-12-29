@@ -372,7 +372,9 @@ copy automatically. This also applies if the check was interrupted or Waitron wa
 stopped. If the check passes but the new version fails to open, Waitron uses the
 [same comparison as an overnight upgrade](#the-overnight-timer). It keeps the new version
 if Waitron was already stopped, a sale or other record changed, or it cannot compare the
-databases. Once the decision is complete, you can install a later version.
+databases. The comparison covers database records. Changes to separate files, such as a
+certificate you replace while Waitron opens, can be lost when the copy goes back.
+Once the decision is complete, you can install a later version.
 
 Restore puts back the copied data, Compose configuration and old images. The host clock
 service, USB drive module, AppArmor policy and upgrade runtime stay updated. An interrupted
@@ -798,7 +800,8 @@ that the box was upgraded. If a copy fails partway, the result is `rolled-back`.
 cannot prepare or complete an attempt, it prints an error. Check **Waitron version** in **Box
 status** for the most recent completed offered upgrade or rollback.
 
-After a rollback, including a manual upgrade from one numbered release to another,
+After a rollback, including a manual upgrade from a numbered release to a stable release
+that reached the candidate checks,
 the box defers that version with `version-returned` and waits for a newer one. An
 upgrade cut off once Waitron is closing, or about to, also counts as a rollback if its checks had not ended.
 You can still install the version by hand. The box remembers only the latest result, so an older version

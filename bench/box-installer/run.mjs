@@ -1046,12 +1046,10 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
     if (upgradeCase) {
       const { upgradeStage, upgradePayload } = await import("./upgrade.mjs");
       const manualBack = caseName === "upgrade-manual" && release;
+      const offered = caseName === "upgrade-goes-back" || Boolean(manualBack) || system.making;
       const stage = await boot("upgrade-stage", false, "A950_STAGED", 6300000, undefined, {
         stage: true,
-        payload: upgradeStage({
-          offered: caseName === "upgrade-goes-back" || !!manualBack || system.making,
-          bucket,
-        }),
+        payload: upgradeStage({ offered, bucket }),
       });
       await stage.finish();
       if (systemCase) return rehearseSystem();

@@ -116,7 +116,11 @@ export class FailedShutdown extends Error {}
 
 async function saveOfferedResult(directory, marker, resultPath) {
   const status = offeredUpgradeOutcome(marker);
-  if (marker.mode === "manual" && status !== "rolled-back") return marker;
+  if (
+    marker.mode === "manual" &&
+    (!marker.restored || !marker.copied || marker.versions?.toVersion.includes("-"))
+  )
+    return marker;
   if (resultPath === undefined || marker.versions === undefined || status === "deferred-at-stop")
     return marker;
   try {
@@ -327,7 +331,7 @@ export async function recoverUpgrade({ directory, host, choice, confirmKeep, res
     await host.stop();
     await host.installCandidate(marker.images.candidate);
     // Keep is the decision, even if the new version fails to open.
-    delete marker.unhealthyBefore;
+    marker.finishedAt = new Date().toISOString();
     return commit(directory, host, marker, "candidate", resultPath);
   }
   if (choice !== undefined) throw new Error("invalid upgrade choice");

@@ -204,6 +204,22 @@ it("records completion before reopening the candidate and removes its recovery c
   expect(await fs.readdir(f.directory)).toEqual(["attempt.json"]);
 });
 
+it.each(["test release", "copy failed"])(
+  "preserves the overnight result after a manual %s",
+  async (why) => {
+    const f = await fixture();
+    const input = { ...offered(f), mode: "manual" };
+    const images = await f.host.prepareImages();
+    f.host.prepareImages = async () => ({ ...images, hasVenue: true });
+    if (why === "test release") input.versions.toVersion = "1.2.4-rc.1";
+    else input.paths.push(join(f.root, "missing"));
+    f.host.checkCandidate = async () => [{ name: "sale", ok: false }];
+    await fs.writeFile(input.resultPath, "previous");
+    expect(await applyUpgrade(input)).toMatchObject({ target: "old", restored: true });
+    expect(await fs.readFile(input.resultPath, "utf8")).toBe("previous");
+  },
+);
+
 it("automatically restores a configured box after a failed manual check", async () => {
   const f = await fixture();
   const images = await f.host.prepareImages();
@@ -225,7 +241,9 @@ it.each(["recover", "keep", "lost copy"])("interrupted configured upgrade: %s", 
     ...held,
     phase: "candidate",
     hasVenue: true,
+    unhealthyBefore: [],
   });
+  f.host.start = () => f.events.push("started");
   if (action === "lost copy") {
     await fs.rm(join(f.directory, "copies/1"));
     await expect(recoverUpgrade(f.input)).rejects.toThrow("copies/1");
@@ -233,9 +251,13 @@ it.each(["recover", "keep", "lost copy"])("interrupted configured upgrade: %s", 
     await expect(recoverUpgrade({ ...input, confirmKeep: () => false })).rejects.toThrow(
       "not confirmed",
     );
+    f.host.resume = () => {
+      throw new Error("kept version is unhealthy");
+    };
     expect(await recoverUpgrade({ ...input, confirmKeep: () => true })).toMatchObject({
       target: "candidate",
     });
+    expect(f.events.slice(-2)).toEqual(["started", ["cleanup", held.images]]);
   } else {
     if (action === "keep")
       await expect(recoverUpgrade({ ...f.input, choice: "keep" })).rejects.toThrow(

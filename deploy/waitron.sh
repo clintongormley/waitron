@@ -1351,11 +1351,11 @@ cmd_checked_install() (
     [ -z "$result" ] || printf '%s\n' "$result"
   fi
   [ "$status" -eq 0 ] || { say_opening_unfinished >&2 || true; exit "$status"; }
+  trap 'rm -rf -- "$stage"' EXIT
   if upgrade_pending; then
     die "upgrade pending"
   fi
   [ "$mode" = manual ] || exit 0
-  trap 'rm -rf -- "$stage"' EXIT
   flock -u 9
   exec 9>&-
   as_root systemctl --no-block restart waitron-app.service
