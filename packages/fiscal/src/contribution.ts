@@ -261,9 +261,7 @@ export interface FiscalContribution {
      * the checked secret, which the host hands to `seal`, `activationReadinessTarget` and the
      * readiness evidence in place of `raw`. */
     validate(raw: unknown, venue: { taxId: string }): unknown;
-    inspect?(
-      raw: unknown,
-    ): Promise<{
+    inspect?(raw: unknown): Promise<{
       person?: { legalName: string; taxId: string };
       taxId: string | null;
       legalName: string | null;
