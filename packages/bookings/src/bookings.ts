@@ -18,7 +18,13 @@ import {
   diningTables,
   type Transaction,
 } from "@waitron/db";
-import { AppError, bookingPartyName, isValidGuestCount, type Decimal } from "@waitron/shared";
+import {
+  AppError,
+  bookingPartyName,
+  centsToDecimal,
+  isValidGuestCount,
+  type Decimal,
+} from "@waitron/shared";
 import type {
   BookingAdvanceServices,
   BookingDocumentDelivery,
@@ -262,17 +268,31 @@ async function requireWayChosen(
     throw new AppError("management.request_invalid", { field: "delivery" });
 }
 
+export async function pendingReaderPayment(tx: Transaction, id: string) {
+  const [pending] = await tx
+    .select({
+      billId: workingOrders.id,
+      submissionId: billPayments.submissionId,
+      applied: billPayments.applied,
+    })
+    .from(workingOrders)
+    .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
+    .where(and(eq(workingOrders.advanceBookingId, id), eq(billPayments.state, "pending")))
+    .limit(1);
+  if (!pending) return undefined;
+  return {
+    billId: pending.billId,
+    submissionId: pending.submissionId,
+    amount: centsToDecimal(pending.applied),
+  };
+}
+
 async function pendingCard(
   tx: Transaction,
   id: string,
   onPending: "refuse" | "keep_open" = "refuse",
 ): Promise<boolean> {
-  const [pending] = await tx
-    .select({ id: billPayments.id })
-    .from(workingOrders)
-    .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
-    .where(and(eq(workingOrders.advanceBookingId, id), eq(billPayments.state, "pending")))
-    .limit(1);
+  const pending = await pendingReaderPayment(tx, id);
   if (pending && onPending === "refuse") throw new AppError("booking.payments_changed", {});
   return pending !== undefined;
 }

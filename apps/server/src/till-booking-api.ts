@@ -133,6 +133,7 @@ export function mountTillBookingApi(
       const id = bookingId(c);
       const answer = await deps.db.withReadTransaction(async (tx) => {
         const { seat, booking } = await found(tx, session, id);
+        const pendingReaderPayment = await seat.pendingReaderPayment(tx, id);
         const [paid] = await seat.withPayments(tx, [booking], core);
         const { bookingDate, bookingTime, partySize, contactName, contactPhone, notes } = booking;
         const { tableId, tableName, status } = booking;
@@ -149,6 +150,7 @@ export function mountTillBookingApi(
             tableName,
             status,
             payments: paid!.payments,
+            ...(pendingReaderPayment && { pendingReaderPayment }),
           },
           authorizers: await listActivePersonsWithPermission(tx, "booking.manage"),
         };
