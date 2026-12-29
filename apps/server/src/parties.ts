@@ -45,6 +45,7 @@ import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readOrderDinings, type DiningChoice } from "./order-dining.js";
 import { createOpenOrder, openTab } from "./working-order-open.js";
 import { outstandingOf, overpaidBy } from "./bill-payment-money.js";
+import { readBillBalance } from "./bill-balance.js";
 import { ZERO } from "./bill-allocation.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import {
@@ -634,6 +635,20 @@ export async function readPartyBills(
       ),
     );
   const filed = new Map(filedSales.map((sale) => [sale.workingOrderId, sale]));
+  // Before the first dish the booking waits for food. A sold-out phone order
+  // can leave money to return even when some dishes remain.
+  const prepaid = new Set(
+    money.held
+      .filter(({ row }) => row.method === "booking_advance")
+      .map(({ row }) => row.workingOrderId),
+  );
+  for (const bill of bills) {
+    if (bill.status !== "open" || filed.has(bill.workingOrderId)) continue;
+    if (!prepaid.has(bill.workingOrderId) || !bill.overpaid) continue;
+    const { overpaid } = await readBillBalance(tx, bill.workingOrderId, { now: null });
+    if (isZeroDecimal(overpaid)) delete bill.overpaid;
+    else bill.overpaid = overpaid;
+  }
   const startFull = await itemsStartAsFullInvoice(
     tx,
     bills.map(({ workingOrderId, status }) => {
