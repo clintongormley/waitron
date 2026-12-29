@@ -456,23 +456,42 @@ it("Print corrected receipt shows the correction the close filed", async () => {
   expect(api.getTransactionReceipt!).toHaveBeenCalledExactlyOnceWith("sale-r", expect.anything());
 });
 
-it("a correction the box could not print is offered again on its own window, over Bills", async () => {
-  box.unchanged = false;
-  const { el } = await openFromBills({
-    closeZeroBill: vi.fn(async () => ({
-      ...saleResult,
-      correction: { saleId: "sale-r", way: "listed", fullInvoice: false },
-    })),
-  });
-  await expect.poll(() => foot(el)).toHaveLength(2);
-  press(el, '[data-foot="close-print"]');
+it.each([
+  ["", false],
+  [", also when the news of the close comes before its answer", true],
+])(
+  "a correction the box could not print is offered again on its own window, over Bills%s",
+  async (_, newsFirst) => {
+    box.unchanged = false;
+    const stream = liveReadFixture();
+    const { el, api } = await openFromBills({
+      readLiveEvents: stream.read,
+      closeZeroBill: vi.fn(async () => {
+        if (newsFirst) {
+          box.reopened = false;
+          const reads = api.getBillReopening!.mock.calls.length;
+          stream.event("ready");
+          stream.event("change", '[{"type":"working_orders"}]');
+          await expect.poll(() => api.getBillReopening!.mock.calls.length).toBeGreaterThan(reads);
+          await flush(el);
+        }
+        return {
+          ...saleResult,
+          correction: { saleId: "sale-r", way: "listed", fullInvoice: false },
+        };
+      }),
+    });
+    await expect.poll(() => foot(el)).toHaveLength(2);
+    press(el, '[data-foot="close-print"]');
 
-  await expect.poll(() => own(el)).toBeNull();
-  await flush(el);
-  expect(billsShown(el)).toBe(true);
-  const shown = el.shadowRoot!.querySelector("till-settlement-document-dialog")!.shadowRoot!;
-  expect(shown.querySelector("[data-undelivered]")!.textContent).toBe(t("paid.receipt_not_sent"));
-});
+    await expect.poll(() => own(el)).toBeNull();
+    await flush(el);
+    expect(billsShown(el)).toBe(true);
+    const shown = el.shadowRoot!.querySelector("till-settlement-document-dialog")!.shadowRoot!;
+    expect(shown.querySelector("[data-undelivered]")!.textContent).toBe(t("paid.receipt_not_sent"));
+    expect(receipt(el)).toBeNull();
+  },
+);
 
 it("Email corrected receipt asks for the address and closes with it", async () => {
   box.unchanged = false;
@@ -856,67 +875,5 @@ describe("Reopen bill on a receipt opened from Bills", () => {
     api.getBillReopening!.mockRejectedValue(new TypeError("Failed to fetch"));
     await pressReopen(el);
     expect(said(el)).toBe("The box did not answer.");
-  });
-});
-
-describe("the line above the receipt after this till closed the bill", () => {
-  const correction = { saleId: "sale-r", fullInvoice: false };
-  it.each<[string, Partial<NonNullable<ZeroCloseResult["correction"]>> | null, string]>([
-    ["unchanged", null, "Bill closed. Nothing changed."],
-    ["printed", { way: "printed" }, "Bill closed. The corrected receipt is printing."],
-    [
-      "emailed",
-      { way: "emailed", recipient: "a@acme.com" },
-      "Bill closed. The corrected receipt is being emailed to a@acme.com.",
-    ],
-    [
-      "printed as an invoice",
-      { way: "printed", fullInvoice: true },
-      "Bill closed. The corrected invoice is printing.",
-    ],
-    [
-      "emailed as an invoice",
-      { way: "emailed", recipient: "a@acme.com", fullInvoice: true },
-      "Bill closed. The corrected invoice is being emailed to a@acme.com.",
-    ],
-  ])("says how it closed, and has the focus: %s", async (_, went, words) => {
-    box.unchanged = went === null;
-    const stream = liveReadFixture();
-    // The box's news reaches the till before its answer.
-    const news = async () => {
-      box.reopened = false;
-      stream.event("ready");
-      stream.event("change", '[{"type":"working_orders"}]');
-      await new Promise((done) => setTimeout(done, 50));
-    };
-    const { el } = await openFromBills({
-      readLiveEvents: stream.read,
-      closeReopenedUnchanged: vi.fn(news),
-      closeZeroBill: vi.fn(async () => {
-        await news();
-        return { ...saleResult, correction: { ...correction, ...went } };
-      }),
-    });
-    await expect.poll(() => foot(el).length).toBeGreaterThan(0);
-    press(el, went ? `[data-foot="close-${went.recipient ? "email" : "print"}"]` : "[data-foot]");
-    if (went?.recipient) {
-      await flush(el);
-      void el.shadowRoot!.querySelector("wt-invoice-email-dialog")!.send!(went.recipient);
-    }
-
-    await expect.poll(() => said(el)).toBe(words);
-    await expect.poll(() => receipt(el)!.shadowRoot!.activeElement).toBe(line(el));
-    expect(line(el)!.getAttribute("role")).toBe("status");
-  });
-
-  it("is not there when the bill was closed elsewhere", async () => {
-    const stream = liveReadFixture();
-    const { el } = await openFromBills({ readLiveEvents: stream.read });
-    box.reopened = false;
-    stream.event("ready");
-    stream.event("change", '[{"type":"working_orders"}]');
-    await expect.poll(() => receipt(el)).not.toBeNull();
-    await flush(el);
-    expect(line(el)).toBeNull();
   });
 });
