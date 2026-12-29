@@ -1,5 +1,6 @@
+import { page } from "vitest/browser";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { banner, emit, flush, saleResult, till } from "../test/party-app-fixture.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
@@ -42,7 +43,8 @@ afterEach(() => {
 function overpaid(over = "20.00", refunds: Partial<BillRefundView>[] = []) {
   box.unchanged = false;
   const money = { total: "40.00", outstanding: `-${over}`, overpaid: over };
-  box.bill = money;
+  const { invoiceType = "F2", recipient = null } = box.bill;
+  box.bill = { ...money, invoiceType, recipient };
   const received = (40 + Number(over)).toFixed(2);
   const shares = [{ paymentId: "pay-1", amount: over }];
   const cash = { method: "cash", maximum: over, available: true, reason: null, shares } as const;
@@ -749,5 +751,83 @@ describe("a card refund still waiting on a finished table's reopened bill", () =
     box.balance = { ...box.balance, payments: [paidCard([refundOf({ state: "pending" })])] };
     const { el } = await openFromBills();
     expect(offered(el)).toEqual(NOTHING);
+  });
+});
+
+describe("the customer of a finished table's reopened bill", () => {
+  const named = (legalName: string) => {
+    box.bill = {
+      ...box.bill,
+      invoiceType: "F1",
+      recipient: { taxId: "B12345674", legalName, address: "Calle 1", countryCode: "ES" },
+    };
+  };
+  const customer = (el: TillApp) =>
+    inOwn(el, "[data-order-foot-bar] till-pay-invoice-line") as
+      HTMLElementTagNameMap["till-pay-invoice-line"] | null;
+  /** The customer's words, then each button beside them. */
+  const shown = (el: TillApp) => {
+    const root = customer(el)?.shadowRoot;
+    return root
+      ? [root.querySelector("[data-pay-invoice-text]"), ...root.querySelectorAll("wt-button")].map(
+          (part) => part!.textContent.replace(/\s+/g, " ").trim(),
+        )
+      : null;
+  };
+  const ACME = ["Full invoice · Acme SL"];
+  beforeEach(() => (box.lines = [steak, glass]));
+
+  it("is above the buttons that close a full invoice, with nothing to change it", async () => {
+    named("Acme SL");
+    box.unchanged = false;
+    const { el } = await openFromBills();
+    await expect.poll(() => foot(el)).toHaveLength(2);
+    expect(shown(el)).toEqual(ACME);
+    const [line, button] = [customer(el)!, inOwn(el, "[data-foot]")!];
+    expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      button.getBoundingClientRect().top,
+    );
+  });
+
+  it("stays after a discount, above Refund, and after another till changes the bill", async () => {
+    named("Acme SL");
+    const stream = liveReadFixture();
+    const { el } = await openFromBills({ ...discounts(), readLiveEvents: stream.read });
+    expect(shown(el)).toEqual(ACME);
+    await giveFree(el, "Red wine");
+    await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
+    expect(shown(el)).toEqual(ACME);
+
+    overpaid("16.00");
+    news(stream);
+    await expect.poll(() => foot(el)).toEqual([["Refund €16.00", "primary"]]);
+    expect(shown(el)).toEqual(ACME);
+  });
+
+  it("is not named on a receipt", async () => {
+    box.bill = { ...box.bill, invoiceType: "F2", recipient: null };
+    const { el } = await openFromBills(discounts());
+    expect(foot(el)).toEqual([["Close, no changes", "secondary"]]);
+    expect(customer(el)).toBeNull();
+    await giveFree(el, "Red wine");
+    await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
+    expect(customer(el)).toBeNull();
+  });
+
+  it("keeps a very long name whole on a 320 px phone", async () => {
+    await page.viewport(320, 640);
+    onTestFinished(() => page.viewport(1280, 800));
+    const name = `Gastronomic Society of the Upper Valley and Neighbours ${"Restaurants".repeat(4)} SL`;
+    named(name);
+    box.unchanged = false;
+    const { el } = await openFromBills();
+    await expect.poll(() => foot(el)).toHaveLength(2);
+    expect(shown(el)).toEqual([`Full invoice · ${name}`]);
+    const text = customer(el)!.shadowRoot!.querySelector("[data-pay-invoice-text]")!;
+    expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+    expect(text.scrollHeight).toBeLessThanOrEqual(text.clientHeight);
+    expect(own(el)!.scrollWidth).toBeLessThanOrEqual(320);
+    for (const button of own(el)!.shadowRoot!.querySelectorAll("[data-foot]"))
+      expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(640);
   });
 });

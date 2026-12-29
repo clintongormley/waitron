@@ -10,6 +10,7 @@ import { refundableOverpaid } from "../state/bill-state.js";
 import { billGross } from "../state/adjust-target.js";
 import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
 import { firstReadFailed, type FirstReadView } from "../state/first-read.js";
+import { heldInvoiceOf } from "../state/held-invoice.js";
 import {
   apartInSetMenus,
   portionGroups,
@@ -23,6 +24,7 @@ import { billDiscountsViews, discountFoot } from "../widgets/bill-discount-row.j
 import { firstOrderRead, firstReadNotice } from "../widgets/first-read-notice.js";
 import { optionNames } from "../widgets/option-snapshot.js";
 import { renderOrderFoot, type OrderFoot } from "../widgets/order-foot.js";
+import { renderPayInvoiceLine } from "../widgets/pay-invoice-line.js";
 import { orderRefusals } from "../widgets/refusal-box.js";
 import { sentDishSheet, sentFactsLines } from "../widgets/sent-dish-sheet.js";
 import { sentOrdersStyles } from "../widgets/sent-orders-styles.js";
@@ -278,11 +280,18 @@ export class TillReopenedBillScreen extends LitElement {
 
   #foot(bill: OwnScreenBill): TemplateResult | undefined {
     const { closes, refund } = this;
+    const name = heldInvoiceOf(undefined, bill.bill)?.recipient.legalName;
+    const invoice = name === undefined ? null : { name, delivery: null, receiptAllowed: false };
     const nobody: OrderFoot = {
       payAmount: null,
       sendCount: null,
       onSend() {},
-      message: this.#refusals.lines,
+      message: html`${
+        invoice &&
+        html`<div slot="message" data-closing-invoice>
+          ${renderPayInvoiceLine(false, false, invoice, null, true)}
+        </div>`
+      }${this.#refusals.lines}`,
     };
     if (this.moneyMoves) return undefined;
     if (closes) return renderOrderFoot({ ...nobody, closes });
