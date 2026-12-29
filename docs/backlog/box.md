@@ -84,7 +84,8 @@ installation to keep up with security updates."
   the box updates the second system, tries it once and returns to the old one if a check fails. On
   2026-12-29 the emulator showed an update that is kept, from `a` to `b` and from `b` to a new `a`,
   and the return to the old system: when Waitron did not start, when the copy's key, disk entry or
-  kernel was broken, and after a power cut. Open, in the
+  kernel was broken, and after a power cut. The box's time limits were three times longer there,
+  because the emulator is slow. Open, in the
   [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the button on Box status for
   managers and administrators (PR C), without which nobody can start an update; and an update in the
   emulator on a disk that is not locked, which was never run. A restaurant also needs the installer

@@ -353,9 +353,12 @@ system_case system-update-accept
   everything in the run's `evidence` folder there, except `lost+found`, and update the dates and
   versions in its README. One case in `start-record.test.mjs` quotes the start of the boot part's id.
 
-The emulated PC gets 4 processors and keeps the box's own time limits. These cases, like the upgrade cases,
-run with QEMU's `restrict=off`, which opens the whole network to the emulated PC. The box needs
-Debian's servers and internet time.
+The emulated PC gets 4 processors and keeps the box's own time limits. The passes of 29 December 2026
+did not: a patch that is not committed made those limits three times longer, so the trial had thirty
+minutes instead of ten. The return in `system-update-stopped` took about 25 minutes, so a return
+within the real ten minutes has not been shown. These cases, like the upgrade cases, run with QEMU's
+`restrict=off`, which opens the whole network to the emulated PC. The box needs Debian's servers and
+internet time.
 
 Each run prints how long it took, keeps its logs, and deletes its disk, also when it
 fails. The base stays until you delete `/work/system-base`. Allow room for two more copies of its disk
