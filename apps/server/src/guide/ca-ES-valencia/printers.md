@@ -168,6 +168,7 @@ esta impressora.
 
 En les comandes en línia per a arreplegar, la impressora de tiquets del departament del taulell imprimix
 un resguard per a la bossa quan la comanda passa a cuina.
+Si hi ha més d’un punt de recollida, comprova també el departament al resguard.
 Si ni el departament ni el local tenen assignada una impressora de tiquets,
 Waitron usa la de les caixes del taulell si entre totes en tenen una de sola.
 Abans de lliurar-la, comprova el número de comanda,

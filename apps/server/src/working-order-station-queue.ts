@@ -1,3 +1,4 @@
+import { collectionCounterNames } from "./collection-counter-names.js";
 import { readHeldAllergies, type HeldAllergies } from "./kitchen-allergy.js";
 import {
   type Transaction,
@@ -564,6 +565,7 @@ export async function listStationQueues(
     new Date(nowMs),
   );
   const former = await readFormerNumbers(tx, orderIds);
+  const counters = await collectionCounterNames(tx, orderIds);
   const places = await readOrderPlaces(tx, orderIds, { withShortNames: true });
   // Each Map keeps insertion order, so groups come out oldest-first.
   const groupsAt = new Map(stationIds.map((id) => [id, new Map<string, StationQueueGroup>()]));
@@ -583,7 +585,7 @@ export async function listStationQueues(
         ...optional("heldAllergies", heldAllergies.get(row.orderId)),
         kitchenNote: kitchenNotes.get(row.orderId)!.note,
         orderNumber: row.orderNumber,
-        label: row.partyId === null ? place.billName : null,
+        label: row.partyId === null ? (counters.get(row.orderId) ?? place.billName) : null,
         ...optional("tableShortNames", place.tableShortNames),
         dining: row.dining,
         queuedAt: row.queuedAt,

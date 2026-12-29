@@ -93,7 +93,7 @@ export function receivedOrder(
     <ol>
       ${steps.map((step, index) => html`<li ?data-complete=${index < completed} aria-current=${step === current ? "step" : nothing}>${text[step]}</li>`)}
     </ol>
-    ${order.departmentName ? html`<div>${text.collectFrom!.replace("{name}", () => order.departmentName!)}</div>` : nothing}
+    ${departmentLabel(order, text.collectFrom!)}
     ${address ? html`<div>${address}<a href=${"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address)} rel="noreferrer" target="_blank">${text.map}</a></div>` : ""}
     ${details(order, language, text)}`;
 }
@@ -250,3 +250,46 @@ export function orderActions({
       }
     </wt-foot-button-bar>`;
 }
+
+function departmentLabel(order: OrderView, label: string) {
+  return order.departmentName
+    ? html`<div>${label.replace("{name}", () => order.departmentName!)}</div>`
+    : nothing;
+}
+
+export function declinedOrder(order: OrderView, language: string, text: Record<string, string>) {
+  const money = (value: string) => formatMoney(value, language);
+  return html`${departmentLabel(order, text.orderAtDepartment!)}
+    <collection-details
+      .rows=${html`
+        ${orderDishes(order.dishes, language, money)}
+        <strong class="order-summary"
+          ><span>${text.orderTotal}</span><span>${money(order.total)}</span></strong
+        >
+      `}
+    ></collection-details>`;
+}
+export const orderSummary = (
+  language: string,
+  text: Record<string, string>,
+  saved: { name: string; email: string; summary?: string; dishes?: string[] },
+  total?: string,
+  menuButton?: TemplateResult,
+  view?: OrderView,
+  amount?: string,
+) =>
+  html`<style>
+      ${formMessageStyles.cssText}
+    </style>
+    ${menuButton}
+    <h2 tabindex="-1">${text.yourOrder}</h2>
+    <strong class="retry-time">${saved.summary}</strong>
+    ${
+      view && view.total === amount
+        ? declinedOrder(view, language, text)
+        : html`${view ? departmentLabel(view, text.orderAtDepartment!) : nothing}
+            ${saved.dishes?.map((dish) => html`<div>${dish}</div>`)}
+            <div>${text.orderTotal}<span>${total}</span></div>`
+    }
+    <wt-input readonly label=${text.collectionName!} .value=${saved.name}></wt-input>
+    <wt-input readonly label=${text.receiptEmail!} .value=${saved.email}></wt-input> `;

@@ -161,6 +161,7 @@ esta impresora.
 
 Nos pedidos en liña para recoller, a impresora de tíckets do departamento do mostrador imprime
 un resgardo para a bolsa cando o pedido pasa á cociña.
+Se hai varios puntos de recollida, comproba tamén o departamento no resgardo.
 Se nin o departamento nin o local teñen asignada unha impresora de tíckets,
 Waitron usa a das caixas do mostrador se entre todas teñen unha soa.
 Antes de entregalo, comproba o número do pedido,

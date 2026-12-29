@@ -2711,6 +2711,11 @@ it("keeps the basket and Pay after a collection refusal it has no words for", as
 });
 
 const waitingOrder = {
+  total: "6.50",
+  dishes: [
+    { name: "Roast pepper", choices: ["Hot"], quantity: 1, price: "4.50" },
+    { name: "Bread", choices: [], quantity: 2, price: "2.00" },
+  ],
   state: "waiting_for_payment",
   at: "2026-12-24T11:00:00Z",
   payBy: "2026-12-24T11:01:00Z",
@@ -2718,7 +2723,8 @@ const waitingOrder = {
 
 function savedOrder(
   answer: (url: string, init?: RequestInit) => object,
-  checkout?: { paymentId?: string },
+  checkout?: { paymentId?: string; dishes?: string[] },
+  language = "en",
 ) {
   atPath("/_order/collect");
   sessionStorage.setItem("collection-order-key", "private");
@@ -2745,7 +2751,7 @@ function savedOrder(
   const main = openMenu(
     "none",
     {},
-    { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+    { ...menu, language, ordering: { edition: "lunch", maxQuantity: 4 } },
     undefined,
     undefined,
     { order: { place: "collect", label: "Collection" } },
@@ -2767,6 +2773,126 @@ it("offers the menu once a stopped payment's order can no longer be paid", async
   await page.getByRole("button", { name: "Back to menu" }).click();
   await expect.element(page.getByRole("button", { name: "Your order", exact: true })).toBeVisible();
   expect(sessionStorage.getItem("collection-menu-order")).toBe("private");
+});
+
+async function checkDeclinedOrder(main: HTMLElement) {
+  await expect.element(page.getByText("Order from Deli")).toBeVisible();
+  const details = main.querySelector("collection-details")!.shadowRoot!;
+  expect(
+    [...details.querySelectorAll(".order-line")].map((row) =>
+      (row as HTMLElement).innerText.replace(/\s+/g, " ").trim(),
+    ),
+  ).toEqual(["Roast pepper × 1 Hot €4.50", "Bread × 2 €2.00"]);
+  expect(
+    [...details.querySelectorAll("strong.order-summary span:last-child")].map(
+      (node) => node.textContent,
+    ),
+  ).toEqual(["€6.50"]);
+}
+
+it("describes the declined order separately from the menu action", async () => {
+  const { main } = savedOrder(
+    (url) =>
+      url === "/_order/api/order"
+        ? { ...waitingOrder, departmentName: "Deli" }
+        : { version: 1, state: "waiting", declined: true },
+    { paymentId: "own" },
+    "es",
+  );
+  await expect.element(page.getByText(/Deli/)).toBeVisible();
+  expect(main.textContent).not.toContain(
+    guestMenuWords("es", "en").text.orderFromDepartment!.replace("{name}", "Deli"),
+  );
+});
+
+it.each(["retry", "return"])(
+  "a declined collection keeps its priced dishes on %s",
+  async (mode) => {
+    if (mode === "return") {
+      sessionStorage.setItem("collection-return", "own");
+      sessionStorage.setItem("collection-payment:own", "private");
+    }
+    const { main, count } = savedOrder(
+      (url) =>
+        url === "/_order/api/order"
+          ? { ...waitingOrder, departmentName: "Deli" }
+          : { version: 1, state: "waiting", declined: true },
+      mode === "retry" ? { paymentId: "own" } : undefined,
+    );
+    await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
+    await checkDeclinedOrder(main);
+    await expect
+      .element(page.getByRole("button", { name: mode === "retry" ? /Pay.*6.50/ : "Back to menu" }))
+      .toBeVisible();
+    expect(count("/_order/api/payments")).toBe(0);
+  },
+);
+
+it("keeps a declined order visible while trying again after a failed request", async () => {
+  const { main } = savedOrder(
+    (url) => {
+      if (url === "/_order/api/order") return { ...waitingOrder, departmentName: "Deli" };
+      if (url === "/_order/api/payments/own")
+        return { version: 1, state: "waiting", declined: true };
+      return new Response(null, { status: 503 });
+    },
+    { paymentId: "own" },
+  );
+  await page.getByRole("button", { name: /Pay.*6.50/ }).click();
+  const again = page.getByRole("button", { name: "Try again" });
+  await expect.element(again).toBeVisible();
+  let release!: (response: Response) => void;
+  vi.mocked(window.fetch).mockReturnValueOnce(
+    new Promise<Response>((resolve) => (release = resolve)),
+  );
+  await again.click();
+  try {
+    expect(main.textContent).toContain("Order from Deli");
+    await checkDeclinedOrder(main);
+  } finally {
+    release(new Response(null, { status: 503 }));
+  }
+});
+
+it("shows the saved total and labels Pay with the amount sent when prices differ", async () => {
+  let sent: string | undefined;
+  const { main } = savedOrder(
+    (url, init) => {
+      if (url === "/_order/api/order")
+        return { ...waitingOrder, departmentName: "Deli", total: "8.75" };
+      if (url === "/_order/api/payments/own")
+        return { version: 1, state: "waiting", declined: true };
+      sent = JSON.parse(String(init?.body)).collection.expectedTotal;
+      return new Response(null, { status: 503 });
+    },
+    { paymentId: "own", dishes: ["Roast pepper", "Bread"] },
+  );
+  await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
+  expect(main.querySelector(".collection-status div > span")?.textContent).toBe("€6.50");
+  expect(main.textContent).toContain("Roast pepper");
+  expect(main.textContent).toContain("Order from Deli");
+  expect(main.querySelector("collection-details")).toBeNull();
+  await page.getByRole("button", { name: /Pay.*6.50/ }).click();
+  await expect.poll(() => sent).toBe("6.50");
+});
+
+it("a failed retry keeps the declined collection details", async () => {
+  const { main } = savedOrder(
+    (url) => {
+      if (url === "/_order/api/order") return { ...waitingOrder, departmentName: "Deli" };
+      if (url === "/_order/api/payments/own")
+        return { version: 1, state: "waiting", declined: true };
+      return Response.json(
+        { error: { code: "invoice_delivery.email_unavailable", params: {} } },
+        { status: 409 },
+      );
+    },
+    { paymentId: "own" },
+  );
+  await page.getByRole("button", { name: /Pay.*6.50/ }).click();
+  await expect.element(page.getByText("Receipt email is unavailable.")).toBeVisible();
+  expect(main.textContent).toContain("Order from Deli");
+  await checkDeclinedOrder(main);
 });
 
 it("says a returned payment was refunded when this tab has no checkout", async () => {
@@ -2897,7 +3023,9 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
   window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
-  await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Roast pepper × 1")).toBeVisible();
+  expect(main.textContent).not.toContain("Collect from");
+  expect(main.textContent).not.toContain("Order from");
   await expect.element(page.getByRole("button", { name: /Pay.*6.50/ })).toBeVisible();
   await expect.element(page.getByRole("textbox", { name: /Name/ })).toHaveValue("Sam");
   const menuButton = main.querySelector<HTMLElement>("wt-button[icon=chevron-left]")!;
@@ -3123,7 +3251,7 @@ it.each([
 ] as const)("handles checkout refusal %s %j", async (code, params, message) => {
   const posts: { submissionId: string; collection: { expectedTotal: string } }[] = [];
   const { main } = savedOrder((url, init) => {
-    if (url === "/_order/api/order") return waitingOrder;
+    if (url === "/_order/api/order") return { ...waitingOrder, departmentName: "Deli" };
     if (url === "/_order/api/payments/other")
       return { version: 1, state: "waiting", declined: true };
     if (url === "/_order/api/payments") {
@@ -3137,6 +3265,8 @@ it.each([
     expect(
       Array.from(main.querySelectorAll("[role=alert]"), (line) => line.textContent?.trim()),
     ).toEqual(["The payment didn't go through", "Receipt email is unavailable."]);
+  if (code === "payment.in_progress" || code === "invoice_delivery.email_unavailable")
+    await checkDeclinedOrder(main);
   expect(posts).toHaveLength(1);
   if (code === "payment.in_progress")
     expect(localStorage.getItem("collection-active-payment")).toBe("other");

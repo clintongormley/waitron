@@ -1,3 +1,13 @@
+import { createOpenOrder } from "./working-order-open.js";
+import { readOrderHeader } from "./kitchen-ticket-items.js";
+import { readPassRows } from "./working-order-pass.js";
+import { listStationQueue } from "./working-order-station-queue.js";
+import { enqueueOrderKitchenNoteChange } from "./kitchen-ticket-corrections.js";
+import { createStation } from "./kitchen.js";
+import { attachPrinterToStation } from "./station-printers.js";
+import { printedLines } from "./testing/decode-ticket.js";
+import { receiptPrinter, chooseVenuePrinters } from "./testing/venue-printing.js";
+import { renderSavedPrintJobDocument } from "./print-job-document.js";
 import { invoiceMail } from "./invoice-mail.js";
 import { collectionCancellation } from "./partial-corrective.js";
 import { TORTE } from "./testing/venue-dessert.js";
@@ -64,6 +74,7 @@ import {
   saleLines,
   saleVoids,
   tenders,
+  readSettings,
   saveSettings,
   withTransaction,
   ticketItems,
@@ -99,6 +110,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
 import { decimal, formatNameWithQuantity, guestMenuWords } from "@waitron/shared";
 import {
+  updateDepartment,
   COLLECTION_PAUSE,
   COLLECTION_SETTINGS,
   readBusinessDayScheduleRevision,
@@ -163,12 +175,19 @@ const order = (
   dishes: object[] = [steak()],
   expectedTotal = "25.00",
   requested: string | null = one,
+  departmentId?: string,
 ) => ({
   submissionId: randomUUID() as string,
   menuVersionId,
   expectedTotal,
   dishes,
-  collection: { at: requested, name: "Sam", email: "sam@example.org", language: "ca" },
+  collection: {
+    departmentId,
+    at: requested,
+    name: "Sam",
+    email: "sam@example.org",
+    language: "ca",
+  },
 });
 
 async function place(body: ReturnType<typeof order>) {
@@ -2237,3 +2256,79 @@ it("keeps two 200 g cuts separate when the same collection order is sent again",
     .where(eq(workingOrderLines.workingOrderId, orderId));
   expect((await view(orderId, "en")).dishes[0]?.unit).toBe("Second");
 });
+
+it.each([false, true])(
+  "names counters sharing a kitchen even after switch-off (%s)",
+  async (disabled) => {
+    const { db } = suite;
+    const { venue } = lunch;
+    const printer = await receiptPrinter(venue);
+    await chooseVenuePrinters(venue, { receiptPrinterId: printer.id, invoicePrinterId: null });
+    const station = await withTransaction(db, async (tx) => {
+      const station = await createStation(tx, { name: "Kitchen", isDefault: true });
+      await attachPrinterToStation(tx, { stationId: station.id, printerId: printer.id });
+      return station;
+    });
+    const version = await publish();
+    const deli = await addDeli(db, lunch);
+    const buy = async (departmentId: string) => {
+      const id = await place(order(version, [steak()], "25.00", one, departmentId));
+      await pay(id);
+      return id;
+    };
+    const first = await buy(lunch.departmentId);
+    const second = await buy(deli.departmentId);
+    const name = "Main room";
+    await withTransaction(db, async (tx) => {
+      const walkIn = randomUUID();
+      await createOpenOrder(tx, venue.cfg, walkIn, [], null, { zoneId: lunch.zoneId });
+      expect((await readOrderHeader(tx, walkIn)).tableLabel).toBeNull();
+      await updateDepartment(tx, deli.departmentId, { name: "Bakery" });
+      if (disabled) {
+        const { revision, doc } = await readSettings(tx, COLLECTION_SETTINGS);
+        await saveSettings(tx, COLLECTION_SETTINGS, {
+          personId: null,
+          expectedRevision: revision,
+          doc: { ...doc, [deli.departmentId]: { ...doc[deli.departmentId]!, enabled: false } },
+        });
+      }
+      vi.setSystemTime(at("12:50"));
+      for (const id of [first, second]) await releaseCollection(tx, venue.cfg, id, new Date());
+      const queue = await listStationQueue(tx, station.id);
+      const pass = await readPassRows(tx, sql`1 = 1`, Date.now());
+      await enqueueOrderKitchenNoteChange(tx, venue.cfg, [first, second], {
+        before: null,
+        after: "Together",
+      });
+      const jobs = await tx.select().from(printJobs).where(eq(printJobs.printerId, printer.id));
+      for (const [id, label] of [
+        [first, disabled ? null : name],
+        [second, "Deli"],
+      ] as const) {
+        const group = queue.find((row) => row.orderId === id)!;
+        expect.soft(group.label).toBe(label);
+        expect
+          .soft(pass.find((row) => row.orderId === id)!.order.billName)
+          .toBe(label ?? undefined);
+        const number = String(group.orderNumber);
+        const bag = jobs.find((job) => job.id === id)!;
+        const papers = jobs.filter(
+          (job) =>
+            job.printoutKind !== "collection_ticket" &&
+            printedLines(job.payload).some((line) => line.includes(" " + number + " ")),
+        );
+        expect(papers).toHaveLength(2);
+        const copy = renderSavedPrintJobDocument(bag.reprintDocument, {
+          paperWidth: "58mm",
+          resolution: "203dpi",
+        })!;
+        for (const bytes of [bag.payload, copy, ...papers.map((job) => job.payload)]) {
+          const words = printedLines(bytes).join(" ");
+          if (label) expect.soft(words).toContain(label);
+          else expect.soft(words).not.toContain(name);
+          expect.soft(words).not.toContain("Deli counter");
+        }
+      }
+    });
+  },
+);

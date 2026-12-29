@@ -201,6 +201,7 @@ When a station has dishes waiting or being prepared, **Kitchen** shows how many 
 
 The station screen shows a card for each group of dishes a table sent, and one for each counter
 order. Look for the table’s short name or **Counter** at the top. The order number is below it.
+If you offer online collection at more than one counter, the card and kitchen ticket show which department the guest chose.
 On a card with several bills, find each order number beside its table or label.
 A takeaway order's card heading, and its kitchen paper, say **Take away**, so
 pack it. A card sits in the column of its least advanced dish, **Waiting**, **Preparing** or

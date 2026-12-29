@@ -16,6 +16,8 @@ import {
   cancelledOrder,
   cancelCollection,
   receivedOrder,
+  declinedOrder,
+  orderSummary,
   type OrderView,
 } from "./collection-received.js";
 import { collectionValue, saveCollectionValue, sendCollection } from "./collection-send.js";
@@ -249,21 +251,6 @@ function showMenu(
           keys,
         );
       if (!pending && !key && !collectionValue(keys.pending)) links();
-      const orderSummary = (
-        saved: { name: string; email: string; summary?: string; dishes?: string[] },
-        total?: string,
-        menuButton?: ReturnType<typeof html>,
-      ) =>
-        html`<style>
-            ${formMessageStyles.cssText}
-          </style>
-          ${menuButton}
-          <h2 tabindex="-1">${text.yourOrder}</h2>
-          <strong class="retry-time">${saved.summary}</strong>
-          ${saved.dishes?.map((dish) => html`<div>${dish}</div>`)}
-          <div>${text.orderTotal}<span>${total}</span></div>
-          <wt-input readonly label=${text.collectionName!} .value=${saved.name}></wt-input>
-          <wt-input readonly label=${text.receiptEmail!} .value=${saved.email}></wt-input> `;
       if (key) {
         if (!previousOrder) sessionStorage.removeItem(keys.menuOrder);
         panel.className = "collection-status";
@@ -312,6 +299,7 @@ function showMenu(
         let refused: string[] | undefined;
         let failed = false;
         let waiting = false;
+        let waitingView: OrderView | undefined, declinedView: OrderView | undefined;
         let payment: PaymentStatus | undefined;
         let changed: { toBill: string; owed: string } | undefined;
         let refusalMessage: string | undefined;
@@ -331,7 +319,10 @@ function showMenu(
               stopped ||
               (pending && payment?.declined))
           ) {
-            const total = formatMoney(changed?.owed ?? checkout.expectedTotal, language);
+            if (changed || stopped) declinedView = undefined;
+            else if (payment?.declined) declinedView = waitingView;
+            const amount = changed?.owed ?? checkout.expectedTotal;
+            const total = formatMoney(amount, language);
             const entering = !panel.querySelector(".retry-time");
             const menuButton = html`<wt-button
               variant="ghost"
@@ -342,7 +333,7 @@ function showMenu(
               >${text.menu}</wt-button
             >`;
             render(
-              html`${orderSummary(checkout, total, menuButton)}
+              html`${orderSummary(language, text, checkout, total, menuButton, declinedView, amount)}
                 <wt-foot-button-bar>
                   ${failed ? (refused ?? [text.checkFailed!]).map((line) => formMessage(line, "message")) : opening || (stopped && !changed) ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
                   ${
@@ -369,6 +360,7 @@ function showMenu(
             html`<style>
                 ${formMessageStyles.cssText}
               </style>
+              ${payment?.declined && !checkout?.stopping && waitingView ? declinedOrder(waitingView, language, text) : ""}
               <p role="status">${message}</p>
               ${payment?.declined && !checkout?.stopping ? formMessage(text.cardDeclined!, "message") : ""}
               ${failed ? formMessage(text.checkFailed!, "message") : ""}
@@ -450,11 +442,12 @@ function showMenu(
                   await refresh();
                   break;
                 case "invoice_delivery.email_unavailable":
+                  declinedView = waitingView;
+                  refused = [text.cardDeclined!, text.receiptUnavailable!];
+                  failed = true;
+                  break;
                 case "submission.id_reused":
-                  refused =
-                    result.code === "invoice_delivery.email_unavailable"
-                      ? [text.cardDeclined!, text.receiptUnavailable!]
-                      : [text.checkFailed!];
+                  refused = [text.checkFailed!];
                   failed = true;
                   break;
                 default:
@@ -623,13 +616,15 @@ function showMenu(
           const unavailable = (
             message = text.statusUnavailable,
             reason: "retry" | "ended" | "unknown" = "unknown",
+            declined?: OrderView,
           ) => {
             if (!current()) return;
             stopLoading();
             waiting = false;
             window.clearTimeout(cutoff);
             render(
-              html`<p role="status">${message}</p>
+              html`${declined ? declinedOrder(declined, language, text) : ""}
+                <p role="status">${message}</p>
                 ${reason === "retry" && ++failures === 1 ? null : html`<wt-button @click=${() => back(reason !== "ended")}>${text.backToMenu}</wt-button>`}`,
               panel,
             );
@@ -714,11 +709,16 @@ function showMenu(
             }
             if (view.state === "expired") return unavailable(text.orderExpired, "ended");
             if (view.state === "waiting_for_payment") {
+              waitingView = view;
               waiting = !!view.payBy && Date.parse(view.at) < Date.parse(view.payBy);
               if ((!waiting && !latest) || !checkoutFor(key)) {
                 stopLoading();
-                if (latest) unavailable(paymentSummary(latest, text));
-                else render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
+                if (latest) {
+                  const declined = latest.declined && latest.state === "waiting";
+                  const message = paymentSummary(latest, text);
+                  return unavailable(message, "unknown", declined ? view : undefined);
+                }
+                render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
                 return;
               }
               if (latest?.state === "stopped" && checkoutFor(key)?.stopping) {
@@ -794,7 +794,7 @@ function showMenu(
               : text.payTotal!.replace("{price}", formatMoney(pending.summary.total, language));
         const show = (sending: boolean) =>
           render(
-            html`${pending ? "" : orderSummary(saved, saved.total)}
+            html`${pending ? "" : orderSummary(language, text, saved, saved.total)}
               <wt-foot-button-bar>
                 ${sending ? "" : formMessage(text.checkFailed!, "message")}
                 <wt-button variant="primary" ?loading=${sending} @click=${() => retry(true)}

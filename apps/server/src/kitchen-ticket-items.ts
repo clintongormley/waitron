@@ -1,3 +1,4 @@
+import { collectionCounterNames } from "./collection-counter-names.js";
 import {
   type Transaction,
   workingOrderLines,
@@ -375,10 +376,11 @@ export async function readOrderHeaders(
   orderIds: readonly string[],
 ): Promise<Map<string, OrderHeader>> {
   const orders = await readPlacedOrders(tx, orderIds);
+  const counters = await collectionCounterNames(tx, orderIds);
   return new Map(
     [...orders].map(([id, order]) => {
       const { places, partyId, sittingWith, takeAway } = order;
-      const billLabel = partyId === null ? places.billName : null;
+      const billLabel = partyId === null ? (counters.get(id) ?? places.billName) : null;
       return [
         id,
         {
