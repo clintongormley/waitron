@@ -298,7 +298,8 @@ export function renderBillRefunding(view: RefundingView) {
       @pay-equipment-sticker=${view.deviceSheet.sticker}
       @pay-equipment-nfc=${view.deviceSheet.askNfc}
       .terminal=${open.terminal}
-      .refusal=${view.refusal}
+      .refusal=${open.refusal}
+      .listed=${view.listed}
       .busy=${open.busy}
       .reasons=${open.reasons}
       .reasonsLoading=${open.reasonsLoading}
