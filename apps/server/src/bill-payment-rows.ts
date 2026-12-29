@@ -1,7 +1,14 @@
+import { bookings } from "@waitron/bookings";
 import type { BillPaymentAsk } from "./bill-payment-types.js";
 import type { InvoiceChoiceColumns } from "./working-order-invoice.js";
 import type { SettleSaleTender } from "@waitron/core";
-import { billPayments, refunds as refundRows, type Transaction, billAdvances } from "@waitron/db";
+import {
+  workingOrders,
+  billPayments,
+  refunds as refundRows,
+  type Transaction,
+  billAdvances,
+} from "@waitron/db";
 import { findPaymentsByBillPayments, associatePaymentWithSale } from "@waitron/payments";
 import {
   type Decimal,
@@ -133,6 +140,24 @@ export function moneyOf(
 export const onOldReceipt = (payment: SQL) => sql`exists (select 1 from tenders old_tender
   join returned_sale_bills old on old.sale_id = old_tender.sale_id
   where old_tender.bill_payment_id = ${payment}.id)`;
+// The reader still belongs to the booking bill. Only its reservation follows the guests.
+export async function seatedReservations(tx: Transaction, ids: readonly string[]) {
+  if (!tx.get(sql`select 1 from working_orders where advance_booking_id is not null limit 1`))
+    return [];
+  return tx
+    .select({ row: billPayments, tabId: bookings.tabId })
+    .from(workingOrders)
+    .innerJoin(bookings, eq(bookings.id, workingOrders.advanceBookingId))
+    .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
+    .where(
+      and(
+        eq(billPayments.state, "pending"),
+        eq(bookings.status, "seated"),
+        inArray(bookings.tabId, [...ids]),
+      ),
+    );
+}
+
 /** Keep payments on old receipts visible for retries, but their money belongs to that receipt. */
 export async function readPaymentRows(
   tx: Transaction,
@@ -152,11 +177,15 @@ export async function readPaymentRows(
     // Two payments can share a millisecond; a tie falls back to `rowid`, the order the rows were
     // written in.
     .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`);
+  const reservations = await seatedReservations(tx, workingOrderIds);
   const returned = new Set(
     read.flatMap(({ row, returned }) => (returned && row.state === "received" ? [row.id] : [])),
   );
+  const rows = read.flatMap(({ row }) => (includeReturned || !returned.has(row.id) ? [row] : []));
+  for (const { row, tabId } of reservations) rows.push({ ...row, workingOrderId: tabId! });
+  if (reservations.length) rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return {
-    rows: read.flatMap(({ row }) => (includeReturned || !returned.has(row.id) ? [row] : [])),
+    rows,
     returned,
     advanced: new Set(read.flatMap(({ row, advanceId }) => (advanceId === null ? [] : [row.id]))),
   };
@@ -430,7 +459,7 @@ export async function holdsPayment(tx: Transaction, workingOrderId: string): Pro
       ),
     )
     .limit(1);
-  return held !== undefined;
+  return held !== undefined || (await seatedReservations(tx, [workingOrderId])).length > 0;
 }
 /**
  * For these bills: the net applied money each has received (`received`, for those that have

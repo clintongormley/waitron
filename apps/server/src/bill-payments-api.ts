@@ -7,7 +7,7 @@ import { claimLive, perDatabase } from "./live-in-process.js";
 import { readOutsideCardDetails, type OutsideCardDetails } from "./outside-card.js";
 import { parseBillEditExpected, parseBillEditExpecteds } from "./bill-editing.js";
 import { eq } from "drizzle-orm";
-import { canChooseReaderPayment } from "./bill-payment-rows.js";
+import { canChooseReaderPayment, seatedReservations } from "./bill-payment-rows.js";
 import type { Context, Hono } from "hono";
 import { billPayments, withTransaction } from "@waitron/db";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -667,6 +667,10 @@ export function mountBillPaymentsApi(
       const result = await withTransaction(deps.db, async (tx) => {
         const direct = await findSubmission(tx, id, submissionId);
         if (direct.payment !== undefined) return { payment: direct.payment, sourceId: undefined };
+        const reservation = (await seatedReservations(tx, [id])).find(
+          ({ row }) => row.submissionId === submissionId,
+        );
+        if (reservation) return { payment: reservation.row, sourceId: id };
         const earlier = await earlierItemsBill(tx, id, submissionId);
         if (close && !direct.refund && !earlier) {
           deps.admission.require();
