@@ -11,6 +11,10 @@ import { randomUUID } from "node:crypto";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
+import { decodeConfigurationBundle } from "./configuration-transfer.js";
+import * as cloud from "./cloud-client.js";
+import * as menu from "./customer-menu-public-view.js";
+import { ALL_MODULES } from "./modules.js";
 import { provisionBillVenue } from "./testing/bill-venue.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import {
@@ -48,6 +52,7 @@ it.each([true, false])(
         scratchPrefix: "boot-safe-mode-",
         httpPort,
         start: async (env) => {
+          env.WAITRON_ONBOARDING_INTENT = "prepare";
           file = join(env.WAITRON_STATE_DIR!, "safe-mode.json");
           await writeFile(file, marker);
           return startServer(env, env, { restart });
@@ -98,6 +103,24 @@ it.each([true, false])(
             headers: { cookie: MANAGEMENT_COOKIE + "=" + session, origin: base },
           });
         if (own) {
+          const passphrase = "a strong passphrase";
+          const exported = await fetch(base + "/management-api/configuration-export", {
+            method: "POST",
+            headers: {
+              cookie: MANAGEMENT_COOKIE + "=" + token,
+              origin: base,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({ passphrase }),
+          });
+          expect(exported.status).toBe(200);
+          const bundle = decodeConfigurationBundle(
+            new Uint8Array(await exported.arrayBuffer()),
+            passphrase,
+          );
+          expect(Object.keys(bundle.modules)).toEqual(
+            expect.arrayContaining(["bookings", "payments"]),
+          );
           const manager = await openFreshManagementSession(suite.db, "manager");
           expect((await end(manager.token)).status).toBe(403);
           expect(await readFile(file, "utf8")).toBe(marker);
@@ -114,7 +137,7 @@ it.each([true, false])(
   },
 );
 
-it("keeps selling and filing in one series and chain across a safe start and return", async () => {
+it("keeps one cash sale series and chain through startup faults in ordering, bookings and Cloud", async () => {
   const db = suite.db;
   const {
     cfg: { nodeId },
@@ -151,14 +174,38 @@ it("keeps selling and filing in one series and chain across a safe start and ret
       start: async (env) => {
         const file = join(env.WAITRON_STATE_DIR!, "safe-mode.json");
         const boot = () => startServer(env, env, { boxHost: synchronisedBoxHost() });
-        for (const attempt of [0, 1, 2]) {
-          if (attempt === 1) await writeFile(file, JSON.stringify({ nodeId }));
-          const server = await boot();
+        const sellOnce = async (server: Awaited<ReturnType<typeof boot>>, safe: boolean) => {
           try {
-            await sell("http://127.0.0.1:" + httpPort(), attempt > 0);
+            await sell("http://127.0.0.1:" + httpPort(), safe);
           } finally {
             await server.close();
           }
+        };
+        await sellOnce(await boot(), false);
+        const bookings = ALL_MODULES.find((m) => m.name === "bookings")!.routes!;
+        const fail = (part: string) => () => {
+          throw new Error(part);
+        };
+        const broken = {
+          ...env,
+          WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
+          WAITRON_CUSTOMER_MENU_APP_DIR: env.WAITRON_STATE_DIR!,
+          WAITRON_CUSTOMER_MENU_SOCKET: join(env.WAITRON_STATE_DIR!, "customer.sock"),
+        };
+        const restart = () => startServer(broken, broken, { boxHost: synchronisedBoxHost() });
+        {
+          using orders = vi.spyOn(menu, "createPublicMenuView");
+          using routes = vi.spyOn(bookings, "mount");
+          using connection = vi.spyOn(cloud, "createCloudConnection");
+          orders.mockImplementation(fail("ordering"));
+          await expect(restart()).rejects.toThrow("ordering");
+          routes.mockImplementation(fail("bookings"));
+          await expect(restart()).rejects.toThrow("bookings");
+          connection.mockImplementation(fail("Cloud"));
+          await expect(restart()).rejects.toThrow("Cloud");
+          await writeFile(file, JSON.stringify({ nodeId }));
+          await sellOnce(await restart(), true);
+          await sellOnce(await restart(), true);
         }
         await unlink(file);
         return boot();
