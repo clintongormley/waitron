@@ -160,7 +160,8 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     return config.onboardingIntent === "live" ? { live: true } : undefined;
   };
   /** Where a run is. `saving` starts when practice begins to stop, and covers the last checks too. */
-  const progress = () => {
+  const progress = (): { step?: string; remainingMs?: number } => {
+    if (run.status !== "running") return {};
     if (shutdown.status().goLive) return { step: "saving" };
     if (waitEnds === undefined) return { step: "checking" };
     return { step: "waiting", remainingMs: Math.max(0, waitEnds - steady()) };
@@ -283,7 +284,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
      * leaves it so. */
     view: () => ({
       ...run,
-      ...(run.status === "running" ? progress() : {}),
+      ...progress(),
       shutdown: shutdown.status(),
     }),
     close(): Promise<void> {

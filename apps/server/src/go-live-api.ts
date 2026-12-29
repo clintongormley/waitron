@@ -72,7 +72,8 @@ export function mountGoLiveApi(
     return managementSessionId;
   }
 
-  /** During a run or on live, somebody who may not go live is told `known` and not refused. */
+  /** During a run or on live, somebody who may not go live is told `known` and not refused. A stop
+   * that is not Go live's own, and a backup file's name and size, are not theirs to see. */
   async function authorizeRead(c: Context) {
     try {
       return { managementSessionId: await authorize(c) };
@@ -86,8 +87,15 @@ export function mountGoLiveApi(
 
   app.get(GO_LIVE_PATH, (c) =>
     run(c, log, async () => {
-      await authorizeRead(c);
-      return c.json(goLive.view());
+      const { known } = await authorizeRead(c);
+      const view = goLive.view();
+      if (!known) return c.json(view);
+      const { status, step, remainingMs, shutdown } = view;
+      const { phase, goLive: own } = shutdown;
+      return c.json({
+        ...{ status, step, remainingMs },
+        shutdown: own ? { phase, goLive: own } : { phase: "idle" },
+      });
     }),
   );
   app.get(`${GO_LIVE_PATH}/page`, (c) =>

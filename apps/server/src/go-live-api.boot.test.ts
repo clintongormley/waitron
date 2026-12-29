@@ -407,6 +407,7 @@ it("says how far a run is, and how long it still waits when asked", LONG, async 
       compared.open();
       const saving = running({ step: "saving" }, { phase: "checking", goLive: true });
       await vi.waitFor(async () => expect(await read(owner)).toEqual(saving), 30_000);
+      expect(await read(waiter)).toEqual(saving);
     } finally {
       waited.open();
       compared.open();
@@ -848,6 +849,14 @@ it("sells nothing on live for what a till still holds from practice", LONG, asyn
     expect(await page(cookie)).toEqual(pageSays({ live: true }));
     expect(await read(cookie)).toEqual(IDLE);
     expect(await bar(cookie)).toEqual({ stopped: false });
+    const asked = { method: "POST", headers: { cookie: owner, ...JSON_TYPE }, body: "{}" };
+    expect(await box.answer("/api/box/shutdown", asked)).toMatchObject({ status: 202 });
+    const backup = { phase: "download", name: expect.any(String), bytes: expect.any(Number) };
+    await vi.waitFor(
+      async () => expect((await read(owner)).body).toMatchObject({ shutdown: backup }),
+      45_000,
+    );
+    expect(await read(cookie)).toEqual(IDLE);
   });
 });
 
