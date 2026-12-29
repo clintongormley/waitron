@@ -1214,7 +1214,8 @@ lane L's trials against the stand-in agency and the plan's reader:
   one; when a 10.00 dish was taken off here only, 30.00 is the lowest the agency reaches, where 20.00 is right.
 - **A correction alert appears where nothing is wrong** when each box gave its own money back or took off a different
   dish, when a third box did nothing while the first two corrected in turn, and when this box only changed the
-  customer while the old one gave money back. The sentence is still true.
+  customer while the old one gave money back. The sentence is still true. After the old box’s records return,
+  a correction here with a nonzero total can also raise the alert (A2611).
 - **There is one alert for each receipt, not each bill.** A bill with a deposit can raise two.
 - **With three boxes**, a second doubled refund is silent once the first alert was marked handled.
 - **Silent:** two earlier boxes sold the bill and this box did not (60.00 where 30.00 is right); one box cancels a

@@ -12,10 +12,7 @@ import { listedWithoutOrder } from "./orders-list.js";
 type Corrected = Record<"filed" | "code", string> & Record<"number" | "receipt", number>;
 
 /**
- * Receipts two boxes corrected: another box's correction came back after this box, or one before it,
- * had corrected the same receipt. One with no VAT split only changed the customer. Whether both
- * were due is for a person to say: nothing kept tells.
- *
+ * A later customer change alone does not count as a second correction of the amount.
  * Said once for each receipt, naming the document both corrected, or the receipt itself where the
  * two corrected different ones. The hint and `is not null` skip the sales that correct nothing.
  */
@@ -28,7 +25,7 @@ export const correctedByBothBoxes = (tx: Transaction) =>
     left join sale_reissues ri on ri.invoice_sale_id = iif(own.replaces_original = 1, own.corrects_sale_id, own.id)
     join sales s on s.id = coalesce(ri.original_sale_id, iif(own.replaces_original = 1, own.corrects_sale_id, own.id))
     join sales filed on ${correctivesOf(sql`filed`, sql`s.id`)} and filed.node_id <> k.node_id
-      and filed.rowid < k.rowid
+      and (filed.rowid < k.rowid or filed.total <> 0)
     join sales n on n.id = iif(filed.corrects_sale_id = own.id, own.id, s.id)
     join invoice_series i on i.id = n.series_id
     where k.corrects_sale_id is not null and ${correctivesOf(sql`k`, sql`s.id`)}

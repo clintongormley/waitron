@@ -327,6 +327,27 @@ describe("a reopened bill's refund (A2428)", () => {
     expect(await alerts(spare)).toEqual([]);
   });
 
+  it("names the receipt once when this box corrects the full invoice after the records return", async () => {
+    const bill = await sold("receipt", { cash: "37.00" }, "House salad");
+    const { venue, billId, saleId } = bill;
+    const spare = await takeOver(venue, "N", async () => {
+      await takeOff(venue, billId);
+      await giveBack(venue, bill);
+      await sale.makeFullInvoice(venue.app, venue.cookie, saleId);
+    });
+    await comesBack(venue, spare);
+    expect(await alerts(spare)).toEqual([]);
+
+    await takeOff(spare, billId, 1);
+    ok(await printReopened(spare, billId));
+    expect(await alerts(spare)).toMatchObject([
+      {
+        code: "bill.corrected_twice",
+        params: { invoice: "A/1", receipt: true, orderId: billId },
+      },
+    ]);
+  });
+
   it("is said by a third box, whether it or the second corrected it", async () => {
     const bill = await saladOff();
     await giveBackUnheard(bill.venue, bill);
