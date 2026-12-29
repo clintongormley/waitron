@@ -102,6 +102,16 @@ export const serviceRowStyles = css`
   wt-card > .reports:has(+ *) {
     margin-block-end: var(--wt-space-4);
   }
+  :host {
+    display: block;
+  }
+  h2 {
+    font-size: var(--wt-font-size-md);
+    margin: var(--wt-space-5) 0 0;
+  }
+  h1 + [data-first-read-failed] {
+    margin-block-end: var(--wt-space-3);
+  }
 `;
 
 export const stateLine = (label: string) =>

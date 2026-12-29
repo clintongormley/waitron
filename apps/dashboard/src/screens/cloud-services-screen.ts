@@ -86,16 +86,6 @@ export class CloudServicesScreen extends LitElement {
     copyRowStyles,
     serviceRowStyles,
     css`
-      :host {
-        display: block;
-      }
-      h2 {
-        font-size: var(--wt-font-size-md);
-        margin: var(--wt-space-5) 0 0;
-      }
-      h1 + [data-first-read-failed] {
-        margin-block-end: var(--wt-space-3);
-      }
       .page,
       h1 + [data-first-read-failed],
       wt-card,
@@ -610,9 +600,9 @@ export class CloudServicesScreen extends LitElement {
     this.confirmingRemoteOff = false;
     void this.#watchStatus(true);
   }
-  #watchStatus(opening = false): Promise<void> {
+  #watchStatus(opening = false, api = this.api): Promise<void> {
     const generation = this.#generation;
-    const query = dashboardQuery(this.api, "getCloudStatus", []);
+    const query = dashboardQuery(api, "getCloudStatus", []);
     return (
       this.#queries
         .watch(
@@ -709,10 +699,18 @@ export class CloudServicesScreen extends LitElement {
     this.#billingKey = undefined;
     this.billing = undefined;
   }
+  #checkingStatus = false;
   protected override updated() {
     clearTimeout(this.#clock);
-    if (this.isConnected && this.status?.state === "complete")
-      this.#clock = setTimeout(() => this.requestUpdate(), 1000);
+    if (!this.#checkingStatus && this.isConnected && this.status?.state === "complete")
+      this.#clock = setTimeout(async () => {
+        if (!this.busy && this.status?.installation?.state === "pending") {
+          this.#checkingStatus = true;
+          await this.#watchStatus(false, this.api.background);
+          this.#checkingStatus = false;
+        }
+        this.requestUpdate();
+      }, 1000);
   }
   #showResult(result: CloudConnectionStatus) {
     this.#actionResults++;
