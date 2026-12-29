@@ -2404,9 +2404,9 @@ not delivered. When the box never learned whether the email arrived, it prints *
 **Source update, 2026-12-29 (A2011).** For (d), when a receipt's original waits at a switched-off
 printer, or after a minute no printer has taken it or its printer cannot be reached, printing it from **Find a bill** on another printer
 moves the original there, unmarked, and ends the waiting print. If one of its
-tries, or of the print it was sent again for, failed for a reason other than not connecting, or was never reported, the first paper may be out, so the
-new one prints **DUPLICADO** and the receipt cannot be emailed while that print waits. Once such a print has given up, or its printer was deleted,
-an email of it is still an original.
+tries, or of the print it was sent again for, failed for a reason other than not connecting, or was never reported, the first paper may be out, so a
+paper staff ask for meanwhile says **DUPLICADO** and the receipt cannot be emailed while that print waits. The dashboard's Print queue can still move it to another printer, unmarked. Once such a print has given up, or its printer was deleted,
+an email of it is still an original. A full invoice, or its corrective, printed again after stopping halfway comes out as an original too.
 
 > **(a)** En un establecimiento de hostelería que expide **facturas simplificadas**, cuando varios
 > clientes comparten mesa y desean cada uno su propio justificante, ¿es conforme a derecho expedir una

@@ -462,9 +462,9 @@ fails, check the destination named by **Retry original** or choose the named rec
 
 If email is set up, you can also email a receipt or full invoice that did not reach its customer, a
 guest's own included, from **Bills**, if sending by email is offered there. That covers one still waiting for
-a receipt printer that is switched off, or one that, after a minute, no receipt printer has taken or whose printer cannot be reached. If a waiting print may already have come out, email is not offered. The email cancels the waiting print, so it does not
+a receipt printer that is switched off, or one that, after a minute, no receipt printer has taken or whose printer cannot be reached. The email cancels the waiting print, so it does not
 come out later. **Bills** says **Not delivered.** on such a receipt, unless its print failed. It may
-also be listed under **Alerts** on the dashboard.
+also be listed under **Alerts** on the dashboard. If a waiting print may already have come out, email is not offered.
 
 If the till says the office printer is out of paper, add paper and wait for the invoice. The notice
 can stay on the sign-in screen if the till locks. If the invoice may have printed, check the printer

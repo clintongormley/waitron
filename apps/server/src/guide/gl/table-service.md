@@ -518,9 +518,9 @@ tíckets que se indica.
 Se o correo está configurado, desde **Contas** tamén podes enviar por correo un tícket ou unha factura
 completa que non chegou ao cliente, incluídos os propios dun comensal, se alí se ofrece o envío por
 correo. Tamén podes facelo se o documento aínda agarda por unha impresora de tíckets desactivada ou
-se, pasado un minuto, ningunha impresora de tíckets o recolleu ou non se pode conectar coa súa. Se a impresión pendente xa puido saír, non se ofrece o correo. O
+se, pasado un minuto, ningunha impresora de tíckets o recolleu ou non se pode conectar coa súa. O
 correo cancela a impresión pendente, así que non sairá máis tarde. **Contas** mostra **Non se entregou.**
-nun tícket así, agás se fallou a súa impresión. Tamén pode aparecer en **Avisos** do panel de control.
+nun tícket así, agás se fallou a súa impresión. Tamén pode aparecer en **Avisos** do panel de control. Se a impresión pendente xa puido saír, non se ofrece o correo.
 
 Se o punto de venda avisa de que a impresora de oficina quedou sen papel, ponlle papel e agarda pola
 factura. Se o punto de venda se bloquea, o aviso pode seguir na pantalla de inicio de sesión. Se hai
