@@ -109,6 +109,31 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
       expect(opened.pageButton("Connect to Cloud")).toBeTruthy();
     },
   ],
+  "with SumUp and email missing": [
+    {
+      watchAvailability(publish) {
+        publish({ card: false, email: false });
+        return () => {};
+      },
+    },
+    ({ pageButton }) => {
+      expect(pageButton("Connect SumUp")).toBeTruthy();
+      expect(pageButton("Set up email")).toBeTruthy();
+    },
+  ],
+  "with both limits missing": [
+    {},
+    async ({ el, root }) => {
+      el.phoneDraft = {
+        phone: { ...phoneDefaults, approvalDishes: 0, approvalCents: 0 },
+        zones: [],
+        attempted: true,
+      };
+      await el.updateComplete;
+      expect(root.querySelector("wt-number-stepper")?.error).toBeTruthy();
+      expect(root.querySelector("wt-price-input")?.error).toBeTruthy();
+    },
+  ],
   "while the Print window loads": [
     { readCodes: never, lastSavedZoneId: "bar" },
     print,

@@ -9,7 +9,7 @@ afterEach(cleanupWidgets);
 
 it("offers each eligible till once across the department and sends named or unrestricted choices", async () => {
   const bar = { id: "b", name: "Bar till", profile: "Staff" };
-  const patio = { id: "p", name: "Patio till", profile: "Staff" };
+  const patio = { id: "p", name: "Patio till", profile: "Counter" };
   const opened = await openPaper({
     departmentId: "restaurant",
     ...live(
@@ -37,6 +37,11 @@ it("offers each eligible till once across the department and sends named or unre
   expect(picker?.error).toBe("Till unavailable");
   expect(picker?.options.map(({ label }) => label)).toEqual(["Bar till", "Patio till", "Any till"]);
   await page.getByRole("combobox", { name: /Orders are accepted on/ }).click();
+  expect(
+    [...picker!.shadowRoot!.querySelectorAll("[role=option]")].map((row) =>
+      [...row.querySelectorAll(".option-label, .option-description")].map(codes.words),
+    ),
+  ).toEqual([["Bar till", "Staff"], ["Patio till", "Counter"], ["Any till"]]);
   for (const name of ["Patio till", "Any till", "Bar till"])
     await page.getByRole("option", { name: new RegExp(name) }).click();
   expect(edits).toEqual([
