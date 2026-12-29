@@ -42,6 +42,7 @@ import {
   type ScheduledRow,
 } from "./backup-faults.js";
 import {
+  confirmedAge,
   copyFault,
   copyRowStyles,
   copyValue,
@@ -216,7 +217,7 @@ export class BackupFrontPage extends LitElement {
   #row(
     page: BackupPage,
     label: string,
-    value = "",
+    value: string | TemplateResult = "",
     { look = "", still = false, below = nothing as unknown } = {},
   ): TemplateResult {
     return html`<div class="entry">
@@ -227,9 +228,9 @@ export class BackupFrontPage extends LitElement {
         ?chevron=${!still}
         data-own-click
         .label=${label}
-        .value=${value}
+        .value=${typeof value === "string" ? value : ""}
         @click=${still ? nothing : openHere(() => this.#open(page))}
-        >${below === nothing ? nothing : html`<div slot="below" class="under">${below}</div>`}</wt-menu-row
+        >${typeof value === "string" ? nothing : value}${below === nothing ? nothing : html`<div slot="below" class="under">${below}</div>`}</wt-menu-row
       >
     </div>`;
   }
@@ -238,7 +239,9 @@ export class BackupFrontPage extends LitElement {
     const fault = copyFault(line);
     const value =
       page === "continuous" && line.time
-        ? formatElapsedAgo(Date.parse(line.time), Date.now(), currentLocale())
+        ? "toSpare" in line && line.toSpare
+          ? confirmedAge(line.time)
+          : formatElapsedAgo(Date.parse(line.time), Date.now(), currentLocale())
         : copyValue(line);
     return this.#row(page, label, value, {
       look: line.time === null ? "quiet" : "",

@@ -747,7 +747,7 @@ describe("the scheduled backup's row", () => {
       cloud: true,
       cloudWeekly: "now",
     });
-    expect(rows(awaiting)[1]!.dueAt).toBe(dueAt);
+    expect(rows(awaiting)[1]!.dueAt).toBeUndefined();
     expect(rows().map((p) => p.dueAt)).toEqual([dueAt, dueAt]);
     for (const kind of ["manual", "scheduled"] as const)
       expect(

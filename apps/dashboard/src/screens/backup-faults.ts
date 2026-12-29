@@ -312,7 +312,7 @@ export function placeRows(status: BackupStatusView, places = placesOf(status)): 
     const row = placeRow(place);
     if (!mode) return row;
     if (place.id === "cloud" && mode === "now") row.weekly = true;
-    if (status.activeRun || row.badge || (place.id === "cloud" && !row.time)) return row;
+    if (status.activeRun || row.badge || !row.time) return row;
     const { dueAt } = place;
     if (dueAt && Date.parse(dueAt) > Date.now()) row.dueAt = dueAt;
     return row;

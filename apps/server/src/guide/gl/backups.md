@@ -44,7 +44,7 @@ Escolle os días e a hora, cantas copias queres conservar e que antigüidade má
 
 Se a mensaxe por riba dos botóns indica que o servidor non puido cargar a configuración nova e **Activa as copias de seguridade** está dispoñible, volve escoller esa opción.
 
-Se podes escoller **Waitron Cloud**, esa opción usa a conexión do servidor con Cloud. Waitron Cloud pode ler as vendas, os datos do persoal e dos clientes, as reservas e as notas de alerxias destas copias, porque garda a chave da súa base de datos. Selecciona **Todos os días** no servidor para activar as copias en Cloud, aínda que Cloud reciba unha por semana. Waitron Cloud decide cando caducan as súas copias antigas.
+Se podes escoller **Waitron Cloud**, esa opción usa a conexión do servidor con Cloud. Waitron Cloud pode ler as vendas, os datos do persoal e dos clientes, as reservas e as notas de alerxias destas copias, porque garda a chave da súa base de datos. En **Días**, selecciona **Todos os días** para activar as copias en Cloud, aínda que Cloud reciba unha por semana. Waitron Cloud decide cando caducan as súas copias antigas.
 
 Se ves **Waitron Cloud · semanal**, Waitron escolle o día da copia en Cloud. Consulta cada destino por separado. A primeira data indica cando recibiu a última copia e **Próxima copia** indica cando está prevista a seguinte. Se perdes o servidor e tamén o de reserva, se o tes, e tes que restaurar a copia semanal, podes perder as vendas dunha semana ou máis se fallaron os envíos.
 

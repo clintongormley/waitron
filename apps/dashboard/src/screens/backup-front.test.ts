@@ -141,12 +141,17 @@ it("shows last and next by place and links the confirmed copy's age", async () =
 
 it("a spare box's row opens nothing", async () => {
   const { el } = await mountState("spare-paired");
-  expect(says(el, "continuous").slice(0, 2)).toEqual(["Last confirmed copy", "0 min ago"]);
+  const spare = row(el, "continuous")!;
+  expect(spare.label).toBe("Last confirmed copy");
+  const age = spare.querySelector("wt-relative-time")!;
+  expect(age?.shadowRoot?.querySelector("time")?.textContent).toBe("0 min ago");
+  expect(age.getAttribute("datetime")).toBe("2026-12-24T12:30:20.000Z");
   expect(copyFirst(el)).toBe("Copy on the spare box up to date");
   expect(link(row(el, "continuous")!)).toBeNull();
   expect(block(el, "copy")!.querySelector("nav")).toBeNull();
   const time = (name: string) =>
-    row(el, name)!.shadowRoot!.querySelector(".value")!.getBoundingClientRect().right;
+    (row(el, name)!.querySelector(".value") ??
+      row(el, name)!.shadowRoot!.querySelector(".value"))!.getBoundingClientRect().right;
   expect(time("continuous")).toBeCloseTo(time("scheduled"), 0);
 });
 

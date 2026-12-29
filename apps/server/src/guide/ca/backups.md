@@ -44,7 +44,7 @@ Tria els dies i l’hora, quantes còpies vols conservar i quina antiguitat màx
 
 Si el missatge de sobre dels botons indica que el servidor no ha pogut carregar els ajustos nous i pots triar **Activa les còpies**, torna a triar aquesta opció per tornar-ho a provar.
 
-Si pots triar **Waitron Cloud**, les còpies fan servir la connexió del servidor a Cloud. Waitron Cloud pot llegir les vendes, les dades del personal i dels clients, les reserves i les notes d’al·lèrgies d’aquestes còpies, perquè conserva la clau de la base de dades. Tria **Cada dia** al servidor per activar les còpies a Cloud, encara que Cloud en rebi una per setmana. Waitron Cloud decideix quan caduquen les còpies antigues que conserva.
+Si pots triar **Waitron Cloud**, les còpies fan servir la connexió del servidor a Cloud. Waitron Cloud pot llegir les vendes, les dades del personal i dels clients, les reserves i les notes d’al·lèrgies d’aquestes còpies, perquè conserva la clau de la base de dades. A **Dies**, tria **Cada dia** per activar les còpies a Cloud, encara que Cloud en rebi una per setmana. Waitron Cloud decideix quan caduquen les còpies antigues que conserva.
 
 Si veus **Waitron Cloud · setmanal**, Waitron tria el dia de la còpia a Cloud. Consulta cada destinació per separat. La primera data indica quan va rebre l’última còpia i **Pròxima còpia** indica quan està prevista la següent. Si perds el servidor i també el de reserva, si en tens, i has de restaurar la còpia setmanal, pots perdre les vendes d’una setmana o més si han fallat els enviaments.
 

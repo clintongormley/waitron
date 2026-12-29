@@ -28,9 +28,8 @@ import type { BackupStatusView, StreamBucketBody, StreamSettingsView } from "../
 import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { relativeTime } from "../widgets/relative-time.js";
 import { t } from "../i18n/t.js";
-import { copyRowStyles, faultLine } from "./backup-copy-rows.js";
+import { confirmedAge, copyRowStyles, faultLine } from "./backup-copy-rows.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { continuousDetail } from "./backup-faults.js";
 import { canRetryStream } from "./stream-status-guidance.js";
@@ -688,9 +687,7 @@ export class StreamSettingsPanel extends LitElement {
                                 <wt-menu-row
                                   data-test="stream-last"
                                   .label=${t("stream.status.last")}
-                                  ><span class="value"
-                                    >${relativeTime("{time}", last, { now: () => new Date(Math.max(Date.now(), Date.parse(last))) })}</span
-                                  >${fault ? html`<div slot="below" class="under">${warning}</div>` : nothing}</wt-menu-row
+                                  >${confirmedAge(last)}${fault ? html`<div slot="below" class="under">${warning}</div>` : nothing}</wt-menu-row
                                 >
                               </div>`
                             : nothing
