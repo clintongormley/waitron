@@ -2979,3 +2979,9 @@ it("names the booking advance still owed after the bill was paid", () => {
     "The bill was paid without deducting the advance payment. €40.00 left to refund.",
   );
 });
+
+it("names the unanswered booking charge and amount", () => {
+  expect(alertMessage("payment.booking_unresolved", { amount: "10.00" }, "en")).toBe(
+    "The card payment of €10.00 for a booking is still unconfirmed.",
+  );
+});
