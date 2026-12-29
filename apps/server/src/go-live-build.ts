@@ -32,6 +32,7 @@ import { carriedSettings } from "./go-live-carried.js";
 import { checkLive } from "./go-live-check.js";
 import { assertHoursMove, copyVenueForGoLive } from "./go-live-copy.js";
 import { keepOnlySlot, WORK_FOLDER, type PracticeSlotDeps } from "./go-live-discard.js";
+import { practiceMasterKey } from "./go-live-master-key.js";
 import { personGoingLive } from "./go-live-refusals.js";
 import { refuseGoLive } from "./go-live-refused.js";
 import type { Logger } from "./logger.js";
@@ -174,6 +175,7 @@ function setupDeps(
     persistTrading: async (trading) => {
       await writeTradingEnv(folder, trading);
     },
+    takeMasterKey: (nodeId) => practiceMasterKey(deps, { venue: db, stateDir: folder, nodeId }),
     writeDiskMasterKey:
       writeDiskMasterKey &&
       (async (boxId, key, retire, current) => {

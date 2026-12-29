@@ -190,7 +190,9 @@ it("sells as live, with practice set aside", LONG, async () => {
   const [practice, live] = [await files(), await liveFiles(NEW)];
   expect(await start()).toEqual({ files: live, planned: true });
   expect(existsSync(at("stop-mark.json"))).toBe(false);
-  expect(await diskKeys()).toEqual(slots.map((held) => held.split("/")[1]).sort());
+  // One key, practice's, with a slot for each box id.
+  expect(slots).toEqual([box.slot, box.slot.replace(built.practiceNodeId, built.nodeId)]);
+  expect(await diskKeys()).toEqual([box.slot.split("/")[1]]);
   expect(await sale()).toMatchObject({ fiscalRecords: 1 });
   expect((await start()).planned).toBe(false);
   const first = await records();

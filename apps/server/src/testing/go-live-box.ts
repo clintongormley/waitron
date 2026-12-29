@@ -171,9 +171,11 @@ export async function goLive(
     shutdown: createAdminShutdown({ check: nothing, save: nothing, clear: nothing }),
     cloud: { status: async () => ({ state: "not_connected" }) as never },
     leftovers: async () => ({ bytes: 0 }),
-    ...{ timeServiceSynchronised: async () => true, writeDiskMasterSlot: host.writeDiskMasterSlot },
-    writeDiskMasterKey: (...asked) =>
-      host.writeDiskMasterKey(...asked).then(() => at("after the disk slot")),
+    ...{ timeServiceSynchronised: async () => true, writeDiskMasterKey: host.writeDiskMasterKey },
+    writeDiskMasterSlot: async (slot) => {
+      await host.writeDiskMasterSlot(slot);
+      if (!slot.retire) at("after the disk slot");
+    },
     wait: async (ms) => (clock.advance(ms), at("during the wait")),
   };
   const before = await readDetails(deps);
