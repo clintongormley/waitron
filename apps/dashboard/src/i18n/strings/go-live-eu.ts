@@ -47,4 +47,25 @@ export const basqueGoLive = {
   "go_live.see_space": "Ikusi zerk hartzen duen lekua",
   "go_live.open_venue_settings": "Ireki Lokalaren ezarpenak",
   "go_live.sign_in_administrator": "Hasi saioa administratzaile gisa «Zerbitzuan» modura pasatzeko",
+  "go_live.running_title": "«Zerbitzuan» modura pasatzen",
+  "go_live.checking": "Zure ziurtagiria Zerga Agentziarekin egiaztatzen",
+  "go_live.checking_done": "Ziurtagiria egiaztatuta",
+  "go_live.waiting": "Faktura-zenbaki berriak lortzen",
+  "go_live.waiting_done": "Faktura-zenbaki berriak prest",
+  "go_live.saving": "«Zerbitzuan» moduko jatetxea konfiguratzen",
+  "go_live.saving_done": "«Zerbitzuan» moduko jatetxea konfiguratuta",
+  "go_live.restarting": "Waitron zerbitzaria berrabiarazten",
+  "go_live.restarting_done": "Waitron zerbitzaria berrabiarazita",
+  "go_live.restart_long": "Berrabiaraztea uste baino gehiago luzatzen ari da.",
+  "go_live.restart_long_keep":
+    "Utzi Waitron zerbitzaria piztuta eta orri hau irekita. Zerbitzaria itzultzen denean, orriak berez jarraituko du edo berrabiarazteak huts egin duela esango du.",
+  "go_live.keep_open": "Eduki orri hau irekita.",
+  "go_live.wait_short":
+    "Waitron zerbitzariak itxaronaldi labur bat behar du faktura-zenbaki berriak sortu ahal izateko.",
+  "go_live.wait_long":
+    "Waitron zerbitzariak itxaron egin behar du faktura-zenbaki berriak sortu ahal izateko.",
+  "go_live.continues_in": "Jarraitzeko falta den denbora",
+  "go_live.step_done": "Eginda:",
+  "go_live.step_working": "Abian:",
+  "go_live.step_waiting": "Hasi gabe:",
 };

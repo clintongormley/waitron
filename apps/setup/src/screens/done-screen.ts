@@ -22,13 +22,8 @@ import { modePill } from "../mode-pill.js";
 import type { JoinCopyStage, SetupApi } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { markPackUsed, replacementPack } from "@waitron/dashboard-kit/src/replacement-pack.js";
-import {
-  askClock,
-  boxAnswered,
-  isRecoveryAnswer,
-  isServerError,
-  waitingForClock,
-} from "./done-answers.js";
+import { askClock, boxAnswered, isServerError, waitingForClock } from "./done-answers.js";
+import { isRecoveryAnswer } from "@waitron/ui/src/recovery-answer.js";
 import type { ClockAnswer, ClockMiss, ClockNote } from "./done-answers.js";
 import { packErrors } from "./done-pack-errors.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";

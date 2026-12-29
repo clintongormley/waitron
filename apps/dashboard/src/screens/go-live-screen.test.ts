@@ -3,11 +3,18 @@ import { page as browserPage, userEvent } from "vitest/browser";
 import { EMPTY_REQUIRED, type WtButton } from "@waitron/ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
-import type { DashboardApi } from "../api/client.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import type { GoLiveView } from "../api/servers-api.js";
+import type { GoLiveProgress } from "./go-live-progress.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
-import { goLivePage, noCertificate } from "./go-live-screen.test-support.js";
+import {
+  goLiveApi,
+  goLiveChecking,
+  goLiveIdle,
+  goLivePage,
+  noCertificate,
+} from "./go-live-screen.test-support.js";
 import "./go-live-screen.js";
 
 type Input = HTMLElementTagNameMap["wt-input"];
@@ -28,15 +35,16 @@ afterEach(() => {
 
 async function mount(
   page: unknown = goLivePage,
-  goLive: (body: unknown) => Promise<unknown> = async () => ({}),
+  goLive: (body: unknown) => Promise<unknown> = async () => goLiveChecking,
   props: Partial<GoLiveScreen> = {},
+  getGoLive = async () => goLiveIdle,
 ) {
   const read = vi.fn(
     typeof page === "function" ? (page as () => Promise<unknown>) : async () => page,
   );
   const press = vi.fn(goLive);
   const { el } = await mountWidget<GoLiveScreen>("dashboard-go-live", {
-    api: { getGoLivePage: read, goLive: press } as unknown as DashboardApi,
+    api: goLiveApi({ getGoLivePage: read, goLive: press, getGoLive }),
     ...props,
   });
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -115,10 +123,7 @@ describe("the press", () => {
     await userEvent.click(tick(m));
     button(m).click();
     button(m).click();
-    await vi.waitFor(() => expect(m.press).toHaveBeenCalled());
-    await m.el.updateComplete;
-    button(m).click();
-    await m.el.updateComplete;
+    await vi.waitFor(() => expect(button(m)).toBeNull());
     expect(m.press.mock.calls).toEqual([[{ shown }]]);
   });
 
@@ -128,6 +133,7 @@ describe("the press", () => {
       async () => reads.shift(),
       async () => {
         if (m.press.mock.calls.length === 1) throw refused("details_changed");
+        return goLiveChecking;
       },
     );
     await send(m);
@@ -206,6 +212,7 @@ describe("the press", () => {
       async () => reads.shift() ?? Promise.reject({ code: "server.internal" }),
       async () => {
         if (reads.length) throw refused("details_changed", { field: "legal_name" });
+        return goLiveChecking;
       },
     );
     await fill(m);
@@ -257,6 +264,56 @@ describe("the press", () => {
   );
 });
 
+describe("while it runs", () => {
+  const progress = ({ find }: Mounted) => find<GoLiveProgress>("dashboard-go-live-progress");
+  const drawn = (m: Mounted) => progress(m)?.shadowRoot?.querySelector("[data-state=working]");
+  const waiting = { ...goLiveChecking, step: "waiting" as const, remainingMs: 38_000 };
+
+  it("takes the form's place after the press, and the heading says so and has the focus", async () => {
+    const view = { now: goLiveIdle };
+    const press = async () => (view.now = waiting);
+    const m = await opened(undefined, press, {}, async () => view.now);
+    await userEvent.click(tick(m));
+    await userEvent.click(button(m));
+    await vi.waitFor(() => expect(drawn(m)?.textContent).toContain("Getting new invoice numbers"));
+    expect(button(m)).toBeNull();
+    expect(m.find("h1").textContent).toBe("Going live");
+    await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
+  });
+
+  it.each([waiting, { ...goLiveIdle, status: "saved" as const }])(
+    "is what the page opens with, reading nothing else: %o",
+    async (view) => {
+      const m = await mount(undefined, undefined, {}, async () => view);
+      await vi.waitFor(() => expect(drawn(m)).toBeTruthy());
+      expect(m.find("h1").textContent).toBe("Going live");
+      expect(m.read).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
+    },
+  );
+
+  it("is drawn when the run began between the page's two reads", async () => {
+    const m = await mount({ running: true });
+    await vi.waitFor(() => expect(drawn(m)).toBeTruthy());
+    expect(m.el.shadowRoot!.textContent).not.toContain(GENERAL);
+  });
+
+  it("goes when it has ended, and another sign-in starts the page afresh", async () => {
+    const view = { now: waiting as GoLiveView };
+    const m = await mount(goLivePage, undefined, {}, async () => view.now);
+    await vi.waitFor(() => expect(drawn(m)).toBeTruthy());
+    const detail = { failed: refused("space_low"), stopped: true };
+    progress(m).dispatchEvent(new CustomEvent("go-live-ended", { detail, bubbles: true }));
+    await vi.waitFor(() => expect(progress(m)).toBeNull());
+    expect(m.find("h1").textContent).toBe("Going live");
+    expect(button(m)).toBeNull();
+    view.now = goLiveIdle;
+    m.el.sessionKey = "another person";
+    await vi.waitFor(() => expect(button(m)).not.toBeNull());
+    expect(m.find("h1").textContent).toBe("Go live");
+  });
+});
+
 describe("the sign-in the press asks for", () => {
   it("sends nothing more and leaves the form as it was when it is cancelled", async () => {
     const sent = vi.fn();
@@ -299,8 +356,8 @@ describe("the sign-in the press asks for", () => {
 });
 
 describe("in the form's place", () => {
-  it.each([{ running: true }, { live: true }])("the general sentence for %o", async (answer) => {
-    const m = await mount(answer);
+  it("the general sentence on live", async () => {
+    const m = await mount({ live: true });
     await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(GENERAL));
     expect(button(m)).toBeNull();
   });

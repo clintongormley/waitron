@@ -42,4 +42,25 @@ export const galicianGoLive = {
   "go_live.see_space": "Mira que ocupa espazo",
   "go_live.open_venue_settings": "Abre Axustes do local",
   "go_live.sign_in_administrator": "Inicia sesión como administrador para pasar a En servizo",
+  "go_live.running_title": "Pasando a En servizo",
+  "go_live.checking": "Comprobando o teu certificado coa Axencia Tributaria",
+  "go_live.checking_done": "Certificado comprobado",
+  "go_live.waiting": "Obtendo os números de factura novos",
+  "go_live.waiting_done": "Números de factura novos listos",
+  "go_live.saving": "Configurando o restaurante En servizo",
+  "go_live.saving_done": "Restaurante En servizo configurado",
+  "go_live.restarting": "Reiniciando o servidor",
+  "go_live.restarting_done": "Servidor reiniciado",
+  "go_live.restart_long": "O reinicio tarda máis do previsto.",
+  "go_live.restart_long_keep":
+    "Deixa o servidor acendido e esta páxina aberta. Cando volva o servidor, a páxina continúa soa ou avisa de que o reinicio fallou.",
+  "go_live.keep_open": "Mantén esta páxina aberta.",
+  "go_live.wait_short":
+    "O servidor necesita unha breve espera antes de poder xerar os números de factura novos.",
+  "go_live.wait_long":
+    "O servidor necesita agardar antes de poder xerar os números de factura novos.",
+  "go_live.continues_in": "Continúa dentro de",
+  "go_live.step_done": "Feito:",
+  "go_live.step_working": "En curso:",
+  "go_live.step_waiting": "Pendente:",
 };

@@ -295,6 +295,19 @@ export interface GoLiveForm {
 export type GoLivePage =
   GoLiveForm | { refusal: { code: string; params: object } } | { running: true } | { live: true };
 
+/** LOCAL copy of `GET /api/box/go-live`'s answer (`apps/server/src/go-live-boot.ts`), which the
+ * press gets too. */
+export interface GoLiveView {
+  status: "idle" | "running" | "failed" | "saved";
+  /** While it runs. */
+  step?: "checking" | "waiting" | "saving";
+  /** While it waits. */
+  remainingMs?: number;
+  error?: { code: string; params: object };
+  /** `goLive`: Go live holds Preparation closed. */
+  shutdown: { phase: string; goLive?: true };
+}
+
 /** LOCAL copy of `POST /api/box/clock-challenge`'s answer (`apps/server/src/box-health-api.ts`). */
 export interface ClockChallengeView {
   challengeId: string;
@@ -324,6 +337,7 @@ export interface AlertsResponse {
 export interface DiskStopResponse {
   stopped: boolean;
 }
+const FOLLOWED = { passive: true, timeLimitMs: 5_000 };
 function diskStopFrom(body: unknown): DiskStopResponse {
   return {
     stopped:
@@ -469,6 +483,14 @@ export class ServersApi extends PrintingApi {
   retryFiscalSubmissions(): Promise<FiscalRetryView> {
     return this.#request<FiscalRetryView>("/management-api/fiscal-outbox/retry", "POST", {});
   }
+  /** Short, for a page that asks again: the box may restart with the question on its way. */
+  getGoLive(): Promise<GoLiveView> {
+    return this.#request("/api/box/go-live", "GET", undefined, FOLLOWED);
+  }
+  /** Only a box whose start failed answers with `isRecoveryAnswer`'s shape. */
+  getRecoveryStatus(): Promise<unknown> {
+    return this.#request("/recovery-api/status", "GET", undefined, FOLLOWED);
+  }
   getGoLivePage(): Promise<GoLivePage> {
     return this.#request("/api/box/go-live/page", "GET");
   }
@@ -476,7 +498,7 @@ export class ServersApi extends PrintingApi {
   goLive(body: {
     shown: { legalName: string; taxId: string };
     aeatCert?: unknown;
-  }): Promise<unknown> {
+  }): Promise<GoLiveView> {
     return this.#request("/api/box/go-live", "POST", body);
   }
   getBoxNetwork(): Promise<BoxNetwork> {

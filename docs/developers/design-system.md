@@ -3554,6 +3554,15 @@ and is muted (`--wt-color-text-muted`); the value takes the rest and wraps anywh
 value never pushes the page sideways. The value can be text or markup. Name a stored country with
 `countryNameFor(code, locale)` from `@waitron/country-packs`.
 
+### Steps of a long job
+
+Import `progressSteps(steps, spoken)` and `progressStepsStyles` from
+`@waitron/ui/src/progress-steps.js`. Each step has a `name`, a `label` and a `state`: `done`,
+`working` or `waiting`. The caller words the label for the state, such as "Certificate checked" for
+a step that is done. `spoken` holds the words a screen reader says before each label, such as
+"Done:". The row carries `data-test="step-<name>"`. The list is not a live region: put it in one, or
+announce each change yourself, as **Going live** does.
+
 ### A booking's payments
 
 Import `paymentLines(payments, locale, href?, showNotes?)` from `@waitron/ui/src/booking-payment-line.js`. It
