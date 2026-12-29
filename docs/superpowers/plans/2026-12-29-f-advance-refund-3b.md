@@ -12,28 +12,27 @@
 
 ## Refund before issue
 
-Lane F, 29 December 02:17. A2421 PR 2 comes first once #7700 lands. Lane L reviews. The owner lands 3b.
+Watcher, Lane F questions.md 29 Dec 02:17, “Use that code for the guest's advance”. Stack on A2546 (reviewed here at d4df813c26) if still outstanding. A2421 takes priority once #7700 lands. Lane L reads, owner lands.
 
-1. **Edit** — In `bill-advances.ts:427–472`, exclude guest advances from `bill.below_advances` only on open, unissued bills. Cancelling, discounting, repricing or moving dishes may leave €50 paid against €40. File nothing while another €10 of food could absorb it. Preserve booking limits, pending payment blocks, issued bills, day close and `advance.exceeds_bill` at issue.
-2. **Refund** — Reuse `bill-balance.ts`’s reopened payment selection for guests. In `bill-refunds.ts:441–470`, allow a zero-tip overpayment refund against the guest’s advance only up to the live excess and payment remaining. Plain refunds still get `bill.refund_of_advance` because they skip correction. Preserve permissions and drawer checks. Subject to watcher clearance, apply the reopened `excessCanBeTip` limit before issue too. No new UI, advance tips or H2 changes.
-3. **Correct once** — Use `openReopenedAdvanceCorrection` and C’s payout. File with cash payment or after card success. Extend `approvalOfRefunds` in `advance-reopening.ts` for the matching completed refund before issue, including recovery. Use the existing `issueAdvanceBill` → `issueHeldBill` call after filing. Leave unsent orders open. Print or email both documents.
+1. **Edit.** In `bill-advances.ts`, exclude guest advances from `bill.below_advances` before first issue, including placed Counter orders. Keep booking, issued, pending and day-close rules. In `bill-balance.ts` share the guest selection only, without turning on reopened booking choices.
+2. **Refund.** In `bill-refunds.ts` preserve replay first. For a new till overpayment refund with zero tip, check rights, drawer, live excess and payment left. While an advance correction is open, block fresh payouts on that bill, including ordinary payments. Preserve `bill.refund_of_advance` for plain refunds. Use `openReopenedAdvanceCorrection` and C’s tender payout. Pass the exact payment and correction approval for cash. For recovery, include the server-selected purpose and payment ID in this correction’s existing request fingerprint. Match it in `advance-reopening.ts` and require that payment’s linked completed refund for the exact amount. Hand-opened corrections retain their own approval.
+3. **Settle.** After cash filing and after C’s card `fileAfterRefund` or sweep reaches filing in `invoice-correction-alerts.ts`, issue the paid bill via `issueHeldBill` inside the filing transaction. Share the issue step for a manual correction that now exactly covers an unissued guest bill. Leave unsent orders open. Keep Take off unchanged. In `tender-refund-sends.ts` close only this route’s empty correction on decline.
+4. **Till.** Ask the owner via the watcher before applying the reopened `excessCanBeTip` limit here. No advance tips. Keep Pay’s receipt link. Check Print before refund and use neutral payment wording in every locale if `advance.exceeds_bill` is reachable. Correct table-service.md:600 in every guide language, update the backlog and point old §3b here. Lane P checks the pictures and owns DESIGN.md.
 
 ## Red then green
 
-Watch each new assertion fail, then pass after its change. Run `pnpm --filter @waitron/server exec vitest run --maxWorkers=2 <file>` (till uses `@waitron/till`).
+Run each named file before and after its change with `pnpm --filter @waitron/server exec vitest run --maxWorkers=2 <file>` (till uses `@waitron/till`). Run golden huella and inmutabilidad unchanged.
 
-- `advance-money.test.ts` and edit suites below — 409 becomes matching preview and saved totals, no filing, €10 absorbed or refundable. Combined edit and payment still gets 409, now `bill.payments_received` (`pay-owing-nothing.test.ts`).
-- `advance-final.test.ts` — missing offer or 409 becomes one €10 payout, one −€10 correction linked to the €50 receipt, then a €0 bill deducting €40. Check delivery, mixed payments, rollback, identical retry and a stale second till’s 409 with no further writes.
-- `bill-refunds.card.test.ts` — pending or declined pays and files nothing. Recovery after a lost reply finishes once. `bill-money-notice.test.ts` — Refund available, Keep unavailable for the advance alone.
+- Edit suites below including `adjustments-bill-payments` and `advance-money` — preview and save €40 against €50 instead of 409. No filing. Another €10 of food absorbs it. Pay for items moves whole or partial lines leaving the source overpaid. Combined Counter payment still refuses `bill.payments_received`.
+- `advance-final` — one €10 refund, one −€10 correction against €50, then a €0 bill deducting €40. Check both deliveries, mixed payments, rollback, replay, stale 409 `advance.taken_off_final_invoice` and manual correction rights and issue.
+- `bill-refunds.card` — pending holds issue, decline permits a different retry, completed but unfiled blocks a fresh ID, recovery issues once. `bill-money-notice` — Refund available, Keep per decision.
 
-## Size
-
-Estimate 100–190 product lines and 300–510 test lines added beyond C’s changes.
+Estimate 180–320 product and 400–650 test lines added beyond C.
 
 ```
 Land-check:
-product: 100-190
-tests: 300-510
+product: 180-320
+tests: 400-650
 files:
 - apps/server/src/bill-advances.ts
 - apps/server/src/bill-balance.ts
@@ -41,6 +40,12 @@ files:
 - apps/server/src/reopened-advance-correction.ts
 - apps/server/src/advance-reopening.ts
 - apps/server/src/invoice-corrections.ts
+- apps/server/src/invoice-correction-alerts.ts
+- apps/server/src/tender-refund-sends.ts
+- apps/server/src/bill-discounts-api.ts
+- apps/server/src/guide/*/table-service.md
+- apps/till/src/i18n/codes.ts
+- docs/superpowers/plans/2026-12-08-f-overpaid-advance-correction.md
 - apps/server/src/advance-money.test.ts
 - apps/server/src/advance-final.test.ts
 - apps/server/src/bill-refunds.card.test.ts
