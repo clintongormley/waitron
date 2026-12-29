@@ -1621,6 +1621,7 @@ it.each(["ready", "pending refund", "failed read"])(
     await expect
       .poll(() => root.querySelector("[data-pay-overpaid]")?.textContent)
       .toContain("1.80");
+    expect(root.querySelector("wt-dialog")!.description).toContain(" · Reopened · ");
     if (mode === "ready") {
       const rows = root.querySelectorAll("wt-menu-row[data-history]");
       expect(rows).toHaveLength(1);
@@ -1935,6 +1936,9 @@ it.each(refundSources)("checks a pending %s refund", async (source) => {
     return;
   }
   await expect.poll(() => root.textContent).not.toContain("Waiting for the card provider");
+  expect(root.querySelector("wt-dialog")!.description.includes(" · Reopened · ")).toBe(
+    source === "reopened",
+  );
   if (dashboard) expect(resolveOrderRefund).toHaveBeenCalledExactlyOnceWith("bill-1", "refund-2");
   else expect(resolveOrderRefund).not.toHaveBeenCalled();
   expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");

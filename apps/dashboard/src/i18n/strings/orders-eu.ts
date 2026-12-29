@@ -88,6 +88,7 @@ export const basqueOrders = {
   "orders.detail.unnamed_party": "Izenik gabeko taldea",
   "orders.detail.guests": "Mahaikideak: {count}",
   "orders.detail.opened": "Irekiera: {opened} ({by})",
+  "orders.detail.reopened": "Berriro irekita",
   "orders.detail.when_day_closed": ". Itxiera: {closed} (eguna ixtean)",
   "orders.detail.closed_by": ". Itxiera: {closed} ({name})",
   "orders.detail.departure": leftUnpaid,

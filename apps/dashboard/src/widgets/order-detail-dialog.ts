@@ -860,7 +860,7 @@ export class OrderDetailDialog extends LitElement {
         ?form-width=${!detail}
         .open=${this.orderId !== null}
         heading=${t("orders.view")}
-        .description=${detail && this.balance ? [...orderPlace(detail, this.#bill), date(detail.row.at)].filter(Boolean).join(" · ") : ""}
+        .description=${detail && this.balance ? [...orderPlace(detail, this.#bill), detail.row.status === "open" && t("orders.detail.reopened"), date(detail.row.at)].filter(Boolean).join(" · ") : ""}
         .opener=${this.opener?.() ?? null}
       >
         <slot></slot>

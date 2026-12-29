@@ -68,6 +68,7 @@ export const galicianOrders = {
   "orders.detail.unnamed_party": "Grupo sen nome",
   "orders.detail.guests": "Comensais: {count}",
   "orders.detail.opened": "Apertura: {opened}, por {by}",
+  "orders.detail.reopened": "Reaberta",
   "orders.detail.when_day_closed": ". Peche: {closed} ao pechar a xornada",
   "orders.detail.closed_by": ". Peche: {closed} por {name}",
   "orders.detail.departure": customerLeft,
