@@ -279,9 +279,9 @@ export class OrderReprintDialog extends LitElement {
     if (this.mode === "choose") return t("orders.print_document.title");
     if (this.mode === "receipt")
       return t(
-        this.row?.invoiceType === "F1" && this.designation === "original"
-          ? "orders.print_document.receipt_title"
-          : "orders.reprint.title",
+        this.row?.invoiceType === "F1" && this.designation === "duplicate"
+          ? "orders.reprint.title"
+          : "orders.print_document.receipt_title",
       );
     return t(
       this.designation === "original"
@@ -358,7 +358,7 @@ export class OrderReprintDialog extends LitElement {
           : this.#renderPrinters()
       }
       ${this.unavailablePrinter ? html`<p role="status">${t("orders.print_document.unavailable")}</p>` : nothing}
-      ${this.sentTo === null ? nothing : html`<p role="status">${fill("printers.reprint_sent", { printer: this.sentTo })}</p>`}
+      ${this.sentTo === null ? nothing : html`<p role="status">${fill("orders.print_invoice.queued", { invoice: invoiceNumber, printer: this.sentTo })}</p>`}
       ${
         !this.readFailure &&
         this.mode !== "choose" &&

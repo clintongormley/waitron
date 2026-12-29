@@ -91,7 +91,7 @@ it.each(["F2", "F1"] as const)(
   },
 );
 
-it("prints a duplicate on the selected printer and says where it went", async () => {
+it("prints a receipt on the selected printer and says where it went", async () => {
   setLocale("en-GB");
   const api = {
     getOrderPrinters: vi.fn().mockResolvedValue([
@@ -109,7 +109,7 @@ it("prints a duplicate on the selected printer and says where it went", async ()
     expect(el.shadowRoot!.querySelector("wt-combobox")?.options).toHaveLength(2),
   );
   expect(el.shadowRoot!.textContent).toContain("Bill No. 12, invoice A/12");
-  expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Reprint the receipt");
+  expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Print the receipt");
   expect(printButton(el).textContent?.trim()).toBe("Print");
   el.shadowRoot!.querySelector("wt-combobox")!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "printer-2" }, bubbles: true, composed: true }),
@@ -118,10 +118,12 @@ it("prints a duplicate on the selected printer and says where it went", async ()
   expect(printButton(el).textContent?.trim()).toBe("Print on Kitchen");
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
   await vi.waitFor(() => expect(api.reprintOrder).toHaveBeenCalledWith("bill-1", "printer-2"));
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Reprint sent to Kitchen"));
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.textContent).toContain("Invoice A/12 queued for Kitchen."),
+  );
 });
 
-it("says the printer the copy was sent to, though another was chosen while the request was on its way", async () => {
+it("says the printer the receipt was sent to, though another was chosen while the request was on its way", async () => {
   setLocale("en-GB");
   let finish!: (queued: { jobId: string }) => void;
   const api = {
@@ -149,9 +151,9 @@ it("says the printer the copy was sent to, though another was chosen while the r
   );
   finish({ jobId: "job-1" });
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain("Reprint sent to Bar printer"),
+    expect(el.shadowRoot!.textContent).toContain("Invoice A/12 queued for Bar printer."),
   );
-  expect(el.shadowRoot!.textContent).not.toContain("sent to Kitchen");
+  expect(el.shadowRoot!.textContent).not.toContain("queued for Kitchen");
 });
 
 it("puts a bill label holding the invoice placeholder, and a printer name holding a replacement pattern, in as written", async () => {
@@ -171,7 +173,7 @@ it("puts a bill label holding the invoice placeholder, and a printer name holdin
   expect(el.shadowRoot!.textContent).toContain("Bill Terrace {invoice} $&, invoice A/12");
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain("Reprint sent to Bar printer $&"),
+    expect(el.shadowRoot!.textContent).toContain("Invoice A/12 queued for Bar printer $&."),
   );
 });
 
@@ -238,7 +240,7 @@ it("shows a failed printer read as the panel at the top of the window, not besid
   );
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
   await vi.waitFor(() =>
-    expect(dialog.shadowRoot!.activeElement?.textContent?.trim()).toBe("Reprint the receipt"),
+    expect(dialog.shadowRoot!.activeElement?.textContent?.trim()).toBe("Print the receipt"),
   );
   expect(readPanel(el)).toBeNull();
 });
@@ -1052,6 +1054,9 @@ describe("printing a full invoice", () => {
     expect(loadingLine(el)).not.toBeNull();
     arrive([{ id: "new", name: "New printer" }]);
     await vi.waitFor(() => expect(chooser(el)?.value).toBe("new"));
+    expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe(
+      t("orders.print_document.receipt_title"),
+    );
   });
 
   it("keeps independent browser printer memories for Receipt and Invoice", async () => {
