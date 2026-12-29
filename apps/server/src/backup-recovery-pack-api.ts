@@ -49,7 +49,7 @@ import {
 import { drawRecoveryPack, nextPackNumber } from "./backup-recovery-pack-output.js";
 import { packStatus } from "./backup-recovery-pack-status.js";
 import { DISK_HOST_STATUS, repairDiskRoot, type WriteDiskMasterKey } from "./disk-master-key.js";
-import { pruneDiskRoots, saveDiskRoot } from "./disk-root.js";
+import { oldDiskRoots, pruneDiskRoots, saveDiskRoot } from "./disk-root.js";
 import type { BackupRuntimeStatus } from "./backup-supervisor.js";
 import type { Turns } from "./backup-turns.js";
 import type { Logger } from "./logger.js";
@@ -295,7 +295,7 @@ export function mountBackupRecoveryPackMakeApi(
         });
       const typed = await packKey(c);
       // A receipt and a replacement must take turns even while confirmation writes the disk key.
-      await receiptAdmission.withAdmission(() =>
+      const markEnded = await receiptAdmission.withAdmission(() =>
         deps.turns(() =>
           withTransaction(deps.db, async (tx) => {
             let keyNumber: number;
@@ -308,8 +308,11 @@ export function mountBackupRecoveryPackMakeApi(
             }
             const { doc, revision } = await readSettings(tx, RECOVERY_PACK_SETTINGS);
             // A Preparation page left open through a Go live reports practice's pack here.
-            if (!doc.pending || doc.carriedKey === keyNumber) return;
-            if (!("number" in doc)) return removePackRecord(tx);
+            if (!doc.pending || doc.carriedKey === keyNumber) return false;
+            if (!("number" in doc)) {
+              await removePackRecord(tx);
+              return true;
+            }
             const record = { ...doc };
             delete record.pending;
             delete record.carriedKey;
@@ -318,9 +321,14 @@ export function mountBackupRecoveryPackMakeApi(
               expectedRevision: revision,
               personId: null,
             });
+            return true;
           }),
         ),
       );
+      // Not awaited: the disk can be slow, and the mark has already gone.
+      void retireOldDiskSlots(typed, markEnded).catch((error: unknown) => {
+        log("warn", "backup.disk_slot_retire_failed", { errorCode: failure(error) });
+      });
       return c.body(null, 204);
     });
   });
@@ -549,7 +557,7 @@ export function mountBackupRecoveryPackMakeApi(
 
   /** Takes the waiting key as the venue's master key, and its pack as the venue's latest, once the
    * browser sends back the key its pack showed, and answers whether backups now take its backup
-   * key. A repeated confirm can finish retiring the previous disk slot. */
+   * key. The older disk slots stay until the new pack is used: no page has shown the key yet. */
   async function confirmNewMasterKey(
     token: string,
     number: number,
@@ -581,10 +589,7 @@ export function mountBackupRecoveryPackMakeApi(
           invalid("unknown_pack");
         return { publicKey: current.publicKey, bytes };
       });
-      if (deps.writeDiskMasterKey !== undefined) {
-        await saveDiskRoot(deps.stateDir, confirmed.bytes);
-        await retireDiskSlot(confirmed.bytes, confirmed.publicKey);
-      }
+      if (deps.writeDiskMasterKey !== undefined) await saveDiskRoot(deps.stateDir, confirmed.bytes);
       return backupsTake(confirmed.publicKey);
     }
     if (bytes === null || !masterKeyMatches(bytes, waiting.checkValue)) invalid("unknown_pack");
@@ -623,28 +628,41 @@ export function mountBackupRecoveryPackMakeApi(
         madeAt: new Date(waiting.madeAt),
         madeBy: waiting.personId,
       });
-      await savePackRecord(tx, {
+      const record = {
         number,
         madeAt: waiting.madeAt,
         madeBy: waiting.personId,
         cloudQr: waiting.cloudQr,
         masterKeyPack: number,
         copiesDigest: waiting.copiesDigest,
-      });
+      };
+      await savePackRecord(tx, record, undefined, true);
     });
     holder.forget();
     await deps.masterKeyTaken();
-    const backupsUseNewKey = await takeBackupKey(waiting, bytes);
-    await retireDiskSlot(bytes, waiting.publicKey).catch((error: unknown) => {
-      log("warn", "backup.disk_slot_retire_failed", { errorCode: failure(error) });
-    });
-    return backupsUseNewKey;
+    return takeBackupKey(waiting, bytes);
   }
 
-  async function retireDiskSlot(bytes: Uint8Array, publicKey: Uint8Array): Promise<void> {
-    if (deps.writeDiskMasterKey === undefined) return;
-    await deps.writeDiskMasterKey(nodeId, bytes, true);
-    await pruneDiskRoots(deps.stateDir, masterKeyId(publicKey).toString("hex"));
+  /** Leaves the disk only the slot and key file of the typed key, if that is still the current one
+   * and its pack is saved. A use that did not end the mark asks the disk only while another key's
+   * file is left. */
+  async function retireOldDiskSlots(typed: string, markEnded: boolean): Promise<void> {
+    const write = deps.writeDiskMasterKey;
+    if (write === undefined) return;
+    await deps.turns(async () => {
+      const bytes = decodeMasterKeyCode(typed);
+      try {
+        const { doc } = await readSettings(deps.db, RECOVERY_PACK_SETTINGS);
+        const current = await readCurrentMasterKey(deps.db);
+        if (doc.pending || !current || !masterKeyMatches(bytes, current.checkValue)) return;
+        const keyId = masterKeyId(current.publicKey).toString("hex");
+        if (!markEnded && (await oldDiskRoots(deps.stateDir, keyId)).length === 0) return;
+        await write(nodeId, bytes, true);
+        await pruneDiskRoots(deps.stateDir, keyId);
+      } finally {
+        bytes.fill(0);
+      }
+    });
   }
 
   async function takeBackupKey(waiting: WaitingMasterKey, masterKey: Uint8Array): Promise<boolean> {

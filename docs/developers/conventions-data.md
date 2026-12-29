@@ -8205,7 +8205,7 @@ write that makes the box live. The next start moves the files, before the server
   meanwhile, once the time has again been confirmed for two minutes. If an
   earlier start had already deleted practice, the slots are tried once more and the swap file goes
   either way. Practice's recovery pack opens the disk until somebody makes a new recovery pack on live,
-  and after that only through a slot left behind. Once the clean-up is over, each full start of a box that has an
+  and that pack is downloaded, printed or copied; after that only through a slot left behind. Once the clean-up is over, each full start of a box that has an
   encrypted disk and is neither a spare nor fenced adds a job that tries once more to remove such a slot
   (`leftDiskKeyJob`), if `disk-root/` holds another key's file and the current key's pack is saved or the key is the one from practice.
 - The box restarts as live as soon as `save` is done, without waiting for the page. Test: "restarts as
@@ -8217,16 +8217,22 @@ write that makes the box live. The next start moves the files, before the server
   Tests: `go-live-backup-key.boot.test.ts`, on local backup files and with a simulated disk, and, for
   the new key, "live gets a new master key when practice's backup key %s" in `go-live-build.test.ts`.
 - `pending` in the pack record (`RECOVERY_PACK_SETTINGS`) says that nobody has downloaded, printed or
-  copied live's own pack. While it is there the Dashboard shows `backup.recovery_pack_not_received`, which a first setup or a restore whose pack nobody
-  saved shows too. `POST /api/backup/recovery-pack/used` removes it, but not for the key named by
+  copied live's own pack, or the pack of a new master key: every confirmation of one sets it. While it is there the Dashboard shows `backup.recovery_pack_not_received`, which a first setup or a restore whose pack nobody
+  saved shows too. The alert waits until five minutes after a person made the pack, because the page may
+  still be showing the key; Still to do does not wait. Tests: `recovery-pack-alert.test.ts`. `POST /api/backup/recovery-pack/used` removes it, but not for the key named by
   `carriedKey`, the one from practice: a Preparation page left open can still report that key. Test: "a
   pack with the key practice brought leaves the pack pending, until a new key's is used" in
   `backup-recovery-pack-api.make.test.ts`.
 - The clean-up job, and the one try at each later start, leave the slots and key files alone while
   `pending` is there, unless live runs under `carriedKey`: practice's pack holds that key, and live's
   own slot opens with it. A key that somebody made on live is left alone too, because the box takes it
-  before the page shows it. A start after its pack is saved tries to remove the older slots. The confirmation
-  of a new key does not wait: it tries at once to remove every other slot. Tests: "%s practice's slot while live %s and nobody has
+  before the page shows it. The confirmation of a new key removes no slot and no key file. Once
+  `/used` has answered for the current key, with `pending` gone, a backup turn of its own removes every
+  other slot and key file; if the disk refuses, the next such report or the next start tries again
+  while another key's file is left. An older slot can go sooner: when a second new key needs its room,
+  on a spare that follows the new key, and at a Go live, which keeps only the slots of practice's
+  current key, saved or not. Tests: "the old master key's disk entry goes only once the new key's pack
+  is used" in `backup-recovery-pack-api.backup-key.test.ts`, and "%s practice's slot while live %s and nobody has
   saved its pack" and "removes at a later start the old key that the disk would not give up" in
   `go-live-cleanup.test.ts`.
 - When practice had Stripe on, live's Still to do says so (`hadStripe`), since the login does not come.
