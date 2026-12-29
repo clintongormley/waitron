@@ -3,8 +3,8 @@ import { markIncidentHandled } from "@waitron/core";
 import { incidents, type Transaction } from "@waitron/db";
 import { jobOrigin } from "@waitron/shared";
 
-/** Marks handled, by `personId` (null for Waitron itself), the open alert that says AEAT refused
- * the record `recordId`. */
+/** Marks handled, by `personId` (null for Waitron itself), the open alerts that say AEAT refused the
+ * record `recordId`, or why its case opened. */
 export async function handleRefusalAlert(
   tx: Transaction,
   recordId: string,
@@ -17,7 +17,8 @@ export async function handleRefusalAlert(
     .where(
       and(
         eq(incidents.source, jobOrigin("fiscal_filing").source),
-        eq(incidents.code, "fiscal.registro_rechazado"),
+        sql`${incidents.code} in ('fiscal.registro_rechazado', (select case_cause
+          from verifactu_submissions where registro_id = ${recordId}))`,
         isNull(incidents.acknowledgedAt),
         sql`${incidents.params} ->> '$.registroId' = ${recordId}`,
       ),

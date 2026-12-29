@@ -62,3 +62,31 @@ export async function closeRefusedCases(
     await handleRefusalAlert(tx, id, null, now);
   }
 }
+
+/** Ends every open case, or only `registroId`'s, that a later record already puts right: a new record
+ * of the same invoice; and for a refusal, the invoice's replacement, a correction issued again, or a
+ * correction filed as replacing 0.00 of an invoice that stood at more ({@link heldOf}'s "nothing"). */
+export async function closePutRightCases(tx: Transaction, now: Date, registroId?: string) {
+  const rows = await tx.all<{ id: string; remedy: string | null }>(sql`
+    select r.id, coalesce(
+      (select id from verifactu_records where corrects_registro_id = r.id),
+      (with recursive invoice(id) as (
+          select r.sale_id
+          union select corrects_sale_id from sales where id = r.sale_id
+          union select invoice_sale_id from sale_reissues
+            join invoice on original_sale_id = invoice.id or credit_sale_id = invoice.id)
+        select p.id from invoice join sales s on s.corrects_sale_id = invoice.id
+        join verifactu_records p on p.sale_id = s.id
+        where e.estado = 'rechazado' and (
+          s.repeats_sale_id = r.sale_id
+          or (s.replaces_original = 1 and s.corrects_sale_id = r.sale_id)
+          or (s.restated_total <> s.total
+            and p.importe_rectificacion ->> '$.BaseRectificada' = '0.00'
+            and p.sif_id = r.sif_id and p.secuencia > r.secuencia))
+        order by p.rowid limit 1)) as remedy
+    from verifactu_submissions e join verifactu_records r on r.id = e.registro_id
+    where e.case_opened_at is not null and e.case_resolved_at is null
+      ${registroId === undefined ? sql`` : sql`and e.registro_id = ${registroId}`}`);
+  for (const { id, remedy } of rows)
+    if (remedy !== null) await closeRefusedCases(tx, [{ id }], remedy, now, "already-corrected");
+}

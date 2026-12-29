@@ -1073,6 +1073,21 @@ it("marks that record's refusal alert handled, and no other alert", async () => 
   expect(handled).toMatchObject([{ ...alert, ...mark }]);
 });
 
+it("ends the warning about a record AEAT accepted with errors when its correction closes the case", async () => {
+  const decision = await acceptedDescriptionDecision();
+  const params = { registroId: decision.registroId as string, codigo: 2000, mensaje: "" };
+  await withTransaction(suite.db, (tx) =>
+    recordIncident(tx, {
+      origin: jobOrigin("fiscal_filing"),
+      severity: "warning",
+      detectedAt: NOW,
+      error: new AppError("fiscal.aceptado_con_errores", params),
+    }),
+  );
+  expect((await sendUnder(BOTH_OUTCOMES, decision)).status).toBe(200);
+  expect(await suite.db.select().from(incidents)).toMatchObject([{ acknowledgedBy: personId }]);
+});
+
 it("sends nothing again once a look-up found another record of the invoice at AEAT", async () => {
   const found = { source: "consulta", fingerprint: "OTHER" } as never;
   await withTransaction(suite.db, (tx) =>

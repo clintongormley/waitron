@@ -35,6 +35,7 @@ import {
 } from "./filing-cases.js";
 import { keepAnswerBeforeClearing } from "./history.js";
 import { altasOfIdentity, currentAltaRefused, identityOf } from "./refused-current-alta.js";
+import { closePutRightCases } from "./refused-versions.js";
 import { decodeRegistroRow, fromRegistroRow, toAeatDate } from "./registro-row.js";
 import type { Entorno, RegistroRow } from "./registro-row.js";
 import { AGENCY_FAULT_CODES, letsLaterRecordsGo } from "./sent-again.js";
@@ -1198,6 +1199,8 @@ async function applyOutcome(
         result,
       );
       await openCase(tx, row, "fiscal.registro_rechazado", linea, csv, now);
+      // Another box may already have put this record right.
+      await closePutRightCases(tx, now, row.id);
       result.recordsHalted += 1;
       return;
     }

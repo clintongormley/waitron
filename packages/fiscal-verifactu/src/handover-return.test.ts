@@ -31,7 +31,11 @@ import { AppError, jobOrigin, saleId } from "@waitron/shared";
 import { seedPerson, seedWorkingOrder, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { archiveTo, openBackupQuery } from "@waitron/store";
+import { createFakeAeat } from "@waitron/verifactu/testing";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
+import { staticResolver } from "../test/write-path-fixtures.js";
+import { DEFAULT_SKIP_RETRY_MS, drain } from "./drain.js";
+import { closePutRightCases } from "./refused-versions.js";
 import { cancelOn, openSuccessorInstallation, recordTakeover } from "../test/takeover-fixture.js";
 import { withoutIdentityTriggers } from "../test/sif-fixture.js";
 import { listFilingCases, openFilingCase, recordCaseEvent } from "./filing-cases.js";
@@ -2299,6 +2303,135 @@ it.each([
     expect(alerts.map((alert) => alert.params.count)).toEqual([1]);
     const unhandled = receiver.db.all(sql`select 1 from incidents where acknowledged_at is null`);
     expect(unhandled).toHaveLength(decidedKey === null ? 0 : 1);
+  },
+);
+
+const replacing = (BaseRectificada: string, CuotaRectificada: string) => ({
+  TipoFactura: "R5" as const,
+  TipoRectificativa: "S" as const,
+  ImporteRectificacion: { BaseRectificada, CuotaRectificada },
+});
+const nothing = replacing("0.00", "0.00");
+const restating = { restatedTotal: 12345, restatedVatBreakdown: [] };
+const fromZero = { ...restating, total: 12345 };
+
+describe.each(["by the old box", "here after the hand-back"])("a record refused %s", (by) => {
+  it.each([
+    ["receipt", "sent again as a new record", "resolved", null, { Subsanacion: "S" }],
+    ["receipt", "replaced", "resolved", { replacesOriginal: true }, nothing],
+    ["receipt", "given another customer", "resolved", restating, nothing],
+    ["receipt", "partly refunded", "open", {}, {}],
+    ["receipt", "restated over what AEAT holds", "open", restating, replacing("102.02", "21.43")],
+    ["receipt", "restated after standing at zero", "open", fromZero, nothing],
+    ["correction", "issued again", "resolved", { repeats: true }, {}],
+    ["correction", "given another customer", "resolved", restating, nothing],
+    ["correction", "of a replaced receipt", "open", { replacesOriginal: true }, nothing],
+  ] as const)("a %s %s: its case is then %s", async (kind, _, status, columns, input) => {
+    const { earlier } = await boxesWithAnEarlierOne();
+    const receipt = await appendOriginal(earlier, "Earlier", 1);
+    const corrects = { correctsSaleId: receipt.saleId };
+    const restates = columns !== null && "restatedTotal" in columns;
+    let target = receipt;
+    if (kind === "correction") {
+      const version = restates ? { ...restating, restatesSaleId: receipt.saleId } : {};
+      const sale = await seedSale(suite.db, earlier, 2, { ...corrects, ...version });
+      target = await appendOriginal(earlier, "Earlier", 2, sale);
+    }
+    const undecided = await appendOriginal(earlier, "Earlier", 3);
+    const here = by !== "by the old box";
+    if (here) await receiveOwn(earlier);
+    const { repeats, ...own } = { repeats: false, ...columns };
+    const number = columns === null ? 1 : 4;
+    const links = {
+      ...corrects,
+      ...(restates && { restatesSaleId: target.saleId }),
+      ...(repeats && { repeatsSaleId: target.saleId }),
+    };
+    const sale =
+      columns === null
+        ? receipt.saleId
+        : await seedSale(suite.db, earlier, number, { ...links, ...own });
+    const remedy = altaFor(earlier, sale, number, 4);
+    Object.assign(remedy.input, input, { IDEmisorFactura: receipt.issuerTaxId });
+    remedy.input.NumSerieFactura = `Earlier/${number}`;
+    remedy.input.SistemaInformatico.NumeroInstalacion = receipt.installation;
+    if (columns === null) remedy.correctsRegistroId = target.recordId;
+    const { id: remedyId } = await withTransaction(suite.db, (tx) =>
+      appendToChain(tx, earlier.nodeId, remedy),
+    );
+    // AEAT refused the remedy too, so its own case is left for a person.
+    await suite.db.execute(sql`insert into verifactu_submissions
+      (registro_id, estado, codigo_error, proximo_intento_en)
+      select id, 'rechazado', '1179', ${returnedAt.toISOString()} from verifactu_records`);
+    await receiveOwn(earlier);
+    if (here) {
+      const aeat = createFakeAeat({ serverNow: returnedAt, tiempoEsperaInicial: 5 }).client();
+      const refusing: typeof aeat = {
+        consultar: (...asked) => aeat.consultar(...asked),
+        submit: async (...sent) => {
+          const answer = await aeat.submit(...sent);
+          const refused = { EstadoRegistro: "Incorrecto" as const, CodigoErrorRegistro: 1179 };
+          const RespuestaLinea = answer.RespuestaLinea.map((line) => ({ ...line, ...refused }));
+          return { ...answer, RespuestaLinea };
+        },
+      };
+      const resolveClient = staticResolver(refusing);
+      const seat = { db: receiver.db, environment: "production" as const, resolveClient };
+      await drain({ ...seat, skipRetryMs: DEFAULT_SKIP_RETRY_MS }, returnedAt);
+    }
+    const cases = await withTransaction(receiver.db, listFilingCases);
+    const alerts = receiver.db.all<{ id: string }>(
+      sql`select params ->> '$.registroId' as id from incidents where acknowledged_at is null`,
+    );
+    const shown = [target.recordId, undecided.recordId, remedyId].map((id) => [
+      cases.find((row) => row.registroId === id)?.status,
+      alerts.some((alert) => alert.id === id),
+    ]);
+    expect(shown).toEqual([
+      [status, here && status === "open"],
+      ["open", here],
+      ["open", false],
+    ]);
+  });
+});
+
+it.each(["rechazado", "aceptado_con_errores"])(
+  "a new customer on a full invoice made from a receipt puts right what was refused before it, not after: %s",
+  async (estado) => {
+    const { main, earlier } = await boxesWithAnEarlierOne();
+    const receipt = await appendOriginal(earlier, "Earlier", 1);
+    const { invoiceId } = await reissue(receipt.saleId, earlier, 2);
+    let restatesSaleId = saleId(invoiceId);
+    for (const [number, input] of [nothing, replacing("102.02", "21.43")].entries()) {
+      const links = { correctsSaleId: saleId(invoiceId), restatesSaleId, ...restating };
+      restatesSaleId = await seedSale(suite.db, earlier, 4 + number, links);
+      const fix = altaFor(earlier, restatesSaleId, 4 + number, 4 + number);
+      Object.assign(fix.input, input, { IDEmisorFactura: receipt.issuerTaxId });
+      fix.input.SistemaInformatico.NumeroInstalacion = receipt.installation;
+      await withTransaction(suite.db, (tx) => appendToChain(tx, earlier.nodeId, fix));
+    }
+    await suite.db.execute(sql`insert into verifactu_submissions
+      (registro_id, estado, codigo_error, proximo_intento_en)
+      select id, ${estado}, '1179', ${returnedAt.toISOString()} from verifactu_records`);
+    await receiveOwn(earlier);
+    const cases = await withTransaction(receiver.db, listFilingCases);
+    const before = estado === "rechazado" ? "resolved" : "open";
+    expect(cases.map((row) => row.status)).toEqual([before, before, before, "open", "open"]);
+
+    // This box's own later correction, first on its own chain.
+    const links = { correctsSaleId: saleId(invoiceId), restatesSaleId, ...restating };
+    const own = altaFor(main, await seedSale(receiver.db, main, 1, links), 1, 1);
+    const left = await withTransaction(receiver.db, async (tx) => {
+      const { id } = await appendToChain(tx, main.nodeId, own);
+      await tx.execute(sql`insert into verifactu_submissions (registro_id, estado, proximo_intento_en)
+        values (${id}, 'rechazado', ${returnedAt.toISOString()})`);
+      const cause = "fiscal.registro_rechazado" as const;
+      const evidence = { codigo: 1179, mensaje: null, csv: null };
+      await openFilingCase(tx, { registroId: id, cause, evidence, now: returnedAt });
+      await closePutRightCases(tx, returnedAt);
+      return listFilingCases(tx);
+    });
+    expect(left.at(-1)).toMatchObject({ status: "open", events: [] });
   },
 );
 
