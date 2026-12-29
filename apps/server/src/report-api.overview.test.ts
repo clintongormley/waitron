@@ -11,6 +11,7 @@ import {
   CORE_MIGRATIONS,
   diningTables,
   tableMerges,
+  floorPlanTables,
   floorZones,
   parties,
   partyTables,
@@ -238,6 +239,40 @@ describe("mountReportApi — /reports/overview", () => {
     const response = await get(mountApp());
     expect(response.status).toBe(200);
     expect(((await response.json()) as OverviewBody).openTables).toEqual({ open: 1, total: 2 });
+  });
+
+  it("counts a zone's saved tables until its first floor is laid out, a joined table by its parts", async () => {
+    const zoneIds: string[] = [];
+    const savedIn = async (zone: { active?: boolean; todayBusinessDay?: string }) => {
+      const { id: zoneId } = (await seedZone(suite.db, { name: randomUUID() }))!;
+      zoneIds.push(zoneId);
+      await suite.db.update(floorZones).set(zone).where(eq(floorZones.id, zoneId));
+      const saved = async (label: string, partOfTableId?: string) =>
+        (
+          await suite.db
+            .insert(floorPlanTables)
+            .values({ zoneId, label, partOfTableId })
+            .returning({ id: floorPlanTables.id })
+        )[0]!.id;
+      const joined = await saved("Long");
+      const [planTableId] = [await saved("1", joined), await saved("2", joined), await saved("3")];
+      // An imported table keeps its link to the saved one, and is not on a floor yet.
+      await suite.db.insert(diningTables).values({ zoneId, label: randomUUID(), planTableId });
+    };
+    onTestFinished(async () => {
+      await suite.db.delete(diningTables).where(inArray(diningTables.zoneId, zoneIds));
+      const saved = inArray(floorPlanTables.zoneId, zoneIds);
+      await suite.db.update(floorPlanTables).set({ partOfTableId: null }).where(saved);
+      await suite.db.delete(floorPlanTables).where(saved);
+      await suite.db.delete(floorZones).where(inArray(floorZones.id, zoneIds));
+    });
+    const openTables = async () =>
+      ((await (await get(mountApp())).json()) as OverviewBody).openTables;
+    await savedIn({ todayBusinessDay: "2026-08-30" });
+    await savedIn({ active: false });
+    expect(await openTables()).toEqual({ open: 1, total: 2 });
+    await savedIn({ active: true });
+    expect(await openTables()).toEqual({ open: 1, total: 5 });
   });
 
   it("counts a group's real tables under their own ids", async () => {
