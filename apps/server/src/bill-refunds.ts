@@ -359,15 +359,6 @@ async function readRefundSubject(
 }
 
 /**
- * Give back money from a payment of an open, placed or settled bill, under {@link refundNeedsOf}'s
- * answer; it may leave the bill owing (O14). The sale covers its tender, while the day close's extra stays on the payment. When a refund leaves an unsettled bill exactly paid, issue it or settle its receipt, or
- * close it if it was reopened.
- *
- * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers that
- * refund as it stands now, marked `replayed`, and writes nothing, except that a card refund still
- * pending is resumed, and its answer is not marked; the id with another
- * request, of another payment, or naming one of the bill's payments is `submission.id_reused`.
- *
  * Cash and staff-confirmed standalone-terminal refunds are completed in this transaction. A
  * connected card refund is written `pending` before its provider is asked (design §6b), and the
  * bill is locked until the evidence settles it.
