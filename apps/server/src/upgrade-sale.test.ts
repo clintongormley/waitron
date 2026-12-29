@@ -57,7 +57,7 @@ const source = useVenueDb({
 });
 let root: string;
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "waitron-upgrade-sale-"));
+  root = await mkdtemp(join(tmpdir(), "sale-"));
 });
 afterAll(async () => {
   if (root) await rm(root, { recursive: true, force: true });

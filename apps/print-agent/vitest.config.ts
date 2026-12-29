@@ -1,3 +1,4 @@
+import "../../vitest-temp.mjs";
 import { configDefaults, coverageConfigDefaults, defineConfig } from "vitest/config";
 
 // Tests use temporary state and local listeners, with no container or hardware.

@@ -1,3 +1,4 @@
+import "../../vitest-temp.mjs";
 import { coverageConfigDefaults, defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
 import type { BrowserCommand } from "vitest/node";

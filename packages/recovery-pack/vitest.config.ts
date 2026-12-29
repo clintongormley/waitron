@@ -1,3 +1,4 @@
+import "../../vitest-temp.mjs";
 import { coverageConfigDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({

@@ -1,3 +1,4 @@
+await import(import.meta.dirname.split("/.stryker-tmp/")[0] + "/../../vitest-temp.mjs");
 import { configDefaults, coverageConfigDefaults, defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
 import type { BrowserCommand } from "vitest/node";
