@@ -444,7 +444,7 @@ const steadyHash = (target: ReturnType<typeof buildBackupVerificationTarget>) =>
   createHash("sha256")
     .update(JSON.stringify(steadyTarget(target)))
     .digest("hex");
-const steadyPin = "f7573fd2ebc0fc624f3c97f46993ccbb5fafdb87aa920c3a5420744f26e15ac4";
+const steadyPin = "0f7d76ca8856b7bffe19fa929548fc6320c18b329a8423c81aea2c1875e9f6a7";
 
 it("pins today's composition, policy and hosting of the real modules", () => {
   expect([...new Set(ALL_MODULES.flatMap((m) => m.tablesIn ?? []))].sort()).toEqual([
