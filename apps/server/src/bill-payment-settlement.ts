@@ -58,6 +58,7 @@ import {
   receivedHoldsMoney,
   linkCardBillPayments,
   readPaymentRows,
+  receivedBefore,
   billPaymentTotal,
 } from "./bill-payment-rows.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
@@ -141,7 +142,6 @@ export async function issueAdvanceIfOwed(
 ): Promise<void> {
   if (!payment.ownReceipt || payment.state !== "received" || figures?.issued !== undefined) return;
   const workingOrderId = payment.workingOrderId;
-  // Read again: `payment` was written after any figures the caller read.
   const { held, advances } = await readHeld(tx, [workingOrderId], figures?.advances);
   const bill = figures ?? (await readBillFigures(tx, workingOrderId, advances));
   if (bill.issued !== undefined || advances.payments.has(payment.id)) return;
@@ -156,20 +156,6 @@ export async function issueAdvanceIfOwed(
   // Not a refusal: money already charged is still stored, and given back later.
   if (await isCancelled(tx, workingOrderId)) return;
   await issueAdvance(tx, deps, { ...cfg, printers }, payment);
-}
-// A reader payment can arrive after its row was written. Compare the highest rowid
-// at receipt in that case, and the payment's own rowid for immediate payments.
-async function receivedBefore(
-  tx: Transaction,
-  payment: PaymentRow,
-): Promise<(row: PaymentRow) => boolean> {
-  const rows = await tx
-    .select({ id: billPayments.id, written: sql<number>`${billPayments}.rowid` })
-    .from(billPayments)
-    .where(eq(billPayments.workingOrderId, payment.workingOrderId));
-  const written = new Map(rows.map(({ id, written }) => [id, written]));
-  const own = written.get(payment.id)!;
-  return (row) => row.state === "received" && (row.receivedAfterRow ?? written.get(row.id)!) < own;
 }
 type IssueOptions = {
   // The room can stop requiring payment while the guest is at the card provider.
@@ -306,7 +292,7 @@ export async function readyToIssue(
     zero &&
     !issued &&
     !crediting &&
-    (adjusted || (options.closeZero === "pressed" && ownReceived.length > 0)) &&
+    (adjusted || (options.closeZero === "pressed" && received.length > 0)) &&
     !(await hasStoredLines(tx, workingOrderId));
   if (zero && options.keptAt === undefined) {
     const closing = options.closeZero || advancesPaidAll || issuedAfterRefund || cancelled;
@@ -315,9 +301,7 @@ export async function readyToIssue(
     if (!allowTips && held.some(receivedHoldsMoney)) return unpaid;
   }
   if (compareDecimal(fundsOf(workingOrderId, due, held).received, due) !== 0) return unpaid;
-  // An advance's open correction could still file a corrective the invoice would not take off.
-  // Money already moved cannot be refused: the invoice waits, and closing or discarding that
-  // correction issues it if the bill is still paid off (`issueAdvanceBill` in invoice-corrections.ts).
+  // An open correction could still change the advance. Money already taken must stand.
   const correcting =
     credits.length === 0 ? undefined : await advanceWithOpenCorrection(tx, workingOrderId);
   if (correcting !== undefined) {

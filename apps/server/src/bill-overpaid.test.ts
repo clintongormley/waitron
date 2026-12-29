@@ -63,6 +63,7 @@ import {
   send,
   seatedWith,
   statusOf,
+  takeCashContribution,
   takeContribution,
   tendersOfBill,
   type BillVenue,
@@ -1977,15 +1978,20 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await invoicesOf(billId)).toEqual([]);
   });
 
-  it("Close settles a fully refunded empty bill without filing anything", async () => {
-    const { tabId: billId } = await seatedWith(venue, "Croquettes");
-    const paymentId = await take(billId, "cash", "5.00");
-    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
-    expect((await giveBack(billId, paymentId, "5.00")).status).toBe(200);
-    await closeAfterDecision(billId);
-    expect(fiscalRecordCount(venue, billId)).toBe(0);
-    expect(await invoicesOf(billId)).toEqual([]);
-  });
+  it.each([false, true])(
+    "Close settles an empty refund once, own receipt %s",
+    async (ownReceipt) => {
+      const { tabId: billId } = await seatedWith(venue, "Croquettes");
+      const paymentId = await takeCashContribution(venue, billId, "5.00", ownReceipt);
+      expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+      const result = await refundAsManager(venue, billId, paymentId, "5.00", { overpaid: true });
+      expect(result.status, JSON.stringify(result.json)).toBe(200);
+      await closeAfterDecision(billId);
+      await closeAfterDecision(billId, "settled");
+      expect(fiscalRecordCount(venue, billId)).toBe(0);
+      expect(await invoicesOf(billId)).toEqual([]);
+    },
+  );
 
   it("Finish closes a cancelled-to-empty bill after the money is given back, without an invoice", async () => {
     const { tabId: billId, partyId } = await seatedWith(venue, "Croquettes");

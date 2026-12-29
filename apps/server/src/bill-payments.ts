@@ -393,11 +393,7 @@ async function closeZeroBillIn(
   manualClose?: { refused?: AppError },
 ): Promise<ZeroClose> {
   if (balance.status === "settled") {
-    if (
-      compareDecimal(balance.tips, ZERO) > 0 &&
-      compareDecimal(balance.total, ZERO) === 0 &&
-      !(await hasInvoice(tx, workingOrderId))
-    )
+    if (compareDecimal(balance.total, ZERO) === 0 && !(await hasInvoice(tx, workingOrderId)))
       return { outcome: "settled", balance };
     return closedBill(tx, deps, cfg, workingOrderId, null);
   }
