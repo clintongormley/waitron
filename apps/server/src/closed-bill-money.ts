@@ -283,7 +283,8 @@ const unfiledBackSql = sql`coalesce((select sum(ur.applied_amount) from invoice_
             join refunds ur on ur.id = ul.tender_refund_id
             where uc.original_sale_id = av.id and uc.state <> 'filed' and +ur.state = 'completed'), 0)`;
 
-/** The money each of the settled bill `bill`'s advances holds over it ({@link overBillSql}), added up. */
+/** The money each of the settled bill `bill`'s advances holds over it ({@link overBillSql}), added up,
+ * leaving out one the bill gave up ({@link givenUpAdvanceSql}). */
 export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
   return sql`coalesce((select sum(${overBillSql(sale, unfiledBackSql)})
         from bill_payments ap join bill_advances ba on ba.bill_payment_id = ap.id
@@ -299,7 +300,8 @@ export interface AdvanceExcess {
   declared: number;
 }
 
-/** Each {@link AdvanceExcess} of the bill `billId`; none for a bill not settled. */
+/** Each {@link AdvanceExcess} of the bill `billId`, leaving out an advance it gave up; none for a bill
+ * not settled. */
 export function advanceExcesses(tx: Transaction, billId: string): AdvanceExcess[] {
   return tx
     .all<AdvanceExcess>(

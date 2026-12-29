@@ -1297,9 +1297,12 @@ stays open:
   never got are listed as not delivered.
 
 **A booking payment both boxes used on different bills (A2601).** Reopen bill on this box asks for it again once the
-old box's records are back. The agency ends 15.00 too high when the old box had moved every dish of the bill to a new
-one, and 5.00 too high when it had used only 5.00 of the 10.00. The amounts, and a third case with two lost boxes, are
-in [conventions-data.md](../developers/conventions-data.md) under its A2601 note.
+old box's records are back, unless they hold a receipt of that same bill. The agency ends 15.00 too high when the old
+box had moved every dish of the bill to a new one, and 5.00 too high when it had moved one dish to a bill it then
+closed, or had used only 5.00 of the 10.00 and nobody kept the rest. It stays 10.00 too low when the old box had closed
+the bill, given all its money back and used the payment on a separate table. The amounts, and a case with two lost
+boxes, are in
+[conventions-data.md](../developers/conventions-data.md#a-reopened-bill-can-stop-taking-off-a-booking-payment-another-bill-used).
 
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date

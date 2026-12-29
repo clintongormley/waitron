@@ -5,7 +5,7 @@ import { invoiceSeries } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { send } from "./testing/bill-venue.js";
+import { inTx, send } from "./testing/bill-venue.js";
 import { bookedParty, issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
@@ -17,6 +17,8 @@ import {
   standInAgency,
   takeOverOnCopy,
 } from "./testing/taken-over-box.js";
+import { readFindBill, readFindBills } from "./find-bill-bills.js";
+import { parseBillsQuery } from "./find-bill-query.js";
 import "./errors.js";
 
 const main = useVenueDb({
@@ -116,6 +118,20 @@ async function shown(box: AdvanceVenue, billId: string) {
   const { total, outstanding, overpaid } = await on(box).onAdvance.balance(billId);
   return { total, outstanding, overpaid };
 }
+const listed = async (box: AdvanceVenue, billId: string) => {
+  const query = parseBillsQuery(new URLSearchParams());
+  const { rows } = await inTx(box.venue, (tx) => readFindBills(tx, query));
+  return rows.filter(({ workingOrderId }) => workingOrderId === billId);
+};
+/** What the list, and the bill opened from it, say is paid and owed, each as the Pay window says. */
+async function listedAsPay(box: AdvanceVenue, billId: string) {
+  const { received, outstanding } = await on(box).onAdvance.balance(billId);
+  const opened = await inTx(box.venue, (tx) => readFindBill(tx, billId));
+  const rows = [...(await listed(box, billId)), opened];
+  const pay = { paid: received, stillOwed: outstanding };
+  expect(rows.map(({ paid, stillOwed }) => ({ paid, stillOwed }))).toEqual([pay, pay]);
+  return pay;
+}
 const paidUp = { outstanding: "0.00", overpaid: "0.00" };
 
 it.each<[string, Setup, string, string, string]>([
@@ -184,27 +200,40 @@ it("asks for it when the old box used it on a table opened after the last copy",
   expect(await shown(now, billId)).toMatchObject(paidUp);
 });
 
-it("asks for nothing when the old box split the table and used it on the new bill", async () => {
-  const { old, billId, payments } = await twoTables();
-  const now = await takeOverOnCopy(old);
-  const half = await on(old).moveToNewBill(billId, 3);
-  await on(old).moveDish(billId, half, 2);
-  await paidWith(old, half, payments, "0.00");
-  await pay(old, billId, "5.00", "cash");
-  await answerNotPaid(now, billId);
-  await paidWith(now, billId, payments);
-  papersGone(now);
-  await returnedTo(now, old);
-  const agency = standInAgency();
-  expect(await agencyHolds(now, agency)).toBe("20.00");
-  const filed = totals(now);
+it.each([
+  { split: "after the last copy", plates: 3, own: "5.00", filedThen: "20.00" },
+  {
+    split: "before the last copy, and moved more over",
+    plates: 4,
+    own: "10.00",
+    filedThen: "25.00",
+  },
+])(
+  "asks for nothing when the old box used it on a bill split off $split",
+  async ({ split, plates, own, filedThen }) => {
+    const { old, billId, payments } = await twoTables({ plates });
+    const halved = () => on(old).moveToNewBill(billId, plates);
+    const copied = split.startsWith("before") ? await halved() : undefined;
+    const now = await takeOverOnCopy(old);
+    const half = copied ?? (await halved());
+    await on(old).moveDish(billId, half, plates - 1);
+    await paidWith(old, half, payments, "0.00");
+    await pay(old, billId, own, "cash");
+    await answerNotPaid(now, billId);
+    await paidWith(now, billId, payments);
+    papersGone(now);
+    await returnedTo(now, old);
+    const agency = standInAgency();
+    expect(await agencyHolds(now, agency)).toBe(filedThen);
+    const filed = totals(now);
 
-  await on(now).reopen(billId);
-  expect(await shown(now, billId)).toMatchObject({ total: "15.00", ...paidUp });
-  on(now).ok(await on(now).onAdvance.close(billId));
-  expect(totals(now)).toEqual(filed);
-  expect(await agencyHolds(now, agency)).toBe("20.00");
-});
+    await on(now).reopen(billId);
+    expect(await shown(now, billId)).toMatchObject({ total: "15.00", ...paidUp });
+    on(now).ok(await on(now).onAdvance.close(billId));
+    expect(totals(now)).toEqual(filed);
+    expect(await agencyHolds(now, agency)).toBe(filedThen);
+  },
+);
 
 it("shows nothing left of the booking payment on the bill that gave it up", async () => {
   const { now, billId, mia } = await usedTwice();
@@ -262,8 +291,44 @@ it.each([
   const filed = totals(now);
   await on(now).reopen(billId);
   expect(await shown(now, billId)).toMatchObject({ total: "15.00", ...paidUp });
+  expect(await listedAsPay(now, billId)).toEqual({ paid: "15.00", stillOwed: "0.00" });
   on(now).ok(await on(now).onAdvance.close(billId));
   expect(totals(now)).toEqual(filed);
+});
+
+describe("the till's Bills list", () => {
+  it("says a paid bill that gave the payment up owes it, reopened, printed and reopened again", async () => {
+    const { now, billId } = await usedTwice();
+    await on(now).reopen(billId);
+    expect(await listedAsPay(now, billId)).toEqual({ paid: "5.00", stillOwed: "10.00" });
+    await pay(now, billId, "4.00", "cash");
+    expect(await listedAsPay(now, billId)).toEqual({ paid: "9.00", stillOwed: "6.00" });
+    on(now).ok(await on(now).onAdvance.close(billId));
+    papersGone(now);
+    await on(now).reopen(billId);
+    expect(await listedAsPay(now, billId)).toEqual({ paid: "9.00", stillOwed: "6.00" });
+    await pay(now, billId, "6.00", "cash");
+    expect(await listed(now, billId)).toEqual([]);
+  });
+
+  it("says so of a bill printed and not paid", async () => {
+    const { old, billId, other, payments } = await twoTables();
+    const now = await takeOverOnCopy(old);
+    await paidWith(old, other, payments);
+    await answerNotPaid(now, billId);
+    await paidWith(now, billId, payments, "0.00");
+    await on(now).onAdvance.print(billId);
+    papersGone(now);
+    await returnedTo(now, old);
+    expect(await listedAsPay(now, billId)).toEqual({ paid: "10.00", stillOwed: "5.00" });
+    await on(now).reopen(billId);
+    expect(await listedAsPay(now, billId)).toEqual({ paid: "0.00", stillOwed: "15.00" });
+    on(now).ok(await on(now).onAdvance.close(billId));
+    expect(await listedAsPay(now, billId)).toEqual({ paid: "0.00", stillOwed: "15.00" });
+    await pay(now, billId, "15.00", "cash");
+    expect(await listed(now, billId)).toEqual([]);
+    expect(await agencyHolds(now)).toBe("30.00");
+  });
 });
 
 describe("giving money back from the bill that stopped using the booking payment", () => {

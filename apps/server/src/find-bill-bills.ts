@@ -8,6 +8,7 @@ import {
   billPayments,
   workingOrders,
   correctivesOf,
+  givenUpAdvanceSql,
   orderPlaceFactsSql,
   readPlacedOrders,
   readVenueClock,
@@ -69,10 +70,12 @@ type RawBill = {
 };
 
 // A payment that paid an advance holds what is left of the advance, as the Pay window counts it
-// (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment.
+// (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment. It
+// holds nothing once its bill gave it up to another.
 const paymentHolds = sql`case when a.id is null
           then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
             where br.bill_payment_id = bp.id and br.state = 'completed'),0)
+          when ${givenUpAdvanceSql(sql`a.id`, sql`bp.working_order_id`)} then 0
           else a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
 
 function findBillsRelation(
@@ -110,9 +113,17 @@ function findBillsRelation(
   // are each corrective's total with the deductions it reverses taken back out.
   const takenOffBy = deductedBySql;
   const takenOff = takenOffBy(sql`s.id`);
-  // Closing a reopening replaces the original deduction. Until close, the payout alone reduces paid.
+  // Closing a reopening replaces the original deduction. Until close, the payout alone reduces paid,
+  // or giving an advance up to another bill (`givenUpAdvances`).
   const advanceChanges = sql`coalesce((select sum(${takenOffBy(sql`rb.corrective_sale_id`)})
     from bill_reopenings rb where rb.working_order_id = wo.id and rb.corrective_sale_id is not null),0)`;
+  // Negative: what the bill's receipt and its closed reopenings still take off for those advances.
+  const givenUpAdvances = sql`coalesce((select sum(gl.line_gross) from bill_payments gp
+    join bill_advances ga on ga.bill_payment_id = gp.id
+    cross join sale_lines gl on gl.deducts_sale_id = ga.advance_sale_id
+    where gp.working_order_id = wo.id and ${givenUpAdvanceSql(sql`ga.advance_sale_id`, sql`wo.id`)}
+      and (gl.sale_id = s.id or gl.sale_id in (select gr.corrective_sale_id from bill_reopenings gr
+        where gr.working_order_id = wo.id))),0)`;
   const liveTotal = sql`((select coalesce(sum(l.line_total),0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)})`;
   const reopened = sql`exists(select 1 from bill_reopenings r where r.working_order_id = wo.id and r.closed_at is null)`;
   // A received payment leaves a bill its guests left in collection, where Reopen bill is.
@@ -142,7 +153,7 @@ function findBillsRelation(
       case when ${reopened} then 0 else coalesce((select sum(c.total + ${takenOffBy(sql`c.id`)}) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) end as corrections,
       case when exists(select 1 from sale_settlements settled where settled.sale_id = s.id) then
         ${keptCentsSql(sql`s.id`, sql`wo.id`)} + ${takenOff} + ${advanceChanges}
-        + case when ${reopened} then ${heldCentsSql(sql`wo.id`)} - ${waitingAdvanceRefundSql(sql`wo.id`)} else ${usedCentsSql(sql`s.id`, sql`wo.id`)} end
+        + case when ${reopened} then ${heldCentsSql(sql`wo.id`)} - ${waitingAdvanceRefundSql(sql`wo.id`)} + ${givenUpAdvances} else ${usedCentsSql(sql`s.id`, sql`wo.id`)} end
       else (select coalesce(sum(${paymentHolds}),0)
         from bill_payments bp
         left join bill_advances ba on ba.bill_payment_id = bp.id
