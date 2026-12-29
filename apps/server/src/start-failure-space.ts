@@ -38,7 +38,7 @@ export async function spaceUsed(
     [words.oldData, usage.setAsideBytes],
     [words.otherFiles, usage.otherBytes + (usage.logBytes ?? 0)],
     [words.restaurant, usage.databaseBytes],
-    [words.backups, backupDirs.length ? usage.backupsBytes : null],
+    [words.backups, "note" in read || mounted ? usage.backupsBytes : null],
   ];
   const rows = sizes
     .filter((row): row is [string, number] => row[1] != null)

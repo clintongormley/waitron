@@ -279,7 +279,6 @@ export function recoveryApp(given: RecoveryDeps) {
     active++;
     try {
       await next();
-      if (form && c.res.ok) deps.sizes.clear();
     } finally {
       active--;
       arm();
@@ -435,6 +434,7 @@ export function recoveryApp(given: RecoveryDeps) {
       render: (view: Asked & Pick<View, "offers">) => Promise<BoxMessage>,
     ) =>
     async (view: Asked) => {
+      deps.sizes.clear();
       if (view.restarting || view.message?.kind === "moved") restarting = true;
       if (restarting) return restartingPage(view.locale, view.recover);
       const offers = offersFor(view.secure);
