@@ -4208,6 +4208,13 @@ a file truncated to 4 MiB took 4096 bytes. See the
 [ext4 and btrfs measurements](testing-guide.md#full-disk-starts-on-ext4-and-btrfs)
 for startup and **Start again** after the emptying step was removed in `14d632cbb3`.
 
+**Closing on a full btrfs disk (A2609, 29 December 2026).** At `177b7dc705`, we filled five
+btrfs images and five ext4 images after two cash sales on each. All ten servers answered new
+sale and order requests with HTTP 507 `storage.disk_full`. Only on shutdown did all five btrfs
+workers die with `SIGBUS` while accessing SQLite’s shared memory file (`venue.db-shm`). All five
+ext4 workers closed cleanly. After recovery, all ten confirmed btrfs sales retained their invoice
+series, number and fiscal record hash. We keep the 8 MiB startup spare and leave copy-on-write on.
+
 **Why no lock is taken to delete or write it.** It is in neither a venue folder nor
 `<state>/scratch/backup`, and a lock taken to delete it would need the room it exists to give. A
 release is an `unlink` that treats `ENOENT` as done; a top-up appends only while the file is short of
