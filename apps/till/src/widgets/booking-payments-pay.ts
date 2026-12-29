@@ -67,6 +67,13 @@ export class BookingTakeOff {
   }
 
   list(balance: BillBalance | null, busy: boolean): TemplateResult | typeof nothing {
+    if (
+      this.#refusal &&
+      balance?.payments.some(
+        (p) => p.method === "booking_advance" && p.saleId === this.#refusal?.payment.saleId,
+      )
+    )
+      this.#refusal = null;
     const refused = this.#refusal;
     const waiting = [...(balance?.bookingPaymentsWaiting ?? [])];
     if (refused && !waiting.some((p) => p.saleId === refused.payment.saleId))

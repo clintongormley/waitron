@@ -176,6 +176,48 @@ it.each([false, true])(
   },
 );
 
+it.each(["1000.00", "1400.00"])(
+  "Try again confirms the booking payment on a %s bill after losing both replies",
+  async (total) => {
+    const full = total === "1000.00";
+    let owed = balanceOf({ total, outstanding: total, bookingPaymentsWaiting: [acme] });
+    const getBillBalance = vi.fn(async () => owed);
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue(readerTill),
+      getPartyBills: async () => [
+        billOf({ total, outstanding: owed.outstanding, hasPayments: !!owed.payments.length }),
+      ],
+      getBillBalance,
+      takeOffBookingPayment: async () => {
+        owed = balanceOf({
+          total,
+          received: "1000.00",
+          outstanding: full ? "0.00" : "400.00",
+          payments: [takenOff],
+          bookingPaymentsWaiting: [],
+        });
+        getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    await openDialog(el, "rest");
+    await userEvent.click(inDialog(el, "[data-booking-payment]")!);
+    await expect.poll(() => inDialog(el, "[data-first-read-retry]")).toBeTruthy();
+    await userEvent.click(inDialog(el, "[data-first-read-retry]")!);
+    if (full) {
+      await expect.poll(() => dialog(el)).toBeNull();
+      expect(tableOrder(el).billBalance?.outstanding).toBe("0.00");
+    } else {
+      await expect
+        .poll(() => text(inDialog(el, "[data-quiet-pay-card]")))
+        .toBe(`Charge ${money("400.00")}`);
+      expect(inDialog(el, "[data-booking-payments]")).toBeNull();
+    }
+  },
+);
+
 it.each(["Exact", "Lost", "Overpaid", "Cancel", "save refused", "Pay closed", "staff changed"])(
   "%s when applying an advance asks about allergies",
   async (mode) => {

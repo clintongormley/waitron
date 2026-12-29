@@ -54,8 +54,20 @@ export class TillPayViews {
     };
   }
 
-  /** The last Take off that got no result: the same choice again finds what the box did. */
   #takeOffSent?: { key: string; id: string };
+
+  #bookingKey(open: BillPaying, saleId: string) {
+    return JSON.stringify([open.id, open.billId, saleId]);
+  }
+
+  async #bookingApplied(open: BillPaying, balance: BillBalance) {
+    const { app, placement } = this.options;
+    const session = placement.operatorSession();
+    this.#takeOffSent = undefined;
+    if (compareDecimal(decimal(balance.outstanding), decimal("0")) > 0) return;
+    await this.options.paymentChecks().rereadPayingOrder(open, balance);
+    if (app.isConnected && session === placement.operatorSession()) this.#dismissPay(open);
+  }
 
   #offer?: {
     id: number;
@@ -236,7 +248,21 @@ export class TillPayViews {
         .checkTimeOffered=${this.options.bill.checkTimeOffered}
         .retryBalance=${
           open.refusal?.balanceRead && !open.refunding && !open.asked
-            ? () => this.options.paymentChecks().retryBalance(open)
+            ? async () => {
+                await this.options.paymentChecks().retryBalance(open);
+                const now = this.options.bill.billPayingNow(open.id);
+                const pending = this.#takeOffSent;
+                if (
+                  pending &&
+                  now?.balance?.payments.some(
+                    (p) =>
+                      p.method === "booking_advance" &&
+                      p.saleId !== undefined &&
+                      pending.key === this.#bookingKey(open, p.saleId),
+                  )
+                )
+                  await this.#bookingApplied(open, now.balance);
+              }
             : undefined
         }
         .refreshChoice=${async () => {
@@ -301,7 +327,7 @@ export class TillPayViews {
         .takeOff=${async (saleId: string) => {
           const { id, billId } = open;
           const { app, bill, placement } = this.options;
-          const key = `${[id, billId, saleId]}`;
+          const key = this.#bookingKey(open, saleId);
           if (this.#takeOffSent?.key !== key) this.#takeOffSent = { key, id: crypto.randomUUID() };
           const sent = this.#takeOffSent.id;
           const session = placement.operatorSession();
@@ -310,7 +336,6 @@ export class TillPayViews {
             session === placement.operatorSession() &&
             bill.billPayingNow(id)?.billId === billId;
           let taken: BillBalance | null;
-          let refreshedBalance = false;
           try {
             taken = await payWholeAfterAnswer(this.options.tableAllergy(), billId, current, () =>
               app.api.takeOffBookingPayment(billId, sent, saleId),
@@ -325,16 +350,11 @@ export class TillPayViews {
               )
             )
               throw error;
-            taken = refreshed;
-            refreshedBalance = true;
+            if (current()) await this.#bookingApplied(open, refreshed);
+            return;
           }
-          this.#takeOffSent = undefined;
-          if (!refreshedBalance)
-            await results.showBillPayingBalance(id, billId, taken, results.nextTick());
-          if (current() && compareDecimal(decimal(taken.outstanding), decimal("0")) <= 0) {
-            await this.options.paymentChecks().rereadPayingOrder(open, taken);
-            if (current()) this.#dismissPay(open);
-          }
+          await results.showBillPayingBalance(id, billId, taken, results.nextTick());
+          if (current()) await this.#bookingApplied(open, taken);
         }}
         .zeroClose=${counterZeroPay(
           open,
