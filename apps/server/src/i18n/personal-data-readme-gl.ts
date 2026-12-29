@@ -138,7 +138,7 @@ export const galicianReadme: ReadmeWords = {
     },
     "payment-actions.json": {
       holds:
-        "os pagamentos con tarxeta que pediches ou resolviches e as devolucións que autorizaches ou confirmaches. Ves o número de pedido, o importe e a hora, ademais do resultado de cada resolución e devolución. O mesmo pagamento ou devolución tamén pode aparecer en actions.json.",
+        "os pagamentos con tarxeta que pediches ou resolviches e as devolucións que autorizaches ou confirmaches. Ves o número de pedido ou o identificador da reserva, o importe e a hora, ademais do resultado de cada resolución e devolución. O mesmo pagamento ou devolución tamén pode aparecer en actions.json.",
       use: "O local conserva estes datos para xustificar os pagamentos con tarxeta e as devolucións.",
     },
     "adjustment-credits.json": {

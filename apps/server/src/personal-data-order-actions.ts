@@ -9,12 +9,17 @@ import { byTime, readHistory } from "./personal-data-service-actions.js";
 const PAYMENT_FILE = "payment-actions.json";
 const CREDIT_FILE = "adjustment-credits.json";
 
+function paymentOwner({ order, bookingId }: { order: number | null; bookingId: string | null }) {
+  return bookingId === null ? { order } : { bookingId };
+}
+
 async function paymentActions(db: Database, personId: string) {
   const rows = await readHistory(db, payments, (range) =>
     db
       .select({
         id: payments.id,
         order: workingOrders.orderNumber,
+        bookingId: payments.bookingId,
         requestedBy: payments.requestedBy,
         requestedAmount: payments.requestedAmount,
         createdAt: payments.createdAt,
@@ -24,7 +29,7 @@ async function paymentActions(db: Database, personId: string) {
         amount: payments.amount,
       })
       .from(payments)
-      .innerJoin(workingOrders, eq(workingOrders.id, payments.workingOrderId))
+      .leftJoin(workingOrders, eq(workingOrders.id, payments.workingOrderId))
       .where(and(range, or(eq(payments.requestedBy, personId), eq(payments.resolvedBy, personId))))
       .all(),
   );
@@ -33,13 +38,14 @@ async function paymentActions(db: Database, personId: string) {
       .select({
         id: paymentRefunds.id,
         order: workingOrders.orderNumber,
+        bookingId: payments.bookingId,
         amount: paymentRefunds.amount,
         at: paymentRefunds.createdAt,
         state: paymentRefunds.state,
       })
       .from(paymentRefunds)
       .innerJoin(payments, eq(payments.id, paymentRefunds.paymentId))
-      .innerJoin(workingOrders, eq(workingOrders.id, payments.workingOrderId))
+      .leftJoin(workingOrders, eq(workingOrders.id, payments.workingOrderId))
       .where(and(range, eq(paymentRefunds.authorizedBy, personId)))
       .all(),
   );
@@ -48,35 +54,28 @@ async function paymentActions(db: Database, personId: string) {
     jsonFile(PAYMENT_FILE, {
       requests: rows
         .filter((row) => row.requestedBy === personId)
-        .map((row) => ({
-          id: row.id,
-          order: row.order,
-          amount: row.requestedAmount ?? row.amount,
-          at: row.createdAt,
-        }))
+        .map((row) => ({ id: row.id, at: row.createdAt, row }))
         .sort(byTime)
-        .map(({ order, amount, at }) => ({ order, amount: centsToDecimal(amount), at })),
+        .map(({ row, at }) => ({
+          ...paymentOwner(row),
+          amount: centsToDecimal(row.requestedAmount ?? row.amount),
+          at,
+        })),
       resolutions: rows
         .filter((row) => row.resolvedBy === personId)
-        .map((row) => ({
-          id: row.id,
-          order: row.order,
-          amount: row.amount,
-          at: row.resolvedAt,
-          outcome: row.outcome,
-        }))
+        .map((row) => ({ id: row.id, at: row.resolvedAt, row }))
         .sort(byTime)
-        .map(({ order, amount, at, outcome }) => ({
-          order,
-          amount: centsToDecimal(amount),
+        .map(({ row, at }) => ({
+          ...paymentOwner(row),
+          amount: centsToDecimal(row.amount),
           at,
-          outcome,
+          outcome: row.outcome,
         })),
-      refunds: refunds.sort(byTime).map(({ order, amount, at, state }) => ({
-        order,
-        amount: centsToDecimal(amount),
-        at,
-        state,
+      refunds: refunds.sort(byTime).map((row) => ({
+        ...paymentOwner(row),
+        amount: centsToDecimal(row.amount),
+        at: row.at,
+        state: row.state,
       })),
     }),
   ];

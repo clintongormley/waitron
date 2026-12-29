@@ -167,7 +167,7 @@ const catalanReadme: ReadmeWords = {
     },
     "payment-actions.json": {
       holds:
-        "els pagaments amb targeta que vas sol·licitar o resoldre i les devolucions que vas autoritzar o confirmar. Hi veuràs el número de comanda, l’import i l’hora, a més del resultat de cada resolució i devolució. Un pagament o una devolució també pot aparèixer a actions.json.",
+        "els pagaments amb targeta que vas sol·licitar o resoldre i les devolucions que vas autoritzar o confirmar. Hi veuràs el número de comanda o l’identificador de la reserva, l’import i l’hora, a més del resultat de cada resolució i devolució. Un pagament o una devolució també pot aparèixer a actions.json.",
       use: "Es conserva per justificar els pagaments amb targeta i les devolucions.",
     },
     "adjustment-credits.json": {
@@ -361,7 +361,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "payment-actions.json": {
         holds:
-          "card payments you requested or resolved and refunds you authorised or confirmed. You see the order number, amount and time, plus the outcome of each resolution and refund. The same payment or refund can also appear in actions.json.",
+          "card payments you requested or resolved and refunds you authorised or confirmed. You see the order number or booking ID, the amount and the time, plus the outcome of each resolution and refund. The same payment or refund can also appear in actions.json.",
         use: "Kept to account for card payments and refunds.",
       },
       "adjustment-credits.json": {
@@ -554,7 +554,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "payment-actions.json": {
         holds:
-          "los pagos con tarjeta que solicitaste o resolviste y las devoluciones que autorizaste o confirmaste. Verás el número de pedido, el importe y la hora, además del resultado de cada resolución y devolución. Un pago o una devolución también puede aparecer en actions.json.",
+          "los pagos con tarjeta que solicitaste o resolviste y las devoluciones que autorizaste o confirmaste. Verás el número de pedido o el identificador de la reserva, el importe y la hora, además del resultado de cada resolución y devolución. Un pago o una devolución también puede aparecer en actions.json.",
         use: "Se conserva para justificar los pagos con tarjeta y las devoluciones.",
       },
       "adjustment-credits.json": {
@@ -731,7 +731,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       "payment-actions.json": {
         ...ca["payment-actions.json"]!,
         holds:
-          "els pagaments amb targeta que vas sol·licitar o resoldre i les devolucions que vas autoritzar o confirmar. Hi veuràs el número de comanda, l’import i l’hora, a més del resultat de cada resolució i devolució. Un pagament o una devolució també pot aparéixer en actions.json.",
+          "els pagaments amb targeta que vas sol·licitar o resoldre i les devolucions que vas autoritzar o confirmar. Hi veuràs el número de comanda o l’identificador de la reserva, l’import i l’hora, a més del resultat de cada resolució i devolució. Un pagament o una devolució també pot aparéixer en actions.json.",
         use: "Es conserva per a justificar els pagaments amb targeta i les devolucions.",
       },
       "adjustment-credits.json": {

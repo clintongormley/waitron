@@ -51,6 +51,8 @@ it("keeps each person's payment roles separate", async () => {
     amount: 1234,
     createdAt: AT,
   } as const;
+  const between = "2026-11-02T10:05:00.000Z";
+  const bookingId = crypto.randomUUID();
   const resolved = {
     ...base,
     resolvedBy: ann,
@@ -79,6 +81,26 @@ it("keeps each person's payment roles separate", async () => {
     { ...base, paymentRef: "other", requestedBy: ann, amount: 900, createdAt: LATER },
     { ...base, paymentRef: "automatic" },
     {
+      ...resolved,
+      id: "advance",
+      workingOrderId: null,
+      bookingId,
+      bookingSubmissionId: crypto.randomUUID(),
+      bookingDocument: {
+        bookingDate: "2026-11-03",
+        partySize: 2,
+        tableId: null,
+        invoice: { kind: "ticket" },
+        delivery: { medium: "email", recipient: "guest@example.com" },
+      },
+      paymentRef: "private-advance",
+      requestedBy: ann,
+      createdAt: between,
+      resolvedAt: between,
+      resolutionOutcome: "captured",
+      state: "partially_refunded",
+    },
+    {
       ...base,
       id: "colleague",
       paymentRef: "colleague",
@@ -87,6 +109,13 @@ it("keeps each person's payment roles separate", async () => {
     },
   ]);
   await db.insert(paymentRefunds).values([
+    {
+      paymentId: "advance",
+      authorizedBy: ann,
+      state: "succeeded",
+      amount: 400,
+      createdAt: between,
+    },
     {
       paymentId: "colleague",
       authorizedBy: ann,
@@ -102,14 +131,17 @@ it("keeps each person's payment roles separate", async () => {
   expect(JSON.parse(files[0]!.content as string)).toEqual({
     requests: [
       { order: 42, amount: "15.00", at: AT },
+      { bookingId, amount: "12.34", at: between },
       { order: 42, amount: "9.00", at: LATER },
     ],
     resolutions: [
       { order: 42, amount: "7.00", at: AT, outcome: "failed" },
+      { bookingId, amount: "12.34", at: between, outcome: "captured" },
       { order: 42, amount: "12.34", at: LATER, outcome: "captured" },
     ],
     refunds: [
       { order: 42, amount: "2.00", at: AT, state: "failed" },
+      { bookingId, amount: "4.00", at: between, state: "succeeded" },
       { order: 42, amount: "3.00", at: LATER, state: "succeeded" },
     ],
   });
