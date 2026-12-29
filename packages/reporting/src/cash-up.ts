@@ -1,5 +1,5 @@
-import { sql } from "drizzle-orm";
-import { receivedBeforeTip, type Transaction } from "@waitron/db";
+import { sql, type SQL } from "drizzle-orm";
+import { receivedBeforeTip, tipUsedSql, type Transaction } from "@waitron/db";
 import { addDecimal, decimal, rawCentsToDecimal, readOrigin } from "@waitron/shared";
 import {
   arrivedOr,
@@ -17,6 +17,7 @@ import type {
 
 /** Bill-derived tenders and provider refund evidence are excluded: their payment/refund ledgers already count the movement.
  * A booking payment taken off a bill moved no money there: it came on its own invoice's tender.
+ * Nor did a tip used to pay the bill: only the tip changes.
  * Zero method lines stay: a drawer that moved cash still needs counting. */
 export async function computeCashUp(tx: Transaction, input: DailyCloseInput) {
   // Unique working-order, sale and department keys keep these joins from multiplying money.
@@ -124,6 +125,15 @@ const COUNTED_AT = sql`case when exists (
   ) and not exists (select 1 from bill_advances a where a.bill_payment_id = bp.id)
   then bp.created_at else bp.received_at end`;
 
+const USED = tipUsedSql(sql`r`);
+
+/** The money refund `r` gave back, its tip included: none for a tip used to pay the bill. */
+const GIVEN_BACK = sql`case when ${USED} then 0 else r.applied_amount + r.tip_amount end`;
+
+/** How refund `r` was paid out. A tip used to pay the bill counts under `paid`, the method of the
+ * payment that held it. */
+const refundedBy = (paid: SQL) => sql`case when ${USED} then ${paid} else r.method end`;
+
 export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
   const window = businessDayRangeWindow({
     ...input,
@@ -150,6 +160,7 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
       join working_orders wo on wo.id = bp.working_order_id
       where bp.state = 'received'
         and bp.method <> 'booking_advance'
+        and not ${tipUsedSql(sql`bp`)}
         and (${window(sql`bp.received_at`)} or ${window(sql`bp.created_at`)})
         and (${window(sql`bp.received_at`)} and ${window(sql`bp.created_at`)} or ${window(COUNTED_AT)})
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
@@ -169,8 +180,8 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
         and ${window(sql`k.kept_at`)}
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, null, bp.working_order_id,
-        case when r.method = 'cash' and bp.method = 'card' then r.applied_amount + r.tip_amount else 0 end, bp.id, r.id, ${COUNTED_AT}, bp.requested_by, r.completed_at
+      select r.source, r.device_id, ${refundedBy(sql`bp.method`)}, -(${GIVEN_BACK}), -r.tip_amount, null, bp.working_order_id,
+        case when r.method = 'cash' and bp.method = 'card' then ${GIVEN_BACK} else 0 end, bp.id, r.id, ${COUNTED_AT}, bp.requested_by, r.completed_at
       from refunds r
       join bill_payments bp on bp.id = r.bill_payment_id
       join working_orders wo on wo.id = bp.working_order_id
@@ -178,9 +189,9 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
         and ${window(sql`r.completed_at`)}
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount,
+      select r.source, r.device_id, ${refundedBy(sql`t.method`)}, -(${GIVEN_BACK}), -r.tip_amount,
         case when bp.method = 'booking_advance' then null else r.sale_id end, bp.working_order_id,
-        case when r.method = 'cash' and t.method = 'card' then r.applied_amount + r.tip_amount else 0 end,
+        case when r.method = 'cash' and t.method = 'card' then ${GIVEN_BACK} else 0 end,
         coalesce(bp.id, t.id), r.id, coalesce(${COUNTED_AT}, t.settled_at), coalesce(bp.requested_by, original.operator_id), ${arrivedOr(sql`r.id`, sql`r.completed_at`)}
       from refunds r
       left join tenders t on t.id = r.tender_id

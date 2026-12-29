@@ -67,6 +67,7 @@ export async function seedTenderRefund(
     payout?: "cash" | "card" | "outside_waitron";
     origin?: SeededVenue;
     source?: "device" | "demo_seed";
+    fingerprint?: string;
   },
 ) {
   const origin = input.origin ?? target.venue;
@@ -77,7 +78,7 @@ export async function seedTenderRefund(
       saleId: target.saleId,
       tenderId: target.tenderId,
       submissionId: randomUUID(),
-      fingerprint: "reporting-fixture",
+      fingerprint: input.fingerprint ?? "reporting-fixture",
       reason: "Money returned after the invoice",
       requestedBy: await seedPerson(db, { id: REFUND_OPERATOR, displayName: "Refund operator" }),
       authorizedBy: await seedPerson(db, {
