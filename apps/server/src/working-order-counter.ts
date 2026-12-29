@@ -493,7 +493,9 @@ async function handOver(
   if (
     order?.status !== "settled" ||
     order.cancelledAt !== null ||
-    (order.partyId !== null && (await kitchenFoodToCome(tx, id)))
+    (order.partyId !== null &&
+      (await VENUE_SERVICE.paidTransferDestinations(tx, [id])).has(id) &&
+      (await kitchenFoodToCome(tx, id)))
   ) {
     throw new AppError("working_order.not_settled", { workingOrderId: id });
   }

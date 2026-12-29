@@ -975,6 +975,12 @@ describe("department transfer till writes", () => {
         },
       });
       await expectPaidServiceOnly(f, before.tab!.revision);
+      const seatedBill = await state(f.tab);
+      expect(await post(f.source.cookie, `/api/orders/${f.tab}/collect`)).toMatchObject({
+        status: 409,
+        body: { error: { code: "working_order.not_settled" } },
+      });
+      expect(await state(f.tab)).toEqual(seatedBill);
       if (!occupied) {
         const party = `/api/parties/${partyId}`;
         const revision = async () =>

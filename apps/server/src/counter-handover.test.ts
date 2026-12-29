@@ -252,25 +252,6 @@ describe("handing over a counter order sent without payment", () => {
     },
   );
 
-  it("refuses counter handover while a paid table bill still has kitchen food to serve", async () => {
-    const id = await tabWith(venue, "Seafood rice");
-    await placeOrder(
-      { ...deps(), admission: testTradingAdmission() },
-      venue.cfg,
-      id,
-      venue.operatorId,
-    );
-    await collectCash(id);
-    const before = await orderRow(id);
-    expect(before.status).toBe("settled");
-    expect(before.partyId).not.toBeNull();
-    expect(ticketItemCount(id)).toBeGreaterThan(0);
-    await expect(markCollected({ db: venue.db }, venue.cfg, id)).rejects.toMatchObject({
-      code: "working_order.not_settled",
-    });
-    expect(await orderRow(id)).toEqual(before);
-  });
-
   it("refuses a second handover of a settled order (working_order.already_collected)", async () => {
     const id = await placed("ticket_then_pay", TORTE);
     await collectCash(id);

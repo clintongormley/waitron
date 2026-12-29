@@ -1,3 +1,4 @@
+import { departmentTransferStyles } from "./department-transfer-styles.js";
 import { transferChoices } from "./transfer-choices.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
@@ -11,7 +12,7 @@ import { lineProductName } from "./product-name.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { orderLabel } from "./order-label.js";
 import { formatRecentMinute, staffPresentationName } from "@waitron/shared";
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -109,57 +110,7 @@ export class TillDepartmentTransfers extends LitElement {
     FirstListRead.styles,
     orderCountStyles,
     ...firstReadNoticeStyles,
-    css`
-      :host {
-        display: block;
-      }
-      .notices {
-        padding: var(--wt-space-3) var(--wt-space-4);
-        border-bottom: 1px solid var(--wt-color-border);
-      }
-      ul {
-        list-style: none;
-        padding: 0;
-        margin: 0;
-      }
-      li {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-3);
-        padding: var(--wt-space-3) 0;
-      }
-      .description {
-        flex: 1;
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-      h3 {
-        font-size: var(--wt-font-size-md);
-        margin: var(--wt-space-4) 0 var(--wt-space-2);
-      }
-      p {
-        margin: var(--wt-space-2) 0;
-      }
-      section > [role="status"] {
-        margin-block-end: var(--wt-space-3);
-      }
-      section > .first-read-notice {
-        margin-block-start: var(--wt-space-4);
-      }
-      [data-refresh-detail] {
-        --wt-tap-min: var(--wt-form-actions-button-height, inherit);
-        --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
-      }
-      .choices {
-        margin-block-end: var(--wt-space-2);
-        --wt-form-actions-in-place: true;
-      }
-      .fields {
-        display: grid;
-        gap: var(--wt-space-3);
-      }
-    `,
+    departmentTransferStyles,
   ];
 
   @property({ attribute: false }) api!: TillApi;
