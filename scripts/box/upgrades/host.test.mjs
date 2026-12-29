@@ -3860,8 +3860,14 @@ describe("a chosen version that does not open", () => {
       expect(await box.attempts()).toEqual([]);
       box.docker.app.image = "sha256:app:old";
       box.docker.opening = hangs;
-      await expect(box.applyByHand(confirm)).rejects.toThrow("not healthy");
-      await expect(box.applyByHand(confirm)).rejects.toThrow("resolve the upgrade attempt");
+      expect(await box.applyByHand(confirm)).toMatchObject({
+        target: "old",
+        failure: "the new version did not open (app)",
+      });
+      expect(box.docker.app).toMatchObject(oldAgain);
+      expect(await box.attempts()).toEqual([]);
+      box.docker.opening = () => {};
+      expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate" });
     });
   });
 });
