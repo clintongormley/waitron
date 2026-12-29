@@ -100,6 +100,12 @@ export class AeatCertificateDiagnosis extends LitElement {
     });
     this.#locale = subscribeLocale(() => this.requestUpdate());
   }
+  protected override firstUpdated(): void {
+    if (this.source === "candidate" && !this.#file) {
+      const field = this.shadowRoot!.querySelector("wt-file-input")!;
+      void field.updateComplete.then(() => field.focus());
+    }
+  }
   override disconnectedCallback(): void {
     this.#controller?.stop();
     this.#discard();

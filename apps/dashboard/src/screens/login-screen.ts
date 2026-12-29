@@ -1383,7 +1383,7 @@ export class LoginScreen extends LitElement {
               `
             : this.step === "email"
               ? html`
-                  <h1>${t("login.heading")}</h1>
+                  ${this.continuation ? nothing : html`<h1>${t("login.heading")}</h1>`}
                   <wt-input
                     @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>(`[data-test=${submitTarget}]`))}
                     class="field"
@@ -1398,7 +1398,7 @@ export class LoginScreen extends LitElement {
                     .value=${this.email}
                     @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onEmailChange(e)}
                   ></wt-input>
-                  ${this.#rememberChoice()}
+                  ${this.continuation ? nothing : this.#rememberChoice()}
                   ${this.#methodActions(
                     html`<wt-button
                       class="method"
