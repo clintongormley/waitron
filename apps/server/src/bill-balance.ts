@@ -42,6 +42,7 @@ import {
   moneyOf,
   fundsOf,
   canChooseReaderPayment,
+  isBookingPayment,
   readBillFigures,
   tipsHeld,
 } from "./bill-payment-rows.js";
@@ -474,7 +475,8 @@ function toView(
       payment.readerChoice && { readerChoice: payment.readerChoice }),
     ...(payment.state === "pending" &&
       payment.readerCheckedAt && { readerCheckedAt: payment.readerCheckedAt }),
-    ...(canChooseReaderPayment(payment, card, choices.now) && { canChoose: true as const }),
+    ...(canChooseReaderPayment(payment, card, choices.now) &&
+      !isBookingPayment(choices.tx, payment.id) && { canChoose: true as const }),
     ...outsideCardDetails(manual ?? {}),
     ...(manual?.externalRef == null ? {} : { externalRef: manual.externalRef }),
     ...(payment.phoneId &&

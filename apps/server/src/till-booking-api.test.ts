@@ -1,6 +1,10 @@
+import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
+import { clockAt } from "./testing/deferred-close-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { serveSent } from "./testing/serve-line.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { advanceBills } from "./testing/advance-bills.js";
-import { payments } from "@waitron/payments";
+import { insertAttempting, payments } from "@waitron/payments";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -12,6 +16,7 @@ import {
   billPayments,
   invoiceDeliveries,
   printers,
+  readVenueClock,
   sales,
   workingOrders,
   type Transaction,
@@ -24,11 +29,24 @@ import {
   tillSessions,
 } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { addDay } from "@waitron/shared";
+import {
+  addDay,
+  businessDayAt,
+  businessDayBounds,
+  centsToDecimal,
+  workingOrderId,
+} from "@waitron/shared";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import * as pinCheck from "./pin-check-ahead.js";
-import { capturedPendingPayment, inTx, seatedWith, send } from "./testing/bill-venue.js";
+import {
+  capturedPendingPayment,
+  paymentRows,
+  strandedPending,
+  inTx,
+  seatedWith,
+  send,
+} from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { createTable } from "./testing/live-table.js";
@@ -665,4 +683,136 @@ it("reserves the unanswered booking charge on the seated bill", async () => {
   expect((await taking).json.outcome).toBe("declined");
   expect(await balance()).toMatchObject({ reserved: "0.00", outstanding: "18.00", payments: [] });
   expect((await cash(tabId, "18.00")).status).toBe(200);
+});
+
+it("never offers or accepts Count as paid on either bill for a booking advance", async () => {
+  const id = await book();
+  const order = await seedWorkingOrder(suite.db, {
+    source: "device",
+    deviceId: venue.deviceId,
+    nodeId: venue.cfg.nodeId,
+    advanceBookingId: id,
+    advanceBookingDate: day,
+    advancePartySize: 4,
+    advanceTableId: terrace,
+    invoiceDelivery: { medium: "receipt", printerId: venue.printerId },
+  });
+
+  const billPaymentId = await strandedPending(venue, order.id, 1000);
+  await inTx(venue, (tx) =>
+    insertAttempting(tx, {
+      provider: "stripe",
+      readerDispatchedAt: new Date(venue.clock.now().instant.getTime() - 61000),
+      billPaymentId,
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      workingOrderId: workingOrderId(order.id),
+      amount: centsToDecimal(1000),
+      paymentRef: randomUUID(),
+    }),
+  );
+  const { tableId, tabId } = await seatedWith(venue, TORTE);
+  await suite.db
+    .update(bookings)
+    .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+    .where(eq(bookings.id, id));
+  const { submissionId } = (await paymentRows(venue, order.id))[0]!;
+  for (const billId of [tabId, order.id]) {
+    const url = `/api/working-orders/${billId}/payments`;
+    const { json } = await send(venue.app, venue.cookie, "GET", url);
+    expect(json.payments).toMatchObject([{ submissionId }]);
+    expect.soft(json.payments).not.toHaveProperty("0.canChoose");
+    expect
+      .soft(await send(venue.app, venue.cookie, "POST", `${url}/${submissionId}/count-paid`))
+      .toMatchObject({ status: 200, json: { outcome: "unavailable" } });
+  }
+  expect(await suite.db.select().from(sales)).toEqual([]);
+});
+
+async function closeDay(billId: string) {
+  const venueClock = await inTx(venue, readVenueClock);
+  const dayStartedAt = new Date(
+    businessDayBounds(venueClock, businessDayAt(venueClock, new Date())).endAt,
+  );
+  return inTx(venue, (tx) =>
+    issueBillAtClose(
+      tx,
+      {
+        admission: testTradingAdmission(),
+        db: venue.db,
+        backend: venue.backend,
+        clock: clockAt(dayStartedAt.getTime() + 60000),
+      },
+      closeOfDayConfig(venue.cfg),
+      billId,
+      { dayStartedAt, venueClock },
+    ),
+  );
+}
+
+it.each(["declined", "received"])(
+  "keeps the meal open after cash until the advance is %s",
+  async (outcome) => {
+    const { id, take } = await readerBooking();
+    const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+    const { tableId, tabId } = await seatedWith(venue, TORTE);
+    serveSent(venue, tabId);
+    if (outcome === "declined") venue.card.failNextCollect();
+    const release = venue.card.holdNextCollect();
+    const taking = take({ ...approve(), amount: "10.00" });
+    try {
+      await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+      await suite.db
+        .update(bookings)
+        .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+        .where(eq(bookings.id, id));
+      expect((await cash(tabId, "8.00")).status).toBe(200);
+      await expect(closeDay(tabId)).rejects.toMatchObject({
+        code: "order.payment_in_flight",
+        params: { workingOrderId: tabId },
+      });
+      expect(await suite.db.select().from(sales)).toEqual([]);
+    } finally {
+      release();
+      await taking;
+    }
+    expect((await taking).json.outcome).toBe(outcome);
+    if (outcome === "declined") {
+      expect((await cash(tabId, "10.00")).status).toBe(200);
+    } else {
+      const [advance] = await suite.db.select().from(sales);
+      const applied = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${tabId}/booking-payments`,
+        { submissionId: randomUUID(), advanceSaleId: advance!.id },
+      );
+      expect(applied.status).toBe(200);
+      await closeDay(tabId);
+    }
+    expect(
+      (await suite.db.select().from(sales).where(eq(sales.workingOrderId, tabId))).map(
+        (s) => s.total,
+      ),
+    ).toEqual([outcome === "declined" ? 1800 : 800]);
+  },
+);
+
+it("flags an unused booking advance when day close invoices an unpaid meal", async () => {
+  const { id, take } = await readerBooking();
+  expect((await take({ ...approve(), amount: "10.00" })).json.outcome).toBe("received");
+  const [advance] = await suite.db.select().from(sales);
+  const { tableId, tabId } = await seatedWith(venue, TORTE);
+  serveSent(venue, tabId);
+  await suite.db
+    .update(bookings)
+    .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+    .where(eq(bookings.id, id));
+  const alerts = () => inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
+  expect(await alerts()).toEqual([]);
+  expect(await closeDay(tabId)).toMatchObject({ kind: "issued" });
+  expect(await alerts()).toMatchObject([
+    { code: "bill.booking_refund_owed", params: { orderId: advance!.id, amount: "10.00" } },
+  ]);
 });
