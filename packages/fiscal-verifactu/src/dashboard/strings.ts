@@ -55,6 +55,7 @@ const en = {
     "The chosen certificate file passed the local checks. No network query was sent.",
   "aeat_certificate.diagnosis.local-finding":
     "The local checks found a problem with the chosen certificate file.",
+  "aeat_certificate.diagnosis.other_taxpayer": "This certificate is for another tax ID.",
   "aeat_certificate.diagnosis.name-lookup-failed": "The destination name could not be resolved.",
   "aeat_certificate.diagnosis.connection-refused": "The connection was refused.",
   "aeat_certificate.diagnosis.deadline-elapsed": "The check reached its time limit.",
@@ -473,6 +474,7 @@ const es: Record<AeatCertificateKey, string> = {
     "El archivo del certificado elegido ha pasado las comprobaciones locales. No se ha enviado ninguna consulta de red.",
   "aeat_certificate.diagnosis.local-finding":
     "Las comprobaciones locales han encontrado un problema con el archivo del certificado elegido.",
+  "aeat_certificate.diagnosis.other_taxpayer": "Este certificado es de otro NIF.",
   "aeat_certificate.diagnosis.name-lookup-failed":
     "No se ha podido resolver el nombre del destino.",
   "aeat_certificate.diagnosis.connection-refused": "Se ha rechazado la conexión.",

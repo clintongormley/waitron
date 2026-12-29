@@ -54,6 +54,7 @@ export const gl: Record<AeatCertificateKey, string> = {
     "O ficheiro do certificado escollido superou as comprobacións locais. Non se enviou ningunha consulta pola rede.",
   "aeat_certificate.diagnosis.local-finding":
     "As comprobacións locais detectaron un problema co ficheiro do certificado escollido.",
+  "aeat_certificate.diagnosis.other_taxpayer": "Este certificado corresponde a outro NIF.",
   "aeat_certificate.diagnosis.name-lookup-failed": "Non se puido resolver o nome do destino.",
   "aeat_certificate.diagnosis.connection-refused": "Rexeitouse a conexión.",
   "aeat_certificate.diagnosis.deadline-elapsed": "Esgotouse o tempo da comprobación.",

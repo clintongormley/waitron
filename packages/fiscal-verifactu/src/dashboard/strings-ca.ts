@@ -54,6 +54,7 @@ export const ca: Record<AeatCertificateKey, string> = {
     "El fitxer del certificat triat ha superat les comprovacions locals. No s’ha fet cap consulta per la xarxa.",
   "aeat_certificate.diagnosis.local-finding":
     "Les comprovacions locals han detectat un problema amb el fitxer del certificat triat.",
+  "aeat_certificate.diagnosis.other_taxpayer": "Aquest certificat correspon a un altre NIF.",
   "aeat_certificate.diagnosis.name-lookup-failed":
     "No s’ha pogut resoldre el nom de la destinació.",
   "aeat_certificate.diagnosis.connection-refused": "S’ha rebutjat la connexió.",
@@ -445,6 +446,7 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
     "Obrir este tauler no envia res a l’AEAT. «Torna a llegir» comprova el fitxer triat sense contactar amb l’AEAT. «Comprova» fa una sola consulta de lectura a l’AEAT. No envia registres ni instal·la res.",
   "aeat_certificate.diagnosis.no_candidate":
     "Tria el fitxer de substitució i introduïx-ne la contrasenya. No s’utilitza mai el certificat instal·lat en lloc seu.",
+  "aeat_certificate.diagnosis.other_taxpayer": "Este certificat correspon a un altre NIF.",
   "aeat_certificate.matches": "coincidix amb el negoci",
   "aeat_certificate.does_not_match": "no coincidix amb el negoci",
   "aeat_certificate.not_accepted_on": "L’AEAT no ha acceptat este certificat el {date}.",

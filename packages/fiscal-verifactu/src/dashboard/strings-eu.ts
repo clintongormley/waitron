@@ -52,6 +52,7 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Hautatutako ziurtagiriaren fitxategiak tokiko egiaztapenak gainditu ditu. Ez da kontsultarik bidali sare bidez.",
   "aeat_certificate.diagnosis.local-finding":
     "Tokiko egiaztapenek arazo bat aurkitu dute hautatutako ziurtagiriaren fitxategian.",
+  "aeat_certificate.diagnosis.other_taxpayer": "Ziurtagiri hau beste IFZ batena da.",
   "aeat_certificate.diagnosis.name-lookup-failed": "Ezin izan da helmugaren izena ebatzi.",
   "aeat_certificate.diagnosis.connection-refused": "Konexioa ukatu da.",
   "aeat_certificate.diagnosis.deadline-elapsed": "Egiaztatzeko denbora agortu da.",

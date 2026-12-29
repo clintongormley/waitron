@@ -1,7 +1,11 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
-import { subscribeLocale, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
+import {
+  currentLocale,
+  subscribeLocale,
+  type DashboardPermissionContinuation,
+} from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -218,8 +222,8 @@ export class AeatCertificateDiagnosis extends LitElement {
   #candidateFields(busy: boolean): TemplateResult {
     return html`${this.#nothingInstalled ? nothing : html`<p>${t("aeat_certificate.diagnosis.no_candidate")}</p>`}
       <wt-file-input
-        compact
         name="diagnosis-certificate-file"
+        .locale=${currentLocale()}
         accept=".pfx,.p12"
         required
         label=${t("aeat_certificate.dialog.file_label")}
@@ -300,7 +304,9 @@ export class AeatCertificateDiagnosis extends LitElement {
             ${result ? t(`aeat_certificate.diagnosis.${result.environment}`) : t("aeat_certificate.diagnosis.unread")}
           </dd>
           <dt>${t("aeat_certificate.diagnosis.destination")}</dt>
-          <dd>${result?.endpointLabel ?? t("aeat_certificate.diagnosis.unread")}</dd>
+          <dd>
+            ${result?.endpointLabel && result.kind ? `${t(`aeat_certificate.diagnosis.${result.environment}`)} · ${t(`aeat_certificate.kind.${result.kind}`)}` : t("aeat_certificate.diagnosis.unread")}
+          </dd>
           <dt>${t("aeat_certificate.diagnosis.kind")}</dt>
           <dd>
             ${result?.kind ? t(`aeat_certificate.kind.${result.kind}`) : t("aeat_certificate.diagnosis.unread")}
@@ -316,10 +322,14 @@ export class AeatCertificateDiagnosis extends LitElement {
                   <p>${this.#observation(result)}</p>
                   ${finding ? html`<p>${finding}</p>` : nothing}
                 </section>
-                <section aria-labelledby="diagnosis-cause">
-                  <h3 id="diagnosis-cause">${t("aeat_certificate.diagnosis.cause")}</h3>
-                  <p>${t("aeat_certificate.diagnosis.cause_unknown")}</p>
-                </section>`
+                ${
+                  finding
+                    ? nothing
+                    : html`<section aria-labelledby="diagnosis-cause">
+                        <h3 id="diagnosis-cause">${t("aeat_certificate.diagnosis.cause")}</h3>
+                        <p>${t("aeat_certificate.diagnosis.cause_unknown")}</p>
+                      </section>`
+                }`
             : nothing
         }
         <section aria-labelledby="diagnosis-choices">
@@ -409,8 +419,8 @@ export class AeatCertificateDiagnosis extends LitElement {
       : "aeat_certificate.replace";
   }
   #finding({ localFinding: finding, details }: CertificateDiagnosisResult): string | null {
-    // The answer never carries the file's tax ID, so the sentence that names it cannot be drawn.
-    if (finding === null || finding === "other_taxpayer") return null;
+    if (finding === null) return null;
+    if (finding === "other_taxpayer") return t("aeat_certificate.diagnosis.other_taxpayer");
     if (finding === "expired" || finding === "not_yet_valid")
       return details
         ? t(`aeat_certificate.refused.${finding}`, { date: calendarDay(details.date) })

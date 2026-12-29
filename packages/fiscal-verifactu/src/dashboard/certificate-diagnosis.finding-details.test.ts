@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
-import { AeatCertificateClient } from "./client.js";
+import { AeatCertificateClient, type CertificateCardView } from "./client.js";
 import { AeatCertificateDiagnosis } from "./certificate-diagnosis.js";
+import { t } from "./strings.js";
 import { evidence, permission, savedCard } from "../../test/diagnosis-browser-fixtures.js";
 import type {
   CertificateDiagnosisRequest,
@@ -18,7 +19,27 @@ afterEach(() => {
   setLocale(locale);
 });
 
-async function observed(language: string, over: Partial<CertificateDiagnosisResult>) {
+const installed: NonNullable<CertificateCardView["installed"]> = {
+  kind: "representante",
+  organisation: "BAR SYNTHETIC S.L.",
+  taxId: "B12345678",
+  taxIdMatches: true,
+  issuer: null,
+  validFrom: "2026-01-01T00:00:00.000Z",
+  validUntil: "2027-10-03T00:00:00.000Z",
+  daysLeft: 300,
+  stage: null,
+  installedAt: "2026-01-02T00:00:00.000Z",
+  source: "setup",
+  installedByName: null,
+  lastAcceptedAt: null,
+};
+
+async function observed(
+  language: string,
+  over: Partial<CertificateDiagnosisResult>,
+  onCard: CertificateCardView["installed"] = null,
+) {
   setLocale(language);
   const request = vi.fn(async (_path: string, _method: string, body: unknown) =>
     evidence(body as CertificateDiagnosisRequest, {
@@ -30,7 +51,7 @@ async function observed(language: string, over: Partial<CertificateDiagnosisResu
   const panel = new AeatCertificateDiagnosis();
   Object.assign(panel, {
     client: new AeatCertificateClient(request as DashboardRequest),
-    savedCard: { ...savedCard, revision: null },
+    savedCard: { ...savedCard, revision: null, installed: onCard },
     permissionContinuation: permission().hook,
     candidate: {
       file: new File([new Uint8Array([1, 2, 3])], "first.p12"),
@@ -52,6 +73,17 @@ async function observed(language: string, over: Partial<CertificateDiagnosisResu
   );
 }
 
+const shown = () => document.querySelector("dashboard-aeat-certificate-diagnosis")!.shadowRoot!;
+
+/** The Cause heading and its sentence are drawn together or not at all. */
+function causeShown(): boolean {
+  const heading = shown().querySelector("#diagnosis-cause") !== null;
+  expect(shown().textContent!.includes(t("aeat_certificate.diagnosis.cause_unknown"))).toBe(
+    heading,
+  );
+  return heading;
+}
+
 const FOUND = {
   en: "The local checks found a problem with the chosen certificate file.",
   es: "Las comprobaciones locales han encontrado un problema con el archivo del certificado elegido.",
@@ -69,12 +101,29 @@ it.each([
       FOUND[language],
       line,
     ]);
+    expect(causeShown()).toBe(false);
   },
 );
 
 it.each([
-  ["en", "other_taxpayer"],
-  ["es", "other_taxpayer"],
+  ["en", "This certificate is for another tax ID."],
+  ["es", "Este certificado es de otro NIF."],
+  ["ca-ES", "Aquest certificat correspon a un altre NIF."],
+  ["ca-ES-valencia", "Este certificat correspon a un altre NIF."],
+  ["gl-ES", "Este certificado corresponde a outro NIF."],
+  ["eu-ES", "Ziurtagiri hau beste IFZ batena da."],
+] as const)(
+  "in %s says a file is for another tax ID, showing no tax ID and no Cause",
+  async (language, line) => {
+    const lines = await observed(language, { localFinding: "other_taxpayer" }, installed);
+    expect(lines).toEqual([expect.any(String), line]);
+    if (language === "en" || language === "es") expect(lines[0]).toBe(FOUND[language]);
+    expect(shown().textContent).not.toMatch(/\d{7}/);
+    expect(causeShown()).toBe(false);
+  },
+);
+
+it.each([
   ["en", "expired"],
   ["es", "expired"],
   ["en", "not_yet_valid"],
@@ -83,5 +132,6 @@ it.each([
   "in %s says only that a problem was found when %s has no details",
   async (language, finding) => {
     expect(await observed(language, { localFinding: finding })).toEqual([FOUND[language]]);
+    expect(causeShown()).toBe(true);
   },
 );

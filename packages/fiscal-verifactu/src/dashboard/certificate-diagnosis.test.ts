@@ -53,6 +53,10 @@ async function click(p: AeatCertificateDiagnosis, s: string) {
   await userEvent.click(q(p, s));
   await p.updateComplete;
 }
+const destination = (p: AeatCertificateDiagnosis) =>
+  [...p.shadowRoot!.querySelectorAll("dt")]
+    .find((row) => /^(Configured destination|Destino configurado)$/.test(row.textContent!.trim()))!
+    .nextElementSibling!.textContent!.trim();
 it("opening is quiet, shows unread destination, and requires preview before a network check", async () => {
   const { panel, request } = await mountDiagnosis();
   expect(request).not.toHaveBeenCalled();
@@ -111,6 +115,46 @@ it.each(["en", "es"])(
     );
   },
 );
+it.each([
+  ["en", "preproduction", "representante", "Preproduction · Representative (representante)"],
+  ["en", "preproduction", "sello", "Preproduction · Company seal (sello)"],
+  ["en", "production", "sello", "Production · Company seal (sello)"],
+  ["es", "preproduction", "representante", "Preproducción · Representante"],
+  ["es", "production", "representante", "Producción · Representante"],
+] as const)(
+  "in %s shows the %s destination for a %s file in words and copies its code",
+  async (lang, environment, kind, words) => {
+    setLocale(lang);
+    const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    const code = `${environment}-${kind}` as const;
+    const { panel } = await mountDiagnosis({}, async (body) =>
+      evidence(body, { environment, kind, endpointLabel: code }),
+    );
+    await click(panel, "diagnosis-confirm");
+    await click(panel, "diagnosis-inspect");
+    await vi.waitFor(() => expect(destination(panel)).toBe(words));
+    expect(panel.shadowRoot!.textContent).not.toContain(code);
+    await click(panel, "diagnosis-copy");
+    expect(copy.mock.calls[0]![0]).toContain(code);
+  },
+);
+it.each([
+  [null, null, "Not yet read"],
+  ["sello", null, "Not yet read"],
+] as const)("for file type %s and destination %s says %s", async (kind, endpointLabel, words) => {
+  const { panel } = await mountDiagnosis({}, async (body) =>
+    evidence(body, { kind, endpointLabel }),
+  );
+  await click(panel, "diagnosis-confirm");
+  await click(panel, "diagnosis-inspect");
+  await vi.waitFor(() => expect(q(panel, "diagnosis-copy")).not.toBeNull());
+  expect(destination(panel)).toBe(words);
+});
+it("gives the file field the screen's language", async () => {
+  setLocale("es");
+  const { panel } = await mountDiagnosis({ source: "candidate" });
+  expect(panel.shadowRoot!.querySelector("wt-file-input")!.locale).toBe("es");
+});
 it("offers real permission sign-in to a reader, with no request or replay", async () => {
   const auth = permission(["fiscal.view"]);
   const login = held<"signed-in" | "stopped">();
@@ -382,19 +426,26 @@ it.each([
         endpointLabel: "preproduction-representante",
       }),
   );
-  const text = (el: Element): string =>
+  const text = (el: ParentNode & Node): string =>
     [
       el.textContent,
       ...Array.from(el.querySelectorAll("*")).map((child) =>
-        child.shadowRoot ? text(child.shadowRoot as unknown as Element) : "",
+        child.shadowRoot && child !== fileField ? text(child.shadowRoot) : "",
       ),
     ].join(" ");
-  expect(text(panel.shadowRoot as unknown as Element)).not.toMatch(/PRIVATE_/);
+  const fileField = panel.shadowRoot!.querySelector("wt-file-input")!;
+  const expectNameInFileFieldOnly = () => {
+    expect(text(panel.shadowRoot!)).not.toMatch(/PRIVATE_/);
+    const field = text(fileField.shadowRoot!);
+    expect(field).toContain("PRIVATE_FILENAME_719.p12");
+    expect(field.replaceAll("PRIVATE_FILENAME_719.p12", "")).not.toMatch(/PRIVATE_/);
+  };
+  expectNameInFileFieldOnly();
   await click(panel, "diagnosis-confirm");
   await click(panel, "diagnosis-inspect");
   await vi.waitFor(() => expect(q(panel, "diagnosis-copy")).not.toBeNull());
   await click(panel, "diagnosis-copy");
-  expect(text(panel.shadowRoot as unknown as Element)).not.toMatch(/PRIVATE_/);
+  expectNameInFileFieldOnly();
   expect(storage).not.toHaveBeenCalled();
   expect(JSON.stringify(logs.flatMap((log) => log.mock.calls))).not.toMatch(/PRIVATE_/);
   expect(copy.mock.calls[0]![0]).not.toMatch(/PRIVATE_|binding|revision|taxId|fingerprint|subject/);
