@@ -1,10 +1,13 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import {
+  advanceUsedElsewhereSql,
   cameBackSql,
   correctivesOf,
   documentCancelledBy,
   movedOn,
   newestVersionFirst,
+  standingDeduction,
+  standingDocumentId,
   type Transaction,
 } from "@waitron/db";
 import { listedWithoutOrder } from "./orders-list.js";
@@ -38,6 +41,27 @@ export const correctedByBothBoxes = (tx: Transaction) =>
       and not exists (select 1 from incidents a join sales x on x.id = a.sale_id
         where a.code = 'bill.corrected_twice' and ${correctivesOf(sql`x`, sql`s.id`)})
     group by s.id`);
+
+type UsedTwice = Record<"filed" | "orderId" | "code" | "otherCode", string> &
+  Record<"amount" | "number" | "otherNumber", number>;
+const standing = (id: SQL) => sql`coalesce(${standingDocumentId(id, "invoice")}, ${id})`;
+
+/** Each bill here whose receipt takes off a booking payment that another bill's receipt takes off
+ * too: `code` and `number` name this bill's document, `otherCode` and `otherNumber` the other's. */
+export const advancesUsedTwice = (tx: Transaction) =>
+  tx.all<UsedTwice>(sql`
+    select own.id as filed, own.working_order_id as orderId,
+      -sum(${standingDeduction(sql`own.id`, sql`a.advance_sale_id`)}) as amount,
+      mi.code as code, mine.invoice_number as number,
+      ti.code as otherCode, theirs.invoice_number as otherNumber
+    from bill_advances a join bill_payments p on p.id = a.bill_payment_id
+    join sales own on own.working_order_id = p.working_order_id
+    join sales mine on mine.id = ${standing(sql`own.id`)}
+    join invoice_series mi on mi.id = mine.series_id
+    join sales theirs on theirs.id = ${standing(advanceUsedElsewhereSql(sql`a.advance_sale_id`, sql`p.working_order_id`))}
+    join invoice_series ti on ti.id = theirs.series_id
+    where ${standingDeduction(sql`own.id`, sql`a.advance_sale_id`)} < 0
+    group by own.id`);
 
 /** Two boxes' sales of one bill: `back` came back from another box, `own` is the one the bill holds.
  * A correction that came back is no sale. */

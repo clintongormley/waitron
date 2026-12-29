@@ -116,7 +116,10 @@ export function closedReopeningSql(c: SQL): SQL<number> {
 }
 
 /** What the receipt `sale` and its correctives still take off for the advance `advance`, in cents: 0 or less. */
-const standingDeduction = (sale: SQL, advance: SQL) => sql`(select coalesce(sum(tn.line_gross), 0)
+export const standingDeduction = (
+  sale: SQL,
+  advance: SQL,
+) => sql`(select coalesce(sum(tn.line_gross), 0)
   from sale_lines tn join sales tc on tc.id = tn.sale_id where tn.deducts_sale_id = ${advance}
     and (tc.id = ${sale} or ${correctivesOf(sql`tc`, sale)}))`;
 

@@ -1796,6 +1796,18 @@ export const ALERT_MESSAGES: Readonly<
       },
     },
   },
+  "bill.advance_used_twice": {
+    en: "The {amount:money} booking payment on {invoice} was also used on the old box, on {other}.",
+    es: "El pago de la reserva de {amount:money} en {invoice} también se usó en el servidor anterior, en {other}.",
+    "ca-ES":
+      "El pagament de la reserva de {amount:money} a {invoice} també es va fer servir al servidor anterior, a {other}.",
+    "ca-ES-valencia":
+      "El pagament de la reserva de {amount:money} en {invoice} també es va fer servir en el servidor anterior, en {other}.",
+    "eu-ES":
+      "{invoice} dokumentuko erreserbaren ordainketa ({amount:money}) aurreko Waitron zerbitzarian ere erabili zen, {other} dokumentuan.",
+    "gl-ES":
+      "O pagamento da reserva de {amount:money} en {invoice} usouse tamén no servidor anterior, en {other}.",
+  },
   "bill.returned_payment_conflict": {
     en: "Some money on {document:returned_document} is not recorded on this box. {old:returned_money}",
     es: "Hay dinero {document:returned_document} que no consta en este servidor. {old:returned_money}",
