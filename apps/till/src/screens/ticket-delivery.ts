@@ -66,7 +66,7 @@ export function standsAsFullInvoice(
   );
 }
 
-export interface TicketOriginal {
+interface TicketOriginal {
   historical?: boolean;
   result: Pick<TillSaleResult, "invoiceType"> | undefined;
   originalReceiptPrint?: OriginalReceiptPrint;
@@ -119,17 +119,6 @@ export function receiptUndelivered(ticket: TicketOriginal): boolean {
     ticket.originalReceiptPrint?.status !== "failed"
   );
 }
-
-/** Whether a found receipt's original waits at a printer the box calls stuck, so that Print again
- * may move it to another. An email tried since is then the current attempt, not that print. */
-export const originalStuck = (ticket: TicketOriginal): boolean =>
-  ticket.historical === true &&
-  ticket.deliveries?.undelivered === true &&
-  (ticket.deliveries.current?.status === "queued" ||
-    ticket.originalReceiptPrint?.status === "queued");
-
-export const waitingDesignation = (ticket: TicketOriginal): "original" | null =>
-  originalStuck(ticket) ? "original" : null;
 
 export type TicketDeliveryTarget = { id: string; transaction: boolean };
 

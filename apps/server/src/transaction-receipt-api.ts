@@ -469,15 +469,18 @@ export function mountTransactionReceiptApi(
             : await offeredReceiptPrinter(tx, session.device, printerId);
         if (printer === undefined) throw new AppError("receipt.no_printer", {});
         const [stuck] = await originalsEmailMayEnd(tx, [id]);
-        if (
-          stuck !== undefined &&
-          (await readReceiptEmailDeliveries(tx, id, { emailAvailable: false })).undelivered
-        ) {
-          const layOut = saleReceiptLayout(deps.backend, cfg);
-          // Its printer has collected nothing, so it counts as out of reach even if an agent sees it.
-          const seen = () => false;
-          await reprintJobOn(tx, layOut, stuck, printer.id, session.personId, undefined, { seen });
-          return;
+        if (stuck !== undefined) {
+          const { stuckPrinterId } = await readReceiptEmailDeliveries(tx, id, {
+            emailAvailable: false,
+          });
+          if (stuckPrinterId !== undefined && stuckPrinterId !== printer.id) {
+            const layOut = saleReceiptLayout(deps.backend, cfg);
+            await reprintJobOn(tx, layOut, stuck, printer.id, session.personId, undefined, {
+              // No agent holds the print, so its printer counts as out of reach even if an agent sees it.
+              seen: () => false,
+            });
+            return;
+          }
         }
         let copy: { jobId: string } | undefined;
         if (ticket.invoiceType === "R1" || ticket.invoiceType === "R4") {

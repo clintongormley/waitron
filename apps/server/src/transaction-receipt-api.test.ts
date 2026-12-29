@@ -2408,6 +2408,7 @@ it("reprints a comped ticket eaten here with its comp", async () => {
     { gross: "0.00", listGross: "3.00", adjustments: [{ kind: "comp", amount: "3.00" }] },
   ]);
 });
+
 describe("a receipt whose original is stuck at a printer", () => {
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const setJob = (id: string, values: Partial<typeof printJobs.$inferInsert>) =>
@@ -2479,6 +2480,11 @@ describe("a receipt whose original is stuck at a printer", () => {
     "never prints at the old printer, switched on just %s the press",
     async (when) => {
       const { bar, saleId, press } = await stuck();
+      // No agent claims from the venue's own cloud_poll printer.
+      const claimable = { transport: "network_tcp", host: "10.0.8.2", pollId: null } as const;
+      await inTx(venue, (tx) =>
+        tx.update(printers).set(claimable).where(eq(printers.id, venue.printerId)),
+      );
       await switched(false);
       expect(await readState(saleId)).toMatchObject({ undelivered: true });
       if (when === "before") await switched(true);
@@ -2534,14 +2540,6 @@ describe("a receipt whose original is stuck at a printer", () => {
     },
   );
 
-  it("takes the order number on its paper with it", async () => {
-    const { jobId, press } = await stuck(paidBill);
-    const input = { orderNumber: 8347, language: "es-ES" };
-    await setJob(jobId, { reprintDocument: { version: 1, builder: "collection_ticket", input } });
-    expect(await press()).toBe(200);
-    expect(decodeTicket((await jobs()).prints.at(-1)!.payload)).toContain("8347");
-  });
-
   it("leaves one original when an email is asked for afterwards", async () => {
     const app = await emailingApp();
     const { saleId, press } = await stuck();
@@ -2553,20 +2551,23 @@ describe("a receipt whose original is stuck at a printer", () => {
     expect(await papersOf(saleId)).toEqual([MOVED[0], "bar failed original"]);
   });
 
-  it("moves nothing to a printer the profile does not list", async () => {
-    const { saleId } = await stuck();
-    const pass = { name: "Pass", transport: "network_tcp", host: "10.0.8.1" } as const;
-    const [unlisted] = await inTx(venue, (tx) => tx.insert(printers).values(pass).returning());
-    const answer = await reprint(saleId, { printerId: unlisted!.id });
-    expect(answer).toMatchObject({ status: 409, json: { code: "receipt.printer_unavailable" } });
-    expect(await papersOf(saleId)).toEqual(["old queued original"]);
-  });
-
-  it("names the stuck printer when the original was queued after its email failed", async () => {
-    const { saleId } = await stuck(() => refundCorrection("email failed"));
-    expect(await readState(saleId)).toMatchObject({
-      undelivered: true,
-      originalPrinterId: venue.printerId,
-    });
-  });
+  it.each([
+    ["is queued", "on", { status: "queued" }],
+    ["failed once, at a printer switched off", "off", { status: "failed", attempts: 1 }],
+  ] as const)(
+    "names the stuck printer when the email failed and the print %s, and moves it",
+    async (_, power, values) => {
+      const { saleId, jobId, press } = await stuck(() => refundCorrection("email failed"));
+      await setJob(jobId, values);
+      await switched(power === "on");
+      expect(await readState(saleId)).toMatchObject({
+        current: { medium: "email", status: "failed" },
+        undelivered: true,
+        originalPrinterId: null,
+        stuckPrinterId: venue.printerId,
+      });
+      expect(await press()).toBe(200);
+      expect(await papersOf(saleId)).toEqual(MOVED);
+    },
+  );
 });

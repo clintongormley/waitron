@@ -277,8 +277,9 @@ export async function movablePrintsOf(tx: Transaction, saleId: string): Promise<
 
 const NEVER_HANDED_OUT_AFTER_MS = 60_000;
 
-/** The original receipt prints of `saleIds` an email may end, no agent holding them: each waits on a
- * printer switched off, or has been queued a while and never handed out. */
+/** The original receipt prints of `saleIds` that an email may end, no agent holding them: each waits
+ * on a printer switched off, or has been queued a while and never handed out. Print again on another
+ * printer ends one too, for a receipt that stands. */
 export async function originalsEmailMayEnd(
   tx: Transaction,
   saleIds: readonly string[],

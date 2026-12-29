@@ -1208,7 +1208,7 @@ describe("a payer's own receipt", () => {
     expect((await receiptsOf(saleId)).map(({ copy }) => copy)).toEqual([false, true]);
   });
 
-  it("whose print was never handed out can be emailed, and prints nothing more at that printer from Find a bill", async () => {
+  it("whose print was never handed out can be emailed, and still prints a copy from Find a bill", async () => {
     const saleId = await own();
     const [waiting] = await receiptsOf(saleId);
     await reportJob(waiting!.id, { createdAt: new Date(Date.now() - 120_000).toISOString() });
@@ -1216,11 +1216,12 @@ describe("a payer's own receipt", () => {
       undelivered: true,
       actions: { email: { designation: "original" } },
     });
-    expect(await post(`/api/transactions/${saleId}/reprint`, {})).toMatchObject({
-      status: 409,
-      json: { code: "print_job.not_resendable" },
-    });
-    expect(await receiptsOf(saleId)).toEqual([waiting]);
+    ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+    const prints = await receiptsOf(saleId);
+    expect(prints.map(({ status, copy }) => [status, copy])).toEqual([
+      ["queued", false],
+      ["queued", true],
+    ]);
   });
 
   it("whose email failed prints as a copy once a copy of it has printed", async () => {

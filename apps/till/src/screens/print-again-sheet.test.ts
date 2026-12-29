@@ -371,7 +371,6 @@ function foundView(
   read: Partial<{ failed: boolean }> = {},
   designation: "original" | "duplicate" | null = "duplicate",
   ticket: Partial<{
-    historical: boolean;
     receiptCopiesOnly: boolean;
     result: { invoiceType: "F1" | "F2" | "R1" };
     deliveries: InvoiceDeliveryStatus;
@@ -487,10 +486,7 @@ it.each([
   expect(root.querySelector(".print-again-content")!.textContent).toContain(words);
 });
 
-const stuckAtBar = {
-  historical: true,
-  deliveries: { ...deliveryOf("queued"), undelivered: true as const, originalPrinterId: "bar" },
-};
+const stuckAtBar = { deliveries: { ...deliveryOf("queued"), stuckPrinterId: "bar" } };
 it.each([
   ["a copy", "duplicate", {}],
   ["an original stuck at a printer", "original", stuckAtBar],
