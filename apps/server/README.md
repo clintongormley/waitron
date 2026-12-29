@@ -494,8 +494,8 @@ The server remembers a `valid` answer in memory for that person for 15 minutes, 
 change of the box's time does not move (`certificate-valid-answer.ts`). It keeps the certificate's
 fingerprint, or the stored certificate's revision, its dates, the tax ID, a bound name, when AEAT
 answered and at which address. It never keeps the file or passphrase. The person's next check forgets
-it, unless that check is refused for its form, rights, name or tax ID. Of two checks that overlap,
-only the one that began last is remembered.
+it, unless that check is refused for its form, rights, name or tax ID before the file is opened. Of
+two checks that overlap, only the one that began last is remembered.
 
 `PUT /management-api/venue-details/tax-details` saves the legal name, the tax ID and a certificate
 together, or none of them, and asks AEAT nothing (`tax-details-api.ts`; the certificate's part is
