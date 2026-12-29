@@ -57,7 +57,17 @@ afterEach(() => {
 it.each<[string, Partial<BillRow>, string]>([
   ["overpaid", { total: "40.00" }, "€20.00 overpaid"],
   ["still owing", { paid: "51.00", stillOwed: "9.00", state: "part-paid" }, "€9.00 to pay"],
-  ["neither", {}, ""],
+  [
+    "changed and exactly paid",
+    { offTable: { paidAt: PAID_AT, correctionDue: true } },
+    "Corrected receipt to print",
+  ],
+  [
+    "a full invoice, changed and exactly paid",
+    { invoiceType: "F1", offTable: { paidAt: PAID_AT, correctionDue: true } },
+    "Corrected invoice to print",
+  ],
+  ["unchanged", {}, ""],
 ])("Bills' row of a bill that is %s says what is left", async (_, patch, left) => {
   box.listed = reopenedRow(patch);
   const { el } = await mountApp(boxApi());

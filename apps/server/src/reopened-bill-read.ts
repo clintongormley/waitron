@@ -4,12 +4,15 @@ import { AppError, isAppError } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { refuseUnreopenable } from "./bill-reopen.js";
 import { readOrderInvoice } from "./cancel-credit.js";
+import { paidUncorrected } from "./day-close-reopened.js";
+import type { BillRow } from "./find-bill-types.js";
 import type { Logger } from "./logger.js";
 import { readCurrentOrdersWithState, type CurrentOrderRow } from "./order-group-reads.js";
 import { newestDocumentsOf } from "./receipt-version.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { readTillPartyBills } from "./till-party-bills.js";
-import type { TradingContext } from "./trading-context.js";
+import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
+import type { TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
 
 /** The newest document filed for a bill; `workingOrderId` is null for a correction, as in the lists. */
@@ -143,4 +146,16 @@ export async function readBillsOffTable(
       ),
     );
   return new Map(rows.map(({ id, paidAt }) => [id, { paidAt }]));
+}
+
+/** Marks each `offTable` bill that only waits for its corrected receipt. Working that out writes
+ * and undoes, so it runs after the read transaction, not in it. */
+export async function markCorrectionsDue(
+  deps: TillSaleDeps,
+  cfg: SaleOriginConfig,
+  bills: readonly Pick<BillRow, "workingOrderId" | "offTable">[],
+): Promise<void> {
+  for (const { workingOrderId, offTable } of bills)
+    if (offTable && (await paidUncorrected(deps, cfg, workingOrderId)))
+      offTable.correctionDue = true;
 }
