@@ -36,6 +36,19 @@ it.each([
   expect(takeRecoveryDestination({ claimed: false })).toBe("role");
 });
 
+it("opens the backup choices once when Recover restarts into an unclaimed setup", async () => {
+  const before = location.href;
+  try {
+    history.replaceState(null, "", "?recover&box-language=en-GB");
+    const { api } = wizardApi();
+    const { el } = await mountWidget<SetupApp>("setup-app", { api });
+    await expect.poll(() => q(el, "screen-role")).not.toBeNull();
+    expect(new URLSearchParams(location.search).has("recover")).toBe(false);
+  } finally {
+    history.replaceState(null, "", before);
+  }
+});
+
 it.each(["role", "mode", "connect"])(
   "a reload after recovery opens %s once on an unclaimed box",
   async (screen) => {

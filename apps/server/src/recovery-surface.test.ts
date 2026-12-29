@@ -1117,13 +1117,18 @@ describe("recoveryApp's Start again choice", () => {
     await page.getByLabel(WORDS.password).fill("pw");
     await page.getByRole("button", { name: "Recover", exact: true }).click();
     expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
-    expect(page.url()).toBe("https://box.example/");
+    expect(page.url()).toBe("https://box.example/?recover&box-language=en-GB");
     await page.reload();
     expect(await page.title()).toBe("The box is restarting");
     expect(await page.locator("h1").innerText()).toBe(await page.title());
     expect(await page.locator(".spinner").isVisible()).toBe(true);
     expect(await page.locator(".box-languages").isVisible()).toBe(false);
     expect(chooser).toHaveBeenCalledTimes(2);
+    await page.route("**/report-sent*", (route) => route.fulfill({ status: 404 }));
+    await page.route("**/box-screen", (route) => route.fulfill({ status: 404 }));
+    await page.route("https://box.example/?*", (route) => route.fulfill({ body: "Setup" }));
+    await page.getByText("Setup", { exact: true }).waitFor({ timeout: 8000 });
+    expect(page.url()).toBe("https://box.example/?recover&box-language=en-GB");
     expect(await page.context().cookies()).toEqual([]);
   });
 

@@ -419,12 +419,17 @@ export function recoveryApp(given: RecoveryDeps) {
     },
   );
   const formAnswer =
-    <Asked extends Pick<AdministratorView, "locale" | "secure" | "message" | "restarting">>(
+    <
+      Asked extends Pick<
+        AdministratorView,
+        "locale" | "secure" | "message" | "restarting" | "recover"
+      >,
+    >(
       render: (view: Asked & Pick<View, "offers">) => Promise<BoxMessage>,
     ) =>
     async (view: Asked) => {
       if (view.restarting || view.message?.kind === "moved") restarting = true;
-      if (restarting) return restartingPage(view.locale);
+      if (restarting) return restartingPage(view.locale, view.recover);
       const offers = offersFor(view.secure);
       return renderBoxFormAnswer(view.locale, (locale) => render({ ...view, locale, offers }));
     };
@@ -507,7 +512,7 @@ export function recoveryApp(given: RecoveryDeps) {
     const locale = boxMessageLocale(c);
     c.header("Cache-Control", "no-store");
     c.header("Vary", "Accept-Language");
-    if (restarting) return c.html(restartingPage(locale));
+    if (restarting) return c.html(restartingPage(locale, c.req.query("recover") !== undefined));
     const secure = isSecure(c);
     const onBox = requestProvenFromBox(c);
     const asked = Object.keys(pages).find((query) => c.req.query(query) !== undefined);

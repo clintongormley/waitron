@@ -318,7 +318,10 @@ export function mountStartAgainChoice(
     }
     moved = { kind: "moved", folder: movedFolder(result.setAside) };
     restartAfterResponse(outgoingOf(c), deps.onFinished, log);
-    return recorded({ code, secure: true, message: moved }, () => restartingPage(locale));
+    const recover = c.req.query("recover") !== undefined;
+    return recorded({ code, secure: true, message: moved, ...(recover ? { recover } : {}) }, () =>
+      restartingPage(locale, recover),
+    );
   });
   return () => moved?.folder;
 }

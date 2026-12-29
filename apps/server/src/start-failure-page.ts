@@ -231,7 +231,8 @@ const look = async () => {
     } else if (answer.status < 500 || answer.headers.has("${WAITING_HEADER}")) {
       // Only the box's own browser finds its screen; the accept keeps setup from sending others on.
       const screen = !answering && (await ask("/box-screen", "*/*")).ok;
-      if (!held()) return location.replace(screen ? "/box-screen" : "/" + language);
+      const recover = slow && !answering && new URLSearchParams(location.search).has("recover");
+      if (!held()) return location.replace(screen ? "/box-screen" : recover ? location.href : "/" + language);
     }
   } catch {}
   setTimeout(look, ${REPORT_ASK_MS});
@@ -324,8 +325,6 @@ export function reportMessage(locale: SupportedLocale, links: URLSearchParams): 
   };
 }
 
-const OWN_ADDRESS = `<script>history.replaceState(null, "", "/")</script>`;
-
 export async function renderBoxFormAnswer(
   locale: SupportedLocale,
   message: (locale: SupportedLocale) => BoxMessage | Promise<BoxMessage>,
@@ -343,10 +342,12 @@ export async function renderBoxFormAnswer(
 }
 
 /** The page once the box is asked to restart. A reload opens "/" and sends no form again. */
-export function restartingPage(locale: SupportedLocale): string {
+export function restartingPage(locale: SupportedLocale, recover = false): string {
+  const home = recover ? `/?recover&${BOX_LANGUAGE}=${locale}` : "/";
+  const ownAddress = `<script>history.replaceState(null, "", "${home}")</script>`;
   const { restartTitle: title, restartSlow } = START_FAILURE_CAUSE_WORDS[locale];
   const body = `<p class="line" role="status" data-slow="${escapeHtml(restartSlow)}"><span class="spinner"></span></p>`;
   const style = ".report, .controls > a, nav.box-languages { display: none; }";
   const message = { title, body, style };
-  return renderFrame(locale, message, messageBody(message), undefined, OWN_ADDRESS);
+  return renderFrame(locale, message, messageBody(message), undefined, ownAddress);
 }

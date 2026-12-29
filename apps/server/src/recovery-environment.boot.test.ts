@@ -201,12 +201,12 @@ async function recoveryFixture(
 async function post(
   app: Hono,
   fields: Record<string, string>,
-  options: { secure?: boolean; origin?: string; locale?: string } = {},
+  options: { secure?: boolean; origin?: string; locale?: string; recover?: boolean } = {},
 ) {
   const socket = options.secure === false ? new Socket() : new TLSSocket(new Socket());
   try {
     return await app.request(
-      "https://box.test/recovery-api/environment/start-again",
+      "https://box.test/recovery-api/environment/start-again" + (options.recover ? "?recover" : ""),
       {
         method: "POST",
         body: new URLSearchParams(fields),
@@ -235,7 +235,9 @@ it("moves the installed database unchanged and requests a restart", async () => 
   const app = await f.boot();
   const response = await post(app, { choice: "move", password: PASSWORD });
   expect(response.status).toBe(200);
-  expect(await response.text()).toContain("<h1>The box is restarting</h1>");
+  const answer = await response.text();
+  expect(answer).toContain("<h1>The box is restarting</h1>");
+  expect(answer).toContain('history.replaceState(null, "", "/")');
   expect(f.exit).toHaveBeenCalledWith(0);
   expect(f.log).toHaveBeenCalledWith("info", "recovery.environment_moved", {
     folder: expect.stringContaining("state/records/set-aside/"),
@@ -262,7 +264,9 @@ it("logs a Move whose restart fails, leaves nothing unhandled, and keeps serving
   f.exit.mockImplementation(() => {
     throw new Error("exit failed");
   });
-  expect((await post(app, { choice: "move", password: PASSWORD })).status).toBe(200);
+  const answer = await post(app, { choice: "move", password: PASSWORD }, { recover: true });
+  expect(answer.status).toBe(200);
+  expect(await answer.text()).toContain("/?recover&box-language=en-GB");
   await vi.waitFor(() =>
     expect(f.log).toHaveBeenCalledWith("error", "server.restart_failed", {
       errorCode: null,
