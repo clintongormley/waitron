@@ -61,7 +61,7 @@ Les files sense punt són informatives.
   de l’hora. En tots tres casos, **Vendes** també es posa en roig.
 
 Cada fila mostra els avisos corresponents. A **Còpies de seguretat**, **Servidor de reserva**,
-**Impressores** i **Lectors de targetes**, si tens accés a la pàgina i la fila és ambre o roja, hi trobaràs un botó per
+**Impressores** i **Lectors de targetes**, si tens accés a la pàgina i la fila és ambre, roja o està marcada com a **No necessari**, hi trobaràs un botó per
 obrir-la, com ara **Ves a Còpies de seguretat**. Els avisos amb pàgina pròpia també tenen un
 botó per a obrir-la. Damunt de les pestanyes, al costat de **Mostra tots els avisos**, veuràs quants
 avisos queden fora de les files.
@@ -107,6 +107,8 @@ Quan tot va bé, veuràs estes dades.
   arrencar, les caixes queden parades fins que hi ha uns 24 MB lliures i el servidor torna a
   reservar els 8 MB.
   Si veus **Disc sense bloquejar**, qui robe el disc podrà llegir tot el que hi ha.
+
+Si no uses impressores o lectors de targetes, tria **Marca com a no necessari** a la fila buida per llevar-ne el punt ambre. Per tornar-lo a mostrar, tria **Marca com a necessari**.
 
 Consulta **Versió de Waitron** per a saber quan ha acabat l’intent i si el servidor ha
 instal·lat la versió oferta o ha tornat a l’anterior.

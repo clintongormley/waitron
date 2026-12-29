@@ -260,6 +260,7 @@ export interface BoxHealth {
       cause: "start" | "future_date_refused" | "clock_jumped" | "identity_change" | null;
     };
   };
+  notNeeded?: Record<"printers" | "readers", boolean>;
   printers: { id: string; name: string }[];
   /** Null when the payments module is off. */
   readers: { id: string; name: string }[] | null;
@@ -480,6 +481,9 @@ export class ServersApi extends PrintingApi {
   }
   saveBoxUpgradeSettings(edit: BoxUpgradeSettingsEdit): Promise<BoxUpgradeSettings> {
     return this.#request("/api/box/upgrade-settings", "POST", edit);
+  }
+  async setEquipmentNotNeeded(kind: "printers" | "readers", notNeeded: boolean): Promise<void> {
+    await this.#request("/api/box/equipment", "POST", { kind, notNeeded });
   }
   async getBoxHealth(): Promise<BoxHealth> {
     const health = await this.#request<BoxHealth>("/api/box/health", "GET");

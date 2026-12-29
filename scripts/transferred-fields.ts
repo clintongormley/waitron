@@ -226,6 +226,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
     staffLanguage: ["box", "the language the venue's starter names were written in"],
   },
   business_day: { timeZone: ["moves", SETUP] },
+  equipment_not_needed: all("moves", "a venue choice", "printers readers"),
   venue_printers: all("emptied", "printers keep their ids", "receiptPrinterId invoicePrinterId"),
   department_printers: {
     receiptPrinterIds: ["emptied", "printers and departments keep their ids"],

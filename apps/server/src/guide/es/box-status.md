@@ -66,7 +66,7 @@ Las filas sin punto son informativas.
 
 Cada fila muestra los avisos de esa parte. Las filas **Copias de seguridad**, **Servidor de reserva**,
 **Impresoras** y **Lectores de tarjetas** tienen un botón **Ir a …**, como **Ir a Copias de seguridad**,
-que abre su propia página si la fila está en ámbar o rojo y tienes acceso. Un aviso que tiene su propia página añade un botón
+que abre su propia página si tienes acceso y la fila está en ámbar, en rojo o marcada como **No necesario**. Un aviso que tiene su propia página añade un botón
 para esa página. Los avisos que no corresponden a ninguna fila se cuentan encima de las pestañas, junto a
 **Ver todos los avisos**.
 
@@ -108,6 +108,8 @@ Cuando no pasa nada, cada fila dice:
   lleno, lo que ya no necesita. Tras un arranque que usó ese espacio, las cajas siguen paradas
   hasta que quedan libres unos 24 MB y el servidor ha vuelto a apartar los 8 MB.
   Si ves **Disco sin bloquear**, quien robe el disco podrá leer todo lo que hay en él.
+
+Si no usas impresoras o lectores de tarjetas, elige **Marcar como no necesario** en la fila vacía para quitar el punto ámbar. Elige **Marcar como necesario** para recuperarlo.
 
 Consulta **Versión de Waitron** para ver cuándo terminó el intento y si el servidor
 instaló la versión ofrecida o volvió a la anterior.

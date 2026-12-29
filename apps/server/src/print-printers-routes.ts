@@ -1,5 +1,6 @@
 import "./errors.js";
 import {
+  setEquipmentNotNeeded,
   receiptPrintTransport,
   printPaperWidth,
   printResolution,
@@ -119,7 +120,7 @@ export function mountPrintPrintersRoutes(
       const portable = optionalBool(body.portable, "portable");
       if (portable !== undefined) input.portable = portable;
       if (body.pickupRoles !== undefined) input.pickupRoles = requirePickupRoles(body.pickupRoles);
-      const created = await gated(sessionId, async (tx) => {
+      const created = await gated(sessionId, async (tx, personId) => {
         const profileIds = await requestedPrinterProfiles(tx, sessionId, body.profileIds);
         const stationIds = optionalIds(body.stationIds, "stationIds");
         // Weaker than its name: it matches only the host text (ignoring case) and port an agent
@@ -135,6 +136,7 @@ export function mountPrintPrintersRoutes(
         if (input.transport === "bluetooth" && input.localKey !== undefined)
           bluetoothCommands.refuseWhileForgetting(input.localKey);
         const result = await createPrinter(tx, input);
+        await setEquipmentNotNeeded(tx, "printers", false, personId);
         await assignAddedPrinter(tx, result.id, "receipt", profileIds);
         for (const stationId of stationIds) {
           await attachPrinterToStation(tx, { stationId, printerId: result.id });

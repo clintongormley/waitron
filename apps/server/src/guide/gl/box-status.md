@@ -61,7 +61,7 @@ As filas sen punto son informativas.
 
 Cada fila amosa os avisos que lle corresponden. En **Copias de seguridade**, **Servidor de reserva**,
 **Impresoras** e **Lectores de tarxetas** tes un botón **Vai a…** para abrir a páxina correspondente
-se tes acceso e a fila está en ámbar ou vermello, por exemplo **Vai a Copias de seguridade**. Se un aviso ten páxina propia, tamén
+se tes acceso e a fila está en ámbar, en vermello ou marcada como **Non necesario**, por exemplo **Vai a Copias de seguridade**. Se un aviso ten páxina propia, tamén
 aparece un botón para abrila. Enriba das lapelas, a carón de **Ve todos os avisos**, ves cantos
 avisos non corresponden a ningunha fila.
 
@@ -104,6 +104,8 @@ Cando todo vai ben, ves o seguinte.
   Se usa ese espazo ao arrancar, os puntos de venda seguen parados ata que quedan uns 24 MB libres e
   o servidor volve reservar os 8 MB.
   Se ves **Disco sen bloquear**, quen roube o disco poderá ler todo o que hai nel.
+
+Se non usas impresoras ou lectores de tarxetas, escolle **Marca como non necesario** na fila baleira para quitar o punto ámbar. Escolle **Marca como necesario** para recuperalo.
 
 En **Versión de Waitron** ves cando rematou o intento e se o servidor instalou a versión
 ofrecida ou volveu á anterior.

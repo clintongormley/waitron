@@ -498,6 +498,7 @@ export * from "./schema/device-invoice-save-operations.js";
 
 export * from "./schema/document-page-reprints.js";
 
+export { EQUIPMENT_NOT_NEEDED, setEquipmentNotNeeded } from "./box-status.js";
 export { settings } from "./schema/settings.js";
 
 export {

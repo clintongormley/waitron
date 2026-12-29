@@ -1,3 +1,4 @@
+import { EquipmentChoice } from "./box-status-equipment.js";
 import { networkRow, networkState } from "./box-status-network.js";
 import { tabMarkStyles } from "@waitron/ui/src/tab-marks.js";
 import { dashboardPath } from "../navigation.js";
@@ -462,6 +463,7 @@ export class BoxStatusScreen extends LitElement {
               this.missedHours = hours ? 0 : this.missedHours + 1;
               this.hours = hours ?? before ?? null;
             });
+          this.#equipment.read(health);
           this.health = health;
           this.#healthReadAt = performance.now();
           if (health.clock.waiting === undefined) this.clockConfirmError = "";
@@ -780,6 +782,9 @@ export class BoxStatusScreen extends LitElement {
     </wt-dialog>`;
   }
 
+  readonly #equipment = new EquipmentChoice(this, () =>
+    this.#healthQueries.settled("getBoxHealth"),
+  );
   #goTo(event: MouseEvent, screen: string): void {
     event.stopPropagation();
     this.dispatchEvent(
@@ -878,9 +883,10 @@ export class BoxStatusScreen extends LitElement {
       <div class="name" tabindex="-1">
         ${t(row.id === "bucket" ? "nav.backup" : (`box_status.part.${row.id}` as StringKey))}
       </div>
-      <div class="words" role=${row.id === "upgrade" ? "status" : nothing}>
+      <div class="words" role=${row.id === "upgrade" || row.equipment ? "status" : nothing}>
         ${row.id === "bucket" && row.unread && row.line === t("backup.status_load_error") ? nothing : renderBoxStatusAlertWords(row, this.canOpen)}
         ${row.id === "bucket" && this.failingReads.has("getBackupStatus") && !this.#outage() && !this.#keptUnderPanel() ? dashboardReadNotice(this.#backups.anyFailure?.error, () => this.#retryReads(["getBackupStatus"]), t("backup.status_load_error")) : nothing}
+        ${row.equipment ? this.#equipment.message(row.equipment) : nothing}
         ${row.id === "upgrade" && health.upgradeBackup?.permission && !this.upgradeQuestion && this.upgradeError ? formMessage(this.upgradeError) : nothing}
         ${
           disk && health.canFree && health.disk.reclaimable.backupRunning
@@ -933,6 +939,7 @@ export class BoxStatusScreen extends LitElement {
         ${!this.#stopping && outbox && (this.#canRetry(health) || this.retrying || this.awaitingRetryRead) ? retryAction(this.#canRetry(health), this.retrying, () => void this.#retry()) : nothing}
         ${row.target ? this.#goToButton(fill("alerts.go_to", { screen: t(`box_status.part.${row.target}`) }), () => this.#selectTab("box", row.target)) : nothing}
         ${screensOf(this.canOpen, row, health, exhausted).map((screen) => this.#goToButton(goToLabel(screen), (event) => this.#goTo(event, screen)))}
+        ${!this.#stopping && row.equipment ? this.#equipment.render(row.equipment, row.state === "ok") : nothing}
         ${!this.#stopping && row.id === "upgrade" ? this.#upgradeAction(health.upgradeBackup, row) : nothing}
         ${offerFree ? this.#freeAction(bytes, urgent) : nothing}
         ${!this.#stopping && row.id === "clock" ? this.#clockActions(health, row) : nothing}

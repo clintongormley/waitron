@@ -1,5 +1,6 @@
 import "./errors.js";
 import {
+  setEquipmentNotNeeded,
   type Transaction,
   devices,
   deviceProfiles,
@@ -135,7 +136,7 @@ export function mountPaymentsReaderRoutes(
       });
       // Re-check after the provider round-trip. This refuses an already-committed disconnect;
       // without a shared lock, a disconnect between this read and commit remains an accepted window.
-      const inserted = await gated(sessionId, async (tx) => {
+      const inserted = await gated(sessionId, async (tx, personId) => {
         const [cred] = await tx
           .select({ purpose: venueCredentials.purpose })
           .from(venueCredentials)
@@ -153,6 +154,7 @@ export function mountPaymentsReaderRoutes(
             name,
           })
           .returning({ id: cardReaders.id });
+        await setEquipmentNotNeeded(tx, "readers", false, personId);
         return row;
       });
       if (inserted === undefined) {

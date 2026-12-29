@@ -60,7 +60,7 @@ A row without a dot gives information only.
 
 A row shows the alerts for that part. The **Backups**, **Spare box**, **Printers** and
 **Card readers** rows have a **Go to …** button, such as **Go to Backups**, that opens their own page
-when the row is amber or red and you can open the page. An alert that has a page of its own adds a button for that page too.
+when you can open the page and the row is amber, red or marked **Not needed**. An alert that has a page of its own adds a button for that page too.
 Alerts that belong to none of the rows are counted above the tabs, beside **See all alerts**.
 
 In **Tax agency**, select **filing case** where it appears in an incident or a summary for one
@@ -99,6 +99,8 @@ When nothing is wrong, each row says:
   needs. After a start that used that space, the tills stay stopped until about 24 MB is free and
   the box has put the 8 MB aside again.
   If you see **Disk not locked**, anyone who steals the disk can read everything on it.
+
+If you don’t use printers or card readers, choose **Mark as not needed** on the empty row to remove its amber dot. Choose **Mark as needed** to bring it back.
 
 Check **Waitron version** to see when the attempt finished and whether your box installed
 the offered version or went back to the previous one.

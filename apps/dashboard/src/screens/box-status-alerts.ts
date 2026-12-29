@@ -76,7 +76,7 @@ export function screensOf(
   health: BoxHealth,
   exhausted: boolean,
 ): string[] {
-  if (row.state === "ok") return [];
+  if (row.state === "ok" && !row.equipment) return [];
   const ended = row.alerts.find(cloudConnectionEnded);
   if (health.stream.toCloud && ended?.screen) return canOpen(ended.screen) ? [ended.screen] : [];
   const screens = [row.screen, ...row.alerts.map((alert) => alert.screen ?? null)];

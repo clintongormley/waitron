@@ -95,6 +95,7 @@ export interface PartRow {
   alerts: AlertView[];
   /** The screen the row's action opens; null when the row has none. */
   screen: string | null;
+  equipment?: "printers" | "readers";
   unread?: boolean;
   backupRead?: boolean;
   told?: string[];
@@ -175,7 +176,7 @@ export function partsOfNotice(code: string): readonly PartId[] {
 
 export function unmarkedRow(row: PartRow, health: BoxHealth, practice: boolean): boolean {
   if (row.state !== "ok") return false;
-  if (row.unread || row.id === "upgrade") return true;
+  if (row.equipment || row.unread || row.id === "upgrade") return true;
   if (row.id === "clock") return health.clock.sync.source === "unavailable";
   if (row.id === "sales") return health.sales.lastAt === null;
   if (row.id === "tax") return practice || !health.filing || health.sales.lastAt === null;
@@ -281,6 +282,23 @@ export function boxStatusRows(
         details: [],
         screen: null,
       };
+    if (
+      !rowAlerts.length &&
+      !notices.length &&
+      ((id === "printers" && !health.printers.length) ||
+        (id === "readers" && !health.readers?.length && !health.otherCardMachines?.length))
+    ) {
+      const unused = health.notNeeded?.[id];
+      return {
+        id,
+        equipment: id,
+        state: unused ? "ok" : "attention",
+        line: unused ? t("box_status.not_needed") : t(`box_status.${id}.none`),
+        screen: SCREENS[id],
+        alerts: [],
+        details: [],
+      };
+    }
     const stopped = notices.filter((notice) => notice.severity === "error");
     const state: PartState =
       (stopped.length > 0 || waitingOn(id, health)) && (id !== "disk" || health.role === "main")
@@ -290,10 +308,6 @@ export function boxStatusRows(
             (id === "upgrade" && health.lastOfferedUpgrade?.status === "rolled-back") ||
             (id === "spare" && spareNeedsAttention(health.spare!)) ||
             (id === "tax" && health.outbox?.awaitingCertificate) ||
-            (id === "printers" && health.printers.length === 0) ||
-            (id === "readers" &&
-              health.readers?.length === 0 &&
-              !health.otherCardMachines?.length) ||
             (id === "disk" &&
               (health.disk.freeBytes === null || health.disk.totalBytes === null)) ||
             (id === "clock" &&

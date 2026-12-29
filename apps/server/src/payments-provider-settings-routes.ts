@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import "./errors.js";
 import { validatePayload, putCredential, deleteCredential } from "@waitron/credentials";
 import {
+  setEquipmentNotNeeded,
   type Transaction,
   readVenueClock,
   newId,
@@ -229,6 +230,7 @@ export function mountPaymentsProviderSettingsRoutes(
           body.otherCardMachines,
           new Set(doc.otherCardMachines.map((machine) => machine.id)),
         );
+        if (otherCardMachines.length) await setEquipmentNotNeeded(tx, "readers", false, personId);
         return saveSettings(tx, PAYMENTS_SETTINGS, {
           doc: { ...doc, otherCardMachines },
           expectedRevision: revision,

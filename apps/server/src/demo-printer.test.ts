@@ -16,6 +16,9 @@ import {
   printers,
   saveVenueFields,
   stationPrinterPairs,
+  EQUIPMENT_NOT_NEEDED,
+  setEquipmentNotNeeded,
+  readSettings,
   withTransaction,
 } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
@@ -90,7 +93,9 @@ describe("the Demo printer", () => {
   it("names the printer and its agent in the staff language even with English receipts", async () => {
     await venue();
     await withTransaction(suite.db, (tx) => saveVenueFields(tx, { staffLanguage: "es" }, null));
+    await withTransaction(suite.db, (tx) => setEquipmentNotNeeded(tx, "printers", true, null));
     const demo = await configureDemoPrinter(suite.db, true);
+    expect((await readSettings(suite.db, EQUIPMENT_NOT_NEEDED)).doc.printers).toBe(false);
     const name = DEMO_DATA_SETS[DEFAULT_DEMO_DATA_SET_ID].printerName.es;
     expect(await withTransaction(suite.db, (tx) => listPrinters(tx))).toMatchObject([
       { id: demo!.printerId, name },
