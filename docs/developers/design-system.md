@@ -3578,8 +3578,10 @@ the Dashboard to show `payment.note` and `payment.outcome.note` under their resp
 Leave it unset in the till’s booking window to hide both. Include `paymentLineStyles` in a
 shadow root that draws the lines itself; inside `wt-data-table`, style the parts
 `booking-payment-line` and `booking-payment-word`. `paymentLine` and `paymentState` give the two
-texts alone. Set the payment’s `place` to `"outside_waitron"` or `{ id, name, opening }` for a drawer.
-For a refund, set `outcome.place` to `"outside_waitron"` or `{ name, opening }` for a
+texts alone. For a card payment or refund, set `place` or `outcome.place` respectively to `"card"`.
+After applying an advance to a bill, pass the amount refunded to the card in `usedOn.refundedCard`.
+For other payments, set `place` to `"outside_waitron"` or `{ id, name, opening }` for a drawer.
+For other refunds, set `outcome.place` to `"outside_waitron"` or `{ name, opening }` for a
 drawer. `opening` is `"waiting"`, `"failed"`, `"unknown"` or `"done"`. If you draw the two lines yourself,
 put `drawerWarning(payment.place, locale)` below the payment and
 `drawerWarning(payment.outcome?.place, locale)` below the refund. It appears only for a failed opening. Use `waitingForDrawer(payment)` to check whether either opening still needs a refresh.
