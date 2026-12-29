@@ -1,3 +1,4 @@
+import "./order-use-tip.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import * as orderMoney from "./order-money.js";

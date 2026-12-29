@@ -398,3 +398,4 @@ export {
   paymentHistory,
   billHistoryStyles,
 } from "./bill-money/history.js";
+export { ignoreEarlyPress, EARLY_PRESS_MS } from "./ignore-early-press.js";

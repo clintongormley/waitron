@@ -2745,7 +2745,7 @@ including any pending quote. Pass a short quote as `short` and a field refusal f
 request as `error`. `CashPayHost` supplies the feedback, root and local shortfall for screens
 that calculate change themselves.
 
-Use [`amountField`](../../packages/ui/src/bill-money/amount-field.ts) for a refund with the device keyboard. Pass `name`, `label`, `locale`, `value` and a `change` handler. Render its `field` and read the decimal string from `event.detail.value`. The till wrapper sets `keypad: true` and calls `setEditing` as focus moves to and from the keypad.
+Use [`amountField`](../../packages/ui/src/bill-money/amount-field.ts) for a refund or tip amount with the device keyboard. Pass `name`, `label`, `locale`, `value` and a `change` handler. Render its `field` and read the decimal string from `event.detail.value`. The till wrapper sets `keypad: true` and calls `setEditing` as focus moves to and from the keypad.
 
 Use [`terminalStep`](../../packages/ui/src/bill-money/terminal-step.ts) with the formatted total, locale and Back label. Render its `body`, `footer.main` and `footer.others`. Track the switch with `confirm`. On Record, set `attempted` and send only if `confirmed` is true. Set `sending` during the request. The till supplies its early press guard and any PIN hint. Include `refundStepStyles` for the step layout and amount. Pressing Record without confirmation focuses the switch and turns its label red. Wrap the refund’s `wt-form-actions` in `refundFooter()` so a refusal shows below the money left to refund.
 
@@ -3931,7 +3931,7 @@ for all dishes. Pass its ID as `currentId` to mark the selected row.
 For a reason that needs a note, it draws the same `noteField` as `fewWordsStep`.
 Pass the note, busy state, error, input callback and optional placeholder.
 
-Put `ignoreEarlyPress()` on a newly shown button, as in Pay and refunds, or on the element around
+Put [`ignoreEarlyPress()`](../../packages/ui/src/ignore-early-press.ts) on a newly shown button, as in Pay and refunds, or on the element around
 newly shown actions, as in `goStep` and Finish table’s footer. It ignores clicks from a pointer,
 Enter or Space press begun in the first 500 ms after the element appears. It also cancels the
 repeats of a held Enter, however long it is held. A click without a preceding press still counts.

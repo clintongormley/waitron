@@ -307,7 +307,14 @@ export function changedRefund(message: string, close: () => void) {
   </wt-dialog>`;
 }
 
+export const settlementWidth = css`
+  wt-dialog::part(dialog) {
+    width: min(90vw, calc(var(--wt-space-6) * 15));
+  }
+`;
+
 export const moneyStyles = [
+  settlementWidth,
   css`
     [data-refund-limit] {
       ${ui.visuallyHiddenStyles}
@@ -351,9 +358,6 @@ export const moneyStyles = [
     /* The height Cash from adds under Cash, less the wider gaps wayLines() draws without it. */
     [data-cash-room] {
       padding-block-end: calc(var(--wt-field-height) + (1 - var(--ways)) * var(--wt-space-1));
-    }
-    wt-dialog::part(dialog) {
-      width: min(90vw, calc(var(--wt-space-6) * 15));
     }
     wt-dialog.details::part(dialog) {
       width: min(90vw, var(--wt-form-max-width));
