@@ -205,6 +205,7 @@ it("shows the booking first and sends only its ID when the guest arrives", async
     name: "Garcia",
     partySize: 4,
     note: "Birthday cake",
+    paid: "10.00",
   };
   const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
     tableLabel: "8",
@@ -223,6 +224,7 @@ it("shows the booking first and sends only its ID when the guest arrives", async
   expect(card?.querySelector<HTMLElement>(".caption")?.innerText).toContain("Table 8");
   expect(card?.textContent).toContain("4\u00a0guests");
   expect(card?.textContent).toContain("Birthday cake");
+  expect(card?.textContent).toContain("€10.00 paid");
   expect(field(el).placeholder).toBe("Name of the party (optional)");
   expect(seat(el).textContent?.trim()).toBe("Seat walk-in");
   expect(seat(el).disabled).toBe(true);
