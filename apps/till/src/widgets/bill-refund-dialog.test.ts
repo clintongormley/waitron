@@ -1041,6 +1041,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
     el.payment = { ...cardWithTip, applied: "30.00" };
     await el.updateComplete;
     expect(field(el, "amount")!.value).toBe("35.00");
+    expect.soft(root(el).querySelector("[role=status]")?.textContent).toBe("up to €35.00");
     await click(el, "[data-refund-continue]");
     expect(asked).toMatchObject([{ appliedAmount: "30.00", tipAmount: "5.00" }]);
 
@@ -1049,6 +1050,9 @@ describe("till-bill-refund-dialog: how much and why", () => {
     el.suggested = "10.00";
     await el.updateComplete;
     expect(field(el, "amount")!.value).toBe("25.00");
+    expect(root(el).querySelector("[role=status]")?.textContent).toBe(
+      t("bill_refund.amount_invalid").replace("{amount}", money("20.00")),
+    );
     await click(el, "[data-refund-continue]");
     expect(field(el, "amount")!.error).toBe(
       t("bill_refund.amount_invalid").replace("{amount}", money("20.00")),
@@ -1954,12 +1958,13 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     expect(list.scrollHeight).toBe(list.clientHeight);
   });
   it("keeps earlier refunds under their own payment in the older picker", async () => {
-    const payment = digits;
+    const payment = { ...digits, held: "5.00" };
     const el = await mount({
       payment,
       recordedPayments: [cash, { ...digits, refunds: [returned] }],
       overpaid: { ...overpaid, payments: [payment, cash] },
     });
+    expect(root(el).querySelector("wt-answer-row")!.description).toContain("Paid €50.00");
     expect(root(el).querySelector("wt-answer-row")!.description).toContain("€1.00 refunded");
     expect(root(el).querySelector("[data-way] [data-refunded]")).toBeNull();
   });

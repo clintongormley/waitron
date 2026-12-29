@@ -402,6 +402,7 @@ export class OrderDetailDialog extends LitElement {
       (value) => {
         this.#submissionId = undefined;
         this.refusal = null;
+        this.#limitNotice = "";
         this.card = value;
       },
       this.attempted,
@@ -409,6 +410,7 @@ export class OrderDetailDialog extends LitElement {
   }
 
   #openCard(balance: OrderMoney) {
+    this.#limitNotice = "";
     const { value } = this.#fields(balance);
     this.card = value;
     this.refusal = null;
@@ -465,6 +467,7 @@ export class OrderDetailDialog extends LitElement {
     super.disconnectedCallback();
   }
 
+  #limitNotice = "";
   #bill = "";
   #cardForm(balance: OrderMoney) {
     const fields = this.#fields(balance);
@@ -533,6 +536,7 @@ export class OrderDetailDialog extends LitElement {
       heading=${fields.title(this.#bill)}
     >
       <div class="body-step">
+        <span data-refund-limit role="status">${this.#limitNotice}</span>
         ${terminalNotice(this.api, this.orderId!, currentLocale(), draft.terminal ? fields.appliedAmount : undefined)}${step?.body ?? fields.body}
       </div>
       ${refundFooter(
@@ -608,6 +612,7 @@ export class OrderDetailDialog extends LitElement {
               const lower = orderMoney.lowerRefund(this.balance, balance);
               const editing = !this.card.terminal && !this.#submissionId;
               if (lower && editing && this.#fields(balance).paymentId) {
+                this.#limitNotice = this.#fields(balance).announcement;
                 if (!this.card.typed) this.card = { ...this.card, amount: lower };
                 else if (!this.#fields(balance).valid) this.attempted = true;
               } else {

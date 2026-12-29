@@ -4,6 +4,7 @@ import { css, html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import {
   addDecimal,
+  sumDecimals,
   stringToCents,
   compareDecimal,
   decimal,
@@ -231,6 +232,11 @@ export function cardFields(
     detail: ui.whoseMoney(payments, locale, asked),
     reason: codeMessage,
   });
+  const received = history?.payments.filter((p) => p.state === "received") ?? [];
+  const tips = sumDecimals(received.map((p) => decimal(p.tip)));
+  const paid = sumDecimals(received.map((p) => ui.moneyPlus(p.applied, p.held ?? "0.00")));
+  const limit = { amount: formatMoney(decimal(overpaid), locale) };
+  const invalid = fill(words["bill_refund.amount_invalid"], limit);
   const { field } = ui.amountField({
     name: "refund",
     label: words["bill_refund.amount"],
@@ -238,14 +244,7 @@ export function cardFields(
     locale,
     value: value.amount,
     disabled: busy,
-    error:
-      valid || !attempted
-        ? ""
-        : value.amount === ""
-          ? ui.EMPTY_REQUIRED
-          : fill(words["bill_refund.amount_invalid"], {
-              amount: formatMoney(decimal(overpaid), locale),
-            }),
+    error: valid || !attempted ? "" : value.amount === "" ? ui.EMPTY_REQUIRED : invalid,
     change: (event) => change({ ...value, amount: event.detail.value, typed: true }),
   });
   return {
@@ -265,19 +264,18 @@ export function cardFields(
     manual,
     appliedAmount: amount,
     remainder,
-    body: html`${history?.payments.map((p) =>
-        p.refunds.some((r) => r.state === "completed")
+    announcement: value.typed && !valid ? invalid : fill(words["give_back.method_limit"], limit),
+    body: html`${
+        history && received.some((p) => p.refunds.some((r) => r.state === "completed"))
           ? html`<div class="payments" data-refund-payment>
-              ${history.payments.length > 1 ? (p.method === "booking_advance" ? words["bill_pay.method_booking"] : ui.refundMethodName(locale, p.method, p.cardLast4)) : nothing}
               <dl class="balance">
-                <div>
-                  ${ui.billTotalPair(words["bill_pay.paid"], ui.moneyPlus(p.applied, p.held ?? "0.00"), locale)}
-                </div>
-                ${stringToCents(p.tip) ? html`<div>${ui.billTotalPair(words["bill_pay.tip"], p.tip, locale)}</div>` : nothing}
+                ${keptTip ? nothing : html`<div>${ui.billTotalPair(words["bill_pay.total"], history.total, locale)}</div>`}
+                <div>${ui.billTotalPair(words["bill_pay.paid"], paid, locale)}</div>
+                ${stringToCents(tips) ? html`<div>${ui.billTotalPair(words["bill_pay.tip"], tips, locale)}</div>` : nothing}
               </dl>
             </div>`
-          : nothing,
-      )}${field}
+          : nothing
+      }${field}
       <div
         ?data-cash-room=${asksDrawer && !cash}
         style=${styleMap({ "--ways": String(available.length) })}
@@ -301,6 +299,9 @@ export function changedRefund(message: string, close: () => void) {
 
 export const moneyStyles = [
   css`
+    [data-refund-limit] {
+      ${ui.visuallyHiddenStyles}
+    }
     .read-kept > .first-read-notice.inline {
       margin-block-end: var(--wt-space-3);
     }

@@ -278,7 +278,12 @@ it.each([false, true])(
     if (typed) field()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "4.00" } }));
     balance.overpaid = "3.00";
     const paid = balance.payments[0]!;
-    balance.payments = [{ ...paid, applied: "35.00" }];
+    balance.payments = typed
+      ? [
+          { ...paid, applied: "20.00" },
+          { ...paid, id: "second", applied: "15.00" },
+        ]
+      : [{ ...paid }];
     Object.assign(balance.payments[0]!, {
       refunds: [
         {
@@ -294,6 +299,12 @@ it.each([false, true])(
     await expect
       .poll(() => root.querySelector("[data-refunded]")?.textContent)
       .toContain("€2.00 refunded");
+    expect
+      .soft(root.querySelector("[data-refund-payment]")?.textContent?.replace(/\s+/g, " ").trim())
+      .toBe("Total €30.00 Paid €35.00");
+    expect(root.querySelector("[data-refund-limit][role=status]")?.textContent).toBe(
+      typed ? "The amount must be over 0 and up to €3.00." : "up to €3.00",
+    );
     expect(field()?.value).toBe(typed ? "4.00" : "3.00");
     expect(field()?.error).toBe(typed ? "The amount must be over 0 and up to €3.00." : "");
   },
