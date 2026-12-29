@@ -56,8 +56,7 @@ Se os datos do certificado non se cargan despois de instalalo, preme **Téntao d
 para ler o certificado gardado sen volver instalalo.
 
 Se ao substituír o certificado a AEAT responde cun erro ou a comprobación falla de xeito
-inesperado, o certificado actual segue instalado. Escolle outro ficheiro na xanela ou preme
-**Valida de novo** para repetir a comprobación. Preme **Cancela** para saír sen substituír o certificado.
+inesperado, o certificado actual segue instalado. Preme **Valida de novo** para repetir a comprobación ou **Atrás** para escoller outro ficheiro ou saír con **Cancela**.
 
 Se a ficha indica que a AEAT non aceptou o certificado, os rexistros fiscais quedan á espera.
 Instala un certificado novo.

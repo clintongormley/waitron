@@ -67,6 +67,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.title": "Cambia os datos fiscais",
   "aeat_certificate.dialog.saved": "Gardado actualmente: {value}",
   "aeat_certificate.dialog.use_holder": "Usa este nome e este NIF",
+  "aeat_certificate.dialog.answer_lost": "Waitron xa non ten a resposta da AEAT.",
   "aeat_certificate.dialog.demo": "O NIF non se pode cambiar en Demostración.",
   "aeat_certificate.dialog.changed_id": "O NIF cambia de {a} a {b}.",
   "aeat_certificate.dialog.from_certificate": "Este NIF procede do teu certificado.",

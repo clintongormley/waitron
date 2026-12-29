@@ -79,14 +79,16 @@ it("keeps typed details until the person chooses the other company, then locks i
     expect(name.helpText).toBe("Currently saved: Example");
     const id = host.querySelectorAll("wt-input")[1]!;
     expect(id.value).toBe(saved.taxId);
+    expect(id.disabled).toBe(false);
+    expect(id.required).toBe(true);
     expect(id.helpText).toBe("");
     expect(host.textContent).toContain("This certificate is for another tax ID.");
     await userEvent.click(host.querySelector("wt-button")!);
     expect(name.value).toBe(company.legalName);
     expect(id.value).toBe(read.holder.taxId);
-    expect(id.readonly).toBe(true);
+    expect(id.disabled).toBe(true);
     expect(id.required).toBe(false);
-    expect(id.helpText).toContain("The tax ID changes from B12345674 to B00000000.");
+    expect(host.textContent).toContain("The tax ID changes from B12345674 to B00000000.");
     expect(host.querySelector("wt-button")).toBeNull();
     expect(host.textContent).not.toContain("another tax ID");
   } finally {
@@ -110,7 +112,7 @@ it.each(["live", "demo", "preparation"] as const)("limits the adviser's details 
     host,
   );
   const id = host.querySelectorAll("wt-input")[1]!;
-  expect(id.readonly).toBe(mode !== "preparation");
+  expect(id.disabled).toBe(mode !== "preparation");
   expect(id.required).toBe(mode === "preparation");
   expect(!!host.querySelector("wt-button")).toBe(mode === "preparation");
   expect(host.textContent!.includes("Old records")).toBe(mode === "live");

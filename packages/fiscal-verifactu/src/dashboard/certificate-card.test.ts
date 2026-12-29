@@ -352,7 +352,7 @@ describe("dashboard-aeat-certificate-card", () => {
     expect(root.querySelector(".read-list-shapes")).toBeNull();
   });
 
-  it.each(["pending", "failed"])(
+  it.each(["pending", "failed", "unreadable", "nonfiling"])(
     "opens Business Change when the first certificate read is %s",
     async (state) => {
       const first = held();
@@ -364,14 +364,15 @@ describe("dashboard-aeat-certificate-card", () => {
       render(handle.render(), host);
       const card = host.querySelector("dashboard-aeat-certificate-card")!;
       await card.updateComplete;
-      if (state === "failed") {
+      if (state === "failed" || state === "unreadable") {
+        if (state === "unreadable") request.mockRejectedValue({ code: "server.internal" });
         first.reject({ code: "server.internal" });
         await expect
           .poll(() => card.shadowRoot!.querySelector("[data-first-read-failed]"))
           .toBeTruthy();
       }
       handle.changeTaxDetails!();
-      first.resolve(view({}));
+      first.resolve(state === "nonfiling" ? view(null, { filing: false }) : view({}));
       await expect
         .poll(
           () =>
@@ -382,7 +383,21 @@ describe("dashboard-aeat-certificate-card", () => {
               )?.value,
         )
         .toBe("Bar");
-      expect(request).toHaveBeenCalledTimes(state === "failed" ? 2 : 1);
+      expect(request).toHaveBeenCalledTimes(state === "failed" || state === "unreadable" ? 2 : 1);
+      const root = card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")!.shadowRoot!;
+      expect(!!root.querySelector("[data-test=choose-certificate]")).toBe(
+        state === "pending" || state === "failed",
+      );
+      if (state === "unreadable") {
+        await userEvent.fill(
+          root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
+          "New name",
+        );
+        await userEvent.click(root.querySelector("[data-test=certificate-save]")!);
+        await expect
+          .poll(() => card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog"))
+          .toBeNull();
+      }
     },
   );
 

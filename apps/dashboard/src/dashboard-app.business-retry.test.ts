@@ -250,7 +250,7 @@ it("Install reads first and refreshes the Business name only after explicit Save
   await expect.poll(() => detailsPanel(screen)?.shadowRoot?.textContent).toContain("New Company");
 });
 
-it.each([false, true])("Back keeps the name (conflict %s)", async (conflict) => {
+it.each(["", "name", "head"])("Back keeps the name (conflict %s)", async (conflict) => {
   let other = false;
   const model = venueDetailsFixture();
   const request = vi.fn(async () => ({ ...savedCard, revision: null }));
@@ -274,6 +274,9 @@ it.each([false, true])("Back keeps the name (conflict %s)", async (conflict) => 
   const button = () =>
     dialog()!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=certificate-save]")!;
   expect(button().disabled).toBe(true);
+  expect(dialog()!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=taxId]")!.disabled).toBe(
+    true,
+  );
   await userEvent.fill(name()!.shadowRoot!.querySelector("input")!, "Changed");
   await userEvent.click(dialog()!.querySelector("[data-test=choose-certificate]")!);
   expect(dialog()!.querySelector("wt-file-input")).toBeTruthy();
@@ -281,11 +284,18 @@ it.each([false, true])("Back keeps the name (conflict %s)", async (conflict) => 
   expect(name()?.value).toBe("Changed");
   if (conflict) {
     other = true;
-    save.mockRejectedValueOnce({ code: "venue.detail_changed", params: { field: "legalName" } });
+    save.mockRejectedValueOnce(
+      conflict === "head"
+        ? { code: "sif.identity_change_waiting", params: { reason: "head_moved" } }
+        : { code: "venue.detail_changed", params: { field: "legalName" } },
+    );
     await userEvent.click(button());
-    await expect.poll(() => name()?.error).toBe("The legal name changed in another session.");
+    if (conflict === "name")
+      await expect.poll(() => name()?.error).toBe("The legal name changed in another session.");
     await expect.poll(() => business()?.textContent).toContain("Other Ltd");
     expect(name()?.value).toBe("Changed");
+    await userEvent.click(button());
+    await expect.poll(() => save.mock.calls.at(-1)?.[0].expected.legalName).toBe("Other Ltd");
     return;
   }
   save.mockRejectedValueOnce({
@@ -318,6 +328,10 @@ it("opens the manager sign-in for a reader and Cancel returns to Business", asyn
   const action = () =>
     certificateCard(screen)?.shadowRoot?.querySelector("[data-test=certificate-action]");
   await expect.poll(action).toBeTruthy();
+  expect(detailsPanel(screen)?.shadowRoot?.textContent).toContain("Legal name and tax ID");
+  expect(
+    detailsPanel(screen)?.shadowRoot?.querySelector("[data-test=change-tax-details]"),
+  ).toBeNull();
   await userEvent.click(action()!);
   const root = screen.getRootNode() as ShadowRoot;
   const prompt = () =>

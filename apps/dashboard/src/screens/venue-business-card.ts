@@ -69,7 +69,11 @@ function changeButton(
     : nothing;
 }
 
-export function businessCard(model: VenueDetailsModel, actions?: BusinessActions): TemplateResult {
+export function businessCard(
+  model: VenueDetailsModel,
+  actions?: BusinessActions,
+  combined = false,
+): TemplateResult {
   const { issuer, taxpayerDomicile, bankAccount } = model;
   const unset = html`<span class="business-unset">${t("venue_details.unset")}</span>`;
   return html`<section
@@ -90,14 +94,14 @@ export function businessCard(model: VenueDetailsModel, actions?: BusinessActions
     </header>
     <dl class="business-rows">
       ${
-        actions?.taxDetails
+        combined
           ? html`<div>
               <dt>${t("venue_details.tax_details")}</dt>
               <dd>
-                <span data-test="saved-legalName">${issuer.legalName}</span> ·
+                <span data-test="saved-legalName">${issuer.legalName}</span><br />
                 <span data-test="saved-taxId">${issuer.taxId}</span>
               </dd>
-              ${changeButton("change-tax-details", "venue_details.change_tax_details", actions.taxDetails)}
+              ${changeButton("change-tax-details", "venue_details.change_tax_details", actions?.taxDetails)}
             </div>`
           : html`<div>
                 <dt>${t("venue_details.legal_name")}</dt>

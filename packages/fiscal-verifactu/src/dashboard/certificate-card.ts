@@ -14,6 +14,7 @@ import {
   type DashboardPermissionContinuation,
   type VenueConnectionFailure,
   type TaxWindow,
+  type TaxDetails,
 } from "@waitron/dashboard-kit";
 import type { AeatCertificateClient, CertificateCardView } from "./client.js";
 import { t, type AeatCertificateKey } from "./strings.js";
@@ -203,7 +204,12 @@ export class AeatCertificateCard extends LitElement {
   });
   @property({ attribute: false }) taxWindow!: () => Promise<TaxWindow>;
   @state() private opening = false;
-  @state() private dialog?: { revision: string | null; window: TaxWindow; details: boolean };
+  @state() private dialog?: {
+    revision: string | null;
+    window: TaxWindow;
+    details: boolean;
+    edits?: Partial<TaxDetails>;
+  };
   /** Set when the open dialog learned the vault changed under it; closing it then reads again. */
   #stale = false;
   #generation = 0;
@@ -220,8 +226,14 @@ export class AeatCertificateCard extends LitElement {
     this.#unsubscribeLocale = subscribeLocale(() => this.requestUpdate());
     if (this.permissionContinuation?.takeHandOver(VALIDATE_WINDOW)) this.validating = true;
     void this.#load();
-    const step = this.permissionContinuation?.takeHandOver(TAX_WINDOW);
-    if (step === "file" || step === "details") void this.openWindow(step === "details");
+    const resume = this.permissionContinuation?.takeHandOver(TAX_WINDOW) as
+      "file" | { step: string; edits: Partial<TaxDetails> } | undefined;
+    const step = typeof resume === "object" ? resume.step : resume;
+    if (step === "file" || step === "details")
+      void this.openWindow(
+        step === "details",
+        typeof resume === "object" ? resume.edits : undefined,
+      );
   }
 
   override disconnectedCallback(): void {
@@ -258,19 +270,20 @@ export class AeatCertificateCard extends LitElement {
     this.onConnectionFailure?.(failure?.unreachable ?? false, () => this.#load());
   }
 
-  async openWindow(details: boolean) {
+  async openWindow(details: boolean, edits?: Partial<TaxDetails>) {
     if (this.opening) return;
     this.opening = true;
     const reading = this.loadError ? this.#load() : this.#reading;
     const generation = this.#generation;
     try {
       await reading;
-      const card = this.card;
-      if (generation !== this.#generation || !card || this.loadError) return;
-      if (!details && !certificateAccess(this.permissionContinuation, card.revision)) return;
+      const card = this.loadError ? undefined : this.card;
+      if (generation !== this.#generation) return;
+      if (!details && (!card || !certificateAccess(this.permissionContinuation, card.revision)))
+        return;
       const window = await this.taxWindow();
       if (generation === this.#generation)
-        this.dialog = { revision: card.revision, window, details };
+        this.dialog = { revision: card?.revision ?? null, window, details, edits };
     } catch (error) {
       if (generation === this.#generation)
         this.#setLoadError(readFailure(error, t("aeat_certificate.load_error")));
@@ -405,10 +418,11 @@ export class AeatCertificateCard extends LitElement {
         ? nothing
         : html`<dashboard-aeat-certificate-dialog
             .client=${this.client}
+            .resumedEdits=${this.dialog.edits}
             .startDetails=${this.dialog.details}
             .revision=${this.dialog.revision}
             .taxWindow=${this.dialog.window}
-            .savedCard=${card!}
+            .savedCard=${this.loadError ? undefined : card}
             .permissionContinuation=${this.permissionContinuation}
             @aeat-certificate-changed=${(event: Event) => {
               event.stopPropagation();

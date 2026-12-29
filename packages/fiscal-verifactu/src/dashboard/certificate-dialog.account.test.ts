@@ -199,5 +199,22 @@ it("asks for venue configuration to save a name alone", async () => {
   expect(signIn.mock.calls[0]?.[0]).toMatchObject({
     permission: "venue.configure",
     title: "permission_sign_in.save",
+    handOver: { value: { edits: { legalName: "Other" } } },
   });
+  const handed = signIn.mock.calls[0]![0].handOver!;
+  app.remove();
+  vi.spyOn(auth.hook, "takeHandOver").mockImplementation((key) =>
+    key === handed.key ? handed.value : undefined,
+  );
+  app = new CertificateAccountApp();
+  document.body.append(app);
+  await expect
+    .poll(
+      () =>
+        app.shadowRoot
+          ?.querySelector("dashboard-aeat-certificate-card")
+          ?.shadowRoot?.querySelector("dashboard-aeat-certificate-dialog")
+          ?.shadowRoot?.querySelector("wt-input")?.value,
+    )
+    .toBe("Other");
 });

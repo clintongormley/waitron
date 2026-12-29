@@ -67,6 +67,7 @@ const en = {
   "aeat_certificate.dialog.title": "Change tax details",
   "aeat_certificate.dialog.saved": "Currently saved: {value}",
   "aeat_certificate.dialog.use_holder": "Use this name and tax ID",
+  "aeat_certificate.dialog.answer_lost": "Waitron no longer has AEAT's answer.",
   "aeat_certificate.dialog.demo": "The tax ID cannot be changed in Demo.",
   "aeat_certificate.dialog.changed_id": "The tax ID changes from {a} to {b}.",
   "aeat_certificate.dialog.from_certificate": "This tax ID comes from your certificate.",
@@ -455,6 +456,7 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.title": "Cambiar datos fiscales",
   "aeat_certificate.dialog.saved": "Guardado actualmente: {value}",
   "aeat_certificate.dialog.use_holder": "Usar este nombre y este NIF",
+  "aeat_certificate.dialog.answer_lost": "Waitron ya no tiene la respuesta de la AEAT.",
   "aeat_certificate.dialog.demo": "El NIF no se puede cambiar en Demostración.",
   "aeat_certificate.dialog.changed_id": "El NIF cambia de {a} a {b}.",
   "aeat_certificate.dialog.from_certificate": "Este NIF procede de tu certificado.",
@@ -798,11 +800,14 @@ registerCatalogue(AEAT_CERTIFICATE_STRINGS);
 
 export const AEAT_CERTIFICATE_CODE_MESSAGES = {
   "fiscal.certificate_changed": {
-    "eu-ES": "Bitartean beste norbaitek ziurtagiri bat instalatu du.",
-    en: "Someone else installed a certificate meanwhile. Close this window to see it.",
-    es: "Otra persona ha instalado un certificado mientras tanto. Cierra esta ventana para verlo.",
-    "gl-ES": "Outra persoa instalou un certificado mentres tanto.",
-    "ca-ES": "Mentrestant, una altra persona ha instal·lat un certificat.",
+    "eu-ES": eu["aeat_certificate.validate.revision_changed"],
+    en: en["aeat_certificate.validate.revision_changed"],
+    es: es["aeat_certificate.validate.revision_changed"],
+    "gl-ES": gl["aeat_certificate.validate.revision_changed"],
+    "ca-ES": ca["aeat_certificate.validate.revision_changed"],
+    "ca-ES-valencia":
+      valencia["aeat_certificate.validate.revision_changed"] ??
+      ca["aeat_certificate.validate.revision_changed"],
   },
   "fiscal.certificate_too_large": {
     "eu-ES": eu["aeat_certificate.refused.too_large"],

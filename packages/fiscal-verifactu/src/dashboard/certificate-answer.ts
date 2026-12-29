@@ -58,15 +58,20 @@ export const answerStyles = css`
 `;
 
 /** Draw it with null before the answer: a live region added with its words may not be announced. */
-export function answerView(answer: CertificateAnswer | null): TemplateResult {
+export function answerView(answer: CertificateAnswer | null, checking = false): TemplateResult {
   return html`<div class="answer" role="status">
     ${
-      answer
+      checking
         ? html`<p class="word">
-              <dashboard-status-dot tone=${answer.tone}></dashboard-status-dot>${answer.word}
-            </p>
-            ${answer.sentence ? html`<p>${answer.sentence}</p>` : nothing}`
-        : nothing
+            <dashboard-status-dot tone="busy"></dashboard-status-dot
+            >${t("aeat_certificate.dialog.busy")}
+          </p>`
+        : answer
+          ? html`<p class="word">
+                <dashboard-status-dot tone=${answer.tone}></dashboard-status-dot>${answer.word}
+              </p>
+              ${answer.sentence ? html`<p>${answer.sentence}</p>` : nothing}`
+          : nothing
     }
   </div>`;
 }

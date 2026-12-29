@@ -95,7 +95,7 @@ import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { currentLocale, pickLocale, setLocale, t, fill } from "./i18n/t.js";
 import { taxRefusal } from "./screens/venue-tax-refusal.js";
 import { wasSignInCancelled } from "./api/fresh-sign-in.js";
-import { codeOf, codeMessage } from "./i18n/codes.js";
+import { codeOf, codeMessage, paramsOf } from "./i18n/codes.js";
 import { applyVenueTheme, readVenueTheme, setContentLanguages } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
 import { DashboardQueries } from "./api/query-controller.js";
@@ -1843,10 +1843,11 @@ export class DashboardApp extends LitElement {
         calendarViews,
         calendarPainter,
         taxWindow: async (): Promise<TaxWindow> => {
+          const api = this.api;
           const {
             issuer: { legalName, taxId },
           } = await this.api.getVenueDetails();
-          return {
+          const window: TaxWindow = {
             saved: { legalName, taxId },
             mode:
               this.onboardingIntent === "prepare"
@@ -1862,18 +1863,26 @@ export class DashboardApp extends LitElement {
             },
             taxRefusal,
             wasSignInCancelled,
-            save: async (body, signal, installed) => {
-              const result = await this.api
-                .saveTaxDetails(body, signal, installed)
-                .catch((error: unknown) => {
-                  if (codeOf(error) === "venue.detail_changed")
-                    this.api.liveData.invalidate([{ type: "taxpayer" }]);
-                  throw error;
-                });
-              this.api.liveData.invalidate([{ type: "taxpayer" }]);
-              return result;
+            async save(body, signal, installed) {
+              try {
+                return await api.saveTaxDetails(body, signal, installed);
+              } catch (error) {
+                if (
+                  codeOf(error) === "venue.detail_changed" ||
+                  (codeOf(error) === "sif.identity_change_waiting" &&
+                    paramsOf(error)?.reason === "head_moved")
+                ) {
+                  const fresh = await api.getVenueDetails().catch(() => undefined);
+                  if (fresh)
+                    window.saved = { legalName: fresh.issuer.legalName, taxId: fresh.issuer.taxId };
+                }
+                throw error;
+              } finally {
+                api.liveData.invalidate([{ type: "taxpayer" }]);
+              }
             },
           };
+          return window;
         },
         invoicePreviewHref: invoicePreviewHref(this.#canOpenScreen("invoices")),
       };

@@ -727,6 +727,7 @@ export class VenueDetailsPanel extends LitElement {
                         }),
                       ),
                     },
+                !!this.changeTaxDetails,
               )}
               <dashboard-tax-id-dialog
                 .api=${this.api}
