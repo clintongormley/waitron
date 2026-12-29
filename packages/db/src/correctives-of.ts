@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { Transaction } from "./client.js";
 
 /**
  * A condition true when the `sales` row the caller names `corrective` is one of the correctives
@@ -113,3 +114,36 @@ export function closedReopeningSql(c: SQL): SQL<number> {
   return sql<number>`(exists (select 1 from bill_reopenings cr where cr.corrective_sale_id = ${c}.id)
     or ${cameBackSql(c)})`;
 }
+
+/** What the receipt `sale` and its correctives still take off for the advance `advance`, in cents: 0 or less. */
+const standingDeduction = (sale: SQL, advance: SQL) => sql`(select coalesce(sum(tn.line_gross), 0)
+  from sale_lines tn join sales tc on tc.id = tn.sale_id where tn.deducts_sale_id = ${advance}
+    and (tc.id = ${sale} or ${correctivesOf(sql`tc`, sale)}))`;
+
+/** The receipt of another bill than `bill` that still takes the advance `advance` off, null for none. Two
+ * boxes can each have used one booking payment. A receipt that comes back names its bill only
+ * where this box holds that bill, so one naming none is another bill's. A full invoice made from a receipt
+ * names none either, and that receipt answers for it. */
+export function advanceUsedElsewhereSql(advance: SQL, bill: SQL): SQL<string | null> {
+  return sql<
+    string | null
+  >`(select te.id from sale_lines tl cross join sales te on te.id = tl.sale_id
+      left join returned_sale_bills tb on tb.sale_id = te.id
+      where tl.deducts_sale_id = ${advance} and te.corrects_sale_id is null
+        and coalesce(te.working_order_id, tb.working_order_id) is not ${bill}
+        and not exists (select 1 from sale_reissues ti where ti.invoice_sale_id = te.id)
+        and ${standingDeduction(sql`te.id`, advance)} < 0 limit 1)`;
+}
+
+/** Whether {@link advanceUsedElsewhereSql} finds one, while `bill` is reopened or its own receipt no
+ * longer takes the advance off. */
+export function givenUpAdvanceSql(advance: SQL, bill: SQL): SQL<number> {
+  return sql<number>`(exists (select 1 from sales own where own.working_order_id = ${bill}
+      and (${standingDeduction(sql`own.id`, advance)} = 0 or exists (select 1 from bill_reopenings gr
+        where gr.working_order_id = ${bill} and gr.closed_at is null)))
+    and ${advanceUsedElsewhereSql(advance, bill)} is not null)`;
+}
+
+/** {@link givenUpAdvanceSql} of the advance `advanceId` and the bill `billId`. */
+export const advanceGivenUp = (tx: Transaction, advanceId: string, billId: string): boolean =>
+  tx.get(sql`select 1 where ${givenUpAdvanceSql(sql`${advanceId}`, sql`${billId}`)}`) !== undefined;

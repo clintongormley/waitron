@@ -5,6 +5,7 @@ import {
   workingOrders,
   billPayments,
   correctivesOf,
+  givenUpAdvanceSql,
   invoiceCorrections,
   refunds as refundRows,
   tenders,
@@ -286,7 +287,8 @@ const unfiledBackSql = sql`coalesce((select sum(ur.applied_amount) from invoice_
 export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
   return sql`coalesce((select sum(${overBillSql(sale, unfiledBackSql)})
         from bill_payments ap join bill_advances ba on ba.bill_payment_id = ap.id
-        join sales av on av.id = ba.advance_sale_id where ap.working_order_id = ${bill}), 0)`;
+        join sales av on av.id = ba.advance_sale_id where ap.working_order_id = ${bill}
+          and not ${givenUpAdvanceSql(sql`av.id`, bill)}), 0)`;
 }
 
 /** What one of a settled bill's advances has over the bill, in cents: the money it holds (`held`), and
@@ -307,7 +309,8 @@ export function advanceExcesses(tx: Transaction, billId: string): AdvanceExcess[
     from working_orders wo left join sales s on s.working_order_id = wo.id
     join bill_payments ap on ap.working_order_id = wo.id
     join bill_advances ba on ba.bill_payment_id = ap.id join sales av on av.id = ba.advance_sale_id
-    where wo.id = ${billId} and wo.status = 'settled'`,
+    where wo.id = ${billId} and wo.status = 'settled'
+      and not ${givenUpAdvanceSql(sql`av.id`, sql`wo.id`)}`,
     )
     .filter(({ declared }) => declared > 0);
 }

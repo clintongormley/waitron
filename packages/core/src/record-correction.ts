@@ -3,6 +3,7 @@ import { saleLineRows } from "./sale-line-rows.js";
 import "./errors.js";
 import { eq } from "drizzle-orm";
 import {
+  advanceGivenUp,
   allocateInvoiceNumber,
   billAdvances,
   billPayments,
@@ -231,8 +232,9 @@ export interface RecordCorrectionInput {
  * the number, with the same code when it disagrees with the invoice or the corrections already
  * recorded against it (including a replacement deduction differing from its advance, or, for a
  * booking's payment, from the part of it the reopened bill took, and, closing a
- * reopened bill, a deduction reversed and not replaced while its advance stands above zero; the day
- * close may take off less, or none, where that brings the reopened bill to exactly 0.00),
+ * reopened bill, a deduction reversed and not replaced while its advance stands above zero, unless
+ * another bill's receipt still takes that advance off; the day close may take off less, or none,
+ * where that brings the reopened bill to exactly 0.00),
  * or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). A partial correction's lines may name a line
  * or not; without `partialVatBreakdown` they may name the same one, but none that an earlier
@@ -501,7 +503,7 @@ export async function recordApprovedCorrection(
     standsAt + totalCents === 0;
   for (const line of lines) {
     // A partial correction closing a reopened bill otherwise stops taking an advance off only once
-    // that advance stands at nothing.
+    // that advance stands at nothing or another bill's receipt still takes it off.
     const dropped =
       partial !== undefined &&
       "reopeningId" in input.authz &&
@@ -522,6 +524,7 @@ export async function recordApprovedCorrection(
     );
     if (dropped) {
       if (toNothing || compareDecimal(standing.total, ZERO) === 0) continue;
+      if (advanceGivenUp(tx, line.deductsSaleId, authorization.billId!)) continue;
       throw new AppError("sale.correction_breakdown_invalid", {});
     }
     const [group] = standing.vatBreakdown;
