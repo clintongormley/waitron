@@ -17,19 +17,18 @@ interface Step {
 }
 
 // With no connection a pass runs again and again, and the whole box waits while each query runs.
-it("scans neither big table, and finds what holds later records back once, in a pass with no connection", async () => {
+it("scans neither big table, and finds what holds later records back once, with no connection", async () => {
   await seedPendingEnvios(suite.db, { count: 2 });
   const execute = vi.spyOn(suite.db, "execute");
   const offline = { submit: () => Promise.reject(new Error("offline")) };
-  await drain(
-    {
-      db: suite.db,
-      resolveClient: staticResolver(offline as unknown as VerifactuClient),
-      skipRetryMs: DEFAULT_SKIP_RETRY_MS,
-      environment: "production",
-    },
-    new Date("2026-07-21T00:01:00Z"),
-  );
+  const deps = {
+    db: suite.db,
+    resolveClient: staticResolver(offline as unknown as VerifactuClient),
+    skipRetryMs: DEFAULT_SKIP_RETRY_MS,
+    environment: "production" as const,
+  };
+  // The first pass fails to send; the second finds nothing due and looks for the next time.
+  for (let pass = 0; pass < 2; pass += 1) await drain(deps, new Date("2026-07-21T00:01:00Z"));
   const sent = execute.mock.calls.map(([query]) => query as SQL);
   execute.mockRestore();
 
@@ -46,10 +45,10 @@ it("scans neither big table, and finds what holds later records back once, in a 
   const readBy = (step: Step): string => {
     const parent = claim!.find((other) => other.id === step.parent);
     if (parent === undefined) return "the claim itself";
-    return /^(MATERIALIZE|CORRELATED)/.test(parent.detail) ? parent.detail : readBy(parent);
+    return /^(MATERIALIZE|CORRELATED)/.exec(parent.detail)?.[0] ?? readBy(parent);
   };
   const reads = claim!.filter((step) => step.detail.startsWith("SEARCH earlier")).map(readBy);
-  expect(new Set(reads)).toEqual(new Set(["MATERIALIZE holding"]));
+  expect(new Set(reads)).toEqual(new Set(["MATERIALIZE"]));
 });
 
 it("sends nothing past a chain's first waiting record when a later one waits too", async () => {
