@@ -2,6 +2,8 @@ import type { Transaction } from "@waitron/db";
 import type { Authorization } from "@waitron/identity";
 import { AppError, decimalToCents, type Decimal, type SaleId } from "@waitron/shared";
 import type { ActingConfig } from "./acting-person.js";
+import { correctiveReceiptEmail } from "./partial-corrective.js";
+import { deviceMayPrintReceipts, resolveReceiptPrinter } from "./receipt-print.js";
 import { emergencyRefundTenders } from "./closed-bill-money.js";
 import {
   correctionSelection,
@@ -28,7 +30,14 @@ export async function openReopenedAdvanceCorrection(
   deps: InvoiceCorrectionDeps,
   cfg: ActingConfig,
   saleId: SaleId,
-  ask: { submissionId: string; gross: Decimal; reason: string; kept?: true },
+  ask: {
+    submissionId: string;
+    gross: Decimal;
+    reason: string;
+    kept?: true;
+    /** Null leaves each booking on its own delivery when a refund spans several. */
+    bookingReceipt?: ActingConfig["receiptWay"] | null;
+  },
   actor: { personId: string; authorization: Authorization },
 ): Promise<CorrectionRead> {
   // Keeping a tip moves no money, so another box's refund does not stop it.
@@ -48,13 +57,30 @@ export async function openReopenedAdvanceCorrection(
     correctionSelection(open ?? { lineIds: null, allocation: null }, back + left),
     ask.kept ? back + left : back,
   );
+  const { bookingReceipt: receipt, ...request } = ask;
+  const previous =
+    receipt === null && !preview.fullInvoice
+      ? await correctiveReceiptEmail(tx, deps, saleId, saleId)
+      : null;
+  const email = previous?.emailAvailable ? previous.recipient : receipt?.email;
+  const printer =
+    receipt?.email === null &&
+    cfg.origin.deviceId !== null &&
+    (await deviceMayPrintReceipts(tx, cfg.origin.deviceId))
+      ? await resolveReceiptPrinter(tx, cfg.origin)
+      : undefined;
+  const delivery = email
+    ? { medium: "email" as const, recipient: email }
+    : printer
+      ? { medium: "print" as const, printerId: printer.id }
+      : undefined;
   const correction =
     open ??
     (await insertCorrection(
       tx,
       { deps, cfg, actor },
       saleId,
-      ask,
+      { ...request, delivery },
       preview,
       fingerprint(ask),
       ask.reason,

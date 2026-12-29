@@ -325,8 +325,7 @@ async function refundDestinations(
       applied = new Map(undecided.map(({ row, cents }) => [row.id, cents]));
     else back = excessShares(guests, refunds, centsToDecimal(short));
     const left = short - back.reduce((sum, { cents }) => sum + cents, 0);
-    if (reopened && left > 0)
-      back = [...back, ...excessShares(booked, refunds, centsToDecimal(left))];
+    if (left > 0) back = [...back, ...excessShares(booked, refunds, centsToDecimal(left))];
     for (const { row, cents } of back) applied.set(row.id, cents);
     sources = [...sources, ...guests, ...booked];
   } else if (excesses.length) {

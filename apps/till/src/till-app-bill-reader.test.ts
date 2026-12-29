@@ -1429,7 +1429,7 @@ describe("till-app: a bill payment on the card reader", () => {
     await confirm(1);
     expect(paidScreen(el)).not.toBeNull();
     getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    await dialog(el)!.keep!.reread();
+    await dialog(el)!.rereadBalance!();
     await expect.poll(() => dialog(el)?.refusal?.code).toBe("unread");
     expect(paidScreen(el)?.querySelector("[data-first-read-failed]")?.textContent).toContain(
       t("server.none_answering"),
@@ -1451,7 +1451,7 @@ describe("till-app: a bill payment on the card reader", () => {
   it("clears a failed balance read when Check again returns the balance", async () => {
     const { el, getBillBalance, held } = await lateContribution();
     getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    await dialog(el)!.keep!.reread();
+    await dialog(el)!.rereadBalance!();
     await flush(el);
     expect(dialog(el)?.refusal?.code).toBe("unread");
     api.checkBillReaderPayment = vi.fn().mockResolvedValue(held);
@@ -1906,7 +1906,7 @@ describe("till-app: a bill payment on the card reader", () => {
     const { el, getBillBalance, payment } = await lateContribution();
     const earlier = deferred<BillBalance>();
     getBillBalance.mockReturnValueOnce(earlier.promise);
-    const read = dialog(el)!.keep!.reread();
+    const read = dialog(el)!.rereadBalance!();
     getBillBalance.mockResolvedValue(
       balanceOf({
         status: "settled",
@@ -1918,7 +1918,7 @@ describe("till-app: a bill payment on the card reader", () => {
         ],
       }),
     );
-    await dialog(el)!.keep!.reread();
+    await dialog(el)!.rereadBalance!();
     await flush(el);
     expect(paidScreen(el)).toBeNull();
     expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();

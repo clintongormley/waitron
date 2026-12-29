@@ -65,8 +65,8 @@ Un administrador sense contrasenya no pot fer servir aquesta opció de recuperac
 Quan una empresa paga la reserva abans del dia reservat, registra el pagament
 a la reserva. Waitron emet el tiquet o la factura completa per a l’empresa al moment i
 l’imprimeix o l’envia per correu, segons el que triïs.
-El dia de la reserva, el personal descompta el pagament del compte de la taula per no tornar-lo
-a cobrar ([Descompta el pagament d’una reserva](table-service.md#booking-payment)).
+El dia de la reserva, el personal afegeix el pagament al compte de la taula per no tornar-lo
+a cobrar ([Aplica el pagament d’una reserva a un compte](table-service.md#booking-payment)).
 Et cal **Gestiona les reserves**. Els encarregats tenen aquest permís per defecte.
 
 A **Reserves**, busca la reserva i tria **Registra un pagament…** (al mòbil, al menú de la fila).
@@ -105,7 +105,7 @@ Tria **Envia per correu** per enviar el tiquet o la factura a l’adreça que in
 Al mòbil, tria el número del document al menú de la fila de la reserva.
 Si falta el correu de contacte i pots canviar la configuració del local, tria **Ves a Tiquets** per afegir-lo.
 
-Quan una reserva té un pagament que cap compte no ha descomptat encara, **No s’ha presentat** i
+Quan una reserva té un pagament que cap compte no ha utilitzat encara, **No s’ha presentat** i
 **Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client. Tria **Quedar-se** l’import
 per conservar els diners, o **Retornar…** per triar d’on surten els diners. En tots dos casos, Waitron rectifica a zero el tiquet o la factura del pagament al moment.
 **Enrere** al diàleg el tanca i deixa la reserva com estava. Al mòbil, **Cancel·la** és
@@ -138,7 +138,7 @@ mateixa, no la de l’original, mostra els diners que et quedes, sense el seu IV
 indemnització (EUR)**, aquest IVA a **IVA que el client podria reclamar (EUR)**, o els diners que
 has retornat a **Retornat al client (EUR)**.
 
-Quan un compte descompta el pagament d’una reserva **Reservada** o **A taula**, i cap altre pagament
+Quan un compte utilitza el pagament d’una reserva **Reservada** o **A taula**, i cap altre pagament
 de la reserva no està pendent, la reserva passa sola a **Completada**.
 
 ## Activa o desactiva Pagaments o les normes laborals espanyoles {#module-state}

@@ -98,9 +98,7 @@ export interface BillRefundRequest {
   reason: string;
   overpaid?: true;
   keptTip?: true;
-  /** The PIN of a person holding the permission the refund needs, for an operator who lacks it. */
   override?: Override;
-  /** Staff confirms the refund has already completed on the standalone card terminal. */
   manualConfirmed?: boolean;
   drawer?: string;
   requireDrawer?: true;
@@ -109,7 +107,6 @@ export interface BillRefundRequest {
   splitTotal?: number;
   skipOpening?: true;
   cashInstead?: boolean;
-  /** Some means Waitron has no part in gave the money back. */
   outside?: true;
   outsideNote?: string;
 }
@@ -197,7 +194,7 @@ async function resultOf(
   replayed: boolean,
   originalMethod?: BillPaymentMethod,
 ): Promise<BillRefundResult> {
-  const receipt = await readRefundReceipt(tx, workingOrderId, refund.completedAt);
+  const receipt = await readRefundReceipt(tx, workingOrderId, refund, originalMethod);
   return {
     refund: {
       ...toRefundView({ ...refund, paymentId }, originalMethod),
@@ -406,6 +403,7 @@ export async function refundPayment(
     const begin = (checked: SecretCheck | undefined) => {
       const override =
         operator.attempts === undefined ? undefined : withCheck(req.override, checked);
+      let bookingRefunded = false;
       const processPayment = async (tx: Transaction, paymentId: string, req: BillRefundRequest) => {
         const applied = decimalToCents(decimal(req.appliedAmount));
         const tip = decimalToCents(decimal(req.tipAmount));
@@ -616,6 +614,10 @@ export async function refundPayment(
             ? { kind: "payment" as const }
             : await refundParentOf(tx, paymentId, req.keptTip);
         if (parent.kind === "tender") {
+          const booking = guestAdvance && payment.method === "booking_advance";
+          const choice = cfg.receiptWay?.billId === workingOrderId ? cfg.receiptWay : null;
+          if (booking && choice && bookingRefunded) throw invalid("receipt");
+          if (booking) bookingRefunded = true;
           const correction =
             (guestAdvance || reopenedAdvance || closedExcess) && parent.saleId === advanceSaleId
               ? await openReopenedAdvanceCorrection(
@@ -625,6 +627,7 @@ export async function refundPayment(
                   saleId(parent.saleId),
                   {
                     submissionId: guestAdvance ? req.submissionId : randomUUID(),
+                    ...(booking && { bookingReceipt: choice }),
                     gross: decimal(req.appliedAmount),
                     reason: tenderRefundReason(req, cfg.locale),
                   },
@@ -846,16 +849,11 @@ export async function refundPayment(
           });
           if (part.kind !== "done") throw invalid("split");
           first ??= part.result;
+          if (first.receipt?.way !== "listed" && part.result.receipt?.way === "listed")
+            first.receipt = part.result.receipt;
           left -= amount;
           if (!left)
-            return {
-              kind: "done" as const,
-              result: {
-                refund: first.refund,
-                balance: part.result.balance,
-                replayed: first.replayed,
-              },
-            };
+            return { kind: "done" as const, result: { ...first, balance: part.result.balance } };
         }
         throw invalid("split");
       });

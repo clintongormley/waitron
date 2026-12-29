@@ -40,7 +40,7 @@ export const catalanUsersAndAccessRoles = {
     "Anul·la una venda registrada o fes servir «Tanca sense cobrar» en un compte: registra el que s’ha servit com a sense pagar o cancel·la el compte si no s’hi ha servit res. Si això corregeix o abona un rebut o una factura impresos, cal el permís «Emet rebuts i factures rectificatius». Altres membres del personal et poden demanar que ho aprovis amb el PIN.",
   "permission.sale.refund": "Fes devolucions en efectiu",
   "permission.sale.refund.help":
-    "Efectiu per un pagament amb targeta, devolucions en efectiu d’un pagament cobrat un altre dia i devolucions fetes en un terminal de targetes independent. També cal per registrar una devolució feta fora de Waitron, per a Retorna la diferència, quan el pagament d’una reserva supera el compte, i per consultar o registrar a Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
+    "Efectiu per un pagament amb targeta, devolucions en efectiu d’un pagament cobrat un altre dia i devolucions fetes en un terminal de targetes independent. També cal per registrar una devolució feta fora de Waitron, per retornar el pagament d’una reserva i per consultar o registrar a Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
   "permission.sale.rectify": "Emet rebuts i factures rectificatius",
   "permission.sale.rectify.help":
     "Autoritza a emetre un rebut o una factura rectificatius. En un rebut de caixa, pot caldre aquest permís si el retorn per plats o per cortesia supera l’import que correspon als plats cancel·lats. Si la factura és completa i identifica el client, pot caldre per qualsevol retorn per plats o per cortesia. Retornar el pagament requereix un altre permís.",
@@ -232,7 +232,7 @@ export const valencianUsersAndAccessRoles = {
   "permission.sale.void.help":
     "Anul·la una venda registrada o utilitza «Tanca sense cobrar» en un compte: registra el que s’ha servit com a sense pagar o cancel·la el compte si no s’hi ha servit res. Si això corregix o abona un rebut o una factura impresos, cal el permís «Emet rebuts i factures rectificatius». Altres membres del personal et poden demanar que ho aproves amb el PIN.",
   "permission.sale.refund.help":
-    "Efectiu per un pagament amb targeta, devolucions en efectiu d’un pagament cobrat un altre dia i devolucions fetes en un terminal de targetes independent. També cal per a registrar una devolució feta fora de Waitron, per a Retorna la diferència, quan el pagament d’una reserva supera el compte, i per a consultar o registrar en Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
+    "Efectiu per un pagament amb targeta, devolucions en efectiu d’un pagament cobrat un altre dia i devolucions fetes en un terminal de targetes independent. També cal per a registrar una devolució feta fora de Waitron, per a retornar el pagament d’una reserva i per a consultar o registrar en Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
   "permission.sale.rectify.help":
     "Autoritza a emetre un rebut o una factura rectificatius. En un rebut de caixa, pot caldre este permís si el retorn per plats o per cortesia supera l’import que correspon als plats cancel·lats. Si la factura és completa i identifica el client, pot caldre per qualsevol retorn per plats o per cortesia. Retornar el pagament requerix un altre permís.",
   "permission.order.custom_item": "Afig articles personalitzats",

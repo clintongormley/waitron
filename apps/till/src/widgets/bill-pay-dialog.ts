@@ -4,7 +4,7 @@ import { billPayDialogStyleSheets } from "./bill-pay-dialog-styles.js";
 import { amountPayStyles } from "./amount-pay.js";
 import { otherCardPayStyles, openingMachine } from "./other-card-pay.js";
 import { type PayRequest, type PayWay } from "./bill-pay-confirmation.js";
-import { BookingTakeOff, type KeepContext, type TakeOff } from "./booking-payments-pay.js";
+import { BookingTakeOff, type TakeOff } from "./booking-payments-pay.js";
 import { pickedDishCount, reconcileItemPicks, type PayLine } from "./items-pay.js";
 import { type TablePayQuote } from "../state/table-pay-quote.js";
 import type { PaymentSlipAction, PayNotice } from "./pay-equipment.js";
@@ -198,8 +198,8 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) courses: readonly TillCourse[] = [];
   @property({ attribute: false }) counterZoneName = "";
   @property({ attribute: false }) zeroClose?: () => Promise<void>;
+  @property({ attribute: false }) rereadBalance?: () => Promise<BillBalance | undefined>;
   @property({ attribute: false }) takeOff?: TakeOff;
-  @property({ attribute: false }) keep?: KeepContext;
   @property({ type: Boolean }) quiet = false;
   @property({ type: Boolean }) printedTableBill = false;
   @property() billName = "";

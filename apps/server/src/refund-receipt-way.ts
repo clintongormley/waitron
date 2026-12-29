@@ -2,6 +2,10 @@ import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { correctionTargetNamesACustomer, namesWaitingCustomer } from "@waitron/core";
 import { billReopenings, invoiceDeliveries, printJobs, sales, type Transaction } from "@waitron/db";
 import { isValidEmail } from "@waitron/shared";
+import type { BillPaymentMethod } from "./bill-payment-method.js";
+import { correctionOfLeg } from "./tender-refund-reservation.js";
+import { readCorrectionRow } from "./invoice-correction-legs.js";
+import { correctiveRequestKey } from "./corrective-delivery.js";
 import { invalid } from "./bill-allocation.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { UNDELIVERED_KEY } from "./owed-receipts.js";
@@ -28,19 +32,22 @@ export function parseRefundReceiptWay(
   return { receiptWay: { billId, email: recipient.trim() } };
 }
 
-/**
- * How the document a refund of `billId` completed at `completedAt` made due was first delivered:
- * the document closing the bill's latest reopening left the guest with ({@link closingDocument}),
- * when that was open at `completedAt`; else the bill's first receipt, when issued since. Undefined
- * when there is none, or no delivery of it is found, as while the till is still to ask for a first
- * receipt's print.
- */
 export async function readRefundReceipt(
   tx: Transaction,
   billId: string,
-  completedAt: string | null,
+  { id, completedAt }: { id: string; completedAt: string | null },
+  method?: BillPaymentMethod,
 ): Promise<RefundReceipt | undefined> {
   if (completedAt === null) return undefined;
+  if (method === "booking_advance") {
+    const correction = await correctionOfLeg(tx, id);
+    if (correction) {
+      const { correctiveSaleId: saleId } = await readCorrectionRow(tx, correction);
+      if (!saleId) return undefined;
+      const sent = await firstDeliveryOf(tx, saleId, correctiveRequestKey(correction), true);
+      return sent?.way === "listed" ? { ...sent, saleId } : undefined;
+    }
+  }
   const reopening = await latestReopening(tx, billId);
   if (
     reopening !== undefined &&

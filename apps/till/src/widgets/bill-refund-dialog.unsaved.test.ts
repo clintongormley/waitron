@@ -399,13 +399,13 @@ it("terminal confirmation keeps the reason protected until actual acceptance", a
 });
 it("the receipt's address is unsaved until it is back to the one filled in", async () => {
   const { form } = await mount("12.50");
-  form.receiptOffer = {
+  form.receiptFor = () => ({
     extra: "12.50",
     mayPrint: false,
     emailAvailable: true,
     equipment: null,
     correctionDue: { fullInvoice: false, emailedTo: "ana@example.com" },
-  };
+  });
   await form.updateComplete;
   expect(unload()).toBe(false);
   await fill(form, "email", "eva@example.com");

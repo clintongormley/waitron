@@ -38,7 +38,13 @@ import {
   settleEmptyBill,
   settlingPayments,
 } from "./bill-payment-settlement.js";
-import { advancesTakenOff, readBillFigures, readHeld, stillOwedOf } from "./bill-payment-rows.js";
+import {
+  advancesTakenOff,
+  heldBookingPayments,
+  readBillFigures,
+  readHeld,
+  stillOwedOf,
+} from "./bill-payment-rows.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import { issuedBillStanding, overpaidBy } from "./bill-payment-money.js";
 import { queueDailyReportMail } from "./daily-report-mail.js";
@@ -198,12 +204,16 @@ export async function issueBillAtClose(
     return { kind };
   }
 
-  // `closeOfDayEnd` dates a table bill and an overpaid Counter order.
+  const bookingPayments = heldBookingPayments(paid.held);
+  const counter = bill.partyId === null && standing !== "overpaid";
+  const paidByBooking = bookingPayments.length > 0 && !below && compareDecimal(owed, ZERO) === 0;
   const mealEndedAt =
-    bill.partyId === null && standing !== "overpaid"
+    counter || paidByBooking
       ? ((await latestAcceptance(
           tx,
-          settlingPayments(paid).map(({ row }) => row),
+          settlingPayments(paid)
+            .concat(bookingPayments)
+            .map(({ row }) => row),
         )) ?? dayEndedAt(rule.venueClock, bill.openedAt))
       : undefined;
   const invoice = await priceForIssuance(

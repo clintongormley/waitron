@@ -67,9 +67,9 @@ Un administrador sen contrasinal non pode usar esta opción de recuperación.
 
 Se unha empresa paga a reserva antes do día reservado, rexistra o pagamento
 na reserva. Waitron emite decontado o tícket ou a factura completa da empresa e imprímeo ou
-envíao por correo, segundo escollas. O día da reserva, o persoal desconta
-o pagamento da conta da mesa para non cobralo outra vez
-([Desconta o pagamento dunha reserva](table-service.md#booking-payment)).
+envíao por correo, segundo escollas. O día da reserva, o persoal engade
+o pagamento á conta da mesa para non cobralo outra vez
+([Usa o pagamento dunha reserva nunha conta](table-service.md#booking-payment)).
 Precisas **Xestiona reservas**, que as persoas responsables teñen por defecto.
 
 En **Reservas**, busca a reserva e escolle **Rexistra un pagamento…** (no menú da fila nun móbil).
@@ -98,7 +98,7 @@ Mentres o servidor agarda a confirmación da hora, non se rexistra nada.
 
 Na reserva ves o número de factura, o importe, o método de pagamento e a data de cada **Pagamento a conta**. Cando deixa de
 estar pendente, tamén ves se o restaurante quedou cos cartos, se os devolveu desde un caixón ou fóra de Waitron ou se se
-descontaron dunha conta, coa parte devolta desde alí, por exemplo **8,00 € devoltos en efectivo** ou
+engadiron a unha conta, coa parte devolta desde alí, por exemplo **8,00 € devoltos en efectivo** ou
 **8,00 € devoltos fóra de Waitron**. Se tes acceso
 a **Facturas**, abre o número para ver o documento sobre a lista da data de emisión. Podes abrilo
 noutra lapela para non perder o sitio en **Reservas**.
@@ -107,7 +107,7 @@ Escolle **Correo electrónico** para enviar o tícket ou a factura ao enderezo q
 Nun móbil, escolle o documento polo número no menú da fila da reserva.
 Se falta o correo de contacto e podes cambiar os axustes do local, escolle **Vai a Tíckets** para engadilo.
 
-Se aínda non se descontou o pagamento de ningunha conta, tanto **Non se presentou**
+Se ningunha conta usou aínda o pagamento, tanto **Non se presentou**
 como **Cancela** abren unha xanela co importe que pagou o cliente. Escolle **Quedar con**
 o importe para conservar os cartos ou **Devolver…** para escoller de onde saen os cartos.
 Nos dous casos, Waitron rectifica decontado o tícket ou a factura do pagamento para deixar
@@ -147,7 +147,7 @@ en vez da do orixinal. Os títulos das columnas dependen do idioma do local.
 - O que devolviches figura en **Devolto ao cliente (EUR)**, **Devuelto al cliente (EUR)**
   ou **Refunded to the customer (EUR)**.
 
-Cando unha conta desconta o pagamento dunha reserva **Reservada** ou **Sentada** e a reserva
+Cando unha conta usa o pagamento dunha reserva **Reservada** ou **Sentada** e a reserva
 non ten ningún outro pagamento pendente, pasa automaticamente a **Completada**.
 
 ## Activa ou desactiva Pagamentos ou a normativa laboral española {#module-state}

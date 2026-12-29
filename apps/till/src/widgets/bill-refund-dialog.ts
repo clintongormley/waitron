@@ -303,7 +303,10 @@ export class TillBillRefundDialog extends LitElement {
   @property({ attribute: false }) reasonsFailure?: FailedReadView;
   @property({ attribute: false }) retryReasons?: () => Promise<void>;
 
-  @property({ attribute: false }) receiptOffer: RefundReceiptOffer | null = null;
+  @property({ attribute: false }) receiptFor?: (asked: RefundAsk) => RefundReceiptOffer | null;
+  get receiptOffer() {
+    return this.receiptFor?.(this.#ask()) ?? null;
+  }
   @property({ attribute: false }) devices?: PayDeviceSheetInputs;
 
   /** Null until the first key: till then the amount filled in follows the payment, the keypad
@@ -888,8 +891,9 @@ export class TillBillRefundDialog extends LitElement {
       this.busy || !!this.unanswered?.drawer,
       this.#feedback.attempted,
     );
+    const delivery = this.#delivery.render();
     const fields = html`${this.overpaid ? amount.field : nothing} ${reason}
-    ${this.#ways.render(giving ?? this.#most(), drawer)} ${this.#delivery.render()}
+    ${this.#ways.render(giving ?? this.#most(), drawer, delivery !== nothing)} ${delivery}
     ${this.overpaid?.destinations ? nothing : this.#nextStep()}
     ${this.overpaid ? nothing : amount.field}${amount.pad}`;
     const actions = html`<wt-form-actions

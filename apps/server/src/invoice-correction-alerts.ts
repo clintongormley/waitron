@@ -1,9 +1,7 @@
-import { readPaymentRows } from "./bill-payment-rows.js";
-import { hasBookingPayment } from "./bill-payment-method.js";
 import { isDeviceConfig } from "./trading-context.js";
 import { openAlert } from "./correction-incidents.js";
-import { and, eq, notExists, sql } from "drizzle-orm";
-import { recordIncidentOnce } from "@waitron/core";
+import { and, eq, sql } from "drizzle-orm";
+import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import {
   invoiceCorrectionRefunds,
   invoiceCorrections,
@@ -27,7 +25,8 @@ import {
   readCorrectionRow,
 } from "./invoice-correction-legs.js";
 import { correctionFilingHeld } from "./correction-filing-hold.js";
-import { recordFilingRefusal, settleReopenedBill } from "./reopened-bill-settle.js";
+import { recordFilingRefusal } from "./reopened-bill-settle.js";
+import { reopenedOverpaid } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { approvalOfRefunds } from "./advance-reopening.js";
 import { billOfAdvance } from "./bill-advances.js";
@@ -41,12 +40,9 @@ import "./errors.js";
 const UNFINISHED_MS = 3_600_000;
 const ORIGIN = jobOrigin("payment_check");
 
-/** Open corrections whose earliest completed refund is before `cutoff` and whose ticket has no
- * unhandled unfinished alert yet, each with the money its completed refunds gave back, as raw
- * cents text, and that earliest completion. */
-function dueCorrections(db: Transaction, cutoff: string) {
+async function unfinishedChanges(db: Transaction, cutoff: string) {
   const completedSince = sql<string>`min(${refunds.completedAt})`;
-  return db
+  const due = await db
     .select({
       correction: invoiceCorrections,
       back: sql<string>`cast(sum(${refunds.appliedAmount}) as text)`,
@@ -61,16 +57,24 @@ function dueCorrections(db: Transaction, cutoff: string) {
       refunds,
       and(eq(refunds.id, invoiceCorrectionRefunds.tenderRefundId), eq(refunds.state, "completed")),
     )
-    .where(
-      and(
-        eq(invoiceCorrections.state, "open"),
-        notExists(
-          openAlert(db, "invoice_correction.unfinished", invoiceCorrections.originalSaleId),
-        ),
-      ),
-    )
+    .where(eq(invoiceCorrections.state, "open"))
     .groupBy(invoiceCorrections.id)
     .having(sql`${completedSince} < ${cutoff}`);
+  const changes = [];
+  for (const row of due) {
+    const { id, originalSaleId } = row.correction;
+    const [alert] = await openAlert(db, "invoice_correction.unfinished", originalSaleId);
+    // Close files the correction. Its original amount can be just the first partial refund.
+    const advance = await billOfAdvance(db, originalSaleId);
+    if (
+      advance &&
+      (await isReopenedIn(db, null, advance.workingOrderId)) &&
+      (await reopenedOverpaid(db, advance.workingOrderId)) === undefined
+    ) {
+      if (alert?.params.correctionId === id) changes.push({ ...row, clear: alert.id });
+    } else if (!alert) changes.push({ ...row, clear: null });
+  }
+  return changes;
 }
 
 /** Open corrections whose completed refunds add up to at least their amount, none pending. */
@@ -86,16 +90,6 @@ async function settledCorrections(db: Transaction): Promise<string[]> {
   return rows.map((row) => row.id);
 }
 
-/**
- * Files, when `fileSettled`, every open correction whose money is all back
- * (`fileCorrectionAutomatically`), except one a person's request holds (`holdCorrectionFiling`),
- * which the request files or a later pass does; then raises `invoice_correction.unfinished` for every open
- * correction whose earliest completed refund is over an hour old and whose ticket's alert is not
- * already open. The first reads run outside the write lock, so a pass with no correction to file
- * or retry and no alert to raise holds up no sale; the write transaction reads again, so a
- * correction filed in between raises nothing. A correction whose filing throws something other than
- * a refusal leaves the others to be filed and alerted, and is thrown after them.
- */
 export async function sweepInvoiceCorrections(
   deps: TenderRefundDeps,
   now: Date,
@@ -115,9 +109,13 @@ export async function sweepInvoiceCorrections(
 
 async function raiseUnfinished(deps: TenderRefundDeps, now: Date): Promise<void> {
   const cutoff = new Date(now.getTime() - UNFINISHED_MS).toISOString();
-  if ((await dueCorrections(deps.db, cutoff)).length === 0) return;
+  if ((await unfinishedChanges(deps.db, cutoff)).length === 0) return;
   await withTransaction(deps.db, async (tx) => {
-    for (const due of await dueCorrections(tx, cutoff))
+    for (const due of await unfinishedChanges(tx, cutoff)) {
+      if (due.clear !== null) {
+        await markIncidentHandled(tx, { id: due.clear, personId: null, handledAt: now });
+        continue;
+      }
       await raiseCorrectionUnfinished(
         tx,
         due.correction,
@@ -125,6 +123,7 @@ async function raiseUnfinished(deps: TenderRefundDeps, now: Date): Promise<void>
         due.completedSince,
         now,
       );
+    }
   });
 }
 
@@ -191,29 +190,8 @@ export async function fileCorrectionAutomatically(
     advance &&
     cfg.origin.source !== "customer" &&
     (await isReopenedIn(deps.db, null, advance.workingOrderId))
-  ) {
-    if (!isDeviceConfig(cfg)) return false;
-    return withTransaction(deps.db, async (tx) => {
-      if (
-        (await readCorrectionRow(tx, correctionId)).state !== "open" ||
-        !(await isReopenedIn(tx, null, advance.workingOrderId))
-      )
-        return false;
-      const { rows } = await readPaymentRows(tx, [advance.workingOrderId]);
-      if (!hasBookingPayment(rows)) return false;
-      const result = await settleReopenedBill(
-        tx,
-        deps,
-        cfg,
-        advance.workingOrderId,
-        paymentStaffId(row),
-        {
-          unattended: true,
-        },
-      );
-      return result.closedReopened === true;
-    });
-  }
+  )
+    return false;
   let refusal: AppError | null;
   let filed = false;
   try {

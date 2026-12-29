@@ -13,6 +13,7 @@ import { advancesTakenOff } from "./advance-taken-off.js";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import { advanceBills, printed, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf } from "./testing/bill-venue.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import {
   bookedParty,
   issueBookingPayment,
@@ -332,6 +333,7 @@ describe("Booking payments waiting on the bill balance", () => {
     const booking = { bookingId, tableId, day: venueToday() };
     const waiting = await issueBookingPayment(at, booking, { amount: "30.00" });
     expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+    expect((await pressClose(venue(), venue().cookie, billId)).status).toBe(200);
     expect((await fixture.reopenInPlace(venue(), billId)).status).toBe(200);
     const steps = settledBillSteps(venue);
     expect((await steps.billDiscount(billId, "25.00")).status).toBe(200);
@@ -346,6 +348,8 @@ describe("Booking payments waiting on the bill balance", () => {
     expect(refundDestinations).toMatchObject({ overpaid });
 
     expect((await steps.refund(billId, paymentId, "25.00", { overpaid: true })).status).toBe(200);
+    expect(await correctivesAgainst(advanceSaleId)).toEqual([]);
+    expect((await pressClose(venue(), venue().cookie, billId)).status).toBe(200);
     expect(await correctivesAgainst(advanceSaleId)).toHaveLength(1);
     expect(await correctivesAgainst(waiting)).toEqual([]);
     const listed = (await waitingOn(billId)).find(({ saleId }) => saleId === waiting);
@@ -385,6 +389,7 @@ describe("Booking payments waiting on the bill balance", () => {
     const [first, second] = [await paid("30.00", "Bo Li"), await paid("20.00", "Ada Roy")];
     const saleIds = [second.advanceSaleId, first.advanceSaleId];
     for (const saleId of saleIds) expect((await takeOff(first.billId, saleId)).status).toBe(200);
+    expect((await pressClose(venue(), venue().cookie, first.billId)).status).toBe(200);
     expect((await fixture.reopenInPlace(venue(), first.billId)).status).toBe(200);
     const find = vi.spyOn(BOOKINGS_CUSTOMERS, "find");
     onTestFinished(() => find.mockRestore());
