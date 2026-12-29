@@ -72,6 +72,8 @@ import {
 } from "./old-box-question.js";
 import type { ApiError } from "../api/client.js";
 
+export const boxHome = () => "/?box-language=" + currentLocale();
+
 export class SetupRecovery {
   static styles = [
     pageTitleStyles,
@@ -184,7 +186,7 @@ export class SetupRecovery {
       const result = await waitForRecovery(api, current, status.failedStart);
       if (result === "home") {
         sessionStorage.removeItem(recoveryDestination);
-        if (current()) host.page.assign("/");
+        if (current()) host.page.assign(boxHome());
         return;
       }
       if (result === "stopped") {
@@ -306,7 +308,7 @@ export class SetupRecovery {
                       const health = await api.getBoxHealth(AbortSignal.timeout(3000));
                       if (!form.isConnected) return;
                       if (health === "waiting") form.requestSubmit();
-                      else host.page.assign("/");
+                      else host.page.assign(boxHome());
                     }}
                     >${t("connect.back")}</wt-button
                   >

@@ -370,6 +370,7 @@ it("refuses a second browser opening setup while the first moves files", async (
 it.each([
   ["spare", false, 404],
   ["promoted", true, 303],
+  ["solo", false, 303],
   ["unknown", true, 303],
 ] as const)(
   "a damaged node database with %s membership and joined=%s",
@@ -379,6 +380,8 @@ it.each([
       if (joined) await mark(TLS_JOINED_FILE)(databases, stateDir);
       const self = { nodeId, contactUrl: "https://self.test" };
       const peer = { nodeId: other, contactUrl: "https://peer.test" };
+      if (place === "solo")
+        await writeNodeMembership(databases.db, signedMembershipDoc(1, { signerNodeId: nodeId }));
       if (place === "spare") await holdChartNamingMainBox(databases.db, peer, self);
       if (place === "promoted") await holdChartNamingMainBox(databases.db, self, peer);
     });
@@ -388,6 +391,7 @@ it.each([
       WAITRON_TLS_CERT_FILE: "/cert",
       WAITRON_TLS_KEY_FILE: "/key",
     });
+    if (place === "solo") expect((await shown(app)).ways).toEqual([]);
     if (place === "promoted")
       expect((await shown(app)).ways).toEqual([...SWITCH, "If the spare box does not work"]);
     expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(expected);

@@ -21,7 +21,7 @@ import {
   unreadableSetupReply,
   type FirstSetupNoReply,
 } from "./first-setup-reply-words.js";
-import { SetupRecovery, takeRecoveryDestination } from "./screens/setup-recovery.js";
+import { boxHome, SetupRecovery, takeRecoveryDestination } from "./screens/setup-recovery.js";
 import { wipeRefusal, type WipeRefusal } from "./start-again-wipe.js";
 import type {
   FirstSetupInspection,
@@ -1997,6 +1997,11 @@ export class SetupApp extends LitElement {
         this.screen = "done";
         return;
       }
+      if (
+        (error as ApiError)?.status === 404 &&
+        new URLSearchParams(location.search).has("recover")
+      )
+        return this.page.assign(boxHome());
       if (waiting && (error instanceof TypeError || (error as ApiError)?.status === 404)) return;
       this.screen = "first-owner";
       this.#readError(error, "statusUnreadable");

@@ -842,12 +842,12 @@ it.each(["running", "recovery"])(
     const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => {});
     await click(el, "back");
     if (box === "running") {
-      await expect.poll(() => assign.mock.calls).toEqual([["/"]]);
+      await expect.poll(() => assign.mock.calls).toEqual([["/?box-language=en-GB"]]);
       expect(submit).not.toHaveBeenCalled();
       assign.mockClear();
     } else await expect.poll(() => submit.mock.calls.length).toBe(1);
     await click(el, "recover-backup");
-    await expect.poll(() => assign.mock.calls).toEqual([["/"]]);
+    await expect.poll(() => assign.mock.calls).toEqual([["/?box-language=en-GB"]]);
     expect(sessionStorage.getItem(destination)).toBeNull();
   },
 );
@@ -873,6 +873,20 @@ it("keeps the language chosen on the failed start when opening setup", async () 
     expect(q(el, "back")!.closest("form")!.getAttribute("action")).toBe(
       "/recovery-api/setup?box-language=es-ES",
     );
+  } finally {
+    history.replaceState(null, "", before);
+  }
+});
+
+it("returns in the chosen language when retrying setup status after losing permission", async () => {
+  const before = location.href;
+  try {
+    history.replaceState(null, "", "?recover&box-language=es-ES");
+    const { el } = await stopped(true, "inspection");
+    el.page = { protocol: "https:", assign: vi.fn() };
+    vi.spyOn(el.api, "firstSetupStatus").mockRejectedValue({ status: 404 });
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect.poll(() => el.page.assign).toHaveBeenCalledWith("/?box-language=es-ES");
   } finally {
     history.replaceState(null, "", before);
   }
