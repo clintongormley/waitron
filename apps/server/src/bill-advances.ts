@@ -437,9 +437,7 @@ export function tookLessThanPaid(advance: {
   return advance.method === "booking_advance" && advance.applied + advance.kept < advance.total;
 }
 
-/** Refuses an edit leaving a reopened bill overpaid by more than its payments, but a booking's that
- * kept the difference, can still give back. Any edit but a cancellation or discount of a reopened
- * bill must also cover the advances still applied after any refunds and tips awaiting filing. */
+/** Only a reopened bill counts a refund before its correction is filed. */
 export async function refuseBelowAdvances(
   tx: Transaction,
   billId: string,
