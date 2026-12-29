@@ -17,6 +17,7 @@ const catalan = {
   notSent: "No s’ha enviat res a Waitron sobre aquesta fallada.",
   noWhy: "L’arrencada s’ha aturat abans que el servidor pogués escriure per què.",
   download: "Baixa els detalls",
+  keysHidden: "El registre no es mostra perquè el servidor no ha pogut llegir les claus.",
   hidden:
     "El registre no es mostra ni és a la baixada perquè pot contenir contrasenyes que no s’han pogut amagar.",
   missing: "Proteccions que falten",
@@ -54,6 +55,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     notSent: "Nothing about this failure has been sent to Waitron.",
     noWhy: "The start stopped before the box could write why.",
     download: "Download details",
+    keysHidden: "The log is not shown because the box could not read its keys.",
     hidden:
       "The log is not shown, and is not in the download, because it may contain passwords that could not be hidden.",
     missing: "Missing protections",
@@ -88,6 +90,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     notSent: "No se ha enviado nada a Waitron sobre este fallo.",
     noWhy: "El arranque se detuvo antes de que el servidor pudiera escribir por qué.",
     download: "Descargar detalles",
+    keysHidden: "No se muestra el registro porque el servidor no ha podido leer sus claves.",
     hidden:
       "El registro no se muestra ni está en la descarga porque puede contener contraseñas que no se han podido ocultar.",
     missing: "Protecciones que faltan",
@@ -143,6 +146,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     notSent: "Non se enviou nada a Waitron sobre este fallo.",
     noWhy: "O arranque detívose antes de que o servidor puidese escribir por que.",
     download: "Descarga os detalles",
+    keysHidden: "Non se mostra o rexistro porque o servidor non puido ler as súas claves.",
     hidden:
       "O rexistro non se mostra nin está na descarga porque pode conter contrasinais que non se puideron ocultar.",
     missing: "Proteccións que faltan",
@@ -178,6 +182,8 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     notSent: "Ez da ezer bidali Waitronera hutsegite honi buruz.",
     noWhy: "Abioa gelditu egin zen zerbitzariak zergatia idatzi baino lehen.",
     download: "Deskargatu xehetasunak",
+    keysHidden:
+      "Ez da erregistroa erakusten zerbitzariak ezin izan dituelako bere gakoak irakurri.",
     hidden:
       "Erregistroa ez da erakusten, eta ez dago deskargan, ezkutatu ezin izan diren pasahitzak izan ditzakeelako.",
     missing: "Falta diren babesak",

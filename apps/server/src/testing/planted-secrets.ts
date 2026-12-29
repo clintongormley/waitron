@@ -6,7 +6,7 @@ import { escapeHtml } from "../html-page.js";
 /** One secret of each shape the box holds: two from the box files, two from the environment. */
 export const PLANTED_SECRETS = {
   // A base64 key: `+`, `/` and `=` are what a regex built from the value would trip on.
-  credentialsKey: "q+Z/9vR2kL0xYb8=wT3/Ab+cD==",
+  credentialsKey: "q+/9q+/9q+/9q+/9q+/9q+/9q+/9q+/9q+/9q+/9q+8=",
   backupRecoveryKey: "rk_live/backup+recovery=key",
   // A double quote and a backslash: in a JSON log line these are written `\"` and `\\`.
   adminPassword: 'pa"ss\\word-42',

@@ -6,6 +6,7 @@ import { errnoOf } from "./errno.js";
 import { maskEmail } from "./log-personal-data.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import { redactSecrets } from "./redact-secrets.js";
+import { UnreadableKeys } from "./box-env.js";
 import { secretMask } from "./recovery-secrets.js";
 
 const HOLDER_NAMES: Record<VenueHolderKind, string> = {
@@ -25,7 +26,7 @@ const EMAIL =
 interface LogView {
   shown: (text: string) => string;
   /** The log exists, but its secrets cannot all be masked, so none of it is shown. */
-  hidden: boolean;
+  hidden: boolean | "keys";
   tail: string[];
   /** The detail `node-entry.ts` recorded for the latest start, when that start failed. */
   lastFailure: { at: string; detail: string } | null;
@@ -82,8 +83,8 @@ async function readLog(deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">): Pro
   let mask: ((text: string) => string) | null;
   try {
     mask = secretMask(await deps.knownSecrets());
-  } catch {
-    return hidden;
+  } catch (error) {
+    return error instanceof UnreadableKeys ? { ...none, hidden: "keys" } : hidden;
   }
   if (mask === null) return hidden;
   // The whole text first, for a secret written across lines; each shown line again, for a detail

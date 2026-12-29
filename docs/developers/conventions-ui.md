@@ -1732,10 +1732,14 @@ not read, so not masked. It reads the files once before the page is built and ag
 report, and keeps every value it has read, so a key replaced after the page is built stays masked,
 even before the first request. In place of the log, and of the failed start's detail, the report
 says that they are hidden and that a settings file could not be read or a secret value is too short,
-when a box file exists but cannot be read (a missing one adds nothing; one unreadable as the page
+when a box file exists but cannot be read (one unreadable as the page
 is built keeps the log hidden until the next start, since what it held then is unknown), or when a
 set secret is shorter than eight characters, because masking every match of a four-digit PIN would
-show where it is. With no log file the tail still reads "(no log yet)". A secret outside the inventory (such as the
+show where it is. Once the reader sees a node ID in the environment or settings, it also checks
+the credential keys with `loadKeyRing` at that read and each later read. Nonempty environment
+settings take precedence. If the keys are missing or invalid, both the page and the download hide
+the log and the reason taken from it. The check cannot tell whether an absent optional `backup.env`
+ever existed. With no log file the tail still reads "(no log yet)". A secret outside the inventory (such as the
 credentials sealed in `venue_credentials`), one the box never loaded as a variable, a value replaced
 before the page was built, or a spelling other than those four, is still kept out of the report only
 by the convention that params never carry a secret (stated in the header of

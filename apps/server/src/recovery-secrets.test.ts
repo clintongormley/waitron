@@ -92,6 +92,42 @@ describe("neither the page nor the report ever shows a value the box knows is se
     }
   });
 
+  it("hides both outputs when a configured box loses its keys before startup or between reads", async () => {
+    const dir = await tempDir("wt-keys-");
+    const env = await plantSecrets(dir);
+    await writeSecretLog(dir);
+    await appendFile(join(dir, LOG_FILE_NAME), failedStart(JSON.stringify("private reason")));
+    const running = await boxSecrets(env, dir);
+    await rename(join(dir, "secrets.env"), join(dir, "aside"));
+    const restarted = await boxSecrets(env, dir);
+    for (const read of [restarted, running]) {
+      const view = await page(dir, read);
+      expect(view.both).not.toContain(PLANTED_SECRETS.credentialsKey);
+      expect(view.both).not.toContain("private reason");
+      expectLogHidden(view);
+      expect(view.details).toContain(
+        "The log is not shown because the box could not read its keys.",
+      );
+      for (const output of [view.details, view.body]) expect(output).toContain("unknown");
+    }
+    await mkdir(join(dir, "secrets.env"));
+    const unreadable = await page(dir, await boxSecrets(env, dir));
+    expectLogHidden(unreadable);
+    expect(unreadable.details).toContain(
+      "The log is not shown because the box could not read its keys.",
+    );
+    await rm(join(dir, "secrets.env"), { recursive: true });
+    const supplied = await boxSecrets(
+      { ...env, WAITRON_CREDENTIALS_KEY: PLANTED_SECRETS.credentialsKey },
+      dir,
+    );
+    const visible = await page(dir, supplied);
+    for (const output of [visible.details, visible.body])
+      expect(output).toContain("credentialsKey *** end");
+    await rename(join(dir, "aside"), join(dir, "secrets.env"));
+    expectLogHidden(await page(dir, restarted));
+  });
+
   it("hides the log, rather than showing it unmasked, when the secrets cannot be read", async () => {
     const logDir = await tempDir("wt-secrets-log-");
     await writeFile(
@@ -288,13 +324,18 @@ describe("boxSecrets", () => {
       {
         WAITRON_MASTER_KEY: "master-key-1",
         WAITRON_ADMIN_PIN: "1234",
-        WAITRON_CREDENTIALS_KEY: "",
+        WAITRON_ADMIN_PASSWORD: "",
+        WAITRON_CREDENTIALS_KEY: PLANTED_SECRETS.credentialsKey,
         WAITRON_NODE_ID: "node",
         WAITRON_NOT_A_THING: "other",
       },
       stateDir,
     );
-    expect([...(await read())].sort()).toEqual(["1234", "master-key-1"]);
+    expect([...(await read())].sort()).toEqual([
+      "1234",
+      "master-key-1",
+      PLANTED_SECRETS.credentialsKey,
+    ]);
   });
 });
 

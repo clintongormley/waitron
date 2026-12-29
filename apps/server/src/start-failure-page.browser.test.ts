@@ -150,6 +150,31 @@ it.each([
     );
   },
 );
+it("dates log lines by local day and lets long codes wrap at separators", async () => {
+  const logDir = await mkdtemp(join(tmpdir(), "wt-report-"));
+  onTestFinished(() => rm(logDir, { recursive: true, force: true }));
+  const lines = ["2025-12-27", "2026-03-26", "2026-03-29", "2026-03-30"].map((day) =>
+    JSON.stringify({ at: day + "T21:10:05Z", event: "server.boot_started" }),
+  );
+  await writeFile(join(logDir, "waitron.log"), lines.join("\n"));
+  const code = "server.start_failed.enter_write_ahead_mode";
+  const { page } = await open(
+    "/?report",
+    { logDir, state: { ...FRESH, lastErrorCode: code } },
+    { timezoneId: "Europe/Madrid" },
+  );
+  await page.clock.setFixedTime(new Date("2026-03-29T22:30:00Z"));
+  await page.reload();
+  expect(await page.locator(".facts code").textContent()).toBe(code);
+  expect.soft(await page.locator(".facts code wbr").count()).toBe(6);
+  expect(await page.locator(".log time").allTextContents()).toEqual([
+    "23:10:05",
+    "Yesterday 23:10:05",
+    "26 Mar 22:10:05",
+    "27 Dec 2025 22:10:05",
+  ]);
+});
+
 it("replaces the unsent line on acceptance and reopens details only on a failed restart", async () => {
   let sent = false;
   const state = { ...FRESH, lastErrorCode: "unknown", lastFailureAt: "2026-01-10T09:30:00Z" };

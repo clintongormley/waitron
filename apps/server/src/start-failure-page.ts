@@ -5,6 +5,8 @@ import {
   formatAbsoluteDate,
   formatAbsoluteTime,
   formatBytes,
+  formatDayAndMonth,
+  formatRelativeDay,
   type SupportedLocale,
 } from "@waitron/shared";
 import {
@@ -250,13 +252,17 @@ document.addEventListener("keydown", ({ key }) => {
 });
 mark();
 const details = document.querySelector(".details");
+const now = new Date();
+const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
 for (const el of document.querySelectorAll("time[datetime]")) {
   const at = new Date(el.dateTime);
   const log = el.closest(".log");
   const local = Date.UTC(at.getFullYear(), at.getMonth(), at.getDate());
   const offset = local - Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
-  const day = log && at.toDateString() === new Date().toDateString() ? "" :
-    el.dataset.days.split("|")[1 + offset / 86400000] + " ";
+  const days = log && at.getFullYear() === now.getFullYear() ? el.dataset.short : el.dataset.days;
+  const day = log && local === today ? "" :
+    log && today - local === 86400000 ? log.dataset.yesterday + " " :
+    days.split("|")[1 + offset / 86400000] + " ";
   el.textContent = day + at.toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit", ...(log && {second:"2-digit"})});
 }
 const slow = document.querySelector("[data-slow]");
@@ -383,15 +389,17 @@ export async function reportMessage(
     const ms = Date.parse(at);
     if (!Number.isFinite(ms)) return escapeHtml(at);
     // The browser knows the local day, but may lack the language's month names.
-    const days = [-1, 0, 1]
-      .map((delta) => formatAbsoluteDate(new Date(ms + delta * 86400000), locale, "UTC"))
-      .join("|");
-    return `<time datetime="${escapeHtml(at)}" data-days="${escapeHtml(days)}">${formatAbsoluteTime(at, locale, { timeZone: "UTC", seconds })} UTC</time>`;
+    const dates = [-1, 0, 1].map((delta) => new Date(ms + delta * 86400000));
+    const days = dates.map((date) => formatAbsoluteDate(date, locale, "UTC")).join("|");
+    const short = seconds
+      ? dates.map((date) => formatDayAndMonth(date.toISOString().slice(0, 10), locale)).join("|")
+      : "";
+    return `<time datetime="${escapeHtml(at)}" data-days="${escapeHtml(days)}" data-short="${escapeHtml(short)}">${formatAbsoluteTime(at, locale, { timeZone: "UTC", seconds })} UTC</time>`;
   };
   const fact = (key: string, value: string | null | undefined) =>
     value ? `<div><dt>${key}</dt><dd>${value}</dd></div>` : "";
   const facts = [
-    fact(w.code, code && `<code>${escapeHtml(code)}</code>`),
+    fact(w.code, code && `<code>${escapeHtml(code).replace(/[._]/g, "$&<wbr>")}</code>`),
     fact(w.last, lastFailureAt && time(lastFailureAt)),
     fact(
       w.fails,
@@ -442,9 +450,9 @@ export async function reportMessage(
       ? `<h2>${w.why}</h2><p class="line">${w.noWhy}</p>`
       : "";
   const tail = log.hidden
-    ? `<p class="line">${onBox ? w.boxHidden : w.hidden}</p>`
+    ? `<p class="line">${log.hidden === "keys" ? w.keysHidden : onBox ? w.boxHidden : w.hidden}</p>`
     : log.tail.length
-      ? `<p class="line">${w.order}</p><ol class="log" role="list">${log.tail.reverse().map(line).join("")}</ol>`
+      ? `<p class="line">${w.order}</p><ol class="log" data-yesterday="${escapeHtml(formatRelativeDay(1, locale))}" role="list">${log.tail.reverse().map(line).join("")}</ol>`
       : `<p class="log"><span class="none">${w.empty}</span></p>`;
   return {
     title: w.report,

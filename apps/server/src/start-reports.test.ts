@@ -150,6 +150,7 @@ it("notes nothing for a build not released, and deletes what waits once the choi
   expect(await send(b.reports)).toBe(false);
   await b.reports.noteFailure(full);
   await expect(readFile(b.at(START_REPORTS_FILE))).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await b.reports.detailsFor(full)).toEqual({ code: full, unsent: true });
   await b.choose({ enabled: true });
   expect(await send(b.reports)).toBe(false);
   expect(b.received).toEqual([]);
@@ -370,7 +371,7 @@ describe("the program that starts Waitron", () => {
     const crash = { code: "server.start_failed", count: 1 };
     await vi.waitFor(() => expect(b.bodies()).toMatchObject([crash, { code: hung, count: 2 }]));
     expect(await page()).toMatch(sentence);
-    expect(await page("en", "/?report")).toContain("server.start_failed");
+    expect((await page("en", "/?report")).replaceAll("<wbr>", "")).toContain("server.start_failed");
     expect(await page("en", "/recovery-api/report")).toContain(
       "Last error: server.start_failed at",
     );

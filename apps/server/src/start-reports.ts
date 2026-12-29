@@ -263,7 +263,8 @@ export function createStartReports({
     },
     detailsFor: async (code: string | null) => {
       const fault = await currentFault(code);
-      if (!fault) return undefined;
+      if (!fault)
+        return (await readChoice())?.enabled === false ? { code, unsent: true } : undefined;
       return {
         code: fault.code,
         unsent: !fault.sending && fault.answeredAt === undefined && !fault.accepted,

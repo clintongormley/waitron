@@ -91,7 +91,8 @@ are relative to this file.
   password in a URL; the report also masks most text shaped like `name@domain.ending` (not percent-encoded) and the set values of the variables the environment inventory
   marks secret, from the environment and the box files that own them, including a value a file
   held when the page was built or for an earlier report (`apps/server/src/recovery-secrets.ts`). In place of
-  the log it says that the log is hidden when a box file exists but cannot be read, or
+  the log it says that the log is hidden when a box file exists but cannot be read,
+  when a configured box has missing or invalid credential keys, or
   when a set secret is shorter than eight characters.
   A secret outside that inventory, one the box never loaded as a variable or wrote in a file that
   does not own it, a value replaced before the page was built, or a spelling other than raw,

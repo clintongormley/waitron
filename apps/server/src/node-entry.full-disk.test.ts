@@ -209,7 +209,7 @@ describe("a start below the free-space floor", () => {
     });
     await runEntry(d);
     const { details } = await reportAndPage(servedApp(d));
-    expect(details).toContain("reset.archive_failed");
+    expect(details.replaceAll("<wbr>", "")).toContain("reset.archive_failed");
     expect(details).toMatch(/Why the last start failed \(.*2025/);
   });
   it("serves it with every secret in its environment and state folder masked", async () => {

@@ -1,5 +1,6 @@
 import { ENVIRONMENT_VARIABLES, readVariable, type EnvironmentVariableName } from "@waitron/shared";
-import { readBoxFilesStrictly } from "./box-env.js";
+import { loadKeyRing } from "@waitron/credentials";
+import { keyRingVariables, readBoxFilesStrictly, UnreadableKeys } from "./box-env.js";
 import { isUnset } from "./env-value.js";
 
 const SECRET_NAMES = (Object.keys(ENVIRONMENT_VARIABLES) as EnvironmentVariableName[]).filter(
@@ -32,8 +33,18 @@ export async function boxSecrets(
   stateDir: string,
 ): Promise<() => Promise<readonly string[]>> {
   const known = new Set(secretValues(baseEnv));
+  let configured = !isUnset(readVariable(baseEnv, "WAITRON_NODE_ID"));
   const remember = async () => {
-    for (const value of secretValues(await readBoxFilesStrictly(stateDir))) known.add(value);
+    const files = await readBoxFilesStrictly(stateDir);
+    for (const value of secretValues(files)) known.add(value);
+    configured ||= !isUnset(readVariable(files, "WAITRON_NODE_ID"));
+    if (configured) {
+      try {
+        loadKeyRing({ ...files, ...keyRingVariables(baseEnv) });
+      } catch {
+        throw new UnreadableKeys();
+      }
+    }
   };
   let unread: { error: unknown } | null = null;
   try {

@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { parseEnvFile } from "./env-file.js";
 import { isUnset } from "./env-value.js";
 
+export class UnreadableKeys extends Error {}
+
 const FILES = [SECRETS_ENV_FILE, TRADING_ENV_FILE, BACKUP_ENV_FILE] as const;
 const SETTING_NAME = /^WAITRON_[A-Z0-9_]*[A-Z0-9]$/;
 
@@ -48,7 +50,11 @@ async function readBoxFiles(
     try {
       parsed = parseEnvFile(await readFile(join(stateDir, file), "utf8"));
     } catch (error) {
-      if (strict && (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if (strict && (error as NodeJS.ErrnoException).code !== "ENOENT") {
+        if (file === SECRETS_ENV_FILE)
+          throw new UnreadableKeys("Cannot read box keys", { cause: error });
+        throw error;
+      }
       continue;
     }
     const owned = new Set<string>(BOX_FILE_VARIABLES[file]);
