@@ -148,12 +148,14 @@ export async function requestDepartmentTransfer(
   tabId: string,
   destinationDepartmentId: string,
   sender: DepartmentTransferActor,
+  checkPaid?: (tx: Transaction, tabId: string) => Promise<void>,
 ) {
   const [tab] = await tx
     .select({ status: workingOrders.status, partyId: workingOrders.partyId })
     .from(workingOrders)
     .where(eq(workingOrders.id, tabId));
-  if (tab === undefined || (tab.status !== "open" && tab.status !== "placed"))
+  if (tab?.status === "settled" && checkPaid) await checkPaid(tx, tabId);
+  else if (tab === undefined || (tab.status !== "open" && tab.status !== "placed"))
     throw new AppError("department_transfer.tab_unavailable", { tabId });
   if (tab.partyId !== null) {
     const { rows } = await tx.execute<{ state: string }>(sql`
@@ -348,6 +350,7 @@ export async function acceptDepartmentTransfer(
   requestId: string,
   receiver: DepartmentTransferReceiver,
   input: {
+    checkPaid?: (tx: Transaction, tabId: string) => Promise<void>;
     tabRevision: number;
     zoneId: string;
     tableId: string | null;
@@ -357,7 +360,9 @@ export async function acceptDepartmentTransfer(
   const request = await pendingRequest(tx, requestId);
   await checkReceiver(tx, request.destinationDepartmentId, receiver);
   const [tab] = await tx.select().from(workingOrders).where(eq(workingOrders.id, request.tabId));
-  if (tab === undefined || (tab.status !== "open" && tab.status !== "placed"))
+  if (tab?.status === "settled" && input.checkPaid && input.tableId !== null)
+    await input.checkPaid(tx, tab.id);
+  else if (tab === undefined || (tab.status !== "open" && tab.status !== "placed"))
     throw new AppError("department_transfer.tab_unavailable", { tabId: request.tabId });
   if (tab.revision !== input.tabRevision)
     throw new AppError("working_order.out_of_date", {

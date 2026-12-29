@@ -610,6 +610,7 @@ export interface VenueServiceContribution {
     tabId: string,
     destinationDepartmentId: string,
     sender: DepartmentTransferActor,
+    checkPaid?: (tx: Transaction, tabId: string) => Promise<void>,
   ): Promise<DepartmentTransfer>;
   readDepartmentTransfer(
     tx: Transaction,
@@ -627,6 +628,7 @@ export interface VenueServiceContribution {
     requestId: string,
     receiver: DepartmentTransferReceiver,
     input: {
+      checkPaid?: (tx: Transaction, tabId: string) => Promise<void>;
       tabRevision: number;
       zoneId: string;
       tableId: string | null;

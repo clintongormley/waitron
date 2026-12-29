@@ -71,7 +71,7 @@ export async function movePaidBillToCounter(
 
 /** Whether the bill, not yet handed over, has a dish neither served nor cancelled that a station
  * makes, itself or through an extra. */
-async function kitchenFoodToCome(tx: Transaction, billId: string): Promise<boolean> {
+export async function kitchenFoodToCome(tx: Transaction, billId: string): Promise<boolean> {
   const dishes = await tx
     .select({
       id: workingOrderLines.id,
@@ -101,3 +101,11 @@ async function kitchenFoodToCome(tx: Transaction, billId: string): Promise<boole
   );
   return made.size > 0;
 }
+
+// A settled bill can clear its Counter answer only in the same write that changes its party.
+export const paidPartyChange = {
+  allergyAnswer: null,
+  allergyAnsweredAt: null,
+  allergyAnsweredBy: null,
+  allergyAnsweredByCustomer: false,
+};
