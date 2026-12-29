@@ -54,6 +54,7 @@ import { refundReceiptOffer } from "../widgets/bill-refund-delivery.js";
 import { readInvoiceDeliveryOptions } from "./invoice-details-view.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import {
+  billRefunding,
   deliverAfterRefund,
   keepPayers,
   readRefundAuthorizers,
@@ -140,34 +141,6 @@ export async function readRefundBalance(
     .catch(() => undefined)
     .finally(limit.done);
   return balance?.workingOrderId === billId ? balance : undefined;
-}
-
-export function billRefunding(
-  id: number,
-  order: PayingOrder & { id?: number },
-  payment: BillPaymentView,
-  suggested: string | null,
-  live?: BillRefunding["live"],
-  most?: string,
-): BillRefunding {
-  return {
-    surface: order.surface,
-    billId: order.billId,
-    visit: order.visit,
-    found: order.found,
-    most,
-    id,
-    payId: order.id,
-    live,
-    payment,
-    suggested,
-    terminal: false,
-    asked: null,
-    refusal: null,
-    busy: false,
-    reasons: null,
-    reasonsLoading: false,
-  };
 }
 
 export function refundBalance(open: BillRefunding, paying: BillPaying | null): BillBalance | null {

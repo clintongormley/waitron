@@ -15,7 +15,7 @@ import { overpaidOf, refundNeed, type RefundRight } from "../state/bill-state.js
 import { NO_WAY, UNSENT, documentDue, documentOf } from "../state/close-paid-bill.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { readPendingTicket } from "../state/items-paid.js";
-import type { BillPaying } from "../state/table-pay-quote.js";
+import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import { withinLimit } from "../state/write-answer.js";
 import {
@@ -29,6 +29,34 @@ import { missingRefundRight } from "../widgets/refund-payout.js";
 import { payoutParts } from "@waitron/ui";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import type { RefundActions, RefundHost } from "./till-bill-refund.js";
+
+export function billRefunding(
+  id: number,
+  order: PayingOrder & { id?: number },
+  payment: BillPaymentView,
+  suggested: string | null,
+  live?: BillRefunding["live"],
+  most?: string,
+): BillRefunding {
+  return {
+    surface: order.surface,
+    billId: order.billId,
+    visit: order.visit,
+    found: order.found,
+    most,
+    id,
+    payId: order.id,
+    live,
+    payment,
+    suggested,
+    terminal: false,
+    asked: null,
+    refusal: null,
+    busy: false,
+    reasons: null,
+    reasonsLoading: false,
+  };
+}
 
 const chosenAddress = ({ receipt: chosen }: BillRefunding) =>
   typeof chosen === "object" && chosen.medium === "email" ? chosen.recipient : undefined;
