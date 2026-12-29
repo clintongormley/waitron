@@ -4,6 +4,7 @@ import { LitElement, type PropertyValues, type TemplateResult, css, html, nothin
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
+  TickingClock,
   EMPTY_REQUIRED,
   FormFeedback,
   type MasterKeyChangeDetail,
@@ -74,9 +75,11 @@ export class SetupCloudRestoreScreen extends LitElement {
       .backup-choices ul:last-child {
         margin-block-end: 0;
       }
+      .where:not(.error) {
+        color: var(--wt-color-text-muted);
+      }
       .where {
         grid-column: 2;
-        color: var(--wt-color-text-muted);
       }
       a {
         display: inline-flex;
@@ -109,6 +112,15 @@ export class SetupCloudRestoreScreen extends LitElement {
   @property({ type: Boolean }) liveUnknown = false;
   /** The send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
+  readonly monthPoll = new TickingClock(this, 5000, undefined, { startOnConnect: false });
+  get #choices() {
+    const view = this.view;
+    if (view?.state !== "approved" || !view.monthsToCheck?.length) return view?.points;
+    return [
+      ...(view.points ?? []),
+      ...view.monthsToCheck.map((month) => ({ ...month, kind: "monthly" as const })),
+    ].sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt));
+  }
   #limit = backupLimit(-1);
   @state() private masterKey = "";
   @state() private previewKeyRefusal?: ApiError;
@@ -160,7 +172,9 @@ export class SetupCloudRestoreScreen extends LitElement {
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
     if (changed.has("invalidField")) this.feedback.newRefusal("field");
     if (changed.has("view")) {
-      const selected = this.view?.points?.findIndex((p) => p.id === this.view?.point?.id) ?? -1;
+      const selected =
+        this.#choices?.findIndex((p) => p.id === (this.view?.checking ?? this.view?.point?.id)) ??
+        -1;
       this.#limit = backupLimit(
         selected,
         changed.get("view")?.requestId === this.view?.requestId ? this.#limit : undefined,
@@ -189,6 +203,11 @@ export class SetupCloudRestoreScreen extends LitElement {
       this.#approvalBinding = binding;
     }
     if (changed.has("view") || (changed.has("busy") && !this.busy)) this.#reviewChoice = undefined;
+  }
+
+  override firstUpdated(): void {
+    if (!this.view?.point && this.view?.monthsToCheck?.some((m) => m.status === "checking"))
+      this.#action("status");
   }
 
   override updated(changed: PropertyValues<this>): void {
@@ -336,7 +355,7 @@ export class SetupCloudRestoreScreen extends LitElement {
 
   #pageBefore(): TemplateResult {
     const approved = this.view?.state === "approved" && this.view.point;
-    const choices = this.view?.state === "approved" ? this.view.points : undefined;
+    const choices = this.view?.state === "approved" ? this.#choices : undefined;
     const visible = choices?.slice(0, this.#limit);
     const notice = this.view?.selectionNotice;
     const selectionLocked = this.busy || this.#return.reviewing || notice === "fixed";
@@ -417,6 +436,7 @@ export class SetupCloudRestoreScreen extends LitElement {
                                   <input
                                     type="radio"
                                     name="backup-copy"
+                                    ?disabled=${"status" in point && (point.status === "checking" || point.status === "damaged")}
                                     .value=${point.id}
                                     .checked=${live(!!approved && point.id === approved.id)}
                                     @change=${(event: Event) => {
@@ -433,6 +453,17 @@ export class SetupCloudRestoreScreen extends LitElement {
                                     >${localTime(point.capturedAt) ?? point.capturedAt}</time
                                   >
                                   ${point.kind ? html`<span class="where"> ${point.kind === "continuous" ? t("restore.facts.live_backup") : t(`restore.facts.${point.kind}`)}</span>` : nothing}
+                                  ${
+                                    "status" in point && point.status !== "unchecked"
+                                      ? point.status === "checking"
+                                        ? html`<span class="where" role="status"
+                                            >${t("handover.emergency.step_check")}</span
+                                          >`
+                                        : html`<span class="where error"
+                                            >${t(point.status === "damaged" ? "shell.cloud.unopenable" : "handover.emergency.copy_unchecked")}</span
+                                          >`
+                                      : nothing
+                                  }
                                 </label>
                               </li>`,
                           )}

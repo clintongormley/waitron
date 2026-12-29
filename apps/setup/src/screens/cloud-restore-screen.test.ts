@@ -119,6 +119,29 @@ const LIVE = {
   params: { lastChangeAt: new Date(2026, 11, 12, 20, 14).toISOString() },
 };
 describe("Cloud restore screen", () => {
+  it("keeps Back and other copies available while a month is checked or refused", async () => {
+    const { el } = await mountApproved();
+    const { point, ...base } = approvedView();
+    const month = { ...point, id: "month", capturedAt: "2026-08-01T10:00:00Z" };
+    const root = el.shadowRoot!;
+    for (const [status, words] of [
+      ["checking", "Checking the copy"],
+      ["failed", "This copy could not be checked."],
+      ["damaged", "This backup could not be opened."],
+    ] as const) {
+      el.view = { ...base, points: [point], monthsToCheck: [{ ...month, status }] };
+      await el.updateComplete;
+      expect(root.querySelector("li:last-child")?.textContent).toContain(words);
+      expect(root.querySelector<HTMLInputElement>("li:last-child input")?.disabled).toBe(
+        status !== "failed",
+      );
+      expect(root.querySelector("li:first-child input:enabled")).toBeTruthy();
+      expect(el.readConfirmation().masterKey).toBe("");
+      expect(root.querySelector("[data-test=review]")).toBeNull();
+      expect(root.querySelector("[data-test=back]")?.hasAttribute("disabled")).toBe(false);
+    }
+  });
+
   it("the Cloud page before has Back and Review backup, and no tick", async () => {
     const view = approvedView();
     const { el } = await mountApproved({ view: { ...view, points: [view.point] } });

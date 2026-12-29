@@ -302,6 +302,13 @@ export interface BucketRestoreBody extends BucketCopy, RecoveryRestoreCredential
 }
 
 export interface CloudRecoveryView {
+  checking?: string;
+  monthsToCheck?: {
+    id: string;
+    venueId: string;
+    capturedAt: string;
+    status: "unchecked" | "checking" | "failed" | "damaged";
+  }[];
   version?: 2;
   requestId: string;
   code: string;

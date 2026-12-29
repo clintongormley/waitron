@@ -1082,6 +1082,7 @@ export class SetupApp extends LitElement {
   @state() private cloudRecoveryBusy = false;
   @state() private cloudRetryConfirmation?: CloudRestoreRetry;
   #cloudRecoveryAttempt = 0;
+  #monthRead?: Promise<CloudRecoveryView>;
   /** Set from `restore.stream_source_live`/`restore.stream_source_unchecked` on the Cloud path. */
   @state() private cloudLiveSince?: string;
   @state() private cloudLiveUnknown = false;
@@ -1438,6 +1439,8 @@ export class SetupApp extends LitElement {
     }
     ++this.#cloudRecoveryAttempt;
     this.cloudRecoveryBusy = false;
+    if (this.cloudRecoveryView?.checking)
+      this.cloudRecoveryView = { ...this.cloudRecoveryView, checking: undefined };
     this.venueError = undefined;
     this.venueInvalidField = undefined;
     this.reviewError = undefined;
@@ -2554,6 +2557,7 @@ export class SetupApp extends LitElement {
   async #onCloudRestoreAction(
     event: CustomEvent<CloudRestoreActionDetail>,
     retry?: "status" | CloudRecoveryView,
+    polling = false,
   ): Promise<void> {
     event.stopPropagation();
     if (this.cloudRecoveryBusy || !this.isConnected || this.screen !== "cloud-restore") return;
@@ -2574,7 +2578,8 @@ export class SetupApp extends LitElement {
       this.#retryCloudRead = undefined;
       this.cloudRecoveryError = undefined;
     }
-    this.cloudRecoveryBusy = true;
+    owner?.monthPoll.stop();
+    this.cloudRecoveryBusy = !polling;
     this.cloudInvalidField = undefined;
     if (
       event.detail.action === "restore" &&
@@ -2608,14 +2613,27 @@ export class SetupApp extends LitElement {
       } else {
         const previous = this.cloudRecoveryView;
         let view: CloudRecoveryView;
-        if (detail.action === "select") {
-          const choice = previous?.points?.find(({ id }) => id === detail.pointId);
+        if (this.#monthRead) {
+          await this.#monthRead.catch(() => undefined);
+          if (!current()) return;
+        }
+        if (detail.action === "select" && !retry) {
+          const choice =
+            previous?.points?.find(({ id }) => id === detail.pointId) ??
+            previous?.monthsToCheck?.find(
+              (m) => m.id === detail.pointId && (m.status === "unchecked" || m.status === "failed"),
+            );
           if (!choice) return;
           view = await this.api.selectCloudRecoveryPoint(choice.id, choice.venueId);
           if (view.state === "approved" && view.requestId === previous?.requestId) {
             view = {
               ...view,
               points: view.points ?? previous.points,
+              monthsToCheck: view.points
+                ? view.monthsToCheck
+                : previous.monthsToCheck?.map((m) =>
+                    m.id === view.checking ? { ...m, status: "checking" } : m,
+                  ),
               point:
                 view.selectionNotice && view.selectionNotice !== "stale"
                   ? previous.point
@@ -2634,12 +2652,33 @@ export class SetupApp extends LitElement {
                   : await this.api.cloudRecoveryStatus();
           if (view.version === 2 && view.state === "approved" && current()) {
             reading = view;
-            const list = await this.api.cloudRecoveryPoints();
+            const request = this.api.cloudRecoveryPoints();
+            if (polling) this.#monthRead = request;
+            const list = await request.finally(() => {
+              if (this.#monthRead === request) this.#monthRead = undefined;
+            });
             reading = undefined;
             if (!current()) return;
             const newest = list.points?.[0];
-            if (!newest || list.requestId !== view.requestId) view = list;
-            else if (view.point) view = { ...view, points: list.points };
+            const passed = polling && list.points?.find((p) => p.id === previous?.checking);
+            if (list.requestId !== view.requestId || list.state !== "approved") view = list;
+            else if (passed) {
+              this.cloudRecoveryBusy = true;
+              view = await this.api.selectCloudRecoveryPoint(passed.id, passed.venueId);
+              if (view.state === "approved" && !view.points) view = { ...list, ...view };
+            } else if (list.monthsToCheck?.some((m) => m.status === "checking")) {
+              view = {
+                ...list,
+                checking: list.monthsToCheck.some(
+                  (m) => m.id === previous?.checking && m.status === "checking",
+                )
+                  ? previous?.checking
+                  : undefined,
+              };
+            } else if (!newest || previous?.monthsToCheck?.some((m) => m.status === "checking"))
+              view = list;
+            else if (view.point)
+              view = { ...view, points: list.points, monthsToCheck: list.monthsToCheck };
             else if (
               retry ||
               view.selectionNotice === "stale" ||
@@ -2649,13 +2688,26 @@ export class SetupApp extends LitElement {
               view = { ...list, selectionNotice: view.selectionNotice };
             else {
               view = await this.api.selectCloudRecoveryPoint(newest.id, newest.venueId);
-              if (view.state === "approved") view = { ...view, points: view.points ?? list.points };
+              if (view.state === "approved")
+                view = {
+                  ...view,
+                  points: view.points ?? list.points,
+                  monthsToCheck: list.monthsToCheck,
+                };
             }
           }
         }
         if (!current()) return;
         this.cloudRecoveryError = undefined;
         this.cloudRecoveryView = view;
+        if (!view.point && view.monthsToCheck?.some((m) => m.status === "checking")) {
+          owner?.monthPoll.schedule(() => {
+            if (!current()) return;
+            if (Date.parse(view.expiresAt) <= Date.now())
+              this.cloudRecoveryView = { ...view, state: "expired" };
+            else void this.#onCloudRestoreAction(event, view, true);
+          });
+        }
         // The server answered the old-server question for the snapshot it was sent, not for another.
         if (view.point?.id !== previous?.point?.id) {
           this.cloudLiveSince = undefined;

@@ -1269,6 +1269,75 @@ describe("setup-app", () => {
     expect(selectCloudRecoveryPoint).not.toHaveBeenCalled();
   });
 
+  it.each(["pass", "change", "leave"])("polls only for the chosen month: %s", async (action) => {
+    const base = {
+      version: 2,
+      state: "approved",
+      requestId: "request",
+      code: "12345678",
+      openCloudUrl: "https://cloud.example.test",
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+    };
+    const day = { id: "day", venueId: "venue", capturedAt: "2026-09-01T10:00:00Z", modules: {} };
+    const month = { ...day, id: "month", capturedAt: "2026-08-01T10:00:00Z" };
+    const list = { ...base, points: [day], monthsToCheck: [{ ...month, status: "unchecked" }] };
+    const poll = deferred<unknown>();
+    const cloudRecoveryPoints = vi
+      .fn()
+      .mockResolvedValueOnce(list)
+      .mockReturnValueOnce(poll.promise)
+      .mockResolvedValue({ ...list, monthsToCheck: [{ ...month, status: "failed" }] });
+    const selectCloudRecoveryPoint = vi
+      .fn()
+      .mockResolvedValueOnce({ ...base, point: day })
+      .mockResolvedValueOnce({ ...base, checking: month.id })
+      .mockResolvedValue({ ...base, point: action === "pass" ? month : day });
+    const el = await mountSetupApp(
+      stubApi({
+        cloudRecoveryStatus: vi.fn().mockResolvedValue(base),
+        cloudRecoveryPoints,
+        selectCloudRecoveryPoint,
+      }),
+    );
+    goto(el, "cloud-restore");
+    await flush(el);
+    cloudRecoveryAction(el, "status");
+    await flush(el);
+    const root = (await screenHost(el, "cloud-restore")).shadowRoot!;
+    const rows = () => root.querySelectorAll<HTMLInputElement>("input[type=radio]");
+    expect(rows()).toHaveLength(2);
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      rows()[1]!.click();
+      await flush(el);
+      expect(root.textContent).toContain("Checking the copy");
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(cloudRecoveryPoints).toHaveBeenCalledTimes(2);
+      if (action === "change") rows()[0]!.click();
+      if (action === "leave") goto(el, "restore");
+      await flush(el);
+      expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(2);
+      poll.resolve({ ...base, points: [day, month] });
+      await flush(el);
+      if (action === "leave") {
+        goto(el, "cloud-restore");
+        await flush(el);
+        expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(2);
+        expect((await screenHost(el, "cloud-restore")).shadowRoot!.textContent).toContain(
+          "This copy could not be checked.",
+        );
+      } else {
+        expect(selectCloudRecoveryPoint).toHaveBeenLastCalledWith(
+          action === "pass" ? month.id : day.id,
+          day.venueId,
+        );
+        expect(rows()[action === "pass" ? 1 : 0]?.checked).toBe(true);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("starts with the earlier copy named by Cloud and shows its capture time", async () => {
     const approved = {
       version: 2,
