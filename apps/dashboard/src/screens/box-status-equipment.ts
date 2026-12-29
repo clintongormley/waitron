@@ -55,11 +55,7 @@ export class EquipmentChoice {
       const code = codeOf(error);
       const stale =
         code === "management.request_invalid" && (error as { status?: number }).status === 409;
-      this.#error = {
-        kind,
-        unused,
-        message: stale ? t(`box_status.${kind}.present`) : codeMessage(code),
-      };
+      if (!stale) this.#error = { kind, unused, message: codeMessage(code) };
     } finally {
       this.host.api.liveData.refresh();
       await this.settled();

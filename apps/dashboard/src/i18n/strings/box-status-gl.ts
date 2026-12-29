@@ -165,8 +165,6 @@ export const galicianBoxStatus = {
   "box_status.bucket.behind": "{minutes}\u00a0min de atraso",
   "box_status.bucket.not_copying": "Non se está a facer a copia",
   "box_status.backups.last": "Última copia · {time}",
-  "box_status.printers.present": "Xa hai unha impresora configurada.",
-  "box_status.readers.present": "Xa hai un lector de tarxetas ou un datáfono configurado.",
   "box_status.not_needed": "Non necesario",
   "box_status.mark_not_needed": "Marca como non necesario",
   "box_status.mark_needed": "Marca como necesario",

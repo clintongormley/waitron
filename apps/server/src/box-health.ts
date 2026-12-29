@@ -201,7 +201,7 @@ export async function collectBoxHealth(
           owner: "equipment-not-needed",
           errorCode: codeOf(error),
         });
-        return { doc: EQUIPMENT_NOT_NEEDED.defaults() };
+        return { doc: null };
       },
     );
     const otherCardMachines =
@@ -264,7 +264,11 @@ export async function collectBoxHealth(
     }
   }
   // An outbox this read did not try stays failing until a read that tries it succeeds.
-  noticeRead.settle(readsOutbox ? noticesUnavailable : [...noticesUnavailable, "fiscal-outbox"]);
+  noticeRead.settle([
+    ...noticesUnavailable,
+    ...(readsOutbox ? [] : ["fiscal-outbox"]),
+    ...(rows.notNeeded ? [] : ["equipment-not-needed"]),
+  ]);
 
   const [usage, free, reclaimable, sync, lastOfferedUpgrade, shutdown, notLocked, upgradeBackup] =
     await Promise.all([
@@ -300,7 +304,7 @@ export async function collectBoxHealth(
       sync,
       ...(waiting === null ? {} : { waiting: { boxAt: at, ...waiting } }),
     },
-    ...(rows.notNeeded.printers || rows.notNeeded.readers ? { notNeeded: rows.notNeeded } : {}),
+    ...(rows.notNeeded?.printers || rows.notNeeded?.readers ? { notNeeded: rows.notNeeded } : {}),
     printers: rows.printers,
     readers: rows.readers,
     ...(rows.otherCardMachines?.length ? { otherCardMachines: rows.otherCardMachines } : {}),

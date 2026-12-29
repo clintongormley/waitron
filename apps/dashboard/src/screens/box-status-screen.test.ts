@@ -162,30 +162,60 @@ it("keeps the equipment button busy until the saved choice is shown", async () =
   expect(text(button())).toBe("Mark as needed");
 });
 
-it("shows a failed save with the row words and retires it when the equipment changes", async () => {
+it("shows the equipment that made the choice stale without a second refusal", async () => {
   openTab("selling");
-  const empty = health({ printers: [] });
+  const pending = deferred<BoxHealth>();
+  const { el } = await mount(
+    stubApi({
+      getBoxHealth: vi
+        .fn()
+        .mockResolvedValueOnce(health({ printers: [] }))
+        .mockReturnValue(pending.promise),
+      setEquipmentNotNeeded: vi
+        .fn()
+        .mockRejectedValue({ code: "management.request_invalid", status: 409 }),
+    }),
+  );
+  (q(el, "[data-test=mark-equipment]") as HTMLElement).click();
+  await flush(el);
+  el.requestUpdate();
+  await el.updateComplete;
+  expect.soft(q(el, "[data-test=row-printers] [role=alert]")).toBeNull();
+  pending.resolve(health());
+  await flush(el);
+  expect(text(q(el, "[data-test=row-printers] .words"))).toContain("Bar");
+  expect(q(el, "[data-test=row-printers] [data-test=mark-equipment]")).toBeNull();
+});
+
+it.each([
+  ["a printer", health(), "printers"],
+  ["a standalone machine", health({ readers: [], otherCardMachines: ["Counter"] }), "readers"],
+  [
+    "a saved choice",
+    health({ printers: [], notNeeded: { printers: true, readers: false } }),
+    "printers",
+  ],
+] as const)("retires a failed save when the row shows %s", async (_name, next, kind) => {
+  openTab("selling");
+  const empty = health({ printers: [], readers: [] });
   const getBoxHealth = vi.fn().mockResolvedValue(empty);
   const api = stubApi({
     getBoxHealth,
-    setEquipmentNotNeeded: vi
-      .fn()
-      .mockRejectedValue({ code: "management.request_invalid", status: 409 }),
+    setEquipmentNotNeeded: vi.fn().mockRejectedValue({ code: "storage.disk_full" }),
   });
   const { el } = await mount(api);
-  const words = () => text(q(el, "[data-test=row-printers] .words"));
-  (q(el, "[data-test=mark-equipment]") as HTMLElement).click();
+  const row = `[data-test=row-${kind}]`;
+  (q(el, row + " [data-test=mark-equipment]") as HTMLElement).click();
   await flush(el);
-  expect.soft(words()).toContain("A printer is already set up.");
-  getBoxHealth.mockResolvedValue(health());
+  expect(text(q(el, row + " .words"))).toContain(codeMessage("storage.disk_full"));
+  getBoxHealth.mockResolvedValue(next);
   api.liveData.refresh();
   await flush(el);
-  expect(words()).toContain("Bar");
+  expect(q(el, row + " [role=alert]")).toBeNull();
   getBoxHealth.mockResolvedValue(empty);
   api.liveData.refresh();
   await flush(el);
-  expect(text(q(el, "[data-test=row-printers]"))).not.toContain("already set up");
-  expect(q(el, "[data-test=row-printers] [role=alert]")).toBeNull();
+  expect(q(el, row + " [role=alert]")).toBeNull();
 });
 
 it("keeps a printer fault visible even when printers were marked not needed", async () => {

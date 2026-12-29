@@ -414,7 +414,10 @@ describe("equipment choices", () => {
   it("keeps health and automatic resets available with unreadable choices", async () => {
     await suite.db.run(sql`insert into settings (module, version, revision, doc, updated_at)
        values ('equipment_not_needed', 99, 1, '{}', ${new Date().toISOString()})`);
-    const { app } = mount(suite.db, () => collectBoxHealth(suite.db, readers()));
+    const events: string[] = [];
+    const source = readers();
+    source.notices.log = createStaffNoticeLog((_level, event) => events.push(event));
+    const { app } = mount(suite.db, () => collectBoxHealth(suite.db, source));
     const response = await get(app, admin.cookie);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ printers: [], readers: [] });
@@ -425,6 +428,10 @@ describe("equipment choices", () => {
     expect(await (await get(app, admin.cookie)).json()).toMatchObject({
       printers: [{ name: "Bar" }],
     });
+    expect(
+      suite.db.get(sql`select version from settings where module='equipment_not_needed'`),
+    ).toEqual({ version: 99 });
+    expect(events).toEqual(["staff_notice.source_unavailable"]);
   });
 
   it("refuses a stale reader choice after a connected reader is added", async () => {
