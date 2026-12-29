@@ -782,7 +782,8 @@ it("leaves refusals out of the handled alerts, and keeps others the box or a per
     ["fiscal.aceptado_con_errores", "Administrator"],
   ];
   const refused = [await refusedOne(), await refusedOne()];
-  const openCases = () => records.openRefusalsOf(venue.db, refused.map((id) => ({ id })))!.cases;
+  const documents = refused.map((id) => ({ id }));
+  const openCases = () => records.openRefusalsOf(venue.db, documents)!.cases;
 
   expect([openCases(), await handled()]).toEqual([2, others]);
   await issuing().pass();
