@@ -51,7 +51,8 @@ export class TaxIdDialog extends fields.TaxpayerFieldDialog {
     const spare = reason === "venue_details.tax_id_spare";
     const statusLink =
       reason === "venue_details.tax_id_clock" || reason === "venue_details.tax_id_busy";
-    const signIn = spare && auth && !auth.snapshot().permissions.includes("node.manage");
+    const permission = spare ? "node.manage" : "system.manage";
+    const signIn = auth && !auth.snapshot().permissions.includes(permission);
     const href = spare ? "/servers" : "/box-status";
     const label = t(spare ? "nav.servers" : "nav.box_status");
     return html`<wt-input
@@ -78,13 +79,13 @@ export class TaxIdDialog extends fields.TaxpayerFieldDialog {
                 if (!auth || !signIn) return;
                 const result = await signInInPlace(
                   auth,
-                  "node.manage",
+                  permission,
                   "permission_sign_in.open_page",
                 );
-                if (result === "signed-in" && auth.snapshot().permissions.includes("node.manage"))
-                  location.assign("/servers");
+                if (result === "signed-in" && auth.snapshot().permissions.includes(permission))
+                  location.assign(href);
               }}
-              >${signIn ? t("staff.sign_in_as_admin") : label}</wt-button
+              >${signIn ? t(spare ? "staff.sign_in_as_admin" : "disk_stop.sign_in_as_manager") : label}</wt-button
             >`
           : nothing
       }`;

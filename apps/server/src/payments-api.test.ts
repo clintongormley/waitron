@@ -2526,7 +2526,7 @@ describe("reader delete", () => {
       if (!during) await expire();
       const read = vi.fn(() => expire().then(() => true));
       access.readClock = read;
-      expect(await (await save()).json()).toMatchObject({
+      expect(await (await save(undefined, during ? undefined : "B87654323")).json()).toMatchObject({
         error: { code: "management_session.proof_required" },
       });
       expect(read).toHaveBeenCalledTimes(during ? 1 : 0);
@@ -2574,13 +2574,22 @@ describe("reader delete", () => {
     expect(events.at(-1)!.data).toEqual({});
   });
 
-  it("requires venue settings permission for the tax ID change", async () => {
-    const window = await taxIdWindow();
-    await withTransaction(suite.db, (tx) =>
-      removeBuiltInPermissionForTest(tx, "manager", "venue.configure"),
-    );
-    expect((await window.save()).status).toBe(403);
-  });
+  it.each([false, true])(
+    "requires venue settings permission, withdrawn during clock read %s",
+    async (during) => {
+      const { access, save, expected } = await taxIdWindow();
+      const revoke = () =>
+        withTransaction(suite.db, (tx) =>
+          removeBuiltInPermissionForTest(tx, "manager", "venue.configure"),
+        );
+      if (!during) await revoke();
+      const read = vi.fn(() => revoke().then(() => true));
+      access.readClock = read;
+      expect((await save()).status).toBe(403);
+      expect(read).toHaveBeenCalledTimes(during ? 1 : 0);
+      expect(await suite.db.select().from(taxpayer)).toMatchObject([{ taxId: expected }]);
+    },
+  );
 
   it("answers reader.unpair_failed when the provider call fails, the switch-off before it committed and the reader not deleted", async () => {
     const venue = await seedVenueWithStaff();

@@ -116,16 +116,22 @@ it.each([
   expect(current()).toBe(false);
 });
 
-it("offers administrator sign-in when Servers is unavailable", async () => {
+it.each([
+  ["spare", "/servers", "node.manage", "Sign in as an administrator"],
+  ["busy", "/box-status", "system.manage", "Sign in as a manager"],
+  ["second_clock_missing", "/box-status", "system.manage", "Sign in as a manager"],
+])("offers sign-in for %s without page access", async (reason, href, permission, label) => {
   const right = lostRight(false);
   const snapshot = right.continuation.snapshot();
   right.continuation.snapshot = () => ({ ...snapshot, permissions: ["venue.configure"] });
   const { open, changeTaxId } = await business(true, right.continuation);
-  changeTaxId.mockRejectedValueOnce({ code: waiting, params: { reason: "spare" } });
+  changeTaxId.mockRejectedValueOnce({ code: waiting, params: { reason } });
   const { dialog, submit } = await open();
   await submit();
-  expect(dialog.querySelector('[href="/servers"]')).toBeNull();
-  dialog.querySelector<HTMLElement>("wt-button.note")!.click();
-  expect(right.signIn.mock.calls[0]?.[0].permission).toBe("node.manage");
+  expect(dialog.querySelector(`[href="${href}"]`)).toBeNull();
+  const action = dialog.querySelector<HTMLElement>("wt-button.note")!;
+  expect(action.textContent?.trim()).toBe(label);
+  action.click();
+  expect(right.signIn.mock.calls[0]?.[0].permission).toBe(permission);
   expect(right.signIn.mock.calls[0]?.[0].title).toBe("permission_sign_in.open_page");
 });

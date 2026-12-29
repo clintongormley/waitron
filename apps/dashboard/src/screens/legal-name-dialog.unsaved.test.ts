@@ -147,7 +147,7 @@ it.each(["cancel", "escape"])("%s stops a waiting save", async (action) => {
     expect.unreachable("retried");
   };
   input.shadowRoot!.querySelector("input")!.focus();
-  await userEvent.keyboard("{End}2{Enter}");
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}B87654323{Enter}");
   const save = dialog.querySelector("wt-button:not([slot])")!;
   await expect.poll(() => save.hasAttribute("loading")).toBe(true);
   expect(dialog.dismissible).toBe(false);
@@ -155,7 +155,9 @@ it.each(["cancel", "escape"])("%s stops a waiting save", async (action) => {
   await expect.poll(() => dialog.dismissible).toBe(true);
   if (action === "cancel") {
     const closed = dialogClosed(dialog);
-    dialog.querySelector<HTMLElement>("[slot=cancel]")!.click();
+    const cancel = dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[slot=cancel]")!;
+    expect(cancel.disabled).toBe(false);
+    cancel.click();
     await closed;
     await expect(pause).rejects.toMatchObject({ name: "AbortError" });
     return;
@@ -166,4 +168,5 @@ it.each(["cancel", "escape"])("%s stops a waiting save", async (action) => {
   await expect(pause).rejects.toMatchObject({ name: "AbortError" });
   await expect.poll(() => save.hasAttribute("loading")).toBe(false);
   expect(input.disabled).toBe(false);
+  expect(dialog.querySelector("wt-form-actions")!.error).toBeFalsy();
 });
