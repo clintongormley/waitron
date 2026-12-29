@@ -206,7 +206,11 @@ export interface TaxWindow {
   saved: TaxDetails;
   mode: "preparation" | "live" | "demo";
   labels: { name: string; live: string; note: string; continue: string };
-  save(body: TaxDetailsSave, signal: AbortSignal): Promise<unknown>;
+  save(
+    body: TaxDetailsSave,
+    signal: AbortSignal,
+    installed?: () => Promise<boolean>,
+  ): Promise<unknown>;
 }
 
 export type TaxDetailsSave = TaxDetails & {

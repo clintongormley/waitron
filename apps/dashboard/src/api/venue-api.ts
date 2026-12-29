@@ -282,10 +282,10 @@ export class VenueApi extends PaymentsApi {
   taxIdChangeState(): Promise<{ available: boolean }> {
     return this.#request(taxIdPath, "GET", undefined, { passive: true });
   }
-  saveTaxDetails(input: TaxDetailsSave, signal: AbortSignal) {
+  saveTaxDetails(input: TaxDetailsSave, signal: AbortSignal, installed?: () => Promise<boolean>) {
     return this.#saveTaxChange(
-      () =>
-        this.#request<{ model: VenueDetailsModel }>(
+      async () => {
+        const reply = await this.#request<{ model: VenueDetailsModel }>(
           "/management-api/venue-details/tax-details",
           "PUT",
           input,
@@ -294,10 +294,33 @@ export class VenueApi extends PaymentsApi {
             timeLimitMs: 30_000,
             activity: "none",
           },
-        ),
+        );
+        if (!reply?.model) throw { code: "connection.failed" };
+        return reply;
+      },
       () => !signal.aborted,
       (ms) => waitForDelay(ms, signal),
-    );
+    ).catch(async (error: unknown) => {
+      if (
+        signal.aborted ||
+        !["connection.failed", "connection.timed_out", "server.internal"].includes(codeOf(error))
+      )
+        throw error;
+      const model = await this.#request<VenueDetailsModel>(
+        "/management-api/venue-details",
+        "GET",
+        undefined,
+        { passive: true, signal },
+      );
+      if (
+        signal.aborted ||
+        model.issuer.legalName !== input.legalName ||
+        model.issuer.taxId !== input.taxId
+      )
+        throw error;
+      if (input.certificate && !(await installed?.())) throw error;
+      return { model };
+    });
   }
   changeTaxId(
     input: { taxId: string; expected: string },

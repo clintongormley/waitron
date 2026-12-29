@@ -7,6 +7,7 @@ import {
   registerCodeMessages,
   setLocale,
   type DashboardRequest,
+  type TaxWindow,
 } from "@waitron/dashboard-kit";
 import { t } from "./strings.js";
 import { VERIFACTU_DASHBOARD } from "./index.js";
@@ -157,7 +158,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
   async function staged() {
     const { dialog, request } = await open({});
     const saved = { legalName: "Bar", taxId: "B12345674" };
-    const persist = vi.fn(async () => {});
+    const persist = vi.fn<TaxWindow["save"]>(async () => {});
     dialog.taxWindow = {
       saved,
       mode: "preparation",
@@ -194,6 +195,36 @@ describe("dashboard-aeat-certificate-dialog", () => {
       expect.any(AbortSignal),
     );
     expect(request.mock.calls.filter(([, method]) => method === "POST")).toHaveLength(1);
+  });
+
+  it("confirms a replacement after a lost reply only if Read finds that file installed", async () => {
+    const { dialog, request, persist, opened } = await staged();
+    request
+      .mockResolvedValueOnce(opened)
+      .mockResolvedValueOnce({ reason: "valid" })
+      .mockResolvedValueOnce(opened)
+      .mockResolvedValueOnce({ ...opened, installed: true });
+    persist.mockImplementation(async (_body, _signal, installed) => {
+      if (!(await installed?.())) throw { code: "connection.failed" };
+    });
+    await filled(dialog);
+    await press(dialog);
+    await vi.waitFor(() => expect(text(save(dialog))).toBe("Validate certificate"));
+    await press(dialog);
+    await vi.waitFor(() => expect(text(save(dialog))).toBe("Save"));
+    await press(dialog);
+    await vi.waitFor(() =>
+      expect(actions(dialog).error).toBe("Request unsuccessful, please try again."),
+    );
+    expect(request.mock.calls[3]?.slice(0, 3)).toEqual([
+      "/management-api/fiscal-certificate/read",
+      "POST",
+      { pfxBase64: BYTES_BASE64, passphrase: " cert pass 9 " },
+    ]);
+    const done = closed(dialog);
+    await press(dialog);
+    await done;
+    expect(persist).toHaveBeenCalledTimes(2);
   });
 
   it("an expired validation sends Save back to Details and requires another check", async () => {
@@ -321,6 +352,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(persist).toHaveBeenCalledWith(
       { ...details, expected: saved, certificate: { ...file, expectedRevision: "rev-1" } },
       expect.any(AbortSignal),
+      expect.any(Function),
     );
   });
 

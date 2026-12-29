@@ -58,3 +58,43 @@ it("cancels the minute wait without sending the tax ID again", async () => {
   expect(error).toMatchObject({ name: "AbortError" });
   expect(request.mock.calls[0]![2]).toStrictEqual(details);
 });
+
+const replacement = {
+  ...details,
+  certificate: { pfxBase64: "AAEC", passphrase: "secret", expectedRevision: null },
+};
+it.each([
+  ["details alone", details, false, details, true],
+  ["the same file", replacement, true, details, true],
+  ["another file", replacement, false, details, false],
+  ["another name", replacement, true, { ...details, legalName: "Wrong Deli" }, false],
+  ["another ID", replacement, true, { ...details, taxId: "A12345674" }, false],
+] as const)(
+  "checks saved details after a lost reply with %s",
+  async (_, body, installed, issuer, matches) => {
+    const request = vi
+      .fn<DashboardRequest>()
+      .mockRejectedValueOnce({ code: "connection.timed_out" })
+      .mockResolvedValueOnce({ issuer });
+    const { signal } = new AbortController();
+    const api = new VenueApi(request as DashboardRequest);
+    const result = api.saveTaxDetails(body, signal, async () => installed);
+    if (matches) await expect(result).resolves.toEqual({ model: { issuer } });
+    else await expect(result).rejects.toMatchObject({ code: "connection.timed_out" });
+    expect(request.mock.calls.map(([url, method]) => [url, method])).toEqual([
+      ["/management-api/venue-details/tax-details", "PUT"],
+      ["/management-api/venue-details", "GET"],
+    ]);
+  },
+);
+
+it("does not accept an empty Save reply when the old details are still on the box", async () => {
+  const request = vi
+    .fn<DashboardRequest>()
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce({ issuer: details.expected });
+  const api = new VenueApi(request as DashboardRequest);
+  await expect(api.saveTaxDetails(details, new AbortController().signal)).rejects.toMatchObject({
+    code: "connection.failed",
+  });
+});

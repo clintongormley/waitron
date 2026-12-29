@@ -226,7 +226,13 @@ export class AeatCertificateDialog extends LitElement {
       } else if (this.#fields.canSave(details, window.saved, this.revision)) {
         const body = await this.#fields.saveBody(details, window.saved, this.revision, signal);
         if (!body || signal.aborted) return;
-        await window.save(body, signal);
+        if (body.certificate) {
+          const { pfxBase64, passphrase } = body.certificate;
+          await window.save(body, signal, async () => {
+            const read = await this.client.readFile({ pfxBase64, passphrase }, signal);
+            return read.outcome === "read" && read.installed;
+          });
+        } else await window.save(body, signal);
         if (signal.aborted) return;
         this.#scope?.commit({ ...this.#fields.draft });
         this.dispatchEvent(
@@ -255,7 +261,12 @@ export class AeatCertificateDialog extends LitElement {
       }
       this.refusal = {
         get message() {
-          return code === "fiscal.certificate_not_validated"
+          return [
+            "fiscal.certificate_not_validated",
+            "connection.failed",
+            "connection.timed_out",
+            "server.internal",
+          ].includes(code)
             ? t("aeat_certificate.refused.check_failed")
             : codeMessage(code);
         },
