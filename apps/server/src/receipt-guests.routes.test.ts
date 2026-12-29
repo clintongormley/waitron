@@ -26,13 +26,11 @@ import { fixturePinHash, fixturePasswordHash } from "./testing/known-secret-hash
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { insertCapturedPayment, payments, SimulatorPaymentProvider } from "@waitron/payments";
 import { createPrinter } from "@waitron/printing";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { retryShapeOf } from "./bill-payment-fingerprint.js";
 import { type BillPaymentRequest } from "./bill-payment-types.js";
 import { deploymentEnvironment } from "./config.js";
 import { DEVICE_COOKIE } from "./device-session.js";
-import { ALL_MODULES } from "./modules.js";
 import { mountTillApi } from "./till-api.js";
 import { loadNodeIdentity } from "./node-config.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
@@ -88,35 +86,16 @@ interface Venue {
 }
 
 async function venue(db: Database): Promise<Venue> {
-  const allocated = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "66000001Y",
-        legalName: "Diners SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: ["es-ES"],
-        addressLine1: "1 Main Street",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Admin",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db, modules: ALL_MODULES },
-  );
+  const allocated = await provisionTestVenue(db, {
+    taxId: "66000001Y",
+    legalName: "Diners SL",
+    addressLine1: "1 Main Street",
+    admin: {
+      displayName: "Admin",
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   const cfg = await deviceRequestCfg(db, {
     locale: "es-ES",
     ...loadNodeIdentity({

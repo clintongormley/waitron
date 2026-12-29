@@ -61,8 +61,7 @@ import { venueModuleConfig } from "./provision.js";
 // Its records carry NO `verificationUrl`, which exercises the ticket's empty-QR default.
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import { hashPassword, hashPin } from "@waitron/identity";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import type { VenueResult } from "@waitron/provisioning";
 import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import { deploymentEnvironment } from "./config.js";
@@ -176,35 +175,13 @@ async function setupVenue(options: { variants?: boolean } = {}): Promise<{
   /** Every product offered at its own price in the counter zone, from a menu of the helper's own. */
   offers: ZoneOffers;
 }> {
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nextNif(),
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: hashPin("1234"),
-          passwordHash: hashPassword("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: nextNif(),
+    admin: {
+      pinHash: hashPin("1234"),
+      passwordHash: hashPassword("dashPass123"),
+    },
+  });
 
   await readyDepartment();
   const cfg = await deviceRequestCfg(suite.db, tillConfigFromVenue(venue));
@@ -879,35 +856,15 @@ describe("priceOrderLines re-keys bare menu content to the venue invoice_locales
     invoiceLocales: string[],
     customerName: Record<string, string>,
   ): Promise<{ cfg: DeviceRequestConfig; zoneId: string; menuItemId: string }> {
-    const venue = await applyVenue(
-      planVenue(
-        {
-          country: "ES",
-          taxId: nextNif(),
-          legalName: "Deli Bare SL",
-          name: "Main room",
-          fiscalTerritory: "ES-common",
-          invoiceLocales,
-          addressLine1: "Calle Mayor 1",
-          addressLine2: null,
-          postalCode: "28013",
-          city: "Madrid",
-          province: "Madrid",
-          timeZone: "Europe/Madrid",
-          dayCutover: "05:00",
-          seriesCode: "A",
-          correctiveSeriesCode: "R",
-          admin: {
-            displayName: "Administrator",
-            pinHash: hashPin("1234"),
-            passwordHash: hashPassword("dashPass123"),
-            email: "owner@example.test",
-          },
-        },
-        ALL_MODULES,
-      ),
-      { db: suite.db, modules: ALL_MODULES },
-    );
+    const venue = await provisionTestVenue(suite.db, {
+      taxId: nextNif(),
+      legalName: "Deli Bare SL",
+      invoiceLocales,
+      admin: {
+        pinHash: hashPin("1234"),
+        passwordHash: hashPassword("dashPass123"),
+      },
+    });
 
     await readyDepartment();
     const cfg = await deviceRequestCfg(suite.db, tillConfigFromVenue(venue));
@@ -1123,35 +1080,14 @@ describe("ordering extras and options — parent + child lines", () => {
    * 3.00 of itself, and a child line reading 3.00 would mean the offer was never read.
    */
   async function setupModifierVenue(storedEachExtra = false): Promise<ModifierVenue> {
-    const venue = await applyVenue(
-      planVenue(
-        {
-          country: "ES",
-          taxId: nextNif(),
-          legalName: "Deli Mods SL",
-          name: "Main room",
-          fiscalTerritory: "ES-common",
-          invoiceLocales: [LOCALE],
-          addressLine1: "Calle Mayor 1",
-          addressLine2: null,
-          postalCode: "28013",
-          city: "Madrid",
-          province: "Madrid",
-          timeZone: "Europe/Madrid",
-          dayCutover: "05:00",
-          seriesCode: "A",
-          correctiveSeriesCode: "R",
-          admin: {
-            displayName: "Administrator",
-            pinHash: hashPin("1234"),
-            passwordHash: hashPassword("dashPass123"),
-            email: "owner@example.test",
-          },
-        },
-        ALL_MODULES,
-      ),
-      { db: suite.db, modules: ALL_MODULES },
-    );
+    const venue = await provisionTestVenue(suite.db, {
+      taxId: nextNif(),
+      legalName: "Deli Mods SL",
+      admin: {
+        pinHash: hashPin("1234"),
+        passwordHash: hashPassword("dashPass123"),
+      },
+    });
 
     await readyDepartment();
     const cfg = await deviceRequestCfg(suite.db, tillConfigFromVenue(venue));

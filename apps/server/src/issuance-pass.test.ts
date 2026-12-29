@@ -48,13 +48,11 @@ import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { insertCapturedPayment } from "@waitron/payments";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import type { PaymentProvider, PaymentResult } from "@waitron/payments";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import type { SaleLineClassification } from "@waitron/shared";
 import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import { deploymentEnvironment } from "./config.js";
 import { issuancePass } from "./issuance-pass.js";
-import { ALL_MODULES } from "./modules.js";
 import { systemClock } from "./till-backend.js";
 import { printSaleReceipt, reprintSale } from "./till-sale.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
@@ -110,35 +108,15 @@ type Entry = { id: string; name: string };
 async function setupVenue(paidWhen: "prepay" | "ticket_then_pay" = "prepay") {
   if (paidWhen === "ticket_then_pay")
     await seedPerson(suite.db, { id: OPERATOR, displayName: "Operator" });
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nextNif(),
-        legalName: "Harbour Bar SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "1 Main Street",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: nextNif(),
+    legalName: "Harbour Bar SL",
+    addressLine1: "1 Main Street",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   const cfg = await deviceRequestCfg(suite.db, {
     nodeId: brandNodeId(venue.nodeId),
     seriesId: brandSeriesId(venue.seriesIds[0]!),

@@ -14,8 +14,7 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons, startManagementSession } from "@waitron/identity";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import {
   deleteCredential,
   loadKeyRing,
@@ -25,7 +24,6 @@ import {
 } from "@waitron/credentials";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
-import { ALL_MODULES } from "./modules.js";
 import { readSavedSmtp, resolveInvoiceEmailDelivery } from "./email-delivery.js";
 import { mountEmailInboxApi } from "./email-inbox-api.js";
 import { mountEmailSettingsApi } from "./email-settings-api.js";
@@ -45,35 +43,16 @@ const ring = loadKeyRing({
 let nif = 76_000_000;
 async function setupVenue(): Promise<{ admin: string; manager: string; staff: string }> {
   nif += 1;
-  await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: `${nif}K`,
-        legalName: "Inbox Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: ["es-ES"],
-        addressLine1: "Calle Uno 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Admin",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  await provisionTestVenue(suite.db, {
+    taxId: `${nif}K`,
+    legalName: "Inbox Test SL",
+    addressLine1: "Calle Uno 1",
+    admin: {
+      displayName: "Admin",
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   const sessions = await withTransaction(suite.db, async (tx) => {
     const start = async (role: "manager" | "staff") => {
       const [inserted] = await seedPersons(tx, {

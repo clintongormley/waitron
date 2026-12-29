@@ -15,9 +15,8 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 
 import { generateSync } from "otplib";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue, type AdoptResult } from "@waitron/provisioning";
-import { ALL_MODULES } from "./modules.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
+import type { AdoptResult } from "@waitron/provisioning";
 import { mountManagementApi } from "./management-api.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { personHolding } from "./testing/session-holding.js";
@@ -54,37 +53,18 @@ function nextNif(): string {
 
 let db: Database;
 
-/** `applyVenue` seeds one admin carrying ADMIN_PASSWORD; admin holds `node.manage`. */
+/** The administrator holds `node.manage`. */
 async function setupVenue(): Promise<{ designated: AdoptResult; adminPersonId: string }> {
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nextNif(),
-        legalName: "Membership Endpoint SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: ["es-ES"],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "FA",
-        correctiveSeriesCode: "RF",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash(ADMIN_PASSWORD),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: nextNif(),
+    legalName: "Membership Endpoint SL",
+    seriesCode: "FA",
+    correctiveSeriesCode: "RF",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash(ADMIN_PASSWORD),
+    },
+  });
   const designated: AdoptResult = {
     nodeId: venue.nodeId,
   };
