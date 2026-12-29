@@ -504,6 +504,19 @@ it.each([
   if (view.printers.length > 0) expect(box("printerId")!.value).toBe(name.toLowerCase());
 });
 
+it.each(["original", "duplicate"] as const)(
+  "names the office printer on the row of a full invoice whose %s prints only whole, as the sheet opens on it",
+  async (designation) => {
+    const print = { designation, printers: [{ id: "a4", name: "Office", kind: "a4" }] };
+    const { view } = foundView(roleOf("receipt", bar, [bar]), {}, null, {
+      result: { invoiceType: "F1" },
+      deliveries: { current: null, actions: { print } } as unknown as InvoiceDeliveryStatus,
+    });
+    expect((await opened(view)).box("printerId")!.value).toBe("a4");
+    expect(view.hint).toBe("Office");
+  },
+);
+
 it("names no printer on the row of a receipt already waiting, though its own is off", () => {
   const { view } = foundView(roleOf("receipt", barOff, [barOff, patio]), {}, null, {
     deliveries: deliveryOf("queued"),

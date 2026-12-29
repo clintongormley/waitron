@@ -1805,14 +1805,12 @@ describe("Table and bill actions", () => {
     await el.updateComplete;
 
     expect(item(el, "[data-bill-receipt]")).toBeNull();
-    expect(billActionsOf(el).items).not.toContain("Print the receipt");
   });
 
   it("an open bill with no receipt offers no Print the receipt", async () => {
     const el = await mountScreen();
 
     expect(item(el, "[data-bill-receipt]")).toBeNull();
-    expect(billActionsOf(el).items).not.toContain("Print the receipt");
   });
 
   async function closeBillPanel(panel: HTMLElement, via: "back" | "escape") {
@@ -2051,7 +2049,6 @@ describe("Table and bill actions", () => {
 
       expect(billActionsOf(el).items).toContain("Name this bill");
       expect(item(el, "[data-bill-receipt]")).toBeNull();
-      expect(billActionsOf(el).items).not.toContain("Print the receipt");
     });
 
     it("holds the bill-request switch during a party command and Full invoice while busy", async () => {

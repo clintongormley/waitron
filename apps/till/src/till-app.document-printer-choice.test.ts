@@ -250,7 +250,7 @@ it("a stored Receipt tap is answered though a later choice replaced it", async (
 });
 
 it.each([false, true, "orderless"])(
-  "F1 Receipt copy refreshes both statuses and shows its domain refusal, history=%s",
+  "F1 Print the receipt refreshes both statuses and shows its domain refusal, history=%s",
   async (historical) => {
     const refusal = { code: "invoice_delivery.active", status: 409 };
     const { el, api, id } = await sold("F1", {
@@ -618,7 +618,7 @@ it("orderless handover targets the sale and ignores its answer after Back and re
   expect(api.printTransactionInvoice).not.toHaveBeenCalled();
 });
 
-it("an orderless F2 retains the immediate Receipt copy and never reads Invoice delivery status", async () => {
+it("an orderless F2 retains the immediate Print the receipt and never reads Invoice delivery status", async () => {
   const { el, api } = await orderless({
     getTill: vi.fn().mockResolvedValue({
       ...till,
