@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import {
+  correctivesOf,
   activityLog,
   billPayments,
   printJobs,
@@ -2221,6 +2222,29 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(supplyDay).toBe("2026-11-25");
     expect(record).toEqual({ operationDate: "2026-11-25", issueDate: "2026-11-26" });
   });
+});
+
+it("corrects a guest advance and closes the bill on the first Keep", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const paymentId = await takeContribution(venue, billId, "10.00", { ownReceipt: true });
+  venue.db.run(sql`update working_order_lines set unit_price_gross = 300, line_total = 300
+    where working_order_id = ${billId}`);
+
+  const kept = await keepAsTip(billId, "4.00");
+  expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+  expect(await statusOf(venue, billId)).toBe("settled");
+  expect(await paymentOf(paymentId)).toEqual({ applied: "6.00", tip: "4.00" });
+  expect(await balanceOf(billId)).toMatchObject({
+    tips: "4.00",
+    overpaid: "0.00",
+    keeps: [{ amount: "4.00" }],
+  });
+  expect(await invoicesOf(billId)).toEqual(["0.00"]);
+  expect(
+    venue.db.all(sql`select s.total from sales s
+    join bill_advances a on ${correctivesOf(sql`s`, sql`a.advance_sale_id`)}
+    where a.bill_payment_id = ${paymentId}`),
+  ).toEqual([{ total: -400 }]);
 });
 
 describe("a closed bill whose advance holds more than it took off", () => {

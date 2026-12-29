@@ -243,6 +243,13 @@ export function excessShares(
   return moves;
 }
 
+export function byBooking(advances: PaymentMoney[]) {
+  return {
+    booked: advances.filter(({ row }) => row.method === "booking_advance"),
+    guests: advances.filter(({ row }) => row.method !== "booking_advance"),
+  };
+}
+
 export function overpaidShares(
   sources: PaymentMoney[],
   refunds: PaymentRefund[],
@@ -287,8 +294,7 @@ async function refundDestinations(
     ({ row }) => row.state === "received" && !(advanced.has(row.id) && elsewhere(row.id)),
   );
   const advances = payable.filter(({ row }) => advanced.has(row.id));
-  const booked = advances.filter(({ row }) => row.method === "booking_advance");
-  const guests = advances.filter(({ row }) => row.method !== "booking_advance");
+  const { booked, guests } = byBooking(advances);
   let sources = payable.filter(({ row }) => !advanced.has(row.id));
   const kept = new Map<string, number>();
   if (sources.some(({ row }) => row.tip > 0)) {

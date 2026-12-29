@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
   invoiceCorrections,
@@ -91,6 +91,8 @@ export interface CorrectionMoney {
   completed: number;
   pending: number;
   pendingRefundId: string | null;
+  /** The part of `completed` kept as a tip rather than given back. */
+  kept: number;
 }
 
 /** A correction's refunds, oldest link first and, among links made at one time, oldest payment
@@ -146,7 +148,16 @@ export async function readCorrectionLegsOf(
     );
   const legs = new Map(correctionIds.map((id) => [id, [] as typeof links]));
   for (const link of links) legs.get(link.correctionId)!.push(link);
-  return new Map([...legs].map(([id, own]) => [id, legsOf(own)]));
+  const answer = new Map([...legs].map(([id, own]) => [id, legsOf(own)]));
+  for (const { id, cents } of tx.all<{ id: string; cents: number }>(sql`
+    select invoice_correction_id as id, sum(amount) as cents from bill_kept_tips
+    where invoice_correction_id in (select value from json_each(${JSON.stringify(correctionIds)}))
+    group by 1`)) {
+    const { money } = answer.get(id)!;
+    money.kept = cents;
+    money.completed += cents;
+  }
+  return answer;
 }
 
 function legsOf(
@@ -157,6 +168,7 @@ function legsOf(
     completed: 0,
     pending: 0,
     pendingRefundId: null,
+    kept: 0,
   };
   for (const leg of refunds) {
     if (leg.state === "completed") money.completed += leg.appliedAmount;
