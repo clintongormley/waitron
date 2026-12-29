@@ -61,8 +61,12 @@ export function mountStillToDo(app: Hono, deps: Dependencies, log: Logger): void
     "still_to_do.failed",
   );
   const url = "/management-api/still-to-do";
-  const authorize = (tx: Transaction, managementSessionId: string) =>
-    authorizeManager(tx, { managementSessionId, permission: "system.manage" });
+  const authorize = async (tx: Transaction, managementSessionId: string) => {
+    const actor = await authorizeManager(tx, { managementSessionId, permission: "system.manage" });
+    if (!actor.authority.admin)
+      throw new AppError("authorization.not_permitted", { permission: "admin" });
+    return actor;
+  };
   app.get(url, (c) =>
     run(c, log, () =>
       withTransaction(deps.db, async (tx) => {

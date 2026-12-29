@@ -121,11 +121,11 @@ it("shares dismissals across administrators and undoes only the selected row", a
   }
 });
 
-it("requires system management for both operations", async () => {
+it.each(["staff", "manager"] as const)("refuses both operations for %s", async (role) => {
   const { request } = await setup();
-  const staff = await openManagementSession(suite.db, "staff");
+  const staff = await openManagementSession(suite.db, role);
   for (const body of [undefined, { row: "email", dismissed: true }]) {
-    expect((await request(body, staff.token)).status).toBe(403);
+    expect.soft((await request(body, staff.token)).status).toBe(403);
   }
 });
 
