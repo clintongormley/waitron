@@ -385,6 +385,8 @@ export const idSet = (ids: readonly unknown[]) => savedIdSet(JSON.stringify(ids)
 /** What the list of customers found for the words typed, each set one of sale ids. */
 export interface FoundSales {
   readonly all: SQL;
+  /** The visit list can omit totals and tenders when we match them before the cut. */
+  readonly directCents?: number | undefined;
   /** Given when the whole text typed is an amount: those found by something else too. Of the rest
    * of `all`, only the rows of that amount are listed. */
   readonly unlessAmount?: SQL;
@@ -440,12 +442,17 @@ async function newestFound(
   const exact = found?.exact ?? [];
   const paid = query?.type === "paid";
   const staff = query?.staffId;
+  const cents = found?.directCents;
+  const matches = !found
+    ? sql`1`
+    : cents === undefined
+      ? sql`candidate.id in ${found.all}`
+      : sql`(abs(candidate.total)=${cents} or candidate.id in ${found.all} or candidate.id in (select sale_id from tenders where amount=${cents}))`;
   const eligible = eligibleSale(query ?? {}, inZones);
   const candidates = sql`select candidate.id as id, candidate.id as sale_id,
       ${byPayment ? sql`coalesce(ss.settled_at,candidate.issued_at)` : sql`candidate.issued_at`} as at
     from sales candidate ${paid ? sql`join` : sql`left join`} sale_settlements ss on ss.sale_id=candidate.id
-    where ${eligible}
-      ${found ? sql`and candidate.id in ${found.all}` : sql.empty()}
+    where ${eligible} and ${matches}
       ${staff ? sql`and candidate.operator_id = ${staff}` : sql.empty()}
     ${
       paid

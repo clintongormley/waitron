@@ -25,7 +25,7 @@ export interface CustomerSearchHits {
   readonly orderNumber: string[];
   /** By an invoice number typed in full, alone or after its series. */
   readonly invoiceNumber: string[];
-  /** By an amount. */
+  /** By amount. Callers matching totals and tenders directly need only refund visits for a single amount. */
   readonly amount: string[];
   /** Whether or not an amount matches too: by words, a phone, a card's digits or a number. */
   readonly withoutAmount: string[];
@@ -44,7 +44,7 @@ export interface CustomerSearchList {
   find(
     text: string,
     modules?: ModuleHits,
-    payments?: boolean,
+    refundAmountsOnly?: boolean,
   ): Promise<CustomerSearchHits | undefined>;
   close(): void;
 }
@@ -336,7 +336,12 @@ export function createCustomerSearchList(deps: {
     ...(modules === "own_ids_too" ? lines.filter(ofModule).map(({ id }) => id) : []),
   ];
 
-  const visitsAt = (list: Kept, cents: number) => visits(list.withFigure(amountFigure(cents)));
+  const visitsAt = (list: Kept, cents: number, refundAmountsOnly: boolean) =>
+    visits(
+      refundAmountsOnly
+        ? list.refundsAt(amountFigure(cents))
+        : list.withFigure(amountFigure(cents)),
+    );
 
   /** What was typed between two spaces, by each way it can be found. */
   function matchPiece(
@@ -344,7 +349,7 @@ export function createCustomerSearchList(deps: {
     typed: string,
     phone: readonly Line[],
     modules: ModuleHits,
-    payments = false,
+    refundAmountsOnly = false,
   ): CustomerSearchHits {
     const { orders, invoices, startingWith } = numbered(db, typed);
     const orderNumber = visits([], orders);
@@ -362,13 +367,7 @@ export function createCustomerSearchList(deps: {
     return {
       orderNumber,
       invoiceNumber,
-      // Payments matches charges directly. Only refunds need the visits of amount hits.
-      amount:
-        cents === undefined
-          ? []
-          : payments
-            ? visits(list.refundsAt(amountFigure(cents)))
-            : visitsAt(list, cents),
+      amount: cents === undefined ? [] : visitsAt(list, cents, refundAmountsOnly),
       withoutAmount: card.length ? [...new Set([...withoutCard, ...visits(card)])] : withoutCard,
       ...(card.length ? { withoutCard } : {}),
     };
@@ -394,13 +393,19 @@ export function createCustomerSearchList(deps: {
     list: Kept,
     text: string,
     modules: ModuleHits,
-    payments: boolean,
+    refundAmountsOnly: boolean,
   ): CustomerSearchHits {
     const question = searchQuestion(text, callingCode);
     const parts = question.map(({ typed, phone }) => {
       const held = phone === undefined ? [] : linesWith(list, phone, modules);
       if (typed.length === 1)
-        return matchPiece(list, typed[0]!, held, modules, payments && question.length === 1);
+        return matchPiece(
+          list,
+          typed[0]!,
+          held,
+          modules,
+          refundAmountsOnly && question.length === 1,
+        );
       const apart = allOf(typed.map((piece) => matchPiece(list, piece, [], modules)));
       return {
         ...apart,
@@ -416,7 +421,7 @@ export function createCustomerSearchList(deps: {
     if (whole === null) return hits;
     return {
       ...hits,
-      amount: visitsAt(list, whole.cents),
+      amount: visitsAt(list, whole.cents, refundAmountsOnly),
       withoutAmount: [...new Set([...hits.amount, ...hits.withoutAmount])],
     };
   }
@@ -445,12 +450,12 @@ export function createCustomerSearchList(deps: {
         throw error;
       }
     },
-    async find(text, modules = "their_visits", payments = false) {
+    async find(text, modules = "their_visits", refundAmountsOnly = false) {
       const list = kept;
       if (!list?.ready) return undefined;
       try {
         return (await catchUp(list, () => kept === list))
-          ? match(list, text, modules, payments)
+          ? match(list, text, modules, refundAmountsOnly)
           : undefined;
       } catch (error) {
         discard(list);

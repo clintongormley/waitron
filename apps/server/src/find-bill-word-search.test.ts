@@ -213,11 +213,13 @@ describe("payment rows", () => {
     expect
       .soft(await ask(venue.app, { ...filter, q: "Terrace 4", status: "received" }))
       .toMatchObject({ total: 1 });
+    const amountOnly = await sale({ total: 424_200 });
+    const related = await sale({ correctsSaleId: amountOnly, total: -500 });
     const { search } = await tillWithList();
     expect(idsOf(await search("4242", filter))).toContain("refund:" + refund);
-    expect(idsOf(await search("4242", { type: "all", preset: "any" }))).toContain(
-      "sale:" + correction,
-    );
+    const mixed = idsOf(await search("4242", { type: "all", preset: "any" }));
+    expect(mixed).toContain("sale:" + correction);
+    expect(mixed).toContain("sale:" + related);
   });
 
   it("returns the date actually searched while the list loads", async () => {
@@ -802,6 +804,41 @@ describe("with the list ready", () => {
     expect(idsOf(await search("12"))).toEqual(ids(words, twelve));
   });
 
+  it("finds totals and part payments without expanding their visits in Paid and Any kind", async () => {
+    const whole = await sale({ total: 700 }, [300, 400]);
+    const large = await sale({ total: 123_450 });
+    const split = await sale({}, [700, 510]);
+    const hidden = await receipt({ zoneId: venue.zoneId }, { total: 700 });
+    const other = await sale();
+    const refund = await refundOf(other, OLD);
+    await onlyCounter(venue);
+    const held = await readyList(suite.db);
+    const find = vi.fn(held.hits);
+    const app = venue.appWith({ customerSearch: { find } });
+    for (const type of ["paid", "all"]) {
+      const page = await ask(app, { type, preset: "unchosen", q: "7.00" });
+      expect.soft(await find.mock.results.at(-1)!.value).toMatchObject({ amount: [] });
+      expect(idsOf(page)).toContain("sale:" + whole);
+      expect(idsOf(page)).not.toContain("sale:" + hidden.saleId);
+      expect(page.rows).toContainEqual(
+        expect.objectContaining(
+          type === "paid"
+            ? { transactionId: "sale:" + split, amountMatch: "payment" }
+            : { payment: expect.objectContaining({ saleId: split, amount: "7.00" }) },
+        ),
+      );
+      expect(idsOf(await ask(app, { type, ...OLD_DAY, q: "7.00" }))).toContain("sale:" + whole);
+      expect(idsOf(await ask(app, { type, preset: "any", q: "1 234,50" }))).toEqual([
+        "sale:" + large,
+      ]);
+      expect.soft(await find.mock.results.at(-1)!.value).toMatchObject({ amount: [] });
+      expect(page.total).toBe(2);
+    }
+    expect(idsOf(await ask(app, { type: "all", preset: "any", q: "2.00" }))).toEqual([
+      "refund:" + refund,
+    ]);
+  });
+
   it("lists by an amount only what is of that amount, or was paid by a part of it", async () => {
     const { saleId } = await receipt({ label: "Terrace" });
     const refund = await refundOf(saleId, "2026-10-17T12:00:00.000Z");
@@ -1150,6 +1187,11 @@ describe("with more than a thousand matches", () => {
       expect(quiet).toMatchObject({ total: 0, rows: [] });
       expect(quiet).not.toHaveProperty("more");
     }
+    for (const type of ["paid", "all"])
+      expect(await search("12.10", { type, preset: "any" })).toMatchObject({
+        total: 1000,
+        more: true,
+      });
     const atTwo = await search("14:10", paid);
     expect(atTwo.total).toBe(1_000);
     expect(atTwo).not.toHaveProperty("more");
