@@ -4,7 +4,13 @@ import { Socket } from "node:net";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { activityLog, withTransaction, type Database, withFoldedPersonChanges } from "@waitron/db";
+import {
+  printers,
+  activityLog,
+  withTransaction,
+  type Database,
+  withFoldedPersonChanges,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   hashSessionToken,
@@ -344,38 +350,74 @@ describe("the session's last-seen time", () => {
   });
 });
 
-describe("on a full disk with a change waiting to be delivered", () => {
-  function readers(): BoxHealthReaders {
-    return {
-      now: () => new Date("2026-10-22T09:00:00Z"),
-      notices: {
-        sources: () => [],
-        clock: { now: () => ({ at: new Date("2026-10-22T09:00:00Z"), trusted: true }) as never },
-        filing: () => true,
-        log: createStaffNoticeLog(() => {}),
-      },
-      stream: () => ({ state: "off" }),
-      authorityClock: () => ({ state: "ok", driftSeconds: 0, measuredAt: "2026-10-22T09:00:00Z" }),
-      timeHealth: async () => ({ synced: true, source: "timedatectl", warn: false }),
-      disk: { since: () => new Date("2026-10-22T08:00:00Z") },
-      space: {
-        current: () => ({ freeBytes: 0, readAt: new Date("2026-10-22T09:00:00Z"), lowSince: null }),
-      },
-      usage: async () => ({
-        freeBytes: 0,
-        totalBytes: 100_000,
-        databaseBytes: 10,
-        backupsBytes: 20,
-        logBytes: 30,
-        otherBytes: 40,
-      }),
-      free: async () => 0,
-      leftovers: async () => ({ bytes: 700_000, backupRunning: false }),
-      paymentsEnabled: true,
-      canFree: () => true,
-    };
+function readers(): BoxHealthReaders {
+  return {
+    now: () => new Date("2026-10-22T09:00:00Z"),
+    notices: {
+      sources: () => [],
+      clock: { now: () => ({ at: new Date("2026-10-22T09:00:00Z"), trusted: true }) as never },
+      filing: () => true,
+      log: createStaffNoticeLog(() => {}),
+    },
+    stream: () => ({ state: "off" }),
+    authorityClock: () => ({ state: "ok", driftSeconds: 0, measuredAt: "2026-10-22T09:00:00Z" }),
+    timeHealth: async () => ({ synced: true, source: "timedatectl", warn: false }),
+    disk: { since: () => new Date("2026-10-22T08:00:00Z") },
+    space: {
+      current: () => ({ freeBytes: 0, readAt: new Date("2026-10-22T09:00:00Z"), lowSince: null }),
+    },
+    usage: async () => ({
+      freeBytes: 0,
+      totalBytes: 100_000,
+      databaseBytes: 10,
+      backupsBytes: 20,
+      logBytes: 30,
+      otherBytes: 40,
+    }),
+    free: async () => 0,
+    leftovers: async () => ({ bytes: 700_000, backupRunning: false }),
+    paymentsEnabled: true,
+    canFree: () => true,
+  };
+}
+
+describe("equipment choices", () => {
+  function mark(app: Hono, person: Person, kind: string, notNeeded: unknown) {
+    return app.request("/api/box/equipment", {
+      method: "POST",
+      headers: { cookie: person.cookie, "content-type": "application/json" },
+      body: JSON.stringify({ kind, notNeeded }),
+    });
   }
 
+  it("shares independent choices between managers and allows undo", async () => {
+    const { app } = mount(suite.db, () => collectBoxHealth(suite.db, readers()));
+    const choices = async () =>
+      ((await (await get(app, admin.cookie)).json()) as BoxHealth).notNeeded;
+    expect((await mark(app, manager, "printers", true)).status).toBe(200);
+    expect(await choices()).toEqual({ printers: true, readers: false });
+    expect((await mark(app, admin, "readers", true)).status).toBe(200);
+    expect((await mark(app, manager, "printers", false)).status).toBe(200);
+    expect(await choices()).toEqual({ printers: false, readers: true });
+  });
+
+  it("requires system.manage and a boolean for one of the two kinds", async () => {
+    const { app } = mount(suite.db);
+    expect((await mark(app, supervisor, "readers", true)).status).toBe(403);
+    expect((await mark(app, manager, "backups", true)).status).toBe(400);
+    expect((await mark(app, manager, "printers", "false")).status).toBe(400);
+  });
+
+  it("refuses a stale choice after a printer is added", async () => {
+    const { app } = mount(suite.db);
+    await suite.db
+      .insert(printers)
+      .values({ name: "Bar", transport: "network_tcp", host: "10.0.0.1" });
+    expect((await mark(app, manager, "printers", true)).status).toBe(409);
+  });
+});
+
+describe("on a full disk with a change waiting to be delivered", () => {
   beforeEach(() => {
     suite.db.run(
       sql`insert into change_log (id, payload) values ('zz1', '{"resource":"zz","id":"1"}')`,

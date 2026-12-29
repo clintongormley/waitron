@@ -28,6 +28,8 @@ import {
   printers,
   departments,
   taxpayer,
+  EQUIPMENT_NOT_NEEDED,
+  setEquipmentNotNeeded,
   withTransaction,
 } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
@@ -317,6 +319,19 @@ async function createNetworkPrinter(
   expect(res.status).toBe(201);
   return ((await res.json()) as { id: string }).id;
 }
+
+it("clears the printer choice on Add and restore even if deleted again before the next read", async () => {
+  const app = mountApp();
+  for (const attempt of ["add", "restore"]) {
+    await withTransaction(suite.db, (tx) => setEquipmentNotNeeded(tx, "printers", true, null));
+    const id = await createUsbPrinter(app, "counter");
+    expect(
+      (await send(app, "DELETE", `/management-api/printers/${id}`, { cookie: managerCookie }))
+        .status,
+    ).toBe(200);
+    expect((await readSettings(suite.db, EQUIPMENT_NOT_NEEDED)).doc.printers, attempt).toBe(false);
+  }
+});
 
 it("adds a receipt printer to both selected profile lists and preserves the existing default", async () => {
   const [till, kitchen] = await seedDeviceProfiles(suite.db, [

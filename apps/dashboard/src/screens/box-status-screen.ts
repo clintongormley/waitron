@@ -1,3 +1,4 @@
+import { EquipmentChoice } from "./box-status-equipment.js";
 import { networkRow, networkState } from "./box-status-network.js";
 import { tabMarkStyles } from "@waitron/ui/src/tab-marks.js";
 import { dashboardPath } from "../navigation.js";
@@ -780,6 +781,7 @@ export class BoxStatusScreen extends LitElement {
     </wt-dialog>`;
   }
 
+  readonly #equipment = new EquipmentChoice(this);
   #goTo(event: MouseEvent, screen: string): void {
     event.stopPropagation();
     this.dispatchEvent(
@@ -933,6 +935,7 @@ export class BoxStatusScreen extends LitElement {
         ${!this.#stopping && outbox && (this.#canRetry(health) || this.retrying || this.awaitingRetryRead) ? retryAction(this.#canRetry(health), this.retrying, () => void this.#retry()) : nothing}
         ${row.target ? this.#goToButton(fill("alerts.go_to", { screen: t(`box_status.part.${row.target}`) }), () => this.#selectTab("box", row.target)) : nothing}
         ${screensOf(this.canOpen, row, health, exhausted).map((screen) => this.#goToButton(goToLabel(screen), (event) => this.#goTo(event, screen)))}
+        ${!this.#stopping && row.equipment ? this.#equipment.render(row.equipment, row.state === "ok") : nothing}
         ${!this.#stopping && row.id === "upgrade" ? this.#upgradeAction(health.upgradeBackup, row) : nothing}
         ${offerFree ? this.#freeAction(bytes, urgent) : nothing}
         ${!this.#stopping && row.id === "clock" ? this.#clockActions(health, row) : nothing}

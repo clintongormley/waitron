@@ -100,6 +100,8 @@ When nothing is wrong, each row says:
   the box has put the 8 MB aside again.
   If you see **Disk not locked**, anyone who steals the disk can read everything on it.
 
+If you don’t use printers or card readers, choose **Mark as not needed** on the empty row to remove its amber dot. Choose **Mark as needed** to bring it back. Adding a device restores the usual status automatically.
+
 Check **Waitron version** to see when the attempt finished and whether your box installed
 the offered version or went back to the previous one.
 Before the first automatic upgrade, this row shows only while there is a warning about one or your permission is in effect.

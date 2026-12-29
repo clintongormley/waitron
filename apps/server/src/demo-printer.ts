@@ -8,6 +8,7 @@ import "@waitron/printing";
 import { and, eq, isNull } from "drizzle-orm";
 import { AppError } from "@waitron/shared";
 import {
+  setEquipmentNotNeeded,
   deviceProfiles,
   kitchenStations,
   printAgents,
@@ -72,6 +73,7 @@ export async function configureDemoPrinter(
         .set({ active: true })
         .where(and(isReceiptPrinter(), eq(printers.id, printerId)));
 
+    await setEquipmentNotNeeded(tx, "printers", false, null);
     const [agent] = await tx
       .select({ id: printAgents.id })
       .from(printAgents)

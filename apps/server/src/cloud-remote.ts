@@ -250,7 +250,7 @@ function outsideBoxOrBackup(method: string, path: string): boolean {
       );
     case "POST":
       return (
-        /^box\/(clock-challenge|clock-set|clock-confirm|free-space|restart|upgrade-settings|upgrade-permission|shutdown)$/.test(
+        /^box\/(clock-challenge|clock-set|clock-confirm|equipment|free-space|restart|upgrade-settings|upgrade-permission|shutdown)$/.test(
           operation,
         ) ||
         /^backup\/(apply|run-now|disable|rotate|check|download|recovery-pack)$/.test(operation) ||

@@ -109,6 +109,72 @@ const qa = (el: BoxStatusScreen, selector: string) => [
 ];
 const freeButton = (el: BoxStatusScreen) => q(el, "[data-test=free]") as HTMLElement | null;
 const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+it("marks empty equipment independently and restores the warning on undo", async () => {
+  openTab("selling");
+  const notNeeded = { printers: true, readers: false };
+  const { el } = await mount(
+    stubApi({
+      getBoxHealth: async () => health({ printers: [], readers: [], notNeeded: { ...notNeeded } }),
+      setEquipmentNotNeeded: async (kind: keyof typeof notNeeded, value: boolean) => {
+        notNeeded[kind] = value;
+      },
+    }),
+    (screen) => screen === "printers",
+  );
+  const printer = "[data-test=row-printers]";
+  const reader = "[data-test=row-readers]";
+  const mark = (selector: string) => q(el, selector + " [data-test=mark-equipment]") as HTMLElement;
+  expect(text(q(el, printer + " .line"))).toBe("Not needed");
+  expect(q(el, printer + " .dot")).toBeNull();
+  expect(q(el, printer + " [data-test=go-to]")).not.toBeNull();
+  expect(text(mark(printer))).toBe("Mark as needed");
+  expect(text(mark(reader))).toBe("Mark as not needed");
+  expect(q(el, reader + " .dot")).not.toBeNull();
+  mark(reader).click();
+  await flush(el);
+  expect(text(q(el, reader + " .line"))).toBe("Not needed");
+  mark(printer).click();
+  await flush(el);
+  expect(text(q(el, printer + " .line"))).toBe(t("box_status.printers.none"));
+  expect(q(el, printer)?.getAttribute("data-state")).toBe("attention");
+  expect(q(el, reader + " .dot")).toBeNull();
+});
+
+it("keeps a printer fault visible even when printers were marked not needed", async () => {
+  openTab("selling");
+  const { el } = await mount(
+    stubApi(
+      {},
+      health({
+        printers: [],
+        notNeeded: { printers: true, readers: false },
+      }),
+      [PRINTER_ALERT],
+    ),
+  );
+  expect(q(el, "[data-test=row-printers]")?.getAttribute("data-state")).toBe("attention");
+  expect(text(q(el, "[data-test=row-printers] .line"))).toContain("Kitchen");
+  expect(q(el, "[data-test=row-printers] [data-test=mark-equipment]")).toBeNull();
+});
+
+it.each([true, false])("hides both choices during shutdown (Going live %s)", async (goLive) => {
+  openTab("selling");
+  const { el } = await mount(
+    stubApi(
+      {},
+      health({
+        printers: [],
+        readers: [],
+        notNeeded: { printers: true, readers: false },
+        shutdown: { phase: "checking", available: true, ...(goLive ? { goLive: true } : {}) },
+      }),
+    ),
+  );
+  expect(text(q(el, "[data-test=row-printers] .line"))).toBe("Not needed");
+  expect(q(el, "[data-test=row-readers]")).not.toBeNull();
+  expect(q(el, "[data-test=mark-equipment]")).toBeNull();
+});
+
 it("names standalone machines without a reader status dot", async () => {
   openTab("selling");
   const { el } = await mount(
@@ -116,6 +182,7 @@ it("names standalone machines without a reader status dot", async () => {
   );
   expect(text(q(el, "[data-test=row-readers] .line"))).toBe("Cards are taken on Counter, Terrace");
   expect(q(el, "[data-test=row-readers] .dot")).toBeNull();
+  expect(q(el, "[data-test=mark-equipment]")).toBeNull();
 });
 
 it("offers checked shutdown and opens Servers for a paired handover", async () => {

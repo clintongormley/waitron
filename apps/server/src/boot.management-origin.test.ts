@@ -353,6 +353,7 @@ describe("a management change in the running server", () => {
   it("refuses a change from another port of the box's own address, for a signed-in manager", async () => {
     await withServer({}, async ({ venue, host, restart }) => {
       const sends: [string, string | undefined][] = [
+        ["/api/box/equipment", JSON.stringify({ kind: "printers", notNeeded: true })],
         ["/api/box/free-space", undefined],
         ["/api/box/retire", undefined],
         ["/api/box/restart", undefined],
@@ -497,6 +498,7 @@ describe("a management change in the running server", () => {
                     "free-space",
                     "restart",
                     "upgrade-settings",
+                    "equipment",
                     "upgrade-permission",
                     "shutdown",
                   ].includes(path.slice(9))) ||
@@ -533,6 +535,7 @@ describe("a management change in the running server", () => {
       expect(writes).toEqual(
         expect.arrayContaining([
           "POST /management-api/menus",
+          "POST /api/box/equipment",
           "POST /api/box/free-space",
           "POST /api/box/screen",
         ]),

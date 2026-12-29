@@ -1,5 +1,5 @@
 import "./errors.js";
-import { type Transaction, nowIso } from "@waitron/db";
+import { setEquipmentNotNeeded, type Transaction, nowIso } from "@waitron/db";
 import {
   type CardProviderRuntimeDeps,
   type CardProviderContribution,
@@ -107,7 +107,7 @@ export function mountPaymentsReaderAdoptionRoutes(
         const listed = await seat.readers.list(runtimeDeps());
         if (!listed.some((reader) => reader.providerRef === providerRef))
           throw new AppError("reader.not_listed", { providerId });
-        const row = await gated(sessionId, async (tx) => {
+        const row = await gated(sessionId, async (tx, personId) => {
           await requireConnected(tx, seat);
           await requireEnabled(tx, seat);
           const [existing] = await tx
@@ -129,6 +129,7 @@ export function mountPaymentsReaderAdoptionRoutes(
             .limit(1);
           if (existing !== undefined) refuseWhileUnpairing(existing.id);
           if (adopt.stale) throw new AppError("reader.removed_while_adding", { providerId });
+          await setEquipmentNotNeeded(tx, "readers", false, personId);
           if (existing !== undefined) {
             await tx
               .update(cardReaders)

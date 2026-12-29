@@ -23,6 +23,9 @@ import {
   partyTables,
   removeIdFromJson,
   taxpayer,
+  EQUIPMENT_NOT_NEEDED,
+  setEquipmentNotNeeded,
+  readSettings,
   withTransaction,
   saveSettings,
   type Database,
@@ -93,6 +96,14 @@ const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
 });
+
+async function markReadersUnused() {
+  await withTransaction(suite.db, (tx) => setEquipmentNotNeeded(tx, "readers", true, null));
+}
+
+async function readersUnused() {
+  return (await readSettings(suite.db, EQUIPMENT_NOT_NEEDED)).doc.readers;
+}
 
 let nifCounter = 0;
 function nextNif(): string {
@@ -1096,6 +1107,7 @@ describe("an injected fetch is threaded to the seat", () => {
     const venue = await seedVenueWithStaff();
     const app = mountAppWithFetch(venue);
     expect((await connectStripe(app, venue)).status).toBe(200);
+    await markReadersUnused();
     const readerId = (
       (await (await addReader(app, venue, nextRef(), "Bar")).json()) as {
         id: string;
@@ -1109,6 +1121,7 @@ describe("an injected fetch is threaded to the seat", () => {
       ).status,
     ).toBe(200);
     await switchOffReader(readerId);
+    expect(await readersUnused()).toBe(false);
   });
 });
 
@@ -1374,8 +1387,10 @@ describe("reader adoption and local management", () => {
     const app = mountApp(venue, [discoverySeat(async () => [vendor])]);
     await connectStripe(app, venue);
     const opts = { cookie: venue.managerCookie };
+    await markReadersUnused();
     const create = await send(app, "POST", `${base}/readers/adopt`, { ...opts, body: adoption });
     expect(create.status).toBe(201);
+    expect(await readersUnused()).toBe(false);
     const { id } = (await create.json()) as { id: string };
     const saved = async () => {
       const response = await send(app, "GET", `${base}/readers`, opts);
@@ -3439,6 +3454,7 @@ describe("other card machines", () => {
         personId: null,
       }),
     );
+    await markReadersUnused();
     const saved = await put({
       otherCardMachines: [
         { name: "  Bar terminal ", paysInto: "connected_account" },
@@ -3447,6 +3463,7 @@ describe("other card machines", () => {
       revision: 1,
     });
     expect(saved.status).toBe(200);
+    expect(await readersUnused()).toBe(false);
     const body = (await saved.json()) as {
       otherCardMachines: { id: string; name: string; paysInto: string }[];
       revision: number;

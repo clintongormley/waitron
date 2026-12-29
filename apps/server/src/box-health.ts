@@ -1,6 +1,14 @@
 import type { NodeStanding } from "@waitron/membership";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
-import { isReceiptPrinter, printers, sales, type Database, type Transaction } from "@waitron/db";
+import {
+  readSettings,
+  EQUIPMENT_NOT_NEEDED,
+  isReceiptPrinter,
+  printers,
+  sales,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import type { ShutdownView } from "./admin-shutdown.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { persons } from "@waitron/identity";
@@ -57,6 +65,7 @@ export interface BoxHealth {
     /** Present only while this box files records and its start waits for its time. */
     waiting?: StartClockWaiting & { boxAt: string };
   };
+  notNeeded?: Record<"printers" | "readers", boolean>;
   printers: { id: string; name: string }[];
   /** Null when the payments module is off: its table does not exist. */
   readers: { id: string; name: string }[] | null;
@@ -152,6 +161,29 @@ async function readUpgradeBackup(db: Database, read: BoxHealthReaders["upgradeBa
   return { ...facts, ...(lastAt === undefined ? {} : { lastAt }) };
 }
 
+function activePrinters(db: Database | Transaction) {
+  return db
+    .select({ id: printers.id, name: printers.name })
+    .from(printers)
+    .where(and(isReceiptPrinter(), eq(printers.active, true)))
+    .orderBy(asc(printers.name));
+}
+function activeReaders(db: Database | Transaction) {
+  return db
+    .select({ id: cardReaders.id, name: cardReaders.name })
+    .from(cardReaders)
+    .where(and(isNull(cardReaders.disabledAt), isNull(cardReaders.deletedAt)))
+    .orderBy(asc(cardReaders.name));
+}
+
+export async function equipmentPresent(tx: Transaction, kind: "printers" | "readers") {
+  if (kind === "printers") return (await activePrinters(tx)).length > 0;
+  return (
+    (await activeReaders(tx)).length > 0 ||
+    (await readPaymentsSettings(tx)).doc.otherCardMachines.length > 0
+  );
+}
+
 export async function collectBoxHealth(
   db: Database,
   readers: BoxHealthReaders,
@@ -160,18 +192,9 @@ export async function collectBoxHealth(
   // Not `withTransaction`: its closing change-log drain is a write, which a full disk refuses.
   const rows = await db.withWriteLock(async () => {
     const lastAt = await lastSaleAt(db, false);
-    const printerRows = await db
-      .select({ id: printers.id, name: printers.name })
-      .from(printers)
-      .where(and(isReceiptPrinter(), eq(printers.active, true)))
-      .orderBy(asc(printers.name));
-    const readerRows = readers.paymentsEnabled
-      ? await db
-          .select({ id: cardReaders.id, name: cardReaders.name })
-          .from(cardReaders)
-          .where(and(isNull(cardReaders.disabledAt), isNull(cardReaders.deletedAt)))
-          .orderBy(asc(cardReaders.name))
-      : null;
+    const printerRows = await activePrinters(db);
+    const readerRows = readers.paymentsEnabled ? await activeReaders(db) : null;
+    const { doc: notNeeded } = await readSettings(db, EQUIPMENT_NOT_NEEDED);
     const otherCardMachines =
       readerRows?.length === 0
         ? await readPaymentsSettings(db)
@@ -185,6 +208,7 @@ export async function collectBoxHealth(
             })
         : [];
     return {
+      notNeeded,
       otherCardMachines,
       lastAt,
       printers: printerRows,
@@ -267,6 +291,7 @@ export async function collectBoxHealth(
       sync,
       ...(waiting === null ? {} : { waiting: { boxAt: at, ...waiting } }),
     },
+    ...(rows.notNeeded.printers || rows.notNeeded.readers ? { notNeeded: rows.notNeeded } : {}),
     printers: rows.printers,
     readers: rows.readers,
     ...(rows.otherCardMachines?.length ? { otherCardMachines: rows.otherCardMachines } : {}),

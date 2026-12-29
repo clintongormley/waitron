@@ -1,6 +1,12 @@
 import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { recordActivity, withTransaction, type Database, type Transaction } from "@waitron/db";
+import {
+  setEquipmentNotNeeded,
+  recordActivity,
+  withTransaction,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 // The registry of `clock.check_expired`, which this file throws.
 import "@waitron/fiscal";
@@ -16,7 +22,7 @@ import {
   type ClockSetRefusal,
   type clockCorrection,
 } from "./clock-correction.js";
-import { displayNameOf, type BoxHealth } from "./box-health.js";
+import { equipmentPresent, displayNameOf, type BoxHealth } from "./box-health.js";
 import {
   upgradeSettingsEdit,
   type BoxHostClient,
@@ -164,6 +170,29 @@ export function mountBoxHealthApi(app: Hono, deps: BoxHealthApiDeps, log: Logger
     readRun(c, log, async () => {
       await authorizeSystemManager(deps.db, c);
       return c.json(await deps.readHealth(), 200);
+    }),
+  );
+  app.post("/api/box/equipment", (c) =>
+    readRun(c, log, async () => {
+      const managementSessionId = requireManagementSession(c);
+      const { kind, notNeeded } = (await readRawJsonBody<Record<string, unknown>>(c)) ?? {};
+      return withTransaction(deps.db, async (tx) => {
+        const { authorizedBy } = await authorizeManager(tx, {
+          managementSessionId,
+          permission: "system.manage",
+        });
+        if (kind !== "printers" && kind !== "readers")
+          throw new AppError("management.request_invalid", { field: "kind" });
+        if (typeof notNeeded !== "boolean")
+          throw new AppError("management.request_invalid", { field: "notNeeded" });
+        if (await equipmentPresent(tx, kind))
+          return c.json(
+            { error: { code: "management.request_invalid", params: { field: "kind" } } },
+            409,
+          );
+        await setEquipmentNotNeeded(tx, kind, notNeeded, authorizedBy);
+        return c.json({}, 200);
+      });
     }),
   );
   app.post("/api/box/free-space", (c) =>
