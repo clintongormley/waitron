@@ -4050,8 +4050,15 @@ it.each([
     held.refunds.push({ ...completedTip, note: request.outsideNote });
     return json({ refund: { state: "completed" } });
   };
-  const rest = [false, null, "", true] as const;
+  const way = { paymentId: "card", maximum: "5.00", available: true };
+  const destinations = ["cash", "outside_waitron"].map((method) => ({ ...way, method }));
+  const given = { destinations, payments: [held] };
+  const rest = [false, null, "", given] as const;
   const { sheet, refund } = await refundKeptTip("outside_waitron", [held], answer, ...rest);
+  const choose = (method: string) =>
+    userEvent.click(sheet().querySelector<HTMLElement>(`[data-way="${method}"]`)!);
+  const said = () => sheet().querySelector("wt-form-actions")!.error;
+  const unsure = "The refund got no answer, so it may have been made.";
   const press = async (find: () => Element | null) => {
     await vi.waitFor(() => expect(find()).toBeTruthy());
     pastEarlyPress();
@@ -4074,14 +4081,21 @@ it.each([
   const reopened = async () => {
     await press(refund);
     await vi.waitFor(() => expect(field()).toMatchObject({ value: note, disabled: true }));
+    expect(said() === unsure).toBe(sent.length === 1);
+    await choose("cash");
+    expect([field(), said() === unsure]).toEqual([null, sent.length === 1]);
+    await choose("outside_waitron");
     const change = new CustomEvent("wt-change", { detail: { value: "2" } });
     if (bad && sent.length === 1) amountField(sheet())!.dispatchEvent(change);
     await send(() => sheet().querySelector("[data-refund-continue]"));
   };
+  await choose("outside_waitron");
   await userEvent.click(field()!);
   await userEvent.keyboard("Left");
   sheet().dispatchEvent(new CustomEvent("wt-step-sheet-back"));
   await press(refund);
+  await vi.waitFor(() => expect([field(), said()]).toEqual([null, ""]));
+  await choose("outside_waitron");
   await vi.waitFor(() => expect(field()).toHaveProperty("value", ""));
   await userEvent.click(field()!);
   if (note) await userEvent.keyboard(` ${note} `);

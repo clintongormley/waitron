@@ -1,4 +1,5 @@
 import {
+  maybeRefunded,
   openingWay,
   refundChoices,
   sentNote,
@@ -151,12 +152,16 @@ export class TipRefund {
   /** Null until the first key: till then the field holds the whole amount and the keypad replaces it. */
   typed: string | null = null;
   #note = "";
-  /** This bill's refund of the same money sent outside Waitron that no answer has come back for: its
-   * note stays as sent, as a changed one would make a second refund. */
-  unanswered(overpaid: boolean) {
+  /** This bill's refund of the same money that no answer has come back for. */
+  inDoubt(overpaid: boolean) {
     const sent = this.retry.submission;
-    const own = sent?.unconfirmed && JSON.parse(sent.key)[0] === this.bill && sent.request;
-    return own && own.outside && !!own.overpaid === overpaid ? own : undefined;
+    const own = sent?.unconfirmed && JSON.parse(sent.key)[0] === this.bill;
+    return own && !!sent.request.overpaid === overpaid ? sent : undefined;
+  }
+  /** One sent outside Waitron keeps its note as sent: a changed one would make a second refund. */
+  unanswered(overpaid: boolean) {
+    const own = this.inDoubt(overpaid)?.request;
+    return own?.outside ? own : undefined;
   }
   note({ overpaid }: { overpaid: boolean }) {
     return (this.unanswered(overpaid) ?? { outsideNote: this.#note }).outsideNote ?? "";
@@ -641,6 +646,7 @@ export function tipSheet(
         if (refund.typed !== null) pressIfEnabled(refund.button);
       },
     });
+    const unsure = maybeRefunded(refund.inDoubt(undecided));
     const back = () => {
       if (!refund.busy) refund.choose();
     };
@@ -673,7 +679,7 @@ export function tipSheet(
           ${entry.pad}
         </div>
         ${refundFooter(
-          html`<wt-form-actions .error=${refusal ?? (cash ? refund.drawer.error : "")}>
+          html`<wt-form-actions .error=${refusal || (cash && refund.drawer.error) || unsure}>
             ${leftToRefund(left)}
             <wt-button
               variant="primary"
@@ -688,7 +694,7 @@ export function tipSheet(
         )} </wt-step-sheet
       >${refund.approvalView()}`;
   }
-  const first = openingWay(offers, payments);
+  const first = openingWay(offers, payments, undefined, refund?.inDoubt(undecided));
   const action =
     !refund || blocked || !first || !total
       ? nothing

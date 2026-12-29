@@ -53,7 +53,7 @@ import { pressIfEnabled } from "../state/pad-keys.js";
 import { clockTime, currentLocale, fill, refusedOnBill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView, RefundDestination } from "../api/payments-api.js";
-import { BillRefundWays } from "./bill-refund-ways.js";
+import { BillRefundWays, maybeRefunded } from "./bill-refund-ways.js";
 import {
   cashPayoutRefusal,
   leftToRefund,
@@ -71,6 +71,7 @@ import {
   type DialogRefusal,
   type RefundAsk,
   type RefundPress,
+  type RefundSubmission,
 } from "../state/bill-payment.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 import { billRefundCompactStyles } from "./bill-refund-compact.js";
@@ -265,6 +266,8 @@ export class TillBillRefundDialog extends LitElement {
   /** The refund this window repeats that no answer has come back for: its drawer or note stays as
    * sent. */
   @property({ attribute: false }) unanswered?: RefundAsk;
+  /** The refund of this money, sent from any window, that no answer has come back for. */
+  @property({ attribute: false }) inDoubt?: RefundSubmission;
   readonly #drawer = new RefundDrawer(this, () => {
     if (this.shownRefusal?.code === "waiter_float.refund_at_till") this.shownRefusal = null;
   });
@@ -667,7 +670,7 @@ export class TillBillRefundDialog extends LitElement {
   #bottomMessage(): string {
     if (this.shownRefusal !== null && this.#refusalField() === null)
       return this.#refusalText(this.shownRefusal);
-    return this.#cash() ? this.#drawer.error : "";
+    return (this.#cash() && this.#drawer.error) || maybeRefunded(this.inDoubt);
   }
 
   #changed(...fields: Field[]): void {

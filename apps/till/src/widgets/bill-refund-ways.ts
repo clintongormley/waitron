@@ -1,7 +1,7 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import { html, type LitElement, type TemplateResult } from "lit";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
-import type { RefundAsk } from "../state/bill-payment.js";
+import type { RefundAsk, RefundSubmission } from "../state/bill-payment.js";
 import {
   outsideNote,
   refundChoices as sharedChoices,
@@ -9,7 +9,7 @@ import {
   whoseMoney,
 } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { sumOf } from "./give-back-result.js";
 import { cashPayoutRefusal } from "./refund-payout.js";
 
@@ -35,13 +35,29 @@ export function waysWithoutDrawer(
   });
 }
 
-/** The way a refund opens on: outside Waitron when a booking's payment, which no till took, goes
- * back first. */
+/** What a window says while a refund that no answer came back for may have been made. */
+export const maybeRefunded = (sent?: object) => (sent ? t("bill_refund.unconfirmed") : "");
+
+/** The card an unanswered refund was sent back to. */
+export function refundedCard(payments: readonly Paid[], sent?: RefundSubmission | null) {
+  if (!sent?.unconfirmed || sent.request.outside || sent.request.cashInstead) return undefined;
+  const own = ({ id, method }: Paid) => method === "card" && id === JSON.parse(sent.key)[1];
+  return payments.find(own)?.id;
+}
+
+/** The way a refund opens on: the way of one that has no answer yet, or outside Waitron when a
+ * booking's payment, which no till took, goes back first. */
 export function openingWay(
   offers: readonly RefundDestination[],
   payments: readonly Paid[],
   payment?: Paid,
+  sent?: RefundSubmission,
 ): RefundDestination | undefined {
+  const card = refundedCard(payments, sent);
+  const to = card ? "card" : sent?.request.outside ? "outside_waitron" : "cash";
+  const same = (o: RefundDestination) => o.method === to && (!card || o.paymentId === card);
+  const again = sent && offers.find((offer) => offer.available && same(offer));
+  if (again) return again;
   const cash = offers.find(({ method }) => method === "cash");
   const id = cash?.paymentId ?? cash?.shares?.[0]?.paymentId;
   const first = payments.find((paid) => paid.id === id) ?? payment;
@@ -100,6 +116,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
       noDrawer?: boolean;
       busy: boolean;
       unanswered?: RefundAsk;
+      inDoubt?: RefundSubmission;
       overpaid?: {
         payments: readonly P[];
         /** Every payment on the bill, to name whose money each way gives back. */
@@ -141,7 +158,8 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
 
   reset() {
     this.#note = "";
-    this.#way = openingWay(this.offers(), this.#payments, this.host.payment)?.method ?? "cash";
+    const { payment, inDoubt } = this.host;
+    this.#way = openingWay(this.offers(), this.#payments, payment, inDoubt)?.method ?? "cash";
   }
 
   /** What this device may offer; `most` is each way's limit where the box names no ways. */

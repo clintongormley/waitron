@@ -1,5 +1,6 @@
 import { payoutParts, rememberRefundDrawer } from "@waitron/ui";
 import { refundSubmissions } from "../widgets/refund-payout.js";
+import { refundedCard } from "../widgets/bill-refund-ways.js";
 import { refusalForDisplay } from "../i18n/codes.js";
 import type { PrintBillHost } from "./print-bill.js";
 import { focusAfterRefundApproval, focusAfterRefundView } from "./bill-refund-focus.js";
@@ -179,6 +180,7 @@ export function directBillRefund(
   order: PayingOrder,
   current: () => boolean,
   most?: string,
+  sent?: RefundSubmission | null,
 ): BillRefunding | { error: CounterError } {
   const { balance, refusal } = pay;
   if (refusal?.code === "network") return { error: "bill_pay.unconfirmed" };
@@ -191,9 +193,10 @@ export function directBillRefund(
     return { error: { code: "bill.refund_in_progress" } };
   if (refundableOverpaid(balance) === null) return { error: { code: "bill.not_overpaid" } };
   const payments = liveRefundPayments(balance);
-  const source = balance.refundDestinations?.overpaid.find(
-    (offer) => offer.available && offer.paymentId,
-  )?.paymentId;
+  const source =
+    refundedCard(payments, sent) ??
+    balance.refundDestinations?.overpaid.find((offer) => offer.available && offer.paymentId)
+      ?.paymentId;
   const payment = source === undefined ? payments[0] : payments.find((p) => p.id === source);
   if (payment === undefined) return { error: liveRefundRefusal(balance) };
   return billRefunding(
@@ -224,6 +227,7 @@ export function chooseRefundPayment(
 
 export function renderBillRefunding(view: {
   unanswered?: RefundAsk;
+  inDoubt?: RefundSubmission;
   api: TillApi;
   open: BillRefunding;
   balance: BillBalance | null;
@@ -273,6 +277,7 @@ export function renderBillRefunding(view: {
       .noticeApi=${view.api}
       .drawerApi=${view.api}
       .unanswered=${view.unanswered}
+      .inDoubt=${view.inDoubt}
       .billId=${open.billId}
       .panelInset=${view.panelInset}
       .previous=${view.previous ?? null}
@@ -414,6 +419,14 @@ export class BillRefunds {
     return billId === open.billId && paymentId === again!.paymentId ? request : undefined;
   }
 
+  #inDoubt(open: BillRefunding): RefundSubmission | undefined {
+    const sent = this.#unansweredRefund;
+    if (!sent?.unconfirmed || this.#sentFrom?.key !== sent.key) return undefined;
+    const [billId, paymentId] = JSON.parse(sent.key);
+    const whole = open.live?.balance.refundDestinations?.overpaid.length;
+    return billId === open.billId && (whole || paymentId === open.payment.id) ? sent : undefined;
+  }
+
   renderAcknowledgment() {
     return this.app.billRefundAcknowledgment === null
       ? nothing
@@ -450,6 +463,7 @@ export class BillRefunds {
     return leavingSheet(
       renderBillRefunding({
         unanswered: this.#unansweredFrom(open),
+        inDoubt: this.#inDoubt(open),
         api: this.actions.api,
         open: { ...open, payment },
         balance,
@@ -545,7 +559,8 @@ export class BillRefunds {
     }
     const { balance } = now;
     if (order !== undefined && !perPayment && balance?.cancelled !== true) {
-      const direct = directBillRefund(++this.#billRefunds, now, order, current, most);
+      const sent = stillUnanswered(this.#unansweredRefund, balance);
+      const direct = directBillRefund(++this.#billRefunds, now, order, current, most, sent);
       this.app.billPaying = null;
       this.app.refundedOn = undefined;
       if ("error" in direct) {

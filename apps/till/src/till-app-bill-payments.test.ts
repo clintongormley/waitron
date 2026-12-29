@@ -30,6 +30,7 @@ import {
   chooseInvoiceFromTableMenu,
   openTableMenu,
 } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
+import { directBillRefund } from "./screens/till-bill-refund.js";
 import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
 import type { TillFindBillDialog } from "./widgets/find-bill-dialog.js";
 import {
@@ -11621,6 +11622,23 @@ describe("till-app: giving back a bill payment", () => {
     );
   });
 
+  it.each([true, false])(
+    "opens an overpaid bill on the card its unanswered refund went to (unanswered %s)",
+    (unconfirmed) => {
+      const cards = ["pay-1", "pay-2"].map((id) => ({ ...readerCard, id }));
+      const pay = {
+        balance: { ...holding(cards[0]!), overpaid: "20.00", payments: cards },
+        refusal: null,
+      } as unknown as Parameters<typeof directBillRefund>[1];
+      const order = { surface: "table", billId: "wo-1", visit: 1 } as const;
+      const key = '["wo-1","pay-2"]';
+      const sent = { submissionId: "s", key, request: {} as never, unconfirmed };
+      expect(directBillRefund(1, pay, order, () => true, undefined, sent)).toMatchObject({
+        payment: { id: unconfirmed ? "pay-2" : "pay-1" },
+      });
+    },
+  );
+
   it("sends a refund that got no answer again under the same submission id", async () => {
     const refundBillPayment = vi
       .fn()
@@ -11696,7 +11714,8 @@ describe("till-app: giving back a bill payment", () => {
       const shares = ["pay-1", "pay-2"].map((paymentId) => ({ paymentId, amount: "15.00" }));
       const payments = shares.map(({ paymentId: id }) => ({ ...cashPaid, id }));
       const way = { method: "outside_waitron" as const, shares, available: true, reason: null };
-      const refundDestinations = { keptTip: [], overpaid: [{ ...way, maximum: "30.00" }] };
+      const cash = { ...way, method: "cash" as const, maximum: "30.00" };
+      const refundDestinations = { keptTip: [], overpaid: [cash, { ...way, maximum: "30.00" }] };
       const excess = { received: "150.00", outstanding: "-30.00", overpaid: "30.00" };
       const over = of === "an overpaid bill" && { ...excess, refundDestinations };
       const owed = { received: "100.00", outstanding: "20.00", ...over };
@@ -11710,10 +11729,16 @@ describe("till-app: giving back a bill payment", () => {
       const order = await openTable(el);
       if (!over) await openDialog(el, "rest");
       const note = () => inRefund(el, "[name=outside-note]");
-      const open = async (id = "pay-1") => {
+      const said = () => inRefund(el, "wt-form-actions")!.error;
+      const unsure = "The refund got no answer, so it may have been made.";
+      const opened = () => [!!note(), said()];
+      const open = async (doubt = false, id = "pay-1") => {
         if (over) order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
         else await press(el, `[data-payment-refund="${id}"]`);
         await expect.poll(() => refundDialog(el)).not.toBeNull();
+        await expect.poll(opened).toEqual(doubt ? [true, unsure] : [false, ""]);
+        inRefund(el, '[data-way="cash"]')!.click();
+        await expect.poll(opened).toEqual([false, doubt ? unsure : ""]);
         inRefund(el, '[data-way="outside_waitron"]')!.click();
         await expect.poll(note).not.toBeNull();
       };
@@ -11737,16 +11762,20 @@ describe("till-app: giving back a bill payment", () => {
       await send(6);
       await close();
       if (!over) {
-        await open("pay-2");
+        await open(false, "pay-2");
         expect(note()).toMatchObject({ disabled: false, value: "" });
         await close();
       }
-      await open();
+      await open(true);
       expect(note()).toMatchObject({ disabled: true, value: typed });
       await send(9);
       const refused = { code: "bill.refund_in_progress", status: 409 };
       vi.mocked(api.refundBillPayment).mockRejectedValueOnce(refused);
       await send(10, false);
+      expect(said()).toBe(codeMessage("bill.refund_in_progress"));
+      inRefund(el, '[data-way="cash"]')!.click();
+      await expect.poll(opened).toEqual([false, ""]);
+      inRefund(el, '[data-way="outside_waitron"]')!.click();
       await send(13);
       const { outsideNote, submissionId } = refunds()[0]!.request;
       expect(outsideNote).toBe(typed || undefined);

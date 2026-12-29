@@ -861,6 +861,15 @@ describe("the overpaid refund's main button names only the amount", () => {
   });
 });
 
+const paidBy = ["booking_advance", "card"] as const;
+it.each(paidBy)("opens again on the way an unanswered refund of a %s went", async (method) => {
+  const way = method === "card" ? "pay-1" : "cash";
+  const inDoubt = { key: '["","pay-1"]', request: {}, unconfirmed: true } as never;
+  const el = await mount({ payment: paymentOf({ method }), takesCash: true, inDoubt });
+  const tiles = [...root(el).querySelectorAll("wt-choice-tile")];
+  expect(tiles.filter(({ selected }) => selected).map(({ dataset }) => dataset.way)).toEqual([way]);
+});
+
 it("keeps the note while another way is chosen, and sends it only with Outside Waitron", async () => {
   const el = await mount({ takesCash: true });
   const sent = capture<RefundAsk>(el, "bill-refund-continue");
