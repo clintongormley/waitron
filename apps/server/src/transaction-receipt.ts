@@ -1,6 +1,8 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
+  billReopenings,
   invoiceSeries,
+  persons,
   readTaxpayer,
   saleLines,
   saleSettlements,
@@ -193,13 +195,29 @@ export async function readTransactionReceiptWithBill(
   cfg: TradingContext,
   saleId: string,
   settlement: { justSettled?: boolean } = {},
-): Promise<{ ticket: TillSaleResult; workingOrderId: string | null; billId?: string }> {
+): Promise<{
+  ticket: TillSaleResult;
+  workingOrderId: string | null;
+  billId?: string;
+  issuedBy: string | null;
+}> {
   const scope = await resolveTransactionScope(tx, saleId);
   const [issued] = await tx
-    .select({ sale: sales, code: invoiceSeries.code, settlementId: saleSettlements.id })
+    .select({
+      sale: sales,
+      code: invoiceSeries.code,
+      settlementId: saleSettlements.id,
+      issuedBy: persons.displayName,
+    })
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
+    .leftJoin(billReopenings, eq(billReopenings.correctiveSaleId, sales.id))
+    // A correction is filed without its person: whoever closed the bill issued it.
+    .leftJoin(
+      persons,
+      eq(persons.id, sql`coalesce(${sales.operatorId}, ${billReopenings.closedBy})`),
+    )
     .where(eq(sales.id, saleId));
   if (issued === undefined) throw new AppError("sale.not_found", { saleId });
   const { sale } = issued;
@@ -243,6 +261,7 @@ export async function readTransactionReceiptWithBill(
   return {
     ticket,
     workingOrderId: sale.workingOrderId,
+    issuedBy: issued.issuedBy,
     ...(sale.correctsSaleId !== null && groupId !== undefined ? { billId: groupId } : {}),
   };
 }

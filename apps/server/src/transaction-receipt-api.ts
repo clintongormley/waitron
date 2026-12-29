@@ -340,7 +340,7 @@ export function mountTransactionReceiptApi(
           session,
           scope.workingOrderIds.map((orderId) => ({ orderId })),
         );
-        const { ticket, workingOrderId, billId } = await readTransactionReceiptWithBill(
+        const { ticket, workingOrderId, billId, issuedBy } = await readTransactionReceiptWithBill(
           deps.backend,
           tx,
           deps.cfg,
@@ -353,6 +353,7 @@ export function mountTransactionReceiptApi(
           ...(await tillReceiptPreview(tx, id, ticket, deps.cfg.practiceMode === true)),
           ...(workingOrderId === null ? {} : { workingOrderId }),
           ...(billId === undefined ? {} : { billId }),
+          ...(issuedBy === null ? {} : { issuedBy }),
           ...(takenOffBy === undefined ? {} : { takenOffBy }),
           ...((await cancelsWhatItCorrects(tx, id)) ? { cancellation: true } : {}),
           ...((await deliveryTracked(tx, id)) ? { deliveryTracked: true } : {}),

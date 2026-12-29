@@ -24,6 +24,7 @@ import {
 } from "./widgets/approval-step.test-helpers.js";
 import {
   ID,
+  PAID_AT,
   row,
   card,
   reopenedRow,
@@ -746,3 +747,37 @@ describe("Reopen bill on a receipt opened from Bills", () => {
     expect(said(el)).toBe("The box did not answer.");
   });
 });
+
+it.each(["here, unchanged", "here, with a correction", "elsewhere"])(
+  "says under the number of the receipt it closed on when that was issued and by whom: %s",
+  async (closed) => {
+    const issuedAt = new Date().toISOString();
+    const stream = liveReadFixture();
+    box.unchanged = closed !== "here, with a correction";
+    const { el } = await openFromBills({
+      readLiveEvents: stream.read,
+      getTransactionReceipt: vi.fn(async () =>
+        closed === "here, unchanged"
+          ? { ...saleResult, issuedAt: PAID_AT, issuedBy: "Marcos" }
+          : { ...saleResult, issuedAt, issuedBy: "Lucía" },
+      ),
+    });
+    if (closed === "elsewhere") {
+      box.reopened = false;
+      stream.event("ready");
+      stream.event("change", '[{"type":"working_orders"}]');
+    } else {
+      await expect.poll(() => foot(el)).toHaveLength(box.unchanged ? 1 : 2);
+      press(el, "[data-foot]");
+    }
+
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    const time = new Intl.DateTimeFormat("en-GB", {
+      timeStyle: "short",
+      timeZone: "Europe/Madrid",
+    }).format(new Date(issuedAt));
+    expect(receipt(el)!.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+      closed === "here, unchanged" ? "Table 12 · 15 Oct · Marcos" : `Table 12 · ${time} · Lucía`,
+    );
+  },
+);

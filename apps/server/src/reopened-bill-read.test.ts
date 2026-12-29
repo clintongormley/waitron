@@ -11,6 +11,7 @@ import { readBillEditState } from "./bill-editing.js";
 import {
   fiscalRecordCount,
   inTx,
+  refundAsManager,
   seatedWith,
   send,
   statusOf,
@@ -23,6 +24,7 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
+import { cookieOfPersonHolding, type CancelInvoiceVenue } from "./testing/cancel-invoice-venue.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
@@ -575,6 +577,19 @@ describe("a finished table's reopened bill", () => {
     expect(ok(await reopening(receipt.billId as string))).toMatchObject({ mayReopen: true });
     await reopen(receipt.billId as string);
     expect(await statusOf(venue, bill.tabId)).toBe("open");
+  });
+
+  it("names who issued its receipt, and who closed it on its corrected one", async () => {
+    const bill = await finished();
+    await reopen(bill.tabId);
+    ok(await discountDish(bill.tabId, "Octopus", "9.50"));
+    const cookie = await cookieOfPersonHolding({ venue } as CancelInvoiceVenue, "payment.take");
+    const closer = { ...venue, cookie };
+    ok(await refundAsManager(closer, bill.tabId, bill.cardId, "9.50", { overpaid: true }));
+    const issuedBy = async (saleId: string) =>
+      ok(await get(`/api/transactions/${saleId}/receipt`)).issuedBy;
+    expect(await issuedBy(saleOf(bill.tabId))).toBe("Anna");
+    expect(await issuedBy(corrections(bill.tabId)[0]!.id)).toMatch(/^Only payment.take /);
   });
 });
 

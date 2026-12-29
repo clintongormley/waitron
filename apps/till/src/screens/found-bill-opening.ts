@@ -191,7 +191,7 @@ export class FoundBillOpening {
           saleId,
           workingOrderId: billId,
           returnTo: row.returnTo ?? "find-bill",
-          found: row.found,
+          found: typeof row.found === "function" ? row.found(result) : row.found,
         });
       }
       if (
