@@ -199,6 +199,7 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     expect(await correctionDue(now, id)).toMatchObject({ fullInvoice: false });
     const [paid] = (await on(now).onAdvance.balance(id)).payments;
     on(now).ok(await on(now).settled.refund(id, paid!.id, "42.00", { overpaid: true }));
+    on(now).ok(await print(now, id));
     expect(totals(now)).toEqual([4200, -1000, -3200]);
     expect(await on(now).onAdvance.balance(id)).toMatchObject({ overpaid: "0.00" });
     await nothingLeft(now, id);
@@ -385,7 +386,11 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     const { overpaid, payments } = await on(now).onAdvance.balance(id);
     const back = (amount: string) =>
       on(now).settled.refund(id, payments[0]!.id, amount, { overpaid: true });
-    expect((await back(overpaid!)).json.code).toBe("bill.refund_exceeds_payment");
+    expect(overpaid).toBe("42.00");
+    expect(await back("52.00")).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid_changed" },
+    });
     on(now).ok(await back("42.00"));
     expect(totals(now)).toEqual([4200, -4200, -1000]);
   });
