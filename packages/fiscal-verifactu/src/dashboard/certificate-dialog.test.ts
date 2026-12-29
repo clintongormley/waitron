@@ -152,7 +152,7 @@ function closed(dialog: AeatCertificateDialog): Promise<Event> {
 const CLOSED = "AEAT did not answer, so it may have refused this certificate.";
 
 describe("dashboard-aeat-certificate-dialog", () => {
-  it("opens from the card with the two required fields and the guides under them", async () => {
+  it("opens from the card with the two required fields and a help step that keeps both entries", async () => {
     const { dialog } = await open({});
     const wtDialog = q(dialog, "wt-modal");
     expect(wtDialog.getAttribute("heading")).toBe("Replace AEAT certificate");
@@ -168,9 +168,20 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(pass.getAttribute("name")).toBe("certificate-passphrase");
     expect(pass.type).toBe("password");
     expect(pass.required).toBe(true);
-    const guides = dialog.shadowRoot!.querySelector("wt-disclosure")!;
-    expect(guides.querySelectorAll("[data-test=export-guide]")).toHaveLength(3);
-    expect(pass.compareDocumentPosition(guides) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const link = q(dialog, ".guide-link");
+    expect(text(link)).toBe("Where to find your certificate");
+    expect(pass.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await filled(dialog);
+    await userEvent.click(link);
+    expect(wtDialog.getAttribute("heading")).toBe("Where to find your certificate");
+    expect(dialog.shadowRoot!.querySelectorAll("[data-test=export-guide]")).toHaveLength(3);
+    expect(fileField(dialog)).toBeNull();
+    expect(save(dialog)).toBeNull();
+    const back = q(dialog, "wt-button");
+    expect(text(back)).toBe("Back");
+    await userEvent.click(back);
+    expect(fileField(dialog).files[0]?.name).toBe("bar-lucia-2026.p12");
+    expect(passField(dialog).value).toBe(" cert pass 9 ");
   });
 
   it.each([
@@ -884,9 +895,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "Sustituir el certificado de la AEAT",
     );
     expect(passField(dialog).label).toBe("Contraseña del certificado");
-    expect(dialog.shadowRoot!.querySelector("wt-disclosure")!.getAttribute("heading")).not.toBe(
-      "Get your certificate file",
-    );
+    expect(text(q(dialog, ".guide-link"))).toBe("Dónde encontrar tu certificado");
   });
 });
 

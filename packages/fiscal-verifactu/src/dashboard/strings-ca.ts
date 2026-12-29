@@ -78,6 +78,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.passphrase_shown": "Contrasenya visible",
   "aeat_certificate.dialog.passphrase_hidden": "Contrasenya oculta",
   "aeat_certificate.dialog.cancel": "Cancel·la",
+  "aeat_certificate.dialog.back": "Enrere",
   "aeat_certificate.dialog.save": "Desa",
   "aeat_certificate.dialog.busy": "S’està comprovant amb l’AEAT…",
   "aeat_certificate.refused.too_large": "El fitxer és massa gran per ser un certificat.",

@@ -78,6 +78,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.passphrase_shown": "Contrasinal visible",
   "aeat_certificate.dialog.passphrase_hidden": "Contrasinal oculto",
   "aeat_certificate.dialog.cancel": "Cancela",
+  "aeat_certificate.dialog.back": "Atrás",
   "aeat_certificate.dialog.save": "Garda",
   "aeat_certificate.dialog.busy": "Comprobando coa AEAT…",
   "aeat_certificate.refused.too_large": "Este ficheiro é demasiado grande para ser un certificado.",

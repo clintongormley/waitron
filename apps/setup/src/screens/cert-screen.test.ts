@@ -560,7 +560,7 @@ describe("setup-cert-screen in Spanish", () => {
     await el.updateComplete;
     expect(q(el, "h1")!.textContent).toBe("Certificado de la AEAT");
     expect(q(el, "[data-test=certificate-export-help] h2")!.textContent).toBe(
-      "Consigue el archivo de tu certificado",
+      "Dónde encontrar tu certificado",
     );
     expect((q(el, "[data-test=passphrase]") as unknown as { value: string }).value).toBe(
       "unlock-2026",

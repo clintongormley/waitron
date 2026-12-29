@@ -215,7 +215,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "cert.back": "Atzera",
   "cert.next": "Hurrengoa",
   "cert_help.aria_label": "Esportatu sinadura-ziurtagiria",
-  "cert_help.heading": "Lortu ziurtagiriaren fitxategia",
+  "cert_help.heading": "Non aurkitu zure ziurtagiria",
   "cert_help.intro": "Esportatu sinadura-ziurtagiria instalatuta dagoen ordenagailuan.",
   "cert_help.choose": "Aukeratu behean ordenagailu edo nabigatzaile horri dagozkion jarraibideak.",
   "cert_help.transfer":
