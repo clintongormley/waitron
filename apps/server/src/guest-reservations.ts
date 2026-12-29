@@ -120,14 +120,15 @@ function unusedSeat(
 export function firstRoundSeat(
   tx: Transaction,
   partyId: string,
-  pending: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
+  pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
 ) {
   // Joining renumbers the scanned party’s empty bill.
-  const selected = object(object(pending.body.table, "table").bill, "table.bill");
+  const selected =
+    pending &&
+    partyId !== pending.partyId &&
+    object(object(pending.body.table, "table").bill, "table.bill");
   const joinedBill =
-    partyId !== pending.partyId && "billId" in selected
-      ? bodyId(selected.billId, "billId")
-      : undefined;
+    selected && "billId" in selected ? bodyId(selected.billId, "billId") : undefined;
 
   const bill = workingOrders;
   return and(
