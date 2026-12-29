@@ -1,6 +1,5 @@
 import { eq, sql } from "drizzle-orm";
 import {
-  billReopenings,
   invoiceSeries,
   persons,
   readTaxpayer,
@@ -34,7 +33,7 @@ import { readReceiptPresentation } from "./receipt-presentation.js";
 import { readVersionLines } from "./restated-receipt-lines.js";
 import { readSalePayments } from "./sale-payments.js";
 import { receiptQr, type TillSaleResult } from "./till-sale.js";
-import { resolveTransactionScope } from "./find-bill-transactions.js";
+import { issuedByIdSql, resolveTransactionScope } from "./find-bill-transactions.js";
 import {
   hasStoredLines,
   readStoredOrder,
@@ -212,12 +211,7 @@ export async function readTransactionReceiptWithBill(
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
-    .leftJoin(billReopenings, eq(billReopenings.correctiveSaleId, sales.id))
-    // A correction is filed without its person: whoever closed the bill issued it.
-    .leftJoin(
-      persons,
-      eq(persons.id, sql`coalesce(${sales.operatorId}, ${billReopenings.closedBy})`),
-    )
+    .leftJoin(persons, eq(persons.id, issuedByIdSql(sql`${sales}`)))
     .where(eq(sales.id, saleId));
   if (issued === undefined) throw new AppError("sale.not_found", { saleId });
   const { sale } = issued;

@@ -583,13 +583,28 @@ describe("a finished table's reopened bill", () => {
     const bill = await finished();
     await reopen(bill.tabId);
     ok(await discountDish(bill.tabId, "Octopus", "9.50"));
-    const cookie = await cookieOfPersonHolding({ venue } as never, "payment.take");
+    const cookie = await cookieOfPersonHolding({ venue }, "payment.take");
     const closer = { ...venue, cookie };
     ok(await refundAsManager(closer, bill.tabId, bill.cardId, "9.50", { overpaid: true }));
     const issuedBy = async (saleId: string) =>
       ok(await get(`/api/transactions/${saleId}/receipt`)).issuedBy;
     expect(await issuedBy(saleOf(bill.tabId))).toBe("Anna");
-    expect(await issuedBy(corrections(bill.tabId)[0]!.id)).toMatch(/^Only payment.take /);
+    const { id } = corrections(bill.tabId)[0]!;
+    const name = await issuedBy(id);
+    expect(name).toMatch(/^Only payment.take /);
+
+    type Listed = { saleId: string; type: string; staff: { id: string; name: string } | null };
+    const listed = async (query: string) => {
+      const page = ok(await get(`/api/transactions?${query}`)) as unknown as { rows: Listed[] };
+      return page.rows.filter(({ saleId, type }) => saleId === id && type !== "refund");
+    };
+    const staff = { id: expect.any(String) as string, name };
+    expect(await listed("type=corrective&preset=any")).toMatchObject([{ staff }]);
+    const [{ staff: closedBy }] = (await listed("type=corrective&preset=any")) as [Listed];
+    for (const type of ["corrective", "bills"])
+      expect(await listed(`type=${type}&preset=any&staffId=${closedBy!.id}`)).toMatchObject([
+        { staff: closedBy },
+      ]);
   });
 });
 
