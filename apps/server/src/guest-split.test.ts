@@ -724,13 +724,20 @@ it.each([
 });
 
 it("gives a till the phones' split, and nothing on a bill without one", async () => {
-  const { set, read, till } = await table(...FIVE);
+  const { set, read, till, venue, partyId, billId } = await table(...FIVE);
   expect((await till()).json).not.toHaveProperty("split");
   await set(start(3, { percent: 10 }));
   const { status, json } = await till();
   expect(status).toBe(200);
   expect(json.split).toMatchObject({ left: 3, paid: 0, tips: ["3.33", "3.33", "3.33"] });
   expect(json.split).toEqual((await read()).split);
+  const sources = await send(
+    venue.app,
+    venue.cookie,
+    "GET",
+    `/api/parties/${partyId}/split-sources`,
+  );
+  expect(sources.json.bills).toMatchObject([{ billId, balance: { split: json.split } }]);
 });
 
 it("answers a till's share with who is left, sent once or twice", async () => {

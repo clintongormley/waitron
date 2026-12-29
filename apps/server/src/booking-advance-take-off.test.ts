@@ -1,4 +1,3 @@
-import { setGuestSplit } from "./guest-split.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { readBillEditState } from "./bill-editing.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
@@ -34,7 +33,13 @@ import { ALL_MODULES, VENUE_SERVICE, enabledFloorAnnotators } from "./modules.js
 import { closedBillMoney } from "./closed-bill-money.js";
 import { readReceiptPayments } from "./receipt-payments.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
-import { withTablePayFirst, inTx, send, type BillVenue } from "./testing/bill-venue.js";
+import {
+  startTwoShares,
+  withTablePayFirst,
+  inTx,
+  send,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
@@ -478,15 +483,7 @@ describe("Take off a booking's payment", () => {
 
   it("a retry of the same request answers as the first did and writes nothing more", async () => {
     const { billId, advanceSaleId } = await bookedParty("Set dinner");
-    await inTx(venue, (tx) =>
-      setGuestSplit(
-        tx,
-        { submissionId: randomUUID(), billId, set: { kind: "start", people: 2 } },
-        null,
-        venue.clock.now().instant,
-        undefined,
-      ),
-    );
+    await startTwoShares(venue, billId);
     const submissionId = randomUUID();
     const first = await takeOff(billId, advanceSaleId, venue.cookie, submissionId);
     const before = written();

@@ -1,3 +1,4 @@
+import { setGuestSplit } from "../guest-split.js";
 import { TORTE } from "./venue-dessert.js";
 import { startVenueDay } from "./venue-day.js";
 import { deviceProfiles, personStaffRoles, persons } from "@waitron/db";
@@ -898,4 +899,16 @@ export async function withoutDrawerRight(
   } finally {
     await venue.db.update(deviceProfiles).set({ capabilities }).where(profile);
   }
+}
+
+export function startTwoShares(venue: Pick<BillVenue, "db" | "clock">, billId: string) {
+  return inTx(venue, (tx) =>
+    setGuestSplit(
+      tx,
+      { submissionId: randomUUID(), billId, set: { kind: "start", people: 2 } },
+      null,
+      venue.clock.now().instant,
+      undefined,
+    ),
+  );
 }

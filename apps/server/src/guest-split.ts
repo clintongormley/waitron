@@ -166,7 +166,6 @@ export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOff
 type GuestSplit = NonNullable<Awaited<ReturnType<typeof readGuestSplit>>>;
 type TillBill = BillBalance & { split?: GuestSplit };
 
-/** `bill` for a till, with the phones' split while there is one. */
 export async function readTillBalance(
   tx: Transaction,
   id: string,
