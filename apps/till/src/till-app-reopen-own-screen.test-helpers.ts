@@ -80,7 +80,7 @@ export const reopenedRow = (patch: Partial<BillRow> = {}): BillRow =>
     paid: "60.00",
     stillOwed: "0.00",
     state: "paid-not-handed-over",
-    reopenedAway: { paidAt: PAID_AT },
+    offTable: { paidAt: PAID_AT },
     ...patch,
   });
 

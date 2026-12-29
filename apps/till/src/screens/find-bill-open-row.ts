@@ -72,7 +72,7 @@ export function openRow(
   const order = !b.partyId ? snapshot?.orders.find((o) => o.id === b.workingOrderId) : undefined;
   const ready = order && readyToHandOver(order);
   function state() {
-    if (b.reopenedAway) return html`<span data-mark="reopened">${t("table.bill_reopened")}</span>`;
+    if (b.offTable) return html`<span data-mark="reopened">${t("table.bill_reopened")}</span>`;
     if (b.copiedCollection) return t("copied_bill.guest");
     if (b.countedPending) return t("bill_pay.counted_pending");
     if (b.collectionStatus === "left_without_paying") return t("find_bill.left");
@@ -118,7 +118,7 @@ export function openRow(
   const extra = [b.staff[0]?.name, order && counterDishSummary(order)].filter(Boolean).join(" · ");
   const due = b.unpriced
     ? ""
-    : b.reopenedAway
+    : b.offTable
       ? leftToDo(b)
       : b.deferred
         ? t("table.bill_deferred")

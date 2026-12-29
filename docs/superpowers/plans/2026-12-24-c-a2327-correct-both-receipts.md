@@ -45,6 +45,7 @@ Searched `apps/server/src`, `apps/till/src`, `packages/core/src`, `docs` with `r
 
 **"As on a table's bill" does not exist yet.** The till's Reopen for a table is the older credit-and-new-bill route. No till screen calls the in-place one (read: no non-test match for `/reopen` or `close-reopened` in `apps/till/src`).
 _(2026-12-28, A2531 PR 1: the till now calls `/reopen` for a paid bill while its table is open.)_
+_(2026-12-29, A2531 2c-1: a paid bill whose table has finished is reopened from its receipt in **Bills**, on its own screen.)_
 
 **Order inside one database transaction:** file the advance's correction exactly as today → reopen the bill in place → close it, which files the ticket's correction. Correcting the advance first is the owner's choice (17 Dec 09:45).
 

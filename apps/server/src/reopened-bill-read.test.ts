@@ -578,18 +578,18 @@ describe("a finished table's reopened bill in the lists", () => {
       issuedAt: paidAt,
       bill: { tables: [table], total: "48.00", paid: "48.00" },
     });
-    expect((await openRowOf(bill.tabId))!.bill!.reopenedAway).toEqual({ paidAt });
+    expect((await openRowOf(bill.tabId))!.bill!.offTable).toEqual({ paidAt });
 
     ok(await discountDish(bill.tabId, "Octopus", "9.50"));
     expect((await openRowOf(bill.tabId))!.bill).toMatchObject({
       total: "38.50",
       paid: "48.00",
-      reopenedAway: { paidAt },
+      offTable: { paidAt },
     });
 
     ok(await refundOverpaid(bill.tabId, bill.cardId, "3.00"));
     const one = ok(await get(`/api/bills/${bill.tabId}`));
-    expect(one).toMatchObject({ tables: [table], paid: "45.00", reopenedAway: { paidAt } });
+    expect(one).toMatchObject({ tables: [table], paid: "45.00", offTable: { paidAt } });
   });
 
   it("lists two bills of one finished table apart", async () => {
@@ -606,14 +606,14 @@ describe("a finished table's reopened bill in the lists", () => {
   it("leaves a bill reopened at its table, or made from an older reopened one, as it was", async () => {
     const bill = await paidTable();
     await reopen(bill.tabId);
-    expect((await openRowOf(bill.tabId))!.bill).not.toHaveProperty("reopenedAway");
-    expect(ok(await get(`/api/bills/${bill.tabId}`))).not.toHaveProperty("reopenedAway");
+    expect((await openRowOf(bill.tabId))!.bill).not.toHaveProperty("offTable");
+    expect(ok(await get(`/api/bills/${bill.tabId}`))).not.toHaveProperty("offTable");
 
     const source = await printed(venue, await seatedWith(venue, TORTE));
     ok(await split(venue, source.tabId, venue.cookie));
     const made = venue.db.get<{ id: string }>(sql`select id from working_orders
       where reopened_from = ${source.tabId}`)!;
-    expect((await openRowOf(made.id))!.bill).not.toHaveProperty("reopenedAway");
+    expect((await openRowOf(made.id))!.bill).not.toHaveProperty("offTable");
   });
 });
 

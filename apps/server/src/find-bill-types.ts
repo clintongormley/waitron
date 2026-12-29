@@ -61,7 +61,7 @@ export interface BillRow {
   state: BillState;
   earlierDay: boolean;
   /** Reopened, and its table has finished. */
-  reopenedAway?: {
+  offTable?: {
     /** When it was last paid; null when it closed but was never settled. */
     paidAt: string | null;
   };

@@ -29,7 +29,7 @@ import type { OrderZoneCondition } from "./zone-access.js";
 import { recordedTableNamesSql } from "./orders-list-places.js";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 import { onOldReceipt } from "./bill-payment-rows.js";
-import { readReopenedAway } from "./reopened-bill-read.js";
+import { readBillsOffTable } from "./reopened-bill-read.js";
 import { readReopenedInvoices } from "./reopened-choices.js";
 import { newestCustomerJoin } from "./newest-customer.js";
 import { deductedBySql, heldCentsSql, usedCentsSql, keptCentsSql } from "./closed-bill-money.js";
@@ -271,10 +271,10 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
   const earlierDay = earlierBusinessDayCheck(await readVenueClock(tx), now);
   const ids = raw.map((row) => row.id);
   const reopened = await readReopenedInvoices(tx, ids);
-  const away = await readReopenedAway(tx, ids);
+  const offTables = await readBillsOffTable(tx, ids);
   return raw.map((stored) => {
     const invoice = reopened.get(stored.id);
-    const reopenedAway = away.get(stored.id);
+    const offTable = offTables.get(stored.id);
     const row = {
       ...stored,
       ...(invoice && {
@@ -320,7 +320,7 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
       ...(row.counted_pending ? { countedPending: true as const } : {}),
       state: row.state,
       earlierDay: earlierDay(row.opened_at),
-      ...(reopenedAway && { reopenedAway }),
+      ...(offTable && { offTable }),
       ...(row.sale_id === null ? {} : { saleId: row.sale_id }),
       ...(row.reissued === 1 ? { reissued: true as const } : {}),
       invoiceNumber: row.invoice_number,

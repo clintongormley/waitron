@@ -17,7 +17,7 @@ import type { EndLineParts } from "./till-receipt-screen.js";
 interface Offer {
   receipt: HistoricalReceipt;
   billId: string;
-  /** Set while the box would reopen the bill. */
+  /** Set while the box says it may be reopened here. */
   revision?: number | undefined;
   reading?: object;
   busy?: boolean;
@@ -62,7 +62,7 @@ export class ReceiptReopen {
     return found;
   }
 
-  /** The press of the receipt on show; undefined while the box would refuse it. */
+  /** The press of the receipt on show; undefined unless the box says it may be reopened here. */
   row(): (() => void) | undefined {
     const offer = this.#offer;
     if (!this.#shown(offer) || offer.revision === undefined) return undefined;
