@@ -2711,6 +2711,11 @@ it("keeps the basket and Pay after a collection refusal it has no words for", as
 });
 
 const waitingOrder = {
+  total: "6.50",
+  dishes: [
+    { name: "Roast pepper", choices: ["Hot"], quantity: 1, price: "4.50" },
+    { name: "Bread", choices: [], quantity: 2, price: "2.00" },
+  ],
   state: "waiting_for_payment",
   at: "2026-12-24T11:00:00Z",
   payBy: "2026-12-24T11:01:00Z",
@@ -2768,6 +2773,42 @@ it("offers the menu once a stopped payment's order can no longer be paid", async
   await expect.element(page.getByRole("button", { name: "Your order", exact: true })).toBeVisible();
   expect(sessionStorage.getItem("collection-menu-order")).toBe("private");
 });
+
+async function checkDeclinedOrder(main: HTMLElement) {
+  await expect.element(page.getByText("Collect from Deli")).toBeVisible();
+  const details = main.querySelector("collection-details")!.shadowRoot!;
+  expect(
+    [...details.querySelectorAll(".order-line")].map((row) =>
+      (row as HTMLElement).innerText.replace(/\s+/g, " ").trim(),
+    ),
+  ).toEqual(["Roast pepper × 1 Hot €4.50", "Bread × 2 €2.00"]);
+  expect(
+    [...main.querySelectorAll(".collection-status div > span")].map((node) => node.textContent),
+  ).toEqual(["€6.50"]);
+}
+
+it.each(["retry", "return"])(
+  "a declined collection keeps its priced dishes on %s",
+  async (mode) => {
+    if (mode === "return") {
+      sessionStorage.setItem("collection-return", "own");
+      sessionStorage.setItem("collection-payment:own", "private");
+    }
+    const { main, count } = savedOrder(
+      (url) =>
+        url === "/_order/api/order"
+          ? { ...waitingOrder, departmentName: "Deli" }
+          : { version: 1, state: "waiting", declined: true },
+      mode === "retry" ? { paymentId: "own" } : undefined,
+    );
+    await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
+    await checkDeclinedOrder(main);
+    await expect
+      .element(page.getByRole("button", { name: mode === "retry" ? /Pay.*6.50/ : "Back to menu" }))
+      .toBeVisible();
+    expect(count("/_order/api/payments")).toBe(0);
+  },
+);
 
 it("says a returned payment was refunded when this tab has no checkout", async () => {
   sessionStorage.setItem("collection-return", "own");
@@ -2897,7 +2938,8 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
   window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
-  await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Roast pepper × 1")).toBeVisible();
+  expect(main.textContent).not.toContain("Collect from");
   await expect.element(page.getByRole("button", { name: /Pay.*6.50/ })).toBeVisible();
   await expect.element(page.getByRole("textbox", { name: /Name/ })).toHaveValue("Sam");
   const menuButton = main.querySelector<HTMLElement>("wt-button[icon=chevron-left]")!;
@@ -3123,7 +3165,7 @@ it.each([
 ] as const)("handles checkout refusal %s %j", async (code, params, message) => {
   const posts: { submissionId: string; collection: { expectedTotal: string } }[] = [];
   const { main } = savedOrder((url, init) => {
-    if (url === "/_order/api/order") return waitingOrder;
+    if (url === "/_order/api/order") return { ...waitingOrder, departmentName: "Deli" };
     if (url === "/_order/api/payments/other")
       return { version: 1, state: "waiting", declined: true };
     if (url === "/_order/api/payments") {
@@ -3137,6 +3179,7 @@ it.each([
     expect(
       Array.from(main.querySelectorAll("[role=alert]"), (line) => line.textContent?.trim()),
     ).toEqual(["The payment didn't go through", "Receipt email is unavailable."]);
+  if (code === "payment.in_progress") await checkDeclinedOrder(main);
   expect(posts).toHaveLength(1);
   if (code === "payment.in_progress")
     expect(localStorage.getItem("collection-active-payment")).toBe("other");

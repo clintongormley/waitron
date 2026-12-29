@@ -10,6 +10,7 @@ import {
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 
 export interface CollectionBag {
+  departmentName?: string;
   name: string;
   wantedAt: string;
   timeZone: string;
@@ -29,8 +30,11 @@ export function formatOrderNumberSlip(
     .init()
     .printArea(builder.grid.widthDots)
     .align("center")
-    .line(input.bag ? words.toCollect : words.collectionOrder, input.bag ? heading : undefined)
-    .bitmap(collectionNumberRaster(input.orderNumber, builder.grid.widthDots));
+    .line(input.bag ? words.toCollect : words.collectionOrder, input.bag ? heading : undefined);
+  if (input.bag?.departmentName)
+    for (const line of wrapText(prepareText(input.bag.departmentName), builder.grid.columns))
+      builder.line(line);
+  builder.bitmap(collectionNumberRaster(input.orderNumber, builder.grid.widthDots));
   if (input.bag) {
     const { name, wantedAt, timeZone, dishes } = input.bag;
     for (const line of wrapText(prepareText(name), Math.floor(builder.grid.columns / 2)))

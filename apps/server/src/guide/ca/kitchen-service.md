@@ -230,6 +230,7 @@ Quan hi ha plats en cua o en preparació en una estació, **Cuina** indica quant
 
 A la pantalla d’estació veus una targeta per cada grup de plats que envia una taula i una per cada
 comanda de taulell. A dalt hi ha el nom curt de la taula o **Taulell** i, a sota, el número de comanda.
+Si hi ha més d’un punt de recollida, la targeta i el tiquet de cuina indiquen el departament de recollida de les comandes en línia.
 Si hi ha més d’un compte, busca cada número de comanda al costat de la taula o de l’etiqueta.
 Si a la capçalera i al tiquet de cuina hi diu **Per emportar**, empaqueta la comanda.
 El plat menys avançat determina la columna de la targeta (**En cua**, **En preparació** o **A punt**).

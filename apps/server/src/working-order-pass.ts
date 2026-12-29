@@ -1,3 +1,4 @@
+import { collectionCounterNames } from "./collection-counter-names.js";
 import { readHeldAllergies } from "./kitchen-allergy.js";
 import { kitchenPhase } from "./kitchen-phase.js";
 import {
@@ -187,7 +188,9 @@ export async function readPassRows(
     kitchenNotes,
   );
 
-  const places = await readOrderPlaces(tx, [...new Set(rows.map((row) => row.orderId))], {
+  const ids = [...new Set(rows.map((row) => row.orderId))];
+  const counters = await collectionCounterNames(tx, ids);
+  const places = await readOrderPlaces(tx, ids, {
     withShortNames,
   });
 
@@ -275,7 +278,7 @@ export async function readPassRows(
           place.names.length === 0 ? undefined : partyTablesName(place.names),
         ),
         ...optional("tableShortNames", place.tableShortNames),
-        ...optional("billName", place.billName ?? undefined),
+        ...optional("billName", counters.get(row.orderId) ?? place.billName ?? undefined),
         ...(place.counter ? { counter: true as const } : {}),
         kitchenNote: kitchenNotes.get(row.orderId)!.note,
         ...optional("formerNumbers", former.get(row.orderId)),

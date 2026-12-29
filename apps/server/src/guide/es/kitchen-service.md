@@ -226,7 +226,9 @@ Si en una estación hay platos en espera o en preparación, **Cocina** muestra c
 
 La pantalla de estación muestra una tarjeta por cada grupo de platos que envió una mesa, y una por
 cada pedido de mostrador. Arriba verás el nombre corto de la mesa o **Mostrador**. Debajo está el
-número de pedido. Si hay varias cuentas, busca cada número junto a su mesa o nombre. La cabecera de la tarjeta de un pedido para llevar, y su comanda
+número de pedido.
+Si hay varios puntos de recogida, la tarjeta y la comanda impresa indican el departamento de recogida de los pedidos en línea.
+Si hay varias cuentas, busca cada número junto a su mesa o nombre. La cabecera de la tarjeta de un pedido para llevar, y su comanda
 impresa, dicen **Para llevar**, para que lo empaquetes. Una tarjeta está en la columna de su plato
 menos avanzado, **En cola**, **Preparando** o **Listo**, y primero va la que lleva más tiempo
 esperando. Los minutos cuentan desde que se envió su primer plato a esta estación. En **Listo**,

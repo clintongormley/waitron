@@ -99,3 +99,22 @@ it.each(["58mm", "80mm"] as const)(
     ).toEqual(bytes);
   },
 );
+
+it.each(["58mm", "80mm"] as const)("wraps the bag counter below To collect on %s", (paperWidth) => {
+  const departmentName = "The Garden Restaurant and Delicatessen";
+  const bag = {
+    departmentName,
+    name: "Sam",
+    wantedAt: "2030-07-01T10:30:00Z",
+    timeZone: "UTC",
+    language: "en",
+    dishes: [],
+  };
+  const bytes = formatOrderNumberSlip(
+    { orderNumber: 213, language: "en", bag },
+    { paperWidth, resolution: "203dpi" },
+  );
+  const lines = printedLines(bytes).map((line) => line.trim());
+  expect(lines[0]).toBe("To collect");
+  expect(lines.slice(1, lines.indexOf("213")).join(" ")).toBe(departmentName);
+});

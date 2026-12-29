@@ -152,6 +152,7 @@ esta impresora.
 
 En los pedidos en línea para recoger, la impresora de tickets del departamento del mostrador imprime
 un resguardo para la bolsa cuando el pedido pasa a cocina.
+Si hay varios puntos de recogida, comprueba también el departamento en el resguardo.
 Si ni el departamento ni el local tienen asignada una impresora de tickets,
 Waitron usa la de las cajas del mostrador si entre todas tienen una sola.
 Antes de entregarlo, comprueba el número de pedido,

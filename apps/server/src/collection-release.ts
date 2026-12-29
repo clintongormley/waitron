@@ -1,3 +1,4 @@
+import { collectionCounterNames } from "./collection-counter-names.js";
 import { resolveDevicePrinterIds } from "@waitron/layouts";
 import { VENUE_SERVICE } from "./modules.js";
 import { readChosenPrinters } from "./venue-printers.js";
@@ -176,6 +177,7 @@ export async function releaseCollection(
       schedule.orderNumber,
       undefined,
       {
+        departmentName: (await collectionCounterNames(tx, [orderId])).get(orderId),
         name: schedule.name,
         wantedAt,
         timeZone,
