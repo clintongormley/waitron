@@ -69,6 +69,18 @@ it("empties the form on Cancel without a question, and then says so", async () =
   await vi.waitFor(() => expect(tick.checked).toBe(false));
 });
 
+it("forgets the tick when Check the time replaces the form with a refusal", async () => {
+  const { coordinator, screen, root, tick } = await open();
+  const params = { reason: "time_not_synchronised" };
+  screen.api.goLive = vi.fn().mockRejectedValue({ code: "go_live.refused", params, status: 409 });
+  screen.api.getGoLivePage = vi.fn().mockResolvedValue(stopped);
+  await userEvent.click(tick);
+  await userEvent.click(root.querySelector("[data-test=go-live]")!);
+  await userEvent.click(root.querySelector(".refusal-action wt-button")!);
+  await vi.waitFor(() => expect(tick.isConnected).toBe(false));
+  expect(coordinator.isDirty()).toBe(false);
+});
+
 const lost = async () => Promise.reject(LOST);
 const stopped = { refusal: { code: "cloud.unavailable", params: {} } };
 const failedStart = {

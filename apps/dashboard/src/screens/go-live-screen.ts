@@ -254,7 +254,8 @@ export class GoLiveScreen extends LitElement {
   async #focusHeading(): Promise<void> {
     await this.updateComplete;
     const heading = this.renderRoot.querySelector<HTMLElement>(this.checkingLive ? "h2" : "h1");
-    if (heading && document.activeElement === document.body) focusAsHeading(heading);
+    const hidden = this.shadowRoot?.activeElement?.closest("[hidden]");
+    if (heading && (hidden || document.activeElement === document.body)) focusAsHeading(heading);
   }
 
   /** Measures each button at the width of its own words, which is the same stacked or not. */
@@ -321,12 +322,15 @@ export class GoLiveScreen extends LitElement {
       if (generation !== this.#generation) return;
       if ("running" in page) return this.#follow({ ...run, status: "running" });
       if ("live" in page) return await this.#opened(pressed);
+      if (this.form && !("legalName" in page)) this.#dropForm();
       if (
         this.form &&
         "legalName" in page &&
         (this.form.legalName !== page.legalName || this.form.taxId !== page.taxId)
       ) {
         this.understood = false;
+        this.#feedback.reset();
+        this.refused = { code: "go_live.refused", params: { reason: "details_changed" } };
         this.#scope?.changed();
       }
       this.form = "legalName" in page ? page : undefined;
@@ -634,16 +638,16 @@ export class GoLiveScreen extends LitElement {
       if (confirm === "set" && this.timeState === "different") {
         const { result } = await this.api.setGoLiveClock(challengeId, device);
         if (generation !== this.#generation) return;
-        this.clocks = undefined;
         if (result === "set" && Math.abs(boxAt - device) > SESSION_IDLE_MS) {
+          this.clocks = undefined;
           this.clockError = () => clockDoneWords("set-sign-in");
         } else if (result === "set" || result === "agrees" || result === "synchronised") {
           this.busy = false;
           return await this.#checkTime();
         } else if (result === "same_machine") {
-          this.clocks = { box: boxAt, at: performance.now() };
           this.timeState = "box";
-        } else
+        } else {
+          this.clocks = undefined;
           this.clockError = () =>
             setRefusal({
               code:
@@ -652,6 +656,7 @@ export class GoLiveScreen extends LitElement {
                   : "clock.set_refused",
               params: { reason: result },
             });
+        }
         return await this.#focusHeading();
       }
       if (
