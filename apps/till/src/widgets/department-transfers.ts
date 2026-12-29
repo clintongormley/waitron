@@ -234,6 +234,14 @@ export class TillDepartmentTransfers extends LitElement {
     });
     this.#scope?.commit(this.#draft());
     if (action !== "decline") void this.#loadChoices();
+    if (action === "accept" && this.detail?.tab.status === "settled")
+      requestAnimationFrame(() => requestAnimationFrame(() => this.#showActions()));
+  }
+
+  #showActions() {
+    this.renderRoot
+      .querySelector("[data-transfer-actions]")
+      ?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
 
   async #loadChoices(): Promise<void> {
@@ -306,11 +314,20 @@ export class TillDepartmentTransfers extends LitElement {
         : !this.reason.trim();
   }
 
-  #validTable(): boolean {
+  #tableRequired(): boolean {
     return (
-      this.tableId === "" ||
-      this.tables.some((table) => table.id === this.tableId && table.zoneId === this.zoneId)
+      this.detail?.tab.status === "settled" &&
+      !this.serviceZones.some(
+        (zone) =>
+          zone.departmentId === this.detail!.request.destinationDepartmentId &&
+          zone.serviceMode !== "table_tab",
+      )
     );
+  }
+
+  #validTable(): boolean {
+    if (!this.tableId) return !this.#tableRequired();
+    return this.tables.some((table) => table.id === this.tableId && table.zoneId === this.zoneId);
   }
 
   #change(
@@ -466,10 +483,7 @@ export class TillDepartmentTransfers extends LitElement {
               requestAnimationFrame(() => requestAnimationFrame(resolve)),
             );
             if (this.fieldRefusal !== refusal) return;
-            this.renderRoot.querySelector("[data-transfer-actions]")?.scrollIntoView({
-              block: "nearest",
-              behavior: "instant",
-            });
+            this.#showActions();
           }
         });
       } else this.actionError = message;
@@ -742,9 +756,15 @@ export class TillDepartmentTransfers extends LitElement {
           ? EMPTY_REQUIRED
           : t("department_transfer.choose_zone")
         : refusal("zoneId");
+    const paid = this.detail?.tab.status === "settled";
+    const required = this.#tableRequired();
+    const noTable = t("department_transfer.no_table");
+    const label = paid ? `${noTable}: ${t("tab.counter")}` : noTable;
     const tableError =
       this.attempted && !this.#validTable()
-        ? t("department_transfer.choose_table")
+        ? this.tableId
+          ? t("department_transfer.choose_table")
+          : EMPTY_REQUIRED
         : refusal("tableId");
     const reasonError = this.attempted && !this.reason.trim() ? EMPTY_REQUIRED : refusal("reason");
     const destinationError =
@@ -786,11 +806,13 @@ export class TillDepartmentTransfers extends LitElement {
                 ></wt-combobox>
                 <wt-combobox
                   name="tableId"
+                  ?required=${required}
+                  ?show-empty-option=${paid && !required}
                   search="never"
-                  .label=${t("department_transfer.table")}
+                  .label=${required ? t("department_transfer.destination_table") : t("department_transfer.table")}
                   .value=${this.tableId}
                   .options=${[
-                    { value: "", label: t("department_transfer.no_table") },
+                    ...(required ? [] : [{ value: "", label }]),
                     ...this.tables
                       .filter((table) => table.zoneId === this.zoneId)
                       .sort((a, b) => inNumberOrder(shownName(a), shownName(b)))

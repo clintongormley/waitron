@@ -128,6 +128,7 @@ async function mount(
   tables: TableState[] = [],
   refusalParams: Record<string, unknown> = { field: "zoneId" },
   lines = detail.lines,
+  paid = false,
 ) {
   const writes: { url: string; body: unknown }[] = [];
   const api = new TillApi("", async (url, init) => {
@@ -149,7 +150,11 @@ async function mount(
         : json({ ...request, status: String(url).endsWith("accept") ? "accepted" : "declined" });
     }
     if (String(url).endsWith("/tables/state")) return json(tables);
-    return json({ ...detail, lines });
+    return json({
+      ...detail,
+      lines,
+      tab: paid ? { ...detail.tab, status: "settled" } : detail.tab,
+    });
   });
   const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
     api,
@@ -202,6 +207,32 @@ async function change(el: TillDepartmentTransfers, name: string, value: string) 
   );
   await el.updateComplete;
 }
+it.each([true, false])(
+  "shows the paid order's destination before Save (receiving counter: %s)",
+  async (pickup) => {
+    const { el, writes } = await mount(undefined, [], undefined, [], true);
+    if (pickup) el.serviceZones = [...zones, { ...zones[1]!, departmentId: "restaurant" }];
+    click(el, "[data-accept]");
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[name=zoneId]")).toBeTruthy());
+    await change(el, "zoneId", "terrace");
+    const table =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=tableId]")!;
+    expect(table.required).toBe(!pickup);
+    if (!pickup) expect(table.label).not.toBe(t("department_transfer.table"));
+    if (pickup) {
+      expect(table.shadowRoot!.querySelector(".trigger")!.textContent).toContain(
+        t("department_transfer.no_table") + ": " + t("tab.counter"),
+      );
+    } else {
+      expect(table.options.some((option) => option.value === "")).toBe(false);
+      click(el, "[data-save-transfer]");
+      await el.updateComplete;
+      expect(table.error).toBe(EMPTY_REQUIRED);
+      expect(writes).toEqual([]);
+    }
+  },
+);
+
 it("acceptance requires an explicit receiving zone and submits the displayed tab revision", async () => {
   const { el, writes } = await mount();
   click(el, "[data-accept]");
