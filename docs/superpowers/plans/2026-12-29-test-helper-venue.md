@@ -117,3 +117,18 @@ files:
 - docs/backlog.md
 - docs/superpowers/plans/2026-12-29-test-helper-venue.md
 ```
+
+## Fifth PR · Joining tables and transferring dishes
+
+Both suites use the real filing backend on a test chain. Change only the setup call and imports. Compare everything else byte for byte, including amounts and expected records. Run both files together before and after, comparing case names and times. The watcher cleared this pair on 29 December 2026 at 18:02.
+
+```text
+Land-check:
+product: 0-0
+tests: 16-22
+files:
+- apps/server/src/move-merge.filing.test.ts
+- apps/server/src/transfer-lines.filing.test.ts
+- docs/backlog.md
+- docs/superpowers/plans/2026-12-29-test-helper-venue.md
+```
