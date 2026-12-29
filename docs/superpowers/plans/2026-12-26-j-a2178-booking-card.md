@@ -53,15 +53,15 @@ below. Leave the payment kind out of the reader request, saved document and repl
 - [ ] **Server now, against 1a** (estimate 450–650 product lines and 300–480 test lines,
   included in PR 1 below). Build the reservation, reader charge, issue, recovery, daily
   comparison, handover and refund eligibility below with their server and package tests.
-  Keep Deposit or Advance payment on the booking. Issue a receipt or full invoice only
+  Use Advance payment only. Issue a receipt or full invoice only
   once the reader charge is confirmed.
 - [ ] **After lane L’s 1b lands**, connect the check before each refund and run the
   `look-before-refund.test.ts` cases below. A refund already made must never be sent again.
-- [ ] **Screens and browser tests wait for the owner** to review DRAW-J-A2178-2 alongside
+- [ ] **Screens and browser tests.** Use the revised drawing approved on 29 December at 13:58 alongside
   A2591 frames 05, 10–13 and 20–23. These replace the extra payment step in A2178.
   In **Find a bill**, offer **Take card payment…** for a Booked reservation with a reader.
   Require Manage bookings or a manager’s PIN. Open the ordinary bill payment window
-  without a second purpose choice or a tip.
+  without a payment kind or a tip.
 - [ ] While the answer is missing, show **Check again** on the booking and seated bill.
   Hide and block Take and Record. Block Cancel and No-show. Allow Seat and Edit.
   A decline releases the payment and keeps the draft.
@@ -74,7 +74,7 @@ below. Leave the payment kind out of the reader request, saved document and repl
 **Before asking the reader** (L §2.4). Check profile, zone, permission, booking status, reader,
 account, confirmed clock, fiscal eligibility, amount, customer and print/email choice. Reject
 €3,500 without a customer before any send. In one transaction check Booked again and
-reserve the attempt by submission. Save the booking date and party size, purpose, requested amount,
+reserve the attempt by submission. Save the booking date and party size, requested amount,
 operator, source, device, collecting box, reader, recipient and delivery choice. Print that original
 booking date even if staff move the booking. Keep Record’s manual date and status checks.
 
@@ -372,7 +372,7 @@ route, allow collection on an eligible connected reader without taking its assig
 and reserve it atomically against till and Dashboard starts. Share waiting and Paid through
 `booking-card-result`. Remove A2178 from the backlog on completion.
 
-- `booking-payment-dialog.test.ts` — keep the booking’s purpose, reader defaults (`wt-combobox`,
+- `booking-payment-dialog.test.ts` — check Advance payment only, reader defaults (`wt-combobox`,
   `search="auto"`, `preserve-order`), permission, decline and Done back to list.
 - `routes.test.ts`, payments `store.test.ts` — check operator, account and active payments in
   the reservation transaction. A competing till keeps its assignment and only one charge starts.
