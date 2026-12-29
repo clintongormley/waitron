@@ -388,7 +388,7 @@ Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar fins a 
 Per retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tingui aquest permís,
 fins i tot el mateix dia. També per a **Fora de Waitron**, si envies tu la propina. L’historial conserva tant la propina com la devolució.
 
-Obre una fila **Pagat de més** per retornar l’import sobrant o deixar-lo de propina. També pots retornar o deixar de propina l’import de més d’un pagament amb tiquet o factura propis, com el d’una reserva. Waitron imprimeix el document corregit o l’envia per correu. Si no pot fer cap de les dues coses, el trobaràs a **Avisos**. Per retornar tot l’import al client de la reserva, tria **Reobre el compte** abans de prémer **Retorna**.
+Obre una fila **Pagat de més** per retornar l’import sobrant o deixar-lo de propina. També pots retornar o conservar com a propina el que es va pagar de més amb un pagament que té tiquet o factura propis, com el d’una reserva. Waitron imprimeix el document corregit o l’envia per correu. Si no pot fer cap de les dues coses, el trobaràs a **Avisos**. Per retornar tot l’import al client de la reserva, tria **Reobre el compte** abans de prémer **Retorna**.
 
 Si la llista no es carrega, tria **Torna-ho a provar**. Es conserven la cerca i les dates triades.
 
