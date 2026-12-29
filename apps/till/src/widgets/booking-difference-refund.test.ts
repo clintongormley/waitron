@@ -169,6 +169,20 @@ describe("Refund the difference", () => {
     ]);
   });
 
+  it("goes back to Take off once a new balance shows nothing over, and sends no refund", async () => {
+    const { el, find, said, press, sent } = await openStep();
+    for (const outstanding of ["11.00", "6.00"]) {
+      el.balance = billAt(outstanding);
+      await el.updateComplete;
+      expect(find("wt-top-bar")).toHaveProperty("heading", "Take off");
+      expect(find("[data-take-off-refund]")).toBeNull();
+      expect(said("[data-take-off-refusal]")).toBe("The bill changed.");
+    }
+    await press("[data-take-off-confirm]");
+    await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
+    expect(sent()).toEqual([["sale-f3"]]);
+  });
+
   it("on a till without a drawer asks under Cash where the money comes from, as the Refund window does", async () => {
     const refundDrawers = vi
       .fn<TillApi["refundDrawers"]>()

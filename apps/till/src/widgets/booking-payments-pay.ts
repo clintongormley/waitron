@@ -117,12 +117,17 @@ interface TakeOffView {
 /** Another till took the payment off or closed the bill: nothing is left to keep or refund. */
 const ALREADY_DONE = new Set(["advance.not_waiting", "working_order.not_open"]);
 
+/** The refusals of a plain Take off that offer Keep and Refund the difference. */
+const MORE_THAN_OWED = new Set(["advance.exceeds_bill", "bill.overpaid"]);
+
 /** Pay's Booking payments and the Take off step one of them opens. */
 export class BookingTakeOff {
   #shown: WaitingBookingPayment | null = null;
   #sending = false;
   #refusal: PayRefusal | null = null;
   #settling: "keep" | "refund" | null = null;
+  /** The balance the last refused plain Take off was sent from; the box may have refused on a newer one. */
+  #refusedOn: BillBalance | null = null;
   /** The balance of a send that got no answer: pressing again repeats its amounts. */
   #sentFrom: BillBalance | null = null;
   #approvers: StaffMember[] | null = null;
@@ -192,6 +197,7 @@ export class BookingTakeOff {
       this.#shown = null;
       this.#approvers = null;
     } catch (error) {
+      if (keep === undefined) this.#refusedOn = balance;
       const unknown = mayHaveSaved(error, this.#sentFrom !== null);
       this.#sentFrom = unknown ? balance : null;
       this.#refund.locked = unknown;
@@ -213,7 +219,11 @@ export class BookingTakeOff {
           compareDecimal(decimal(keptOver(payment, now)), decimal("0")) <= 0
         ) {
           this.#settling = null;
-          if (compareDecimal(decimal(keep.expectedKept), decimal("0")) <= 0) this.#refusal = null;
+          if (
+            balance === this.#refusedOn &&
+            compareDecimal(decimal(keep.expectedKept), decimal("0")) <= 0
+          )
+            this.#refusal = null;
         }
       } else {
         this.#approvers = null;
@@ -346,18 +356,26 @@ export class BookingTakeOff {
    * is about and only the choices left. */
   step(view: TakeOffView): TemplateResult {
     const payment = this.#shown!;
+    const paid = leftOf(payment, view.balance);
+    const held = this.#sending || this.#approvers !== null || this.#sentFrom !== null;
+    const fresh = view.balance !== this.#refusedOn;
+    const offers = this.#settling !== null || MORE_THAN_OWED.has(this.#refusal?.code ?? "");
+    if (offers && !held && fresh && keptOver(payment, view.balance) === "0.00") {
+      this.#settling = null;
+      this.#refusal = { code: "advance.keep_changed" };
+    }
     if (this.#settling) return this.#differenceStep(payment, view);
     const code = this.#refusal?.code;
     // The box answers `bill.overpaid` instead of `advance.exceeds_bill` once the bill has received
     // money; either way the payment is more than the bill still owes, and Keep takes off only that.
     const overOwed = code === "bill.overpaid";
-    const exceeds = code === "advance.exceeds_bill" || overOwed;
+    const exceeds = code !== undefined && MORE_THAN_OWED.has(code);
     const done = code !== undefined && ALREADY_DONE.has(code);
     const settled = done || exceeds;
     const outstanding = view.balance?.outstanding ?? "0.00";
     // The till's figure may be older than the total the box has just refused on.
     const owed = (overOwed ? undefined : this.#refusal?.mealTotal) ?? outstanding;
-    const after = subtractDecimal(decimal(outstanding), decimal(payment.left));
+    const after = subtractDecimal(decimal(outstanding), decimal(paid));
     const left = withUnsent(compareDecimal(after, decimal("0")) > 0 ? after : "0.00", view.keep);
     const second = done
       ? nothing
@@ -371,7 +389,7 @@ export class BookingTakeOff {
         ? ""
         : overOwed
           ? fill(t("bill_pay.take_off_more_than_owed"), {
-              advances: money(payment.left),
+              advances: money(paid),
               owed: money(outstanding),
             })
           : refusalText(this.#refusal);
@@ -387,13 +405,13 @@ export class BookingTakeOff {
             ? nothing
             : html`<p class="take-off-question" data-take-off-question>
                 ${fill(t("bill_pay.take_off_question"), {
-                  amount: money(payment.left),
+                  amount: money(paid),
                   payer: payment.payer,
                 })}
               </p>`
         }
         <dl class="take-off-facts" data-take-off-facts>
-          ${fact(paymentName(payment), payment.left)} ${second}
+          ${fact(paymentName(payment), paid)} ${second}
         </dl>
       </div>`,
       actions: html`<wt-foot-button-bar>
