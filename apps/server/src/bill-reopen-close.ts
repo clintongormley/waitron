@@ -104,6 +104,9 @@ export interface SourceClosing {
   unsent?: true;
   /** As `crystalliseBillDiscounts` reads it, for the bill itself; not passed to its source bills. */
   chosenCardAllowed?: true;
+  /** Refuses `receipt.no_printer` where the dishes' correction would print, on a till with no receipt
+   * printer, instead of listing it as not delivered. */
+  mustPrint?: boolean;
 }
 
 /**
@@ -327,6 +330,7 @@ export async function closeAndDeliverReopenedBill(
     return printOnDepartmentReceiptPrinter(tx, deps, cfg, correctiveSaleId, sender);
   if (how === "split" && personId !== null)
     return deliverSplitCorrection(tx, deps, cfg, correctiveSaleId, personId, emailTo !== null);
+  if (sources.mustPrint) await requireReceiptPrinter(tx, cfg);
   const printed = await optionalDocument(
     tx,
     "enqueueCorrectiveReceipt",

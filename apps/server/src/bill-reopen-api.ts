@@ -1,9 +1,14 @@
 import type { Hono } from "hono";
-import { readWaitingCustomers, withIssuanceTransaction, type WaitingCustomer } from "@waitron/core";
+import {
+  correctionTargetNamesACustomer,
+  readWaitingCustomers,
+  withIssuanceTransaction,
+  type WaitingCustomer,
+} from "@waitron/core";
 import { withTransaction, type Transaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import { refuseOtherEditor } from "./bill-editing.js";
 import { asObject } from "./bill-payments-api.js";
 import { reopenBill } from "./bill-reopen.js";
@@ -18,7 +23,7 @@ import {
 } from "./bill-reopen-close.js";
 import { requireRevisionOf } from "./bill-reopen-state.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
-import { readEmailNow } from "./corrective-delivery.js";
+import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery.js";
 import { assertMayReopenPrinted, assertProfileAction } from "./device-session.js";
 import { readOfferedPrinters } from "./document-printer-offers.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
@@ -127,12 +132,22 @@ export function mountBillReopenApi(
               : readBill(tx, cfg, id, bill.partyId);
           const waiting = (await readWaitingCustomers(tx, [id])).get(id);
           if (how !== "unchanged" && waiting !== undefined) {
-            if (how === "printed" && !(await printsWhereChosen(tx, waiting)))
+            const noneChosen = how === "printed" && !(await printsWhereChosen(tx, waiting));
+            if (noneChosen && !(await printsByDefault(tx, cfg, id)))
               await requireReceiptPrinter(tx, cfg);
             if (email && !(await readEmailNow(tx, deps, await ownSaleOf(tx, id))).emailAvailable)
               throw new AppError("invoice_delivery.email_unavailable", {});
             const pressed = { ...cfg, receiptWay: { billId: id, email: email?.recipient ?? null } };
-            await closeAndDeliverReopenedBill(tx, deps, pressed, id, session.personId, () => how);
+            await closeAndDeliverReopenedBill(
+              tx,
+              deps,
+              pressed,
+              id,
+              session.personId,
+              () => how,
+              undefined,
+              { mustPrint: noneChosen },
+            );
             return answered();
           }
           const { correctiveSaleId } = await closeReopenedBill(tx, deps, cfg, id, how, {
@@ -201,13 +216,29 @@ export function mountBillReopenApi(
   }
 }
 
-/** Whether staff chose a printer for the customer waiting that is switched on, so their invoice needs
- * no receipt printer. */
+/** Whether staff chose a printer for the customer waiting, so their invoice needs no receipt printer.
+ * Refuses `invoice_delivery.printer_invalid` once that printer is switched off. */
 async function printsWhereChosen(tx: Transaction, { delivery }: WaitingCustomer): Promise<boolean> {
   const way = delivery?.way;
   if (way?.medium !== "print" && way?.medium !== "a4") return false;
   const chosen = way.medium === "a4" ? way.pagePrinterId : way.printerId;
-  return (await readOfferedPrinters(tx, null, "invoice")).printers.some(({ id }) => id === chosen);
+  const { printers } = await readOfferedPrinters(tx, null, "invoice");
+  if (!printers.some(({ id }) => id === chosen))
+    throw new AppError("invoice_delivery.printer_invalid", {});
+  return true;
+}
+
+/** Whether the documents of a customer waiting on `billId` print with no printer chosen. A receipt's
+ * credit goes on receipt paper, whatever its full invoice prints on. */
+async function printsByDefault(
+  tx: Transaction,
+  cfg: ReturnType<typeof requestCfg>,
+  billId: string,
+): Promise<boolean> {
+  const own = await ownSaleOf(tx, billId);
+  if (!(await correctionTargetNamesACustomer(tx, brandSaleId(own)))) return false;
+  // Print sends no email, so none is offered here either.
+  return (await readShownCorrectiveDelivery(tx, {}, cfg, own))?.medium === "print";
 }
 
 const CLOSE_HOW = {

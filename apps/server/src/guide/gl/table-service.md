@@ -1639,7 +1639,8 @@ Mentres quede algo por pagar nunha conta reaberta, ou se pagase de máis, **⋮*
 e **Envía por correo**. Calquera das dúas opcións volve pechar a conta. Se cambiou algo, os clientes
 reciben un tícket ou unha factura corrixidos con todos os pratos, o que se pagou e o que queda por pagar.
 Se non cambiou nada, reciben unha copia. Nunha conta reaberta, **Imprime a conta** imprime na
-impresora de tíckets deste dispositivo, agás que escolleses outra impresora para un cliente novo, e non amosa os pratos sen servir. Tamén podes cobrar sen imprimir
+impresora de tíckets deste dispositivo e non amosa os pratos sen servir. Cun cliente novo, pode imprimir na impresora de facturas no seu lugar.
+Tamén podes cobrar sen imprimir
 antes. Se reabriches unha conta por erro, escolle **Pecha sen cambios** en **⋮**: non se emite nin se
 imprime nada. Cando á conta [non lle queda nada por pagar](table-service.md#close-paid-bill), ese botón
 aparece no lugar de **Cobra**.

@@ -1590,8 +1590,8 @@ Mentres un compte reobert encara tinga diners per pagar, o s’haja pagat de mé
 compte** i **Envia per correu**. Qualsevol de les dos opcions torna a tancar el compte. Si ha canviat alguna
 cosa, els clients reben un tiquet o una factura corregits amb tots els plats, el que s’ha pagat i el que
 queda per pagar. Si no ha canviat res, reben una còpia. En un compte reobert, **Imprimix el compte**
-imprimix en la impressora de tiquets d’este dispositiu, llevat que hages triat una altra impressora per a
-un client nou, i no mostra els plats encara sense servir.
+imprimix en la impressora de tiquets d’este dispositiu i no mostra els plats encara sense servir.
+Amb un client nou, pot imprimir en la impressora de factures en lloc d’esta.
 També pots cobrar sense imprimir abans. Si has reobert un compte per error, tria **Tanca sense canvis**
 en **⋮**: no s’emet ni s’imprimix res. Quan al compte [no li queda res per
 pagar](table-service.md#close-paid-bill), este botó apareix en lloc de **Cobra**.

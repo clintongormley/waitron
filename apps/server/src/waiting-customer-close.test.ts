@@ -10,7 +10,7 @@ import {
   printJobs,
   sales,
 } from "@waitron/db";
-import { insertA4Printer } from "@waitron/db/testing/printers.js";
+import { insertA4Printer, setPrinterListsForTest } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   filedInvoiceOf,
@@ -717,17 +717,82 @@ describe("where a reopened bill's documents go when it closes with a customer wa
     expect((await wentSince(before)).at(-1)).toBe("office");
   });
 
+  /** `change`'s bill, no printer chosen, on a till that has lost its receipt printer since the bill
+   * was printed. It prints full invoices on the office printer, and may on the receipt printer it lost. */
+  async function onOfficeTill(change: Change, dishCut: boolean) {
+    const { db, deviceId } = venue();
+    const { profileId, own } = db.get<{ profileId: string; own: string | null }>(
+      sql`select device_profile_id as "profileId", invoice_printer_id as own
+        from devices where id = ${deviceId}`,
+    )!;
+    const invoicesOn = async (printerId: string | null, ids: string[]) => {
+      db.run(sql`update devices set invoice_printer_id = ${printerId} where id = ${deviceId}`);
+      const lists = { invoice: { ids, defaultId: null } };
+      await inTx(venue(), (tx) => setPrinterListsForTest(tx, profileId, lists));
+    };
+    await invoicesOn(office, [office, printer(main)]);
+    onTestFinished(() => invoicesOn(own, []));
+    const { fullInvoice, customer } = CHANGES[change];
+    const bill = await seatedWith(venue(), "Octopus", "Croquettes");
+    if (fullInvoice)
+      await chooseFullInvoice(venue(), bill.tabId, { medium: "a4", pagePrinterId: office });
+    await okd(printBill(venue(), bill, bill.tabId, true));
+    await onAdvance.reopen(bill.tabId);
+    noPrinter();
+    await wait(bill.tabId, customer, main, null);
+    if (dishCut) await okd(settled.discountDish(bill.tabId, "Octopus", "9.50"));
+    return bill;
+  }
+
+  it.each<[Change, string[]]>([
+    ["customer A to B", ["office", "office"]],
+    ["A's name fixed", ["office"]],
+  ])(
+    "prints where the first invoice printed when staff chose no printer: %s",
+    async (change, went) => {
+      const { tabId } = await onOfficeTill(change, false);
+      const before = lastSaleRowid(venue());
+      await okd(closeBy(tabId, "print"));
+      expect(await wentSince(before)).toEqual(went);
+    },
+  );
+
+  it.each<[Change, boolean]>([
+    ["receipt to full", false],
+    ["customer A to B", true],
+    ["A's name fixed", true],
+  ])(
+    "refuses Print where one paper needs the receipt printer the till lacks: %s (a dish cut: %s)",
+    async (change, dishCut) => {
+      const { tabId } = await onOfficeTill(change, dishCut);
+      const before = lastSaleRowid(venue());
+      expect(await closeBy(tabId, "print")).toMatchObject({
+        status: 409,
+        json: { code: "receipt.no_printer" },
+      });
+      expect(await filedSince(before)).toEqual([]);
+      expect(await statusOf(venue(), tabId)).toBe("open");
+    },
+  );
+
   it.each([
     [
       "Print once the office printer chosen is switched off and the till has none",
       "print",
-      "receipt.no_printer",
+      "invoice_delivery.printer_invalid",
+      false,
     ],
-    ["Email once this box cannot send email", "email", "invoice_delivery.email_unavailable"],
-  ])("refuses %s, filing nothing", async (_, how, code) => {
+    [
+      "Print once the office printer chosen is switched off, though the till has a receipt printer",
+      "print",
+      "invoice_delivery.printer_invalid",
+      true,
+    ],
+    ["Email once this box cannot send email", "email", "invoice_delivery.email_unavailable", false],
+  ])("refuses %s, filing nothing", async (_, how, code, hasReceiptPrinter) => {
     const way = { medium: "print", printerId: office } as const;
     const { tabId } = await cut("customer A to B", false, { by: "customer_change", way });
-    noPrinter();
+    if (!hasReceiptPrinter) noPrinter();
     const { db, app } = venue();
     db.run(sql`update printers set active = 0 where id = ${office}`);
     onTestFinished(() => void db.run(sql`update printers set active = 1 where id = ${office}`));

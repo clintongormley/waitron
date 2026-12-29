@@ -1523,8 +1523,9 @@ takes no new dishes.
 While a reopened bill still has money to pay, or is overpaid, **⋮** offers **Print the bill** and
 **Email**. Either one closes the bill again. If something has changed, the guests get a corrected receipt or
 invoice with all the dishes, what has been paid and what is still owed. If nothing has changed, they
-get a copy. On a reopened bill, **Print the bill** prints on this device's receipt printer, unless you chose
-another printer for a new customer, and does not list dishes not yet served. You can also take the payment without printing first. If you
+get a copy. On a reopened bill, **Print the bill** prints on this device's receipt printer and does not
+list dishes not yet served. With a new customer, it may print on the invoice printer instead.
+You can also take the payment without printing first. If you
 reopened a bill by mistake, choose **Close, no changes** in **⋮**: nothing is issued or printed. When the
 bill has [nothing left to pay](table-service.md#close-paid-bill), that button is in place of **Pay**.
 

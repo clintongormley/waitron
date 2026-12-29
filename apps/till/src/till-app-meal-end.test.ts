@@ -3381,6 +3381,15 @@ describe("till-app: Print the bill on a reopened bill", () => {
     expect(banner(el)).toBeNull();
   });
 
+  it("says the invoice printer chosen is unavailable, and leaves the bill open", async () => {
+    const { el } = await openReopened({ code: "invoice_delivery.printer_invalid", status: 409 });
+
+    await printBill(el);
+
+    expect(banner(el)!.textContent).toContain(codeMessage("invoice_delivery.printer_invalid"));
+    expect(tableOrder(el).bills).toEqual([reopened]);
+  });
+
   it("asks the next person nothing about a copied bill when the one who pressed has signed out", async () => {
     const { el, closeReopenedBill } = await openReopened();
     const answer = heldAnswer<PartyBill>();

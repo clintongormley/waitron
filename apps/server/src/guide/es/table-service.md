@@ -1588,9 +1588,9 @@ Mientras a una cuenta reabierta le quede algo por pagar, o tenga dinero pagado d
 **Imprimir la cuenta** y **Enviar por correo**. Cualquiera de los dos vuelve a cerrar la cuenta. Si algo ha
 cambiado, los clientes reciben un ticket o una factura corregidos con todos los platos, lo pagado y lo
 que queda por pagar. Si no ha cambiado nada, reciben una copia. En una cuenta reabierta, **Imprimir la
-cuenta** imprime en la impresora de tickets de este dispositivo, salvo que hayas elegido otra impresora para un
-cliente nuevo, y no muestra los platos sin
-servir. También puedes cobrar sin imprimir antes. Si has reabierto una cuenta por error, elige
+cuenta** imprime en la impresora de tickets de este dispositivo y no muestra los platos sin
+servir. Con un cliente nuevo, puede imprimir en la impresora de facturas en su lugar.
+También puedes cobrar sin imprimir antes. Si has reabierto una cuenta por error, elige
 **Cerrar sin cambios** en **⋮**: no se emite ni se imprime nada. Cuando a la cuenta [no le queda nada por
 pagar](table-service.md#close-paid-bill), ese botón aparece en lugar de **Cobrar**.
 

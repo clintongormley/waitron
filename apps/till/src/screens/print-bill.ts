@@ -263,7 +263,9 @@ export class PrintBill {
           ? "meal_end.unconfirmed"
           : code === "receipt.no_printer"
             ? { code: "meal_end.no_printer" }
-            : refusalOf(refused);
+            : code === "invoice_delivery.printer_invalid"
+              ? { code }
+              : refusalOf(refused);
         if (!this.host.copiedBills.refused(refused, billId)) this.#sayMealEnd(asked, { error });
         if (lost) await this.#rereadBillsAfterPrint();
         else await this.host.rereadAmounts(billId, asked.visit);
