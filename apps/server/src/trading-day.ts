@@ -12,7 +12,7 @@ export async function receivedOnEarlierDay(
 
 /** What the refund rule asks of `tenderIds`: whether any was received before the current trading
  * day, by its bill payment's `received_at`, or for a tender with no bill payment its own
- * `settled_at`; and whether the refund takes from a tip, as one of a payment made with one does. */
+ * `settled_at`; and whether the refund takes from a tip, or gives a payment made with one back. */
 export async function refundedTenderFacts(
   tx: Transaction,
   tenderIds: readonly string[],

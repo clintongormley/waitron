@@ -72,6 +72,7 @@ interface BillTenderRow extends StoredCard {
   tip: number;
   applied: number;
   held: number;
+  tenderId?: string;
   paymentTip: number;
   tendered: number | null;
   reference: string | null;
@@ -88,6 +89,7 @@ type GivenRefund = Pick<
 interface HeldPayment {
   row: BillTenderRow;
   given: GivenRefund[];
+  explains?: boolean;
 }
 
 /** A completed refund given back from a sale's tender after the sale settled, in cents. */
@@ -98,13 +100,11 @@ export interface TenderRefund extends GivenRefund {
 function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): BillTenderLine {
   const amount = centsToDecimal(row.amount);
   const tip = centsToDecimal(row.tip);
-  const given = refunds
-    .filter((refund) => !isTipUsed(refund))
-    .map((refund) => ({
-      method: refund.method,
-      amount: centsToDecimal(refund.appliedAmount),
-      tip: centsToDecimal(refund.tipAmount),
-    }));
+  const given = refunds.map((refund) => ({
+    method: refund.method,
+    amount: centsToDecimal(refund.appliedAmount),
+    tip: centsToDecimal(refund.tipAmount),
+  }));
   if (row.method === "cash") {
     return {
       method: "cash",
@@ -126,8 +126,9 @@ function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): 
   };
 }
 
-/** The lines of the payments in `held` that hold money. A payment made with a tip took none, so it
- * is listed, with what was given back from it, as money of the payments the tip came from. */
+/** The lines of `held`, and of the bill's other payments where a tip was used, that hold money. A
+ * payment made with a tip took none: it is listed on the payments the tip came from, and what was
+ * given back from it whole on the first of those, whose amount can then go below nothing. */
 async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<BillTenderLine[]> {
   const rows = [...held];
   const bills = held
@@ -140,28 +141,26 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
     // A payment given back whole before the bill closed is on none of the receipt's tenders.
     rows.push(...all.filter(({ row }) => !seen.has(row.billPaymentId)));
     const tips = (await refundsOfPayments(tx, ids)).filter(isTipUsed);
-    const sourceOf = (tip: { paymentId: string }) =>
-      rows.find(({ row }) => row.billPaymentId === tip.paymentId)!;
-    for (const tip of tips) sourceOf(tip).row.amount += tip.tipAmount;
-    for (const { row, given } of rows.filter((one) => isTipUsed(one.row))) {
-      const from = tips.filter((tip) => tip.fingerprint === row.fingerprint);
-      const sources = from.map(sourceOf);
-      // With no refund of the tip to name its payment, it prints as it is stored.
-      if (sources.length === 0) continue;
-      sources[0]!.row.tip += row.tip;
+    const from = tips.map((tip) => rows.find(({ row }) => row.billPaymentId === tip.paymentId)!);
+    for (const [index, { row }] of from.entries()) row.amount += tips[index]!.tipAmount;
+    // A payment whose tip's refund is missing prints as it is stored.
+    const made = rows.filter(({ row }) => tips.some((tip) => tip.fingerprint === row.fingerprint));
+    const source = from.find(({ row }) => !isTipUsed(row))!;
+    for (const { row, given } of made) {
+      source.row.tip += row.tip;
       row.amount = 0;
-      for (const refund of given) {
-        let left = refund.appliedAmount + refund.tipAmount;
-        for (const source of sources) {
-          const cut = Math.min(left, source.row.amount);
-          if (cut > 0) source.given.push({ ...refund, appliedAmount: cut, tipAmount: 0 });
-          source.row.amount -= cut;
-          left -= cut;
-        }
+      for (const refund of given.filter((one) => !isTipUsed(one))) {
+        const appliedAmount = refund.appliedAmount + refund.tipAmount;
+        source.given.push({ ...refund, appliedAmount, tipAmount: 0 });
+        source.row.amount -= appliedAmount;
+        // Money given back whole before the bill closed is on no tender, and on no receipt.
+        source.explains ||= !!(row.tenderId ?? source.row.tenderId) || source.row.amount < 0;
       }
     }
   }
-  return rows.flatMap(({ row, given }) => (row.amount > 0 ? [billTenderLineOf(row, given)] : []));
+  return rows.flatMap(({ row, given, explains }) =>
+    row.amount > 0 || explains ? [billTenderLineOf(row, given.filter((r) => !isTipUsed(r)))] : [],
+  );
 }
 
 /** The completed refunds of the sales `ids`' tenders that no correction names, oldest first, the

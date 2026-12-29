@@ -867,8 +867,10 @@ export async function readBillBalance(
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
   };
-  // On an open bill the guest may still be paying, unless some of their money went back.
-  if (order.status === "settled" || reopened !== undefined || bill.payments.some(wasRefunded)) {
+  // On an open bill the guest may still be paying, unless some of their money went back. The
+  // Dashboard uses a tip on a closed bill only.
+  const moneyBack = reopened !== undefined || bill.payments.some(wasRefunded);
+  if (order.status === "settled" || (!dashboard && moneyBack)) {
     const tips = usableTips(bill.payments, returned);
     const usable = money(sumDecimals(tips.map(({ refundable }) => refundable.tip)));
     const tipToUse = compareDecimal(usable, bill.outstanding) < 0 ? usable : bill.outstanding;

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bookings } from "@waitron/bookings";
-import { billPayments, invoiceDeliveries, workingOrders } from "@waitron/db";
+import { billPayments, invoiceDeliveries, tipUsedPrint, workingOrders } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { registerModulePermissions } from "@waitron/identity";
@@ -296,6 +296,14 @@ describe("what it leaves out, and tells the page", () => {
     await paidOnline(tabId, MARCY.email, 700);
     await inTx(venue, (tx) => guestOf(tx, tabId, BOB.name, BOB.email));
     await paidOnline(tabId, "Bob@Example.org", 600);
+    // Used for the bill, not given back.
+    suite.db.run(sql`insert into refunds (id, bill_payment_id, submission_id, fingerprint,
+        applied_amount, reason, requested_by, authorized_by, source, node_id, method, state,
+        created_at, completed_at)
+      select 'used', id, 'used', ${tipUsedPrint()}, 200, 'Tip', ${venue.adminId}, ${venue.adminId},
+        'dashboard', ${venue.cfg.nodeId}, 'cash', 'completed', received_at,
+        received_at
+      from bill_payments where receipt_email = 'Bob@Example.org'`);
     const { fullInvoice } = await seedReissuedReceipt(venue, tabId);
     await emailTo(fullInvoice.saleId, BOB.email);
 

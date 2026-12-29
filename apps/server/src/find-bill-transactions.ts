@@ -7,6 +7,7 @@ import {
   overpaidRelation,
   tableNames,
 } from "./overpaid-bills.js";
+import { tipSourcesSql } from "./closed-bill-money.js";
 import { billStaffNames, keptTipShares } from "./kept-tip-shares.js";
 import { sql, type SQL } from "drizzle-orm";
 import {
@@ -161,9 +162,10 @@ export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL 
     union all
     select bill, null, closed, 'overpaid', 1, cents from (${overpaidRelation(open)})
   ), bill_methods as (
-    select distinct bp.working_order_id, bp.method, pay.card_last4 as last4
-    from bill_payments bp left join payments pay on bp.method = 'card'
-      and pay.bill_payment_id = bp.id and pay.state in ('captured','refunded','partially_refunded')
+    select distinct bp.working_order_id, coalesce(src.method, bp.method) as method, pay.card_last4 as last4
+    from bill_payments bp left join bill_payments src on src.id in ${tipSourcesSql(sql`bp.id`)}
+    left join payments pay on coalesce(src.method, bp.method) = 'card'
+      and pay.bill_payment_id = coalesce(src.id, bp.id) and pay.state in ('captured','refunded','partially_refunded')
     where bp.state = 'received' and bp.working_order_id in (select working_order_id from shares)
   ), transactions as (
     select k.type as kind, wo.id, wo.id as working_order_id, null as sale_id, null as refund_id,
@@ -197,6 +199,21 @@ function tenderMethods(saleId: SQL): SQL {
       and ((t.bill_payment_id is not null and p.bill_payment_id = t.bill_payment_id)
         or (t.bill_payment_id is null and p.bill_payment_id is null and p.sale_id = t.sale_id))
     where t.sale_id = ${saleId} order by method, last4)`;
+}
+
+/** How those of the sales `ids` that a used tip paid were paid, naming the payment it came from.
+ * Within {@link findTransactionsRelation} SQLite refuses this as nested too deep. */
+function paidWithTips(tx: Transaction, ids: SQL) {
+  const rows = tx.all<{ id: string; methods: string }>(sql`select s.id,
+      json_group_array(distinct json_object('method',b.method,'last4',p.card_last4)) as methods
+    from sales s join tenders t on t.sale_id =
+      coalesce((select original_sale_id from sale_reissues where invoice_sale_id = s.id), s.id)
+    join bill_payments b on b.id in ${tipSourcesSql(sql`t.bill_payment_id`)}
+      or (b.id = t.bill_payment_id and not ${tipUsedSql(sql`b`)})
+    left join payments p on b.method = 'card' and p.bill_payment_id = b.id
+      and p.state in ('captured','refunded','partially_refunded')
+    where s.id in ${ids} group by s.id having max(b.id <> t.bill_payment_id)`);
+  return new Map(rows.map(({ id, methods }) => [`sale:${id}`, methods]));
 }
 
 /** The sale a completed refund is shown under: the ticket a correction gave it through, the sale it
@@ -780,6 +797,7 @@ export async function readMixedTransactions<
   const total = limitPayments ? kept.length : counted[0]!.total;
   const page = keys.filter((key) => key.kind !== "live");
   const listed = idSet(page.map(({ id }) => id));
+  const fromTips = paidWithTips(tx, idSet(page.map(({ saleId }) => saleId)));
   const { rows: built } = await tx.execute<RawTransaction>(sql`${
     overpaid
       ? relation
@@ -799,6 +817,7 @@ export async function readMixedTransactions<
   const rows = page.map(({ id, kind, amountMatch }) => ({
     ...byKey.get(`${kind}:${id}`)!,
     amount_match: amountMatch,
+    ...(fromTips.has(`${kind}:${id}`) && { methods: fromTips.get(`${kind}:${id}`)! }),
   }));
   const history = await tipHistory(
     tx,

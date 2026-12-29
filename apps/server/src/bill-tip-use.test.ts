@@ -21,6 +21,7 @@ import { refundsWithoutCorrectiveQuery } from "./accountant-export.js";
 import type { ActingConfig } from "./acting-person.js";
 import { readBillBalance } from "./bill-balance.js";
 import { payWithTip } from "./bill-tip-use.js";
+import { tipSourcesSql } from "./closed-bill-money.js";
 import { collectionOrderView } from "./collection-view.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { guestHistory } from "./guest-order-money.js";
@@ -509,7 +510,11 @@ describe("paying with the tip", () => {
     const dashboard = await holding("payment.take");
     const { id: open } = await openOwing();
     await refused(press(open, "2.00", "7.90", { dashboard }), "working_order.not_settled");
+    const shown = (id: string) =>
+      inTx(box.venue, (tx) => readBillBalance(tx, id, { now: new Date(), dashboard: true }));
+    expect((await shown(open)).tipToUse).toBeUndefined();
     const { id } = await closedOwing();
+    expect((await shown(id)).tipToUse).toBe("2.00");
     const refunder = await holding("sale.refund");
     await refused(
       press(id, "2.00", "2.00", { dashboard: refunder }),
@@ -695,8 +700,12 @@ describe("the request that uses a tip on an open bill", () => {
     expect(await ask("Dashboard", id, "2.00", "7.90")).toMatchObject(
       refusal(409, "working_order.not_settled"),
     );
-    const { json } = ok(await ask("till", id, "2.00", "7.90"));
+    const submissionId = randomUUID();
+    const { json } = ok(await ask("till", id, "2.00", "7.90", { submissionId }));
     expect(json).toMatchObject({ status: "open", outstanding: "5.90", tips: "0.00" });
+    expect(await ask("Dashboard", id, "2.00", "7.90", { submissionId })).toMatchObject(
+      refusal(409, "working_order.not_settled"),
+    );
   });
 
   it("is refused while a card payment is under way, or once the bill is cancelled", async () => {
@@ -871,7 +880,15 @@ describe("a bill whose tip was used", () => {
   });
 });
 
-type Method = { method: string };
+type Method = { method: string; last4: string | null };
+/** How Find a bill says the bill was paid. */
+async function methodsOf(billId: string, more = "", field: "method" | "last4" = "method") {
+  const { app, cookie } = box.venue;
+  const { json } = ok(await send(app, cookie, "GET", `/api/transactions?preset=any${more}`));
+  const rows = json.rows as { workingOrderId: string; type: string; methods: Method[] }[];
+  const own = rows.find((row) => row.workingOrderId === billId && row.type !== "refund")!;
+  return own.methods.map((method) => method[field]);
+}
 type Line = [method: string, amount: string, tip: string, refunds: string[][]];
 /** What the bill's receipt lists as paid, and what it says is owed. */
 async function printed(billId: string, at = box) {
@@ -979,16 +996,18 @@ describe("where a used tip is shown", () => {
 
   it("counts it neither as paid nor as given back in cash on the online order's page", async () => {
     const { id } = await closedOwing();
-    await press(id, "2.00", "2.00");
+    const used = (await press(id, "2.00", "2.00")).payments.at(-1)!.id;
     const at = new Date().toISOString();
     const times = { wantedAt: at, countedAt: at, prepareAt: at, cancelledAt: at };
     const guest = { name: "Guest", email: "guest@example.test", language: "en" };
-    const view = await inTx(box.venue, async (tx) => {
-      await tx.insert(collectionSchedule).values({ orderId: id, ...times, ...guest });
-      const now = new Date();
-      return collectionOrderView(tx, id, { now, payment: null, language: undefined });
-    });
-    expect(view).toMatchObject({ paid: "26.90", refundedCash: null });
+    await box.venue.db.insert(collectionSchedule).values({ orderId: id, ...times, ...guest });
+    const view = () =>
+      inTx(box.venue, (tx) =>
+        collectionOrderView(tx, id, { now: new Date(), payment: null, language: undefined }),
+      );
+    expect(await view()).toMatchObject({ paid: "26.90", refundedCash: null });
+    ok(await settled.refund(id, used, "1.00"));
+    expect(await view()).toMatchObject({ paid: "26.90", refundedCash: "1.00" });
   });
 
   it("leaves it out of the refunds in Transactions, but not money given back from it", async () => {
@@ -1026,12 +1045,61 @@ describe("where a used tip is shown", () => {
     expect(bill.payments.at(-1)).toMatchObject({ fromTip: true, tip: "1.00" });
     const { history } = await inTx(box.venue, (tx) => guestHistory(tx, bill, "collection"));
     expect(history).toMatchObject({ tips: "1.00", payments: [{ applied: "30.90", tip: "1.00" }] });
-    expect((await printed(id)).payments).toEqual([
-      ["card", "26.90", "1.00", [["card", "5.00", "0.00"]]],
+    const inApp = ["card", "5.00", "0.00"];
+    expect((await printed(id)).payments).toEqual([["card", "26.90", "1.00", [inApp]]]);
+    expect(await methodsOf(id, "&type=overpaid")).toEqual(["card"]);
+    // The tip kept on it pays for what is then given back in notes.
+    ok(await settled.refund(id, bill.payments.at(-1)!.id, "1.00"));
+    await press(id, "1.00", "1.00");
+    const notes = ["cash", "1.00", "0.00"];
+    expect(await printed(id)).toEqual({ payments: [["card", "25.90", "0.00", [inApp, notes]]] });
+  });
+
+  it("names the card it came from in Find a bill and Close without paying", async () => {
+    const id = await seated();
+    await refundedInApp(await card(id, "5.00", "26.90"), "5.00");
+    await press(id, "26.90", "26.90");
+    ok(await pressClose(box.venue, box.venue.cookie, id));
+    const plain = await seated();
+    await card(plain, "26.90");
+    expect(await methodsOf(id)).toEqual(["card"]);
+    expect(await methodsOf(id, "", "last4")).toEqual(await methodsOf(plain, "", "last4"));
+    const { id: open } = await openOwing();
+    await press(open, "2.00", "7.90");
+    const { app, cookie } = box.venue;
+    const { json } = ok(await send(app, cookie, "GET", `/api/bills/${open}/close-without-paying`));
+    expect(json.payments).toEqual([
+      { method: "card", amount: "19.00" },
+      { method: "card", amount: "2.00" },
     ]);
   });
 
-  it("shares it over the cards it came from, one of which gives back what is refunded", async () => {
+  it("prints a card with nothing left on it when notes were given back from its tip", async () => {
+    const id = await seated();
+    await refundedInApp(await card(id, "5.00", "26.90"), "5.00");
+    const used = (await press(id, "26.90", "26.90")).payments.at(-1)!;
+    ok(await pressClose(box.venue, box.venue.cookie, id));
+    ok(await settled.refund(id, used.id, "26.90"));
+    const inApp = ["card", "5.00", "0.00"];
+    const payments = [["card", "0.00", "0.00", [inApp, ["cash", "26.90", "0.00"]]]];
+    expect(await printed(id)).toEqual({ payments, owed: "26.90" });
+  });
+
+  it("prints notes given back once and whole, also where the first card holds less", async () => {
+    const id = await seated();
+    await refundedInApp(await card(id, "5.00", "2.00"), "5.00");
+    await card(id, "21.90", "3.00");
+    const used = (await press(id, "5.00", "5.00")).payments.at(-1)!;
+    ok(await settled.refund(id, used.id, "5.00"));
+    await card(id, "5.00");
+    const { payments } = await printed(id);
+    expect(payments).toHaveLength(3);
+    const inApp = ["card", "5.00", "0.00"];
+    expect(payments).toContainEqual(["card", "-3.00", "0.00", [inApp, ["cash", "5.00", "0.00"]]]);
+    expect(payments).toContainEqual(["card", "24.90", "0.00", []]);
+  });
+
+  it("counts it on each card it came from, one of which gives back what is refunded", async () => {
     const id = await seated();
     await card(id, "10.00", "2.00");
     await refundedInApp(await card(id, "16.90", "2.00"), "4.00");
@@ -1084,6 +1152,8 @@ describe("where a used tip is shown", () => {
   it("leaves it out of Bills' payments, the accountant's refunds and Since the last copy", async () => {
     const { paid, used, tip, notes } = await givenBackInNotes(await closedOwing(), "2.00");
     const { app, cookie, db } = box.venue;
+    const source = sql`select id from bill_payments where id in ${tipSourcesSql(sql`${used}`)}`;
+    expect(db.all(source)).toEqual([{ id: paid }]);
     const { json } = await send(app, cookie, "GET", "/api/transactions?type=payments&preset=any");
     const bills = (json.rows as { transactionId: string }[]).map((row) => row.transactionId);
     expect(bills.filter((id) => [paid, used].includes(id.slice(8)))).toEqual([`payment:${paid}`]);

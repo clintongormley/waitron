@@ -43,6 +43,7 @@ export async function payWithTip(
   if (dashboard) requireDashboardPermission(dashboard, "payment.take");
   const amount = decimalToCents(ask.amount);
   if (amount <= 0) throw invalid("amount");
+  if (dashboard) await requireSettledBill(tx, workingOrderId);
   const reading = deps.clock.now();
   const now = reading.instant;
   const earlier = await findSubmission(tx, workingOrderId, submissionId);
@@ -51,7 +52,6 @@ export async function payWithTip(
     return readTillBalance(tx, workingOrderId, { now });
   if (payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
-  if (dashboard) await requireSettledBill(tx, workingOrderId);
 
   const bill = await readBillBalance(tx, workingOrderId, { now });
   const changed = () => new AppError("bill.changed", { workingOrderId });

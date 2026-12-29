@@ -198,10 +198,10 @@ async function confirmedRefunds(
     select sum(r.applied_amount + r.tip_amount) filter (where r.provider = 'sumup' and r.state = 'completed') as card,
       sum(r.applied_amount + r.tip_amount) filter (where r.method in ('cash', 'outside_waitron') and r.state = 'completed') as cash,
       count(*) filter (where r.state = 'pending') as pending
-    from sales s join tenders t on t.sale_id = s.id
-    join refunds r on r.tender_id = t.id and r.sale_id = s.id
-    where s.working_order_id = ${orderId} and s.corrects_sale_id is null
-      and not ${tipUsedSql(sql`r`)}`);
+    from refunds r where not ${tipUsedSql(sql`r`)} and (r.id in (select tr.id from sales s
+      join tenders t on t.sale_id = s.id join refunds tr on tr.tender_id = t.id and tr.sale_id = s.id
+      where s.working_order_id = ${orderId} and s.corrects_sale_id is null) or r.bill_payment_id in (
+      select b.id from bill_payments b where b.working_order_id = ${orderId} and ${tipUsedSql(sql`b`)}))`);
   if (row?.pending && owing === undefined) return { refunded: null, refundedCash: null };
   const returned = owing?.returned ?? null;
   const card = returned === null ? row?.card : (row?.card ?? 0) + returned;

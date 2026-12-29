@@ -8,11 +8,12 @@ import {
   invoiceCorrections,
   refunds as refundRows,
   tenders,
+  tipUsedSql,
   type Transaction,
 } from "@waitron/db";
 import { centsToDecimal } from "@waitron/shared";
 import { listedWithoutOrder } from "./sale-originals.js";
-import type { RefundRow } from "./bill-payment-rows.js";
+import type { PaymentRow, RefundRow } from "./bill-payment-rows.js";
 import { tendersOfPayments } from "./bill-payment-tenders.js";
 
 // Direct refunds can predate the close. The tender freezes the meal share,
@@ -504,6 +505,20 @@ export async function refundsOfPayments(
       paymentId,
       ...(refund.tenderId && blocked?.has(refund.tenderId) && { emergencySource: true as const }),
     }));
+}
+
+/** Where `payment` is the id of one made with a tip, the payments whose tips its bill used. */
+export const tipSourcesSql = (payment: SQL) => sql`(select b.id from bill_payments made
+  join bill_payments b on b.working_order_id = made.working_order_id
+  left join tenders bt on bt.bill_payment_id = b.id
+  join refunds r on r.bill_payment_id = b.id or (r.sale_id = bt.sale_id and r.tender_id = bt.id)
+  where made.id = ${payment} and ${tipUsedSql(sql`made`)} and not ${tipUsedSql(sql`b`)}
+    and ${tipUsedSql(sql`r`)})`;
+
+/** How a payment was paid; one made with a tip, as the payment the tip came from. */
+export function paidBy(tx: Transaction, row: PaymentRow): PaymentRow["method"] {
+  const from = sql`select method from bill_payments where id in ${tipSourcesSql(sql`${row.id}`)}`;
+  return (tx.get<PaymentRow>(from) ?? row).method;
 }
 
 /** Those of these bill payments a tender names: money a settled sale holds. */

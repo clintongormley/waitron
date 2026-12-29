@@ -59,19 +59,9 @@ The day close closes such a bill (A2397), and Refund on the closed bill then cov
 
 The owner said yes on 29 December 2026, with an amount staff can change. Example: a €26.90 bill paid by
 card with a €2.00 tip owes €2.00 after SumUp's own app refunded €2.00. One press uses the €2.00 of tip.
-The box can do it (`payWithTip`, `apps/server/src/bill-tip-use.ts`): it moves no money, opens no drawer
-and never closes the bill. It tells a screen how much may be used, dates the invoice, and counts the day.
-Nobody can press it yet. Still to build:
-
-- the till's request and the Dashboard's, with the Dashboard's address allowed through Cloud;
-- the right `sale.refund` before cash is paid out of a payment made with a tip, as for the card's own tip
-  (today `payment.take` is enough on the day itself);
-- the receipt and its reprint, the Dashboard's order, the guest's phone and the online order page, which
-  would show "cash 2.00" nobody paid;
-- Bills' payments and refunds, the accountant's refunds without a corrective invoice, "Since the last
-  copy", the managers' alert about an old box's money, and the two slips;
-- a tip used from the Dashboard on a bill that is reopened later;
-- the screens on the till and the Dashboard.
+The till and the Dashboard, also through Cloud, can ask for it (`payWithTip`,
+`apps/server/src/bill-tip-use.ts`): it moves no money, opens no drawer and never closes the bill. Nobody
+can press it yet. Still to build: the screens on the till and the Dashboard.
 
 [Limits](#a2604-using-the-tip).
 
@@ -446,6 +436,10 @@ cuts the work into pull requests. Every point below is the owner's unless marked
     press refuses. The order page sends no tip today.
   - A person's own data copy, the customer search by amount and the difference list of a copied bill
     show it as cash.
+  - Bills' payments and the managers' alert about an old box's money show the card as it was charged,
+    tip included.
+  - Notes given back from it are listed whole under one card, on the receipt, the guest's phone and the
+    Dashboard's order, also when several cards' tips were used.
   - After an emergency switch, a card that the old box recorded a refund of, or whose tip it used, before
     the last copy can give nothing more back on the new box for a closed bill, so its tip is not
     offered there.
