@@ -1,3 +1,4 @@
+import { readFindBill } from "./find-bill-bills.js";
 import { bookingAdvances, bookings } from "@waitron/bookings";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
@@ -1030,6 +1031,36 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
       params: { paymentId: id, reason: "ambiguous", providerStatus: "failed" },
     });
     expect((await billPaymentOf(id)).state).toBe("pending");
+  });
+
+  it("leaves a restored booking charge without a provider record for a manager to confirm", async () => {
+    const v = await setup();
+    const orderId = await advanceOrder(v);
+    const id = await strandBillPayment(v, orderId, { kind: "none" }, "10.00");
+    await suite.db
+      .update(workingOrders)
+      .set({ beforeRestore: true })
+      .where(eq(workingOrders.id, orderId));
+    expect(await withTransaction(suite.db, (tx) => readFindBill(tx, orderId))).toMatchObject({
+      pendingReader: true,
+      restoredCardIds: [id],
+    });
+    const list = await send(v, "GET", "/management-api/payments/bill-payments");
+    expect(await list.json()).toMatchObject([
+      { billPaymentId: id, provider: null, applied: "10.00" },
+    ]);
+    expect((await send(v, "POST", billResolvePath(id))).status).toBe(409);
+    expect((await billPaymentOf(id)).state).toBe("pending");
+    expect(await suite.db.select().from(bookingAdvances)).toEqual([]);
+    const answer = await post(v, attestPath(id), {
+      outcome: "received",
+      note: "Checked",
+      pin: "1234",
+    });
+    expect(await answer.json()).toMatchObject({ outcome: "received" });
+    expect(await suite.db.select().from(bookingAdvances)).toMatchObject([
+      { advanceSaleId: saleIdsFor(orderId)[0] },
+    ]);
   });
 
   it("invoices only the nine euros captured on a ten euro booking request", async () => {

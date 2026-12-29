@@ -99,7 +99,7 @@ function findBillsRelation(
   const live = sql`wo.status in ('open', 'placed')`;
   const eligible =
     workingOrderId === undefined
-      ? sql`wo.id in (
+      ? sql`${staffBill(sql`wo.advance_booking_id`)} and wo.id in (
           select wo.id from working_orders wo where ${live}
           union all
           select wo.id from working_orders wo indexed by working_orders_uncollected_idx
@@ -167,7 +167,7 @@ function findBillsRelation(
     left join invoice_series sr on sr.id = s.series_id
     left join unpaid_departures ud on ud.working_order_id = wo.id
     left join parties p on p.id = wo.party_id
-    where (${inZones?.(sql`wo.id`) ?? sql`1`}) and (${eligible}) and ${staffBill(sql`wo.advance_booking_id`)}
+    where (${inZones?.(sql`wo.id`) ?? sql`1`}) and (${eligible})
       and (wo.source <> ${"customer"} or s.id is not null or ${fromTable} ${includeCopies ? sql`or ${copiedCollection(sql`wo.id`)}` : sql.empty()})
   ), bills as (
     select f.*, z.name as zone_name,
