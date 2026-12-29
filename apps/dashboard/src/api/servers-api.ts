@@ -284,6 +284,19 @@ export interface BoxHealth {
 export interface FiscalRetryView {
   waiting: number;
 }
+export interface GoLiveForm {
+  legalName: string;
+  taxId: string;
+  /** The tax module's own; null where the tax agency takes no certificate. */
+  certificate: unknown;
+  /** Whether Preparation has Stripe connected. */
+  stripe: boolean;
+}
+
+/** LOCAL copy of `GET /api/box/go-live/page`'s answer (`apps/server/src/go-live-boot.ts`). */
+export type GoLivePage =
+  GoLiveForm | { refusal: { code: string; params: object } } | { running: true } | { live: true };
+
 /** LOCAL copy of `POST /api/box/clock-challenge`'s answer (`apps/server/src/box-health-api.ts`). */
 export interface ClockChallengeView {
   challengeId: string;
@@ -457,6 +470,16 @@ export class ServersApi extends PrintingApi {
   }
   retryFiscalSubmissions(): Promise<FiscalRetryView> {
     return this.#request<FiscalRetryView>("/management-api/fiscal-outbox/retry", "POST", {});
+  }
+  getGoLivePage(): Promise<GoLivePage> {
+    return this.#request("/api/box/go-live/page", "GET");
+  }
+  /** Needs a fresh sign-in. `aeatCert` only where the box has no certificate it can use. */
+  goLive(body: {
+    shown: { legalName: string; taxId: string };
+    aeatCert?: unknown;
+  }): Promise<unknown> {
+    return this.#request("/api/box/go-live", "POST", body);
   }
   getBoxNetwork(): Promise<BoxNetwork> {
     return this.#request<BoxNetwork>("/api/box/network", "GET");

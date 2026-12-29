@@ -154,6 +154,19 @@ it("each GET attempt owns its deadline; waiting for a person has none", async ()
   }
 });
 
+it("asks for a fresh sign-in to go live with no recovery code, and says that it is to go live", async () => {
+  const prompt = vi.fn(async () => false);
+  const request: DashboardRequest = async () => {
+    throw refusal;
+  };
+  const gate = createFreshSignInGate({ sessionGeneration: () => 0, prompt });
+  await expect(gate.wrap(request)("/api/box/go-live", "POST")).rejects.toBe(refusal);
+  expect(prompt).toHaveBeenCalledWith(expect.any(AbortSignal), {
+    allowRecoveryCode: false,
+    goLive: true,
+  });
+});
+
 it.each([
   ["/management-api/handover", false],
   ["/management-api/box-joins/66666666-6666-4666-8666-666666666666/check", false],
