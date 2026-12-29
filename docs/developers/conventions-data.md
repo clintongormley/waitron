@@ -1391,6 +1391,9 @@ figures are given, they are what AEAT holds before and after Reopen bill, then P
 
 - The old box moved every dish to a new bill: no receipt that comes back names the first bill, so
   €20.00 becomes €30.00, where €15.00 is right.
+- The old box moved €10.00 of its dishes to a new bill, used the payment there and left the first
+  table open: €15.00, which is right, becomes €25.00. Nothing that comes back tells this bill from a
+  table opened after the last copy.
 - The old box moved a €5.00 dish to a bill that already held one, used the payment there and left the
   first table open: €15.00 becomes €25.00, where €20.00 is right.
 - A box that never held the bill passed its receipt on, which takes two lost boxes and then an older
@@ -1401,6 +1404,9 @@ figures are given, they are what AEAT holds before and after Reopen bill, then P
 - The old box's own receipt of the table came back too: nothing is asked and nothing is filed, as
   before A2601. A table it split stays at €20.00, where €15.00 is right. One it closed in cash and
   gave back in full, with the payment used on a separate table, stays at €20.00, where €30.00 is right.
+- The table was printed before the switch, both boxes then took a dish off it, and a third box used the
+  payment on another table (run with a third box made by hand): €10.00 is asked and nothing is filed.
+  Once paid, the bill shows it as overpaid.
 
 Guards: `packages/core/src/record-correction.two-boxes.test.ts`, `packages/db/src/correctives-of.test.ts`
 and `apps/server/src/return-booking-payment-twice.test.ts`, weaker than the rule: named cases only,
