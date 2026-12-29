@@ -154,6 +154,31 @@ private address opened. The outside name signed by the box produced `NET::ERR_CE
 the same outside name opened under the unrestricted test control. iOS remains untested.
 [Device result](https://github.com/clintongormley/waitron/pull/4407)
 
+## A running business changes its tax ID
+
+The owner, 29 December 2026: "it should be possible to change the tax ID of a running business, I would
+imagine, no? it may be something we have to deal with at some stage." **Not started until the owner asks.**
+
+*Example:* Ana runs her bar in her own name and forms a company. The bar, its staff and its guests stay the
+same; its tax ID changes.
+
+**What we know**
+
+- One database holds one taxpayer, so today the new tax ID needs a new venue on a fresh database
+  (`deploy/README.md` → _Moving to a new tax ID_).
+- Invoices already issued stay with the old tax ID, in the old database.
+- The menus, tables, printers and staff can come over in a configuration export; staff arrive suspended,
+  with no PIN or password (`packages/db/src/configuration-transfer.ts`,
+  `packages/identity/src/configuration-transfer.ts`, the same page of `deploy/README.md`).
+- Bookings do not come over: that module exports nothing (`packages/composition/src/modules.ts`).
+
+**What we do not know**
+
+- Whether bookings, advance payments and gift money already taken may move to the new taxpayer, and
+  with which papers. Nobody has asked an adviser.
+- Whether the change can happen on the same box without a new venue.
+- What a bill still open at the moment of the change becomes.
+
 ## Loose ends left by A496 (moving to a new tax ID).
 
 - How long, and in what form, an old taxpayer's database must be kept. Not checked;

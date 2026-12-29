@@ -336,6 +336,9 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 
 _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
+- **A running business changes its tax ID**, for example when a self-employed owner forms a company. Today
+  it needs a new venue on a fresh database. Not started until the owner asks (owner, 2026-12-29).
+  [Detail](backlog/setup.md#a-running-business-changes-its-tax-id)
 - **Loose ends left by A496 (moving to a new tax ID).**
   [Detail](backlog/setup.md#loose-ends-left-by-a496-moving-to-a-new-tax-id)
 

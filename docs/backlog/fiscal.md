@@ -1759,9 +1759,7 @@ paying**, which cancels the receipt rather than correcting it, still refuses bot
 `recordVoid`).)
 In Preparation, **Close without paying** refused a bill printed before the tax ID changed
 with nothing served. Preparation sends no filing to get an answer. Taking payment closed the bill
-(A2370-TAXID, Lane L, 2026-12-29, `409 fiscal.original_unanswered`). A **Change customer** made after that tax ID
-change, first or later, files its credit from the new tax ID for an invoice from the old one (tried in A2572's review,
-2026-12-29); a Live restaurant cannot change its tax ID this way.
+(A2370-TAXID, Lane L, 2026-12-29, `409 fiscal.original_unanswered`).
 
 _2026-12-10 (A1986, pull requests 1a-i and 1a-ii): the box can close a table's bill whose guests left
 without paying (a Counter order too since pull request 1c), when something on it was served (`/api/bills/:id/close-without-paying`). The owner, 9 December: "If a dish is served then it should be billed". What the
