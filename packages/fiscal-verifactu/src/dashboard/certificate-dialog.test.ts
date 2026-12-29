@@ -166,17 +166,13 @@ async function validate(dialog: AeatCertificateDialog) {
   await vi.waitFor(() => expect(text(save(dialog))).toBe(t("aeat_certificate.dialog.save")));
 }
 
-const CLOSED = "AEAT did not answer, so it may have refused this certificate.";
+const FAILED = "Request unsuccessful, please try again.";
 
 describe("dashboard-aeat-certificate-dialog", () => {
-  async function staged() {
-    const { dialog, request, saved, persist } = await open({});
-    const opened = openedFile;
-    return { dialog, request, saved, persist, opened };
-  }
+  const opened = openedFile;
 
   it("an installed file offers only Back until a name edit, then saves without checking or uploading", async () => {
-    const { dialog, request, saved, persist, opened } = await staged();
+    const { dialog, request, saved, persist } = await open({});
     request.mockResolvedValueOnce({ ...opened, installed: true, nameDiffers: false });
     await filled(dialog);
     await press(dialog);
@@ -201,7 +197,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it("confirms a replacement after a lost reply only if Read finds that file installed", async () => {
-    const { dialog, request, persist, opened } = await staged();
+    const { dialog, request, persist } = await open({});
     request
       .mockResolvedValueOnce(opened)
       .mockResolvedValueOnce({ reason: "valid" })
@@ -211,10 +207,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
       if (!(await installed?.())) throw { code: "connection.failed" };
     });
     await filled(dialog);
-    await press(dialog);
-    await vi.waitFor(() => expect(text(save(dialog))).toBe("Validate certificate"));
-    await press(dialog);
-    await vi.waitFor(() => expect(text(save(dialog))).toBe("Save"));
+    await validate(dialog);
     await press(dialog);
     await vi.waitFor(() =>
       expect(actions(dialog).error).toBe("Request unsuccessful, please try again."),
@@ -231,17 +224,14 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it("an expired validation sends Save back to Details and requires another check", async () => {
-    const { dialog, request, persist, opened } = await staged();
+    const { dialog, request, persist } = await open({});
     request
       .mockResolvedValueOnce(opened)
       .mockResolvedValueOnce({ reason: "valid" })
       .mockResolvedValueOnce({ reason: "closed" });
     persist.mockRejectedValueOnce({ code: "fiscal.certificate_not_validated" });
     await filled(dialog);
-    await press(dialog);
-    await vi.waitFor(() => expect(text(save(dialog))).toBe("Validate certificate"));
-    await press(dialog);
-    await vi.waitFor(() => expect(text(save(dialog))).toBe("Save"));
+    await validate(dialog);
     await press(dialog);
     await vi.waitFor(() => expect(text(save(dialog))).toBe("Validate certificate"));
     expect(passField(dialog).value).toBe("Bar Ltd");
@@ -257,7 +247,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it("an unknown tax ID returns to Details and marks just the submitted ID until corrected", async () => {
-    const { dialog, request, opened } = await staged();
+    const { dialog, request } = await open({});
     request
       .mockResolvedValueOnce({
         ...opened,
@@ -287,7 +277,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it("Back cancels a check and a late Valid cannot enable Save", async () => {
-    const { dialog, request, opened } = await staged();
+    const { dialog, request } = await open({});
     let resolve!: (value: { reason: string }) => void;
     const late = new Promise<{ reason: string }>((done) => (resolve = done));
     request
@@ -315,7 +305,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it("drops the adopted company on file change and keeps a typed correction", async () => {
-    const { dialog, request, opened } = await staged();
+    const { dialog, request } = await open({});
     request
       .mockResolvedValueOnce({
         ...opened,
@@ -355,7 +345,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it("shows another live company's details with only Back", async () => {
-    const { dialog, request, opened } = await staged();
+    const { dialog, request } = await open({});
     dialog.taxWindow.mode = "live";
     request.mockResolvedValueOnce({
       outcome: "refused",
@@ -375,7 +365,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it("offers Save for a name-bound answer after trimming spaces", async () => {
-    const { dialog, request, opened } = await staged();
+    const { dialog, request } = await open({});
     request
       .mockResolvedValueOnce(opened)
       .mockResolvedValueOnce({ reason: "valid", nameBound: true });
@@ -389,7 +379,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it("rereads the card after Back during Save", async () => {
-    const { dialog, request, opened, persist } = await staged();
+    const { dialog, request, persist } = await open({});
     request.mockResolvedValueOnce(opened).mockResolvedValueOnce({ reason: "valid" });
     request.mockRejectedValueOnce({ code: "connection.failed" });
     persist.mockImplementationOnce(() => new Promise(() => {}));
@@ -407,7 +397,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it("Continue only reads, Back keeps edits and Valid waits for an explicit Save", async () => {
-    const { dialog, request, saved, persist, opened } = await staged();
+    const { dialog, request, saved, persist } = await open({});
     request
       .mockResolvedValueOnce(opened)
       .mockResolvedValueOnce(opened)
@@ -732,53 +722,10 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "This file has no private key.",
     ],
     [
-      "the same certificate",
-      { outcome: "refused", reason: "same", field: "file" },
-      "file",
-      "This certificate is already installed.",
-    ],
-    [
       "too large",
       { outcome: "refused", reason: "too_large", field: "file" },
       "file",
       "This file is too large to be a certificate.",
-    ],
-    [
-      "unreachable",
-      { outcome: "refused", reason: "unreachable" },
-      "bottom",
-      "Waitron could not reach AEAT.",
-    ],
-    ["E5 closed", { outcome: "refused", reason: "closed" }, "bottom", CLOSED],
-    [
-      "AEAT's refusal page",
-      { outcome: "refused", reason: "not_accepted" },
-      "bottom",
-      "AEAT did not accept this certificate.",
-    ],
-    [
-      "AEAT's numbered refusal",
-      {
-        outcome: "refused",
-        reason: "aeat_refused",
-      },
-      "bottom",
-      "This certificate cannot submit records for your tax ID.",
-    ],
-    [
-      "a SOAP fault",
-      {
-        outcome: "refused",
-        reason: "aeat_fault",
-      },
-      "bottom",
-      "AEAT answered with an error.",
-    ],
-    [
-      "an HTTP error",
-      { outcome: "refused", reason: "aeat_http" },
-      "bottom",
-      "AEAT answered with an error.",
     ],
     [
       "anything else",
@@ -820,8 +767,8 @@ describe("dashboard-aeat-certificate-dialog", () => {
   it("keeps a field's refusal until that field changes, and a bottom one until Save is pressed again", async () => {
     const answers: InstallAnswerView[] = [
       { outcome: "refused", reason: "passphrase_wrong", field: "passphrase" },
-      { outcome: "refused", reason: "closed" },
-      { outcome: "refused", reason: "same", field: "file" },
+      { outcome: "refused", reason: "unavailable" },
+      { outcome: "refused", reason: "unreadable", field: "file" },
     ];
     const { dialog } = await open({ install: async () => answers.shift()! });
     await filled(dialog);
@@ -836,12 +783,12 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(passField(dialog).error).toBe("");
     expect(actions(dialog).error).toBe("");
     await press(dialog);
-    await vi.waitFor(() => expect(actions(dialog).error).toBe(CLOSED));
+    await vi.waitFor(() => expect(actions(dialog).error).toBe(FAILED));
     await type(dialog, "cert pass 10");
-    expect(actions(dialog).error).toBe(CLOSED);
+    expect(actions(dialog).error).toBe(FAILED);
     await press(dialog);
     await vi.waitFor(() =>
-      expect(fileField(dialog).error).toBe("This certificate is already installed."),
+      expect(fileField(dialog).error).toBe("Waitron cannot read this certificate file."),
     );
     expect(actions(dialog).error).toBe("");
     await choose(dialog, certificate());
@@ -889,7 +836,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
       install: async () => {
         attempts += 1;
         if (attempts === 1) return Promise.reject({ code: "fiscal.certificate_changed" });
-        return { outcome: "refused", reason: "same", field: "file" };
+        return { outcome: "refused", reason: "unreadable", field: "file" };
       },
     });
     await filled(dialog);
@@ -921,12 +868,12 @@ describe("dashboard-aeat-certificate-dialog", () => {
 
   it("closing after a refusal that is not a conflict reads nothing again", async () => {
     const { dialog, reads } = await open({
-      install: async () => ({ outcome: "refused", reason: "same", field: "file" }),
+      install: async () => ({ outcome: "refused", reason: "unreadable", field: "file" }),
     });
     await filled(dialog);
     await press(dialog);
     await vi.waitFor(() =>
-      expect(fileField(dialog).error).toBe("This certificate is already installed."),
+      expect(fileField(dialog).error).toBe("Waitron cannot read this certificate file."),
     );
     const close = closed(dialog);
     await userEvent.click(q(dialog, "[data-test=certificate-cancel]"));
@@ -971,24 +918,29 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it.each([
-    [{ outcome: "refused", reason: "not_accepted" }, "La AEAT no ha aceptado este certificado."],
-    [
-      {
-        outcome: "refused",
-        reason: "aeat_refused",
-      },
-      "Este certificado no permite enviar registros para tu NIF.",
-    ],
-  ] satisfies Array<[InstallAnswerView, string]>)(
-    "says AEAT's refusal in Spanish (%o)",
-    async (answer, sentence) => {
-      setLocale("es");
-      const { dialog } = await open({ install: async () => answer });
-      await filled(dialog);
-      await press(dialog);
-      await vi.waitFor(() => expect(actions(dialog).error).toBe(sentence));
-    },
-  );
+    ["en", "unreachable", "Waitron could not reach AEAT's test service."],
+    ["en", "closed", "AEAT did not answer, so it may have refused this certificate."],
+    ["en", "not_accepted", "AEAT did not accept this certificate."],
+    ["en", "aeat_refused", "This certificate cannot submit records for your tax ID."],
+    ["en", "aeat_fault", "AEAT answered with an error."],
+    ["en", "aeat_http", "AEAT answered with an error."],
+    ["es", "not_accepted", "La AEAT no ha aceptado este certificado."],
+    ["es", "aeat_refused", "Este certificado no permite enviar registros para tu NIF."],
+  ])("shows %s %s at Check and offers another attempt", async (language, reason, sentence) => {
+    setLocale(language);
+    const { dialog, request } = await open({});
+    request.mockResolvedValueOnce(openedFile).mockResolvedValueOnce({ reason });
+    await filled(dialog);
+    await press(dialog);
+    await vi.waitFor(() => expect(fileField(dialog)).toBeNull());
+    await press(dialog);
+    await vi.waitFor(() => expect(text(q(dialog, "[role=status]"))).toContain(sentence));
+    expect(text(save(dialog))).toBe(t("aeat_certificate.validate.again"));
+    expect(save(dialog).disabled).toBe(false);
+    expect(save(dialog).variant).toBe(
+      ["not_accepted", "aeat_refused"].includes(reason) ? "secondary" : "primary",
+    );
+  });
 
   it("on installed closes, and the card shows the installed line and reads again", async () => {
     const renewed = view({
@@ -1114,7 +1066,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
 
   it("saves on Enter in the passphrase field", async () => {
     const { dialog, install } = await open({
-      install: async () => ({ outcome: "refused", reason: "same", field: "file" }),
+      install: async () => ({ outcome: "refused", reason: "unreadable", field: "file" }),
     });
     await filled(dialog);
     const inner = passField(dialog).shadowRoot!.querySelector("input")!;
@@ -1258,6 +1210,13 @@ describe("certificate check self-service choices", () => {
   });
 });
 
+it("omits Issued to when the installed holder is unknown", async () => {
+  const installed = { ...view().installed!, organisation: null, taxId: null };
+  const { dialog } = await open({ details: true, reads: [async () => view({ installed })] });
+  expect(text(q(dialog, "dl"))).not.toContain("Issued to");
+  expect(text(q(dialog, "dl"))).toContain("Valid until");
+});
+
 it.each([null, "Example"])(
   "Change locks a matching company without a holder (%s)",
   async (organisation) => {
@@ -1282,6 +1241,8 @@ it.each(["company", "person"] as const)(
     });
     expect(dialog.shadowRoot!.textContent).toContain("Bar Ltd");
     expect(dialog.shadowRoot!.textContent).toContain("Expired on");
+    expect.soft(getComputedStyle(q(dialog, "dl")).marginBlock).toBe("0px");
+    expect(text(q(dialog, "dl strong"))).toContain("Expired on");
     expect(passField(dialog).value).toBe("Bar");
     const id = q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]");
     expect(id.disabled).toBe(kind === "company");

@@ -86,7 +86,6 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.save": "Garda",
   "aeat_certificate.dialog.busy": "Comprobando coa AEAT…",
   "aeat_certificate.refused.too_large": "Este ficheiro é demasiado grande para ser un certificado.",
-  "aeat_certificate.refused.unavailable": "O servidor non puido comprobar este certificado.",
   "aeat_certificate.refused.unreadable": "Waitron non pode ler este ficheiro de certificado.",
   "aeat_certificate.refused.old_encryption": "Este ficheiro usa un cifrado antigo.",
   "aeat_certificate.refused.no_private_key": "Este ficheiro non ten chave privada.",

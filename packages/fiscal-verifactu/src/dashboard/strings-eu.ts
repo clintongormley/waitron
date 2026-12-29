@@ -86,8 +86,6 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.save": "Gorde",
   "aeat_certificate.dialog.busy": "AEATrekin egiaztatzen…",
   "aeat_certificate.refused.too_large": "Fitxategi hau handiegia da ziurtagiria izateko.",
-  "aeat_certificate.refused.unavailable":
-    "Waitron zerbitzariak ezin izan du ziurtagiri hau egiaztatu.",
   "aeat_certificate.refused.unreadable": "Waitronek ezin du ziurtagiriaren fitxategi hau irakurri.",
   "aeat_certificate.refused.old_encryption": "Fitxategi honek zifratze zaharra erabiltzen du.",
   "aeat_certificate.refused.no_private_key": "Fitxategi honek ez du gako pribaturik.",

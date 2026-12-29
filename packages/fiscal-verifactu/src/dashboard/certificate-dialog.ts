@@ -83,7 +83,6 @@ const same = (a: Draft, b: Draft) =>
   a.passphrase === b.passphrase;
 
 const REFUSAL_KEYS: Record<string, AeatCertificateKey> = {
-  unavailable: "aeat_certificate.refused.check_failed",
   too_large: "aeat_certificate.refused.too_large",
   unreadable: "aeat_certificate.refused.unreadable",
   old_encryption: "aeat_certificate.refused.old_encryption",
@@ -91,15 +90,7 @@ const REFUSAL_KEYS: Record<string, AeatCertificateKey> = {
   passphrase_wrong: "aeat_certificate.refused.passphrase_wrong",
   expired: "aeat_certificate.refused.expired",
   not_yet_valid: "aeat_certificate.refused.not_yet_valid",
-  same: "aeat_certificate.refused.same",
   other_taxpayer: "aeat_certificate.refused.other_taxpayer",
-  unreachable: "aeat_certificate.refused.unreachable",
-  closed: "aeat_certificate.refused.closed",
-  not_accepted: "aeat_certificate.refused.not_accepted",
-  aeat_refused: "aeat_certificate.refused.aeat_refused",
-  aeat_fault: "aeat_certificate.refused.aeat_fault",
-  aeat_http: "aeat_certificate.refused.aeat_fault",
-  check_failed: "aeat_certificate.refused.check_failed",
 };
 
 function refusalOf(answer: InstallAnswerView): CertificateRefusal {
@@ -131,7 +122,7 @@ export class AeatCertificateDialog extends LitElement {
         justify-self: start;
       }
       p,
-      .details {
+      dl.details {
         margin: 0;
       }
       .answer:not(:has(p)) {

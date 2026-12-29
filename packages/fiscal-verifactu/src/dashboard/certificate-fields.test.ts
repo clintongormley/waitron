@@ -145,17 +145,20 @@ it("drops a read reply after the account clears the file", async () => {
 
 const details = { legalName: "Deli", taxId: "B12345674" };
 
-it("keeps Valid for a company name edit but never another tax ID or file", async () => {
+async function openedFields(installed = false) {
   const fields = new CertificateFields();
   draw(fields);
   await fill(3);
-  const request = vi
-    .fn<DashboardRequest>()
-    .mockResolvedValueOnce(answer)
-    .mockResolvedValue({ reason: "valid" });
+  const request = vi.fn<DashboardRequest>().mockResolvedValueOnce({ ...answer, installed });
   const client = new AeatCertificateClient(request as DashboardRequest);
   const signal = new AbortController().signal;
   await fields.read(client, signal);
+  return { fields, request, client, signal };
+}
+
+it("keeps Valid for a company name edit but never another tax ID or file", async () => {
+  const { fields, request, client, signal } = await openedFields();
+  request.mockResolvedValue({ reason: "valid" });
   expect(await fields.check(client, details, signal)).toEqual({ reason: "valid" });
   expect(request.mock.calls[1]?.[2]).toEqual({
     ...details,
@@ -204,17 +207,9 @@ it("Back drops even a successful check that answers afterwards", async () => {
 });
 
 it("does not resend an already installed file or keep a check across an account change", async () => {
-  const fields = new CertificateFields();
-  draw(fields);
-  await fill(3);
+  const { fields, request, client, signal } = await openedFields(true);
   const pending = held();
-  const request = vi
-    .fn<DashboardRequest>()
-    .mockResolvedValueOnce({ ...answer, installed: true })
-    .mockReturnValueOnce(pending.promise);
-  const client = new AeatCertificateClient(request as DashboardRequest);
-  const signal = new AbortController().signal;
-  await fields.read(client, signal);
+  request.mockReturnValueOnce(pending.promise);
   const check = fields.check(client, details, signal);
   await vi.waitFor(() => expect(request.mock.calls[1]?.[2]).toEqual(details));
   fields.clear();
@@ -224,17 +219,10 @@ it("does not resend an already installed file or keep a check across an account 
 });
 
 it("requires the file to open again after editing the passphrase even after Valid", async () => {
-  const fields = new CertificateFields();
-  draw(fields);
-  await fill(3);
-  const request = vi
-    .fn<DashboardRequest>()
-    .mockResolvedValueOnce(answer)
+  const { fields, request, client, signal } = await openedFields();
+  request
     .mockResolvedValueOnce({ reason: "valid" })
     .mockResolvedValueOnce({ outcome: "refused", reason: "passphrase_wrong" });
-  const client = new AeatCertificateClient(request as DashboardRequest);
-  const signal = new AbortController().signal;
-  await fields.read(client, signal);
   await fields.check(client, details, signal);
   expect(fields.validFor(details)).toBe(true);
   await userEvent.fill(native("wt-input"), "mistyped");
@@ -244,17 +232,9 @@ it("requires the file to open again after editing the passphrase even after Vali
 });
 
 it("prepares one save with the checked replacement and the original values and revision", async () => {
-  const fields = new CertificateFields();
-  draw(fields);
-  await fill(3);
+  const { fields, request, client, signal } = await openedFields();
   const expected = { ...details, legalName: "Original" };
-  const request = vi
-    .fn<DashboardRequest>()
-    .mockResolvedValueOnce(answer)
-    .mockResolvedValueOnce({ reason: "valid" });
-  const client = new AeatCertificateClient(request as DashboardRequest);
-  const signal = new AbortController().signal;
-  await fields.read(client, signal);
+  request.mockResolvedValueOnce({ reason: "valid" });
   expect(await fields.saveBody(details, expected, "rev", signal)).toBeUndefined();
   await fields.check(client, details, signal);
   expect(await fields.saveBody(details, expected, "rev", signal)).toEqual({
@@ -268,16 +248,8 @@ it("prepares one save with the checked replacement and the original values and r
 });
 
 it("omits an already installed file for a name edit and requires a check for a new ID", async () => {
-  const fields = new CertificateFields();
-  draw(fields);
-  await fill(3);
-  const request = vi
-    .fn<DashboardRequest>()
-    .mockResolvedValueOnce({ ...answer, installed: true })
-    .mockResolvedValueOnce({ reason: "valid" });
-  const client = new AeatCertificateClient(request as DashboardRequest);
-  const signal = new AbortController().signal;
-  await fields.read(client, signal);
+  const { fields, request, client, signal } = await openedFields(true);
+  request.mockResolvedValueOnce({ reason: "valid" });
   const renamed = { ...details, legalName: "New" };
   expect(await fields.saveBody(renamed, details, "rev", signal)).toEqual({
     ...renamed,
