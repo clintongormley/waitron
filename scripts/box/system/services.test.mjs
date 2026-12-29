@@ -215,6 +215,25 @@ describe("the start after a trial", () => {
     await settled({ ...open, state: "failed" });
   });
 
+  it("ends a trial whose mark is gone, on every start but a trial's", async () => {
+    runs("a");
+    rmSync(join(paths.boot, "trial"));
+    await settle();
+    await settled({ ...open, state: "failed" });
+    const unit = readFileSync(resolve("deploy/box/waitron-system-settle.service"), "utf8");
+    expect(unit.match(/^Condition.*$/gm)).toEqual(["ConditionPathExists=!/run/waitron-trial"]);
+  });
+
+  it("changes nothing when there is no trial to end", async () => {
+    rmSync(join(paths.boot, "trial"));
+    put("once.env", "once=b\n");
+    await writeState(paths, { ...open, state: "ready" });
+    const before = readFileSync(paths.state, "utf8");
+    await settle();
+    expect(readFileSync(paths.state, "utf8")).toBe(before);
+    expect(readFileSync(join(paths.boot, "once.env"), "utf8")).toBe(grubNote("once=b\n"));
+  });
+
   it("ends a trial whose record is gone", async () => {
     rmSync(paths.state);
     await settle();

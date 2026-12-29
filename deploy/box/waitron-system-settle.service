@@ -1,7 +1,6 @@
 [Unit]
 Description=Record how the trial of an updated system ended
 RequiresMountsFor=/boot /opt
-ConditionPathExists=/boot/trial
 ConditionPathExists=!/run/waitron-trial
 
 [Service]

@@ -46,9 +46,10 @@ export async function runTrial({
 
 /** Ends what is left of a trial. The mark goes last, so a power cut here only repeats this. */
 export async function settleTrial({ paths = SYSTEM_PATHS } = {}) {
-  await clearOnce(paths);
-  const { running, usual } = await readNotes(paths);
+  const { running, usual, mark } = await readNotes(paths);
   const state = await readState(paths);
+  if (!mark && state?.state !== "trial") return;
+  await clearOnce(paths);
   if (state?.state === "trial") {
     const accepted = running === state.system && usual === state.system;
     await writeState(paths, { ...state, state: accepted ? "updated" : "failed" });
