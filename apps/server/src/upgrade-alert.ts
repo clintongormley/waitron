@@ -1,5 +1,6 @@
 import type { AlertSource, OngoingAlert } from "@waitron/module";
-import { type BuiltRelease, compareReleaseVersions } from "@waitron/shared";
+import { addDay, type BuiltRelease, compareReleaseVersions } from "@waitron/shared";
+import { TESTED_SYSTEM_DATE } from "../../../scripts/box/system/tested-date.mjs";
 import type { BoxHostClient, UpgradeStatus } from "./box-host-client.js";
 import "./errors.js";
 import { createTtlCache } from "./ttl-cache.js";
@@ -65,6 +66,32 @@ export function upgradeAlertSource(deps: {
           params: { reason: waiting.reason },
         });
       return alerts;
+    },
+  };
+}
+
+/** Counted from the end of the tested day, not from the Waitron upgrade that brought it. */
+export function systemUpdateAlertSource({
+  updateWaits,
+  tested = TESTED_SYSTEM_DATE,
+}: {
+  updateWaits: () => Promise<boolean>;
+  tested?: string;
+}): AlertSource {
+  const since = `${addDay(tested, 1)}T00:00:00.000Z`;
+  return {
+    area: "box",
+    permission: "system.manage",
+    readOutsideTransaction: true,
+    async read({ now }) {
+      if (!(await updateWaits())) return [];
+      const code =
+        now.getTime() - Date.parse(since) < 14 * DAY_MS
+          ? "upgrade.system_available"
+          : "upgrade.system_waiting";
+      return [
+        { key: code, code, severity: "warning", since: null, screen: "box-status", params: {} },
+      ];
     },
   };
 }

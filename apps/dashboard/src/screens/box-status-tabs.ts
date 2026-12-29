@@ -23,6 +23,7 @@ const group: Record<PartId, BoxTab> = {
   clock: "box",
   disk: "box",
   upgrade: "upgrades",
+  system: "upgrades",
 };
 
 export function selectedTab(view: string | null): BoxTab {
@@ -73,6 +74,7 @@ export function boxStatusTabs(
   network: PartState | undefined,
   kept: boolean,
   select: (tab: BoxTab) => void,
+  /** Without Box system, which the panel draws after Automatic upgrades. */
   panel: (tab: BoxTab, rows: PartRow[]) => TemplateResult,
 ) {
   const parts = tabs.map((key) => {
@@ -95,7 +97,7 @@ export function boxStatusTabs(
       dot: html`<span class="tab-dot-slot" slot=${"leading-" + key}
         >${state === "hidden" ? nothing : html`<span class=${"station-dot " + mark}></span>`}</span
       >`,
-      content,
+      content: content.filter(({ id }) => id !== "system"),
     };
   });
   return html`<wt-tabs
@@ -147,12 +149,14 @@ export function boxPanel(
     network,
     power,
     automatic,
+    system,
   }: {
     notice: PanelContent;
     row: (part: PartRow) => TemplateResult;
     network: PanelContent;
     power: PanelContent;
     automatic: PanelContent;
+    system: PanelContent;
   },
 ) {
   return html`<div class="kept-rows" data-test=${notice !== nothing ? "load-error" : nothing}>
@@ -168,7 +172,7 @@ export function boxPanel(
       }
     </div>
     ${tab === "box" ? html`${network} ${power}` : nothing}
-    ${tab === "upgrades" ? automatic : nothing}`;
+    ${tab === "upgrades" ? html`${automatic} ${system}` : nothing}`;
 }
 
 export function recoveryControl(root: ShadowRoot | null) {

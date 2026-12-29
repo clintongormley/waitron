@@ -5149,6 +5149,12 @@ the write lock. Box status shows **Disk not locked** when the installed disk hea
 the `waitron-disk-not-locked` token. The request takes no device name. On failure the server keeps the last
 confirmed answer until another successful read or a restart. It logs the first failure in a row.
 
+_2026-12-29, A2412:_ it also forwards `system.read`, `system.prepare` and `system.restart` to
+`/opt/waitron-host/box/system-update/system/system-host.mjs` when that file and
+`/etc/waitron-system` are there; otherwise they answer `unknown_request`. The two that change
+something run one at a time under `system.lock`, and answer once the step's service has been asked to
+start, not when it has finished.
+
 **The host service** (`deploy/box/`). `waitron-box.socket` listens on `/run/waitron-box/box.sock`
 (`Accept=yes`, owner `root`, group `waitron-box`, mode `0660`, at most four connections at once) and
 starts one `waitron-box@.service` per connection. That runs `waitron-box.sh` as root, its error
@@ -5230,10 +5236,10 @@ systemd v257's `src/timesync/timesyncd-manager.c`, read, not measured, they go o
 `PollIntervalMaxSec=`, 34 min 8 s by default), and a restart synchronised it in under half a
 second, twice. It logs `time_service.restarted` at the first
 restart and every tenth, and `time_service.restart_failed` once per distinct failure.
-The same file's `boxHostRequests()` asks the host's B3 requests and `storage.list`/`storage.release` and answers the same way, with
+The same file's `boxHostRequests()` asks the host's B3 requests, `storage.list`/`storage.release` and the three `system.*` requests, and answers the same way, with
 two more answers, `unsupported` (the host does not take that request) and `invalid` (nothing sent),
 and one difference: a whole reply line that arrived before the connection broke is read as the
-reply, not `lost`; the routes in `apps/server/src/box-host-api.ts` call it for every request but `tag.write`, `storage.list` and `storage.release`, behind `system.manage` ([B3 PR 9's plan](../superpowers/plans/2026-11-06-b3-9-host-routes.md)). Both
+reply, not `lost`; the routes in `apps/server/src/box-host-api.ts` call it for the network and screen requests, and `apps/server/src/box-system.ts` for the `system.*` requests; a person's requests are behind `system.manage`, and the server sends `system.read` itself, for Box status and the alerts ([B3 PR 9's plan](../superpowers/plans/2026-11-06-b3-9-host-routes.md)). Both
 clients read an empty socket path as the default, `/run/waitron-box/box.sock`.
 
 **Who may set it** (`apps/server/src/clock-correction.ts`, one correction per server, built in

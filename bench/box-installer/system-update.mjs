@@ -58,6 +58,12 @@ const chooseOld = run(
   `import {writeUsual} from "/opt/waitron-host/box/system-update/system/notes.mjs"; await writeUsual({boot:"/boot"},"a");`,
 );
 
+const askHost = `ask() { ${run(
+  `import net from "node:net"; let text=""; const person={source:"person",person:"rehearsal"}; const c=net.connect("/run/waitron-box/box.sock"); c.setTimeout(15000,()=>c.destroy(Error("no answer in 15 seconds"))); c.on("connect",()=>c.write("system."+process.argv[1]+" "+JSON.stringify({...(process.argv[2]&&{date:process.argv[2]}),actor:person})+"\\n")); c.on("data",data=>text+=data); c.on("end",()=>process.stdout.write(text));`,
+)} "$@"; }
+expect() { answer=$(ask $1); echo "$answer" | jq -e "$2"; }
+`;
+
 const record = (system) => `out=/run/a2412-record
 mkdir -p "$out/registers-${system}" "$out/boot/a" "$out/boot/b" "$out/boot/efi/EFI/BOOT"
 cat /sys/kernel/security/tpm0/binary_bios_measurements >"$out/record-${system}.bin"
@@ -162,6 +168,33 @@ if dpkg-query -W | cmp - /opt/waitron/a2412-packages; then exit 1; fi${done}`,
       const later = new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
       await restarted("prepare-again", prepare(later), later, "ba");
       await whole("trial-again", `${accepted("a", later)}${done}`);
+    },
+    async "system-update-asked"() {
+      await whole(
+        "asked",
+        `test "$(system)" = a
+${start}${opened}${askHost}
+expect read '.state=="idle" and .date=="${from}"'
+expect "restart ${date}" '.reason=="not_ready"'
+expect "prepare ${date}" '.ok'
+expect "prepare ${date}" '.reason=="busy"'
+expect read '.state=="preparing" and .target=="${date}"'
+until expect read '.state!="preparing"'; do sleep 10; done
+expect read '.state=="ready" and .target=="${date}"'
+until [ "$(systemctl is-active ${PREPARE})" = inactive ]; do sleep 1; done
+expect "restart ${date}" '.ok'
+expect read '.state=="restarting"'
+echo A2412_DONE
+systemd-run --collect --no-block bash -c 'while [ "$(systemctl is-active ${RESTART})" = activating ]; do sleep 1; done; systemctl is-failed ${RESTART} || exit 0; journalctl -b --no-pager -u ${RESTART} >/dev/ttyS0; systemctl poweroff'
+`,
+        { hours: 6 },
+      );
+      expectNotes("asked", true);
+      await whole(
+        "trial",
+        `${accepted()}${askHost}
+expect read '.state=="updated" and .date=="${date}" and .target=="${date}"'${done}`,
+      );
     },
     async "system-update-stopped"() {
       await restarted("prepare", prepare());

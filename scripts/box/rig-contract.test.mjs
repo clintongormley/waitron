@@ -150,6 +150,7 @@ describe("parseRigArgs", () => {
       "upgrade-goes-back",
       "system-update-base",
       "system-update-accept",
+      "system-update-asked",
       "system-update-stopped",
       "system-update-power-cut",
       "system-update-broken-copy",

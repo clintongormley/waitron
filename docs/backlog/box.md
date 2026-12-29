@@ -81,19 +81,22 @@ installation to keep up with security updates."
 
 - **Update Debian on a second copy of the system**, so that a bad update can go back to the old one.
   Built: the disk has room for two systems, and starts through Debian's signed files;
-  the box updates the second system, tries it once and returns to the old one if a check fails. On
+  the box updates the second system, tries it once and returns to the old one if a check fails.
+  A manager starts it on Box status. On
   2026-12-29 the emulator showed an update that is kept, from `a` to `b` and from `b` to a new `a`,
-  and the return to the old system: when Waitron did not start, when the copy's key, disk entry or
-  kernel was broken, and after a power cut. The box's time limits were three times longer there,
+  one asked for through the box's socket as the server does it, and the return to the old system:
+  when Waitron did not start, when the copy's key, disk entry or kernel was broken, and after a
+  power cut. The box's time limits were three times longer there,
   because the emulator is slow. Open, in the
-  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the button on Box status for
-  managers and administrators (PR C), without which nobody can start an update; and an update in the
-  emulator on a disk that is not locked, which was never run. A restaurant also needs the installer
-  for real machines (B3-REAL).
+  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): an update on a disk
+  that is not locked was never run in the emulator; and one update on a real box, with its real time
+  limits and the plug pulled twice, is needed before the first restaurant (on the list for the
+  [next session at the real box](printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)),
+  which also needs the installer for real machines (B3-REAL).
 - **Update Docker itself**, before the first restaurant. The update above leaves Docker at the
   version the box was installed with.
-- **Update a spare box's system too**, before the first restaurant with two boxes. PR B2 updates only
-  the main box.
+- **Update a spare box's system too**, before the first restaurant with two boxes. Only the main box
+  offers an update.
 - **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
   upgrades already have.
 
@@ -554,7 +557,7 @@ The [development rehearsal](../../bench/box-installer/README.md) covers installa
 retaining the recovery key, virtual chip unlock and reaching Prepare without Demo.
 This remains a disposable development image, with no theft-protection or release-readiness
 claim. **2026-12-26 (A2412):** the disk now has room for two systems, and starts through
-Debian's signed files; the button that starts an update of the second system is open ([A2412](#a2412-security-fixes-for-the-boxs-own-system)).
+Debian's signed files; Box status offers an update of the second system. What is open: [A2412](#a2412-security-fixes-for-the-boxs-own-system).
 Secure Boot on physical machines, parent experiments (b) and (i), failure/recovery screens, key sheets,
 update resealing and real stick/box/Android checks remain release gates. On the physical box, also check that
 a network read finishes inside its shipped limit of 3 seconds, a Wi-Fi scan, join and forget inside 12 seconds
@@ -1631,7 +1634,7 @@ The owner's four answers: no reserved
 
 - **A box that already holds Waitron but has its TPM or Secure Boot switched off still starts (owner, 2026-11-03).** The stick starts the installed Waitron after 15 seconds so the venue keeps selling; during those 15 seconds the installer's message and the status page no longer name the setting that is off (lane P's drawing notes, 27 December 2026, not an owner decision); slice 3's host service raises the alert. A reinstall on that box was refused until 27 December 2026. Now the installer asks first, once the reinstall is confirmed ([A2511](#a2511-a-box-without-a-security-chip)). Built as the installer's decision D2 in B3 PR 3 (`scripts/box/installer-policy.mjs`, #2426); the 15-second start is kept as built. The 15 seconds, two minutes, 60 seconds and one minute stay the spec's proposals; the owner was not asked about them. ([B3 PR 4's plan](../superpowers/plans/2026-11-03-b3-4-name-tag-wifi-copy.md), D13.)
 - **B3 keeps slice 9b's clock requests on their wire and shell handler (B3 PR 7's D1; the lane's decision of 2026-11-05; kept by the watcher 2026-11-24, not asked).** They have landed, the start's time check and the clock set use them, and a box installed by `waitron.sh` has no Node on its host. B3's requests will share the socket, the one-line framing and `apps/server/src/box-host-client.ts`; the shell handler is to forward them to the Node host in slice 3's Linux pull request. The host knows its caller by the socket alone (D2): only root and the app's group can connect, one request per connection, so there is no token to replay; the server is to mint an ids-only actor from a session it authorised, and the host checks its form and logs it, and a compromised server can send any actor, as with slice 9b's requester. ([PR 7's plan](../superpowers/plans/2026-11-05-b3-7-host-protocol.md), D1, D2.)
-- **The box's network and screen routes send at most two requests to the host service at once, and refuse a third with `box_host.busy` rather than queue it (B3 PR 9's D7; the lane's decision of 2026-11-06; kept by the watcher 2026-11-24, not asked).** The host's socket serves four connections (`deploy/box/waitron-box.socket`, `MaxConnections=4`) and how many the clock side holds at once is not measured (PR 9's plan, finding 11). Two rather than one, so a page's read is not refused while a scan runs; refused rather than queued, so no request waits behind a change, which can hold its place for up to 20 seconds. Two places do not hold the total to four; what is still to measure on Linux is in [PR 9's plan](../superpowers/plans/2026-11-06-b3-9-host-routes.md), D7.
+- **The box's network, screen, system update and USB drive routes send at most two requests to the host service at once between them, and refuse a third with `box_host.busy` rather than queue it (B3 PR 9's D7; the lane's decision of 2026-11-06; kept by the watcher 2026-11-24, not asked).** The host's socket serves four connections (`deploy/box/waitron-box.socket`, `MaxConnections=4`) and how many the clock side holds at once is not measured (PR 9's plan, finding 11). Two rather than one, so a page's read is not refused while a scan runs; refused rather than queued, so no request waits behind a change, which can hold its place for up to 20 seconds. Two places do not hold the total to four; what is still to measure on Linux is in [PR 9's plan](../superpowers/plans/2026-11-06-b3-9-host-routes.md), D7.
 - **The server-wide page check looks only at whether a change carries the dashboard's sign-in cookie, not at whether its session is live (A1371, 2026-11-06).** Checking the session would cost a database read on every change, and nothing but a browser sends that cookie: outside tests, its name appears only in `packages/server-kit/src/management-cookie.ts` and that package's index (a search of `apps`, `packages` and `scripts`, 2026-11-06), and `git grep` for it in Waitron Cloud's repository at `6eeb0d953` printed nothing. A change without the cookie passes, so a till on another server, Stripe's webhook and the print agent keep working. [Detail](../developers/conventions-data.md#a-change-carrying-the-dashboards-sign-in-cookie-is-checked-for-the-page-that-sent-it)
   **2026-11-15:** the [till origin check](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-15-till-origin-check.md) extends this presence check to till and device cookies. Trusted venue origins retain access; only requests with none of these cookies bypass it.
 - **The page check leaves `GET`, `HEAD` and `OPTIONS` alone (A1371, 2026-11-06).** Another page cannot read their answers, and a CORS preflight must reach the CORS middleware. Two kinds of `GET` still change something when another page sends them: every signed-in `GET` that is not a passive read moves the session's last-seen time (`packages/identity/src/management-session.ts:86-91`), so a page on another port left open in the same browser can keep a session from going idle, though it changes no venue data; and the Google sign-in's return, `GET /management-api/google/callback`, sets a session cookie, as a sign-in arriving from Google must, guarded by its own state cookie. No route takes a WebSocket. [Detail](../developers/conventions-data.md#a-change-carrying-the-dashboards-sign-in-cookie-is-checked-for-the-page-that-sent-it)

@@ -130,6 +130,13 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "El servidor no pot canviar la xarxa des d’ací.",
     "gl-ES": "O servidor non pode cambiar a súa rede desde aquí.",
   },
+  "box_system.upgrade_pending": {
+    en: "A Waitron upgrade has not finished.",
+    es: "Hay una actualización de Waitron sin terminar.",
+    "eu-ES": "Waitronen eguneratze bat amaitu gabe dago.",
+    "ca-ES": "Hi ha una actualització de Waitron sense acabar.",
+    "gl-ES": "Hai unha actualización de Waitron sen rematar.",
+  },
   "box_network.join_connection_insecure": {
     "eu-ES":
       "Wi-Fi pasahitza sartzeko konexio zifratua (HTTPS) behar da Waitron zerbitzariaren helbidean.",

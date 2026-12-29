@@ -5,7 +5,7 @@ les còpies de seguretat, les impressores, els lectors de targetes, el rellotge 
 Aquí pots alliberar espai si el disc s’omple. Quan un avís ho demana, un responsable o un
 administrador pot reiniciar Waitron des d’aquí. Per llegir el registre, obre **Diagnòstics**.
 
-Obre **Vendre** per comprovar les vendes, els enviaments a Hisenda, les impressores i els lectors de targetes. A **Servidor** tens les còpies, el rellotge, el disc, la xarxa i els botons per reiniciar i apagar. A **Actualitzacions** pots consultar la **Versió de Waitron** i configurar les actualitzacions automàtiques. El punt de cada pestanya indica el problema més urgent.
+Obre **Vendre** per comprovar les vendes, els enviaments a Hisenda, les impressores i els lectors de targetes. A **Servidor** tens les còpies, el rellotge, el disc, la xarxa i els botons per reiniciar i apagar. A **Actualitzacions** pots consultar la **Versió de Waitron**, configurar les actualitzacions automàtiques i, mentre hi ha una actualització, veure **Sistema del servidor**. El punt de cada pestanya indica el problema més urgent.
 
 ## Com obrir la pàgina {#open}
 
@@ -56,7 +56,7 @@ pots veure si n’hi ha de noves.
 
 ## Què indica cada fila {#rows}
 
-Les files sense punt són informatives.
+Les files sense punt no indiquen cap problema.
 
 - **Verd** indica que tot va bé.
 - **Ambre** indica que cal parar-hi atenció o que falta configurar alguna cosa.
@@ -168,6 +168,18 @@ Per suspendre la instal·lació sense perdre l’horari, desactiva **Permet la i
 automàtica**
 i tria **Desa**. Per ometre la instal·lació de les actualitzacions ofertes, deixa les dues hores
 en blanc i desa els canvis. **Cancel·la** conserva la configuració anterior.
+
+## Com actualitzar el sistema del servidor {#box-system}
+
+El sistema en què funciona Waitron necessita correccions de seguretat de tant en tant. Obre **Sistema → Estat del servidor → Actualitzacions**. La fila **Sistema del servidor** només apareix mentre hi ha una actualització, o el resultat d’una, per mostrar.
+
+Tria **Prepara l’actualització**. El servidor descarrega les correccions i les instal·la en una segona còpia del seu sistema, mentre les caixes continuen venent. Quan la fila indiqui **L’actualització està a punt**, tria **Actualitza i reinicia**. La pàgina et demana confirmació: tria **Actualitza i reinicia** per continuar o **Atura** per deixar-ho com està.
+
+Cap caixa pot vendre fins que el servidor torni a estar en marxa. Després, el servidor comprova l’actualització, durant deu minuts com a màxim. Mentrestant, les caixes poden vendre, i **Reinicia el servidor** i **Apaga aquest servidor** surten en gris fins que acaba. Si l’actualització no funciona, el servidor torna al sistema que tenia abans, de manera que es pot reiniciar dues vegades. Si el servidor es bloqueja, apaga’l i torna’l a engegar: arrencarà amb el sistema que tenia abans. La fila indica si l’actualització ha funcionat.
+
+Si la fila indica que el disc es va obrir amb la clau mestra, apaga el servidor i torna’l a engegar. Quan arrenqui sense demanar la clau mestra, torna a triar **Prepara l’actualització**.
+
+Els responsables i els administradors poden preparar i instal·lar l’actualització, i la campana els avisa quan n’hi ha una.
 
 ## Comprova la xarxa {#network}
 

@@ -5,7 +5,7 @@ backups, printers, card readers, the clock and disk space. It is also where you 
 on the box when its disk fills up, and where a Manager or Admin restarts Waitron on the box when
 an alert says to. To read the box's log, use **Diagnostics** instead.
 
-Open **Selling** to check sales, filing, printers and card readers. Choose **Box** for backups, the clock, disk space, the network and power controls. **Upgrades** shows the **Waitron version** and the automatic upgrade settings. Each tab’s dot shows its most urgent problem.
+Open **Selling** to check sales, filing, printers and card readers. Choose **Box** for backups, the clock, disk space, the network and power controls. **Upgrades** shows the **Waitron version**, the automatic upgrade settings and, while there is an update, **Box system**. Each tab’s dot shows its most urgent problem.
 
 ## Open the page {#open}
 
@@ -54,7 +54,7 @@ it from the box. Use **Refresh descriptions** to check for new submissions.
 
 ## Read the rows {#rows}
 
-A row without a dot gives information only.
+A row without a dot shows no problem.
 
 - **Green** means the part is fine.
 - **Amber** means something needs attention or has not been set up.
@@ -152,6 +152,18 @@ could not be confirmed, or when a new version has been waiting for more than 14 
 To pause installation and keep your hours, turn off **Allow automatic installation** and choose
 **Save**. To skip installation of offered upgrades, clear both times and save. Choose **Cancel**
 to leave your saved settings as they were.
+
+## Update the box’s own system {#box-system}
+
+The system that Waitron runs on needs security fixes from time to time. Open **System → Box status → Upgrades**. The **Box system** row is there only while there is an update, or the result of one, to show.
+
+Choose **Prepare update**. The box downloads the fixes and installs them in a second copy of its system, while the tills keep selling. When the row says **The update is ready**, choose **Update and restart**. The page asks first: choose **Update and restart** to go ahead or **Stop** to leave it.
+
+Every till stops selling until the box has started again. The box then checks the update, for up to ten minutes. The tills can sell meanwhile, and **Restart the box** and **Shut down this box** are greyed until the check ends. If the update does not work, the box goes back to the system it had before, so it may restart twice. If the box freezes, switch it off and on: it then starts with the system it had before. The row tells you whether the update worked.
+
+If the row says that the disk was opened with the master key, shut the box down and switch it on again. Once it starts without asking for the master key, choose **Prepare update** again.
+
+Managers and Admins can prepare and install the update, and the bell tells them when there is one.
 
 ## Check the network {#network}
 

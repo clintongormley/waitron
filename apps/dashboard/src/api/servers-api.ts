@@ -247,6 +247,18 @@ export interface BoxHealth {
     status: "upgraded" | "rolled-back";
     notOpened?: true;
   };
+  /** Absent when there is no update of the box's own system to show, nor its result. */
+  system?: {
+    state: "available" | "preparing" | "ready" | "restarting" | "checking" | "updated" | "failed";
+    /** The day of the fixes the row speaks of, YYYY-MM-DD. */
+    date: string;
+    /** Only while preparing. */
+    step?: 1 | 2 | 3 | 4;
+    /** Only after a failure, in the host's own names. */
+    reason?: string | null;
+    /** Only after a failure: the box had already started the new system. */
+    wentBack?: boolean;
+  };
   clock: {
     sync: { synced: boolean; source: "timedatectl" | "unavailable"; warn: boolean };
     /** Present only while the box files records and its start waits for its time. */
@@ -518,6 +530,12 @@ export class ServersApi extends PrintingApi {
   }
   async restartBox(): Promise<void> {
     await this.#request<Record<string, never>>("/api/box/restart", "POST", {});
+  }
+  async prepareBoxSystem(): Promise<void> {
+    await this.#request<Record<string, never>>("/api/box/system/prepare", "POST");
+  }
+  async restartBoxSystem(): Promise<void> {
+    await this.#request<Record<string, never>>("/api/box/system/restart", "POST");
   }
   freeBoxSpace(): Promise<FreedSpaceView> {
     return this.#request<FreedSpaceView>("/api/box/free-space", "POST", {});

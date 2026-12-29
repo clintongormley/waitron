@@ -31,7 +31,7 @@ describe("a host module run through a linked folder", () => {
       timeout: SPAWN_TIMEOUT_MS,
     });
 
-  it.each(["storage-host.mjs", "network-host.mjs", "name-tag-host.mjs"])(
+  it.each(["storage-host.mjs", "network-host.mjs", "name-tag-host.mjs", "system/system-host.mjs"])(
     "%s answers a request it cannot read",
     (module) => {
       const child = run(module, "not a request\n");
@@ -82,6 +82,7 @@ describe("host module entry checks", () => {
         "network-host.mjs",
         "storage-host.mjs",
         join("system", "services.mjs"),
+        join("system", "system-host.mjs"),
         join("system", "update.mjs"),
         join("upgrades", "cli.mjs"),
       ]),
@@ -105,6 +106,7 @@ it.each([
   "storage-host.mjs",
   "system/update.mjs",
   "system/services.mjs",
+  "system/system-host.mjs",
 ])("%s loads under the system Node without built-in SQLite", (module) => {
   const child = spawnSync(
     process.execPath,

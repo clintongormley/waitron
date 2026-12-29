@@ -6,7 +6,7 @@ disco. También es donde se libera espacio cuando el disco del servidor se llena
 reinicia Waitron en el servidor cuando una alerta lo indica. Para leer el
 registro del servidor, usa **Diagnóstico**.
 
-Abre **Vender** para comprobar las ventas, los envíos a Hacienda, las impresoras y los lectores de tarjetas. En **Servidor** tienes las copias, el reloj, el disco, la red y los botones para reiniciar y apagar. En **Actualizaciones** puedes consultar la **Versión de Waitron** y configurar las actualizaciones automáticas. El punto de cada pestaña indica el problema más urgente.
+Abre **Vender** para comprobar las ventas, los envíos a Hacienda, las impresoras y los lectores de tarjetas. En **Servidor** tienes las copias, el reloj, el disco, la red y los botones para reiniciar y apagar. En **Actualizaciones** puedes consultar la **Versión de Waitron**, configurar las actualizaciones automáticas y, mientras hay una actualización, ver **Sistema del servidor**. El punto de cada pestaña indica el problema más urgente.
 
 ## Abre la página {#open}
 
@@ -60,7 +60,7 @@ comprobar si hay nuevas solicitudes.
 
 ## Lee las filas {#rows}
 
-Las filas sin punto son informativas.
+Las filas sin punto no indican ningún problema.
 
 - **Verde** significa que la parte está bien.
 - **Ámbar** significa que algo necesita atención o está sin configurar.
@@ -168,6 +168,18 @@ de 14 días esperando.
 Para pausar la instalación y conservar el horario, desactiva **Permitir la instalación automática**
 y elige **Guardar**. Para omitir la instalación de actualizaciones ofrecidas, borra ambas horas y
 guarda. Elige **Cancelar** para conservar los ajustes guardados.
+
+## Actualiza el sistema del servidor {#box-system}
+
+El sistema en el que funciona Waitron necesita correcciones de seguridad de vez en cuando. Abre **Sistema → Estado del servidor → Actualizaciones**. La fila **Sistema del servidor** solo aparece mientras hay una actualización, o el resultado de una, que mostrar.
+
+Elige **Preparar actualización**. El servidor descarga las correcciones y las instala en una segunda copia de su sistema, mientras las cajas siguen vendiendo. Cuando la fila indique **La actualización está lista**, elige **Actualizar y reiniciar**. La página lo pregunta antes: elige **Actualizar y reiniciar** para seguir o **Parar** para dejarlo.
+
+Ninguna caja puede vender hasta que el servidor vuelva a arrancar. Después, el servidor comprueba la actualización, durante diez minutos como máximo. Mientras tanto, las cajas pueden vender, y **Reiniciar el servidor** y **Apagar este servidor** aparecen en gris hasta que termina. Si la actualización no funciona, el servidor vuelve al sistema que tenía antes, así que puede reiniciarse dos veces. Si el servidor se bloquea, apágalo y vuelve a encenderlo: arrancará con el sistema que tenía antes. La fila indica si la actualización ha funcionado.
+
+Si la fila indica que el disco se abrió con la clave maestra, apaga el servidor y vuelve a encenderlo. Cuando arranque sin pedir la clave maestra, elige otra vez **Preparar actualización**.
+
+Los encargados y administradores pueden preparar e instalar la actualización, y la campana les avisa cuando hay una.
 
 ## Consultar la red {#network}
 

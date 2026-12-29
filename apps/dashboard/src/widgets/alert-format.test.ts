@@ -318,6 +318,18 @@ it.each([
   ["clock.sync_off", "box-status", "/box-status/view/box/row/clock", "Go to Box status"],
   ["storage.disk_full", "box-status", "/box-status/view/box/row/disk", "Go to Box status"],
   ["upgrade.waiting", "box-status", "/box-status/view/upgrades/row/upgrade", "Go to Box status"],
+  [
+    "upgrade.system_available",
+    "box-status",
+    "/box-status/view/upgrades/row/system",
+    "Go to Box status",
+  ],
+  [
+    "upgrade.system_waiting",
+    "box-status",
+    "/box-status/view/upgrades/row/system",
+    "Go to Box status",
+  ],
   ["job.failing", "box-status", "/box-status/view/box", "Go to Box status"],
   [
     "bill.closed_at_day_end",

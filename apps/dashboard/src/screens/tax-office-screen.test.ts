@@ -417,7 +417,7 @@ it("shows a negative amount to two decimals after leaving without issuing anothe
   await setFiltersOpen(el, true);
   const amount = field(el, "amount");
   const input = amount.shadowRoot!.querySelector("input")!;
-  await userEvent.type(input, "-4.5");
+  await userEvent.fill(input, "-4.5");
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(lastQuery(listTaxOfficeInvoices).amount).toBe("-4.5"));
   input.blur();

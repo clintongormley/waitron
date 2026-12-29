@@ -502,6 +502,9 @@ export type DiskMasterSlot = {
   currentMasterKeyId: string | null;
 };
 export type TagOutcome = "written" | "removed" | "unchanged";
+export type SystemPrepareRefusal = ProtocolRefusal | "busy";
+export type SystemRestartRefusal =
+  ProtocolRefusal | "busy" | "upgrade_pending" | "not_running" | "not_ready";
 export type NetworkScanRefusal = ProtocolRefusal | "busy" | "no_wifi";
 export type NetworkJoinRefusal = ProtocolRefusal | "busy" | "no_wifi";
 export type NetworkForgetRefusal = ProtocolRefusal | "busy" | "not_saved";
@@ -515,6 +518,23 @@ export interface StorageDrive {
 }
 export type StorageListRefusal = ProtocolRefusal | "busy";
 export type StorageReleaseRefusal = ProtocolRefusal | "busy";
+export type SystemStep = "copy" | "fetch" | "install" | "key";
+/** What the host says of the box's own system: `date` is the running one's day, `target` the
+ * recorded one's, both YYYY-MM-DD. */
+export type SystemReading = Readonly<
+  { date: string; wentBack: boolean } & (
+    | { state: "idle"; step: null; target: null; reason: null; at: null }
+    | { state: "preparing"; step: SystemStep; target: string; reason: null; at: string }
+    | {
+        state: "ready" | "restarting" | "checking" | "updated";
+        step: null;
+        target: string;
+        reason: null;
+        at: string;
+      }
+    | { state: "failed"; step: null; target: string; reason: string | null; at: string }
+  )
+>;
 
 export interface BoxHostRequests {
   networkRead(actor: HostActor): Promise<HostAnswer<NetworkSnapshot, ProtocolRefusal>>;
@@ -545,6 +565,16 @@ export interface BoxHostRequests {
   storageRelease(
     actor: HostActor,
   ): Promise<HostAnswer<{ released: number }, StorageReleaseRefusal>>;
+  systemRead?(actor: HostActor): Promise<HostAnswer<SystemReading, ProtocolRefusal>>;
+  /** Answers once the step has started, not when it has finished; so does `systemRestart`. */
+  systemPrepare?(
+    day: { date: string },
+    actor: PersonActor,
+  ): Promise<HostAnswer<Record<never, never>, SystemPrepareRefusal>>;
+  systemRestart?(
+    day: { date: string },
+    actor: PersonActor,
+  ): Promise<HostAnswer<Record<never, never>, SystemRestartRefusal>>;
 }
 
 export const DEFAULT_HOST_READ_MS = 5_000;
@@ -618,5 +648,10 @@ export function boxHostRequests(
       ),
     storageList: (actor) => request(socketPath, "storage.list", {}, actor, changeMs),
     storageRelease: (actor) => request(socketPath, "storage.release", {}, actor, changeMs),
+    // Box status waits for this answer, so it gets no longer than the page's other host reads.
+    systemRead: (actor) =>
+      request(socketPath, "system.read", {}, actor, deps.readMs ?? DEFAULT_STATUS_MS),
+    systemPrepare: (day, actor) => request(socketPath, "system.prepare", day, actor, changeMs),
+    systemRestart: (day, actor) => request(socketPath, "system.restart", day, actor, changeMs),
   };
 }

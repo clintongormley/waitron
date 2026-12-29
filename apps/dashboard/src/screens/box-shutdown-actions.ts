@@ -35,9 +35,9 @@ export function renderShutdownPauseActions(
   `;
 }
 
-export function restartAction(accepted: boolean, open: () => void) {
+export function restartAction(accepted: boolean, disabled: boolean, open: () => void) {
   const action = html`<span class="restart-action">
-    <wt-button variant="secondary" data-test="box-restart" @click=${open}
+    <wt-button variant="secondary" data-test="box-restart" ?disabled=${disabled} @click=${open}
       >${t("box_status.restart.title")}</wt-button
     ><wt-help-tooltip
       mode="help-mode"
@@ -55,4 +55,49 @@ export function restartAction(accepted: boolean, open: () => void) {
         : action
     }
   </section>`;
+}
+
+/** The question asked before anything that stops every till while the box starts again. */
+export function restartWindow(asked: {
+  name: string;
+  open: boolean;
+  busy: boolean;
+  error: string;
+  question: string;
+  what: string;
+  confirm: string;
+  stop: () => void;
+  go: () => void;
+}) {
+  const { name, open, busy, error, question, what, confirm, stop, go } = asked;
+  return html`<wt-dialog
+    data-test="${name}-dialog"
+    .open=${open}
+    .dismissible=${!busy}
+    heading=${question}
+    @wt-close=${(event: Event) => {
+      event.stopPropagation();
+      stop();
+    }}
+  >
+    <p data-test="${name}-what">${what}</p>
+    <wt-form-actions slot="footer" .error=${error}>
+      <wt-button
+        slot="cancel"
+        variant="secondary"
+        data-test="${name}-stop"
+        ?disabled=${busy}
+        @click=${stop}
+        >${t("box_status.restart.stop")}</wt-button
+      >
+      <wt-button
+        variant="primary"
+        data-test="${name}-confirm"
+        ?disabled=${busy}
+        ?loading=${busy}
+        @click=${go}
+        >${confirm}</wt-button
+      >
+    </wt-form-actions>
+  </wt-dialog>`;
 }

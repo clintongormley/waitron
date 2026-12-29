@@ -72,7 +72,12 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { guideHref } from "../help-guide.js";
 import "./upgrade-settings-dialog.js";
-import { restartAction, renderShutdownPauseActions } from "./box-shutdown-actions.js";
+import {
+  restartAction,
+  restartWindow,
+  renderShutdownPauseActions,
+} from "./box-shutdown-actions.js";
+import { BoxSystemUpdate } from "./box-system-row.js";
 import { renderShutdownStatus } from "./box-shutdown-status.js";
 import {
   renderBoxStatusAlertWords,
@@ -175,7 +180,7 @@ export class BoxStatusScreen extends LitElement {
   @state() private restartAsked = false;
   @state() private restartError = "";
   /** When the box accepted the restart, and whether a health read has failed since. */
-  #restartAccepted: { at: number; outageSeen: boolean } | null = null;
+  #restartAccepted: { at: number; outageSeen: boolean; system?: true } | null = null;
   /** Bumped at every opening, so an answer for a closed check is dropped. */
   #clockCheckRun = 0;
   /** When the health read now shown arrived, on this device's steady clock. */
@@ -464,6 +469,11 @@ export class BoxStatusScreen extends LitElement {
               this.hours = hours ?? before ?? null;
             });
           this.#equipment.read(health);
+          this.#system.read(health);
+          if (this.#system.checking) {
+            this.restartOpen = false;
+            this.shutdownConfirmation = null;
+          }
           this.health = health;
           this.#healthReadAt = performance.now();
           if (health.clock.waiting === undefined) this.clockConfirmError = "";
@@ -785,6 +795,11 @@ export class BoxStatusScreen extends LitElement {
   readonly #equipment = new EquipmentChoice(this, () =>
     this.#healthQueries.settled("getBoxHealth"),
   );
+  readonly #system = new BoxSystemUpdate(this, () => this.#restartsNow(true));
+  #restartsNow(system?: true): void {
+    this.restartAsked = true;
+    this.#restartAccepted = { at: Date.now(), outageSeen: false, system };
+  }
   #goTo(event: MouseEvent, screen: string): void {
     event.stopPropagation();
     this.dispatchEvent(
@@ -963,7 +978,7 @@ export class BoxStatusScreen extends LitElement {
         <div class="power">${this.#renderRestart()}${this.#automaticUpgrades()}</div>`;
     const alerts = this.alerts;
     const { rows, other, checksUnavailable } = boxStatusRows(
-      health,
+      { ...health, system: this.#system.shown },
       alerts ?? [],
       this.onboardingIntent,
       this.scheduled,
@@ -1005,7 +1020,7 @@ export class BoxStatusScreen extends LitElement {
       header,
       boxStatusTabs(
         this.tab,
-        phase ? rows.filter((row) => row.id !== "sales") : rows,
+        rows.filter(({ id }) => (id !== "sales" || !phase) && (id !== "system" || this.canRestart)),
         selling,
         networkState(this.network),
         kept,
@@ -1021,6 +1036,7 @@ export class BoxStatusScreen extends LitElement {
                   ${this.#renderRestart()}${this.restartAsked ? nothing : this.#renderShutdown()}
                 </div>`,
             automatic: this.#automaticUpgrades(),
+            system: this.canRestart ? this.#system.row(!!phase) : nothing,
           }),
       ),
     );
@@ -1077,12 +1093,16 @@ export class BoxStatusScreen extends LitElement {
   }
 
   /** Ends the restarting note at a successful read after one that failed since the box accepted
-   * the restart, or at one `RESTART_AWAY_MS` after it. */
+   * the restart, or at one `RESTART_AWAY_MS` after it; for an update of the box's system, at one
+   * that says it is no longer restarting. */
   #restartAnswered(): void {
     const accepted = this.#restartAccepted;
     if (accepted === null) return;
     // Shutdown is bounded by the server's SHUTDOWN_DEADLINE_MS (8 s), well inside this wait.
-    if (!accepted.outageSeen && Date.now() - accepted.at < RESTART_AWAY_MS) return;
+    const away = accepted.system
+      ? this.#system.restarting
+      : Date.now() - accepted.at < RESTART_AWAY_MS;
+    if (!accepted.outageSeen && away) return;
     this.#restartAccepted = null;
     this.restartAsked = false;
   }
@@ -1094,8 +1114,7 @@ export class BoxStatusScreen extends LitElement {
     try {
       await this.api.restartBox();
       this.restartOpen = false;
-      this.restartAsked = true;
-      this.#restartAccepted = { at: Date.now(), outageSeen: false };
+      this.#restartsNow();
     } catch (error) {
       const code = codeOf(error);
       this.restartError =
@@ -1107,7 +1126,7 @@ export class BoxStatusScreen extends LitElement {
 
   #renderRestart(): TemplateResult | typeof nothing {
     if (!this.canRestart) return nothing;
-    return restartAction(this.restartAsked, () => {
+    return restartAction(this.restartAsked, this.#system.checking, () => {
       this.restartError = "";
       this.restartOpen = true;
     });
@@ -1115,36 +1134,17 @@ export class BoxStatusScreen extends LitElement {
 
   #renderRestartDialog(): TemplateResult | typeof nothing {
     if (!this.canRestart) return nothing;
-    return html`<wt-dialog
-      data-test="box-restart-dialog"
-      .open=${this.restartOpen}
-      .dismissible=${!this.restarting}
-      heading=${t("box_status.restart.question")}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        this.restartOpen = false;
-      }}
-    >
-      <p data-test="box-restart-what">${t("box_status.restart.what")}</p>
-      <wt-form-actions slot="footer" .error=${this.restartError}>
-        <wt-button
-          slot="cancel"
-          variant="secondary"
-          data-test="box-restart-stop"
-          ?disabled=${this.restarting}
-          @click=${() => (this.restartOpen = false)}
-          >${t("box_status.restart.stop")}</wt-button
-        >
-        <wt-button
-          variant="primary"
-          data-test="box-restart-confirm"
-          ?disabled=${this.restarting}
-          ?loading=${this.restarting}
-          @click=${() => void this.#restart()}
-          >${t("box_status.restart.confirm")}</wt-button
-        >
-      </wt-form-actions>
-    </wt-dialog>`;
+    return restartWindow({
+      name: "box-restart",
+      open: this.restartOpen,
+      busy: this.restarting,
+      error: this.restartError,
+      question: t("box_status.restart.question"),
+      what: t("box_status.restart.what"),
+      confirm: t("box_status.restart.confirm"),
+      stop: () => (this.restartOpen = false),
+      go: () => void this.#restart(),
+    });
   }
 
   async #openShutdown(): Promise<void> {
@@ -1153,7 +1153,7 @@ export class BoxStatusScreen extends LitElement {
     this.shutdownError = "";
     try {
       this.shutdownStaff = await this.api.getBoxShutdownStaff();
-      this.shutdownConfirmation = "start";
+      if (!this.#system.checking) this.shutdownConfirmation = "start";
     } catch (error) {
       this.shutdownError = codeMessage(codeOf(error));
     } finally {
@@ -1215,7 +1215,7 @@ export class BoxStatusScreen extends LitElement {
             ? html`<wt-button
                   variant="secondary"
                   data-test="box-shutdown"
-                  ?disabled=${this.shutdownBusy}
+                  ?disabled=${this.shutdownBusy || this.#system.checking}
                   ?loading=${this.shutdownBusy}
                   @click=${() => void this.#openShutdown()}
                   >${t(shutdownLabel)}</wt-button
@@ -1459,7 +1459,8 @@ export class BoxStatusScreen extends LitElement {
     return html`
       <h1 class="title" tabindex="-1">${t("box_status.title")}</h1>
       ${this.#renderError()} ${this.#renderBody()} ${this.#upgradeDialog()}
-      ${this.#renderClockCheckDialog()} ${this.#renderRestartDialog()} ${this.#renderForgetDialog()}
+      ${this.#renderClockCheckDialog()} ${this.#renderRestartDialog()}
+      ${this.canRestart ? this.#system.window() : nothing} ${this.#renderForgetDialog()}
       ${this.#shutdownDialog()}
       ${
         this.canManageUpgrades
