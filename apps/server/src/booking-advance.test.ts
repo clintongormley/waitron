@@ -1,3 +1,8 @@
+import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
+import { StripeTerminalProvider } from "@waitron/payments-stripe";
+import { FakeStripe } from "@waitron/payments-stripe/src/testing/fake-stripe.js";
+import { SumUpCloudProvider } from "@waitron/payments-sumup";
+import { FakeSumUp } from "@waitron/payments-sumup/src/testing/fake-sumup.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { captureAttempting, failAttempting, payments } from "@waitron/payments";
 import { createHash, randomUUID } from "node:crypto";
@@ -34,6 +39,7 @@ import {
   bookingAdvanceServices,
   prepareBookingReaderPayment,
   reserveBookingReaderPayment,
+  bookingReaderParams,
 } from "./booking-advance.js";
 import {
   ALL_MODULES,
@@ -651,6 +657,70 @@ describe("a confirmed booking card payment", () => {
       ),
     );
   }
+
+  it.each(["stripe", "sumup"])("sends a booking deposit once through %s", async (name) => {
+    const stripe = new FakeStripe();
+    const sumup = new FakeSumUp();
+    const opts = {
+      db: venue.db,
+      captureAlerts,
+      poll: { maxAttempts: 3, intervalMs: 0, sleep: () => Promise.resolve() },
+    };
+    const provider =
+      name === "stripe"
+        ? new StripeTerminalProvider({ ...opts, client: stripe })
+        : new SumUpCloudProvider({
+            ...opts,
+            client: sumup,
+            incidents: () => Promise.resolve(true),
+          });
+    const sendCharge =
+      name === "stripe"
+        ? vi.spyOn(stripe, "createPaymentIntent")
+        : vi.spyOn(sumup, "createCheckout");
+    const bookingId = await booking(null);
+    const submissionId = randomUUID();
+    const amount = decimal("10.00");
+    const collect = () =>
+      provider.collectBooking(
+        bookingReaderParams(
+          {
+            admission: testTradingAdmission(),
+            backend: venue.backend,
+            clock: clockAtIso(RECORDED_AT),
+            invoiceEmailAvailable: () => Promise.resolve(true),
+            customerBookings: enabledCustomerBookings(ALL_MODULES),
+          },
+          venue.cfg,
+          {
+            bookingId,
+            submissionId,
+            amount,
+            purpose: "deposit",
+            operatorId: venue.adminId,
+            invoice: { kind: "ticket" },
+            delivery: { medium: "email", recipient: "ana@example.com" },
+            provider: provider.provider,
+            readerRef: "reader_1",
+          },
+        ),
+      );
+    const paid = await collect();
+    expect(paid).toMatchObject({ state: "captured", amount });
+    expect(await collect()).toMatchObject({
+      paymentRef: paid.paymentRef,
+      state: "captured",
+      amount,
+      settledAt: paid.settledAt,
+    });
+    expect(sendCharge).toHaveBeenCalledTimes(1);
+    const rows = await venue.db.select().from(payments).where(eq(payments.bookingId, bookingId));
+    expect(rows).toMatchObject([
+      { workingOrderId: null, paymentRef: paid.paymentRef, state: "captured" },
+    ]);
+    if (name === "sumup") expect(rows[0]!.readerDispatchedAt).toEqual(expect.any(String));
+    else expect(stripe.lastCreateIntent?.idempotencyKey).toBe(`booking_${submissionId}`);
+  });
 
   it("reserves once and issues the original invoice after seating and a short capture", async () => {
     const bookingId = await booking(await tableIn());

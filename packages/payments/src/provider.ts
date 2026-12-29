@@ -1,6 +1,7 @@
 // Side-effect only: registers this package's `payment.*` codes on the shared `ErrorParams`
 // registry and keeps ./errors.ts reachable from the public barrel (scripts/errors-reachable.test.ts).
 import "./errors.js";
+import type { Transaction } from "@waitron/db";
 import type { Decimal, DeviceOrigin, NodeId, WorkingOrderId } from "@waitron/shared";
 
 /**
@@ -62,6 +63,19 @@ export interface CollectParams {
    * providers pass it to `insertAttempting`, which refuses `device.profile_changed` if the device
    * has moved to another profile since. */
   deviceProfileId?: string;
+}
+
+export interface BookingCollectParams extends Pick<
+  CollectParams,
+  "origin" | "amount" | "readerRef" | "onReaderCheckout"
+> {
+  bookingId: string;
+  submissionId: string;
+  reserve(
+    tx: Transaction,
+    paymentRef: string,
+    readerDispatchedAt?: Date,
+  ): Promise<{ replay: boolean; paymentRef: string }>;
 }
 
 /**
@@ -257,6 +271,7 @@ export interface PaymentProvider {
    * charge their processor reported fails for a full disk; the on-device Stripe adapter and the
    * simulator do not. */
   collect(params: CollectParams): Promise<PaymentResult>;
+  collectBooking?(params: BookingCollectParams): Promise<PaymentResult>;
 
   /** True if a lookup was attempted, even if the provider gave no answer. Never starts or cancels a charge. */
   checkPayment?(paymentRef: string, now: Date, owners: CollectionOwners): Promise<boolean>;

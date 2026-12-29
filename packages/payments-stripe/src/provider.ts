@@ -7,6 +7,7 @@ import type { Database, Transaction } from "@waitron/db";
 import type {
   AbandonedAttemptAudit,
   AbandonedAttemptOutcome,
+  BookingCollectParams,
   CollectParams,
   CollectionOwners,
   ForwardResult,
@@ -27,7 +28,7 @@ import {
   countProviderCancelledResolutions,
   failAttempting,
   getPaymentByRef,
-  insertAttempting,
+  reserveReaderAttempt,
   listAttempting,
   recordAttemptResolution,
   saveCharge,
@@ -152,7 +153,11 @@ export class StripeTerminalProvider implements PaymentProvider {
     return withTransaction(this.opts.db, fn);
   }
 
-  async collect(params: CollectParams): Promise<PaymentResult> {
+  collectBooking(params: BookingCollectParams) {
+    return this.collect(params);
+  }
+
+  async collect(params: CollectParams | BookingCollectParams): Promise<PaymentResult> {
     const paymentRef = randomUUID();
     const activity = activityOf(this.opts.db);
     activity.collecting.add(paymentRef);
@@ -163,7 +168,10 @@ export class StripeTerminalProvider implements PaymentProvider {
     }
   }
 
-  private async collectHeld(params: CollectParams, paymentRef: string): Promise<PaymentResult> {
+  private async collectHeld(
+    params: CollectParams | BookingCollectParams,
+    paymentRef: string,
+  ): Promise<PaymentResult> {
     // Per-collect, not per-provider: one cached provider serves every reader on this vendor.
     if (params.readerRef === undefined)
       throw new Error(
@@ -173,26 +181,16 @@ export class StripeTerminalProvider implements PaymentProvider {
     const key = { provider: PROVIDER, paymentRef };
 
     // Commit the attempt before any network call.
-    const stripeIdempotencyKey = await this.inTransaction(async (tx) => {
-      await insertAttempting(tx, {
-        origin: params.origin,
-        workingOrderId: params.workingOrderId,
-        nodeId: params.nodeId,
-        provider: PROVIDER,
-        paymentRef,
-        amount: params.amount,
-        billPaymentId: params.billPaymentId,
-        requestedBy: params.requestedBy,
-        deviceProfileId: params.deviceProfileId,
-        readerId: params.readerId,
-      });
-      return readerIntentKey(tx, params);
+    const reservation = await this.inTransaction(async (tx) => {
+      const replay = await reserveReaderAttempt(tx, key, params);
+      return replay ?? readerIntentKey(tx, params);
     });
+    if (typeof reservation !== "string") return reservation;
 
     const outcome = await this.drive(
       readerId,
       params.amount,
-      stripeIdempotencyKey,
+      reservation,
       (piId) => this.stamp(key, piId),
       params.onReaderCheckout,
     );
@@ -240,7 +238,9 @@ export class StripeTerminalProvider implements PaymentProvider {
               this.opts.captureAlerts,
               {
                 ...key,
-                workingOrderId: params.workingOrderId,
+                ...("bookingId" in params
+                  ? { workingOrderId: null, bookingId: params.bookingId }
+                  : { workingOrderId: params.workingOrderId }),
                 externalRef: outcome.piId,
                 requestedAmount: params.amount,
                 reportedAmount: outcome.amount,

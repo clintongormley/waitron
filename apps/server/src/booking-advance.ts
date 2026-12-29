@@ -1,6 +1,11 @@
 import "./errors.js";
 import { isDeepStrictEqual } from "node:util";
-import { associatePaymentWithSale, insertAttempting, payments } from "@waitron/payments";
+import {
+  type BookingCollectParams,
+  associatePaymentWithSale,
+  insertAttempting,
+  payments,
+} from "@waitron/payments";
 import { recordBookingCash } from "./booking-drawer.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { advancePlacesOf, refundDrawers } from "./refund-drawers.js";
@@ -187,19 +192,39 @@ async function refusePendingReaderPayment(tx: Transaction, bookingId: string) {
   if (pending) throw new AppError("booking.payments_changed", {});
 }
 
+type BookingReaderRequest = Pick<
+  IssueBookingAdvanceRequest,
+  "bookingId" | "amount" | "invoice" | "operatorId"
+> & {
+  submissionId: string;
+  delivery: BookingDocumentDelivery;
+  purpose: "advance" | "deposit";
+  provider: string;
+  readerId?: string;
+  deviceProfileId?: string;
+};
+
+export function bookingReaderParams(
+  deps: BookingAdvanceDeps & { customerBookings?: CustomerBookings },
+  cfg: DeviceRequestConfig,
+  { readerRef, ...req }: BookingReaderRequest & { readerRef: string },
+): BookingCollectParams {
+  return {
+    readerRef,
+    origin: cfg.origin,
+    bookingId: req.bookingId,
+    submissionId: req.submissionId,
+    amount: req.amount,
+    reserve: (tx, paymentRef, readerDispatchedAt) =>
+      reserveBookingReaderPayment(tx, deps, cfg, { ...req, paymentRef, readerDispatchedAt }),
+  };
+}
+
 export async function reserveBookingReaderPayment(
   tx: Transaction,
   deps: BookingAdvanceDeps & { customerBookings?: CustomerBookings },
   cfg: DeviceRequestConfig,
-  req: Pick<IssueBookingAdvanceRequest, "bookingId" | "amount" | "invoice" | "operatorId"> & {
-    submissionId: string;
-    delivery: BookingDocumentDelivery;
-    purpose: "advance" | "deposit";
-    provider: string;
-    paymentRef: string;
-    readerId?: string;
-    deviceProfileId?: string;
-  },
+  req: BookingReaderRequest & { paymentRef: string; readerDispatchedAt?: Date },
 ) {
   const { submissionId, bookingId, invoice, delivery, purpose, operatorId, ...reader } = req;
   const [saved] = await tx

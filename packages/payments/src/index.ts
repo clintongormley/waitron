@@ -1,3 +1,4 @@
+export { reserveReaderAttempt } from "./reader-attempt.js";
 export type {
   AbandonedAttemptAudit,
   AbandonedAttemptOutcome,
@@ -7,6 +8,7 @@ export type {
   PolledPaymentProvider,
   CardDetails,
   CardDetailFollowUp,
+  BookingCollectParams,
   CollectParams,
   CompletedRefunds,
   CollectionOwners,

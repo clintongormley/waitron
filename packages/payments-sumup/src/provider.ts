@@ -7,6 +7,7 @@ import type {
   CompletedRefunds,
   CardDetails,
   CardDetailFollowUp,
+  BookingCollectParams,
   CollectParams,
   CollectionOwners,
   ForwardResult,
@@ -30,7 +31,7 @@ import {
   recordCaptureMismatch,
   recordRefund,
   failAttempting,
-  insertAttempting,
+  reserveReaderAttempt,
   listAttempting,
   listCapturesMissingCard,
   refundLookupOf,
@@ -152,7 +153,11 @@ export class SumUpCloudProvider implements PaymentProvider {
     return withTransaction(this.opts.db, fn);
   }
 
-  async collect(params: CollectParams): Promise<PaymentResult> {
+  collectBooking(params: BookingCollectParams) {
+    return this.collect(params);
+  }
+
+  async collect(params: CollectParams | BookingCollectParams): Promise<PaymentResult> {
     // The reader ref is a PER-COLLECT input, not baked into the provider: one cached provider serves
     // every reader on this vendor, and the sale carries the reader it chose. A SumUp collect cannot
     // proceed without one — its absence is a host wiring error, not an operator condition.
@@ -165,22 +170,10 @@ export class SumUpCloudProvider implements PaymentProvider {
     const paymentRef = randomUUID();
     const key = { provider: SUMUP_PROVIDER, paymentRef };
 
-    // T1
-    await this.inTransaction((tx) =>
-      insertAttempting(tx, {
-        readerDispatchedAt: this.now(),
-        origin: params.origin,
-        workingOrderId: params.workingOrderId,
-        nodeId: params.nodeId,
-        provider: SUMUP_PROVIDER,
-        paymentRef,
-        amount: params.amount,
-        billPaymentId: params.billPaymentId,
-        requestedBy: params.requestedBy,
-        deviceProfileId: params.deviceProfileId,
-        readerId: params.readerId,
-      }),
+    const replay = await this.inTransaction((tx) =>
+      reserveReaderAttempt(tx, key, params, this.now()),
     );
+    if (replay) return replay;
 
     // Network: create. Three outcomes (see `CreateCheckoutOutcome`).
     let created;
@@ -189,7 +182,7 @@ export class SumUpCloudProvider implements PaymentProvider {
         readerId,
         amount: params.amount,
         currency: CURRENCY,
-        description: `waitron ${params.workingOrderId}`,
+        description: `waitron ${"bookingId" in params ? params.bookingId : params.workingOrderId}`,
         foreignTransactionId: paymentRef,
       };
       created = await this.opts.client.createCheckout(checkout);
@@ -264,7 +257,9 @@ export class SumUpCloudProvider implements PaymentProvider {
               this.opts.captureAlerts,
               {
                 ...key,
-                workingOrderId: params.workingOrderId,
+                ...("bookingId" in params
+                  ? { workingOrderId: null, bookingId: params.bookingId }
+                  : { workingOrderId: params.workingOrderId }),
                 externalRef: outcome.transactionId,
                 requestedAmount: params.amount,
                 reportedAmount: outcome.amount,
