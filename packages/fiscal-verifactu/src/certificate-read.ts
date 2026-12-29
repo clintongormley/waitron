@@ -18,7 +18,7 @@ export function issuedTo({ organisation, taxId, person, validUntil }: Issued) {
     person && id?.valid && id.kind !== "entity"
       ? { legalName: person.legalName, taxId: id.normalized }
       : { legalName: organisation, taxId };
-  const kind = organisation === null && taxId === null ? "person" : "company";
+  const kind = organisation === null && taxId === null ? ("person" as const) : ("company" as const);
   return { holder: { kind, ...named }, validUntil: validUntil.toISOString() };
 }
 

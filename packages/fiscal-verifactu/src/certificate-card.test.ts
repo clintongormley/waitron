@@ -138,7 +138,7 @@ describe("readCertificateCard", () => {
     expect(card.revision).not.toBeNull();
   });
 
-  it("answers every fact of a setup install, and none of the certificate's personal fields", async () => {
+  it("answers every fact of a company's setup install, nothing of its representative", async () => {
     await seedTaxpayerNodeSif(suite.db);
     await sealSetup(TAXPAYER_A.nodeId);
     const nameOf = vi.fn(async () => "Never asked");
@@ -394,14 +394,11 @@ describe("whom the card names", () => {
   it("opens the file with no transaction open", async () => {
     await install(person());
     const { openCertificate } = await vi.importActual<typeof opener>("./certificate-open.js");
-    let waiting = true;
     open.mockImplementationOnce(async (...file) => {
-      const write = withTransaction(suite.db, async () => (waiting = false));
-      await Promise.race([write, new Promise((resolve) => setTimeout(resolve, 1_000))]);
+      await withTransaction(suite.db, async () => {});
       return openCertificate(...file);
     });
-    await named();
-    expect(waiting).toBe(false);
+    expect(await named()).toMatchObject({ holder: FIXTURE });
   });
 
   it("a vault that holds another certificate lends the card no name", async () => {
