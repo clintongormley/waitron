@@ -283,10 +283,7 @@ export class VenueApi extends PaymentsApi {
       passive: true,
     });
   }
-  async changeTaxId(input: {
-    taxId: string;
-    expected: string;
-  }): Promise<{ model: VenueDetailsModel }> {
+  async changeTaxId(input: { taxId: string; expected: string }, current = () => true) {
     for (let attempt = 0; ; attempt++) {
       try {
         return await this.#request<{ model: VenueDetailsModel }>(
@@ -302,6 +299,7 @@ export class VenueApi extends PaymentsApi {
           (code === "sif.identity_change_waiting" && reason === "minute_in_use");
         if (!used || attempt >= 2) throw error;
         await new Promise((resolve) => setTimeout(resolve, 60_000 - (Date.now() % 60_000)));
+        if (!current()) throw error;
       }
     }
   }

@@ -27,25 +27,31 @@ afterEach(() => {
   setLocale("en-GB");
 });
 
-async function fixture() {
+async function fixture(field = "legal-name") {
   setLocale("en-GB");
   const renameTaxpayer = vi.fn();
   const api = {
     liveData: new LiveData(),
     getVenueDetails: async () => venueDetailsFixture(),
+    taxIdChangeState: async () => ({ available: true }),
     renameTaxpayer,
   } as unknown as DashboardApi;
   const { el: app } = await mountWidget<LegalNameLeaveApp>("legal-name-leave-test-app", { api });
   const panel = app.shadowRoot!.querySelector("dashboard-venue-details-panel")!;
   await expect
-    .poll(() => panel.shadowRoot?.querySelector("[data-test=change-legal-name]"))
+    .poll(() => panel.shadowRoot?.querySelector(`[data-test=change-${field}]`))
     .toBeTruthy();
-  panel.shadowRoot!.querySelector<HTMLElement>("[data-test=change-legal-name]")!.click();
-  const host = panel.shadowRoot!.querySelector("dashboard-legal-name-dialog")!;
+  panel.shadowRoot!.querySelector<HTMLElement>(`[data-test=change-${field}]`)!.click();
+  const host = panel.shadowRoot!.querySelector(
+    field === "legal-name" ? "dashboard-legal-name-dialog" : "dashboard-tax-id-dialog",
+  )!;
+  await expect.poll(() => host.shadowRoot?.querySelector("wt-input")).toBeTruthy();
   await host.updateComplete;
   const dialog = host.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
   await expect.poll(() => dialog.open).toBe(true);
-  const input = dialog.querySelector<WtInput>("wt-input[name=legalName]")!;
+  const input = dialog.querySelector<WtInput>(
+    field === "legal-name" ? "wt-input[name=legalName]" : "wt-input[name=taxId]",
+  )!;
   await input.updateComplete;
   return { app, host, dialog, input, renameTaxpayer };
 }
@@ -120,4 +126,11 @@ it("the panel being hidden closes the dialog and releases its draft", async () =
   expect(app.leave.coordinator.isDirty()).toBe(false);
   expect((await question(app)).open).toBe(false);
   expect(renameTaxpayer).not.toHaveBeenCalled();
+});
+
+it("asks before discarding a changed tax ID", async () => {
+  const { app, input } = await fixture("tax-id");
+  input.shadowRoot!.querySelector("input")!.focus();
+  await userEvent.keyboard("{End}2{Escape}");
+  await expect.poll(async () => (await question(app)).open).toBe(true);
 });

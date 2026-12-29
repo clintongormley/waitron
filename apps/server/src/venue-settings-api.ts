@@ -560,7 +560,7 @@ export function mountVenueSettingsApi(
           if (readers.length)
             throw new AppError("payment.provider_in_use", { activeReaders: readers.length });
         },
-        setTaxId: setPreparationTaxId,
+        setTaxId: (tx, id) => setPreparationTaxId(tx, id, operatorId),
         clearSettings: async (tx) => {
           for (const seat of access.providers) {
             if (

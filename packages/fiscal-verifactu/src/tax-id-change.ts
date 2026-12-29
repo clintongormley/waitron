@@ -15,13 +15,7 @@ import {
   activatePreparedModuleAllocation,
   createAllocationPreparation,
 } from "./allocation-preparation.js";
-import {
-  boxClockSample,
-  canSelectHour,
-  clockRefusal,
-  compareHourClocks,
-  wallClockStepped,
-} from "./hour-clock.js";
+import * as clock from "./hour-clock.js";
 import { observeTimeServiceHourClock } from "./hour-clock-time-service.js";
 import { readHourHistory } from "./hour-history-reader.js";
 import { projectHourHistory } from "./hour-history.js";
@@ -52,9 +46,9 @@ export async function changePreparationTaxId(
   }
   const sourceId = await withTransaction(db, source);
   const internet = await observeTimeServiceHourClock(readClock);
-  const box = boxClockSample();
-  const decision = compareHourClocks([internet, box], readHourRelease()?.instantMs ?? null);
-  if (!canSelectHour(decision)) refuse(clockRefusal(decision));
+  const box = clock.boxClockSample();
+  const decision = clock.compareHourClocks([internet, box], readHourRelease()?.instantMs ?? null);
+  if (!clock.canSelectHour(decision)) refuse(clock.clockRefusal(decision));
   const minute = Math.floor((box.instantMs - EPOCH_MS) / MINUTE_MS);
   const minuteMs = EPOCH_MS + minute * MINUTE_MS;
   await withTransaction(db, async (tx) => {
@@ -66,9 +60,9 @@ export async function changePreparationTaxId(
     if (history.contradictions.length) refuse("history_invalid");
     if (history.usedMinutes.includes(minute)) refuse("minute_in_use");
     const bases = await liveSeriesBases(tx, { nodeId });
-    const now = boxClockSample();
+    const now = clock.boxClockSample();
     if (
-      wallClockStepped(
+      clock.wallClockStepped(
         { wallMs: box.instantMs, monotonicMs: box.monotonicFinishedMs },
         { wallMs: now.instantMs, monotonicMs: now.monotonicFinishedMs },
       )

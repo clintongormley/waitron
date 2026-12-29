@@ -70,7 +70,8 @@ import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import { invoiceSeries, stampDeployment } from "@waitron/db";
 import { readBankAccount } from "@waitron/provisioning";
 import { mountVenueSettingsApi } from "./venue-settings-api.js";
-import { FISCAL_SLOT, verifactuIdentities, verifactuRecords } from "@waitron/fiscal-verifactu";
+import { seedNamedFixtureSif } from "@waitron/fiscal-verifactu/test/sif-fixture.js";
+import { FISCAL_SLOT, verifactuRecords } from "@waitron/fiscal-verifactu";
 import { DEFAULT_DEVICE_PROFILES } from "@waitron/layouts";
 import { mountPaymentsApi } from "./payments-api.js";
 import { deleteDevice } from "./device-delete.js";
@@ -2454,9 +2455,7 @@ describe("reader delete", () => {
       generator: "scripts/generate-hour-release.mjs:v1",
       generatorSha256: "b".repeat(64),
     });
-    onTestFinished(() => {
-      spy.mockRestore();
-    });
+    onTestFinished(() => void spy.mockRestore());
     const venue = await seedVenueWithStaff();
     const { seat } = unpairingSeat(async () => {
       throw new Error("outage");
@@ -2467,12 +2466,14 @@ describe("reader delete", () => {
     await stampDeployment(db, "preproduction");
     const expected = (await db.select().from(taxpayer))[0]!.taxId;
     await db.insert(invoiceSeries).values({ nodeId, code: "F-00010", purpose: "standard" });
-    await db.insert(verifactuIdentities).values({
-      nodeId,
-      nif: expected,
-      idSistemaInformatico: "W1",
-      numeroInstalacion: "00010",
-    });
+    await withTransaction(db, (tx) =>
+      seedNamedFixtureSif(tx, {
+        nodeId,
+        taxpayerNif: expected,
+        softwareId: "W1",
+        installationIdentity: "00010",
+      }),
+    );
     const access = {
       nodeId,
       providers: [seat],
@@ -2485,12 +2486,13 @@ describe("reader delete", () => {
     const { id } = await pairedReader(app, venue);
     const url = "/management-api/venue-details/tax-id";
     const cookie = venue.managerCookie;
-    const save = (taxId = "11111111h") =>
-      send(app, "PUT", url, { cookie, body: { expected, taxId } });
+    const save = (taxId = "11111111h", shown = expected) =>
+      send(app, "PUT", url, { cookie, body: { expected: shown, taxId } });
     return {
       access,
       save,
       expected,
+      expire: () => withTransaction(db, (tx) => setFreshManagementSignIn(tx, cookie, false)),
       disconnect: () =>
         send(app, "POST", "/management-api/payments/providers/stripe/disconnect", { cookie }),
       disable: () => deleteOf(app, venue, id),
@@ -2523,8 +2525,26 @@ describe("reader delete", () => {
     expect(await sealedStripe()).not.toBeNull();
   });
 
+  it.each([false, true])(
+    "rechecks sign-in for a tax ID change, expires during clock read %s",
+    async (during) => {
+      const { access, save, disable, expire } = await taxIdWindow();
+      await disable();
+      if (!during) await expire();
+      const read = vi.fn(() => expire().then(() => true));
+      access.readClock = read;
+      expect(await (await save()).json()).toMatchObject({
+        error: { code: "management_session.proof_required" },
+      });
+      expect(read).toHaveBeenCalledTimes(during ? 1 : 0);
+    },
+  );
+
   it("validates the new tax ID against the venue country", async () => {
     const { save } = await taxIdWindow();
+    expect(await (await save(undefined, "old")).json()).toMatchObject({
+      error: { code: "venue.detail_changed" },
+    });
     expect(await (await save("11111111X")).json()).toMatchObject({
       error: { code: "venue.detail_invalid", params: { field: "taxId" } },
     });
@@ -2546,6 +2566,15 @@ describe("reader delete", () => {
 
     expect(await sealedStripe()).toBeNull();
     expect(evicted.slice(start)).toEqual(["stripe"]);
+    expect(await (await window.save(undefined, "11111111H")).json()).toMatchObject({
+      error: { params: { reason: "unchanged" } },
+    });
+    const events = await readActivityForSubject(suite.db, { kind: "taxpayer", id: "1" });
+    expect(events.at(-1)).toMatchObject({
+      kind: "taxpayer.tax_id_changed",
+      personId: expect.any(String),
+    });
+    expect(events.at(-1)!.data).toEqual({});
     expect(await readBankAccount(suite.db)).toBeNull();
   });
 

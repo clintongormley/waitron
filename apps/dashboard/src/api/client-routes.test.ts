@@ -2,7 +2,7 @@ import { t } from "../i18n/t.js";
 import { DEFAULT_CUSTOMER_MENU_PRINT, SUPPORTED_LOCALES } from "@waitron/shared";
 import { createFreshSignInGate } from "./fresh-sign-in.js";
 import { cloudOwnerRecoveryRequest } from "../testing/cloud-owner-recovery-request.js";
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
 import { WAITRON_CHOICES, type ThemeChoices } from "@waitron/ui-core/theme";
 import { DashboardApi, type ProductEditorInput } from "./client.js";
@@ -3350,6 +3350,9 @@ it("returns a kept tip without requesting a refund of the meal", async () => {
 });
 
 describe("Preparation tax ID", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const url = "/management-api/venue-details/tax-id";
   const input = { taxId: "B12345674", expected: "A12345674" };
   const collision = (code: string, reason: string) =>
@@ -3357,47 +3360,43 @@ describe("Preparation tax ID", () => {
 
   it("reads what Save would disconnect and retries the same change only after each minute turns", async () => {
     vi.useFakeTimers();
-    try {
-      vi.setSystemTime(new Date("2026-12-29T09:00:57Z"));
-      const state = { available: true, connected: true, activeReader: false };
-      const answer = { model: venueDetailsFixture() };
-      const fetchImpl = vi
-        .fn()
-        .mockResolvedValueOnce(jsonResponse(state))
-        .mockResolvedValueOnce(collision("sif.allocation_invalid", "series_collision"))
-        .mockResolvedValueOnce(collision("sif.identity_change_waiting", "minute_in_use"))
-        .mockResolvedValueOnce(jsonResponse(answer));
-      const api = new DashboardApi("", fetchImpl);
-      expect(await api.taxIdChangeState()).toEqual(state);
-      const put = [url, "PUT", input];
-      const saved = api.changeTaxId(input);
-      await vi.advanceTimersByTimeAsync(2999);
-      expect(callsOf(fetchImpl)).toEqual([[url, "GET", undefined], put]);
-      await vi.advanceTimersByTimeAsync(2001);
-      expect(callsOf(fetchImpl).slice(1)).toEqual([put, put]);
-      await vi.advanceTimersByTimeAsync(60_000);
-      expect(await saved).toEqual(answer);
-      expect(callsOf(fetchImpl).slice(3)).toEqual([put]);
-    } finally {
-      vi.useRealTimers();
-    }
+    vi.setSystemTime(new Date("2026-12-29T09:00:57Z"));
+    const state = { available: true, connected: true, activeReader: false };
+    const answer = { model: venueDetailsFixture() };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(state))
+      .mockResolvedValueOnce(collision("sif.allocation_invalid", "series_collision"))
+      .mockResolvedValueOnce(collision("sif.identity_change_waiting", "minute_in_use"))
+      .mockResolvedValueOnce(jsonResponse(answer));
+    const api = new DashboardApi("", fetchImpl);
+    expect(await api.taxIdChangeState()).toEqual(state);
+    const put = [url, "PUT", input];
+    const saved = api.changeTaxId(input);
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(callsOf(fetchImpl)).toEqual([[url, "GET", undefined], put]);
+    await vi.advanceTimersByTimeAsync(2001);
+    expect(callsOf(fetchImpl).slice(1)).toEqual([put, put]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await saved).toEqual(answer);
+    expect(callsOf(fetchImpl).slice(3)).toEqual([put]);
   });
 
   it.each([
-    ["series_collision", 3],
-    ["history_invalid", 1],
-  ] as const)("stops after the allowed attempts for %s", async (reason, count) => {
-    vi.useFakeTimers();
-    try {
+    ["series_collision", 3, true],
+    ["series_collision", 1, false],
+    ["history_invalid", 1, true],
+  ] as const)(
+    "stops after the allowed attempts for %s, %i calls, open %s",
+    async (reason, count, open) => {
+      vi.useFakeTimers();
       const fetchImpl = vi.fn().mockResolvedValue(collision("sif.allocation_invalid", reason));
       const result = new DashboardApi("", fetchImpl)
-        .changeTaxId(input)
+        .changeTaxId(input, () => open)
         .catch((error: unknown) => error);
       await vi.advanceTimersByTimeAsync(180_000);
       expect(await result).toMatchObject({ params: { reason } });
       expect(fetchImpl).toHaveBeenCalledTimes(count);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+    },
+  );
 });

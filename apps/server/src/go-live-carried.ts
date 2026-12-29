@@ -5,7 +5,6 @@ import { readSavedSmtp } from "./email-delivery.js";
 import "./errors.js";
 import type { GoLiveRequest } from "./go-live-build.js";
 
-/** Practice's certificate, unless it is for another taxpayer: then it is not opened. */
 async function savedCertificate(tx: Transaction, ring: KeyRing, live: GoLiveRequest["venue"]) {
   const practice = await readTaxpayer(tx);
   if (practice?.country !== live.country || practice.taxId !== live.taxId) return undefined;

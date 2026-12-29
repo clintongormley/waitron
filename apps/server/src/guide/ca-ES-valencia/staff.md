@@ -98,7 +98,7 @@ confirmació. Els noms, els telèfons i el restabliment del PIN no la necessiten
 la configuració o les dades d’un altre membre del personal. La mateixa finestra
 cobrix connectar o desconnectar proveïdors de pagament, canviar el servidor de correu o la
 connexió amb Cloud, activar l’accés remot o el tauler fora del restaurant, preparar un servidor de substitució, instal·lar un
-certificat fiscal, canviar la raó social, el domicili social o el compte bancari i eliminar un servidor. Usa la contrasenya o la clau d’accés, més un
+certificat fiscal, canviar el NIF en Preparació, la raó social, el domicili social o el compte bancari i eliminar un servidor. Usa la contrasenya o la clau d’accés, més un
 codi de l’autenticador o de recuperació si el teu compte en usa. La
 confirmació cobrix estes accions en este navegador durant 15 minuts, o fins que acabe la sessió.
 Iniciar la sessió al tauler amb la contrasenya o la clau d’accés també val durant 15 minuts. Amb

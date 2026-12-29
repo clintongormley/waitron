@@ -25,6 +25,7 @@ import {
 } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { resolveManagementSession, startManagementSession } from "@waitron/identity";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { payments } from "@waitron/payments";
 import { readGoLiveSwap } from "@waitron/provisioning";
@@ -711,7 +712,10 @@ it("shows the retained certificate mismatch after a Preparation tax ID change", 
   try {
     await sell(practice.venue, "preproduction");
     before = rowsIn(practice.venue, "verifactu_records");
-    expect(before).toMatchObject([{ id_emisor_factura: venue.taxId }]);
+    expect(before).toHaveLength(1);
+    expect(filedInvoiceOf(practice.venue, String(before[0]!.sale_id)).issuerTaxId).toBe(
+      venue.taxId,
+    );
     await sealAeatSecret(
       { db: practice.venue, ring: loadKeyRing(await box.boxEnv()), nodeId: box.nodeId },
       { pfxBase64: pfx.toString("base64"), passphrase, certKind: "sello" },
@@ -742,12 +746,10 @@ it("shows the retained certificate mismatch after a Preparation tax ID change", 
   try {
     expect(rowsIn(changed.venue, "verifactu_records")).toEqual(before);
     await sell(changed.venue, "preproduction");
-    expect(rowsIn(changed.venue, "verifactu_records")).toEqual(
-      expect.arrayContaining([
-        ...before,
-        expect.objectContaining({ id_emisor_factura: "11111111H" }),
-      ]),
-    );
+    const after = rowsIn(changed.venue, "verifactu_records");
+    expect(after).toEqual(expect.arrayContaining(before));
+    const sale = after.find((row) => row.id !== before[0]!.id)!;
+    expect(filedInvoiceOf(changed.venue, String(sale.sale_id)).issuerTaxId).toBe("11111111H");
   } finally {
     await changed.close();
   }

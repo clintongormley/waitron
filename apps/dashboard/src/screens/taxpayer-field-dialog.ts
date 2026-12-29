@@ -16,7 +16,7 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueDetailsModel } from "../api/venue-api.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 
@@ -151,6 +151,10 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
   #scope?: DraftScope<Snapshot<Draft, V>>;
   #leave?: LeaveCoordinator;
   #opening = 0;
+  protected currentOpening() {
+    const id = this.#opening;
+    return () => this.#opening === id;
+  }
 
   show(stored: V): void {
     if (this.opened !== null) return;
@@ -273,7 +277,10 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
       this.#close();
     } catch (error) {
       const code = codeOf(error);
-      if (code === "venue.detail_changed")
+      if (
+        code === "venue.detail_changed" ||
+        (code === "sif.identity_change_waiting" && paramsOf(error)?.reason === "head_moved")
+      )
         this.dispatchEvent(
           new CustomEvent("venue-identity-stale", { bubbles: true, composed: true }),
         );

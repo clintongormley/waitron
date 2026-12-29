@@ -138,3 +138,13 @@ it("keeps the previous installation and series if clearing payment settings fail
     { code: "F-00010", retiredAt: null },
   ]);
 });
+
+it("refuses a clock step inside the write", async () => {
+  const change = await preparation();
+  change.check.mockResolvedValueOnce(undefined).mockImplementationOnce(async () => {
+    vi.setSystemTime(Date.now() + 60_000);
+  });
+  await expect(changes.changePreparationTaxId(suite.db, change)).rejects.toMatchObject({
+    params: { reason: "clock_corrected" },
+  });
+});

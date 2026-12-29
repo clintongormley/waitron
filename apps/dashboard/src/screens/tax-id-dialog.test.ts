@@ -20,7 +20,8 @@ async function business(
   setLocale("en-GB");
   const model = venueDetailsFixture();
   model.bankAccount = { iban: "ES1234", bankName: null };
-  const changeTaxId = vi.fn(async ({ taxId }: { taxId: string }) => {
+  const changeTaxId = vi.fn(async ({ taxId }: { taxId: string }, current: () => boolean) => {
+    expect(current()).toBe(true);
     model.issuer.taxId = taxId;
     model.bankAccount = null;
     return { model: structuredClone(model) };
@@ -59,7 +60,7 @@ async function business(
     }
     return { dialog, input, save, submit };
   }
-  return { root, button, open, changeTaxId };
+  return { root, button, open, changeTaxId, model };
 }
 
 it("leaves the tax ID read-only outside Preparation", async () => {
@@ -75,7 +76,9 @@ it("shows what saving removes and updates the ID and account together", async ()
     "Saving disconnects your card provider and removes the bank account.",
   );
   await submit();
-  expect(changeTaxId).toHaveBeenCalledWith({ taxId: "B87654321", expected: "B12345678" });
+  const [request, current] = changeTaxId.mock.calls[0]!;
+  expect(request).toEqual({ taxId: "B87654321", expected: "B12345678" });
+  expect(current()).toBe(false);
   await expect
     .poll(() => root.querySelector("[data-test=saved-taxId]")?.textContent)
     .toBe("B87654321");
@@ -93,29 +96,35 @@ it("locks the field and links to Card readers before typing", async () => {
   expect(dialog.querySelector('[href="/payments"]')?.textContent?.trim()).toBe("Card readers");
 });
 
+const waiting = "sif.identity_change_waiting";
 it.each([
+  [waiting, "head_moved", "The tax ID changed in another session."],
   ["venue.detail_invalid", "invalid", "This tax ID is not valid."],
   ["venue.detail_invalid", "unchanged", "This is already the tax ID."],
   ["venue.detail_changed", "", "The tax ID changed in another session."],
   ["payment.provider_in_use", "", "while a card reader is set up", "/payments"],
-  ["sif.identity_change_waiting", "busy", "finishing another change"],
-  ["sif.identity_change_waiting", "live", "on a live restaurant"],
-  ["sif.identity_change_waiting", "spare", "another box", "/servers"],
-  [
-    "sif.identity_change_waiting",
-    "second_clock_missing",
-    "could not check its time",
-    "/box-status",
-  ],
+  [waiting, "busy", "finishing another change"],
+  [waiting, "live", "on a live restaurant"],
+  [waiting, "spare", "another box", "/servers"],
+  [waiting, "second_clock_missing", "could not check its time", "/box-status"],
 ] as const)("explains %s %s", async (code, reason, words, href?: string) => {
-  const { open, changeTaxId } = await business(false, false);
+  const { open, changeTaxId, model, root } = await business(false, false);
   changeTaxId.mockRejectedValueOnce({ code, params: { field: "taxId", reason } });
   const { dialog, input, submit } = await open();
+  model.issuer.taxId = "B55555555";
   await submit();
   await expect
     .poll(() => input.error || dialog.querySelector("wt-form-actions")?.error)
     .toContain(words);
+  if (reason === "head_moved")
+    await expect
+      .poll(() => root.querySelector("[data-test=saved-taxId]")?.textContent)
+      .toBe("B55555555");
   if (href) expect(dialog.querySelector(`[href="${href}"]`)).toBeTruthy();
+  const current = changeTaxId.mock.calls[0]![1];
+  expect(current()).toBe(true);
+  root.host.dispatchEvent(new Event("venue-settings-hidden"));
+  expect(current()).toBe(false);
 });
 
 it("locks before typing and reopens for a manager with both rights", async () => {
@@ -125,6 +134,7 @@ it("locks before typing and reopens for a manager with both rights", async () =>
   const { dialog, input, save } = await (await mount()).open();
   expect(input.disabled).toBe(true);
   expect(save.disabled).toBe(true);
+  expect(dialog.textContent).toContain("Sign in as a manager to save this change");
   dialog.querySelector<HTMLElement>("[data-test=tax-id-sign-in]")!.click();
   expect(right.signIn.mock.calls[0]?.[0].permission).toBe("hardware.manage");
   right.continuation.snapshot = () => ({

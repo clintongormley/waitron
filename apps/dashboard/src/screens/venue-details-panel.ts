@@ -1,8 +1,6 @@
 import { FirstListRead } from "../widgets/first-list-read.js";
-import type {
-  DashboardPermissionContinuation,
-  VenueConnectionFailure,
-} from "@waitron/dashboard-kit";
+import type { VenueConnectionFailure } from "@waitron/dashboard-kit";
+import type { DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
   dashboardReadNotice,

@@ -23,7 +23,7 @@ export class TaxIdDialog extends TaxpayerFieldDialog {
       unchanged: "venue_details.tax_id_unchanged",
       invalid: "venue_details.tax_id_invalid",
     },
-    send: (api, taxId, expected) => api.changeTaxId({ taxId, expected }),
+    send: (api, taxId, expected) => api.changeTaxId({ taxId, expected }, this.currentOpening()),
   };
   #locked = false;
   #login?: DashboardPermissionContinuation;
@@ -34,12 +34,8 @@ export class TaxIdDialog extends TaxpayerFieldDialog {
     { activeReader, connected }: { activeReader: boolean; connected: boolean },
     continuation?: DashboardPermissionContinuation,
   ) {
-    this.#login =
-      !activeReader &&
-      continuation &&
-      !continuation.snapshot().permissions.includes("hardware.manage")
-        ? continuation
-        : undefined;
+    const allowed = continuation?.snapshot().permissions.includes("hardware.manage");
+    this.#login = activeReader || allowed ? undefined : continuation;
     this.#locked = activeReader || !!this.#login;
     const bank = model.bankAccount !== null;
     if (this.#locked) this.settings.note = undefined;
@@ -71,7 +67,10 @@ export class TaxIdDialog extends TaxpayerFieldDialog {
   protected override renderFields(view: TaxpayerFieldsView<string>) {
     const reason = this.bottom ? this.#reason : undefined;
     const link = (href: string, label: StringKey) =>
-      html`<wt-button variant="secondary" href=${href}>${t(label)}</wt-button>`;
+      html`<wt-button class="note" variant="secondary" href=${href}>${t(label)}</wt-button>`;
+    const login = this.#login;
+    const reader = this.#locked || reason === "venue_details.tax_id_reader";
+    const note = login ? "venue_details.tax_id_sign_in" : "venue_details.tax_id_reader";
     return html`<wt-input
         name="taxId"
         required
@@ -85,25 +84,23 @@ export class TaxIdDialog extends TaxpayerFieldDialog {
           if (!this.#locked) view.change(event.detail.value);
         }}
       ></wt-input>
+      ${this.#locked ? html`<p class="note">${t(note)}</p>` : nothing}
       ${
-        this.#login
+        login
           ? html`<wt-button
+              class="note"
               variant="secondary"
               data-test="tax-id-sign-in"
-              @click=${() => signInInPlace(this.#login!, "hardware.manage", { key: "taxId", value: true })}
+              @click=${() => signInInPlace(login, "hardware.manage", { key: "taxId", value: true })}
               >${t("disk_stop.sign_in_as_manager")}</wt-button
             >`
-          : html` ${this.#locked ? html`<p class="note">${t("venue_details.tax_id_reader")}</p>` : nothing}
-            ${
-              this.#locked || reason === "venue_details.tax_id_reader"
-                ? link("/payments", "nav.payments")
-                : reason === "venue_details.tax_id_spare"
-                  ? link("/servers", "nav.servers")
-                  : reason === "venue_details.tax_id_clock" ||
-                      reason === "venue_details.tax_id_busy"
-                    ? link("/box-status", "nav.box_status")
-                    : nothing
-            }`
+          : reader
+            ? link("/payments", "nav.payments")
+            : reason === "venue_details.tax_id_spare"
+              ? link("/servers", "nav.servers")
+              : reason === "venue_details.tax_id_clock" || reason === "venue_details.tax_id_busy"
+                ? link("/box-status", "nav.box_status")
+                : nothing
       }`;
   }
 }
