@@ -50,6 +50,7 @@ import {
   afterFailure,
   cleared,
   fullDiskAtStart,
+  levelFor,
   retryStart,
   readRecoveryState,
   refusedAtStart,
@@ -843,6 +844,14 @@ async function runAdmittedEntry(
   } catch (error) {
     await failStart(error);
     throw error;
+  }
+  if (attempt.after.triedAgain) {
+    await persistState(deps, (current) => {
+      if (current.clears !== attempt.after.clears) return current;
+      const next = { ...current, level: levelFor(current.failures, current.refused) };
+      delete next.triedAgain;
+      return next;
+    });
   }
   deps.scheduleStayedUp(STAYED_UP_MS, () => {
     void persistState(deps, stayedUpClear);

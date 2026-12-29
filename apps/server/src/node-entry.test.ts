@@ -1013,9 +1013,7 @@ describe("runEntry", () => {
         },
       });
       await runEntry(d);
-      if (source === "button") {
-        await page!.request("/recovery-api/retry", { method: "POST" });
-      } else {
+      async function fiveMinuteRetry() {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         const stop = page!.startRetry();
         try {
@@ -1024,6 +1022,11 @@ describe("runEntry", () => {
           stop();
           vi.useRealTimers();
         }
+      }
+      if (source === "button") {
+        await page!.request("/recovery-api/retry", { method: "POST" });
+      } else {
+        await fiveMinuteRetry();
       }
       await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
       await expect(runEntry(d)).rejects.toThrow("failed start");
@@ -1036,9 +1039,29 @@ describe("runEntry", () => {
         expect(await (await page!.request("/?box-language=en-GB")).text()).toContain(
           "Waitron tried again and did not start.",
         );
+        exit.mockClear();
+        await fiveMinuteRetry();
+        await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
+        await expect(runEntry(d)).rejects.toThrow("failed start");
+        expect(await readRecoveryState(stateDir)).toMatchObject({
+          failures: 1,
+          level: "recovery",
+          triedAgain: true,
+        });
       }
     },
   );
+
+  it("starts normally after a power cut within two minutes of a successful Try again", async () => {
+    const volume = recoveryVolume({ ...FRESH, triedAgain: true });
+    const d = deps(volume.deps);
+    await runEntry(d);
+    expect(d.startServer).toHaveBeenCalledTimes(1);
+    expect(volume.current().failures).toBe(1);
+    await runEntry(d);
+    expect(d.startServer).toHaveBeenCalledTimes(2);
+    expect(volume.current()).toMatchObject({ failures: 2, level: "normal" });
+  });
 
   it("the recovery page's retry clears the counter and exits, leaving the restart to Docker", async () => {
     let served: Hono | undefined;
