@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import {
   insertInChunks,
   allergyLineTicks,
@@ -405,10 +405,16 @@ export async function mergePartyAllergies(
     allergyAnsweredBy: null,
     allergyAnsweredAt: null,
   };
+  // Settled bills clear their answer together with the party change.
+  const clearCounter = (id: string) =>
+    tx
+      .update(workingOrders)
+      .set(clear)
+      .where(and(eq(workingOrders.id, id), ne(workingOrders.status, "settled")));
   if (typeof from !== "string") {
     if (source.answer === null) return;
     if (source.answer === "none" && !from.newParty) {
-      await tx.update(workingOrders).set(clear).where(eq(workingOrders.id, from.orderId));
+      await clearCounter(from.orderId);
       return;
     }
   }
@@ -444,7 +450,7 @@ export async function mergePartyAllergies(
       .set({ partyId: into, workingOrderId: null, position: target.guests.length + i })
       .where(eq(partyAllergyGuests.id, guest.id));
   if (typeof from === "string") await tx.update(parties).set(clear).where(eq(parties.id, from));
-  else await tx.update(workingOrders).set(clear).where(eq(workingOrders.id, from.orderId));
+  else await clearCounter(from.orderId);
 }
 
 export async function splitPartyAllergies(

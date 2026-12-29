@@ -1706,6 +1706,10 @@ Selecciona el **Departamento de destino** y pulsa **Guardar**. Tu departamento s
 responsable hasta que el mostrador receptor acepte. Para retirar una solicitud pendiente,
 abre **Más** (☰) en la lista de Mostrador. Elige **Traspasos entre departamentos → Retirar solicitud**.
 
+También puedes traspasar un pedido de Mostrador ya pagado si has enviado todos los platos
+y aún quedan platos de cocina por servir. La cuenta sigue pagada. Si dejas la mesa en blanco,
+el pedido pasa al Mostrador del departamento de destino. Si no tiene mostrador, elige una mesa.
+
 Para revisar una cuenta entrante, toca **Aceptar traspaso** en **Mesas** o en la cola de
 **Mostrador**. También puedes abrir **Traspasos entre departamentos** y elegir **Ver cuenta actual** junto a la
 solicitud. Revisa **Productos pedidos** y **Trabajo pendiente en la estación**, y elige

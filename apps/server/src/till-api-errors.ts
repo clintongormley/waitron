@@ -70,6 +70,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "department_transfer.not_pending": 409,
   "department_transfer.tab_unavailable": 409,
   "department_transfer.structure_unsupported": 409,
+  "department_transfer.table_required": 400,
   "department_transfer.destination_invalid": 400,
   "department_transfer.reason_required": 400,
   "working_order.not_found": 404,

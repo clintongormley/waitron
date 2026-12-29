@@ -6,6 +6,7 @@ import { TillApi } from "../api/client.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
 import type { DepartmentTransferDetail } from "../api/department-transfers-api.js";
 import type { TableState } from "../api/floor-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 
@@ -128,6 +129,7 @@ async function mount(
   tables: TableState[] = [],
   refusalParams: Record<string, unknown> = { field: "zoneId" },
   lines = detail.lines,
+  paid = false,
 ) {
   const writes: { url: string; body: unknown }[] = [];
   const api = new TillApi("", async (url, init) => {
@@ -149,7 +151,11 @@ async function mount(
         : json({ ...request, status: String(url).endsWith("accept") ? "accepted" : "declined" });
     }
     if (String(url).endsWith("/tables/state")) return json(tables);
-    return json({ ...detail, lines });
+    return json({
+      ...detail,
+      lines,
+      tab: paid ? { ...detail.tab, status: "settled" } : detail.tab,
+    });
   });
   const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
     api,
@@ -202,6 +208,54 @@ async function change(el: TillDepartmentTransfers, name: string, value: string) 
   );
   await el.updateComplete;
 }
+it.each([true, false])(
+  "shows the paid order's destination before Save (receiving counter: %s)",
+  async (pickup) => {
+    const { el, writes } = await mount(undefined, [], undefined, [], true);
+    if (pickup) el.serviceZones = [...zones, { ...zones[1]!, departmentId: "restaurant" }];
+    click(el, "[data-accept]");
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[name=zoneId]")).toBeTruthy());
+    await change(el, "zoneId", "terrace");
+    const table =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=tableId]")!;
+    expect(table.required).toBe(!pickup);
+    if (!pickup) expect(table.label).not.toBe(t("department_transfer.table"));
+    if (pickup) {
+      expect(table.shadowRoot!.querySelector(".trigger")!.textContent).toContain(
+        t("department_transfer.no_table") + ": " + t("tab.counter"),
+      );
+    } else {
+      expect(table.options.some((option) => option.value === "")).toBe(false);
+      click(el, "[data-save-transfer]");
+      await el.updateComplete;
+      expect(table.error).toBe(EMPTY_REQUIRED);
+      expect(writes).toEqual([]);
+    }
+  },
+);
+
+it("keeps a table required for this transfer when the box refuses counter pickup", async () => {
+  const code = "department_transfer.table_required";
+  const { el } = await mount(code, [tableRow()], { field: "tableId" }, [], true);
+  el.serviceZones = [...zones, { ...zones[1]!, departmentId: "restaurant" }];
+  click(el, "[data-accept]");
+  const root = el.shadowRoot!;
+  await vi.waitFor(() => expect(root.querySelector("[name=zoneId]")).toBeTruthy());
+  await change(el, "zoneId", "terrace");
+  const table = root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=tableId]")!;
+  const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save-transfer]")!;
+  expect(table.required).toBe(false);
+  click(el, "[data-save-transfer]");
+  await expect.poll(() => table.error).toBe(codeMessage(code));
+  expect(table.required).toBe(true);
+  expect(table.options.some((option) => option.value === "")).toBe(false);
+  expect(save.disabled).toBe(true);
+  await change(el, "tableId", tableRow().id);
+  expect(table.error).toBe("");
+  expect(table.required).toBe(true);
+  expect(save.disabled).toBe(false);
+});
+
 it("acceptance requires an explicit receiving zone and submits the displayed tab revision", async () => {
   const { el, writes } = await mount();
   click(el, "[data-accept]");
@@ -718,20 +772,20 @@ it("refuses a retained accept action after the receiving zone is deleted", async
   ).not.toBe("");
 });
 
-it("refuses a retained accept action after its request disappears from the snapshot", async () => {
-  const { el, writes } = await mount();
-  click(el, "[data-accept]");
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
-        ?.disabled,
-    ).toBe(false),
-  );
-  await change(el, "zoneId", "terrace");
+it.each([false, true])("explains a vanished transfer (allergy %s)", async (asking) => {
+  const { el, writes, question } = await acceptAtTable();
   const save = el.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]")!;
+  if (asking) {
+    await change(el, "tableId", "table-one");
+    save.click();
+    await question();
+  }
   el.snapshot = { ...el.snapshot, incoming: [], notifications: [] };
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-current-tab]")).toBeNull();
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!;
+  const message = () => dialog.querySelector(".footer > [role=alert]")?.textContent?.trim();
+  await expect.poll(message).toBe("This transfer request is no longer pending.");
   save.click();
   expect(writes).toEqual([]);
 });

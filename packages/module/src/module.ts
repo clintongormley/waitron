@@ -606,6 +606,10 @@ export interface VenueServiceContribution {
     tx: Transaction,
     sender: DepartmentTransferActor,
   ): Promise<DepartmentTransfer[]>;
+  paidTransferDestinations(
+    tx: Transaction,
+    ids: readonly string[],
+  ): Promise<Map<string, { departmentId: string; zoneId: string }>>;
   listSentDepartmentTransfers(
     tx: Transaction,
     tabId: string,
@@ -616,6 +620,7 @@ export interface VenueServiceContribution {
     tabId: string,
     destinationDepartmentId: string,
     sender: DepartmentTransferActor,
+    checkPaid?: (tx: Transaction, tabId: string) => Promise<void>,
   ): Promise<DepartmentTransfer>;
   readDepartmentTransfer(
     tx: Transaction,
@@ -633,6 +638,7 @@ export interface VenueServiceContribution {
     requestId: string,
     receiver: DepartmentTransferReceiver,
     input: {
+      checkPaid?: (tx: Transaction, tabId: string) => Promise<void>;
       tabRevision: number;
       zoneId: string;
       tableId: string | null;

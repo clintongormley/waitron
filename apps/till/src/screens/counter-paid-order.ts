@@ -1,3 +1,4 @@
+import { canRequestTransfer } from "../state/department-transfer-monitor.js";
 import { orderPreview } from "../widgets/order-preview.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
@@ -203,6 +204,23 @@ export class CounterPaidOrder {
         ? billActionRow("kitchen_note.menu_title", () => send("edit-waiting-kitchen-note"), {
             action: "kitchen-note",
           })
+        : nothing,
+      !order.collection &&
+      order.collectedAt === null &&
+      this.#tab?.transferableFood &&
+      canRequestTransfer(id, host.sentTransfers)
+        ? billActionRow(
+            "department_transfer.short",
+            () =>
+              host.dispatchEvent(
+                new CustomEvent("open-transfers", {
+                  bubbles: true,
+                  composed: true,
+                  detail: { paidId: id, label: title },
+                }),
+              ),
+            { action: "transfers" },
+          )
         : nothing,
       host.canMoveStation && order.movableDishes.length
         ? billActionRow("table.move_station_heading", () => send("move-waiting-order"), {

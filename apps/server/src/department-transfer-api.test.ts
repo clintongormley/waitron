@@ -1,8 +1,19 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
+import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
+import { readDailySalesFigures } from "./daily-sales-figures.js";
+import { listFreeItems } from "./free-items.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
+import { holdDiscount } from "./testing/bill-discounts.js";
+import { reasonIdOf, COMP_BILL_REASON } from "./testing/cancel-line.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
+import { closeReopenedBill } from "./bill-reopen-close.js";
+import { readBillEditState } from "./bill-editing.js";
+import { moveSettledBillToCounter } from "./move-bill.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { reopenBill } from "./bill-reopen.js";
 import { holderOf } from "./parties.js";
-import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import { paySavedBillInCash, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
@@ -57,6 +68,7 @@ import {
 } from "@waitron/venue-service";
 import { createMenu } from "@waitron/menu";
 import { verifactuRecords } from "@waitron/fiscal-verifactu";
+import { orderWatchZones } from "./watch-zones.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
 import { parkOrder } from "./working-order-open.js";
 import { settleIssuedOwingNothing } from "./till-sale.js";
@@ -75,6 +87,7 @@ import { enrolDeviceForTest } from "./testing/enrol.js";
 import { openTillSession } from "./testing/session-device.js";
 import {
   setupPartyVenue,
+  cashContribution,
   counterOrder,
   inTx,
   OPERATOR,
@@ -233,6 +246,78 @@ async function whileReadingBody(
 }
 const requestPath = (tab: string) => `/api/working-orders/${tab}/department-transfers`;
 const resolutionPath = (id: string, action: string) => `/api/department-transfers/${id}/${action}`;
+async function paidCounter(givenFree = false) {
+  const f = await ready();
+  await inTx(v, (tx) => setZoneSalePolicyOverride(tx, f.az, "orderStart", "counter"));
+  if (givenFree) {
+    f.tab = randomUUID();
+    await parkOrder(v, v.cfg, {
+      id: f.tab,
+      zoneId: v.counter.zoneId,
+      operatorId: personId,
+      customItemConfirmation: { confirm: async () => null },
+      lines: [
+        { menuItemId: v.counterItem("Burger"), quantity: "1" },
+        { custom: { name: "Cake", unitPriceGross: "8.00", takeawayRateBp: null }, quantity: "1" },
+      ],
+    });
+  } else f.tab = await counterOrder(v, "Burger");
+  await inTx(v, async (tx) => {
+    await setProfileServiceScope(tx, f.otherProfile, {
+      departmentId: f.a,
+      allowedZoneIds: [f.hidden],
+      startingZoneId: f.hidden,
+    });
+    await retargetOrderServiceContext(tx, f.tab, f.az);
+    if (givenFree) {
+      await tx
+        .update(departments)
+        .set({ name: "Lunch bar", estimatedMarginBp: 7000 })
+        .where(eq(departments.id, f.a));
+      await tx.update(departments).set({ estimatedMarginBp: 4000 }).where(eq(departments.id, f.b));
+      const [dish] = (
+        await tx.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, f.tab))
+      ).filter((line) => line.offerDepartmentId === null);
+      const giver = {
+        staffId: personId,
+        reasonId: { complaint: await reasonIdOf(tx, COMP_BILL_REASON) },
+      };
+      await holdDiscount(tx, giver, { lineId: dish!.id, action: "comp", percentBp: null });
+      await holdDiscount(tx, giver, { workingOrderId: f.tab, percentBp: 10000, position: 2 });
+    }
+    await VENUE_SERVICE.writePartyAllergy(
+      tx,
+      { orderId: f.tab },
+      { answer: "none", guests: [] },
+      personId,
+    );
+  });
+  const deps = { ...v, admission: testTradingAdmission() };
+  if (givenFree) {
+    const result = await pressClose({ db: v.db, app }, f.source.cookie, f.tab);
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+  } else await paySavedBillInCash(deps, v.cfg, operator, f.tab, "100.00");
+  return f;
+}
+
+async function expectPaidServiceOnly(f: Awaited<ReturnType<typeof paidCounter>>, revision: number) {
+  const bill = `/api/working-orders/${f.tab}`;
+  expect(await get(f.desk.cookie, `${bill}/lines`)).toMatchObject({
+    status: 200,
+    body: { settled: true, lines: [{ name: "Burger" }] },
+  });
+  expect(await get(f.other.cookie, `${bill}/lines`)).toMatchObject({
+    status: 403,
+    body: { error: { code: "service_zone.not_allowed" } },
+  });
+  expect(await post(f.desk.cookie, `${bill}/reopen`, { expectedRevision: revision })).toMatchObject(
+    {
+      status: 403,
+      body: { error: { code: "service_zone.not_allowed" } },
+    },
+  );
+}
+
 async function pending(f: Awaited<ReturnType<typeof ready>>) {
   const result = await post(f.source.cookie, requestPath(f.tab), { destinationDepartmentId: f.b });
   expect(result.status).toBe(200);
@@ -285,6 +370,52 @@ beforeAll(async () => {
 });
 
 describe("department transfer till writes", () => {
+  it("keeps a closed day's free dishes, bill discount, receipt and totals at the selling counter", async () => {
+    const f = await paidCounter(true);
+    const clock = await inTx(v, (tx) => resolveVenueClock(tx, v.cfg.nodeId));
+    const businessDay = currentBusinessDay(clock);
+    const witness = await v.table(randomUUID(), f.bz);
+    await seat(v, witness);
+    const job = newDayCloseJob(v, { at: new Date() });
+    expect(await job.pass()).toBeNull();
+    try {
+      vi.setSystemTime(new Date(Date.now() + 2 * 86400000));
+      expect(await job.pass(new Date())).toBeNull();
+      expect(await inTx(v, (tx) => holderOf(tx, witness))).toBeNull();
+      const [sale] = await v.db.select().from(sales).where(eq(sales.workingOrderId, f.tab));
+      const reports = () =>
+        inTx(v, async (tx) => ({
+          free: await listFreeItems(tx, clock, {
+            year: Number(businessDay.slice(0, 4)),
+            period: { kind: "month", month: Number(businessDay.slice(5, 7)) },
+          }),
+          totals: await readDailySalesFigures(tx, {
+            ...clock,
+            businessDay,
+            nodeIds: [v.cfg.nodeId],
+          }),
+          receipt: await readTransactionReceipt(v.backend, tx, v.cfg, sale!.id),
+        }));
+      const before = await reports();
+      expect(before.free).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ department: "Lunch bar", item: "Cake", estimatedCost: "2.18" }),
+          expect.objectContaining({ department: "Lunch bar", item: null }),
+        ]),
+      );
+      const id = await pending(f);
+      const accepted = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+        revision: (await state(f.tab)).tab!.revision,
+        zoneId: f.bz,
+        tableId: await v.table(randomUUID(), f.bz),
+      });
+      expect(accepted.body).toMatchObject({ status: "accepted" });
+      expect(await reports()).toEqual(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("creates a request without moving responsibility and lets the source withdraw", async () => {
     const f = await ready();
     const id = await pending(f);
@@ -778,6 +909,378 @@ describe("department transfer till writes", () => {
     expect(result.body).toMatchObject({ error: { code: "table.taken_off" } });
     expect(await state(f.tab)).toEqual(before);
     expect(await inTx(v, (tx) => holderOf(tx, tableId))).toBeNull();
+  });
+
+  it.each([false, true])(
+    "seats a paid Counter bill without changing the sale (occupied %s)",
+    async (occupied) => {
+      const f = await paidCounter();
+      const tableId = await v.table(randomUUID(), f.bz);
+      const seated = occupied ? await seat(v, tableId) : null;
+      const id = await pending(f);
+      const before = await state(f.tab);
+      expect(before.tab).toMatchObject({ status: "settled", allergyAnswer: "none" });
+      if (!occupied) {
+        expect(
+          await post(f.desk.cookie, resolutionPath(id, "accept"), {
+            revision: before.tab!.revision,
+            zoneId: f.bz,
+            tableId: null,
+          }),
+        ).toMatchObject({
+          status: 400,
+          body: {
+            error: { code: "department_transfer.table_required", params: { field: "tableId" } },
+          },
+        });
+        expect(await state(f.tab)).toEqual(before);
+      }
+      const history = async () => ({
+        payments: await suite.db
+          .select()
+          .from(billPayments)
+          .where(eq(billPayments.workingOrderId, f.tab)),
+        sales: await suite.db.select().from(sales).where(eq(sales.workingOrderId, f.tab)),
+        filed: await suite.db.select().from(verifactuRecords),
+      });
+      const saved = await history();
+      expect(saved.payments).toHaveLength(1);
+      expect(saved.sales).toHaveLength(1);
+      expect(saved.filed.length).toBeGreaterThan(0);
+      const detail = await get(f.desk.cookie, `/api/department-transfers/${id}`);
+      expect(detail.body).toMatchObject({ tab: { id: f.tab, status: "settled" } });
+      const preview = await post(f.desk.cookie, resolutionPath(id, "allergy-preview"), { tableId });
+      expect(preview.body).toMatchObject({ billId: f.tab, partyId: seated?.partyId ?? null });
+      const result = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+        revision: before.tab!.revision,
+        zoneId: f.bz,
+        tableId,
+      });
+      expect(result.body).toMatchObject({ status: "accepted" });
+      const partyId = await inTx(v, (tx) => holderOf(tx, tableId));
+      expect(partyId).not.toBeNull();
+      if (seated) expect(partyId).toBe(seated.partyId);
+      else
+        expect(await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, partyId!))).toMatchObject({
+          answer: "none",
+        });
+      expect(await state(f.tab)).toMatchObject({
+        context: before.context,
+        tab: {
+          status: "settled",
+          revision: before.tab!.revision,
+          partyId,
+          billNumber: occupied ? 2 : 1,
+          allergyAnswer: null,
+        },
+      });
+      await expectPaidServiceOnly(f, before.tab!.revision);
+      const seatedBill = await state(f.tab);
+      expect(await post(f.source.cookie, `/api/orders/${f.tab}/collect`)).toMatchObject({
+        status: 409,
+        body: { error: { code: "working_order.not_settled" } },
+      });
+      expect(await state(f.tab)).toEqual(seatedBill);
+      if (!occupied) {
+        const party = `/api/parties/${partyId}`;
+        const revision = async () =>
+          (await suite.db.select().from(parties).where(eq(parties.id, partyId!)))[0]!.revision;
+        expect((await get(f.desk.cookie, `${party}/bills`)).body).toMatchObject([
+          { workingOrderId: f.tab, status: "settled", outstanding: "0.00" },
+        ]);
+        const lines = await get(f.desk.cookie, `/api/working-orders/${f.tab}/lines`);
+        const served = await post(f.desk.cookie, `${party}/served`, {
+          submissionId: randomUUID(),
+          expectedPartyRevision: await revision(),
+          items: [{ lineId: lines.body.lines[0].id, quantity: "1" }],
+        });
+        expect(served.status, JSON.stringify(served.body)).toBe(200);
+        const finished = await post(f.desk.cookie, `${party}/finish`, {
+          expectedPartyRevision: await revision(),
+        });
+        expect(finished.body).toMatchObject({ state: "closed" });
+      }
+      expect(await history()).toEqual(saved);
+    },
+  );
+  it("withdraws the pending request when the counter hands over the paid food", async () => {
+    const f = await paidCounter();
+    const id = await pending(f);
+    expect((await post(f.source.cookie, `/api/orders/${f.tab}/collect`)).status).toBe(200);
+    expect((await state(f.tab)).requests).toMatchObject([{ id, status: "withdrawn" }]);
+  });
+
+  it("withdraws a paid request on reopening before the receiving till can move the sale", async () => {
+    const f = await paidCounter();
+    const id = await pending(f);
+    const revision = (await state(f.tab)).tab!.revision;
+    await inTx(v, (tx) =>
+      reopenBill(tx, { ...v, admission: testTradingAdmission() }, v.cfg, f.tab, revision, operator),
+    );
+    const reopened = await state(f.tab);
+    const accepted = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      revision: reopened.tab!.revision,
+      zoneId: f.bz,
+      tableId: null,
+    });
+    expect(reopened.requests[0]?.status).toBe("withdrawn");
+    expect((await get(f.source.cookie, requestPath(f.tab))).body.requests).toMatchObject([
+      { id, status: "withdrawn" },
+    ]);
+    expect((await get(f.desk.cookie, "/api/department-transfers/incoming")).body).toMatchObject({
+      receiving: true,
+      requests: [],
+    });
+    expect(accepted.body).toMatchObject({ error: { code: "department_transfer.not_pending" } });
+    expect((await state(f.tab)).tab!.departmentId).toBe(f.a);
+    const next = await pending(f);
+    const result = await post(f.desk.cookie, resolutionPath(next, "accept"), {
+      revision: reopened.tab!.revision,
+      zoneId: f.bz,
+    });
+    expect(result.body).toMatchObject({
+      error: { code: "department_transfer.structure_unsupported" },
+    });
+    expect((await state(f.tab)).tab!.departmentId).toBe(f.a);
+  });
+
+  it("returns to ordinary pickup after leaving a paid transfer's table", async () => {
+    const f = await paidCounter();
+    await inTx(v, (tx) =>
+      createServiceZone(tx, { name: randomUUID(), departmentId: f.b, orderStart: "counter" }),
+    );
+    const id = await pending(f);
+    const tableId = await v.table(randomUUID(), f.bz);
+    const accepted = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      revision: (await state(f.tab)).tab!.revision,
+      zoneId: f.bz,
+      tableId,
+    });
+    expect(accepted.body).toMatchObject({ status: "accepted" });
+    const partyId = (await state(f.tab)).tab!.partyId!;
+    await inTx(v, async (tx) =>
+      moveSettledBillToCounter(
+        tx,
+        v.cfg,
+        f.tab,
+        { partyId },
+        await readBillEditState(tx, f.tab),
+        personId,
+      ),
+    );
+    const { tab } = await state(f.tab);
+    expect(tab).toMatchObject({ departmentId: f.a, partyId: null });
+    expect(await inTx(v, async (tx) => (await orderWatchZones(tx, [tab!])).get(f.tab))).toBe(f.az);
+    expect((await get(f.source.cookie, requestPath(f.tab))).body.requests[0]).toMatchObject({
+      currentDepartmentId: f.a,
+    });
+  });
+
+  it.each([false, true])(
+    "uses the first counter in the department at payment after an unpaid transfer (moved again %s)",
+    async (moved) => {
+      const f = await ready();
+      const counter = await inTx(v, (tx) =>
+        createServiceZone(tx, { name: randomUUID(), departmentId: f.b, orderStart: "counter" }),
+      );
+      f.tab = await counterOrder(v, "Burger");
+      await inTx(v, (tx) => retargetOrderServiceContext(tx, f.tab, f.az));
+      if (moved)
+        await inTx(v, (tx) => setZoneSalePolicyOverride(tx, f.bz, "orderStart", "counter"));
+      const id = await pending(f);
+      const accepted = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+        revision: (await state(f.tab)).tab!.revision,
+        zoneId: f.bz,
+        tableId: null,
+      });
+      expect(accepted.status).toBe(200);
+      const pickup = moved
+        ? await inTx(v, async (tx) => {
+            await retargetOrderServiceContext(tx, f.tab, f.az);
+            return createServiceZone(tx, {
+              name: randomUUID(),
+              departmentId: f.a,
+              orderStart: "counter",
+            });
+          })
+        : counter;
+      await paySavedBillInCash(
+        { ...v, admission: testTradingAdmission() },
+        v.cfg,
+        operator,
+        f.tab,
+        "100.00",
+      );
+      const { tab } = await state(f.tab);
+      expect(tab).toMatchObject({
+        status: "settled",
+        serviceMode: "table_tab",
+        zoneId: moved ? f.az : f.bz,
+        departmentId: moved ? f.a : f.b,
+      });
+      expect(await inTx(v, async (tx) => (await orderWatchZones(tx, [tab!])).get(f.tab))).toBe(
+        pickup.id,
+      );
+    },
+  );
+
+  it("keeps pickup at the final counter when a discount settles a part-paid transfer", async () => {
+    const f = await ready();
+    f.tab = await counterOrder(v, "Burger");
+    await inTx(v, async (tx) => {
+      await retargetOrderServiceContext(tx, f.tab, f.az);
+      await setZoneSalePolicyOverride(tx, f.bz, "orderStart", "counter");
+      await setZoneSalePolicyOverride(tx, f.az, "orderStart", "counter");
+    });
+    await cashContribution(v, f.tab, "6.00");
+    const id = await pending(f);
+    const accepted = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      revision: (await state(f.tab)).tab!.revision,
+      zoneId: f.bz,
+    });
+    expect(accepted.status).toBe(200);
+    await inTx(v, async (tx) => {
+      await retargetOrderServiceContext(tx, f.tab, f.az);
+      await holdDiscount(
+        tx,
+        { staffId: personId, reasonId: { complaint: await reasonIdOf(tx, COMP_BILL_REASON) } },
+        { workingOrderId: f.tab, percentBp: 5000 },
+      );
+    });
+    const closed = await pressClose({ db: v.db, app }, f.source.cookie, f.tab);
+    expect(closed.status).toBe(200);
+    const { tab } = await state(f.tab);
+    expect(await inTx(v, async (tx) => (await orderWatchZones(tx, [tab!])).get(f.tab))).toBe(f.az);
+  });
+
+  it("uses the first counter for paid pickup only within the receiving profile", async () => {
+    const f = await paidCounter();
+    await inTx(v, (tx) =>
+      createServiceZone(tx, {
+        name: "A " + randomUUID(),
+        departmentId: f.b,
+        orderStart: "counter",
+      }),
+    );
+    const counter = await inTx(v, (tx) =>
+      createServiceZone(tx, {
+        name: "Z " + randomUUID(),
+        departmentId: f.b,
+        orderStart: "counter",
+      }),
+    );
+    const id = await pending(f);
+    const bill = (await state(f.tab)).tab!;
+    const accept = () =>
+      post(f.desk.cookie, resolutionPath(id, "accept"), {
+        revision: bill.revision,
+        zoneId: f.bz,
+        tableId: null,
+      });
+    expect.soft((await accept()).body).toMatchObject({
+      error: { code: "department_transfer.table_required", params: { field: "tableId" } },
+    });
+    await inTx(v, (tx) =>
+      setProfileServiceScope(tx, f.deskProfile, {
+        departmentId: f.b,
+        allowedZoneIds: [f.bz, counter.id],
+        startingZoneId: f.bz,
+      }),
+    );
+    expect((await accept()).body).toMatchObject({
+      status: "accepted",
+      destinationZoneId: counter.id,
+    });
+    expect(await inTx(v, async (tx) => (await orderWatchZones(tx, [bill])).get(f.tab))).toBe(
+      counter.id,
+    );
+  });
+
+  it("keeps transferred pickup available after closing a reopened bill", async () => {
+    const f = await paidCounter();
+    const deps = { ...v, admission: testTradingAdmission() };
+    await inTx(v, (tx) => setZoneSalePolicyOverride(tx, f.bz, "orderStart", "counter"));
+    const id = await pending(f);
+    const revision = (await state(f.tab)).tab!.revision;
+    const accept = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      revision,
+      zoneId: f.bz,
+      tableId: null,
+    });
+    expect(accept.body).toMatchObject({ status: "accepted" });
+    const listed = async () =>
+      (await get(f.desk.cookie, "/api/orders/counter-waiting")).body.some(
+        (row: { id: string }) => row.id === f.tab,
+      );
+    expect(await listed()).toBe(true);
+    await inTx(v, (tx) => reopenBill(tx, deps, v.cfg, f.tab, revision, operator));
+    await inTx(v, (tx) => closeReopenedBill(tx, deps, v.cfg, f.tab, "printed", operator));
+    expect((await state(f.tab)).tab!.departmentId).toBe(f.a);
+    expect(await listed()).toBe(true);
+    const handover = await post(f.desk.cookie, `/api/orders/${f.tab}/collect`);
+    expect(handover.status, JSON.stringify(handover.body)).toBe(200);
+  });
+
+  it("hides transfer and refuses a request while a paid order has a pending payment", async () => {
+    const f = await paidCounter();
+    await seedPendingCardPayment(suite.db, f.tab);
+    expect(
+      (await post(f.source.cookie, requestPath(f.tab), { destinationDepartmentId: f.b })).body,
+    ).toMatchObject({ error: { code: "order.payment_in_flight" } });
+    expect((await get(f.source.cookie, `/api/working-orders/${f.tab}/lines`)).body).toMatchObject({
+      transferableFood: false,
+    });
+  });
+
+  it("moves paid pickup and onward transfer rights without moving the sale", async () => {
+    const f = await paidCounter();
+    await inTx(v, async (tx) => {
+      await setZoneSalePolicyOverride(tx, f.bz, "orderStart", "counter");
+      await setDepartmentTransferSettings(tx, f.a, {
+        receivingProfileId: f.sourceProfile,
+        destinationDepartmentIds: [f.b],
+      });
+      await setDepartmentTransferSettings(tx, f.b, {
+        receivingProfileId: f.deskProfile,
+        destinationDepartmentIds: [f.a],
+      });
+    });
+    const id = await pending(f);
+    const before = await state(f.tab);
+    const revision = before.tab!.revision;
+    const accept = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      revision,
+      zoneId: f.bz,
+      tableId: null,
+    });
+    expect(accept.body).toMatchObject({ status: "accepted" });
+    expect(await state(f.tab)).toMatchObject({ tab: before.tab, context: before.context });
+    const pickup = () =>
+      inTx(v, async (tx) => (await orderWatchZones(tx, [before.tab!])).get(f.tab));
+    expect(await pickup()).toBe(f.bz);
+    await expectPaidServiceOnly(f, revision);
+    expect((await get(f.source.cookie, requestPath(f.tab))).body.requests[0]).toMatchObject({
+      currentDepartmentId: f.b,
+    });
+    expect(
+      (await post(f.source.cookie, requestPath(f.tab), { destinationDepartmentId: f.b })).status,
+    ).toBe(403);
+    const back = await post(f.desk.cookie, requestPath(f.tab), { destinationDepartmentId: f.a });
+    expect(back.body).toMatchObject({ sourceDepartmentId: f.b, status: "pending" });
+    expect(
+      (
+        await post(f.source.cookie, resolutionPath(back.body.id, "accept"), {
+          revision,
+          zoneId: f.az,
+          tableId: null,
+        })
+      ).status,
+    ).toBe(200);
+    expect(await pickup()).toBe(f.az);
+    expect(await get(f.desk.cookie, `/api/working-orders/${f.tab}/lines`)).toMatchObject({
+      status: 403,
+      body: { error: { code: "service_zone.not_allowed" } },
+    });
   });
 
   it("seats a parked Counter order and sends its burger once", async () => {
@@ -2108,6 +2611,45 @@ describe("human transfer identities", () => {
   });
 
   const HELD_AND_READY = { ordered: 2, unsent: 0, held: 1, waiting: 0, ready: 1 };
+  it("allows a paid Counter request only once every dish has been sent", async () => {
+    const f = await ready();
+    await inTx(v, (tx) => setZoneSalePolicyOverride(tx, f.az, "orderStart", "counter"));
+    const heldId = await heldAndReady(f);
+    await paySavedBillInCash(
+      { ...v, admission: testTradingAdmission() },
+      v.cfg,
+      operator,
+      f.tab,
+      "100.00",
+    );
+    const dishes = async () =>
+      (await get(f.source.cookie, `/api/working-orders/${f.tab}/lines`)).body;
+    expect(await dishes()).toMatchObject({ settled: true, transferableFood: false });
+    expect((await state(f.tab)).tab!.status).toBe("settled");
+    expect(
+      (await post(f.source.cookie, requestPath(f.tab), { destinationDepartmentId: f.b })).body,
+    ).toMatchObject({ error: { code: "department_transfer.tab_unavailable" } });
+    await suite.db
+      .update(ticketItems)
+      .set({ requestedAt: new Date().toISOString(), firedAt: new Date().toISOString() })
+      .where(eq(ticketItems.id, heldId));
+    expect(await dishes()).toMatchObject({ transferableFood: true });
+    const id = await pending(f);
+    const before = await state(f.tab);
+    await suite.db
+      .update(workingOrderLines)
+      .set({ servedQuantity: 1000 })
+      .where(eq(workingOrderLines.workingOrderId, f.tab));
+    expect(await dishes()).toMatchObject({ transferableFood: false });
+    const result = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      revision: before.tab!.revision,
+      zoneId: f.bz,
+      tableId: await v.table(randomUUID(), f.bz),
+    });
+    expect(result.body).toMatchObject({ error: { code: "department_transfer.tab_unavailable" } });
+    expect(await state(f.tab)).toEqual(before);
+  });
+
   /** Points `f.tab` at a new placed tab in the source zone: a held Burger and a ready Paella. */
   async function heldAndReady(f: Awaited<ReturnType<typeof ready>>) {
     f.tab = await counterOrder(v, "Burger", "Paella");
@@ -2129,6 +2671,7 @@ describe("human transfer identities", () => {
         .update(ticketItems)
         .set(item.name === "Burger" ? { requestedAt: null, firedAt: null } : { state: "ready" })
         .where(eq(ticketItems.id, item.id));
+    return items.find((item) => item.name === "Burger")!.id;
   }
   const rowOf = (body: { requests: { id: string }[] }, id: string) =>
     body.requests.find((row) => row.id === id);

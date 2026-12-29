@@ -1755,11 +1755,15 @@ Escolle o **Departamento de destino** e preme **Garda**. O teu departamento segu
 conta ata que a acepten no outro. Para retirar unha solicitude pendente, abre **Máis** (☰) na
 lista do Mostrador e escolle **Traspasos entre departamentos → Retira a solicitude**.
 
+Tamén podes traspasar un pedido de Mostrador xa pagado se enviaches todos os pratos
+e aínda quedan pratos de cociña por servir. A conta segue pagada. Se deixas a mesa en branco,
+o pedido pasa ao Mostrador do departamento de destino. Se non ten mostrador, escolle unha mesa.
+
 Para revisar unha conta entrante, toca **Acepta o traspaso** en **Mesas** ou na cola do
 **Mostrador**. Tamén podes abrir **Traspasos entre departamentos** e escoller **Mostra a conta
 actual** a carón da solicitude entrante. Revisa **Produtos do pedido** e **Traballo pendente na
 estación**. Escolle **Acepta o traspaso**. Confirma ou escolle a **Zona de destino** e, se cómpre,
-unha **Mesa de destino (opcional)**. Toca **Garda**. Se escolles unha mesa, confirma as alerxias
+unha **Mesa de destino**. Toca **Garda**. Se escolles unha mesa, confirma as alerxias
 cando cho pidan. O pedido pasa a ser unha conta nesa mesa e conserva os pagamentos. Se a mesa
 xa tiña unha conta, a nova queda á parte.
 

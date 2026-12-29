@@ -4,7 +4,7 @@ import type {
   DepartmentTransferActor,
   DepartmentTransferReceiver,
 } from "@waitron/module";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import {
   departments,
   departmentTransferDestinations,
@@ -13,8 +13,10 @@ import {
   tableInService,
   billPayments,
   refunds,
+  sales,
   deviceProfiles,
   diningTables,
+  floorZones,
   parties,
   workingOrders,
   type Transaction,
@@ -24,6 +26,7 @@ import { AppError, partyTablesName } from "@waitron/shared";
 import {
   assertDepartment,
   getOrderServiceContext,
+  listServiceZones,
   retargetOrderServiceContext,
 } from "./operations.js";
 import { assertZoneTakesNewOrders } from "./zone-closed-times.js";
@@ -143,17 +146,59 @@ export async function setDepartmentTransferSettings(
     );
 }
 
+// A table acceptance stops directing pickup when the bill leaves the party. It also
+// supersedes any earlier counter acceptance, so discard it only after ordering the rows.
+export async function paidTransferDestinations(tx: Transaction, ids: readonly string[]) {
+  const destinations = new Map<string, { departmentId: string; zoneId: string }>();
+  if (!ids.length) return destinations;
+  const r = departmentTransferRequests;
+  const rows = await tx
+    .select({
+      id: r.tabId,
+      departmentId: r.destinationDepartmentId,
+      zoneId: r.destinationZoneId,
+      partyId: workingOrders.partyId,
+      start: floorZones.orderStart,
+    })
+    .from(r)
+    .innerJoin(floorZones, eq(floorZones.id, r.destinationZoneId))
+    .innerJoin(workingOrders, eq(workingOrders.id, r.tabId))
+    .innerJoin(sales, eq(sales.workingOrderId, r.tabId))
+    .where(
+      and(
+        inArray(r.tabId, [...ids]),
+        eq(r.status, "accepted"),
+        gte(r.resolvedAt, workingOrders.settledAt),
+        // A discount can close the bill after the last payment.
+        gte(r.resolvedAt, sales.issuedAt),
+        eq(workingOrders.status, "settled"),
+      ),
+    )
+    .orderBy(sql`${r}.rowid`);
+  for (const { id, departmentId, zoneId, partyId, start } of rows) {
+    if (partyId === null && start !== "counter") destinations.delete(id);
+    else if (zoneId !== null) destinations.set(id, { departmentId, zoneId });
+  }
+  return destinations;
+}
+
+async function transferContext(tx: Transaction, id: string) {
+  return (await paidTransferDestinations(tx, [id])).get(id) ?? getOrderServiceContext(tx, id);
+}
+
 export async function requestDepartmentTransfer(
   tx: Transaction,
   tabId: string,
   destinationDepartmentId: string,
   sender: DepartmentTransferActor,
+  checkPaid?: (tx: Transaction, tabId: string) => Promise<void>,
 ) {
   const [tab] = await tx
     .select({ status: workingOrders.status, partyId: workingOrders.partyId })
     .from(workingOrders)
     .where(eq(workingOrders.id, tabId));
-  if (tab === undefined || (tab.status !== "open" && tab.status !== "placed"))
+  if (tab?.status === "settled" && checkPaid) await checkPaid(tx, tabId);
+  else if (tab === undefined || (tab.status !== "open" && tab.status !== "placed"))
     throw new AppError("department_transfer.tab_unavailable", { tabId });
   if (tab.partyId !== null) {
     const { rows } = await tx.execute<{ state: string }>(sql`
@@ -169,7 +214,7 @@ export async function requestDepartmentTransfer(
       throw new AppError("department_transfer.tab_unavailable", { tabId });
     throw new AppError("department_transfer.structure_unsupported", { tabId });
   }
-  const context = await getOrderServiceContext(tx, tabId);
+  const context = await transferContext(tx, tabId);
   if (context.departmentId !== sender.departmentId)
     throw new AppError("department_transfer.not_allowed", {});
   await activeDepartment(tx, context.departmentId);
@@ -348,6 +393,7 @@ export async function acceptDepartmentTransfer(
   requestId: string,
   receiver: DepartmentTransferReceiver,
   input: {
+    checkPaid?: (tx: Transaction, tabId: string) => Promise<void>;
     tabRevision: number;
     zoneId: string;
     tableId: string | null;
@@ -357,14 +403,15 @@ export async function acceptDepartmentTransfer(
   const request = await pendingRequest(tx, requestId);
   await checkReceiver(tx, request.destinationDepartmentId, receiver);
   const [tab] = await tx.select().from(workingOrders).where(eq(workingOrders.id, request.tabId));
-  if (tab === undefined || (tab.status !== "open" && tab.status !== "placed"))
+  if (tab?.status === "settled" && input.checkPaid) await input.checkPaid(tx, tab.id);
+  else if (tab === undefined || (tab.status !== "open" && tab.status !== "placed"))
     throw new AppError("department_transfer.tab_unavailable", { tabId: request.tabId });
   if (tab.revision !== input.tabRevision)
     throw new AppError("working_order.out_of_date", {
       workingOrderId: tab.id,
       revision: tab.revision,
     });
-  const context = await getOrderServiceContext(tx, tab.id);
+  const context = await transferContext(tx, tab.id);
   if (context.departmentId !== request.sourceDepartmentId)
     throw new AppError("department_transfer.not_allowed", {});
   const [payment] = await tx
@@ -402,14 +449,26 @@ export async function acceptDepartmentTransfer(
     if (table === undefined)
       throw new AppError("department_transfer.destination_invalid", { field: "tableId" });
   }
-  await assertZoneTakesNewOrders(tx, input.zoneId, new Date(), input.zoneConfirmation);
+  let destinationZoneId = input.zoneId;
+  if (tab.status === "settled" && input.tableId === null) {
+    const counters = (await listServiceZones(tx)).filter(
+      (z) =>
+        z.departmentId === receiver.departmentId &&
+        z.serviceMode !== "table_tab" &&
+        scope.allowedZoneIds?.includes(z.id),
+    );
+    const counter = counters.find((z) => z.id === input.zoneId) ?? counters[0];
+    if (!counter) throw new AppError("department_transfer.table_required", { field: "tableId" });
+    destinationZoneId = counter.id;
+  }
+  await assertZoneTakesNewOrders(tx, destinationZoneId, new Date(), input.zoneConfirmation);
   const accepted = await resolveRequest(tx, request.id, receiver, {
     status: "accepted",
-    destinationZoneId: input.zoneId,
+    destinationZoneId,
   });
   // For a table the caller moves the bill in this transaction. It needs the source
   // service mode to decide which dishes to send and advances the revision itself.
-  if (input.tableId !== null) return accepted;
+  if (input.tableId !== null || tab.status === "settled") return accepted;
   await retargetOrderServiceContext(tx, tab.id, input.zoneId);
   await tx
     .update(workingOrders)
@@ -490,13 +549,17 @@ async function summarizeTransfers(tx: Transaction, rows: DepartmentTransfer[]) {
     tx,
     identities.map((row) => row.orderId),
   );
+  const paid = await paidTransferDestinations(
+    tx,
+    identities.map((row) => row.orderId),
+  );
   const byId = new Map(
     identities.map((row) => {
       const place = places.get(row.orderId)!;
       return [
         row.id,
         {
-          currentDepartmentId: row.currentDepartmentId!,
+          currentDepartmentId: paid.get(row.orderId)?.departmentId ?? row.currentDepartmentId!,
           summary: {
             orderNumber: row.orderNumber,
             tabLabel: place.billName,
@@ -549,7 +612,7 @@ export async function listSentDepartmentTransfers(
     .orderBy(asc(departmentTransferRequests.createdAt), asc(departmentTransferRequests.id));
   if (rows.some((row) => row.status === "pending")) await assertDepartment(tx, sender.departmentId);
   if (rows.length === 0) {
-    const context = await getOrderServiceContext(tx, tabId);
+    const context = await transferContext(tx, tabId);
     if (context.departmentId !== sender.departmentId)
       throw new AppError("department_transfer.not_allowed", {});
   }

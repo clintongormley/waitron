@@ -1641,6 +1641,10 @@ Open a saved bill on **Counter**, then choose **⋮ → Transfers → Request tr
 receiving desk accepts. To withdraw a pending request, open **More** (☰) on the Counter
 list. Choose **Department transfers → Withdraw request**.
 
+You can also transfer a paid Counter order once you’ve sent all the dishes and the kitchen
+still has food for you to serve. The bill stays paid. If you leave the table blank, the order
+goes to the receiving department’s Counter. If it has no counter, choose a table.
+
 To review an incoming bill, tap **Accept transfer** on **Tables** or in the **Counter** queue. You can
 also open **Department transfers** and choose **View current tab** beside the incoming request. Check
 **Ordered items** and **Outstanding station work**, then choose **Accept transfer**. Confirm or

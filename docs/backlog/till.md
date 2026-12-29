@@ -386,22 +386,6 @@ Printer identity is separate from the till route inventory.
   only, not queued to a lane.
   [Detail](till.md#a1013-online-booking-for-customers-owner-2026-10-22)
 
-## A Counter order sent to a table becomes that table's bill
-
-**Owner, 2026-12-10 15:57.** Choosing a table in a department transfer's destination table picker
-attaches the bill to that table: a free table gets a new party, and a seated table's party gains the
-bill. The bill keeps its payments; a paid bill shows as paid with food still to serve, its receipt
-kept and nothing left to pay. These orders then follow the floor's ordinary kitchen states, and the
-Key's "Or dishes to deliver" note on Not sent (`floor.key_unsent_detail`) goes in the same change.
-Open and placed bills now join the table on acceptance. Fully paid Counter orders with food
-still to serve remain. Show Transfers beside Note and keep the destination table optional
-(owner, 15 Dec 11:04, “Transfers; table optional”). Check free item reporting with lane L
-before changing where a paid bill belongs. See
-[the A1974 plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md#a-counter-order-sent-to-a-table-owner-10-dec-1557-if-it-comes-to-a1974).
-
-The transfer’s destination table picker stays (owner, 2026-12-01; see Decisions and deliberate
-limits).
-
 ## Bundle: For the owner's redesign of the table screens and review of the device screens
 
 **Designed on 2026-11-26 in the till redesign's pass 2**: where each one went (answered
@@ -1630,6 +1614,12 @@ The record below is what A436 decided.
 The station shows who moved a dish when a cook is signed in. The pass and the other kitchen
 actions use their existing attribution. A kitchen profile starts with no automatic sign-out.
 The manager can set an idle timeout on the profile.
+
+### A Counter order sent to a table becomes that table's bill
+
+Choosing a table adds a separate bill there and keeps its payments (owner, 10 December 2026,
+15:57). For a paid Counter order, keep **Transfers** beside **Kitchen note** and the destination
+table optional (owner, 15 December 2026, 11:04, “Transfers; table optional”).
 
 ## A737–A740: the counter till redesigned (owner, 2026-10-15)
 

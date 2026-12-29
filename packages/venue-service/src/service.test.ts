@@ -52,6 +52,7 @@ describe("VENUE_SERVICE", () => {
       "openStationForToday",
       "orderInZones",
       "orderZoneIdSql",
+      "paidTransferDestinations",
       "partiesWithAllergicGuests",
       "productsOfferedIn",
       "readBillIdentities",
