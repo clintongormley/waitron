@@ -104,18 +104,16 @@ export function certificateVenue(
         },
       };
   }
-  const suggested = previous?.person ?? (identity.person && !held ? previous : undefined);
+  const person = identity.person;
+  const otherCompany = person && held?.venue.taxId !== previous?.taxId;
+  const suggested = previous?.person ?? (otherCompany ? previous : undefined);
   if (suggested) {
-    if (
-      identity.person?.taxId === suggested.taxId &&
-      identity.person.legalName === suggested.legalName
-    )
-      return venue;
+    if (person?.taxId === suggested.taxId && person.legalName === suggested.legalName) return venue;
     if (venue.taxId === suggested.taxId) delete venue.taxId;
     if (venue.legalName === suggested.legalName) delete venue.legalName;
   }
-  if (identity.person) {
-    if (!venue.taxId && !venue.legalName) return { ...venue, ...identity.person };
+  if (person) {
+    if (!venue.taxId && !venue.legalName) return { ...venue, ...person };
     // Only an applied suggestion may be cleared when the certificate changes.
     delete identity.person;
     return venue;

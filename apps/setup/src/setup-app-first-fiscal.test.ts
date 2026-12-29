@@ -2793,6 +2793,12 @@ it("replaces only the personal suggestions and leaves imported details intact", 
   expect(switchToPerson({ ...company, legalName: venue.legalName })).toEqual({
     legalName: venue.legalName,
   });
+  const saved = { ...session, venue: { ...session.venue, ...own.person } };
+  const wrong = certificateVenue(saved.venue, company, undefined, saved, false, true);
+  expect(wrong).toMatchObject(company);
+  expect(certificateVenue(wrong, { ...own }, company, saved, false, true)).toMatchObject(
+    own.person,
+  );
   const held = certificateVenue(own.person, own, undefined, undefined, false, false);
   expect(certificateVenue(held, { ...adviser }, own, undefined, false, false)).toEqual(held);
   const suggested = certificateVenue({}, adviser, undefined, undefined, false, false);
