@@ -40,6 +40,7 @@ export async function readCertificateFile(deps: ReadFileDeps, rawBody: unknown, 
     file,
     { taxId, timeZone: saved.timeZone, notFingerprint: null },
     now,
+    { signal: deps.signal },
   );
   deps.signal.throwIfAborted();
   if (!checked.ok) {

@@ -61,7 +61,7 @@ export async function checkCandidate(
   file: { pfxBase64: string; passphrase: string },
   against: { taxId: string | null; timeZone: string; notFingerprint: string | null },
   now: Date,
-  options: { prepare?: boolean } = {},
+  options: { prepare?: boolean; signal?: AbortSignal } = {},
 ) {
   const pfx = Buffer.from(file.pfxBase64, "base64");
   if (pfx.length > CERTIFICATE_MAX_BYTES) return refused("too_large", "file");

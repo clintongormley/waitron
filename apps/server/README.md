@@ -460,13 +460,16 @@ so no restart is needed.
 `POST /management-api/fiscal-certificate/read` says whose certificate a file holds
 (`readCertificateFile`, `packages/fiscal-verifactu/src/certificate-read.ts`). No screen calls it yet.
 The body carries `pfxBase64` and `passphrase`. It needs `system.manage` and a sign-in from the last
-15 minutes, as an install does, and checks both before it opens the file. It asks AEAT nothing and
-saves nothing.
+15 minutes, as an install does, and checks both before it opens the file. It does not count as use of
+the session. A box that may not use a certificate refuses it with `fiscal.certificate_not_used`
+(409). It asks AEAT nothing and saves nothing.
 
 The answer has `outcome: "read"`, the `holder`, `validUntil`, the `fingerprint`, `installed` (whether
 the newest install record names this certificate) and `nameDiffers`. The `holder` has a `kind`,
 `company` or `person`, and a `legalName` and `taxId`, each null when the certificate does not give
-one. A person's certificate that represents a company is the company's. `nameDiffers` compares the
+one. Both are null for a person whose certificate gives no valid personal tax ID. `nameDiffers` is
+false when there is no name. A person's certificate that represents a company is the company's.
+`nameDiffers` compares the
 holder's name with the saved legal name, ignoring capitals, accents, dots, commas and spaces. Checks
 1 to 3 above are refused as an install refuses them. Check 5 is made only in production; elsewhere
 another company's file is read. A refused file that could be opened still answers `holder` and

@@ -276,3 +276,12 @@ it("reports a synchronous launch refusal as unavailable", async () => {
     reason: "unavailable",
   });
 });
+
+it("stops the opener when its caller leaves", async () => {
+  const caller = new AbortController();
+  const opening = openCertificate(candidate.pfx, candidate.passphrase, { signal: caller.signal });
+  const child = vi.mocked(spawn).mock.results.at(-1)!.value as ReturnType<typeof spawn>;
+  caller.abort();
+  await expect(opening).resolves.toEqual({ ok: false, reason: "unavailable" });
+  expect(child.signalCode).toBe("SIGKILL");
+});

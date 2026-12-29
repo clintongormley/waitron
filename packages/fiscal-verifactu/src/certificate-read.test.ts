@@ -116,6 +116,11 @@ describe("readCertificateFile", () => {
       { ...personalSubject, subjectSerial: "IDCES-00000000A" },
       { kind: "person", legalName: null, taxId: null },
     ],
+    [
+      "a person whose certificate gives a company's tax ID",
+      { ...personalSubject, subjectSerial: "IDCES-B12345674" },
+      { kind: "person", legalName: null, taxId: null },
+    ],
   ])("answers %s", async (_name, options, holder) => {
     await expect(read(authority.issue(options))).resolves.toMatchObject({
       outcome: "read",
@@ -246,8 +251,9 @@ describe("readCertificateFile", () => {
     expect(openCertificate).not.toHaveBeenCalled();
 
     const during = new AbortController();
-    vi.mocked(openCertificate).mockImplementationOnce(async () => {
+    vi.mocked(openCertificate).mockImplementationOnce(async (_pfx, _passphrase, options) => {
       during.abort();
+      expect(options?.signal?.aborted).toBe(true);
       return { ok: false, reason: "unavailable" };
     });
     await expect(read(good, { signal: during.signal })).rejects.toMatchObject({
