@@ -92,9 +92,16 @@ export function mountGoLiveApi(
   );
   app.post(`${GO_LIVE_PATH}/clock/confirm`, (c) =>
     run(c, log, async () => {
-      const { sessionRowId } = await proven(c);
+      const { personId, sessionRowId } = await proven(c);
       const sent = asObject(await readFirstFiscalBody(c, 1024), "body");
-      return c.json(goLive.clock().confirm(sessionRowId, sent, fromBox(c)));
+      const answer = goLive.clock().confirm(sessionRowId, sent, fromBox(c));
+      if (answer.result === "confirmed")
+        log("info", "go_live.clock_confirmed", {
+          personId,
+          deviceMs: answer.deviceMs,
+          serverMs: answer.serverMs,
+        });
+      return c.json(answer);
     }),
   );
 

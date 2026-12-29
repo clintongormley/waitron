@@ -4,7 +4,11 @@ import { clockChallenges } from "./clock-challenges.js";
 
 export function goLiveClock(steady: () => number, wall: () => number, readBoot: () => BootReading) {
   const challenges = clockChallenges({ steady, wall });
-  let held: { session: string; instant: () => number | undefined } | undefined;
+  let held: { session: string; expires: number; instant: () => number | undefined } | undefined;
+  function peek(session: string) {
+    if (held && steady() >= held.expires) held = undefined;
+    return held?.session === session ? held.instant : undefined;
+  }
   return {
     issue: challenges.issue,
     confirm(session: string, sent: Record<string, unknown>, onBox: boolean) {
@@ -28,6 +32,7 @@ export function goLiveClock(steady: () => number, wall: () => number, readBoot: 
       const kept = { bootId: boot.id, uptimeMs: boot.ms, wallMs: serverMs };
       held = {
         session,
+        expires: steady() + 15 * 60_000,
         instant: () => {
           const { id, ms } = readBoot();
           return id === null
@@ -37,13 +42,10 @@ export function goLiveClock(steady: () => number, wall: () => number, readBoot: 
       };
       return { result: "confirmed", deviceMs, serverMs };
     },
-    peek(session: string) {
-      return held?.session === session ? held.instant : undefined;
-    },
+    peek,
     take(session: string) {
-      if (held?.session !== session) return undefined;
-      const { instant } = held;
-      held = undefined;
+      const instant = peek(session);
+      if (instant) held = undefined;
       return instant;
     },
   };

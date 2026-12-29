@@ -7014,7 +7014,8 @@ A Go live names the live restaurant's installation as a first setup does (`choos
 precedence. When it cannot confirm the time, an administrator with fresh `node.manage` proof can
 confirm it from another device (owner, 28 December 2026, 18:18). The server accepts an explicit
 answer within five seconds if the two clocks agree within 30 seconds. Only the sign-in that
-confirmed can use it. Reading the details leaves it in place. Starting the run consumes it. Both choices of the
+confirmed can use it. It expires after 15 minutes if no run has started.
+Reading the details leaves it in place. Starting the run consumes it. Both choices of the
 installation name and the check before writing it use the original confirmation only while the
 boot id still matches and the clock has moved with uptime to within one second. Restarting the
 server loses it. Live checks again on its first start. See the “Go live clock” cases in
@@ -7486,7 +7487,7 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
   09:49 proposal, which the owner agreed to at 09:52: "i agree with the rest", except the conflict
   switch, which it gave as an administrator sign-in and whose page checks the venue's current
   master key: owner, 2026-11-15, "Land with recovery key", and 2026-11-21, "i accept all 5", with the master
-  key in its place); a restore's start uses the restore page's
+  key in its place). For Go live, see [its differences](#restore-and-promotion-start-a-new-chain-under-a-new-installation-name). A restore's start uses the restore page's
   choice while the box's boot id is unchanged and its clock has not been stepped since
   ([detail](#a-restore-names-a-fresh-minute-the-working-time-chain-continues)), and otherwise waits until
   the time service synchronises or the master key confirms again, held by the browser that

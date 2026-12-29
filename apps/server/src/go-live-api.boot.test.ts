@@ -247,10 +247,12 @@ it("makes the live restaurant after one press, and answers the press first", LON
     const again = await box.answer(PATH, pressed(owner));
     const looked = held.looks - looks;
     const { length } = held.asks;
+    const challenge = await clockPost(owner, "challenge");
     const pages = [await page(owner)];
     const asked = held.asks.slice(length);
     const firstLook = held.asks.slice(0, length);
     release(); // Before the checks: the server cannot close while a run is held.
+    expect(challenge).toEqual(running);
     expect(again).toEqual(running);
     expect(looks).toBeGreaterThan(0);
     expect(looked).toBe(0);
@@ -456,6 +458,7 @@ it("refuses the press on a Demo box for being one, whatever its details lack", L
   await writeFile(file, settings.replace(/^(WAITRON_ONBOARDING_INTENT=.*)prepare/m, "$1demo"));
   await served(async () => {
     const notPreparation = refused(409, "go_live.refused", { reason: "not_preparation" });
+    expect(await clockPost(owner, "challenge")).toEqual(notPreparation);
     expect(await box.answer(PATH, pressed(owner))).toEqual(notPreparation);
     expect(await page(owner)).toEqual(pageSays(refusedPage("not_preparation")));
     expect(await read(owner)).toEqual(IDLE);
@@ -795,6 +798,44 @@ async function confirmTime(offset = 0) {
 }
 const needsTime = pageSays(refusedPage("time_not_synchronised"));
 it(
+  "Go live clock records who confirmed and shows the question again after a step",
+  LONG,
+  async () => {
+    held.offline = true;
+    const serverMs = clock.wall();
+    const written = await served(async () => {
+      expect(await confirmTime(500)).toMatchObject({ body: { result: "confirmed" } });
+      held.step = 1100;
+      expect(await page(owner)).toEqual(needsTime);
+    });
+    const line = written
+      .split("\n")
+      .find((entry) => entry.includes('"event":"go_live.clock_confirmed"'));
+    expect(line).toBeDefined();
+    expect(JSON.parse(line!)).toMatchObject({ personId, serverMs, deviceMs: serverMs + 500 });
+  },
+);
+
+it.each(["read", "press"])(
+  "Go live clock expires at 15 minutes before the %s",
+  LONG,
+  async (action) => {
+    held.offline = true;
+    await served(async () => {
+      expect(await confirmTime()).toMatchObject({ body: { result: "confirmed" } });
+      clock.advance(15 * 60_000 - 1);
+      expect(await page(owner)).toMatchObject({ body: SHOWN });
+      clock.advance(1);
+      if (action === "read") expect(await page(owner)).toEqual(needsTime);
+      else
+        expect(await press("failed")).toMatchObject(
+          refusal("go_live.refused", { reason: "time_not_synchronised" }),
+        );
+    });
+  },
+);
+
+it(
   "Go live clock lets one administrator read the details then complete the wait and save",
   LONG,
   async () => {
@@ -818,6 +859,9 @@ it(
     held.offline = true;
     await served(async () => {
       for (const cookie of [unproved, old, byCode]) {
+        expect(await clockPost(cookie, "challenge")).toEqual(
+          refused(403, "management_session.proof_required"),
+        );
         expect(await clockPost(cookie, "confirm")).toEqual(
           refused(403, "management_session.proof_required"),
         );
