@@ -53,9 +53,10 @@ export async function closeRefusedCases(
   refused: readonly { id: string }[],
   remedyRegistroId: string,
   now: Date,
+  kind = "customer-change",
 ) {
   for (const { id } of refused) {
-    const action = JSON.stringify({ kind: "customer-change" });
+    const action = JSON.stringify({ kind });
     const event = { caseRegistroId: id, actionKey: AUTOMATIC_KEY_PREFIX + id, action, now };
     await recordCaseEvent(tx, { ...event, remedyRegistroId, kind: "resolved", personId: null });
     await handleRefusalAlert(tx, id, null, now);

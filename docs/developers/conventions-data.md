@@ -5628,7 +5628,7 @@ lookups at AEAT are headed the same way: the one that reads what AEAT holds afte
 (`packages/fiscal-verifactu/src/reconcile.ts`). Until A2573 the header took its name from the
 first record, so an envío holding an older record went out under the old name after it was corrected.
 
-AEAT's test service accepted, for a company's tax number (run 52379134505, 2026-12-28), a header
+AEAT's test service accepted, for a company's tax number (run 52379134505, 2026-12-29), a header
 whose name had two letters swapped, and one envío whose two records' names differed by the same swap.
 Very different names, in the header or together in one envío, and a self-employed person's, were not
 tried. Which name a record filed across a rename must carry is Q37(d), S18 in the shortened list of
