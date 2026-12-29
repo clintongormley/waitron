@@ -234,6 +234,7 @@ export interface DashboardSettingsPanel {
   requiresPermission: string;
   readPermission?: string;
   create(ctx: DashboardModuleContext): {
+    changeTaxDetails?(): void;
     render(readOnly?: boolean, onConnectionFailure?: VenueConnectionFailure): TemplateResult;
   };
 }

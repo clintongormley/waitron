@@ -23,6 +23,7 @@ interface CoreSettingsPanel {
     canTranslate: boolean,
     onConnectionFailure?: VenueConnectionFailure,
     continuation?: DashboardPermissionContinuation,
+    changeTaxDetails?: () => void,
   ): TemplateResult;
 }
 
@@ -31,9 +32,18 @@ export const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
     key: section,
     tab: section,
     requiresPermission: "venue.view",
-    render: (api, canConfigure, lateRefusalFor, _canTranslate, onConnectionFailure, continuation) =>
+    render: (
+      api,
+      canConfigure,
+      lateRefusalFor,
+      _canTranslate,
+      onConnectionFailure,
+      continuation,
+      changeTaxDetails,
+    ) =>
       html`<dashboard-venue-details-panel
         .section=${section}
+        .changeTaxDetails=${changeTaxDetails}
         .permissionContinuation=${continuation}
         .api=${api}
         .lateRefusalFor=${lateRefusalFor}

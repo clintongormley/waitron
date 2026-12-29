@@ -2827,6 +2827,9 @@ export class DashboardApp extends LitElement {
           this.#sessionPermissions.includes("menu.manage"),
           onConnectionFailure,
           this.#permissionContinuation,
+          this.#activePanels.find(
+            ({ panel, handle }) => this.#mayRead(panel) && handle.changeTaxDetails,
+          )?.handle.changeTaxDetails,
         ),
     }));
     const modules = this.#activePanels

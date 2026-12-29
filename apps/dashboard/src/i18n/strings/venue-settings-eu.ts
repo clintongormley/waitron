@@ -54,6 +54,8 @@ export const basqueVenueSettings = {
   "venue_details.dayCutover": "Negozio-egunaren hasiera",
   "venue_details.address": "Helbidea",
   "venue_details.legal_name": "Legezko izena",
+  "venue_details.tax_details": "Legezko izena eta IFZ",
+  "venue_details.change_tax_details": "Aldatu zerga-datuak",
   "venue_details.change_tax_id": "Aldatu IFZ",
   "venue_details.tax_id_invalid": "IFZ hau ez da baliozkoa.",
   "venue_details.tax_id_unchanged": "Hori da egungo IFZ.",

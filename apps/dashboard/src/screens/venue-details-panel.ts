@@ -186,6 +186,7 @@ export class VenueDetailsPanel extends LitElement {
   #registeredAddressLoad?: Promise<AddressLookupProvider | undefined>;
   @state() private cloudAddressProvider?: AddressLookupProvider;
   @state() private addressAttribution?: string;
+  @property({ attribute: false }) changeTaxDetails?: () => void;
   @state() private taxIdAvailable = false;
   @state() private model?: VenueDetailsModel;
   @state() private draft?: VenueDetailValues;
@@ -280,7 +281,8 @@ export class VenueDetailsPanel extends LitElement {
         ({ place, model }) => {
           if (generation !== this.#generation) return;
           this.#show(place, model);
-          if (this.section === "business" && !this.readOnly) void this.#readTaxIdAvailability();
+          if (this.section === "business" && !this.readOnly && !this.changeTaxDetails)
+            void this.#readTaxIdAvailability();
           this.#setReadError(null);
         },
         { scope: this.section },
@@ -702,6 +704,7 @@ export class VenueDetailsPanel extends LitElement {
                 this.readOnly
                   ? undefined
                   : {
+                      taxDetails: this.changeTaxDetails,
                       taxId: this.taxIdAvailable
                         ? changeBusiness((shown) =>
                             this.renderRoot

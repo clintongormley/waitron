@@ -52,6 +52,8 @@ export const catalanVenueSettings = {
   "venue_details.dayCutover": "La jornada comença a les",
   "venue_details.address": "Adreça",
   "venue_details.legal_name": "Nom o raó social",
+  "venue_details.tax_details": "Nom o raó social i NIF",
+  "venue_details.change_tax_details": "Canvia les dades fiscals",
   "venue_details.change_tax_id": "Canvia el NIF",
   "venue_details.tax_id_invalid": "Aquest NIF no és vàlid.",
   "venue_details.tax_id_unchanged": "El NIF ja és aquest.",

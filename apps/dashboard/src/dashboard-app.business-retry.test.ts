@@ -240,3 +240,41 @@ it("Install reads first and refreshes the Business name only after explicit Save
   });
   await expect.poll(() => detailsPanel(screen)?.shadowRoot?.textContent).toContain("New Company");
 });
+
+it("Business Change keeps a typed name through Install and Back and saves without checking", async () => {
+  const model = venueDetailsFixture();
+  const request = vi.fn(async () => ({ ...savedCard, revision: null }));
+  const save = vi.fn<DashboardApi["saveTaxDetails"]>(async () => ({ model }));
+  const screen = await mount(
+    async () => model,
+    request,
+    ["venue.view", "venue.configure", "fiscal.view", "system.manage"],
+    save,
+  );
+  const business = () => detailsPanel(screen)?.shadowRoot;
+  await expect.poll(() => business()?.querySelector("[data-test=issuer]")).toBeTruthy();
+  expect(business()!.textContent).toContain("Legal name and tax ID");
+  await userEvent.click(business()!.querySelector("[data-test=change-tax-details]")!);
+  const dialog = () =>
+    certificateCard(screen)?.shadowRoot?.querySelector("dashboard-aeat-certificate-dialog")
+      ?.shadowRoot;
+  const name = () =>
+    dialog()?.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=legalName]");
+  await expect.poll(() => name()?.value).toBe("Issuer SL");
+  const button = () =>
+    dialog()!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=certificate-save]")!;
+  expect(button().disabled).toBe(true);
+  await userEvent.fill(name()!.shadowRoot!.querySelector("input")!, "Changed");
+  await userEvent.click(dialog()!.querySelector("[data-test=choose-certificate]")!);
+  expect(dialog()!.querySelector("wt-file-input")).toBeTruthy();
+  await userEvent.click(dialog()!.querySelector("[slot=cancel]")!);
+  expect(name()?.value).toBe("Changed");
+  await userEvent.click(button());
+  await expect.poll(() => dialog()).toBeUndefined();
+  expect(save.mock.calls[0]![0]).toEqual({
+    expected: { legalName: "Issuer SL", taxId: "B12345674" },
+    legalName: "Changed",
+    taxId: "B12345674",
+  });
+  expect(request.mock.calls.every((args: unknown[]) => args[1] === "GET")).toBe(true);
+});

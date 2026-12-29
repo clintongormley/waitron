@@ -48,6 +48,7 @@ export const businessCardStyles = css`
 `;
 
 interface BusinessActions {
+  taxDetails?: () => void;
   taxId?: () => void;
   legalName(): void;
   registeredAddress(): void;
@@ -88,16 +89,27 @@ export function businessCard(model: VenueDetailsModel, actions?: BusinessActions
       >
     </header>
     <dl class="business-rows">
-      <div>
-        <dt>${t("venue_details.legal_name")}</dt>
-        <dd data-test="saved-legalName">${issuer.legalName}</dd>
-        ${changeButton("change-legal-name", "venue_details.change_legal_name", actions?.legalName)}
-      </div>
-      <div>
-        <dt>${t("venue_details.tax_id")}</dt>
-        <dd data-test="saved-taxId">${issuer.taxId}</dd>
-        ${changeButton("change-tax-id", "venue_details.change_tax_id", actions?.taxId)}
-      </div>
+      ${
+        actions?.taxDetails
+          ? html`<div>
+              <dt>${t("venue_details.tax_details")}</dt>
+              <dd>
+                <span data-test="saved-legalName">${issuer.legalName}</span> ·
+                <span data-test="saved-taxId">${issuer.taxId}</span>
+              </dd>
+              ${changeButton("change-tax-details", "venue_details.change_tax_details", actions.taxDetails)}
+            </div>`
+          : html`<div>
+                <dt>${t("venue_details.legal_name")}</dt>
+                <dd data-test="saved-legalName">${issuer.legalName}</dd>
+                ${changeButton("change-legal-name", "venue_details.change_legal_name", actions?.legalName)}
+              </div>
+              <div>
+                <dt>${t("venue_details.tax_id")}</dt>
+                <dd data-test="saved-taxId">${issuer.taxId}</dd>
+                ${changeButton("change-tax-id", "venue_details.change_tax_id", actions?.taxId)}
+              </div>`
+      }
       <div>
         <dt>${t("venue_details.country")}</dt>
         <dd data-test="saved-country">${countryNameFor(issuer.country, currentLocale())}</dd>
