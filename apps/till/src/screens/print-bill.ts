@@ -256,8 +256,13 @@ export class PrintBill {
       if (refused === undefined) await this.#onMealEnded(asked, {});
       else {
         const lost = isNetworkFailure(refused);
-        if (!this.host.copiedBills.refused(refused, billId))
-          this.#sayMealEnd(asked, { error: lost ? "meal_end.unconfirmed" : refusalOf(refused) });
+        const { code } = refused as { code?: string };
+        const error = lost
+          ? "meal_end.unconfirmed"
+          : code === "receipt.no_printer"
+            ? { code: "meal_end.no_printer" }
+            : refusalOf(refused);
+        if (!this.host.copiedBills.refused(refused, billId)) this.#sayMealEnd(asked, { error });
         if (lost) await this.#rereadBillsAfterPrint();
         else await this.host.rereadAmounts(billId, asked.visit);
       }
@@ -272,6 +277,17 @@ export class PrintBill {
     this.#sayMealEnd(asked, { shown: { workingOrderId: asked.billId, printed: true, ...fell } });
     const billId = this.host.activeTabId;
     if (billId !== undefined) await this.host.rereadAmounts(billId, asked.visit);
+  }
+
+  /** Says of the party's bill that Email issued it, or `lost`, as a press of Print is answered. */
+  sayEmailed(billId: string, lost?: CounterError): void {
+    const partyId = this.host.orderParty?.id;
+    if (partyId === undefined) return;
+    const press = this.#mealEndPressOf(partyId, billId, ++this.#mealEndPresses);
+    this.#sayMealEnd(
+      press,
+      lost ? { error: lost } : { shown: { workingOrderId: billId, printed: true } },
+    );
   }
 
   #mealEndPartyCurrent(asked: BillComposition): boolean {

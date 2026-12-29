@@ -3258,6 +3258,7 @@ describe("till-app: Print the bill on a reopened bill", () => {
       getPartyBills: vi.fn(async () => [row]),
       finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
       closeReopenedBill,
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], nothingToCorrect: true }),
     });
     return { ...opened, closeReopenedBill, land: (now: PartyBill) => (row = now) };
   }
@@ -3341,5 +3342,52 @@ describe("till-app: Print the bill on a reopened bill", () => {
 
     await expect.poll(() => el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
     expect(banner(el)).toBeNull();
+  });
+
+  it("says this device has no receipt printer, as on an ordinary bill, and leaves the bill open", async () => {
+    const { el } = await openReopened({ code: "receipt.no_printer", status: 409 });
+
+    await printBill(el);
+
+    expect(banner(el)!.textContent).toContain(codeMessage("meal_end.no_printer"));
+    expect(tableOrder(el).bills).toEqual([reopened]);
+    await tableOrder(el).paidBill!.press("wo-4", "close");
+    await flush(el, 6);
+    expect(banner(el)).toBeNull();
+  });
+
+  it("asks the next person nothing about a copied bill when the one who pressed has signed out", async () => {
+    const { el, closeReopenedBill } = await openReopened();
+    const answer = heldAnswer<PartyBill>();
+    closeReopenedBill.mockImplementationOnce(() => answer.promise);
+    await printBill(el);
+    emit(shell(el), "logout");
+    await flush(el, 6);
+    await openTable(el, ["payment.take"], "p-2");
+    closeReopenedBill.mockImplementationOnce(() => new Promise(() => {}));
+    await printBill(el);
+    answer.reject({ code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-4" });
+    await flush(el, 6);
+    expect(el.shadowRoot!.querySelector("till-copied-bill-dialog")).toBeNull();
+    expect(tableOrder(el).billPrintPending).toBe(true);
+  });
+
+  it("says a late refusal only on the bill pressed, once staff are back on it", async () => {
+    const { el, closeReopenedBill } = await openReopened();
+    vi.mocked(api.getPartyBills).mockResolvedValue([
+      reopened,
+      billOf({ workingOrderId: "wo-9", billNumber: 2 }),
+    ]);
+    const answer = heldAnswer<PartyBill>();
+    closeReopenedBill.mockImplementationOnce(() => answer.promise);
+    await printBill(el);
+    emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-9" });
+    await flush(el, 6);
+    answer.reject({ code: "receipt.no_printer", status: 409 });
+    await flush(el, 6);
+    expect(banner(el)).toBeNull();
+    emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-4" });
+    await flush(el, 6);
+    expect(banner(el)!.textContent).toContain(codeMessage("meal_end.no_printer"));
   });
 });

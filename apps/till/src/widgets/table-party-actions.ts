@@ -22,6 +22,7 @@ const actionIcons: Partial<Record<StringKey, string>> = {
   "allergy.title": "allergies",
   "bill.email": "menu-resend",
   "bill.print": "menu-print",
+  "close_paid.no_changes": "close",
   "close_without_paying.title": "menu-logout",
   "deferred_close.title": "card-clock",
   "department_transfer.move": "menu-open",

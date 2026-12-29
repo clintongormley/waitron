@@ -64,8 +64,8 @@ export function isPaid(bill: PartyBill | undefined): boolean {
   return bill?.status === "settled" && bill.deferred !== true;
 }
 
-/** Reopen bill opens it again as the same bill, cancelling no receipt: paid, or printed and not
- * recorded as left unpaid. */
+/** Reopen bill in the bill's menu opens it again as the same bill, cancelling no receipt: paid,
+ * or printed and not recorded as left unpaid. */
 export function reopensInPlace(bill: PartyBill): boolean {
   return isPaid(bill) || (bill.status === "placed" && bill.leftUnpaid !== true);
 }

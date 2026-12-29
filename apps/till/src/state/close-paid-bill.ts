@@ -31,7 +31,7 @@ import { withinLimit } from "./write-answer.js";
 type Undelivered = NonNullable<SettlementDocument["undelivered"]> & { reason: StringKey };
 export type CloseWay = "print" | "email" | "close";
 
-/** What closing a bill with nothing left to pay reads and changes in the till. */
+/** What closing a bill reads and changes in the till. */
 export interface PaidBillCloseTill {
   api(): TillApi;
   operatorSession(): number;
@@ -53,13 +53,16 @@ export interface PaidBillCloseTill {
   /** For a bill reopened after its receipt or invoice, what differs after every change to it or its
    * money; undefined for any other. */
   reopened?(billId: string): string | undefined;
-  /** The revision of a reopened bill with money left to pay or give back, which Email closes as it
-   * stands; undefined for any other. */
+  /** The revision of a reopened bill with money left to pay or give back, which Email and Close, no
+   * changes close as it stands; undefined for any other. */
   unsettled?(billId: string): number | undefined;
   documentDelivery(): Pick<TillDocumentDelivery, "payEmail" | "printOwedReceipt">;
   shows(billId: string): boolean;
   /** Shows why the bill was refused, or that its document did not go; undefined clears it. */
   say(error: CounterError | undefined): void;
+  /** Says a reopened bill still to be settled was emailed, or with `lost` that the box did not answer
+   * and the bill reads closed. */
+  emailed?(billId: string, lost?: CounterError): void;
   /** Refused, or not answered: the bill is read again, and the buttons wait for it. Resolves true
    * when that finds it closed. */
   refused(billId: string, cause: unknown): Promise<boolean>;
@@ -72,8 +75,9 @@ export interface PaidBillCloseTill {
   ): void | Promise<void>;
 }
 
+type Emailed = { lost?: CounterError };
 type PaidBillClosing =
-  | { ticket: ZeroCloseResult | undefined; undelivered?: Undelivered }
+  | { ticket: ZeroCloseResult | undefined; undelivered?: Undelivered; emailed?: Emailed }
   /** `again` sends the same close again: on a bill it had closed, the box answers with what it
    * issued. */
   | { refusal: CounterError; cause: unknown; again?: () => Promise<PaidBillClosing | undefined> };
@@ -194,27 +198,38 @@ const emailUnderWay = ({ history }: InvoiceDeliveryStatus, to: string) =>
       status !== "unknown",
   );
 
-/** Emails a reopened bill with money left to pay or give back, which closes it. Sent once: a second
- * send would find the bill closed. */
-async function emailUnsettledBill(
+/** Whether what closes the bill is a full invoice, or corrects one. */
+const closesInvoice = (till: PaidBillCloseTill, { billId, options }: PaidBillView) =>
+  (correctionOf(till, billId, options) ?? (till.invoice(billId) && "invoice") ?? "receipt") !==
+  "receipt";
+
+/** Closes a reopened bill with money left to pay or give back: emailed, or as it was. Sent once: a
+ * second send would find the bill closed. */
+async function closeUnsettledBill(
   till: PaidBillCloseTill,
-  billId: string,
+  view: PaidBillView,
   expectedRevision: number,
-  recipient: string,
+  close: { how: "email"; recipient: string; requestKey: string } | { how: "unchanged" },
 ): Promise<PaidBillClosing | undefined> {
   const session = till.operatorSession();
-  const requestKey = crypto.randomUUID();
-  const sent = { ticket: undefined };
+  const closed = (lost?: CounterError): PaidBillClosing => ({
+    ticket: undefined,
+    ...(close.how === "email" && { emailed: { lost } }),
+  });
   const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
-  let answer: PaidBillClosing = sent;
+  let answer = closed();
   try {
-    const body = { how: "email", recipient, requestKey, expectedRevision } as const;
-    await till.api().closeReopenedBill(billId, body, { signal });
+    await till.api().closeReopenedBill(view.billId, { ...close, expectedRevision }, { signal });
   } catch (cause) {
     const { code } = invoiceDeliveryRefusalOf(cause);
     // The shared words for this code speak of a payment, and none is taken here.
-    const refusal = code === "invoice_delivery.email_unavailable" ? { code } : refusalOf(cause);
-    answer = { refusal, cause, again: async () => sent };
+    const refusal =
+      code !== "invoice_delivery.email_unavailable"
+        ? refusalOf(cause)
+        : closesInvoice(till, view)
+          ? { code }
+          : "paid.receipt_unavailable";
+    answer = { refusal, cause, again: async () => closed(refusal) };
   } finally {
     done();
   }
@@ -229,12 +244,18 @@ async function emailUnsettledBill(
  */
 async function closePaidBill(
   till: PaidBillCloseTill,
-  { billId, options }: PaidBillView,
+  view: PaidBillView,
   way: CloseWay,
   recipient: string,
 ): Promise<PaidBillClosing | undefined> {
-  const unsettled = way === "email" ? till.unsettled?.(billId) : undefined;
-  if (unsettled !== undefined) return emailUnsettledBill(till, billId, unsettled, recipient);
+  const { billId, options } = view;
+  const unsettled = till.unsettled?.(billId);
+  if (unsettled !== undefined && way === "email") {
+    const requestKey = crypto.randomUUID();
+    return closeUnsettledBill(till, view, unsettled, { how: way, recipient, requestKey });
+  }
+  if (unsettled !== undefined && way === "close" && options?.nothingToCorrect)
+    return closeUnsettledBill(till, view, unsettled, { how: "unchanged" });
   const [api, session] = [till.api(), till.operatorSession()];
   const reopened = till.reopened?.(billId) !== undefined;
   const held = reopened ? null : till.invoice(billId);
@@ -364,7 +385,7 @@ interface PaidBillView {
   refusal?: InvoiceEmailRefusal | undefined;
 }
 
-/** The buttons that close a bill with nothing left to pay, and the email window one of them opens. */
+/** What closes a bill, and the email window one way opens. */
 export class PaidBillClose {
   #view?: PaidBillView;
   /** Every bill's view with a close or a save out, kept while staff look at another bill. */
@@ -403,7 +424,8 @@ export class PaidBillClose {
     this.host.requestUpdate();
   }
 
-  /** The ways offered, neither when the document can go no way, and whether they are greyed. */
+  /** The ways offered, neither when the document can go no way, whether they are greyed, and
+   * `unchanged` for a reopened bill still to be settled that is as it was last closed. */
   buttons(billId: string) {
     const { options, busy } = this.#open(billId);
     const waiting = busy || options === undefined;
@@ -414,6 +436,7 @@ export class PaidBillClose {
       email: options?.emailAvailable ?? true,
       waiting,
       ...(correction && { correction }),
+      ...(options?.nothingToCorrect && { unchanged: true }),
     };
   }
 
@@ -519,7 +542,7 @@ export class PaidBillClose {
     return {
       busy: view.busy,
       refusal: view.refusal,
-      full: correction ? correction !== "receipt" : this.till.invoice(billId) !== null,
+      full: closesInvoice(this.till, view),
       ...(correction && { correction }),
       ...(address && { address }),
       send: (recipient: string) => this.#close(view, "email", recipient),
@@ -566,7 +589,8 @@ export class PaidBillClose {
       return this.#answered(view, answer);
     }
     this.#update(view, { emailing: false });
-    const { ticket, undelivered } = closing;
+    const { ticket, undelivered, emailed } = closing;
+    if (emailed) this.till.emailed?.(billId, emailed.lost);
     const opens = shown && this.till.mayPrint();
     if (ticket && undelivered && shown && !opens) this.till.say(unsentOf(ticket));
     await this.till.closed(billId, ticket, opens ? undelivered : undefined);

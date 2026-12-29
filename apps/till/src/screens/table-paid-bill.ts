@@ -183,7 +183,12 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
     },
     documentDelivery: () => app.documentDelivery(),
     shows: (billId) => bill.activeTabId === billId && bill.orderScreenShown(),
-    say: (error) => (bill.errorKey = error),
+    say: (error) => {
+      bill.errorKey = error;
+      // Another way to close the bill was pressed, so what its Print was told no longer holds.
+      if (error === undefined) app.printBill().closeError();
+    },
+    emailed: (billId, lost) => app.printBill().sayEmailed(billId, lost),
     refused: async (billId, cause) => {
       if (bill.copiedBills.refused(cause, billId)) bill.errorKey = undefined;
       const wasReopened = reopened(billId) !== undefined;

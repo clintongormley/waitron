@@ -2387,32 +2387,52 @@ describe("Print the bill and Email on a reopened bill", () => {
     await el.updateComplete;
     const row = (action: string) => item(el, `[data-action="${action}"]`) as HTMLButtonElement;
     const offered = billActionsOf(el).items.filter((label) =>
-      ["Print the bill", "Email"].includes(label!),
+      ["Print the bill", "Email", "Close, no changes"].includes(label!),
     );
-    return { el, press, offered, email: row("email-bill") };
+    return { el, press, offered, email: row("email-bill"), close: row("close-unchanged") };
   }
 
   it.each([
     ["that owes", reopened],
     ["that is overpaid", overpaid],
   ])(
-    "offers both, with no arrow, first on a bill %s, and Email opens the email window",
+    "offers both first on a bill %s, and Email, with an arrow, opens the email window",
     async (_, bill) => {
       const { el, press, email } = await rows(bill);
       expect(billActionsOf(el).items.slice(0, 2)).toEqual(["Print the bill", "Email"]);
-      expect(email.querySelector("wt-menu-row")!.hasAttribute("chevron")).toBe(false);
+      expect(email.querySelector("wt-menu-row")!.hasAttribute("chevron")).toBe(true);
       email.click();
       expect(press.mock.calls).toEqual([["wo-1", "email"]]);
     },
   );
 
+  it.each([
+    ["that owes", reopened],
+    ["that is overpaid", overpaid],
+  ])(
+    "offers Close, no changes under Email, with no arrow, while nothing on a bill %s has changed",
+    async (_, bill) => {
+      const { el, press, close } = await rows(bill, { emails: { unchanged: true } });
+      expect(billActionsOf(el).items.slice(1, 3)).toEqual(["Email", "Close, no changes"]);
+      expect(close.querySelector("wt-menu-row")!.hasAttribute("chevron")).toBe(false);
+      close.click();
+      expect(press.mock.calls).toEqual([["wo-1", "close"]]);
+    },
+  );
+
   it.each<[string, PartyBill, Parameters<typeof rows>[1], string[]]>([
-    ["with nothing to pay or give back", settled, {}, []],
+    ["with nothing to pay or give back", settled, { emails: { unchanged: true } }, []],
     ["not reopened", partyBill("wo-1", 1, "10.00"), {}, ["Print the bill"]],
     ["without Take payments", reopened, { takesPayment: false }, []],
     ["while a payment has no answer", reopened, { billPaymentHeld: true }, []],
     ["where the box cannot email", reopened, { emails: { email: false } }, ["Print the bill"]],
     ["where receipts may not print", reopened, { canPrintReceipt: false }, ["Email"]],
+    [
+      "unchanged where the box cannot email",
+      reopened,
+      { emails: { email: false, unchanged: true } },
+      ["Print the bill", "Close, no changes"],
+    ],
   ])("offers only what it may on a bill %s", async (_, bill, till, expected) => {
     expect((await rows(bill, till)).offered).toEqual(expected);
   });
@@ -2421,8 +2441,10 @@ describe("Print the bill and Email on a reopened bill", () => {
     ["the address is read or another change is out", { emails: { waiting: true } }],
     ["the screen is busy", { busy: true }],
     ["a print waits for its answer", { billPrintPending: true }],
-  ])("greys Email while %s", async (_, till) => {
-    expect((await rows(reopened, till)).email.disabled).toBe(true);
+  ])("greys Email and Close, no changes while %s", async (_, till) => {
+    const emails = { unchanged: true, ...till?.emails };
+    const { email, close } = await rows(reopened, { ...till, emails });
+    expect([email.disabled, close.disabled]).toEqual([true, true]);
   });
 });
 
