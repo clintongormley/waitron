@@ -1,6 +1,6 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chooseOption, cleanup, host } from "@waitron/ui/src/test-helpers.js";
+import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import type { Booking, BookingApi } from "./client.js";
@@ -32,7 +32,6 @@ const ACME: Booking = {
       kind: "full",
       waiting: true,
       left: "1000.00",
-      purpose: "deposit" as const,
       outcome: null,
       correctiveGoes: "none" as const,
       place: "outside_waitron" as const,
@@ -81,14 +80,8 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment]")!.click();
     await el.updateComplete;
-    const purpose = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-      "wt-segmented-control[name=purpose]",
-    )!;
-    await purpose.updateComplete;
-    expect([purpose.invalid, purpose.error]).toEqual([true, ""]);
     await expectNoA11yViolations(host);
 
-    await chooseOption(purpose, "deposit");
     expect(el.shadowRoot!.querySelector("wt-combobox[name=printer]")!).toHaveProperty(
       "error",
       EMPTY_REQUIRED,
@@ -132,7 +125,6 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
       documentSaleId: "sale-s2",
       invoiceNumber: "S/2",
       kind: "ticket" as const,
-      purpose: "advance" as const,
       waiting: false,
       left: null,
       correctiveGoes: null,

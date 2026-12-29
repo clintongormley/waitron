@@ -158,7 +158,6 @@ function payment(invoice: unknown, amount = "1000.00", submissionId: string = ra
     receivedOn: "2026-12-05",
     invoice,
     delivery: { medium: "email", recipient: "ana@example.com" },
-    purpose: "deposit",
     submissionId,
   };
 }
@@ -274,29 +273,14 @@ describe("a booking payment (E1)", () => {
   });
 
   it.each([
+    [{ kind: "ticket" }, "d31af5a5d14621710ef5b66eb029ccfd22d7912acdc6dda0fd37ee55995fce1a"],
     [
-      "deposit",
-      { kind: "ticket" },
-      "d31af5a5d14621710ef5b66eb029ccfd22d7912acdc6dda0fd37ee55995fce1a",
-    ],
-    [
-      "advance",
-      { kind: "ticket" },
-      "d31af5a5d14621710ef5b66eb029ccfd22d7912acdc6dda0fd37ee55995fce1a",
-    ],
-    [
-      "deposit",
       { kind: "full", recipient: ACME },
       "8af174add13cf0d9a01aefb25bc04b04ba4d9cf20048a17c61558bc00ddc05d0",
     ],
-    [
-      "advance",
-      { kind: "full", recipient: ACME },
-      "8af174add13cf0d9a01aefb25bc04b04ba4d9cf20048a17c61558bc00ddc05d0",
-    ],
-  ] as const)("preserves the filing XML for %s %j", async (purpose, invoice, expected) => {
+  ] as const)("preserves the filing XML for %j", async (invoice, expected) => {
     const id = await booking(await tableIn());
-    const res = await record(id, { ...payment(invoice), purpose });
+    const res = await record(id, payment(invoice));
     expect(res.status).toBe(201);
     const { saleId } = res.json as { saleId: string };
     const [row] = venue.db.all<RegistroRow>(
@@ -309,10 +293,10 @@ describe("a booking payment (E1)", () => {
     expect(createHash("sha256").update(xml).digest("hex")).toBe(expected);
   });
 
-  it("files a deposit and an advance payment that differ only in purpose as the same sale: lines, operation description and totals", async () => {
+  it("files the same lines, operation description and totals for equal advances", async () => {
     const bookingId = await booking(await tableIn());
-    const filedFor = async (purpose: "deposit" | "advance") => {
-      const res = await record(bookingId, { ...payment({ kind: "ticket" }), purpose });
+    const filedFor = async () => {
+      const res = await record(bookingId, payment({ kind: "ticket" }));
       expect(res.status).toBe(201);
       const { saleId } = res.json as { saleId: string };
       const [sale] = await venue.db
@@ -346,13 +330,13 @@ describe("a booking payment (E1)", () => {
       };
     };
 
-    const deposit = await filedFor("deposit");
-    const advance = await filedFor("advance");
+    const first = await filedFor();
+    const second = await filedFor();
 
-    expect(deposit.lines).toHaveLength(1);
-    expect(deposit.descriptions).toHaveLength(1);
-    expect(typeof deposit.descriptions[0]).toBe("string");
-    expect(advance).toEqual(deposit);
+    expect(first.lines).toHaveLength(1);
+    expect(first.descriptions).toHaveLength(1);
+    expect(typeof first.descriptions[0]).toBe("string");
+    expect(second).toEqual(first);
   });
 
   it("issues a ticket with the same figures and no customer", async () => {
@@ -476,7 +460,6 @@ describe("a booking payment (E1)", () => {
         kind: "full",
         waiting: true,
         left: "1000.00",
-        purpose: "deposit",
         outcome: null,
         correctiveGoes: "none",
         usedOn: null,
@@ -574,7 +557,6 @@ describe("emailing a booking's receipt made a full invoice", () => {
         kind: "full",
         waiting: true,
         left: "1000.00",
-        purpose: "deposit",
         outcome: null,
         correctiveGoes: "none",
         usedOn: null,

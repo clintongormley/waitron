@@ -75,8 +75,6 @@ Precisas **Xestiona reservas**, que as persoas responsables teñen por defecto.
 En **Reservas**, busca a reserva e escolle **Rexistra un pagamento…** (no menú da fila nun móbil).
 Podes rexistralo mentres a reserva figure como **Reservada**. Introduce o **Importe** e,
 en **Data de cobramento**, o día en que recibiches os cartos, que non pode ser posterior a hoxe.
-Escolle **Sinal** se os cartos garanten a reserva ou **Pagamento a conta** se adiantan parte
-do custo da comida. Ningún dos dous vén marcado.
 
 En **Método de pagamento**, escolle **Efectivo** e o caixón no que gardaches o efectivo. Waitron ábreo se recibiches o pagamento hoxe. Para unha transferencia ou se gardaches o efectivo noutro sitio, escolle **Fóra de Waitron**. O reconto de caixa non cambia. Podes engadir a referencia da transferencia en **Nota**. Os cartos cobrados cun datáfono independente rexístranse como **Fóra de Waitron**.
 
@@ -98,7 +96,7 @@ da operación. Se cambias a reserva de día, a liña conserva a data que tiña a
 o pagamento. Rexéitase un tícket que supere o límite da factura simplificada.
 Mentres o servidor agarda a confirmación da hora, non se rexistra nada.
 
-Na reserva ves o tipo, o número de factura, o importe, o método de pagamento e a data de cada pagamento. Cando deixa de
+Na reserva ves o número de factura, o importe, o método de pagamento e a data de cada **Pagamento a conta**. Cando deixa de
 estar pendente, tamén ves se o restaurante quedou cos cartos, se os devolveu desde un caixón ou fóra de Waitron ou se se
 descontaron dunha conta, coa parte devolta desde alí, por exemplo **8,00 € devoltos en efectivo** ou
 **8,00 € devoltos fóra de Waitron**. Se tes acceso
@@ -121,7 +119,7 @@ ademais de **Xestiona reservas**. Se che faltan permisos, a xanela indícao e co
 Volve escoller unha para iniciar sesión como alguén que os teña. Waitron aplicará esa opción.
 
 Cada pagamento pendente ten a opción **Devolver…**, sexa cal sexa o estado da reserva.
-Nun móbil, está no menú da fila da reserva, por exemplo **Devolver o sinal de 40,00 €…**.
+Nun móbil, está no menú da fila da reserva, por exemplo **Devolver o pagamento a conta de 40,00 €…**.
 Ábrese unha xanela que indica canto tes que devolverlle ao cliente. Devolves todo o que queda. Waitron rectifica
 decontado o tícket ou a factura do pagamento para deixar o importe a cero. Para usar **Devolver…**
 precisas **Xestiona reservas** e **Emite tíckets e facturas rectificativas**.

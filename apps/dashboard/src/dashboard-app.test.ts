@@ -4658,7 +4658,6 @@ describe("dashboard-app", () => {
                   issuedOn: "2026-12-08",
                   total: "1000.00",
                   kind: "full",
-                  purpose: "deposit",
                   waiting: true,
                   left: "1000.00",
                   outcome: null,

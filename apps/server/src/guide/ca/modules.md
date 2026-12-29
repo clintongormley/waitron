@@ -72,9 +72,7 @@ Et cal **Gestiona les reserves**. Els encarregats tenen aquest permís per defec
 A **Reserves**, busca la reserva i tria **Registra un pagament…** (al mòbil, al menú de la fila).
 Pots registrar el pagament mentre la reserva estigui **Reservada**.
 Introdueix l’**Import** i, a **Data de cobrament**, la data en què vas rebre els diners.
-No pot ser posterior a avui. Tria **Senyal** per als diners que garanteixen la reserva, o
-**Pagament a compte** per als diners pagats a compte del menjar; no n’hi ha cap de triat fins que
-en tries un.
+No pot ser posterior a avui.
 
 A **Mètode de pagament**, tria **Efectiu** i el calaix on vas guardar l’efectiu. Waitron l’obre si has rebut el pagament avui. Per a una transferència o si vas guardar l’efectiu en un altre lloc, tria **Fora de Waitron**. El recompte de caixa no canvia. Pots afegir la referència de la transferència a **Nota**. Els diners cobrats amb un datàfon independent es registren com a **Fora de Waitron**.
 
@@ -96,7 +94,7 @@ indica aquell dia com a data de l’operació. Si després canvies la reserva de
 la data que tenia quan vas registrar el pagament. Si l’import supera el límit de la factura
 simplificada, es rebutja el tiquet. Mentre el servidor espera que es confirmi l’hora, no es registra res.
 
-La reserva mostra cada pagament amb el tipus, el número de factura, l’import, el mètode de pagament i la data i, quan ja no
+La reserva mostra cada **Pagament a compte** amb el número de factura, l’import, el mètode de pagament i la data i, quan ja no
 està pendent, què se n’ha fet: es queda al restaurant, s’ha retornat des d’un calaix o fora de Waitron, o s’ha fet servir en
 un compte, amb la part retornada des d’allí, per exemple **8,00 € retornats en efectiu** o
 **8,00 € retornats fora de Waitron**. Si tens accés a
@@ -119,7 +117,7 @@ indica i manté les opcions: torna a triar-ne una perquè iniciï la sessió alg
 Waitron aplica aquella opció.
 
 Un pagament pendent té **Retornar…**, sigui quin sigui l’estat de la reserva. Al mòbil, és al
-menú de la fila de la reserva, per exemple **Retornar el senyal de 40,00 €…**. Obre un diàleg que diu
+menú de la fila de la reserva, per exemple **Retornar el pagament a compte de 40,00 €…**. Obre un diàleg que diu
 quant retornar al client. Retornes tot el que queda. Waitron rectifica a zero el tiquet o la factura del pagament al
 moment. **Retornar…** necessita **Gestiona les reserves** i **Emet rebuts i factures
 rectificatius**.

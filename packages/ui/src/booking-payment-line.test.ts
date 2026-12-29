@@ -8,9 +8,8 @@ import {
 } from "./booking-payment-line.js";
 import { bookingPaymentWords } from "./i18n/booking-payment-strings.js";
 
-const deposit: BookingPaymentFacts = {
+const advance: BookingPaymentFacts = {
   kind: "ticket",
-  purpose: "deposit",
   invoiceNumber: "S/4",
   total: "40.00",
   issuedOn: "2026-12-07",
@@ -33,7 +32,7 @@ const lines = (
 
 it("keeps payment and refund notes out of the till booking unless explicitly requested", () => {
   const payment: BookingPaymentFacts = {
-    ...deposit,
+    ...advance,
     note: "Transfer 34",
     outcome: { kind: "given_back", on: "2026-12-14", place: "outside_waitron", note: "Return 35" },
   };
@@ -46,8 +45,8 @@ it("keeps payment and refund notes out of the till booking unless explicitly req
 });
 
 it("words a booking's payment, with no link", () => {
-  expect(lines(deposit, "en-GB")).toEqual([
-    "Deposit: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",
+  expect(lines(advance, "en-GB")).toEqual([
+    "Advance payment: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",
   ]);
   expect(drawn.querySelector("a")).toBeNull();
   expect(
@@ -64,13 +63,13 @@ it.each([
   ["fr-FR", "en"],
 ] as const)("words it in %s with its %s words", (locale, language) => {
   const said = bookingPaymentWords[language];
-  expect(lines(deposit, locale)[0]).toContain(
-    `${said["payment.purpose_deposit"]}: ${said["payment.receipt"]} S/4 · `,
+  expect(lines(advance, locale)[0]).toContain(
+    `${said["payment.purpose_advance"]}: ${said["payment.receipt"]} S/4 · `,
   );
 });
 
 it("links the document's number where its page is given", () => {
-  lines(deposit, "en-GB", ({ issuedOn }) => `/invoices/${issuedOn}`);
+  lines(advance, "en-GB", ({ issuedOn }) => `/invoices/${issuedOn}`);
   const link = drawn.querySelector("a")!;
   expect(link.getAttribute("href")).toBe("/invoices/2026-12-07");
   expect(link.textContent).toBe("S/4");
@@ -103,17 +102,14 @@ it.each<[Partial<BookingPaymentFacts>, string]>([
     "Used on a bill · €40.00 refunded outside Waitron",
   ],
 ])("says what became of the payment: %o", (patch, state) => {
-  expect(lines({ ...deposit, ...patch, kind: "full", purpose: "advance" }, "en-GB")).toEqual([
+  expect(lines({ ...advance, ...patch, kind: "full" }, "en-GB")).toEqual([
     "Advance payment: Full invoice S/4 · €40.00 · outside Waitron · 7 Dec 2026",
     state,
   ]);
 });
 
-it("identifies a deposit and an advance in the Basque booking preview", () => {
-  expect(lines(deposit, "eu-ES")[0]).toContain("Bermea: Tiketa S/4");
-  expect(lines({ ...deposit, purpose: "advance" }, "eu-ES")[0]).toContain(
-    "Aurrerakina: Tiketa S/4",
-  );
+it("identifies an advance in the Basque booking preview", () => {
+  expect(lines(advance, "eu-ES")[0]).toContain("Aurrerakina: Tiketa S/4");
 });
 
 it("retries a failed table read and clears the old party when the table changes", async () => {
@@ -151,7 +147,7 @@ it("retries a failed table read and clears the old party when the table changes"
 it("keeps the refund date together", () => {
   lines(
     {
-      ...deposit,
+      ...advance,
       outcome: {
         kind: "given_back",
         on: "2026-12-14",
@@ -168,13 +164,13 @@ it.each(["waiting", "unknown", "done", "failed"] as const)(
   "tracks a %s payment drawer separately from the refund",
   (opening) => {
     const payment: BookingPaymentFacts = {
-      ...deposit,
+      ...advance,
       place: { id: "p", name: "Bar", opening },
       outcome: { kind: "given_back", on: "2026-12-14", place: "outside_waitron" },
     };
     expect(waitingForDrawer(payment)).toBe(opening === "waiting");
     expect(lines(payment, "en-GB")).toEqual([
-      "Deposit: Receipt S/4 · €40.00 · Bar drawer · 7 Dec 2026",
+      "Advance payment: Receipt S/4 · €40.00 · Bar drawer · 7 Dec 2026",
       "Refunded outside Waitron · 14 Dec 2026",
     ]);
     if (opening === "failed")
@@ -188,7 +184,7 @@ it.each(["waiting", "unknown", "done", "failed"] as const)(
 it("puts a failed refund opening below the refund", () => {
   lines(
     {
-      ...deposit,
+      ...advance,
       outcome: { kind: "given_back", on: "2026-12-14", place: { name: "Side", opening: "failed" } },
     },
     "en-GB",

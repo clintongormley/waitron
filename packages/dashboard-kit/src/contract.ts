@@ -375,7 +375,6 @@ export interface DashboardBookingPayment {
   waiting: boolean;
   /** What its correctives leave, while it is waiting. */
   left: string | null;
-  purpose: "deposit" | "advance";
   /** What a No-show, Cancel or Refund… recorded for it; `on` is `YYYY-MM-DD`. */
   outcome:
     | { kind: "kept"; on: string; place?: never }

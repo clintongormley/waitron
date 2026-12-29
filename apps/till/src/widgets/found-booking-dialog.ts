@@ -85,13 +85,11 @@ const sameDraft = (a: Draft, b: Draft) =>
 function waitingText({ payments }: FoundBooking): string {
   const waiting = payments.filter((payment) => payment.waiting);
   if (waiting.length === 0) return "";
-  const purposes = new Set(waiting.map(({ purpose }) => purpose));
-  const kind = purposes.size > 1 ? "paid" : waiting[0]!.purpose;
   const amount = waiting.reduce(
     (total, payment) => addDecimal(total, decimal(payment.left ?? payment.total)),
     decimal("0.00"),
   );
-  return fill(t(`found_booking.has_${kind}`), { amount: formatMoney(amount, currentLocale()) });
+  return fill(t("found_booking.has_advance"), { amount: formatMoney(amount, currentLocale()) });
 }
 
 /** A booking found by Find a bill, to read, change or cancel. `found-booking-close` says whether

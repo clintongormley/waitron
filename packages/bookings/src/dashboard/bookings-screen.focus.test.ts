@@ -16,7 +16,6 @@ const S4: BookingPayment = {
   kind: "ticket",
   waiting: true,
   left: "40.00",
-  purpose: "deposit",
   outcome: null,
   correctiveGoes: "none",
   place: "outside_waitron" as const,
@@ -160,7 +159,7 @@ describe("keyboard focus on a wide screen once the row's button has gone", () =>
   it.each([
     ["no-show-bk-ana", { ...ANA, status: "no_show" as const, payments: [KEPT] }],
     ["cancel-bk-ana", { ...ANA, status: "cancelled" as const, payments: [KEPT] }],
-  ])("stays on the screen after %s keeps the deposit", async (opener, after) => {
+  ])("stays on the screen after %s keeps the advance payment", async (opener, after) => {
     const el = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
       api: api(after),
     }).then(async ({ el }) => (await flush(el), el));

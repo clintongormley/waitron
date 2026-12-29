@@ -1072,7 +1072,6 @@ describe("recordBookingAdvance", () => {
           receivedOn: "2026-12-05",
           invoice: { kind: "full", recipient: ACME },
           recordedBy,
-          purpose: "deposit",
           submissionId: randomUUID(),
         },
         core.bookingAdvances,
@@ -1098,10 +1097,9 @@ describe("recordBookingAdvance", () => {
           bookingId: bookingAdvances.bookingId,
           advanceSaleId: bookingAdvances.advanceSaleId,
           recordedBy: bookingAdvances.recordedBy,
-          purpose: bookingAdvances.purpose,
         })
         .from(bookingAdvances),
-    ).toEqual([{ bookingId: id, advanceSaleId: saleId, recordedBy, purpose: "deposit" }]);
+    ).toEqual([{ bookingId: id, advanceSaleId: saleId, recordedBy }]);
   });
 
   it("answers a retry of its submission with the first payment, even once the booking is seated, and asks core once", async () => {
@@ -1113,7 +1111,6 @@ describe("recordBookingAdvance", () => {
       receivedOn: "2026-12-05",
       invoice: { kind: "ticket" } as const,
       recordedBy,
-      purpose: "deposit" as const,
       submissionId: randomUUID(),
     };
     const first = await scoped((tx) => recordBookingAdvance(tx, id, input, core.bookingAdvances));
@@ -1144,14 +1141,6 @@ describe("recordBookingAdvance", () => {
       code: "submission.id_reused",
       params: { submissionId: input.submissionId },
     });
-    await expect(
-      scoped((tx) =>
-        recordBookingAdvance(tx, id, { ...input, purpose: "advance" }, core.bookingAdvances),
-      ),
-    ).rejects.toMatchObject({
-      code: "submission.id_reused",
-      params: { submissionId: input.submissionId },
-    });
     expect(core.issued).toHaveLength(1);
   });
 
@@ -1164,7 +1153,6 @@ describe("recordBookingAdvance", () => {
       receivedOn: "2026-12-05",
       invoice: { kind: "ticket" } as const,
       recordedBy,
-      purpose: "deposit" as const,
       submissionId: randomUUID(),
     };
     const send = (delivery: BookingDocumentDelivery | null) =>
@@ -1190,7 +1178,6 @@ describe("recordBookingAdvance", () => {
       receivedOn: "2026-12-05",
       invoice: { kind: "ticket" } as const,
       recordedBy,
-      purpose: "deposit" as const,
       submissionId: randomUUID(),
     };
     const send = () => scoped((tx) => recordBookingAdvance(tx, id, input, core.bookingAdvances));
@@ -1213,7 +1200,6 @@ describe("recordBookingAdvance", () => {
           receivedOn: "2026-12-05",
           invoice: { kind: "ticket" },
           recordedBy,
-          purpose: "deposit",
           submissionId: randomUUID(),
         },
         core.bookingAdvances,
@@ -1238,7 +1224,6 @@ describe("recordBookingAdvance", () => {
               receivedOn: "2026-12-05",
               invoice: { kind: "ticket" },
               recordedBy,
-              purpose: "deposit",
               submissionId: randomUUID(),
             },
             core.bookingAdvances,
@@ -1264,7 +1249,6 @@ describe("recordBookingAdvance", () => {
             receivedOn: "2026-12-05",
             invoice: { kind: "ticket" },
             recordedBy,
-            purpose: "deposit",
             submissionId: randomUUID(),
           },
           core.bookingAdvances,
@@ -1288,7 +1272,6 @@ describe("recordBookingAdvance", () => {
           receivedOn: "2026-12-05",
           invoice: { kind: "full", recipient: ACME },
           recordedBy,
-          purpose: "deposit",
           submissionId: randomUUID(),
         },
         core.bookingAdvances,
@@ -1309,7 +1292,6 @@ describe("recordBookingAdvance", () => {
           kind: "full",
           waiting: true,
           left: "1000.00",
-          purpose: "deposit",
           outcome: null,
           correctiveGoes: "none",
           usedOn: null,
@@ -1334,7 +1316,6 @@ describe("recordBookingAdvance", () => {
             receivedOn: "2026-12-05",
             invoice: { kind: "ticket" },
             recordedBy,
-            purpose: "deposit",
             submissionId: randomUUID(),
           },
           core.bookingAdvances,
@@ -1442,7 +1423,6 @@ describe("no-show and cancel with a booking's payments", () => {
             receivedOn: "2026-08-10",
             invoice: { kind: "ticket" },
             recordedBy: createdBy,
-            purpose: "deposit",
             submissionId: randomUUID(),
           },
           core.bookingAdvances,

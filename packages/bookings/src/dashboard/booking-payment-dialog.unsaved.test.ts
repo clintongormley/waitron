@@ -3,7 +3,6 @@ import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { BookingApi, type Booking, type PaymentDeliveryWays } from "./client.js";
 import { paymentWays } from "./test-helpers.js";
 import "./bookings-screen.js";
@@ -85,12 +84,11 @@ it("closes at once when nothing was entered", async () => {
   expect((await question()).open).not.toBe(true);
 });
 
-it("asks before Escape discards a chosen kind of payment", async () => {
+it("asks before Escape discards an entered amount", async () => {
   const { dialog, writes } = await openDialog();
-  await chooseOption(
-    dialog.shadowRoot!.querySelector("wt-segmented-control[name=purpose]")!,
-    "advance",
-  );
+  dialog
+    .shadowRoot!.querySelector("wt-price-input")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "40.00" } }));
   await dialog.updateComplete;
   await userEvent.keyboard("{Escape}");
   const q = await question();
@@ -160,10 +158,6 @@ it("forgets the draft once the payment is recorded", async () => {
   dialog
     .shadowRoot!.querySelector("wt-price-input")!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1000.00" } }));
-  await chooseOption(
-    dialog.shadowRoot!.querySelector("wt-segmented-control[name=purpose]")!,
-    "deposit",
-  );
   await dialog.updateComplete;
   dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment]")!.click();
   await expect.poll(() => dialog.open).toBe(false);

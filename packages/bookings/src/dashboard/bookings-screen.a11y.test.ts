@@ -40,7 +40,7 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
   });
 
   it.each([
-    [390, "Refund €40.00 deposit…"],
+    [390, "Refund €40.00 advance payment…"],
     [1280, "Refund…"],
   ])("shows a waiting payment's Refund accessibly at %i px", async (width, refund) => {
     await page.viewport(width, 900);
@@ -55,7 +55,6 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
       kind: "ticket" as const,
       waiting: true,
       left: "40.00",
-      purpose: "deposit" as const,
       outcome: null,
       correctiveGoes: "none" as const,
       place: "outside_waitron" as const,
