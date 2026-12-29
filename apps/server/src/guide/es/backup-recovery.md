@@ -40,9 +40,11 @@ La copia del servidor de sustitución deja fuera las ventas que este servidor re
 
 Si la página ofrece **Restaurar los ajustes**, conservas la carta, las facturas y todas las ventas, incluso las posteriores a la última copia de seguridad. Introduce la clave maestra del paquete de recuperación con el que se protegieron los ajustes. Comprueba que ningún otro servidor registra ventas de este restaurante, marca la casilla y elige **Restaurar los ajustes**.
 
+Si Waitron no se ha iniciado y ves **Abrir la configuración**, elige esta opción para ver las dos formas de recuperar el restaurante. Si te pide la contraseña de administrador, introdúcela. **Volver** vuelve a la página anterior sin mover ningún archivo.
+
 Si la página ofrece **Recuperar desde una copia de seguridad** y **Configurar de nuevo**, elige **Recuperar desde una copia de seguridad** y ten a mano la clave maestra de la copia. Puedes perder las ventas posteriores a esa copia. Si no tienes una copia, elige **Configurar de nuevo** para introducir los datos desde cero.
 
-Ambas opciones apartan los archivos anteriores en el servidor. Cualquiera que pueda abrir esta página puede iniciar el traslado sin contraseña. Si hay otro servidor con Waitron en marcha, elige **Añadir este servidor como reserva** para abrir la página de unión tras el reinicio. Elige **Configurar este como servidor Waitron principal** solo si el servidor de sustitución, de haberlo, está apagado definitivamente.
+Ambas opciones apartan los archivos anteriores en el servidor. Si hay otro servidor con Waitron en marcha, elige **Añadir este servidor como reserva** para abrir la página de unión tras el reinicio. Elige **Configurar este como servidor Waitron principal** solo si el servidor de sustitución, de haberlo, está apagado definitivamente.
 
 Vuelve a cargar la pestaña que usaste para la configuración. Si ves **Detener esta configuración**, elige **Cancelar** para que la otra persona pueda continuar. Si la detienes, termina su configuración y el servidor se reinicia. Pulsa **Reconectar** cuando vuelva a arrancar.
 

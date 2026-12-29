@@ -57,6 +57,7 @@ describe("recovery page idle retry", () => {
     expect(onRetry).toHaveBeenCalledOnce();
     const response = await app.request(move, { method: "POST" });
     expect(response.status).toBe(409);
+    expect(await response.text()).toBe("");
   });
 
   it("pauses automatic retry for a move and resumes after a refusal", async () => {

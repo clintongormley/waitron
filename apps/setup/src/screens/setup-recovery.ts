@@ -36,12 +36,14 @@ export async function sendRecovery(
   }
 }
 
-export async function waitForRecovery(api: SetupApi, current: () => boolean) {
+export async function waitForRecovery(api: SetupApi, current: () => boolean, failedStart = false) {
   const deadline = performance.now() + 60_000;
   let stopped = false;
   while (current() && performance.now() < deadline) {
     const first = await recoveryStatus(api);
     if (unclaimed(first)) return current();
+    if (failedStart && !first && (await api.getBoxHealth(AbortSignal.timeout(3000))) !== "waiting")
+      return "running";
     stopped = first?.resolution === true;
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
@@ -86,6 +88,7 @@ export class SetupRecovery {
         display: grid;
         gap: var(--wt-space-2);
       }
+      .recovery-choices + form,
       .recovery-choices + wt-form-actions {
         margin-block-start: var(--wt-space-4);
       }
@@ -111,7 +114,7 @@ export class SetupRecovery {
     host: RecoveryHost,
     inspection: FirstSetupResolutionSnapshot,
     sales: boolean,
-    status: Pick<FirstSetupStatus, "salesReadable" | "unsentRecords" | "settings">,
+    status: Pick<FirstSetupStatus, "failedStart" | "salesReadable" | "unsentRecords" | "settings">,
     focus: (name: string) => Promise<void>,
     arrive: (
       screen: Destination | "connection" | "retry" | "changed",
@@ -172,17 +175,22 @@ export class SetupRecovery {
       this.phase = "waiting";
       update();
       void focus("restart-title");
-      const result = await waitForRecovery(api, current);
+      const result = await waitForRecovery(api, current, status.failedStart);
+      if (result === "running") {
+        sessionStorage.removeItem(recoveryDestination);
+        if (current()) host.page.assign("/");
+        return;
+      }
       if (result === "stopped") {
         sessionStorage.removeItem(recoveryDestination);
         return arrive("retry");
       }
-      const status =
+      const restarted =
         result && (await api.getStatus(AbortSignal.timeout(3000)).catch(() => undefined));
       if (!current()) return;
-      if (status) {
+      if (restarted) {
         sessionStorage.removeItem(recoveryDestination);
-        return arrive(target, status);
+        return arrive(target, restarted);
       }
       this.phase = "offline";
       update();
@@ -277,6 +285,23 @@ export class SetupRecovery {
             >${words.withoutBackup}</wt-choice-row
           >
         </div>
+        ${
+          status.failedStart
+            ? html`<form action="/recovery-api/setup" method="post">
+                <input type="hidden" name="choice" value="keep" />
+                <wt-form-actions>
+                  <wt-button
+                    slot="cancel"
+                    variant="ghost"
+                    data-test="back"
+                    ?disabled=${sending}
+                    @click=${(event: Event) => (event.currentTarget as HTMLElement).closest("form")!.requestSubmit()}
+                    >${t("connect.back")}</wt-button
+                  >
+                </wt-form-actions>
+              </form>`
+            : nothing
+        }
       </section>`;
     }
     return html`<section data-test="screen-first-owner">

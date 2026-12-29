@@ -154,6 +154,7 @@ export class FirstSetupSession {
   #keyRefused = false;
   #mayHaveSales?: boolean;
   settings?: FirstSetupStatus["settings"];
+  failedStart = false;
   salesReadable?: boolean;
   unsentRecords?: number;
   moveUnavailable = false;
@@ -419,6 +420,7 @@ export class FirstSetupSession {
           });
         current();
         this.settings = result?.settings;
+        this.failedStart = result?.failedStart === true;
         this.salesReadable = result?.salesReadable;
         this.unsentRecords = result?.unsentRecords;
         this.diskFull = result?.diskFull === true;
@@ -441,6 +443,7 @@ export class FirstSetupSession {
       const result = await this.#api.firstSetupStatus();
       current();
       this.settings = result.settings;
+      this.failedStart = result.failedStart === true;
       this.salesReadable = result.salesReadable;
       this.unsentRecords = result.unsentRecords;
       this.diskFull = result.diskFull === true;

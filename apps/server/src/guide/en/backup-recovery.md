@@ -40,9 +40,11 @@ The replacement’s backup leaves out sales this box made between the replacemen
 
 If the page offers **Restore settings**, you keep your menu, invoices and all sales, even those made after your last backup. Enter the master key that protected the settings. You’ll find it in the recovery pack. Check that no other box is taking sales for this restaurant, tick the box and choose **Restore settings**.
 
+If Waitron did not start and offers **Open setup**, choose it to see the two recovery options. Enter the administrator password if asked. **Back** returns to the failed start without moving any files.
+
 If the page offers **Recover from backup** and **Set up again**, choose **Recover from backup** and have the backup’s master key ready. You may lose sales made after that backup. Without a backup, choose **Set up again** to enter the restaurant’s details from scratch.
 
-Both choices set the old files aside on the box. Anyone who can open this page can start the move without a password. If another box is running Waitron, choose **Add this box as a spare** to open the join page after the restart. Set up this box as the main box only when any replacement box is switched off for good.
+Both choices set the old files aside on the box. If another box is running Waitron, choose **Add this box as a spare** to open the join page after the restart. Set up this box as the main box only when any replacement box is switched off for good.
 
 Reload the tab you used for setup. If you see **Stop this setup**, choose **Cancel** to let the other person continue. Stopping ends their setup and restarts the box. Choose **Reconnect** when it comes back.
 

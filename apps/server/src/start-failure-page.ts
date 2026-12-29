@@ -126,6 +126,7 @@ form[action^="/recovery-api/retry"] button, .form-message + form[action^="/recov
 @keyframes wt-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 h2 { margin: var(--wt-space-5) 0 var(--wt-space-2); }
+h2 + .rows { margin-block-start: var(--wt-space-3); }
 h2 + .line { margin-block-start: 0; }
 .steps { margin: var(--wt-space-3) 0 0; padding-inline-start: var(--wt-space-5); display: grid; gap: var(--wt-space-2); }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--wt-space-2); margin-block: 25px var(--wt-space-2); }

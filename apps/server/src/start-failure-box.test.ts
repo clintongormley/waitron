@@ -127,6 +127,95 @@ async function failedApp(roots: Roots, lastErrorCode: string, environment = {}) 
 }
 const failedPage = async (roots: Roots, code: string) => shown(await failedApp(roots, code));
 
+const setupStatus = "/setup-api/first-setup/status";
+async function secureRequest(app: Hono, path: string, cookie = "", body?: URLSearchParams) {
+  const socket = new TLSSocket(new Socket());
+  try {
+    return await app.request(
+      "https://box.test" + path,
+      {
+        headers: { Cookie: cookie, "Accept-Language": "en-GB", Origin: "https://box.test" },
+        ...(body && { method: "POST", body }),
+      },
+      { incoming: { socket } },
+    );
+  } finally {
+    socket.destroy();
+  }
+}
+async function openSetup(app: Hono, body = typed) {
+  const response = await secureRequest(app, "/recovery-api/setup", "", body);
+  expect(response.status).toBe(303);
+  expect(response.headers.get("location")).toBe("/?recover");
+  const field = response.headers.get("set-cookie")!;
+  expect(field).toContain("HttpOnly");
+  expect(field).toContain("Secure");
+  return field.split(";")[0]!;
+}
+
+it("only the browser that last opened setup can use it, until Back", async () => {
+  const roots = await failedBox("production", true, withAdmin);
+  await writeFile(join(roots.root, "index.html"), "setup entry");
+  const app = await failedApp(roots, "server.config_invalid", {
+    WAITRON_SETUP_APP_DIR: roots.root,
+  });
+  expect((await secureRequest(app, setupStatus)).status).toBe(404);
+  expect(await (await app.request("/")).text()).not.toContain("setup=");
+  expect((await reportAndPage(app)).page.body).toContain("setup=");
+  expect(await (await secureRequest(app, "/?setup")).text()).toContain("Administrator password");
+  const wrong = new URLSearchParams({ choice: "move", password: "bad" });
+  expect((await secureRequest(app, "/recovery-api/setup", "", wrong)).status).toBe(403);
+  const first = await openSetup(app);
+  expect(await (await secureRequest(app, "/?recover", first)).text()).toBe("setup entry");
+  expect((await secureRequest(app, setupStatus, first)).status).toBe(200);
+  expect((await secureRequest(app, setupStatus)).status).toBe(404);
+  const second = await openSetup(app);
+  expect((await secureRequest(app, setupStatus, first)).status).toBe(404);
+  expect((await secureRequest(app, setupStatus, second)).status).toBe(200);
+  expect(
+    (
+      await secureRequest(
+        app,
+        "/setup-api/first-setup/resolution/stop",
+        second,
+        new URLSearchParams(),
+      )
+    ).status,
+  ).toBe(404);
+  const back = await secureRequest(
+    app,
+    "/recovery-api/setup",
+    second,
+    new URLSearchParams({ choice: "keep" }),
+  );
+  expect(back.headers.get("location")).toBe("/");
+  expect((await secureRequest(app, setupStatus, second)).status).toBe(404);
+  expect(existsSync(join(roots.venueDir, "venue.db"))).toBe(true);
+});
+
+it("asks again when administrators become readable after the form opens", async () => {
+  const roots = await failedBox("production", true, withAdmin);
+  const file = join(roots.venueDir, "venue.db");
+  const original = await readFile(file);
+  await garbage(file);
+  const app = await failedApp(roots, "provisioning.database_unreachable");
+  const page = await (await secureRequest(app, "/?setup")).text();
+  expect(page).toContain("/recovery-api/setup");
+  expect(page).not.toContain('name="password"');
+  const empty = new URLSearchParams({ choice: "move" });
+  await openSetup(app, empty);
+  await writeFile(file, original);
+  const refused = await secureRequest(app, "/recovery-api/setup", "", empty);
+  expect(refused.status).toBe(400);
+  expect(await refused.text()).toContain('autofocus aria-invalid="true"');
+});
+
+it("a readable restaurant without an administrator password has no setup row", async () => {
+  const app = await failedApp(await failedBox("production", true), "server.config_invalid");
+  expect((await reportAndPage(app)).page.body).not.toContain("setup=");
+  expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(409);
+});
+
 it.each([
   "provisioning.database_unreachable",
   "server.config_missing",
@@ -135,21 +224,21 @@ it.each([
   "node.membership_missing",
   "restore.membership_invalid",
 ])("a main box opens setup when a later start reports %s", async (code) => {
-  const app = await failedApp(await failedBox("production", true), code);
+  const app = await failedApp(await failedBox("production", true, withAdmin), code);
   expect((await app.request("/recovery-api/status")).status).toBe(200);
   expect(await (await app.request("/")).text()).toContain("/recovery-api/retry");
-  const reply = await app.request("/setup-api/first-setup/status");
+  const reply = await secureRequest(app, setupStatus, await openSetup(app));
   expect(reply.status).toBe(200);
-  expect(await reply.json()).toMatchObject({ resolution: true });
+  expect(await reply.json()).toMatchObject({ resolution: true, failedStart: true });
 });
 
 it("a main box with a spare can recover its data here", async () => {
   const app = await failedApp(
-    await failedBox("production", true, paired),
+    await failedBox("production", true, all(paired, withAdmin)),
     "provisioning.database_unreachable",
   );
-  expect((await shown(app)).ways).toEqual(SWITCH);
-  expect(await (await app.request("/setup-api/first-setup/status")).json()).toMatchObject({
+  expect((await shown(app)).ways).toEqual([...SWITCH, "If the spare box does not work"]);
+  expect(await (await secureRequest(app, setupStatus, await openSetup(app))).json()).toMatchObject({
     resolution: true,
     mayHaveSales: true,
   });
@@ -162,31 +251,32 @@ it.each<[string, Arrange]>([
   ["an unfinished source", move(nodeId, other)],
   ["a source that stepped down", all(superseded, move(nodeId, other, "source_stepped_down"))],
 ])("%s stays on the failed-start page without setup", async (_, arrange) => {
-  const roots = await failedBox("production", true, arrange);
+  const roots = await failedBox("production", true, all(arrange, withAdmin));
   for (const lostId of [false, true]) {
     if (lostId) await writeFile(join(roots.stateDir, "trading.env"), "WAITRON_ENV=production\n");
     const app = await failedApp(roots, "server.config_invalid");
-    expect((await app.request("/setup-api/first-setup/status")).status).toBe(404);
+    expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(404);
     expect((await app.request("/recovery-api/status")).status).toBe(200);
   }
 });
 
 it("a box that handed over stays out of setup after losing its ID and node database", async () => {
-  const roots = await failedBox("production", true, handedOver);
+  const roots = await failedBox("production", true, all(handedOver, withAdmin));
   await garbage(join(roots.venueDir, "node.db"));
   await writeFile(join(roots.stateDir, "trading.env"), "WAITRON_ENV=production\n");
   const app = await failedApp(roots, "server.config_invalid");
-  expect((await app.request("/setup-api/first-setup/status")).status).toBe(404);
+  expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(404);
 });
 
 it.each([
   ["spare", false, 404],
-  ["promoted", true, 200],
-  ["unknown", true, 200],
+  ["promoted", true, 303],
+  ["unknown", true, 303],
 ] as const)(
   "a damaged node database with %s membership and joined=%s",
   async (place, joined, expected) => {
     const roots = await failedBox("production", true, async (databases, stateDir) => {
+      await withAdmin(databases, stateDir);
       if (joined) await mark(TLS_JOINED_FILE)(databases, stateDir);
       const self = { nodeId, contactUrl: "https://self.test" };
       const peer = { nodeId: other, contactUrl: "https://peer.test" };
@@ -199,7 +289,7 @@ it.each([
       WAITRON_TLS_CERT_FILE: "/cert",
       WAITRON_TLS_KEY_FILE: "/key",
     });
-    expect((await app.request("/setup-api/first-setup/status")).status).toBe(expected);
+    expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(expected);
     expect((await app.request("/recovery-api/status")).status).toBe(200);
   },
 );
@@ -208,7 +298,11 @@ it.each(["missing role", "damaged node database", "spare readable again"])(
   "a %s requires the other-box answer before the shared recovery request moves the files",
   async (scenario) => {
     const recovered = scenario === "spare readable again";
-    const roots = await failedBox("production", recovered, recovered ? spare : undefined);
+    const roots = await failedBox(
+      "production",
+      recovered,
+      recovered ? all(spare, withAdmin) : withAdmin,
+    );
     const nodeFile = join(roots.venueDir, "node.db");
     const intact = await readFile(nodeFile);
     if (scenario !== "missing role") await garbage(nodeFile);
@@ -216,7 +310,8 @@ it.each(["missing role", "damaged node database", "spare readable again"])(
     const original = await readFile(nodeFile);
     const app = await failedApp(roots, "node.state_missing");
     const url = "https://box.test/setup-api/first-setup/resolution";
-    const inspection = await app.request(url);
+    const cookie = await openSetup(app);
+    const inspection = await secureRequest(app, new URL(url).pathname, cookie);
     expect(inspection.status).toBe(200);
     const { inspectionId, revision, ownerGeneration } = await inspection.json();
     const socket = new TLSSocket(new Socket());
@@ -226,7 +321,11 @@ it.each(["missing role", "damaged node database", "spare readable again"])(
           url + "/recover",
           {
             method: "POST",
-            headers: { "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+            headers: {
+              Cookie: cookie,
+              "Sec-Fetch-Site": "same-origin",
+              "Content-Type": "application/json",
+            },
             body: JSON.stringify({
               inspectionId,
               revision,

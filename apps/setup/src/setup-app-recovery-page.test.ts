@@ -184,6 +184,7 @@ it.each([false, true])(
       sales ? "Sales made after the last backup" : "Setup stopped before it finished",
     );
     expect(!!q(el, "recover-backup")).toBe(sales);
+    expect(q(el, "back")).toBeNull();
     if (sales) {
       const rows = [...el.shadowRoot!.querySelectorAll("wt-choice-row")];
       expect(rows.map((row) => [row.getAttribute("heading"), row.textContent!.trim()])).toEqual([
@@ -796,4 +797,45 @@ it("explains which records the spare can send when settings cannot be restored",
 it("omits the spare warning when all invoice records are confirmed", async () => {
   const { el } = await damaged(true, "https:", true, false, 0);
   expect(shown(el)).not.toContain("After the switch");
+});
+
+it("Back from the failed start gives up setup, and a retry that started the box wins", async () => {
+  let running = false;
+  const { api } = wizardApi({
+    claimed: true,
+    intercept(path) {
+      if (path.endsWith("/first-setup/status"))
+        return running
+          ? new Response(null, { status: 404 })
+          : Response.json({
+              claimed: true,
+              resolution: true,
+              failedStart: true,
+              mayHaveSales: true,
+            });
+      if (path.endsWith("/recover")) {
+        running = true;
+        return new Response(null, { status: 409 });
+      }
+      if (path === "/health") return Response.json({ ok: true, startedAt: "2026-12-29T00:00:00Z" });
+    },
+  });
+  const assign = vi.fn();
+  const { el } = await mountWidget<SetupApp>("setup-app", {
+    api,
+    page: { protocol: "https:", assign },
+  });
+  await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
+  const back = q(el, "back")!;
+  expect(back).not.toBeNull();
+  const form = back.closest("form")!;
+  expect(form.getAttribute("action")).toBe("/recovery-api/setup");
+  expect(form.method).toBe("post");
+  expect(new FormData(form).get("choice")).toBe("keep");
+  const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => {});
+  await click(el, "back");
+  expect(submit).toHaveBeenCalledOnce();
+  await click(el, "recover-backup");
+  await expect.poll(() => assign.mock.calls).toEqual([["/"]]);
+  expect(sessionStorage.getItem(destination)).toBeNull();
 });

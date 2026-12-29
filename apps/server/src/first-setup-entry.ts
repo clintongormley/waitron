@@ -398,6 +398,7 @@ export async function resolutionApp(
       {
         claimed: true,
         resolution: true,
+        ...(spare?.mayRecover && { failedStart: true }),
         ...(settings && {
           settings: {
             ...(await settingsStatus(settings)),
@@ -437,5 +438,13 @@ export async function resolutionApp(
   });
   if (!isUnset(readVariable(environment, "WAITRON_SETUP_APP_DIR")))
     mountSetupSpa(app, readVariable(environment, "WAITRON_SETUP_APP_DIR")!, log);
-  return { app };
+  return {
+    app,
+    canMove: async () => {
+      const status = await actions.recoveryStatus(() =>
+        lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs),
+      );
+      return !status.moveUnavailable;
+    },
+  };
 }

@@ -98,7 +98,8 @@ are relative to this file.
   message carry a secret. The page's
   password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch`, the failed-start Bookings-Off action, an unfinished restore's
   **Discard this recovery** and **Go back to Preparation**, take
-  the administrator password over HTTPS only; the first two's Move choices, the last two and **Reset this
+  the administrator password over HTTPS only. For damaged data or settings, **Open setup** uses the
+  same form, omitting the password only when the administrators cannot be read. The first two's Move choices, the last two and **Reset this
   box**, which takes no password, are the exceptions to never suggesting removal (A1098, A1501, A2370,
   A2555). Only `goBackToPractice`
   (`packages/provisioning/src/go-live-swap.ts`) turns a box back, and only from a live restaurant that

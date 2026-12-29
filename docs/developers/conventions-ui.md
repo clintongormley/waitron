@@ -1520,7 +1520,10 @@ rows and forms **Discard this recovery** and **Reset this box**, and on the form
 Preparation**. A code the table does not hold gives "Waitron did not start".
 
 Each way out the box allows is a row that opens a page of its own (`/?bookings`, `/?go-back`,
-`/?reset`, `/?discard`), over HTTPS only. **Start without bookings** stands only where the page names
+`/?reset`, `/?discard`, `/?setup`), over HTTPS only. For damaged data or settings, **Open setup**
+asks for the administrator password when the box can read it. A readable restaurant with no
+administrator password has no row. Only the last browser to open setup can use the two choices.
+**Back** ends that permission. The box checks its role again before moving files. **Start without bookings** stands only where the page names
 no cause. On the page for wrong data, a spare or replaced box, or a spare taking over, shows **Try again** and no form, and refuses that form posted directly: the restaurant sells, or may sell, on another box. On all but the spare taking over, the title says that this is not the main box. Below come the steps to the spare box, or to another box for a live restaurant, where the
 cause and the box's place in the pair call for them. The place is read once, from the closed databases
 and the marks beside them, when the page is built (`apps/server/src/start-failure-box.ts`); files that

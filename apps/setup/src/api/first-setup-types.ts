@@ -54,6 +54,7 @@ export interface FirstSetupStatus {
   resolution?: boolean;
   mayHaveSales?: boolean;
   settings?: { copy: boolean; spare: boolean; reportSent: boolean };
+  failedStart?: boolean;
   salesReadable?: boolean;
   unsentRecords?: number;
   moveUnavailable?: boolean;
