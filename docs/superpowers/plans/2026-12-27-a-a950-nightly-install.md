@@ -123,7 +123,7 @@ files:
 - No sentence says what to do next (lane rule 4).
 - **Languages:** six, as `alert-messages.ts` has: English, Spanish, Basque, Galician, Catalan, Valencian.
 - **Who:** `system.manage`, which managers hold and administrators too. The existing email stays as it is; no new one.
-- **How A2412's PR C uses it:** C adds `upgrade.system_available` and `upgrade.system_waiting` to this source, with its own dates and sentences. It shares the 14 days, the permission and the row, which takes every code starting with `upgrade.`. Nothing is built for C now.
+- **How A2412's PR C uses it:** C adds `upgrade.system_available` and `upgrade.system_waiting` to this source, with its own dates and sentences. It shares the 14 days, the permission and the row, which takes every code starting with `upgrade.`. Nothing is built for C now. **2026-12-29 (A2412):** built as a source of its own in the same file; its alerts open the **Box system** row.
 
 **Tasks**
 

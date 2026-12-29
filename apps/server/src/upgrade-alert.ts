@@ -70,7 +70,7 @@ export function upgradeAlertSource(deps: {
   };
 }
 
-/** Counted from the end of the tested day, so upgrading Waitron often never postpones the wait. */
+/** Counted from the end of the tested day, not from the Waitron upgrade that brought it. */
 export function systemUpdateAlertSource({
   updateWaits,
   tested = TESTED_SYSTEM_DATE,

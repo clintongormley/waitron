@@ -5,7 +5,7 @@ as copias de seguridade, as impresoras, os lectores de tarxetas e o reloxo, e ca
 Aquí podes liberar espazo cando se enche o disco. Se un aviso pide reiniciar Waitron no servidor,
 un responsable ou un administrador pode facelo aquí. Para ler o rexistro de actividade, abre **Diagnóstico**.
 
-Abre **Vender** para comprobar as vendas, os envíos á Axencia Tributaria, as impresoras e os lectores de tarxetas. En **Servidor** tes as copias, o reloxo, o disco, a rede e os botóns para reiniciar e apagar. En **Actualizacións** podes consultar a **Versión de Waitron** e configurar as actualizacións automáticas. O punto de cada lapela indica o problema máis urxente.
+Abre **Vender** para comprobar as vendas, os envíos á Axencia Tributaria, as impresoras e os lectores de tarxetas. En **Servidor** tes as copias, o reloxo, o disco, a rede e os botóns para reiniciar e apagar. En **Actualizacións** podes consultar a **Versión de Waitron**, configurar as actualizacións automáticas e, mentres hai unha actualización, ver **Sistema do servidor**. O punto de cada lapela indica o problema máis urxente.
 
 ## Abre a páxina {#open}
 
@@ -55,7 +55,7 @@ para eliminala do servidor. Con **Actualiza as descricións** podes ver se chego
 
 ## Interpreta as filas {#rows}
 
-As filas sen punto son informativas.
+As filas sen punto non indican ningún problema.
 
 - **Verde** indica que todo vai ben.
 - **Ámbar** indica que algo precisa atención ou está sen configurar.
@@ -166,7 +166,9 @@ O sistema no que funciona Waitron necesita correccións de seguridade de cando e
 
 Escolle **Prepara a actualización**. O servidor descarga as correccións e instálaas nunha segunda copia do seu sistema, mentres os puntos de venda seguen vendendo. Cando a fila indique **A actualización está lista**, escolle **Actualiza e reinicia**. A páxina pide confirmación: escolle **Actualiza e reinicia** para continuar ou **Detén** para deixalo como está.
 
-Ningún punto de venda pode vender ata que o servidor volva arrancar. Despois, o servidor comproba a actualización. Se non funciona, o servidor volve por si só ao sistema que tiña antes, así que pode reiniciarse dúas veces. A fila indica se a actualización funcionou.
+Ningún punto de venda pode vender ata que o servidor volva arrancar. Despois, o servidor comproba a actualización, durante dez minutos como máximo. Mentres tanto, os puntos de venda poden vender, e **Reinicia o servidor** e **Apaga este servidor** aparecen en gris ata que remata. Se a actualización non funciona, o servidor volve ao sistema que tiña antes, así que pode reiniciarse dúas veces. Se o servidor se bloquea, apágao e volve acendelo: arrancará co sistema que tiña antes. A fila indica se a actualización funcionou.
+
+Se a fila indica que o disco se abriu coa chave mestra, apaga o servidor e volve acendelo. Cando arranque sen pedir a chave mestra, escolle outra vez **Prepara a actualización**.
 
 Os responsables e os administradores poden preparar e instalar a actualización, e a campá avísaos cando hai unha.
 

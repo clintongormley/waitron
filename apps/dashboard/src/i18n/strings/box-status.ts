@@ -128,7 +128,7 @@ export const catalanBoxStatus = {
     "L’actualització a {toVersion} no ha funcionat. El servidor ha tornat a {fromVersion}.",
   "box_status.system": "Sistema del servidor",
   "box_status.system.available": "Actualització del sistema disponible",
-  "box_status.system.fixes": "Correccions de seguretat fins al {date}",
+  "box_status.system.fixes": "Correccions de seguretat fins al dia {date}",
   "box_status.system.prepare": "Prepara l’actualització",
   "box_status.system.preparing": "Preparant l’actualització · pas {step} de 4",
   "box_status.system.selling": "Les caixes continuen venent.",

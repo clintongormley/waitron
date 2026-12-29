@@ -269,7 +269,7 @@ After it, a manager or administrator can prepare and start an update on a box in
 - [x] **C5. The words.** About 26 sentences, and the two alerts, in all six staff languages: English and Spanish from `builder-notes.md`, the other four from words Box status already uses (`strings.ts`, `strings/box-status.ts`, `-gl.ts`, `-eu.ts`, `codes.ts`).
 - [x] **C6. The guide and docs.** One section, `{#box-system}`, in the five guide languages (there is no Basque guide), saying "Managers and Admins" as Restart the box does, and its line in `guide-content.test.ts`; `docs/backlog/box.md`. Nothing in `deploy/README.md` or `docs/backlog.md` had become untrue. When it is opened, the PR carries lane P's `Design rule change:` line.
 
-**Guards to run:** `host-protocol`, `host-entry` in `scripts/box/`; in `scripts/`, `waitron-box-sh`, `waitron-sh`, `deploy-image-env`, `staff-catalogues`, `english-only`, `shared-refusal-lines`, `product-file-size`, `guide-links` and `release/waitron-release`; in `apps/server/src/`, `read-only-exemptions`, `boot.management-origin`, `boot.mirror-surface`, `guide-content` and `guide-box-word`; in the Dashboard, `i18n/box-word`.
+**Guards to run:** `host-protocol`, `host-entry` in `scripts/box/`; in `scripts/`, `waitron-box-sh`, `waitron-sh`, `deploy-image-env`, `staff-catalogues`, `root-scope-consumers`, `english-only`, `shared-refusal-lines`, `product-file-size`, `guide-links` and `release/waitron-release`; in `apps/server/src/`, `read-only-exemptions`, `boot.management-origin`, `boot.mirror-surface`, `guide-content` and `guide-box-word`; in the Dashboard, `i18n/box-word`.
 
 ## Rehearsal without a real box
 
