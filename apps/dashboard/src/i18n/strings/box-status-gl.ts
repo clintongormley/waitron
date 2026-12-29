@@ -175,16 +175,14 @@ export const galicianBoxStatus = {
   "box_status.readers.none": "Non hai lectores de tarxetas configurados",
   "box_status.readers.other": "Cóbrase con tarxeta en {name}",
   "box_status.no_problems": "Non se detectou ningún problema",
-  "box_status.clock.ok": "Correcto",
-  "box_status.clock.unknown": "Aínda non se comparou coa hora da Axencia Tributaria",
-  "box_status.clock.compared":
-    "Comparación coa hora da Axencia Tributaria · {time} · {seconds}\u00a0s de diferenza",
-  "box_status.clock.compared_ahead":
-    "Comparación coa hora da Axencia Tributaria · {time} · o reloxo do servidor adiantaba {seconds}\u00a0s",
-  "box_status.clock.compared_behind":
-    "Comparación coa hora da Axencia Tributaria · {time} · o reloxo do servidor atrasaba {seconds}\u00a0s",
-  "box_status.clock.synced": "Sincronízase por internet",
-  "box_status.clock.not_synced": "Non se sincroniza por internet",
+  "box_status.clock.synced": "Sincronizado coa hora de internet",
+  "box_status.clock.not_synced": "Sen sincronizar coa hora de internet",
+  "box_status.clock.not_reached": "O servidor segue intentando obter a hora de internet.",
+  "box_status.clock.not_running":
+    "A parte do servidor que mantén a hora non está en marcha e o seu reloxo pode estar mal.",
+  "box_status.clock.unreadable": "O servidor non pode saber se o seu reloxo está sincronizado",
+  "box_status.clock.sells": "Podes seguir vendendo.",
+  "box_status.clock.says": "O reloxo do servidor marca {boxAt}.",
   "box_status.clock.waiting":
     "Os cobramentos están en pausa. O servidor agarda a que se conecten dispositivos coa mesma hora ({agreed} de 2 polo de agora). O reloxo do servidor marca {boxAt}.",
   "box_status.clock.waiting_jumped":

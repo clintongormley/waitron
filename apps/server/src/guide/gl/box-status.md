@@ -95,10 +95,8 @@ Cando todo vai ben, ves o seguinte.
   o provedor como máximo unha vez cada cinco minutos. O aviso pode tardar uns minutos.
   Se desactivas os pagamentos con tarxeta, non aparece esta fila.
   Se só usas datáfonos independentes, verás os seus nomes sen punto.
-- **Reloxo** indica **Correcto** e cando se comparou por última vez coa hora da Axencia Tributaria.
-  Se a hora da reserva non coincide, ou se non coincide a dun dispositivo cando o servidor non se
-  sincroniza por internet, compara os dous reloxos antes de decidir cal corrixir. Se aínda non hai
-  unha comparación válida, por exemplo ao arrancar, ves **Aínda non se comparou coa hora da Axencia Tributaria**.
+- **Reloxo** indica se o servidor está sincronizado coa hora de internet. Se a hora da reserva non coincide, ou se non coincide a dun dispositivo cando o servidor non se
+  sincroniza por internet, compara os dous reloxos antes de decidir cal corrixir.
 - **Espazo no disco** indica o espazo libre e o total, e canto ocupan a base de datos, as copias
   gardadas no servidor, os rexistros de actividade e o resto do disco. O resto inclúe uns 8 MB
   que o servidor reserva para poder arrancar e eliminar o que xa non precisa co disco cheo.
@@ -406,10 +404,7 @@ en cada arranque. Podes confirmar a hora, pero non corrixila ata que responda es
 
 ## O servizo de hora do servidor {#clock-service}
 
-O servidor ten un servizo de hora que mantén o reloxo en hora por internet. Se pode consultar
-ese servizo, a fila **Reloxo** indica **Sincronízase por internet** cando o servizo funciona
-e contactou cun servidor de hora. Noutro caso indica **Non se sincroniza por internet**.
-Se non pode consultalo, por exemplo nun portátil, non aparece ningunha das dúas indicacións.
+Cando o servidor pode consultar o servizo de hora, ves **Sincronizado coa hora de internet** ou **Sen sincronizar coa hora de internet**. Se o servizo non responde, a fila indica **O servidor non pode saber se o seu reloxo está sincronizado**.
 
 Cando o servizo non mantén o reloxo en hora, as persoas que poden xestionar o sistema reciben
 un aviso só pola campá, sen correo. O aviso explica o motivo.

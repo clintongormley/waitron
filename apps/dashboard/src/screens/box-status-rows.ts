@@ -156,12 +156,8 @@ export function partOfAlert(
       (alert.code === "backup.disabled" || alert.code === "backup.archive_settings_unusable"))
   )
     return "bucket";
-  if (
-    alert.code === "fiscal.clock_drift" ||
-    alert.code === IDENTITY_CHANGE_BLOCKED ||
-    alert.code.startsWith("clock.")
-  )
-    return "clock";
+  if (alert.code === "fiscal.clock_drift") return null;
+  if (alert.code === IDENTITY_CHANGE_BLOCKED || alert.code.startsWith("clock.")) return "clock";
   if (alert.code.startsWith("upgrade.")) return "upgrade";
   if (alert.area === "fiscal") return "tax";
   if (
@@ -182,6 +178,7 @@ export function partsOfNotice(code: string): readonly PartId[] {
 export function unmarkedRow(row: PartRow, health: BoxHealth, practice: boolean): boolean {
   if (row.id === "upgrade") return row.alerts.length === 0;
   if (row.state !== "ok") return false;
+  if (row.id === "clock") return health.clock.sync.source === "unavailable";
   if (row.id === "tax") return practice || !health.filing || health.sales.lastAt === null;
   return row.id === "readers" && !health.readers?.length;
 }
@@ -212,6 +209,8 @@ export function boxStatusRows(
   for (const alert of alerts) {
     // The Clock row already shows as stopped while the box waits.
     if (alert.code === "clock.unconfirmed") continue;
+    if (alert.code === "clock.sync_off" && health.clock.sync.synced && !health.clock.waiting)
+      continue;
     const part =
       health.stream.toCloud && cloudConnectionEnded(alert)
         ? "bucket"
@@ -251,10 +250,16 @@ export function boxStatusRows(
               !health.otherCardMachines?.length) ||
             (id === "disk" &&
               (health.disk.freeBytes === null || health.disk.totalBytes === null)) ||
-            clockOff(id, health) ||
+            (id === "clock" &&
+              !health.clock.sync.synced &&
+              health.clock.sync.source === "timedatectl") ||
             (id === "bucket" && bucketFailure !== undefined)
           ? "attention"
           : "ok";
+    const details =
+      id === "clock"
+        ? clockDetails(health, rowAlerts, state, noticesOn.get("sales")!)
+        : detailsOf(id, health, notices);
     const offer = id === "upgrade" ? health.upgradeBackup : undefined;
     if (offer?.permission) {
       const { name, at, reason } = offer.permission;
@@ -272,7 +277,7 @@ export function boxStatusRows(
           ? { line: allowed, details: [backupFacts] }
           : {
               line: lineOf(id, health, notices, stopped, rowAlerts, blocked, bucketFailure),
-              details: detailsOf(id, health, notices),
+              details,
               allowed,
               backupFacts,
             }),
@@ -286,7 +291,7 @@ export function boxStatusRows(
       id,
       state,
       line: lineOf(id, health, notices, stopped, rowAlerts, blocked, bucketFailure),
-      details: detailsOf(id, health, notices),
+      details,
       alerts: rowAlerts,
       ...(offer &&
       rowAlerts.some((a) => a.code === "upgrade.waiting" && a.params.reason === "backup")
@@ -306,11 +311,6 @@ function upgradeFacts({ version, lastAt }: NonNullable<BoxHealth["upgradeBackup"
 
 function waitingOn(id: PartId, health: BoxHealth): boolean {
   return (id === "clock" || id === "sales") && health.clock.waiting !== undefined;
-}
-
-/** The box's own read can see drift before the bell's slower alert read carries it. */
-function clockOff(id: PartId, health: BoxHealth): boolean {
-  return id === "clock" && health.clock.authority.state === "warning";
 }
 
 const WAITING_LINES: Readonly<Record<string, StringKey>> = {
@@ -361,8 +361,8 @@ function lineOf(
   }
   // Keep the dated result above a waiting alert when both are present.
   const first =
-    alerts.find((alert) => alert.code !== "upgrade.waiting") ??
-    (health.lastOfferedUpgrade === undefined ? alerts[0] : undefined);
+    alerts.find((alert) => alert.code !== "upgrade.waiting" && alert.code !== "clock.sync_off") ??
+    (id === "upgrade" && health.lastOfferedUpgrade === undefined ? alerts[0] : undefined);
   if (notices.length === 0 && first !== undefined)
     return alertMessage(first.code, first.params, currentLocale());
   return (id === "bucket" ? bucketFailure : undefined) ?? factLine(id, health, notices);
@@ -386,18 +386,11 @@ function factLine(id: PartId, health: BoxHealth, notices: readonly Notice[]): st
       return health.readers!.length === 0
         ? t("box_status.readers.none")
         : t("box_status.no_problems");
-    case "clock": {
-      const authority = health.clock.authority;
-      if (authority.state === "warning")
-        return alertMessage(
-          "fiscal.clock_drift",
-          { seconds: Math.abs(authority.driftSeconds) },
-          currentLocale(),
-        );
-      return authority.state === "unknown"
-        ? t("box_status.clock.unknown")
-        : t("box_status.clock.ok");
-    }
+    case "clock":
+      if (health.clock.sync.source === "unavailable") return t("box_status.clock.unreadable");
+      return t(
+        health.clock.sync.synced ? "box_status.clock.synced" : "box_status.clock.not_synced",
+      );
     case "upgrade": {
       const { status, fromVersion, toVersion } = health.lastOfferedUpgrade!;
       return fill(
@@ -457,7 +450,11 @@ function diskLine(disk: BoxHealth["disk"], low: boolean): string {
   });
 }
 
-function detailsOf(id: PartId, health: BoxHealth, notices: readonly Notice[]): string[] {
+function detailsOf(
+  id: Exclude<PartId, "clock">,
+  health: BoxHealth,
+  notices: readonly Notice[],
+): string[] {
   switch (id) {
     case "sales":
       return [
@@ -494,8 +491,6 @@ function detailsOf(id: PartId, health: BoxHealth, notices: readonly Notice[]): s
       return names(health.printers);
     case "readers":
       return names(health.readers!);
-    case "clock":
-      return clockDetails(health.clock);
     case "disk":
       return diskDetails(health.disk);
     case "upgrade":
@@ -511,27 +506,25 @@ function names(parts: readonly { name: string }[]): string[] {
   return parts.length === 0 ? [] : [parts.map((part) => part.name).join(", ")];
 }
 
-function clockDetails(clock: BoxHealth["clock"]): string[] {
-  const details: string[] = [];
-  if (clock.authority.state !== "unknown") {
-    const drift = clock.authority.driftSeconds;
-    // `driftSeconds` is the box's clock less the tax agency's.
-    const key: StringKey =
-      drift > 60
-        ? "box_status.clock.compared_ahead"
-        : drift < -60
-          ? "box_status.clock.compared_behind"
-          : "box_status.clock.compared";
-    details.push(
-      fill(key, {
-        time: boxStatusAbsoluteTime(clock.authority.measuredAt),
-        seconds: String(Math.abs(drift)),
-      }),
-    );
-  }
-  if (clock.sync.source === "timedatectl")
-    details.push(t(clock.sync.synced ? "box_status.clock.synced" : "box_status.clock.not_synced"));
-  return details;
+function clockDetails(
+  health: BoxHealth,
+  alerts: AlertView[],
+  state: PartState,
+  sales: Notice[],
+): string[] {
+  if (state === "stopped" || health.clock.sync.synced) return [];
+  const reason = alerts.find((alert) => alert.code === "clock.sync_off")?.params.reason;
+  const words: string[] = [];
+  if (reason === "unsynchronised") words.push(t("box_status.clock.not_reached"));
+  if (reason === "off" || reason === "stopped") words.push(t("box_status.clock.not_running"));
+  words.push(fill("box_status.clock.says", { boxAt: boxStatusAbsoluteTime(health.at) }));
+  if (
+    health.role === "main" &&
+    (!health.shutdown || health.shutdown.phase === "idle") &&
+    !sales.some((n) => n.severity === "error")
+  )
+    words.push(t("box_status.clock.sells"));
+  return [words.join(" ")];
 }
 
 function diskDetails(disk: BoxHealth["disk"]): string[] {

@@ -99,11 +99,8 @@ Quan tot va bé, veuràs aquestes dades.
   L’avís pot arribar amb uns minuts de retard. Si els pagaments amb targeta estan desactivats,
   la fila no apareix.
   Si només fas servir datàfons independents, en veuràs els noms sense punt.
-- **Rellotge** indica **Correcte** i quan s’ha comparat per última vegada amb l’hora d’Hisenda.
-  Si el servidor de reserva marca una altra hora, o si un dispositiu discrepa quan el servidor
+- **Rellotge** indica si el servidor està sincronitzat amb l’hora d’internet. Si el servidor de reserva marca una altra hora, o si un dispositiu discrepa quan el servidor
   no està sincronitzat per internet, compara els dos rellotges abans de decidir quin cal corregir.
-  Si encara no hi ha cap comparació útil, per exemple just després d’arrencar, hi diu
-  **Encara no s’ha comparat amb l’hora d’Hisenda**.
 - **Espai al disc** mostra l’espai lliure i el total, i quant ocupen la base de dades, les còpies
   locals, els registres d’activitat i la resta del disc. La resta inclou uns 8 MB de reserva
   per poder arrencar amb el disc ple i eliminar fitxers innecessaris. Si els ha fet servir per
@@ -443,10 +440,7 @@ espera a cada arrencada. Pots confirmar l’hora, però no la pots corregir fins
 
 ## El servei d’hora del servidor {#clock-service}
 
-El servei d’hora manté el rellotge en hora per internet. Si el servidor pot consultar el servei,
-a **Rellotge** veuràs **Sincronitzat per internet** quan funciona i ha contactat amb un servidor
-d’hora. Altrament hi diu **Sense sincronització per internet**. Si no el pot consultar, per exemple
-en un portàtil, no veuràs cap dels dos missatges.
+Quan el servidor pot consultar el servei d’hora, veus **Sincronitzat amb l’hora d’internet** o **Sense sincronitzar amb l’hora d’internet**. Si el servei no respon, la fila diu **El servidor no pot saber si el seu rellotge està sincronitzat**.
 
 Quan el servei no manté el rellotge en hora, qui pot gestionar el sistema rep un avís només
 a la campana, sense correu. L’avís explica el motiu.

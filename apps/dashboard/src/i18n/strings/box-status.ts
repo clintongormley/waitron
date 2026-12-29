@@ -176,16 +176,14 @@ export const catalanBoxStatus = {
   "box_status.readers.none": "No hi ha lectors de targetes configurats",
   "box_status.readers.other": "Es cobra amb targeta a {name}",
   "box_status.no_problems": "No s’ha detectat cap problema",
-  "box_status.clock.ok": "Correcte",
-  "box_status.clock.unknown": "Encara no s’ha comparat amb l’hora d’Hisenda",
-  "box_status.clock.compared":
-    "Comparat amb l’hora d’Hisenda el dia {time} · {seconds}\u00a0s de diferència",
-  "box_status.clock.compared_ahead":
-    "Comparat amb l’hora d’Hisenda el dia {time} · el servidor anava {seconds}\u00a0s avançat",
-  "box_status.clock.compared_behind":
-    "Comparat amb l’hora d’Hisenda el dia {time} · el servidor anava {seconds}\u00a0s endarrerit",
-  "box_status.clock.synced": "Sincronitzat per internet",
-  "box_status.clock.not_synced": "Sense sincronització per internet",
+  "box_status.clock.synced": "Sincronitzat amb l’hora d’internet",
+  "box_status.clock.not_synced": "Sense sincronitzar amb l’hora d’internet",
+  "box_status.clock.not_reached": "El servidor continua intentant obtenir l’hora d’internet.",
+  "box_status.clock.not_running":
+    "La part del servidor que manté l’hora no està en marxa i el seu rellotge pot anar malament.",
+  "box_status.clock.unreadable": "El servidor no pot saber si el seu rellotge està sincronitzat",
+  "box_status.clock.sells": "Pots continuar venent.",
+  "box_status.clock.says": "El rellotge del servidor marca {boxAt}.",
   "box_status.clock.waiting":
     "El servidor espera que es connectin dispositius i que coincideixin amb la seva hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
   "box_status.clock.waiting_jumped":
@@ -461,8 +459,7 @@ export const valencianBoxStatus = {
   "box_status.retry_awaiting_certificate":
     "No es pot enviar res fins que s’instal·le el teu certificat per a Hisenda.",
   "box_status.bucket.starting": "Arrancant",
-  "box_status.clock.compared_behind":
-    "Comparat amb l’hora d’Hisenda el dia {time} · el servidor anava {seconds}\u00a0s retardat",
+  "box_status.clock.not_reached": "El servidor continua intentant obtindre l’hora d’internet.",
   "box_status.clock.waiting":
     "El servidor espera que es connecten dispositius i que coincidisquen amb la seua hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
   "box_status.clock.waiting_jumped":

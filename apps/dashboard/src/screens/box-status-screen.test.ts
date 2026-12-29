@@ -2793,9 +2793,10 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       expect(q(el, "[data-test=row-clock] [data-test=clock-admin-sign-in]")).not.toBeNull();
     });
 
-    it("offers neither once the start is confirmed", async () => {
+    it("keeps an unsynchronised clock amber without either action once the start is confirmed", async () => {
       const el = await mountClock(waitingApi({ ...WAITING_CLOCK, waiting: undefined }));
-      expect(q(el, "[data-test=row-clock]")!.getAttribute("data-state")).toBe("ok");
+      expect(q(el, "[data-test=row-clock]")!.getAttribute("data-state")).toBe("attention");
+      expect(text(q(el, "[data-test=row-clock] .line"))).toBe("Not in sync with internet time");
       expect(confirmButton(el)).toBeNull();
       expect(openButton(el)).toBeNull();
     });
@@ -3975,4 +3976,14 @@ it("places the Basque upgrade choices below the warning beside the sidebar", asy
   const action = q(el, "[data-test=upgrade-allow]")!.getBoundingClientRect();
   expect(action.top).toBeGreaterThanOrEqual(words.bottom);
   expect(q(el, "[data-test=row-upgrade] .actions")!.getBoundingClientRect().left).toBe(words.left);
+});
+
+it("shows the current sync result when the bell still has a previous warning", async () => {
+  const { el } = await mount(
+    stubApi({}, health(), [alert("clock.sync_off", "box", { params: { reason: "off" } })]),
+  );
+  const row = q(el, "[data-test=row-clock]")!;
+  expect(text(row.querySelector(".line"))).toBe("In sync with internet time");
+  expect(row.getAttribute("data-state")).toBe("ok");
+  expect(row.querySelector("[data-test=row-alert]")).toBeNull();
 });

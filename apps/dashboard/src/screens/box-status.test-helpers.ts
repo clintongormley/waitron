@@ -22,7 +22,7 @@ export function boxHealthSample(
     },
     clock: {
       authority: { state: "ok", driftSeconds: -2, measuredAt: "2026-10-22T12:03:00.000Z" },
-      sync: { synced: true, source: "unavailable", warn: false },
+      sync: { synced: true, source: "timedatectl", warn: false },
     },
     printers: [{ id: "p1", name: "Bar" }],
     readers: [{ id: "r1", name: "Reader 1" }],

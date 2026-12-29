@@ -16,6 +16,7 @@ export function renderBoxStatusAlertWords(row: PartRow, canOpen: (screen: string
     { alert: PartRow["alerts"][number]; caseLink: FilingCaseLink | undefined }
   >();
   for (const alert of row.alerts) {
+    if (alert.code === "clock.sync_off") continue;
     const sentence = alertMessage(alert.code, alert.params);
     const caseLink = filingCaseLink(alert, openIds, canOpen);
     const group = bySentence.get(sentence);

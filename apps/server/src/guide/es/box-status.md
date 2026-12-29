@@ -101,9 +101,7 @@ Cuando no pasa nada, cada fila dice:
   mucho cada cinco minutos, así que puede aparecer con unos minutos de retraso. Esta fila no aparece
   cuando los pagos con tarjeta están desactivados.
   Si solo usas datáfonos independientes, verás sus nombres sin punto.
-- **Reloj**: **Correcto**, y cuándo comparó el servidor su hora con la de Hacienda por última vez. Si el servidor de reserva discrepa, o un dispositivo mientras el servidor no mantiene su hora por internet, compara ambos relojes antes de elegir cuál corregir.
-  Cuando no tiene una comparación válida, por ejemplo justo después de arrancar el servidor, dice
-  **Aún no se ha comparado con Hacienda**.
+- **Reloj** indica si el servidor está sincronizado con la hora de internet. Si el servidor de reserva discrepa, o un dispositivo mientras el servidor no mantiene su hora por internet, compara ambos relojes antes de elegir cuál corregir.
 - **Espacio en disco**: cuánto espacio queda libre del total, y cuánto ocupan la base de datos,
   las copias guardadas en el servidor, los registros de actividad y el resto del disco. El resto del
   disco incluye unos 8 MB que el servidor guarda en reserva para poder arrancar y quitar, con el disco
@@ -439,11 +437,7 @@ hasta que esa parte responda.
 
 ## El servicio de hora del servidor {#clock-service}
 
-El servidor tiene un servicio de hora que mantiene su reloj en hora por internet. Cuando el servidor
-puede leer ese servicio, la fila **Reloj** dice **Se pone en hora por internet** cuando el servicio
-funciona y ha contactado con un servidor de hora, y **No se pone en hora por internet** en otro
-caso. Cuando el servidor no puede leerlo, por ejemplo en un portátil, la fila no dice ninguna de las
-dos.
+Cuando el servidor puede consultar el servicio de hora, ves **Sincronizado con la hora de internet** o **No sincronizado con la hora de internet**. Si el servicio no responde, la fila dice **El servidor no puede saber si su reloj está sincronizado**.
 
 Cuando el servicio no mantiene el reloj en hora, la campana avisa a las personas que pueden
 gestionar el sistema. El aviso llega solo por la campana, no por correo, y dice por qué:

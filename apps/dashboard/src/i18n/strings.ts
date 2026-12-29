@@ -5533,15 +5533,14 @@ export const en = {
   "box_status.readers.none": "No card readers set up",
   "box_status.readers.other": "Cards are taken on {name}",
   "box_status.no_problems": "No problems reported",
-  "box_status.clock.ok": "Correct",
-  "box_status.clock.unknown": "Not yet compared with the tax agency",
-  "box_status.clock.compared": "Compared with the tax agency at {time} · {seconds}\u00a0s apart",
-  "box_status.clock.compared_ahead":
-    "Compared with the tax agency at {time} · the box was {seconds}\u00a0s ahead",
-  "box_status.clock.compared_behind":
-    "Compared with the tax agency at {time} · the box was {seconds}\u00a0s behind",
-  "box_status.clock.synced": "Kept in time over the internet",
-  "box_status.clock.not_synced": "Not kept in time over the internet",
+  "box_status.clock.synced": "In sync with internet time",
+  "box_status.clock.not_synced": "Not in sync with internet time",
+  "box_status.clock.not_reached": "The box keeps trying to get the time from the internet.",
+  "box_status.clock.not_running":
+    "The part of the box that keeps the time is not running, so its clock may be wrong.",
+  "box_status.clock.unreadable": "The box cannot tell if its clock is in sync",
+  "box_status.clock.sells": "You can keep selling.",
+  "box_status.clock.says": "The box’s clock says {boxAt}.",
   "box_status.clock.waiting":
     "Waiting for devices to connect and agree with the box's time ({agreed} of 2 so far): no payments are taken. The box's clock says {boxAt}.",
   "box_status.clock.waiting_jumped":
@@ -11243,15 +11242,14 @@ export const es: Record<StringKey, string> = {
   "box_status.readers.none": "No hay lectores configurados",
   "box_status.readers.other": "Se cobra con tarjeta en {name}",
   "box_status.no_problems": "Sin problemas",
-  "box_status.clock.ok": "Correcto",
-  "box_status.clock.unknown": "Aún no se ha comparado con Hacienda",
-  "box_status.clock.compared": "Comparado con Hacienda el {time} · diferencia {seconds}\u00a0s",
-  "box_status.clock.compared_ahead":
-    "Comparado con Hacienda el {time} · el servidor iba {seconds}\u00a0s adelantado",
-  "box_status.clock.compared_behind":
-    "Comparado con Hacienda el {time} · el servidor iba {seconds}\u00a0s atrasado",
-  "box_status.clock.synced": "Se pone en hora por internet",
-  "box_status.clock.not_synced": "No se pone en hora por internet",
+  "box_status.clock.synced": "Sincronizado con la hora de internet",
+  "box_status.clock.not_synced": "No sincronizado con la hora de internet",
+  "box_status.clock.not_reached": "El servidor sigue intentando obtener la hora de internet.",
+  "box_status.clock.not_running":
+    "La parte del servidor que mantiene la hora no está en marcha, así que su reloj puede estar mal.",
+  "box_status.clock.unreadable": "El servidor no puede saber si su reloj está sincronizado",
+  "box_status.clock.sells": "Puedes seguir vendiendo.",
+  "box_status.clock.says": "El reloj del servidor marca {boxAt}.",
   "box_status.clock.waiting":
     "Esperando a que se conecten dispositivos y coincidan con la hora del servidor ({agreed} de 2 por ahora): no se aceptan cobros. El reloj del servidor indica {boxAt}.",
   "box_status.clock.waiting_jumped":

@@ -774,7 +774,7 @@ it.each([
 it.each([
   ["box_status.restart.what", "fins que torne a estar en marxa"],
   ["box_status.checks_unavailable", "no mostre tots els problemes"],
-  ["box_status.clock.compared_behind", "s retardat"],
+  ["box_status.clock.not_reached", "obtindre"],
 ] as const)("keeps Valencian Box status wording for %s", (key, words) => {
   expect(t(key, "ca-ES-valencia")).toContain(words);
 });

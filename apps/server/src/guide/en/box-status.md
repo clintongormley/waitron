@@ -91,9 +91,7 @@ When nothing is wrong, each row says:
   is open, the box asks the provider at most every five minutes, so it can show a few minutes late.
   This row is not there when card payments are turned off.
   If you use only standalone card machines, you’ll see their names without a dot.
-- **Clock**: **Correct**, and when the box last compared its clock with the tax agency's. If the spare disagrees, or a device does while the box is not keeping time over the internet, compare both clocks before choosing which to correct. When it
-  has no usable comparison, for example just after the box starts, it says **Not yet compared with
-  the tax agency**.
+- **Clock** shows whether the box is in sync with internet time. If the spare disagrees, or a device does while the box is not keeping time over the internet, compare both clocks before choosing which to correct.
 - **Disk space**: how much space is free out of the total, and how much the database, the backups
   kept on the box, the logs and the rest of the disk take. The rest of the disk includes about 8 MB
   the box keeps spare so that, on a full disk, it can still start and delete what it no longer
@@ -406,10 +404,7 @@ that part answers.
 
 ## The box's time service {#clock-service}
 
-The box has a time service that keeps its clock right over the internet. Where the box can read
-that service, the **Clock** row says **Kept in time over the internet** when the service is
-running and has reached a time server, and **Not kept in time over the internet** otherwise. When
-the box cannot read it, for example on a laptop, the row says neither.
+When the box can read its time service, you see **In sync with internet time** or **Not in sync with internet time**. If the service does not answer, the row says **The box cannot tell if its clock is in sync**.
 
 When the service is not keeping the clock right, the bell warns the people who can manage the
 system. The warning comes by the bell only, not by email, and says why:

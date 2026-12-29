@@ -175,16 +175,15 @@ export const basqueBoxStatus = {
   "box_status.readers.none": "Ez dago txartel-irakurgailurik konfiguratuta",
   "box_status.readers.other": "Txartelak {name} gailuan kobratzen dira",
   "box_status.no_problems": "Ez da arazorik jakinarazi",
-  "box_status.clock.ok": "Zuzena",
-  "box_status.clock.unknown": "Oraindik ez da Zerga Agentziaren orduarekin alderatu",
-  "box_status.clock.compared":
-    "Zerga Agentziaren orduarekin alderatuta · {time} · {seconds} s-ko aldea",
-  "box_status.clock.compared_ahead":
-    "Zerga Agentziaren orduarekin alderatuta · {time} · zerbitzariaren erlojua {seconds} s aurreratuta zegoen",
-  "box_status.clock.compared_behind":
-    "Zerga Agentziaren orduarekin alderatuta · {time} · zerbitzariaren erlojua {seconds} s atzeratuta zegoen",
-  "box_status.clock.synced": "Internet bidez sinkronizatuta",
-  "box_status.clock.not_synced": "Internet bidez sinkronizatu gabe",
+  "box_status.clock.synced": "Interneteko orduarekin sinkronizatuta",
+  "box_status.clock.not_synced": "Interneteko orduarekin sinkronizatu gabe",
+  "box_status.clock.not_reached":
+    "Zerbitzaria ordua Internetetik lortzen saiatzen ari da oraindik.",
+  "box_status.clock.not_running":
+    "Zerbitzariaren ordua mantentzen duen zatia ez dago martxan, eta baliteke erlojua gaizki egotea.",
+  "box_status.clock.unreadable": "Zerbitzariak ezin du jakin erlojua sinkronizatuta dagoen",
+  "box_status.clock.sells": "Saltzen jarrai dezakezu.",
+  "box_status.clock.says": "Zerbitzariaren ordua: {boxAt}.",
   "box_status.clock.waiting":
     "Kobrantzak etenda daude. Zerbitzaria ordu bera duten gailuak konektatzeko zain dago (oraingoz 2tik {agreed}). Zerbitzariaren ordua: {boxAt}.",
   "box_status.clock.waiting_jumped":
