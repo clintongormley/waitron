@@ -124,6 +124,14 @@ import { galicianVenueSettings } from "./strings/venue-settings-gl.js";
 import { catalanVenueSettings, valencianVenueSettings } from "./strings/venue-settings.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import {
+  catalanGoLiveCauses,
+  englishGoLiveCauses,
+  spanishGoLiveCauses,
+  valencianGoLiveCauses,
+} from "./strings/go-live-causes.js";
+import { galicianGoLiveCauses } from "./strings/go-live-causes-gl.js";
+import { basqueGoLiveCauses } from "./strings/go-live-causes-eu.js";
+import {
   RESET_BOX,
   DASHBOARD_NAMES,
   NEW_TAB_LINK_LABELS,
@@ -1579,6 +1587,7 @@ export const en = {
   "menu_settings.takeaway_invalid": "Choose the VAT when taken away for new products.",
   "action.save": "Save",
   ...TABLE_CUSTOMISATION_STRINGS.en,
+  ...englishGoLiveCauses,
   "action.edit": "Edit",
   "action.edit_dialog": "Edit…",
   "action.remove": "Remove",
@@ -7224,6 +7233,7 @@ export const es: Record<StringKey, string> = {
   "menu_settings.takeaway_invalid": "Elige el IVA para llevar de los productos nuevos.",
   "action.save": "Guardar",
   ...TABLE_CUSTOMISATION_STRINGS.es,
+  ...spanishGoLiveCauses,
   "action.edit": "Editar",
   "action.edit_dialog": "Editar…",
   "action.remove": "Eliminar",
@@ -11527,6 +11537,7 @@ export const regionalDashboardCatalogues = {
     ...basqueBackups,
     ...basqueBoxStatus,
     ...basqueCloudServices,
+    ...basqueGoLiveCauses,
     ...basqueAlerts,
     ...basqueServers,
     ...basqueEmail,
@@ -11566,6 +11577,7 @@ export const regionalDashboardCatalogues = {
     ...galicianBackups,
     ...galicianBackupRecovery,
     ...galicianCloudServices,
+    ...galicianGoLiveCauses,
     ...galicianEmail,
     ...galicianVenueSettings,
     ...galicianLanguageSettings,
@@ -11581,6 +11593,7 @@ export const regionalDashboardCatalogues = {
     ...catalanUsersAndAccessRoles,
     ...catalanServers,
     ...catalanCloudAndEmail,
+    ...catalanGoLiveCauses,
     ...catalanBackups,
     ...catalanBackupRecovery,
     ...catalanDevices,
@@ -11618,6 +11631,7 @@ export const regionalDashboardCatalogues = {
     ...valencianUsersAndAccessRoles,
     ...valencianServers,
     ...valencianCloudAndEmail,
+    ...valencianGoLiveCauses,
     ...valencianBackups,
     ...valencianBackupRecovery,
     ...valencianDevices,

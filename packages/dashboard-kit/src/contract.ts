@@ -507,6 +507,18 @@ interface DashboardContributionBase {
     requiresPermission: string;
     create(ctx: DashboardModuleContext): TableCodesProvider;
   };
+  /** What stopped Go live, where the cause is the module's own. `clause` starts in lower case and may
+   * hold `{taxId}`, `{legalName}`, a name in `values`, and `[alone|after "because"]`. */
+  goLiveCause?(
+    error: { code: string; params: object },
+    when: "before" | "failed",
+  ):
+    | {
+        clause: string;
+        values?: Readonly<Record<string, string>>;
+        action?: "start_again" | "change_details";
+      }
+    | undefined;
   menuPeriodUsage?: {
     readPermission: string;
     editPermission: string;
