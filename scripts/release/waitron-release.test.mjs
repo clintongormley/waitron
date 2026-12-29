@@ -4,7 +4,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { mkdtemp, cp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { pathToFileURL, URL } from "node:url";
 import { PassThrough } from "node:stream";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { TESTED_SYSTEM_DATE } from "../box/system/tested-date.mjs";
@@ -243,10 +243,13 @@ describe("prepareRelease", () => {
 
   it("shows the box system's date before it asks for yes", async () => {
     const { printed } = await prepare();
-    const [, day] = /^Box system: Debian fixes up to (\d{1,2} [A-Z][a-z]+ \d{4})\n$/.exec(
-      printed.at(-2),
-    );
+    const [, day, docker] =
+      /^Box system: Debian fixes up to (\d{1,2} [A-Z][a-z]+ \d{4}), Docker (\d+\.\d+\.\d+)\n$/.exec(
+        printed.at(-2),
+      );
     expect(new Date(`${day} UTC`)).toEqual(new Date(TESTED_SYSTEM_DATE));
+    const list = new URL("../box/system/docker-packages.txt", import.meta.url);
+    expect(readFileSync(list, "utf8")).toContain(`docker-ce=5:${docker}-`);
     expect(printed.at(-1)).toBe("(asked)");
   });
 
