@@ -4,7 +4,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { FloorSeatBooking } from "@waitron/module";
 import type { SeatBookings } from "../api/floor-api.js";
 import { warningStrip, tableWarningBandStyles } from "./table-status.js";
-import { PARTY_NAME_MAX } from "@waitron/shared";
+import { formatMoney, PARTY_NAME_MAX } from "@waitron/shared";
 import { baseStyles, draftScopeFor, focusFirstInvalid, submitOnEnter } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
@@ -18,7 +18,7 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 export function guestPad(
   value: string,
@@ -387,7 +387,7 @@ export class TillSeatDialog extends LitElement {
     </div>`;
   }
 
-  #bookingCard({ id, time, name, partySize, note }: FloorSeatBooking) {
+  #bookingCard({ id, time, name, partySize, note, paid }: FloorSeatBooking) {
     const table = this.booking?.tableLabel;
     const booked = fill(t("seat.booked_for"), { time });
     return html`
@@ -405,6 +405,7 @@ export class TillSeatDialog extends LitElement {
             String(partySize),
           )}
         </p>
+        ${paid ? html`<p class="booking-party-size">${fill(t("table.split_bill_part_paid"), { amount: formatMoney(paid, currentLocale()) })}</p>` : nothing}
         ${note ? html`<p class="booking-note"><q>${note}</q></p>` : nothing}
         <wt-button variant="primary" @click=${() => this.#emitConfirm({ bookingId: id })}>
           ${t("seat.booking_arrived")
