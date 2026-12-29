@@ -24,7 +24,7 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
-import { cookieOfPersonHolding, type CancelInvoiceVenue } from "./testing/cancel-invoice-venue.js";
+import { cookieOfPersonHolding } from "./testing/cancel-invoice-venue.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
@@ -583,7 +583,7 @@ describe("a finished table's reopened bill", () => {
     const bill = await finished();
     await reopen(bill.tabId);
     ok(await discountDish(bill.tabId, "Octopus", "9.50"));
-    const cookie = await cookieOfPersonHolding({ venue } as CancelInvoiceVenue, "payment.take");
+    const cookie = await cookieOfPersonHolding({ venue } as never, "payment.take");
     const closer = { ...venue, cookie };
     ok(await refundAsManager(closer, bill.tabId, bill.cardId, "9.50", { overpaid: true }));
     const issuedBy = async (saleId: string) =>
