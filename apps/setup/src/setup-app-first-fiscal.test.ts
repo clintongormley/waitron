@@ -2753,9 +2753,9 @@ it.each([
 });
 
 const company = { taxId: "B12345674", legalName: "Certificate Company" };
+const bare = { taxId: null, legalName: null };
 const adviser = {
-  taxId: null,
-  legalName: null,
+  ...bare,
   person: { taxId: "00000000T", legalName: "TEST SAMPLE FIXTURE" },
 };
 
@@ -2793,17 +2793,21 @@ it("replaces only the personal suggestions and leaves imported details intact", 
   expect(switchToPerson({ ...company, legalName: venue.legalName })).toEqual({
     legalName: venue.legalName,
   });
-  const saved = { ...session, venue: { ...session.venue, ...own.person } };
-  const wrong = certificateVenue(saved.venue, company, undefined, saved, false, true);
-  expect(wrong).toMatchObject(company);
-  expect(certificateVenue(wrong, { ...own }, company, saved, false, true)).toMatchObject(
-    own.person,
-  );
+  for (const id of [own.person, { taxId: "Q0000000J", legalName: "Saved Company" }]) {
+    const saved = { ...session, venue: { ...session.venue, ...id } };
+    const wrong = certificateVenue(saved.venue, company, undefined, saved, false, true);
+    expect(wrong).toMatchObject(company);
+    const next = { ...adviser };
+    const back = certificateVenue(wrong, next, company, saved, false, true);
+    expect.soft(back).toMatchObject(id);
+    expect.soft(certificateVenue(back, { ...adviser }, next, saved, false, true)).toMatchObject(id);
+    if (id === own.person)
+      expect(certificateVenue(wrong, { ...own }, company, saved, false, true)).toMatchObject(id);
+  }
   const held = certificateVenue(own.person, own, undefined, undefined, false, false);
   expect(certificateVenue(held, { ...adviser }, own, undefined, false, false)).toEqual(held);
   const suggested = certificateVenue({}, adviser, undefined, undefined, false, false);
   expect(suggested).toEqual(adviser.person);
-  const bare = { taxId: null, legalName: null };
   expect(certificateVenue(suggested, bare, adviser, undefined, false, false)).toEqual({});
   for (const typed of [{ legalName: venue.legalName }, { taxId: venue.taxId }]) {
     const kept = certificateVenue(typed, { ...adviser }, undefined, undefined, false, false);

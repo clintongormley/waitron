@@ -113,10 +113,12 @@ export function certificateVenue(
     if (venue.legalName === suggested.legalName) delete venue.legalName;
   }
   if (person) {
-    if (!venue.taxId && !venue.legalName) return { ...venue, ...person };
+    const empty = !venue.taxId && !venue.legalName;
+    if (empty && !held) return { ...venue, ...person };
     // Only an applied suggestion may be cleared when the certificate changes.
     delete identity.person;
-    return venue;
+    if (!empty) return venue;
+    return { ...venue, taxId: held!.venue.taxId, legalName: held!.venue.legalName };
   }
   const sameReplacementTaxId =
     (previous?.person ||
