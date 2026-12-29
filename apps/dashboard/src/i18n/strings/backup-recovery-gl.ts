@@ -48,8 +48,21 @@ export const galicianBackupRecovery = {
   "backup_key_dialog.unconfirmed":
     "Gardouse a chave {number}, pero o servidor non puido confirmar que as copias de seguridade a usen.",
   "master_key_dialog.heading": "Queres crear unha chave mestra nova?",
-  "master_key_dialog.setup":
-    "O servidor non ten constancia de que se gardase o paquete de recuperación durante a configuración.",
+  "todo.title": "Pendente de facer",
+  "todo.tills_title": "Caixas",
+  "todo.pack":
+    "Non se descargou, imprimiu nin copiou. Necesítalo para abrir as copias de seguridade.",
+  "todo.pack_action": "Descargar un novo paquete de recuperación",
+  "todo.tills": "Aínda non se engadiu ningunha caixa.",
+  "todo.tills_action": "Engadir unha caixa",
+  "todo.cards": "Aínda non se pode usar ningún lector de tarxetas.",
+  "todo.cards_action": "Conectar un provedor",
+  "todo.stripe": "Os lectores de tarxetas non funcionan ata que conectes Stripe.",
+  "todo.stripe_action": "Conectar Stripe",
+  "todo.email": "O servidor non pode enviar tíckets por correo.",
+  "todo.email_action": "Configurar o correo",
+  "todo.backups": "Non hai copias de seguridade fóra deste servidor.",
+  "todo.backups_action": "Configurar as copias",
   "master_key_dialog.taken": "Alguén xa descargou, imprimiu ou copiou un paquete de recuperación.",
   "master_key_dialog.text":
     "Faino só se perdiches a chave mestra ou se puido vela alguén que non debería tela. As copias de seguridade anteriores aínda precisan a chave antiga. Conserva o paquete antigo e todos os anteriores mentres gardes copias que poidan precisar algunha desas chaves. A nova chave móstrase unha soa vez, nun novo paquete de recuperación.",

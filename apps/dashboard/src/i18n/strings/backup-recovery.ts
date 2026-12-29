@@ -11,8 +11,21 @@ export const catalanBackupRecovery = {
   "action.increase": "Augmenta {label}",
   "problem_report.title": "Informa d’un problema",
   "master_key_dialog.heading": "Vols crear una clau mestra nova?",
-  "master_key_dialog.setup":
-    "Al servidor no li consta que s’hagi desat el paquet de recuperació durant la configuració.",
+  "todo.title": "Pendent de fer",
+  "todo.tills_title": "Caixes",
+  "todo.pack":
+    "No s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
+  "todo.pack_action": "Descarrega un paquet de recuperació nou",
+  "todo.tills": "Encara no s’ha afegit cap caixa.",
+  "todo.tills_action": "Afegeix una caixa",
+  "todo.cards": "Encara no es pot fer servir cap lector de targetes.",
+  "todo.cards_action": "Connecta un proveïdor",
+  "todo.stripe": "Els lectors de targetes no funcionen fins que connectis Stripe.",
+  "todo.stripe_action": "Connecta Stripe",
+  "todo.email": "El servidor no pot enviar tiquets per correu.",
+  "todo.email_action": "Configura el correu",
+  "todo.backups": "No hi ha còpies de seguretat fora d’aquest servidor.",
+  "todo.backups_action": "Configura les còpies",
   "master_key_dialog.taken": "Algú ja ha descarregat, imprès o copiat un paquet de recuperació.",
   "master_key_dialog.text":
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tenir l’ha pogut veure. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentre conservis alguna còpia de seguretat que pugui necessitar alguna d’aquestes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
@@ -158,8 +171,21 @@ export const catalanBackupRecovery = {
 
 export const valencianBackupRecovery = {
   "action.decrease": "Reduïx {label}",
-  "master_key_dialog.setup":
-    "Al servidor no li consta que s’haja guardat el paquet de recuperació durant la configuració.",
+  "todo.title": "Pendent de fer",
+  "todo.tills_title": "Caixes",
+  "todo.pack":
+    "No s’ha descarregat, imprés ni copiat. El necessites per a obrir les còpies de seguretat.",
+  "todo.pack_action": "Descarrega un paquet de recuperació nou",
+  "todo.tills": "Encara no s’ha afegit cap caixa.",
+  "todo.tills_action": "Afig una caixa",
+  "todo.cards": "Encara no es pot usar cap lector de targetes.",
+  "todo.cards_action": "Connecta un proveïdor",
+  "todo.stripe": "Els lectors de targetes no funcionen fins que connectes Stripe.",
+  "todo.stripe_action": "Connecta Stripe",
+  "todo.email": "El servidor no pot enviar tiquets per correu.",
+  "todo.email_action": "Configura el correu",
+  "todo.backups": "No hi ha còpies de seguretat fora d’este servidor.",
+  "todo.backups_action": "Configura les còpies",
   "master_key_dialog.taken": "Algú ja ha descarregat, imprés o copiat un paquet de recuperació.",
   "master_key_dialog.text":
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tindre l’ha pogut vore. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",

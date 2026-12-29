@@ -184,6 +184,7 @@ export class OverviewScreen extends LitElement {
             </p>`
           : nothing
       }
+      <slot></slot>
       ${this.#failure()} ${this.#salesPending ? this.#salesRead.render("sales-loading") : nothing}
       ${this.overview ? this.#renderOverview(this.overview) : nothing}
       ${this.#overduePending ? this.#overdueRead.render("overdue-loading", !this.#salesPending) : nothing}

@@ -6,7 +6,7 @@ Usa **Copias de seguridad** en el panel para elegir dónde guardas las copias y 
 
 Si ves un código en la pantalla del servidor, escanéalo con un teléfono conectado a la misma red. Inicia sesión y abre **Paquete de recuperación** en el teléfono. Escanear el código no crea ningún paquete ni una clave maestra nueva.
 
-Si no guardaste el paquete durante la configuración, inicia sesión en el panel como administrador. Si el servidor no tiene constancia de que se haya guardado el paquete, elige **Crear una clave maestra nueva**. Descarga o imprime el paquete o copia la clave. Si eliges **Parar**, tu sesión sigue abierta y el panel vuelve a ofrecer el paquete la próxima vez que un administrador inicie sesión.
+Si nadie guardó el paquete de recuperación, inicia sesión como administrador en el panel en vivo. En **Resumen**, en **Falta por hacer**, elige **Descargar un nuevo paquete de recuperación**. Guarda también el paquete anterior si lo tienes. Lo necesitas para abrir las copias de seguridad anteriores.
 
 En **Copias de seguridad**, abre **Paquete de recuperación** y elige **Imprimir**. Escribe tu clave maestra, elige **Imprimir el paquete de recuperación** y vuelve a identificarte si se te pide. Usa **Descargar PDF** o **Abrir para imprimir** e imprime el paquete dos veces. Guarda cada uno bajo llave en un lugar distinto, fuera del servidor: si pierdes el servidor y uno de los paquetes, el otro sigue abriendo tus copias.
 

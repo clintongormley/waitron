@@ -324,6 +324,9 @@ export type BackupDownloadDto =
       availableBytes?: number;
     } & AskedDownload);
 
+export type DismissibleTask = "cards" | "email" | "backups";
+export type OpenTask = DismissibleTask | "stripe" | "pack" | "tills";
+
 export class BackupApi extends CloudApi {
   readonly #request: DashboardRequest;
   constructor(request: DashboardRequest) {
@@ -344,8 +347,11 @@ export class BackupApi extends CloudApi {
       { as: "blob" },
     );
   }
-  getSetupPackPending(): Promise<{ pending: boolean }> {
-    return this.#request("/api/backup/recovery-pack/pending", "POST", {}, { activity: "none" });
+  getStillToDo(): Promise<OpenTask[]> {
+    return this.#request("/management-api/still-to-do", "GET", undefined, { activity: "none" });
+  }
+  dismissTask(row: DismissibleTask, dismissed: boolean): Promise<{ ok: true }> {
+    return this.#request("/management-api/still-to-do", "PUT", { row, dismissed });
   }
   reportSetupPackUse(masterKey: string): Promise<boolean> {
     return markPackUsed(masterKey);

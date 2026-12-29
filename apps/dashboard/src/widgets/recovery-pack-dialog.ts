@@ -101,17 +101,10 @@ export class RecoveryPackDialog extends LitElement {
   #overview = false;
   downloadPendingPack(): void {
     if (this.opened) return;
-    this.showSetupOffer();
+    this.show(null, "master-key");
     if (!this.opened) return;
     this.#overview = true;
     void this.#make();
-  }
-
-  #setupOffer = false;
-  showSetupOffer(): void {
-    if (this.opened) return;
-    this.#setupOffer = true;
-    this.show(null, "master-key");
   }
 
   @state() private kind: RecoveryPackDialogKind = "pack";
@@ -223,7 +216,6 @@ export class RecoveryPackDialog extends LitElement {
     this.#leave = undefined;
     this.opened = false;
     this.#overview = false;
-    this.#setupOffer = false;
     this.busy = false;
     this.step = "form";
     this.refusal = "";
@@ -261,7 +253,7 @@ export class RecoveryPackDialog extends LitElement {
 
   #alreadyTaken(error: unknown): boolean {
     return (
-      this.#setupOffer &&
+      this.#overview &&
       codeOf(error) === "recovery.pack_invalid" &&
       (error as { params?: { reason?: unknown } }).params?.reason === "already_taken"
     );
@@ -285,7 +277,7 @@ export class RecoveryPackDialog extends LitElement {
           ? {
               locale,
               newMasterKey: true,
-              ...(this.#setupOffer ? { pendingOnly: true as const } : {}),
+              ...(this.#overview ? { pendingOnly: true as const } : {}),
             }
           : { locale, masterKey: this.key },
       );
@@ -525,7 +517,7 @@ export class RecoveryPackDialog extends LitElement {
 
   #keyUsed(event: CustomEvent<MasterKeyUsedDetail>): void {
     if (this.shown) void this.#reportUse(this.shown.key);
-    if (!this.#setupOffer && event.detail.action === "copy") return;
+    if (!this.#overview && event.detail.action === "copy") return;
     this.used = true;
     this.#scope?.changed();
   }
@@ -546,7 +538,7 @@ export class RecoveryPackDialog extends LitElement {
       data-test="recovery-pack-dialog"
       ?data-taken=${this.step === "taken"}
       heading=${t(
-        this.#setupOffer || this.step === "shown" || this.step === "not-known"
+        this.#overview || this.step === "shown" || this.step === "not-known"
           ? "master_key_shown.heading"
           : this.kind === "master-key"
             ? "master_key_dialog.heading"
@@ -571,7 +563,7 @@ export class RecoveryPackDialog extends LitElement {
         ${
           this.kind === "master-key"
             ? html`<p data-test="intro">
-                ${t(this.#setupOffer ? "master_key_dialog.setup" : "master_key_dialog.text")}
+                ${t(this.#overview ? "todo.pack" : "master_key_dialog.text")}
               </p>`
             : html`${
                 this.kind === "check"
@@ -743,7 +735,7 @@ export class RecoveryPackDialog extends LitElement {
           this.lostMasterKey
             ? html`<wt-button
                 data-test="remake-pack"
-                variant=${this.#setupOffer ? "primary" : "danger"}
+                variant=${this.#overview ? "primary" : "danger"}
                 @click=${() => this.#remake()}
                 >${t("master_key_dialog.make")}</wt-button
               >`
@@ -796,7 +788,7 @@ export class RecoveryPackDialog extends LitElement {
             ? nothing
             : html`<wt-button
                 data-test="make-pack"
-                variant=${this.#setupOffer ? "primary" : master ? "danger" : this.busy || this.key !== "" ? "primary" : "secondary"}
+                variant=${this.#overview ? "primary" : master ? "danger" : this.busy || this.key !== "" ? "primary" : "secondary"}
                 ?disabled=${this.busy || (!master && this.key === "")}
                 @click=${() => void this.#make()}
                 >${t(master ? "master_key_dialog.make" : this.kind === "check" ? "backup_check.submit" : "recovery_pack_dialog.make")}</wt-button

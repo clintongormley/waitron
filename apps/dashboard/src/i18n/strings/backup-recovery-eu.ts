@@ -48,8 +48,20 @@ export const basqueBackupRecovery = {
   "backup_key_dialog.unconfirmed":
     "{number}. gakoa gorde da, baina Waitron zerbitzariak ezin izan du berretsi segurtasun-kopiek hori erabiltzen dutenik.",
   "master_key_dialog.heading": "Gako nagusi berria sortu nahi duzu?",
-  "master_key_dialog.setup":
-    "Waitron zerbitzarian ez dago jasota konfigurazioan berreskuratze-paketea gorde zenik.",
+  "todo.title": "Egiteke",
+  "todo.tills_title": "Kutxak",
+  "todo.pack": "Ez da deskargatu, inprimatu edo kopiatu. Segurtasun-kopiak irekitzeko behar duzu.",
+  "todo.pack_action": "Deskargatu berreskuratze-pakete berri bat",
+  "todo.tills": "Oraindik ez da kutxarik gehitu.",
+  "todo.tills_action": "Gehitu kutxa bat",
+  "todo.cards": "Oraindik ezin da txartel-irakurgailurik erabili.",
+  "todo.cards_action": "Konektatu hornitzaile bat",
+  "todo.stripe": "Txartel-irakurgailuek ez dute funtzionatuko Stripe konektatu arte.",
+  "todo.stripe_action": "Konektatu Stripe",
+  "todo.email": "Zerbitzariak ezin ditu ordainagiriak posta elektronikoz bidali.",
+  "todo.email_action": "Konfiguratu posta elektronikoa",
+  "todo.backups": "Ez dago segurtasun-kopiarik zerbitzari honetatik kanpo.",
+  "todo.backups_action": "Konfiguratu segurtasun-kopiak",
   "master_key_dialog.taken":
     "Norbaitek berreskuratze-pakete bat deskargatu, inprimatu edo kopiatu du dagoeneko.",
   "master_key_dialog.text":
