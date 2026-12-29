@@ -1797,19 +1797,16 @@ describe("Table and bill actions", () => {
       "paid",
       partyBill("wo-2", 2, "0.00", { status: "settled", total: "54.00", receiptAvailable: true }),
     ],
-  ])(
-    "offers no Print the receipt of a bill %s where receipts may not print",
-    async (_name, bill) => {
-      const el = await mountScreen({ bills: [bill] });
-      expect(item(el, "[data-bill-receipt]")).not.toBeNull();
+  ])("offers no Print the receipt of a bill %s where none may print", async (_name, bill) => {
+    const el = await mountScreen({ bills: [bill] });
+    expect(item(el, "[data-bill-receipt]")).not.toBeNull();
 
-      el.canPrintReceipt = false;
-      await el.updateComplete;
+    el.canPrintReceipt = false;
+    await el.updateComplete;
 
-      expect(item(el, "[data-bill-receipt]")).toBeNull();
-      expect(billActionsOf(el).items).not.toContain("Print the receipt");
-    },
-  );
+    expect(item(el, "[data-bill-receipt]")).toBeNull();
+    expect(billActionsOf(el).items).not.toContain("Print the receipt");
+  });
 
   it("an open bill with no receipt offers no Print the receipt", async () => {
     const el = await mountScreen();
