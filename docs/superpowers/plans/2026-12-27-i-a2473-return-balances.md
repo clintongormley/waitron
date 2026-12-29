@@ -1,5 +1,7 @@
 # A2473 · Returned bill balances after an emergency switch
 
+28 December 2026: `returned-corrections.ts` is gone; see `changeSinceLastClose` in `bill-reopen-change.ts` (A2483).
+
 ## Reuse search
 
 `rg 'readReturnedCorrections|reopenedMoneyAt|closedBillMoney|closedOverpaidCents|owedCentsSql|returned_sale_bills' apps/server/src` found #7433 on this base. Close already recognises returned corrections. Pay still prices the live dishes. Give back requires a settled bill, but `copied-bill-answer.ts:155–160` ends a copied bill as `abandoned`. A sale made after the copy may have no bill here at all.

@@ -201,8 +201,9 @@ export interface RecordCorrectionInput {
  *
  * It files a restatement of that latest version, the record stating the invoice's figures after
  * the change while `total`, `lines` and the stored breakdown stay the change, when every earlier
- * correction is a restatement correcting the target itself, the invoice stays above zero after it
- * (a `wholeInvoice` credit never does), its lines with the versions before it take off each
+ * correction is a restatement correcting the target itself, no two of them that changed its money
+ * restate the same version, the invoice stays above zero after it (a `wholeInvoice` credit never
+ * does), its lines with the versions before it take off each
  * invoice line between nothing and its price, and each deduction line nothing or all of it
  * (`restatesWithinLines`), which is all the restated bill can print, and its figures pass the
  * record checks a restatement must (`restatementFor`); otherwise it files by differences.
@@ -318,11 +319,11 @@ export async function recordApprovedCorrection(
     fullInvoice ? "full_corrective" : "corrective",
   );
 
-  let authorization: { authorizedBy: string | null; billId?: string } =
+  let authorization: { authorizedBy: string | null; billId?: string; byDifferences?: boolean } =
     "advanceCorrectionId" in input.authz
       ? await authorizeAdvanceRefund(tx, input.authz, correctsSaleId, input.total)
       : "reopeningId" in input.authz
-        ? await authorizeReopening(tx, { reopeningId: input.authz.reopeningId, correctsSaleId })
+        ? await authorizeReopening(tx, { ...input.authz, correctsSaleId, nodeId: input.nodeId })
         : "reopenedBillId" in input.authz
           ? await authorizeReopenedCredit(tx, {
               saleId: correctsSaleId,
@@ -541,7 +542,9 @@ export async function recordApprovedCorrection(
 
   const change = repeated && storedFigures(repeated);
   // A receipt since made a full invoice stands at nothing, so its refused change files alone.
-  const filesAlone = repeated && (await correctionTargetFor(tx, correctsSaleId)) !== correctsSaleId;
+  const filesAlone =
+    authorization.byDifferences ||
+    (repeated && (await correctionTargetFor(tx, correctsSaleId)) !== correctsSaleId);
   const restated = filesAlone
     ? null
     : await restatementFor(

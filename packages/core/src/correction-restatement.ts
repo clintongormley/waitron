@@ -68,7 +68,8 @@ export function correctionSplit(request: RestatementRequest): VatBreakdownLine[]
 /**
  * The restatement a correction files, or null when it files by differences. It restates when every
  * earlier correction is a restatement correcting the target itself (a correction of the invoice a
- * replacement replaced is not a version of the replacement), the invoice stays above zero after it,
+ * replacement replaced is not a version of the replacement), no two of them that changed its
+ * money restate the same version, as two boxes' can, the invoice stays above zero after it,
  * its lines with the versions before it stay within each invoice line (`restatesWithinLines`), and
  * {@link restatementFigures} returns figures rather than null.
  */
@@ -79,10 +80,12 @@ export async function restatementFor(
 ): Promise<Restatement | null> {
   const { correctsSaleId, earlier } = basis;
   const standsAt = earlier.corrections.reduce((sum, row) => sum + row.total, basis.invoice.total);
+  const changes = earlier.corrections.filter(({ vatBreakdown }) => vatBreakdown.length > 0);
   const restating =
     earlier.corrections.every(
       (row) => row.restatesSaleId !== null && row.correctsSaleId === correctsSaleId,
     ) &&
+    new Set(changes.map((row) => row.restatesSaleId)).size === changes.length &&
     standsAt + change.totalCents > 0 &&
     restatesWithinLines(
       {

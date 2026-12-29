@@ -10,6 +10,7 @@ export async function addDish(
   party: { partyId: string; tabId: string },
   menuItemId: string,
   release: "hold" | "fire" = "hold",
+  quantity = "1",
 ): Promise<void> {
   const answer = await send(
     venue.app,
@@ -21,7 +22,7 @@ export async function addDish(
       expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
       submissionId: randomUUID(),
       expectedPartyRevision: await partyRevisionOf(venue, party.tabId),
-      groups: [{ lines: [{ menuItemId, quantity: "1" }], release }],
+      groups: [{ lines: [{ menuItemId, quantity }], release }],
     },
   );
   if (answer.status !== 200) throw new Error(`addDish: ${JSON.stringify(answer.json)}`);

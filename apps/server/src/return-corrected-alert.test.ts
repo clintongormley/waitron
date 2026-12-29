@@ -522,7 +522,7 @@ describe("a reopened bill's refund (A2428)", () => {
     await takeOff(spare, bill.billId, 3);
     await giveBackUnheard(spare, bill, "13.00");
     await confirmByHand(spare);
-    expect(corrected(spare)).toEqual([1300, -1200]);
+    expect(corrected(spare)).toEqual([1300, -1200, -1300]);
     expect(await told(spare)).toEqual(["A/1"]);
   });
 

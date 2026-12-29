@@ -25,6 +25,8 @@ import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/share
 import { departments } from "@waitron/venue-service";
 import type { Hono } from "hono";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+// First: loaded from inside corrective-delivery.js, it would keep the real module instead of the mock below.
+import "./invoice-corrections.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";

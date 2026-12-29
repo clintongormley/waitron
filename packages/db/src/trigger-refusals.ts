@@ -176,7 +176,7 @@ export const REOPENING_INSERT_REFUSAL =
 /**
  * `bill_reopenings_guard_update`: a column other than the close's changed, a close set twice, or a
  * close naming a sale that does not correct the reopened version's invoice, by differences or by
- * restating that version.
+ * restating that version, or a full invoice or replacement for the bill that none has superseded.
  */
 export const REOPENING_CHANGE_REFUSAL = "a bill reopening cannot make that change";
 

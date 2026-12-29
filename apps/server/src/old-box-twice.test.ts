@@ -517,8 +517,7 @@ const cases: Record<string, Case> = {
     setUp: closed30,
     there: dishOffAndBack,
     here: async () => "nothing",
-    held: "20.00",
-    silent: true,
+    held: "0.00",
     after: async (b, id) => (await off(b, id, "Octopus"), print(b, id)),
   },
   "the old box only changed the customer; here 5.00 back": {
@@ -573,4 +572,24 @@ it("names both of two receipts each corrected on both boxes in one check", async
   await returnedTo(now, old);
   await raiseCorrectedTwice(now.venue.db, new Date());
   expect(alertsOf(now)).toMatchObject([{ invoice: "A/1" }, { invoice: "A/2" }]);
+});
+
+it("says the refund the old box made is why a dish cannot come off here", async () => {
+  const old = await provisionOldBox(main.db);
+  const { advances } = on(old);
+  const id = await advances.seatedTakeaway("Wine", "Salad bowl");
+  must(await cash(old, id, "30.00"));
+  const now = await takeOverOnCopy(old);
+  // 5.00 of it falls on the 10.00 wine, the only dish at 21%.
+  await advances.giveBack(await sale.saleOf(old.venue, id), "15.00");
+  await returnedTo(now, old);
+
+  await off(now, id, "Wine");
+
+  expect(await on(now).onAdvance.close(id)).toMatchObject({
+    status: 409,
+    json: { code: "bill.dish_holds_goodwill", params: { workingOrderId: id } },
+  });
+  expect(isOpen(now, id)).toBe(true);
+  expect(await held(now)).toBe("15.00");
 });

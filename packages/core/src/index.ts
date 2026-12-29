@@ -20,6 +20,8 @@ export type {
   RecordCustomerCorrectionInput,
 } from "./record-customer-correction.js";
 export { customerColumns, customerOfVersion, storedCounterparty } from "./counterparty.js";
+export { sameStoredCustomer, storedCustomerOf } from "./counterparty.js";
+export { readStored } from "./correction-history.js";
 export {
   correctionDeductions,
   deductionLinesOf,
@@ -32,11 +34,13 @@ export {
   newestVersionFirst,
   versionNamedBySql,
   replacementOrSelf,
+  rowsAddedBy,
   rowsAddedByCorrections,
   standsAtCents,
 } from "./correction-target.js";
 export { standingCredit } from "./standing-credit.js";
 export { readReceiptStanding, setMenuPartsLeft } from "./receipt-standing.js";
+export { receiptStandingAndLines } from "./receipt-standing.js";
 export { previewReissue, recordReissue } from "./record-reissue.js";
 export type { RecordReissueInput, ReissueRefusal } from "./record-reissue.js";
 export { previewCustomerReissue, recordCustomerReissue } from "./record-customer-reissue.js";

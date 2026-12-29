@@ -365,7 +365,7 @@ export interface PricedInvoice extends IssueMoment {
 export async function priceOrderInvoice(
   tx: Transaction,
   clock: TrustedClock,
-  backend: FiscalBackend,
+  backend: Pick<FiscalBackend, "assertRecordableAt">,
   cfg: TradingContext,
   id: string,
   order: GrossOrder,
@@ -410,7 +410,7 @@ export function filedLines(
 export async function priceForIssuance(
   tx: Transaction,
   clock: TrustedClock,
-  backend: FiscalBackend,
+  backend: Pick<FiscalBackend, "assertRecordableAt">,
   cfg: TradingContext,
   id: string,
   options: {

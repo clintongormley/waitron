@@ -1,6 +1,8 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   earlierCorrectionTotalsOf,
+  readStored,
+  receiptStandingAndLines,
   replacementOrSelf,
   rowsAddedByCorrections,
 } from "@waitron/core";
@@ -13,6 +15,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { productKey } from "./added-rows.js";
 import { groupBy } from "./group-by.js";
 
 /**
@@ -111,17 +114,47 @@ async function sourcesOfSale(
           .select({
             originalId: saleReissues.originalSaleId,
             creditId: saleReissues.creditSaleId,
+            nodeId: sql<string>`(select node_id from sales where id = ${saleId})`,
             receipt: originalIsReceipt(saleReissues.originalSaleId).mapWith(Boolean),
           })
           .from(saleReissues)
           .where(eq(saleReissues.invoiceSaleId, saleId));
   if (link === undefined) return rowsNumbered(tx, saleId, lineNos);
+  const standsAs = await replacementOrSelf(tx, brandSaleId(link.originalId));
   if (!link.receipt) {
     // Change customer's credit names, line by line, the rows the new invoice repeats.
     const named = await tx
       .select({ lineNo: saleLines.lineNo, row: saleLines.correctsLineId })
       .from(saleLines)
       .where(and(eq(saleLines.saleId, link.creditId), inArray(saleLines.lineNo, [...lineNos])));
+    if (named.length === 0) {
+      // Another box's credit comes back without its lines: number the rows as `standingCreditAndLines`
+      // numbered them there, over the corrections that box had filed.
+      const stored = await readStored(tx, standsAs);
+      const lined = groupBy(stored.earlierLines, (line) => line.saleId);
+      const corrections = stored.corrections.filter(
+        (c) => c.nodeId === link.nodeId && c.correctsSaleId === standsAs && lined.has(c.id),
+      );
+      const earlierLines = corrections.flatMap(({ id }) => lined.get(id)!);
+      const theirs = { ...stored, corrections, earlierLines };
+      const read = await receiptStandingAndLines(tx, standsAs, theirs, { keepDeductions: true });
+      const rowOf = new Map(read.invoiceLines.map((row) => [row.lineNo, row]));
+      const rows = read.standing.lines.map(({ lineNo }) => rowOf.get(lineNo)!);
+      const ids = rows.map(({ id }) => id);
+      const sources = await copiedRowSources(tx, ownId, ids);
+      const copies = await tx
+        .select()
+        .from(saleLines)
+        .where(eq(saleLines.saleId, saleId))
+        .orderBy(saleLines.lineNo);
+      // The new invoice leaves out a row given back whole, which that refund, without its lines,
+      // does not name: each copy is of the next row of its product.
+      const sourceOf = (copy: (typeof copies)[number]) => {
+        const at = rows.findIndex((row) => productKey(row) === productKey(copy));
+        return sources.get(rows.splice(0, at + 1).at(-1)?.id ?? "") ?? copy.id;
+      };
+      return new Map(copies.map((copy) => [copy.lineNo, sourceOf(copy)]));
+    }
     const rows = await tx
       .select({ id: saleLines.id, saleId: saleLines.saleId, lineNo: saleLines.lineNo })
       .from(saleLines)
@@ -145,7 +178,6 @@ async function sourcesOfSale(
   }
   // A receipt made a full invoice: the full invoice repeats the receipt's rows by number, then the
   // rows corrections filed before it added, numbered on as `readCorrectionHistorySources` numbers them.
-  const standsAs = await replacementOrSelf(tx, brandSaleId(link.originalId));
   const receiptRows = await tx
     .select({ lineNo: saleLines.lineNo })
     .from(saleLines)

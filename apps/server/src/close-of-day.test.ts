@@ -1,3 +1,5 @@
+// First: loaded from inside till-sale.js, it would keep the real module instead of the mock below.
+import "./close-of-day.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { billlessSale } from "./testing/order-venue.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";

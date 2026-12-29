@@ -1,9 +1,11 @@
 import { withWriteUndone } from "./undone-write.js";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
 import {
   billReopenings,
+  cameBackSql,
   collectionSchedule,
+  correctivesOf,
   sales,
   workingOrderLines,
   workingOrders,
@@ -256,6 +258,12 @@ export async function refuseClosedAtZero(
   const corrections = await earlierCorrectionTotalsOf(tx, brandSaleId(sale.id));
   if (corrections.length === 0) return;
   if (corrections.reduce((sum, { total }) => sum + total, sale.total) !== 0) return;
+  // Two boxes that each took one dish off can leave the receipt below what the bill still charges.
+  const charges = sql`select 1 from working_order_lines l join sales c on ${cameBackSql(sql`c`)}
+    and c.vat_breakdown <> '[]' and ${correctivesOf(sql`c`, sql`${sale.id}`)}
+    join sales h on ${correctivesOf(sql`h`, sql`${sale.id}`)} and not ${cameBackSql(sql`h`)}
+    where l.working_order_id = ${billId} and l.line_total > 0`;
+  if (tx.get(charges) !== undefined) return;
   // A payment on account is charged on its own receipt, which the bill's takes off.
   const onAccount = (await readBillAdvances(tx, [billId])).credits.get(billId) ?? [];
   if (onAccount.every(({ gross }) => isZeroDecimal(gross)))

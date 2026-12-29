@@ -25,6 +25,8 @@ import {
   createServiceZone,
   setProfileServiceAccess,
 } from "@waitron/venue-service";
+// First: loaded from inside receipt-print.js, it would keep the real module instead of the mock below.
+import "./partial-corrective.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { SESSION_COOKIE } from "./till-session.js";

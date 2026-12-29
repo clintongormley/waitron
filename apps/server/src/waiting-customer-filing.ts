@@ -1,7 +1,11 @@
 import {
   correctionTargetFor,
   correctionTargetNamesACustomer,
+  customerOfVersion,
+  latestVersionOf,
+  sameStoredCustomer,
   standsAtCents,
+  storedCustomerOf,
   type WaitingCustomer,
 } from "@waitron/core";
 import type { Transaction } from "@waitron/db";
@@ -14,7 +18,8 @@ import type { TillSaleDeps } from "./working-order-context.js";
 
 /**
  * Files `waiting`, the customer waiting on `billId`, on the bill's invoice as its close leaves it,
- * and sends what that files, then deletes the row; an invoice left at nothing takes no customer.
+ * and sends what that files, then deletes the row; an invoice left at nothing, or already in their
+ * name, takes no customer.
  * What staff pressed (`cfg.receiptWay`) comes before the way chosen at the change: an address typed
  * takes the invoice the customer keeps, and any credit unless {@link waitsForAnother};
  * Print takes the place of an address. A receipt's credit goes on receipt paper. The document the
@@ -32,8 +37,11 @@ export async function fileWaitingCustomer(
   const { personId, unsent, reopeningId, filed } = sending;
   const { id: own } = (await readOrderInvoice(tx, billId))!;
   const target = await correctionTargetFor(tx, own);
-  if ((await standsAtCents(tx, target)) > 0) {
-    const recipient = waiting.customer;
+  const recipient = waiting.customer;
+  // Another box can have filed the same change, and its papers come back while the bill is open.
+  const named = await customerOfVersion(tx, await latestVersionOf(tx, target));
+  const theirs = storedCustomerOf(recipient, recipient.address);
+  if ((filed || !sameStoredCustomer(named, theirs)) && (await standsAtCents(tx, target)) > 0) {
     const by = personId ?? waiting.askedBy;
     const pressed = !unsent && cfg.receiptWay?.billId === billId ? cfg.receiptWay : undefined;
     const noEmail = unsent === true || pressed?.email === null;

@@ -1,3 +1,5 @@
+// First: loaded from inside till-sale.js, it would keep the real module instead of the mock below.
+import "./close-of-day.js";
 import { answerNotPaid } from "./testing/taken-over-box.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";

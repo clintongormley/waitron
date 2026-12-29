@@ -491,13 +491,13 @@ describe("latestVersionOf", () => {
     await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId });
     const beer = { name: "Beer", descriptions: { en: "Beer" }, quantity: 1000, vatRate: 1000 };
     const line = { ...beer, saleId, lineNo: 1, unitPrice: 300, lineTotal: 300, lineGross: 300 };
-    await suite.db.insert(saleLines).values(line);
+    const [row] = await suite.db.insert(saleLines).values(line).returning();
     seed = { ...seed, nodeId: charge };
     const late = await sale({ total: "-1.00", correctsSaleId: alone });
     const said = sql`select ${versionNamedBySql(sql`${late}`, sql`${alone}`)} as id`;
     expect(suite.db.all(said)).toEqual([{ id: alone }]);
     const added = withTransaction(suite.db, (tx) => rowsAddedByCorrections(tx, [saleId]));
-    expect(await added).toEqual([]);
+    expect(await added).toEqual([row]);
   });
 
   // The database refuses a cycle of restatements, so only a query answering no row reaches this.

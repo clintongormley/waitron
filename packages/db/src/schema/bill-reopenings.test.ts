@@ -859,6 +859,11 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
       ],
       ["a full invoice's replacement", replacedInvoice, ({ version }) => restate(version, version)],
       ["a receipt, filing nothing", itself, async () => null],
+      [
+        "a full invoice made and replaced meanwhile",
+        itself,
+        async ({ receipt }) => byDifferences(await replacedInvoice(receipt)),
+      ],
     ])("closes naming the correction of %s", async (_name, standing, corrective) => {
       const { id, correctiveSaleId, close } = await closeNaming(standing, corrective);
       await close();
@@ -890,6 +895,16 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
         "a correction of the receipt a full invoice was made from",
         fullInvoice,
         ({ receipt }) => byDifferences(receipt),
+      ],
+      [
+        "a correction of a full invoice made meanwhile and since replaced",
+        itself,
+        async ({ receipt }) => {
+          const invoice = await fullInvoice(receipt);
+          const correction = await byDifferences(invoice);
+          await replace(invoice);
+          return correction;
+        },
       ],
     ])("refuses a close naming %s", async (_name, standing, corrective) => {
       const { id, close } = await closeNaming(standing, corrective);

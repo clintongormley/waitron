@@ -1,22 +1,15 @@
 import { sql, type SQL } from "drizzle-orm";
-import { correctionTargetFor } from "@waitron/core";
-import type { Transaction } from "@waitron/db";
-import { readReturnedCorrections } from "./returned-corrections.js";
-import {
-  saleId,
-  centsToDecimal,
-  decimalToCents,
-  subtractDecimal,
-  type Decimal,
-} from "@waitron/shared";
+import { cameBackSql, correctivesOf, type Transaction } from "@waitron/db";
+import { centsToDecimal, decimalToCents, subtractDecimal, type Decimal } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { advancesTakenOff, readBillFigures } from "./bill-payment-rows.js";
+import { otherBoxLeft } from "./bill-reopen-change.js";
 import {
+  deductedBySql,
   deferredCentsSql,
   givenBackCentsSql,
   handedBackCentsSql,
   heldCentsSql,
-  invoicedCents,
   keptCentsSql,
   owedAfterDeferred,
 } from "./closed-bill-money.js";
@@ -34,10 +27,8 @@ export interface ReopenedBillMoney {
 
 type SaleMoney = {
   kept: number;
-  own: string;
-  invoice: string | null;
-  hasAdvance: number;
   deferred: number;
+  otherBox: number | null;
   givenBack: number;
   handedBack: number;
   advanceReturned: number;
@@ -63,13 +54,10 @@ async function readOnSale(
   if (billIds.length === 0) return new Map();
   // Once filed, the smaller advance deduction already accounts for this payout.
   const { rows } = await tx.execute<SaleMoney & { bill: string }>(
-    sql`select s.working_order_id as bill, s.id as own,
-        (select case when v.restates_sale_id is null then v.id else v.corrects_sale_id end
-          from bill_reopenings br join sales v on v.id = br.reopened_version_id
-          where br.working_order_id = s.working_order_id and br.closed_at is null
-          and exists (select 1 from handover_activations)) as invoice,
-        exists (select 1 from bill_advances a join bill_payments p on p.id = a.bill_payment_id
-          where p.working_order_id = s.working_order_id) as hasAdvance,
+    sql`select s.working_order_id as bill,
+        (select sum(c.total + ${deductedBySql(sql`c.id`)}) from bill_reopenings br
+          join sales c on ${correctivesOf(sql`c`, sql`s.id`)} and ${cameBackSql(sql`c`)} and c.vat_breakdown <> '[]'
+          where br.working_order_id = s.working_order_id and br.closed_at is null) as "otherBox",
         ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} + ${heldCentsSql(sql`s.working_order_id`)} as kept,
         ${deferredCentsSql(sql`s.id`)} as deferred,
         ${givenBackCentsSql(sql`s.id`)} as "givenBack",
@@ -84,9 +72,7 @@ async function readOnSale(
     rows.map((row) => [
       row.bill,
       {
-        own: row.own,
-        invoice: row.invoice,
-        hasAdvance: row.hasAdvance,
+        otherBox: row.otherBox,
         kept: Number(row.kept),
         deferred: Number(row.deferred),
         givenBack: Number(row.givenBack),
@@ -145,24 +131,8 @@ export async function reopenedOwed(
 }
 
 async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sale: SaleMoney) {
-  if (!sale.invoice) return;
-  const invoice = saleId(sale.invoice);
-  const returned = await readReturnedCorrections(tx, billId, invoice);
-  // Day close can deduct only part of a deposit, so compare prices for advances.
-  const useClose = returned.closedThere && !sale.hasAdvance;
-  if (!useClose && !returned.some) return;
-  if (
-    (await correctionTargetFor(tx, saleId(sale.own))) !== invoice ||
-    (await correctionTargetFor(tx, invoice)) !== invoice
-  )
-    return;
-
-  const total = invoicedCents(tx, sale.own);
-  if (useClose) return total;
-
-  // A change of price alone leaves the same dishes. Compare with the price before the
-  // corrections that came back.
-  if (decimalToCents(liveDue) - sale.givenBack === total - returned.deltaCents) return total;
+  if (sale.otherBox === null) return;
+  return decimalToCents(liveDue) - sale.givenBack + (await otherBoxLeft(tx, billId, sale.otherBox));
 }
 
 function moneyAt(

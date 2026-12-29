@@ -140,15 +140,12 @@ export async function standsAtCents(
   );
 }
 
-/** Leaves out the lines of another box's correction that came back, so the corrections filed after it
- * are worked out as if it had none. */
-const filedHere = sql`not ${cameBackSql(sql`${sales}`)}`;
-
 /** What `earlierCorrectionsOf` reads: the corrections' stored figures and their lines. */
 export interface EarlierCorrections {
   corrections: Pick<
     typeof sales.$inferSelect,
     | "id"
+    | "nodeId"
     | "total"
     | "vatBreakdown"
     | "correctsSaleId"
@@ -184,6 +181,7 @@ export async function earlierCorrectionsOf(
   const corrections = await tx
     .select({
       ...versionFigureColumns,
+      nodeId: sales.nodeId,
       correctsSaleId: sales.correctsSaleId,
       restatesSaleId: sales.restatesSaleId,
     })
@@ -202,7 +200,7 @@ export async function earlierCorrectionsOf(
     })
     .from(saleLines)
     .innerJoin(sales, eq(sales.id, saleLines.saleId))
-    .where(and(ofTarget, filedHere))
+    .where(ofTarget)
     .orderBy(saleLines.saleId, saleLines.lineNo);
   if (replaced === null) return { corrections, lines };
   const numbered = (saleId: SaleId) =>
@@ -252,7 +250,6 @@ export async function rowsAddedByCorrections(
     .where(
       and(
         inArray(saleLines.saleId, [...correctionIds]),
-        filedHere,
         isNull(saleLines.correctsLineId),
         gt(saleLines.quantity, 0),
         or(gte(saleLines.lineGross, 0), eq(saleLines.advanceRole, "deduction")),

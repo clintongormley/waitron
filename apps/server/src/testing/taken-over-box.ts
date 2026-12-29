@@ -10,7 +10,7 @@ import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
 import { reconciliationScope } from "@waitron/fiscal-verifactu/src/reconcile-runtime.js";
 import { createReconciliationSweep } from "@waitron/fiscal-verifactu/src/reconcile-sweep.js";
 import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import { jobOrigin } from "@waitron/shared";
+import { centsToDecimal, decimal, decimalToCents, jobOrigin } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import { readBillEditState } from "../bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "../bills-left-for-staff.js";
@@ -124,17 +124,21 @@ export async function answerNotPaid({ venue }: AdvanceVenue, billId: string): Pr
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 }
 
+const centsOf = (amount: string) => decimalToCents(decimal(amount));
+
 /** A stand-in for AEAT. */
 export function standInAgency() {
   const aeat = createFakeAeat({ tiempoEsperaInicial: 1 });
   // Two days on, past the day close that dates a correction.
   let at = Date.now() + 2 * 86_400_000;
+  const keyOf = (db: Database, id: string) => {
+    const { issuerTaxId, number, issuedOn } = records.filedInvoiceOf(db, id);
+    return `${issuerTaxId}|${number}|${issuedOn}`;
+  };
   return {
-    /** Has it answer the record of `saleId` that it does not know the customer. */
-    refuse({ venue: { db } }: AdvanceVenue, saleId: string) {
-      const { issuerTaxId, number, issuedOn } = records.filedInvoiceOf(db, saleId);
-      aeat.reject(`${issuerTaxId}|${number}|${issuedOn}`, 1239, "");
-    },
+    /** Refuses the invoice `saleId`: by default it does not know the customer. */
+    refuse: ({ venue: { db } }: AdvanceVenue, saleId: string, code = 1239) =>
+      aeat.reject(keyOf(db, saleId), code, ""),
     async file({ venue: { db } }: AdvanceVenue) {
       at += 120_000;
       aeat.setServerNow(new Date(at));
@@ -154,16 +158,16 @@ export function standInAgency() {
     /** What it accepted comes to, less what each record says it replaces. */
     holds({ venue: { db } }: AdvanceVenue): string {
       const held = new Set(aeat.stored().map(({ key }) => key));
-      return db
+      const cents = db
         .all<{ id: string }>(sql`select id from sales`)
+        .filter(({ id }) => held.has(keyOf(db, id)))
         .map(({ id }) => records.filedInvoiceOf(db, id))
-        .filter((r) => held.has(`${r.issuerTaxId}|${r.number}|${r.issuedOn}`))
         .reduce(
           (sum, { total, rectifiedAmount: off }) =>
-            sum + Number(total) - Number(off?.base ?? 0) - Number(off?.vat ?? 0),
+            sum + centsOf(total) - centsOf(off?.base ?? "0") - centsOf(off?.vat ?? "0"),
           0,
-        )
-        .toFixed(2);
+        );
+      return centsToDecimal(cents);
     },
   };
 }

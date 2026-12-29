@@ -5,9 +5,11 @@ import { listedWithoutOrder } from "./orders-list.js";
 type Corrected = Record<"filed" | "code", string> & Record<"number" | "receipt", number>;
 
 /**
- * Receipts two boxes corrected: another box's correction came back after this box, or one before it,
- * had corrected the same receipt. One with no VAT split only changed the customer. Whether both
- * were due is for a person to say: nothing kept tells.
+ * Receipts two boxes corrected: another box's correction came back, and this box, or one before it,
+ * corrected the same receipt, before or since. One with no VAT split only changed the customer.
+ * Whether both were due is for a person to say: nothing kept tells. Also a receipt only the other
+ * box corrected, whose bill was then closed here filing nothing though staff had ordered a dish on
+ * it, or taken one off a row of several: the two boxes may have meant different dishes.
  *
  * Said once for each receipt, naming the document both corrected, or the receipt itself where the
  * two corrected different ones. The hint and `is not null` skip the sales that correct nothing.
@@ -21,13 +23,29 @@ export const correctedByBothBoxes = (tx: Transaction) =>
     left join sale_reissues ri on ri.invoice_sale_id = iif(own.replaces_original = 1, own.corrects_sale_id, own.id)
     join sales s on s.id = coalesce(ri.original_sale_id, iif(own.replaces_original = 1, own.corrects_sale_id, own.id))
     join sales filed on ${correctivesOf(sql`filed`, sql`s.id`)} and filed.node_id <> k.node_id
-      and filed.rowid < k.rowid
+      and (filed.rowid < k.rowid or filed.total <> 0)
     join sales n on n.id = iif(filed.corrects_sale_id = own.id, own.id, s.id)
     join invoice_series i on i.id = n.series_id
     where k.corrects_sale_id is not null and ${correctivesOf(sql`k`, sql`s.id`)}
       and json_array_length(k.vat_breakdown) > 0 and (filed.total <> 0
         or exists (select 1 from json_each(k.vat_breakdown) v where v.value ->> 'base' + 0 <> 0))
       and ${cameBackSql(sql`k`)}
+      and not exists (select 1 from incidents a join sales x on x.id = a.sale_id
+        where a.code = 'bill.corrected_twice' and ${correctivesOf(sql`x`, sql`s.id`)})
+    group by s.id
+    union all select min(k.id), i.code, s.invoice_number, s.counterparty_tax_id is null, s.working_order_id
+    from bill_reopenings r join sales s on s.working_order_id = r.working_order_id and s.corrects_sale_id is null
+    join sales k on ${correctivesOf(sql`k`, sql`s.id`)} and k.total <> 0 and ${cameBackSql(sql`k`)}
+    join invoice_series i on i.id = s.series_id
+    where r.closed_at is not null and r.corrective_sale_id is null
+      and not exists (select 1 from sales h where ${correctivesOf(sql`h`, sql`s.id`)}
+        and h.node_id <> k.node_id and h.total <> 0)
+      and (exists (select 1 from working_order_lines n
+        where n.working_order_id = r.working_order_id and n.sent_at >= max(r.reopened_at,
+          (select max(activated_at) from handover_activations)))
+      or exists (select 1 from sale_line_dishes d join line_service_cancellations t on t.line_id = d.dish_line_id
+        join sale_lines l on l.id = d.sale_line_id
+        where l.sale_id = s.id and l.quantity > 1000 and t.cancelled_at >= r.reopened_at))
       and not exists (select 1 from incidents a join sales x on x.id = a.sale_id
         where a.code = 'bill.corrected_twice' and ${correctivesOf(sql`x`, sql`s.id`)})
     group by s.id`);

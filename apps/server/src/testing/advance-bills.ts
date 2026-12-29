@@ -42,6 +42,7 @@ const DISHES: {
   name: string;
   price: string;
   takeawayVatRate: string;
+  pricingUnit?: "weight";
 }[] = [
   { name: "Tasting menu", price: "120.00", takeawayVatRate: "10.00" },
   { name: "Bread roll", price: "1.05", takeawayVatRate: "10.00" },
@@ -61,6 +62,8 @@ const DISHES: {
   { name: "Ham croquettes", price: "7.80", takeawayVatRate: "10.00" },
   { name: "House paella", price: "18.90", takeawayVatRate: "10.00" },
   { name: "Bread basket", price: "2.20", takeawayVatRate: "10.00" },
+  { name: "Tap water", price: "0.00", takeawayVatRate: "21.00" },
+  { name: "Loose ham", price: "40.00", takeawayVatRate: "10.00", pricingUnit: "weight" },
 ];
 
 export const spanish = receiptLabelsFor("es-ES");
@@ -92,7 +95,7 @@ export async function provisionAdvanceVenue(db: Database): Promise<AdvanceVenue>
         name: dish.name,
         customerName: { es: `${dish.name} (customer)` },
         kitchenName: dish.name.toUpperCase(),
-        pricingUnit: "each",
+        pricingUnit: dish.pricingUnit ?? "each",
         unitPrice: dish.price,
         takeawayVatRate: dish.takeawayVatRate,
       });

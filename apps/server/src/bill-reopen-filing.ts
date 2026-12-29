@@ -1,9 +1,10 @@
-import { correctionTargetFor, recordCorrection, type RecordCorrectionInput } from "@waitron/core";
+import { correctionTargetFor, recordCorrection, standsAtCents } from "@waitron/core";
+import type { RecordCorrectionInput } from "@waitron/core";
 import { readLiveSeriesIdTx, type Transaction } from "@waitron/db";
 import { prepareIssueClock } from "@waitron/fiscal";
 import { seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { fullInvoiceCorrectionFields } from "./bill-reopen-full-invoice.js";
-import type { ReopenedBillChange } from "./bill-reopen-change.js";
+import { closedThereUntouched, type ReopenedBillChange } from "./bill-reopen-change.js";
 import { readOrderInvoice, wholeCreditOf } from "./cancel-credit.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
@@ -36,16 +37,19 @@ export async function fileChange(
   return saleId;
 }
 
-/** Credits the whole invoice of `billId`, which holds no dish, under its reopening. */
+/** Credits the whole invoice of `billId`, which holds no dish, under its reopening; null, filing
+ * nothing, when what is left of it is what another box sold there ({@link closedThereUntouched}). */
 export async function fileWholeCredit(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
   cfg: SaleOriginConfig,
   billId: string,
   reopeningId: string,
-): Promise<SaleId> {
+): Promise<SaleId | null> {
   const invoice = (await readOrderInvoice(tx, billId))!;
   const target = await correctionTargetFor(tx, invoice.id);
+  const stands = await closedThereUntouched(tx, billId, invoice.id);
+  if (stands && (await standsAtCents(tx, target)) > 0) return null;
   return fileCorrection(
     tx,
     deps,

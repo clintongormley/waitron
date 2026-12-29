@@ -449,8 +449,7 @@ box taken over last (`newestVersionFirst`), not from the version stored last. Tw
 - When the old box gave back 5.00 on a full invoice and the main box changed its customer, any
   further customer change or refund of that invoice there is refused with
   `sale.correction_history_unusable` (run, 26 December 2026). A full invoice on which both boxes gave
-  money back refuses both too, and a receipt both boxes corrected refuses a further refund, and would
-  still do so if its dishes came back. When only the old box gave money back, every further refund on
+  money back refuses both too. When only the old box gave money back, every further refund on
   the main box is refused, as before A2409 (run, 26 December 2026).
 - A box that takes charge back under its own id would still count as taken over: it could restate a
   version another box already restated, and the lists could name the wrong invoice for its own
@@ -490,21 +489,8 @@ a corrected full invoice lists its own dishes on paper. When the old box reduced
 to €20.50 after the last copy, the spare missed the €9.50 in Overpaid. Check with and without
 a copy of the bill.
 
-Check refunds from the deposit itself. In the [#7613](https://github.com/clintongormley/waitron/pull/7613)
-server review, the old box refunded €27.50 from a €60 deposit on a €71.50 bill. After the
-records returned, staff reopened the bill without changing it. Pay asked for €27.50 again.
-Print alone filed another €27.50, bringing the invoiced total back to €71.50 instead of €44.
-With #7619 included, both actions failed and the bill stayed open.
-
-**A2530. Recheck edits after a refund.** After a €5 refund on a €37 bill, adding a €3 beer
-on the spare can put €8 due on Pay.
-Adding that beer to the €50 bill can turn €13 due into €9 overpaid. Print refused both
-edits in server tests on 28 December. Also check a deposit bill open at the last copy.
-If the old box returned €11 and then €5 more, does Pay still ask for €5 after staff
-answer the copied bill question?
-
 The correction that closes a reopened bill comes back with its lines (A2530), for the Overpaid list,
-the reports and its paper; no later correction is worked out from them. What stays (server tests,
+the reports and its paper, and for what a reopened bill's close files. What stays (server tests,
 27 and 28 December 2026, unless marked):
 
 - Where the bill itself is not on this box, the correction keeps no lines: the daily VAT counts it,
@@ -519,8 +505,6 @@ the reports and its paper; no later correction is worked out from them. What sta
   returned day-close receipts.
 - Money the second box gives back after a third box's last copy is not known to the third, whose
   Overpaid list still shows it (run on a first version of A2530, 27 December 2026).
-- A dish the old box took off after the last copy leaves the Overpaid list between **Reopen bill** and
-  **Print** on the new box (run on a first version of A2530, 27 December 2026).
 
 From any other box a late restatement is refused at every retry if the stored one is by differences or restates the
 same version, and the earlier boxes' batches after it are not sent. The old box's own restatement of an earlier box's

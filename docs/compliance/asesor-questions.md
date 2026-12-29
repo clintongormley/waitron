@@ -4492,6 +4492,26 @@ This records a question; no enquiry has been sent.
 
 ---
 
+### Q75. A full invoice left above €0.00 because another box had already corrected the receipt (added 2026-12-28)
+
+**Why we ask.** A guest pays €42.00 and gets a receipt. The old box takes off €10.00 and files a −€10.00
+correction of that receipt, then fails. The new box, which does not know this yet, replaces the receipt with a
+full invoice for €42.00. The old box's correction then comes back, and staff take every dish off the bill.
+Waitron files −€32.00 against the full invoice. The agency's total for the bill is €0.00, but the customer's
+full invoice, once corrected, still stands at €10.00.
+
+> Un cliente paga 42,00 € y recibe una factura simplificada. Un servidor la rectifica en −10,00 € y se avería.
+> El servidor que lo sustituye aún no lo sabe y emite, en sustitución de la simplificada, una factura completa
+> de 42,00 €. Después se recupera aquella rectificación y se devuelve toda la cuenta: rectificamos la factura
+> completa en −32,00 €. Lo registrado en la AEAT suma 0,00 €, pero la factura completa queda en 10,00 €.
+> ¿Es correcto, o hay que rectificar la factura completa en −42,00 € y compensar los 10,00 € en la simplificada?
+
+**Proposed interim treatment:** the single −€32.00 correction, because the agency's total is right.
+
+This records a question; no enquiry has been sent.
+
+---
+
 ### Sources checked for the 2026-10-04 revision
 
 The recovery-pack and allocation procedures are product proposals. The following external

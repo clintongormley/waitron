@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { correctivesOf, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
-import { isAppError } from "@waitron/shared";
+import { AppError, hasCode, isAppError } from "@waitron/shared";
 import { changeSinceLastClose } from "./bill-reopen-change.js";
 import { givenBackSql } from "./closed-bill-money.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -42,4 +42,21 @@ export async function refuseGoodwillGivenAway(
     ),
   );
   if (isAppError(refused) && refused.code === "bill.dish_holds_goodwill") throw refused;
+}
+
+/** Core's refusal `error` of the change a reopened bill's close files, naming the bill. A split
+ * taking more at a rate than is left there is `bill.dish_holds_goodwill` when a refund another box
+ * handed back, which comes back without its lines, took money off the bill. */
+export function refusalNamingBill(tx: Transaction, billId: string, error: unknown): unknown {
+  if (!isAppError(error)) return error;
+  if (hasCode(error, "sale.correction_exceeds_total"))
+    return new AppError(error.code, { ...error.params, workingOrderId: billId });
+  if (!hasCode(error, "sale.correction_breakdown_invalid")) return error;
+  const refundedThere = tx.get(sql`select 1 from sales own
+    join sales c on ${correctivesOf(sql`c`, sql`own.id`)} and c.total < 0
+    where own.working_order_id = ${billId}
+      and not exists (select 1 from sale_lines l where l.sale_id = c.id)`);
+  return refundedThere === undefined
+    ? error
+    : new AppError("bill.dish_holds_goodwill", { workingOrderId: billId });
 }

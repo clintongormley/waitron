@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   correctionTargetNamesACustomer,
+  latestVersionOf,
   namesWaitingCustomer,
   readWaitingCustomers,
   type WaitingCustomer,
@@ -24,7 +25,6 @@ import {
   centsToDecimal,
   decimalToCents,
   diskFullIn,
-  hasCode,
   isAppError,
   saleId as brandSaleId,
   type Decimal,
@@ -43,6 +43,7 @@ import {
   readLastClosed,
   type ReopenedBillChange,
 } from "./bill-reopen-change.js";
+import { refusalNamingBill } from "./bill-reopen-goodwill.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery.js";
@@ -115,7 +116,7 @@ export interface SourceClosing {
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
  * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so is
  * one whose dishes come to less than its advances (`bill.overpaid`), except at the day close. A bill holding no dish files
- * a whole credit of its invoice. A customer waiting on it counts as something to file, and is filed
+ * a whole credit of its invoice, or nothing ({@link fileWholeCredit}). A customer waiting on it counts as something to file, and is filed
  * last ({@link fileWaitingCustomer}); a correction naming them is not filed again there, and the answer's `correctiveSaleId` is null. Every other reopened bill {@link nextSource} finds closes first
  * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
@@ -166,17 +167,17 @@ export async function closeReopenedBill(
   const how = typeof closing === "function" ? await closing(changed, customer) : closing;
   if (how === "unchanged" && changed)
     throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
+  const standing = change && (await latestVersionOf(tx, change.correctsSaleId));
   const correctiveSaleId =
     change === null
       ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id)
       : change.changed
         ? await fileChange(tx, deps, cfg, change, reopening.id).catch((error: unknown) => {
-            if (!isAppError(error) || !hasCode(error, "sale.correction_exceeds_total")) throw error;
-            throw new AppError(error.code, { ...error.params, workingOrderId: billId });
+            throw refusalNamingBill(tx, billId, error);
           })
         : null;
   const named =
-    correctiveSaleId && (await namesWaitingCustomer(tx, reopening.versionId, correctiveSaleId));
+    standing && correctiveSaleId && (await namesWaitingCustomer(tx, standing, correctiveSaleId));
   const filed = named ? correctiveSaleId : undefined;
 
   // While the bill is still open, which is the only status whose revision moves.
@@ -635,7 +636,6 @@ async function openReopeningOf(tx: Transaction, billId: string) {
       openedAt: workingOrders.trustedOpenedAt,
       reopening: {
         id: billReopenings.id,
-        versionId: billReopenings.reopenedVersionId,
         statusBefore: billReopenings.statusBefore,
         settledAtBefore: billReopenings.settledAtBefore,
         reopenedAt: billReopenings.reopenedAt,

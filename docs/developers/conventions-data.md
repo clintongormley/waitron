@@ -8263,7 +8263,8 @@ open. `bill_reopenings_check_insert` refuses a row whose status or settled time 
 whose sale is not a version, restated by nothing, of the invoice `correctionTargetFor` names for its
 own sale (after an old box's return there can be two, and `latestVersionOf` picks one); it also refuses a row written already closed. `bill_reopenings_guard_update` lets a
 close name no sale but a correction of the reopened version's invoice, by differences or restating
-that version; it does not see whether that correction was filed before the reopening.
+that version, or of a full invoice or replacement for the bill that no replacement has superseded, as
+another box's can come back while the bill is open; it does not see whether that correction was filed before the reopening.
 `working_orders_reopened_bill_held` then refuses any other status while the row is open, and once it
 is closed lets the bill go only to the status and settled time the latest row recorded; until the
 bill is back, its invoice type, customer, party and bill number cannot change.

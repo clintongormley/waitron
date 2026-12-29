@@ -230,13 +230,6 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
       "a link's full invoice lists the refunds filed against its original before it, and the deposits the original backed out before the link; later ones print on its own correctives",
   },
   {
-    file: "apps/server/src/bill-reopen-change.ts",
-    fragment: "ownCorrectivesOf(",
-    lines: 1,
-    reason:
-      "finds the money given back on the bill's own receipt before it was reissued, row by row, to keep it at the close",
-  },
-  {
     file: "apps/server/src/customer-search-visits.ts",
     fragment: "from documents d join sales s on s.corrects_sale_id = d.id",
     lines: 1,

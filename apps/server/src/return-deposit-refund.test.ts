@@ -169,12 +169,12 @@ async function swappedHere() {
 }
 
 it.each([
-  ["a dish was swapped here for one of the same price", swappedHere, "3.00", ["2.00"]],
-  ["only the box before last had corrected it", swappedBefore, "3.00", ["2.00"]],
-  ["all came off the deposit, leaving the bill's own receipt short", TABLE, "0.00", ["5.00"]],
-  ["a cent of the cash came off the deposit instead", TABLE, "2.99", ["2.01"]],
-  ["three refunds moved more than a cent of VAT", THREE, "1.85", ["1.05", "1.05", "1.05"]],
-])("refuses to close, keeping its alerts, when %s", async (_, from, cash, cards) => {
+  ["a dish was swapped here for one of the same price", swappedHere, "3.00", ["2.00"], 0],
+  ["only the box before last had corrected it", swappedBefore, "3.00", ["2.00"], 0],
+  ["all came off the deposit, leaving the bill's own receipt short", TABLE, "0.00", ["5.00"], 300],
+  ["a cent of the cash came off the deposit instead", TABLE, "2.99", ["2.01"], 1],
+  ["three refunds moved more than a cent of VAT", THREE, "1.85", ["1.05", "1.05", "1.05"], 0],
+])("closes with no alert, filing what is left, when %s", async (_, from, cash, cards, own) => {
   const bill = await (typeof from === "function" ? from() : afterSwitch(from));
   const { now, billId, saleId, depositIds } = bill;
   const { onAdvance, ok } = on(now);
@@ -182,12 +182,17 @@ it.each([
   for (const [n, card] of cards.entries())
     ok(await onAdvance.refundAdvance(billId, depositIds[n]!, card));
 
-  expect(isOpen(now, billId)).toBe(true);
-  expect(await onAdvance.close(billId)).toMatchObject({
-    status: 400,
-    json: { code: "sale.correction_breakdown_invalid" },
-  });
-  expect(onAdvance.correctionsAgainst(saleId)).toMatchObject([{ change: -cents(bill.rest) }]);
-  for (const id of depositIds) expect(onAdvance.correctionsAgainst(id)).toEqual([]);
-  expect(await openAlerts(now)).toEqual(cards.map(() => "invoice_correction.filing_refused"));
+  expect(isOpen(now, billId)).toBe(false);
+  expect(onAdvance.correctionsAgainst(saleId)).toMatchObject([
+    { change: -cents(bill.rest) },
+    { change: own },
+  ]);
+  for (const [n, id] of depositIds.entries())
+    expect(onAdvance.correctionsAgainst(id).map(({ change }) => change)).toEqual(
+      cards.slice(n, n + 1).map((card) => -cents(card)),
+    );
+  expect(await openAlerts(now)).toEqual([]);
+  const agency = standInAgency();
+  await agency.file(now);
+  expect(agency.holds(now)).toBe(from === THREE ? "30.00" : "20.00");
 });

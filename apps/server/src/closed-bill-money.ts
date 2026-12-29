@@ -300,13 +300,6 @@ const invoicedOfOs = sql`os.total + coalesce((select sum(oc.total +
       from sales oc left join returned_sale_bills ob on ob.sale_id = oc.id
       where ${correctivesOf(sql`oc`, sql`os.id`)}), 0)`;
 
-/** What the sale `saleId` and its correctives come to, in cents, as {@link owedCentsSql} counts them. */
-export function invoicedCents(tx: Transaction, saleId: string): number {
-  return tx.get<{ cents: number }>(
-    sql`select ${invoicedOfOs} as cents from sales os where os.id = ${saleId}`,
-  )!.cents;
-}
-
 /** What the bill owes on its sale, in cents: the sale's total and its correctives' less {@link keptCentsSql}.
  * A deferred payment counts as kept, so below zero read {@link overpaidBeforeHeldSql}. */
 function beforeHeldSql(sale: SQL, bill: SQL, kept = keptCentsSql(sale, bill)): SQL {

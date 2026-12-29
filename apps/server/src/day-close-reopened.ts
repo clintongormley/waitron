@@ -6,6 +6,7 @@ import {
   readVenueClock,
   sales,
   workingOrders,
+  withTransaction,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -68,7 +69,8 @@ export async function readyForDayClose(
 
 /** Whether reopened bill `billId` owes nothing but is not known to be as last closed. Writes nothing. */
 export async function paidUncorrected(deps: TillSaleDeps, cfg: SaleOriginConfig, billId: string) {
-  const money = (await reopenedBillMoney(deps.db, [billId])).get(billId);
+  const read = await withTransaction(deps.db, (tx) => reopenedBillMoney(tx, [billId]));
+  const money = read.get(billId);
   return money?.owed === 0 && !(await readCorrectionDue(deps, cfg, billId, false)).nothingToCorrect;
 }
 
