@@ -235,8 +235,9 @@ describe("the mark as the card and the alerts read it", () => {
   }
 
   async function shown(nodeId: string, now: Date) {
+    const ring = RING_BOTH;
     const card = await readCertificateCard(
-      { db: suite.db, nodeId, authorize: async () => {}, nameOf: async () => null },
+      { db: suite.db, ring, nodeId, authorize: async () => {}, nameOf: async () => null },
       now,
     );
     const alerts = await withTransaction(suite.db, (tx) => certificateAlerts(tx, { nodeId }, now));

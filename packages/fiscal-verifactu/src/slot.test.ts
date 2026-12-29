@@ -480,10 +480,11 @@ describe("FISCAL_SLOT.certificate", () => {
   }
 
   it("read answers the card for the asking node", async () => {
-    await setupSeal();
+    const ring = await setupSeal();
     const card = await FISCAL_SLOT.certificate!.read(
       {
         db: suite.db,
+        ring,
         nodeId: TAXPAYER_A.nodeId,
         authorize: async () => {},
         nameOf: async () => null,
@@ -507,16 +508,19 @@ describe("FISCAL_SLOT.certificate", () => {
         source: "setup",
         installedByName: null,
         lastAcceptedAt: null,
+        holder: { kind: "company", legalName: "WAITRON SL", taxId: "89890001K" },
+        nameDiffers: false,
       },
     });
   });
 
   it("a refusal is remembered for the installed certificate, and shown on its card", async () => {
-    await setupSeal();
+    const ring = await setupSeal();
     const { read, refusal } = FISCAL_SLOT.certificate!;
     const { nodeId } = TAXPAYER_A;
     const card = async () => {
-      const deps = { db: suite.db, nodeId, authorize: async () => {}, nameOf: async () => null };
+      const db = suite.db;
+      const deps = { db, ring, nodeId, authorize: async () => {}, nameOf: async () => null };
       return (await read(deps, NOW)).installed;
     };
     const tested = await withTransaction(suite.db, (tx) => refusal!.installed(tx, nodeId));

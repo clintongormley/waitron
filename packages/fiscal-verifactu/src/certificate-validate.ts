@@ -1,5 +1,5 @@
-import { credentialRevision, tryGetCredential } from "@waitron/credentials";
-import { readTaxpayer } from "@waitron/db";
+import { credentialRevision, tryGetCredential, type KeyRing } from "@waitron/credentials";
+import { readTaxpayer, type Transaction } from "@waitron/db";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
 import { AppError, isAppError } from "@waitron/shared";
 import {
@@ -33,9 +33,10 @@ function parseBody(raw: unknown): string | null {
 }
 
 /** The stored certificate, or null when what is stored cannot be used. */
-export async function readMaterial(
-  deps: Pick<ValidateDeps, "db" | "ring">,
-): Promise<CertMaterial | null> {
+export async function readMaterial(deps: {
+  db: Transaction;
+  ring: KeyRing;
+}): Promise<CertMaterial | null> {
   try {
     const stored = await tryGetCredential(deps.db, deps.ring, ref);
     if (stored === null) throw new AppError("credentials.missing", ref);
@@ -64,7 +65,7 @@ export async function openStored(material: CertMaterial, signal?: AbortSignal) {
     ...(signal === undefined ? {} : { signal }),
   });
   if (!opened.ok || !opened.identity) return null;
-  prepareCandidate(material, opened.identity, opened.details.fingerprint);
+  prepareCandidate(material, opened.identity, opened.details);
   return opened.details;
 }
 

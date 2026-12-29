@@ -438,6 +438,13 @@ other box: a Demo box, a preproduction box in neither mode without
 `WAITRON_FISCAL_TEST_SUBMISSIONS=enabled`, or a node that is not the primary. On such a box the POST
 is refused with `fiscal.certificate_not_used` (409).
 
+The read's `installed` says whom the certificate is issued to (`holder`) and whether that name
+differs from the saved legal name (`nameDiffers`), both as in the `/read` answer below. A company's
+come from the install record. A person's name is not recorded, so it comes from the stored file. The
+box opens that file once and keeps what it says in memory, together with what filing uses. When the
+stored file cannot be read, or is not the certificate the install record names, the `holder` has no
+name and no tax ID, and the rest of the card is answered as usual.
+
 The POST body carries `pfxBase64`, `passphrase` and `expectedRevision`, the revision the card read.
 The certificate's type (`sello` or `representante`) is read from the file's policies: a file naming
 no seal policy, or whose policies cannot be read, is a representative's. Before anything is saved it checks, in order

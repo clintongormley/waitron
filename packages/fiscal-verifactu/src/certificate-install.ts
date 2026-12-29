@@ -121,7 +121,7 @@ export async function checkLocally(
   if (!checked.identity) return refused("unavailable");
   const pfxBase64 = checked.rewritten?.toString("base64") ?? body.pfxBase64;
   const material = { pfx, passphrase: body.passphrase, certKind: details.kind };
-  prepareCandidate(material, checked.identity, details.fingerprint);
+  prepareCandidate(material, checked.identity, details);
   return { ok: true, details, pfxBase64, material };
 }
 

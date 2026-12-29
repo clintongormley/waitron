@@ -3,12 +3,14 @@ import { credentialRevision, loadKeyRing, putCredential, type KeyRing } from "@w
 import { withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
-import { makeAuthority, type Candidate } from "../test/certificate-fixtures.js";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { makeAuthority, personalSubject, type Candidate } from "../test/certificate-fixtures.js";
 import { seedPendingEnvios } from "../test/drain-fixtures.js";
 import { seedTaxpayerNodeSif, TAXPAYER_A } from "../test/fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
+import { readCertMaterial } from "./aeat-transport.js";
 import { lastAcceptedQuery, readCertificateCard } from "./certificate-card.js";
+import * as opener from "./certificate-open.js";
 import { recordInstall } from "./certificate-record.js";
 import { sealAeatSecret } from "./provisioning-secret.js";
 import { verifactuSubmissions } from "./schema/index.js";
@@ -31,13 +33,15 @@ function testRing(): KeyRing {
   });
 }
 
+const ring = testRing();
+
 function revision(): Promise<string | null> {
   return withTransaction(suite.db, (tx) => credentialRevision(tx, { purpose: "fiscal.aeat" }));
 }
 
 async function sealSetup(nodeId: string, file: Candidate = certificate): Promise<void> {
   await sealAeatSecret(
-    { db: suite.db, ring: testRing(), nodeId, now: () => new Date(INSTALLED_AT) },
+    { db: suite.db, ring, nodeId, now: () => new Date(INSTALLED_AT) },
     { pfxBase64: file.pfx.toString("base64"), passphrase: file.passphrase, certKind: "sello" },
   );
 }
@@ -48,6 +52,7 @@ function depsFor(
 ): Parameters<typeof readCertificateCard>[0] {
   return {
     db: suite.db,
+    ring,
     nodeId,
     authorize: async () => {},
     nameOf: async () => null,
@@ -69,6 +74,8 @@ const SETUP_INSTALLED = {
   source: "setup",
   installedByName: null,
   lastAcceptedAt: null,
+  holder: { kind: "company", legalName: "WAITRON SL", taxId: "89890001K" },
+  nameDiffers: false,
 } as const;
 
 async function setEnvio(
@@ -329,5 +336,103 @@ describe("the refused-certificate mark on the card", () => {
     await markRefused(authority.issue().fingerprint);
     const card = await readCertificateCard(depsFor(TAXPAYER_A.nodeId), NOW);
     expect(card.installed).not.toHaveProperty("notAcceptedAt");
+  });
+});
+
+describe("whom the card names", () => {
+  const NOBODY = { kind: "person", legalName: null, taxId: null };
+  const FIXTURE = { kind: "person", legalName: "TEST SAMPLE FIXTURE", taxId: "00000000T" };
+  const person = (surname = "TEST SAMPLE") =>
+    authority.issue({ ...personalSubject, surname, notAfter: new Date("2027-01-01T00:00:00Z") });
+  const open = vi.spyOn(opener, "openCertificate");
+  const named = async (overrides: Parameters<typeof depsFor>[1] = {}) => {
+    const { installed } = await readCertificateCard(depsFor(TAXPAYER_A.nodeId, overrides), NOW);
+    return { holder: installed?.holder, nameDiffers: installed?.nameDiffers };
+  };
+  const store = (file: Candidate, passphrase = file.passphrase) =>
+    withTransaction(suite.db, (tx) =>
+      putCredential(tx, ring, {
+        personId: null,
+        purpose: "fiscal.aeat",
+        value: { pfxBase64: file.pfx.toString("base64"), passphrase, certKind: "representante" },
+      }),
+    );
+  const install = async (file: Candidate) => {
+    await seedTaxpayerNodeSif(suite.db);
+    await sealSetup(TAXPAYER_A.nodeId, file);
+    open.mockClear();
+  };
+  afterAll(() => open.mockRestore());
+
+  it("names a company from the install record, and opens no file", async () => {
+    await install(authority.issue({ organisation: "OTHER SL" }));
+    expect(await named()).toEqual({
+      holder: { kind: "company", legalName: "OTHER SL", taxId: "89890001K" },
+      nameDiffers: true,
+    });
+    await suite.db.execute(sql`update taxpayer set legal_name = 'Óther, S.L.'`);
+    expect(await named()).toMatchObject({ nameDiffers: false });
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("opens a person's file once for two readers at once, filing and later readers", async () => {
+    await install(person());
+    const shown = { holder: FIXTURE, nameDiffers: true };
+    expect(await Promise.all([named(), named()])).toEqual([shown, shown]);
+    await readCertMaterial(suite.db, ring);
+    expect(await named({ authorize: null })).toEqual(shown);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("a replaced certificate changes the name", async () => {
+    await install(person());
+    await named();
+    await sealSetup(TAXPAYER_A.nodeId, person("ANOTHER"));
+    expect(await named()).toMatchObject({ holder: { legalName: "ANOTHER FIXTURE" } });
+  });
+
+  it("opens the file with no transaction open", async () => {
+    await install(person());
+    const { openCertificate } = await vi.importActual<typeof opener>("./certificate-open.js");
+    let waiting = true;
+    open.mockImplementationOnce(async (...file) => {
+      const write = withTransaction(suite.db, async () => (waiting = false));
+      await Promise.race([write, new Promise((resolve) => setTimeout(resolve, 1_000))]);
+      return openCertificate(...file);
+    });
+    await named();
+    expect(waiting).toBe(false);
+  });
+
+  it("a vault that holds another certificate lends the card no name", async () => {
+    await install(person());
+    await store(person("ANOTHER"));
+    expect(await named()).toEqual({ holder: NOBODY, nameDiffers: false });
+  });
+
+  it("the card still answers when the stored certificate cannot be decrypted", async () => {
+    await install(person());
+    expect(await named({ ring: testRing() })).toEqual({ holder: NOBODY, nameDiffers: false });
+    expect(open).not.toHaveBeenCalled();
+    expect(await named()).toMatchObject({ holder: FIXTURE });
+  });
+
+  it("the card still answers when nothing is stored, or the file does not open", async () => {
+    const file = person();
+    await install(file);
+    await store(file, "wrong");
+    expect(await named()).toEqual({ holder: NOBODY, nameDiffers: false });
+    await named();
+    expect(open).toHaveBeenCalledTimes(2);
+    await suite.db.execute(sql`delete from venue_credentials`);
+    expect(await named()).toEqual({ holder: NOBODY, nameDiffers: false });
+  });
+
+  it("opens nothing for a person without the right", async () => {
+    await install(person());
+    const refusal = new Error("not permitted");
+    const authorize = () => Promise.reject(refusal);
+    await expect(named({ authorize })).rejects.toBe(refusal);
+    expect(open).not.toHaveBeenCalled();
   });
 });
