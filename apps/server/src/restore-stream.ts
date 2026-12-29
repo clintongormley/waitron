@@ -1,5 +1,5 @@
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
-import { tableExists } from "@waitron/db";
+import { readDeploymentEnvironment, tableExists, type DeploymentEnvironment } from "@waitron/db";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -107,6 +107,8 @@ export interface PreparedStream {
   generation: string;
   sourceId: string;
   venue: RestoredVenue;
+  /** Null when the copy does not say. */
+  environment: DeploymentEnvironment | null;
   /** The generation's newest object, on the location's own clock; null when it holds none, or when
    * `oldBoxGone` skipped the live check and the `readLastWrite` listing failed; undefined when
    * `oldBoxGone` skipped the live check and `readLastWrite` was not asked. */
@@ -345,7 +347,7 @@ async function readRestoredCopy(args: {
   signal?: AbortSignal;
   checkIntegrity: (databasePath: string, options: { signal?: AbortSignal }) => Promise<boolean>;
   log: Logger;
-}): Promise<{ sealed: Uint8Array; venue: RestoredVenue }> {
+}): Promise<{ sealed: Uint8Array } & Pick<PreparedStream, "venue" | "environment">> {
   const { nodeId } = args;
   try {
     if (!(await args.checkIntegrity(join(args.directory, VENUE_FILE), { signal: args.signal })))
@@ -381,7 +383,8 @@ async function readRestoredCopy(args: {
     if (sealed === null) throw new AppError("restore.stream_state_missing", { nodeId });
     if (args.cloudStreamId && (await readCloudVenueId(db)) !== args.cloudStreamId)
       throw new AppError("cloud.unavailable", {});
-    return { sealed, venue: await readRestoredVenue(db, nodeId) };
+    const venue = await readRestoredVenue(db, nodeId);
+    return { sealed, venue, environment: await readDeploymentEnvironment(db) };
   } finally {
     if (connection.isOpen) connection.close();
   }
@@ -636,7 +639,7 @@ async function rebuildStream(
       }
       throw error;
     }
-    const { sealed, venue } = await readRestoredCopy({
+    const { sealed, ...identity } = await readRestoredCopy({
       directory: scratch,
       cloudStreamId: deps.cloud?.streamId,
       nodeId,
@@ -672,7 +675,7 @@ async function rebuildStream(
       nodeId,
       generation,
       sourceId,
-      venue,
+      ...identity,
       lastWrittenAt: await lastWrite,
       discard,
     };
@@ -716,7 +719,7 @@ export async function writeStreamRestore(
 export async function restoreFromStream(
   deps: PrepareStreamDeps &
     PlacementDeps & {
-      confirmVenue: (venue: RestoredVenue) => boolean;
+      confirmVenue: (venue: RestoredVenue, environment: PreparedStream["environment"]) => boolean;
       prepareModuleOperations?: (
         copy: ValidatedArtifact,
         sourceId: string,
@@ -726,7 +729,7 @@ export async function restoreFromStream(
   const prepared = await prepareStreamRestore(deps);
   const prepareModuleOperations = deps.prepareModuleOperations;
   try {
-    if (!deps.confirmVenue(prepared.venue)) {
+    if (!deps.confirmVenue(prepared.venue, prepared.environment)) {
       throw new AppError("restore.stream_venue_unconfirmed", { ...prepared.venue });
     }
     await writeStreamRestore(
