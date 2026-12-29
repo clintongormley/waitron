@@ -1,4 +1,5 @@
 import type { EmergencySpare } from "@waitron/contract";
+import type { ErrorParams } from "@waitron/shared";
 import type { CloudInstallationState } from "./cloud-installation.js";
 import type { CloudSignInProfile } from "./cloud-sign-in.js";
 import type { TlsIdentity } from "./tls.js";
@@ -96,7 +97,7 @@ export interface SavedCloudState extends CloudInstallationCredentials {
     confirmedBy?: string;
     automatic?: true;
     refused?: true;
-    retryReason?: "billing_business_change" | "permission_denied" | "backup_settings_missing";
+    retryReason?: NonNullable<ErrorParams["cloud.binding_conflict"]["reason"]>;
     sourceInstallationId: string;
     nodeId: string;
     tunnelPublicKey: string;
