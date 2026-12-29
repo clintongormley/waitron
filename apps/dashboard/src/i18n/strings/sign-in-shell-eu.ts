@@ -253,6 +253,7 @@ export const basqueSignInAndShell = {
   "permission_sign_in.check_payment": "ordainketa hau egiaztatzeko",
   "permission_sign_in.record_outcome": "emaitza erregistratzeko",
   "permission_sign_in.go_live": "«Zerbitzuan» modura pasatzeko",
+  "permission_sign_in.go_back": "Prestaketara itzultzeko",
   "permission_sign_in.unresolved": "Ez da kontrol-paneleko kontua berretsi.",
   "permission_sign_in.read_again": "Egiaztatu berriro",
   "person.email": "Helbide elektronikoa",

@@ -204,7 +204,8 @@ describe("a run that failed", () => {
     if (!left) await vi.waitFor(() => expect(m.back_().loading).toBe(false));
     expect(m.line()).toBe(FULL);
     expect(m.api.cancelBoxShutdown).toHaveBeenCalledTimes(1 + left);
-    expect(signIn.mock.calls).toEqual([[expect.objectContaining({ permission: "node.manage" })]]);
+    const asked = { permission: "node.manage", title: "permission_sign_in.go_back" };
+    expect(signIn.mock.calls).toEqual([[expect.objectContaining(asked)]]);
   });
 });
 
