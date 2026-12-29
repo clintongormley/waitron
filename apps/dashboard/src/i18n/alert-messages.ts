@@ -1502,6 +1502,16 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": `Comproba o pagamento con tarxeta {paymentRef} e as súas devolucións no panel do provedor antes de volver cobrar. Se aparece en «Comproba os pagamentos con tarxeta», dentro de «Vendas e impostos», revísao alí.${MORE_GL}`,
     "ca-ES": `Comprova el pagament amb targeta {paymentRef} i les possibles devolucions al tauler del proveïdor abans de tornar a cobrar. Si apareix a «Comprova els pagaments amb targeta», dins de «Vendes i impostos», revisa’l allà.${MORE_CA}`,
   },
+  "payment.booking_unresolved": {
+    en: "The card payment of {amount:money} for a booking is still unconfirmed.",
+    es: "Sigue sin confirmarse el pago con tarjeta de {amount:money} de una reserva.",
+    "ca-ES": "Encara no s’ha confirmat el pagament amb targeta de {amount:money} d’una reserva.",
+    "ca-ES-valencia":
+      "Encara no s’ha confirmat el pagament amb targeta de {amount:money} d’una reserva.",
+    "gl-ES": "Segue sen confirmarse o pagamento con tarxeta de {amount:money} dunha reserva.",
+    "eu-ES":
+      "Erreserba baten {amount:money} txartel bidezko ordainketa baieztatu gabe dago oraindik.",
+  },
   "payment.bill_settle_failed": {
     en: `A card payment of {amount:money} towards a bill was charged, but Waitron could not record it or issue the bill's invoice. Until it is recorded, the bill cannot be invoiced and what it charges cannot be changed. Waitron tries again by itself; to try now, open Check card payments in Sales and tax and, under Bill payments and refunds awaiting a card provider, press Check with provider. If recording keeps failing, this is a fault in Waitron or this box. Keep the order and payment details. Do not charge the card again.${MORE_EN}`,
     es: `Se cobró con tarjeta un pago de {amount:money} a cuenta de una cuenta, pero Waitron no ha podido registrarlo ni emitir la factura de la cuenta. Hasta que se registre, la cuenta no se puede facturar y no se puede cambiar su importe. Waitron lo vuelve a intentar por sí solo; para intentarlo ya, abre Comprobar pagos con tarjeta en Ventas e impuestos y, en Pagos de cuentas y devoluciones pendientes del proveedor de tarjetas, pulsa Consultar al proveedor. Si el registro sigue fallando, es un fallo de Waitron o de este servidor. Conserva los datos del pedido y del cobro. No vuelvas a cobrar la tarjeta.${MORE_ES}`,
