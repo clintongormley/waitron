@@ -502,6 +502,9 @@ export type DiskMasterSlot = {
   currentMasterKeyId: string | null;
 };
 export type TagOutcome = "written" | "removed" | "unchanged";
+export type SystemPrepareRefusal = ProtocolRefusal | "busy";
+export type SystemRestartRefusal =
+  ProtocolRefusal | "busy" | "upgrade_pending" | "not_running" | "not_ready";
 export type NetworkScanRefusal = ProtocolRefusal | "busy" | "no_wifi";
 export type NetworkJoinRefusal = ProtocolRefusal | "busy" | "no_wifi";
 export type NetworkForgetRefusal = ProtocolRefusal | "busy" | "not_saved";
@@ -518,8 +521,7 @@ export type StorageReleaseRefusal = ProtocolRefusal | "busy";
 /** What the host says of the box's own system; days are YYYY-MM-DD. */
 export interface SystemReading {
   readonly date: string;
-  readonly state:
-    "idle" | "preparing" | "ready" | "restarting" | "checking" | "updated" | "failed";
+  readonly state: "idle" | "preparing" | "ready" | "restarting" | "checking" | "updated" | "failed";
   readonly step: "copy" | "fetch" | "install" | "key" | null;
   readonly target: string | null;
   readonly reason: string | null;
@@ -556,6 +558,16 @@ export interface BoxHostRequests {
   storageRelease(
     actor: HostActor,
   ): Promise<HostAnswer<{ released: number }, StorageReleaseRefusal>>;
+  systemRead?(actor: HostActor): Promise<HostAnswer<SystemReading, ProtocolRefusal>>;
+  /** Answers once the step has started, not when it has finished; so does `systemRestart`. */
+  systemPrepare?(
+    day: { date: string },
+    actor: PersonActor,
+  ): Promise<HostAnswer<Record<never, never>, SystemPrepareRefusal>>;
+  systemRestart?(
+    day: { date: string },
+    actor: PersonActor,
+  ): Promise<HostAnswer<Record<never, never>, SystemRestartRefusal>>;
 }
 
 export const DEFAULT_HOST_READ_MS = 5_000;
@@ -629,5 +641,10 @@ export function boxHostRequests(
       ),
     storageList: (actor) => request(socketPath, "storage.list", {}, actor, changeMs),
     storageRelease: (actor) => request(socketPath, "storage.release", {}, actor, changeMs),
+    // Box status waits for this answer, so it gets no longer than the page's other host reads.
+    systemRead: (actor) =>
+      request(socketPath, "system.read", {}, actor, deps.readMs ?? DEFAULT_STATUS_MS),
+    systemPrepare: (day, actor) => request(socketPath, "system.prepare", day, actor, changeMs),
+    systemRestart: (day, actor) => request(socketPath, "system.restart", day, actor, changeMs),
   };
 }
