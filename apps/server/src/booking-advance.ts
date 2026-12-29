@@ -42,7 +42,6 @@ import {
   localCalendarDate,
   saleId as brandSaleId,
   workingOrderId as brandWorkingOrderId,
-  type Decimal,
 } from "@waitron/shared";
 import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
 import { paymentOnAccountLines } from "./bill-advances.js";
@@ -328,7 +327,10 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
         kind: "given_back",
         on,
         ...(row.note && { note: row.note }),
-        place: row.method === "outside_waitron" ? "outside_waitron" : drawers!.get(row.refundId)!,
+        place:
+          row.method === "card" || row.method === "outside_waitron"
+            ? row.method
+            : drawers!.get(row.refundId)!,
       });
   }
   return outcomes;
@@ -346,12 +348,14 @@ async function refundedOf(tx: Transaction, saleIds: readonly string[]) {
     .from(refunds)
     .where(and(inArray(refunds.saleId, [...saleIds]), eq(refunds.state, "completed")))
     .groupBy(refunds.saleId, refunds.method);
-  const back = new Map<string | null, { refunded?: Decimal; refundedOutside?: Decimal }>();
+  const field = {
+    cash: "refunded",
+    card: "refundedCard",
+    outside_waitron: "refundedOutside",
+  } as const;
+  const back = new Map<string | null, Omit<NonNullable<DescribedAdvance["usedOn"]>, "table">>();
   for (const { saleId, method, amount } of rows)
-    back.set(saleId, {
-      ...back.get(saleId),
-      [method === "outside_waitron" ? "refundedOutside" : "refunded"]: centsToDecimal(amount),
-    });
+    back.set(saleId, { ...back.get(saleId), [field[method]]: centsToDecimal(amount) });
   return back;
 }
 
@@ -407,7 +411,7 @@ export async function describeAdvances(
     const used = billTables.has(saleId);
     described.push({
       saleId,
-      ...places.get(saleId)!,
+      ...(places.get(saleId) ?? { place: "card" }),
       documentSaleId: row.documentSaleId,
       invoiceNumber: row.invoiceNumber,
       issuedOn: localCalendarDate(new Date(row.issuedAt), row.offset),

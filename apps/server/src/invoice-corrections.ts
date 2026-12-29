@@ -734,7 +734,7 @@ export async function fileCorrectionIn(
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
   await handleCorrectionAlerts(tx, correction, clock.now().instant);
   if (correction.requestedBy !== null && completed > kept)
-    await recordGivenBackOnBill(tx, saleId, {
+    await recordGivenBackOnBill(tx, saleId, legs.length === 1 ? legs[0]!.id : null, {
       correctiveSaleId,
       amount: completed - kept,
       recordedBy: correction.requestedBy,
