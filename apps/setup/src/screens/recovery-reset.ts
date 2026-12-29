@@ -1,6 +1,6 @@
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { RESET_BOX, RECOVERY_RESET } from "@waitron/shared";
+import { BOX_CANNOT_START, isSupportedLocale, RESET_BOX, RECOVERY_RESET } from "@waitron/shared";
 import {
   resetConfirmation,
   waitForSetup,
@@ -38,6 +38,10 @@ export class RecoveryReset extends LitElement {
     return this.lang === "es-ES" ? "es" : "en";
   }
 
+  private get restartWords() {
+    return BOX_CANNOT_START[isSupportedLocale(this.lang) ? this.lang : "en-GB"];
+  }
+
   private async reset() {
     const lang = this.language;
     const words = RESET_BOX[lang];
@@ -53,6 +57,12 @@ export class RecoveryReset extends LitElement {
       const answer = await response.json();
       if (response.status === 202 && answer.ok === true) {
         this.restart = "wait";
+        const heading = this.closest("main")?.querySelector("h1");
+        if (heading) {
+          heading.textContent = document.title = this.restartWords.restartTitle;
+          heading.tabIndex = -1;
+          heading.focus();
+        }
         const obsolete = ".report, .controls > a, .box-languages";
         this.closest("main")
           ?.querySelectorAll(obsolete)
@@ -85,7 +95,10 @@ export class RecoveryReset extends LitElement {
   override render() {
     const words = RESET_BOX[this.language];
     if (this.restart)
-      return html`<p role="status">${words[`servers.self_reset_${this.restart}`]}</p>`;
+      return html`<p class="line" role="status">
+        <span class="spinner"></span
+        >${this.restart === "timeout" ? this.restartWords.restartSlow : ""}
+      </p>`;
     return resetConfirmation({
       boxPage: true,
       t: (key) => words[key],

@@ -1,7 +1,6 @@
 import { isSecure } from "./encrypted-connection.js";
 import { escapeHtml } from "./html-page.js";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
-import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import type { Context, Hono } from "hono";
 import { verifyPassword } from "@waitron/identity";
@@ -35,6 +34,7 @@ export type AdministratorView = {
   secure: boolean;
   message?: StartAgainMessage;
   stopped?: boolean;
+  recover?: boolean;
   unfinished?: boolean;
   /** The choice is made, and the box restarts. */
   restarting?: boolean;
@@ -83,6 +83,7 @@ export function mountAdministratorChoice(
           locale,
           secure,
           ...(message === undefined ? {} : { message }),
+          ...(c.req.query("recover") !== undefined ? { recover: true } : {}),
           ...(stopped ? { stopped } : {}),
           ...(unfinished ? { unfinished } : {}),
           ...(completed ? { restarting: true } : {}),
@@ -165,13 +166,28 @@ export function mountAdministratorChoice(
   });
 }
 
+export function administratorPasswordField(
+  locale: SupportedLocale,
+  message: StartAgainMessage | undefined,
+  id?: string,
+): string {
+  const shared = START_AGAIN_PAGE_WORDS[locale];
+  const passwordId = id ?? "start-again-password";
+  const errorId = id ? `${passwordId}-error` : "environment-password-error";
+  const passwordError =
+    message?.kind === "wrongPassword" ? ENVIRONMENT_RECOVERY_WORDS[locale].wrong : "";
+  const passwordMark = message?.kind === "passwordMissing" ? ' autofocus aria-invalid="true"' : "";
+  return `<div class="field"><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} <span class="required">*</span></label>
+${passwordInput(passwordError === "" ? passwordMark : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}
+${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}</div>`;
+}
+
 export function renderEnvironmentSection(input: {
   locale: SupportedLocale;
   secure: boolean;
   message?: StartAgainMessage;
   text?: {
     detail: string;
-    wrong: string;
     unavailable: string;
     move: string;
     stop: string;
@@ -180,53 +196,26 @@ export function renderEnvironmentSection(input: {
   path?: string;
   withoutPassword?: boolean;
   passwordId?: string;
+  listed?: string;
   secureDetail?: string;
   variant?: "secondary" | "danger";
   /** Gives Stop the focus when the form opens. */
   focusStop?: boolean;
-  /** The data set aside is from real sales. */
-  realSales?: boolean;
 }): string {
   const { locale, secure, message } = input;
-  const shared = START_AGAIN_PAGE_WORDS[locale];
-  const passwordId = input.passwordId ?? "start-again-password";
-  const errorId = input.passwordId ? `${passwordId}-error` : "environment-password-error";
   const text = input.text ?? ENVIRONMENT_RECOVERY_WORDS[locale];
-  const passwordError = message?.kind === "wrongPassword" ? text.wrong : "";
-  const passwordMark = message?.kind === "passwordMissing" ? ' autofocus aria-invalid="true"' : "";
   let error = "";
-  switch (message?.kind) {
-    case "moveUnavailable":
-      error = text.unavailable;
-      break;
-    case "notFinished":
-      error = input.text?.notFinished ?? shared.notFinished;
-      break;
-    case "throttled":
-      error = shared.throttled(message.minutes);
-      break;
-    case "choiceMissing":
-      error = WAITING_PAGE_WORDS[locale].carryOn.failed;
-      break;
-    case "passwordMissing":
-    case "wrongPassword":
-      break;
-    default:
-      if (message !== undefined) error = bottomText(message, locale);
-  }
-  const explanation = `<p>${escapeHtml(text.detail)}</p>${input.realSales ? `<p>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].unsent)}</p>` : ""}`;
-  if (!secure)
-    return `${explanation}${error === "" ? `<p>${escapeHtml(shared.insecureForm)}</p>` : formLine(error)}`;
+  if (message?.kind === "moveUnavailable") error = text.unavailable;
+  else if (message?.kind === "notFinished" && input.text?.notFinished)
+    error = input.text.notFinished;
+  else if (message) error = bottomText(message, locale);
+  const explanation = `<p>${escapeHtml(text.detail)}</p>`;
+  if (!secure) return `${explanation}${error === "" ? "" : formLine(error)}`;
   return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
-${
-  input.withoutPassword
-    ? ""
-    : `<p><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} <span class="required">*</span></label></p>
-<p>${passwordInput(passwordError === "" ? passwordMark : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>`
-}
-${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}
+${input.listed === undefined ? "" : `<input type="hidden" name="listed" value="${escapeHtml(input.listed)}">`}
+${input.withoutPassword ? "" : administratorPasswordField(locale, message, input.passwordId)}
 ${error === "" ? "" : formLine(error)}
-<p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="keep" formnovalidate${input.focusStop && message === undefined ? " autofocus" : ""}>${escapeHtml(text.stop)}</button>
+<p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="${input.listed === undefined ? "keep" : "stop"}" formnovalidate${input.focusStop && message === undefined ? " autofocus" : ""}>${escapeHtml(text.stop)}</button>
 <button class="${input.variant ?? "danger"}" type="submit" name="choice" value="move">${escapeHtml(text.move)}</button></p>
 </form>`;
 }

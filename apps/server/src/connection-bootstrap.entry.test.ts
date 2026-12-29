@@ -440,7 +440,7 @@ it("healthy recovery keeps its protected Retry on verified HTTPS and flushes its
     req.end();
   });
   expect(result).toEqual({ status: 200, body: JSON.stringify({ ok: true }) });
-  await vi.waitFor(() => expect(onRetry).toHaveBeenCalledWith("normal"));
+  await vi.waitFor(() => expect(onRetry).toHaveBeenCalledWith("pressed"));
   const declaration = await verifiedGet(port, "/legal/declaration", material.caCertPem);
   expect(declaration.status).toBe(404);
   expect(declaration.body).toContain(DECLARATION_PAGE_WORDS.en.noneTitle);

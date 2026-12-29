@@ -1,3 +1,4 @@
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { setMailLogo } from "./testing/mail-logo.js";
 import { runBoxEmailDuty } from "./testing/box-email-duty.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -121,8 +122,6 @@ import { mountScheduleApi } from "./schedule-api.js";
 import { mountTillApi } from "./till-api.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { FREE_SPACE } from "./i18n/recovery-page.js";
-import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
-import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import {
   createStaffNoticeLog,
@@ -2289,7 +2288,7 @@ describe("a start on a real full disk", () => {
 });
 
 describe("a Start again choice on a real full disk", () => {
-  it("a Move on a full disk: a wrong password is answered as a full disk, nothing is recorded or moved, and the page says the disk is full with its next step", async (ctx) => {
+  it("a Move on a full disk: a wrong password is answered as a full disk, nothing is recorded or moved, and the page shows the full-disk page", async (ctx) => {
     const small = needDisk(ctx);
     const attempt = await startAgainAttempt(realpathSync(small.folder("start-again-move")));
     const { stateDir, venueDir } = attempt.roots;
@@ -2323,8 +2322,8 @@ describe("a Start again choice on a real full disk", () => {
       await runEntry(d);
       await adoption.bound;
       expect(d.startServer).not.toHaveBeenCalled();
-      const page = await pageOver(port!, ca);
-      expect(page.body).toContain("<li>venue/venue.db</li>");
+      const page = await pageOver(port!, ca, "/?set-up");
+      expect(page.body).not.toContain("venue/venue.db");
       const listed = /name="listed" value="([0-9a-f]{64})"/.exec(page.body)?.[1];
       expect(listed).toBeDefined();
 
@@ -2334,7 +2333,6 @@ describe("a Start again choice on a real full disk", () => {
       small.fill();
       expect(small.free()).toBeLessThan(65_536);
 
-      const diskFull = formLine(START_AGAIN_PAGE_WORDS["en-GB"].diskFull, "start-again-message");
       // A wrong password is answered diskFull, not wrongPassword.
       for (const password of ["not-the-password", START_AGAIN_ADMIN_PASSWORD]) {
         const answer = await postFormOver(port!, ca, "/recovery-api/start-again", {
@@ -2343,11 +2341,9 @@ describe("a Start again choice on a real full disk", () => {
           listed: listed!,
         });
         expect(answer.status).toBe(409);
-        expect(answer.body).toContain(diskFull);
-        expect(answer.body).not.toContain(
-          escapeHtml(START_AGAIN_PAGE_WORDS["en-GB"].wrongPassword),
-        );
-        expect(answer.body).toContain('value="move" required checked');
+        expect(answer.body).toContain(TITLE);
+        expect(answer.body).not.toContain(escapeHtml(ENVIRONMENT_RECOVERY_WORDS["en-GB"].wrong));
+        expect(answer.body).not.toContain('type="password"');
       }
 
       for (const name of [START_AGAIN_CHOICES_DIR, START_AGAIN_SET_ASIDE_DIR])

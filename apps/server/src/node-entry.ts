@@ -50,6 +50,8 @@ import {
   afterFailure,
   cleared,
   fullDiskAtStart,
+  levelFor,
+  retryStart,
   readRecoveryState,
   refusedAtStart,
   stayedUpClear,
@@ -394,8 +396,8 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
         ...(reset ? { refusedAtStart: true } : { uncounted: true }),
         logDir: deps.logDir ?? join(rooted.stateDir, LOGS_DIR),
         knownSecrets: await boxSecrets(deps.baseEnv, rooted.stateDir),
-        onRetry: async () => {
-          await persistState(rooted, cleared);
+        onRetry: async (source) => {
+          await persistState(rooted, retryStart(source));
           exit(0);
         },
         freeSpace: () => lowestFreeBytes(dirs, deps.statfs),
@@ -457,6 +459,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
           ? {}
           : {
               startAgain: {
+                reportLog: page,
                 roots: admission.roots,
                 survey: admission.survey,
                 environmentKeys: keyRingVariables(deps.baseEnv),
@@ -597,8 +600,8 @@ async function runAdmittedEntry(
         logDir,
         knownSecrets: await boxSecrets(deps.baseEnv, deps.stateDir),
         // The exit is the whole retry: Docker's restart policy performs the restart.
-        onRetry: async () => {
-          await persistState(deps, cleared);
+        onRetry: async (source) => {
+          await persistState(deps, retryStart(source));
           exit(0);
         },
         freeSpace: () => lowestFreeBytes([deps.stateDir, deps.venueDir], deps.statfs),
@@ -842,6 +845,14 @@ async function runAdmittedEntry(
   } catch (error) {
     await failStart(error);
     throw error;
+  }
+  if (attempt.after.triedAgain) {
+    await persistState(deps, (current) => {
+      if (current.clears !== attempt.after.clears) return current;
+      const next = { ...current, level: levelFor(current.failures, current.refused) };
+      delete next.triedAgain;
+      return next;
+    });
   }
   deps.scheduleStayedUp(STAYED_UP_MS, () => {
     void persistState(deps, stayedUpClear);

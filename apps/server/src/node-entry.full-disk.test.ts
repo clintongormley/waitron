@@ -309,7 +309,11 @@ describe("a start below the free-space floor", () => {
     await runEntry(d);
     await servedApp(d).request("/recovery-api/retry", { method: "POST" });
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
-    expect(d.writeRecoveryState).toHaveBeenCalledWith(STATE_DIR, { ...FRESH, clears: 1 });
+    expect(d.writeRecoveryState).toHaveBeenCalledWith(STATE_DIR, {
+      ...FRESH,
+      clears: 1,
+      triedAgain: true,
+    });
 
     const failingExit = vi.fn();
     const failing = deps(

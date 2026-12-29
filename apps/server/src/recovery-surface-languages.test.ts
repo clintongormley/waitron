@@ -1,11 +1,10 @@
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { chromium } from "playwright";
 import { expect, it, vi } from "vitest";
 import { AppError } from "@waitron/shared";
-import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
-import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { FRESH, refusedAtStart } from "./recovery-state.js";
 import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
@@ -20,7 +19,7 @@ vi.mock("@waitron/shared", async (importOriginal) => {
   };
 });
 
-it("switches the Move refusal and the recorded folder without replaying either submission", async () => {
+it("switches the Move refusal and restarts in the chosen language without replaying either submission", async () => {
   const choose = vi
     .fn()
     .mockRejectedValueOnce(new AppError("setup.owner_required", {}))
@@ -81,55 +80,47 @@ it("switches the Move refusal and the recorded folder without replaying either s
     }
   });
   await page.goto("https://box.example/?box-language=ca-ES");
-  const move = page.locator('input[value="move"]');
-  await move.check();
+  await page.locator('a.row[href*="set-up"]').click();
+  const move = page.locator('button[value="move"]');
   const submit = async () => {
     await page.locator("#start-again-password").fill("pw");
-    await page.locator('form[action^="/recovery-api/start-again"] button[type="submit"]').click();
+    await move.click();
   };
   await submit();
-  for (const moved of [false, true]) {
-    if (moved) await submit();
-    let initial = true;
-    for (const tag of moved
-      ? (["ca-ES-valencia", "gl-ES", "eu-ES", "en-GB", "ca-ES"] as const)
-      : ([
-          "ca-ES",
-          "ca-ES-valencia",
-          "es-ES",
-          "gl-ES",
-          "eu-ES",
-          "ca-ES",
-          "ca-ES-valencia",
-        ] as const)) {
-      const button = page.locator('button[lang="' + tag + '"]');
-      if (!initial) {
-        await page.locator(".box-languages summary").click();
-        await button.click();
-      }
-      initial = false;
-      expect(await page.locator("html").getAttribute("lang")).toBe(tag);
-      expect(await button.getAttribute("aria-pressed")).toBe("true");
-      if (tag === "eu-ES")
-        expect(await page.locator(".box-languages").getAttribute("aria-label")).toBe("Hizkuntza");
-      const language = tag;
-      const heading = moved
-        ? RECOVERY_PAGE_WORDS[language].heading
-        : START_FAILURE_CAUSE_WORDS[language].again;
-      expect(await page.title()).toBe(heading);
-      expect(await page.locator("h1").innerText()).toBe(heading);
-      const words = START_AGAIN_PAGE_WORDS[language];
-      expect(
-        await page
-          .getByText(moved ? words.moved("state/records/set-aside/s1") : words.wrongPassword, {
-            exact: true,
-          })
-          .isVisible(),
-      ).toBe(true);
-      if (!moved) expect(await move.isChecked()).toBe(true);
+  let initial = true;
+  for (const tag of [
+    "ca-ES",
+    "ca-ES-valencia",
+    "es-ES",
+    "gl-ES",
+    "eu-ES",
+    "ca-ES",
+    "ca-ES-valencia",
+  ] as const) {
+    const button = page.locator('button[lang="' + tag + '"]');
+    if (!initial) {
+      await page.locator(".box-languages summary").click();
+      await button.click();
     }
-    expect(posts).toEqual(moved ? ["ca-ES", "ca-ES-valencia"] : ["ca-ES"]);
+    initial = false;
+    expect(await page.locator("html").getAttribute("lang")).toBe(tag);
+    expect(await button.getAttribute("aria-pressed")).toBe("true");
+    if (tag === "eu-ES")
+      expect(await page.locator(".box-languages").getAttribute("aria-label")).toBe("Hizkuntza");
+    const language = tag;
+    const heading = ENVIRONMENT_RECOVERY_WORDS[language].move;
+    expect(await page.title()).toBe(heading);
+    expect(await page.locator("h1").innerText()).toBe(heading);
+    expect(
+      await page.getByText(ENVIRONMENT_RECOVERY_WORDS[language].wrong, { exact: true }).isVisible(),
+    ).toBe(true);
+    expect(await move.innerText()).toBe(heading);
   }
+  expect(posts).toEqual(["ca-ES"]);
+  await submit();
+  expect(await page.title()).toBe(START_FAILURE_CAUSE_WORDS["ca-ES-valencia"].restartTitle);
+  expect(await page.locator(".box-languages").isVisible()).toBe(false);
+  expect(posts).toEqual(["ca-ES", "ca-ES-valencia"]);
 });
 
 it("offers Basque on the box before setup in the six-language preview", async () => {

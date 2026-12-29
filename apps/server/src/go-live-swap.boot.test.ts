@@ -377,7 +377,7 @@ it("offers the way back only for a live restaurant that never sold", LONG, async
   const wrong = { body: { choice: "move", password: "not hers" } };
   const { status, html } = await ask(BACK, wrong);
   expect(status).toBe(403);
-  expect(html).toContain("That password does not belong to an active administrator.");
+  expect(html).toContain("This is not an administrator&#39;s password.");
   expect(html).toContain("<h1>Go back to Preparation</h1>");
   expect(html.match(/ autofocus/g)).toHaveLength(1);
   expect(html).toMatch(/<input[^>]* autofocus/);

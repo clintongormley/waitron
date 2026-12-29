@@ -1514,13 +1514,11 @@ in A129; the receipts are in the profile's header.
 
 The title, the lines under it and whether **Try again** stands there are fixed, chosen by the error
 code from one table (`START_FAILURE_CAUSES`, `apps/server/src/start-failure-cause.ts`), in the
-page's language. They never suggest wiping anything, except on the Start again page, where a finished
-Move's answer takes their place and the Move choice holds an approved removal sentence (below), on the
-rows and forms **Discard this recovery** and **Reset this box**, and on the form **Go back to
-Preparation**. A code the table does not hold gives "Waitron did not start".
+page's language. The rows and forms for **Recover from backup**, **Set up again**, **Discard this recovery**,
+**Reset this box** and **Go back to Preparation** warn about possible loss. A code the table does not hold gives "Waitron did not start".
 
 Each way out the box allows is a row that opens a page of its own (`/?bookings`, `/?go-back`,
-`/?reset`, `/?discard`, `/?setup`), over HTTPS only. For damaged data or settings, **Open setup**
+`/?reset`, `/?discard`, `/?recover`, `/?set-up`, `/?setup`), over HTTPS only. For damaged data or settings, **Open setup**
 asks for the administrator password when the box can read it. A readable restaurant with no
 administrator password has no row. Only the last browser to open setup can use the two choices.
 **Back** ends that permission. The box checks its role again before moving files. **Start without bookings** stands only where the page names
@@ -1546,8 +1544,8 @@ error or an answer of 500 or more that has no `X-Waitron-Waiting`. It stays whil
 reset word is typed, and once a reset is accepted, which has its own wait
 (`apps/setup/src/screens/recovery-reset.ts`).
 
-**Open setup** for damaged data or settings goes straight to setup. Apart from that form and **Start again**'s Move,
-accepted password forms and **Try again** answer with a page titled
+**Open setup** for damaged data or settings goes straight to setup.
+**Try again** and a completed **Move** answer with a page titled
 "The box is restarting" with a spinner, and after a minute "Restarting is taking longer than expected."
 Until the program stops, `/` shows that page too. `POST /recovery-api/retry` answers `{"ok":true}` to a
 request that does not accept `text/html`, such as `curl`'s. The page shows no error code,
@@ -1595,9 +1593,8 @@ This start was refused before it began, and was not counted.", and it writes `se
 
 The reports of two of the recovery pages `runEntry` serves, the one served at once and the ordinary one, have the
 free space just below the status line; the report of a start refused before it began has none,
-and only two Start again answers on that page mention the disk: the full-disk refusal, and the refusal of a
-Move across what the system treats as separate disks (A1042 plan, Task 5b; `expectRefusedPage` in
-`apps/server/src/first-setup-resolution.boot.test.ts`). The line reads, for example: "Free space on the box's disk: 1.2 GB." It is read again
+and the full-disk refusal mentions the disk. If the folders are on separate disks, the page says
+only that the box cannot move the files aside (`apps/server/src/recovery-start-again.test.ts`). The report reads the free space again
 on every download, from the lower of the state and
 venue folders, written by `formatBytes` (`packages/shared/src/bytes-format.ts`),
 and reads "unknown" when the filesystem cannot say; each such read logs
@@ -1630,19 +1627,13 @@ can refuse the start four ways:
   `recovery.serving_refused_start`. A failed resume with no Move recorded is not surveyed, so its
   `surveyReason` is null.
 
-The form is drawn only for `setup.start_again_files_found`, and only when the request's socket is
-TLS (`isSecure`, `apps/server/src/encrypted-connection.ts`); over anything else the page shows the
-list and "This choice cannot be made over HTTP.", or, after a refused press, that refusal's red line
-in the sentence's place. `POST
-/recovery-api/start-again` is mounted only on that page. Until a Move has been recorded it refuses
-a request that is not TLS (403) or not from the page's own origin (403); once a Move has finished,
-or been recorded without finishing, it answers every request 409 before either check. The radios
-are a fieldset with the legend "What should the box do?" and the same red required star as the
-password label. A refusal redraws a readable form with the person's choice checked again.
-`moveUnavailable`, a request from another page, and an unreadable body all redraw it with neither
-choice checked. The password box is
-a plain HTML field, the one `ALLOWED` entry `scripts/native-form-fields.test.ts` holds for this file
-(A1098 Q1, owner, 2026-10-27): the form must work without scripts, so it uses no field primitive.
+For `setup.start_again_files_found`, **Recover from backup** and **Set up again** each open a
+confirmation over TLS. Both submit Move with the interrupted setup's administrator password.
+**Stop** is the first submit button. It returns to the choices without recording a Keep or a Move,
+even with a password filled in. The server still handles a submitted Keep. On HTTP the page offers
+neither choice. A full disk during Move leaves both choices available over HTTPS. The password field works without scripts.
+`POST /recovery-api/start-again` refuses an insecure or cross-origin request (403). After a Move
+finishes or is recorded without finishing, the route answers 409 before either check.
 
 The password is the setup record's administrator password (`ownerVerifier`). Every try is counted
 in `<state>/first-setup-start-again-guesses.json` before the password is checked, so a restart does
@@ -1654,7 +1645,7 @@ never read as ending more than 15 minutes from now, so a clock set back cannot l
 damaged counter reads as five wrong guesses (owner question Q5, built with its option A). A plain `waitron.sh reset` removes the
 counter.
 
-The page binds the choice to the list it showed: the form carries the survey's digest as `listed`,
+The confirmation form carries the file survey’s digest as `listed`,
 and `chooseStartAgainLeftovers` (`packages/provisioning/src/first-setup-start-again-choose.ts`)
 refuses `setup.start_again_files_changed` when the box's survey no longer has that digest, once
 before counting the guess and once more under the venue lock after the password. The digest
@@ -1672,7 +1663,7 @@ folders (`writeStartAgainChoice`,
 (`setAsideDestinations`, `packages/provisioning/src/first-setup-start-again-set-aside.ts`). Before
 the record it makes those folders and renames an empty probe folder from each source root into
 them; a probe that fails with `EXDEV` removes the empty folders it made and refuses
-`setup.start_again_set_aside_unavailable`, and Keep stays available. Then it writes the record,
+`setup.start_again_set_aside_unavailable`, and the files stay in place. Then it writes the record,
 copies the key ring the box uses to `<state>/records/set-aside/<stem>/secrets.env`
 (`keepRingCopy`: `<state>/secrets.env` as it is, when there is one; where the real environment sets
 any `WAITRON_CREDENTIALS_KEY*` variable non-empty, the file's variables with the environment's in
@@ -1691,11 +1682,10 @@ A development venue on another filesystem is refused by the rename probe before 
 
 After a Keep, the process serves the kept page on `GET /` (the `onKept` latch in `recoveryApp`,
 drawn by `startAgainDraw`, `apps/server/src/recovery-surface.ts`); the next start reads the
-recorded Keep from disk. After a Move, the answer names the set-aside folder, above the list of
-found files, in place of the files-found title and line (`startAgainDraw`), and the
-process restarts once the answer is written or the connection closes, as **Try again** does. Until it has
-restarted, the process keeps serving that answer on `GET /`, and every later
-`POST /recovery-api/start-again` answers 409 with the same answer without choosing again, so a
+recorded Keep from disk. After a Move, the answer shows the restart page. The report names
+the set-aside folder while this process still serves it. The process restarts once the answer is
+written or the connection closes, as **Try again** does. Until then, `GET /` shows the restart
+page and every later `POST /recovery-api/start-again` answers 409 with that same page, so a
 stale form cannot record a choice over the moved files. A Move refused
 `setup.start_again_move_unfinished` answers 409 with that code's recovery page and no list or form,
 does not restart, and the process keeps serving that page on `GET /`; every later `POST
@@ -1703,28 +1693,23 @@ does not restart, and the process keeps serving that page on `GET /`; every late
 so a stale form cannot record a second choice over the unfinished Move. After a Keep, a Move and
 `setup.start_again_move_unfinished`, `/recovery-api/status` still reports
 `setup.start_again_files_found` until the next start. The choice is logged
-`recovery.start_again_choice` (the choice, the attempt id and the number of found units) only after
-it has taken effect. A failure the page answers with `notFinished` ("Start again could not
-finish …"), and `setup.start_again_move_unfinished`, are logged `recovery.start_again_choice_failed`
+as `recovery.start_again_choice` after it takes effect, with the attempt id and number of found units.
+For a Move, the line includes the folder name and goes to the report log too. A later report shows
+it while the line remains in the visible log tail (`apps/server/src/first-setup-resolution.boot.test.ts`, both starts).
+A failure the page answers with `notFinished` and `setup.start_again_move_unfinished` are logged `recovery.start_again_choice_failed`
 with Waitron's error code (null when the error is not a Waitron error) and, when there is one, a
 `reason`: the Waitron error's own reason, or else the system error code and the path the error
 names, written and left out as above. The kept page, the move-unfinished page and the moved answer
 are drawn before their line is logged, and a logger that throws is ignored there, so it neither
 turns the answer into a 500 nor leaves `GET /` off it.
 
-The one sentence in the Start again choice that says something is removed is its `moveDetail`
-("… and the rest of the interrupted setup is removed."), the owner's approved exception of
-2026-10-25 15:24 to never suggesting a removal. The choice's words live in their own table,
-`START_AGAIN_PAGE_WORDS` in `apps/server/src/i18n/start-again-page.ts`, apart from
-`OPERATOR_WORDS`. Guard: the case "never suggests deleting in the Start again choices, except the
-one owner-approved sentence" in `apps/server/src/recovery-surface.test.ts`, weaker than its name:
-it reads `START_AGAIN_PAGE_WORDS`'s strings in both languages, with `moveDetail` pinned word for
-word, not the rendered page. The causes' titles and lines, the page's other words and the kept page's action are read by the
+The case “never suggests deleting in the Start again choices or confirmation prompts” in
+`apps/server/src/recovery-surface.test.ts` checks `START_AGAIN_PAGE_WORDS` in English, Spanish,
+Catalan and Valencian. It misses words supplied by the shared form and rows. The causes' titles and lines, the page's other words and the kept page's action are read by the
 separate case "never suggests wiping anything in any language", with narrower patterns, which skips
 "This box has not been reset" and the kept page's title and does not read Galician or Basque.
 
-Strings on the page that come from outside the image: on the Start again page the found
-files' paths and, after a Move, the set-aside folder's name, all HTML-escaped. The report's are the error CODE, `lastFailureAt`, the LOG TAIL,
+The page omits the found files’ paths. The report names the set-aside folder after a Move. It includes the error CODE, `lastFailureAt`, the LOG TAIL,
 the last failure's detail and the recorded trigger names, which
 also pass through `redactSecrets`. None is escaped: the report is sent as `text/plain`, as an attachment, with
 `X-Content-Type-Options: nosniff`. The failure count also comes from outside, read as a number, as does the free
@@ -1843,14 +1828,19 @@ After failed starts reach the existing recovery level, a page that names no caus
 
 ### Wrong-environment recovery (A1501, 11 November 2026)
 
-A failed start recorded as `deployment.environment_mismatch` offers Open setup and Stop on the
-recovery page, with no **Try again**; a spare (also while it takes over) or a replaced box has only **Try again**. Stop records no choice and shows the form again. If the host setting is wrong, correct it; the box
+On `deployment.environment_mismatch`, **Recover from backup** and **Set up again** each open a
+password page over HTTPS. **Stop** returns to the choices without recording one. A practice box
+with live data shows the count of pending records when the fiscal outbox reports a positive count.
+A spare (also while it takes over) or a replaced box has only **Try again**. If the host setting is wrong,
+correct it. Then the box
 tries again after five minutes without a page visit, report download or form submission. Over
 HTTPS, an active administrator's password authorises setting the installed venue's files aside;
 no sign-in session is written. The files and their old key ring stay in the set-aside folder.
 Where they show, or cannot rule out, that another box took over, the box first writes its relinquishment
 mark, so a later restore of its own backup still asks whether the other box is gone. A box with no `WAITRON_NODE_ID` writes none.
-The box restarts into ordinary first setup, where you can recover from backup or set up again.
+After either kind of Move, the browser that chose **Recover from backup** carries `?recover=backup`
+through the restart. On an unclaimed box, Setup consumes it and opens **Join or recover an
+existing restaurant**. **Set up again** opens ordinary setup.
 
 The Move inventory derives from `STATE_LAYOUT` and `FIRST_SETUP_HOST_FILES`, keeping locks,
 records, logs and spare files. An unjoined box keeps its TLS authority; a joined box sets that
@@ -3008,8 +2998,10 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 
 ### The recovery page's fixed strings, log tail and password form
 
+For the Move answer since 29 December 2026, see [the restart page](#the-unauthenticated-recovery-page-curated-title-and-action-the-failed-starts-report-and-the-logs-last-lines).
+
 - **The unauthenticated recovery page's title and action are fixed strings chosen by the error
-  code (after a Start again Move, an answer naming the set-aside folder takes their place); its log
+  code (after a Start again Move, the restart page takes their place); its log
   tail is the file's last lines, whichever start or running server wrote them, written through
   `redactSecrets` and the personal-data mask (except the frozen-process watchdog's own line, which
   goes through neither), and HTML-escaped** (owner decision 2026-09-26; the

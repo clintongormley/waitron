@@ -80,11 +80,11 @@ export const SERVER_BOOT_KEEPS = {
   },
   "apps/server/src/recovery-start-again.test.ts": {
     reason: "checks Spanish recovery choices, warnings and password lockout times",
-    findings: 10,
+    findings: 6,
   },
   "apps/server/src/recovery-surface.test.ts": {
     reason: "checks Spanish recovery controls, failure messages and forbidden wording",
-    findings: 10,
+    findings: 6,
   },
   "apps/server/src/restore-command.file.test.ts": {
     reason: "seeds a Veri*Factu record and checks chain and installation fields",

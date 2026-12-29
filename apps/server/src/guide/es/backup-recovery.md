@@ -44,23 +44,23 @@ Si Waitron no se ha iniciado y ves **Abrir la configuración**, elige esta opci�
 
 Si la página ofrece **Recuperar desde una copia de seguridad** y **Configurar de nuevo**, elige **Recuperar desde una copia de seguridad** y ten a mano la clave maestra de la copia. Puedes perder las ventas posteriores a esa copia. Si no tienes una copia, elige **Configurar de nuevo** para introducir los datos desde cero.
 
-Ambas opciones apartan los archivos anteriores en el servidor. Si el servidor muestra estas opciones directamente al arrancar, cualquiera que pueda abrir la página puede iniciar el traslado sin contraseña. Si hay otro servidor con Waitron en marcha, elige **Añadir este servidor como reserva** para abrir la página de unión tras el reinicio. Elige **Configurar este como servidor Waitron principal** solo si el servidor de sustitución, de haberlo, está apagado definitivamente.
+Ambas opciones apartan los archivos anteriores en el servidor. Si el servidor está configurado para practicar pero contiene ventas reales, o al revés, introduce la contraseña de un administrador. Si la página indica que se interrumpió la configuración inicial o que Waitron no puede abrir los datos del restaurante, no necesitas contraseña. Tras elegir **Recuperar desde una copia de seguridad**, verás las opciones de recuperación al reiniciarse el servidor. Si hay otro servidor con Waitron en marcha, elige **Añadir este servidor como reserva** para abrir la página de unión tras el reinicio. Elige **Configurar este como servidor Waitron principal** solo si el servidor de sustitución, de haberlo, está apagado definitivamente.
 
 Vuelve a cargar la pestaña que usaste para la configuración. Si ves **Detener esta configuración**, elige **Cancelar** para que la otra persona pueda continuar. Si la detienes, termina su configuración y el servidor se reinicia. Pulsa **Reconectar** cuando vuelva a arrancar.
 
 Si la configuración se detuvo antes de terminar, elige **Empezar de nuevo**. Tras el reinicio podrás configurar un restaurante nuevo o restaurar una copia.
 
-Si un «Empezar de nuevo» se interrumpió y después el servidor encuentra archivos que «Empezar de
-nuevo» no creó, como un local copiado desde una copia de seguridad, el servidor no arranca. Si su
-página muestra los archivos, también pide, con la conexión segura del servidor, la contraseña de
-administrador que elegiste al configurar. **Conservarlo todo y parar** deja los archivos como están, y la página sigue
-hasta que se reinstale Waitron. **Apartar estos archivos y terminar «Empezar de nuevo»** mueve los
-archivos, sin cambios, a una carpeta nueva del servidor y termina «Empezar de nuevo»; después el
-servidor empieza una configuración inicial nueva. También guarda una copia del archivo de
-claves del servidor en la carpeta apartada: quien copie esa carpeta fuera del servidor podrá abrir los
-secretos guardados en esos archivos. Si se añaden, quitan o modifican archivos después de abrir la página,
+Si la página dice **La nueva configuración de este servidor no terminó**,
+elige **Recuperar desde una copia de seguridad**. Elige **Configurar de nuevo** solo si no tienes copia.
+Introduce la contraseña de administrador de la configuración que no terminó. **Parar** te devuelve a
+las dos opciones sin cambiar los archivos.
+
+Al confirmar cualquiera de las dos opciones, el servidor mueve los archivos sin cambios a una carpeta
+nueva y reinicia la configuración.
+Protege la carpeta. Contiene una copia del archivo de claves del servidor y quien la copie podrá leer
+los secretos guardados en esos archivos. Si se añaden, quitan o modifican archivos después de abrir la página,
 el servidor rechaza la elección y no cambia nada: apaga y vuelve a encender el
-servidor para verlos de nuevo. A partir de la sexta contraseña incorrecta, la página te hace esperar antes del siguiente
+servidor para volver a comprobarlos. A partir de la sexta contraseña incorrecta, la página te hace esperar antes del siguiente
 intento, nunca más de 15 minutos, y cada 15 minutos sin una contraseña incorrecta se perdona una. Si
 el servidor no puede terminar de mover los archivos, su página ofrece **Reintentar**, que termina de
 moverlos; después el servidor empieza una
@@ -271,6 +271,7 @@ introduce la clave de la copia elegida y elige **Continuar**. Después la restau
 arranca, elige **Reintentar** donde la página lo ofrezca, o **Descartar esta recuperación** y vuelve a
 restaurar.
 Tras tres arranques fallidos, el servidor vuelve a intentarlo solo si pasan cinco minutos sin que nadie abra la página de recuperación, descargue su informe ni envíe un formulario desde ella.
+Si eliges **Reintentar** y Waitron sigue sin arrancar, la página de recuperación vuelve a aparecer tras ese único intento.
 
 Si la página no encuentra el servidor después de restaurar, muestra **Panel** y **Punto de venta**.
 Abre uno de los dos. Puede que el navegador te avise otra vez sobre el certificado del servidor,

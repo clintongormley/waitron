@@ -129,7 +129,14 @@ h2 { margin: var(--wt-space-5) 0 var(--wt-space-2); }
 h2 + .rows { margin-block-start: var(--wt-space-3); }
 h2 + .line { margin-block-start: 0; }
 .steps { margin: var(--wt-space-3) 0 0; padding-inline-start: var(--wt-space-5); display: grid; gap: var(--wt-space-2); }
-.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--wt-space-2); margin-block: 25px var(--wt-space-2); }
+.box-form:has(.field) { max-width: none; }
+.box-form .field { position: relative; margin-block-start: var(--wt-space-4); }
+.box-form .field label { position: absolute; inset-inline: var(--wt-space-3); top: var(--wt-space-2); margin: 0; }
+.box-form .field input[required] { min-height: var(--wt-field-height); padding: var(--wt-space-5) var(--wt-space-3) var(--wt-space-2); }
+.box-form .field:has([aria-invalid]) label { color: var(--wt-color-danger); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--wt-space-2); }
+.foot, .box-form .field + .recovery-actions, setup-recovery-reset wt-form-actions { margin-block-start: 25px; }
+.foot, .box-form .field + .recovery-actions { margin-block-end: var(--wt-space-2); }
 .foot .quiet { margin-inline-end: auto; }
 @media (max-width: 640px) {
 .logo { flex-grow: 0; }
@@ -225,7 +232,8 @@ const look = async () => {
     } else if (answer.status < 500 || answer.headers.has("${WAITING_HEADER}")) {
       // Only the box's own browser finds its screen; the accept keeps setup from sending others on.
       const screen = !answering && (await ask("/box-screen", "*/*")).ok;
-      if (!held()) return location.replace(screen ? "/box-screen" : "/" + language);
+      const recover = slow && !answering && new URLSearchParams(location.search).has("recover");
+      if (!held()) return location.replace(screen ? "/box-screen" : recover ? location.href : "/" + language);
     }
   } catch {}
   setTimeout(look, ${REPORT_ASK_MS});
@@ -264,8 +272,9 @@ ${line ? `<p class="line">${escapeHtml(line)}</p>\n` : ""}<ol class="steps">${st
 /** The language is in each form's address, so that its answer keeps it without scripts. */
 const bodyIn = (locale: SupportedLocale, message: BoxMessage) =>
   messageBody(message).replace(
-    /(<form method="post" action="[^"?]+)/g,
-    `$1?${BOX_LANGUAGE}=${locale}`,
+    /(<form method="post" action="[^"?]+)(\?)?/g,
+    (_, action: string, query: string | undefined) =>
+      `${action}?${BOX_LANGUAGE}=${locale}${query ? "&amp;" : ""}`,
   );
 
 /** `links`: the open address, when it can be asked for again in another language. */
@@ -317,14 +326,9 @@ export function reportMessage(locale: SupportedLocale, links: URLSearchParams): 
   };
 }
 
-const OWN_ADDRESS = `<script>history.replaceState(null, "", "/")</script>`;
-
-/** The answer to one of the page's forms. Once `finished`, a reload opens "/" instead of sending
- * the form again. */
 export async function renderBoxFormAnswer(
   locale: SupportedLocale,
   message: (locale: SupportedLocale) => BoxMessage | Promise<BoxMessage>,
-  finished = false,
 ): Promise<string> {
   const answer = (lang: SupportedLocale, shown: BoxMessage) =>
     `<div id="box-answer">${bodyIn(lang, shown)}</div>`;
@@ -334,15 +338,17 @@ export async function renderBoxFormAnswer(
     const other = code === locale ? "" : controls(code) + answer(code, await message(code));
     body += `<template id="answer-${code}">${other}</template>`;
   }
-  const head = hideWithoutScripts("nav.box-languages") + (finished ? OWN_ADDRESS : "");
+  const head = hideWithoutScripts("nav.box-languages");
   return renderFrame(locale, current, body, undefined, head);
 }
 
-/** The page once the box is asked to restart. A reload opens "/" and sends no form again. */
-export function restartingPage(locale: SupportedLocale): string {
+/** A reload must not submit the form again. */
+export function restartingPage(locale: SupportedLocale, recover = false): string {
+  const home = recover ? `/?recover=backup&${BOX_LANGUAGE}=${locale}` : "/";
+  const ownAddress = `<script>history.replaceState(null, "", "${home}")</script>`;
   const { restartTitle: title, restartSlow } = START_FAILURE_CAUSE_WORDS[locale];
   const body = `<p class="line" role="status" data-slow="${escapeHtml(restartSlow)}"><span class="spinner"></span></p>`;
   const style = ".report, .controls > a, nav.box-languages { display: none; }";
   const message = { title, body, style };
-  return renderFrame(locale, message, messageBody(message), undefined, OWN_ADDRESS);
+  return renderFrame(locale, message, messageBody(message), undefined, ownAddress);
 }

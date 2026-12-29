@@ -23,7 +23,13 @@ import {
   type DeploymentEnvironment,
 } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { seedNonproductionHistory } from "@waitron/fiscal-verifactu/test/drain-fixtures.js";
+import { selectFiscalModule } from "@waitron/module";
+import { ALL_MODULES } from "./modules.js";
+import { writeModuleConfig } from "./module-config.js";
+import {
+  seedPendingSubmissions,
+  seedNonproductionHistory,
+} from "@waitron/fiscal-verifactu/test/drain-fixtures.js";
 import { beginEnvironmentMove } from "@waitron/provisioning";
 import { NODE_MIGRATIONS } from "@waitron/node-db";
 import { seedBusinessDay, seedVenueSettings } from "@waitron/db/testing/seed.js";
@@ -65,17 +71,43 @@ it.each([
   expect(html).toContain(
     `this box is set up for ${host === "production" ? "real sales" : "practice"}.`,
   );
-  expect(html).toContain("This choice cannot be made over HTTP.");
+  expect(html).not.toContain("This choice cannot be made over HTTP.");
+  expect(html).not.toContain('class="row"');
   expect(html).not.toContain('action="/recovery-api/environment/start-again');
   const socket = new TLSSocket(new Socket());
   try {
     const secure = await (
       await surface.request("https://box.test/", {}, { incoming: { socket } })
     ).text();
-    expect(secure).toContain('action="/recovery-api/environment/start-again');
-    expect(secure).toMatch(/<button class="danger"[^>]*>Open setup</);
-    expect(secure.includes("does not send invoices")).toBe(host === "preproduction");
-    expect(secure).toContain(">Stop</button>");
+    expect(secure).not.toContain('name="password"');
+    for (const [query, name, detail, action] of [
+      [
+        "recover",
+        "Recover from backup",
+        "Sales made after the last backup may be lost.",
+        "Recover",
+      ],
+      [
+        "set-up",
+        "Set up again",
+        "Only if there is no backup. All data will be lost.",
+        "Set up again",
+      ],
+    ]) {
+      expect(secure).toContain(
+        `&amp;${query}="><span><strong>${name}</strong><small>${detail}</small>`,
+      );
+      const form = await (
+        await surface.request("https://box.test/?" + query, {}, { incoming: { socket } })
+      ).text();
+      expect(form).toContain(`<h1>${name}</h1>`);
+      expect(form).toContain(detail);
+      expect(form).toContain('action="/recovery-api/environment/start-again');
+      expect(form).toContain('value="keep" formnovalidate autofocus>Stop</button>');
+      expect(form).toContain(
+        `class="danger" type="submit" name="choice" value="move">${action}</button>`,
+      );
+    }
   } finally {
     socket.destroy();
   }
@@ -169,12 +201,12 @@ async function recoveryFixture(
 async function post(
   app: Hono,
   fields: Record<string, string>,
-  options: { secure?: boolean; origin?: string; locale?: string } = {},
+  options: { secure?: boolean; origin?: string; locale?: string; recover?: boolean } = {},
 ) {
   const socket = options.secure === false ? new Socket() : new TLSSocket(new Socket());
   try {
     return await app.request(
-      "https://box.test/recovery-api/environment/start-again",
+      "https://box.test/recovery-api/environment/start-again" + (options.recover ? "?recover" : ""),
       {
         method: "POST",
         body: new URLSearchParams(fields),
@@ -203,7 +235,9 @@ it("moves the installed database unchanged and requests a restart", async () => 
   const app = await f.boot();
   const response = await post(app, { choice: "move", password: PASSWORD });
   expect(response.status).toBe(200);
-  expect(await response.text()).toContain("<h1>The box is restarting</h1>");
+  const answer = await response.text();
+  expect(answer).toContain("<h1>The box is restarting</h1>");
+  expect(answer).toContain('history.replaceState(null, "", "/")');
   expect(f.exit).toHaveBeenCalledWith(0);
   expect(f.log).toHaveBeenCalledWith("info", "recovery.environment_moved", {
     folder: expect.stringContaining("state/records/set-aside/"),
@@ -230,7 +264,9 @@ it("logs a Move whose restart fails, leaves nothing unhandled, and keeps serving
   f.exit.mockImplementation(() => {
     throw new Error("exit failed");
   });
-  expect((await post(app, { choice: "move", password: PASSWORD })).status).toBe(200);
+  const answer = await post(app, { choice: "move", password: PASSWORD }, { recover: true });
+  expect(answer.status).toBe(200);
+  expect(await answer.text()).toContain("/?recover=backup&box-language=en-GB");
   await vi.waitFor(() =>
     expect(f.log).toHaveBeenCalledWith("error", "server.restart_failed", {
       errorCode: null,
@@ -247,7 +283,10 @@ it("Stop writes no choice or password counter and a corrected host can retry", a
   const before = (await readdir(f.stateDir)).sort();
   const response = await post(app, { choice: "keep" });
   expect(response.status).toBe(200);
-  expect(await response.text()).toContain('action="/recovery-api/environment/start-again');
+  const stopped = await response.text();
+  expect(stopped).toContain("&amp;recover=");
+  expect(stopped).toContain("&amp;set-up=");
+  expect(stopped).not.toContain('name="password"');
   expect(await readFile(join(f.venueDir, "venue.db"))).toEqual(f.original);
   expect((await readdir(f.stateDir)).sort()).toEqual(before);
   expect(f.exit).not.toHaveBeenCalled();
@@ -268,7 +307,9 @@ it.each([
   const app = await f.boot();
   const response = await post(app, { choice: "move", password: PASSWORD });
   expect(response.status).toBe(403);
-  expect(await response.text()).toContain("administrator password");
+  expect(await response.text()).toContain(
+    '<p id="environment-password-error">This is not an administrator&#39;s password.</p>',
+  );
   expect(await readFile(join(f.venueDir, "venue.db"))).toEqual(f.original);
   expect(f.exit).not.toHaveBeenCalled();
 });
@@ -289,14 +330,14 @@ it("offers the password and safe Stop in English and Spanish only over HTTPS", a
   const f = await recoveryFixture();
   const app = await f.boot();
   for (const [locale, move, stop] of [
-    ["en-GB", "Open setup", "Stop"],
+    ["en-GB", "Set up again", "Stop"],
     ["es-ES", ENVIRONMENT_RECOVERY_WORDS["es-ES"].move, "Parar"],
   ]) {
     const socket = new TLSSocket(new Socket());
     try {
       const html = await (
         await app.request(
-          "https://box.test/",
+          "https://box.test/?set-up",
           { headers: { "Accept-Language": locale! } },
           { incoming: { socket } },
         )
@@ -304,7 +345,7 @@ it("offers the password and safe Stop in English and Spanish only over HTTPS", a
       expect(html).toContain(`environment/start-again?box-language=${locale}"`);
       expect(html).toContain('name="password"');
       expect(html).toContain(`>${move}</button>`);
-      expect(html).toContain(`formnovalidate>${stop}</button>`);
+      expect(html).toContain(`formnovalidate autofocus>${stop}</button>`);
       const insecure = await (
         await app.request("/", { headers: { "Accept-Language": locale! } })
       ).text();
@@ -313,6 +354,20 @@ it("offers the password and safe Stop in English and Spanish only over HTTPS", a
       socket.destroy();
     }
   }
+  const wrong = await app.request(
+    "https://box.test/recovery-api/environment/start-again?recover",
+    {
+      method: "POST",
+      headers: { Origin: "https://box.test" },
+      body: new URLSearchParams({ choice: "move", password: "wrong" }),
+    },
+    { incoming: { socket: new TLSSocket(new Socket()).destroy() } },
+  );
+  expect(wrong.status).toBe(403);
+  const retry = await wrong.text();
+  expect(retry).toContain("<h1>Recover from backup</h1>");
+  expect(retry).toContain("start-again?box-language=en-GB&amp;recover");
+  expect(retry).toContain('aria-invalid="true"');
   const empty = await post(app, { choice: "move", password: "" });
   expect(empty.status).toBe(400);
   expect(await empty.text()).toContain('aria-invalid="true"');
@@ -329,6 +384,62 @@ it("offers the password and safe Stop in English and Spanish only over HTTPS", a
   const refused = await duplicate.text();
   expect(refused).toContain(formLine("Request unsuccessful, please try again."));
   expect(refused).not.toMatch(/<input[^>]* aria-invalid=/);
+});
+
+describe("unsent invoices on the wrong box", () => {
+  const venue = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+  async function openPages(stamp: DeploymentEnvironment, count: number) {
+    await writeModuleConfig(
+      venue.db,
+      selectFiscalModule(ALL_MODULES, "verifactu", { overrides: new Map() }),
+      null,
+    );
+    if (count) await seedPendingSubmissions(venue.db, { count });
+    const f = await recoveryFixture("admin", "active", venue.db, true, stamp);
+    f.baseEnv.WAITRON_ENV = stamp === "production" ? "preproduction" : "production";
+    const app = await f.boot();
+    const pages = async () =>
+      Promise.all(
+        ["/", "/?set-up", "/?recover"].map(async (route) =>
+          (
+            await app.request(
+              "https://box.test" + route,
+              { headers: { "Accept-Language": "en-GB" } },
+              { incoming: { socket: new TLSSocket(new Socket()).destroy() } },
+            )
+          ).text(),
+        ),
+      );
+    return { f, pages };
+  }
+  it("warns before either choice and logs when pending records cannot be counted", async () => {
+    const { f, pages } = await openPages("production", 2);
+    await filesystem.rename(join(f.venueDir, "venue.db"), join(f.venueDir, "venue.saved"));
+    for (const page of await pages())
+      expect(page).toContain(
+        "The box does not send invoice records to the tax agency from the data it sets aside.",
+      );
+    expect(f.log).toHaveBeenCalledWith("warn", "recovery.unsent_count_failed");
+  });
+  it.each([
+    ["production", 1, "1 invoice record on this box has not been sent to the tax agency."],
+    ["production", 2, "2 invoice records on this box have not been sent to the tax agency."],
+    ["production", 0, ""],
+    ["preproduction", 2, ""],
+  ] as const)(
+    "shows only a positive real count for %s with %i pending",
+    async (stamp, count, line) => {
+      const { f, pages } = await openPages(stamp, count);
+      const html = await pages();
+      expect(html[0]).toContain("This box cannot use this restaurant");
+      expect(html[1]).toContain('name="password"');
+      for (const page of html) {
+        if (line) expect(page).toContain('<p class="line">' + line + "</p>");
+        else expect(page).not.toContain("invoice record");
+      }
+      expect(await readFile(join(f.venueDir, "venue.db"))).toEqual(f.original);
+    },
+  );
 });
 
 describe("unstamped non-production history", () => {

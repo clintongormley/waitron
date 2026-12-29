@@ -15,6 +15,12 @@ export function takeRecoveryDestination(first: FirstSetupStatus) {
   if (first.busy || first.resolution) return undefined;
   const saved = sessionStorage.getItem(recoveryDestination);
   if (saved !== null) sessionStorage.removeItem(recoveryDestination);
+  const url = new URL(location.href);
+  if (unclaimed(first) && url.searchParams.get("recover") === "backup") {
+    url.searchParams.delete("recover");
+    history.replaceState(history.state, "", url);
+    return "role";
+  }
   if (unclaimed(first) && (saved === "role" || saved === "mode" || saved === "connect"))
     return saved;
   return undefined;

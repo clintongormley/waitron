@@ -8,6 +8,7 @@ import { keyRingVariables, loadBoxEnv } from "./box-env.js";
 import { boxSecrets } from "./recovery-secrets.js";
 import { finishTlsInstall } from "./box-tls-install.js";
 import { isUnset } from "./env-value.js";
+import { pageLog } from "./node-entry-failure-log.js";
 import { createLogger } from "./logger.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import {
@@ -147,6 +148,7 @@ export async function startServerOrFirstSetupResolution(
         reason: admission.error.reason ?? null,
         surveyReason: admission.explained ?? null,
       });
+      const logDir = resolveLogDir(env, admission.roots.stateDir);
       return listen(
         recoveryApp({
           state: refusedAtStart(
@@ -156,7 +158,7 @@ export async function startServerOrFirstSetupResolution(
           ),
           refusedAtStart: true,
           box: { roots: admission.roots, baseEnv: env },
-          logDir: resolveLogDir(env, admission.roots.stateDir),
+          logDir,
           knownSecrets: await boxSecrets(env, admission.roots.stateDir),
           onRetry: async () => {
             requestRestart();
@@ -166,6 +168,7 @@ export async function startServerOrFirstSetupResolution(
             ? {}
             : {
                 startAgain: {
+                  reportLog: pageLog(logDir, () => new Date(), log),
                   roots: admission.roots,
                   survey: admission.survey,
                   environmentKeys: keyRingVariables(env),

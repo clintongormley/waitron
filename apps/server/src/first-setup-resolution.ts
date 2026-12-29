@@ -12,10 +12,7 @@ import { discardHeldSetupAdmin } from "./cloud-client.js";
 import { AppError, readVariable } from "@waitron/shared";
 import { inspectSetupMove, moveSetupFiles } from "./restore-handover.js";
 import { type Database, readDeploymentEnvironment } from "@waitron/db";
-import { enabledModules, fiscalSlot } from "@waitron/module";
-import { ALL_MODULES } from "@waitron/composition";
-import { readModuleConfig } from "./module-config.js";
-import { clearMove, venueFile } from "./recovery-environment.js";
+import { clearMove, venueFile, recoveryOutbox } from "./recovery-environment.js";
 import { createProblemReportStore } from "./problem-report-store.js";
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -438,7 +435,7 @@ export function createFirstSetupResolutionActions(
       schema: {},
     }) as unknown as Database;
     if ((await readDeploymentEnvironment(db)) !== "production") return;
-    const { outbox } = fiscalSlot(enabledModules(ALL_MODULES, await readModuleConfig(db)), null);
+    const outbox = await recoveryOutbox(db);
     return outbox?.countUnsent(db);
   }
   async function salesRisk(includeCount = false) {

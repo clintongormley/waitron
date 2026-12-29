@@ -2,6 +2,7 @@ import { BOX_CANNOT_START } from "@waitron/shared";
 import type { WaitingUiLocale } from "./waiting-page.js";
 
 const catalan = {
+  triedAgain: "Waitron ho ha tornat a intentar i no ha arrencat.",
   report: "Informa d’un problema",
   reportSaved:
     "Aquest informe explica amb detall què ha fallat en aquest servidor. Es desa en aquest dispositiu i no s’envia.",
@@ -21,6 +22,7 @@ const catalan = {
 /** The words around the page `../start-failure-page.ts` draws. */
 export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> = {
   "en-GB": {
+    triedAgain: "Waitron tried again and did not start.",
     report: "Report a problem",
     reportSaved:
       "This report says in detail what went wrong on this box. It is saved on this device and is not sent.",
@@ -37,6 +39,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     dataKept: "This box keeps the data it had before the recovery.",
   },
   "es-ES": {
+    triedAgain: "Waitron lo ha intentado de nuevo y no ha arrancado.",
     report: "Informar de un problema",
     reportSaved:
       "Este informe explica en detalle qué ha fallado en este servidor. Se guarda en este dispositivo y no se envía.",
@@ -64,6 +67,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     dataKept: "Este servidor conserva les dades que tenia abans de la recuperació.",
   },
   "gl-ES": {
+    triedAgain: "Waitron volveuno intentar e non arrancou.",
     report: "Informa dun problema",
     reportSaved:
       "Este informe explica en detalle o que fallou neste servidor. Gárdase neste dispositivo e non se envía.",
@@ -80,6 +84,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     dataKept: "Este servidor conserva os datos que tiña antes da recuperación.",
   },
   "eu-ES": {
+    triedAgain: "Waitron berriro saiatu da eta ez da abiarazi.",
     report: "Jakinarazi arazo bat",
     reportSaved:
       "Txosten honek xehetasunez azaltzen du zerk huts egin duen Waitron zerbitzari honetan. Gailu honetan gordetzen da eta ez da bidaltzen.",
@@ -229,36 +234,54 @@ export const START_FAILURE_CAUSE_WORDS = {
 
 export const OPEN_SETUP_WORDS = {
   "en-GB": {
+    move: "Open setup",
+    unsent: "The box does not send invoices to the tax agency from the data it sets aside.",
+    insecure: "The choice was sent over an insecure connection. Nothing was changed.",
     line: "You can recover from backup or set up again.",
     detail:
       "In setup you can recover from backup or set up again. The box does not set the restaurant's data aside until you choose.",
     heading: "If the spare box does not work",
   },
   "es-ES": {
+    move: "Abrir la configuración",
+    unsent: "El servidor no envía a la AEAT facturas de los datos apartados.",
+    insecure: "La elección se envió por una conexión no segura. No se ha cambiado nada.",
     line: "Puedes recuperar desde una copia de seguridad o configurar de nuevo.",
     detail:
       "En la configuración puedes recuperar desde una copia de seguridad o configurar de nuevo. El servidor no aparta los datos del restaurante hasta que elijas.",
     heading: "Si el servidor de reserva no funciona",
   },
   "ca-ES": {
+    move: "Obre la configuració",
+    unsent: "El servidor no envia a l’Agència Tributària factures de les dades apartades.",
+    insecure: "L’opció s’ha enviat per una connexió insegura. No s’ha canviat res.",
     line: "Pots recuperar des d’una còpia de seguretat o tornar a configurar.",
     detail:
       "A la configuració pots recuperar des d’una còpia de seguretat o tornar a configurar. El servidor no aparta les dades del restaurant fins que triïs.",
     heading: "Si el servidor de reserva no funciona",
   },
   "ca-ES-valencia": {
+    move: "Obri la configuració",
+    unsent: "El servidor no envia a l’Agència Tributària factures de les dades apartades.",
+    insecure: "L’opció s’ha enviat per una connexió insegura. No s’ha canviat res.",
     line: "Pots recuperar des d’una còpia de seguretat o tornar a configurar.",
     detail:
       "En la configuració pots recuperar des d’una còpia de seguretat o tornar a configurar. El servidor no aparta les dades del restaurant fins que tries.",
     heading: "Si el servidor de reserva no funciona",
   },
   "gl-ES": {
+    move: "Abre a configuración",
+    unsent: "O servidor non envía á Axencia Tributaria facturas dos datos apartados.",
+    insecure: "A elección enviouse por unha conexión insegura. Non se cambiou nada.",
     line: "Podes recuperar desde unha copia de seguridade ou configurar de novo.",
     detail:
       "Na configuración podes recuperar desde unha copia de seguridade ou configurar de novo. O servidor non aparta os datos do restaurante ata que escollas.",
     heading: "Se o servidor de reserva non funciona",
   },
   "eu-ES": {
+    move: "Ireki konfigurazioa",
+    unsent: "Zerbitzariak ez dio Zerga Agentziari bereizitako datuen fakturarik bidaltzen.",
+    insecure: "Aukera konexio ez-seguru baten bidez bidali da. Ez da ezer aldatu.",
     line: "Segurtasun-kopia batetik berreskuratu edo berriro konfiguratu ahal izango duzu.",
     detail:
       "Konfigurazioan, segurtasun-kopia batetik berreskuratu edo berriro konfiguratu ahal izango duzu. Zerbitzariak ez ditu jatetxearen datuak bereiziko aukeratu arte.",

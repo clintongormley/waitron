@@ -121,7 +121,9 @@ async function shown(app: Hono | undefined) {
   return {
     // The report's line stands empty until Waitron has the report.
     lines: texts(/<p class="line"[^>]*>(.*?)<\/p>/g).filter((line) => line !== ""),
-    ways: texts(/(?:<(?:h2|li)>|value="move">)(.*?)</g),
+    ways: texts(
+      /(?:<(?:h2|li)>|value="move">|class="row" href="[^"]+&amp;(?:recover|set-up)="><span>)(.*?)</g,
+    ),
   };
 }
 
@@ -185,8 +187,16 @@ it("only the browser that last opened setup can use it, until Back", async () =>
   );
   expect((await secureRequest(app, setupStatus)).status).toBe(404);
   expect(await (await app.request("/")).text()).not.toContain("setup=");
-  expect((await reportAndPage(app)).page.body).toContain("setup=");
-  expect(await (await secureRequest(app, "/?setup")).text()).toContain("Administrator password");
+  const firstPage = (await reportAndPage(app)).page.body;
+  expect(firstPage).toContain("setup=");
+  expect(firstPage).toContain("<strong>Open setup</strong>");
+  const setup = await (await secureRequest(app, "/?setup")).text();
+  expect(setup).toContain("Administrator password");
+  expect(setup).toContain("<h1>Open setup</h1>");
+  expect(setup).toContain(">Open setup</button>");
+  expect(setup).toContain(
+    "The box does not send invoices to the tax agency from the data it sets aside.",
+  );
   const http = await app.request("/recovery-api/setup", {
     method: "POST",
     body: typed,
@@ -539,7 +549,14 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
     paired,
     {
       [UNKNOWN]: page([], ...SWITCH),
-      [WRONG]: page([REAL], "Open setup"),
+      [WRONG]: page(
+        [
+          REAL,
+          "The box does not send invoice records to the tax agency from the data it sets aside.",
+        ],
+        "Recover from backup",
+        "Set up again",
+      ),
       [FULL]: page([UNUSABLE], ...SWITCH),
       [MISSING]: page([], ...SWITCH),
       "migrations.incomplete": page(["The restaurant's data is still on this box."], ...SWITCH),
@@ -626,7 +643,7 @@ it.each<[string, Arrange, ((file: string) => Promise<unknown>) | null, boolean]>
   ["a spare whose node.db is damaged", spare, garbage, true],
   ["a main box whose node.db is damaged", all(), garbage, true],
   ["a main box whose node.db is a folder", all(), folder, true],
-])("after Open setup on %s, a restore asks about the other box", async (...given) => {
+])("after setting data aside on %s, a restore asks about the other box", async (...given) => {
   const [, arrange, damage, asks] = given;
   const roots = await failedBox("production", true, all(withAdmin, arrange));
   await damage?.(join(roots.venueDir, "node.db"));

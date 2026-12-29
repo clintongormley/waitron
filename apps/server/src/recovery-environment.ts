@@ -8,7 +8,9 @@ import { DatabaseSync } from "node:sqlite";
 import { damageOf } from "./first-setup-database-holdings.js";
 import { access, constants, lstat } from "node:fs/promises";
 import { join } from "node:path";
-import type { Database } from "@waitron/db";
+import { type Database, readDeploymentEnvironment } from "@waitron/db";
+import { enabledModules, fiscalSlot } from "@waitron/module";
+import { readModuleConfig } from "./module-config.js";
 import { lockVenueDatabase } from "@waitron/db";
 import { ALL_MODULES } from "@waitron/composition";
 import {
@@ -133,6 +135,20 @@ export async function readRecoveryDatabase<T>(
   } finally {
     opened.connection.close();
   }
+}
+
+export async function recoveryOutbox(db: Database) {
+  return fiscalSlot(enabledModules(ALL_MODULES, await readModuleConfig(db)), null).outbox;
+}
+
+export async function unsentOnDisk(roots: Roots, log?: Logger) {
+  return readRecoveryDatabase(roots, async (db) => {
+    if ((await readDeploymentEnvironment(db)) !== "production") return;
+    return (await recoveryOutbox(db))?.countUnsent(db);
+  }).catch(() => {
+    log?.("warn", "recovery.unsent_count_failed");
+    return "unknown" as const;
+  });
 }
 
 async function mismatch(roots: Roots, baseEnv: NodeJS.ProcessEnv): Promise<AppError | undefined> {

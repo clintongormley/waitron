@@ -73,13 +73,11 @@ export const resetName = (locale: SupportedLocale) =>
 
 const RESET_STYLE = `
 setup-recovery-reset { display: block; }
-setup-recovery-reset p { margin: 0 0 var(--wt-space-2); }
+setup-recovery-reset p { margin: 0 0 var(--wt-space-3); }
 setup-recovery-reset wt-input {
 margin-block-start: var(--wt-space-4);
-max-width: var(--wt-form-max-width);
 }
 setup-recovery-reset wt-button + wt-button { margin-inline-start: var(--wt-space-1); }
-setup-recovery-reset wt-form-actions { margin-top: var(--wt-space-4); }
 `;
 
 /** The page's question, which `apps/setup/src/screens/recovery-reset.ts` draws. */

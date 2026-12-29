@@ -1,11 +1,8 @@
 import { lstat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readDeploymentEnvironment } from "@waitron/db";
-import { enabledModules, fiscalSlot } from "@waitron/module";
 import { VENUE_FILE, WAL_SUFFIX, SHM_SUFFIX } from "@waitron/store";
-import { ALL_MODULES } from "./modules.js";
-import { readModuleConfig } from "./module-config.js";
-import { readRecoveryDatabase } from "./recovery-environment.js";
+import { readRecoveryDatabase, recoveryOutbox } from "./recovery-environment.js";
 import { lastSaleAt } from "./box-health.js";
 import { mkdir, mkdtemp, rm, rmdir } from "node:fs/promises";
 import { readFileSync } from "node:fs";
@@ -85,7 +82,7 @@ export async function readSnapshotVenue(mount: string) {
     async (db) => {
       const environment = await readDeploymentEnvironment(db);
       if (environment === null) throw new Error("Unknown environment");
-      const { outbox } = fiscalSlot(enabledModules(ALL_MODULES, await readModuleConfig(db)), null);
+      const outbox = await recoveryOutbox(db);
       return {
         lastSaleAt: await lastSaleAt(db),
         unsentRecords: environment === "production" && outbox ? await outbox.countUnsent(db) : null,

@@ -7,7 +7,7 @@ it("boots the recovery control, allows retry after a lost reply and keeps waitin
   const host = document.createElement("setup-recovery-reset");
   host.lang = "en-GB";
   const main = document.body.appendChild(document.createElement("main"));
-  main.append(host);
+  main.append(document.createElement("h1"), host);
   const listeners = new AbortController();
   const add = window.addEventListener.bind(window);
   vi.spyOn(window, "addEventListener").mockImplementation((type, listener, options) => {
@@ -36,10 +36,11 @@ it("boots the recovery control, allows retry after a lost reply and keeps waitin
       throw new TypeError("Disconnected");
     });
     await reset.click();
-    await expect.element(page.getByRole("status")).toBeVisible();
-    expect(host.querySelector("[role=status]")?.textContent).toContain(
-      RESET_BOX.en["servers.self_reset_wait"],
-    );
+    await expect
+      .element(page.getByRole("heading", { name: "The box is restarting" }))
+      .toBeVisible();
+    expect(host.querySelector("[role=status] .spinner")).not.toBeNull();
+    expect(host.textContent).not.toContain("Restarting is taking longer than expected.");
     expect(host.querySelector("a")).toBeNull();
     // The visibility assertion can advance the clock after the first setup poll.
     await vi.advanceTimersByTimeAsync(59_999 - (performance.now() - started));
@@ -49,7 +50,7 @@ it("boots the recovery control, allows retry after a lost reply and keeps waitin
     post.mockImplementation(async () => Response.json({ failures: 3 }));
     await vi.advanceTimersByTimeAsync(1);
     expect(open).toHaveBeenCalledOnce();
-    expect(host.textContent).toContain(RESET_BOX.en["servers.self_reset_timeout"]);
+    expect(host.textContent).toContain("Restarting is taking longer than expected.");
     expect(host.querySelector("a")).toBeNull();
   } finally {
     main.remove();

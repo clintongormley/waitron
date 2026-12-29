@@ -1,3 +1,4 @@
+import { renderEnvironmentSection } from "./recovery-administrator.js";
 import { EventEmitter } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
@@ -20,13 +21,15 @@ import { AppError, type SupportedLocale } from "@waitron/shared";
 import { FULL_DISK_BYTES } from "./boot-failure.js";
 import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
-import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
+import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import {
+  bottomText,
   mountStartAgainChoice,
-  movedFolder,
-  renderStartAgainSection,
   type StartAgainMessage,
   type StartAgainView,
 } from "./recovery-start-again.js";
@@ -76,209 +79,12 @@ function survey(units: StartAgainUnit[]): Choice {
   };
 }
 
-const OWNER_EXAMPLE = survey([fileUnit("venue", "venue.db")]);
-
-function render(input: Partial<Parameters<typeof renderStartAgainSection>[0]> = {}): string {
-  return renderStartAgainSection({
-    survey: OWNER_EXAMPLE,
-    locale: "en-GB",
-    secure: true,
-    ...input,
-  });
-}
-
-/** The text of each `<li>` in the found-files list, in order. */
-function listed(html: string): string[] {
-  return [...html.matchAll(/<li>([^<]*)<\/li>/g)].map((match) => match[1]!);
-}
-
-describe("renderStartAgainSection", () => {
-  it("lists the owner's example as venue/venue.db", () => {
-    const html = render();
-    expect(html).toContain(escapeHtml("Files found:"));
-    expect(listed(html)).toEqual(["venue/venue.db"]);
-  });
-
-  it("lists a folder with a trailing slash, and a database followed by its side files", () => {
-    const html = render({
-      survey: survey([
-        fileUnit("venue", "venue.db", ["venue.db-wal", "venue.db-shm", "venue.db"]),
-        folderUnit("state", "first-setup-resolutions/abc"),
-      ]),
-    });
-    expect(listed(html)).toEqual([
-      "venue/venue.db",
-      "venue/venue.db-wal",
-      "venue/venue.db-shm",
-      "state/first-setup-resolutions/abc/",
-    ]);
-  });
-
-  it("escapes a found path holding markup", () => {
-    const html = render({ survey: survey([fileUnit("venue", "<b>x</b>")]) });
-    expect(html).not.toContain("<b>x</b>");
-    expect(listed(html)).toEqual([escapeHtml("venue/<b>x</b>")]);
-  });
-
-  it("says the choice cannot be made over HTTP and omits the form", () => {
-    for (const [locale, refusal] of [
-      ["en-GB", "This choice cannot be made over HTTP."],
-      ["es-ES", "Esta elección no se puede hacer por HTTP."],
-    ] as const) {
-      const html = render({ locale, secure: false });
-      expect(html, locale).not.toMatch(/<input\b/);
-      expect(html, locale).not.toMatch(/<form\b/);
-      expect(html, locale).toContain(`<p>${escapeHtml(refusal)}</p>`);
-      expect(listed(html), locale).toEqual(["venue/venue.db"]);
-    }
-    const secure = render();
-    expect(secure).toContain('<input type="password"');
-    expect(secure).not.toContain(escapeHtml(START_AGAIN_PAGE_WORDS["en-GB"].insecureForm));
-  });
-
-  it("with secure: false, draws a refusal's red line in place of the insecure-form text, and still no password box", () => {
+describe("interrupted setup confirmation", () => {
+  it("shows each refusal above the actions without marking a valid password field", () => {
     for (const locale of LANGS) {
       const text = START_AGAIN_PAGE_WORDS[locale];
-      const html = render({ locale, secure: false, message: { kind: "insecure" } });
-      const message = formLine(text.insecure, "start-again-message");
-      expect(html, locale).toContain(message);
-      expect(html, locale).not.toContain(escapeHtml(text.insecureForm));
-      expect(html.indexOf(message), locale).toBeGreaterThan(html.indexOf("</ul>"));
-      expect(html, locale).not.toMatch(/<input\b/);
-      expect(html, locale).not.toMatch(/<form\b/);
-    }
-  });
-
-  it("marks the choice group legend as required in both languages", () => {
-    for (const [locale, choice] of [
-      ["en-GB", "What should the box do?"],
-      ["es-ES", "¿Qué debe hacer el servidor?"],
-    ] as const) {
-      const html = render({ locale });
-      const legend = `<fieldset>\n<legend>${escapeHtml(choice)} <span class="required">*</span></legend>`;
-      expect(html, locale).toContain(legend);
-      expect(html.indexOf(legend), locale).toBeLessThan(html.indexOf('type="radio"'));
-      expect(html.indexOf(legend), locale).toBeGreaterThan(html.indexOf('type="password"'));
-    }
-  });
-
-  it("a moved answer draws no form: no password, no radios, no Continue", () => {
-    for (const locale of LANGS) {
-      const text = START_AGAIN_PAGE_WORDS[locale];
-      const html = render({ locale, message: { kind: "moved", folder: "state/<i>aside</i>" } });
-      expect(html, locale).toContain(
-        `<p id="start-again-message">${escapeHtml(text.moved("state/<i>aside</i>"))}</p>`,
-      );
-      expect(html, locale).not.toMatch(/<form\b|<input\b|<button\b|<fieldset\b/);
-      expect(html, locale).not.toContain(escapeHtml(text.continue));
-    }
-  });
-
-  it("shows 50 paths and 'and N more'", () => {
-    const units = Array.from({ length: 53 }, (_, i) =>
-      fileUnit("state", `found-${String(i).padStart(2, "0")}.json`),
-    );
-    for (const locale of LANGS) {
-      const html = render({ locale, survey: survey(units) });
-      const lines = listed(html);
-      expect(lines, locale).toHaveLength(51);
-      expect(lines[49], locale).toBe("state/found-49.json");
-      expect(lines[50], locale).toBe(escapeHtml(START_AGAIN_PAGE_WORDS[locale].more(3)));
-    }
-    expect(START_AGAIN_PAGE_WORDS["en-GB"].more(3)).toBe("and 3 more");
-    expect(START_AGAIN_PAGE_WORDS["es-ES"].more(3)).toBe("y 3 más");
-    const exactly50 = listed(render({ survey: survey(units.slice(0, 50)) }));
-    expect(exactly50).toHaveLength(50);
-    expect(exactly50.at(-1)).toBe("state/found-49.json");
-  });
-
-  it("marks both fields required, and posts the password, the choice and the list", () => {
-    const html = render();
-    expect(html).toContain(
-      '<form method="post" action="/recovery-api/start-again" class="box-form" novalidate>',
-    );
-    const password = html.match(/<input type="password"[^>]*>/)![0];
-    expect(password).toContain('name="password"');
-    expect(password).toContain('autocomplete="current-password"');
-    expect(password).toMatch(/\brequired\b/);
-    expect(html).toContain(
-      '<label for="start-again-password">Administrator password <span class="required">*</span></label>',
-    );
-    const radios = [...html.matchAll(/<input type="radio"[^>]*>/g)].map((match) => match[0]);
-    expect(radios).toHaveLength(2);
-    expect(radios[0]).toContain('value="keep"');
-    expect(radios[1]).toContain('value="move"');
-    for (const radio of radios) {
-      expect(radio).toContain('name="choice"');
-      expect(radio).toMatch(/\brequired\b/);
-      expect(radio).not.toContain("checked");
-    }
-    expect(html).toContain(`<input type="hidden" name="listed" value="${"d".repeat(64)}">`);
-    expect(html).toContain('<button type="submit">Continue</button>');
-    expect(html).not.toMatch(/style=|color|font|size/i);
-  });
-
-  it("shows each choice's title in bold, its detail, and Move's unsent line", () => {
-    for (const locale of LANGS) {
-      const text = START_AGAIN_PAGE_WORDS[locale];
-      const html = render({ locale });
-      const keep = html.indexOf(`<strong>${escapeHtml(text.keepTitle)}</strong>`);
-      const keepDetail = html.indexOf(escapeHtml(text.keepDetail));
-      const move = html.indexOf(`<strong>${escapeHtml(text.moveTitle)}</strong>`);
-      const moveDetail = html.indexOf(escapeHtml(text.moveDetail));
-      const unsent = html.indexOf(escapeHtml(text.moveUnsent));
-      expect(keep, locale).toBeGreaterThan(-1);
-      expect([keep, keepDetail, move, moveDetail, unsent], locale).toEqual(
-        [keep, keepDetail, move, moveDetail, unsent].sort((a, b) => a - b),
-      );
-      expect(keepDetail, locale).toBeGreaterThan(keep);
-    }
-  });
-
-  it("after a refused Move that cannot be moved aside, neither choice is checked", () => {
-    const html = render({ chosen: "move", message: { kind: "moveUnavailable" } });
-    const radios = [...html.matchAll(/<input type="radio"[^>]*>/g)].map((match) => match[0]);
-    expect(radios).toHaveLength(2);
-    for (const radio of radios) expect(radio).not.toContain("checked");
-  });
-
-  it("puts Continue in its own paragraph, so the Retry form below it does not touch it", () => {
-    for (const locale of LANGS) {
-      const html = render({ locale });
-      expect(html, locale).toContain(
-        `<p><button type="submit">${escapeHtml(START_AGAIN_PAGE_WORDS[locale].continue)}</button></p>\n</form>`,
-      );
-    }
-  });
-
-  it("re-checks the chosen radio after a refusal", () => {
-    const html = render({ chosen: "move", message: { kind: "wrongPassword" } });
-    const radios = [...html.matchAll(/<input type="radio"[^>]*>/g)].map((match) => match[0]);
-    expect(radios[0]).not.toContain("checked");
-    expect(radios[1]).toContain("checked");
-  });
-
-  it("the full-disk and forgotten-password words end with the restore-a-backup clause, in both languages", () => {
-    for (const key of ["diskFull", "forgotten"] as const) {
-      expect(START_AGAIN_PAGE_WORDS["en-GB"][key], key).toMatch(
-        /these files included, unless a backup is restored afterwards\.$/,
-      );
-      expect(START_AGAIN_PAGE_WORDS["es-ES"][key], key).toMatch(
-        /también estos archivos, salvo que después se restaure una copia de seguridad\.$/,
-      );
-    }
-  });
-
-  it("shows each message in both languages in its place", () => {
-    const fieldOf = (html: string, id: string) =>
-      html.match(new RegExp(`<p id="${id}">([^<]*)</p>`))?.[1];
-    const bottomOf = (html: string) =>
-      html.match(
-        /<p id="start-again-message" class="form-message" role="alert"><svg [^>]*><path [^>]*\/><\/svg><span>([^<]*)<\/span><\/p>/,
-      )?.[1];
-    const continueAt = (html: string) => html.indexOf('<button type="submit">');
-    for (const locale of LANGS) {
-      const text = START_AGAIN_PAGE_WORDS[locale];
+      const failed = WAITING_PAGE_WORDS[locale].carryOn.failed;
+      expect(bottomText({ kind: "choiceMissing" }, locale)).toBe(failed);
       const bottomOnly: Array<[StartAgainMessage, string]> = [
         [
           { kind: "filesChanged" },
@@ -298,64 +104,36 @@ describe("renderStartAgainSection", () => {
             ? "Request unsuccessful, please try again."
             : "No se pudo completar la solicitud. Inténtalo de nuevo.",
         ],
-        [{ kind: "insecure" }, text.insecure],
-        [{ kind: "otherPage" }, text.otherPage],
+        [{ kind: "insecure" }, failed],
+        [{ kind: "otherPage" }, failed],
         [{ kind: "busy" }, text.busy],
-        [{ kind: "diskFull" }, text.diskFull],
-        [{ kind: "moveUnavailable" }, text.moveUnavailable],
+        [{ kind: "moveUnavailable" }, ENVIRONMENT_RECOVERY_WORDS[locale].unavailable],
         [{ kind: "notSaved" }, text.notSaved],
-        [{ kind: "notFinished" }, text.notFinished],
-        [{ kind: "throttled", minutes: 1 }, `${text.throttled(1)} ${text.forgotten}`],
-        [{ kind: "throttled", minutes: 4 }, `${text.throttled(4)} ${text.forgotten}`],
+        [{ kind: "notFinished" }, failed],
+        [{ kind: "throttled", minutes: 1 }, `${text.throttled(1)}`],
+        [{ kind: "throttled", minutes: 4 }, `${text.throttled(4)}`],
       ];
       for (const [message, expected] of bottomOnly) {
-        const html = render({ locale, message });
-        expect(bottomOf(html), `${locale} ${message.kind}`).toBe(escapeHtml(expected));
-        expect(html.indexOf('id="start-again-message"'), message.kind).toBeLessThan(
-          continueAt(html),
-        );
-        expect(html.indexOf('id="start-again-message"'), message.kind).toBeGreaterThan(
-          html.indexOf('value="move"'),
-        );
-        expect(fieldOf(html, "start-again-password-error"), message.kind).toBeUndefined();
-        expect(fieldOf(html, "start-again-choice-error"), message.kind).toBeUndefined();
+        const html = renderEnvironmentSection({ locale, secure: true, listed: "digest", message });
+        expect(html, message.kind).toContain(formLine(expected));
+        expect(html.indexOf(formLine(expected))).toBeLessThan(html.indexOf('value="stop"'));
         expect(html, message.kind).not.toContain("aria-invalid");
       }
-
-      const missing = render({ locale, message: { kind: "passwordMissing" } });
-      expect(missing).toMatch(
-        /<input type="password"[^>]* required autofocus aria-invalid="true">/,
-      );
-      expect(missing.match(/<input type="radio"[^>]*aria-invalid="true">/g)).toHaveLength(2);
-      expect(missing).not.toMatch(/aria-describedby|id="start-again-.*-error"/);
-      expect(bottomOf(missing)).toBeUndefined();
-
-      const noChoice = render({ locale, message: { kind: "choiceMissing" } });
-      expect(noChoice).toMatch(/value="keep"[^>]*autofocus aria-invalid="true"/);
-      expect(noChoice).not.toMatch(
-        /aria-describedby|id="start-again-.*-error"|type="password"[^>]*aria-invalid/,
-      );
-      expect(bottomOf(noChoice)).toBeUndefined();
-
-      const wrong = render({ locale, message: { kind: "wrongPassword" } });
-      expect(fieldOf(wrong, "start-again-password-error")).toBe(escapeHtml(text.wrongPassword));
-      expect(bottomOf(wrong)).toBe(escapeHtml(text.forgotten));
-
-      const none = render({ locale });
-      expect(bottomOf(none)).toBeUndefined();
-      expect(none).not.toContain("aria-invalid");
     }
+  });
+
+  it("shows how long to wait for one minute and several minutes", () => {
     expect(START_AGAIN_PAGE_WORDS["en-GB"].throttled(1)).toBe(
-      "Too many wrong passwords. Recovery actions that need the administrator password are blocked for 1 minute. Nothing was changed.",
+      "Too many wrong passwords. You can try again in 1 minute.",
     );
     expect(START_AGAIN_PAGE_WORDS["en-GB"].throttled(4)).toBe(
-      "Too many wrong passwords. Recovery actions that need the administrator password are blocked for 4 minutes. Nothing was changed.",
+      "Too many wrong passwords. You can try again in 4 minutes.",
     );
     expect(START_AGAIN_PAGE_WORDS["es-ES"].throttled(1)).toBe(
-      "Demasiadas contraseñas incorrectas. Las opciones de recuperación que requieren la contraseña de administrador están bloqueadas durante 1 minuto. No se ha cambiado nada.",
+      "Demasiadas contraseñas incorrectas. Puedes volver a intentarlo en 1 minuto.",
     );
     expect(START_AGAIN_PAGE_WORDS["es-ES"].throttled(4)).toBe(
-      "Demasiadas contraseñas incorrectas. Las opciones de recuperación que requieren la contraseña de administrador están bloqueadas durante 4 minutos. No se ha cambiado nada.",
+      "Demasiadas contraseñas incorrectas. Puedes volver a intentarlo en 4 minutos.",
     );
   });
 
@@ -365,9 +143,7 @@ describe("renderStartAgainSection", () => {
     expect(Object.keys(spanish).sort()).toEqual(Object.keys(english).sort());
     const sample = (text: typeof english) => ({
       ...text,
-      more: text.more(3),
       throttled: text.throttled(4),
-      moved: text.moved("state/aside"),
     });
     const en = sample(english);
     const es = sample(spanish);
@@ -381,9 +157,7 @@ describe("renderStartAgainSection", () => {
       const text = START_AGAIN_PAGE_WORDS[locale];
       const sampled = {
         ...text,
-        more: text.more(3),
         throttled: text.throttled(4),
-        moved: text.moved("state/aside"),
       };
       for (const [key, value] of Object.entries(sampled)) {
         expect(value, `${locale} ${key}`).not.toMatch(
@@ -524,7 +298,6 @@ describe("mountStartAgainChoice", () => {
       locale: "en-GB",
       secure: true,
       message: { kind: "passwordMissing" },
-      chosen: "keep",
     });
     expect((await post(app, { listed: FORM.listed })).status).toBe(400);
     expect(render).toHaveBeenLastCalledWith(
@@ -673,7 +446,6 @@ describe("mountStartAgainChoice", () => {
       locale: "en-GB",
       secure: true,
       message: row.message,
-      chosen: "move",
     });
     expect(response.headers.get("Retry-After")).toBe(
       row.message.kind === "throttled" ? "61" : null,
@@ -930,7 +702,7 @@ describe("mountStartAgainChoice", () => {
     expect(log).toHaveBeenCalledOnce();
   });
 
-  it("the log line names no person", async () => {
+  it("the log names only the moved folder, without its path or a person", async () => {
     const { app, log } = mounted({
       choose: () =>
         Promise.resolve({
@@ -945,8 +717,13 @@ describe("mountStartAgainChoice", () => {
     expect(log).toHaveBeenCalledOnce();
     const [level, event, fields] = log.mock.calls[0]! as [string, string, Record<string, unknown>];
     expect([level, event]).toEqual(["info", "recovery.start_again_choice"]);
-    expect(Object.keys(fields).sort()).toEqual(["attemptId", "choice", "units"]);
-    expect(fields).toEqual({ choice: "move", attemptId: ROUTE_SURVEY.attemptId, units: 2 });
+    expect(Object.keys(fields).sort()).toEqual(["attemptId", "choice", "folder", "units"]);
+    expect(fields).toEqual({
+      choice: "move",
+      attemptId: ROUTE_SURVEY.attemptId,
+      folder: "s1",
+      units: 2,
+    });
     expect(JSON.stringify(log.mock.calls)).not.toContain(FORM.password);
   });
 
@@ -1028,13 +805,8 @@ describe("mountStartAgainChoice", () => {
     expect(response.status).toBe(200);
     const body = await response.text();
     expect(body).not.toContain("notFinished");
-    expect(body).toContain(
-      escapeHtml(
-        START_AGAIN_PAGE_WORDS["en-GB"].moved(
-          movedFolder({ state: "records/set-aside/s1/state", venue: "records/set-aside/s1/venue" }),
-        ),
-      ),
-    );
+    expect(body).toContain("<h1>The box is restarting</h1>");
+    expect(body).not.toContain("records/set-aside/");
     expect(render).toHaveBeenCalledOnce();
     outgoing.emit("finish");
     expect(onFinished).toHaveBeenCalledOnce();
@@ -1056,15 +828,8 @@ describe("mountStartAgainChoice", () => {
           "move",
           MOVED,
           [
-            `<h1>${escapeHtml(RECOVERY_PAGE_WORDS[locale].heading)}</h1>`,
-            `<p>${escapeHtml(
-              START_AGAIN_PAGE_WORDS[locale].moved(
-                movedFolder({
-                  state: "records/set-aside/s1/state",
-                  venue: "records/set-aside/s1/venue",
-                }),
-              ),
-            )}</p>`,
+            `<h1>${escapeHtml(START_FAILURE_CAUSE_WORDS[locale].restartTitle)}</h1>`,
+            'class="spinner"',
           ],
         ],
       ] as const) {

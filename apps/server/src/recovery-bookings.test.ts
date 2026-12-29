@@ -118,8 +118,9 @@ it("opens Start without bookings from its row, in both languages, with Stop", as
     const row = `href="/?box-language=${locale}&amp;bookings="><span><strong>${name}</strong>`;
     expect(first.indexOf(row)).toBeGreaterThan(first.indexOf('action="/recovery-api/retry"'));
     expect(first).not.toContain('action="/recovery-api/bookings/off"');
-    expect.soft(first).toContain('class="danger" type="submit" name="choice" value="move"');
-    expect(first).toContain('action="/recovery-api/environment/start-again"');
+    expect(first).toContain("&amp;recover=");
+    expect(first).toContain("&amp;set-up=");
+    expect(first).not.toContain('name="password"');
     const body = await (await f.request(undefined, true, locale)).text();
     expect(body).toContain(`<h1>${name}</h1>`);
     expect(body).toContain(action);
@@ -133,7 +134,7 @@ it("opens Start without bookings from its row, in both languages, with Stop", as
   }
   expect(
     await (await f.request("choice=move&password=administrator+password", false)).text(),
-  ).toContain("secure");
+  ).toContain("Request unsuccessful, please try again.");
   expect(f.restart).not.toHaveBeenCalled();
   const refused = await f.request("choice=move&password=wrong");
   expect(refused.status).toBe(403);

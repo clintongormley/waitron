@@ -5,8 +5,6 @@ import { isSecure } from "./encrypted-connection.js";
 import { mountSetupChoice, setupPasswords, movePath, type SetupChoice } from "./recovery-setup.js";
 import { OPEN_SETUP_WORDS, START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
-import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
-import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import {
   bookingsOffered,
   mountBookingsRecovery,
@@ -28,12 +26,22 @@ import {
 } from "./recovery-restore.js";
 import { Hono } from "hono";
 import { deploymentEnvironmentFor } from "@waitron/db";
-import { readVariable, type SupportedLocale } from "@waitron/shared";
+import {
+  BOX_CANNOT_START,
+  formatDecimalNumber,
+  readVariable,
+  type SupportedLocale,
+} from "@waitron/shared";
 import { loadBoxEnv } from "./box-env.js";
 import type { StartAgainSurvey, chooseStartAgainLeftovers } from "@waitron/provisioning";
 import type { Statfs } from "./free-bytes.js";
-import { GO_BACK_WORDS, RESTORE_DISCARD_WORDS } from "./i18n/recovery-actions.js";
+import {
+  ENVIRONMENT_RECOVERY_WORDS,
+  GO_BACK_WORDS,
+  RESTORE_DISCARD_WORDS,
+} from "./i18n/recovery-actions.js";
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
+import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { REPORT_TO_COME, causeUnknown, isStuck, startFailureText } from "./start-failure-cause.js";
 import type { Logger } from "./logger.js";
@@ -51,7 +59,7 @@ import {
 } from "./start-failure-page.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { renderStartFailureReport } from "./start-failure-report.js";
-import type { RecoveryLevel, RecoveryState } from "./recovery-state.js";
+import type { RecoveryState } from "./recovery-state.js";
 import {
   readStartFailureBox,
   sellsElsewhere,
@@ -59,14 +67,11 @@ import {
   type StartFailureBox,
 } from "./start-failure-box.js";
 import type { StartReports } from "./start-reports.js";
-import {
-  mountStartAgainChoice,
-  renderStartAgainSection,
-  type StartAgainView,
-} from "./recovery-start-again.js";
+import { bottomText, mountStartAgainChoice, type StartAgainView } from "./recovery-start-again.js";
 
 import {
   mountEnvironmentChoice,
+  unsentOnDisk,
   type EnvironmentRecoveryDeps,
   type EnvironmentView,
 } from "./recovery-environment.js";
@@ -80,7 +85,7 @@ export interface RecoveryDeps {
   logDir: string;
   /** The values masked out of the log tail and the last failure's detail; a rejection hides the log. */
   knownSecrets: () => Promise<readonly string[]>;
-  onRetry: (level: RecoveryLevel) => Promise<void>;
+  onRetry: (source: "pressed" | "automatic") => Promise<void>;
   /** Bytes free on the box's disk, read for each report; null when it cannot be read. */
   freeSpace?: () => Promise<number | null>;
   /** This start could not record its failure, so `failures` does not count it. */
@@ -97,6 +102,7 @@ export interface RecoveryDeps {
   failedStart?: FailedStartDeps;
   /** Present when the start found files a cut-off Start again did not create. */
   startAgain?: {
+    reportLog?: Logger;
     roots: { stateDir: string; venueDir: string };
     survey: Extract<StartAgainSurvey, { kind: "choice" }>;
     /** `keyRingVariables` of the real environment, for the Move's ring copy. */
@@ -120,8 +126,6 @@ interface PageParts {
   /** Stands right over Try again. */
   above?: string;
   rows?: string;
-  /** A finished choice's line, in place of everything below the title. */
-  answer?: string;
 }
 const lineOf = (line: string) =>
   line.endsWith(REPORT_TO_COME)
@@ -136,9 +140,8 @@ async function renderPage(
   locale: SupportedLocale,
   parts: PageParts = {},
 ): Promise<BoxMessage> {
-  const { state = deps.state, section = "", above = "", rows = "", answer } = parts;
+  const { state = deps.state, section = "", above = "", rows = "" } = parts;
   const page = RECOVERY_PAGE_WORDS[locale];
-  if (answer !== undefined) return { title: page.heading, body: answer };
   // A page over a cause of its own has no report: Waitron was told of the start's failure only.
   const ownCause = state.lastErrorCode !== deps.state.lastErrorCode;
   const sent = ownCause ? undefined : await deps.reports?.acceptedFor(state.lastErrorCode);
@@ -148,7 +151,7 @@ async function renderPage(
   const lines = (text.red ? formLine(text.red) : "") + text.lines.map(lineOf).join("");
   const retry = text.retry
     ? `<form method="post" action="/recovery-api/retry" class="box-form">
-<button type="submit">${escapeHtml(page.retry)}</button>
+${state.triedAgain ? formLine(START_FAILURE_FRAME_WORDS[locale].triedAgain) : ""}<button type="submit">${escapeHtml(page.retry)}</button>
 </form>\n`
     : "";
   return {
@@ -157,11 +160,19 @@ async function renderPage(
   };
 }
 
-/**
- * The recovery page, drawn as the kept page once `isKept()` answers true or the view's code is the
- * kept one, and as the move-unfinished page or the moved answer, with no choice, from the first view
- * that asks for it.
- */
+const environmentChoices = (locale: SupportedLocale) => {
+  const words = ENVIRONMENT_RECOVERY_WORDS[locale];
+  return [
+    {
+      query: "recover",
+      name: words.recoverTitle,
+      detail: BOX_CANNOT_START[locale].salesLost,
+      move: words.recover,
+    },
+    { query: "set-up", name: words.move, detail: words.detail, move: words.move },
+  ] as const;
+};
+
 export function startAgainDraw(
   deps: PageDeps,
   isKept: () => boolean,
@@ -172,12 +183,9 @@ export function startAgainDraw(
   const { startAgain } = deps;
   // A recorded Move has changed the files the survey listed, so its form must not come back.
   let moveUnfinished = false;
-  let moved: StartAgainView["message"];
   return async (view, around = {}) => {
     if (startAgain === undefined) return renderPage(deps, view.locale, around);
     if (view.code === "setup.start_again_move_unfinished") moveUnfinished = true;
-    if (view.message?.kind === "moved") moved = view.message;
-    if (moved !== undefined) view = { ...view, message: moved };
     const settled = moveUnfinished
       ? "setup.start_again_move_unfinished"
       : isKept() || view.code === "setup.start_again_kept"
@@ -187,15 +195,33 @@ export function startAgainDraw(
       const state: RecoveryState = { ...deps.state, lastErrorCode: settled };
       return renderPage(deps, view.locale, { ...around, state });
     }
-    const section = renderStartAgainSection({
-      survey: startAgain.survey,
-      locale: view.locale,
-      secure: view.secure,
-      ...(view.message === undefined ? {} : { message: view.message }),
-      ...(view.chosen === undefined ? {} : { chosen: view.chosen }),
-    });
-    if (view.message?.kind === "moved") return renderPage(deps, view.locale, { answer: section });
-    return renderPage(deps, view.locale, { ...around, section });
+    const { locale, secure, message } = view;
+    if (message?.kind === "diskFull")
+      return renderPage(deps, locale, {
+        state: { ...deps.state, lastErrorCode: "storage.disk_full" },
+        rows: choiceRows(locale, environmentChoices(locale)),
+      });
+    const words = START_AGAIN_PAGE_WORDS[locale];
+    if (!secure)
+      return renderPage(deps, locale, {
+        ...around,
+        section: message ? formLine(bottomText(message, locale)) : "",
+      });
+    const choices = environmentChoices(locale);
+    if (!view.confirmation && !message)
+      return renderPage(deps, locale, { ...around, rows: choiceRows(locale, choices) });
+    const choice = choices[view.recover ? 0 : 1];
+    return {
+      title: choice.name,
+      body: renderEnvironmentSection({
+        ...view,
+        path: "/recovery-api/start-again" + (view.recover ? "?recover" : ""),
+        text: { ...ENVIRONMENT_RECOVERY_WORDS[locale], ...choice },
+        secureDetail: words.interrupted,
+        listed: startAgain.survey.digest,
+        focusStop: true,
+      }),
+    };
   };
 }
 
@@ -216,15 +242,18 @@ export function recoveryApp(given: RecoveryDeps) {
   // Names this start, so that an open page can tell a later start's answers from its own.
   const id = randomUUID();
   let restarting = false;
-  const retry = () => {
+  const retry = (source: "pressed" | "automatic") => {
     if (requested) return;
     requested = true;
     clearTimeout(timer);
-    return deps.onRetry("normal");
+    return deps.onRetry(source);
   };
   const arm = () => {
     if (enabled && !requested && !active)
-      timer = setTimeout(() => restartAfterResponse(undefined, retry, deps.log), 300_000);
+      timer = setTimeout(
+        () => restartAfterResponse(undefined, () => retry("automatic"), deps.log),
+        300_000,
+      );
   };
   const startRetry = () => {
     enabled = !deps.refusedAtStart && !deps.state.refused;
@@ -260,19 +289,7 @@ export function recoveryApp(given: RecoveryDeps) {
   let kept = false;
   const startAgainPage = startAgainDraw(deps, () => kept);
   let environmentUnfinished = false;
-  const drawEnvironment = async (view: EnvironmentView, around: PageParts = {}) => {
-    const { locale } = view;
-    if (view.unfinished) environmentUnfinished = true;
-    if (environmentUnfinished) {
-      const lastErrorCode = "setup.environment_move_unfinished";
-      return renderPage(deps, locale, { ...around, state: { ...deps.state, lastErrorCode } });
-    }
-    if (sellsElsewhere(await deps.place)) return renderPage(deps, locale, around);
-    const box = deps.environment && (await boxEnvironment(deps.environment));
-    const section = renderEnvironmentSection({ ...view, realSales: box === "preproduction" });
-    return renderPage(deps, locale, { ...around, section });
-  };
-
+  const elsewhere = async () => sellsElsewhere(await deps.place);
   const failedStart = deps.state.refused ? undefined : deps.failedStart;
   const reset = failedStart && mountRecoveryReset(app, failedStart, deps.log);
   /** What this box allows now, each looked up at the first call only. Make new ones for each request. */
@@ -284,6 +301,11 @@ export function recoveryApp(given: RecoveryDeps) {
     const start = secure ? failedStart : undefined;
     return {
       setup: once(async () => (start && deps.setup ? setupPasswords(start) : undefined)),
+      unsent: once(async () =>
+        deps.environment && (await boxEnvironment(deps.environment)) === "preproduction"
+          ? unsentOnDisk(deps.environment.roots, deps.log)
+          : undefined,
+      ),
       bookings: once(async () => {
         if (start === undefined || !causeUnknown(deps.state)) return false;
         if ((await deps.place)?.is === "replaced") return false;
@@ -315,13 +337,21 @@ export function recoveryApp(given: RecoveryDeps) {
         name: RESTORE_DISCARD_WORDS[locale].move,
         detail: discard === "before" ? words.dataKept : words.dataLost,
       });
+    if (
+      secure &&
+      deps.environment &&
+      !environmentUnfinished &&
+      !(await elsewhere()) &&
+      !(await offers.discard())
+    )
+      rows.push(...environmentChoices(locale));
     let afterSteps = "";
     if (await offers.setup()) {
       const place = (await deps.place)?.is;
       const words = OPEN_SETUP_WORDS[locale];
       const row = {
         query: "setup",
-        name: ENVIRONMENT_RECOVERY_WORDS[locale].move,
+        name: words.move,
         detail: words.line,
       };
       if (place === "paired" || place === "unknown") {
@@ -336,12 +366,32 @@ export function recoveryApp(given: RecoveryDeps) {
   const drawFirst = async ({ locale, secure, offers }: View, above = "") => {
     const view = { locale, secure, offers };
     const { rows, afterSteps } = await rowsFor(view);
-    const around = { above, rows };
-    const message = (await offers.discard())
-      ? await renderPage(deps, locale, around)
-      : await (deps.environment === undefined ? startAgainPage : drawEnvironment)(view, around);
+    const message = await drawChoices(view, { above, rows });
     return { ...message, body: message.body + afterSteps };
   };
+  const drawChoices = async (view: View, around: { above: string; rows: string }) => {
+    const { locale, offers } = view;
+    if (await offers.discard()) return renderPage(deps, locale, around);
+    if (!deps.environment) return startAgainPage(view, around);
+    if (environmentUnfinished)
+      return renderPage(deps, locale, {
+        ...around,
+        state: { ...deps.state, lastErrorCode: "setup.environment_move_unfinished" },
+      });
+    if (await elsewhere()) return renderPage(deps, locale, around);
+    return renderPage(deps, locale, { ...around, section: await unsentWarning(view) });
+  };
+  async function unsentWarning({ offers, locale }: View) {
+    const count = await offers.unsent();
+    if (!count) return "";
+    const words = ENVIRONMENT_RECOVERY_WORDS[locale];
+    if (count === "unknown") return lineOf(words.unsentUnknown);
+    return lineOf(
+      count === 1
+        ? words.unsentOne
+        : words.unsentMany.replace("{count}", formatDecimalNumber(count, locale, 0)),
+    );
+  }
   const choicePage =
     (name: (locale: SupportedLocale) => string, render: (view: View) => Promise<ChoiceDrawn>) =>
     async (view: View): Promise<BoxMessage> => {
@@ -369,20 +419,45 @@ export function recoveryApp(given: RecoveryDeps) {
     },
   );
   const formAnswer =
-    <Asked extends Pick<AdministratorView, "locale" | "secure" | "message" | "restarting">>(
+    <
+      Asked extends Pick<
+        AdministratorView,
+        "locale" | "secure" | "message" | "restarting" | "recover"
+      >,
+    >(
       render: (view: Asked & Pick<View, "offers">) => Promise<BoxMessage>,
     ) =>
     async (view: Asked) => {
-      if (view.restarting) restarting = true;
-      if (restarting) return restartingPage(view.locale);
+      if (view.restarting || view.message?.kind === "moved") restarting = true;
+      if (restarting) return restartingPage(view.locale, view.recover);
       const offers = offersFor(view.secure);
-      return renderBoxFormAnswer(
-        view.locale,
-        (locale) => render({ ...view, locale, offers }),
-        view.message?.kind === "moved",
-      );
+      return renderBoxFormAnswer(view.locale, (locale) => render({ ...view, locale, offers }));
     };
-  const elsewhere = async () => sellsElsewhere(await deps.place);
+  const drawEnvironment = async (view: View): Promise<BoxMessage> => {
+    if (view.unfinished) environmentUnfinished = true;
+    if (
+      view.stopped ||
+      environmentUnfinished ||
+      (await elsewhere()) ||
+      (await view.offers.discard())
+    )
+      return drawFirst(view);
+    if (view.message?.kind === "notOffered" || view.message?.kind === "insecure")
+      return drawFirst(view, formLine(bottomText(view.message, view.locale)));
+    if (!view.secure) return drawFirst(view);
+    const choice = environmentChoices(view.locale)[view.recover ? 0 : 1];
+    return {
+      title: choice.name,
+      body:
+        (await unsentWarning(view)) +
+        renderEnvironmentSection({
+          ...view,
+          path: "/recovery-api/environment/start-again" + (view.recover ? "?recover" : ""),
+          text: { ...ENVIRONMENT_RECOVERY_WORDS[view.locale], ...choice },
+          focusStop: true,
+        }),
+    };
+  };
   const pages: Record<string, (view: View) => Promise<BoxMessage>> = {};
   if (failedStart) {
     Object.assign(pages, { bookings: drawBookings, [GO_BACK_QUERY]: drawGoBack, reset: drawReset });
@@ -391,7 +466,7 @@ export function recoveryApp(given: RecoveryDeps) {
   }
   if (failedStart && deps.setup) {
     const draw = choicePage(
-      (locale) => ENVIRONMENT_RECOVERY_WORDS[locale].move,
+      (locale) => OPEN_SETUP_WORDS[locale].move,
       async (view) => {
         const hashes = await view.offers.setup();
         if (!hashes)
@@ -400,7 +475,7 @@ export function recoveryApp(given: RecoveryDeps) {
               ? formLine(
                   view.secure
                     ? WAITING_PAGE_WORDS[view.locale].carryOn.failed
-                    : START_AGAIN_PAGE_WORDS[view.locale].insecure,
+                    : OPEN_SETUP_WORDS[view.locale].insecure,
                 )
               : "",
           };
@@ -409,11 +484,13 @@ export function recoveryApp(given: RecoveryDeps) {
             ...view,
             path: "/recovery-api/setup",
             focusStop: true,
-            realSales: !(await deps.place)?.practice,
+            secureDetail: (await deps.place)?.practice
+              ? undefined
+              : OPEN_SETUP_WORDS[view.locale].unsent,
             withoutPassword: !hashes.length,
             text: {
               ...ENVIRONMENT_RECOVERY_WORDS[view.locale],
-              detail: OPEN_SETUP_WORDS[view.locale].detail,
+              ...OPEN_SETUP_WORDS[view.locale],
             },
           }),
         };
@@ -437,7 +514,7 @@ export function recoveryApp(given: RecoveryDeps) {
     const locale = boxMessageLocale(c);
     c.header("Cache-Control", "no-store");
     c.header("Vary", "Accept-Language");
-    if (restarting) return c.html(restartingPage(locale));
+    if (restarting) return c.html(restartingPage(locale, c.req.query("recover") !== undefined));
     const secure = isSecure(c);
     const onBox = requestProvenFromBox(c);
     const asked = Object.keys(pages).find((query) => c.req.query(query) !== undefined);
@@ -452,21 +529,29 @@ export function recoveryApp(given: RecoveryDeps) {
     return c.html(renderStartFailurePage(locale, page, links));
   });
 
-  if (startAgain !== undefined)
+  if (startAgain) {
+    pages.recover = (view) => startAgainPage({ ...view, confirmation: true, recover: true });
+    pages["set-up"] = (view) => startAgainPage({ ...view, confirmation: true });
+  }
+  const movedFolder =
+    startAgain &&
     mountStartAgainChoice(app, startAgain, formAnswer(startAgainPage), deps.log, () => {
       kept = true;
     });
 
-  if (deps.environment !== undefined)
+  if (deps.environment !== undefined) {
+    pages.recover = (view) => drawEnvironment({ ...view, recover: true });
+    pages["set-up"] = drawEnvironment;
     mountEnvironmentChoice(
       app,
       { ...deps.environment, elsewhere },
-      formAnswer(async (view) => drawEnvironment(view, await rowsFor(view))),
+      formAnswer(drawEnvironment),
       deps.log,
     );
+  }
 
   app.get("/recovery-api/report", async (c) =>
-    c.text(await renderStartFailureReport(deps), 200, {
+    c.text(await renderStartFailureReport(deps, movedFolder?.()), 200, {
       "Cache-Control": "no-store",
       "Content-Disposition": 'attachment; filename="waitron-report.txt"',
       "X-Content-Type-Options": "nosniff",
@@ -489,7 +574,7 @@ export function recoveryApp(given: RecoveryDeps) {
 
   app.post("/recovery-api/retry", (c) => {
     restarting = true;
-    restartAfterResponse(outgoingOf(c), retry, deps.log);
+    restartAfterResponse(outgoingOf(c), () => retry("pressed"), deps.log);
     if (!c.req.header("Accept")?.includes("text/html")) return c.json({ ok: true });
     c.header("Cache-Control", "no-store");
     return c.html(restartingPage(boxMessageLocale(c)));

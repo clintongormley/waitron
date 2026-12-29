@@ -1,3 +1,4 @@
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
@@ -272,8 +273,8 @@ it("keeps the chosen language without scripts, and offers no menu that needs the
   for (const sent of [0, 1, 2]) {
     expect([await root.getAttribute("lang"), choose.mock.calls.length]).toEqual(["gl-ES", sent]);
     expect([await language().isVisible(), await theme().isVisible()]).toEqual([sent === 0, false]);
-    await page.getByRole("radio", { name: words.moveTitle }).check();
+    if (!sent) await page.locator('a.row[href*="set-up"]').click();
     await page.getByLabel(words.password).fill("pw");
-    await page.getByRole("button", { name: words.continue }).click();
+    await page.getByRole("button", { name: ENVIRONMENT_RECOVERY_WORDS["gl-ES"].move }).click();
   }
 });

@@ -471,6 +471,11 @@ and add `box-button`. Leave the main action filled. Use `secondary` for an outli
 Use `recovery-actions` on a form or its button row to keep the buttons 12 px apart. Put Stop
 first so Enter in a password field selects it.
 
+On a failed-start page, use `administratorPasswordField(locale, message, id)` inside
+`box-form`. Give the field an `id` if
+the default `start-again-password` is already in use. The field uses the styles in
+`start-failure-page.ts`.
+
 Give Stop `formnovalidate` when you want it to work with an empty password. On the recovery
 and download forms, use `novalidate` on the form and `required` on each required input. The
 box page script checks for missing values on submit and focuses the first one. Keep the
@@ -2274,7 +2279,7 @@ handheld use for a till station and unavailable actions for a pass monitor. The 
 
 ### Accessible, clickable labels (`wt-input`, `wt-textarea`, `wt-price-input`, `wt-number-stepper`, `wt-switch`, `wt-slider`, `wt-combobox`)
 
-Use `label-above` on `wt-input` for a separate label above a compact field, as on the recovery page. The required star stays with the label.
+Use `label-above` on `wt-input` for a separate label above a compact field. The required star stays with the label.
 
 All of them associate their visible `<label>` with the control through a real `for`/`id` pair —
 not by wrapping the control inside the `<label>`. A named `wt-input` or `wt-combobox` uses that
@@ -3652,7 +3657,7 @@ Which word goes with which action, and the status each leaves, are in
 muted text (`printerDetail`) uses a switched-off printer's one status word
 ([one of each, Round 11](../superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812)).
 
-**Resetting a box.** Use [`resetConfirmation`](../../packages/ui/src/components/wt-reset-confirmation.ts) inside a host with `baseStyles`. Pass `t` for the reset labels, `word` for the current text, `busy` while waiting and `error` for a refusal above the actions. Update the word in `change`. Enter in the field calls `stop`. Check the exact word again in `reset`. The template keeps the footer directly inside `wt-dialog`. Dashboard adds its export link in `beforeInput`. Set `boxPage` on the recovery page to put the label above the field and group both buttons at the start of the row. Pass the ordinary Setup address to `waitForSetup` and supply a callback to show the slow restart message after one minute. The check continues until Setup is ready or the caller cancels it. On the failed-start page, pass `true` as the fourth argument to check for recovery after that minute. If recovery answers, the browser reloads the page once. The installed browser at `https://waitron.local` returns to the address display. Other browsers and peer pages keep the supplied address.
+**Resetting a box.** Use [`resetConfirmation`](../../packages/ui/src/components/wt-reset-confirmation.ts) inside a host with `baseStyles`. Pass `t` for the reset labels, `word` for the current text, `busy` while waiting and `error` for a refusal above the actions. Update the word in `change`. Enter in the field calls `stop`. Check the exact word again in `reset`. The template keeps the footer directly inside `wt-dialog`. Dashboard adds its export link in `beforeInput`. Set `boxPage` on the recovery page to keep the label inside the field and group both buttons at the start of the row. Pass the ordinary Setup address to `waitForSetup` and supply a callback to show the slow restart message after one minute. The check continues until Setup is ready or the caller cancels it. On the failed-start page, pass `true` as the fourth argument to check for recovery after that minute. If recovery answers, the browser reloads the page once. The installed browser at `https://waitron.local` returns to the address display. Other browsers and peer pages keep the supplied address.
 
 **A confirmed Delete asks with `wt-delete-dialog`.** The screen supplies the record's
 `DeleteImpact` and its wording, and owns the requests: it sets `submitting` inside its

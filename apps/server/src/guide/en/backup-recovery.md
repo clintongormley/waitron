@@ -44,22 +44,20 @@ If Waitron did not start and offers **Open setup**, choose it to see the two rec
 
 If the page offers **Recover from backup** and **Set up again**, choose **Recover from backup** and have the backup’s master key ready. You may lose sales made after that backup. Without a backup, choose **Set up again** to enter the restaurant’s details from scratch.
 
-Both choices set the old files aside on the box. If the box shows these choices directly at startup, anyone who can open the page can start the move without a password. If another box is running Waitron, choose **Add this box as a spare** to open the join page after the restart. Set up this box as the main box only when any replacement box is switched off for good.
+Both choices set the old files aside on the box. If the box is set up for practice but holds real sales, or the other way round, enter an administrator’s password. If the page says that first setup was interrupted or that Waitron cannot open the restaurant’s data, you don’t need a password. After **Recover from backup**, setup opens the backup choices. If another box is running Waitron, choose **Add this box as a spare** to open the join page after the restart. Set up this box as the main box only when any replacement box is switched off for good.
 
 Reload the tab you used for setup. If you see **Stop this setup**, choose **Cancel** to let the other person continue. Stopping ends their setup and restarts the box. Choose **Reconnect** when it comes back.
 
 If setup stopped before it finished, choose **Start again**. After the restart you can set up a new restaurant or restore a backup.
 
-If a Start again was cut off and the box then finds files that Start again did not create, such as
-a venue copied from a backup, the box does not start. If its page lists the files, it also asks,
-over the box's secure connection, for the administrator password you chose during setup. **Keep everything
-and stop** leaves the files as they are, and the page then stays until Waitron is reinstalled.
-**Move these files aside and finish Start again** moves the files, unchanged, into a new folder on
-the box and finishes Start again; the box then starts a new first setup. It also keeps a copy of the
-box's key file in the set-aside folder: anyone who copies that folder off the box can open the
-secrets saved in those files. If files are added, removed or
-written to after the page opens, the box refuses the choice and changes nothing: turn the box off and on
-to see them again. From the sixth wrong password on, the page makes you wait before the next try,
+If the page says **Setting up this box again did not finish**, choose
+**Recover from backup**. Choose **Set up again** only if you have no backup. Enter the administrator
+password from the interrupted setup. **Stop** returns to the two choices without changing any files.
+
+Confirming either choice moves the files unchanged into a new folder on the box and restarts setup.
+Protect the folder. It includes a copy of
+the box’s key file, so anyone who copies it can read the secrets in those files. If files are added, removed or
+written to after the page opens, the box refuses the choice and changes nothing: restart the box to check the files again. From the sixth wrong password on, the page makes you wait before the next try,
 never more than 15 minutes, and each 15 minutes without a wrong password forgives one. If the box
 cannot finish moving the files, its page offers **Try again**, which finishes moving them; the box then starts a new first setup.
 
@@ -252,6 +250,7 @@ clock is right. When **Master key** opens, enter the selected backup's key and c
 **Continue**. The restore then carries on by itself. If Waitron does not start,
 choose **Try again** where the page offers it, or **Discard this recovery** and restore again.
 After three failed starts, the box tries again on its own if nobody opens the recovery page, downloads its report or submits a form there for five minutes.
+If you choose **Try again** and Waitron still cannot start, the recovery page returns after that one attempt.
 
 If the page cannot find the box after the restore, it shows **Dashboard** and **Point of Sale**.
 Open one of them. Your browser may warn you about the box's certificate again, because a restore

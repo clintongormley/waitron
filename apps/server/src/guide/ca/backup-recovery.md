@@ -61,23 +61,24 @@ Si Waitron no s’ha iniciat i veus **Obre la configuració**, tria aquesta opci
 
 Si la pàgina ofereix **Recupera una còpia de seguretat** i **Torna a configurar**, tria **Recupera una còpia de seguretat** i tingues a mà la clau mestra de la còpia. Pots perdre les vendes posteriors a la còpia. Si no tens cap còpia, tria **Torna a configurar** per introduir les dades des de zero.
 
-Totes dues opcions aparten els fitxers anteriors al servidor. Si el servidor mostra aquestes opcions directament en arrencar, qualsevol persona que pugui obrir la pàgina pot iniciar el trasllat sense contrasenya. Si hi ha un altre servidor amb Waitron en marxa, tria **Afegeix aquest servidor com a reserva** per obrir la pàgina d’incorporació després del reinici. Tria **Configura aquest com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
+Totes dues opcions aparten els fitxers anteriors al servidor. Si el servidor està configurat per practicar però conté vendes reals, o a l’inrevés, introdueix la contrasenya d’un administrador. Si la pàgina indica que s’ha interromput la configuració inicial o que Waitron no pot obrir les dades del restaurant, no necessites contrasenya. Si tries **Recupera una còpia de seguretat**, veuràs les opcions de recuperació quan es reiniciï el servidor. Si hi ha un altre servidor amb Waitron en marxa, tria **Afegeix aquest servidor com a reserva** per obrir la pàgina d’incorporació després del reinici. Tria **Configura aquest com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
 
 Torna a carregar la pestanya que has fet servir per configurar el servidor. Si veus **Atura la configuració**, tria **Cancel·la** perquè l’altra persona pugui continuar. Si l’atures, s’acaba la seva configuració i el servidor es reinicia. Tria **Torna a connectar** quan arrenqui.
 
 Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un restaurant nou o restaurar una còpia.
 
-Si s’interromp **Torna a començar** i el servidor troba fitxers que aquesta operació no ha creat, com ara un local
-copiat d’una còpia de seguretat, el servidor no s’inicia. Si la pàgina mostra els fitxers, també et demana, per la
-connexió segura del servidor, la contrasenya d’administrador que vas triar durant la configuració.
+Si la pàgina diu **La nova configuració d’aquest servidor no ha acabat**,
+tria **Recupera una còpia de seguretat**. Tria **Torna a configurar** només si no tens cap còpia.
+Introdueix la contrasenya d’administrador de la configuració que no va acabar. **Atura** et torna
+a les dues opcions sense canviar els fitxers.
 
-**Conservar-ho tot i aturar-se** deixa els fitxers com estan. La pàgina es manté fins que tornes a instal·lar Waitron.
-**Apartar aquests fitxers i acabar «Torna a començar»** trasllada els fitxers sense canviar-los a una carpeta nova del
-servidor i completa l’operació. El servidor inicia una primera configuració nova. La carpeta també conté una còpia del
-fitxer de claus del servidor. Qui copiï la carpeta fora del servidor podrà llegir els secrets desats als fitxers.
+Quan confirmes qualsevol de les dues opcions, el servidor mou els fitxers sense canvis a una carpeta
+nova i reinicia la configuració.
+Protegeix la carpeta. Conté una còpia del fitxer de claus del servidor i qui la copiï podrà llegir els secrets
+desats als fitxers.
 
 Si s’afegeix, s’esborra o es modifica algun fitxer després d’obrir la pàgina, el servidor rebutja la tria i no canvia
-res. Apaga i torna a encendre el servidor per tornar a veure els fitxers. A partir del sisè intent amb una
+res. Apaga i torna a encendre el servidor per tornar a comprovar els fitxers. A partir del sisè intent amb una
 contrasenya incorrecta, hauràs d’esperar abans de tornar-ho a provar, com a màxim 15 minuts. Cada 15 minuts sense
 errors es descompta un intent fallit. Si el servidor no pot acabar de moure els fitxers, la pàgina
 ofereix **Torna-ho a provar**, que acaba de moure’ls. El servidor inicia una primera configuració nova.
@@ -289,6 +290,7 @@ només és correcta l’hora del dispositiu. Quan s’obri **Clau mestra**, escr
 Si Waitron no s’inicia, tria **Torna-ho a provar** si la pàgina ho ofereix, o
 **Descarta aquesta recuperació** i torna a restaurar.
 Després de tres intents d’arrencada fallits, el servidor ho torna a provar automàticament si passen cinc minuts sense que ningú obri la pàgina de recuperació, en baixi l’informe ni hi enviï cap formulari.
+Si tries **Torna-ho a provar** i Waitron encara no arrenca, la pàgina de recuperació torna a aparèixer després d’aquest únic intent.
 
 Si la pàgina no troba el servidor després de restaurar, mostra **Tauler** i **Punt de venda**. Obre’n un. Pot ser que
 el navegador et torni a avisar sobre el certificat del servidor, perquè la restauració el canvia: accepta l’avís. Si la
