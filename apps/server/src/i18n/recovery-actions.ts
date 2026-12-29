@@ -158,7 +158,7 @@ export const RESTORE_DISCARD_WORDS = {
 
 const safeCa = {
   move: "Inicia en mode segur",
-  failed: "Waitron tampoc no ha arrencat en mode segur.",
+  failed: "Waitron tampoc no s’ha iniciat en mode segur.",
   row: "Ven sense lectors de targetes, reserves ni comandes en línia.",
   works: "Funciona",
   worksList: "Comandes, cuina, impressió, efectiu i factures",

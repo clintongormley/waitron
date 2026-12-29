@@ -1356,6 +1356,8 @@ export class DashboardApp extends LitElement {
       const code = codeOf(error);
       if (this.safeEnd === "done" && this.#safeRestart.away(error)) {
         this.#afterSafeRestart();
+        if (code === "server.internal") await this.#safeRestart.checkRecovery(this.request);
+        this.requestUpdate();
         return;
       }
       if (
@@ -1417,7 +1419,6 @@ export class DashboardApp extends LitElement {
     this.#sessionPermissions = me.permissions;
     this.#sessionRoleIds = me.roleIds;
     this.#permissionContinuation.notify();
-    // A plain field: redraw so the screens given a permission see the change.
     this.requestUpdate();
     this.onboardingIntent = me.onboardingIntent;
     if (this.safeEnd === "done" && me.safeMode && !this.#safeRestart.back) this.#afterSafeRestart();
@@ -2083,11 +2084,11 @@ export class DashboardApp extends LitElement {
         !this.safeMode || this.safeEnd === "idle" || this.safeEnd === "done"
           ? nothing
           : restartDialog({
-              open: true,
+              open: this.safeEnd !== "closed",
               busy: this.safeEnd === "busy",
               error: this.safeError,
               endSafeMode: true,
-              stop: () => (this.safeEnd = "idle"),
+              stop: () => (this.safeEnd = "closed"),
               confirm: () => void this.#endSafeMode(),
             })
       }
@@ -2392,7 +2393,7 @@ export class DashboardApp extends LitElement {
   }
 
   @state() private safeMode = false;
-  @state() private safeEnd: "idle" | "confirm" | "busy" | "done" = "idle";
+  @state() private safeEnd: "idle" | "closed" | "confirm" | "busy" | "done" = "idle";
   private safeError = "";
 
   async #askEndSafeMode(): Promise<void> {
@@ -2429,13 +2430,14 @@ export class DashboardApp extends LitElement {
   #safeNotice(slot?: string): TemplateResult | typeof nothing {
     if (!this.safeMode) return nothing;
     const done = this.safeEnd === "done";
+    const failed = done && this.#safeRestart.failed;
     return html`<wt-banner
       data-test="safe-mode"
       tone="warning"
       slot=${slot ?? nothing}
-      message=${t(done ? "box_status.restart.done" : "mode.safe.message")}
-      action-label=${done ? "" : t("mode.safe.end")}
-      @wt-banner-action=${this.#askEndSafeMode}
+      message=${t(failed ? "mode.safe.failed" : done ? "box_status.restart.done" : "mode.safe.message")}
+      action-label=${failed ? t("update.reload") : done ? "" : t("mode.safe.end")}
+      @wt-banner-action=${failed ? () => this.reload() : this.#askEndSafeMode}
     ></wt-banner>`;
   }
 

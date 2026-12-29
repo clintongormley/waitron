@@ -1,4 +1,4 @@
-import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { type DashboardRequest, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { codeOf } from "./i18n/codes.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { t } from "./i18n/t.js";
@@ -6,6 +6,16 @@ import { t } from "./i18n/t.js";
 export class RestartWait {
   readonly at = Date.now();
   outageSeen = false;
+  failed = false;
+
+  async checkRecovery(request: DashboardRequest) {
+    const status = await request<{ level: string }>("/recovery-api/status", "GET", undefined, {
+      passive: true,
+      sessionErrors: "caller",
+      timeLimitMs: 2000,
+    }).catch(() => undefined);
+    this.failed = status?.level === "recovery";
+  }
 
   away(error: unknown) {
     // The failed-start page has no session route.
