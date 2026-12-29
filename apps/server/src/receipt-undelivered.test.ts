@@ -2094,8 +2094,13 @@ describe("a table gone without paying", () => {
 
 describe("a receipt whose print gave up", () => {
   const deleted = () => inTx(venue, (tx) => endDeletedPrinterJobs(tx, printerId));
-  const GAVE_UP: [string, (jobId: string) => Promise<unknown>, boolean][] = [
+  const copiedFirst = async (jobId: string, tabId: string) => {
+    await jobPrinted(await copyFromOrders((await saleOf(tabId))!));
+    await noPower(jobId);
+  };
+  const GAVE_UP: [string, (jobId: string, tabId: string) => Promise<unknown>, boolean][] = [
     ["without power", noPower, false],
+    ["without power, after a copy from Orders printed", copiedFirst, false],
     ["with no reason given", jobGaveUp, true],
     ["after the printer stopped answering", failedWith("print_job.stopped_answering"), true],
     ["when its printer was deleted before collecting it", deleted, false],
@@ -2115,10 +2120,7 @@ describe("a receipt whose print gave up", () => {
   /** What happened to the receipt before its print. */
   const BEFORE: [string, (saleId: string) => Promise<unknown>][] = [
     ["", () => Promise.resolve()],
-    [
-      "listed as not delivered, ",
-      (saleId) => inTx(venue, (tx) => recordReceiptUndelivered(tx, saleId, null)),
-    ],
+    ["listed undelivered, ", (id) => inTx(venue, (tx) => recordReceiptUndelivered(tx, id, null))],
     [
       "whose email failed, ",
       async (saleId) => {
@@ -2155,7 +2157,7 @@ describe("a receipt whose print gave up", () => {
       ),
     )("$name: prints a copy first: $copy", async ({ before, giveUp, copy }) => {
       const { tabId, saleId, jobId } = await paidReceipt(before);
-      await giveUp(jobId);
+      await giveUp(jobId, tabId);
       const papers = [await paper(press, tabId, saleId), await paper(press, tabId, saleId)];
       expect(papers).toEqual([copy, true]);
       if (!copy) await printsNothingLater(saleId);
@@ -2194,8 +2196,7 @@ describe("a receipt whose print gave up", () => {
   it("never prints the original of a receipt since made a full invoice", async () => {
     const { tabId, saleId, jobId } = await paidReceipt();
     await noPower(jobId);
-    const admin = await inTx(venue, (tx) => adminTillCookie(tx, venue));
-    await makeFullInvoice(venue.app, admin, saleId);
+    await makeFullInvoice(venue.app, await inTx(venue, (tx) => adminTillCookie(tx, venue)), saleId);
     expect(await paper(BUTTONS["Print again in Bills"], tabId, saleId)).toBe(true);
   });
 

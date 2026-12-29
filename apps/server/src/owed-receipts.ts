@@ -512,9 +512,10 @@ function receiptEmailFailed(q: Transaction, saleId: SQLiteColumn): SQL {
   )!;
 }
 
-/** Whether a sale recorded as not delivered, or a receipt whose original's email failed or whose
- * print gave up, which {@link neitherVoidedNorReissued} keeps, has no paper or original email that
- * came, may have or may yet, but for a copy held at a switched-off printer. */
+/** Whether a sale recorded as not delivered or whose original print gave up, or a receipt whose
+ * original's email failed, which {@link neitherVoidedNorReissued} keeps, has no original, on paper
+ * or by email, that came, may have or may yet, and no copy that may yet print, but for one held at
+ * a switched-off printer. Without an original print job, a receipt's printed copy settles it too. */
 export async function owesFirstPaper(tx: Transaction, saleId: string): Promise<boolean> {
   const [owed] = await tx
     .select({ id: sales.id })
@@ -529,7 +530,7 @@ export async function owesFirstPaper(tx: Transaction, saleId: string): Promise<b
         ),
         neitherVoidedNorReissued(tx, sales.id),
         noDeliveryDoneOrUnderway(tx, sales.id),
-        noCompletedPrint(tx),
+        or(hasOriginalJob(tx, sales.id), noCompletedPrint(tx)),
         not(printMayStillCome(tx, sales.id)),
       ),
     );
