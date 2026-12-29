@@ -1,10 +1,10 @@
 // Keeps errors.ts's codes reachable from the throwing file (scripts/errors-reachable.test.ts).
 import "./errors.js";
-import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { AppError } from "@waitron/shared";
-import { printJobs, isA4Printer, isReceiptPrinter, printers } from "@waitron/db";
+import { invoiceDeliveries, printJobs, isA4Printer, isReceiptPrinter, printers } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { MAX_DELIVERY_ATTEMPTS, NEVER_CONNECTED, PRINT_JOB_DAY_CLOSED } from "./runtime.js";
 import { PRINTER_DELETED } from "./printer-delete-jobs.js";
@@ -117,6 +117,8 @@ async function insertPrintJob(
       ),
     );
   if (printer === undefined) throw new AppError("printer.not_found", { id: printerId });
+  if (receiptCopy === false && saleId !== null && (await originalMayBeOut(tx, saleId)))
+    reprintDocument = { ...(reprintDocument as object | null), mayHavePrinted: true };
 
   const [job] = await tx
     .insert(printJobs)
@@ -189,6 +191,34 @@ export function originalPrintDoneOrTrying(
   )!;
 }
 
+const mayHaveLeftPaper = or(
+  sql`json_extract(${printJobs.reprintDocument}, '$.mayHavePrinted') is not null`,
+  and(
+    isNotNull(printJobs.claimedAt),
+    sql`coalesce(${printJobs.lastDeliveryFailure} not in ${NEVER_CONNECTED}, true)`,
+  ),
+);
+
+/** Whether an original of the sale, not reported printed, may have left paper. */
+export async function originalMayBeOut(tx: Transaction, saleId: string): Promise<boolean> {
+  const print = sql`select 1 from ${printJobs} where ${and(
+    eq(printJobs.saleId, saleId),
+    eq(printJobs.receiptCopy, false),
+    ne(printJobs.status, "done"),
+    mayHaveLeftPaper,
+  )}`;
+  const paper = sql`select 1 from ${invoiceDeliveries} where ${and(
+    eq(invoiceDeliveries.saleId, saleId),
+    eq(invoiceDeliveries.designation, "original"),
+    ne(invoiceDeliveries.medium, "email"),
+    or(eq(invoiceDeliveries.status, "unknown"), eq(invoiceDeliveries.failureCode, "timeout")),
+  )}`;
+  const [found] = tx.all<{ out: number }>(
+    sql`select exists (${print}) or exists (${paper}) as out`,
+  );
+  return found!.out === 1;
+}
+
 /**
  * Resend the opaque document to its original printer, or `to` another with the bytes given,
  * preserving delivery history. The
@@ -217,10 +247,6 @@ export async function resendPrintJob(
       .limit(1);
     if (reserved !== undefined) throw new AppError("print_job.not_resendable", { id: jobId });
   }
-  const mayHavePrinted =
-    job.receiptCopy === false &&
-    job.claimedAt !== null &&
-    !NEVER_CONNECTED.some((code) => code === job.lastDeliveryFailure);
   return insertPrintJob(
     tx,
     to?.printerId ?? job.printerId,
@@ -233,9 +259,7 @@ export async function resendPrintJob(
       tenderRefundId: job.tenderRefundId,
       printoutKind: job.printoutKind,
       pageLanguage: job.pageLanguage,
-      reprintDocument: mayHavePrinted
-        ? { ...(job.reprintDocument as object | null), mayHavePrinted }
-        : job.reprintDocument,
+      reprintDocument: job.reprintDocument,
     },
   );
 }

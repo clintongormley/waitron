@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CORE_MIGRATIONS, printAgents, printJobs, printers, withTransaction } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedVenue } from "@waitron/db/testing/seed.js";
+import { seedCashSale, seedVenue } from "@waitron/db/testing/seed.js";
 import {
   MAX_DELIVERY_ATTEMPTS,
   PRINT_JOB_LEASE_MS,
@@ -17,7 +17,7 @@ import {
   readPrinterDeleteJobIds,
 } from "./printer-delete-jobs.js";
 import { createPrinter } from "./printers.js";
-import { enqueuePrintJob } from "./outbox.js";
+import { enqueuePrintJob, originalMayBeOut } from "./outbox.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
@@ -154,6 +154,23 @@ describe("endDeletedPrinterJobs", () => {
     expect(await withTransaction(suite.db, (tx) => readPrinterDeleteJobIds(tx, printerId))).toEqual(
       [],
     );
+  });
+
+  it("counts a printer deleted during a second try as an original that may be out", async () => {
+    await setup();
+    const { saleId } = await seedCashSale(suite.db);
+    const printerId = await printer();
+    const second = await job(printerId);
+    await setJob(second, {
+      saleId,
+      receiptCopy: false,
+      status: "printing",
+      claimedAt: FRESH,
+      lastDeliveryFailure: "print_job.could_not_connect",
+      lastDeliveryFailureAt: EXPIRED,
+    });
+    await deletePrinterRow(printerId);
+    expect(await withTransaction(suite.db, (tx) => originalMayBeOut(tx, saleId))).toBe(true);
   });
 
   it("ends more jobs than one pull's batch in one call", async () => {

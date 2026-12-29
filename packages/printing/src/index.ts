@@ -21,6 +21,7 @@ export {
   resendPrintJob,
   canResendPrintJob,
   endMovedPrintJob,
+  originalMayBeOut,
   originalPrintDoneOrTrying,
   PRINT_JOB_MOVED,
 } from "./outbox.js";

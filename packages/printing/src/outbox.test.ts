@@ -4,6 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CORE_MIGRATIONS,
+  invoiceDeliveries,
   invoiceSeries,
   printJobs,
   printers,
@@ -410,6 +411,7 @@ describe("resendPrintJob", () => {
         });
         const { jobId } = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null, {
           receiptCopy,
+          saleId: receiptCopy === false ? (await seedCashSale(tx)).saleId : null,
           reprintDocument: before,
         });
         const at = new Date().toISOString();
@@ -478,6 +480,67 @@ describe("resendPrintJob", () => {
       expect(await saleId(first.jobId)).toBe(sale!.id);
       expect(await saleId(second.jobId)).toBe(sale!.id);
       expect(await saleId(unlinked.jobId)).toBeNull();
+    });
+  });
+
+  it.each([
+    ["marks an original queued after another print of its sale stopped halfway", HALFWAY, null],
+    ["marks an original after a halfway stop and then no power", NO_CONNECTION, MARK],
+    ["leaves an original unmarked after another print never connected", NO_CONNECTION, null],
+  ] as const)("%s", async (_name, lastDeliveryFailure, reprintDocument) => {
+    await setup();
+    const { saleId } = await seedCashSale(suite.db);
+    await withTransaction(suite.db, async (tx) => {
+      const { id } = await createPrinter(tx, { name: "Bar", transport: "usb", localKey: "BAR" });
+      const queue = async (receiptCopy: boolean) => {
+        const about = { saleId, receiptCopy };
+        const { jobId } = await enqueuePrintJob(tx, id, new Uint8Array([1]), null, about);
+        return (await tx.select().from(printJobs).where(eq(printJobs.id, jobId)))[0]!;
+      };
+      const first = await queue(false);
+      const at = new Date().toISOString();
+      await tx
+        .update(printJobs)
+        .set({
+          status: "failed",
+          claimedAt: at,
+          lastDeliveryFailure,
+          lastDeliveryFailureAt: at,
+          reprintDocument,
+        })
+        .where(eq(printJobs.id, first.id));
+      const marked = lastDeliveryFailure === HALFWAY || reprintDocument !== null;
+      expect((await queue(false)).reprintDocument).toEqual(marked ? MARK : null);
+      expect((await queue(true)).reprintDocument).toBeNull();
+    });
+  });
+
+  it.each([
+    ["marks an original after an office page with an unknown outcome", "unknown", null, MARK],
+    ["marks an original after a paper that timed out", "failed", "timeout", MARK],
+    ["leaves an original unmarked after a refused office page", "failed", "printer_refused", null],
+  ] as const)("%s", async (_name, status, failureCode, expected) => {
+    await setup();
+    const { saleId } = await seedCashSale(suite.db);
+    const personId = await seedPerson(suite.db);
+    await withTransaction(suite.db, async (tx) => {
+      await tx.insert(invoiceDeliveries).values({
+        saleId,
+        personId,
+        requestKey: "page",
+        medium: "a4",
+        designation: "original",
+        generation: 1,
+        status,
+        failureCode,
+      });
+      const { id } = await createPrinter(tx, { name: "Bar", transport: "usb", localKey: "BAR" });
+      const { jobId } = await enqueuePrintJob(tx, id, new Uint8Array([1]), null, {
+        saleId,
+        receiptCopy: false,
+      });
+      const [row] = await tx.select().from(printJobs).where(eq(printJobs.id, jobId));
+      expect(row!.reprintDocument).toEqual(expected);
     });
   });
 

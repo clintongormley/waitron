@@ -26,7 +26,9 @@ export async function readPrinterDeleteJobIds(
 export async function endDeletedPrinterJobs(tx: Transaction, printerId: string): Promise<string[]> {
   const ended = await tx.execute<{ id: string }>(sql`
     update print_jobs set status = 'failed', attempts = ${MAX_DELIVERY_ATTEMPTS},
-      last_error = ${PRINTER_DELETED}, next_attempt_at = null
+      last_error = ${PRINTER_DELETED}, next_attempt_at = null,
+      last_delivery_failure = iif(status = 'printing', null, last_delivery_failure),
+      last_delivery_failure_at = iif(status = 'printing', null, last_delivery_failure_at)
     where ${printerDeleteJobPredicate(printerId)} returning id`);
   return ended.rows.map((row) => row.id);
 }
