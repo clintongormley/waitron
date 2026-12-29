@@ -1,5 +1,5 @@
 import type { BackupStatusView } from "../api/backup-api.js";
-import { boxBackupSummary, TOLD_BY_STATUS } from "./backup-faults.js";
+import { boxBackupSummary, toldByBackups } from "./backup-faults.js";
 import { formatAbsoluteTime } from "@waitron/shared";
 import type { AlertView, BoxHealth, BoxNetwork, SpareFollowView } from "../api/servers-api.js";
 import { formatRecentMinute } from "../date-utils.js";
@@ -190,6 +190,7 @@ export function boxStatusRows(
 ): { rows: PartRow[]; other: number; checksUnavailable: boolean } {
   const parts = PART_ORDER.filter(
     (id) =>
+      (health.role === "main" || id === "clock" || id === "disk") &&
       (id !== "readers" || health.readers !== null) &&
       (id !== "upgrade" ||
         health.lastOfferedUpgrade !== undefined ||
@@ -240,7 +241,7 @@ export function boxStatusRows(
         ? boxBackupSummary(scheduled, stream, rowAlerts, intent === "demo")
         : undefined;
       const extra = rowAlerts.find(
-        (a) => !summary || !TOLD_BY_STATUS.has(a.code) || cloudConnectionEnded(a),
+        (a) => !summary || !toldByBackups(a.code) || cloudConnectionEnded(a),
       );
       const fault =
         summary?.fault ??
@@ -255,13 +256,31 @@ export function boxStatusRows(
         unread: scheduled === null,
         backupRead: !!summary,
         line: fault ?? t(scheduled === null ? "backup.status_load_error" : "box_status.bucket.ok"),
-        details: summary?.last
-          ? [fill("box_status.backups.last", { time: boxStatusRecentTime(summary.last) })]
-          : [],
+        details: [
+          ...(summary?.details ?? []),
+          ...(summary?.last
+            ? [fill("box_status.backups.last", { time: boxStatusRecentTime(summary.last) })]
+            : []),
+        ],
         alerts: rowAlerts,
         screen: "backup",
       };
     }
+    if (
+      id === "readers" &&
+      health.noticesUnavailable.includes("other-card-machines") &&
+      !rowAlerts.length &&
+      !notices.length
+    )
+      return {
+        id,
+        state: "ok",
+        unread: true,
+        line: t("box_status.checks_unavailable"),
+        alerts: [],
+        details: [],
+        screen: null,
+      };
     const stopped = notices.filter((notice) => notice.severity === "error");
     const state: PartState =
       (stopped.length > 0 || waitingOn(id, health)) && (id !== "disk" || health.role === "main")
@@ -348,7 +367,14 @@ export function boxStatusRows(
         : { screen: SCREENS[id] }),
     };
   });
-  return { rows, other, checksUnavailable: health.noticesUnavailable.length > 0 };
+  return {
+    rows,
+    other,
+    checksUnavailable: health.noticesUnavailable.some(
+      (owner) =>
+        owner !== "other-card-machines" || !rows.some((row) => row.id === "readers" && row.unread),
+    ),
+  };
 }
 
 function upgradeFacts({ version, lastAt }: NonNullable<BoxHealth["upgradeBackup"]>): string {

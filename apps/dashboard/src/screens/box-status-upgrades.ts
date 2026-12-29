@@ -8,6 +8,7 @@ export function automaticUpgrades(
   health: BoxHealth | null | undefined,
   settings: BoxUpgradeSettings | null | undefined,
   show: (button: HTMLElement) => void,
+  stale = false,
 ) {
   const title = t("box_status.upgrade_settings.title");
   const button = (label: string) =>
@@ -34,7 +35,9 @@ export function automaticUpgrades(
     <li data-test="row-automatic">
       ${on ? html`<span class="dot ok"><span class="state-words">${t("box_status.state.ok")}</span></span>` : nothing}
       <div class="name">${title}</div>
-      <div class="words" role="status">${line}</div>
+      <div class="words" role="status">
+        ${line}${stale && settings && !paired ? html`<p class="detail">${t("box_status.upgrade_settings.read_failed")}</p>` : nothing}
+      </div>
       ${paired || (health.shutdown && health.shutdown.phase !== "idle") ? nothing : html`<div class="actions">${button(t("box_status.upgrades.change"))}</div>`}
     </li>
   </ul>`;

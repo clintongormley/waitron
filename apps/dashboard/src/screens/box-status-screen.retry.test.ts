@@ -150,6 +150,7 @@ describe("box-status-screen Retry now", () => {
           sales: { lastAt: null },
           outbox: outbox({ waiting: 0, lastAcceptedAt: null, awaitingCertificate: true }),
         }),
+        [CERTIFICATE_ALERT],
       ),
     );
     expect(text(q(el, "[data-test=row-tax] .words"))).toBe(

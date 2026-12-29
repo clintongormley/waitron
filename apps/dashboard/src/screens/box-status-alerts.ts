@@ -1,6 +1,6 @@
 import { guideHref } from "../help-guide.js";
 import { fill, t } from "../i18n/t.js";
-import { TOLD_BY_STATUS, withoutStop } from "./backup-faults.js";
+import { toldByBackups, withoutStop } from "./backup-faults.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { alertMessage } from "../i18n/alerts.js";
 import {
@@ -26,7 +26,7 @@ export function renderBoxStatusAlertWords(row: PartRow, canOpen: (screen: string
     if (
       row.id === "bucket" &&
       row.backupRead &&
-      TOLD_BY_STATUS.has(alert.code) &&
+      toldByBackups(alert.code) &&
       !cloudConnectionEnded(alert)
     )
       continue;

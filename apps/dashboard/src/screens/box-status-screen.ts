@@ -454,13 +454,13 @@ export class BoxStatusScreen extends LitElement {
         [],
         (read) => this.#readHealth(read),
         (health) => {
-          if (
-            this.health &&
-            this.canManageUpgrades &&
-            !this.renderRoot.querySelector("dashboard-upgrade-settings-dialog")?.isOpen
-          )
+          const dialog = this.renderRoot.querySelector("dashboard-upgrade-settings-dialog");
+          const before = this.hours;
+          if (this.health && this.canManageUpgrades && !dialog?.isOpen)
             void readHours(this.api.background ?? this.api).then((hours) => {
-              this.hours = hours;
+              if (dialog?.isOpen || before !== this.hours) return;
+              this.missedHours = hours ? 0 : this.missedHours + 1;
+              this.hours = hours ?? before ?? null;
             });
           this.health = health;
           this.#healthReadAt = performance.now();
@@ -471,6 +471,7 @@ export class BoxStatusScreen extends LitElement {
           this.#restartAnswered();
           if ((this.retryAnswer?.waiting ?? 0) > 0 && this.#nothingLeftToRetry)
             this.retryAnswer = null;
+          this.#healthError = undefined;
           this.#readSucceeded("getBoxHealth");
         },
       )
@@ -878,7 +879,7 @@ export class BoxStatusScreen extends LitElement {
         ${t(row.id === "bucket" ? "nav.backup" : (`box_status.part.${row.id}` as StringKey))}
       </div>
       <div class="words" role=${row.id === "upgrade" ? "status" : nothing}>
-        ${renderBoxStatusAlertWords(row, this.canOpen)}
+        ${row.id === "bucket" && row.unread && row.line === t("backup.status_load_error") && !this.#outage() ? dashboardReadNotice(this.#backups.anyFailure?.error, () => this.#retryReads(["getBackupStatus"]), row.line) : renderBoxStatusAlertWords(row, this.canOpen)}
         ${row.id === "upgrade" && health.upgradeBackup?.permission && !this.upgradeQuestion && this.upgradeError ? formMessage(this.upgradeError) : nothing}
         ${
           disk && health.canFree && health.disk.reclaimable.backupRunning
@@ -1031,7 +1032,11 @@ export class BoxStatusScreen extends LitElement {
       this.#keptUnderPanel() ||
       (this.#outage() === undefined &&
         !this.failingReads.has("getBoxHealth") &&
-        !(this.health?.role === "main" && this.failingReads.has("getBackupStatus")))
+        !(
+          this.health?.role === "main" &&
+          this.failingReads.has("getBackupStatus") &&
+          this.scheduled
+        ))
         ? nothing
         : html`<div class="load-error" data-test="load-error">${this.#pageNotice(true)}</div>`
     }`;
@@ -1049,8 +1054,6 @@ export class BoxStatusScreen extends LitElement {
     );
   }
 
-  /** Whether the rows on screen are from before the box's read failed, so the page's panel floats
-   * over them and they are greyed. */
   #keptUnderPanel(): boolean {
     return this.health !== null && this.failingReads.has("getBoxHealth") && !this.#healthPending;
   }
@@ -1439,11 +1442,15 @@ export class BoxStatusScreen extends LitElement {
 
   #automaticUpgrades() {
     if (!this.canManageUpgrades) return nothing;
-    return automaticUpgrades(this.health, this.hours, (button) =>
-      this.renderRoot.querySelector("dashboard-upgrade-settings-dialog")?.show(button),
+    return automaticUpgrades(
+      this.health,
+      this.hours,
+      (button) => this.renderRoot.querySelector("dashboard-upgrade-settings-dialog")?.show(button),
+      this.missedHours > 1,
     );
   }
 
+  @state() private missedHours = 0;
   @state() private hours?: BoxUpgradeSettings | null;
 
   override render(): TemplateResult {
@@ -1457,6 +1464,7 @@ export class BoxStatusScreen extends LitElement {
           ? settingsDialog(
               this.api,
               (hours) => {
+                this.missedHours = 0;
                 this.hours = hours;
               },
               () => {

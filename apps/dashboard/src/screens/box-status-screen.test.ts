@@ -953,17 +953,28 @@ describe("dashboard-box-status-screen", () => {
     expect(backups().querySelector(".dot")).toBeNull();
     expect(q(el, "[data-test=row-clock]")!.closest("[data-test=load-error]")).toBeNull();
     expect(text(backups())).toContain("The backup status could not be loaded.");
+    expect(
+      el.shadowRoot!.textContent!.match(/The backup status could not be loaded/g),
+    ).toHaveLength(1);
+    expect(q(el, "[data-first-read-retry]")).not.toBeNull();
   });
 
   it("keeps the last good backup warning and retries a failed refresh", async () => {
     const getBackupStatus = vi
       .fn()
       .mockResolvedValueOnce(scheduled([place("bucket", { stale: true })]))
+      .mockResolvedValueOnce(scheduled([place("bucket", { stale: true })]))
       .mockRejectedValueOnce(new Error("offline"))
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValue(switchedOff());
-    const api = stubApi({ getBackupStatus });
+    const getBoxHealth = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue(health());
+    const api = stubApi({ getBackupStatus, getBoxHealth });
     const { el } = await mount(api, () => true);
+    api.liveData.refresh();
+    await flush(el);
     const line = () => text(q(el, "[data-test=row-bucket]"));
     expect(line()).toContain("overdue");
     api.liveData.refresh();
@@ -996,6 +1007,8 @@ describe("dashboard-box-status-screen", () => {
     const getBoxUpgradeSettings = vi
       .fn()
       .mockResolvedValueOnce({ automatic: true, start: "02:00", end: "04:00" })
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValue({ automatic: false });
     const api = stubApi({ getBoxUpgradeSettings });
     const { el } = await mount(api);
@@ -1003,6 +1016,13 @@ describe("dashboard-box-status-screen", () => {
     const line = () => text(q(el, "[data-test=row-automatic] .words"));
     await flush(el);
     expect(line()).toContain("02:00");
+    api.liveData.refresh();
+    await flush(el);
+    expect(line()).toBe("On, between 02:00 and 04:00");
+    api.liveData.refresh();
+    await flush(el);
+    expect(line()).toContain("02:00");
+    expect(line()).toContain(t("box_status.upgrade_settings.read_failed"));
     api.liveData.refresh();
     await flush(el);
     expect(line()).toBe("Off");
@@ -1025,6 +1045,44 @@ describe("dashboard-box-status-screen", () => {
   it("leaves healthy rows without Go to buttons", async () => {
     const { el } = await mount(stubApi(), () => true);
     expect(qa(el, "[data-test=go-to]")).toHaveLength(0);
+  });
+
+  it("keeps two overdue destinations alongside a stopped copy and its cause", async () => {
+    const { el } = await mount(
+      stubApi(
+        {
+          getBackupStatus: async () =>
+            scheduled([place("bucket", { stale: true }), place("primary", { stale: true })]),
+        },
+        health(),
+        [
+          alert("backup.stream_stopped", "backup", { params: { reason: "disk_full" } }),
+          ...["bucket", "primary"].map((destination) =>
+            alert("backup.destination_overdue", "backup", { params: { destination } }),
+          ),
+        ],
+      ),
+      () => true,
+    );
+    const words = text(q(el, "[data-test=row-bucket]"));
+    expect.soft(words.match(/are overdue/g)).toHaveLength(2);
+    expect.soft(words.match(/continuous copy is stopped/g)).toHaveLength(1);
+    expect(words).toContain("New changes are not reaching it");
+  });
+
+  it("counts hidden printer alerts on a replaced box", async () => {
+    const { el } = await mount(
+      stubApi({}, health({ role: "replaced", canFree: false }), [PRINTER_ALERT]),
+    );
+    expect(text(q(el, "[data-test=other]"))).toContain("1 other alert");
+  });
+
+  it("does not describe unread machines as absent", async () => {
+    const { el } = await mount(
+      stubApi({}, health({ readers: [], noticesUnavailable: ["other-card-machines"] })),
+    );
+    expect(text(q(el, "[data-test=row-readers]"))).toContain(t("box_status.checks_unavailable"));
+    expect(q(el, "[data-test=row-readers] .dot")).toBeNull();
   });
 
   it("omits repeated faults but keeps distinct alerts", async () => {

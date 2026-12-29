@@ -120,7 +120,7 @@ const OUTLINED: ReadonlySet<BackupAction> = new Set([
 ]);
 const PLACE_ORDER = ["bucket", "cloud", "primary"];
 /** The bell's copy of the scheduled backups can be older than the status, which says the same. */
-export const TOLD_BY_STATUS: ReadonlySet<string> = new Set([
+const TOLD_BY_STATUS: ReadonlySet<string> = new Set([
   "backup.destination_overdue",
   "backup.destination_failed",
   "backup.disabled",
@@ -494,6 +494,10 @@ function otherAlert({ code, params, severity }: Told): Fault {
 
 type CopyStatus = Pick<StreamSettingsView, "status" | "configured">;
 
+const copyOrRun = (code: string) =>
+  Object.hasOwn(STREAM_FAULTS, code) || code === "backup.run_stopped";
+export const toldByBackups = (code: string) => TOLD_BY_STATUS.has(code) || copyOrRun(code);
+
 export function boxBackupSummary(
   status: BackupStatusView,
   copy: StreamSettingsView["status"],
@@ -501,14 +505,29 @@ export function boxBackupSummary(
   demo: boolean,
 ) {
   const stream: CopyStatus = { status: copy, configured: "stateSince" in copy };
-  const { faults, places, continuous } = orderedFaults(status, stream, alerts, demo);
+  const { faults, places, continuous, stopped, streamFaults } = orderedFaults(
+    status,
+    stream,
+    alerts.filter(({ code }) => copyOrRun(code)),
+    demo,
+  );
   const times = [...places.map((place) => place.lastBackupAt), continuous.time].filter(
     (time): time is string => time !== null,
   );
   const last = times.sort((a, b) => Date.parse(b) - Date.parse(a))[0];
   const fault =
     faults[0]?.line ?? (continuous.word === "starting" ? first("stream_starting") : undefined);
-  return { last, fault };
+  const details = new Set(
+    faults.flatMap(({ line }) => {
+      const reason =
+        stopped?.fault.line === line
+          ? stopped.reason
+          : streamFaults.find((f) => f.line === line)?.reason;
+      return reason ? [line, reason] : [line];
+    }),
+  );
+  if (fault) details.delete(fault);
+  return { last, fault, details: [...details] };
 }
 
 function orderedFaults(
@@ -552,18 +571,18 @@ function orderedFaults(
   const noContinuous = noContinuousCopy(stream) || waiting;
   const running = status.activeRun !== undefined;
 
-  /** The first place with a fault, named in its words, and the button that mends it. */
+  /** Keep every affected destination for Box status. Backups takes the first. */
   const atPlace = (
     has: (place: BackupDestinationStatus) => boolean,
     tone: Fault["tone"],
     name: Named<"first">,
   ): Fault[] => {
-    const place = places.find(has);
-    if (place === undefined) return [];
-    // A refusal with no failed upload was met before these settings were saved.
-    const refused = place.keyRefused === true && place.uploadErrorCode !== null;
-    const line = first(name, { place: listed("backup_destination", place.id) });
-    return [{ tone, line, action: refused ? "change_destination" : "run_now" }];
+    return places.filter(has).map((place) => {
+      // A refusal with no failed upload was met before these settings were saved.
+      const refused = place.keyRefused === true && place.uploadErrorCode !== null;
+      const line = first(name, { place: listed("backup_destination", place.id) });
+      return { tone, line, action: refused ? "change_destination" : "run_now" };
+    });
   };
   const nothingYet = noContinuous && places.length > 0 && places.every(noneYet);
   const onlyOnBox =
@@ -628,7 +647,7 @@ function orderedFaults(
       ofCopy(amber(first(`stream_starting${spareOf(stream.status)}`), null)),
     ),
   ];
-  return { faults, continuous, places, onlyOnBox, stopped, ongoing };
+  return { faults, continuous, places, onlyOnBox, stopped, ongoing, streamFaults };
 }
 
 /**
