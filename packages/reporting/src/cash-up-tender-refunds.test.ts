@@ -556,7 +556,7 @@ it.each(["cash", "card"] as const)(
 );
 
 describe("computeCashUp — a tip used to pay the bill", () => {
-  const fingerprint = tipUsedPrint("0b5c1c39-5f0e-4f0f-9d0a-0f6f2f7d1a11", 200);
+  const fingerprint = tipUsedPrint();
 
   it.each(["bill", "receipt"])("shows no cash for a tip refunded on the %s", async (on) => {
     const { orderId } = await seedOpenOrder(suite.db, venue, 1);

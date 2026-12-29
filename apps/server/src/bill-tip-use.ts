@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { recordActivity, refunds, tipUsedPrint, type Transaction } from "@waitron/db";
+import { isTipUsed, recordActivity, refunds, tipUsedPrint, type Transaction } from "@waitron/db";
 import {
   AppError,
   centsToDecimal,
@@ -15,7 +15,7 @@ import {
   type ActingPerson,
 } from "./acting-person.js";
 import { ZERO, invalid } from "./bill-allocation.js";
-import { readBillBalance, usableTips, type BillBalance } from "./bill-balance.js";
+import { readBillBalance, tipUseRefusal, usableTips, type BillBalance } from "./bill-balance.js";
 import { readPaymentRows, storeBillPayment } from "./bill-payment-rows.js";
 import { checkTradingFor, findSubmission, requirePayableBill } from "./bill-payments.js";
 import { readTillBalance } from "./guest-split.js";
@@ -23,7 +23,6 @@ import { remainingKeptTip } from "./kept-tip-shares.js";
 import { refundParentOf, type RefundParent } from "./refund-parent.js";
 import { insertRefundReservation, reserveTenderRefund } from "./tender-refund-reservation.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { refusePendingPartPayment, refuseRefundInProgress } from "./working-order-edit-state.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
 
@@ -44,12 +43,13 @@ export async function payWithTip(
   if (dashboard) requireDashboardPermission(dashboard, "payment.take");
   const amount = decimalToCents(ask.amount);
   if (amount <= 0) throw invalid("amount");
-  const print = tipUsedPrint(submissionId, amount);
   const reading = deps.clock.now();
   const now = reading.instant;
   const earlier = await findSubmission(tx, workingOrderId, submissionId);
-  if (earlier.payment?.fingerprint === print) return readTillBalance(tx, workingOrderId, { now });
-  if (earlier.payment !== undefined || earlier.refund !== undefined)
+  const { payment } = earlier;
+  if (payment && isTipUsed(payment) && payment.tendered === amount)
+    return readTillBalance(tx, workingOrderId, { now });
+  if (payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
   if (dashboard) await requireSettledBill(tx, workingOrderId);
 
@@ -57,19 +57,20 @@ export async function payWithTip(
   const changed = () => new AppError("bill.changed", { workingOrderId });
   if (compareDecimal(bill.outstanding, ask.outstanding) !== 0) throw changed();
   await requirePayableBill(tx, workingOrderId);
-  await refuseRefundInProgress(tx, [workingOrderId]);
-  await refusePendingPartPayment(tx, [workingOrderId], "any");
+  const { returned } = await readPaymentRows(tx, [workingOrderId], true);
+  const tips = usableTips(bill.payments, returned);
+  const refusal = await tipUseRefusal(tx, bill, tips);
+  if (refusal !== null) throw refusal;
   if (amount > decimalToCents(bill.tipToUse ?? ZERO)) throw changed();
   await checkTradingFor(tx, deps, cfg, reading);
 
   const at = now.toISOString();
   const by = { requestedBy: operator.personId, authorizedBy: operator.personId };
   const reason = "Tip used to pay the bill";
-  const { returned } = await readPaymentRows(tx, [workingOrderId], true);
+  const print = tipUsedPrint();
   const taken: { billPaymentId: string; amount: Decimal }[] = [];
   let left = amount;
-  let refundId = submissionId;
-  for (const { id: billPaymentId, method, refundable } of usableTips(bill.payments, returned)) {
+  for (const { id: billPaymentId, method, refundable } of tips) {
     if (left === 0) break;
     const cents = Math.min(left, decimalToCents(refundable.tip));
     for (const { parent, share } of await tipParts(tx, billPaymentId, cents)) {
@@ -78,7 +79,7 @@ export async function payWithTip(
           ? await insertRefundReservation(tx, cfg, {
               billPaymentId,
               method: "cash",
-              submissionId: refundId,
+              submissionId: crypto.randomUUID(),
               fingerprint: print,
               appliedAmount: 0,
               tipAmount: share,
@@ -92,7 +93,7 @@ export async function payWithTip(
                 cfg,
                 parent.saleId,
                 {
-                  submissionId: refundId,
+                  submissionId: crypto.randomUUID(),
                   tenderId: parent.tenderId,
                   appliedAmount: ZERO,
                   tipAmount: centsToDecimal(share),
@@ -110,7 +111,6 @@ export async function payWithTip(
         .update(refunds)
         .set({ state: "completed", completedAt: at })
         .where(eq(refunds.id, refund.id));
-      refundId = crypto.randomUUID();
     }
     taken.push({ billPaymentId, amount: centsToDecimal(cents) });
     left -= cents;

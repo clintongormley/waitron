@@ -1,5 +1,6 @@
-import { eq, inArray, or } from "drizzle-orm";
-import type { PaymentRow } from "./bill-payment-rows.js";
+import { inArray } from "drizzle-orm";
+import { readPaymentRows, type PaymentRow } from "./bill-payment-rows.js";
+import { refundsOfPayments } from "./closed-bill-money.js";
 import {
   issueClockIn,
   readIssueZone,
@@ -7,7 +8,7 @@ import {
   type IssueScope,
   type TrustedClock,
 } from "@waitron/fiscal";
-import { billPayments, refunds, tenders, tipUsedOf, type Transaction } from "@waitron/db";
+import { isTipUsed, type Transaction } from "@waitron/db";
 import type { GrossLines } from "@waitron/menu";
 import { payments } from "@waitron/payments";
 import { civilDateOf } from "@waitron/reporting";
@@ -92,9 +93,9 @@ export async function latestAcceptance(
   tx: Transaction,
   received: readonly PaymentRow[],
 ): Promise<string | undefined> {
-  const fromTips = received.filter((row) => tipUsedOf(row.fingerprint) !== undefined);
+  const fromTips = received.filter(isTipUsed);
   if (fromTips.length > 0) {
-    const taken = received.filter((row) => !fromTips.includes(row));
+    const taken = received.filter((row) => !isTipUsed(row));
     return latestAcceptance(tx, [...taken, ...(await tipSources(tx, fromTips))]);
   }
   const cards = await tx
@@ -120,17 +121,15 @@ export async function latestAcceptance(
     );
 }
 
-/** The payments whose tips paid for `fromTips`. */
+/** The payments of the same bill whose tips paid for `fromTips`. */
 async function tipSources(tx: Transaction, fromTips: readonly PaymentRow[]): Promise<PaymentRow[]> {
-  const prints = fromTips.map((row) => row.fingerprint);
-  const rows = await tx
-    .select({ payment: billPayments })
-    .from(refunds)
-    .leftJoin(tenders, eq(tenders.id, refunds.tenderId))
-    .innerJoin(
-      billPayments,
-      or(eq(billPayments.id, refunds.billPaymentId), eq(billPayments.id, tenders.billPaymentId)),
-    )
-    .where(inArray(refunds.fingerprint, prints));
-  return rows.map(({ payment }) => payment);
+  const prints = new Set(fromTips.map((row) => row.fingerprint));
+  const bills = fromTips.map((row) => row.workingOrderId);
+  const { rows } = await readPaymentRows(tx, bills, true);
+  const refunds = await refundsOfPayments(
+    tx,
+    rows.map((row) => row.id),
+  );
+  const used = refunds.filter((refund) => prints.has(refund.fingerprint));
+  return rows.filter((row) => used.some((refund) => refund.paymentId === row.id));
 }

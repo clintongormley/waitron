@@ -192,18 +192,13 @@ export function receivedBeforeTip(payment: PaymentParts | SQL) {
 
 const TIP_USED = "tip-used:";
 
-/** The fingerprint a tip used for the bill is stored under, on the refund that takes `cents` off the
- * tip and on the payment that puts them on the bill. No money moved for either row. */
-export const tipUsedPrint = (requestId: string, cents: number) =>
-  `${TIP_USED}${requestId}:${cents}`;
+/** A new fingerprint for one use of a tip to pay its bill, stored on the refunds that take it off the
+ * tip and on the payment that puts it on the bill. No money moved for any of them. */
+export const tipUsedPrint = () => `${TIP_USED}${crypto.randomUUID()}`;
 
-/** The press a {@link tipUsedPrint} names, or undefined for any other fingerprint. */
-export function tipUsedOf(fingerprint: string): { requestId: string; cents: number } | undefined {
-  if (!fingerprint.startsWith(TIP_USED)) return undefined;
-  const [requestId, cents] = fingerprint.slice(TIP_USED.length).split(":");
-  return { requestId: requestId!, cents: Number(cents) };
-}
+/** Whether a refund or a bill payment carries a {@link tipUsedPrint}. */
+export const isTipUsed = (row: { fingerprint: string }) => row.fingerprint.startsWith(TIP_USED);
 
-/** Whether `row`, a refund or a bill payment, carries a {@link tipUsedPrint}. */
+/** {@link isTipUsed} in SQL. */
 export const tipUsedSql = (row: SQL): SQL<boolean> =>
-  sql<boolean>`(${row}.fingerprint like ${`${TIP_USED}%`})`;
+  sql<boolean>`(${row}.fingerprint glob ${`${TIP_USED}*`})`;
