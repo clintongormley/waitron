@@ -64,8 +64,6 @@ export interface BillRow {
   reopenedAway?: {
     /** When it was last paid; null when it closed but was never settled. */
     paidAt: string | null;
-    /** In the lists: nothing is owed or overpaid, and closing it files a correction. */
-    correctionDue?: true;
   };
   /** The sale the bill issued; absent while it has none. */
   saleId?: string;
