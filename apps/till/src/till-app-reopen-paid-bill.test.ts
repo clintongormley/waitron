@@ -151,6 +151,20 @@ it("asks for a PIN when the printed bill is from an earlier business day", async
   expect(tableOrder(el)!.bills).toEqual([tabBill, reopened]);
 });
 
+it("closes the PIN window and asks whether the table paid when the box refuses a copied bill after the PIN", async () => {
+  const cause = { code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-check" };
+  const { el, api } = await openBill({ ...printed, fromCopy: true }, earlierDay, cause);
+  await pressReopen(el);
+  await chooseApprover(pinWindow(el)!, "r1");
+
+  await authorise(el, "2468");
+
+  expect(api.reopenBill).toHaveBeenCalledTimes(2);
+  await expect.poll(() => el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
+  expect(pinWindow(el)).toBeNull();
+  expect(errorWords(el)).toBe("");
+});
+
 it("a bill recorded as left unpaid still opens the old window", async () => {
   const { el, api } = await openBill({ ...printed, leftUnpaid: true });
   expect(reopenRow(el)!.querySelector("wt-menu-row")!.hasAttribute("chevron")).toBe(true);

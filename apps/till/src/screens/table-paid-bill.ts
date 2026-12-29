@@ -1,6 +1,11 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import { readBillCustomer, type OpenBillCustomer } from "../customer-change-flow-bill.js";
-import { awaitsReceipt, billLabel, tipOrFullyRefunded } from "../state/bill-state.js";
+import {
+  awaitsReceipt,
+  billLabel,
+  reopenedUnsettled,
+  tipOrFullyRefunded,
+} from "../state/bill-state.js";
 import {
   PaidBillClose,
   saveInvoiceDelivery,
@@ -100,6 +105,7 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
       });
       return "correction" in closes ? { ...closes, invoice: reopenedInvoice(billId) } : closes;
     },
+    buttons: (billId) => close.buttons(billId),
     changeCustomer: (billId) => void changeCustomer(billId),
     press: (billId, way) => close.press(billId, way),
     emailStep: (billId) => close.emailStep(billId),
@@ -171,14 +177,19 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
       const row = reopened(billId);
       return row && [row.revision, row.total, row.outstanding, row.overpaid].join();
     },
+    unsettled: (billId) => {
+      const row = reopened(billId);
+      return row && reopenedUnsettled(row) ? row.revision : undefined;
+    },
     documentDelivery: () => app.documentDelivery(),
     shows: (billId) => bill.activeTabId === billId && bill.orderScreenShown(),
     say: (error) => (bill.errorKey = error),
     refused: async (billId, cause) => {
       if (bill.copiedBills.refused(cause, billId)) bill.errorKey = undefined;
+      const wasReopened = reopened(billId) !== undefined;
       await reread(billId);
       const row = bill.partyBills.find((each) => each.workingOrderId === billId);
-      return row?.status === "settled";
+      return row?.status === "settled" || (wasReopened && row !== undefined && !row.reopened);
     },
     closed: (billId, ticket, undelivered) => {
       if (ticket && undelivered) {

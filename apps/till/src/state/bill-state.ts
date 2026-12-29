@@ -119,12 +119,22 @@ function needsReceiptPaper(
  * what the bill needs, and with dishes on it; the server's other refusals are said when it is
  * pressed. `dishes` is the count of the bill's sent dishes when the till has read them; for a bill it
  * has not read, the bills read's total stands in, so an open bill off screen at 0.00 is not offered,
- * given away or empty.
+ * given away or empty. A {@link reopenedUnsettled} bill is offered it too, only where receipts may
+ * print.
  */
 export function printBillOffered(
   bill: Pick<
     PartyBill,
-    "status" | "invoiceNumber" | "leftUnpaid" | "total" | "invoiceType" | "invoiceDelivery"
+    | "status"
+    | "invoiceNumber"
+    | "leftUnpaid"
+    | "total"
+    | "invoiceType"
+    | "invoiceDelivery"
+    | "reopened"
+    | "outstanding"
+    | "stillOwed"
+    | "overpaid"
   >,
   equipment: DeviceEquipment | null,
   seen: {
@@ -135,6 +145,7 @@ export function printBillOffered(
   },
 ): boolean {
   if (!seen.takesPayment || seen.paymentUnanswered) return false;
+  if (bill.reopened) return seen.printsReceipts && reopenedUnsettled(bill);
   if (!seen.printsReceipts && needsReceiptPaper(bill, equipment)) return false;
   if (bill.invoiceNumber !== undefined || bill.leftUnpaid === true || !owing(bill)) return false;
   return seen.dishes === undefined
@@ -164,6 +175,16 @@ export function stillToPay(
  * filed sale), else its outstanding. */
 export function stillOwed(bill: Pick<PartyBill, "outstanding" | "stillOwed">): string {
   return bill.stillOwed ?? bill.outstanding;
+}
+
+/** A reopened bill with money left to pay or give back. With neither, the order's foot closes it. */
+export function reopenedUnsettled(
+  bill: Pick<PartyBill, "reopened" | "outstanding" | "stillOwed" | "overpaid">,
+): boolean {
+  return (
+    bill.reopened === true &&
+    (!isZeroDecimal(decimal(amountToPay(stillOwed(bill)))) || overpaidOf(bill) !== null)
+  );
 }
 
 /** What a bill has received: its total less what it still owes. */

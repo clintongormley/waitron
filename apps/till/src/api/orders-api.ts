@@ -312,6 +312,9 @@ export type UnavailableDish = Pick<OrderPreviewItem, "name" | "unitName" | "hard
   quantity: number;
 };
 
+type ReopenedClose =
+  { how: "print" | "unchanged" } | { how: "email"; recipient: string; requestKey: string };
+
 export class OrdersApi extends FloorApi {
   readonly #request: TillRequest;
   constructor(request: TillRequest) {
@@ -665,6 +668,15 @@ export class OrdersApi extends FloorApi {
     options: ReadOptions = {},
   ): Promise<PartyBill> {
     return this.#request(`/api/working-orders/${id}/reopen`, "POST", body, options.signal);
+  }
+  /** Closes a reopened bill as it stands, also one that owes: the box files what changed, if anything,
+   * and prints or emails it. "unchanged" is refused where something changed, and sends nothing. */
+  closeReopenedBill(
+    id: string,
+    body: ReopenedClose & { expectedRevision: number },
+    options: ReadOptions = {},
+  ): Promise<void> {
+    return this.#request(`/api/working-orders/${id}/close-reopened`, "POST", body, options.signal);
   }
   askOrderDeadEnds(workingOrderId: string, toZoneId?: string): Promise<DeadEndAnswer> {
     return this.#request("/api/dead-ends/order", "POST", {

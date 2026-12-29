@@ -3739,6 +3739,28 @@ describe("TillApi", () => {
     expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
   });
 
+  it("closeReopenedBill sends how, the revision and, for an email, the address and its key", async () => {
+    const fetchStub = vi.fn().mockImplementation(async () => jsonResponse({ status: "placed" }));
+    const { signal } = new AbortController();
+    const api = new TillApi("", fetchStub);
+    const email = { how: "email", recipient: "ana@example.com", requestKey: "k1" } as const;
+
+    await api.closeReopenedBill("wo1", { how: "print", expectedRevision: 5 }, { signal });
+    await api.closeReopenedBill("wo1", { ...email, expectedRevision: 6 });
+    await api.closeReopenedBill("wo1", { how: "unchanged", expectedRevision: 7 });
+
+    expect(
+      fetchStub.mock.calls.map(([url, init]) => [url, init.method, JSON.parse(init.body)]),
+    ).toEqual(
+      [
+        { how: "print", expectedRevision: 5 },
+        { ...email, expectedRevision: 6 },
+        { how: "unchanged", expectedRevision: 7 },
+      ].map((body) => ["/api/working-orders/wo1/close-reopened", "POST", body]),
+    );
+    expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
+  });
+
   it("splitAfterPrint sends no override", async () => {
     const fetchStub = vi
       .fn()

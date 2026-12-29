@@ -272,6 +272,32 @@ describe("printBillOffered", () => {
   ] as const)("%s: %#", (_, over, sight, expected) => {
     expect(printBillOffered(bill(over), null, sight)).toBe(expected);
   });
+
+  const reopened = { reopened: true, invoiceNumber: "A/1", receiptAvailable: true };
+  const paidUp = { ...reopened, outstanding: "0.00", hasPayments: true };
+  it.each<[string, Partial<PartyBill>, object, boolean]>([
+    ["that owes", reopened, {}, true],
+    ["that is overpaid", { ...paidUp, outstanding: "-5.00", overpaid: "5.00" }, {}, true],
+    ["left with no dish and overpaid", { ...paidUp, overpaid: "5.00" }, { dishes: 0 }, true],
+    ["with nothing to pay or give back", paidUp, {}, false],
+    ["to someone without Take payments", reopened, { takesPayment: false }, false],
+    ["while a payment has no answer", reopened, { paymentUnanswered: true }, false],
+    ["where receipts may not print", reopened, { printsReceipts: false }, false],
+    [
+      "whose full invoice goes to A4, where receipts may not print",
+      { ...reopened, invoiceType: "F1", invoiceDelivery: toA4 },
+      { printsReceipts: false },
+      false,
+    ],
+    [
+      "whose full invoice goes by email, where receipts may not print",
+      { ...reopened, invoiceType: "F1", invoiceDelivery: byEmail },
+      { printsReceipts: false },
+      false,
+    ],
+  ])("on a reopened bill %s", (_, over, sight, expected) => {
+    expect(printBillOffered(bill(over), null, { ...seen, ...sight })).toBe(expected);
+  });
 });
 
 describe("printBillOffered for a full invoice saved on another device", () => {

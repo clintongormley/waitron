@@ -72,6 +72,7 @@ export const galicianPay = {
   "action.confirm_payment": "Confirma o pagamento",
   "action.place": "Envía",
   "action.use_different_reader": "Usa outro lector",
+  "bill.email": "Envía por correo",
   "bill.issued": "Conta emitida",
   "bill.pay_with_bill_payments": "Xa se pagou unha parte desta conta.",
   "bill.print": "Imprime a conta",

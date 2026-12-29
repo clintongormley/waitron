@@ -13,6 +13,7 @@ import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { confirmsTicket, fallbackOf } from "../state/meal-end-refusals.js";
+import { refusalOf } from "../state/close-paid-bill.js";
 import * as payInvoice from "../state/pay-invoice-choice.js";
 import { isPartyOutOfDate, tableWriteError } from "../state/refusal-errors.js";
 import { mealEndError } from "../state/sale-refusals.js";
@@ -92,7 +93,8 @@ export class PrintBill {
   /**
    * Print the bill: issues the bill's receipt, so a press is sent only for a bill on this party that
    * still owes and has none, while the screen is as the press saw it. A press has a new submission
-   * id unless it repeats one left unanswered; see {@link UnansweredPrint}.
+   * id unless it repeats one left unanswered; see {@link UnansweredPrint}. A reopened bill has its
+   * receipt, and is sent by {@link #printReopened}.
    */
   async onEndMeal(event: Event): Promise<void> {
     const { workingOrderId, printAnyway, showFirst } = (
@@ -175,6 +177,7 @@ export class PrintBill {
     const asked: PressedBill = { ...composition, number };
     this.#setMealEndAnswer(workingOrderId, undefined);
     this.#noteMealEndSent(asked);
+    if (bill.reopened) return this.#printReopened(asked, bill.revision);
     const personId = this.host.sessionPersonId;
     const earlier = this.#mealEndUnanswered
       .get(workingOrderId)
@@ -232,6 +235,34 @@ export class PrintBill {
       this.#mealEndUnanswered.delete(workingOrderId);
       if (live()) await this.#onMealEnded(asked, fallbackOf(outcome.answer));
     }
+  }
+
+  /** Closes a reopened bill as it stands and prints it. Sent once: a second send would find the bill
+   * closed. Print is held until the bill is read again, so no press sends the revision just used. */
+  async #printReopened(asked: PressedBill, expectedRevision: number): Promise<void> {
+    const { api, billId, session } = asked;
+    const printing = { billId, session };
+    this.host.mealEndPrinting = printing;
+    const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
+    let refused: unknown;
+    try {
+      await api.closeReopenedBill(billId, { how: "print", expectedRevision }, { signal });
+    } catch (error) {
+      refused = error;
+    } finally {
+      done();
+    }
+    if (this.#mealEndPartyCurrent(asked)) {
+      if (refused === undefined) await this.#onMealEnded(asked, {});
+      else {
+        const lost = isNetworkFailure(refused);
+        if (!this.host.copiedBills.refused(refused, billId))
+          this.#sayMealEnd(asked, { error: lost ? "meal_end.unconfirmed" : refusalOf(refused) });
+        if (lost) await this.#rereadBillsAfterPrint();
+        else await this.host.rereadAmounts(billId, asked.visit);
+      }
+    }
+    if (this.host.mealEndPrinting === printing) this.host.mealEndPrinting = null;
   }
 
   async #onMealEnded(asked: PressedBill, fell: ReturnType<typeof fallbackOf>): Promise<void> {

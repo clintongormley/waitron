@@ -275,6 +275,7 @@ export const basquePay = {
   "action.confirm_payment": "Baieztatu kobrantza",
   "action.place": "Bidali",
   "action.use_different_reader": "Erabili beste irakurgailu bat",
+  "bill.email": "Bidali posta elektronikoz",
   "bill.issued": "Kontua jaulki da",
   "bill.pay_with_bill_payments": "Kontu honen zati bat ordainduta dago.",
   "bill.print": "Inprimatu kontua",

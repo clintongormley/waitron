@@ -14,6 +14,7 @@ import {
   overpaidOf,
   owing,
   printBillOffered,
+  reopenedUnsettled,
   shownBills,
 } from "../state/bill-state.js";
 import "../widgets/bill-code-sheet.js";
@@ -101,6 +102,7 @@ export class TableOrderBillDocuments {
             { action: "print-bill", direct: true, disabled: host.busy || host.billPrintPending },
           )
         : nothing,
+      this.#emailRow(shown),
       invoice,
       receipt,
       this.#showsCode(shown)
@@ -269,14 +271,40 @@ export class TableOrderBillDocuments {
     </div>`;
   }
 
-  /** The till reads the dishes and the payments awaiting an answer of the bill on screen only. */
+  /** Email closes a reopened bill as Print the bill does, also where receipts may not print. */
+  #emailRow(shown: PartyBill): TemplateResult | typeof nothing {
+    const { host } = this.options;
+    const id = shown.workingOrderId;
+    if (!reopenedUnsettled(shown) || !host.takesPayment || this.#paymentUnanswered(id))
+      return nothing;
+    const ways = host.paidBill?.buttons(id);
+    if (!ways?.email) return nothing;
+    return billActionRow(
+      "bill.email",
+      (event) => this.options.fromMenu(event, () => void host.paidBill!.press(id, "email")),
+      {
+        action: "email-bill",
+        direct: true,
+        disabled: host.busy || host.billPrintPending || ways.waiting,
+      },
+    );
+  }
+
+  /** The till reads the payments awaiting an answer of the bill on screen only. */
+  #paymentUnanswered(billId: string): boolean {
+    const { host } = this.options;
+    return (
+      billId === host.orderId && (host.paymentConfirmation !== undefined || host.billPaymentHeld)
+    );
+  }
+
+  /** The till reads the dishes of the bill on screen only. */
   printOffered(bill: PartyBill): boolean {
     const { host } = this.options;
     const onScreen = bill.workingOrderId === host.orderId;
     return printBillOffered(bill, host.deviceEquipment, {
       dishes: onScreen ? host.lines.length : undefined,
-      paymentUnanswered:
-        onScreen && (host.paymentConfirmation !== undefined || host.billPaymentHeld),
+      paymentUnanswered: this.#paymentUnanswered(bill.workingOrderId),
       printsReceipts: host.canPrintReceipt,
       takesPayment: host.takesPayment,
     });

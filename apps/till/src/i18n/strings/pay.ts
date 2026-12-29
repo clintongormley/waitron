@@ -6,6 +6,7 @@ export const catalanPay = {
   "action.place": "Envia",
   "action.use_different_reader": "Fes servir un altre lector",
   "bill.print": "Imprimeix el compte",
+  "bill.email": "Envia per correu",
   "bill.issued": "Compte emès",
   "bill.take_rest": "Cobra la resta",
   "meal_end.sent_to_kitchen": "Enviat a la cuina",

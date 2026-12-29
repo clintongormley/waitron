@@ -3241,3 +3241,105 @@ describe("till-app: Print the bill from Finish table's refusal", () => {
     expect(text(printedNotice(el))).toBe(t("bill.issued"));
   });
 });
+
+describe("till-app: Print the bill on a reopened bill", () => {
+  const reopened = { ...printedBill, status: "open" as const, reopened: true as const, revision: 7 };
+  const CLOSED = { ...printedBill, revision: 8 };
+
+  /** A box whose bill 1 is reopened and owes; each of `answers` is a refusal, or undefined to close. */
+  async function openReopened(...answers: unknown[]) {
+    let row: PartyBill = reopened;
+    const closeReopenedBill = vi.fn(async () => {
+      const refusal = answers.shift();
+      if (refusal !== undefined) throw refusal;
+      return (row = CLOSED);
+    });
+    const opened = await openBill({
+      getPartyBills: vi.fn(async () => [row]),
+      finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
+      closeReopenedBill,
+    });
+    return { ...opened, closeReopenedBill, land: (now: PartyBill) => (row = now) };
+  }
+  const sent = (revision: number) => [
+    "wo-4",
+    { how: "print", expectedRevision: revision },
+    { signal: expect.any(AbortSignal) },
+  ];
+
+  it("closes it with print at the revision shown, and says it is printed", async () => {
+    const { el, endMeal, closeReopenedBill } = await openReopened();
+
+    await printBill(el);
+
+    expect(closeReopenedBill.mock.calls).toEqual([sent(7)]);
+    expect(endMeal).not.toHaveBeenCalled();
+    expect(text(printedNotice(el))).toBe(t("bill.issued"));
+    expect(tableOrder(el).bills).toEqual([CLOSED]);
+  });
+
+  it("does the same from Finish table's refusal", async () => {
+    const { el, endMeal, closeReopenedBill } = await openReopened();
+
+    await pressPrintFromFinishRefusal(el);
+
+    expect(closeReopenedBill.mock.calls).toEqual([sent(7)]);
+    expect(endMeal).not.toHaveBeenCalled();
+    expect(text(printedNotice(el))).toBe(t("bill.issued"));
+  });
+
+  it("sends nothing on a second press until the closed bill has been read", async () => {
+    const { el, closeReopenedBill } = await openReopened();
+    const read = heldAnswer<PartyBill[]>();
+    vi.mocked(api.getPartyBills).mockImplementationOnce(() => read.promise);
+
+    await printBill(el);
+    expect(closeReopenedBill).toHaveBeenCalledOnce();
+    await printBill(el);
+    read.resolve([CLOSED]);
+    await flush(el, 6);
+
+    expect(closeReopenedBill).toHaveBeenCalledOnce();
+    expect(tableOrder(el).billPrintPending).toBe(false);
+    expect(text(printedNotice(el))).toBe(t("bill.issued"));
+  });
+
+  it("sends a print that got no answer only once, says it may have been printed, and reads the bill again", async () => {
+    const { el, closeReopenedBill, land } = await openReopened(new TypeError("Failed to fetch"));
+    land(CLOSED);
+
+    await printBill(el);
+
+    expect(closeReopenedBill).toHaveBeenCalledOnce();
+    expect(banner(el)!.textContent).toContain(t("meal_end.unconfirmed"));
+    expect(printedNotice(el)).toBeNull();
+    expect(tableOrder(el).bills).toEqual([CLOSED]);
+    await printBill(el);
+    expect(closeReopenedBill).toHaveBeenCalledOnce();
+  });
+
+  it("reads the bill again when the box says it has changed, and prints it at the next press", async () => {
+    const stale = { code: "working_order.out_of_date", status: 409 };
+    const { el, closeReopenedBill, land } = await openReopened(stale);
+    land({ ...reopened, revision: 9 });
+
+    await printBill(el);
+
+    expect(banner(el)!.textContent).toContain(codeMessage("working_order.out_of_date"));
+    expect(tableOrder(el).bills[0]!.revision).toBe(9);
+    await printBill(el);
+    expect(closeReopenedBill.mock.calls).toEqual([sent(7), sent(9)]);
+    expect(banner(el)).toBeNull();
+    expect(text(printedNotice(el))).toBe(t("bill.issued"));
+  });
+
+  it("asks whether the table paid when the box refuses a copied bill", async () => {
+    const cause = { code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-4" };
+    const { el } = await openReopened(cause);
+
+    await printBill(el);
+
+    await expect.poll(() => el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
+    expect(banner(el)).toBeNull();
+  });
+});
