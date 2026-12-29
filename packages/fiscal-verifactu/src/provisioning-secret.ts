@@ -1,3 +1,4 @@
+import { getCountryPack } from "@waitron/country-packs";
 import { putCredential, type KeyRing } from "@waitron/credentials";
 import { withTransaction, type Database } from "@waitron/db";
 import { AppError } from "@waitron/shared";
@@ -95,7 +96,11 @@ async function openSetupAeatCert(raw: unknown) {
 
 export async function inspectSetupAeatCert(raw: unknown) {
   const { details } = await openSetupAeatCert(raw);
-  return { taxId: details.taxId, legalName: details.organisation };
+  const identity = { taxId: details.taxId, legalName: details.organisation };
+  if (!details.person) return identity;
+  const id = getCountryPack("ES")?.taxIdentifier?.validate(details.person.taxId);
+  if (!id?.valid || id.kind === "entity") return identity;
+  return { ...identity, person: { legalName: details.person.legalName, taxId: id.normalized } };
 }
 
 /**

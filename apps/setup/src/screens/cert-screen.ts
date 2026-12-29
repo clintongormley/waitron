@@ -104,8 +104,12 @@ export function certificateVenue(
         },
       };
   }
+  if (previous?.person) {
+    if (venue.taxId === previous.person.taxId) delete venue.taxId;
+    if (venue.legalName === previous.person.legalName) delete venue.legalName;
+  }
   const sameReplacementTaxId =
-    (replacing || (editing && !previous)) &&
+    (replacing || previous?.person || (editing && !previous)) &&
     identity.taxId !== null &&
     venue.taxId === identity.taxId;
   const sameIdentity =
@@ -115,6 +119,10 @@ export function certificateVenue(
   if (!sameIdentity && !sameReplacementTaxId) {
     if (identity.legalName) venue.legalName = identity.legalName;
     else if (previous?.legalName || (replacing && identity.taxId !== null)) delete venue.legalName;
+  }
+  if (identity.person) {
+    if (!venue.taxId) venue.taxId = identity.person.taxId;
+    if (!venue.legalName) venue.legalName = identity.person.legalName;
   }
   return venue;
 }

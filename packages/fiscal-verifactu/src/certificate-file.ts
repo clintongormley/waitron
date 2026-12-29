@@ -6,6 +6,7 @@ import { certificateKind } from "./certificate-policy.js";
 export type OpenRefusal = "passphrase_wrong" | "old_encryption" | "no_private_key" | "unreadable";
 
 export interface CertificateDetails {
+  person?: { legalName: string; taxId: string };
   organisation: string | null;
   taxId: string | null;
   issuer: string | null;
@@ -42,10 +43,23 @@ function refusal(error: unknown): OpenRefusal {
   return "unreadable";
 }
 
-/**
- * Reads only the subject's O and organizationIdentifier and the issuer's CN and O: the subject's
- * CN and serialNumber name a person. Never throws: every failure is a refusal.
- */
+// A personal certificate can belong to an adviser. Only company fields identify the taxpayer.
+function personalSubject(subject: Names) {
+  const surname = subject?.SN;
+  const given = subject?.GN;
+  const serial = subject?.serialNumber;
+  if (
+    typeof surname !== "string" ||
+    !surname.trim() ||
+    typeof given !== "string" ||
+    !given.trim() ||
+    typeof serial !== "string" ||
+    !serial.startsWith("IDCES-")
+  )
+    return {};
+  return { person: { legalName: surname.trim() + " " + given.trim(), taxId: serial.slice(6) } };
+}
+
 export function openCertificateFile(pfx: Buffer, passphrase: string): OpenResult {
   try {
     const secureContext = createSecureContext({ pfx, passphrase });
@@ -65,13 +79,17 @@ export function openCertificateFile(pfx: Buffer, passphrase: string): OpenResult
 
 export function describeCertificate(x509: X509Certificate): OpenResult {
   const peer = x509.toLegacyObject();
+  const organisation = first(peer.subject as Names, "O");
   const identifier = first(peer.subject as Names, "organizationIdentifier");
   const issuerCn = first(peer.issuer as Names, "CN");
   const issuerO = first(peer.issuer as Names, "O");
   return {
     ok: true,
     details: {
-      organisation: first(peer.subject as Names, "O"),
+      organisation,
+      ...(organisation === null && identifier === null
+        ? personalSubject(peer.subject as Names)
+        : {}),
       taxId: identifier === null ? null : normaliseTaxId(identifier).replace(/^VAT[A-Z]{2}/, ""),
       issuer: issuerCn && issuerO ? `${issuerCn} (${issuerO})` : (issuerCn ?? issuerO),
       validFrom: x509.validFromDate,

@@ -91,6 +91,7 @@ export interface VenueDraft {
 }
 
 export interface CertificateIdentity {
+  person?: { legalName: string; taxId: string };
   taxId: string | null;
   legalName: string | null;
 }

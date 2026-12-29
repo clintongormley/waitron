@@ -6,12 +6,11 @@ contrasenya que vas fer servir en exportar-lo. Ni Demostració ni Preparació et
 ## Revisa les dades del local {#venue-details}
 
 Si comences de zero en mode real a Espanya, tria el certificat abans d’introduir les dades del
-local. Revisa el NIF que apareix al certificat i corregeix el nom legal si cal. Aquest nom surt
-als tiquets. Per canviar el NIF del certificat, torna enrere i tria el certificat del negoci
-que estàs configurant.
+local. Revisa el nom legal perquè surt als tiquets. Completa les dades que faltin.
 
-Introdueix les dades que faltin. Si treballes per compte propi i fas servir un certificat
-personal, escriu el teu nom legal. El certificat no té cap camp per al nom de l’empresa.
+Amb un certificat personal, revisa el nom i el NIF suggerits. Si són els del teu assessor,
+substitueix-los pels del teu negoci. Amb un certificat d’empresa, pots corregir el nom.
+Per canviar un NIF de només lectura, torna enrere i tria el certificat d’empresa correcte.
 
 ## Corregeix un fitxer rebutjat {#refusals}
 

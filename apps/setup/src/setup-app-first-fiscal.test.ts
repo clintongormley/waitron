@@ -1,3 +1,4 @@
+import { certificateVenue } from "./screens/cert-screen.js";
 import replies from "../../../packages/fiscal-verifactu/src/testing/aeat-replies.json";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { es as setupEs } from "./i18n/strings.js";
@@ -2750,4 +2751,55 @@ it.each([
   } finally {
     setLocale("en-GB");
   }
+});
+
+const adviser = {
+  taxId: null,
+  legalName: null,
+  person: { taxId: "00000000T", legalName: "TEST SAMPLE FIXTURE" },
+};
+
+it("suggests the adviser but claims the company typed over both fields", async () => {
+  const { app, requests } = await mountLive({
+    intercept(path) {
+      if (path.endsWith("/certificate/inspect")) return Response.json(adviser);
+    },
+  });
+  const cert = await certificateFirst(app);
+  await selectCertificate(cert, "adviser");
+  clickStep(cert, "next");
+  const details = await screen(app, "venue");
+  for (const [key, value] of [
+    ["taxId", "00000000T"],
+    ["legalName", "TEST SAMPLE FIXTURE"],
+  ] as const) {
+    const input = nativeInput(details, key);
+    expect(input.value).toBe(value);
+    expect(input.readOnly).toBe(false);
+    await userEvent.fill(input, venue[key]);
+  }
+  clickStep(details, "next");
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
+  await expect
+    .poll(() => claims(requests)[0]?.body)
+    .toMatchObject({
+      venue: { taxId: "B12345674", legalName: "Olive SL" },
+    });
+});
+
+it("replaces only the personal suggestions and leaves imported details intact", () => {
+  const imported = {
+    ...initial,
+    status: "claimed",
+    environment: "production",
+    configurationImport: true,
+  } as const;
+  const company = { taxId: "B12345674", legalName: "Certificate Company" };
+  const suggested = certificateVenue({}, adviser, undefined, undefined, false, false);
+  expect(suggested).toEqual(adviser.person);
+  expect(certificateVenue(suggested, company, adviser, undefined, false, false)).toEqual(company);
+  expect(certificateVenue(venue, company, adviser, undefined, false, false)).toEqual(venue);
+  expect(certificateVenue(venue, adviser, undefined, imported, false, true)).toEqual(venue);
 });

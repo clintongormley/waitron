@@ -261,7 +261,13 @@ export interface FiscalContribution {
      * the checked secret, which the host hands to `seal`, `activationReadinessTarget` and the
      * readiness evidence in place of `raw`. */
     validate(raw: unknown, venue: { taxId: string }): unknown;
-    inspect?(raw: unknown): Promise<{ taxId: string | null; legalName: string | null }>;
+    inspect?(
+      raw: unknown,
+    ): Promise<{
+      person?: { legalName: string; taxId: string };
+      taxId: string | null;
+      legalName: string | null;
+    }>;
     /** Seal the secret into the venue's vault in its own transaction. `nodeId` is the node
      * whose vault holds the secret. */
     seal(deps: { db: Database; ring: KeyRing; nodeId: string }, raw: unknown): Promise<void>;

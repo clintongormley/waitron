@@ -6,12 +6,11 @@ contraseña que usaste al exportarlo. Demo y Preparación no piden este certific
 ## Revisa los datos del local {#venue-details}
 
 Si empiezas desde cero en modo real en España, elige el certificado antes de introducir los
-datos del local. Revisa el NIF que figura en el certificado y corrige el nombre legal si hace
-falta. Ese nombre aparece en los recibos. Para cambiar el NIF del certificado, vuelve atrás y
-elige el certificado del negocio que estás configurando.
+datos del local. Revisa el nombre legal porque aparece en los recibos. Completa los datos que falten.
 
-Introduce los datos que falten. Si trabajas por cuenta propia y usas un certificado personal,
-escribe tu nombre legal. El certificado no tiene un campo para el nombre de la empresa.
+Con un certificado personal, revisa el nombre y el NIF sugeridos. Si son los de tu asesor,
+sustituye ambos por los de tu negocio. Con un certificado de empresa, puedes corregir el nombre.
+Para cambiar un NIF de solo lectura, vuelve atrás y elige el certificado de empresa correcto.
 
 ## Corrige un archivo rechazado {#refusals}
 

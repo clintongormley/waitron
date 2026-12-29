@@ -13,6 +13,7 @@ import { sql } from "drizzle-orm";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import {
   makeAuthority,
+  personalSubject,
   SIN_DATOS_BODY,
   SOAP_FAULT_BODY,
   startAnsweringServer,
@@ -353,10 +354,14 @@ describe("installing a file Node refuses that node-forge reads", () => {
 });
 
 describe("installCertificate's live check", () => {
-  it("a certificate with no tax ID goes on to the live check and installs", async () => {
+  it.each([{}, personalSubject])("installs without a company ID %j", async (subject) => {
     const v = await venue();
     const server = await serve();
-    const file = authority.issue({ organizationIdentifier: null, organisation: null });
+    const file = authority.issue({
+      organizationIdentifier: null,
+      organisation: null,
+      ...subject,
+    });
 
     const answer = await installCertificate(depsFor(v, server), bodyFor(v, file), NOW);
 
@@ -774,4 +779,19 @@ it("leaves a temporary local check refusal off the file and preserves the instal
   }
   expect(await state()).toEqual(before);
   expect(server.requests()).toBe(0);
+});
+
+it("reports the live refusal for an adviser without exposing the adviser", async () => {
+  const v = await venue();
+  const server = await serve({
+    status: 200,
+    body: SOAP_FAULT_BODY.replace("Test fault", "Codigo[4112]."),
+  });
+  const file = authority.issue(personalSubject);
+  await expect(installCertificate(depsFor(v, server), bodyFor(v, file), NOW)).resolves.toEqual({
+    outcome: "refused",
+    reason: "aeat_refused",
+    details: { codigo: "4112", taxpayerNif: "89890001K" },
+  });
+  expect(server.requests()).toBe(1);
 });
