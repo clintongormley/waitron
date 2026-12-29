@@ -11,16 +11,18 @@
 **Goal** — Change the common restaurant details in one place. Keep every test and every assertion in its original file.
 
 - [ ] Before editing, run `pnpm --filter @waitron/server exec vitest run --maxWorkers=2` with the 15 paths ending in `.test.ts` below, relative to `apps/server` (start each with `src/`). Run one command at a time. Record the cases and results per file.
-- [ ] Extract the call in `box-retire.route.test.ts:52` into `src/testing/provision-test-venue.ts`. Export `provisionTestVenue(db, { taxId, pinHash, passwordHash })` returning the full `Promise<VenueResult>`. Keep the Madrid address, 05:00 cutover, A/R series and administrator unchanged. Pass `ALL_MODULES` to both `planVenue` and `applyHistoricalTestVenue`.
-- [ ] Replace only those calls and their imports. Pass each suite’s `suite.db`, fixed or generated tax ID and original PIN and password hashes. Keep calls to `known-secret-hashes.ts` where cached and `@waitron/identity` where fresh. Preserve how each suite returns, saves or awaits the result. Leave `useVenueDb`, resets, staff, permissions and sessions local.
+- [ ] Extract `box-retire.route.test.ts:52` into `src/testing/provision-test-venue.ts`. Use the backlog name `provisionTestVenue(db, overrides)` and document that the caller owns the open database. Return the full `Promise<VenueResult>`. Follow `VenueRequest`, requiring `taxId`, `admin.pinHash` and `admin.passwordHash`. Merge optional overrides into the copied defaults, merging `admin` separately. Pass `ALL_MODULES` to both `planVenue` and `applyHistoricalTestVenue`.
+- [ ] Replace each call with its original database, tax ID and cached or fresh hash expressions. Preserve how each suite uses the result. Leave resets, staff, permissions and sessions local. Remove only newly unused imports and constants, including `LOCALE` where unused. Keep `ALL_MODULES` in canvas retirement and floor plan sets and `VENUE_SERVICE` in device profiles.
 - [ ] Repeat the same run. Require all 15 files, matching cases and passing results, including the two permission sweeps, cross-person access and category totals. Inspect each diff against the starting commit for unchanged assertions, inputs to checks and skips. Add no helper tests or product code.
 
-Expect no product changes, about 90 lines added and 465 removed in tests, and 40 added in test support. The gate counts support with tests.
+- [ ] Run `pnpm --filter @waitron/server typecheck` and `pnpm --filter @waitron/server lint`. Both must pass.
+
+Expect no product changes, about 120 lines added and 485 removed in tests, and 45 added in test support. The gate counts support with tests.
 
 ```text
 Land-check:
 product: 0-0
-tests: 115-150
+tests: 115-180
 files:
 - apps/server/src/testing/provision-test-venue.ts
 - apps/server/src/box-retire.route.test.ts
@@ -41,4 +43,4 @@ files:
 - docs/superpowers/plans/2026-12-29-test-helper-venue.md
 ```
 
-**Later batches** — Group remaining matching calls by their differences, such as backup administrator emails or sales venue names. Leave custom module sets, transfers, first setup and fiscal mirror pairs out. Scope each batch separately, about 15 files and one PR open at a time. Request landing through the watcher. Pause whenever an owner item is ready.
+**Later batches** — Check `break-glass-command`, `chain-height` and `tabs.filing` first. Group other calls by differences such as administrator email. Leave custom module sets, transfers and first setup out. Keep “Test-helper debt” open for the remaining suites and separate fiscal mirror work. Scope about 15 files per PR, one open at a time. Request landing through the watcher. Pause whenever an owner item is ready.
