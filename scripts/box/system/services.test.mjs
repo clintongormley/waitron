@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -8,6 +16,7 @@ import { runTrial, settleTrial } from "./services.mjs";
 import { readState, writeState } from "./state.mjs";
 import { grubNote, recorded, systemState } from "./state.test-support.mjs";
 
+const unlessRoot = it.skipIf(process.getuid() === 0);
 let folder, paths;
 const open = systemState({
   state: "trial",
@@ -113,18 +122,16 @@ describe("the trial", () => {
     await accepted();
   });
 
-  it("a power cut before the mark is removed keeps the closed record", async () => {
-    const mark = join(paths.boot, "trial");
+  unlessRoot("a power cut before the mark is removed keeps the closed record", async () => {
     await expect(
       trial(async () => {
-        rmSync(mark);
-        mkdirSync(mark);
+        chmodSync(paths.boot, 0o500);
         return open.passed;
       }),
     ).rejects.toThrow();
     expect(await readState(paths)).toMatchObject({ state: "updated" });
-    rmSync(mark, { recursive: true });
-    writeFileSync(mark, "b\n");
+    chmodSync(paths.boot, 0o700);
+    expect(await readNotes(paths)).toMatchObject({ mark: "b" });
     await settleTrial({ paths });
     await accepted();
   });
@@ -225,7 +232,7 @@ describe("the start after a trial", () => {
 
   it("ends a trial although somebody left folders where its notes were", async () => {
     runs("a");
-    for (const note of ["usual.env", "once.env"].map((name) => join(paths.boot, name))) {
+    for (const note of ["usual.env", "once.env", "trial"].map((name) => join(paths.boot, name))) {
       rmSync(note);
       mkdirSync(note);
     }
@@ -260,7 +267,8 @@ describe("the checks", () => {
   });
   const run = async (name, args) => {
     const line = [name, ...args].join(" ");
-    if (box.fails && line.startsWith(box.fails)) throw new Error("failed");
+    if (box.fails && line.startsWith(box.fails) && line.includes(box.unread ?? ""))
+      throw new Error("failed");
     if (name === "timedatectl") return `${box.synced}\n`;
     if (name === "busctl" && args.includes("GetDevices"))
       return '{"data":[["/docker0","/net","/net2","/wifi"]]}';
@@ -296,6 +304,7 @@ describe("the checks", () => {
     ["the disk after the master key", { opening: "master" }, ["disk:chip"]],
     ["a cable that is out", { state: 20 }, ["network:cable"]],
     ["an address the box gave itself", { wifi: "169.254.1.2" }, ["network:wifi"]],
+    ["a Wi-Fi that cannot be read", { fails: "busctl", unread: "/wifi4" }, ["network:wifi"]],
     ["no network service", { fails: "busctl" }, ["network:cable", "network:wifi"]],
     ["the clock", { synced: "no" }, ["clock"]],
     ["Waitron", { fails: "curl" }, ["waitron"]],

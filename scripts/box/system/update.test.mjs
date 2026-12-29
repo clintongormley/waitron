@@ -21,6 +21,7 @@ import { runStep } from "./update.mjs";
 
 vi.setConfig({ testTimeout: 20_000 });
 
+const unlessRoot = it.skipIf(process.getuid() === 0);
 const scratch = mkdtempSync(join(tmpdir(), "waitron-system-update-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 const bin = join(scratch, "bin");
@@ -185,7 +186,7 @@ describe("a copy that is made", () => {
     expect(read("boot/usual.env")).toBe(grubNote("usual=a\n"));
   });
 
-  it("removes nothing when it cannot name the usual system", async () => {
+  unlessRoot("removes nothing when it cannot name the usual system", async () => {
     write("boot/usual.env", "");
     chmodSync(join(root, "boot/usual.env"), 0o400);
     write("boot/b/vmlinuz", "usual kernel\n");
@@ -453,7 +454,7 @@ describe("the restart step", () => {
     },
   );
 
-  it("keeps the trial's mark while the start-once note cannot be blanked", async () => {
+  unlessRoot("keeps the trial's mark while the start-once note cannot be blanked", async () => {
     const checks = async () => {
       write("boot/once.env", "");
       chmodSync(join(root, "boot/once.env"), 0o400);

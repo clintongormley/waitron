@@ -65,6 +65,7 @@ describe("the start notes", () => {
     await writeUsual(paths, "a");
     expect(readFileSync(boot("usual.env"), "utf8")).toBe(note("usual=a\n"));
     symlinkSync(join(folder, "private"), boot("trial.tmp"));
+    mkdirSync(boot("trial"));
     await writeMark(paths, "b");
     expect(readFileSync(boot("trial"), "utf8")).toBe("b\n");
     expect(readFileSync(join(folder, "private"), "utf8")).toBe("private");

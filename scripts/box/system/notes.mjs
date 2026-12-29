@@ -36,13 +36,13 @@ const markPath = ({ boot }) => join(boot, "trial");
 export const writeUsual = (paths, system) => writeNote(usualPath(paths), `usual=${system}\n`);
 export const writeOnce = (paths, system) => writeNote(oncePath(paths), `once=${system}\n`);
 export const clearOnce = (paths) => writeNote(oncePath(paths), "");
-export const writeMark = (paths, system) =>
-  writeFileDurable(markPath(paths), `${system}\n`, {
-    uid: process.getuid(),
-    gid: process.getgid(),
-  });
+export async function writeMark(paths, system) {
+  await removeMark(paths);
+  const owner = { uid: process.getuid(), gid: process.getgid() };
+  await writeFileDurable(markPath(paths), `${system}\n`, owner);
+}
 export async function removeMark(paths) {
-  await fs.rm(markPath(paths), { force: true });
+  await fs.rm(markPath(paths), { force: true, recursive: true });
   await syncDirectory(paths.boot);
 }
 

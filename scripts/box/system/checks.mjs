@@ -30,7 +30,8 @@ export async function passingChecks({
         // Docker's own networks have addresses without any network.
         const kind = { 1: "network:cable", 2: "network:wifi" }[device.type];
         if (!kind || device.state !== 100) continue;
-        if ((await networkAddresses(bus, device)).length > 0) kinds.add(kind);
+        const addresses = await networkAddresses(bus, device).catch(() => []);
+        if (addresses.length > 0) kinds.add(kind);
       }
       return [...kinds];
     },
