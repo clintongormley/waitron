@@ -1,5 +1,8 @@
+import { render } from "lit";
+import { userEvent } from "vitest/browser";
+import { setLocale, currentLocale } from "@waitron/dashboard-kit";
 import { expect, it } from "vitest";
-import { certificateDetails } from "./certificate-details.js";
+import { certificateDetails, detailFields } from "./certificate-details.js";
 
 const saved = { legalName: "Example", taxId: "B12345674" };
 const company = { kind: "company", legalName: "Example SL", taxId: saved.taxId } as const;
@@ -46,4 +49,69 @@ it("Use this name and tax ID replaces even typed details, but absent facts never
     legalName: "Typed",
     taxId: person.taxId,
   });
+});
+
+it("keeps typed details until the person chooses the other company, then locks its ID", async () => {
+  const host = document.createElement("div");
+  const locale = currentLocale();
+  setLocale("en");
+  document.body.append(host);
+  try {
+    const read = { holder: { ...company, taxId: "B00000000" }, nameDiffers: true };
+    const draw = (details: typeof saved) =>
+      render(
+        detailFields({
+          saved,
+          details,
+          read,
+          mode: "preparation",
+          busy: false,
+          labels: { name: "Legal name", live: "Live", note: "Note" },
+          change: (edit) => draw({ ...details, ...edit }),
+        }),
+        host,
+      );
+    draw(saved);
+    const name = host.querySelector("wt-input")!;
+    await name.updateComplete;
+    await userEvent.fill(name.shadowRoot!.querySelector("input")!, "Typed");
+    expect(name.value).toBe("Typed");
+    expect(name.helpText).toBe("Currently saved: Example");
+    const id = host.querySelectorAll("wt-input")[1]!;
+    expect(id.value).toBe(saved.taxId);
+    expect(id.helpText).toBe("");
+    expect(host.textContent).toContain("This certificate is for another tax ID.");
+    await userEvent.click(host.querySelector("wt-button")!);
+    expect(name.value).toBe(company.legalName);
+    expect(id.value).toBe(read.holder.taxId);
+    expect(id.readonly).toBe(true);
+    expect(id.required).toBe(false);
+    expect(id.helpText).toContain("The tax ID changes from B12345674 to B00000000.");
+    expect(host.querySelector("wt-button")).toBeNull();
+    expect(host.textContent).not.toContain("another tax ID");
+  } finally {
+    host.remove();
+    setLocale(locale);
+  }
+});
+
+it.each(["live", "demo", "preparation"] as const)("limits the adviser's details in %s", (mode) => {
+  const host = document.createElement("div");
+  render(
+    detailFields({
+      saved,
+      details: { ...saved, legalName: "Edited" },
+      read: { holder: person, nameDiffers: true },
+      mode,
+      busy: false,
+      labels: { name: "Legal name", live: "Live", note: "Old records keep the name." },
+      change: () => {},
+    }),
+    host,
+  );
+  const id = host.querySelectorAll("wt-input")[1]!;
+  expect(id.readonly).toBe(mode !== "preparation");
+  expect(id.required).toBe(mode === "preparation");
+  expect(!!host.querySelector("wt-button")).toBe(mode === "preparation");
+  expect(host.textContent!.includes("Old records")).toBe(mode === "live");
 });
