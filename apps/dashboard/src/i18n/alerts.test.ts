@@ -2586,6 +2586,21 @@ it("names both bills that took off one booking payment", () => {
   }
 });
 
+it("names the bill and the correction that gave its booking payment back", () => {
+  const params = { amount: "10.00", invoice: "N/3", other: "R/1" };
+  const words = (locale: string) => alertMessage("bill.advance_given_back", params, locale);
+  expect(words("en")).toBe(
+    "€10.00 of the booking payment on N/3 was given back on the old box, on R/1.",
+  );
+  expect(words("es").replace(/\s/g, " ")).toBe(
+    "En el servidor anterior se devolvieron 10,00 € del pago de la reserva en N/3, en R/1.",
+  );
+  for (const locale of ["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]) {
+    expect(words(locale)).not.toBe(words("en"));
+    for (const part of ["10,00", "N/3", "R/1"]) expect(words(locale)).toContain(part);
+  }
+});
+
 it("names a station with no output", () => {
   expect(alertMessage("station.no_output", { station: "Bar" }, "en")).toBe(
     "Bar has no printer or station screen in use.",

@@ -1808,6 +1808,18 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES":
       "O pagamento da reserva de {amount:money} en {invoice} usouse tamén no servidor anterior, en {other}.",
   },
+  "bill.advance_given_back": {
+    en: "{amount:money} of the booking payment on {invoice} was given back on the old box, on {other}.",
+    es: "En el servidor anterior se devolvieron {amount:money} del pago de la reserva en {invoice}, en {other}.",
+    "ca-ES":
+      "Al servidor anterior es van tornar {amount:money} del pagament de la reserva a {invoice}, a {other}.",
+    "ca-ES-valencia":
+      "En el servidor anterior es van tornar {amount:money} del pagament de la reserva en {invoice}, en {other}.",
+    "eu-ES":
+      "{invoice} dokumentuko erreserbaren ordainketaren {amount:money} itzuli ziren aurreko Waitron zerbitzarian, {other} dokumentuan.",
+    "gl-ES":
+      "No servidor anterior devolvéronse {amount:money} do pagamento da reserva en {invoice}, en {other}.",
+  },
   "bill.returned_payment_conflict": {
     en: "Some money on {document:returned_document} is not recorded on this box. {old:returned_money}",
     es: "Hay dinero {document:returned_document} que no consta en este servidor. {old:returned_money}",
