@@ -391,7 +391,9 @@ describe("while reads fail or a run is under way", () => {
       expect(first.window()!.slice(1)).toEqual(asking);
       signIn.mockResolvedValueOnce("stopped");
       await first.send();
-      expect(signIn).toHaveBeenCalledOnce();
+      expect(signIn).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ title: "permission_sign_in.filing" }),
+      );
       expect(first.window()!.slice(1)).toEqual(asking);
       first.find("again-send").click();
       await vi.waitFor(() => expect(signIn).toHaveBeenCalledTimes(2));

@@ -297,10 +297,15 @@ export class SendAllAgain implements ReactiveController {
     this.#signingIn = true;
     this.host.requestUpdate();
     const { code, went, done } = window;
-    const outcome = await signInInPlace(continuation, "fiscal.remedy", {
-      key: CARRIED_CASE,
-      value: { code, went, done } satisfies CarriedCode,
-    });
+    const outcome = await signInInPlace(
+      continuation,
+      "fiscal.remedy",
+      "permission_sign_in.filing",
+      {
+        key: CARRIED_CASE,
+        value: { code, went, done } satisfies CarriedCode,
+      },
+    );
     // Still on the page: no later page may reopen this window from the hand-over.
     if (this.host.isConnected) continuation.takeHandOver(CARRIED_CASE);
     if (outcome === "signed-in") window.refusedWith = window.error = "";
