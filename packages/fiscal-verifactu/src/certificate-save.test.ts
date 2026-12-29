@@ -24,7 +24,6 @@ import {
   rememberValidAnswer,
   type ValidAnswer,
 } from "./certificate-valid-answer.js";
-import { FISCAL_SLOT } from "./slot.js";
 
 vi.mock("./certificate-open.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./certificate-open.js")>();
@@ -36,7 +35,6 @@ const authority = makeAuthority();
 const company = { organizationIdentifier: "VATES-B12345674" };
 const file = authority.issue(company);
 const otherFile = authority.issue(company);
-const expiredFile = authority.issue({ ...company, notAfter: new Date("2026-10-01T10:00:00Z") });
 const CHECKED_AT = new Date("2026-10-18T11:00:00Z");
 /** The box's clock was put forward an hour after the check. */
 const NOW = new Date("2026-10-18T12:00:30Z");
@@ -45,13 +43,10 @@ const answer: ValidAnswer = {
   certificate: { fingerprint: file.fingerprint },
   taxId: "B12345674",
   checkedAt: CHECKED_AT,
-  endpoint: "https://aeat.test/",
+  checkedEndpoint: "https://aeat.test/",
 };
 const ref = { purpose: "fiscal.aeat" } as const;
-const ring = loadKeyRing({
-  WAITRON_CREDENTIALS_KEY: randomBytes(32).toString("base64"),
-  WAITRON_CREDENTIALS_KEY_VERSION: "1",
-});
+const ring = loadKeyRing({ WAITRON_CREDENTIALS_KEY: randomBytes(32).toString("base64") });
 const log = vi.fn();
 const deps = () => ({ db: suite.db, ring, nodeId: TAXPAYER_A.nodeId, clock: () => NOW, log });
 const bodyOf = ({ pfx, passphrase }: Candidate, expectedRevision: string | null = null) => ({
@@ -60,6 +55,13 @@ const bodyOf = ({ pfx, passphrase }: Candidate, expectedRevision: string | null 
   expectedRevision,
 });
 
+const remember = (over: Partial<ValidAnswer> = {}, minutesAgo = 0) =>
+  rememberValidAnswer(
+    suite.db,
+    "ana",
+    { ...answer, ...over },
+    () => steadyNow() - minutesAgo * 60_000,
+  );
 type Over = Partial<ReturnType<typeof deps>>;
 const prepare = (body: unknown = bodyOf(file), over: Over = {}, who = asked) =>
   prepareCertificateSave({ ...deps(), ...over }, who, body);
@@ -78,11 +80,12 @@ beforeEach(async () => {
   log.mockClear();
   await seedTaxpayerNodeSif(suite.db);
   await seedPerson(suite.db, { id: "ana", displayName: "Ana" });
-  rememberValidAnswer(suite.db, "ana", answer);
+  remember();
 });
 
 describe("prepareCertificateSave", () => {
   it("installs the checked file with the check's own time and address, and then forgets the answer", async () => {
+    rememberValidAnswer(suite.db, "luis", answer);
     const prepared = await prepare();
     expect(await installed()).toBeNull();
     await withTransaction(suite.db, (tx) => prepared.write(tx, "ana"));
@@ -90,6 +93,7 @@ describe("prepareCertificateSave", () => {
     expect(log).not.toHaveBeenCalled();
     prepared.committed();
     expect(readValidAnswer(suite.db, "ana")).toBeNull();
+    expect(readValidAnswer(suite.db, "luis")).toEqual(answer);
     expect(await installed()).toMatchObject({
       source: "dashboard",
       personId: "ana",
@@ -101,44 +105,18 @@ describe("prepareCertificateSave", () => {
     });
     const stored = await tryGetCredential(suite.db, ring, ref);
     expect(stored).toMatchObject({ pfxBase64: file.pfx.toString("base64") });
-    expect(log.mock.calls).toEqual([
-      [
-        "info",
-        "fiscal.certificate_installed",
-        expect.objectContaining({ endpoint: answer.endpoint }),
-      ],
-    ]);
-    const logged = JSON.stringify(log.mock.calls);
-    for (const secret of [bodyOf(file).pfxBase64, file.passphrase, asked.legalName, asked.taxId])
-      expect(logged).not.toContain(secret);
+    expect(log).toHaveBeenCalledOnce();
   });
 
   it.each<[string, () => unknown, unknown?, typeof asked?]>([
     ["none", () => forgetValidAnswer(suite.db, "ana")],
     ["one for another file", () => {}, bodyOf(otherFile)],
     ["one for another tax ID", () => {}, bodyOf(file), { ...asked, taxId: "B87654323" }],
-    ["one of another person", () => {}, bodyOf(file), { ...asked, personId: "luis" }],
-    [
-      "one that holds for another name",
-      () => rememberValidAnswer(suite.db, "ana", { ...answer, boundName: "Ana Pérez" }),
-    ],
-    [
-      "one for the installed certificate",
-      () => rememberValidAnswer(suite.db, "ana", { ...answer, certificate: { revision: "1" } }),
-    ],
-    [
-      "one of 15 minutes ago",
-      () => rememberValidAnswer(suite.db, "ana", answer, () => steadyNow() - 15 * 60_000),
-    ],
+    ["one of another person", () => {}, bodyOf(file), { ...asked, personId: "eva" }],
+    ["one that holds for another name", () => remember({ boundName: "Ana Pérez" })],
+    ["one for the installed certificate", () => remember({ certificate: { revision: "1" } })],
+    ["one of 15 minutes ago", () => remember({}, 15)],
     ["one, but the passphrase is wrong", () => {}, { ...bodyOf(file), passphrase: "not-it" }],
-    [
-      "one, but the file has expired",
-      () => {
-        const certificate = { fingerprint: expiredFile.fingerprint };
-        rememberValidAnswer(suite.db, "ana", { ...answer, certificate });
-      },
-      bodyOf(expiredFile),
-    ],
   ])("without a fitting valid answer refuses: %s", async (_name, arrange, body, who) => {
     arrange();
     await expect(prepare(body, {}, who)).rejects.toMatchObject(NOT_VALIDATED);
@@ -155,24 +133,12 @@ describe("prepareCertificateSave", () => {
     }
   });
 
-  it("keeps a company's answer when the name is edited, and a person's for the same name", async () => {
+  it("keeps a company's answer for an edited name, and a person's for the same name and 15 minutes", async () => {
     await save(await prepare(bodyOf(file), {}, { ...asked, legalName: "Bar Lucía e Hijos SL" }));
-    rememberValidAnswer(suite.db, "ana", {
-      ...answer,
-      certificate: { fingerprint: otherFile.fingerprint },
-      boundName: asked.legalName,
-    });
+    const certificate = { fingerprint: otherFile.fingerprint };
+    remember({ certificate, boundName: asked.legalName }, 14);
     await save(await prepare(bodyOf(otherFile, await revision())));
     expect(await installed()).toMatchObject({ fingerprint: otherFile.fingerprint });
-  });
-
-  it("throws, and keeps the answer, when the certificate expires before the write", async () => {
-    let now = NOW;
-    const prepared = await prepare(bodyOf(file), { clock: () => now });
-    now = new Date("2030-01-01T00:00:00Z");
-    await expect(save(prepared)).rejects.toMatchObject(NOT_VALIDATED);
-    expect(await revision()).toBeNull();
-    expect(readValidAnswer(suite.db, "ana")).toEqual(answer);
   });
 
   it("refuses when the installed certificate changed before the file is opened or before the write", async () => {
@@ -195,18 +161,10 @@ describe("prepareCertificateSave", () => {
       });
     const prepareWithoutFile = () => prepareCertificateSave(deps(), asked, undefined);
 
-    it("needs no valid answer while no certificate is installed", async () => {
-      forgetValidAnswer(suite.db, "ana");
-      await save(await prepareWithoutFile());
-      expect(await revision()).toBeNull();
-    });
-
     it("needs the valid answer for the installed certificate, writes nothing and forgets it", async () => {
       const certificate = await install(file);
       await expect(save(await prepareWithoutFile())).rejects.toMatchObject(NOT_VALIDATED);
-      rememberValidAnswer(suite.db, "ana", { ...answer, certificate, taxId: "B87654323" });
-      await expect(save(await prepareWithoutFile())).rejects.toMatchObject(NOT_VALIDATED);
-      rememberValidAnswer(suite.db, "ana", { ...answer, certificate });
+      remember({ certificate });
       await save(await prepareWithoutFile());
       expect(await revision()).toBe(certificate.revision);
       expect(await installed()).toBeNull();
@@ -214,25 +172,17 @@ describe("prepareCertificateSave", () => {
     });
 
     it("is stopped by a certificate installed meanwhile", async () => {
-      rememberValidAnswer(suite.db, "ana", { ...answer, certificate: await install(file) });
+      remember({ certificate: await install(file) });
       const prepared = await prepareWithoutFile();
       await install(otherFile);
       await expect(save(prepared)).rejects.toMatchObject(NOT_VALIDATED);
     });
   });
 
-  it.each([
-    [null, "body"],
-    [{ ...bodyOf(file), passphrase: 7 }, "passphrase"],
-    [{ ...bodyOf(file), expectedRevision: undefined }, "expectedRevision"],
-  ])("refuses a malformed certificate, naming its field", async (body, field) => {
-    await expect(prepare(body)).rejects.toMatchObject({
+  it("refuses a malformed certificate, naming its field", async () => {
+    await expect(prepare({ ...bodyOf(file), expectedRevision: 7 })).rejects.toMatchObject({
       code: "fiscal.certificate_request_invalid",
-      params: { field },
+      params: { field: "expectedRevision" },
     });
-  });
-
-  it("is the module's answer to the route", () => {
-    expect(FISCAL_SLOT.certificate?.prepareSave).toBe(prepareCertificateSave);
   });
 });

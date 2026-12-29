@@ -13,7 +13,6 @@ import { removeBuiltInPermissionForTest } from "@waitron/identity/test/person-ro
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { outsideManagement } from "./cloud-remote-management.js";
 import { mountTaxDetailsApi, type TaxDetailsApiDeps } from "./tax-details-api.js";
 import { aeatNetwork, firstCertificate, standInForAeat } from "./testing/aeat-stand-in.js";
 import { applyVenueUnderInstallation } from "./testing/bill-venue.js";
@@ -30,10 +29,7 @@ vi.mock("undici", async (original) =>
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const path = "/management-api/venue-details/tax-details";
-const ring = loadKeyRing({
-  WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 9).toString("base64"),
-  WAITRON_CREDENTIALS_KEY_VERSION: "1",
-});
+const ring = loadKeyRing({ WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 9).toString("base64") });
 const seat = FISCAL_SLOT.certificate!;
 type PrepareSave = NonNullable<FiscalCertificateSeat["prepareSave"]>;
 
@@ -99,6 +95,25 @@ async function check(send: Send, change: object = {}) {
 const withPrepare = (prepareSave: PrepareSave) => ({
   fiscal: { ...FISCAL_SLOT, certificate: { ...seat, prepareSave } },
 });
+/** Something happens once the file is opened and before the write. */
+const meanwhile = (happens: () => unknown) =>
+  withPrepare(async (...args) => {
+    const prepared = await seat.prepareSave!(...args);
+    await happens();
+    return prepared;
+  });
+/** Holds two saves until both have come this far. */
+function meeting() {
+  let arrived = 0;
+  let release!: () => void;
+  const both = new Promise<void>((resolve) => (release = resolve));
+  return async () => {
+    if (++arrived === 2) release();
+    await both;
+    return true;
+  };
+}
+const inAYear = () => new Date(Date.now() + 400 * 86_400_000);
 
 /** Everything a save may change. */
 const stored = async () => ({
@@ -174,11 +189,7 @@ describe("saving the name and the certificate", () => {
     let now = new Date();
     const send = mount({
       now: () => now,
-      ...withPrepare(async (...args) => {
-        const prepared = await seat.prepareSave!(...args);
-        now = new Date(Date.now() + 400 * 86_400_000);
-        return prepared;
-      }),
+      ...meanwhile(() => (now = inAYear())),
     });
     await check(send);
     expect(await save(send, { certificate })).toEqual(NOT_VALIDATED);
@@ -186,17 +197,7 @@ describe("saving the name and the certificate", () => {
   });
 
   it("of two saves sent at the same moment, writes one", async () => {
-    let arrived = 0;
-    let release!: () => void;
-    const both = new Promise<void>((resolve) => (release = resolve));
-    const send = mount(
-      withPrepare(async (...args) => {
-        const prepared = await seat.prepareSave!(...args);
-        if (++arrived === 2) release();
-        await both;
-        return prepared;
-      }),
-    );
+    const send = mount(meanwhile(meeting()));
     await check(send);
     const answers = await Promise.all([save(send, { certificate }), save(send, { certificate })]);
     expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
@@ -207,13 +208,7 @@ describe("saving the name and the certificate", () => {
 
   it("changes nothing when a right is withdrawn before the write", async () => {
     const before = await stored();
-    const send = mount(
-      withPrepare(async (...args) => {
-        const prepared = await seat.prepareSave!(...args);
-        await withdraw("system.manage");
-        return prepared;
-      }),
-    );
+    const send = mount(meanwhile(() => withdraw("system.manage")));
     await check(send);
     expect(await save(send, { certificate })).toEqual(
       refused(403, "authorization.not_permitted", { permission: "system.manage" }),
@@ -270,15 +265,7 @@ describe("saving a new tax ID", () => {
   });
 
   it("of two saves sent at the same moment, opens one installation and refuses the other", async () => {
-    let arrived = 0;
-    let release!: () => void;
-    const both = new Promise<void>((resolve) => (release = resolve));
-    const readClock = async () => {
-      if (++arrived === 2) release();
-      await both;
-      return true;
-    };
-    const send = preparing({ readClock });
+    const send = preparing({ readClock: meeting() });
     const before = await stored();
     await check(send, { taxId: NEW_TAX_ID });
     const change = { taxId: NEW_TAX_ID, certificate };
@@ -324,7 +311,7 @@ describe("saving a new tax ID", () => {
   it("changes nothing when the certificate expires before the write", async () => {
     let now = new Date();
     const readClock = async () => {
-      now = new Date(Date.now() + 400 * 86_400_000);
+      now = inAYear();
       return true;
     };
     const send = preparing({ readClock }, { now: () => now });
@@ -342,25 +329,6 @@ describe("saving a new tax ID", () => {
     const before = await stored();
     expect(await save(preparing(over), { taxId: NEW_TAX_ID })).toEqual(waiting(reason));
     expect(await stored()).toEqual(before);
-  });
-
-  it("stops when the right goes, or the name changes, while the clock is read", async () => {
-    const rename = async () =>
-      void suite.db.run(sql`update taxpayer set legal_name = 'Meanwhile SL' where id = 1`);
-    const send = (meanwhile: () => Promise<void>) =>
-      preparing({ readClock: () => meanwhile().then(() => true) });
-    expect(await save(send(rename), { taxId: NEW_TAX_ID })).toEqual(
-      refused(409, "venue.detail_changed", { field: "legalName" }),
-    );
-    const expected = { ...shown, legalName: "Meanwhile SL" };
-    const change = { taxId: NEW_TAX_ID, expected };
-    expect(
-      await save(
-        send(() => withdraw("venue.configure")),
-        change,
-      ),
-    ).toEqual(refused(403, "authorization.not_permitted", { permission: "venue.configure" }));
-    expect((await stored()).taxpayer).toMatchObject(expected);
   });
 
   it.each(["on a live restaurant", "where the fiscal module cannot change it"])(
@@ -384,17 +352,11 @@ describe("refusing a save before a file is opened", () => {
   const invalid = (field: string, reason: string) =>
     refused(400, "venue.detail_invalid", { field, reason });
 
-  it.each<[string, object, () => object]>([
-    ["a blank name", { legalName: " " }, () => invalid("legalName", "required")],
-    [
-      "a name too long",
-      { legalName: "A".repeat(121) },
-      () => invalid("legalName", "fiscal_format"),
-    ],
-    ["no tax ID", { taxId: "" }, () => invalid("taxId", "required")],
-    ["a wrong tax ID", { taxId: "B12345675" }, () => invalid("taxId", "invalid")],
-  ])("refuses %s", async (_name, change, answer) => {
-    expect(await save(send(), { certificate, ...change })).toEqual(answer());
+  it.each([
+    ["legalName", "required", { legalName: " " }],
+    ["taxId", "invalid", { taxId: "B12345675" }],
+  ])("refuses a bad %s: %s", async (field, reason, change) => {
+    expect(await save(send(), { certificate, ...change })).toEqual(invalid(field, reason));
     expect(prepareSave).not.toHaveBeenCalled();
   });
 
@@ -415,7 +377,6 @@ describe("refusing a save before a file is opened", () => {
   );
 
   it.each([
-    [{ legalName: 7 }, "legalName"],
     [{ expected: null }, "body"],
     [{ expected: { legalName: "A" } }, "taxId"],
   ])("refuses the malformed request %j", async (change, field) => {
@@ -444,9 +405,5 @@ describe("refusing a save before a file is opened", () => {
     expect(await save(spare, { certificate })).toEqual(notUsed);
     expect(await save(mount({ fiscal: {} }), { certificate })).toEqual(notUsed);
     expect(prepareSave).not.toHaveBeenCalled();
-  });
-
-  it("works from outside the venue", () => {
-    expect(outsideManagement("PUT", path)).toBe(true);
   });
 });

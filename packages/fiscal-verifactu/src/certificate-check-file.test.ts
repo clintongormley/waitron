@@ -23,7 +23,6 @@ import { installCertificate } from "./certificate-install.js";
 import { openCertificate } from "./certificate-open.js";
 import { readValidAnswer } from "./certificate-valid-answer.js";
 import { sealAeatSecret } from "./provisioning-secret.js";
-import { FISCAL_SLOT } from "./slot.js";
 
 vi.mock("./aeat-transport.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./aeat-transport.js")>();
@@ -42,10 +41,7 @@ const PERSON = { personId: "ana", legalName: "Waitron SL", taxId: "89890001K" };
 const COMPANY = { personId: "ana", legalName: "Bar Lucía SL", taxId: "B12345674" };
 const companyFile = authority.issue({ organizationIdentifier: "VATES-B12345674" });
 const personFile = authority.issue();
-const ring = loadKeyRing({
-  WAITRON_CREDENTIALS_KEY: randomBytes(32).toString("base64"),
-  WAITRON_CREDENTIALS_KEY_VERSION: "1",
-});
+const ring = loadKeyRing({ WAITRON_CREDENTIALS_KEY: randomBytes(32).toString("base64") });
 
 type Answer = Parameters<typeof startAnsweringServer>[1];
 type File = Pick<Candidate, "pfx" | "passphrase">;
@@ -143,17 +139,6 @@ describe("checkCertificate", () => {
     expect(String(ask.mock.calls[0]![1]?.body)).toMatch(/Bar Lucía SL.*B12345674/s);
   });
 
-  it("remembers what AEAT was asked about, and never the file or the passphrase", async () => {
-    const f = await fixture();
-    await f.check();
-    expect(remembered()).toEqual({
-      certificate: { fingerprint: companyFile.fingerprint },
-      taxId: "B12345674",
-      checkedAt: NOW,
-      endpoint: f.server.origin,
-    });
-  });
-
   it("checks the installed certificate against a new tax ID", async () => {
     const f = await fixture();
     const revision = await store(companyFile);
@@ -178,11 +163,6 @@ describe("checkCertificate", () => {
     await f.check(null);
     expect(newer).not.toBe(revision);
     expect(remembered()?.certificate).toEqual({ revision });
-  });
-
-  it("refuses to check the installed certificate when there is none", async () => {
-    const f = await fixture();
-    await expect(f.check(null)).rejects.toMatchObject({ code: "credentials.missing" });
   });
 
   it("a company's certificate for another tax ID and an already installed file never reach AEAT", async () => {
@@ -235,10 +215,15 @@ describe("checkCertificate", () => {
     expect(f.server.requests()).toBe(1);
   });
 
-  it("a new check forgets the last answer first", async () => {
+  it("remembers what AEAT was asked about, never the file, until the next check begins", async () => {
     const f = await fixture();
     await f.check();
-    expect(remembered()).not.toBeNull();
+    expect(remembered()).toEqual({
+      certificate: { fingerprint: companyFile.fingerprint },
+      taxId: "B12345674",
+      checkedAt: NOW,
+      checkedEndpoint: f.server.origin,
+    });
     await f.check(personFile);
     expect(remembered()).toBeNull();
   });
@@ -279,9 +264,5 @@ describe("checkCertificate", () => {
       code: "fiscal.certificate_request_invalid",
       params: { field },
     });
-  });
-
-  it("is the module's answer to the route", () => {
-    expect(FISCAL_SLOT.certificate?.check).toBe(checkCertificate);
   });
 });

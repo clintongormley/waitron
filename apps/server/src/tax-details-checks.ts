@@ -18,7 +18,6 @@ export async function refuseBusyOrSpare(access: TaxIdChangeAccess, tx: Transacti
     throw new AppError("sif.identity_change_waiting", { reason: "spare" });
 }
 
-/** Why the fiscal module refuses a legal name that is not empty, if it does. */
 export function legalNameRefusal(
   fiscal: Pick<FiscalContribution, "venueFields">,
   legalName: string,
@@ -37,7 +36,6 @@ export function legalNameRefusal(
   }
 }
 
-/** The tax ID as the country writes it; a missing or wrong one is refused. */
 export function checkedTaxId(value: string, country: string): string {
   const checked = getCountryPack(country)?.taxIdentifier?.validate(value);
   if (checked?.valid) return checked.normalized;

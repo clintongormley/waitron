@@ -60,11 +60,9 @@ export function mountTaxDetailsApi(app: Hono, deps: TaxDetailsApiDeps, log: Logg
       "fiscal.certificate_changed": 409,
       "fiscal.certificate_not_used": 409,
       "fiscal.certificate_not_validated": 409,
-      "fiscal.certificate_request_invalid": 400,
       "credentials.missing": 409,
       "sif.identity_change_waiting": 409,
       "venue.detail_changed": 409,
-      "venue.detail_invalid": 400,
       "venue.not_found": 409,
     },
     "tax_details.failed",
@@ -77,12 +75,11 @@ export function mountTaxDetailsApi(app: Hono, deps: TaxDetailsApiDeps, log: Logg
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);
       const body = await readJsonBody<{ expected?: unknown; certificate?: unknown }>(c);
-      const typed = nameAndTaxId(body);
+      const { legalName, taxId: typedTaxId } = nameAndTaxId(body);
       const shown = nameAndTaxId(body.expected);
       const { certificate } = body;
       const { taxIdChange } = deps;
-      const { changePreparationTaxId } = deps.fiscal;
-      const prepareSave = deps.fiscal.certificate?.prepareSave;
+      const { changePreparationTaxId, certificate: { prepareSave } = {} } = deps.fiscal;
       // Asked before the file is opened and again in the write: either answer may have changed.
       const admit = async (tx: Transaction) => {
         const { authorizedBy } = await authorizeManager(tx, {
@@ -102,18 +99,15 @@ export function mountTaxDetailsApi(app: Hono, deps: TaxDetailsApiDeps, log: Logg
             throw new AppError("venue.detail_changed", { field });
         return { personId: authorizedBy, saved };
       };
-
       const { personId, saved } = await withTransaction(deps.db, admit);
-      const { legalName } = typed;
       checkLegalName(deps.fiscal, legalName);
       // The saved tax ID typed again stands, also where no country rule knows it.
       const taxId =
-        typed.taxId === shown.taxId ? saved.taxId : checkedTaxId(typed.taxId, saved.country);
+        typedTaxId === shown.taxId ? saved.taxId : checkedTaxId(typedTaxId, saved.country);
       const newName = legalName !== shown.legalName;
       const newTaxId = taxId !== saved.taxId;
       if (!newName && !newTaxId && certificate === undefined)
         throw new AppError("venue.detail_invalid", { field: "legalName", reason: "unchanged" });
-
       if (newTaxId && !(taxIdChange && changePreparationTaxId))
         throw new AppError("sif.identity_change_waiting", { reason: "live" });
 
@@ -121,7 +115,7 @@ export function mountTaxDetailsApi(app: Hono, deps: TaxDetailsApiDeps, log: Logg
         certificate === undefined && !newTaxId
           ? undefined
           : await prepareSave?.(
-              { db: deps.db, ring: deps.ring, nodeId: deps.nodeId, clock: deps.now, log },
+              { ...deps, clock: deps.now, log },
               { personId, legalName, taxId },
               certificate,
             );
@@ -138,11 +132,10 @@ export function mountTaxDetailsApi(app: Hono, deps: TaxDetailsApiDeps, log: Logg
       };
       if (newTaxId)
         await changePreparationTaxId!(deps.db, {
-          nodeId: taxIdChange!.nodeId,
+          ...taxIdChange!,
           operatorId: personId,
           taxId,
           expected: saved.taxId,
-          readClock: taxIdChange!.readClock,
           check: async (tx) => {
             await admit(tx);
             await refuseBusyOrSpare(taxIdChange!, tx);
@@ -151,9 +144,8 @@ export function mountTaxDetailsApi(app: Hono, deps: TaxDetailsApiDeps, log: Logg
         });
       else await withTransaction(deps.db, write);
       prepared?.committed();
-      return c.json({
-        model: await withTransaction(deps.db, (tx) => readVenueDetails(tx, deps.now())),
-      });
+      const model = await withTransaction(deps.db, (tx) => readVenueDetails(tx, deps.now()));
+      return c.json({ model });
     }),
   );
 
@@ -165,29 +157,24 @@ export function mountTaxDetailsApi(app: Hono, deps: TaxDetailsApiDeps, log: Logg
       try {
         const managementSessionId = requireManagementSession(c);
         const body = await readJsonBody<unknown>(c);
-        const typed = nameAndTaxId(body);
+        const { legalName, taxId } = nameAndTaxId(body);
         const answer = await check(
           {
-            db: deps.db,
-            ring: deps.ring,
-            nodeId: deps.nodeId,
-            environment: deps.environment,
+            ...deps,
             signal,
             clock: deps.now,
             authorize: async (tx) => {
-              const { authorizedBy } = await authorizeManager(tx, {
+              const { authorizedBy: personId } = await authorizeManager(tx, {
                 managementSessionId,
                 permission: "system.manage",
                 touch: false,
               });
               if (!deps.mayUseCertificate()) throw new AppError("fiscal.certificate_not_used", {});
               await requireFreshManagementSignIn(tx, managementSessionId);
-              const { legalName } = typed;
               checkLegalName(deps.fiscal, legalName);
               const saved = await readTaxpayer(tx);
               if (saved === null) throw new AppError("venue.not_found", {});
-              const taxId = checkedTaxId(typed.taxId, saved.country);
-              return { personId: authorizedBy, legalName, taxId };
+              return { personId, legalName, taxId: checkedTaxId(taxId, saved.country) };
             },
           },
           body,

@@ -2,14 +2,13 @@ import type { Database } from "@waitron/db";
 import { steadyNow } from "@waitron/shared";
 
 export interface ValidAnswer {
-  /** The file that was checked, or the vault's revision when it was the installed certificate. */
-  certificate: { fingerprint: string } | { revision: string };
+  /** Of the file that was checked, or the vault's revision when it was the installed certificate. */
+  certificate: { fingerprint?: string; revision?: string | null };
   taxId: string;
   /** Only when AEAT's answer holds for this name alone. */
   boundName?: string;
   checkedAt: Date;
-  /** The AEAT address that answered. */
-  endpoint: string;
+  checkedEndpoint: string;
 }
 
 const LASTS_MS = 15 * 60_000;
@@ -26,13 +25,9 @@ export function rememberValidAnswer(
   answers.set(db, people.set(personId, { answer, at: now() }));
 }
 
-export function readValidAnswer(
-  db: Database,
-  personId: string,
-  now: () => number = steadyNow,
-): ValidAnswer | null {
+export function readValidAnswer(db: Database, personId: string): ValidAnswer | null {
   const kept = answers.get(db)?.get(personId);
-  return kept === undefined || now() - kept.at >= LASTS_MS ? null : kept.answer;
+  return kept === undefined || steadyNow() - kept.at >= LASTS_MS ? null : kept.answer;
 }
 
 export function forgetValidAnswer(db: Database, personId: string): void {

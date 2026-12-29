@@ -39,10 +39,7 @@ it("an earlier invoice keeps the old name and the next has the new one", async (
     app,
     {
       db: venue.db,
-      ring: loadKeyRing({
-        WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 9).toString("base64"),
-        WAITRON_CREDENTIALS_KEY_VERSION: "1",
-      }),
+      ring: loadKeyRing({ WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 9).toString("base64") }),
       fiscal: FISCAL_SLOT,
       nodeId: venue.cfg.nodeId,
       environment: "preproduction",

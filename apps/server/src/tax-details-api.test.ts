@@ -25,10 +25,7 @@ const NOW = new Date("2026-12-29T10:00:00Z");
 const TAX_ID = "B12345674";
 const { pfxBase64, passphrase } = firstCertificate(TAX_ID);
 const asked = { legalName: "Santet Deli Co SL", taxId: TAX_ID, pfxBase64, passphrase };
-const ring = loadKeyRing({
-  WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 9).toString("base64"),
-  WAITRON_CREDENTIALS_KEY_VERSION: "1",
-});
+const ring = loadKeyRing({ WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 9).toString("base64") });
 
 let venue: Venue;
 beforeEach(async () => {
@@ -49,7 +46,7 @@ function seat(open: (admitted: Admitted, signal: AbortSignal) => void = () => {}
   });
 }
 
-function mount(check: Check, over: { allowed?: boolean; log?: Logger } = {}) {
+function mount(check: Check | undefined, over: { allowed?: boolean; log?: Logger } = {}) {
   const app = new Hono();
   mountTaxDetailsApi(
     app,
@@ -91,69 +88,51 @@ it("hands over who asks, the tidied name and tax ID and the body, and is no use 
   expect(await sessions()).toEqual(before);
 });
 
-it.each([
-  ["no session", 401, "management_session.required"],
-  ["no permission", 403, "authorization.not_permitted"],
-  ["an old sign-in", 400, "management_session.proof_required"],
-  ["a demo or spare box", 409, "fiscal.certificate_not_used"],
-] as const)("refuses %s before the file is opened", async (mode, status, code) => {
-  if (mode === "an old sign-in") await fresh(false);
-  const opened = vi.fn();
-  const cookie =
-    mode === "no session"
-      ? null
-      : mode === "no permission"
-        ? venue.staffCookie
-        : venue.managerCookie;
-  const response = await mount(seat(opened), { allowed: mode !== "a demo or spare box" }).request(
-    path,
-    request(asked, cookie),
-  );
-  expect(response.status).toBe(status);
-  expect(await response.json()).toMatchObject({ error: { code } });
-  expect(opened).not.toHaveBeenCalled();
-});
+const invalid = (field: string, reason: string) => ["venue.detail_invalid", { field, reason }];
+const malformed = (field: string) => ["fiscal.certificate_request_invalid", { field }];
 
-it.each([
-  [{ legalName: " " }, "legalName", "required"],
-  [{ legalName: "A".repeat(121) }, "legalName", "fiscal_format"],
-  [{ taxId: "" }, "taxId", "required"],
-  [{ taxId: "B12345675" }, "taxId", "invalid"],
-])("refuses %j before the file is opened, naming %s: %s", async (change, field, reason) => {
-  const opened = vi.fn();
-  const response = await mount(seat(opened)).request(path, request({ ...asked, ...change }));
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({
-    error: { code: "venue.detail_invalid", params: { field, reason } },
-  });
-  expect(opened).not.toHaveBeenCalled();
-});
-
-it.each([
-  [null, "legalName"],
-  [[], "body"],
-  [{ legalName: 7, taxId: TAX_ID }, "legalName"],
-  [{ legalName: "A" }, "taxId"],
-])("refuses the malformed request %j", async (body, field) => {
-  const check = seat();
-  const response = await mount(check).request(path, request(body));
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({
-    error: { code: "fiscal.certificate_request_invalid", params: { field } },
-  });
-  expect(check).not.toHaveBeenCalled();
-});
-
-it("refuses a request over 200 000 bytes before the module sees it", async () => {
-  const check = seat();
-  const big = { ...asked, pfxBase64: "A".repeat(200_001) };
-  const response = await mount(check).request(path, request(big));
-  expect(response.status).toBe(413);
-  expect(await response.json()).toEqual({
-    error: { code: "fiscal.certificate_too_large", params: {} },
-  });
-  expect(check).not.toHaveBeenCalled();
-});
+it.each<[string, number, unknown[], unknown?, (() => string | null)?]>([
+  ["no session", 401, ["management_session.required"], asked, () => null],
+  [
+    "no permission",
+    403,
+    ["authorization.not_permitted", { permission: "system.manage" }],
+    asked,
+    () => venue.staffCookie,
+  ],
+  ["an old sign-in", 400, ["management_session.proof_required"]],
+  ["a demo or spare box", 409, ["fiscal.certificate_not_used"]],
+  ["a blank name", 400, invalid("legalName", "required"), { ...asked, legalName: " " }],
+  [
+    "a name too long",
+    400,
+    invalid("legalName", "fiscal_format"),
+    { ...asked, legalName: "A".repeat(121) },
+  ],
+  ["no tax ID", 400, invalid("taxId", "required"), { ...asked, taxId: "" }],
+  ["a wrong tax ID", 400, invalid("taxId", "invalid"), { ...asked, taxId: "B12345675" }],
+  ["an empty body", 400, malformed("legalName"), null],
+  ["a list", 400, malformed("body"), []],
+  ["a name that is no text", 400, malformed("legalName"), { legalName: 7, taxId: TAX_ID }],
+  ["a missing tax ID", 400, malformed("taxId"), { legalName: "A" }],
+  [
+    "over 200 000 bytes",
+    413,
+    ["fiscal.certificate_too_large"],
+    { ...asked, pfxBase64: "A".repeat(200_001) },
+  ],
+])(
+  "refuses %s before the file is opened",
+  async (mode, status, [code, params = {}], body, cookie) => {
+    if (mode === "an old sign-in") await fresh(false);
+    const opened = vi.fn();
+    const app = mount(seat(opened), { allowed: mode !== "a demo or spare box" });
+    const response = await app.request(path, request(body, cookie?.()));
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ error: { code, params } });
+    expect(opened).not.toHaveBeenCalled();
+  },
+);
 
 it("answers 499 and logs nothing when the browser leaves", async () => {
   const browser = new AbortController();
@@ -168,8 +147,9 @@ it("answers 499 and logs nothing when the browser leaves", async () => {
   expect(log).not.toHaveBeenCalled();
 });
 
-it("works from outside the venue", () => {
+it("works from outside the venue, as Save does", () => {
   expect(outsideManagement("POST", path)).toBe(true);
+  expect(outsideManagement("PUT", "/management-api/venue-details/tax-details")).toBe(true);
 });
 
 it("with the real module, asks the test service and logs no file, passphrase, name or tax ID", async () => {
@@ -202,22 +182,6 @@ it("with the real module, asks the test service and logs no file, passphrase, na
     expect(logged).not.toContain(secret);
 });
 
-it("on a live restaurant, answers 409 for another tax ID", async () => {
-  const app = new Hono();
-  const live = { ring, fiscal: FISCAL_SLOT, nodeId: "node-1", mayUseCertificate: () => true };
-  const deps = { ...live, db: suite.db, environment: "production", now: () => NOW } as const;
-  mountTaxDetailsApi(app, deps, () => {});
-  const response = await app.request(path, request());
-  expect(response.status).toBe(409);
-  expect(await response.json()).toEqual({
-    error: { code: "sif.identity_change_waiting", params: { reason: "live" } },
-  });
-});
-
 it("is absent where the fiscal module checks no certificate", async () => {
-  const app = new Hono();
-  const fiscal = { venueFields: FISCAL_SLOT.venueFields };
-  const deps = { db: suite.db, ring, fiscal, nodeId: "node-1", mayUseCertificate: () => true };
-  mountTaxDetailsApi(app, { ...deps, environment: "preproduction", now: () => NOW }, () => {});
-  expect((await app.request(path, request())).status).toBe(404);
+  expect((await mount(undefined).request(path, request())).status).toBe(404);
 });
