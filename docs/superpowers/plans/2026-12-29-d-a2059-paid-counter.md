@@ -9,7 +9,7 @@
 
 **Lane L — does moving a fully paid bill to a table change any receipt, record, day total or free-item report?**
 
-Reprints read the saved label and header (`receipt-order.ts:62–63`, `sale-letterhead.ts:83`). Daily totals use the sale’s department (`packages/reporting/src/cash-up.ts:28`, `closed-bills.ts:16`). **Free items could switch department and estimated cost** (`free-items.ts:220–305`). For paid transfers, use the sale’s department for whole-bill reductions and only as a fallback for individual dishes. Await L’s review and watcher clearance. Stop if a receipt or filing changes. If nothing filed changes, the move is non-fiscal.
+Keep the paid bill’s original zone, department and service mode as in `table-actions.ts:627–637` and `move-bill.ts:828`. Changing department would risk moving whole-bill reductions and dishes without an offer department to a different margin (`free-items.ts:265–269`). Leave reports, receipts, filings, triggers and the database layout alone. Await L and watcher clearance. Stop if a receipt or filing changes.
 
 ### Current design
 
@@ -25,33 +25,31 @@ Reprints read the saved label and header (`receipt-order.ts:62–63`, `sale-lett
 
 Run each Vitest file alone, failing first, then passing.
 
-1. **Paid orders.** In `department-transfer-api.ts` and `department-transfers.ts` check request, detail, allergy preview and Accept. Require food still to serve, no party or handover and zero owed after refunds (`closed-bill-money.ts`). Assume deferred and scheduled online orders stay separate. Keep permissions, zone, revision and payment checks. Use `working-order-edit-state.ts`’s `refuseRefundInProgress` for direct and card-tender refunds. Test stale requests in `department-transfers.test.ts`. In `working-order-counter.ts` withdraw on handover and refuse handover after seating. Race both ways in `counter-handover.test.ts`.
-2. **Accept once in one transaction.** Move service to the receiving department and zone. Without a table, keep Counter pickup (`watch-zones.ts`). With a table, reuse `move-bill.ts`’s seating, notes, editor checks and kitchen move slips. Open a party or add a separate numbered bill. Move allergy guests and clear the Counter answer with the party change (`party-allergy.ts`, `bill-identities.ts`). Limit `core.sql`’s exception for zone, department and service mode to accepted transfers. Keep paid revision, dining, prices and settlement fixed. Rebuild the core baseline and flag the venue reset. Check allowed and refused writes in `orders.transition.test.ts`.
-3. **Results.** In `department-transfer-api.test.ts` cover free, seated, zone-only, rollback, one refunded dish with another ready, and none left. Compare payments, refunds, reprint, filed rows and daily totals before and after. Compare both free-item cases across different margins in `free-items.test.ts`. In `till-app-boot-and-counter.test.ts` check the right order leaves Counter, one Tables job, Paid with zero due in Bills, then Serve and Finish.
+1. **Paid orders.** Extend `department-transfer-api.ts` and `department-transfers.ts`. Check request, detail, allergy preview and Accept. Recheck at Accept even with the same revision. Require a settled Counter order, no party or handover, food still due from a station, zero owed after refunds (`closed-bill-money.ts`) and no pending payment or refund (`refuseRefundInProgress`). Exclude deferred bills, scheduled collections and orders with only non-kitchen items left, on screen and server. Test those exclusions, a refunded dish with another ready and the last dish served before Accept. Withdraw on handover and refuse handover after seating (`working-order-counter.ts`, `counter-handover.test.ts`).
+2. **Accept in one transaction.** Reuse `move-bill.ts`’s seating, notes, editor checks and kitchen move slips for this transfer only. Open a party or add a separate numbered bill. Move allergy guests and clear the Counter answer with the party change (`party-allergy.ts`, `bill-identities.ts`). Keep revision, dining, prices and settlement fixed. Refresh the sender on a new paid acceptance even when its recorded department stays the same.
+3. **Without a table.** Reuse the latest accepted destination for a paid order’s pickup and onward transfer checks, including sender ownership (`department-transfers.ts`, `watch-zones.ts`). Prefer the selected counter, otherwise the receiving department’s first counter. Propose refusing a tableless Accept if it has no counter, keeping the request open. Ask the watcher first. Test in `watch-zones.test.ts` and `department-transfers.test.ts`. Keep party placement first. Allow the receiving profile to read these paid dishes by current pickup or party zone in `till-order-line-routes.ts`. Keep payment permissions unchanged.
+4. **Results.** In `department-transfer-api.test.ts` cover free, seated, pickup, onward transfer, rollback and a receiving till limited to its zone versus an unrelated till. Compare payments, refunds, reprint, filed rows, day totals and free items across different margins. In `till-app-boot-and-counter.test.ts` open the paid menu, transfer the displayed order, verify it leaves Counter for one Tables job, shows Paid with zero due, then Serve and Finish.
 
-Update all five guides and delete both backlog entries. Full review wave. Include `Design rule change:` for the menu row. Lane P checks 390 and 1024 px in both themes before D files the watcher’s landing request.
+Update all five guides and delete both backlog entries. Full review wave. Include `Design rule change:` for the menu row. Lane P checks English and Spanish at 390 and 1024 px in both themes before D files the watcher’s landing request.
 
 <details><summary>Land-check · estimated additions</summary>
 
 Land-check:
-product: 170-320
-tests: 230-420
+product: 150-300
+tests: 250-430
 files:
 - packages/module/src/module.ts
 - packages/venue-service/src/department-transfers*.ts
 - packages/venue-service/src/party-allergy.ts
 - packages/venue-service/src/bill-identities.ts
-- packages/db/triggers/core.sql
-- packages/db/drizzle/*
-- packages/db/src/schema/orders.ts
-- packages/db/src/schema/orders.transition.test.ts
-- scripts/migration-baseline-epoch.json
+- apps/server/src/watch-zones*.ts
+- apps/server/src/till-order-line-routes.ts
+- apps/server/src/zone-access.ts
 - apps/server/src/department-transfer-api*.ts
 - apps/server/src/move-bill.ts
 - apps/server/src/move-paid-bill.ts
 - apps/server/src/working-order-counter.ts
 - apps/server/src/counter-handover.test.ts
-- apps/server/src/free-items*.ts
 - apps/till/src/api/department-transfers-api.ts
 - apps/till/src/api/orders-api.ts
 - apps/till/src/till-screen-bodies.ts
