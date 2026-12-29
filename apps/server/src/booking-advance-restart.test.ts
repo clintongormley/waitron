@@ -14,6 +14,12 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
 import { expect, it, vi } from "vitest";
 import { receiptLabelsFor } from "@waitron/country-packs";
+import { listHeldOrders } from "./working-order-held-read.js";
+import { readFindBills } from "./find-bill-bills.js";
+import { parseBillsQuery } from "./find-bill-query.js";
+import { readOrderDetail } from "./orders-detail.js";
+import { listOrderStaff, listOrders, withBillVisibility } from "./orders-list.js";
+import { saleOfOrder } from "./orders-sale.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
 import { readBillTicket } from "./receipt-version.js";
 import {
@@ -63,6 +69,15 @@ it("recovers a captured booking charge once across two full starts", async () =>
     deviceId: venue.deviceId,
   });
   expect(await db.select().from(sales)).toEqual([]);
+  const filter = { status: "all", dates: "any", credited: false, limit: 50, scope: "all" } as const;
+  expect.soft(await listHeldOrders({ db })).toEqual([]);
+  await inTx(venue, async (tx) => {
+    expect.soft((await readFindBills(tx, parseBillsQuery(new URLSearchParams()))).rows).toEqual([]);
+    expect.soft((await listOrders(tx, { ...filter, includeEmptyBills: true })).rows).toEqual([]);
+    expect
+      .soft(await withBillVisibility(tx, [{ workingOrderId: order.id }]))
+      .toMatchObject([{ hiddenBill: true }]);
+  });
   for (let start = 0; start < 2; start++) {
     await withTradingBootServer(
       {
@@ -103,6 +118,22 @@ it("recovers a captured booking charge once across two full starts", async () =>
         ]);
         expect(await db.select().from(workingOrders)).toMatchObject([{ status: "settled" }]);
         expect(await db.select().from(billAdvances)).toEqual([]);
+        await inTx(venue, async (tx) => {
+          const { rows } = await listOrders(tx, filter);
+          expect
+            .soft(rows)
+            .toMatchObject([
+              { id: saleId, saleId, orderNumber: null, invoiceNumber: expect.any(String) },
+            ]);
+          const found = await listOrders(tx, { ...filter, search: rows[0]!.invoiceNumber! });
+          expect.soft(found.rows.map((row) => row.id)).toEqual([saleId]);
+          const detail = await readOrderDetail(tx, saleId, "all", false);
+          expect(detail.row).toMatchObject({ kind: "sale", staff: [{ id: venue.operatorId }] });
+          expect(await listOrderStaff(tx)).toContainEqual(
+            expect.objectContaining({ id: venue.operatorId }),
+          );
+          expect(await saleOfOrder(tx, saleId)).toEqual({ saleId, workingOrderId: order.id });
+        });
         const ticket = await inTx(venue, (tx) =>
           readBillTicket(venue.backend, tx, venue.cfg, order.id),
         );

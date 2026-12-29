@@ -1,3 +1,4 @@
+import { staffBill } from "./sale-originals.js";
 import { approvedCheckout } from "./guest-approved-checkout.js";
 import { guestControlsPayment } from "./guest-reservations.js";
 import type { AllergyPatch } from "@waitron/module";
@@ -231,6 +232,7 @@ export function tableBill(id: SQLWrapper, party: SQLWrapper) {
 // Reopening a paid bill preserves the original customer source.
 export function staffOpenOrder(tx: Transaction) {
   return and(
+    staffBill(workingOrders.advanceBookingId),
     eq(workingOrders.status, "open"),
     or(
       ne(workingOrders.source, "customer"),

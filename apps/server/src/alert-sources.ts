@@ -61,6 +61,7 @@ import {
 } from "./owed-receipts.js";
 import { emailTransportNow } from "./corrective-delivery.js";
 import { latestNextAttempt } from "./invoice-delivery.js";
+import { bookingAdvanceOrder } from "./sale-originals.js";
 import { listedWithoutOrder } from "./orders-list.js";
 import { correctiveNames, type CorrectiveName } from "./corrective-to-zero.js";
 import type { PageTestPages } from "./page-test-pages.js";
@@ -697,7 +698,7 @@ async function undeliveredCandidates(tx: Transaction, now: Date, emailAvailable:
   )!;
   const invoice = {
     id: sales.id,
-    workingOrderId: sales.workingOrderId,
+    orderId: sql<string>`case when ${bookingAdvanceOrder(sql`${sales.workingOrderId}`)} then ${sales.id} else coalesce(${sales.workingOrderId}, ${sales.id}) end`,
     correctsSaleId: sales.correctsSaleId,
     creditsSaleId: sales.creditsSaleId,
     immediate: immediate.mapWith(Boolean),
@@ -862,7 +863,7 @@ export function invoiceDeliveryAlertSource(deps: {
           : {
               invoice,
               ...(sale.full ? {} : { receipt: true }),
-              ...(sale.inOrders ? { orderId: sale.workingOrderId ?? sale.id } : {}),
+              ...(sale.inOrders ? { orderId: sale.orderId } : {}),
             };
         const alert = {
           key: `invoice_delivery.undelivered:${sale.id}`,
