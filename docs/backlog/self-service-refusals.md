@@ -234,7 +234,7 @@ Wording: `apps/dashboard/src/i18n/alert-messages.ts:190` and `apps/dashboard/src
 
 Reworded 2026-11-10 (W41s-9 slice 1): the words above no longer end with a support referral; they say the record is on **Reporting → Fiscal filing**, and the bell's Go to opens that page. Current text: `apps/dashboard/src/i18n/alert-messages.ts`, key `fiscal.registro_rechazado`.
 
-_2026-12-29, A2571: a refusal is now stored already marked handled, so the bell shows only [`fiscal.filing_cases_open`](#fiscalfiling_cases_open), with the number of open cases. These words are now read under **Handled** in Alerts._
+_2026-12-29, A2571: a refusal is now stored already marked handled, so the bell shows only [`fiscal.filing_cases_open`](#fiscalfiling_cases_open), with the number of open cases. These words are shown only for a refusal stored open before this change; **Handled** leaves out those the box marked itself._
 
 State: An AEAT response rejects a record and opens a filing case. An external refusal is not proof of a Waitron bug. Receipt: `packages/fiscal-verifactu/src/drain.ts:1445`.
 
