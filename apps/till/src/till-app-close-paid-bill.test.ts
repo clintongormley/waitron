@@ -16,6 +16,7 @@ import {
   cleanupWidgets,
   discountSheet,
   mountWidget,
+  resizeTestWindow,
 } from "./widgets/test-helpers.js";
 import { MOVED_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -28,13 +29,17 @@ import {
   dialog,
   drafts,
   emit,
+  equipmentItem,
   floor,
   flush,
   heldTable,
   invoiceOf,
+  openDialog,
   openTable,
   paymentOf,
   resetBillPayDrafts,
+  roleOf,
+  shell,
   stubApi,
   tableOrder,
   tarta,
@@ -48,6 +53,20 @@ import {
   pastEarlyPress,
   usePressClock,
 } from "./widgets/early-press.test-helpers.js";
+import { billRow, openPage as billsPage } from "../test/find-bill-fixtures.js";
+import {
+  ACME as ACME_SL,
+  OTHER_TAX_ID,
+  changeView,
+  confirmButton,
+  fill as fillChange,
+} from "../test/customer-change-screen.js";
+import {
+  fill as fillInvoice,
+  SPANISH_CUSTOMER,
+  receiptInstead,
+  useFullInvoice,
+} from "../test/invoice-choice-requests-app.js";
 import { allergyView } from "../test/allergy-app-fixture.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deferred, holdNext } from "../test/clock-app.js";
@@ -169,7 +188,12 @@ async function openPaid({
   });
   const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
   await openTable(el);
-  await expect.poll(() => foot(el).map((button) => button.disabled)).toContain(false);
+  // An overpaid bill's foot has only Send, greyed, so wait for its Refund.
+  if (bill.overpaid)
+    await expect
+      .poll(() => tableOrder(el).shadowRoot!.querySelector("[data-give-back]"))
+      .not.toBeNull();
+  else await expect.poll(() => foot(el).map((button) => button.disabled)).toContain(false);
   return { el, api, box };
 }
 const foot = (el: TillApp) => [
@@ -1573,5 +1597,467 @@ describe("while the dishes shown are newer than the bill's total", () => {
     tableOrder(el).draftStore!.addProduct(tea, "1");
     await expect.poll(() => foot(el).map(({ dataset }) => dataset.foot)).toContain("send");
     held.release();
+  });
+});
+
+describe("the customer box of a reopened bill", () => {
+  const OTHER = { ...ACME_SL, taxId: OTHER_TAX_ID, legalName: "Beta SL" };
+  const BETA = "Full invoice · Beta SL";
+  const invoiced = { invoiceType: "F1" as const, recipient: ACME_SL };
+  const toOther = { ...invoiced, recipient: OTHER };
+  const emailed = { ...invoiced, invoiceDelivery: toEmail };
+  const FULL = { fullInvoice: true };
+  const FIXED = { ...FULL, files: "corrected" };
+  const MOVED = { ...FULL, files: "new" };
+  const CORRECTED_INVOICE = ["Print corrected invoice", "Email corrected invoice"];
+  const RECEIPT = { fullInvoice: false };
+  const NEW = { ...RECEIPT, files: "new" as const };
+  const movedBefore = { code: "sale.reissue_not_admitted", reason: "already_moved" };
+  const ALREADY_MOVED =
+    "This invoice already replaces another invoice, or was replaced by one, so it cannot go to another customer.";
+  const FAILED = "Request unsuccessful, please try again.";
+  const gone = { code: "sale.reissue_not_admitted", reason: "already_reissued" };
+
+  /** A reopened bill set up as `bill`, whose sale is `sale-1`. A change saved leaves its customer on
+   * the bill, or the receipt it was. */
+  async function openReopened({ bill, ...setup }: Setup = {}, correctionDue: object = NEW) {
+    const held: { box?: Awaited<ReturnType<typeof openPaid>>["box"] } = {};
+    const waits = async (_: string, { recipient }: { recipient: typeof ACME_SL | null }) => {
+      const invoiceType = recipient === null ? ("F2" as const) : ("F1" as const);
+      Object.assign(held.box!, { recipient, invoiceType });
+      held.box!.revision++;
+      return { kind: recipient === null ? "changed_back" : "waiting" };
+    };
+    const full = bill?.invoiceType === "F1" && !("files" in correctionDue);
+    const api = {
+      ...corrects({ emailAvailable: true, correctionDue }),
+      getFindBill: vi.fn(async () => billRow({ workingOrderId: "wo-4", saleId: "sale-1" })),
+      readCustomerChange: vi.fn(async () =>
+        changeView({ reopened: true, ...(full ? {} : { customer: null, offered: false }) }),
+      ),
+      previewFullInvoice: vi.fn(async () => ({
+        reopened: true,
+        ...(held.box!.recipient && { waiting: { customer: held.box!.recipient } }),
+      })),
+      changeCustomer: vi.fn(waits),
+      makeFullInvoice: vi.fn(waits),
+      listApprovers: vi.fn().mockResolvedValue([]),
+      ...setup.api,
+    };
+    const shown = { reopened: true, invoiceNumber: "A-1", ...bill };
+    const opened = await openPaid({ ...setup, bill: shown, api });
+    held.box = opened.box;
+    return { ...opened, api: opened.api as typeof opened.api & typeof api };
+  }
+  const changes = (el: TillApp) => el.shadowRoot!.querySelector("till-customer-change-screen");
+  const redLine = (el: TillApp) =>
+    text(tableOrder(el).shadowRoot!.querySelector("[data-order-foot-bar] [data-error]"));
+
+  it.each<[string, Setup, object, string[] | null, string[]]>([
+    ["a receipt", {}, RECEIPT, null, CORRECTED],
+    ["a full invoice", { bill: invoiced }, FULL, NO_RECEIPT, CORRECTED_INVOICE],
+    ["fixed details", { bill: invoiced }, FIXED, NO_RECEIPT, CORRECTED_INVOICE],
+    ["a customer waiting for a receipt", { bill: invoiced }, NEW, NO_RECEIPT, INVOICE_PAIR],
+    ["another customer", { bill: toOther }, MOVED, [BETA, "Change"], INVOICE_PAIR],
+    ["no right to take orders", { bill: emailed, orders: false }, NEW, [ACME], INVOICE_PAIR],
+  ])("stands above unchanged closing buttons: %s", async (_, setup, due, box, buttons) => {
+    const { el } = await openReopened(setup, due);
+    expect([invoiceShown(el), words(el)]).toEqual([box, buttons]);
+    if (box === null) return;
+    const { bottom } = invoiceLine(el)!.getBoundingClientRect();
+    expect(bottom).toBeLessThanOrEqual(foot(el)[0]!.getBoundingClientRect().top);
+  });
+
+  it("names a full invoice's customer above Close, no changes", async () => {
+    const { el } = await openPaid({
+      bill: { ...invoiced, reopened: true },
+      api: corrects({ nothingToCorrect: true }),
+    });
+    expect([invoiceShown(el), words(el)]).toEqual([NO_RECEIPT, ["Close, no changes"]]);
+  });
+
+  it("changes the invoice's customer, greyed while it reads, and names the new one", async () => {
+    const setup = { bill: invoiced, balance: { ...advance, total: "0.00" } };
+    const { el, api } = await openReopened(setup, FULL);
+    const row = deferred<ReturnType<typeof billRow>>();
+    api.getFindBill.mockReturnValueOnce(row.promise);
+    choose(el, "change-invoice");
+    await expect.poll(() => [off(el), greyed(el)]).toEqual([[true, true], [true]]);
+    choose(el, "change-invoice");
+    row.resolve(billRow({ workingOrderId: "wo-4", saleId: "sale-1" }));
+    await expect.poll(() => changes(el)).not.toBeNull();
+    expect(api.getFindBill).toHaveBeenCalledOnce();
+    const screen = changes(el)!;
+    await screen.updateComplete;
+    expect(screen.backLabel).toBe(tableOrder(el).tableHeading);
+    expect(screen.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe("Bill 1");
+
+    await fillChange(screen, "taxId", OTHER_TAX_ID);
+    await fillChange(screen, "legalName", "Beta SL");
+    confirmButton(screen).click();
+
+    await expect.poll(() => changes(el)).toBeNull();
+    await expect.poll(() => invoiceShown(el)).toEqual([BETA, "Change"]);
+    await expect.poll(() => off(el)).toEqual([false, false]);
+    await onChange(el);
+    expect(api.changeCustomer.mock.calls).toEqual([
+      ["sale-1", expect.objectContaining({ recipient: OTHER, reopened: true }), expect.anything()],
+    ]);
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+    expect(api.closeZeroBill).not.toHaveBeenCalled();
+  });
+
+  const balance = {
+    received: "100.00",
+    outstanding: "20.00",
+    payments: [paymentOf({ applied: "100.00" })],
+  };
+  const line = (el: TillApp) => dialog(el)!.shadowRoot!.querySelector("till-pay-invoice-line")!;
+  const invoiceText = (el: TillApp) =>
+    text(line(el).shadowRoot!.querySelector("[data-pay-invoice-text]"));
+  const changeOnPay = (el: TillApp) =>
+    line(el).shadowRoot!.querySelector<HTMLElement>("[data-change-invoice]")!.click();
+  async function openPay(setup: Setup, due?: object) {
+    const bill = { ...invoiced, outstanding: "20.00", ...setup.bill };
+    const opened = await openReopened({ balance, ...setup, bill }, due);
+    expect(invoiceShown(opened.el)).toBeNull();
+    await openDialog(opened.el, "rest");
+    await expect.poll(() => dialog(opened.el)?.busy).toBe(false);
+    return opened;
+  }
+
+  it.each(["the bill", "Pay"])("opens its windows in the order's column, from %s", async (from) => {
+    await resizeTestWindow(1180, 820);
+    const forbidden = { code: "authorization.not_permitted", status: 403 };
+    const changeCustomer = vi.fn().mockRejectedValue(forbidden);
+    const delivery = { ...changeView().delivery, emailAvailable: true };
+    const readCustomerChange = async () => changeView({ reopened: true, delivery });
+    const setup = { bill: invoiced, api: { changeCustomer, readCustomerChange } };
+    const { el, api } = await (from === "Pay" ? openPay : openReopened)(setup, FULL);
+    if (from === "Pay") changeOnPay(el);
+    else choose(el, "change-invoice");
+    await expect.poll(() => changes(el)).not.toBeNull();
+    await changes(el)!.updateComplete;
+    await fillChange(changes(el)!, "legalName", "Acme Catering SL");
+    confirmButton(changes(el)!).click();
+    const pin = () => changes(el)!.shadowRoot!.querySelector("till-supervisor-override-dialog");
+    await expect.poll(pin).not.toBeNull();
+    expect(api.listApprovers).toHaveBeenCalledOnce();
+    const windowOf = (host: Element) =>
+      host.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+    const box = (host: () => Element | null) => windowOf(host()!).getBoundingClientRect();
+    const middle = (host: () => Element | null) => box(host).left + box(host).width / 2;
+    const way = changes(el)!.shadowRoot!.querySelector("till-corrective-choice")!.shadowRoot!;
+    way.querySelector<HTMLElement>("[data-corrective-change]")!.click();
+    const column = tableOrder(el).orderPaneInset;
+    expect(column).toBeGreaterThan(0);
+    for (const host of [() => changes(el), pin, () => way.querySelector("till-corrective-sheet")])
+      await expect.poll(() => middle(host)).toBeCloseTo((column + innerWidth) / 2, 0);
+    const scrim = getComputedStyle(windowOf(changes(el)!), "::backdrop").backgroundColor;
+    expect(scrim === "rgba(0, 0, 0, 0)").toBe(from === "Pay");
+  });
+
+  it("changes the customer of the full invoice an earlier close made from the receipt", async () => {
+    const readCustomerChange = vi.fn(async (saleId: string) =>
+      saleId === "invoice-9"
+        ? changeView({ reopened: true })
+        : changeView({ customer: null, offered: false }),
+    );
+    const previewFullInvoice = vi.fn().mockRejectedValue({ ...gone, invoiceSaleId: "invoice-9" });
+    const setup = { bill: invoiced, api: { readCustomerChange, previewFullInvoice } };
+    const { el } = await openReopened(setup, FULL);
+    expect(invoiceShown(el)).toEqual(NO_RECEIPT);
+    choose(el, "change-invoice");
+    await expect.poll(() => changes(el)?.change.saleId).toBe("invoice-9");
+    expect(changes(el)!.change.view.customer).toEqual(ACME_SL);
+  });
+
+  it("names no receipt printer, which the box refuses here, where one is the till's own", async () => {
+    const { el, api } = await openReopened({ bill: invoiced });
+    const own = { id: "p-1", name: "Bar", kind: "receipt", own: "invoice" };
+    api.getInvoiceDeliveryOptions.mockResolvedValue({ printers: [own], emailAvailable: false });
+    await openPage(el);
+    await fillInvoice(page(el)!, { taxId: OTHER_TAX_ID, legalName: "Beta SL" });
+    await useFullInvoice(el, page(el)!);
+    await expect.poll(() => page(el)).toBeNull();
+    const sent = { recipient: OTHER, delivery: { medium: "receipt" }, reopened: true };
+    expect(api.makeFullInvoice.mock.calls[0]![1]).toEqual(sent);
+  });
+
+  it("opens the details waiting for a receipt, names another customer, then takes the receipt back", async () => {
+    const { el, api } = await openReopened({ bill: invoiced });
+    await openPage(el);
+    expect(page(el)!.savedRecipient).toEqual(ACME_SL);
+    await fillInvoice(page(el)!, { taxId: OTHER_TAX_ID, legalName: "Beta SL" });
+    await useFullInvoice(el, page(el)!);
+    await expect.poll(() => page(el)).toBeNull();
+    await expect.poll(() => invoiceShown(el)).toEqual([BETA, "Change"]);
+    await expect.poll(() => off(el)).toEqual([false, false]);
+    await onChange(el);
+
+    const options = { printers: [], emailAvailable: true, correctionDue: RECEIPT };
+    api.getInvoiceDeliveryOptions.mockResolvedValue(options);
+    await openPage(el);
+    await receiptInstead(el, page(el)!);
+    await expect.poll(() => page(el)).toBeNull();
+    await expect
+      .poll(() => [off(el), invoiceShown(el), words(el)])
+      .toEqual([[false, false], null, CORRECTED]);
+    await expect.poll(() => focused(el)?.hasAttribute("data-table-menu")).toBe(true);
+    expect(api.makeFullInvoice.mock.calls.map(([saleId, asked]) => [saleId, asked])).toEqual([
+      ["sale-1", expect.objectContaining({ recipient: OTHER, reopened: true })],
+      ["sale-1", { recipient: null, reopened: true }],
+    ]);
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+
+  const receipt = { invoiceType: "F2" as const, receiptAvailable: true };
+  const fullInvoiceRow = (el: TillApp) =>
+    tableOrder(el).shadowRoot!.querySelector<HTMLElement>(
+      "[data-table-menu] [data-choose-bill-invoice]",
+    );
+  async function openFromMenu(el: TillApp) {
+    fullInvoiceRow(el)!.click();
+    await expect.poll(() => page(el)).not.toBeNull();
+    await page(el)!.updateComplete;
+  }
+  const overpaid = {
+    bill: { outstanding: "-10.00", overpaid: "10.00" },
+    balance: {
+      ...{ received: "130.00", outstanding: "-10.00", overpaid: "10.00" },
+      payments: [paymentOf({ applied: "130.00" })],
+    },
+  };
+  const onMenu = (el: TillApp) =>
+    expect.poll(() => focused(el)?.closest("[data-table-menu]") != null).toBe(true);
+
+  it.each<[string, Setup, (el: TillApp) => void, typeof onMenu, string[] | null]>([
+    ["Change", {}, (el) => choose(el, "change-invoice"), onChange, NO_RECEIPT],
+    ["⋮ where the bill is overpaid", overpaid, (el) => fullInvoiceRow(el)!.click(), onMenu, null],
+  ])("goes back to %s, changing nothing", async (_, setup, open, onOpener, box) => {
+    const bill = { ...setup.bill, ...receipt, ...invoiced };
+    const { el, api } = await openReopened({ ...setup, bill }, FULL);
+    open(el);
+    await expect.poll(() => changes(el)?.change.view.customer).toEqual(ACME_SL);
+    history.back();
+    await expect.poll(() => changes(el)).toBeNull();
+    if (box) await expect.poll(() => off(el)).toEqual([false, false]);
+    await onOpener(el);
+    expect(invoiceShown(el)).toEqual(box);
+    expect(api.changeCustomer).not.toHaveBeenCalled();
+  });
+
+  /** Names Beta SL from the menu, then prints: only Print invoice closes the bill. */
+  async function closesForBeta({ el, api }: Awaited<ReturnType<typeof openReopened>>) {
+    await openFromMenu(el);
+    expect(page(el)!.savedRecipient ?? null).toBeNull();
+    await fillInvoice(page(el)!, { ...SPANISH_CUSTOMER, legalName: "Beta SL" });
+    await useFullInvoice(el, page(el)!);
+    await expect.poll(() => invoiceShown(el)).toEqual([BETA, "Change"]);
+    await expect.poll(() => [off(el), words(el)]).toEqual([[false, false], INVOICE_PAIR]);
+    expect(api.closeZeroBill).not.toHaveBeenCalled();
+    press(el, "print");
+    await expect.poll(() => words(el)).toEqual(["Finish table"]);
+    expect(vi.mocked(api.closeZeroBill).mock.calls).toEqual([
+      ["wo-4", expect.objectContaining({ shownInvoice: { taxId: SPANISH_CUSTOMER.taxId } })],
+    ]);
+    expect([invoiceShown(el), fullInvoiceRow(el)]).toEqual([null, null]);
+  }
+
+  it("closes with the full invoice asked for from the menu, once Print invoice is pressed", async () =>
+    closesForBeta(await openReopened({ bill: receipt })));
+
+  it("closes a reopened bill opened from Bills with the full invoice asked for at its table", async () => {
+    const found = billRow({
+      ...{ workingOrderId: "wo-4", partyId: "v1", saleId: "sale-1", invoiceNumber: "A-1" },
+      ...{ total: "120.00", paid: "120.00", stillOwed: "0.00" },
+    });
+    const getFindBill = vi.fn().mockResolvedValue(found);
+    const listTransactions = vi.fn().mockResolvedValue(billsPage([found]));
+    const api = { getFindBill, listTransactions };
+    const opened = await openReopened({ bill: receipt, api });
+    const { el } = opened;
+    const order = () => el.shadowRoot!.querySelector("till-table-order-screen");
+    const inBills = () =>
+      el
+        .shadowRoot!.querySelector("till-find-bill-screen")
+        ?.shadowRoot!.querySelector<HTMLElement>("[data-bill=wo-4]");
+    emit(shell(el), "find-bill");
+    await expect.poll(inBills).toBeTruthy();
+    expect(order()?.checkVisibility() ?? false).toBe(false);
+    inBills()!.click();
+    await expect.poll(() => order()?.checkVisibility()).toBe(true);
+    await expect.poll(() => fullInvoiceRow(el)).not.toBeNull();
+    await closesForBeta(opened);
+  });
+
+  it("greys Full invoice in the menu while the bill's customer is read", async () => {
+    const { el, api } = await openReopened({ bill: receipt });
+    const row = deferred<ReturnType<typeof billRow>>();
+    api.getFindBill.mockReturnValueOnce(row.promise);
+    const greyed = () => fullInvoiceRow(el)!.hasAttribute("disabled");
+    expect(greyed()).toBe(false);
+    fullInvoiceRow(el)!.click();
+    await expect.poll(greyed).toBe(true);
+    row.resolve(billRow({ workingOrderId: "wo-4", saleId: "sale-1" }));
+    await expect.poll(() => page(el)).not.toBeNull();
+    expect(greyed()).toBe(false);
+  });
+
+  it.each<[string, Setup, unknown[] | null]>([
+    ["paid exactly", {}, [BETA, "Change"]],
+    ["still owing", { bill: { outstanding: "20.00" }, balance }, null],
+    ["overpaid", overpaid, null],
+  ])("makes the receipt of a bill %s a full invoice from its menu", async (_, setup, box) => {
+    const bill = { ...setup.bill, ...receipt };
+    const { el, api } = await openReopened({ ...setup, bill });
+    await openFromMenu(el);
+    expect(page(el)!.savedRecipient ?? null).toBeNull();
+    await leavePage(el);
+    await onMenu(el);
+    expect(api.makeFullInvoice).not.toHaveBeenCalled();
+
+    await expect.poll(() => fullInvoiceRow(el)!.hasAttribute("disabled")).toBe(false);
+    await openFromMenu(el);
+    await fillInvoice(page(el)!, { ...SPANISH_CUSTOMER, legalName: "Beta SL" });
+    await useFullInvoice(el, page(el)!);
+    await expect.poll(() => page(el)).toBeNull();
+    await expect.poll(() => invoiceShown(el)).toEqual(box);
+    await (box === null ? onMenu(el) : onChange(el));
+    expect(api.makeFullInvoice.mock.calls).toEqual([
+      [
+        "sale-1",
+        expect.objectContaining({
+          recipient: expect.objectContaining({ legalName: "Beta SL" }),
+          reopened: true,
+        }),
+        expect.anything(),
+      ],
+    ]);
+
+    await expect.poll(() => fullInvoiceRow(el)?.hasAttribute("disabled")).toBe(false);
+    await openFromMenu(el);
+    expect(page(el)!.savedRecipient?.legalName).toBe("Beta SL");
+    await fillInvoice(page(el)!, { taxId: OTHER_TAX_ID, legalName: "Gamma SL" });
+    await useFullInvoice(el, page(el)!);
+    await expect.poll(() => page(el)).toBeNull();
+    expect(api.makeFullInvoice.mock.calls[1]![1].recipient?.legalName).toBe("Gamma SL");
+    expect(api.closeZeroBill).not.toHaveBeenCalled();
+  });
+
+  it("keeps the details over a save the box refuses or does not answer, then goes back to Change", async () => {
+    const { el, api } = await openReopened({ bill: invoiced });
+    await openPage(el);
+    api.makeFullInvoice.mockRejectedValueOnce({ code: "bill.changed", status: 409 } as never);
+    await fillInvoice(page(el)!, { legalName: "Acme Catering SL" });
+    await useFullInvoice(el, page(el)!);
+    await expect.poll(() => page(el)!.refusal).toBe("Someone else changed this bill.");
+    await expect.poll(() => off(el)).toEqual([false, false]);
+    api.makeFullInvoice.mockRejectedValueOnce({ ...unsound, status: 409 } as never);
+    await useFullInvoice(el, page(el)!);
+    await expect.poll(() => page(el)!.refusal).toBe(FAILED);
+    const answered = api.makeFullInvoice.getMockImplementation()!;
+    api.makeFullInvoice.mockImplementationOnce(async (...asked) => {
+      await answered(...asked);
+      throw lostAnswer;
+    });
+    await expect.poll(() => off(el)).toEqual([false, false]);
+    await useFullInvoice(el, page(el)!);
+    await expect.poll(() => page(el)!.refusal).toContain("did not answer");
+    await expect.poll(() => invoiceShown(el)?.[0]).toBe("Full invoice · Acme Catering SL");
+    await leavePage(el);
+    await onChange(el);
+  });
+
+  const inFlight = { code: "order.payment_in_flight", status: 409 };
+  const unsound = { code: "invoice_correction.chain_unsound" };
+  it.each<[string, object, unknown, string]>([
+    ["the read is refused", {}, inFlight, codeMessage("order.payment_in_flight")],
+    ["the box does not answer", {}, lostAnswer, "The box did not answer."],
+    ["its history is unsound", { offered: false, refusal: unsound }, null, FAILED],
+    ["the invoice moved before", { offered: false, refusal: movedBefore }, null, ALREADY_MOVED],
+    ["another till closed it", { reopened: undefined }, null, "Someone else changed this bill."],
+  ])("says why on the red line, opening nothing, when %s", async (_, view, error, said) => {
+    const readCustomerChange = vi.fn(async () => {
+      if (error !== null) throw error;
+      return changeView({ reopened: true, ...view });
+    });
+    const setup = { bill: invoiced, api: { readCustomerChange } };
+    const { el, api } = await openReopened(setup, FULL);
+    const reads = vi.mocked(api.getPartyBills).mock.calls.length;
+    choose(el, "change-invoice");
+    await expect.poll(() => redLine(el)).toBe(said);
+    expect(vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(reads);
+    await expect.poll(() => off(el)).toEqual([false, false]);
+    expect(changes(el)).toBeNull();
+  });
+
+  it.each<[string, (el: TillApp) => Promise<unknown>]>([
+    ["signed out", (el) => flush(el).then(() => emit(shell(el), "logout"))],
+    ["moved to another bill", (el) => switchToBill(tableOrder(el), "wo-5")],
+  ])("opens nothing from a read answered after staff %s", async (_, leave) => {
+    const others = [billOf({ ...paid, ...free, workingOrderId: "wo-5", billNumber: 2 })];
+    const { el, api } = await openReopened({ bill: invoiced, others }, FULL);
+    const view = deferred<ReturnType<typeof changeView>>();
+    api.readCustomerChange.mockReturnValueOnce(view.promise);
+    choose(el, "change-invoice");
+    await expect.poll(() => api.readCustomerChange).toHaveBeenCalledOnce();
+    await leave(el);
+    await flush(el);
+    view.resolve(changeView({ reopened: true }));
+    await flush(el, 6);
+    expect(changes(el)).toBeNull();
+  });
+
+  const office = equipmentItem("pp-office", "Office", { kind: "a4" });
+  const onOffice = { medium: "a4" as const, pagePrinterId: "pp-office" };
+
+  it.each([toEmail, onOffice])(
+    "names only who waits on Pay, not how it goes",
+    async (invoiceDelivery) => {
+      const equipment = { roles: [roleOf("invoice", office, [office])] };
+      const { el, api } = await openPay({ bill: { invoiceDelivery }, equipment });
+      expect(invoiceText(el)).toBe(ACME);
+      expect(dialog(el)!.invoicePrinter).toBeNull();
+      expect(line(el).shadowRoot!.querySelector("[data-receipt-instead]")).toBeNull();
+      changeOnPay(el);
+      await expect.poll(() => page(el)).not.toBeNull();
+      await page(el)!.updateComplete;
+      await fillInvoice(page(el)!, { taxId: OTHER_TAX_ID, legalName: "Beta SL" });
+      await useFullInvoice(el, page(el)!);
+      await expect.poll(() => page(el)).toBeNull();
+      await expect.poll(() => invoiceText(el)).toContain(BETA);
+      await expect
+        .poll(() => line(el).shadowRoot!.activeElement?.hasAttribute("data-change-invoice"))
+        .toBe(true);
+      expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [lostAnswer, "The box did not answer."],
+    [movedBefore, ALREADY_MOVED],
+  ])("says in Pay why the customer could not be read", async (error, said) => {
+    const { el, api } = await openPay({});
+    api.getFindBill.mockRejectedValueOnce(error);
+    changeOnPay(el);
+    await expect.poll(() => dialog(el)!.refusal?.text).toBe(said);
+    expect([page(el), dialog(el)!.busy]).toEqual([null, false]);
+  });
+
+  it.each<[string, (el: TillApp) => void]>([
+    ["left the page", (el) => el.remove()],
+    ["signed out", (el) => emit(shell(el), "logout")],
+    ["took another box's API", (el) => (el.api = { ...el.api } as TillApi)],
+  ])("opens nothing from Pay once the till %s", async (_, leave) => {
+    const { el, api } = await openPay({});
+    const row = deferred<ReturnType<typeof billRow>>();
+    api.getFindBill.mockReturnValueOnce(row.promise);
+    changeOnPay(el);
+    await expect.poll(() => dialog(el)!.busy).toBe(true);
+    leave(el);
+    row.resolve(billRow({ workingOrderId: "wo-4", saleId: "sale-1" }));
+    await flush(el, 6);
+    expect(page(el)).toBeNull();
   });
 });

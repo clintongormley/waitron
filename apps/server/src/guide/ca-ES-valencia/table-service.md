@@ -263,12 +263,14 @@ tria algú que el tinga i demana-li que introduïsca el seu PIN. Una factura enc
 el mateix: el compte es cobra després com sempre. Una factura de [pagament ajornat](table-service.md#deferred-payment) també pot passar
 a un altre client.
 
-Si el compte s’ha reobert i el seu tiquet o la seua factura continua vigent, **Passa a factura completa** i
-**Canvia el client** encara no emeten res. Després d’introduir les dades, el botó diu **Fes servir la factura
-completa** o **Canvia el client**, i llavors la caixa obri el compte reobert, que continua obert. Fins que no es
-tanque, encara pots corregir un error: obri el tiquet o la factura en **Busca un compte** i torna a canviar el
-client, o torna a posar l’anterior. Si un tiquet ha de continuar sent un tiquet, tria-hi **Passa a factura
-completa** i després **Fes un tiquet**. Només s’emet l’última tria.
+Si el compte s’ha reobert i el seu tiquet o la seua factura continua vigent, indicar un client encara no emet res.
+Per a passar el tiquet a factura completa, o per a canviar el client d’una factura completa, obri el compte en la
+seua taula i tria **⋮** → **Factura completa**. Introduïx les dades i tria **Fes servir la factura completa**, o
+**Canvia el client** si el compte ja té una factura completa. El compte continua obert i mostra el nom del client
+amb **Canvia**, damunt dels botons que tanquen el compte, o en **Cobra** mentre queden diners per pagar. Si s’ha
+pagat de més, el compte no mostra el nom. Fins que el compte no es tanque, pots corregir les dades o indicar un
+altre client: tria **Canvia**, o una altra vegada **⋮** → **Factura completa**. Si al final el tiquet ha de continuar
+sent un tiquet, obri les dades de la mateixa manera i tria **Fes un tiquet**. Només s’emet l’última tria.
 
 Tot s’emet quan tanques el compte amb els seus botons o amb **Tanca la taula**, o quan un cobrament, una
 devolució o els diners de més que es deixen de propina el deixen pagat exactament
@@ -281,7 +283,7 @@ tria **Fes una factura completa** en **Cobra**, o en la finestra que obri **Comp
 compte, i després **Passa a factura completa**. El compte es cobra després com sempre.
 
 Has guardat una factura completa per error? Torna a obrir **Factura completa** i tria **Fes un
-tiquet**, o tria **Fes un tiquet** davall del nom del client, en **Cobra** o damunt dels [botons que tanquen el compte](table-service.md#close-paid-bill). Una vegada imprés el compte, continua sent una factura completa
+tiquet**, o, mentre el compte encara no tinga tiquet ni factura, tria **Fes un tiquet** davall del nom del client, en **Cobra** o damunt dels [botons que tanquen el compte](table-service.md#close-paid-bill). Una vegada imprés el compte, continua sent una factura completa
 tret que es torne a obrir amb **Reobri el compte**; un compte amb un pagament també ho continua sent, encara que un pagament
 parcial que ha tingut el seu propi tiquet o factura no hi compta.
 

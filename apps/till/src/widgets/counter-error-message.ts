@@ -60,6 +60,7 @@ export function errorText(
   if ("code" in error) {
     const recovery = recoveryRefusalText(error);
     if (recovery !== null) return html`${recovery} ${recoveryLink(error, surface === "banner")}`;
+    if (error.text !== undefined) return error.text;
     if (error.code === "menu_period.not_running") {
       const menu = menus.find((menu) => menu.id === error.menuId);
       if (menu !== undefined)

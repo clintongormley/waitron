@@ -156,8 +156,9 @@ export class OrderColumnPlace implements ReactiveController {
 
   hostConnected(): void {
     const root = this.#host.getRootNode() as ParentNode & Node;
-    // The changed-dish question draws its PIN step inside itself.
-    const question = (root as Partial<ShadowRoot>).host?.closest("till-changed-dish-dialog");
+    // These draw their PIN step inside themselves.
+    const askers = "till-changed-dish-dialog, till-customer-change-screen";
+    const question = (root as Partial<ShadowRoot>).host?.closest(askers);
     this.#page = (question?.getRootNode() as ShadowRoot | undefined) ?? root;
     this.#page.addEventListener("order-pane-resized", this.#resized);
   }

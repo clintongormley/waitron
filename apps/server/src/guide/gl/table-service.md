@@ -297,12 +297,14 @@ o teña e pídelle que introduza o seu PIN. Se quedaba algo por pagar, o importe
 e cobras a conta como de costume. Tamén podes cambiar o cliente dunha factura con
 [pagamento aprazado](table-service.md#deferred-payment).
 
-Se a conta se reabriu e o seu tícket ou a súa factura segue en vigor, **Convérteo en factura completa** e
-**Cambia o cliente** aínda non emiten nada. Despois de introducir os datos, o botón di **Usa a factura
-completa** ou **Cambia o cliente**, e entón ábrese a conta reaberta, que segue aberta. Ata que se
-peche, aínda podes corrixir un erro: abre o tícket ou a factura en **Busca unha conta** e cambia outra vez o
-cliente, ou volve poñer o anterior. Se un tícket debe seguir sendo tícket, escolle nel **Convérteo en factura
-completa** e despois **Usa un tícket**. Só se emite o último que escolliches.
+Se a conta se reabriu e o seu tícket ou a súa factura segue en vigor, indicar un cliente aínda non emite nada.
+Para converter o tícket en factura completa, ou para cambiar o cliente dunha factura completa, abre a conta na súa
+mesa e escolle **⋮** → **Factura completa**. Introduce os datos e escolle **Usa a factura completa**, ou **Cambia o
+cliente** se a conta xa ten factura completa. A conta segue aberta e mostra o nome do cliente con **Cambia**,
+enriba dos botóns que pechan a conta, ou en **Cobra** mentres quede algo por pagar. Se se pagou de máis, a conta
+non mostra o nome. Ata que a conta se peche, podes corrixir os datos ou indicar outro cliente: escolle **Cambia**,
+ou de novo **⋮** → **Factura completa**. Se ao final o tícket debe seguir sendo tícket, abre os datos do mesmo xeito
+e escolle **Usa un tícket**. Só se emite o último que escolliches.
 
 Todo se emite cando pechas a conta cos seus botóns ou con **Pecha a mesa**, ou cando un pagamento, unha
 devolución ou os cartos de máis que se deixan de propina a deixan pagada xusto
@@ -316,7 +318,7 @@ que se abre para esa conta en **Contas**. Logo escolle **Convérteo en factura
 completa**. Cobra a conta como de costume.
 
 Gardaches unha factura completa por erro? Volve abrir **Factura completa** e escolle **Usa un
-tícket**, ou escolle **Usa un tícket** baixo o nome do cliente, en **Cobra** ou enriba dos [botóns que pechan a conta](table-service.md#close-paid-bill). Unha vez impresa a
+tícket**, ou, mentres a conta aínda non teña tícket nin factura, escolle **Usa un tícket** baixo o nome do cliente, en **Cobra** ou enriba dos [botóns que pechan a conta](table-service.md#close-paid-bill). Unha vez impresa a
 conta, seguirá sendo unha factura completa salvo que a abras de novo con **Reabre a conta**.
 Se a conta xa ten un pagamento, tamén seguirá sendo unha factura completa. Non contan os pagamentos
 parciais con tícket ou factura propios.

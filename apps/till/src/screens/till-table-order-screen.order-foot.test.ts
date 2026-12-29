@@ -1249,6 +1249,7 @@ describe("the foot of an open bill with nothing left to pay", () => {
     emailStep: vi.fn(() => null),
     leave: vi.fn(),
     changing: () => false,
+    changeCustomer: vi.fn(),
     hold: vi.fn(),
     receiptAllowed: () => true,
   });

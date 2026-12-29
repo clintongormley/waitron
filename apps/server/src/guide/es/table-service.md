@@ -274,12 +274,14 @@ elige a alguien que lo tenga y pídele que introduzca su PIN. Una factura aún s
 debiendo lo mismo: la cuenta se cobra después como siempre. Una factura de [pago aplazado](table-service.md#deferred-payment)
 también puede pasar a otro cliente.
 
-Si la cuenta se ha reabierto y su ticket o factura sigue en vigor, **Pasar a factura completa** y
-**Cambiar cliente** no emiten nada todavía. Después de introducir los datos, el botón dice **Usar factura
-completa** o **Cambiar cliente**, y la caja abre entonces la cuenta reabierta, que sigue abierta. Hasta que se
-cierre, aún puedes corregir un error: abre el ticket o la factura en **Buscar cuenta** y cambia otra vez el
-cliente, o vuelve a poner el anterior. Si un ticket debe seguir siendo ticket, elige en él **Pasar a factura
-completa** y después **Ticket en su lugar**. Solo se emite lo último que elegiste.
+Si la cuenta se ha reabierto y su ticket o factura sigue en vigor, indicar un cliente no emite nada todavía.
+Para pasar el ticket a factura completa, o para cambiar el cliente de una factura completa, abre la cuenta en su
+mesa y elige **⋮** → **Factura completa**. Introduce los datos y elige **Usar factura completa**, o **Cambiar
+cliente** si la cuenta ya tiene factura completa. La cuenta sigue abierta y muestra el nombre del cliente con
+**Cambiar**, encima de los botones que cierran la cuenta, o en **Cobrar** mientras quede dinero por pagar. Si se ha
+pagado de más, la cuenta no muestra el nombre. Hasta que la cuenta se cierre, puedes corregir los datos o indicar
+otro cliente: elige **Cambiar**, o de nuevo **⋮** → **Factura completa**. Si al final el ticket debe seguir siendo
+ticket, abre los datos de la misma forma y elige **Ticket en su lugar**. Solo se emite lo último que elegiste.
 
 Todo se emite cuando cierras la cuenta con sus botones o con **Cerrar mesa**, o cuando un cobro, una
 devolución o el dinero de más que se deja de propina la dejan pagada justo
@@ -293,7 +295,7 @@ a factura completa: elige **Factura completa en su lugar** en **Cobrar**, o en l
 después como siempre.
 
 ¿Has guardado una factura completa por error? Vuelve a abrir **Factura completa** y elige
-**Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente, en **Cobrar** o encima de los [botones que cierran la cuenta](table-service.md#close-paid-bill). Cuando la cuenta ya está impresa, sigue siendo
+**Ticket en su lugar**, o, mientras la cuenta no tenga todavía ticket ni factura, elige **Ticket en su lugar** debajo del nombre del cliente, en **Cobrar** o encima de los [botones que cierran la cuenta](table-service.md#close-paid-bill). Cuando la cuenta ya está impresa, sigue siendo
 factura completa salvo que se reabra con **Reabrir cuenta**; una cuenta con un pago también sigue
 siéndolo, aunque un pago parcial con su propio ticket o factura no cuenta.
 

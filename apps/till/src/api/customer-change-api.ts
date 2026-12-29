@@ -15,7 +15,7 @@ export interface CustomerChangeView {
   latestNumber: string;
   offered: boolean;
   /** With `offered`, what stands in its way now; without, the invoice's history. */
-  refusal?: { code: string };
+  refusal?: { code: string; reason?: string };
   /** Whether a press keeping the customer's identifier moves the invoice too. */
   alwaysMoves: boolean;
   /** Whether a press naming another customer keeps the invoice too, sent as `moveDelivery` says. */

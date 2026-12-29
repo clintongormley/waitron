@@ -896,7 +896,7 @@ When an open bill has nothing left to pay, pass `closes` to draw **Print receipt
 receipt** in place of **Pay** and **Send**. With neither `print` nor `email`, the foot draws **Close bill**
 under a line saying the receipt cannot be printed or emailed. Set `waiting` to grey the buttons. At a
 table and at the Counter, `closes.invoice` draws Pay's invoice line above the buttons, which then say
-**Print invoice** and **Email invoice**, when the bill closes as a full invoice; while the buttons wait, **Change** and **Receipt instead** fade and do nothing. On the
+**Print invoice** and **Email invoice**, when the bill closes as a full invoice (at a table, a reopened bill keeps its own closing buttons under the line); while the buttons wait, **Change** and **Receipt instead** fade and do nothing. On the
 Counter pass `CounterFoot.closes`, with `saves` when Pay's checks and save come first.
 
 For a table ready to finish, pass `onFinish`

@@ -1334,6 +1334,39 @@ describe("changing the customer of a reopened bill", () => {
     expect(await statusOf(venue(), tabId)).toBe("settled");
   });
 
+  it.each<Change>(["receipt to full", "customer A to B"])(
+    "lets a till change the customer of a bill reopened again after %s, starting from the sale Find a bill names",
+    async (kind) => {
+      const { tabId } = await waitingOn(kind);
+      await okd(press(tabId));
+      await onAdvance.reopen(tabId);
+      const read = (path: string, body?: object) =>
+        send(venue().app, venue().cookie, body ? "POST" : "GET", path, body);
+      const { saleId } = (await read(`/api/bills/${tabId}`)).json as { saleId: string };
+      const first = (await read(`/api/transactions/${saleId}/customer-change`)).json;
+      let invoiceId = saleId;
+      if (kind === "receipt to full") {
+        expect(first).toMatchObject({ customer: null, offered: false });
+        const preview = await read(`/api/transactions/${saleId}/full-invoice/preview`, {});
+        expect(preview.json).toMatchObject({
+          code: "sale.reissue_not_admitted",
+          params: { reason: "already_reissued" },
+        });
+        invoiceId = (preview.json as { params: { invoiceSaleId: string } }).params.invoiceSaleId;
+      }
+      const path = `/api/transactions/${invoiceId}/customer-change`;
+      expect((await read(path)).json).toMatchObject({
+        customer: LIGHTHOUSE,
+        offered: true,
+        reopened: true,
+      });
+      const body = { submissionId: randomUUID(), recipient: LIGHTHOUSE_FIXED, reopened: true };
+      await okd(send(venue().app, adminCookie, "POST", path, body));
+
+      expect(await waitingFor(tabId)).toEqual(LIGHTHOUSE_FIXED);
+    },
+  );
+
   it("marks as new a details fix that must cancel the invoice and issue another, all sent to the address typed", async () => {
     const { tabId, paymentId } = await paid55();
     await onAdvance.reopen(tabId);

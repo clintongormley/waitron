@@ -226,6 +226,7 @@ export class TillPayInvoiceLine extends LitElement {
                   data-change-invoice
                   variant="ghost"
                   .unavailable=${this.waiting}
+                  aria-label=${`${t("invoice.pay_change")} · ${t("invoice.full")} · ${invoice.name}`}
                   @click=${(event: Event) => this.#raise("pay-choose-invoice", event)}
                   >${t("invoice.pay_change")}</wt-button
                 >`

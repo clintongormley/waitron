@@ -422,22 +422,23 @@ export class PaidBillClose {
     billId: string,
     change: (signal: AbortSignal) => Promise<void>,
     rereads: boolean,
+    words: (cause: unknown) => CounterError = refusalOf,
   ): Promise<void> {
     const view = this.#open(billId);
-    if (view.busy || view.options === undefined) return;
+    if (view.busy) return;
     this.till.say(undefined);
     const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
     const failed = async (cause: unknown) => {
       if (view.session === this.till.operatorSession()) {
-        if (this.till.shows(billId)) this.till.say(refusalOf(cause));
+        if (this.till.shows(billId)) this.till.say(words(cause));
         if (rereads) await this.till.refused(billId, cause);
       }
     };
     await this.hold(billId, () => change(signal).finally(done).catch(failed));
   }
 
-  /** Greys the bill's buttons, if they have been drawn, while `run` changes the bill and reads it
-   * again; runs nothing while a close or another change is out. */
+  /** Greys the bill's buttons while `run` changes the bill and reads it again; runs nothing
+   * while a close or another change is out. A bill with no buttons read yet just runs it. */
   async hold(billId: string, run: () => Promise<void>): Promise<void> {
     const view = this.#current(billId);
     if (!view) return run();
@@ -530,6 +531,8 @@ export interface PaidBillButtons extends Pick<
   "press" | "emailStep" | "leave" | "changing"
 > {
   closes(billId: string): ReturnType<PaidBillClose["closes"]>;
+  /** Opens a reopened bill's customer, or its receipt to be made a full invoice. */
+  changeCustomer(billId: string): void;
   /** Whether the customer page may offer a receipt: with nothing left to pay, only where the invoice
    * line above the closing buttons does. */
   receiptAllowed(billId: string): boolean;

@@ -262,12 +262,14 @@ choose someone who does and ask them to enter their PIN. An invoice not paid yet
 owes: the bill is then paid as usual. A [deferred payment](table-service.md#deferred-payment) invoice can go to
 another customer too.
 
-If the bill has been reopened and its receipt or invoice still stands, **Make it a full invoice** and
-**Change customer** issue nothing yet. After you enter the details, the button reads **Use full invoice** or
-**Change customer**, and the till then opens the reopened bill, which stays open. Until it closes, you can
-still put a mistake right: open the receipt or invoice in **Find a bill** and change the customer again, or
-change it back. If a receipt should stay a receipt, choose **Make it a full invoice** on it, then
-**Receipt instead**. Only your last choice is issued.
+If the bill has been reopened and its receipt or invoice still stands, naming a customer issues nothing yet.
+To make the receipt a full invoice, or to change the customer of a full invoice, open the bill at its table and
+choose **⋮** → **Full invoice**. Enter the details and choose **Use full invoice**, or **Change customer** if the
+bill already has a full invoice. The bill stays open and shows the customer's name with **Change**, above the
+buttons that close the bill, or on **Pay** while money is still owed. An overpaid bill does not show the name.
+Until the bill closes, you can correct the details or name another customer: choose **Change**, or **⋮** →
+**Full invoice** again. If the receipt should stay a receipt after all, open the details in the same way and
+choose **Receipt instead**. Only your last choice is issued.
 
 Everything is issued when you close the bill with its buttons or with **Finish table**, or when a payment, a
 refund or extra money kept as a tip leaves it paid exactly
@@ -280,7 +282,7 @@ too: choose **Full invoice instead** on **Pay**, or in the window **Bills** open
 bill, then **Make it a full invoice**. The bill is then paid as usual.
 
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
-instead**, or choose **Receipt instead** under the customer's name, on **Pay** or above the [buttons that close the bill](table-service.md#close-paid-bill). Once the bill is printed, it stays a full invoice
+instead**, or, while the bill has no receipt or invoice yet, choose **Receipt instead** under the customer's name, on **Pay** or above the [buttons that close the bill](table-service.md#close-paid-bill). Once the bill is printed, it stays a full invoice
 unless it is reopened with **Reopen bill**; a bill holding a payment stays one too, though a part
 payment that got its own receipt or invoice does not count.
 

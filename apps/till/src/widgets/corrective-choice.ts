@@ -48,7 +48,7 @@ const offered = (choice: CorrectiveChoice, chosen: CorrectiveDelivery) =>
     : choice.printers.some((printer) => printer.id === chosen.printerId);
 
 /** What the give-back form remembers across previews: each printer it was offered, so a chosen
- * one a later preview no longer offers is still named, and the last address chosen. */
+ * one a later preview no longer offers is still named, and the last address staff typed. */
 export interface CorrectiveMemory {
   printers: Map<string, CorrectiveChoice["printers"][number]>;
   email: string | null;
@@ -184,6 +184,7 @@ export function correctiveLine(
   error: string,
   onChoose: (delivery: CorrectiveDelivery) => void,
   document: WayDocument = "corrective",
+  panelInset?: number,
 ) {
   if (choice === undefined) return nothing;
   for (const printer of choice.printers) memory.printers.set(printer.id, printer);
@@ -193,6 +194,7 @@ export function correctiveLine(
     .chosen=${chosenDelivery(choice, chosen) ?? null}
     .memory=${memory}
     .error=${error}
+    .panelInset=${panelInset}
     @corrective-choice=${(event: CustomEvent<{ delivery: CorrectiveDelivery }>) => {
       event.stopPropagation();
       onChoose(event.detail.delivery);
@@ -237,12 +239,13 @@ export class TillCorrectiveChoice extends LitElement {
   @property({ attribute: false }) document: WayDocument = "corrective";
   /** The box's refusal of the chosen way, or that the latest preview no longer offers it. */
   @property() error = "";
+  @property({ attribute: false }) panelInset?: number;
   @state() private open = false;
 
-  #chose(event: CustomEvent<{ delivery: CorrectiveDelivery }>): void {
+  #chose(event: CustomEvent<{ delivery: CorrectiveDelivery; typed: boolean }>): void {
     event.stopPropagation();
-    const { delivery } = event.detail;
-    if (delivery.medium === "email") this.memory.email = delivery.recipient;
+    const { delivery, typed } = event.detail;
+    if (typed && delivery.medium === "email") this.memory.email = delivery.recipient;
     void this.#closeSheet();
     this.dispatchEvent(
       new CustomEvent("corrective-choice", { detail: { delivery }, bubbles: true, composed: true }),
@@ -280,8 +283,10 @@ export class TillCorrectiveChoice extends LitElement {
               .document=${this.document}
               .chosen=${this.chosen}
               .email=${this.memory.email}
-              @corrective-sheet-done=${(event: CustomEvent<{ delivery: CorrectiveDelivery }>) =>
-                this.#chose(event)}
+              .panelInset=${this.panelInset}
+              @corrective-sheet-done=${(
+                event: CustomEvent<{ delivery: CorrectiveDelivery; typed: boolean }>,
+              ) => this.#chose(event)}
               @corrective-sheet-cancel=${(event: Event) => {
                 event.stopPropagation();
                 void this.#closeSheet();
@@ -298,7 +303,8 @@ interface SheetDraft {
 }
 
 /** The sheet Change opens: a printer the device may use, or email to an address. Sends
- * `corrective-sheet-done` with the chosen way, or `corrective-sheet-cancel`. */
+ * `corrective-sheet-done` with the chosen way and whether staff typed its address, or
+ * `corrective-sheet-cancel`. */
 @customElement("till-corrective-sheet")
 export class TillCorrectiveSheet extends LitElement {
   static override styles = [
@@ -321,12 +327,15 @@ export class TillCorrectiveSheet extends LitElement {
   @property({ attribute: false }) choice!: CorrectiveChoice;
   /** Staff's earlier choice on this form; null for the default way. */
   @property({ attribute: false }) chosen: CorrectiveDelivery | null = null;
-  /** The last address staff chose on this form, if any. */
+  /** The last address staff typed on this form, if any. */
   @property({ attribute: false }) email: string | null = null;
   @property({ attribute: false }) document: WayDocument = "corrective";
+  @property({ attribute: false }) panelInset?: number;
   @state() private draft: SheetDraft = { way: "", email: "" };
   @state() private attempted = false;
   @state() private active = true;
+  /** Whether staff typed in the address, rather than keep the one filled in. */
+  #typed = false;
   /** What the sheet opened on; the draft scope's baseline. */
   #opened?: SheetDraft;
   /** The sheet opened on a way other than the one the line shows, so Done chooses it as it is. */
@@ -403,8 +412,8 @@ export class TillCorrectiveSheet extends LitElement {
       return;
     }
     this.dispatchEvent(
-      new CustomEvent<{ delivery: CorrectiveDelivery }>("corrective-sheet-done", {
-        detail: { delivery: this.#deliveryOf(this.draft) },
+      new CustomEvent<{ delivery: CorrectiveDelivery; typed: boolean }>("corrective-sheet-done", {
+        detail: { delivery: this.#deliveryOf(this.draft), typed: this.#typed },
         bubbles: true,
         composed: true,
       }),
@@ -440,6 +449,7 @@ export class TillCorrectiveSheet extends LitElement {
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
+      .panelInset=${this.panelInset}
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}
       .heading=${t(WAY_WORDS[this.document].heading)}
       @wt-close=${(event: Event) => this.#closed(event)}
@@ -474,6 +484,7 @@ export class TillCorrectiveSheet extends LitElement {
                 .error=${error}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {
                   event.stopPropagation();
+                  this.#typed = true;
                   this.#set({ email: event.detail.value });
                 }}
                 @keydown=${(event: KeyboardEvent) => {

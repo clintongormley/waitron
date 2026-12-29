@@ -5,11 +5,14 @@ import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import { t } from "../i18n/t.js";
+import { readBillCustomer, type OpenBillCustomer } from "../customer-change-flow-bill.js";
 import { refusalOf } from "../state/bill-payment.js";
 import { billLabel, type storedInvoiceOf } from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
+import { customerReadRefusal } from "../state/customer-change-words.js";
 import * as parkInvoice from "../state/park-invoice-choice.js";
 import * as payInvoice from "../state/pay-invoice-choice.js";
+import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-request.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
 import { definitelyRefused } from "../state/write-answer.js";
@@ -186,6 +189,49 @@ export class TillInvoiceRecipient {
       );
     } else if (open.surface === "counter") this.chooseCounter();
     else if (bill !== undefined) this.chooseBillInvoice(bill.workingOrderId, bill.revision);
+  }
+
+  /** Pay's choice on a reopened bill, whose customer is its invoice's: the order's own choice no
+   * longer changes it, and the box refuses that. */
+  async changeReopened(
+    open: BillPaying,
+    bill: PartyBill,
+    flows: Parameters<OpenBillCustomer>[0],
+  ): Promise<void> {
+    if (open.busy) return;
+    const [api, session] = [this.options.api(), this.options.operatorSession()];
+    this.options.setBillPaying({ ...open, refusal: null, busy: true });
+    const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
+    let found: OpenBillCustomer | null = null;
+    let refusal: PayRefusal | null = null;
+    try {
+      found = await readBillCustomer(api, open.billId, signal);
+    } catch (error) {
+      refusal = customerReadRefusal(error);
+    } finally {
+      done();
+    }
+    if (session !== this.options.operatorSession() || this.options.billPayingNow(open.id) === null)
+      return;
+    if (found === null) await this.#readPayInvoiceAfterSave(open.id, open.billId);
+    const now = this.options.billPayingNow(open.id);
+    if (now === null) return;
+    this.options.setBillPaying({ ...now, busy: false, ...(refusal === null ? {} : { refusal }) });
+    if (api !== this.options.api() || !this.host.isConnected) return;
+    if (found === null) return this.options.focusPay();
+    found(flows, {
+      backLabel: t("bill_pay.title"),
+      billName: billLabel(bill),
+      panel: () => ({
+        panelInset: this.options.payPanelInset(this.options.billPaying()),
+        overPay: true,
+      }),
+      hold: async (run) => {
+        await run();
+        await this.#readPayInvoiceAfterSave(open.id, open.billId);
+      },
+      focus: () => this.options.focusPay(),
+    });
   }
 
   chooseTable(event: Event): void {

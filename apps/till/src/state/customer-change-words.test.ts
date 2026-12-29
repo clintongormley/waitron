@@ -79,7 +79,8 @@ describe("customerChangeRefusal", () => {
   });
 
   it("reads the generic sentence for a code with no known cause, or none", () => {
-    expect(customerChangeRefusal(refused("customer_change.failed")).message).toBe(generic);
+    for (const code of ["x", "invoice_correction.chain_unsound", "sale.correction_unsupported"])
+      expect(customerChangeRefusal(refused(code)).message).toBe(generic);
     expect(customerChangeRefusal(new TypeError("Failed to fetch")).message).toBe(generic);
     expect(customerChangeRefusal(null).message).toBe(generic);
   });

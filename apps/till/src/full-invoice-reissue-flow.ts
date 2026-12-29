@@ -1,5 +1,6 @@
 import { nothing, type ReactiveControllerHost } from "lit";
 import type { TillApi } from "./api/client.js";
+import type { BillOrigin } from "./customer-change-flow-bill.js";
 import type { FullInvoiceMade, FullInvoicePreview } from "./api/full-invoice-reissue-api.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "./api/invoice-delivery-api.js";
 import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
@@ -21,7 +22,7 @@ export interface FullInvoiceFlowDeps {
   openBill(): Promise<boolean>;
   /** Has the ticket's offer read again. */
   readOffer(): void;
-  /** Hands focus to the ticket once the details close, as the till's other overlays do. */
+  /** Hands focus to the ticket, as the till's other overlays do. */
   focusTicket(): void;
   /** The receipt the ticket shows (a new object at each opening), the sign-in and the API. */
   ticket(): Ticket;
@@ -40,11 +41,13 @@ interface Open {
   /** On a reopened bill, where nothing is filed before its close: who waits for it. */
   reopened?: true;
   waiting?: FullInvoicePreview["waiting"];
+  /** The reopened bill's screen, when the bill opened the details. */
+  origin?: BillOrigin;
   refusal: { message: string; field: string };
 }
 
 /** The full invoice an earlier press made, named by the refusal of this one. */
-function madeEarlier(error: unknown): string | undefined {
+export function madeEarlier(error: unknown): string | undefined {
   const { code, reason, invoiceSaleId } = (error ?? {}) as Record<string, unknown>;
   return code === "sale.reissue_not_admitted" &&
     reason === "already_reissued" &&
@@ -87,8 +90,13 @@ function savedDelivery(
   return delivery ?? (recipient === undefined ? undefined : { medium: "email", recipient });
 }
 
-/** Make it a full invoice's details over a past receipt, its write, and the line on the full
- * invoice it opens. */
+/** The box makes this invoice on A4, by email or on the till's own receipt paper, and refuses a named
+ * receipt printer. */
+function deliverable(options: InvoiceDeliveryOptions | null): InvoiceDeliveryOptions | null {
+  return options && { ...options, printers: options.printers.filter(({ kind }) => kind === "a4") };
+}
+
+/** Make it a full invoice's details, its write, and the line on the full invoice it opens. */
 export class FullInvoiceReissueFlow {
   readonly #deps: FullInvoiceFlowDeps;
   #open: Open | null = null;
@@ -117,8 +125,13 @@ export class FullInvoiceReissueFlow {
       now.api !== asked.api
     )
       return;
+    this.open({ saleId, billName, options, ...bill });
+  }
+
+  open(bill: Omit<Open, "refusal">): void {
     this.#asking = null;
-    this.#open = { saleId, billName, options, ...bill, refusal: { message: "", field: "" } };
+    const options = deliverable(bill.options);
+    this.#open = { ...bill, options, refusal: { message: "", field: "" } };
     this.#deps.host.requestUpdate();
   }
 
@@ -155,6 +168,19 @@ export class FullInvoiceReissueFlow {
     if (now.session !== asked.session || now.api !== asked.api) return;
     this.#reissued = { saleId, invoiceSaleId };
     this.#deps.host.requestUpdate();
+  }
+
+  /** A bill the details opened from is read again after every press, focus going back to it once
+   * they close. */
+  async #press(open: Open, detail: InvoiceRecipientDetail | null, complete: () => boolean) {
+    const press = () => this.#confirm(open, detail, complete);
+    if (open.origin === undefined) return press();
+    let closed = false;
+    await open.origin.hold(async () => {
+      await press();
+      closed = this.#open === null;
+    });
+    if (closed) open.origin.focus();
   }
 
   /** Null takes back the full invoice waiting for the bill to close. */
@@ -202,6 +228,7 @@ export class FullInvoiceReissueFlow {
         this.#deps.host.requestUpdate();
         return;
       }
+      if (open.origin !== undefined) return await this.#toBill(asked, complete);
       opened = earlier;
     } finally {
       limit.done();
@@ -228,9 +255,11 @@ export class FullInvoiceReissueFlow {
 
   /** Closes the details over the reopened bill, whose customer changed. */
   async #toBill({ receipt }: Ticket, complete: () => boolean): Promise<void> {
+    const origin = this.#open?.origin;
     complete();
     this.#open = null;
     this.#deps.host.requestUpdate();
+    if (origin !== undefined) return;
     if ((await this.#deps.openBill()) || this.#deps.ticket().receipt !== receipt) return;
     this.#deps.readOffer();
     this.#deps.focusTicket();
@@ -240,9 +269,10 @@ export class FullInvoiceReissueFlow {
     const open = this.#open;
     if (open === null) return nothing;
     return renderInvoiceDetails({
-      backLabel: t("document.receipt"),
+      backLabel: open.origin?.backLabel ?? t("document.receipt"),
       billName: open.billName,
       panelInset: 0,
+      ...open.origin?.panel(),
       deliveryOptions: open.options,
       savedDelivery: open.waiting && savedDelivery(open.waiting, open.options),
       staged: open.waiting !== undefined,
@@ -253,17 +283,18 @@ export class FullInvoiceReissueFlow {
       refusalField: open.refusal.field,
       offerSimplified: open.waiting !== undefined,
       saveLabel: t(open.reopened ? "invoice.save_choice" : "full_invoice.make"),
-      simplified: (screen) => void this.#confirm(open, null, screen.writeCompletion()),
+      simplified: (screen) => void this.#press(open, null, screen.writeCompletion()),
       edited: (field) => {
         if (field !== open.refusal.field) return;
         open.refusal = { message: "", field: "" };
         this.#deps.host.requestUpdate();
       },
-      confirmed: (detail, screen) => void this.#confirm(open, detail, screen.writeCompletion()),
+      confirmed: (detail, screen) => void this.#press(open, detail, screen.writeCompletion()),
       left: () => {
         this.#open = null;
         this.#deps.host.requestUpdate();
-        this.#deps.focusTicket();
+        if (open.origin !== undefined) open.origin.focus();
+        else this.#deps.focusTicket();
       },
     });
   }

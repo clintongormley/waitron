@@ -20,6 +20,8 @@ export type CounterError =
    * bill it names when that is not the bill on screen. */
   | {
       code: string;
+      /** Said in place of the code's own words. */
+      text?: string;
       menuId?: string;
       tableId?: string;
       bill?: string;
