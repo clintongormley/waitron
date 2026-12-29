@@ -1972,7 +1972,7 @@ export class DashboardApp extends LitElement {
           onClose: () => void this.renderRoot.querySelector("dashboard-still-to-do")?.refresh(),
         },
         this,
-        new URL("/backup/view/pack", location.href),
+        new URL("/overview", location.href),
       );
     } else this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.downloadPendingPack();
   }

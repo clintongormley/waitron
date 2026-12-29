@@ -4,7 +4,7 @@ A **Còpies de seguretat**, al tauler, tria on vols desar les còpies i prepara 
 
 ## Paquet de recuperació {#recovery-pack}
 
-Si veus un codi a la pantalla del servidor, escaneja’l amb un telèfon connectat a la mateixa xarxa. Inicia la sessió i obre **Paquet de recuperació** al telèfon. Escanejar el codi no crea cap paquet ni cap clau mestra nova.
+Si veus un codi a la pantalla del servidor, escaneja’l amb un telèfon connectat a la mateixa xarxa. Inicia la sessió al telèfon. Escanejar el codi no crea cap paquet ni cap clau mestra nova.
 
 Si ningú no va desar el paquet de recuperació, inicia la sessió com a administrador al tauler del restaurant real. A **Visió general**, a **Pendent de fer**, tria **Descarrega un paquet de recuperació nou**. Desa també el paquet anterior si el tens. El necessites per obrir les còpies de seguretat anteriors.
 

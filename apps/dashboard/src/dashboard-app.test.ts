@@ -14453,7 +14453,7 @@ describe("Still to do on live Overview", () => {
     const offer = document.querySelector("[data-phone-dialog]")!;
 
     await expect.poll(() => offer.textContent).toContain(pickLocale(PHONE_NETWORK));
-    const target = new URL("/backup/view/pack", location.href);
+    const target = new URL("/overview", location.href);
     target.hostname = "192.168.3.8";
     expect(offer.querySelector("p:last-child")?.textContent).toBe(target.origin);
     const code = new DOMParser().parseFromString(qrSvg(target.href), "image/svg+xml");
@@ -14527,6 +14527,13 @@ describe("Still to do on live Overview", () => {
     await flush(el);
     expect(dialog()?.isOpen).toBe(false);
     expect(dialog()?.shadowRoot?.querySelector("wt-master-key-box")).toBeNull();
+  });
+
+  it("shows the pending pack after signing in on the phone at the scanned Overview address", async () => {
+    history.replaceState(null, "", "/overview");
+    const { api, el } = await enter(true);
+    await expect.poll(() => tasks(el)?.querySelector("[data-test=pack]")).toBeTruthy();
+    expect(api.makeRecoveryPack).not.toHaveBeenCalled();
   });
 
   it.each(["management_session.required", "management_session.expired"])(
