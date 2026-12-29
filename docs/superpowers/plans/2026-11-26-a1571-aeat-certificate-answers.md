@@ -1,5 +1,7 @@
 # A1571: what AEAT's answers to real certificates change — plan
 
+_2026-12-29 (A2595): the 4112 sentence is now "This certificate cannot submit records for your tax ID."_
+
 Ask: [A1571](../../backlog/fiscal.md#a1571-what-aeats-answers-to-real-certificates-change), from the
 owner's certificate session of 2026-11-25 ([record](../../compliance/first-aeat-contact.md#2026-11-25--real-certificates-against-both-environments)).
 Fiscal-adjacent: nothing here changes the hash, the chain, numbering or what is filed; the owner

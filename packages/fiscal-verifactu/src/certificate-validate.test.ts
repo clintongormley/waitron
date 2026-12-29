@@ -167,7 +167,7 @@ describe("validateCertificate", () => {
 
   it("answers expired when the certificate runs out while AEAT answers", async () => {
     const f = await fixture();
-    const clock = () => new Date("2030-01-01T00:00:00Z");
+    const clock = () => (f.server.requests() > 0 ? new Date("2030-01-01T00:00:00Z") : NOW);
     await expect(f.run({ clock })).resolves.toEqual({ reason: "expired", date: "2030-01-01" });
     expect(f.server.requests()).toBe(1);
   });
@@ -179,8 +179,7 @@ describe("validateCertificate", () => {
     });
     vi.mocked(mtlsFetch).mockReturnValueOnce({ fetch: ask, close: async () => {} });
     await expect(f.run({ transport: undefined })).resolves.toEqual({ reason: "unreachable" });
-    const asked = ask.mock.calls.map(([address]) => String(address));
-    expect(asked).toEqual([SOAP_ENDPOINTS_SELLO.preproduction]);
+    expect(ask.mock.calls.map(([to]) => String(to))).toEqual([SOAP_ENDPOINTS_SELLO.preproduction]);
   });
 
   it("writes nothing, and leaves waiting change notices alone", async () => {

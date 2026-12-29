@@ -467,7 +467,7 @@ On a box that may use a certificate, **Validate certificate** on the card checks
 already installed (`validateCertificate`, `packages/fiscal-verifactu/src/certificate-validate.ts`).
 `POST /management-api/fiscal-certificate/validate` takes `expectedRevision` and needs `system.manage`,
 with no fresh sign-in. It checks the dates and the tax ID and, when those pass, sends AEAT the same read-only query as
-an install, to the address for the stored type. It opens the stored file as filing does, without
+an install, to the address for the stored type. When AEAT accepts, it checks the dates once more. It opens the stored file as filing does, without
 rewriting an old one, so a file that filing cannot open is answered `unreadable`.
 
 The answer is a `reason`, with a `date` for `expired` and `not_yet_valid`. It never carries a tax ID,

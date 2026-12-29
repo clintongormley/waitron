@@ -66,16 +66,17 @@ async function open({
     return button && `${button.variant} ${button.textContent.trim()}`;
   };
   const error = () => root.querySelector("wt-form-actions")!.error;
+  const native = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
   const answer = async (value: { reason?: string; date?: string; code?: string }) => {
     await press(find("validate-again") ? "validate-again" : "validate");
     calls.at(-1)!.wait[value.code ? "reject" : "resolve"](value);
     await vi.waitFor(() => expect(find("validate")!.loading).toBe(false));
   };
-  return { card, onCard, panel, auth, box, calls, find, press, words, look, error, answer };
+  return { card, onCard, panel, auth, box, calls, find, press, words, look, error, answer, native };
 }
 
 it("opening sends nothing, and a fast double press sends one request", async () => {
-  const { calls, find, look, words, panel, press } = await open();
+  const { calls, find, look, words, panel, press, native } = await open();
   expect(words("dl")).toEqual([
     "Installed certificate CASA DELGADO SL · B12345674 Valid until 14 Mar 2028",
   ]);
@@ -97,6 +98,10 @@ it("opening sends nothing, and a fast double press sends one request", async () 
   calls[0]!.wait.resolve({ reason: "valid" });
   await vi.waitFor(() => expect(status.textContent.trim()).toBe("Valid"));
   expect(status.isConnected).toBe(true);
+  let left: string[] = [];
+  native.addEventListener("beforetoggle", () => (left = words("[role=status]")), { once: true });
+  await press("validate-close");
+  await vi.waitFor(() => expect(left).toEqual(["Valid"]));
 });
 
 it.each([
@@ -142,10 +147,10 @@ it("a failed check and a lost reply give the red line alone", async () => {
 it.each(["Close", "Escape", "removal", "account change", "new card"])(
   "%s stops the request and drops its late answer",
   async (how) => {
-    const { calls, find, press, card, onCard, auth, box, words, error, panel } = await open();
-    const native = find("validate")!.closest("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+    const { calls, press, card, onCard, auth, box, words, error, panel, native } = await open();
     let stoppedFirst = false;
-    native.addEventListener("beforetoggle", () => (stoppedFirst = calls[0]!.signal.aborted));
+    const leaving = () => (stoppedFirst = calls[0]!.signal.aborted);
+    native.addEventListener("beforetoggle", leaving, { once: true });
     await press();
     if (how === "Close") await press("validate-close");
     else if (how === "Escape") await userEvent.keyboard("{Escape}");

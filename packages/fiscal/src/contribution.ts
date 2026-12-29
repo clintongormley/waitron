@@ -135,7 +135,7 @@ export interface FiscalCertificateSeat {
     now: Date,
   ): Promise<FiscalCertificateAnswer>;
   /** Checks the stored certificate and writes nothing. `authorize` runs before the check and after
-   * it, `clock` once the authority accepts. Rejects, asking nothing more, once `signal` aborts. */
+   * it, `clock` once the authority accepts. Aborting `signal` before the second `authorize` rejects. */
   validate?(
     deps: {
       db: Database;
