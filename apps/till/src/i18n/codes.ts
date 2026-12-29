@@ -1178,6 +1178,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "Hisenda encara no ha respost sobre esta factura.",
     "gl-ES": "Facenda aínda non respondeu sobre esta factura.",
   },
+  "customer_change.tax_id_changed": {
+    "eu-ES": "Jatetxearen IFZ aldatu egin da faktura hau jaulki zenetik.",
+    en: "The restaurant's tax ID has changed since this invoice was issued.",
+    es: "El NIF del restaurante ha cambiado desde que se emitió esta factura.",
+    "ca-ES": "El NIF del restaurant ha canviat des que es va emetre aquesta factura.",
+    "ca-ES-valencia": "El NIF del restaurant ha canviat des que es va emetre esta factura.",
+    "gl-ES": "O NIF do restaurante cambiou desde que se emitiu esta factura.",
+  },
   "sale.customer_unchanged": {
     "eu-ES": "Datu horiek bat datoz fakturakoekin eta ez da dokumenturik jaulki.",
     en: "These details match the invoice, so nothing was issued.",

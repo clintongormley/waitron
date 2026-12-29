@@ -10,7 +10,7 @@ import {
   requireTaxpayerDomicile,
   type CustomerCorrectable,
 } from "@waitron/core";
-import { sales, type Transaction } from "@waitron/db";
+import { readTaxpayer, sales, type Transaction } from "@waitron/db";
 import { authorize, type AuthzInput } from "@waitron/identity";
 import { AppError, type SaleId } from "@waitron/shared";
 import {
@@ -110,9 +110,9 @@ export interface CustomerChangeFiled {
 
 /** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
  * copied from the old box whose table's payment is still unanswered, as the old box may already
- * have credited it; then an open give-back; on an invoice the authority refused, a document it has
- * still to answer, unless a customer waits already (`waits`), who may then still be changed; then a
- * pending card refund; null when none. */
+ * have credited it; then an open give-back; then, unless a customer waits already (`waits`), who may
+ * still be changed, an invoice issued under another tax ID than the restaurant's, or, on one the
+ * authority refused, a document it has still to answer; then a pending card refund; null when none. */
 async function standingRefusal(
   tx: Transaction,
   deps: Pick<CustomerChangeDeps, "backend">,
@@ -126,9 +126,22 @@ async function standingRefusal(
   const correctionId = await openCorrectionOf(tx, ids.contactId);
   if (correctionId !== undefined)
     return new AppError("customer_change.give_back_open", { saleId: ids.saleId, correctionId });
+  if (!waits && (await issuedUnderAnotherTaxId(tx, deps, ids.saleId)))
+    return new AppError("customer_change.tax_id_changed", { saleId: ids.saleId });
   if (!waits && (await heldOf(tx, deps, cfg, ids.saleId)) === "waiting")
     return new AppError("customer_change.unanswered", { saleId: ids.saleId });
   return pendingRefundRefusal(ids.saleId, await readRefundableTenders(tx, ids.contactId));
+}
+
+/** Whether the invoice `saleId` stands as names an issuer tax ID other than the restaurant's now,
+ * which its credit would name. */
+async function issuedUnderAnotherTaxId(
+  tx: Transaction,
+  { backend }: Pick<CustomerChangeDeps, "backend">,
+  saleId: SaleId,
+): Promise<boolean> {
+  const filed = await backend.filedReceiptFor(tx, await correctionTargetFor(tx, saleId));
+  return filed?.issuer !== undefined && filed.issuer.taxId !== (await readTaxpayer(tx))?.taxId;
 }
 
 /** Core's `requireCustomerCorrectable` answer for `target`, or the refusal it throws, then a missing

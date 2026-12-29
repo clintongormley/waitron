@@ -59,6 +59,10 @@ describe("customerChangeRefusal", () => {
         "The tax agency has not answered about this invoice yet.",
       ],
       [
+        refused("customer_change.tax_id_changed"),
+        "The restaurant's tax ID has changed since this invoice was issued.",
+      ],
+      [
         refused("invoice_correction.refund_pending"),
         "A card refund of this bill is still waiting for the card company's answer.",
       ],
