@@ -149,7 +149,10 @@ export class AeatCertificateValidate extends LitElement {
     const missing = t("aeat_certificate.not_recorded");
     const { reason, unrecorded } = this.answer ?? {};
     if (c === null || unrecorded) return [missing, missing];
-    const who = `${c.organisation ?? "—"} · ${c.taxId ?? t("aeat_certificate.no_tax_id")}`;
+    const who =
+      c.holder?.kind === "person"
+        ? [c.holder.legalName, c.holder.taxId].filter(Boolean).join(" · ") || missing
+        : `${c.organisation ?? "—"} · ${c.taxId ?? t("aeat_certificate.no_tax_id")}`;
     const until = day(c.validUntil, timeZone);
     if (c.stage === "expired" || reason === "expired")
       return [who, t("aeat_certificate.expired_on", { date: until }), "fault"];

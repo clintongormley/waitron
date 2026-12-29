@@ -1212,7 +1212,7 @@ describe("certificate check self-service choices", () => {
   });
 });
 
-it("shows a personal holder on the card and suggests the different name in Change", async () => {
+it("shows a personal holder on the card and keeps the saved name in Change", async () => {
   const holder = { kind: "person" as const, legalName: "Sample Alex", taxId: "12345678Z" };
   const installed = {
     ...view().installed!,
@@ -1230,8 +1230,10 @@ it("shows a personal holder on the card and suggests the different name in Chang
   const row = (key: string) => text(card.shadowRoot!.querySelector(`dd[data-test=${key}]`));
   expect.soft(row("issued-to")).toBe(holder.legalName);
   expect.soft(row("tax-id")).toBe(holder.taxId);
-  expect.soft(passField(dialog).value).toBe(holder.legalName);
-  expect(passField(dialog).helpText).toBe("Currently saved: Bar");
+  expect.soft(card.shadowRoot!.querySelector("dd[data-test=type]")).toBeNull();
+  expect.soft(text(q(dialog, "dl"))).toContain(holder.legalName);
+  expect.soft(passField(dialog).value).toBe("Bar");
+  expect(save(dialog).disabled).toBe(true);
 });
 
 it("omits Issued to when the installed holder is unknown", async () => {

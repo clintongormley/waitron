@@ -76,6 +76,26 @@ async function open({
 }
 
 it.each([
+  ["Sample Alex", "12345678Z", "Sample Alex · 12345678Z"],
+  [null, null, "not recorded"],
+])(
+  "shows the same personal holder in Validate and on the card (%s)",
+  async (legalName, taxId, who) => {
+    const holder = { kind: "person" as const, legalName, taxId };
+    const { card, words } = await open({
+      card: {
+        installed: { ...installed, organisation: null, taxId: null, taxIdMatches: null, holder },
+      },
+    });
+    const row = (key: string) =>
+      card.shadowRoot!.querySelector(`dd[data-test=${key}]`)!.textContent.trim();
+    expect.soft(row("issued-to")).toBe(legalName ?? "not recorded");
+    expect.soft(row("tax-id")).toBe(taxId ?? "not recorded");
+    expect(words("dd")[0]).toBe(who);
+  },
+);
+
+it.each([
   [1280, 448],
   [390, 382],
 ])("keeps the compact width before and after a refusal at %i px", async (width, expected) => {

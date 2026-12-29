@@ -311,7 +311,8 @@ export class AeatCertificateCard extends LitElement {
   }
 
   #taxId(c: Installed): TemplateResult {
-    if (c.holder?.kind === "person" && c.holder.taxId) return html`${c.holder.taxId}`;
+    if (c.holder?.kind === "person")
+      return html`${c.holder.taxId ?? t("aeat_certificate.not_recorded")}`;
     if (c.taxId === null)
       return html`<span class="muted">${t("aeat_certificate.no_tax_id")}</span>`;
     if (c.taxIdMatches === false) {
@@ -389,9 +390,9 @@ export class AeatCertificateCard extends LitElement {
             </wt-notice>`
       }
       <dl>
-        ${this.#row("aeat_certificate.issued_to", "issued-to", c.holder?.legalName ?? c.organisation ?? "—")}
+        ${this.#row("aeat_certificate.issued_to", "issued-to", c.holder?.legalName ?? c.organisation ?? (c.holder?.kind === "person" ? t("aeat_certificate.not_recorded") : "—"))}
         ${this.#row("aeat_certificate.tax_id", "tax-id", this.#taxId(c))}
-        ${this.#row("aeat_certificate.type", "type", t(`aeat_certificate.kind.${c.kind}`))}
+        ${c.holder?.kind === "person" ? nothing : this.#row("aeat_certificate.type", "type", t(`aeat_certificate.kind.${c.kind}`))}
         ${this.#row("aeat_certificate.issued_by", "issued-by", c.issuer ?? "—")}
         ${this.#row("aeat_certificate.valid_from", "valid-from", day(c.validFrom, zone))}
         ${this.#row("aeat_certificate.valid_until", "valid-until", until, c.stage ?? undefined)}
