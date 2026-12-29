@@ -288,10 +288,10 @@ These current-build synthetic checks create no qualified historical release in t
 
 ## Update a copy of the system and try it
 
-Seven cases in `system-update.mjs` drive the box's own update: its two services
-(`waitron-system-update@prepare` and `@restart`), the trial and the return. They start the services
-directly; the button is not part of them. Six cases start from a copy of one installed disk, which
-the seventh makes.
+Eight cases in `system-update.mjs` drive the box's own update: its two services
+(`waitron-system-update@prepare` and `@restart`), the trial and the return. All but
+`system-update-asked` start the services directly; the button is not part of them. Seven cases start
+from a copy of one installed disk, which the eighth makes.
 
 An update installs something only if the image is older than the day it updates to. So build an image
 with Debian's packages of an earlier day, in a tool container that stays up (its own command
@@ -339,6 +339,8 @@ system_case system-update-accept
   log gives the free bytes of the system part and the boot part after each step (`A2412_FREE`).
   Then the box updates once more, from `b` to a new `a`, to the day after `B3_SYSTEM_DATE`, so that
   day must be over too.
+- `system-update-asked`: the same update, prepared and started through the box's socket as the server
+  does it. It also asks out of turn: a restart before the copy, and a second prepare at once.
 - `system-update-stopped`: Waitron is kept stopped in the copy. The box must return within the
   trial's limit, with the reason.
 - `system-update-power-cut`: the power goes while packages are unpacked, once the new disk key's slot
