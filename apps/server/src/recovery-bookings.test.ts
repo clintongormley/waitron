@@ -11,6 +11,7 @@ import {
   openVenueDatabase,
   readSettings,
   saveSettings,
+  stampDeployment,
   withTransaction,
   withNodeTransaction,
 } from "@waitron/db";
@@ -48,6 +49,7 @@ async function fixture(
   },
   role: "sole" | "primary" | "mirror" | "fenced" = "sole",
 ) {
+  await stampDeployment(suite.db, "preproduction");
   await seedPersons(suite.db, {
     displayName: "Administrator",
     role: "admin",
@@ -183,6 +185,10 @@ it.each([
   expect(first.includes("<strong>Start without bookings</strong>")).toBe(drawn);
   const asked = await (await f.request()).text();
   expect(asked.includes('action="/recovery-api/bookings/off')).toBe(drawn);
+  if (!drawn) {
+    expect((await f.request("choice=move&password=administrator+password")).status).toBe(409);
+    expect(f.restart).not.toHaveBeenCalled();
+  }
 });
 it.each([false, true])(
   "does not offer or run recovery with Bookings off=%s or a stopped server",
