@@ -75,6 +75,7 @@ Tria **Certificat instal·lat** per examinar el fitxer desat en aquest servidor 
 **Substitut triat, sense instal·lar** per examinar el fitxer i la contrasenya que triïs aquí.
 Prem **Utilitza aquest certificat** i després **Torna a llegir**. El servidor comprova el fitxer
 triat sense fer cap consulta per la xarxa. No fa servir el certificat instal·lat en lloc del substitut.
+Si no hi ha cap certificat instal·lat, el tauler demana directament el fitxer i la contrasenya.
 
 El **Registre d’instal·lació desat** descriu una instal·lació anterior. El tipus de certificat
 i l’hora d’instal·lació només es confirmen per al certificat actual quan el tauler indica que el

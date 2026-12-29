@@ -66,6 +66,7 @@ Choose **Installed certificate** to inspect the certificate file stored on this 
 **Selected replacement, not installed** for the file and passphrase you choose here.
 Select **Use this certificate**, then select **Read again**. This checks the chosen certificate file locally
 without a network query. It does not substitute the installed certificate for a replacement file.
+If no certificate is installed, the panel asks directly for the file and its passphrase.
 
 The **Saved installation record** describes a past installation. Its type and installation time
 are not verified current facts until the panel says that the certificate file matches that record.

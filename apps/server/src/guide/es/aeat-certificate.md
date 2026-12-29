@@ -67,6 +67,7 @@ Elige **Certificado instalado** para inspeccionar el archivo del certificado gua
 o **Sustitución elegida, sin instalar** para el archivo y la contraseña que elijas aquí.
 Pulsa **Usar este certificado** y luego **Volver a leer**. Esta acción comprueba el archivo del certificado elegido
 localmente, sin enviar una consulta de red. No sustituye tu archivo por el certificado instalado.
+Si no hay ningún certificado instalado, el panel pide directamente el archivo y su contraseña.
 
 El **Registro de instalación guardado** describe una instalación anterior. Su tipo y su fecha no
 son datos actuales verificados hasta que el panel indique que el archivo del certificado coincide con ese

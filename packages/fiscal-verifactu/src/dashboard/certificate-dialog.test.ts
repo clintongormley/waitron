@@ -492,7 +492,17 @@ describe("dashboard-aeat-certificate-dialog", () => {
         details: { faultCode: "env:Client", faultReason: "Codigo[4102]." },
       },
       "bottom",
-      "AEAT answered with an error: env:Client Codigo[4102]..",
+      "AEAT answered with an error: env:Client Codigo[4102].",
+    ],
+    [
+      "a SOAP fault whose reason has no full stop",
+      {
+        outcome: "refused",
+        reason: "aeat_fault",
+        details: { faultCode: "env:Client", faultReason: "Codigo[4102]" },
+      },
+      "bottom",
+      "AEAT answered with an error: env:Client Codigo[4102].",
     ],
     [
       "an HTTP error",

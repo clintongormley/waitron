@@ -75,6 +75,7 @@ Escolle **Certificado instalado** para examinar o ficheiro gardado neste servido
 **Substituto seleccionado, sen instalar** para usar o ficheiro e o contrasinal que escollas aquí.
 Preme **Usa este certificado** e despois **Volve ler**. O servidor comproba o ficheiro escollido
 sen consultar a rede. Se escolliches un substituto, non usa o certificado instalado no seu lugar.
+Se non hai ningún certificado instalado, o panel pide directamente o ficheiro e o contrasinal.
 
 O **Rexistro da instalación gardado** describe unha instalación anterior. Non deas por actuais
 o tipo e a hora de instalación ata que o panel confirme que o ficheiro coincide co rexistro.

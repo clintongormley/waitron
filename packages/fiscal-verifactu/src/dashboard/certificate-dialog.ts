@@ -67,6 +67,8 @@ const REFUSAL_KEYS: Record<string, AeatCertificateKey> = {
 function refusalOf(answer: InstallAnswerView): CertificateRefusal {
   const details = { ...answer.details };
   if (typeof details.date === "string") details.date = calendarDay(details.date);
+  if (typeof details.faultReason === "string")
+    details.faultReason = details.faultReason.replace(/[.\s]+$/, "");
   const key = Object.hasOwn(REFUSAL_KEYS, answer.reason)
     ? REFUSAL_KEYS[answer.reason]!
     : "aeat_certificate.refused.check_failed";
@@ -305,6 +307,7 @@ export class AeatCertificateDialog extends LitElement {
               .permissionContinuation=${this.permissionContinuation}
               .candidate=${this.#diagnosisCandidate}
               source="candidate"
+              .fromEditor=${true}
               @diagnosis-edit=${(event: Event) => event.stopPropagation()}
               @wt-close=${(event: Event) => {
                 event.stopPropagation();
