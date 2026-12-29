@@ -269,3 +269,21 @@ it("shows the discounts the bill holds, with nothing to take them off", async ()
     expect(row.shadowRoot!.querySelector("[data-discount-remove]")).toBeNull();
   }
 });
+
+it.each(["20.00", "5.00"])(
+  "says why nothing can be pressed while a card refund of €%s of the €20.00 has no answer",
+  async (appliedAmount) => {
+    const said = (el: Element) =>
+      el.shadowRoot!.querySelector(".bill-order-totals > [role=status]")?.textContent.trim();
+    const { el } = await mount({ bill: bill([wine], overpaid) });
+    expect(said(el)).toBeUndefined();
+
+    const [paid] = overpaid.balance.payments;
+    const refunds = [{ id: "r-1", appliedAmount, tipAmount: "0.00", state: "pending" }];
+    const balance = { ...overpaid.balance, payments: [{ ...paid, refunds }] } as BillBalance;
+    const waiting = await mount({ bill: bill([wine], { balance }), moneyMoves: true });
+    expect(said(waiting.el)).toBe(
+      "A card refund on this bill is still waiting for the card provider.",
+    );
+  },
+);
