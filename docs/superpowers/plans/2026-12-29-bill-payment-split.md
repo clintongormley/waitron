@@ -24,29 +24,36 @@ All destinations share the `till-app-bill-` prefix.
 | `reader.test.ts` | Card reader payments | 7224–9654 |
 | `refunds.test.ts` | Giving back payments and refunding a ticket | 9691–12330, 13552–13773 |
 
-Move shared helpers, including idle sign-out, box updates and `acme`, once into
-`test/bill-payment-app-fixture.ts`. Give the fixture read and write access to each file’s
-local `let api` so `mountApp`, `sent` and `itemsSent` share it. Keep both direct
-`api = stubApi(...)` assignments and every `el.api` change. In each file register
-`usePressClock()` once before `beforeEach` sets English and calls `resetBillPayDrafts()`.
-Keep `afterEach(cleanupWidgets)` and all `onTestFinished` callbacks.
-Move the English guard’s path and its pinned list entry to choices with all three findings.
+Follow `apps/till/test/draft-app-fixture.ts`. In `apps/till/test/bill-payment-app-fixture.ts`
+export the live `api` binding set by `mountApp`. Use a local stub for each direct mount if
+no helper reads the binding there. Otherwise set it in the fixture. Register the existing
+press clock, locale, draft reset and cleanup hooks once there. Keep all case callbacks.
+Share `sent`, `itemsPreview`, `cashShareOfWholeCard`, `acme` and idle/update helpers.
+Keep single-file helpers local, including `itemsSent` in choices. Move the English guard’s
+path and pinned entry to choices with all three findings. Add refunds to the box-update
+references in `docs/developers/conventions-ui.md`.
 
 ## Verify the move
 
-Run `pnpm --filter @waitron/till exec vitest run --maxWorkers=2 --reporter=json` with the
-original file before and all five files after, relative to `apps/till`. Run serially.
-Require all passes and identical sorted full suite and case names, retaining duplicates
-and dropping only file paths. Report elapsed minutes before and after.
+Run `pnpm --filter @waitron/till exec vitest run --maxWorkers=2 --reporter=json` with
+the original file before and all five after. Save JSON in lane receipts. Require passes
+and identical sorted full names including duplicates (525 passes, 524 distinct names
+in 3.94 minutes on the original). If main changes this file, refresh the baseline on the
+new base and carry over every new case by subject before repeating the comparison.
+Divide the original 253.2 seconds across the five files in proportion to local file times
+as in A2128. Record estimates in `apps/till/test-durations.json` and the calculation in
+`docs/developers/ci-and-gates.md`. Check placement and compare the slowest of all
+12 till test steps and the affected jobs in minutes before and after.
 Run `pnpm exec vitest run --maxWorkers=2 scripts/english-only.test.ts scripts/vitest-duration-sequencer.test.mjs`
-with the moves staged. Check placement across all 12 Till jobs. The unchanged table assigns
-253.2 seconds to payments and the sequencer uses the mean for new files. Compare actual
-PR test-step minutes for the jobs receiving the suites. Overlapping file times cannot be added.
+with moves staged. Check till types, lint and changed-file formatting at pre-push.
 
 Land-check:
 product: 0-0
 tests: 11500-12800
 files:
+- apps/till/test-durations.json
+- docs/developers/ci-and-gates.md
+- docs/developers/conventions-ui.md
 - apps/till/src/till-app-bill-payments.test.ts
 - apps/till/src/till-app-bill-choices.test.ts
 - apps/till/src/till-app-bill-balances.test.ts
