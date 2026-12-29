@@ -1,3 +1,4 @@
+import { mountTillBookingApi } from "./till-booking-api.js";
 import { stopPhonePayment } from "./online-payment.js";
 import { closeMissingCharge } from "./missing-reader-charge.js";
 import { mountRestoredCard } from "./bill-payments-restored.js";
@@ -315,6 +316,7 @@ export function mountBillPaymentsApi(
   pinThrottle: PinThrottle,
 ): void {
   mountRestoredCard(app, deps, log, run, pinThrottle);
+  mountTillBookingApi(app, deps, log, pinThrottle, readerDeps);
   const readerStops = new Map<
     string,
     { sessionId: string; deviceId: string; stop: RequestReaderStop }
