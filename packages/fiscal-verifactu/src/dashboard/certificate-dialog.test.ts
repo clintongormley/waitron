@@ -743,7 +743,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(dialog.shadowRoot!.querySelector('[name="certificate-kind"]')).toBeNull();
   });
 
-  it("marks the missing file on Save after typing only a passphrase", async () => {
+  it("marks the missing file on Save after typing only a password", async () => {
     const { dialog, install, request } = await open({});
     expect(save(dialog).disabled).toBe(false);
     expect(save(dialog).variant).toBe("primary");
@@ -767,7 +767,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(install).not.toHaveBeenCalled();
   });
 
-  it("marks an empty passphrase on Save, sends nothing, and re-checks on every change", async () => {
+  it("marks an empty password on Save, sends nothing, and re-checks on every change", async () => {
     const { dialog, install } = await open({});
     await choose(dialog, certificate());
     await press(dialog);
@@ -846,7 +846,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "Request unsuccessful, please try again.",
     ],
     [
-      "E2 wrong passphrase",
+      "E2 wrong password",
       { outcome: "refused", reason: "passphrase_wrong", field: "passphrase" },
       "passphrase",
       "This password does not open the file.",
@@ -1270,7 +1270,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(card.shadowRoot!.querySelector("[data-test=certificate-installed]")).toBeNull();
   });
 
-  it("saves on Enter in the passphrase field", async () => {
+  it("saves on Enter in the password field", async () => {
     const { dialog, install } = await open({
       install: async () => ({ outcome: "refused", reason: "unreadable", field: "file" }),
     });
@@ -1281,7 +1281,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await vi.waitFor(() => expect(install).toHaveBeenCalledTimes(1));
   });
 
-  it("shows and hides the passphrase", async () => {
+  it("shows and hides the password", async () => {
     const { dialog } = await open({});
     const field = passField(dialog);
     const native = field.shadowRoot!.querySelector("input")!;

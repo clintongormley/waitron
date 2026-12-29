@@ -39,7 +39,7 @@ export const certificateFileCopy = () => ({
   previewAlt: t("aeat_certificate.dialog.file_preview"),
 });
 
-/** The certificate's file and passphrase. The form that draws them draws again when `changed` is
+/** The certificate's file and password. The form that draws them draws again when `changed` is
  * called, and calls `clear` when the account changes. */
 export class CertificateFields {
   draft: CertificateDraft = { file: null, passphrase: "" };

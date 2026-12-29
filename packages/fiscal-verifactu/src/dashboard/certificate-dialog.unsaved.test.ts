@@ -232,8 +232,8 @@ it.each(["en", "es"])(
     install.mockResolvedValueOnce({ outcome: "refused", reason: "check_failed" });
     const { card, dialog } = await open();
     await choose(dialog);
-    const passphrase = dialog.shadowRoot!.querySelector("wt-input")!;
-    passphrase.dispatchEvent(
+    const password = dialog.shadowRoot!.querySelector("wt-input")!;
+    password.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "secret" }, bubbles: true, composed: true }),
     );
     await dialog.updateComplete;
@@ -255,7 +255,7 @@ it.each(["en", "es"])(
     expect(dialog.shadowRoot!.querySelector("wt-file-input")!.files[0]?.name).toBe(
       "bar-lucia-2026.p12",
     );
-    expect(passphrase.shadowRoot!.querySelector<HTMLInputElement>("input")!.value).toBe("secret");
+    expect(password.shadowRoot!.querySelector<HTMLInputElement>("input")!.value).toBe("secret");
     expect(install).toHaveBeenCalledTimes(1);
     expect(unload()).toBe(true);
 

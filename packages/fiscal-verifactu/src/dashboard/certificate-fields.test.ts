@@ -43,7 +43,7 @@ async function fill(bytes: number, passphrase = "secret"): Promise<void> {
   await userEvent.fill(native("wt-input"), passphrase);
 }
 
-it("gives the file and its passphrase once both are filled", async () => {
+it("gives the file and its password once both are filled", async () => {
   const fields = new CertificateFields();
   draw(fields);
   expect(await fields.value()).toBeUndefined();
@@ -86,7 +86,7 @@ it.each([
   expect(host.querySelector("wt-file-input")!.copy.drop).toBe(words);
 });
 
-it("never sends the first file's passphrase with a replacement", async () => {
+it("never sends the first file's password with a replacement", async () => {
   const fields = new CertificateFields();
   draw(fields);
   await fill(3);
@@ -228,7 +228,7 @@ it("does not resend an already installed file or keep a check across an account 
   expect(fields.validFor(details)).toBe(false);
 });
 
-it("requires the file to open again after editing the passphrase even after Valid", async () => {
+it("requires the file to open again after editing the password even after Valid", async () => {
   const { fields, request, client, signal } = await openedFields();
   request
     .mockResolvedValueOnce({ reason: "valid" })
