@@ -13,6 +13,7 @@ import {
   linkFromReceipt,
   movedOn,
   ownCorrectivesOf,
+  refundedByReplacedBoxSql,
 } from "./correctives-of.js";
 import { withTransaction } from "./tenancy.js";
 import { triggerRaised } from "./constraint-target.js";
@@ -26,6 +27,8 @@ import { saleLines, saleSettlements, sales, tenders } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
 import {
   correctionReasonFor,
+  seedCashSale,
+  seedCompletedCashRefund,
   seedDevice,
   seedNode,
   seedPerson,
@@ -757,5 +760,34 @@ describe("advanceGivenUp", () => {
       "SEARCH tl USING INDEX sale_lines_deducts_sale_idx (deducts_sale_id=?)",
     );
     expect(steps.filter((step) => step.startsWith("SCAN t"))).toEqual([]);
+  });
+});
+
+describe("refundedByReplacedBoxSql", () => {
+  it("counts each refund once, of a box replaced by then and not switched back to since", async () => {
+    await seedVenue(suite.db, { name: "Fixture Venue" });
+    const { saleId, tenderId, nodeId: old } = await seedCashSale(suite.db);
+    const spare = await seedNode(suite.db);
+    const personId = await seedPerson(suite.db, { displayName: "Operator" });
+    const refund = (nodeId: string, appliedAmount: number) =>
+      seedCompletedCashRefund(suite.db, { saleId, tenderId, nodeId, personId, appliedAmount });
+    const switched = (from: string, to: string, day: number) =>
+      suite.db.run(sql`insert into handover_activations values (${randomUUID()}, 'controlled',
+        ${from}, ${to}, '{}', ${personId}, ${`2026-11-0${day}T10:00:00.000Z`})`);
+    const refunded = (day: number) => {
+      const before = sql`${`2026-11-0${day}T12:00:00.000Z`}`;
+      return suite.db.get<{ sum: number }>(
+        sql`select ${refundedByReplacedBoxSql(sql`${saleId}`, before)} as sum`,
+      )!.sum;
+    };
+    await refund(old, 400);
+    await refund(spare, 50);
+    expect(refunded(9)).toBe(0);
+    switched(old, spare, 2);
+    expect([refunded(1), refunded(2)]).toEqual([0, 400]);
+    switched(spare, old, 3);
+    expect(refunded(9)).toBe(50);
+    switched(old, spare, 4);
+    expect([refunded(3), refunded(4)]).toEqual([0, 400]);
   });
 });

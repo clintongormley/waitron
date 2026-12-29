@@ -3,12 +3,13 @@ import { sql } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
-import { invoiceSeries } from "@waitron/db";
+import { invoiceSeries, type SQL, type Transaction } from "@waitron/db";
 import { listOpenIncidents, markIncidentHandled } from "@waitron/core";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { advancesGivenBack } from "./taken-over-correction.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { bookedParty, issueBookingPayment, venueToday } from "./testing/booked-party.js";
@@ -265,6 +266,41 @@ it("names only what was given back when the same correction kept the rest as a t
   expect(await said(now)).toEqual(["bill.advance_given_back 4.00 NS/1"]);
 });
 
+/** Before the emergency switch, a planned one from the old box to this one and back again. */
+function switchedThereAndBack(old: AdvanceVenue, { venue: { db, cfg, adminId } }: AdvanceVenue) {
+  const [was, is] = [old.venue.cfg.nodeId, cfg.nodeId];
+  for (const [rowid, from, to] of [
+    [-2, was, is],
+    [-1, is, was],
+  ] as const)
+    db.run(sql`insert into handover_activations (rowid, operation_id, scenario, source_node_id,
+      destination_node_id, evidence, person_id, activated_at) values (${rowid}, ${randomUUID()},
+      'controlled', ${from}, ${to}, '{}', ${adminId}, ${`2026-01-0${rowid + 3}T10:00:00.000Z`})`);
+}
+
+it("counts a refund once after an earlier planned switch there and back", async () => {
+  const { old, now, other, payments } = await usedTwiceAlone();
+  await dishesOff(old, other, 2);
+  await refundAdvance(old, other, payments[0]!, "4.00");
+  on(old).ok(await keepTip(old, other, "6.00"));
+  await returnedTo(now, old);
+  switchedThereAndBack(old, now);
+  expect(await said(now)).toEqual(["bill.advance_given_back 4.00 NS/1"]);
+});
+
+it("does not name this box's own refund after an earlier planned switch there and back", async () => {
+  const { old, billId, payments } = await twoTables(1);
+  const now = await takeOverOnCopy(old);
+  await answerNotPaid(now, billId);
+  const override = { personId: now.venue.adminId, pin: "1234" };
+  const difference = { refundDifference: "outside_waitron", expectedKept: "5.00", override };
+  await take(now, billId, payments, difference);
+  await creditOnOldBox(old, payments, "kept");
+  await returnedTo(now, old);
+  switchedThereAndBack(old, now);
+  expect(await said(now)).toEqual(["bill.corrected_twice A/1"]);
+});
+
 it("speaks once when the old box gave part of the payment back and still uses the rest", async () => {
   const { old, now, other, payments } = await usedTwiceAlone();
   await dishesOff(old, other, 1);
@@ -434,6 +470,42 @@ it("says nothing of a table the old box split, its new bill paid with the bookin
   expect(await usedTwiceSaid(now)).toEqual([]);
 });
 
+/** The old box moves a second dish of this box's bill to one split off it before the last copy, uses
+ * the payment there, and closes both. */
+async function ownBillClosedThere() {
+  const { old, billId, payments } = await twoTables(4);
+  const half = await on(old).moveToNewBill(billId, 4);
+  const now = await takeOverOnCopy(old);
+  await on(old).moveDish(billId, half, 3);
+  await take(old, half, payments);
+  await on(old).settled.pay(billId, "cash", "10.00");
+  await answerNotPaid(now, billId);
+  await paidWith(now, billId, payments);
+  papersGone(now);
+  return { old, now, billId, half };
+}
+
+it("says nothing, as Reopen bill asks for nothing, once the old box's receipt of the bill is back", async () => {
+  const { old, now, billId } = await ownBillClosedThere();
+  await returnedTo(now, old);
+  expect(await usedTwiceSaid(now)).toEqual([]);
+  await on(now).reopen(billId);
+  expect((await on(now).onAdvance.balance(billId)).outstanding).toBe("0.00");
+  expect(await usedTwiceSaid(now)).toEqual([]);
+});
+
+it("tells of money given back, as Reopen bill asks for it, with the old box's receipt of the bill back", async () => {
+  const { old, now, billId, half } = await ownBillClosedThere();
+  papersGone(old);
+  await dishesOff(old, half, 2);
+  const { id } = (await on(old).onAdvance.balance(half)).payments[0]!;
+  on(old).ok(await on(old).settled.refund(half, id, "10.00", { overpaid: true }));
+  await returnedTo(now, old);
+  expect(await said(now)).toContain(GIVEN_BACK);
+  await on(now).reopen(billId);
+  expect((await on(now).onAdvance.balance(billId)).outstanding).toBe("10.00");
+});
+
 async function creditOnOldBox(
   { venue }: AdvanceVenue,
   payments: string[],
@@ -514,6 +586,64 @@ it("adds up two booking payments the old box gave back", async () => {
   const { old, now } = await settledOnOldBox("given_back", options);
   await returnedTo(now, old);
   expect(await said(now)).toEqual(["bill.advance_given_back 9.00 NS/1"]);
+});
+
+it("raises the alert again each time the old box's records bring more money given back", async () => {
+  const options = { paid: ["5.00", "4.00", "3.00"], settled: 1, rest: "3.00" };
+  const { old, now, payments } = await settledOnOldBox("given_back", options);
+  await returnedTo(now, old);
+  expect(await said(now)).toEqual(["bill.advance_given_back 5.00 NS/1"]);
+  await creditOnOldBox(old, payments.slice(1, 2), "given_back");
+  await returnedTo(now, old);
+  expect(await said(now)).toEqual(["bill.advance_given_back 9.00 NS/1"]);
+  await creditOnOldBox(old, payments.slice(2), "given_back");
+  await returnedTo(now, old);
+  expect(await said(now)).toEqual(["bill.advance_given_back 12.00 NS/1"]);
+  const [raised] = await alertsOn(now);
+  expect(await alertsOn(now)).toEqual([raised]);
+});
+
+it("speaks again after a person marked it handled only when more money was given back", async () => {
+  const options = { paid: ["5.00", "4.00"], settled: 1, rest: "6.00" };
+  const { old, now, payments } = await settledOnOldBox("given_back", options);
+  await returnedTo(now, old);
+  const [alert] = await alertsOn(now);
+  const handled = { id: alert!.id, personId: now.venue.adminId, handledAt: new Date() };
+  expect(await inTx(now.venue, (tx) => markIncidentHandled(tx, handled))).toBe(true);
+  expect(await said(now)).toEqual([]);
+  await creditOnOldBox(old, payments.slice(1), "given_back");
+  await returnedTo(now, old);
+  expect(await said(now)).toEqual(["bill.advance_given_back 9.00 NS/1"]);
+});
+
+it("looks up only the corrections of the payment itself", () => {
+  const steps: string[] = [];
+  const explain = (rule: SQL) => {
+    const plan = main.db.all<{ detail: string }>(sql`explain query plan ${rule}`);
+    steps.push(...plan.map(({ detail }) => detail));
+    return [];
+  };
+  advancesGivenBack({ all: explain } as unknown as Transaction);
+  expect(steps).toContain("SEARCH st USING INDEX sales_corrects_idx (corrects_sale_id=?)");
+  expect(steps.filter((step) => step.startsWith("SCAN st"))).toEqual([]);
+});
+
+it("tells of money given back for a payment on the bill since before the switch", async () => {
+  const { old, billId, payments } = await twoTables();
+  await take(old, billId, payments);
+  const now = await takeOverOnCopy(old);
+  await on(old).settled.pay(billId, "cash", "5.00");
+  papersGone(old);
+  await dishesOff(old, billId, 3);
+  for (const { id, applied } of (await on(old).onAdvance.balance(billId)).payments)
+    on(old).ok(await on(old).settled.refund(billId, id, applied, { overpaid: true }));
+  await answerNotPaid(now, billId);
+  await on(now).settled.pay(billId, "cash", "5.00");
+  papersGone(now);
+  await returnedTo(now, old);
+  expect(await said(now)).toContain(GIVEN_BACK);
+  await on(now).reopen(billId);
+  expect((await on(now).onAdvance.balance(billId)).outstanding).toBe("10.00");
 });
 
 it("tells of both when the old box gave one booking payment back and used the other", async () => {

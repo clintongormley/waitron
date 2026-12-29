@@ -42,6 +42,7 @@ export {
   linkFromReceipt,
   movedOn,
   ownCorrectivesOf,
+  refundedByReplacedBoxSql,
   standingDeduction,
 } from "./correctives-of.js";
 export { newestVersionFirst, standingDocumentId } from "./standing-document.js";
