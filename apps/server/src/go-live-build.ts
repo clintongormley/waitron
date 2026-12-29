@@ -6,6 +6,7 @@ import type { KeyRing } from "@waitron/credentials";
 import {
   openVenueDatabase,
   recordActivity,
+  saveSettings,
   withTransaction,
   type Database,
   type Transaction,
@@ -24,7 +25,6 @@ import {
   activateFirstFiscal,
   firstFiscalPayload,
   firstFiscalProvisionRequest,
-  type FirstSetupOutput,
 } from "./first-fiscal-activation.js";
 import { errnoOf } from "./errno.js";
 import { createFiscalReadinessChecks } from "./fiscal-readiness-checks.js";
@@ -33,7 +33,7 @@ import { checkLive } from "./go-live-check.js";
 import { assertHoursMove, copyVenueForGoLive } from "./go-live-copy.js";
 import { keepOnlySlot, WORK_FOLDER, type PracticeSlotDeps } from "./go-live-discard.js";
 import { practiceMasterKey } from "./go-live-master-key.js";
-import { personGoingLive } from "./go-live-refusals.js";
+import { personGoingLive, stripeOn } from "./go-live-refusals.js";
 import { refuseGoLive } from "./go-live-refused.js";
 import type { Logger } from "./logger.js";
 import { seedTermZeroMembership } from "./membership-seed.js";
@@ -44,6 +44,7 @@ import { establishNodeIdentity } from "./node-identity.js";
 import { provisionVenue, recoverProvisionedVenue, venueModuleConfig } from "./provision.js";
 import { deleteScratchEntries } from "./scratch.js";
 import type { SetupDeps } from "./setup-api-deps.js";
+import { STILL_TO_DO } from "./still-to-do.js";
 import { writeTradingEnv } from "./trading-config.js";
 
 export interface LiveBuildDeps {
@@ -83,7 +84,6 @@ export interface BuiltLive {
   folder: string;
   practiceNodeId: string;
   nodeId: string;
-  pack: FirstSetupOutput["pack"];
 }
 
 export interface PreparedLive {
@@ -163,6 +163,12 @@ function setupDeps(
             await copyVenueForGoLive(practice, tx, copy);
             const line = { kind: "venue.live_started", subjectId: nodeId!, personId } as const;
             await recordActivity(tx, { ...line, data: {} });
+            // Stripe's login is not copied, so live cannot tell by itself.
+            if (await stripeOn(practice.venue))
+              await saveSettings(tx, STILL_TO_DO, {
+                doc: { dismissed: [], hadStripe: true },
+                ...{ expectedRevision: 0, personId },
+              });
           },
         },
         req,
@@ -310,13 +316,12 @@ export async function prepareLive(
       async finish() {
         // Practice may have saved others during the wait.
         const body = await practice.venue.withReadTransaction(settings);
-        const output: FirstSetupOutput = { log: deps.log };
         await host.coordinator.run((hold) =>
-          activateFirstFiscal(host, setup, owner, body, hold, output),
+          activateFirstFiscal(host, setup, owner, body, hold, { log: deps.log }),
         );
         await checkLive(store, { nodeId }, deps.ring);
         await close();
-        return { folder, practiceNodeId, nodeId, pack: output.pack };
+        return { folder, practiceNodeId, nodeId };
       },
     };
   } catch (error) {

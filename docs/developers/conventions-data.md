@@ -8047,8 +8047,7 @@ write that makes the box live. The next start moves the files, before the server
   between. Unlike Bookings Off and Reset, it is also offered when the last failed start recorded
   a full disk, but not on the page a start serves at once because the disk is full.
 - After the way back the start deletes live's disk key file, the swap file and `go-live/`; on an
-  encrypted disk live's slot stays until the next Go live removes it, and its recovery pack still
-  opens the disk until then.
+  encrypted disk live's slot stays until the next Go live removes it.
 - Just before its first listener that takes a sale, a full start as live adds `opened: true` to the
   file (`openGoLiveSwap`); if it cannot, that start fails. From then on no start moves or checks
   anything, so a spare box or a full disk cannot stop a live restaurant that has sold. With no swap
@@ -8066,15 +8065,21 @@ write that makes the box live. The next start moves the files, before the server
   meanwhile, once the time has again been confirmed for two minutes. If an
   earlier start had already deleted practice, the slots are tried once more and the swap file goes
   either way: a slot left behind means that practice's recovery pack still opens the disk.
-- Before the swap file, `save` writes `go-live/pack-not-received.json` with the id of live's master
-  key (`apps/server/src/go-live-pack-note.ts`): nobody has the recovery pack yet. While that is still
-  live's current key, or the note cannot be read or holds no key id, the job leaves the slots and key files alone, so
-  that practice's pack still opens the disk, and the Dashboard shows
-  `backup.recovery_pack_not_received`. A new master key ends both, except for such a damaged note. The box removes the note
-  when the page says that it holds the pack (`POST /api/box/go-live/pack/received`), after an undone
-  `save` and on the way back. If the disk refuses the page's removal, the note and
-  its alert stay, the log says `go_live.pack_note_kept`, and the box still restarts. If the page says nothing, the box restarts 30 seconds after the save and
-  the note stays. Tests: `apps/server/src/go-live-api.boot.test.ts`. No start reads it.
+- The box restarts as live as soon as `save` is done, without waiting for the page. Test: "restarts as
+  live as soon as it is saved, where nobody has saved its pack" in `go-live-api.boot.test.ts`.
+- Live starts under practice's master key and backup key, with a disk slot of its own for that key
+  (`apps/server/src/go-live-master-key.ts`), so practice's recovery pack opens live's backups until
+  live has its own. A backup made after that opens only with live's pack; an earlier one only with
+  practice's. Where practice has no master key or no backup key, live gets a new key that nobody has.
+  Test: `go-live-backup-key.boot.test.ts`, on local backup files and with a simulated disk.
+- `pending` in the pack record (`RECOVERY_PACK_SETTINGS`) says that nobody has downloaded, printed or
+  copied live's own pack. While it is there the clean-up job leaves the slots and key files alone and the
+  Dashboard shows `backup.recovery_pack_not_received`, which a first setup or a restore whose pack nobody
+  saved shows too. `POST /api/backup/recovery-pack/used` removes it, but not for the key named by
+  `carriedKey`, the one from practice: a Preparation page left open can still report that key. Test: "a
+  pack with the key practice brought leaves the pack pending, until a new key's is used" in
+  `backup-recovery-pack-api.make.test.ts`.
+- When practice had Stripe on, live's Still to do says so (`hadStripe`), since the login does not come.
 
 Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as live, as practice again
 and after a process was killed at four points, and compares each restaurant's own files. It does

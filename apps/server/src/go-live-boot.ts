@@ -1,5 +1,4 @@
 import "./errors.js";
-import type { ServerResponse } from "node:http";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
 import { codeOf } from "@waitron/server-kit";
 import {
@@ -13,9 +12,7 @@ import type { AdminShutdown } from "./admin-shutdown.js";
 import type { CloudConnection } from "./cloud-client.js";
 import { errnoOf } from "./errno.js";
 import { nameOf } from "./fiscal-certificate-api.js";
-import type { BuiltLive } from "./go-live-build.js";
 import { createGoLiveKeep } from "./go-live-keep.js";
-import { removePackNote } from "./go-live-pack-note.js";
 import {
   assertMayOpen,
   assertPreparation,
@@ -35,14 +32,11 @@ export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onWait">
   certificate: Pick<FiscalCertificateSeat, "read"> | undefined;
   shutdown: Pick<AdminShutdown, "status" | "stopFor">;
   restart: () => void;
-  /** How long the page has to say that it holds the pack. */
-  packWaitMs?: number;
 };
 
 type Run =
-  | { status: "idle" | "running" }
-  | { status: "failed"; error: { code: string; params: object } }
-  | { status: "saved"; pack: BuiltLive["pack"]; sessionId: string };
+  | { status: "idle" | "running" | "saved" }
+  | { status: "failed"; error: { code: string; params: object } };
 
 const NO_CLOUD: GoLiveDeps["cloud"] = {
   status: async () => ({ state: "not_connected", code: "" }),
@@ -53,7 +47,7 @@ const diskIsFull = (error: unknown) =>
 
 /** Go live as this server runs it: started by a request, which does not wait for it. */
 export function createServerGoLive(deps: ServerGoLiveDeps) {
-  const { config, shutdown, log, packWaitMs = 30_000 } = deps;
+  const { config, shutdown, log } = deps;
   const cloud = deps.cloud ?? NO_CLOUD;
   const steady = deps.testClock?.monotonic ?? steadyNow;
   let waitEnds: number | undefined;
@@ -64,16 +58,9 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
   });
   const keep = createGoLiveKeep(config, log);
   let run: Run = { status: "idle" };
-  let restarting = false;
-  let timer: NodeJS.Timeout | undefined;
-  const restartOnce = () => {
-    clearTimeout(timer);
-    if (restarting) return;
-    restarting = true;
-    deps.restart();
-  };
+  let closing = false;
   const refuseWhileRunning = () => {
-    if (restarting) throw new AppError("box.shutdown_in_progress", {});
+    if (closing) throw new AppError("box.shutdown_in_progress", {});
     if (run.status === "running" || run.status === "saved") refuseGoLive("running");
   };
   /** Where a run is. `saving` starts when practice begins to stop, and covers the last checks too. */
@@ -81,11 +68,6 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     if (shutdown.status().goLive) return { step: "saving" };
     if (waitEnds === undefined) return { step: "checking" };
     return { step: "waiting", remainingMs: Math.max(0, waitEnds - steady()) };
-  };
-  const savedPack = (sessionId: string) => {
-    if (run.status !== "saved" || run.sessionId !== sessionId || run.pack === undefined)
-      refuseGoLive("no_pack");
-    return run.pack;
   };
   return {
     /** What the page opens with. `personId` has already been let in. */
@@ -119,11 +101,10 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       refuseWhileRunning();
       run = { status: "running" };
       void goLive.run(request, keep).then(
-        ({ pack }) => {
-          run = { status: "saved", pack, sessionId: request.sessionId };
+        () => {
+          run = { status: "saved" };
           log("info", "go_live.saved");
-          if (!restarting)
-            timer = setTimeout(() => restartAfterResponse(undefined, restartOnce, log), packWaitMs);
+          if (!closing) restartAfterResponse(undefined, deps.restart, log);
         },
         (error: unknown) => {
           const full = diskIsFull(error);
@@ -152,20 +133,8 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       ...(run.status === "failed" ? { error: run.error } : {}),
       shutdown: shutdown.status(),
     }),
-    /** The recovery pack, only for the sign-in that started the run. */
-    pack: savedPack,
-    /** The page holds the pack: forgets that nobody does, and restarts once `outgoing`, its answer,
-     * is over. */
-    async packReceived(sessionId: string, outgoing: ServerResponse | undefined): Promise<void> {
-      savedPack(sessionId);
-      await removePackNote(config.stateDir).catch((error: unknown) =>
-        log("warn", "go_live.pack_note_kept", { errorCode: errnoOf(error) ?? codeOf(error) }),
-      );
-      restartAfterResponse(outgoing, restartOnce, log);
-    },
     close(): Promise<void> {
-      restarting = true;
-      clearTimeout(timer);
+      closing = true;
       return goLive.close();
     },
   };

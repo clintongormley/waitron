@@ -7,14 +7,12 @@ import {
   resolveManagementSession,
 } from "@waitron/identity";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
-import { GO_LIVE_PACK_RECEIVED_PATH } from "./admin-shutdown.js";
 import { parseEmailSettings } from "./email-settings-api.js";
 import type { ServerGoLive } from "./go-live-boot.js";
 import { checkedForLive, refuseChanged } from "./go-live-refusals.js";
 import type { GoLiveRun } from "./go-live.js";
 import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
-import { outgoingOf } from "./restart-after-response.js";
 import { readFirstFiscalBody } from "./setup-first-fiscal-api.js";
 import { asObject, asString, invalidRequest } from "./setup-request-fields.js";
 
@@ -90,21 +88,11 @@ export function mountGoLiveApi(
     }),
   );
 
-  const sessionOf = async (c: Context) =>
-    resolveManagementSession(db, await authorize(c), { touch: false });
-
   app.get(`${GO_LIVE_PATH}/page`, (c) =>
-    run(c, log, async () => c.json(await goLive.page((await sessionOf(c)).personId))),
-  );
-
-  app.get(`${GO_LIVE_PATH}/pack`, (c) =>
-    run(c, log, async () => c.json(goLive.pack((await sessionOf(c)).sessionRowId))),
-  );
-
-  app.post(GO_LIVE_PACK_RECEIVED_PATH, (c) =>
     run(c, log, async () => {
-      await goLive.packReceived((await sessionOf(c)).sessionRowId, outgoingOf(c));
-      return c.body(null, 204);
+      const token = await authorize(c);
+      const { personId } = await resolveManagementSession(db, token, { touch: false });
+      return c.json(await goLive.page(personId));
     }),
   );
 }

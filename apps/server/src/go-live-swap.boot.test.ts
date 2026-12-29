@@ -10,14 +10,13 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { nodes, openVenueDatabase } from "@waitron/db";
+import { nodes, openVenueDatabase, removePackRecord, withTransaction } from "@waitron/db";
 import { chainPlaceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { openGoLiveSwap, readGoLiveSwap } from "@waitron/provisioning";
 import { PASSWORD } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
 import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
 import type { BuiltLive } from "./go-live-build.js";
-import { removePackNote } from "./go-live-pack-note.js";
 import type { EntryDeps } from "./node-entry-deps.js";
 import { expectChildKilled } from "./testing/child-process-death.js";
 import * as box from "./testing/go-live-box.js";
@@ -302,11 +301,11 @@ it("deletes practice once live has opened, and then has no such job", LONG, asyn
       await server.close();
     }
   };
-  const untouched = async (left: string[] = []) => {
-    expect(await readdir(at("go-live"))).toEqual(["live", ...left, "practice", "swap.json"]);
+  const untouched = async () => {
+    expect(await readdir(at("go-live"))).toEqual(["live", "practice", "swap.json"]);
     expect(host.slots).toEqual(slots);
   };
-  await untouched(["pack-not-received.json"]);
+  await untouched();
   const { venue, close } = await box.openBox();
   const { cookie } = await sessionHolding(venue, ["system.manage"]);
   await close();
@@ -317,9 +316,11 @@ it("deletes practice once live has opened, and then has no such job", LONG, asyn
     return alerts.some(({ code }) => code === "backup.recovery_pack_not_received");
   };
   cleanup.fast = true;
+  await jobs(async () => expect(await lostPack()).toBe(true), false);
+  const saved = await box.openBox();
+  await withTransaction(saved.venue, removePackRecord);
+  await saved.close();
   await jobs(async () => {
-    expect(await lostPack()).toBe(true);
-    await removePackNote(box.stateDir);
     expect(await lostPack()).toBe(false);
     // Long enough for a job that does not ask whether the time is confirmed.
     await sleep(2_000);
@@ -362,11 +363,8 @@ it("offers the way back only for a live restaurant that never sold", LONG, async
   expect(await forms(form)).toEqual(["/recovery-api/go-live/back"]);
   expect(await forms(form.replace("https", "http"))).toEqual(first);
   expect((await ask(home.replace("https", "http"))).html).not.toContain("go-back");
-  const lostPack = "The new recovery pack stops working.";
-  expect((await ask(form)).html).not.toContain(lostPack);
-  await removePackNote(box.stateDir);
   const opened = (await ask(form)).html;
-  expect(opened).toContain(`going live.</p><p>${lostPack}</p>`);
+  expect(opened).toContain("as it was before going live.</p><form");
   expect(opened).toContain("<h1>Go back to Preparation</h1>");
   expect(opened).not.toContain(CAUSE);
   // The log and the last failure are in the report alone.

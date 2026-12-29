@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { Database } from "@waitron/db";
+import { readSettings, RECOVERY_PACK_SETTINGS, type Database } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { GO_LIVE_NEW_DIR, GO_LIVE_PRACTICE_DIR, GO_LIVE_SWAP_FILE } from "@waitron/store";
@@ -9,7 +9,6 @@ import { pruneDiskRoots } from "./disk-root.js";
 import { errnoOf } from "./errno.js";
 import { removeFileDurable, syncFolderHolding } from "./fs-atomic.js";
 import { keepOnlySlot, slotLeft, type DiskSlotDeps } from "./go-live-discard.js";
-import { packNotReceived } from "./go-live-pack-note.js";
 import type { JobDefinition } from "./job-runner.js";
 import "./errors.js";
 
@@ -46,8 +45,9 @@ export function goLiveCleanupJob(deps: GoLiveCleanupDeps): JobDefinition {
     // Were practice to come back after a power cut with no swap file, every start would refuse.
     await syncFolderHolding(at(GO_LIVE_PRACTICE_DIR));
     const prune = (keyId: string) => pruneDiskRoots(stateDir, keyId);
-    // While nobody has live's recovery pack, practice's is the only one that opens the disk.
-    const leave = () => packNotReceived(stateDir, live);
+    // While nobody has saved live's recovery pack, practice's still has to open the disk.
+    const leave = async () =>
+      (await readSettings(live, RECOVERY_PACK_SETTINGS)).doc.pending === true;
     const tidied = await keepOnlySlot(live, nodeId, deps, prune, leave).catch((error: unknown) => {
       slotLeft(log, errorCode(error));
       return false;
