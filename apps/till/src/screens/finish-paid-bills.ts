@@ -12,7 +12,12 @@ import {
   owing,
   paidOpenBill,
 } from "../state/bill-state.js";
-import { PaidBillClose, correctionOf, documentToPrinter } from "../state/close-paid-bill.js";
+import {
+  PaidBillClose,
+  correctionOf,
+  documentToPrinter,
+  unsentOf,
+} from "../state/close-paid-bill.js";
 import type { CounterError } from "../state/counter-error.js";
 import type { TillApp } from "../till-app.js";
 import { errorText } from "../widgets/counter-error-message.js";
@@ -115,14 +120,16 @@ export function paidBillRows(app: PaidBillsApp, bills: readonly PartyBill[], bal
     const id = bill.workingOrderId;
     const delivery = balances.get(id)?.delivery;
     const correction = correctionOf(till, id, delivery);
-    const what = correction ?? (till.invoice(id) ? "invoice" : "receipt");
+    const what =
+      correction === "new" ? "invoice" : (correction ?? (till.invoice(id) ? "invoice" : "receipt"));
+    const corrected = correction && correction !== "new" ? "corrected_" : "";
     const prints = correction
       ? till.mayPrint() && !delivery?.correctionDue?.emailedTo
       : documentToPrinter(till, id);
     const words: StringKey =
       what === "unchanged"
         ? "table.finish_no_changes"
-        : `table.finish_${correction ? "corrected_" : ""}${what}_to_${prints ? "print" : "issue"}`;
+        : `table.finish_${corrected}${what}_to_${prints ? "print" : "issue"}`;
     return { label: billNumberLabel(bill), total: bill.total, words: t(words) };
   });
 }
@@ -158,9 +165,8 @@ export async function closePaidBills(
         closed: (_, ticket, failed) => {
           closed = true;
           const full = ticket.correction?.fullInvoice ?? deliversAsFullInvoice(ticket);
-          const what = `invoice.${ticket.correction ? "corrective_" : ""}not_delivered` as const;
           if (failed || said !== undefined)
-            undelivered.push({ session, full: full && what, why: failed?.reason });
+            undelivered.push({ session, full: full && unsentOf(ticket), why: failed?.reason });
         },
       },
     );

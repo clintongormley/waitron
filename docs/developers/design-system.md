@@ -902,8 +902,9 @@ Place the table balance in the dock above the buttons so it stays in view as the
 Show ready dishes in the order’s standing status bar. Keep the Bill requested notice beside Undo,
 above the buttons and clear of the dishes.
 The brief notice hides while the columns fit above the on-screen keyboard. When you
-change the footer actions, `OrderFootPresses` ignores presses for 400 ms. Changing the amount
-alone leaves Pay available. Keep the notice close button and Undo outside the action bar.
+change the footer actions, `OrderFootPresses` ignores presses for 400 ms, or 800 ms when
+**Finish table** replaces the buttons that close a bill. Changing the amount alone leaves Pay
+available. Keep the notice close button and Undo outside the action bar.
 
 In an open category, `till-menu-browser` gives each nested section its own heading and shortcut.
 Home keeps the venue's explicit shortcuts and top-level dishes. For a heading jump, use

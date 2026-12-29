@@ -26,11 +26,12 @@ import { STATUS } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { overridePinAttempts } from "./till-request-fields.js";
 import { assertRequestDevice, requireSession } from "./till-session.js";
+import type { WaitingChange } from "./waiting-customer-change.js";
 import { saleDepsOf } from "./working-order-context.js";
 import "./errors.js";
 
 /** Change customer's read, and its write, which corrects the same customer's details or reissues
- * the invoice. */
+ * the invoice, or on a reopened bill leaves the customer waiting for its close. */
 export function mountCustomerChangeApi(
   app: Hono,
   deps: TillApiDeps,
@@ -100,7 +101,7 @@ export function mountCustomerChangeApi(
             const authz = { sessionId: session.sessionId, override: withCheck(override, checked) };
             // Here as well as in core, so that wrong PINs are counted and a resend is checked too.
             await authorize(tx, { ...authz, permission: "sale.rectify" }, attempts);
-            const filed = await runServiceCommand<CustomerChangeFiled>(
+            const filed = await runServiceCommand<CustomerChangeFiled | WaitingChange>(
               tx,
               scope,
               submissionId,
@@ -112,7 +113,11 @@ export function mountCustomerChangeApi(
                   changeDeps,
                   cfg,
                   { saleId, contactId },
-                  { recipient, ...(delivery !== undefined && { delivery }) },
+                  {
+                    recipient,
+                    ...(delivery !== undefined && { delivery }),
+                    shownReopened: body.reopened === true,
+                  },
                   { device, personId: session.personId, authz },
                 ),
             );

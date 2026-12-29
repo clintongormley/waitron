@@ -64,6 +64,19 @@ describe("till-receipt-full-invoice", () => {
     expect(event.composed).toBe(true);
   });
 
+  it("names the customer waiting for the reopened bill's close beside the label", async () => {
+    const waiting = {
+      customer: {
+        taxId: "B12345674",
+        legalName: "Acme SL",
+        address: "Calle Mayor 12, 28013 Madrid",
+      },
+    };
+    const { el } = await mount(vi.fn().mockResolvedValue({ ...preview, reopened: true, waiting }));
+    await settle(el);
+    expect(text(el)).toBe("Make it a full invoice Acme SL");
+  });
+
   it("speaks Spanish in a Spanish till", async () => {
     setLocale("es");
     const { el } = await mount(vi.fn().mockResolvedValue(preview));

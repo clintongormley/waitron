@@ -764,6 +764,16 @@ describe("a reopened bill", () => {
       { options: { correctionDue: { fullInvoice: true } }, mayPrint: false },
       { print: false, email: true, correction: "invoice" },
     ],
+    [
+      "a receipt whose new customer waits",
+      { options: { correctionDue: { fullInvoice: false, files: "new" } } },
+      { print: true, email: true, correction: "new" },
+    ],
+    [
+      "an invoice whose fixed details wait",
+      { options: { correctionDue: { fullInvoice: true, files: "corrected" } } },
+      { print: true, email: true, correction: "invoice" },
+    ],
     ["nothing", { options: same }, { print: false, email: false, correction: "unchanged" }],
     [
       "what the box could not work out",
@@ -823,6 +833,16 @@ describe("a reopened bill", () => {
     expect(till.flow.emailStep(BILL)).toMatchObject({ address: ANA, correction: "receipt" });
   });
 
+  it("emails a waiting customer's new document as a full invoice", async () => {
+    const till = setUp({
+      reopened: 1,
+      options: { correctionDue: { fullInvoice: false, files: "new" } },
+    });
+    await till.ready();
+    await till.flow.press(BILL, "email");
+    expect(till.flow.emailStep(BILL)).toMatchObject({ full: true, correction: "new" });
+  });
+
   it("closes with no receipt chosen when nothing changed, and says nothing", async () => {
     const till = setUp({ reopened: 1, options: same, api: filed() });
     await press(till, "close");
@@ -845,6 +865,12 @@ describe("a reopened bill", () => {
       { fullInvoice: true },
       { why: "Invoice correction not delivered", closed: "unsent" },
     ],
+    [
+      "the box only listed, a new invoice,",
+      {},
+      { fullInvoice: true, files: "new" },
+      { why: "Full invoice not delivered", closed: "unsent" },
+    ],
     ["another till emailed", {}, { way: "emailed" }, { why: "Not printed", closed: "unsent" }],
   ])("says so of a correction %s, and prints it by its sale", async (_, setup, over, said) => {
     const api = filed(corrected({ way: "listed", ...over }));
@@ -863,8 +889,10 @@ describe("a reopened bill", () => {
   it.each([
     [false, "paid.receipt_not_sent"],
     [true, "invoice.corrective_not_delivered"],
-  ])("only says so on a till that may not print (full invoice: %s)", async (fullInvoice, said) => {
-    const api = filed(corrected({ way: "listed", fullInvoice }));
+    ["new", "invoice.not_delivered"],
+  ])("only says so on a till that may not print (full invoice: %s)", async (full, said) => {
+    const files = full === "new" ? full : undefined;
+    const api = filed(corrected({ way: "listed", fullInvoice: full !== false, files }));
     const till = setUp({ reopened: 1, options: due, mayPrint: false, api });
     await email(till);
     expect(till.till.say.mock.calls.at(-1)).toEqual([said]);

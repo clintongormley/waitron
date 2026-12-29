@@ -2,10 +2,15 @@ import "./errors.js";
 import { and, eq, inArray } from "drizzle-orm";
 import { sales, serviceCommands } from "@waitron/db";
 import type { InvoiceCorrectionDelivery, StagedInvoiceDelivery, Transaction } from "@waitron/db";
-import type { Counterparty } from "@waitron/fiscal";
+import type { Counterparty, FiscalBackend } from "@waitron/fiscal";
 import { AppError, saleId as brandSaleId, type SaleId } from "@waitron/shared";
-import { correctionTargetFor } from "./correction-target.js";
-import { customerOfVersion, sameStoredCustomer, storedCustomerOf } from "./counterparty.js";
+import { correctionTargetFor, latestVersionOf } from "./correction-target.js";
+import {
+  checkedCounterparty,
+  customerOfVersion,
+  sameStoredCustomer,
+  storedCustomerOf,
+} from "./counterparty.js";
 
 export const WAITING_CUSTOMER_KIND = "waiting_customer";
 
@@ -62,6 +67,19 @@ export const namesWaitingCustomer = async (tx: Transaction, versionId: string, s
     await customerOfVersion(tx, brandSaleId(versionId)),
     await customerOfVersion(tx, brandSaleId(saleId)),
   );
+
+/** Whether the latest version of `target` names `customer` already, as filing it would store them. */
+export async function namesAlready(
+  tx: Transaction,
+  backend: FiscalBackend,
+  target: SaleId,
+  customer: WaitingCustomer["customer"],
+): Promise<boolean> {
+  return sameStoredCustomer(
+    storedCustomerOf(checkedCounterparty(backend, customer), customer.address),
+    await customerOfVersion(tx, await latestVersionOf(tx, target)),
+  );
+}
 
 /**
  * Whoever approved the change of customer waiting on `billId`, whose permission was asked then and

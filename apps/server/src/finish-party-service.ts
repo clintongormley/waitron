@@ -44,7 +44,7 @@ import { reopenBill } from "./bill-reopen.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { readBillBalance } from "./bill-balance.js";
 import { closeSettledReopenedBill } from "./bill-reopen-close.js";
-import { readListedCorrection } from "./refund-receipt-way.js";
+import { readListedCorrection, type ClosingCorrection } from "./refund-receipt-way.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -96,7 +96,7 @@ export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
 export interface FinishRefund {
   billId: string;
   overpaid: string;
-  receiptListed?: { fullInvoice: boolean; saleId: string };
+  receiptListed?: Omit<ClosingCorrection, "way" | "recipient">;
 }
 
 /** `open` when a bill comes to less than its payments on account and what was already given back: it

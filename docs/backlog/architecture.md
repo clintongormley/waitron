@@ -635,7 +635,10 @@ packages, run the golden huella and `inmutabilidad` suites unedited.
 
 Keep every saved `service_commands` answer because a manual till retry can reuse the same id
 without an expiry. The exception is `guest.split`, a bill's equal split: a restore or an emergency
-switch deletes those rows (`apps/server/src/bills-left-for-staff.ts`). Reopen retention if measured
+switch deletes those rows (`apps/server/src/bills-left-for-staff.ts`). The `waiting_customer` row, the customer
+waiting on a reopened bill (A2369, 28 December 2026, `packages/core/src/waiting-customer.ts`), is no command's answer and is
+also an exception: it holds personal details, and is deleted when the customer is changed back or the bill
+closes, which includes closing with every dish cancelled. Reopen retention if measured
 disk use or query cost justifies it. Watcher decision, 25 November 2026 at 21:54. A2277 (27 December
 2026) added the exception and this caution: some rows are read as more than a retry's answer. Guests'
 phones and the till read an open bill's split from its `guest.split` and `guest.share` rows, so any retention keeps

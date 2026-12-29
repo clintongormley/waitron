@@ -293,6 +293,19 @@ o teña e pídelle que introduza o seu PIN. Se quedaba algo por pagar, o importe
 e cobras a conta como de costume. Tamén podes cambiar o cliente dunha factura con
 [pagamento aprazado](table-service.md#deferred-payment).
 
+Se a conta se reabriu e o seu tícket ou a súa factura segue en vigor, **Convérteo en factura completa** e
+**Cambia o cliente** aínda non emiten nada. Despois de introducir os datos, o botón di **Usa a factura
+completa** ou **Cambia o cliente**, e entón ábrese a conta reaberta, que segue aberta. Ata que se
+peche, aínda podes corrixir un erro: abre o tícket ou a factura en **Busca unha conta** e cambia outra vez o
+cliente, ou volve poñer o anterior. Se un tícket debe seguir sendo tícket, escolle nel **Convérteo en factura
+completa** e despois **Usa un tícket**. Só se emite o último que escolliches.
+
+Todo se emite cando pechas a conta cos seus botóns ou con **Pecha a mesa**, ou cando un pagamento, unha
+devolución ou os cartos de máis que se deixan de propina a deixan pagada xusto
+([Pechar unha conta sen nada por pagar](table-service.md#close-paid-bill)). Se ninguén a pecha, Waitron
+normalmente emíteo todo ao rematar o día de traballo. Se antes cancelas todos os pratos, só se emite a corrección a cero
+e o novo cliente non recibe factura.
+
 Tamén podes converter en factura completa unha conta impresa aínda sen pagar ou unha conta da que
 marcharon os clientes sen pagar. Escolle **Usa unha factura completa** en **Cobra** ou na xanela
 que se abre para esa conta en **Contas**. Logo escolle **Convérteo en factura
@@ -1481,7 +1494,8 @@ Se na mesa non queda nada por pagar, pero unha conta con pratos segue aberta,
 **Tícket por emitir** ou **Factura por emitir** se este dispositivo non ten permiso para imprimilo
 ou se envía por correo. Se unha conta volve estar aberta e o seu tícket ou a súa factura segue en vigor,
 pon **Tícket corrixido por imprimir**, **Factura corrixida por imprimir**, **Tícket corrixido por emitir** ou
-**Factura corrixida por emitir**, ou **Sen cambios** se non cambiou nada. Escolle **Pecha a mesa** nesa xanela para pechar esas contas, emitir o tícket ou a factura completa
+**Factura corrixida por emitir**, ou **Sen cambios** se non cambiou nada. Se un novo cliente
+agarda a súa factura, normalmente pon **Factura por imprimir** ou **Factura por emitir**. Escolle **Pecha a mesa** nesa xanela para pechar esas contas, emitir o tícket ou a factura completa
 de cada unha e pechar a mesa. Se queda algún prato sen servir, o punto de venda pregúntache por el cando as
 contas xa están pechadas. Se este dispositivo non ten impresora de tíckets ou non pode imprimir tíckets, as
 contas péchanse igualmente, o punto de venda avísate e os tíckets aparecen en **Avisos** do panel de
@@ -1883,8 +1897,9 @@ cando un prato chega ao tempo indicado en **Demora aos** na súa estación de pr
 que ningún prato leva atraso.
 
 **Corrixe o tícket** ou **Corrixe a factura** en ámbar indica que unha conta da mesa volve estar
-aberta e que o seu tícket ou a súa factura segue en vigor. O aviso segue aí ata que se
-[pecha](table-service.md#close-paid-bill) esa conta.
+aberta e que o seu tícket ou a súa factura segue en vigor. **Emite a factura** en ámbar indica que un
+novo cliente dunha conta así agarda a súa factura. O aviso segue aí ata que se
+[pecha](table-service.md#close-paid-bill) esa conta, e tamén aparece na súa fila da lista de contas.
 
 Se tamén traballas nun mostrador, en **Todas as zonas**, baixo **Mostradores**, verás cantos
 pedidos están listos para entregar. Se hai algún con atraso, o aviso substitúe esa cifra.
@@ -2238,8 +2253,9 @@ de pagamento ([Emitir unha factura completa](table-service.md#full-invoice)).
 
 Cando cobras algúns pratos con **Pratos**, emítese unha factura completa por eles a nome do
 cliente da conta se esta xa ten unha factura completa impresa ou se se reabriu e está configurada
-para usar unha factura completa. Nas demais contas, eses pratos levan un tícket propio.
-Nun punto de venda que toma pedidos, escolle **Cambia** para indicar outro cliente ou **Usa un
+para usar unha factura completa. Nas demais contas, eses pratos levan un tícket propio. Tamén levan un tícket
+mentres [un novo cliente](table-service.md#full-invoice) da conta agarda a súa factura; despois do pagamento, podes
+converter ese tícket en factura completa. Cando os pratos levan factura completa, nun punto de venda que toma pedidos, escolle **Cambia** para indicar outro cliente ou **Usa un
 tícket** para emitir un tícket. A elección só se aplica a este pagamento. A conta conserva a súa.
 Se se rexeita a tarxeta ou non se cobra nada, volve escoller antes de probar outra vez coa tarxeta.
 
@@ -2547,9 +2563,16 @@ despois abre **Documento para o cliente**. Escolle aí outra impresora, ou
 
 Nunha mesa, se unha conta volve estar aberta e o seu tícket ou a súa factura segue en vigor, os botóns son
 **Imprime o tícket corrixido** e **Envía o tícket corrixido**, ou **Imprime a factura corrixida** e
-**Envía a factura corrixida**. Fai antes todos os cambios: un só documento corrixido recólleos todos.
+**Envía a factura corrixida**. Fai antes todos os cambios: un só documento corrixido recolle todos os
+cambios de pratos e descontos.
 Se non cambiou nada, **Pecha sen cambios** pecha a conta sen emitir nada. Se un pagamento, unha
 devolución ou os cartos de máis que se deixan de propina deixan a conta pagada xusto, péchase soa.
+
+Se nesa conta hai [un novo cliente](table-service.md#full-invoice) que agarda a súa factura, os botóns son
+**Imprime a factura** e **Envía a factura**. Ao pechar a conta emítese a factura nova e corríxese ou anúlase
+o tícket ou a factura anterior. O enderezo electrónico que introduzas entón só recibe a factura nova. Os
+documentos que corrixen ou anulan o anterior van onde irían sen el. Se só corrixiches os datos do mesmo
+cliente, ou a AEAT rexeitou a factura, os botóns normalmente son **Imprime a factura corrixida** e **Envía a factura corrixida**.
 
 Ata que peches esa conta, non podes xuntala con outra, movela nin levala con **Separa a mesa**, xuntar
 a súa mesa a outra nin mover os seus comensais a outra zona.

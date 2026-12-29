@@ -321,7 +321,10 @@ export async function moveItemsToNewBill(
       const lineIds = picked.map((line) =>
         line.part === undefined ? line.id : split.get(line.id)!.id,
       );
-      return moveOrderDishes(tx, cfg, fromBillId, null, lineIds, command, { tellKitchen: false });
+      return moveOrderDishes(tx, cfg, fromBillId, null, lineIds, command, {
+        tellKitchen: false,
+        paidItems: true,
+      });
     },
     options.sentOrder,
   );

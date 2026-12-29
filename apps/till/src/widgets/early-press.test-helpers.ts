@@ -28,10 +28,10 @@ export function holdPressClock(): void {
 }
 
 /** A person presses a newly drawn button well after it appears; a press begun sooner is ignored
- * (`ignoreEarlyPress`). */
-export function pastEarlyPress(): void {
+ * (`ignoreEarlyPress`). Pass `ms` to move the clock on by another time. */
+export function pastEarlyPress(ms = EARLY_PRESS_MS): void {
   if (clock === undefined) throw new Error("call usePressClock() in the test file first");
-  ahead += EARLY_PRESS_MS;
+  ahead += ms;
 }
 
 /** Shared selection and view helpers also serve suites that use the real clock. */

@@ -74,9 +74,11 @@ describe("make a receipt a full invoice", () => {
           countryCode: "ES",
         },
         delivery: { medium: "receipt" },
+        reopened: true,
       },
       { signal },
     );
+    expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toMatchObject({ reopened: true });
     expect(fetcher.mock.calls[0]![1]).toMatchObject({ method: "POST", signal });
   });
 });

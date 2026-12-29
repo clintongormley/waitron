@@ -66,6 +66,8 @@ export async function readRefundReceipt(
 export interface ClosingCorrection {
   saleId: string;
   fullInvoice: boolean;
+  /** Issued to a customer who waited, correcting no other document. */
+  files?: "new";
   way?: RefundReceipt["way"];
   recipient?: string;
 }
@@ -80,9 +82,14 @@ export async function readClosingCorrection(
   if (!saleId) return undefined;
   const { id } = (await readOrderInvoice(tx, billId))!;
   const waited = await namesWaitingCustomer(tx, reopening.reopenedVersionId, saleId);
+  const [filed] = await tx
+    .select({ corrects: sql`coalesce(${sales.correctsSaleId}, ${sales.creditsSaleId})` })
+    .from(sales)
+    .where(eq(sales.id, saleId));
   return {
     ...(await firstDeliveryOf(tx, saleId, reopening.id, waited)),
     fullInvoice: await correctionTargetNamesACustomer(tx, id),
+    ...(filed!.corrects === null && { files: "new" as const }),
     saleId,
   };
 }
@@ -90,8 +97,9 @@ export async function readClosingCorrection(
 /** {@link readClosingCorrection}'s, when it was only listed under Alerts. */
 export async function readListedCorrection(tx: Transaction, billId: string) {
   const correction = await readClosingCorrection(tx, billId);
-  if (correction?.way !== "listed") return undefined;
-  return { fullInvoice: correction.fullInvoice, saleId: correction.saleId };
+  if (correction === undefined) return undefined;
+  const { way, ...listed } = correction;
+  return way === "listed" ? listed : undefined;
 }
 
 async function latestReopening(tx: Transaction, billId: string) {

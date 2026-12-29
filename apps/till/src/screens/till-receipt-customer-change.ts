@@ -70,7 +70,7 @@ export class TillReceiptCustomerChange extends LitElement {
       chevron
       data-customer-change
       .label=${t("customer_change.title")}
-      .hint=${view.customer?.legalName ?? ""}
+      .hint=${(view.waiting ?? view).customer?.legalName ?? ""}
       @click=${() => this.#open(view)}
       ><wt-icon slot="leading" name="page"></wt-icon
     ></wt-choice-tile>`;

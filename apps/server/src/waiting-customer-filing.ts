@@ -9,14 +9,14 @@ import type { SaleId } from "@waitron/shared";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { fileCustomer, makeFullInvoice } from "./customer-reissue.js";
 import type { SaleOriginConfig } from "./trading-context.js";
-import { deleteWaitingCustomer } from "./waiting-customer.js";
+import { deleteWaitingCustomer, waitsForAnother } from "./waiting-customer.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 
 /**
  * Files `waiting`, the customer waiting on `billId`, on the bill's invoice as its close leaves it,
  * and sends what that files, then deletes the row; an invoice left at nothing takes no customer.
  * What staff pressed (`cfg.receiptWay`) comes before the way chosen at the change: an address typed
- * takes the invoice the customer keeps, and any credit when the change was to correct the invoice;
+ * takes the invoice the customer keeps, and any credit unless {@link waitsForAnother};
  * Print takes the place of an address. A receipt's credit goes on receipt paper. The document the
  * customer keeps is sent under `reopeningId`, unless with no till it prints on the department's
  * receipt printer. `unsent`, for a close about to be undone, asks nothing about email.
@@ -48,7 +48,7 @@ export async function fileWaitingCustomer(
       await makeFullInvoice(tx, deps, cfg, own, ask, by);
     } else {
       const chosen = kept?.by === "customer_change" ? kept.way : undefined;
-      const credit = waiting.files === "corrected" ? typed : undefined;
+      const credit = (await waitsForAnother(tx, waiting)) ? undefined : typed;
       await fileCustomer(
         tx,
         noEmail ? { ...deps, invoiceEmailAvailable: undefined } : deps,

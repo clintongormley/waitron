@@ -1272,21 +1272,26 @@ describe("a bill to correct", () => {
   });
   const look = (signals: TableSignal[], at = now) => mapLook([seenBySam(signals)], at);
   const invoice = toCorrect({ billId: "wo-3", document: "invoice" });
+  const toIssue = toCorrect({ files: "new" });
 
-  it.each([
+  it.each<[string, TableSignal[], string?]>([
     ["Receipt to correct", [toCorrect()]],
     ["Invoice to correct", [invoice]],
     ["Receipt to correct", [toCorrect(), toCorrect({ billId: "wo-4" })]],
     ["To correct", [toCorrect(), invoice]],
-  ])("draws solid amber saying %s", (text, signals) => {
+    ["Invoice to issue", [toIssue], "To issue"],
+    ["Invoice to issue", [toIssue, { ...invoice, files: "new" }], "To issue"],
+    ["Invoice to correct", [{ ...invoice, files: "corrected" }]],
+    ["To correct", [toIssue, invoice]],
+  ])("draws solid amber saying %s", (text, signals, short = "To correct") => {
     expect(look(signals)).toMatchObject({
       fill: "warning",
       outline: null,
       pulse: null,
-      cue: { icon: "floor-bill", text: "To correct" },
+      cue: { icon: "floor-bill", text: short },
       description: `Seated, ${text}`,
     });
-    expect(look(signals).job).toEqual({ text, compact: "To correct" });
+    expect(look(signals).job).toEqual({ text, compact: short });
   });
 
   it("names only the bills whose minute has passed, and tells the map when one does", () => {

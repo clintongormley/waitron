@@ -36,14 +36,15 @@ import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-sync.js";
 import { definitelyRefused } from "../state/write-answer.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { CustomerChangeApi, CustomerChangeOutcome } from "../api/customer-change-api.js";
+import type { WaitingChange } from "../api/full-invoice-reissue-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { TillApi } from "../api/client.js";
 import type { CorrectiveDelivery } from "../api/give-back-types.js";
 
 /**
- * Change customer over a past full invoice: the latest customer in the invoice details block, the
- * line saying what a press issues, and the press. Sends `customer-change-done` with the box's answer
- * and `customer-change-cancel` when left.
+ * Change customer over a past full invoice: the waiting or latest customer in the invoice details
+ * block, the line saying what a press issues (left out on a reopened bill), and the press. Sends
+ * `customer-change-done` with the box's answer and `customer-change-cancel` when left.
  */
 @customElement("till-customer-change-screen")
 export class TillCustomerChangeScreen extends LitElement {
@@ -155,7 +156,7 @@ export class TillCustomerChangeScreen extends LitElement {
   }
 
   #typed() {
-    return this.#fields()?.identifier ?? this.change.view.customer;
+    return this.#fields()?.identifier ?? this.change.shown;
   }
 
   /** The line saying what a press issues. */
@@ -181,7 +182,7 @@ export class TillCustomerChangeScreen extends LitElement {
     this.refusalField = "";
     this.moveRefused = false;
     this.wayRefusal = null;
-    let outcome: CustomerChangeOutcome;
+    let outcome: CustomerChangeOutcome | WaitingChange;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
       outcome = await this.change.send(this.api, details.recipient, { signal: limit.signal });
@@ -200,7 +201,7 @@ export class TillCustomerChangeScreen extends LitElement {
     this.#releaseWay();
     this.#dialog().closeAfter("saved");
     this.dispatchEvent(
-      new CustomEvent<CustomerChangeOutcome>("customer-change-done", {
+      new CustomEvent<CustomerChangeOutcome | WaitingChange>("customer-change-done", {
         detail: outcome,
         bubbles: true,
         composed: true,
@@ -277,6 +278,7 @@ export class TillCustomerChangeScreen extends LitElement {
     const moves = this.change.moves(typed);
     const choice = this.change.choice(typed);
     const heading = t("customer_change.title");
+    const { reopened } = this.change.view;
     return html`<wt-dialog
       ${trackDialog()}
       full-screen
@@ -296,7 +298,7 @@ export class TillCustomerChangeScreen extends LitElement {
           <wt-invoice-recipient-fields
             .labels=${invoiceRecipientLabels(t, t)}
             .locale=${currentLocale()}
-            .recipient=${this.change.view.customer}
+            .recipient=${this.change.shown}
             .refusal=${this.refusal}
             .refusalField=${this.refusalField}
             .lookupAddress=${this.lookupAddress}
@@ -313,15 +315,15 @@ export class TillCustomerChangeScreen extends LitElement {
           ${
             moves && this.moveRefused
               ? nothing
-              : html`<p data-customer-change-line>${this.#line(moves)}</p>
-                  ${correctiveLine(
-                    choice,
-                    this.change.chosen,
-                    this.change.memory,
-                    correctiveError(choice, this.change.chosen, this.wayRefusal),
-                    (delivery) => this.#choose(delivery),
-                    moves ? "invoice" : "corrective",
-                  )}`
+              : html`${reopened ? nothing : html`<p data-customer-change-line>${this.#line(moves)}</p>`}
+                ${correctiveLine(
+                  choice,
+                  this.change.chosen,
+                  this.change.memory,
+                  correctiveError(choice, this.change.chosen, this.wayRefusal),
+                  (delivery) => this.#choose(delivery),
+                  moves ? "invoice" : "corrective",
+                )}`
           }
         </div>
         <section slot="footer">
@@ -333,7 +335,7 @@ export class TillCustomerChangeScreen extends LitElement {
               ?disabled=${action.unchanged || failed}
               ?loading=${this.sending}
               @click=${() => void this.#press()}
-              >${t(moves ? "customer_change.confirm_other" : "customer_change.confirm_same")}</wt-button
+              >${reopened ? heading : t(moves ? "customer_change.confirm_other" : "customer_change.confirm_same")}</wt-button
             >
           </wt-foot-button-bar>
         </section>

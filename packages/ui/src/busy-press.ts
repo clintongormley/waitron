@@ -1,9 +1,9 @@
 const pressKeys = new Set([" ", "Enter"]);
 
-/** A control that has just moved under the finger ignores a press that begins within this time. */
+/** A control that has just moved under the finger ignores a press that begins within this time.
+ * Moving cards need time to be found again. */
 export const MOVED_PRESS_GUARD_MS = 800;
 
-// Replacing footer actions needs only a repeat-tap delay. Moving cards need time to be found again.
 export const FOOT_PRESS_GUARD_MS = 400;
 
 /**

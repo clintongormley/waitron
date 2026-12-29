@@ -1,6 +1,10 @@
 import { fill, t } from "../i18n/t.js";
 import type { LitElement, ReactiveController } from "lit";
-import { FOOT_PRESS_GUARD_MS, holdPressesWhileBusy } from "@waitron/ui/src/busy-press.js";
+import {
+  FOOT_PRESS_GUARD_MS,
+  MOVED_PRESS_GUARD_MS,
+  holdPressesWhileBusy,
+} from "@waitron/ui/src/busy-press.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 
@@ -156,8 +160,12 @@ export class OrderFootPresses implements ReactiveController {
             ].join(":"),
           )
           .join("|");
-    if (this.#previous !== undefined && actions !== this.#previous)
-      this.#until = performance.now() + FOOT_PRESS_GUARD_MS;
+    if (this.#previous !== undefined && actions !== this.#previous) {
+      // A second press on a closing button would free the table.
+      const freesTable =
+        this.#previous.startsWith("close-") && buttons[0]?.dataset.foot === "finish";
+      this.#until = performance.now() + (freesTable ? MOVED_PRESS_GUARD_MS : FOOT_PRESS_GUARD_MS);
+    }
     this.#previous = actions;
     for (const button of buttons) {
       if (this.#listening.has(button)) continue;

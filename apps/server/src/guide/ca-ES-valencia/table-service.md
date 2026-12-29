@@ -259,6 +259,19 @@ tria algú que el tinga i demana-li que introduïsca el seu PIN. Una factura enc
 el mateix: el compte es cobra després com sempre. Una factura de [pagament ajornat](table-service.md#deferred-payment) també pot passar
 a un altre client.
 
+Si el compte s’ha reobert i el seu tiquet o la seua factura continua vigent, **Passa a factura completa** i
+**Canvia el client** encara no emeten res. Després d’introduir les dades, el botó diu **Fes servir la factura
+completa** o **Canvia el client**, i llavors la caixa obri el compte reobert, que continua obert. Fins que no es
+tanque, encara pots corregir un error: obri el tiquet o la factura en **Busca un compte** i torna a canviar el
+client, o torna a posar l’anterior. Si un tiquet ha de continuar sent un tiquet, tria-hi **Passa a factura
+completa** i després **Fes un tiquet**. Només s’emet l’última tria.
+
+Tot s’emet quan tanques el compte amb els seus botons o amb **Tanca la taula**, o quan un cobrament, una
+devolució o els diners de més que es deixen de propina el deixen pagat exactament
+([Tanca un compte sense res per pagar](table-service.md#close-paid-bill)). Si ningú el tanca, Waitron normalment ho
+emet tot al final de la jornada. Si abans cancel·les tots els plats, només s’emet la correcció a zero i el
+client nou no rep cap factura.
+
 Un compte imprés encara sense cobrar, o un compte els clients del qual se n’han anat sense pagar, també es pot passar a factura completa:
 tria **Fes una factura completa** en **Cobra**, o en la finestra que obri **Comptes** per a eixe
 compte, i després **Passa a factura completa**. El compte es cobra després com sempre.
@@ -1430,6 +1443,7 @@ Si en la taula no queda res per pagar, però un compte amb plats encara està ob
 o s’envia per correu. Si un compte torna a estar obert i el seu tiquet o la seua factura continua vigent,
 hi diu **Tiquet corregit per imprimir**, **Factura corregida per imprimir**, **Tiquet corregit per emetre** o
 **Factura corregida per emetre**, o **Sense canvis** si no ha canviat res.
+Si un client nou espera la factura, normalment hi diu **Factura per imprimir** o **Factura per emetre**.
 Tria **Tanca la taula** en eixa finestra per a tancar eixos comptes, emetre el tiquet o la factura completa
 de cada un i tancar la taula. Si queda algun plat per servir, la caixa t’ho pregunta quan els comptes ja
 estan tancats. Si este dispositiu no té impressora de tiquets o no pot imprimir tiquets, els comptes es
@@ -1849,8 +1863,9 @@ plat arriba al temps de **Demora a partir de** de la seua estació. **Plats de c
 que la taula ha esperat almenys cinc minuts i que cap plat va amb retard.
 
 **Corregix el tiquet** o **Corregix la factura** en ambre vol dir que un compte de la taula torna a
-estar obert i que el seu tiquet o la seua factura continua vigent. L’avís s’hi queda fins que es
-[tanca](table-service.md#close-paid-bill) eixe compte.
+estar obert i que el seu tiquet o la seua factura continua vigent. **Emet la factura** en ambre vol dir que un
+client nou d’un compte així espera la factura. L’avís s’hi queda fins que es
+[tanca](table-service.md#close-paid-bill) eixe compte, i també apareix en la seua fila de la llista de comptes.
 
 Si també treballes en un taulell, mira en **Taulells**, en el selector de zones, quantes comandes té
 a punt. En **Totes les zones**, una comanda amb retard ocupa el lloc del nombre de comandes a punt.
@@ -2215,7 +2230,9 @@ En una caixa que pren comandes, tria **Fes una factura completa** davall de les 
 ([Emet una factura completa](table-service.md#full-invoice)).
 Quan cobres uns plats amb **Plats**, reben una factura completa per al client del compte si el
 compte és una factura completa impresa o un compte reobert configurat per a fer servir factura
-completa. En els altres comptes, els plats reben un tiquet propi. En una caixa que pren comandes,
+completa. En els altres comptes, els plats reben un tiquet propi. També reben un tiquet mentre [un client
+nou](table-service.md#full-invoice) del compte espera la factura; després del cobrament, pots passar eixe tiquet
+a factura completa. Quan els plats reben una factura completa, en una caixa que pren comandes,
 tria **Canvia** per a indicar un altre client o **Fes un tiquet** per a un tiquet. L’elecció s’aplica
 a este pagament i el compte conserva la seua. Si la targeta és rebutjada o no es cobra cap pagament,
 torna a triar abans de tornar a provar la targeta.
@@ -2507,9 +2524,16 @@ després obri **Document per al client**. Tria allí una altra impressora, o
 
 En una taula, si un compte torna a estar obert i el seu tiquet o la seua factura continua vigent, els botons són
 **Imprimix el tiquet corregit** i **Envia el tiquet corregit**, o **Imprimix la factura corregida** i
-**Envia la factura corregida**. Fes abans tots els canvis: un sol document corregit els arreplega tots.
+**Envia la factura corregida**. Fes abans tots els canvis: un sol document corregit arreplega tots els
+canvis de plats i descomptes.
 Si no ha canviat res, **Tanca sense canvis** tanca el compte sense emetre res. Si un cobrament, una
 devolució o els diners de més que es deixen de propina deixen el compte pagat exactament, es tanca sol.
+
+Si en eixe compte hi ha [un client nou](table-service.md#full-invoice) que espera la factura, els botons són
+**Imprimix la factura** i **Envia la factura**. En tancar el compte s’emet la factura nova i es corregix o
+s’anul·la el tiquet o la factura anterior. L’adreça electrònica que hi introduïsques només rep la factura nova.
+Els documents que corregixen o anul·len l’anterior van on anirien sense eixa adreça. Si només has corregit les
+dades del mateix client, o l’AEAT ha rebutjat la factura, els botons normalment són **Imprimix la factura corregida** i **Envia la factura corregida**.
 
 Fins que no tanques eixe compte, no el pots unir amb un altre, moure ni emportar-te’l amb **Separa la taula**, ni unir
 la seua taula a una altra, ni moure els seus comensals a una altra zona.

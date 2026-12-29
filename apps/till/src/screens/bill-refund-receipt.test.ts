@@ -871,7 +871,7 @@ const toast = (el: TillApp) => {
 };
 
 /** The box's reads of a bill whose first receipt printed and whose correction went no way. */
-function listedReads(invoiceType?: "R4") {
+function listedReads(invoiceType?: "R4" | "F1") {
   const attempt = { id: "d-1", medium: "receipt", designation: "original", status: "failed" };
   const status = (current: object, email: object | null) => ({
     current,
@@ -954,6 +954,21 @@ it.each(Object.entries(barred))("where Print is barred, says only: %s", async (w
   await expect.poll(() => said(el)).toBe(why);
   await flush(el);
   expect(inWindow(el, '[data-test="email-invoice"]')).toBeNull();
+});
+
+const issues = { getInvoiceDeliveryOptions: answers(due({ fullInvoice: false, files: "new" })) };
+it.each([
+  ["Full invoice not delivered", { ...listedReads("F1"), ...unread, getTill: mayNotPrint }],
+  ["Printing failed.", { ...issues, getFiledTicket: vi.fn().mockRejectedValue({}) }],
+])("says of a new invoice for the customer waiting: %s", async (why, reads) => {
+  const { el } = await openApp({
+    ...reads,
+    getDeviceEquipment: answers({ roles: bar() }),
+    refundBillPayment: answering({ way: "listed" }),
+  });
+  await openRefund(el);
+  await pressRefund(el);
+  await expect.poll(() => said(el) || toast(el)).toContain(why);
 });
 
 const noWay = { getInvoiceDeliveryOptions: answers({ ...known, emailAvailable: false }) };

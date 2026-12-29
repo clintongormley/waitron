@@ -631,6 +631,9 @@ unchanged bill; the Counter's button is not built._
 
 ## PR 3: a reopened bill's customer (fiscal, later)
 
+_2026-12-28: built with the waiting customer in one `service_commands` row per bill, not a new column, so no venue is reset. The bill
+does not show the customer or **Change** yet; that is a later pull request._
+
 Product 350-700, tests 700-1,400. Its own read comes later, with its Land-check block naming files.
 
 **A waiter can:** change the customer, or make it a full invoice, on a reopened bill, and have it filed when the bill closes. Until

@@ -5,21 +5,26 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
-import type { FullInvoiceReissueApi } from "../api/full-invoice-reissue-api.js";
+import type { FullInvoicePreview, FullInvoiceReissueApi } from "../api/full-invoice-reissue-api.js";
 
 const REFUSALS = new Set([
   "sale.reissue_not_admitted",
   "fiscal.credit_not_admitted",
   "device.forbidden_action",
-  // What stops the write closing a reopened bill first.
+  // What would stop a reopened bill closing.
   "draft.taken_over",
   "bill.unsent_dishes",
   "order.payment_in_flight",
   "bill.refund_in_progress",
 ]);
 
+/** What the press opens with: whether the bill is reopened, and who waits for its close. */
+export type FullInvoiceOpen = { saleId: string } & Pick<FullInvoicePreview, "reopened" | "waiting">;
+
 type Offer =
-  { kind: "make" } | { kind: "show"; invoiceSaleId: string } | { kind: "refused"; message: string };
+  | { kind: "make"; open: FullInvoiceOpen }
+  | { kind: "show"; invoiceSaleId: string }
+  | { kind: "refused"; message: string };
 
 function offerFor(error: unknown): Offer | null {
   if (typeof error !== "object" || error === null) return null;
@@ -66,8 +71,9 @@ export class TillReceiptFullInvoice extends LitElement {
     const { api, saleId } = this;
     if (api === undefined || saleId === "") return;
     api.previewFullInvoice(saleId).then(
-      () => {
-        if (reading === this.#reading) this.offer = { kind: "make" };
+      ({ reopened, waiting }) => {
+        if (reading === this.#reading)
+          this.offer = { kind: "make", open: { saleId, reopened, waiting } };
       },
       (error: unknown) => {
         if (reading === this.#reading) this.offer = offerFor(error);
@@ -75,10 +81,8 @@ export class TillReceiptFullInvoice extends LitElement {
     );
   }
 
-  #send(type: "full-invoice-open" | "full-invoice-show", saleId: string): void {
-    this.dispatchEvent(
-      new CustomEvent(type, { detail: { saleId }, bubbles: true, composed: true }),
-    );
+  #send(type: "full-invoice-open" | "full-invoice-show", detail: FullInvoiceOpen): void {
+    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
   protected override render() {
@@ -93,7 +97,8 @@ export class TillReceiptFullInvoice extends LitElement {
           chevron
           data-full-invoice-make
           .label=${t("full_invoice.make")}
-          @click=${() => this.#send("full-invoice-open", this.saleId)}
+          .hint=${offer.open.waiting?.customer.legalName ?? ""}
+          @click=${() => this.#send("full-invoice-open", offer.open)}
           ><wt-icon slot="leading" name="page"></wt-icon
         ></wt-choice-tile>`;
       case "show":
@@ -103,7 +108,7 @@ export class TillReceiptFullInvoice extends LitElement {
           chevron
           data-full-invoice-show
           .label=${t("full_invoice.show")}
-          @click=${() => this.#send("full-invoice-show", offer.invoiceSaleId)}
+          @click=${() => this.#send("full-invoice-show", { saleId: offer.invoiceSaleId })}
           ><wt-icon slot="leading" name="page"></wt-icon
         ></wt-choice-tile>`;
       case "refused":

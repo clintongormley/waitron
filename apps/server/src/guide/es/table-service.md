@@ -270,6 +270,19 @@ elige a alguien que lo tenga y pídele que introduzca su PIN. Una factura aún s
 debiendo lo mismo: la cuenta se cobra después como siempre. Una factura de [pago aplazado](table-service.md#deferred-payment)
 también puede pasar a otro cliente.
 
+Si la cuenta se ha reabierto y su ticket o factura sigue en vigor, **Pasar a factura completa** y
+**Cambiar cliente** no emiten nada todavía. Después de introducir los datos, el botón dice **Usar factura
+completa** o **Cambiar cliente**, y la caja abre entonces la cuenta reabierta, que sigue abierta. Hasta que se
+cierre, aún puedes corregir un error: abre el ticket o la factura en **Buscar cuenta** y cambia otra vez el
+cliente, o vuelve a poner el anterior. Si un ticket debe seguir siendo ticket, elige en él **Pasar a factura
+completa** y después **Ticket en su lugar**. Solo se emite lo último que elegiste.
+
+Todo se emite cuando cierras la cuenta con sus botones o con **Cerrar mesa**, o cuando un cobro, una
+devolución o el dinero de más que se deja de propina la dejan pagada justo
+([Cerrar una cuenta sin nada por pagar](table-service.md#close-paid-bill)). Si nadie la cierra, Waitron
+normalmente lo emite todo al terminar el día de trabajo. Si antes cancelas todos los platos, solo se emite la corrección a
+cero y el nuevo cliente no recibe factura.
+
 Una cuenta impresa aún sin cobrar, o una cuyos clientes se fueron sin pagar, también se puede pasar
 a factura completa: elige **Factura completa en su lugar** en **Cobrar**, o en la ventana que
 **Cuentas** abre para esa cuenta, y después **Pasar a factura completa**. La cuenta se cobra
@@ -1424,7 +1437,8 @@ Si en la mesa no queda nada por pagar, pero una cuenta con platos sigue abierta,
 **Ticket por emitir** o **Factura por emitir** si este dispositivo no tiene permiso para imprimirlo
 o se envía por correo. Si una cuenta vuelve a estar abierta y su ticket o factura sigue en vigor,
 pone **Ticket corregido por imprimir**, **Factura corregida por imprimir**, **Ticket corregido por emitir** o
-**Factura corregida por emitir**, o **Sin cambios** si no ha cambiado nada. Elige **Cerrar mesa** en esa ventana para cerrar esas cuentas, emitir el ticket o la factura
+**Factura corregida por emitir**, o **Sin cambios** si no ha cambiado nada. Si un nuevo cliente
+espera su factura, normalmente pone **Factura por imprimir** o **Factura por emitir**. Elige **Cerrar mesa** en esa ventana para cerrar esas cuentas, emitir el ticket o la factura
 completa de cada una y cerrar la mesa. Si queda algún plato sin servir, la caja te pregunta por él cuando
 las cuentas ya están cerradas. Si este dispositivo no tiene impresora de tickets o no puede imprimir
 tickets, las cuentas se cierran igualmente, la caja te avisa y los tickets aparecen en **Avisos** del panel.
@@ -1827,8 +1841,9 @@ plato alcanza el límite de su estación (**Demora a partir de**). **Platos en c
 indica que la mesa lleva al menos cinco minutos esperando y ningún plato lleva retraso.
 
 **Corregir el ticket** o **Corregir la factura** en ámbar indica que una cuenta de la mesa vuelve a
-estar abierta y que su ticket o factura sigue en vigor. El aviso sigue ahí hasta que se
-[cierra](table-service.md#close-paid-bill) esa cuenta.
+estar abierta y que su ticket o factura sigue en vigor. **Emitir la factura** en ámbar indica que un nuevo
+cliente de una cuenta así espera su factura. El aviso sigue ahí hasta que se
+[cierra](table-service.md#close-paid-bill) esa cuenta, y también aparece en su fila de la lista de cuentas.
 
 Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en
 **Todas las zonas**. Si hay un pedido con retraso, verás el aviso en lugar
@@ -2175,7 +2190,9 @@ Con una ventana abierta sobre **Cobrar**, como el idioma del ticket o los datos 
 En un punto de venta que toma pedidos, elige **Factura completa en su lugar** debajo de las opciones de cobro ([Emitir una factura completa](table-service.md#full-invoice)).
 Cuando cobras algunos platos con **Artículos**, llevan una factura completa para el cliente de
 la cuenta si ya se imprimió una factura completa o si la cuenta reabierta tiene factura completa.
-En las demás cuentas, los platos llevan un ticket propio. En un punto de venta que toma pedidos, elige **Cambiar** para indicar
+En las demás cuentas, los platos llevan un ticket propio. También llevan un ticket mientras [un nuevo
+cliente](table-service.md#full-invoice) de la cuenta espera su factura; después del cobro, puedes pasar ese ticket
+a factura completa. Cuando los platos llevan factura completa, en un punto de venta que toma pedidos, elige **Cambiar** para indicar
 otro cliente o **Ticket en su lugar** para un ticket. La elección vale para este cobro y la cuenta
 conserva la suya. Si la tarjeta se rechaza o no se cobra nada, vuelve a elegir antes de intentarlo
 de nuevo. En un punto de venta que toma pedidos, elige **Cambiar** junto al idioma del ticket
@@ -2464,9 +2481,16 @@ cuenta y después abre **Documento para el cliente**. Elige ahí otra impresora,
 
 En una mesa, si una cuenta vuelve a estar abierta y su ticket o factura sigue en vigor, los botones son
 **Imprimir ticket corregido** y **Enviar ticket corregido**, o **Imprimir factura corregida** y
-**Enviar factura corregida**. Haz antes todos los cambios: un solo documento corregido los recoge todos.
+**Enviar factura corregida**. Haz antes todos los cambios: un solo documento corregido recoge todos los
+cambios de platos y descuentos.
 Si no ha cambiado nada, **Cerrar sin cambios** cierra la cuenta sin emitir nada. Si un cobro, una
 devolución o el dinero de más que se deja de propina dejan la cuenta pagada justo, se cierra sola.
+
+Si en esa cuenta hay [un nuevo cliente](table-service.md#full-invoice) que espera su factura, los botones son
+**Imprimir factura** y **Enviar factura**. Al cerrar la cuenta se emite la factura nueva y se corrige o anula
+el ticket o la factura anterior. La dirección de correo que introduzcas entonces recibe solo la factura nueva;
+los documentos que corrigen o anulan lo anterior van adonde irían sin ella. Si solo has corregido los datos del
+mismo cliente, o la AEAT rechazó la factura, los botones son normalmente **Imprimir factura corregida** y **Enviar factura corregida**.
 
 Hasta que cierres esa cuenta, no puedes juntarla con otra, moverla ni llevártela con **Separar la mesa**,
 unir su mesa a otra ni mover a sus clientes a otra zona.

@@ -1,7 +1,7 @@
 import { cancelledRefundAmount } from "../state/bill-payment.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
-import { TO_CORRECT_WORDS } from "../state/floor-look.js";
+import { toCorrectKey } from "../state/floor-look.js";
 import { shownToCorrect } from "../state/table-precedence.js";
 import { orderAlert } from "../state/order-alerts.js";
 import { alertWords } from "../widgets/order-alert.js";
@@ -239,7 +239,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
           <wt-menu-row label=${billLabel(bill)} .value=${owedBy(bill)} .check=${paidInFull(bill)}>
           </wt-menu-row>
           ${wait ? alertWords(wait, now, course?.name) : nothing}
-          ${correct ? html`<span data-to-correct>${t(TO_CORRECT_WORDS[correct.document])}</span>` : nothing}
+          ${correct ? html`<span data-to-correct>${t(toCorrectKey(correct))}</span>` : nothing}
           ${bill.workingOrderId === billId ? nothing : billUnsentDetails(bill, party, marked.includes(bill), options.personId)}
         </button>`;
       })}

@@ -7,10 +7,10 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
 import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { inTx, partyRevisionOf, send, statusOf } from "./testing/bill-venue.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import {
   adminTillCookie,
   fullInvoice,
-  makeFullInvoice,
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
 import {
@@ -41,8 +41,14 @@ useVenueDb({
 });
 
 const venue = () => v.venue;
-const { settledCardBill, discountDish, reopenedWithDiscount, leaveUnpaid, departuresOf } =
-  settledBillSteps(venue);
+const {
+  settledCardBill,
+  closeReopenedByPrint,
+  discountDish,
+  reopenedWithDiscount,
+  leaveUnpaid,
+  departuresOf,
+} = settledBillSteps(venue);
 const { ok, draft, sendDish, ownSale, correctivesOf, reopeningsOf, printersOf, email, emailedTo } =
   reopenedSettleSteps(() => v);
 
@@ -121,15 +127,37 @@ const reissueOf = (saleId: string) =>
     select credit_sale_id as creditSaleId, invoice_sale_id as invoiceSaleId
     from sale_reissues where original_sale_id = ${saleId}`)[0]!;
 
+/** Presses `change`, which must answer that the customer waits, and leave the bill open with nothing
+ * filed. */
+async function leavesWaiting(billId: string, change: () => ReturnType<typeof send>) {
+  const before = filed().length;
+  const answer = await change();
+  ok(answer);
+  expect(answer.json).toEqual({ kind: "waiting" });
+  expect(filed().length).toBe(before);
+  expect(await statusOf(venue(), billId)).toBe("open");
+  expect(await reopeningsOf(billId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+}
+
+const keepAsTip = async (billId: string, overpaid: string, app = venue().app) =>
+  ok(
+    await send(app, venue().cookie, "POST", `/api/working-orders/${billId}/overpaid/keep-as-tip`, {
+      submissionId: randomUUID(),
+      overpaid,
+    }),
+  );
+
 describe("Make it a full invoice on a receipt reopened in place", () => {
-  it("closes the bill first, filing the substitution, then credits the receipt as it stands and files the full invoice", async () => {
+  it("files nothing until the bill closes, which files the substitution, then credits the receipt as it stands and files the full invoice", async () => {
     const { tabId } = await settledCardBill();
     const saleId = await ownSale(tabId);
     await reopenedWithDiscount(tabId);
     const before = filed().length;
 
-    const { creditSaleId, invoiceSaleId } = await makeFullInvoice(venue().app, admin, saleId);
+    await leavesWaiting(tabId, () => writeFullInvoice(saleId));
+    await closeReopenedByPrint(tabId);
 
+    const { creditSaleId, invoiceSaleId } = reissueOf(saleId);
     const [substitution] = correctivesOf(saleId);
     expect(substitution).toMatchObject({ restatesSaleId: saleId, restated: 2050 });
     expect(filed().slice(before)).toEqual([
@@ -146,27 +174,25 @@ describe("Make it a full invoice on a receipt reopened in place", () => {
 });
 
 describe("Change customer on a paid full invoice reopened in place", () => {
-  it("closes it unchanged, filing nothing for the dishes, then the credit to zero and the new invoice", async () => {
+  it("files nothing until the press, which files nothing for the dishes, then the credit to zero and the new invoice", async () => {
     const { billId, saleId } = await fullInvoice(venue(), { cash: "37.00" });
     ok(await reopenInPlace(venue(), billId));
     const before = filed().length;
 
-    const answer = await changeCustomer(saleId);
+    await changeThenPress(venue(), billId, () =>
+      leavesWaiting(billId, () => changeCustomer(saleId)),
+    );
 
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const { creditSaleId, invoiceSaleId } = reissueOf(saleId);
-    expect(answer.json).toMatchObject({
-      kind: "reissued",
-      corrective: { saleId: creditSaleId },
-      invoice: { saleId: invoiceSaleId, customer: LIGHTHOUSE.legalName },
-    });
+    expect(
+      venue().db.get(sql`select counterparty_legal_name as name from sales
+        where id = ${invoiceSaleId}`),
+    ).toEqual({ name: LIGHTHOUSE.legalName });
     expect(filed().slice(before)).toEqual([
       { saleId: creditSaleId, type: "R4", by: "I", restates: null, total: -3700 },
       { saleId: invoiceSaleId, type: "F1", by: null, restates: null, total: 3700 },
     ]);
-    expect(await reopeningsOf(billId)).toEqual([
-      { closedHow: "unchanged", correctiveSaleId: null },
-    ]);
+    expect(await reopeningsOf(billId)).toEqual([{ closedHow: "printed", correctiveSaleId: null }]);
     expect(await statusOf(venue(), billId)).toBe("settled");
   });
 });
@@ -277,11 +303,14 @@ describe("closing a reopened bill first", () => {
     await reopenedWithDiscount(tabId);
     const before = filed().length;
 
-    const { creditSaleId, invoiceSaleId } = await withoutReceiptPrinting(async () => {
+    await withoutReceiptPrinting(async () => {
       ok(await preview(saleId));
       expect(filed().length).toBe(before);
-      return makeFullInvoice(venue().app, admin, saleId);
+      await leavesWaiting(tabId, () => writeFullInvoice(saleId));
+      await keepAsTip(tabId, "9.50");
     });
+
+    const { creditSaleId, invoiceSaleId } = reissueOf(saleId);
 
     const correctives = correctivesOf(saleId);
     expect(correctives).toMatchObject([{ restatesSaleId: saleId, restated: 2050 }]);
@@ -312,7 +341,10 @@ describe("closing a reopened bill first", () => {
     ok(await discountDish(billId, "Steak", "5.00"));
     const before = filed().length;
 
-    ok(await printerOff(() => changeCustomer(saleId)));
+    await printerOff(async () => {
+      await leavesWaiting(billId, () => changeCustomer(saleId));
+      await keepAsTip(billId, "5.00");
+    });
 
     const [reopening] = await reopeningsOf(billId);
     const corrective = reopening!.correctiveSaleId!;
@@ -332,12 +364,12 @@ describe("closing a reopened bill first", () => {
     await email(saleId, "guest@example.test");
     await reopenedWithDiscount(tabId);
 
-    const answers = await withoutReceiptPrinting(async () => [
-      await preview(saleId, admin, emailingApp()),
-      await writeFullInvoice(saleId, admin, emailingApp()),
-    ]);
+    await withoutReceiptPrinting(async () => {
+      ok(await preview(saleId, admin, emailingApp()));
+      await leavesWaiting(tabId, () => writeFullInvoice(saleId, admin, emailingApp()));
+      await keepAsTip(tabId, "9.50", emailingApp());
+    });
 
-    for (const answer of answers) ok(answer);
     const [corrective] = correctivesOf(saleId);
     expect(await reopeningsOf(tabId)).toEqual([
       { closedHow: "emailed", correctiveSaleId: corrective!.id },
@@ -346,15 +378,17 @@ describe("closing a reopened bill first", () => {
     expect(printersOf(corrective!.id)).toEqual([]);
   });
 
-  it("closes a bill that has not changed with no printer and no email, as nothing is sent", async () => {
+  it("closes a bill whose customer alone changed with no printer and no email, listing what it files", async () => {
     const { billId, saleId } = await fullInvoice(venue(), { cash: "37.00" });
     ok(await reopenInPlace(venue(), billId));
 
-    ok(await printerOff(() => changeCustomer(saleId)));
+    await printerOff(() =>
+      changeThenPress(venue(), billId, () => leavesWaiting(billId, () => changeCustomer(saleId))),
+    );
 
-    expect(await reopeningsOf(billId)).toEqual([
-      { closedHow: "unchanged", correctiveSaleId: null },
-    ]);
+    expect(await reopeningsOf(billId)).toEqual([{ closedHow: "printed", correctiveSaleId: null }]);
+    const { creditSaleId, invoiceSaleId } = reissueOf(saleId);
+    for (const id of [creditSaleId, invoiceSaleId]) await expectListed(id);
   });
 
   it("refuses bill.unsent_dishes while a dish waits to be sent, in the preview and the presses, writing nothing", async () => {

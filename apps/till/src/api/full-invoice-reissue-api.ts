@@ -10,6 +10,22 @@ export interface FullInvoicePreview {
   total: string;
   lines: unknown[];
   operationDay: string;
+  /** Its bill is reopened, so the full invoice waits for the close. */
+  reopened?: true;
+  waiting?: WaitingView<InvoiceDeliveryChoice>;
+}
+
+/** The customer already waiting for a reopened bill to close, and how staff chose to send their
+ * invoice, unless by email (`WaitingView`, `apps/server/src/waiting-customer-change.ts`). */
+export interface WaitingView<Way = unknown> {
+  customer: FullInvoiceRecipient;
+  delivery?: Way;
+}
+
+/** What a change on a reopened bill answers, having filed nothing: a repeated request gets its first
+ * answer again, so it does not say who waits now. */
+export interface WaitingChange {
+  kind: "waiting" | "changed_back";
 }
 
 export interface FullInvoiceRecipient {
@@ -47,13 +63,16 @@ export class FullInvoiceReissueApi extends DraftsApi {
   }
   makeFullInvoice(
     saleId: string,
-    choice: { recipient: FullInvoiceRecipient; delivery: InvoiceDeliveryChoice },
+    /** No recipient takes back the full invoice waiting for its reopened bill to close. */
+    choice:
+      | { recipient: FullInvoiceRecipient; delivery: InvoiceDeliveryChoice; reopened?: boolean }
+      | { recipient: null; reopened: true },
     options: ReadOptions = {},
-  ): Promise<FullInvoiceMade> {
+  ): Promise<FullInvoiceMade | WaitingChange> {
     return this.#request(
       `/api/transactions/${encodeURIComponent(saleId)}/full-invoice`,
       "POST",
-      { recipient: choice.recipient, delivery: choice.delivery },
+      choice,
       options.signal,
     );
   }

@@ -1191,6 +1191,17 @@ describe("a reopened bill in the picker", () => {
     }
   });
 
+  it.each([
+    ["new", "Invoice to issue"],
+    ["corrected", "Invoice to correct"],
+  ] as const)("says what a waiting customer's close files (%s)", async (files, words) => {
+    const el = await mountReopened();
+    const document = files === "new" ? "receipt" : "invoice";
+    el.tables = [{ ...el.tables[0]!, signals: [toCorrect({ document, files })] }];
+    await el.updateComplete;
+    expect(mark(el, "wo-2")).toEqual(["floor-bill", words]);
+  });
+
   it("keeps the check on the bill on screen, with its job under it", async () => {
     const el = await mountReopened();
     el.orderId = "wo-2";

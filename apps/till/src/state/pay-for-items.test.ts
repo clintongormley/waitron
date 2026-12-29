@@ -748,6 +748,16 @@ describe("Pay for items on a printed full invoice", () => {
     });
   });
 
+  it.each([
+    ["a full invoice, nobody waits", { itemsStartAsFullInvoice: true as const }, true],
+    ["a full invoice, another customer waits", {}, false],
+    ["a receipt, a customer waits", {}, false],
+  ])("starts the items of a bill reopened in place as the box marks it: %s", (_, mark, full) => {
+    const bill = { ...unmarked, status: "open" as const, reopened: true, ...mark };
+    const line = { name: "Example Trading SL", delivery: emailed, receiptAllowed: true };
+    expect(payItemsInvoiceOf(bill, undefined, null)).toEqual(full ? { line } : null);
+  });
+
   it("shows the choice made for this payment and carries it", () => {
     expect(payItemsInvoiceOf(printed, { invoiceType: "F2" }, null)).toEqual({
       line: null,

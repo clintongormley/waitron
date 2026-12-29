@@ -109,7 +109,6 @@ const FIXED_CUE: Partial<Record<MapKind, { icon: FloorCueIcon; text: StringKey }
   allergy: { icon: "floor-out", text: "allergy.alert" },
   bill: { icon: "floor-bill", text: "floor.cue_bill" },
   "not-sent": { icon: "floor-unsent", text: "floor.unsent_mark" },
-  "to-correct": { icon: "floor-bill", text: "floor.job_to_correct_short" },
   waiting: { icon: "floor-timer", text: "floor.job_waiting" },
   clearing: { icon: "floor-clear", text: "floor.cue_clear" },
   moving: { icon: "floor-move", text: "floor.cue_move" },
@@ -129,17 +128,24 @@ const FIXED_WORDS: Partial<Record<MapKind, StringKey>> = {
   free: "floor.free",
 };
 
-export const TO_CORRECT_WORDS = {
+const TO_CORRECT_WORDS = {
   receipt: "floor.job_receipt_to_correct",
   invoice: "floor.job_invoice_to_correct",
 } as const satisfies Record<string, StringKey>;
 
-/** The short words, which fit either document, when both a receipt and an invoice need correcting. */
-function toCorrectWords(members: readonly TableState[], now: number): string {
-  const [document, other] = new Set(
-    members.flatMap((member) => shownToCorrect(member, now).map((signal) => signal.document)),
+/** What closing the signal's reopened bill does; a new invoice is one even for a receipt. */
+export function toCorrectKey({ files, document }: ReturnType<typeof shownToCorrect>[number]) {
+  return files === "new" ? "floor.job_invoice_to_issue" : TO_CORRECT_WORDS[document];
+}
+
+/** The job of the bills to correct; `text` is the short words when their jobs differ. */
+function toCorrectJob(members: readonly TableState[], now: number) {
+  const [key, other] = new Set(
+    members.flatMap((member) => shownToCorrect(member, now).map(toCorrectKey)),
   );
-  return t(other === undefined ? TO_CORRECT_WORDS[document!] : "floor.job_to_correct_short");
+  const issues = other === undefined && key === "floor.job_invoice_to_issue";
+  const compact = t(issues ? "floor.job_to_issue_short" : "floor.job_to_correct_short");
+  return { text: other === undefined ? t(key!) : compact, compact };
 }
 
 /** "2 ready", or "1 ready" for one. */
@@ -229,7 +235,7 @@ export function kindWords(kind: MapKind, members: readonly TableState[], now: nu
     case "table-warning":
       return warningWords(earliestWarning(members)!, now);
     case "to-correct":
-      return toCorrectWords(members, now);
+      return toCorrectJob(members, now).text;
     case "delivery":
       return `${totalDeliveries(members)} ${t("floor.pending_delivery")}`;
     case "held": {
@@ -273,6 +279,8 @@ export function kindCue(
           : t("floor.cue_minutes").replace("{m}", String(minutesToFire(dueAt, now)));
       return { icon: "floor-held", text };
     }
+    case "to-correct":
+      return { icon: "floor-bill", text: toCorrectJob(members, now).compact };
     case "nothing-needed":
       return { icon: "floor-check", text: "" };
     case "reserved":
@@ -460,7 +468,7 @@ export function floorJob(
     case "not-sent":
       return { text: t("floor.job_not_sent"), compact: t("floor.job_not_sent") };
     case "to-correct":
-      return { text: toCorrectWords(members, now), compact: t("floor.job_to_correct_short") };
+      return toCorrectJob(members, now);
     default:
       return null;
   }

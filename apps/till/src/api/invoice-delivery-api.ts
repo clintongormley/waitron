@@ -61,7 +61,10 @@ export interface InvoiceDeliveryOptions {
   nothingToCorrect?: true;
 }
 export interface CorrectionDue {
+  /** The document there is now is a full invoice. */
   fullInvoice: boolean;
+  /** While a customer waits: whether the close issues a new invoice or corrects the one there is. */
+  files?: "new" | "corrected";
   /** Where the box would email it with no choice; absent when this device may not see it. */
   emailedTo?: string;
 }

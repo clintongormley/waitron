@@ -18,6 +18,7 @@ import * as fixture from "./testing/full-invoice-give-back.js";
 import { LIGHTHOUSE, moveTo } from "./testing/moved-deferred-invoice.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import {
+  billRevisionOf,
   closeReopening,
   printed,
   reopenInPlace,
@@ -91,6 +92,14 @@ async function emailed(recipient: typeof HARBOUR): Promise<Party> {
 }
 
 const reopen = async ({ tabId }: Party) => ok(await reopenInPlace(venue, tabId));
+
+/** Presses Change customer on the bill's invoice. */
+const changeTo =
+  (recipient: object) =>
+  async ({ tabId }: Party) => {
+    const path = `/api/transactions/${await fixture.saleOf(venue, tabId)}/customer-change`;
+    ok(await send(venue.app, adminCookie, "POST", path, { submissionId: randomUUID(), recipient }));
+  };
 
 /** Moves the bill's invoice to Lighthouse. */
 const move = async ({ tabId }: Party) => moveTo({ venue }, await fixture.saleOf(venue, tabId));
@@ -180,8 +189,7 @@ describe("the customer a reopened bill's reads name", () => {
   ])("keeps the old email only for the same customer: another %s", async (_, change, delivery) => {
     const party = await emailed(VISITOR);
     const recipient = { ...VISITOR, ...change };
-    const path = `/api/transactions/${await fixture.saleOf(venue, party.tabId)}/customer-change`;
-    ok(await send(venue.app, adminCookie, "POST", path, { submissionId: randomUUID(), recipient }));
+    await changeTo(recipient)(party);
 
     await reopen(party);
 
@@ -269,7 +277,7 @@ it("refuses a till still showing the old customer of a reopened bill, and serves
 });
 
 it.each([
-  ["moved to another customer", () => invoiced(TORTE), move, LIGHTHOUSE.taxId],
+  ["moved to another customer", () => invoiced(TORTE), changeTo(LIGHTHOUSE), LIGHTHOUSE.taxId],
   [
     "made a full invoice",
     async () => printed(venue, await seatedWith(venue, TORTE)),
@@ -282,6 +290,9 @@ it.each([
     const party = await print();
     await reopen(party);
     await change(party);
+    const expectedRevision = await billRevisionOf(venue, party.tabId);
+    const path = `/api/working-orders/${party.tabId}/close-reopened`;
+    ok(await send(venue.app, venue.cookie, "POST", path, { how: "print", expectedRevision }));
 
     const rows = await found(party);
 

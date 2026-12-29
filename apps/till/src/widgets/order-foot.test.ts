@@ -301,6 +301,13 @@ describe("the foot of a bill with nothing left to pay", () => {
         ["email", `Email corrected ${correction}`, "secondary"],
       ],
     ]),
+    [
+      { correction: "new" },
+      [
+        ["print", "Print invoice", "primary"],
+        ["email", "Email invoice", "secondary"],
+      ],
+    ],
     [{ correction: "receipt", print: false }, [["email", "Email corrected receipt", "primary"]]],
     [{ correction: "receipt", print: false, email: false }, [["close", "Close bill", "primary"]]],
     [
@@ -318,6 +325,18 @@ describe("the foot of a bill with nothing left to pay", () => {
     );
     for (const b of drawn) await userEvent.click(b);
     expect(closes.onPress.mock.calls).toEqual(expected.map(([way]) => [way]));
+  });
+
+  it.each([
+    [{ invoice }, "The invoice cannot be printed or emailed."],
+    [{ correction: "new" }, "The invoice cannot be printed or emailed."],
+    [
+      { correction: "invoice" },
+      "This device cannot print the invoice correction, and it cannot be emailed.",
+    ],
+  ])("says which document can go no way: %o", async (over, words) => {
+    const { el } = await mountClosing({ ...over, print: false, email: false });
+    expect(said(el)?.textContent?.trim()).toBe(words);
   });
 
   it.each([

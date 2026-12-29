@@ -4,8 +4,10 @@ import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import {
+  billOf,
   emit,
   flush,
+  heldTable,
   invoiceOf,
   openTable,
   resetBillPayDrafts,
@@ -13,7 +15,7 @@ import {
   stubApi,
   till,
 } from "../test/bill-pay-app.js";
-import { transactionRow } from "../test/find-bill-fixtures.js";
+import { billRow, transactionRow } from "../test/find-bill-fixtures.js";
 import { ACME, changeView } from "../test/customer-change-screen.js";
 import { setLocale } from "./i18n/t.js";
 import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
@@ -193,6 +195,44 @@ describe("Change customer from Find a bill", () => {
     const { hint, ticket } = await changedTo({ "invoice-8": "Other Catering SL" }, moved);
     await vi.waitFor(() => expect(ticket().saleId).toBe("invoice-8"));
     await vi.waitFor(() => expect(hint()).toBe("Other Catering SL"));
+  });
+
+  describe("on a reopened bill, where the new customer waits", () => {
+    /** Leaves someone waiting on wo-4, which the box then reads as `row`. */
+    async function changed(row: () => Promise<unknown>, api: Record<string, unknown> = {}) {
+      const opened = await openInvoice([...till.capabilities, "take-orders"]);
+      await vi.waitFor(() => expect(opened.tile()).not.toBeNull());
+      opened.tile()!.click();
+      await flush(opened.el);
+      Object.assign(opened.el.api, { getFindBill: vi.fn(row), ...api });
+      opened.el
+        .shadowRoot!.querySelector("till-customer-change-screen")!
+        .dispatchEvent(new CustomEvent("customer-change-done", { detail: { kind: "waiting" } }));
+      return opened;
+    }
+    it("opens that bill at its table", async () => {
+      const reopened = { orderStatus: "open", state: "part-paid", partyId: "v1" } as const;
+      const { el } = await changed(async () => billRow({ workingOrderId: "wo-4", ...reopened }), {
+        getTablesState: vi.fn().mockResolvedValue([heldTable({ openingBillId: "wo-1" })]),
+        getPartyBills: vi.fn().mockResolvedValue({
+          bills: [billOf({ workingOrderId: "wo-1" }), billOf({ billNumber: 2, reopened: true })],
+        }),
+      });
+      const order = () => el.shadowRoot!.querySelector("till-table-order-screen");
+      await vi.waitFor(() => expect(order()?.hasAttribute("hidden")).toBe(false));
+      await vi.waitFor(() =>
+        expect((el as unknown as { activeTabId?: string }).activeTabId).toBe("wo-4"),
+      );
+      expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeNull();
+    });
+
+    it("stays on the ticket when the bill cannot be read, its offer read again", async () => {
+      const { ticket, readCustomerChange } = await changed(() =>
+        Promise.reject(new TypeError("Failed to fetch")),
+      );
+      await vi.waitFor(() => expect(readCustomerChange).toHaveBeenCalledTimes(2));
+      expect(ticket().saleId).toBe("invoice-7");
+    });
   });
 
   it("offers nothing on a till that does not take orders", async () => {

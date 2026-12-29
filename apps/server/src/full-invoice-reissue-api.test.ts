@@ -68,6 +68,7 @@ import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 
 let venue: BillVenue;
@@ -1657,7 +1658,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
 });
 
 describe("Make it a full invoice on a receipt whose bill is reopened in place", () => {
-  it("previews it writing nothing, and the write closes the bill unchanged, then files the credit and the full invoice", async () => {
+  it("previews it writing nothing, and the write leaves the bill open, whose press files the credit and the full invoice", async () => {
     const { saleId, billId } = await receipt();
     const reopened = await reopenInPlace(venue, billId);
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
@@ -1667,16 +1668,20 @@ describe("Make it a full invoice on a receipt whose bill is reopened in place", 
     expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
     expect(previewed.json).toMatchObject({ total: "9.00" });
     expect(written()).toEqual(before);
-    const answer = await write(saleId, request({ medium: "receipt" }));
+    const answer = await changeThenPress(venue, billId, async () => {
+      const waiting = await write(saleId, request({ medium: "receipt" }));
+      expect(written()).toEqual(before);
+      return waiting;
+    });
 
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer).toEqual({ status: 200, json: { kind: "waiting" } });
     expect(written()).toMatchObject({
       sales: before.sales + 2,
       reissues: before.reissues + 1,
       records: before.records + 2,
     });
     expect(reopeningsOf(venue.db, billId)).toEqual([
-      { closedHow: "unchanged", correctiveSaleId: null },
+      { closedHow: "printed", correctiveSaleId: null },
     ]);
   });
 });
@@ -1731,14 +1736,25 @@ describe("Make it a full invoice on a receipt whose bill was reopened for anothe
 });
 
 describe("Make it a full invoice on a receipt whose reopened bill is now paid over", () => {
-  it("closes the bill listed €1 overpaid, and Finish table refuses while the table holds it", async () => {
+  it("leaves the bill open, whose Print closes it listed €1 overpaid, and Finish table refuses while the table holds it", async () => {
     const { saleId, billId } = await receipt();
     expect((await reopenInPlace(venue, billId)).status).toBe(200);
     expect((await settled.discountDish(billId, "Small beer", "1.00")).status).toBe(200);
 
+    const before = written();
+
     const answer = await write(saleId, request({ medium: "receipt" }));
 
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer).toEqual({ status: 200, json: { kind: "waiting" } });
+    expect(written()).toEqual(before);
+    expect(reopeningsOf(venue.db, billId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    await settled.closeReopenedByPrint(billId);
+
+    expect(written()).toMatchObject({
+      sales: before.sales + 3,
+      reissues: before.reissues + 1,
+      records: before.records + 3,
+    });
     await settled.expectHeldOverpaid(billId, "1.00");
   });
 });

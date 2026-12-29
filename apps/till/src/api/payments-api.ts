@@ -602,6 +602,8 @@ export type RefundReceiptChoice = { medium: "print" } | { medium: "email"; recip
 export type ClosingCorrection = {
   saleId: string;
   fullInvoice: boolean;
+  /** Issued to a new customer, correcting nothing. */
+  files?: "new";
   /** `listed` is under Alerts. */
   way?: "printed" | "emailed" | "listed";
   recipient?: string;

@@ -10,9 +10,11 @@ import {
   OFFICE,
   SPANISH_CUSTOMER,
   fill,
+  receiptInstead,
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceMessage, invoiceScreen } from "../test/invoice-screen.js";
+import { billRow } from "../test/find-bill-fixtures.js";
 import { attempt, made, openDetails, openReceipt, recipient } from "../test/full-invoice-app.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 
@@ -61,6 +63,74 @@ describe("Make it a full invoice's details", () => {
         { signal: expect.any(AbortSignal) },
       ],
     ]);
+  });
+
+  it("says the bill was shown reopened, and shows why the box refused once it no longer was", async () => {
+    const makeFullInvoice = vi.fn().mockRejectedValue({ code: "bill.changed", status: 409 });
+    const previewFullInvoice = vi.fn().mockResolvedValue({ reopened: true });
+    const { el, form } = await openDetails({}, makeFullInvoice, { api: { previewFullInvoice } });
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    expect(makeFullInvoice.mock.calls[0]![1]).toMatchObject({ reopened: true });
+    await expect.poll(() => invoiceMessage(form)).toBe("Someone else changed this bill.");
+  });
+
+  /** A reopened bill's receipt whose preview adds `over`; every press leaves `kind`. */
+  function reopenedDetails(kind: string, over: object = {}, options: object = {}) {
+    const previewFullInvoice = vi.fn().mockResolvedValue({ reopened: true, ...over });
+    const row = billRow({ workingOrderId: "wo-4", partyId: "v1" });
+    const getFindBill = vi.fn().mockResolvedValue(row);
+    const makeFullInvoice = vi.fn().mockResolvedValue({ kind });
+    const api = { previewFullInvoice, getFindBill };
+    return openDetails({ ...options }, makeFullInvoice, { api });
+  }
+  const opensTheBill = (el: TillApp) =>
+    vi.waitFor(() => {
+      expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeNull();
+      const order = el.shadowRoot!.querySelector("till-table-order-screen")!;
+      expect(order.hasAttribute("hidden")).toBe(false);
+      expect((el as unknown as { activeTabId?: string }).activeTabId).toBe("wo-4");
+    });
+
+  it("on a reopened bill only uses a full invoice, then opens the bill", async () => {
+    const { el, form } = await reopenedDetails("waiting");
+    expect(form.shadowRoot!.querySelector("[data-invoice-save]")!.textContent!.trim()).toBe(
+      "Use full invoice",
+    );
+    expect(form.shadowRoot!.querySelector("[data-invoice-simplified]")).toBeNull();
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    await opensTheBill(el);
+  });
+
+  it("opens with who waits and how staff chose to send it, and takes it back with the receipt", async () => {
+    const waiting = { customer: recipient, delivery: { medium: "a4", pagePrinterId: OFFICE.id } };
+    const options = { printers: [OFFICE] };
+    const { api, el, form } = await reopenedDetails("changed_back", { waiting }, options);
+    expect(form.savedRecipient).toEqual(recipient);
+    expect(form.savedDelivery).toEqual(waiting.delivery);
+    await receiptInstead(el, form);
+    expect(vi.mocked(api.makeFullInvoice).mock.calls[0]!.slice(0, 2)).toEqual([
+      "receipt-1",
+      { recipient: null, reopened: true },
+    ]);
+    await opensTheBill(el);
+  });
+
+  it.each([
+    ["the address typed for who waits", { files: "new" }, true],
+    ["no address once only the receipt's correction is due, to the last guest", {}, false],
+  ])("opens on a reopened bill with %s", async (_name, due, fills) => {
+    const emailedTo = "guest@example.com";
+    const correctionDue = { fullInvoice: false, emailedTo, ...due };
+    const over = { waiting: { customer: recipient } };
+    const options = { emailAvailable: true, correctionDue };
+    const { api, el, form } = await reopenedDetails("waiting", over, options);
+    await fill(form, { legalName: "Lighthouse Supplies" });
+    await useFullInvoice(el, form);
+    expect(vi.mocked(api.makeFullInvoice).mock.calls[0]![1]).toMatchObject({
+      delivery: fills ? { medium: "email", recipient: emailedTo } : { medium: "receipt" },
+    });
   });
 
   it("opens the full invoice it made, with no working order, and Back goes to Find a bill", async () => {

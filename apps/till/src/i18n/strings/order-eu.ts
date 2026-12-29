@@ -19,6 +19,7 @@ export const basqueOrderEntry = {
   "paid.receipt_failed": "Ezin izan da tiketa inprimatu",
   "paid.receipts_failed": "Ezin izan dira tiketak inprimatu",
   "payment.receipt_no_way": "Tiketa ezin da inprimatu, ezta e-postaz bidali ere.",
+  "payment.invoice_no_way": "Faktura ezin da inprimatu, ezta e-postaz bidali ere.",
   "product_info.add": "Gehitu eskaerari",
   "product_info.dietary": "Dieta",
   "product_info.not_reviewed": "Alergenoak berrikusteko daude",

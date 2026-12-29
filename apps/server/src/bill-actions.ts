@@ -41,6 +41,7 @@ import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import type { OrderOrigin } from "@waitron/shared";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
+import { billsAwaitingAnother } from "./waiting-customer.js";
 import {
   assertDistinctTransferLines,
   assertServiceModesMatch,
@@ -382,7 +383,8 @@ export type MoveConfig = TradingContext & { origin: OrderOrigin };
  * Move the chosen dishes, whole and with their extras, from an open bill to another bill of its
  * party, or to a new bill (a new counter order when the bill has none). Both bills must still cover
  * their advances, and a source that holds money must keep a dish.
- * `tellKitchen: false` leaves out the MOVED slips and station notices.
+ * `tellKitchen: false` leaves out the MOVED slips and station notices. `paidItems`, for
+ * Pay for items, starts the new bill as a receipt while another customer waits on the bill.
  */
 export async function moveOrderDishes<C extends MoveConfig, M extends MoveCommand>(
   tx: Transaction,
@@ -396,7 +398,7 @@ export async function moveOrderDishes<C extends MoveConfig, M extends MoveComman
     invoiceChoice?: unknown;
     originalDiscounts?: OriginalDiscounts;
   },
-  options: { tellKitchen?: boolean } = {},
+  options: { tellKitchen?: boolean; paidItems?: boolean } = {},
 ): Promise<{ billId: string }> {
   await requireEconomicWrite(tx, cfg, command.admission);
   if (lineIds.length === 0) throw new AppError("sale.empty_basket", {});
@@ -457,7 +459,9 @@ export async function moveOrderDishes<C extends MoveConfig, M extends MoveComman
       await tx.update(workingOrders).set(delivery!).where(eq(workingOrders.id, destinationId));
     }
     // Before the check: a move emptying the bill asks no choice when both bills name one customer.
-    await carryReopenedInvoiceCustomer(tx, fromBillId, destinationId);
+    const asReceipt =
+      options.paidItems === true && (await billsAwaitingAnother(tx, [fromBillId])).size > 0;
+    if (!asReceipt) await carryReopenedInvoiceCustomer(tx, fromBillId, destinationId);
     invoices = await checkMoveInvoice(
       tx,
       destinationId,
@@ -469,7 +473,7 @@ export async function moveOrderDishes<C extends MoveConfig, M extends MoveComman
       .select({ reopenedFrom: workingOrders.reopenedFrom, invoiceType: workingOrders.invoiceType })
       .from(workingOrders)
       .where(eq(workingOrders.id, fromBillId));
-    if (source!.reopenedFrom !== null && source!.invoiceType === "F1")
+    if (!asReceipt && source!.reopenedFrom !== null && source!.invoiceType === "F1")
       await copyInvoiceChoice(tx, fromBillId, destinationId);
   }
   // Before the dishes move: their check of the simplified-invoice limit reads the kept invoice type.

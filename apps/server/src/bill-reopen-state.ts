@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
-import { correctionTargetsFor } from "@waitron/core";
+import { correctionTargetsFor, readWaitingCustomers } from "@waitron/core";
 import { billReopenings, parties, sales, unpaidDepartures, type Transaction } from "@waitron/db";
 import { AppError, saleId as brandSaleId, type SaleId, type TableSignal } from "@waitron/shared";
 import "./errors.js";
@@ -94,9 +94,17 @@ export async function readBillsToCorrect(
     .from(sales)
     .where(and(inArray(sales.id, [...targets.values()]), isNotNull(sales.counterpartyTaxId)));
   const invoices = new Set(named.map((sale) => sale.id));
-  return rows.map(({ saleId, ...reopening }) => ({
-    kind: "to_correct",
-    ...reopening,
-    document: invoices.has(targets.get(brandSaleId(saleId))!) ? "invoice" : "receipt",
-  }));
+  const waiting = await readWaitingCustomers(
+    tx,
+    rows.map((row) => row.billId),
+  );
+  return rows.map(({ saleId, ...reopening }) => {
+    const files = waiting.get(reopening.billId)?.files;
+    return {
+      kind: "to_correct",
+      ...reopening,
+      document: invoices.has(targets.get(brandSaleId(saleId))!) ? "invoice" : "receipt",
+      ...(files && { files }),
+    };
+  });
 }
