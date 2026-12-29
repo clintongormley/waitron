@@ -1080,7 +1080,7 @@ build-header lines in `apps/server/src/boot.test.ts`, the "build updates" cases 
 refused device" cases, and the local-copy case among its "department transfers across operator
 lifetimes" cases, and the box-update cases in `apps/till/src/till-app-bill-payments.test.ts`,
 `apps/till/src/till-app-drafts.test.ts`, `apps/till/src/till-app-adjustments.test.ts`,
-`apps/till/src/till-app-counter-move-station.test.ts`, `apps/till/src/till-app-parties.test.ts`
+`apps/till/src/till-app-counter-move-station.test.ts`, `apps/till/src/till-app-parties-edits.test.ts`
 and `apps/till/src/till-app-screens.test.ts` (a kitchen display's dish move), `apps/till/src/till-app-sale-documents.test.ts`
 (a held order's receipt language) and `apps/till/src/till-app-refund.test.ts` (the receipt's Refund). No test
 checks the wiring in either app's `main.ts`. It was run once instead, on 2026-10-11, on the demo

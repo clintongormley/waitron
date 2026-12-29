@@ -2276,6 +2276,11 @@ jobs:
         env:
           WAITRON_TEST_TRACE_FILES: >-
             src/till-app-parties.test.ts,
+            src/till-app-parties-tables.test.ts,
+            src/till-app-parties-bills.test.ts,
+            src/till-app-parties-kitchen.test.ts,
+            src/till-app-parties-current-orders.test.ts,
+            src/till-app-parties-edits.test.ts,
             src/till-app-parties-closing.test.ts,
             src/screens/till-table-order-screen.line-detail.test.ts,
             src/screens/till-table-order-screen.wide.test.ts,

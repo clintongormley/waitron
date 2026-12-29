@@ -1066,7 +1066,7 @@ Send button, and after a tick the selection foot's Send these, Move and bin, at 
 case measures the replacement held-group controls, Fire confirmation and Move earlier/later.
 Its twice-pressed Fire/Move cases use scripted clicks.
 
-The native sent rows integration cases in `apps/till/src/till-app-parties.test.ts` double-click an
+The native sent rows integration cases in `apps/till/src/till-app-parties-current-orders.test.ts` double-click an
 opened dish's Serve 1 and a group's Serve all, and press group Fire's confirmation then Fire again,
 on till and phone while the API reply waits. They check one
 request, disabled service controls and no premature display change, then the accepted snapshot.

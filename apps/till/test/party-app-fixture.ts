@@ -3,10 +3,11 @@ import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { answeredPartyAllergy } from "./answered-party-allergy.js";
 import { deviceZonesFixture } from "./device-zones.js";
 import { appRefusal } from "./order-refusal.js";
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, expect, vi } from "vitest";
 import {
   adjustmentStubs,
   cancellationStubs,
+  cancelThroughSheet,
   cleanupWidgets,
   draftServer,
   mountWidget,
@@ -14,8 +15,9 @@ import {
   servedMenus,
   type DraftServer,
 } from "../src/widgets/test-helpers.js";
+import type { TillMenuBrowser } from "../src/widgets/menu-browser.js";
 import type { TillApp } from "../src/till-app.js";
-import { setLocale } from "../src/i18n/t.js";
+import { setLocale, t } from "../src/i18n/t.js";
 import type { TillLockScreen } from "../src/screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "../src/screens/till-table-order-screen.js";
 import type { TillFloorScreen } from "../src/screens/till-floor-screen.js";
@@ -433,4 +435,82 @@ export function held() {
       }),
   );
   return { call, answer };
+}
+
+export const NO_BILLS = { wholeBillIds: [], loose: [] };
+
+export const oneBill = (billId: string) => ({ wholeBillIds: [billId], loose: [] });
+
+/** A bills read in which only the newly seated party has a bill. */
+export const onlyNewPartyBills = () =>
+  vi.fn(async (partyId: string) => (partyId === "v-new" ? [newPartyBill] : []));
+
+/** The drafts read of {@link stubApi}, except that once `joined()` the party `into` (Luis's v7 by
+ * default) also holds Ana's two bills, as it does after her guests move onto its table. */
+export function draftsOnceJoinedByAna(joined: () => boolean, into: "v7" | "v9" = "v7") {
+  return vi.fn(async (partyId: string) => {
+    const snapshot = await drafts.listDrafts(partyId);
+    const base = partyId === "v7" ? "wo-7" : partyId === "v9" ? "wo-9" : null;
+    const own =
+      base === null ? null : partyId === into && joined() ? [base, "wo-4", "wo-check"] : [base];
+    return own === null
+      ? snapshot
+      : { ...snapshot, billEdits: snapshot.billEdits.filter((edit) => own.includes(edit.billId)) };
+  });
+}
+
+/** The bills read of {@link stubApi}, except that once `joined()` the party `into` also holds
+ * Ana's two bills, numbered after its own, as the server lists them after her guests move there. */
+export function billsOnceJoinedByAna(joined: () => boolean, into: "v7" | "v9") {
+  return vi.fn(async (partyId: string) => {
+    if (partyId !== "v7" && partyId !== "v9") return [tabBill, checkBill];
+    const own: PartyBill = {
+      ...tabBill,
+      partyId,
+      workingOrderId: partyId === "v7" ? "wo-7" : "wo-9",
+    };
+    return partyId === into && joined()
+      ? [own, { ...tabBill, partyId, billNumber: 2 }, { ...checkBill, partyId, billNumber: 3 }]
+      : [own];
+  });
+}
+
+/** The signed-in person's draft on the open table. */
+export const partyDraft = (order: TillTableOrderScreen) =>
+  order.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!.store;
+
+export const cancelAnswer = (party: { id: string; revision: number } | null) => ({
+  revision: party?.revision ?? 1,
+});
+
+/** Cancels `lineId` of the open order through its dialog. */
+export const cancelLine = (el: TillApp, order: TillTableOrderScreen, lineId = order.lines[0]!.id) =>
+  cancelThroughSheet(el, order, lineId, () => flush(el));
+
+/** How long a cancel that gets no answer is given to be sent again until it gives up. The resends
+ * wait real time, which a loaded machine stretches past a fixed sleep; the poll returns once the
+ * message shows. */
+export const GIVE_UP_MS = 10_000;
+
+/** Waits for the message a cancel that got no answer leaves once its resends give up. */
+export const untilUnconfirmed = (el: TillApp) =>
+  expect
+    .poll(() => banner(el)?.textContent ?? "", { timeout: GIVE_UP_MS })
+    .toContain(t("adjust.unconfirmed"));
+
+export const phone = "pos" as const;
+
+export const onTablet = (): Record<string, unknown> => ({
+  smallScreen: true,
+  getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+  getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "tb1", formFactor: "pos" }),
+});
+
+export const embeddedOrderCard = (el: TillApp) =>
+  tabGrid(el)?.shadowRoot?.querySelector<TillTableOrderScreen>("till-table-order-screen") ?? null;
+
+/** The floor reads `before` until the test says the other device has acted, then `after`. */
+export function floorThat(before: TableState[], after: TableState[]) {
+  const other = { acted: false };
+  return { other, getTablesState: vi.fn(async () => (other.acted ? after : before)) };
 }
