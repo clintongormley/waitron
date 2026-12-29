@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 type Failure = { code: string; params: object };
-async function draw(certificate: unknown, pressed = false, error?: Failure, then?: unknown) {
+async function draw(certificate: unknown, pressed = false, error?: Failure, then?: string | null) {
   const ref = createRef<GoLiveCertificatePart>();
   const changed = vi.fn();
   const again = async (nowPressed: boolean) => {
@@ -57,7 +57,7 @@ async function draw(certificate: unknown, pressed = false, error?: Failure, then
           taxId: "B12345674",
           busy: false,
           pressed: nowPressed,
-          failure: error && { error, pressed: { taxId: "B00000000", certificate: then } },
+          failure: error && { error, pressed: { taxId: "B00000000", certificateRevision: then } },
           changed,
         },
         html`<a href="/x">Between</a>`,
@@ -254,11 +254,14 @@ it.each([
   [holding(unlike), refusedCertificate, "For tax ID B99999999, not B12345674"],
   // About something else, and about a certificate since replaced.
   [holding(), refusedTest("4104"), undefined],
-  [holding(), refusedTest("4112"), undefined, { ...holding(), revision: "0" }],
+  [holding(), refusedTest("4112"), undefined, "0"],
+  [holding(), refusedTest("4112"), undefined, null],
+  // The box could not read which one it held.
+  [holding(), refusedCertificate, "This certificate cannot be used", undefined],
 ])(
   "asks for another only once the run failed over the one it holds: %o %o %s",
-  async (card, failure, line, then: unknown = card) => {
-    const m = await draw(card, false, failure, then);
+  async (card, failure, line, ...held: (string | null | undefined)[]) => {
+    const m = await draw(card, false, failure, held.length ? held[0] : card.revision);
     if (line === undefined) return expect(m.find(".another")).toBeNull();
     expect(text(m.find(".bad"))).toBe(line);
     expect(text(m.find("h2"))).toBe("Use another certificate");

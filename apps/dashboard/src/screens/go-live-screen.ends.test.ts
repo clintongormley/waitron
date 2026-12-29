@@ -26,8 +26,7 @@ const refused = (reason: string, params = {}) => ({
 });
 const agency = refused("fiscal_test", { status: "rejected", rejectionCodes: ["4112"] });
 const saved: GoLiveView = { ...goLiveIdle, status: "saved" };
-const { taxId, certificate } = goLivePage;
-const pressed = { legalName: "Casa Delgado", taxId, certificate };
+const pressed = { legalName: "Casa Delgado", taxId: "B12345674", certificateRevision: "1" };
 const failed = (error: GoLiveView["error"], closed = false): GoLiveView => ({
   ...{ status: "failed", error, pressed },
   shutdown: closed ? { phase: "paused", goLive: true } : { phase: "idle" },

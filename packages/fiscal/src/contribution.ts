@@ -107,8 +107,9 @@ export interface FiscalCertificateSeat {
     signal: AbortSignal,
     report: (progress: FiscalCertificateJson) => void,
   ): Promise<FiscalCertificateJson>;
-  /** The card, as JSON the host passes on unread. One transaction; `authorize` runs first in it.
-   * When it is null, for a caller that has already let the person in, nothing is locked or written. */
+  /** The card, as JSON of which the host reads only `revision`: it tells one certificate from another,
+   * and is null when none is held. One transaction; `authorize` runs first in it.
+   * When `authorize` is null, for a caller that let the person in, nothing is locked or written. */
   read(
     deps: {
       db: Database;
@@ -117,7 +118,7 @@ export interface FiscalCertificateSeat {
       nameOf(tx: Transaction, personId: string): Promise<string | null>;
     },
     now: Date,
-  ): Promise<Readonly<Record<string, unknown>>>;
+  ): Promise<Readonly<Record<string, unknown>> & { readonly revision?: string | null }>;
   /** Every check, then one write; a refusal is an answer, not a throw. Throws only for the request
    * itself. `authorize` runs in the read before anything leaves the box, and again in the write. */
   install(

@@ -38,11 +38,12 @@ type Run =
   | { status: "idle" | "running" | "saved" }
   | { status: "failed"; error: { code: string; params: object }; pressed: Pressed };
 
-/** What the page showed at the press. Never for the log. */
+/** Practice at the press. Never for the log. */
 interface Pressed {
   legalName: string;
   taxId: string;
-  certificate: object | null;
+  /** Null when it held none; undefined when that is not known. */
+  certificateRevision: string | null | undefined;
 }
 
 const NO_CLOUD: GoLiveDeps["cloud"] = {
@@ -110,7 +111,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       refuseWhileRunning();
       run = { status: "running" };
       const { legalName, taxId } = request.before.venue;
-      const held = readCertificate().catch(() => null);
+      const card = readCertificate().catch(() => undefined);
       void goLive.run(request, keep).then(
         () => {
           run = { status: "saved" };
@@ -118,7 +119,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
           if (!closing) restartAfterResponse(undefined, deps.restart, log);
         },
         async (error: unknown) => {
-          const pressed = { legalName, taxId, certificate: await held };
+          const pressed = { legalName, taxId, certificateRevision: (await card)?.revision };
           const full = diskIsFull(error);
           const noRoom = { reason: "space_low", freeable: null } as const;
           const cause = full ? new AppError("go_live.refused", noRoom) : error;

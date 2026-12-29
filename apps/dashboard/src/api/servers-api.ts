@@ -304,8 +304,8 @@ export interface GoLiveView {
   /** While it waits. */
   remainingMs?: number;
   error?: { code: string; params: object };
-  /** Beside `error`: what the page showed at the press. */
-  pressed?: Omit<GoLiveForm, "stripe">;
+  /** Beside `error`: Preparation at the press. No revision when the box could not read it. */
+  pressed?: { legalName: string; taxId: string; certificateRevision?: string | null };
   /** `goLive`: Go live holds Preparation closed. */
   shutdown: { phase: string; goLive?: true };
 }

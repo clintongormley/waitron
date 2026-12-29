@@ -53,7 +53,7 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
 /** What a test puts in place of the wait for a name and of the save, and what it holds each question
  * about the time service with. `looks` counts the reads of practice's details, and `asks` names each
  * outside service asked and each folder moved to try the disk. `survey` holds the count of what can
- * be freed. */
+ * be freed, and `unreadable` makes each read of the certificate fail. */
 const held = vi.hoisted(() => ({
   wait: undefined as ((ms: number) => Promise<void>) | undefined,
   timeAsked: undefined as (() => Promise<void>) | undefined,
@@ -61,6 +61,7 @@ const held = vi.hoisted(() => ({
   looks: 0,
   asks: [] as string[],
   survey: undefined as Promise<void> | undefined,
+  unreadable: false,
 }));
 vi.mock("./go-live-refusals.js", async (original) => {
   const real = await original<typeof import("./go-live-refusals.js")>();
@@ -93,6 +94,13 @@ vi.mock("./go-live-boot.js", async (original) => {
       timeServiceSynchronised: () => (held.asks.push("time"), deps.timeServiceSynchronised()),
       moveIo: { ...fs, rename: (from, to) => (held.asks.push("move"), fs.rename(from, to)) },
       leftovers: async () => (await held.survey, deps.leftovers()),
+      certificate: {
+        ...deps.certificate!,
+        async read(...asked) {
+          if (held.unreadable) throw new Error("unreadable");
+          return deps.certificate!.read(...asked);
+        },
+      },
       cloud: {
         async status() {
           held.asks.push("cloud");
@@ -117,7 +125,7 @@ const refused = (status: number, code: string, of = {}) => ({ status, body: refu
 /** The press was made with practice's details, and practice holds no certificate. */
 const failed = (shutdown: object, error: object) => ({
   ...{ status: "failed", shutdown, ...error },
-  pressed: { ...SHOWN, certificate: expect.objectContaining({ revision: null }) as unknown },
+  pressed: { ...SHOWN, certificateRevision: null },
 });
 const refusedPage = (reason: string) => ({
   refusal: { code: "go_live.refused", params: { reason } },
@@ -145,6 +153,7 @@ let [personId, owner, byCode, waiter, old, unproved] = ["", "", "", "", "", ""];
 const restart = vi.fn();
 beforeEach(async () => {
   Object.assign(held, { timeAsked: undefined, keep: undefined, survey: undefined });
+  held.unreadable = false;
   held.wait = async (ms) => clock.advance(ms);
   restart.mockClear();
   clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
@@ -477,6 +486,19 @@ it("gives what a run was refused for, and may be pressed again", LONG, async () 
   }, fixed);
 });
 
+it("ends a failed run even when practice's certificate cannot be read", LONG, async () => {
+  held.unreadable = true;
+  await served(
+    async () => {
+      expect(await press("failed")).toEqual({
+        ...{ status: "failed", shutdown: { phase: "idle" }, pressed: SHOWN },
+        ...refusal("go_live.refused", { reason: "environment_fixed" }),
+      });
+    },
+    { ...box.env, WAITRON_NODE_ID: box.nodeId },
+  );
+});
+
 it(
   "tells the page which payment is open, and the log neither its table nor its amount",
   LONG,
@@ -518,12 +540,14 @@ it(
     const later = vi.spyOn(Date, "now").mockImplementation(() => wall() + ahead);
     try {
       const written = await served(async () => {
-        const { certificate } = (await page(owner)).body as { certificate: object };
+        const { certificate } = (await page(owner)).body as { certificate: { revision: string } };
         expect(certificate).toMatchObject({ installed: { taxIdMatches: true } });
+        // Its holder, issuer and dates need a right that a press does not.
+        const pressed = { ...SHOWN, certificateRevision: certificate.revision };
         const why = { reason: "fiscal_test", status: "rejected", rejectionCodes: ["4104"] };
         const failure = {
           ...{ status: "failed", shutdown: { phase: "idle" } },
-          ...{ ...refusal("go_live.refused", why), pressed: { ...SHOWN, certificate } },
+          ...{ ...refusal("go_live.refused", why), pressed },
         };
         expect(await press("failed")).toEqual(failure);
         const headers = { cookie: owner, ...JSON_TYPE };
@@ -545,7 +569,7 @@ it(
       });
       const line = written.split("\n").find((each) => each.includes("go_live.failed"));
       expect(line).toBeDefined();
-      for (const kept of [SHOWN.legalName, SHOWN.taxId, "revision"])
+      for (const kept of [SHOWN.legalName, SHOWN.taxId, "evision"])
         expect(line).not.toContain(kept);
     } finally {
       later.mockRestore();

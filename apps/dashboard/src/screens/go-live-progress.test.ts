@@ -202,7 +202,7 @@ it.each([at("checking"), saved])(
 );
 
 const why = { code: "go_live.refused", params: { reason: "space_low" } };
-const pressed = { legalName: "Casa Delgado S.L.", taxId: "B12345674", certificate: null };
+const pressed = { legalName: "Casa Delgado S.L.", taxId: "B12345674", certificateRevision: null };
 const failed = (shutdown: object) =>
   ({ status: "failed", error: why, pressed, shutdown }) as GoLiveView;
 const noRight = (code: string) => ({ lost: { code, params: {}, status: 403 } });

@@ -112,9 +112,9 @@ export class GoLiveCertificate extends LitElement implements GoLiveCertificatePa
       return { line: t("aeat_certificate.go_live.valid_from", { date }), heading };
     }
     const { error, pressed } = this.view.failure ?? {};
+    const { taxId = "", certificateRevision = this.#card.revision } = pressed ?? {};
     // Another certificate has not failed.
-    if (!error || (pressed?.certificate as Card | null)?.revision !== this.#card.revision) return;
-    const { taxId } = pressed!;
+    if (!error || certificateRevision !== this.#card.revision) return;
     const fault = certificateFault(error);
     return fault && { line: t(`aeat_certificate.go_live.${fault}`, { taxId }), heading };
   }

@@ -465,10 +465,10 @@ export interface GoLiveCertificateState {
   certificate: unknown;
   legalName: string;
   taxId: string;
-  /** Why the last run failed, with the tax ID and the `certificate` of its press. */
+  /** Why the last run failed, with the tax ID and the certificate of its press. */
   failure?: {
     error: { code: string; params: object };
-    pressed?: { taxId: string; certificate: unknown };
+    pressed?: { taxId: string; certificateRevision?: string | null };
   };
   busy: boolean;
   /** The page's own checks show once it was pressed. */
