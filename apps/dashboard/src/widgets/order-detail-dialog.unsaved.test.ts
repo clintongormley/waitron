@@ -1119,7 +1119,7 @@ it("sends the chosen drawer after it has gone, clears it when refused, then send
 });
 
 it.each([true, false])(
-  "clears refund controls when the bill reopens (lost reply: %s)",
+  "retires the old draft and allows excess recovery when the bill reopens (lost reply: %s)",
   async (lost) => {
     const { el, root, refundOrderOverpayment } = await openCardRefund();
     const error = () => root.querySelector("wt-form-actions")?.error;
@@ -1134,13 +1134,47 @@ it.each([true, false])(
       row: { ...order.row, status: "open", saleId: "sale-1" },
     });
     el.api.liveData.invalidate([{ type: "working_orders" }]);
-    await expect.poll(() => root.querySelector("[data-send-card], [data-refund-card]")).toBeNull();
-    await expect
-      .poll(() => root.querySelector("wt-form-actions")?.textContent)
-      .not.toContain("Check again");
-    expect(error()).toBe("");
+    await expect.poll(() => root.querySelector("[data-send-card]")).toBeNull();
+    expect(root.querySelector("[data-keep-tip]")).toBeNull();
+    if (lost) {
+      expect(root.querySelector("wt-form-actions")?.textContent).toContain("Check again");
+      root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child")!.click();
+      await expect.poll(() => refundOrderOverpayment.mock.calls.length).toBe(2);
+      expect(refundOrderOverpayment.mock.calls[1]).toEqual(refundOrderOverpayment.mock.calls[0]);
+      return;
+    }
+    root.querySelector<HTMLElement>("[data-refund-card]")!.click();
+    await el.updateComplete;
+    root
+      .querySelector("wt-price-input")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2.00" } }));
+    await el.updateComplete;
+    const read = vi.spyOn(el.api, "getOrderMoney");
+    el.api.liveData.invalidate([{ type: "working_orders" }, { type: "refunds" }]);
+    await expect.poll(() => read.mock.calls.length).toBeGreaterThan(0);
+    const send = root.querySelector<HTMLElement>("[data-send-card]");
+    expect(send?.textContent).toContain("Refund €2.00");
+    send!.click();
+    await expect.poll(() => refundOrderOverpayment.mock.calls.length).toBe(1);
+    expect(refundOrderOverpayment).toHaveBeenCalledWith("bill-1", "p", {
+      appliedAmount: "2.00",
+      reason: "Overpaid",
+      submissionId: expect.any(String),
+    });
   },
 );
+
+it("offers no refund for a kept tip alone after reopening", async () => {
+  const { el, root } = await openCardRefund("reader", false, true);
+  const order = await el.api.getOrder("bill-1");
+  vi.spyOn(el.api, "getOrder").mockResolvedValue({
+    ...order,
+    row: { ...order.row, status: "open", saleId: "sale-1" },
+  });
+  el.api.liveData.invalidate([{ type: "working_orders" }]);
+  await expect.poll(() => root.querySelector("[data-send-card]")).toBeNull();
+  expect(root.querySelector("[data-refund-card], [data-keep-tip]")).toBeNull();
+});
 
 it("reports a withdrawn drawer when checking an unanswered refund", async () => {
   const { root, el, refundOrderOverpayment } = await openCardRefund("cash", false, false, true);

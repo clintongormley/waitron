@@ -11,7 +11,11 @@ import {
   requireManagementSession,
   requireUuidParam,
 } from "@waitron/server-kit";
-import { checkBillActor, requireSettledBill, requireDashboardPermission } from "./acting-person.js";
+import {
+  checkBillActor,
+  requireDashboardRefundBill,
+  requireDashboardPermission,
+} from "./acting-person.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { fileAfterRefund } from "./invoice-correction-alerts.js";
 import { correctionOfLeg } from "./tender-refund-reservation.js";
@@ -132,7 +136,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const { tender, correctionId } = await withTransaction(deps.db, async (tx) => {
         const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
         const authority = await checkBillActor(tx, cfg, { personId, sessionId });
-        await requireSettledBill(tx, id);
+        await requireDashboardRefundBill(tx, id, true);
         requireDashboardPermission(authority!, "payment.take");
         const [match] = await tx
           .select({ tenderId: refunds.tenderId })

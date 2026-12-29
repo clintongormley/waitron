@@ -386,14 +386,15 @@ export function settlementButtons(
   balance: OrderMoney,
   busy: boolean,
   refund: () => void,
-  keep: () => void,
+  keep?: () => void,
 ) {
   const selected = target(balance);
+  if (!keep && selected.kind === "keptTip") return nothing;
   const available = offersFor(balance, selected.kind).some(
     (o) => o.available && (o.paymentId || o.shares?.length),
   );
   const amount = formatMoney(selected.amount, currentLocale());
-  const tip = ui.keepableOverpaid(balance);
+  const tip = keep && ui.keepableOverpaid(balance);
   return html`${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${busy} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
   ${
     tip

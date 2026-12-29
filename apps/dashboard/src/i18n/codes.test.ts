@@ -1813,6 +1813,7 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])("uses the time zone page wording i
 
 it.each([
   ["bill.not_overpaid", "nothing paid over"],
+  ["bill.dish_holds_goodwill", "part of a refund"],
   ["bill.overpaid_changed", "has changed"],
   ["bill.refund_exceeds_payment", "more than can be refunded"],
   ["bill.refund_unsupported", "can't be refunded automatically"],

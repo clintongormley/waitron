@@ -1303,6 +1303,91 @@ it("keeps the €4 held on the second card and the €2 discount on the first wh
   );
 });
 
+it("refuses a Dashboard refund before the bill has ever closed", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes");
+  const paymentId = await takeContribution(venue, tabId, "5.00", { method: "card" });
+  const answer = await send(
+    venue.orders,
+    venue.adminDashboard,
+    "POST",
+    `/management-api/orders/${tabId}/payments/${paymentId}/refunds`,
+    {
+      submissionId: randomUUID(),
+      overpaid: true,
+      appliedAmount: "1.00",
+      tipAmount: "0.00",
+      reason: "Extra",
+    },
+  );
+  expect(answer).toMatchObject({ status: 409, json: { code: "working_order.not_settled" } });
+});
+
+it("checks an uncertain Dashboard card refund on a reopened bill without balanceSeen", async () => {
+  const { tabId, cardId } = await closedOverpaid();
+  ok(await reopenInPlace(venue, tabId));
+  const base = `/management-api/orders/${tabId}`;
+  const post = (route: string, body: object) =>
+    send(venue.orders, venue.adminDashboard, "POST", base + route, body);
+  const route = `/payments/${cardId}/refunds`;
+  const body = {
+    submissionId: randomUUID(),
+    overpaid: true,
+    appliedAmount: "9.50",
+    tipAmount: "0.00",
+    reason: "Extra",
+  };
+  expect(
+    (await post("/overpaid/keep-as-tip", { submissionId: randomUUID(), overpaid: "9.50" })).json
+      .code,
+  ).toBe("working_order.not_settled");
+  expect(
+    (
+      await post(route, {
+        ...body,
+        overpaid: undefined,
+        keptTip: true,
+        appliedAmount: "0.00",
+        tipAmount: "1.00",
+      })
+    ).json.code,
+  ).toBe("working_order.not_settled");
+  expect((await post(route, { ...body, appliedAmount: "9.51" })).json.code).toBe(
+    "bill.overpaid_changed",
+  );
+  venue.card.scriptNextRefund({
+    made: "completed",
+    answer: { kind: "uncertain", reason: "timeout" },
+  });
+  const result = await post(route, body);
+  ok(result);
+  expect(result.json.refund).toMatchObject({ state: "pending" });
+  const { id } = result.json.refund as { id: string };
+  const resolve = `/refunds/${id}/resolve`;
+  const viewer = await sessionHolding(venue.db, ["report.view"]);
+  expect((await send(venue.orders, viewer.cookie, "POST", base + resolve, {})).json.code).toBe(
+    "authorization.not_permitted",
+  );
+  const other = await closedOverpaid();
+  expect(
+    (
+      await send(
+        venue.orders,
+        venue.adminDashboard,
+        "POST",
+        `/management-api/orders/${other.tabId}${resolve}`,
+        {},
+      )
+    ).json.code,
+  ).toBe("bill.refund_not_found");
+  expect((await post(resolve, {})).json.outcome).toBe("completed");
+  expect((await post(route, body)).json.refund).toMatchObject({ id, state: "completed" });
+  expect(await refundsOn(cardId)).toEqual([{ applied: 950, tip: 0 }]);
+  expect(
+    (await send(venue.orders, venue.adminDashboard, "GET", base + "/money")).json,
+  ).toMatchObject({ status: "open", overpaid: "0.00" });
+  ok(await pressClose(venue, venue.cookie, tabId));
+});
+
 it("checks a dashboard refund on a bill closed again without issuing twice", async () => {
   const { tabId, cardId } = await closedOverpaid();
   const records = fiscalRecordCount(venue);
@@ -1340,7 +1425,7 @@ it("checks a dashboard refund on a bill closed again without issuing twice", asy
   });
   expect(await submit(randomUUID())).toMatchObject({
     status: 409,
-    json: { code: "working_order.not_settled" },
+    json: { code: "bill.overpaid_changed" },
   });
   expect(await refundsOn(cardId)).toEqual([{ applied: 950, tip: 0 }]);
   expect(fiscalRecordCount(venue)).toBe(records);

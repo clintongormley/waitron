@@ -1557,7 +1557,7 @@ it("says who closed a party when the closer was not recorded", async () => {
 });
 
 it.each(["ready", "pending refund", "failed read"])(
-  "shows a reopened bill's payments once without settlement controls: %s",
+  "shows a reopened bill's payments once and only the applicable refund control: %s",
   async (mode) => {
     setLocale("en-GB");
     const { balance } = paidOrder();
@@ -1608,6 +1608,9 @@ it.each(["ready", "pending refund", "failed read"])(
     resolve({
       ...balance,
       total: "2.50",
+      refundDestinations: {
+        overpaid: [{ method: "cash", paymentId: cash.id, maximum: "1.80", available: true }],
+      },
       received: "4.30",
       overpaid: "1.80",
       payments:
@@ -1623,8 +1626,13 @@ it.each(["ready", "pending refund", "failed read"])(
       expect(rows).toHaveLength(1);
       expect(rows[0]!.shadowRoot!.textContent).toContain("4.30");
     } else expect(root.querySelector("[data-refund-state=pending]")).not.toBeNull();
-    expect(root.querySelector("[data-keep-tip], [data-refund-card]")).toBeNull();
-    expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");
+    expect(root.querySelector("[data-keep-tip]")).toBeNull();
+    if (mode === "ready")
+      expect(root.querySelector("[data-refund-card]")?.textContent).toContain("Refund €1.80");
+    else {
+      expect(root.querySelector("[data-refund-card]")).toBeNull();
+      expect(root.querySelector("wt-form-actions")?.textContent).toContain("Check again");
+    }
   },
 );
 
@@ -1848,7 +1856,7 @@ it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "change
   },
 );
 
-const refundSources = ["dashboard", "till", "failed", "sign-in"];
+const refundSources = ["dashboard", "till", "failed", "sign-in", "reopened"];
 it.each(refundSources)("checks a pending %s refund", async (source) => {
   const dashboard = source !== "till";
   const outcome = source === "failed" ? "failed" : "completed";
@@ -1858,7 +1866,10 @@ it.each(refundSources)("checks a pending %s refund", async (source) => {
   const resolveOrderRefund = vi.fn(async () => ({ outcome }));
   const api = {
     liveData: new LiveData(),
-    getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
+    getOrder: async () => ({
+      ...detail,
+      row: { ...detail.row, status: source === "reopened" ? "open" : "paid" },
+    }),
     getOrderMoney: async () => {
       const done = tillCompleted || resolveOrderRefund.mock.calls.length > 0;
       const { balance } = paidOrder();

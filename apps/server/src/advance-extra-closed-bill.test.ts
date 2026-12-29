@@ -389,6 +389,19 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     },
   );
 
+  it.each(["cash", "outside_waitron"] as const)(
+    "returns reopened advance excess in Orders via %s and leaves Close to the till",
+    async (way) => {
+      const made = await closedOver();
+      ok(await reopen(made.bill));
+      ok(await press(made.bill, way, "8.00"));
+      expect(await moneyOf(made.bill)).toMatchObject({ status: "open", overpaid: "0.00" });
+      ok(await onAdvance.close(made.bill));
+      expect(corrected(made.acme)).toEqual([way === "cash" ? -300 : -800]);
+      expect(await figures(made)).toEqual(settledAt(700, 700, way === "cash" ? 700 : 200));
+    },
+  );
+
   it("corrects as the till's refund on the reopened bill does, also two days later", async () => {
     const onTill = await closedOver();
     ok(await reopen(onTill.bill));

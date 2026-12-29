@@ -13,7 +13,7 @@ import { fileCorrectionIn } from "./invoice-corrections.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import {
   checkBillActor,
-  requireSettledBill,
+  requireDashboardRefundBill,
   requireDashboardPermission,
   type ActingConfig,
   type ActingPerson,
@@ -508,7 +508,7 @@ export async function refundPayment(
             ),
           };
         }
-        if (dashboard) await requireSettledBill(tx, workingOrderId);
+        if (dashboard) await requireDashboardRefundBill(tx, workingOrderId, !!req.overpaid);
         else if (req.drawer !== undefined && !req.requireDrawer)
           throw new AppError("drawer.assignment_changed", {});
         if (
@@ -545,7 +545,7 @@ export async function refundPayment(
         const checkBalance = req.balanceSeen !== undefined && !req.skipOpening;
         const balance =
           advanceBalance ??
-          (checkBalance || (req.overpaid && (status === "settled" || payment.held > 0))
+          (dashboard || checkBalance || (req.overpaid && (status === "settled" || payment.held > 0))
             ? await readBillBalance(tx, workingOrderId, { now: reading.instant })
             : undefined);
         if (checkBalance) {
