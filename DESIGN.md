@@ -876,7 +876,7 @@ forms before release.
   till's Bills the column has room for the day alone: `Sat 9 Jan`, or `Today`
   (`formatUpcomingDay`). The booking's own window always gives the year: `Sat 9 Jan 2027`
   (`formatWeekdayDate`). Owner, 24 Dec 2026 17:37, "Yes, build it (Recommended)" (A2374, #7216); the
-  till's two, #7223.
+  till's two, #7223. The next backup on the Backups pages is written the same way (A2330).
 - **Owner decision:** 2 Dec 2026, one-of-each design round 3, decision 1
   (`docs/superpowers/specs/2026-12-02-one-of-each-ui-design.md`). The same design allows the full
   date and year on the clock-check screens, in setup sentences naming a deadline, clock reading or
@@ -6131,7 +6131,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   "Continuous copy"; it has its reason but no badge. A copy that is not configured is grey, with Set
   up and no row. A starting copy is grey, or amber while backups are off. The backups' row is "Last
   backup" when it shows a time and nothing has the Failed badge, otherwise "Scheduled backup"; a
-  faulty place has its badge and reason. A place both overdue and failed has one badge, Overdue,
+  faulty place has its badge and reason. While Waitron Cloud gets a weekly backup, the row always lists each place, also on the Scheduled backup page: "Waitron Cloud · weekly" («Waitron Cloud · semanal»), and under each last time "Next backup" («Próxima copia») with its time, both in grey. The switch on the Scheduled backup page says "weekly" too, also before it is turned on. A place with a badge has no next time, nor has one that has no backup yet, or whose next time has passed or is not known, nor any place while a backup runs. Once the continuous copy has not been well for an hour, Cloud gets one every night: "weekly" goes and its next time is the next ordinary run. With one schedule for every place there is no next time, and one line while all is well. The drawings: `~/waitron-campaign-p/designs/a2330-weekly/pictures/`, owner, 29 Dec 2026 06:41, "Yes". "Last confirmed copy" says how long ago ("2 min ago", «hace 2 min»), here and on the Continuous copy page, in bold; every other time on these pages keeps Day and time: owner, 29 Dec 2026 06:48, "Y". The exact time is on the Continuous copy page, or, on a spare box's row, which opens nothing, on the words themselves. No next time for a place with no backup yet, and where the exact time stands: lane P's reads, not an owner decision (A2330).
+  A place both overdue and failed has one badge, Overdue,
   with the failure's reason. "Backups off" is grey beside a continuous copy, and amber when there is
   none, it is off, or it waits for a restore's first start. When the copy stopped for want of a
   backup key, its block says so in red, and the backups say "Backups off" in red if the key stopped
