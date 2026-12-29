@@ -1,9 +1,23 @@
 /** `[one|other]`: the first after "Going live cannot start.", the other after "failed because". */
-export const basqueGoLiveCauses = {
+export const basqueGoLive = {
+  "go_live.title": "Pasatu «Zerbitzuan» modura",
+  "go_live.lead":
+    "«Zerbitzuan» moduan, salmenta guztiak benetakoak dira, eta izen honekin bidaltzen dira Zerga Agentziara:",
+  "go_live.lead_no_agency": "«Zerbitzuan» moduan, salmenta guztiak benetakoak dira, izen honekin:",
+  "go_live.change": "Aldatu «Lokalaren ezarpenak» atalean",
+  "go_live.changes": "Zer aldatzen da",
+  "go_live.deleted":
+    "Prestaketako instalazioko salmenta, erreserba, lan-ordu eta erosketa guztiak ezabatzen dira, etorkizuneko erreserbak barne.",
+  "go_live.stays":
+    "Zure produktuak, mahaiak, kutxak eta langileak gorde egiten dira. PINak eta pasahitzak ez dira aldatzen.",
+  "go_live.stripe":
+    "Zure txartel-irakurgailuek ez dute funtzionatuko Stripe berriro konektatu arte.",
+  "go_live.understand": "Ulertzen dut ezin dela atzera egin",
+  "go_live.not_started": "«Zerbitzuan» modurako aldaketa ez da hasi. Ez da ezer aldatu.",
   "go_live.cannot_start": "Ezin da «Zerbitzuan» modura pasatu. {cause} Ez da ezer aldatu.",
   "go_live.failed": "Ezin izan da «Zerbitzuan» modura pasatu, {cause}",
-  "go_live.was_cancelled": "«Zerbitzuan» modura pasatzea bertan behera utzi da. Ez da ezer aldatu.",
-  "go_live.details_changed": "Jatetxearen datuak aldatu dira bitartean. Ez da ezer aldatu.",
+  "go_live.details_changed":
+    "«Zerbitzuan» modurako aldaketa ez da hasi. Jatetxearen datuak aldatu dira bitartean.",
   "go_live.cancelled": "bertan behera utzi delako.",
   "go_live.changed_address": "norbaitek jatetxearen helbidea aldatu duelako.",
   "go_live.changed_legal_name": "norbaitek legezko izena aldatu duelako.",
@@ -15,7 +29,6 @@ export const basqueGoLiveCauses = {
   "go_live.payments_open": "{count} txartel bidezko ordainketa ez [dira|direlako] amaitu.",
   "go_live.refunds_open": "{count} itzulketa ez [dira|direlako] amaitu.",
   "go_live.at_table": "({place})",
-  "go_live.at_order": "({place})",
   "go_live.space_low": "Waitron zerbitzariak ez [du|duelako] behar adina leku libre.",
   "go_live.business_day_waiting": "negozio-egunaren hasiera berria ez [da|delako] oraindik iritsi.",
   "go_live.reader_test": "txartel-irakurgailu bat probatzen ari [dira|direlako].",
@@ -24,8 +37,6 @@ export const basqueGoLiveCauses = {
   "go_live.change_unfinished": "Waitron zerbitzaria beste aldaketa bat amaitzen ari [da|delako].",
   "go_live.admin_only":
     "administratzaileek bakarrik pasa [dezakete|dezaketelako] «Zerbitzuan» modura.",
-  "go_live.person_not_admin": "{person} ez delako administratzailea dagoeneko.",
-  "go_live.not_admin": "zu ez zarelako administratzailea dagoeneko.",
   "go_live.no_email": "zure kontuak ez [du|duelako] helbide elektronikorik.",
   "go_live.test_version":
     "Waitron zerbitzari honek Waitronen probako bertsio bat erabiltzen [du|duelako].",

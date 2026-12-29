@@ -1,8 +1,22 @@
-export const galicianGoLiveCauses = {
+export const galicianGoLive = {
+  "go_live.title": "Pasa a En servizo",
+  "go_live.lead":
+    "En servizo, todas as vendas son reais e envíanse á Axencia Tributaria a nome de:",
+  "go_live.lead_no_agency": "En servizo, todas as vendas son reais, a nome de:",
+  "go_live.change": "Cambia en Axustes do local",
+  "go_live.changes": "Que cambia",
+  "go_live.deleted":
+    "Bórranse todas as vendas, reservas, horas traballadas e compras da instalación de preparación, incluídas as reservas futuras.",
+  "go_live.stays":
+    "Os teus produtos, mesas, caixas e persoal quedan. Os PIN e os contrasinais non cambian.",
+  "go_live.stripe":
+    "Os teus lectores de tarxetas deixan de funcionar ata que volvas conectar Stripe.",
+  "go_live.understand": "Entendo que non se pode desfacer",
+  "go_live.not_started": "O paso a En servizo non comezou. Non cambiou nada.",
   "go_live.cannot_start": "Non se pode pasar a En servizo. {cause} Non cambiou nada.",
   "go_live.failed": "O paso a En servizo fallou porque {cause}",
-  "go_live.was_cancelled": "Cancelouse o paso a En servizo. Non cambiou nada.",
-  "go_live.details_changed": "Os datos do restaurante cambiaron mentres tanto. Non cambiou nada.",
+  "go_live.details_changed":
+    "O paso a En servizo non comezou. Os datos do restaurante cambiaron mentres tanto.",
   "go_live.cancelled": "se cancelou.",
   "go_live.changed_address": "alguén cambiou o enderezo do restaurante.",
   "go_live.changed_legal_name": "alguén cambiou o nome ou razón social.",
@@ -13,7 +27,6 @@ export const galicianGoLiveCauses = {
   "go_live.payments_open": "{count} pagamentos con tarxeta non remataron.",
   "go_live.refunds_open": "{count} devolucións non remataron.",
   "go_live.at_table": "da {place}",
-  "go_live.at_order": "do {place}",
   "go_live.space_low": "o servidor non ten espazo libre suficiente.",
   "go_live.business_day_waiting": "o novo inicio da xornada comercial aínda non comezou.",
   "go_live.reader_test": "estase probando un lector de tarxetas.",
@@ -21,8 +34,6 @@ export const galicianGoLiveCauses = {
   "go_live.another_box": "este restaurante ten outro servidor.",
   "go_live.change_unfinished": "o servidor está rematando outro cambio.",
   "go_live.admin_only": "só un administrador pode pasar a En servizo.",
-  "go_live.person_not_admin": "{person} xa non é administrador.",
-  "go_live.not_admin": "xa non es administrador.",
   "go_live.no_email": "a túa conta non ten enderezo electrónico.",
   "go_live.test_version": "este servidor usa unha versión de proba de Waitron.",
   "go_live.cloud_unreached": "o servidor non puido conectar con Waitron Cloud.",
