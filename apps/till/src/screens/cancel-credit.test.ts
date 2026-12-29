@@ -44,6 +44,7 @@ function setUp(api: Partial<TillApi> = {}, partyBills: PartyBill[] = [printed]) 
     shadowRoot: null,
     copiedBills: { refused: () => false },
     cancelCrediting: null,
+    mealEndAnswers: new Map(),
     errorKey: undefined,
     closePayForBill: vi.fn(),
     payPanelInset: () => 0,

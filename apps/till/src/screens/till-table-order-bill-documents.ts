@@ -291,7 +291,9 @@ export class TableOrderBillDocuments {
         },
       );
     const rows = ways.email ? [row("email", "bill.email", "email-bill")] : [];
-    if ("unchanged" in ways) rows.push(row("close", "close_paid.no_changes", "close-unchanged"));
+    const unsent = (this.options.draftStore?.lines.length ?? 0) > 0;
+    if ("unchanged" in ways && !unsent)
+      rows.push(row("close", "close_paid.no_changes", "close-unchanged"));
     return rows;
   }
 

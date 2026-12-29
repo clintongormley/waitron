@@ -170,7 +170,9 @@ export class PrintBill {
       this.host.orderVisit !== composition.visit
     )
       return;
-    if (!composition.expectedEdits.every((edit) => this.host.billChoiceCurrent(edit))) {
+    // Closing a reopened bill would strand a dish the box has not been told of.
+    const unsaved = bill.reopened && composition.sync?.ownEditWaiting;
+    if (unsaved || !composition.expectedEdits.every((edit) => this.host.billChoiceCurrent(edit))) {
       this.host.errorKey = { code: "draft.out_of_date" };
       return;
     }

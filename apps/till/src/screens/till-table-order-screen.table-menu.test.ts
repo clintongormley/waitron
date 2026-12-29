@@ -2371,6 +2371,11 @@ describe("Print the bill and Email on a reopened bill", () => {
   const settled = partyBill("wo-1", 1, "0.00", { ...owes, total: "54.00" });
   const ways = { print: true, email: true, waiting: false };
   type Shown = Partial<TillTableOrderScreen>;
+  const oneBeer = () => {
+    const store = new DraftStore();
+    store.appendLines([{ product: beer, quantity: "1" }]);
+    return store;
+  };
 
   async function rows(bill: PartyBill, { emails = {}, ...over }: Shown & { emails?: object } = {}) {
     const press = vi.fn();
@@ -2432,6 +2437,12 @@ describe("Print the bill and Email on a reopened bill", () => {
       reopened,
       { emails: { email: false, unchanged: true } },
       ["Print the bill", "Close, no changes"],
+    ],
+    [
+      "unchanged holding a dish not sent",
+      reopened,
+      { emails: { unchanged: true }, draftStore: oneBeer() },
+      ["Print the bill", "Email"],
     ],
   ])("offers only what it may on a bill %s", async (_, bill, till, expected) => {
     expect((await rows(bill, till)).offered).toEqual(expected);

@@ -1,3 +1,4 @@
+import { ham } from "../test/till-app-shared.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { userEvent } from "vitest/browser";
@@ -3277,6 +3278,30 @@ describe("till-app: Print the bill on a reopened bill", () => {
     expect(endMeal).not.toHaveBeenCalled();
     expect(text(printedNotice(el))).toBe(t("bill.issued"));
     expect(tableOrder(el).bills).toEqual([CLOSED]);
+  });
+
+  it.each([
+    ["Bill issued", undefined],
+    ["that a print got no answer", new TypeError("Failed to fetch")],
+  ])("stops saying %s once Reopen bill is pressed", async (_, answer) => {
+    const { el, land } = await openReopened(answer);
+    land(CLOSED);
+    await printBill(el);
+    expect(printedNotice(el) ?? banner(el)).not.toBeNull();
+    api.reopenBill = vi.fn(async () => land({ ...reopened, revision: 9 })) as never;
+
+    emit(tableOrder(el), "split-after-print-bill", { workingOrderId: "wo-4" });
+
+    await expect.poll(() => tableOrder(el).bills[0]!.reopened).toBe(true);
+    expect([printedNotice(el), banner(el)]).toEqual([null, null]);
+  });
+
+  it("refuses, sending nothing, while a dish is not yet saved", async () => {
+    const { el, closeReopenedBill } = await openReopened();
+    tableOrder(el).draftStore!.addProduct(ham, "1");
+    await printBill(el);
+    expect(banner(el)!.textContent).toContain(codeMessage("draft.out_of_date"));
+    expect(closeReopenedBill).not.toHaveBeenCalled();
   });
 
   it("does the same from Finish table's refusal", async () => {

@@ -12,7 +12,11 @@ import type { CounterError } from "../state/counter-error.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { latestCorrectiveOf } from "../state/reopened-bill.js";
-import type { CancelCrediting, ReopenedPaymentWay } from "../state/till-app-types.js";
+import type {
+  CancelCrediting,
+  MealEndAnswer,
+  ReopenedPaymentWay,
+} from "../state/till-app-types.js";
 import { CANCEL_MAY_HAVE_LANDED, type ReadBills } from "../till-app-helpers.js";
 import {
   cancelCreditRefusalOf,
@@ -42,6 +46,7 @@ export interface CancelCreditHost {
   readonly shadowRoot: ShadowRoot | null;
   readonly copiedBills: Pick<CopiedBillQuestion, "refused">;
   cancelCrediting: CancelCrediting | null;
+  mealEndAnswers: ReadonlyMap<string, MealEndAnswer>;
   errorKey: CounterError | undefined;
   closePayForBill(billId: string): void;
   payPanelInset(pane: { billId: string } | "find-bill"): number;
@@ -111,6 +116,8 @@ export class CancelCredit {
     const otherBill = () => this.host.activeTabId !== open.workingOrderId;
     if (this.host.orderParty?.id !== open.partyId || !listed || otherBill()) return this.close();
     this.host.errorKey = undefined;
+    const answers = [...this.host.mealEndAnswers].filter(([id]) => id !== open.workingOrderId);
+    this.host.mealEndAnswers = new Map(answers);
     this.host.cancelCrediting = { ...open, busy: true, paid: { ...open.paid!, error: null } };
     const sent = this.host.sentNow();
     const left = () => this.host.hasLeftParty(open.partyId, sent);

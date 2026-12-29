@@ -630,6 +630,29 @@ describe("Email and Close, no changes on a reopened bill with money left to pay 
     },
   );
 
+  it("closes the window and says why on the order when another till closed the bill", async () => {
+    const { el, box, closeReopenedBill } = await openOwing();
+    closeReopenedBill.mockImplementationOnce(async () => {
+      Object.assign(box, { status: "placed", reopened: false, revision: 8 });
+      throw { code: "working_order.out_of_date", status: 409 };
+    });
+    void (await openWindow(el)).send!(ANA);
+    await expect.poll(() => emailWindow(el)).toBeNull();
+    await expect.poll(() => redLine(el)).toBe(codeMessage("working_order.out_of_date"));
+    expect(closeReopenedBill).toHaveBeenCalledOnce();
+  });
+
+  it("refuses Email, sending nothing, while a dish is not yet saved", async () => {
+    const { el, closeReopenedBill } = await openOwing();
+    const shown = await openWindow(el);
+    tableOrder(el).draftStore!.addProduct(tea, "1");
+    void shown.send!(ANA);
+    await expect
+      .poll(() => emailWindow(el)?.refusal)
+      .toMatchObject({ message: codeMessage("draft.out_of_date") });
+    expect(closeReopenedBill).not.toHaveBeenCalled();
+  });
+
   it("closes the window and asks whether the table paid when the box refuses a copied bill", async () => {
     const { el } = await openOwing({ bill: { fromCopy: true } }, [copied]);
     void (await openWindow(el)).send!(ANA);

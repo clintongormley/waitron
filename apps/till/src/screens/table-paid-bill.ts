@@ -181,6 +181,7 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
       const row = reopened(billId);
       return row && reopenedUnsettled(row) ? row.revision : undefined;
     },
+    unsaved: () => app.draftSync?.ownEditWaiting === true,
     documentDelivery: () => app.documentDelivery(),
     shows: (billId) => bill.activeTabId === billId && bill.orderScreenShown(),
     say: (error) => {

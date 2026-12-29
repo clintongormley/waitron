@@ -56,6 +56,8 @@ export interface PaidBillCloseTill {
   /** The revision of a reopened bill with money left to pay or give back, which Email and Close, no
    * changes close as it stands; undefined for any other. */
   unsettled?(billId: string): number | undefined;
+  /** Whether the order on screen holds a change the box has not been told of. */
+  unsaved?(): boolean;
   documentDelivery(): Pick<TillDocumentDelivery, "payEmail" | "printOwedReceipt">;
   shows(billId: string): boolean;
   /** Shows why the bill was refused, or that its document did not go; undefined clears it. */
@@ -219,6 +221,7 @@ async function closeUnsettledBill(
   const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
   let answer = closed();
   try {
+    if (till.unsaved?.()) throw { code: "draft.out_of_date" };
     await till.api().closeReopenedBill(view.billId, { ...close, expectedRevision }, { signal });
   } catch (cause) {
     const { code } = invoiceDeliveryRefusalOf(cause);
@@ -575,7 +578,13 @@ export class PaidBillClose {
       else if (shown) this.till.say(closing.refusal);
       const { again, cause } = closing;
       let closed = await this.till.refused(billId, cause);
-      if (!isNetworkFailure(cause)) return;
+      if (!isNetworkFailure(cause)) {
+        if (closed && view.emailing && view.session === this.till.operatorSession()) {
+          this.#update(view, { emailing: false });
+          if (this.till.shows(billId)) this.till.say(closing.refusal);
+        }
+        return;
+      }
       if (!closed && !this.till.shows(billId)) {
         const read = (signal: AbortSignal) => this.till.api().getBillBalance(billId, { signal });
         const balance = await withinLimit(read, READ_LIMIT_MS).catch(() => undefined);
