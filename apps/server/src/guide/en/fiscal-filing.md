@@ -90,9 +90,10 @@ the cause:
   it. If it is, only AEAT can clear it.
 - **The certificate may not send for this business (4112):** install another in **Venue settings →
   Business**, or have its holder registered at AEAT with power to act for the business.
-- **AEAT has suspended the business's access (4141):** only AEAT can clear it.
+- **AEAT has suspended the business's access (4141):** only AEAT can clear it. Write
+  to the email address in its message.
 - **Any other code:** usually nobody at the venue can clear it. Waitron must correct it.
-  Use **Report a problem** to tell Waitron.
+  Use **Report a problem**, then **Send to Waitron Cloud**, to tell Waitron.
 
 The records then go at the next try, or sooner with **Retry now** on
 [Box status](box-status.md#retry-now).

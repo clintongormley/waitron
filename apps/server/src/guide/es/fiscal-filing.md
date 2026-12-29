@@ -102,8 +102,10 @@ hora. La solución depende de la causa:
 - **El certificado no permite enviar en nombre de este negocio (4112):** instala otro en **Ajustes
   del local → Negocio** o registra en la AEAT el apoderamiento de su titular.
 - **La AEAT ha suspendido el acceso del negocio (4141):** solo la AEAT puede resolverlo.
+  Escribe a la dirección de correo que aparece en su mensaje.
 - **Cualquier otro código:** normalmente nadie del local puede resolverlo. Lo tiene que corregir
-  Waitron. Usa **Informar de un problema** para avisar a Waitron.
+  Waitron. Usa **Informar de un problema** y después **Enviar a Waitron Cloud** para avisar a
+  Waitron.
 
 Después, los registros salen en el siguiente intento, o antes con **Reintentar ahora** en
 [Estado del servidor](box-status.md#retry-now).
