@@ -217,11 +217,8 @@ export class TableCodesZoneDialog extends LitElement {
       device: this.device,
       picked: this.#picked,
     };
-    await signInInPlace(continuation, permission, "permission_sign_in.save", {
-      key: CARRIED_CHOICE,
-      value,
-      draft: this,
-    });
+    const handOver = { key: CARRIED_CHOICE, value, draft: this };
+    await signInInPlace(continuation, permission, "permission_sign_in.save", handOver);
     this.busy = false;
     if (this.isConnected) this.#takeCarried();
   }

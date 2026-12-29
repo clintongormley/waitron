@@ -2054,7 +2054,7 @@ export class DashboardApp extends LitElement {
     return html`<wt-dialog
       data-test="permission-sign-in"
       .open=${true}
-      .heading=${t(title)}
+      .heading=${title}
       @wt-close=${(event: Event) => {
         if (event.target === event.currentTarget && generation === this.sessionGeneration)
           this.#permissionContinuation.stop();

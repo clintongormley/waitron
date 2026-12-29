@@ -1,3 +1,5 @@
+import { roleHasPermission } from "@waitron/identity/src/permissions.js";
+import { fill, t } from "./i18n/t.js";
 import { isDashboardPath } from "@waitron/shared";
 import type {
   DashboardHandOver,
@@ -76,7 +78,11 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
     return this.#pending?.started === true;
   }
   get title() {
-    return this.#pending?.title;
+    if (!this.#pending) return undefined;
+    const { permission, title } = this.#pending;
+    const manager = roleHasPermission("manager", permission);
+    const key = manager ? "permission_sign_in.manager" : "permission_sign_in.admin";
+    return fill(key, { action: t(title) });
   }
   get unresolved(): boolean {
     return this.#needsReconciliation || this.#reconciling;

@@ -278,20 +278,17 @@ export class OrderDetailDialog extends LitElement {
           ? "sale.refund"
           : "payment.take";
       if (!continuation.snapshot().permissions.includes(permission)) {
-        await signInInPlace(
-          continuation,
-          permission,
+        const title =
           "refundId" in request
             ? "permission_sign_in.check_payment"
             : "overpaid" in request
               ? "permission_sign_in.take"
-              : "permission_sign_in.refund",
-          {
-            key: ORDER_SETTLEMENT,
-            draft: this.#draft?.scope.id,
-            value: request,
-          },
-        );
+              : "permission_sign_in.refund";
+        await signInInPlace(continuation, permission, title, {
+          key: ORDER_SETTLEMENT,
+          draft: this.#draft?.scope.id,
+          value: request,
+        });
         if (
           !this.isConnected ||
           this.orderId !== request.id ||

@@ -204,12 +204,26 @@ async function begin(h: Awaited<ReturnType<typeof mount>>) {
   return { controller, result };
 }
 
+it.each([
+  ["node.manage", "cloud", "an administrator to change Waitron Cloud"],
+  ["menu.manage", "cloud", "a manager to change Waitron Cloud"],
+  ["system.manage", "certificate", "a manager to check this certificate"],
+] as const)("names the default role for %s", async (permission, action, expected) => {
+  const h = await mount();
+  const controller = new AbortController();
+  const title = `permission_sign_in.${action}` as const;
+  const result = h.continuation.signIn({ title, permission, signal: controller.signal });
+  await vi.waitFor(() => expect(dialog(h.app)?.heading).toBe("Sign in as " + expected));
+  controller.abort();
+  await expect(result).resolves.toBe("stopped");
+});
+
 it("gives a read-only module an explicit local sign-in and Cancel preserves the current session/surface", async () => {
   const h = await mount();
   const before = h.continuation.snapshot();
   const { controller, result } = await begin(h);
   expect(h.continuation.snapshot().accountGeneration).toBeGreaterThan(before.accountGeneration);
-  expect(dialog(h.app)!.heading).toBe("Sign in as an administrator to change Waitron Cloud");
+  expect(dialog(h.app)!.heading).toBe("Sign in as a manager to change Waitron Cloud");
   expect(dialog(h.app)!.querySelector("p")).toBeNull();
   controller.abort();
   await expect(result).resolves.toBe("stopped");
