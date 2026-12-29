@@ -1,3 +1,4 @@
+import { staffBill } from "./sale-originals.js";
 import { tableBill } from "./working-order-edit-state.js";
 import { paymentDeadline } from "./collection-key.js";
 import { copiedCollection } from "./copied-bill-mark.js";
@@ -164,7 +165,7 @@ function findBillsRelation(
     left join invoice_series sr on sr.id = s.series_id
     left join unpaid_departures ud on ud.working_order_id = wo.id
     left join parties p on p.id = wo.party_id
-    where (${inZones?.(sql`wo.id`) ?? sql`1`}) and (${eligible})
+    where (${inZones?.(sql`wo.id`) ?? sql`1`}) and (${eligible}) and ${staffBill(sql`wo.advance_booking_id`)}
       and (wo.source <> ${"customer"} or s.id is not null or ${fromTable} ${includeCopies ? sql`or ${copiedCollection(sql`wo.id`)}` : sql.empty()})
   ), bills as (
     select f.*, z.name as zone_name,
