@@ -39,8 +39,14 @@ interface Key {
 }
 
 type ReaderOwner =
-  | { workingOrderId: string; bookingId?: never; submissionId?: never }
-  | { workingOrderId?: never; bookingId: string; submissionId: string; billPaymentId?: never };
+  | { workingOrderId: string; bookingId?: never; bookingDocument?: never; submissionId?: never }
+  | {
+      workingOrderId?: never;
+      bookingId: string;
+      bookingDocument: NonNullable<typeof payments.$inferSelect.bookingDocument>;
+      submissionId: string;
+      billPaymentId?: never;
+    };
 
 interface NewPayment {
   requestedBy?: string;
@@ -107,6 +113,7 @@ async function insertPayment(
     workingOrderId: params.workingOrderId,
     bookingId: params.bookingId,
     bookingSubmissionId: params.submissionId,
+    bookingDocument: params.bookingDocument,
     requestedBy: params.requestedBy ?? null,
     nodeId: params.nodeId,
     provider: params.provider,

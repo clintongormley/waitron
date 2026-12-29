@@ -33,6 +33,7 @@ CREATE TABLE `payments` (
 	`working_order_id` text,
 	`booking_id` text,
 	`booking_submission_id` text,
+	`booking_document` text,
 	`source` text NOT NULL,
 	`device_id` text,
 	`sale_id` text,
@@ -81,8 +82,8 @@ CREATE TABLE `payments` (
 	FOREIGN KEY (`resolved_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`hold_decided_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "payments_owner_ck" CHECK(
-      ("payments"."working_order_id" is not null and "payments"."booking_id" is null and "payments"."booking_submission_id" is null)
-      or ("payments"."working_order_id" is null and "payments"."booking_id" is not null and "payments"."booking_submission_id" is not null
+      ("payments"."working_order_id" is not null and "payments"."booking_id" is null and "payments"."booking_submission_id" is null and "payments"."booking_document" is null)
+      or ("payments"."working_order_id" is null and "payments"."booking_id" is not null and "payments"."booking_submission_id" is not null and "payments"."booking_document" is not null
         and "payments"."bill_payment_id" is null and "payments"."source" <> 'customer' and "payments"."state" <> 'initiated')),
 	CONSTRAINT "payments_customer_claim_ck" CHECK("payments"."source" <> 'customer' or "payments"."reconcile_remediated_at" is null
         or ("payments"."resolution_outcome" is 'failed' and "payments"."sale_id" is null
@@ -150,6 +151,7 @@ BEGIN
   WHERE NOT (
     new.id IS old.id
     AND new.booking_id IS old.booking_id
+    AND new.booking_document IS old.booking_document
     AND new.booking_submission_id IS old.booking_submission_id
     -- A card's row follows its bill payment off an abandoned bill (Reopen bill's carry).
     AND (new.working_order_id IS old.working_order_id

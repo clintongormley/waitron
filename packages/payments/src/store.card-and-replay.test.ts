@@ -345,6 +345,14 @@ describe("booking reader attempts", () => {
       origin: deviceOrigin(deviceId),
       nodeId,
       bookingId,
+      bookingDocument: {
+        partySize: 4,
+        bookingDate: "2026-12-30",
+        tableId: null,
+        invoice: { kind: "ticket" },
+        purpose: "deposit",
+        delivery: { medium: "email", recipient: "ana@example.com" },
+      } as const,
       submissionId: crypto.randomUUID(),
       provider: "stripe",
       paymentRef: "deposit",
@@ -369,9 +377,15 @@ describe("booking reader attempts", () => {
         bookingId,
         workingOrderId: null,
         bookingSubmissionId: attempt.submissionId,
+        bookingDocument: attempt.bookingDocument,
         state: "captured",
       },
     ]);
+    await expect(
+      suite.db
+        .update(payments)
+        .set({ bookingDocument: { ...attempt.bookingDocument, partySize: 5 } }),
+    ).rejects.toThrow(/a payment cannot make that change/);
     await expect(start("unfiled", crypto.randomUUID())).rejects.toThrow(/booking_id/);
     const saleId = await seedSale(suite.db, seeded);
     await withTransaction(suite.db, (tx) => associatePaymentWithSale(tx, { ...attempt, saleId }));

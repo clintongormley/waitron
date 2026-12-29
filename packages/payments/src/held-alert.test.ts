@@ -510,6 +510,14 @@ it("identifies a held booking charge without a bill", async () => {
       origin: deviceOrigin(deviceId),
       nodeId,
       bookingId,
+      bookingDocument: {
+        partySize: 4,
+        bookingDate: "2026-12-30",
+        tableId: null,
+        invoice: { kind: "ticket" },
+        purpose: "deposit",
+        delivery: { medium: "email", recipient: "ana@example.com" },
+      } as const,
       submissionId: crypto.randomUUID(),
       amount: decimal("12.10"),
     });

@@ -1,3 +1,4 @@
+import type { BookingDocumentDelivery, IssueBookingAdvanceRequest } from "@waitron/module";
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {
@@ -7,6 +8,7 @@ import {
   enumType,
   flag,
   id,
+  json,
   label,
   money,
   newId,
@@ -54,6 +56,12 @@ export const payments = table(
     // A foreign key would require the optional bookings module on every box.
     bookingId: id("booking_id"),
     bookingSubmissionId: id("booking_submission_id"),
+    bookingDocument: json<
+      Pick<IssueBookingAdvanceRequest, "bookingDate" | "partySize" | "tableId" | "invoice"> & {
+        purpose: "deposit" | "advance";
+        delivery: BookingDocumentDelivery;
+      }
+    >("booking_document"),
     // The device that started the payment; a stuck payment's sale is filed under it.
     source: customerSaleSourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
@@ -115,8 +123,8 @@ export const payments = table(
     check(
       "payments_owner_ck",
       sql`
-      (${t.workingOrderId} is not null and ${t.bookingId} is null and ${t.bookingSubmissionId} is null)
-      or (${t.workingOrderId} is null and ${t.bookingId} is not null and ${t.bookingSubmissionId} is not null
+      (${t.workingOrderId} is not null and ${t.bookingId} is null and ${t.bookingSubmissionId} is null and ${t.bookingDocument} is null)
+      or (${t.workingOrderId} is null and ${t.bookingId} is not null and ${t.bookingSubmissionId} is not null and ${t.bookingDocument} is not null
         and ${t.billPaymentId} is null and ${t.source} <> 'customer' and ${t.state} <> 'initiated')`,
     ),
     unique("payments_booking_submission_key").on(t.bookingSubmissionId),
