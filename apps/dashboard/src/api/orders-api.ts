@@ -109,6 +109,7 @@ export interface OrderRefundDto {
   tip: string;
   state: string;
   reason: string;
+  note?: string;
   createdAt: string;
 }
 
@@ -403,6 +404,7 @@ export class OrdersApi extends ReportingApi {
       split?: true;
       cashInstead?: true;
       outside?: true;
+      outsideNote?: string;
     } & ({ appliedAmount: string } | { keptTip: true; tipAmount: string }),
   ): Promise<{ refund: OrderRefund; balance: OrderMoney }> {
     return this.#request(

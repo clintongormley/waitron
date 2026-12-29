@@ -628,7 +628,8 @@ Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la 
 Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a la tarjeta, elígela.
 Elige **Fuera de Waitron** si envías tú el dinero, por ejemplo por transferencia bancaria. El botón
 dice entonces, por ejemplo, **Registrar 10,00 € devueltos**. Waitron solo registra la devolución y no
-se abre ningún cajón. Necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso.
+se abre ningún cajón. Puedes añadir una referencia en **Nota**. Necesitas **Dar devoluciones en
+efectivo** o el PIN de alguien que tenga ese permiso.
 
 Mientras la cuenta no tenga factura, o cuando su factura ya ha descontado ese pago, **Devolver**
 junto a un pago que tiene su propio ticket o factura abre [Devolución desde un ticket](table-service.md#give-money-back)
@@ -851,7 +852,8 @@ A veces el dinero no se devuelve desde una caja: una empresa pagó su reserva po
 y le devuelves el dinero de la misma forma. Para el pago de una reserva puedes elegir **Fuera de
 Waitron**, incluso en una caja que no admite efectivo. Envía tú el dinero, porque Waitron solo registra
 la devolución y rectifica el ticket o la factura. El botón indica entonces, por ejemplo, **Registrar
-8,00 € devueltos**. Necesitas **Dar devoluciones en efectivo**, igual que para devolver en efectivo.
+8,00 € devueltos**. Puedes añadir una referencia en **Nota**. Necesitas **Dar devoluciones en
+efectivo**, igual que para devolver en efectivo.
 
 Cuando se complete la
 devolución, elige **Volver al ticket** o **Cuentas**.
@@ -2562,11 +2564,11 @@ Waitron no la devuelve. No puedes quedarte con la diferencia mientras otra cuent
 cuando el dinero que la cuenta ya ha recibido cubre la comida.
 
 **Devolver la diferencia.** Elige **Devolver la diferencia** si prefieres devolver lo que la cuenta
-no necesita. Elige **Fuera de Waitron** si envías tú el dinero, o **Efectivo**. Necesitas **Dar
-devoluciones en efectivo**; si no lo tienes, elige a alguien que lo tenga y pídele que introduzca su
-PIN. Waitron corrige el ticket o la factura del pago, emite la factura de la cuenta y cierra la
-cuenta. Una cuenta que aún tiene platos sin enviar a cocina sigue abierta. Si devuelves en efectivo,
-entrega el dinero.
+no necesita. Elige **Fuera de Waitron** si envías tú el dinero, o **Efectivo**. Con **Fuera de
+Waitron**, puedes añadir una referencia en **Nota**. Necesitas **Dar devoluciones en efectivo**; si no
+lo tienes, elige a alguien que lo tenga y pídele que introduzca su PIN. Waitron corrige el ticket o la
+factura del pago, emite la factura de la cuenta y cierra la cuenta. Una cuenta que aún tiene platos sin
+enviar a cocina sigue abierta. Si devuelves en efectivo, entrega el dinero.
 Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero.
 Lo que pagaron los propios comensales no se devuelve.
 Puedes hacerlo aunque otra cuenta del mismo grupo esté abierta.

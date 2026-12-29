@@ -87,6 +87,22 @@ export function parseReason(value: unknown): string {
   }
   return value.trim();
 }
+const NOTE_LIMIT = 200;
+/** The staff's `outsideNote` on a refund, trimmed; none when it is blank or the refund is not
+ * outside Waitron. */
+export function parseOutsideNote(
+  body: Record<string, unknown>,
+  outside: boolean,
+): { outsideNote?: string } {
+  if (!outside || body.outsideNote === undefined) return {};
+  if (typeof body.outsideNote !== "string") throw invalid("outsideNote");
+  const outsideNote = body.outsideNote.trim();
+  // The note is one line. SQLite would store half a surrogate pair as other text, and the same
+  // request sent again would be refused as another one.
+  if (outsideNote.length > NOTE_LIMIT || /[\r\n\p{Surrogate}]/u.test(outsideNote))
+    throw invalid("outsideNote");
+  return outsideNote === "" ? {} : { outsideNote };
+}
 /** A body's `override`, or the approver named `field`, refused as `field` when it is present and
  * not an object. */
 export function parseOverrideField(

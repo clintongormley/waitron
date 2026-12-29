@@ -101,6 +101,7 @@ export function refundFields(
     balance,
   );
   const { cash, outside, paymentId } = fields;
+  const outsideNote = fields.value.note?.trim();
   const payment = balance.payments.find((p) => p.id === paymentId);
   let left = stringToCents(fields.appliedAmount);
   const needsRefund =
@@ -140,6 +141,7 @@ export function refundFields(
             balanceSeen: selected.amount,
             outside: true as const,
             ...(outside.shares ? { split: true as const } : {}),
+            ...(outsideNote ? { outsideNote } : {}),
           }
         : {}),
       ...(fields.manual ? { manualConfirmed: true as const } : {}),
@@ -155,12 +157,14 @@ export interface CardDraft {
   confirmed?: boolean;
   paymentId: string;
   amount: string;
+  note?: string;
 }
 
 export function sameCardDraft(a: CardDraft, b: CardDraft) {
   return (
     a.paymentId === b.paymentId &&
     a.drawer === b.drawer &&
+    a.note?.trim() === b.note?.trim() &&
     ((!a.typed && !b.typed) || a.amount === b.amount) &&
     !!a.terminal === !!b.terminal &&
     !!a.confirmed === !!b.confirmed
@@ -194,6 +198,7 @@ export function cardFields(
     paymentId: selected ? key(selected) : "",
     amount: overpaid,
     drawer: drawers.length === 1 ? drawers[0]!.id : (ui.readRefundDrawer(drawers) ?? ""),
+    note: "",
   };
   const paymentId = selected?.paymentId ?? selected?.shares?.[0]?.paymentId ?? "";
   const requested = ui.typedMoney(value.amount);
@@ -216,6 +221,8 @@ export function cardFields(
     !!cashOffer &&
     !ui.uncountedCash(payments, cashOffer, ui.refundMaximum(cashOffer.maximum, asked));
   const asksDrawer = counted && !!drawers.length;
+  const keepsRoom =
+    !outside && (asksDrawer ? !cash : available.some(({ method }) => method === "outside_waitron"));
   const missingDrawer = !!cash && asksDrawer && !value.drawer;
   const manual = !cash && payments.find((p) => p.id === value.paymentId)?.entry === "manual";
   const ways = ui.refundChoices(offers, payments, {
@@ -234,6 +241,14 @@ export function cardFields(
             choose: (drawer) => change({ ...value, drawer, unavailable: false }),
           })
         : undefined,
+    afterOutside: outside
+      ? ui.outsideNote({
+          locale,
+          value: value.note ?? "",
+          busy,
+          change: (note) => change({ ...value, note }),
+        })
+      : undefined,
     requested: asked,
     busy,
     choose: (offer) => {
@@ -286,10 +301,7 @@ export function cardFields(
             </div>`
           : nothing
       }${field}
-      <div
-        ?data-cash-room=${asksDrawer && !cash}
-        style=${styleMap({ "--ways": String(available.length) })}
-      >
+      <div ?data-cash-room=${keepsRoom} style=${styleMap({ "--ways": String(available.length) })}>
         ${ways}
       </div>`,
   };
@@ -337,6 +349,7 @@ export const moneyStyles = [
     a {
       color: var(--wt-color-primary-text);
     }
+    li > div,
     [data-test="delivery-history"] {
       overflow-wrap: anywhere;
     }
@@ -348,7 +361,7 @@ export const moneyStyles = [
   ui.billHistoryStyles,
   paymentLineStyles,
   css`
-    /* The height Cash from adds under Cash, less the wider gaps wayLines() draws without it. */
+    /* The height of Cash from or Note under the chosen way, less the wider gaps wayLines() draws without it. */
     [data-cash-room] {
       padding-block-end: calc(var(--wt-field-height) + (1 - var(--ways)) * var(--wt-space-1));
     }
@@ -428,7 +441,7 @@ export function history(balance: OrderMoney) {
         payment: (_, __, row) => html`<li>${row}</li>`,
         refund: (_, __, row) => html`<li>${row}</li>`,
         paymentNote: ({ note }) => paymentNoteText(note, currentLocale()),
-        refundNote: ({ reason, drawer }, keptTipOnly) =>
+        refundNote: ({ reason, note, drawer }, keptTipOnly) =>
           [
             !keptTipOnly &&
             reason &&
@@ -436,6 +449,7 @@ export function history(balance: OrderMoney) {
             reason !== es["sales.overpaid"]
               ? `${t("payments.bill.refund_reason")}: ${reason}`
               : "",
+            paymentNoteText(note, currentLocale()),
             drawer &&
               fill(billMoneyWords(currentLocale())["give_back.drawer"], { printer: drawer.name }),
           ]
@@ -476,7 +490,8 @@ function refundLine(paymentMethod: string, refund: OrderRefundDto) {
   return html`<div>
     ${label(key, { amount: money(refund.applied) })} ·
     ${label("orders.detail.tip_returned", { amount: money(refund.tip) })} ·
-    ${stateLabel(refund.state, REFUND_STATES)} · ${refund.reason}
+    ${stateLabel(refund.state, REFUND_STATES)} ·
+    ${refund.reason}${refund.note ? ` · ${paymentNoteText(refund.note, currentLocale())}` : ""}
   </div>`;
 }
 

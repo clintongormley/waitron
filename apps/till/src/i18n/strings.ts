@@ -2942,7 +2942,7 @@ export const en = {
     "This card was keyed on a separate card terminal, so Waitron cannot refund it itself. Refund {amount} on that terminal first, then confirm it here.",
   "bill_refund.terminal_done": "Refunded on the terminal",
   "bill_refund.approvers_failed": "Could not read who can approve this.",
-  "bill_refund.unconfirmed": "The refund got no answer, so it may have been made.",
+  "bill_refund.unconfirmed": "The refund got no answer, so it may have succeeded.",
   // Close without paying
   "close_without_paying.title": "Close without paying",
   "close_without_paying.cancel_bill": "Cancel bill",
@@ -6132,7 +6132,8 @@ export const es: Record<StringKey, string> = {
     "Esta tarjeta se cobró en un datáfono aparte, así que Waitron no puede devolverla por sí mismo. Devuelve primero {amount} en ese datáfono y luego confírmalo aquí.",
   "bill_refund.terminal_done": "Devuelto en el datáfono",
   "bill_refund.approvers_failed": "No se pudo cargar la lista de personas que pueden aprobarlo.",
-  "bill_refund.unconfirmed": "La devolución no obtuvo respuesta, así que puede que se haya hecho.",
+  "bill_refund.unconfirmed":
+    "La devolución no obtuvo respuesta, así que puede que se haya completado.",
   "close_without_paying.title": "Cerrar sin cobrar",
   "close_without_paying.cancel_bill": "Cancelar cuenta",
   "close_without_paying.receipt": "Ticket {number} · impreso a las {time}",

@@ -595,7 +595,8 @@ i la registra com a motiu.
 Si està disponible, **Efectiu** ja està seleccionat. Per retornar els diners a la targeta, tria-la.
 Tria **Fora de Waitron** si envies tu els diners, per exemple per transferència bancària. El botó diu
 llavors, per exemple, **Registra 10,00 € retornats**. Waitron només registra la devolució i no s’obre
-cap calaix. Necessites **Fes devolucions en efectiu** o el PIN d’algú que tingui aquest permís.
+cap calaix. Pots afegir una referència a **Nota**. Necessites **Fes devolucions en efectiu** o el PIN
+d’algú que tingui aquest permís.
 
 Mentre el compte no té cap factura, o quan la factura ja ha descomptat el pagament, **Fes una devolució** al costat d’un
 pagament amb tiquet o factura propis obre [Retorna diners des d’un tiquet](table-service.md#give-money-back)
@@ -818,7 +819,8 @@ De vegades els diners no es retornen des d’una caixa: una empresa va pagar la 
 bancària i li retornes els diners de la mateixa manera. Per al pagament d’una reserva pots triar **Fora
 de Waitron**, fins i tot en una caixa que no accepta efectiu. Envia tu els diners, perquè Waitron només
 registra la devolució i rectifica el tiquet o la factura. Aleshores el botó diu, per exemple, **Registra
-8,00 € retornats**. Et cal **Fes devolucions en efectiu**, igual que per retornar en efectiu.
+8,00 € retornats**. Pots afegir una referència a **Nota**. Et cal **Fes devolucions en efectiu**, igual
+que per retornar en efectiu.
 
 Quan acabi la devolució,
 tria **Torna al tiquet** o **Comptes**.
@@ -872,7 +874,7 @@ t’ho demani i acaba-la abans de confirmar-la a la finestra. Si no tens
 PIN que la registris a Waitron.
 
 Si no hi ha resposta a una devolució, comprova els pagaments del compte abans de tornar-ho a provar. Pot ser que la primera sol·licitud
-ja s’hagi fet.
+ja s’hagi completat.
 
 ## Pren la comanda {#service-steps}
 
@@ -2445,11 +2447,11 @@ retorna. No pots conservar la diferència mentre un altre compte del mateix grup
 quan els diners que ja has cobrat del compte cobreixen l’àpat.
 
 **Retorna la diferència.** Tria **Retorna la diferència** si prefereixes retornar el que el compte
-no necessita. Tria **Fora de Waitron** si envies tu els diners, o **Efectiu**. Et cal **Fes
-devolucions en efectiu**; si no tens el permís, tria algú que el tingui i demana-li que introdueixi
-el seu PIN. Waitron corregeix el tiquet o la factura del pagament, emet la factura del compte i tanca
-el compte. Un compte que encara té plats pendents d’enviar a la cuina continua obert. Si retornes en
-efectiu, dona els diners.
+no necessita. Tria **Fora de Waitron** si envies tu els diners, o **Efectiu**. Amb **Fora de Waitron**,
+pots afegir una referència a **Nota**. Et cal **Fes devolucions en efectiu**; si no tens el permís,
+tria algú que el tingui i demana-li que introdueixi el seu PIN. Waitron corregeix el tiquet o la
+factura del pagament, emet la factura del compte i tanca el compte. Un compte que encara té plats
+pendents d’enviar a la cuina continua obert. Si retornes en efectiu, dona els diners.
 Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners.
 El que han pagat els mateixos comensals no es
 retorna. Ho pots fer encara que un altre compte del mateix grup sigui obert.

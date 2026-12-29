@@ -8,7 +8,7 @@ If Sales loses its connection to the box, choose **Try again** once to reload th
 
 Open a closed bill in that list to keep the extra amount as a tip or refund some or all of it in cash, to a card or outside Waitron. Refund one card at a time. If you used a separate card terminal, make the refund on that terminal before you confirm it here. You can also refund or keep the extra from a payment with its own receipt or invoice, such as a booking payment. Waitron prints or emails the corrected document. If neither is possible, you’ll find it under **Alerts**. To give the whole amount back to the booking's customer, choose **Reopen bill** on a till before you press **Refund**. Settle an open bill in **Bills** on a till.
 
-Under **Cash from**, check which drawer you’ll take the money from. The selected drawer opens when Waitron records the refund. This browser remembers the last drawer you used. If the money comes from elsewhere, choose **Outside Waitron** instead of **Cash**. Waitron then only records the refund, and no drawer opens.
+Under **Cash from**, check which drawer you’ll take the money from. The selected drawer opens when Waitron records the refund. This browser remembers the last drawer you used. If the money comes from elsewhere, choose **Outside Waitron** instead of **Cash**. Waitron then only records the refund, and no drawer opens. You can add a reference in **Note**.
 
 If you kept the extra as a tip by mistake, open the bill in **Orders** and choose **Refund** under the payments.
 

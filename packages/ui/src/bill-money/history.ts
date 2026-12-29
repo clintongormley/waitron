@@ -26,6 +26,7 @@ interface HistoryRefund {
   drawer?: { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   dashboard?: true;
   reason?: string;
+  note?: string;
   refusalReason?: string;
   id: string;
   state: "pending" | "completed" | "failed";
@@ -69,6 +70,7 @@ export function paymentHistory<P extends DisplayPayment>(
   },
   /** False on a page guests see, which never says who paid. */
   namesPayers = true,
+  refundNote = host?.refundNote,
 ) {
   const words = billMoneyWords(locale);
   const t = (key: keyof typeof words) => words[key];
@@ -168,7 +170,7 @@ export function paymentHistory<P extends DisplayPayment>(
       const waiting = refund.state === "pending";
       const note = [
         namesPayers && bookingPayment(balance.payments, payment, locale),
-        host?.refundNote?.(refund, Boolean(kept)),
+        refundNote?.(refund, Boolean(kept)),
       ]
         .filter(Boolean)
         .join("\n");

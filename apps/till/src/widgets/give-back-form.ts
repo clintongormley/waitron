@@ -1,4 +1,4 @@
-import { EMPTY_REQUIRED, payerAmounts, wayLines } from "@waitron/ui";
+import { EMPTY_REQUIRED, outsideNote, payerAmounts, wayLines } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -19,6 +19,7 @@ import { REASON_MAX, moneyPlus, typedMoney } from "../state/bill-payment.js";
 import { money, sumOf, refusalLines, refundFoot, type RefundFoot } from "./give-back-result.js";
 import { recoveryLinkOf, recoveryText, type SendRefusal } from "./give-back-steps.js";
 import {
+  OUTSIDE_WAITRON,
   PURPOSES,
   positive,
   usable,
@@ -38,6 +39,7 @@ import {
 import { helpBadge } from "./help-badge.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { codeMessage } from "../i18n/codes.js";
+import { noteWithWay } from "./bill-refund-ways.js";
 import { cashPayoutRefusal, refundText } from "./refund-payout.js";
 import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
@@ -436,11 +438,15 @@ export function refundWays(
     requested: string | null;
     includeExtra: boolean;
     drawer?: TemplateResult;
-    chosen: string;
-    onChoose: (way: GiveBackWay) => void;
+    busy: boolean;
+    draft: Draft;
+    set: (change: Partial<Draft>) => void;
     reasonText: (reason: GiveBackWaitReason) => string;
   },
 ) {
+  const locale = currentLocale();
+  const { busy, draft, set } = options;
+  const noted = draft.way === OUTSIDE_WAITRON;
   const rows = ways.map((payment) => ({
     id: payment.way,
     name: refundMethodName(wayMethod(payment.way), payment.last4),
@@ -456,10 +462,23 @@ export function refundWays(
       : payment.reason === null
         ? t("give_back.way_not_here")
         : options.reasonText(payment.reason),
-    choose: () => options.onChoose(payment),
+    choose: () => {
+      if (payment.way === draft.way) return;
+      set({ way: payment.way, ...(!positive(payment.extraLeft) && { extraOn: false }) });
+    },
+    field:
+      noted && payment.way === OUTSIDE_WAITRON
+        ? outsideNote({
+            locale,
+            busy,
+            value: draft.outsideNote,
+            change: (outsideNote) => set({ outsideNote }),
+          })
+        : undefined,
   }));
-  return wayLines(rows, options.chosen, currentLocale(), {
+  const lines = wayLines(rows, draft.way, locale, {
     label: t("give_back.back_to"),
-    afterCash: options.chosen === "cash" ? options.drawer : undefined,
+    afterCash: draft.way === "cash" ? options.drawer : undefined,
   });
+  return noteWithWay(lines, noted && rows.length === 1);
 }

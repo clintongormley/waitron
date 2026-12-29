@@ -15,6 +15,7 @@ import {
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { cashFrom } from "@waitron/ui/src/bill-money/cash-from.js";
+import { outsideNote } from "@waitron/ui/src/bill-money/outside-note.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import {
   firstReadNotice,
@@ -780,18 +781,17 @@ export class BookingPaymentDialog extends LitElement {
       }
       ${
         this.#place === "outside_waitron"
-          ? html`<wt-input
-              name="note"
-              label=${t("payment.note")}
-              maxlength="200"
-              .value=${this.note}
-              .disabled=${busy}
-              @wt-change=${(e: CustomEvent<{ value: string }>) => {
-                e.stopPropagation();
-                this.note = e.detail.value;
+          ? outsideNote({
+              name: "note",
+              autocomplete: "",
+              locale,
+              busy,
+              value: this.note,
+              change: (value) => {
+                this.note = value;
                 this.#scope?.changed();
-              }}
-            ></wt-input>`
+              },
+            })
           : this.method === "cash"
             ? cashFrom({
                 locale,

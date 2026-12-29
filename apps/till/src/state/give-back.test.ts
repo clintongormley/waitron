@@ -232,6 +232,24 @@ it("keeps the original cash drawer on a lost receipt refund reply", async () => 
   expect(sent(api, 1).submissionIds).toEqual(sent(api, 0).submissionIds);
 });
 
+it("sends a lost refund's outside note again as it was, apart from the reason's note, and never a changed one", async () => {
+  const api = fakeApi();
+  const session = new GiveBackSession(scope, api);
+  const noted = { ...ask, note: "Cold", outsideNote: "TX1" };
+  const refused = { code: "pin.invalid", status: 403 };
+  api.giveBack.mockRejectedValueOnce(refused).mockRejectedValueOnce(refused);
+  await expect(session.submit("sale-1", noted)).rejects.toMatchObject(refused);
+  await expect(session.submit("sale-1", noted)).rejects.toMatchObject(refused);
+  api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
+  const changed = { ...noted, outsideNote: "TX2" };
+  await expect(session.submit("sale-1", changed)).rejects.toThrow("lost answer");
+  await expect(session.submit("sale-1", noted)).rejects.toMatchObject({ kind: "locked" });
+  await new GiveBackSession(scope, api).resend("sale-1");
+  const ids = api.giveBack.mock.calls.map(([, body]) => body.submissionIds.refund);
+  expect([ids[1] === ids[0], ids[2] === ids[0], ids[3] === ids[2]]).toEqual([true, false, true]);
+  expect(sent(api, 3)).toMatchObject({ note: "Cold", outsideNote: "TX2" });
+});
+
 it("refuses a different request while an earlier one's answer is unknown", async () => {
   const api = fakeApi();
   api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));

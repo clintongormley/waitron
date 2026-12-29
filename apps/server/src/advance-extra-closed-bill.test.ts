@@ -199,7 +199,7 @@ async function pressOf(bill: string, way: Way, amount: string) {
       overpaid: true,
       ...(way !== "card" && { balanceSeen: offered(balance, "cash")!.maximum }),
       ...(offer.shares && { split: true }),
-      ...(way === "outside_waitron" && { outside: true }),
+      ...(way === "outside_waitron" && { outside: true, outsideNote: "TX1" }),
       ...(way === "cash" && { drawer, ...(paidBy === "card" && { cashInstead: true }) }),
     },
   ] as const;
@@ -241,6 +241,12 @@ async function undoTip(
     },
   );
 }
+
+const outsideNotes = ({ payments }: BillBalance) =>
+  payments
+    .flatMap(({ refunds }) => refunds)
+    .filter(({ method }) => method === "outside_waitron")
+    .map(({ note }) => note);
 
 const listed = (bill: string) =>
   inTx(venue(), async (tx) =>
@@ -340,6 +346,10 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
       expect(await figures(made)).toEqual(after);
     }
 
+    const outside = presses.filter(([way]) => way === "outside_waitron");
+    // One refund over both payments puts the note on each.
+    const notes = new Set(outsideNotes(await moneyOf(made.bill)));
+    expect([...notes]).toEqual(outside.length ? ["TX1"] : []);
     expect(await moneyOf(made.bill)).toMatchObject({ status: "settled", overpaid: "0.00" });
     expect(await listed(made.bill)).toEqual([]);
     expect(await advances.integrityIssues()).toEqual([]);
@@ -856,7 +866,7 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
 describe("Refund on the till on a closed bill below its booking's payment", () => {
   it("gives Acme no more than its 3.00", async () => {
     const made = await closedOver();
-    const outside = { outside: true };
+    const outside = { outside: true, outsideNote: "TX1" };
     expect(await tillRefund(made.bill, made.acme, "3.01", outside)).toMatchObject({
       json: { code: "bill.overpaid_changed" },
     });
@@ -866,6 +876,7 @@ describe("Refund on the till on a closed bill below its booking's payment", () =
     expect(await figures(made)).toEqual(settledAt(1500, 1000, 1000));
 
     ok(await tillRefund(made.bill, made.acme, "3.00", outside));
+    expect(outsideNotes(await onAdvance.balance(made.bill))).toEqual(["TX1"]);
     expect(await figures(made)).toEqual(settledAt(1200, 700));
     ok(await tillRefund(made.bill, null, "5.00"));
     expect(await figures(made)).toEqual(settledAt(700));

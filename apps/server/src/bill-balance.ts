@@ -89,6 +89,7 @@ export interface BillRefundView {
   appliedAmount: Decimal;
   tipAmount: Decimal;
   reason: string;
+  note?: string;
   state: "pending" | "completed" | "failed";
   createdAt: string;
   completedAt: string | null;
@@ -417,6 +418,7 @@ export function toRefundView(
     appliedAmount: centsToDecimal(refund.appliedAmount),
     tipAmount: centsToDecimal(refund.tipAmount),
     reason: refund.reason,
+    ...(refund.note && { note: refund.note }),
     state: refund.state,
     createdAt: refund.createdAt,
     completedAt: refund.completedAt,

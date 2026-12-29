@@ -29,7 +29,7 @@ let staff;
 let customer;
 const runs = [];
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "waitron-tunnel-test-"));
+  root = await mkdtemp(join(tmpdir(), "tunnel-"));
   staff = createServer().listen(join(root, "staff.sock"));
   await once(staff, "listening");
   customer = createServer().listen(join(root, "customer-menu.sock"));

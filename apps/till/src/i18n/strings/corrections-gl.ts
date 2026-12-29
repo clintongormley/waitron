@@ -45,7 +45,7 @@ export const galicianCorrections = {
   "bill_refund.terminal_no_pin":
     "O pagamento fíxose noutro datáfono e Waitron non o pode devolver. Devolve {amount} nese datáfono e confírmao aquí.",
   "bill_refund.title": "Devolve un pagamento",
-  "bill_refund.unconfirmed": "Non houbo resposta e pode que se fixese a devolución.",
+  "bill_refund.unconfirmed": "Non houbo resposta e pode que se completase a devolución.",
   "cancel_item.refund": "Cancela e devolve {amount}",
   "cancel_item.refund_at_till": "Este dispositivo non pode devolver este pagamento.",
   "cancel_item.unavailable": "Este prato non se pode cancelar aquí.",

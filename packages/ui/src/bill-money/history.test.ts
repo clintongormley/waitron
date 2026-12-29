@@ -148,6 +148,14 @@ it("uses the actual cash payout and shows a booking payment at receipt time", ()
   expect(list[2].querySelector("wt-icon")?.getAttribute("name")).toBe("calendar");
 });
 
+it("shows a refund's note only when the caller asks for it", () => {
+  const balance = { payments: [{ ...card, refunds: [{ ...refund, note: "Transfer 28 Dec" }] }] };
+  const drawn = (refundNote?: (refund: { note?: string }) => string) =>
+    rows(ui.paymentHistory(balance, "en-GB", "UTC", undefined, true, refundNote))[1]!.description;
+  expect(drawn(({ note }) => `Note: ${note}`)).toMatch(/^Note: Transfer 28 Dec\n/);
+  expect(drawn()).not.toContain("Transfer");
+});
+
 it("lets Pay wrap each original payment and refund while retaining their state", () => {
   const payments = (["pending", "declined", "failed", "received"] as const).map((state, i) => ({
     ...card,

@@ -16,6 +16,7 @@ import {
   cashPayment,
   fiscalRecordCount,
   inTx,
+  refundAsManager,
   seatedWith,
   send,
   type Answer,
@@ -130,6 +131,27 @@ it("keeps the booking note on its payment in Orders before and after settlement"
   const money = await send(orders, admin, "GET", path(billId, "/money"));
   expect(money.json.payments).toMatchObject([booking, { method: "cash" }]);
   expect(money.json.payments).not.toContainEqual(expect.objectContaining({ method: "cash", note }));
+});
+
+it("shows in Orders the note of a refund outside Waitron, before and after settlement", async () => {
+  const note = "Transfer 28 Dec";
+  const { tabId } = await seatedWith(venue(), "Small beer");
+  const refunded = async (amount: string) => {
+    const { json } = await send(orders, admin, "GET", path(tabId, "/money"));
+    const { id } = (json.payments as { id: string }[]).at(-1)!;
+    const more = { outside: true, outsideNote: note } as const;
+    const given = await refundAsManager(venue(), tabId, id, amount, more);
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+  };
+  expect((await cash(tabId, "1.00")).status).toBe(200);
+  await refunded("1.00");
+  const refunds = [{ method: "outside_waitron", applied: "1.00", note }];
+  expect((await detail(tabId)).json.payments).toMatchObject([{ refunds }]);
+  expect((await cashPayment(venue(), venue().cookie, tabId, "3.00")).status).toBe(200);
+  await refunded("1.00");
+  expect((await detail(tabId)).json.tenders).toContainEqual(
+    expect.objectContaining({ refunds: [expect.objectContaining(refunds[0]!)] }),
+  );
 });
 
 const bookingPayment = async (invoice: "ticket" | "full") =>

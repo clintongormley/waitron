@@ -569,7 +569,8 @@ async function openRefundDifference(
     const at = { createdAt: takenOff.createdAt, completedAt: takenOff.createdAt };
     const back = { appliedAmount: "500.00", tipAmount: "0.00", reason: "Overpaid", ...at };
     const ids = { id: "r-1", paymentId: takenOff.id, submissionId: "s-2" };
-    const refund = { ...ids, ...back, state: "completed", method: keep?.refundDifference } as const;
+    const [method, note] = [keep?.refundDifference, keep?.outsideNote];
+    const refund = { ...ids, ...back, state: "completed", method, note } as const;
     return (owed = balanceOf({ ...nothing, payments: [{ ...takenOff, refunds: [refund] }] }));
   };
   const takeOffBookingPayment = vi
@@ -616,6 +617,15 @@ it("sends a new request when Outside Waitron is pressed after cash was refused",
   await vi.waitFor(() => expect(new Set(ids()).size).toBe(2));
 });
 
+it("sends a new request when the note changes after a refusal", async () => {
+  const { el, press, ids } = await openRefundDifference("outside_waitron", "open", false);
+  vi.mocked(el.api.takeOffBookingPayment).mockRejectedValueOnce({ code: "clock.unconfirmed" });
+  await press();
+  emit(inDialog(el, "[name=outside-note]")!, "wt-change", { value: "TX1" });
+  await press();
+  await vi.waitFor(() => expect(new Set(ids()).size).toBe(2));
+});
+
 it("greys Cash in Refund the difference on a till with no drawer", async () => {
   const { el } = await openRefundDifference("outside_waitron", "open", false, undefined, {
     getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [], drawerPrinterId: null }),
@@ -634,13 +644,16 @@ it.each([
     localStorage.clear();
     const opened = await openRefundDifference(way, status, lost, drawer);
     const { el, press, printReceipt, ids } = opened;
+    const outside = way === "outside_waitron";
+    if (outside) emit(inDialog(el, "[name=outside-note]")!, "wt-change", { value: "TX1" });
     await press();
     if (lost) {
       await vi.waitFor(() =>
         expect(text(inDialog(el, "[data-take-off-refusal]"))).toBe(
-          "The refund got no answer, so it may have been made.",
+          "The refund got no answer, so it may have succeeded.",
         ),
       );
+      if (outside) expect(inDialog(el, "[name=outside-note]")).toHaveProperty("disabled", true);
       await press();
       expect(ids()[1]).toBe(ids()[0]);
     }
@@ -659,6 +672,8 @@ it.each([
         expect.objectContaining({ label: message, value: `−${money("500.00")}` }),
       ),
     );
+    const refunded = rows().at(-1) as HTMLElementTagNameMap["wt-menu-row"];
+    expect(refunded.description.includes("Note: TX1\n")).toBe(outside);
     expect(orderSays(el)).toBeNull();
   },
 );

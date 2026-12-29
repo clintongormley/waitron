@@ -1,9 +1,15 @@
 import { compareDecimal, decimal } from "@waitron/shared";
-import type { LitElement, TemplateResult } from "lit";
+import { html, type LitElement, type TemplateResult } from "lit";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
-import { refundChoices as sharedChoices, uncountedCash, whoseMoney } from "@waitron/ui";
+import type { RefundAsk, RefundSubmission } from "../state/bill-payment.js";
+import {
+  outsideNote,
+  refundChoices as sharedChoices,
+  uncountedCash,
+  whoseMoney,
+} from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { sumOf } from "./give-back-result.js";
 import { cashPayoutRefusal } from "./refund-payout.js";
 
@@ -29,13 +35,29 @@ export function waysWithoutDrawer(
   });
 }
 
-/** The way a refund opens on: outside Waitron when a booking's payment, which no till took, goes
- * back first. */
+/** What a window says while a refund that no answer came back for may have succeeded. */
+export const maybeRefunded = (sent?: object) => (sent ? t("bill_refund.unconfirmed") : "");
+
+/** The card an unanswered refund was sent back to. */
+export function refundedCard(payments: readonly Paid[], sent?: RefundSubmission | null) {
+  if (!sent?.unconfirmed || sent.request.outside || sent.request.cashInstead) return undefined;
+  const own = ({ id, method }: Paid) => method === "card" && id === JSON.parse(sent.key)[1];
+  return payments.find(own)?.id;
+}
+
+/** The way a refund opens on: the way of one that has no answer yet, or outside Waitron when a
+ * booking's payment, which no till took, goes back first. */
 export function openingWay(
   offers: readonly RefundDestination[],
   payments: readonly Paid[],
   payment?: Paid,
+  sent?: RefundSubmission,
 ): RefundDestination | undefined {
+  const card = refundedCard(payments, sent);
+  const to = card ? "card" : sent?.request.outside ? "outside_waitron" : "cash";
+  const same = (o: RefundDestination) => o.method === to && (!card || o.paymentId === card);
+  const again = sent && offers.find((offer) => offer.available && same(offer));
+  if (again) return again;
   const cash = offers.find(({ method }) => method === "cash");
   const id = cash?.paymentId ?? cash?.shares?.[0]?.paymentId;
   const first = payments.find((paid) => paid.id === id) ?? payment;
@@ -54,8 +76,9 @@ export function refundChoices(
   requested?: string | null,
   afterCash?: TemplateResult,
   history?: { payments: readonly BillPaymentView[]; timeZone?: string },
+  afterOutside?: TemplateResult,
 ) {
-  return sharedChoices(offers, payments, {
+  const ways = sharedChoices(offers, payments, {
     locale: currentLocale(),
     history,
     chosen,
@@ -63,14 +86,26 @@ export function refundChoices(
     choose,
     requested,
     afterCash: chosen === "cash" ? afterCash : undefined,
+    afterOutside: chosen === "outside_waitron" ? afterOutside : undefined,
     reason: (code) => cashPayoutRefusal(code) ?? codeMessage(code),
     detail: whoseMoney(payments, currentLocale(), requested),
   });
+  return noteWithWay(ways, chosen === "outside_waitron" && offers.length === 1);
+}
+
+/** The only way and its note stay together, clear of the gap between the window's parts. */
+export const noteWithWay = (ways: TemplateResult, alone: boolean) =>
+  alone ? html`<div>${ways}</div>` : ways;
+
+export function sentNote(way: string, note: string): { outsideNote?: string } {
+  const outsideNote = way === "outside_waitron" && note.trim();
+  return outsideNote ? { outsideNote } : {};
 }
 
 /** Where a bill's refund sends the money. */
 export class BillRefundWays<P extends Paid = BillPaymentView> {
   #way: Way = "cash";
+  #note = "";
 
   constructor(
     private readonly host: Pick<LitElement, "requestUpdate"> & {
@@ -80,6 +115,8 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
       takesCash: boolean;
       noDrawer?: boolean;
       busy: boolean;
+      unanswered?: RefundAsk;
+      inDoubt?: RefundSubmission;
       overpaid?: {
         payments: readonly P[];
         /** Every payment on the bill, to name whose money each way gives back. */
@@ -89,6 +126,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     },
     private readonly requested: () => string | null,
     private readonly chosen: (payment?: P) => void,
+    private readonly noted: () => void = () => {},
   ) {}
 
   get way(): Way {
@@ -100,12 +138,28 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     this.host.requestUpdate();
   }
 
+  /** A note sent with a refund that has no answer yet stays as sent. */
+  get note(): string {
+    const { unanswered } = this.host;
+    return unanswered?.outside ? (unanswered.outsideNote ?? "") : this.#note;
+  }
+  set note(value: string) {
+    this.#note = value;
+    this.host.requestUpdate();
+  }
+
+  get outsideNote() {
+    return sentNote(this.way, this.note);
+  }
+
   get #payments(): readonly P[] {
     return this.host.overpaid?.payments ?? [this.host.payment];
   }
 
   reset() {
-    this.#way = openingWay(this.offers(), this.#payments, this.host.payment)?.method ?? "cash";
+    this.#note = "";
+    const { payment, inDoubt } = this.host;
+    this.#way = openingWay(this.offers(), this.#payments, payment, inDoubt)?.method ?? "cash";
   }
 
   /** What this device may offer; `most` is each way's limit where the box names no ways. */
@@ -153,11 +207,21 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
   ask() {
     if (this.cashPayout()) return { cashInstead: true as const };
     if (this.way !== "outside_waitron") return {};
-    return { outside: true as const, ...(this.#selected()?.shares && { split: true as const }) };
+    const split = this.#selected()?.shares && { split: true as const };
+    return { outside: true as const, ...split, ...this.outsideNote };
   }
 
   render(most: string, afterCash?: TemplateResult) {
     const { payment, overpaid, busy } = this.host;
+    const note = outsideNote({
+      locale: currentLocale(),
+      value: this.note,
+      busy: busy || !!this.host.unanswered?.outside,
+      change: (value) => {
+        this.note = value;
+        this.noted();
+      },
+    });
     return refundChoices(
       this.offers(most),
       overpaid?.onBill ?? this.#payments,
@@ -174,6 +238,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
         payments: this.host.historyPayments,
         timeZone: this.host.timeZone,
       },
+      note,
     );
   }
 }

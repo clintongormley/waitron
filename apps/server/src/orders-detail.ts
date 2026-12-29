@@ -133,6 +133,7 @@ interface OrderRefund {
   tip: Decimal;
   state: string;
   reason: string;
+  note?: string;
   createdAt: string;
 }
 
@@ -744,11 +745,16 @@ const ORDER_REFUND_COLUMNS = {
   tip: refundRows.tipAmount,
   state: refundRows.state,
   reason: refundRows.reason,
+  note: refundRows.note,
   createdAt: refundRows.createdAt,
 };
 
 function orderRefundOf(
-  row: Omit<OrderRefund, "applied" | "tip"> & { applied: number; tip: number },
+  row: Omit<OrderRefund, "applied" | "tip" | "note"> & {
+    applied: number;
+    tip: number;
+    note: string | null;
+  },
 ): OrderRefund {
   return {
     method: row.method,
@@ -756,6 +762,7 @@ function orderRefundOf(
     tip: centsToDecimal(row.tip),
     state: row.state,
     reason: row.reason,
+    ...(row.note && { note: row.note }),
     createdAt: row.createdAt,
   };
 }

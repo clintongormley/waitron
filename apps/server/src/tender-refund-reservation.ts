@@ -133,11 +133,12 @@ export function tenderRefundAmountsFit(
 }
 
 export function assertRefundReplay(
-  refund: { fingerprint: string },
+  refund: { fingerprint: string; note: string | null },
   fingerprint: string,
   submissionId: string,
+  note: string | null = null,
 ): void {
-  if (refund.fingerprint !== fingerprint)
+  if (refund.fingerprint !== fingerprint || refund.note !== note)
     throw new AppError("submission.id_reused", { submissionId });
 }
 
@@ -238,7 +239,7 @@ export async function reserveTenderRefund(
     .from(refunds)
     .where(and(eq(refunds.saleId, saleId), eq(refunds.submissionId, submissionId)));
   if (earlier !== undefined) {
-    assertRefundReplay(earlier, print, submissionId);
+    assertRefundReplay(earlier, print, submissionId, request.outsideNote);
     if ("authorize" in actor) await actor.authorize();
     return { refund: earlier, replayed: true };
   }
@@ -402,6 +403,7 @@ export async function reserveTenderRefund(
     appliedAmount,
     tipAmount,
     reason: correction?.reason ?? reason,
+    note: request.outsideNote,
     requestedBy: actor.requestedBy,
     authorizedBy,
     method,

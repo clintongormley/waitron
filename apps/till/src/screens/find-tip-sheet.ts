@@ -1,4 +1,10 @@
-import { openingWay, refundChoices, waysWithoutDrawer } from "../widgets/bill-refund-ways.js";
+import {
+  maybeRefunded,
+  openingWay,
+  refundChoices,
+  sentNote,
+  waysWithoutDrawer,
+} from "../widgets/bill-refund-ways.js";
 import {
   RefundDrawer,
   missingRefundRight,
@@ -13,6 +19,7 @@ import { codeMessage } from "../i18n/codes.js";
 import {
   EMPTY_REQUIRED,
   formMessage,
+  outsideNote,
   payerAmounts,
   payoutParts,
   keepableOverpaid,
@@ -71,7 +78,8 @@ import {
   refusalWords,
   terminalStep,
 } from "../widgets/give-back-steps.js";
-import { refusalOf, unansweredAfter, type RefundSubmission } from "../state/bill-payment.js";
+import type { RefundSubmission } from "../state/bill-payment.js";
+import { refusalOf, refusedBeforeRoute, unansweredAfter } from "../state/bill-payment.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { refundNeed, refusedRight, type RefundRight } from "../state/bill-state.js";
 import { readRefundAuthorizers } from "./refund-outcome.js";
@@ -136,12 +144,39 @@ export class TipRefund {
     this.choice = offer;
     if (!offer) {
       this.typed = null;
+      this.#note = "";
       this.feedback.reset();
     }
     this.host.requestUpdate();
   }
   /** Null until the first key: till then the field holds the whole amount and the keypad replaces it. */
   typed: string | null = null;
+  #note = "";
+  /** This bill's refund of the same money that no answer has come back for. */
+  inDoubt(overpaid: boolean) {
+    const sent = this.retry.submission;
+    const own = sent?.unconfirmed && JSON.parse(sent.key)[0] === this.bill;
+    return own && !!sent.request.overpaid === overpaid ? sent : undefined;
+  }
+  /** One sent outside Waitron keeps its note as sent: a changed one would make a second refund. */
+  unanswered(overpaid: boolean) {
+    const own = this.inDoubt(overpaid)?.request;
+    return own?.outside ? own : undefined;
+  }
+  note({ overpaid }: { overpaid: boolean }) {
+    return (this.unanswered(overpaid) ?? { outsideNote: this.#note }).outsideNote ?? "";
+  }
+  noteField(overpaid: boolean) {
+    return outsideNote({
+      locale: currentLocale(),
+      value: this.note({ overpaid }),
+      busy: this.busy || !!this.unanswered(overpaid),
+      change: (value) => {
+        this.#note = value;
+        this.host.requestUpdate();
+      },
+    });
+  }
   readonly feedback: AmountFeedback;
   type(amount: string) {
     if (this.busy) return;
@@ -419,7 +454,7 @@ export class TipRefund {
         ...source,
         ...(split ? { split: true } : {}),
         ...(part.cashInstead ? { cashInstead: true } : {}),
-        ...(part.outside ? { outside: true } : {}),
+        ...(part.outside ? { outside: true, ...sentNote("outside_waitron", this.note(part)) } : {}),
         ...(part.manual ? { manualConfirmed: true } : {}),
       }),
       this.retry.submission,
@@ -461,6 +496,7 @@ export class TipRefund {
           replayed: result.replayed === true,
         });
       } catch (error) {
+        const earlier = this.retry.submission;
         this.retry.submission = unansweredAfter(submission, error, this.#lost);
         if (this.retry.submission?.unconfirmed) {
           this.ending = undefined;
@@ -471,6 +507,8 @@ export class TipRefund {
         }
         const refusal = refusalOf(error);
         if (signInEnded(this.host, refusal.code)) return;
+        const unsettled = refusedBeforeRoute(error) || /^(pin|authorization)\./.test(refusal.code);
+        if (earlier?.unconfirmed && unsettled) this.retry.submission = earlier;
         if (this.#pending) {
           this.#lost = false;
           this.approval = undefined;
@@ -608,6 +646,8 @@ export function tipSheet(
         if (refund.typed !== null) pressIfEnabled(refund.button);
       },
     });
+    const unsure = maybeRefunded(refund.inDoubt(undecided));
+    const red = refusal || (cash && refund.drawer.error) || unsure;
     const back = () => {
       if (!refund.busy) refund.choose();
     };
@@ -636,12 +676,12 @@ export function tipSheet(
           @keydown=${(event: KeyboardEvent) => submitOnEnter(event, refund.button)}
         >
           ${refund.notice()} ${entry.field}
-          ${refundChoices(offers, payments, selected.method === "card" ? selected.paymentId! : selected.method, refund.busy, (o) => refund.choose(o), amount, refund.drawer.field(refund.busy), { payments, timeZone })}
+          ${refundChoices(offers, payments, selected.method === "card" ? selected.paymentId! : selected.method, refund.busy, (o) => refund.choose(o), amount, refund.drawer.field(refund.busy), { payments, timeZone }, refund.noteField(undecided))}
           ${entry.pad}
         </div>
         ${refundFooter(
-          html`<wt-form-actions .error=${refusal ?? (cash ? refund.drawer.error : "")}>
-            ${leftToRefund(left)}
+          html`<wt-form-actions .error=${red}>
+            ${tightest && red && !Number(left) ? nothing : leftToRefund(left)}
             <wt-button
               variant="primary"
               data-refund-continue
@@ -655,7 +695,7 @@ export function tipSheet(
         )} </wt-step-sheet
       >${refund.approvalView()}`;
   }
-  const first = openingWay(offers, payments);
+  const first = openingWay(offers, payments, undefined, refund?.inDoubt(undecided));
   const action =
     !refund || blocked || !first || !total
       ? nothing

@@ -5,9 +5,9 @@ import {
   readRefundDrawer,
   rememberRefundDrawer,
 } from "@waitron/ui/src/bill-money/cash-from.js";
+import { outsideNote } from "@waitron/ui/src/bill-money/outside-note.js";
 import { wayLines, wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
-import "@waitron/ui/src/components/wt-input.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -226,8 +226,7 @@ export class BookingPaymentActions extends LitElement {
       p[data-way] {
         margin-block-start: var(--wt-space-4);
       }
-      wt-placeholder + .first-read-notice[data-stage="waiting"],
-      p[data-way] + wt-input {
+      wt-placeholder + .first-read-notice[data-stage="waiting"] {
         margin-block-start: var(--wt-space-2);
       }
       .answers {
@@ -371,22 +370,21 @@ export class BookingPaymentActions extends LitElement {
       },
       field:
         this.method === "outside_waitron"
-          ? html`<wt-input
-              name="note"
-              @keydown=${(event: KeyboardEvent) =>
+          ? outsideNote({
+              name: "note",
+              autocomplete: "",
+              locale,
+              busy,
+              value: this.note,
+              keydown: (event) =>
                 submitOnEnter(
                   event,
                   this.renderRoot.querySelector<HTMLElement>("wt-button[variant=primary]"),
-                )}
-              label=${t("payment.note")}
-              maxlength="200"
-              .value=${this.note}
-              .disabled=${busy}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                event.stopPropagation();
-                this.note = event.detail.value;
-              }}
-            ></wt-input>`
+                ),
+              change: (value) => {
+                this.note = value;
+              },
+            })
           : undefined,
     };
     const cash = {

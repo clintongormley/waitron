@@ -25,15 +25,17 @@ export function compactKeys(host: ReactiveControllerHost): MediaQueryController 
  * A dialog can reserve the typing error’s height under the amount so a half-typed value does not
  * move the keys. When the body still scrolls by more than its padding under the keys, it gives up
  * that room, then takes tighter spacing (`tight`), which a short screen has from the start. While
- * it scrolls by more than all its padding, it then takes the tightest (`tightest`).
- * When it still scrolls, it is scrolled so the keypad's last row ends above the buttons, with as
- * much of the body's padding under it as is left over its heading but never less than a quarter of
- * it, whenever its contents change size. No step goes back while the window keeps its size, nor
- * does the height of what holds the keypad, so a field that goes moves no key; a resized window
- * measures again from full-size keys. In a dialog, choosing from a dropdown or focusing the amount
- * scrolls to the keys again. A form sheet keeps the first rows in view on opening, unless only the
- * space around them is hidden by scrolling to the keys, and scrolls to the keys when the amount or
- * keypad takes focus.
+ * it scrolls by more than all its padding, it then takes the tightest (`tightest`), and then a list
+ * of refund ways scrolls (in Bills, elsewhere only with earlier refunds, and only where one and a
+ * half choices show), moving to the chosen way only when that way or the list's room changes. When
+ * it still scrolls, it is scrolled so the keypad's last row ends above the buttons, with as much of
+ * the body's padding under it as is left over its heading but never less than a quarter of it,
+ * whenever its contents change size or, while that list scrolls, at every redraw. No step goes back
+ * while the window keeps its size, nor does the height of what holds the keypad, so a field that
+ * goes moves no key; a resized window measures again from full-size keys. In a dialog, choosing
+ * from a dropdown or focusing the amount scrolls to the keys again. A form sheet keeps the first
+ * rows in view on opening, unless only the space around them is hidden by scrolling to the keys,
+ * and scrolls to the keys when the amount or keypad takes focus.
  */
 export class DialogKeysFit implements ReactiveController {
   readonly #host: LitElement;
@@ -48,6 +50,8 @@ export class DialogKeysFit implements ReactiveController {
   #held: HTMLElement | null = null;
   /** The least space left under the keys while `#held` is set. */
   #gap = Infinity;
+  /** The way the scrolling list last moved to, and the list's room then. */
+  #listed: { chosen: Element | undefined; room: string } | null = null;
   #dialog: LitElement | null = null;
   #scroller: HTMLElement | null = null;
   /** The dialog's children being watched: what the host draws in it can change. */
@@ -127,6 +131,7 @@ export class DialogKeysFit implements ReactiveController {
     this.#watch(this.#host.renderRoot.querySelector<LitElement>(this.#sheet));
     if (this.#pad() === null) this.#release();
     if (this.#scroller !== null) this.#watchContents();
+    if (this.#dialog?.querySelector("[data-scroll-refunds]")) this.#scheduleFit();
     void this.#amount()?.updateComplete.then(() => this.#keepErrorRoom());
   }
 
@@ -184,27 +189,29 @@ export class DialogKeysFit implements ReactiveController {
     }
     if (pad === null) return;
     const ways = this.#dialog?.querySelector<HTMLElement>(
-      ":is([data-how],p[data-way]):has([data-refunded])",
+      ":is([data-how],p[data-way]):is(:has([data-refunded]),[data-tip] *)",
     );
     if (ways && overflow > spare) {
       // Share the spare padding with the keys. A strip showing only one choice hides the others.
       const room = ways.offsetHeight - overflow + Math.floor(spare * 0.75);
       const tap = parseFloat(getComputedStyle(ways).getPropertyValue("--wt-tap-min"));
       if (room >= 1.5 * tap) {
-        const opening = !ways.hasAttribute("data-scroll-refunds");
         ways.toggleAttribute("data-scroll-refunds", true);
         ways.style.setProperty("--refund-room", room + "px");
-        if (opening) {
-          const selected = [...ways.querySelectorAll("wt-choice-tile")].find(
-            (tile) => tile.selected,
-          );
-          if (selected)
-            ways.scrollTop = Math.max(
-              0,
-              selected.getBoundingClientRect().bottom - ways.getBoundingClientRect().bottom,
-            );
-        }
         overflow = scroller.scrollHeight - scroller.clientHeight;
+      }
+    }
+    if (ways?.hasAttribute("data-scroll-refunds")) {
+      const view = ways.getBoundingClientRect();
+      const chosen = [...ways.querySelectorAll("wt-choice-tile")].find((tile) => tile.selected);
+      const room = ways.style.getPropertyValue("--refund-room");
+      // Otherwise the list stays where staff scrolled it.
+      const moves = chosen !== this.#listed?.chosen || room !== this.#listed?.room;
+      this.#listed = { chosen, room };
+      for (const part of moves ? [chosen?.nextElementSibling, chosen] : []) {
+        if (!part) continue;
+        const { top, bottom } = part.getBoundingClientRect();
+        ways.scrollTop += Math.max(0, bottom - view.bottom) + Math.min(0, top - view.top);
       }
     }
     if (
@@ -228,6 +235,7 @@ export class DialogKeysFit implements ReactiveController {
     const ways = this.#dialog?.querySelector<HTMLElement>("[data-scroll-refunds]");
     ways?.removeAttribute("data-scroll-refunds");
     ways?.style.removeProperty("--refund-room");
+    this.#listed = null;
     this.#held?.style.removeProperty("min-block-size");
     this.#held = null;
     this.#gap = Infinity;

@@ -15,7 +15,7 @@ export class BookingDifferenceRefund {
   readonly #ways: BillRefundWays<typeof PAID>;
   readonly #drawer: RefundDrawer;
   #drawerApi?: DrawerRead;
-  /** After a refund that got no answer, the way and drawer it was sent with stay. */
+  /** After a refund that got no answer, the way, drawer and note it was sent with stay. */
   locked = false;
 
   constructor(host: LitElement, chosen: () => void) {
@@ -53,9 +53,10 @@ export class BookingDifferenceRefund {
     return this.#ways.way === "outside_waitron" ? "outside_waitron" : "cash";
   }
 
-  get ask(): Pick<BookingKeep, "refundDifference" | "drawer"> {
+  get ask(): Pick<BookingKeep, "refundDifference" | "drawer" | "outsideNote"> {
     const way = this.#way;
-    return { refundDifference: way, ...(way === "cash" && this.#drawer.request) };
+    const drawer = way === "cash" && this.#drawer.request;
+    return { refundDifference: way, ...drawer, ...this.#ways.outsideNote };
   }
 
   get error(): string {

@@ -671,7 +671,8 @@ nota, como no caso de **Outro**, pedirache que a escribas. A nota queda rexistra
 Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os cartos á tarxeta, escóllea.
 Escolle **Fóra de Waitron** se envías ti os cartos, por exemplo por transferencia bancaria. O botón di
 entón, por exemplo, **Rexistra 10,00 € devoltos**. Waitron só rexistra a devolución e non se abre ningún
-caixón. Precisas **Fai devolucións en efectivo** ou o PIN de quen teña ese permiso.
+caixón. Podes engadir unha referencia en **Nota**. Precisas **Fai devolucións en efectivo** ou o PIN de
+quen teña ese permiso.
 
 Se o pagamento ten un tícket ou unha factura de seu, **Devolve** a carón do pagamento abre
 [Devolver diñeiro desde un tícket](table-service.md#give-money-back) nese documento mentres a
@@ -897,8 +898,8 @@ introduza o seu PIN e prema **Autoriza**.
 transferencia bancaria e devólveslle os cartos do mesmo xeito. Para o pagamento dunha reserva podes
 escoller **Fóra de Waitron**, mesmo nun punto de venda que non admite efectivo. Envía ti os cartos,
 porque Waitron só rexistra a devolución e rectifica o tícket ou a factura. O botón di entón, por
-exemplo, **Rexistra 8,00 € devoltos**. Precisas **Fai devolucións en efectivo**, igual que para devolver
-en efectivo.
+exemplo, **Rexistra 8,00 € devoltos**. Podes engadir unha referencia en **Nota**. Precisas **Fai
+devolucións en efectivo**, igual que para devolver en efectivo.
 
 Unha vez feita a
 devolución, escolle **Volve ao tícket** ou **Contas**.
@@ -2641,13 +2642,12 @@ Waitron non a devolve. Non podes conservar a diferenza se hai outra conta aberta
 mesmo grupo ou se o que xa se cobrou na conta cobre a comida.
 
 **Devolve a diferenza.** Escolle **Devolve a diferenza** se prefires devolver o que a conta non
-precisa. Escolle **Fóra de Waitron** se envías ti os cartos, ou **Efectivo**. Precisas o permiso
-**Fai devolucións en efectivo**. Se non o tes, escolle alguén que o teña e pídelle que introduza o
-PIN. Waitron corrixe o tícket ou a factura do pagamento, emite a factura da conta e pecha a conta.
-Se na conta aínda hai pratos sen enviar á cociña, segue aberta. Se devolves en efectivo, entrega os
-cartos.
-Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos.
-O que pagaron os propios comensais non se devolve. Podes facelo aínda
+precisa. Escolle **Fóra de Waitron** se envías ti os cartos, ou **Efectivo**. Con **Fóra de Waitron**,
+podes engadir unha referencia en **Nota**. Precisas o permiso **Fai devolucións en efectivo**. Se non o
+tes, escolle alguén que o teña e pídelle que introduza o PIN. Waitron corrixe o tícket ou a factura do
+pagamento, emite a factura da conta e pecha a conta. Se na conta aínda hai pratos sen enviar á cociña,
+segue aberta. Se devolves en efectivo, entrega os cartos. Se aparece **Orixe do efectivo**, escolle o
+caixón do que sacarás os cartos. O que pagaron os propios comensais non se devolve. Podes facelo aínda
 que haxa outra conta aberta do mesmo grupo.
 
 ## Adiar o pagamento {#deferred-payment}

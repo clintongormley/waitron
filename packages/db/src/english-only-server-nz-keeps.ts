@@ -211,7 +211,7 @@ export const SERVER_NZ_KEEPS = {
     reason: "Spanish payment and receipt wording, address and operation description",
     findings: 12,
   },
-  "apps/till/src/till-app-bill-payments.test.ts": {
+  "apps/till/src/till-app-bill-choices.test.ts": {
     reason: "Spanish receipt language choices shown before and after a change",
     findings: 3,
   },
