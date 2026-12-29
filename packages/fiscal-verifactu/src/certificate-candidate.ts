@@ -24,11 +24,11 @@ export function refused(
   reason: InstallAnswer["reason"],
   field?: InstallAnswer["field"],
   details?: InstallAnswer["details"],
-) {
+): { ok: false; answer: InstallAnswer; opened?: CertificateDetails } {
   return {
-    ok: false as const,
+    ok: false,
     answer: {
-      outcome: "refused" as const,
+      outcome: "refused",
       reason,
       ...(field === undefined ? {} : { field }),
       ...(details === undefined ? {} : { details }),
