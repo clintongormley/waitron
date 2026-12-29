@@ -1,8 +1,10 @@
+import type { BookingPayments } from "@waitron/module";
+import { issueCapturedBookingAdvance } from "./booking-advance.js";
 import { holdsPayment } from "./bill-payment-rows.js";
 import { preparePaidGuestOrder } from "./guest-pay-first-settlement.js";
 import { releaseGuestReservations } from "./guest-reservations.js";
 import { IssuanceRefusal, withIssuanceTransaction } from "@waitron/core";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { billPayments, withTransaction, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
@@ -29,6 +31,7 @@ import "./errors.js";
 export interface BillPaymentsLoopDeps extends BillPaymentDeps {
   /** The box's till configuration; an invoice is recorded on the bill payment's node. */
   cfg: TradingContext;
+  bookingPayments?: readonly BookingPayments[];
   onlineProvider?: () => Promise<PolledPaymentProvider>;
   /** True while the start clock gate holds. */
   clockUnconfirmed?: () => boolean;
@@ -41,7 +44,7 @@ export interface BillPaymentsPass {
   pending: number;
   checkoutPending?: true;
   /** A payment this pass could not settle, left for the next. */
-  errors: { billPaymentId: string; error: string }[];
+  errors: ({ billPaymentId: string; error: string } | { paymentId: string; error: string })[];
 }
 
 const PAYMENT_CHECK = jobOrigin("payment_check");
@@ -220,6 +223,44 @@ export async function settlePendingBillPayments(
         await raiseSettleFailed(deps, id, error, now).catch((alertError: unknown) => {
           pass.errors.push({ billPaymentId: id, error: String(alertError) });
         });
+      }
+    }
+  }
+  const seat = deps.bookingPayments?.[0];
+  if (seat && passKind !== "online" && !stopSignal?.aborted && !deps.clockUnconfirmed?.()) {
+    const charges = await deps.db
+      .select({
+        paymentId: payments.id,
+        bookingId: payments.bookingId,
+        submissionId: payments.bookingSubmissionId,
+      })
+      .from(payments)
+      .where(
+        and(isNotNull(payments.bookingId), isNull(payments.saleId), eq(payments.state, "captured")),
+      )
+      .orderBy(payments.settledAt, payments.id);
+    pass.pending += charges.length;
+    for (const { paymentId, bookingId, submissionId } of charges) {
+      try {
+        const issued = await withIssuanceTransaction(
+          deps.db,
+          async (tx) => {
+            if (stopSignal?.aborted || deps.clockUnconfirmed?.()) return false;
+            await issueCapturedBookingAdvance(tx, deps, deps.cfg, seat, {
+              paymentId,
+              bookingId: bookingId!,
+              submissionId: submissionId!,
+            });
+            return true;
+          },
+          deps.log,
+        );
+        if (!issued) break;
+        pass.pending--;
+        pass.received++;
+      } catch (error) {
+        if (clockUnconfirmedRefusal(error)) break;
+        pass.errors.push({ paymentId, error: String(error) });
       }
     }
   }

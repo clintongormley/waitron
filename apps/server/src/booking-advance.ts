@@ -272,7 +272,7 @@ type CapturedBookingAdvance = Omit<
 export async function issueCapturedBookingAdvance(
   tx: Transaction,
   deps: BookingAdvanceDeps,
-  cfg: SaleOriginConfig,
+  cfg: TradingContext,
   seat: BookingPayments,
   req: { bookingId: string; submissionId: string; paymentId: string },
 ) {

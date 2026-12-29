@@ -3,6 +3,7 @@ import { StripeTerminalProvider } from "@waitron/payments-stripe";
 import { FakeStripe } from "@waitron/payments-stripe/src/testing/fake-stripe.js";
 import { SumUpCloudProvider } from "@waitron/payments-sumup";
 import { FakeSumUp } from "@waitron/payments-sumup/src/testing/fake-sumup.js";
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { captureAttempting, failAttempting, payments } from "@waitron/payments";
 import { createHash, randomUUID } from "node:crypto";
@@ -658,7 +659,7 @@ describe("a confirmed booking card payment", () => {
     );
   }
 
-  it.each(["stripe", "sumup"])("sends a booking deposit once through %s", async (name) => {
+  it.each(["stripe", "sumup"])("charges once and recovers the %s deposit", async (name) => {
     const stripe = new FakeStripe();
     const sumup = new FakeSumUp();
     const opts = {
@@ -720,6 +721,44 @@ describe("a confirmed booking card payment", () => {
     ]);
     if (name === "sumup") expect(rows[0]!.readerDispatchedAt).toEqual(expect.any(String));
     else expect(stripe.lastCreateIntent?.idempotencyKey).toBe(`booking_${submissionId}`);
+
+    const attempt = { bookingId, submissionId, paymentId: rows[0]!.id };
+    const deps = {
+      ...venue,
+      admission: testTradingAdmission(),
+      clock: clockAtIso(RECORDED_AT),
+      bookingPayments: enabledBookingPayments(ALL_MODULES),
+      invoiceEmailAvailable: () => Promise.resolve(true),
+      log: noopLog,
+    };
+    const before = written();
+    await settlePendingBillPayments({ ...deps, clockUnconfirmed: () => true }, undefined, "local");
+    await settlePendingBillPayments(deps, undefined, "online");
+    expect(written()).toEqual(before);
+    expect(await settlePendingBillPayments(deps, undefined, "local")).toMatchObject({
+      received: 1,
+      pending: 0,
+      errors: [],
+    });
+    const after = written();
+    expect(after).toEqual({
+      sales: before.sales + 1,
+      advances: before.advances + 1,
+      records: before.records + 1,
+    });
+    const { saleId } = await issue(
+      RECORDED_AT,
+      { medium: "email", recipient: "ana@example.com" },
+      attempt,
+    );
+    expect((await settlePendingBillPayments(deps)).received).toBe(0);
+    expect(written()).toEqual(after);
+    expect(
+      await venue.db
+        .select({ recipient: invoiceDeliveries.recipient })
+        .from(invoiceDeliveries)
+        .where(eq(invoiceDeliveries.saleId, saleId)),
+    ).toEqual([{ recipient: "ana@example.com" }]);
   });
 
   it("reserves once and issues the original invoice after seating and a short capture", async () => {

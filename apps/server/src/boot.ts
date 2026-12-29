@@ -4144,7 +4144,14 @@ async function bootServer(
               simulator: cardSimulator,
             }),
         owners: collectionOwners,
-        settle: (...args) => settlePendingBillPayments(paymentDeps, ...args),
+        settle: (...args) =>
+          settlePendingBillPayments(
+            {
+              ...paymentDeps,
+              bookingPayments: paymentsEnabled ? enabledBookingPayments(enabledAtStart) : [],
+            },
+            ...args,
+          ),
         recoverRefunds: (stopSignal) => recoverTenderRefunds({ ...refundDeps, stopSignal }),
         startRefundResolvers: () => startTenderRefundResolvers(db),
         stopRefundResolvers: () => stopTenderRefundResolvers(db),
