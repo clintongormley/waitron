@@ -833,8 +833,10 @@ Si Waitron indica que faltan los artículos del ticket o de la factura, no puede
 
 En el ticket de una mesa que descontó pagos con su propio ticket o factura, **Devolución** también
 puede devolver lo que tienen esos pagos, después de los pagos propios del ticket. Sus tickets o
-facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos. Si el pago de una
-reserva también pagó parte de la cuenta, **Devolución** solo ofrece los pagos propios del ticket.
+facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos. Si el pago de
+una reserva también pagó parte de la cuenta, **Platos** y **Un importe** solo devuelven los pagos
+propios del ticket. **Pagado de más** también devuelve la parte de la reserva en lo pagado de más, y
+rectifica el ticket o la factura de la reserva solo por ese importe.
 
 Cuando un cliente, o una empresa por su reserva, ha pagado parte de la cuenta con su propio ticket o
 factura, aún puedes devolver ese pago después de imprimir la cuenta, siempre que la cuenta no esté
@@ -2551,8 +2553,10 @@ del pago ([Devolución desde un ticket](table-service.md#give-money-back)). Si l
 pagada, usa **Cerrar mesa** para quitar los platos que no llegaron ([Cerrar una mesa pagada con
 platos aún por llegar](table-service.md#finish-paid-table)) y devuelve lo pagado de más. En efectivo, el
 dinero que pagaron los propios comensales se devuelve primero. En una cuenta reabierta, **Fuera de
-Waitron** devuelve lo que se pagó por la reserva mientras quede algo. Cuando las opciones devolverían
-dinero de personas distintas, cada una dice de quién es, por ejemplo **Pagado por Acme SL**.
+Waitron** devuelve lo que se pagó por la reserva mientras quede algo. En una cuenta cerrada,
+devuelve primero la parte de la reserva en lo pagado de más y después la de los comensales. Si la
+cuenta también tiene dinero de los comensales, cada opción dice de quién es, por ejemplo **Pagado
+por Acme SL** o **Comensales 5,00 € · Acme SL 3,00 €**.
 
 Si en la cuenta hay pagos de varias empresas, Waitron elige cuál devolver. Para elegirlo tú, abre
 **Ver pagos** y elige **Devolver** junto al pago de esa empresa.

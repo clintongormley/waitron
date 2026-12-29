@@ -137,12 +137,13 @@ Las impresoras USB, Bluetooth y de red siguen activadas o desactivadas, como est
 ## Impresoras del local {#venue-printers}
 
 Arriba en la pestaña **Impresoras**, **Impresoras del local** fija dónde imprime el panel la
-corrección del pago de una reserva: un ticket en la **Impresora de tickets** y una factura completa en
-la **Impresora de facturas**. **Registrar un pago…** propone esas mismas impresoras, y el personal
-puede elegir otra allí ([Registrar el pago de una reserva](modules.md#booking-payment-record)). La
-impresora de facturas puede ser una impresora de tickets o una A4. Elige una impresora en cada una, o
-**Ninguna** para no imprimir nada ahí, y elige **Guardar**. Necesitas **Gestionar
-dispositivos e impresoras**. Al eliminar una impresora del local se quita esa elección.
+corrección del pago de una reserva, o del pago de un comensal con su propio ticket o factura: un
+ticket en la **Impresora de tickets** y una factura completa en la **Impresora de facturas**.
+**Registrar un pago…** propone esas mismas impresoras, y el personal puede elegir otra allí
+([Registrar el pago de una reserva](modules.md#booking-payment-record)). La impresora de facturas
+puede ser una impresora de tickets o una A4. Elige una impresora en cada una, o **Ninguna** para no
+imprimir nada ahí, y elige **Guardar**. Necesitas **Gestionar dispositivos e impresoras**. Al
+eliminar una impresora del local se quita esa elección.
 
 Un departamento puede tener su propia impresora de tickets. En **Departamentos**, abre el departamento,
 elige la pestaña **Recibos** y rellena **Impresora de tickets**. Si no tiene una propia, usa la del local.

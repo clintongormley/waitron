@@ -88,6 +88,9 @@ but prints it at the till that asked. When nothing was queued there, that till s
 rather than what is wrong with its own printer, and the opening till, if it reads the correction, names its own
 receipt printer's fault, when it has one, for a print never sent to it. The box does not record which till a
 filing's receipt was for.
+When a document can be neither printed nor emailed and the write of its "not delivered" record also fails, the
+filing stands, only the box's log says so, no alert is raised, and the order lists the document without "Not
+delivered." (run with that write refused, for the correction of a ticket and of a full invoice; `recordReceiptUndelivered`, `sendFiledCorrective`; A2546's review, 29 December 2026).
 Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3b, 3f, 3l and 3m.
 
 ## Structured B2B invoices before the applicable 2027 or 2028 date
@@ -237,8 +240,8 @@ For an earlier payment, it adds cash if the drawer has no saved count or if the 
 recount or finish in drawer sequence falls before that business day ([payment place](../superpowers/plans/2026-12-27-a2402-payment-place.md)).
 On the night staff take it off the bill in Pay (`POST
 /api/working-orders/:id/booking-payments`, a received bill payment of method `booking_advance` that
-moves no money). A take-off is final, but until that bill is paid, or once it is reopened, part of
-the payment can go back, in cash or outside Waitron: the payment's own document is corrected to what is left of it, and
+moves no money). A take-off is final, but until that bill is paid, once it is reopened, or, for
+what it holds over the bill, once it is closed, part of the payment can go back, in cash or outside Waitron: the payment's own document is corrected to what is left of it, and
 the bill takes off that amount
 ([A2395 plan](../superpowers/plans/2026-12-25-c-a2395-booking-refund.md)). When
 the meal comes to less, the bill's invoice comes to what the guests themselves paid on it, and either a `sale.rectify` holder keeps the

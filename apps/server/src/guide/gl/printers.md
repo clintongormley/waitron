@@ -145,13 +145,13 @@ As impresoras USB, Bluetooth e de rede seguen activadas ou desactivadas, como es
 ## Impresoras do local {#venue-printers}
 
 Na parte superior da lapela **Impresoras**, **Impresoras do local** determina onde imprime
-o panel a rectificación do pagamento dunha reserva. Os tíckets van á **Impresora de tíckets**
-e as facturas completas á **Impresora de facturas**. **Rexistra un pagamento…** propón as mesmas
-impresoras, e o persoal pode escoller outra alí
-([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)). A de facturas pode ser
-de tíckets ou A4. Escolle unha impresora en cada campo ou **Ningunha** para non imprimir
-nada aí e preme **Garda**.
-Precisas **Xestiona dispositivos e impresoras**. Se eliminas unha impresora do local, bórrase esa elección.
+o panel a rectificación do pagamento dunha reserva, ou do pagamento dun comensal con tícket ou
+factura de seu. Os tíckets van á **Impresora de tíckets** e as facturas completas á **Impresora de
+facturas**. **Rexistra un pagamento…** propón as mesmas impresoras, e o persoal pode escoller outra
+alí ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)). A de facturas pode
+ser de tíckets ou A4. Escolle unha impresora en cada campo ou **Ningunha** para non imprimir nada aí
+e preme **Garda**. Precisas **Xestiona dispositivos e impresoras**. Se eliminas unha impresora do
+local, bórrase esa elección.
 
 Un departamento pode ter a súa propia impresora de tíckets. En **Departamentos**, abre o departamento,
 escolle a lapela **Tíckets** e enche **Impresora de tíckets**. Se non ten unha propia, usa a do local.

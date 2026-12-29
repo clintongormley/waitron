@@ -164,7 +164,7 @@ const ZERO = decimal("0.00");
  * The checks both the preview and Open run, in order, so the preview refuses what Open refuses
  * about the invoice with the same code. Answers what correcting `selection.gross` would file and
  * the money still refundable over every payment on the invoice. `reopenedAdvanceBack`, set for a
- * refund of an advance on a reopened bill, or of one being taken off, is the cents its open
+ * refund of an advance on a reopened or closed bill, or of one being taken off, is the cents its open
  * correction has given back, which `selection.gross` counts too; 0 when it has none.
  */
 export async function checkCorrectionOpenable(
@@ -671,7 +671,8 @@ export async function fileCorrectionIn(
   authz: RecordCorrectionInput["authz"],
   /** Null when filed automatically. */
   endedBy: string | null,
-  /** The device of the person at a till waiting on this filing; null for a background pass. */
+  /** The device of the person at a till waiting on this filing; null for the Dashboard or a
+   * background pass. */
   askedAt: DeviceOrigin | null,
   expectedSplit?: readonly SplitLine[],
 ): Promise<SaleId> {

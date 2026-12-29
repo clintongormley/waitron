@@ -884,7 +884,9 @@ Se Waitron indica que faltan os artigos do tícket ou da factura, non pode rexis
 Se no tícket dunha mesa se descontaron pagamentos con tícket ou factura de seu, con **Devolución**
 tamén podes devolver o que quede neses pagamentos despois dos do propio tícket. Nese caso preséntanse a
 cero os seus tíckets ou facturas e rectifícase o tícket da mesa sen eses pagamentos. Se o pagamento
-dunha reserva tamén pagou parte da conta, **Devolución** só ofrece os pagamentos do propio tícket.
+dunha reserva tamén pagou parte da conta, **Pratos** e **Un importe** só devolven os pagamentos do
+propio tícket. **Pago de máis** tamén devolve a parte da reserva no importe pagado de máis, e
+rectifica o tícket ou a factura da reserva só por ese importe.
 
 Cando un cliente, ou unha empresa pola súa reserva, pagou parte da conta cun tícket ou factura de
 seu, aínda podes devolver ese pagamento despois de imprimir a conta, sempre que a conta non estea
@@ -2634,9 +2636,11 @@ non estea pagada, escolle **Devolve** a carón do pagamento en **Cobra**: ábres
 factura do pagamento ([Devolver diñeiro desde un tícket](table-service.md#give-money-back)). Se a
 conta xa está pagada, usa **Pecha a mesa** para quitar os pratos que non chegaron ([Rematar unha
 mesa pagada con pratos por servir](table-service.md#finish-paid-table)) e devolve o que se pagou de
-máis. En efectivo, os cartos que pagaron os propios comensais devólvense primeiro. Nunha conta reaberta,
-**Fóra de Waitron** devolve o que se pagou pola reserva mentres quede algo. Cando as opcións devolverían
-cartos de persoas distintas, cada unha di de quen son, por exemplo **Pagado por Acme SL**.
+máis. En efectivo, os cartos que pagaron os propios comensais devólvense primeiro. Nunha conta
+reaberta, **Fóra de Waitron** devolve o que se pagou pola reserva mentres quede algo. Nunha conta
+pechada, devolve primeiro a parte da reserva no importe pagado de máis e despois a dos comensais. Se
+a conta tamén ten cartos dos comensais, cada opción di de quen son, por exemplo **Pagado por Acme
+SL** ou **Comensais 5,00 € · Acme SL 3,00 €**.
 
 Se na conta hai pagamentos de varias empresas, Waitron escolle cal devolver. Para escollelo ti, abre
 **Ver os pagamentos** e escolle **Devolve** a carón do pagamento desa empresa.

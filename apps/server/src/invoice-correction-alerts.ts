@@ -162,7 +162,8 @@ export function raiseCorrectionUnfinished(
 export async function fileCorrectionAutomatically(
   deps: TenderRefundDeps,
   correctionId: string,
-  /** The device of the person at a till waiting on this filing; null for a background pass. */
+  /** The device of the person at a till waiting on this filing; null for the Dashboard or a
+   * background pass. */
   askedAt: DeviceOrigin | null,
 ): Promise<boolean> {
   const row = await readCorrectionRow(deps.db, correctionId);

@@ -124,7 +124,8 @@ export async function creditToZero(
   credit: {
     reason: "article_80" | "other";
     personId: string;
-    /** The device of the person at a till waiting on this filing; null for a background pass. */
+    /** The device of the person at a till waiting on this filing; null for the Dashboard or a
+     * background pass. */
     askedAt: DeviceOrigin | null;
     /** With no device, the corrective prints on these where it is not emailed. */
     venue?: VenuePrinterSet;

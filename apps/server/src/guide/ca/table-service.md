@@ -804,8 +804,10 @@ Si Waitron indica que falten els articles del tiquet o de la factura, no pot reg
 En un tiquet de taula del qual ja s’han descomptat pagaments amb tiquet o factura propis,
 **Devolució** també pot retornar l’import d’aquests pagaments després de retornar els del mateix tiquet.
 Aleshores, els tiquets o factures d’aquells pagaments es registren a zero i es rectifica el tiquet de la
-taula per deixar-los fora. Si el pagament d’una reserva també ha pagat part del compte, **Devolució**
-només ofereix els pagaments del mateix tiquet.
+taula per deixar-los fora. Si el pagament d’una reserva també ha pagat part del compte, **Plats** i
+**Un import** només retornen els pagaments del mateix tiquet. **Pagat de més** també retorna la part
+de la reserva en l’import pagat de més, i rectifica el tiquet o la factura de la reserva només per
+aquest import.
 
 Quan un client, o una empresa per la seva reserva, ha pagat part del compte amb un tiquet o factura
 propis, encara pots retornar aquest pagament després d’imprimir el compte, sempre que el compte no
@@ -2436,8 +2438,10 @@ tiquet](table-service.md#give-money-back)). Si el compte ja està pagat, fes ser
 taula** per treure els plats que no han arribat ([Tanca una taula pagada amb plats
 pendents](table-service.md#finish-paid-table)) i retorna l’import de més. En efectiu, els diners que
 han pagat els mateixos comensals es retornen primer. En un compte reobert, **Fora de Waitron**
-retorna el que es va pagar per la reserva mentre en quedi. Quan les opcions retornarien diners de
-persones diferents, cada una diu de qui són, per exemple **Pagat per Acme SL**.
+retorna el que es va pagar per la reserva mentre en quedi. En un compte tancat, retorna primer la
+part de la reserva en l’import pagat de més i després la dels comensals. Si el compte també té
+diners dels comensals, cada opció diu de qui són, per exemple **Pagat per Acme SL** o **Comensals
+5,00 € · Acme SL 3,00 €**.
 
 Si al compte hi ha pagaments de diverses empreses, Waitron tria quin es retorna. Per triar-lo tu, obre
 **Mostra els pagaments** i tria **Fes una devolució** al costat del pagament d’aquella empresa.
