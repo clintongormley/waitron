@@ -68,3 +68,16 @@ it.each(["secret", ""])("starts empty and hidden once cleared, after '%s'", asyn
   expect(host.querySelector("wt-file-input")!.files).toEqual([]);
   expect(await fields.value()).toBeUndefined();
 });
+
+it.each([
+  [true, ""],
+  [false, "Drop the certificate file here"],
+])("offers dropping a file only where one can be dragged: touch %s", (touch, words) => {
+  vi.spyOn(window, "matchMedia").mockReturnValue({ matches: touch } as MediaQueryList);
+  try {
+    draw(new CertificateFields());
+    expect(host.querySelector("wt-file-input")!.copy.drop).toBe(words);
+  } finally {
+    vi.restoreAllMocks();
+  }
+});

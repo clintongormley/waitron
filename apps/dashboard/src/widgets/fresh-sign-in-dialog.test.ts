@@ -522,3 +522,28 @@ it("Enter on the passkey button confirms through the shared endpoint using the r
     }),
   );
 });
+
+it.each([
+  [
+    "en-GB",
+    "Enter a current code from your authenticator app; recovery codes cannot be used to go live.",
+  ],
+  [
+    "es-ES",
+    "Introduce un código actual de tu app de autenticación; un código de recuperación no permite pasar a En vivo.",
+  ],
+] as const)("refuses a recovery code to go live in %s", async (locale, sentence) => {
+  setLocale(locale);
+  const { el, api, stop, signIn } = await open(
+    { ...profile, hasTotp: true },
+    { allowRecoveryCode: false, goLive: true },
+  );
+  const field = (name: string) =>
+    signIn.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`wt-input[name=${name}]`)!;
+  await userEvent.fill(field("current-password").shadowRoot!.querySelector("input")!, "secret");
+  await userEvent.fill(field("totp").shadowRoot!.querySelector("input")!, "ab12-cd34");
+  await userEvent.click(el.shadowRoot!.querySelector("[data-test=confirm-proof]")!);
+  await vi.waitFor(() => expect(field("totp").error).toBe(sentence));
+  expect(api.confirmFreshSignIn).not.toHaveBeenCalled();
+  stop.abort();
+});

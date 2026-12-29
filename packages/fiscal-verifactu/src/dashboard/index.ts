@@ -7,6 +7,7 @@ import { AeatCertificateClient } from "./client.js";
 import { FiscalFilingClient } from "./fiscal-filing-client.js";
 import "./certificate-card.js";
 import "./conflict-recovery.js";
+import "./go-live-certificate.js";
 import { filingScreenId } from "./filing-case-address.js";
 import "./fiscal-filing-screen.js";
 import type { FiscalFilingScreen } from "./fiscal-filing-screen.js";
@@ -60,6 +61,10 @@ export const VERIFACTU_DASHBOARD: DashboardContribution = {
       }),
     },
   ],
+  goLiveCertificate: {
+    render: (state, between, part) =>
+      html`<vf-go-live-certificate ${ref(part)} .view=${state}>${between}</vf-go-live-certificate>`,
+  },
   settingsPanels: [
     {
       id: "aeat-certificate",

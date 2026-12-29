@@ -79,7 +79,7 @@ export class CertificateFields {
       required
       .files=${this.draft.file === null ? [] : [this.draft.file]}
       .copy=${{
-        drop: t("aeat_certificate.dialog.file_drop"),
+        drop: matchMedia("(hover: none)").matches ? "" : t("aeat_certificate.dialog.file_drop"),
         choose: t("aeat_certificate.dialog.file_choose"),
         replace: t("aeat_certificate.dialog.file_replace"),
         previewAlt: t("aeat_certificate.dialog.file_preview"),

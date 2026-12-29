@@ -132,6 +132,20 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.unreadable": "Waitronek ezin du ziurtagiriaren fitxategi hau irakurri.",
   "aeat_certificate.refused.old_encryption": "Fitxategi honek zifratze zaharra erabiltzen du.",
   "aeat_certificate.refused.no_private_key": "Fitxategi honek ez du gako pribaturik.",
+  "aeat_certificate.go_live.valid_until": "Balioaldiaren amaiera: {date}",
+  "aeat_certificate.go_live.expires_on": "Iraungitze-data: {date} · {days} egun falta dira",
+  "aeat_certificate.go_live.after_expiry":
+    "Hortik aurrera, salmentek jarraituko dute, baina ez dira Zerga Agentziari bidaliko ziurtagiri berri bat instalatu arte.",
+  "aeat_certificate.go_live.not_accepted":
+    "Zerga Agentziak ez zuen onartu ({date}). Ez zuen arrazoirik eman.",
+  "aeat_certificate.go_live.other_taxpayer": "{nif} IFZrena da, ez {taxId} IFZrena",
+  "aeat_certificate.go_live.valid_from": "Balioaldiaren hasiera: {date}",
+  "aeat_certificate.go_live.new": "Ziurtagiri berria",
+  "aeat_certificate.go_live.another": "Erabili beste ziurtagiri bat",
+  "aeat_certificate.go_live.needed":
+    "Zerbitzariak {name} negozioaren ziurtagiria behar du zure salmentak Zerga Agentziari bidaltzeko.",
+  "aeat_certificate.go_live.refused_expired": "Ziurtagiri hau iraungi da.",
+  "aeat_certificate.go_live.refused_not_yet_valid": "Ziurtagiri hau oraindik ez da baliozkoa.",
   "aeat_certificate.refused.passphrase_wrong": "Pasahitz honek ez du fitxategia irekitzen.",
   "aeat_certificate.refused.expired": "Ziurtagiri hau iraungita dago. Iraungitze-data: {date}.",
   "aeat_certificate.refused.not_yet_valid":
