@@ -176,8 +176,8 @@ export function partsOfNotice(code: string): readonly PartId[] {
 }
 
 export function unmarkedRow(row: PartRow, health: BoxHealth, practice: boolean): boolean {
-  if (row.id === "upgrade") return row.alerts.length === 0;
   if (row.state !== "ok") return false;
+  if (row.id === "upgrade") return true;
   if (row.id === "clock") return health.clock.sync.source === "unavailable";
   if (row.id === "tax") return practice || !health.filing || health.sales.lastAt === null;
   return row.id === "readers" && !health.readers?.length;
@@ -242,6 +242,7 @@ export function boxStatusRows(
         ? "stopped"
         : notices.length > 0 ||
             rowAlerts.length > 0 ||
+            (id === "upgrade" && health.lastOfferedUpgrade?.status === "rolled-back") ||
             (id === "spare" && spareNeedsAttention(health.spare!)) ||
             (id === "tax" && health.outbox?.awaitingCertificate) ||
             (id === "printers" && health.printers.length === 0) ||

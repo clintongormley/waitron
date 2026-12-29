@@ -128,7 +128,7 @@ export const catalanBoxStatus = {
   "box_status.upgrade.last": "Última còpia fora d’aquest servidor · {time}",
   "box_status.upgrade.upgraded": "S’ha passat de la versió {fromVersion} a la {toVersion}",
   "box_status.upgrade.rolled_back":
-    "S’ha tornat a obrir la versió {fromVersion}. L’oferta era per a la {toVersion}.",
+    "L’actualització a {toVersion} no ha funcionat. El servidor ha tornat a {fromVersion}.",
   "box_status.state.ok": "Correcte",
   "box_status.state.attention": "Requereix atenció",
   "box_status.state.stopped": "Hi ha alguna cosa que no es pot desar o cobrar",
@@ -262,7 +262,7 @@ export const catalanBoxStatus = {
   "box_status.shutdown.bucket_check":
     "Waitron comprova que l’última actualització hagi arribat a la ubicació de la còpia de seguretat abans d’indicar-te que apaguis el servidor.",
   "box_status.shutdown.checking_bucket":
-    "S’està comprovant la còpia contínua després de la còpia de seguretat final. Deixa el servidor encès.",
+    "S’està comprovant que la ubicació de la còpia de seguretat ho té tot. Deixa el servidor encès.",
   "box_status.shutdown.retry_check": "Torna a comprovar",
   "box_status.shutdown.download_what":
     "Waitron posa la feina en pausa i comprova una còpia de seguretat final en aquest servidor perquè la puguis descarregar.",
@@ -392,7 +392,7 @@ export const valencianBoxStatus = {
   "box_status.shutdown.bucket_check":
     "Waitron comprova que l’última actualització haja arribat a la ubicació de la còpia de seguretat abans d’indicar-te que apagues el servidor.",
   "box_status.shutdown.checking_bucket":
-    "S’està comprovant la còpia contínua després de la còpia de seguretat final. Deixa el servidor encés.",
+    "S’està comprovant que la ubicació de la còpia de seguretat ho té tot. Deixa el servidor encés.",
   "box_status.shutdown.download_what":
     "Waitron posa la faena en pausa i comprova una còpia de seguretat final en este servidor perquè la pugues descarregar.",
   "box_status.shutdown.checked": "Waitron ha comprovat la còpia de seguretat en este servidor.",

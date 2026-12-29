@@ -127,7 +127,7 @@ export const galicianBoxStatus = {
   "box_status.upgrade.last": "Última copia fóra deste servidor · {time}",
   "box_status.upgrade.upgraded": "Actualizouse da versión {fromVersion} á {toVersion}",
   "box_status.upgrade.rolled_back":
-    "Volveuse abrir a versión {fromVersion}. A versión ofrecida era a {toVersion}.",
+    "A actualización a {toVersion} non funcionou. O servidor volveu a {fromVersion}.",
   "box_status.state.ok": "Sen incidencias",
   "box_status.state.attention": "Necesita atención",
   "box_status.state.stopped": "Algo non se pode gardar ou cobrar",
@@ -258,7 +258,7 @@ export const galicianBoxStatus = {
   "box_status.shutdown.bucket_check":
     "Waitron comproba que a localización das copias de seguridade recibiu a última actualización antes de indicarche que apagues o servidor.",
   "box_status.shutdown.checking_bucket":
-    "Waitron comproba a copia continua despois da copia de seguridade final. Deixa o servidor acendido.",
+    "Comprobando que a localización das copias de seguridade o ten todo. Deixa o servidor acendido.",
   "box_status.shutdown.retry_check": galicianServers["servers.join_check_again"],
   "box_status.shutdown.download_what":
     "Waitron pon o traballo en pausa e comproba neste servidor unha última copia de seguridade que poderás descargar.",

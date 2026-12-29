@@ -127,7 +127,7 @@ export const basqueBoxStatus = {
   "box_status.upgrade.last": "Zerbitzari honetatik kanpoko azken kopia · {time}",
   "box_status.upgrade.upgraded": "{fromVersion} bertsiotik {toVersion} bertsiora eguneratu da",
   "box_status.upgrade.rolled_back":
-    "{fromVersion} bertsioa ireki da berriro. Eskainitakoa {toVersion} zen.",
+    "{toVersion} bertsiorako eguneratzeak ez du funtzionatu. Zerbitzaria {fromVersion} bertsiora itzuli da.",
   "box_status.state.ok": "Ondo",
   "box_status.state.attention": "Arreta behar du",
   "box_status.state.stopped": "Zerbait ezin da gorde edo kobratu",
@@ -259,7 +259,7 @@ export const basqueBoxStatus = {
   "box_status.shutdown.bucket_check":
     "Waitronek egiaztatuko du segurtasun-kopien kokapenean azken eguneratzea dagoela, Waitron zerbitzaria itzaltzeko esan aurretik.",
   "box_status.shutdown.checking_bucket":
-    "Waitron etengabeko kopia egiaztatzen ari da azken segurtasun-kopiaren ondoren. Utzi Waitron zerbitzaria piztuta.",
+    "Segurtasun-kopien kokapenak dena duela egiaztatzen. Utzi zerbitzaria piztuta.",
   "box_status.shutdown.retry_check": basqueServers["servers.join_check_again"],
   "box_status.shutdown.download_what":
     "Waitronek lana eten eta azken segurtasun-kopia bat egiaztatzen du Waitron zerbitzari honetan, deskarga dezazun.",

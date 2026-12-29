@@ -5488,7 +5488,7 @@ export const en = {
   "box_status.upgrade.last": "Last backup outside this box · {time}",
   "box_status.upgrade.upgraded": "Upgraded from {fromVersion} to {toVersion}",
   "box_status.upgrade.rolled_back":
-    "Reopened version {fromVersion}. The offer was for {toVersion}.",
+    "The upgrade to {toVersion} did not work. The box went back to {fromVersion}.",
   "box_status.state.ok": "Fine",
   "box_status.state.attention": "Needs attention",
   "box_status.state.stopped": "Something can't be saved or paid",
@@ -5613,7 +5613,7 @@ export const en = {
   "box_status.shutdown.bucket_check":
     "Waitron checks that your backup location has the final update before telling you to switch off.",
   "box_status.shutdown.checking_bucket":
-    "Checking the continuous copy after the final backup. Leave the box on.",
+    "Checking that your backup location has everything. Leave the box on.",
   "box_status.shutdown.retry_check": "Retry check",
   "box_status.shutdown.download_what":
     "Waitron pauses work and checks a final backup on this box for you to download.",
@@ -11186,7 +11186,7 @@ export const es: Record<StringKey, string> = {
   "box_status.upgrade.last": "Última copia fuera de este servidor · {time}",
   "box_status.upgrade.upgraded": "Se actualizó de la versión {fromVersion} a la {toVersion}",
   "box_status.upgrade.rolled_back":
-    "Volvió a la versión {fromVersion}. La versión ofrecida era la {toVersion}.",
+    "La actualización a {toVersion} no ha funcionado. El servidor ha vuelto a {fromVersion}.",
   "box_status.state.ok": "Bien",
   "box_status.state.attention": "Necesita atención",
   "box_status.state.stopped": "Algo no se puede guardar o cobrar",
@@ -11320,7 +11320,7 @@ export const es: Record<StringKey, string> = {
   "box_status.shutdown.bucket_check":
     "Waitron comprueba que la ubicación de la copia de seguridad ha recibido la última actualización antes de indicarte que apagues el servidor.",
   "box_status.shutdown.checking_bucket":
-    "Waitron comprueba la copia continua después de comprobar la copia final. Deja el servidor encendido.",
+    "Comprobando que la ubicación de la copia de seguridad lo tiene todo. Deja el servidor encendido.",
   "box_status.shutdown.retry_check": "Volver a comprobar",
   "box_status.shutdown.download_what":
     "Waitron pausa el trabajo y comprueba en este servidor una última copia de seguridad que podrás descargar.",

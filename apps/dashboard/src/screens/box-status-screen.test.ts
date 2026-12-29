@@ -477,7 +477,7 @@ it("offers to retry the direct bucket check while keeping bucket lag visible", a
   await userEvent.click(retry);
   await expect
     .poll(() => text(q(el, "[data-test=box-shutdown-status]")))
-    .toContain("Checking the continuous copy");
+    .toContain("Checking that your backup location has everything. Leave the box on.");
   expect(resolveBoxShutdown).toHaveBeenCalledExactlyOnceWith("retry");
 });
 
@@ -671,12 +671,17 @@ describe("dashboard-box-status-screen", () => {
 
   it.each([
     ["en", "upgraded", "Waitron version", "Upgraded from 1.2.2 to 1.2.3"],
-    ["en", "rolled-back", "Waitron version", "Reopened version 1.2.2. The offer was for 1.2.3."],
+    [
+      "en",
+      "rolled-back",
+      "Waitron version",
+      "The upgrade to 1.2.3 did not work. The box went back to 1.2.2.",
+    ],
     [
       "es",
       "rolled-back",
       "Versión de Waitron",
-      "Volvió a la versión 1.2.2. La versión ofrecida era la 1.2.3.",
+      "La actualización a 1.2.3 no ha funcionado. El servidor ha vuelto a 1.2.2.",
     ],
   ] as const)("shows the finished upgrade in %s after %s", async (locale, status, label, line) => {
     openTab("upgrades");
@@ -700,8 +705,13 @@ describe("dashboard-box-status-screen", () => {
     expect(text(row?.querySelector(".name") ?? null)).toBe(label);
     expect(text(row?.querySelector(".line") ?? null)).toBe(line);
     expect(text(row?.querySelector(".detail") ?? null)).toBe(formatRecentMinute(finishedAt));
-    expect(row?.querySelector(".dot")).toBeNull();
-    expect(row?.hasAttribute("data-state")).toBe(false);
+    if (status === "rolled-back") {
+      expect(row?.getAttribute("data-state")).toBe("attention");
+      expect(row?.querySelector(".dot.attention")).not.toBeNull();
+    } else {
+      expect(row?.querySelector(".dot")).toBeNull();
+      expect(row?.hasAttribute("data-state")).toBe(false);
+    }
   });
 
   it("keeps the offered version in the question until saved and refuses a replacement", async () => {
