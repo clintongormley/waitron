@@ -101,6 +101,9 @@ export class AeatCertificateDiagnosis extends LitElement {
     this.#locale = subscribeLocale(() => this.requestUpdate());
   }
   protected override firstUpdated(): void {
+    this.#focusEmptyFile();
+  }
+  #focusEmptyFile(): void {
     if (this.source === "candidate" && !this.#file) {
       const field = this.shadowRoot!.querySelector("wt-file-input")!;
       void field.updateComplete.then(() => field.focus());
@@ -154,7 +157,10 @@ export class AeatCertificateDiagnosis extends LitElement {
         signal: this.#login.signal,
         title: "permission_sign_in.certificate",
       });
-      if (outcome === "stopped") clearDiagnosisReturn(this.permissionContinuation);
+      if (outcome === "stopped") {
+        clearDiagnosisReturn(this.permissionContinuation);
+        if (this.isConnected && !this.#login.signal.aborted) this.#focusEmptyFile();
+      }
     } catch {
       clearDiagnosisReturn(this.permissionContinuation);
     } finally {

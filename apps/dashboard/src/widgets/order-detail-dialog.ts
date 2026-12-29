@@ -281,7 +281,11 @@ export class OrderDetailDialog extends LitElement {
         await signInInPlace(
           continuation,
           permission,
-          "overpaid" in request ? "permission_sign_in.take" : "permission_sign_in.refund",
+          "refundId" in request
+            ? "permission_sign_in.check_payment"
+            : "overpaid" in request
+              ? "permission_sign_in.take"
+              : "permission_sign_in.refund",
           {
             key: ORDER_SETTLEMENT,
             draft: this.#draft?.scope.id,

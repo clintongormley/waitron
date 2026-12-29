@@ -250,7 +250,6 @@ export const catalanSignInAndShell = {
     "Inicia la sessió com a responsable per comprovar aquest pagament",
   "permission_sign_in.record_outcome":
     "Inicia la sessió com a responsable per registrar el resultat",
-  "permission_sign_in.stop": "Atura",
   "permission_sign_in.unresolved": "No s’ha confirmat el compte del tauler.",
   "permission_sign_in.read_again": "Torna a comprovar",
   "person.email": "Correu electrònic",
@@ -350,7 +349,6 @@ export const valencianSignInAndShell = {
     "Inicia la sessió com a responsable per a comprovar este pagament",
   "permission_sign_in.record_outcome":
     "Inicia la sessió com a responsable per a registrar el resultat",
-  "permission_sign_in.stop": "Para",
   "permission_sign_in.unresolved": "No s’ha confirmat el compte del tauler.",
   "staff.add_passkey": "Afig una clau d’accés",
   "tax_office.notice_restarted":

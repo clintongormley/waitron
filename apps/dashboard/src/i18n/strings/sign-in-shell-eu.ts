@@ -246,7 +246,6 @@ export const basqueSignInAndShell = {
   "permission_sign_in.disk": "Hasi saioa arduradun gisa diskoan lekua askatzeko",
   "permission_sign_in.check_payment": "Hasi saioa arduradun gisa ordainketa hau egiaztatzeko",
   "permission_sign_in.record_outcome": "Hasi saioa arduradun gisa emaitza erregistratzeko",
-  "permission_sign_in.stop": "Gelditu",
   "permission_sign_in.unresolved": "Ez da kontrol-paneleko kontua berretsi.",
   "permission_sign_in.read_again": "Egiaztatu berriro",
   "person.email": "Helbide elektronikoa",

@@ -248,7 +248,6 @@ export const galicianSignInAndShell = {
   "permission_sign_in.check_payment":
     "Inicia sesión como responsable para comprobar este pagamento",
   "permission_sign_in.record_outcome": "Inicia sesión como responsable para rexistrar o resultado",
-  "permission_sign_in.stop": "Detén",
   "permission_sign_in.unresolved": "Non se confirmou a conta do panel.",
   "permission_sign_in.read_again": "Volve comprobar",
   "person.email": "Correo electrónico",

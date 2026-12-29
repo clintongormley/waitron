@@ -329,7 +329,7 @@ it.each(["stop", "allowed", "refused"])(
     expect((signIn as HTMLElementTagNameMap["wt-dialog"]).heading).toBe(
       "Sign in as a manager to see these devices",
     );
-    expect(signIn.textContent).not.toContain("Choose the source again");
+    expect(signIn.querySelector("p")).toBeNull();
     if (outcome === "stop") {
       await page.getByRole("button", { name: "Cancel" }).click();
     } else {

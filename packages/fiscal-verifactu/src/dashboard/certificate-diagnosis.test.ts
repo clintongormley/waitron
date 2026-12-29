@@ -221,6 +221,20 @@ it("the actual contribution exposes diagnosis on the reader card without invokin
   expect(panel.permissionContinuation).toBe(auth.hook);
   expect(request).toHaveBeenCalledTimes(1);
 });
+it("focuses the cleared file after cancelling certificate sign-in", async () => {
+  const auth = permission(["fiscal.view"]);
+  auth.hook.signIn = async () => "stopped";
+  const { panel } = await mountDiagnosis({
+    source: "candidate",
+    candidate: { file: new File(["sample"], "sample.p12"), passphrase: "", sourceGeneration: 1 },
+    permissionContinuation: auth.hook,
+    readOnly: true,
+  });
+  await click(panel, "diagnosis-sign-in");
+  const field = panel.shadowRoot!.querySelector("wt-file-input")!;
+  expect(field.files).toEqual([]);
+  await expect.poll(() => field.shadowRoot!.querySelector("input")!.matches(":focus")).toBe(true);
+});
 it("returns from sign-in to the empty certificate file control", async () => {
   const host = document.createElement("div");
   document.body.append(host);
