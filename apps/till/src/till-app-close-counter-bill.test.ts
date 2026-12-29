@@ -788,12 +788,30 @@ const tipKept = paymentOf({
   ],
 });
 
+it.each([true, false])("closes a Counter bill with a kept tip, empty %s", async (empty) => {
+  const { el, api } = await openCounter({
+    sent: true,
+    balance: { tips: "1.00", payments: [tipKept] },
+    ...(empty && {
+      order: { lines: [] },
+      api: {
+        getTabLines: vi.fn(async () => ({ lines: [], revision: 4 })),
+        closeZeroBill: vi.fn(async () => undefined),
+      },
+    }),
+  });
+  await ready(el);
+  expect(words(el)).toEqual(empty ? ["Close bill"] : ["Print receipt", "Email receipt"]);
+  press(el, empty ? "close" : "print");
+  await expect.poll(() => closes(api).length).toBe(1);
+  expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyWithTip).toBe(empty || undefined);
+});
+
 it.each<[string, Setup["balance"]]>([
   ["is reopened", { status: "open", saleId: "sale-1" }],
   ["is printed", { saleId: "sale-1" }],
   ["is cancelled", { cancelled: true }],
   ["has a card waiting", { reserved: "9.00", payments: [cardWaiting] }],
-  ["holds only a tip", { tips: "1.00", payments: [tipKept] }],
   ["is overpaid", { outstanding: "-2.00", overpaid: "2.00" }],
   ["is being paid on another bill", { beingPaidOn: { billId: "order-8", billNumber: 2 } }],
 ])("offers no way to close an order that %s", async (_, balance) => {

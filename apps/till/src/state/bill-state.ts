@@ -251,7 +251,28 @@ export function paymentsHoldMoney(
   });
 }
 
-/** The zero-total close can reuse the bill's history once all its money has gone back. */
+export function mayHoldOnlyTip(bill: PartyBill): boolean {
+  return (
+    !!bill.holdsMoney &&
+    awaitsReceipt(bill.status, bill.invoiceNumber) &&
+    !bill.cancelled &&
+    isZeroDecimal(decimal(bill.total)) &&
+    isZeroDecimal(decimal(bill.outstanding)) &&
+    reservedOf(bill) === null &&
+    overpaidOf(bill) === null
+  );
+}
+
+export function onlyTip(balance: BillBalance | null | undefined): boolean {
+  return (
+    !!balance &&
+    isZeroDecimal(decimal(balance.total)) &&
+    isZeroDecimal(decimal(balance.received)) &&
+    compareDecimal(decimal(balance.tips), decimal("0")) > 0 &&
+    !balance.payments.some((p) => p.state === "pending")
+  );
+}
+
 export function canCloseRefundedZeroBill(bill: PartyBill, balance: BillBalance | null): boolean {
   if (
     !awaitsReceipt(bill.status, bill.invoiceNumber) ||
@@ -265,14 +286,13 @@ export function canCloseRefundedZeroBill(bill: PartyBill, balance: BillBalance |
     awaitsReceipt(balance.status, balance.saleId) &&
     isZeroDecimal(decimal(balance.total)) &&
     isZeroDecimal(decimal(balance.outstanding)) &&
-    !paymentsHoldMoney(balance.payments) &&
+    (!paymentsHoldMoney(balance.payments) || onlyTip(balance)) &&
     !balance.payments.some((payment) =>
       payment.refunds.some((refund) => refund.state === "pending"),
     )
   );
 }
 
-/** A bill {@link awaitsReceipt} names that no refund or money still held keeps open. */
 export function mayClosePaid(bill: PartyBill, balance: BillBalance | null): boolean {
   return (
     awaitsReceipt(bill.status, bill.invoiceNumber) &&

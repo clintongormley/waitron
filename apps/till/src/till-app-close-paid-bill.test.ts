@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page as browserPage, userEvent } from "vitest/browser";
 import type { TillApi } from "./api/client.js";
 import type { InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import type { PartyBill } from "./api/floor-api.js";
@@ -723,6 +723,40 @@ const givenBack = {
     }),
   ],
 };
+it.each([true, false])("closes a table bill with a kept tip, empty %s", async (empty) => {
+  const { innerWidth, innerHeight } = window;
+  await browserPage.viewport(390, 844);
+  try {
+    const { el, api } = await openPaid({
+      smallScreen: true,
+      bill: { total: "0.00", holdsMoney: true },
+      balance: {
+        ...givenBack,
+        tips: "1.00",
+        payments: [paymentOf({ applied: "0.00", tip: "1.00" })],
+      },
+      api: {
+        readCurrentOrders: vi.fn(async () => ({
+          ...NO_ORDERS,
+          ungrouped: empty ? [] : [row(tarta.id, "Cake", "1.000", { netAmount: "0.00" })],
+        })),
+        getTabLines: vi.fn(async () => ({
+          lines: empty ? [] : [{ ...tarta, unitPriceGross: "0.00" }],
+          revision: 0,
+        })),
+        ...(empty && { closeZeroBill: vi.fn(async () => undefined) }),
+      },
+    });
+    expect(tableOrder(el).shadowRoot!.querySelector("[data-menu-sheet]:not([hidden])")).toBeNull();
+    expect(words(el)).toEqual(empty ? ["Close bill"] : PAIR);
+    press(el, empty ? "close" : "print");
+    await expect.poll(() => vi.mocked(api.closeZeroBill).mock.calls.length).toBe(1);
+    expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyWithTip).toBe(empty || undefined);
+  } finally {
+    await browserPage.viewport(innerWidth, innerHeight);
+  }
+});
+
 const FREE: Setup = { bill: free };
 const ADVANCE: Setup = { bill: toPaper, balance: advance, limit: "120.00" };
 const ORDINARY: Setup = { bill: toPaper, balance: ordinary };

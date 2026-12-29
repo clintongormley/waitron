@@ -850,6 +850,67 @@ describe("still refuses", () => {
   });
 });
 
+it("Finish finds the free dish on another bill holding only a tip", async () => {
+  const { el, log } = await openBox([already, { ...second, total: "0.00", holdsMoney: true }], {
+    api: {
+      getBillBalance: vi.fn(async (id: string) =>
+        balanceOf({
+          workingOrderId: id,
+          total: "0.00",
+          outstanding: "0.00",
+          tips: "5.00",
+          payments: [paymentOf({ applied: "0.00", tip: "5.00" })],
+        }),
+      ),
+    },
+  });
+  await finish(el);
+  await expect.poll(() => log).toEqual(["close wo-5", "print wo-5", "finish"]);
+});
+
+it.each([true, false])("Finish closes a bill after Keep as tip, empty %s", async (empty) => {
+  const { el, api, box, log } = await openBox([
+    { ...first, total: "0.00", overpaid: "5.00", holdsMoney: true },
+  ]);
+  vi.mocked(api.keepOverpaidAsTip).mockImplementation(async (id) => {
+    Object.assign(box.billFor(id), { overpaid: "0.00" });
+    const balance = balanceOf({
+      workingOrderId: id,
+      total: "0.00",
+      outstanding: "0.00",
+      tips: "5.00",
+      payments: [paymentOf({ applied: "0.00", tip: "5.00" })],
+    });
+    vi.mocked(api.getBillBalance).mockResolvedValue(balance);
+    return balance;
+  });
+  if (empty) {
+    vi.mocked(api.getTabLines).mockResolvedValue({
+      lines: [],
+      revision: 0,
+      receiptTradingName: null,
+    });
+    vi.mocked(api.closeZeroBill).mockImplementation(async (id) => {
+      log.push("close " + id);
+      box.billFor(id).status = "settled";
+      return undefined;
+    });
+  }
+  const keep = () =>
+    sheet(el)?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-keep-as-tip]");
+  await expect.poll(() => keep()?.disabled).toBe(false);
+  keep()!.click();
+  await expect
+    .poll(() => rowsOf(el))
+    .toEqual([["Bill 1 · €0.00", empty ? "Close bill" : "Receipt to print", false]]);
+  expect(log).toEqual([]);
+  await finish(el);
+  await expect
+    .poll(() => log)
+    .toEqual(empty ? ["close wo-4", "finish"] : ["close wo-4", "print wo-4", "finish"]);
+  expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyWithTip).toBe(empty || undefined);
+});
+
 it("settles an overpaid bill as before, and closes the paid one beside it on Finish", async () => {
   const over: Row = { ...second, overpaid: "5.00" };
   const { el, api, box, log } = await openBox([first, over]);
