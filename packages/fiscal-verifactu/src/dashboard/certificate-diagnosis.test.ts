@@ -114,7 +114,7 @@ it("offers real permission sign-in to a reader, with no request or replay", asyn
   });
   await click(panel, "diagnosis-sign-in");
   expect(auth.hook.signIn).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ sourceChosenAgain: true }),
+    expect.objectContaining({ title: "permission_sign_in.certificate" }),
   );
   auth.change(["system.manage"]);
   login.resolve("signed-in");
@@ -220,6 +220,39 @@ it("the actual contribution exposes diagnosis on the reader card without invokin
   const panel = card.shadowRoot!.querySelector("dashboard-aeat-certificate-diagnosis")!;
   expect(panel.permissionContinuation).toBe(auth.hook);
   expect(request).toHaveBeenCalledTimes(1);
+});
+it("focuses the cleared file after cancelling certificate sign-in", async () => {
+  const auth = permission(["fiscal.view"]);
+  auth.hook.signIn = async () => "stopped";
+  const { panel } = await mountDiagnosis({
+    source: "candidate",
+    candidate: { file: new File(["sample"], "sample.p12"), passphrase: "", sourceGeneration: 1 },
+    permissionContinuation: auth.hook,
+    readOnly: true,
+  });
+  await click(panel, "diagnosis-sign-in");
+  const field = panel.shadowRoot!.querySelector("wt-file-input")!;
+  expect(field.files).toEqual([]);
+  await expect.poll(() => field.shadowRoot!.querySelector("input")!.matches(":focus")).toBe(true);
+});
+it("returns from sign-in to the empty certificate file control", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  hosts.push(host);
+  const auth = permission();
+  rememberDiagnosisReturn(auth.hook, "candidate");
+  const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
+    request: vi.fn(async () => savedCard) as DashboardRequest,
+    permissionContinuation: auth.hook,
+  });
+  render(handle.render(false), host);
+  const card = host.querySelector("dashboard-aeat-certificate-card")!;
+  await vi.waitFor(() => {
+    const panel = card.shadowRoot?.querySelector("dashboard-aeat-certificate-diagnosis");
+    const field = panel?.shadowRoot?.querySelector("wt-file-input");
+    expect(field?.files).toEqual([]);
+    expect(field!.shadowRoot!.querySelector("input")!.matches(":focus")).toBe(true);
+  });
 });
 it("discards a Diagnose return after sign-in when the box does not file", async () => {
   const host = document.createElement("div");

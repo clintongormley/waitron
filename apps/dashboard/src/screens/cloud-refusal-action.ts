@@ -26,7 +26,7 @@ export function cloudRefusalAction(
         <wt-button
           id="permission-sign-in"
           variant="secondary"
-          @click=${() => void signInInPlace(continuation, permission)}
+          @click=${() => void signInInPlace(continuation, permission, "permission_sign_in.cloud")}
           >${t("permission_sign_in.heading")}</wt-button
         >
       </div>`

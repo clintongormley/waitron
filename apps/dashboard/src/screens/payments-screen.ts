@@ -350,8 +350,12 @@ export class PaymentsScreen extends LitElement {
   @state() private machinesUnreachable = false;
   @state() private retainingPartial = false;
   @state() private confirmingPartial: StuckBillPaymentRow | null = null;
-  @state() private billResult: { text: string; refused: boolean; permission?: string } | null =
-    null;
+  @state() private billResult: {
+    text: string;
+    refused: boolean;
+    permission?: string;
+    recording?: true;
+  } | null = null;
   @state() private billAction: { target: BillTarget; mode: "check" | "attest" } | null = null;
   @state() private billBusy = false;
   @state() private billOutcome = "";
@@ -1247,6 +1251,7 @@ export class PaymentsScreen extends LitElement {
           text: `${this.#billOrder(action.target.row)}: ${billRefusalText(error)}`,
           refused: true,
           permission: refusedPermission(error),
+          recording: true,
         };
         await this.#loadBillRecovery(true);
       } else {
@@ -1570,7 +1575,7 @@ export class PaymentsScreen extends LitElement {
       <h2 id="bill-recovery-heading">${t("payments.bill.heading")}</h2>
       ${toCheck ? html`<p>${t("payments.bill.intro")}</p>` : nothing}
       ${this.billResult?.refused ? formMessage(html`<span data-test="bill-action-result">${this.billResult.text}</span>`) : this.billResult ? html`<p data-test="bill-action-result" role="status">${this.billResult.text}</p>` : nothing}
-      ${this.billResult?.permission && this.permissionContinuation ? html`<wt-button variant="secondary" data-test="bill-permission-sign-in" @click=${() => void signInInPlace(this.permissionContinuation!, this.billResult!.permission!)}>${t("permission_sign_in.heading")}</wt-button>` : nothing}
+      ${this.billResult?.permission && this.permissionContinuation ? html`<wt-button variant="secondary" data-test="bill-permission-sign-in" @click=${() => void signInInPlace(this.permissionContinuation!, this.billResult!.permission!, this.billResult!.recording ? "permission_sign_in.record_outcome" : "permission_sign_in.check_payment")}>${t("permission_sign_in.heading")}</wt-button>` : nothing}
       <wt-button
         variant="secondary"
         data-test="refresh-bill-recovery"

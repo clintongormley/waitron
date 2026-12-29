@@ -361,7 +361,7 @@ export class TableCodesLimitsCard extends LitElement {
     this.saving = true;
     const scope = this.#scope;
     const handOver = { key: CARRIED_CHANGES, value: this.#mine(), draft: this };
-    await signInInPlace(continuation, permission, handOver);
+    await signInInPlace(continuation, permission, "permission_sign_in.save", handOver);
     if (scope !== this.#scope) return;
     this.saving = false;
     this.#takeCarried();

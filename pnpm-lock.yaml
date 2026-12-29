@@ -131,6 +131,9 @@ importers:
       '@waitron/diagnostics':
         specifier: workspace:*
         version: link:../../packages/diagnostics
+      '@waitron/identity':
+        specifier: workspace:*
+        version: link:../../packages/identity
       '@waitron/layouts':
         specifier: workspace:*
         version: link:../../packages/layouts

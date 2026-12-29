@@ -483,7 +483,12 @@ it.each([
   await expect.poll(() => location.pathname).toBe(path);
   expect(signIn).toHaveBeenCalledTimes(asked);
   if (asked)
-    expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "system.manage" }));
+    expect(signIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "permission_sign_in.open_page",
+        permission: "system.manage",
+      }),
+    );
 });
 
 it.each([
@@ -923,6 +928,7 @@ it.each([
     await userEvent.click(first.button("Sign in for this action"));
     expect(signIn).toHaveBeenCalledWith(
       expect.objectContaining({
+        title: "permission_sign_in.save",
         permission: "venue.configure",
         handOver: expect.objectContaining({
           draft: first.root.querySelector("dashboard-table-codes-zone-dialog"),

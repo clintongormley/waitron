@@ -563,6 +563,7 @@ describe("the full-disk window's button", () => {
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => refusedLogin.mock.calls.length).toBe(1);
     expect(managerSignIn(el)?.open).toBe(true);
+    expect(managerSignIn(el)?.heading).toBe("Sign in as a manager to free disk space");
     managerSignIn(el)!.querySelector<HTMLElement>("[data-test=permission-stop]")!.click();
     await expect.poll(() => diskDialog(el)).toBeTruthy();
     expect(login(el)).toBeNull();

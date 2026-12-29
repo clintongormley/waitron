@@ -1,5 +1,11 @@
+import { roleHasPermission } from "@waitron/identity/src/permissions.js";
+import { fill, t } from "./i18n/t.js";
 import { isDashboardPath } from "@waitron/shared";
-import type { DashboardHandOver, DashboardPermissionContinuation } from "@waitron/dashboard-kit";
+import type {
+  DashboardHandOver,
+  DashboardPermissionContinuation,
+  PermissionSignInTitle,
+} from "@waitron/dashboard-kit";
 import type { SessionEpoch } from "./session-signals.js";
 
 export const ORDER_SETTLEMENT = "orders.settlement";
@@ -42,7 +48,7 @@ interface Pending {
   resolve: (outcome: Outcome) => void;
   started: boolean;
   handOver?: DashboardHandOver;
-  sourceChosenAgain?: true;
+  title: PermissionSignInTitle;
 }
 
 export class PermissionContinuation implements DashboardPermissionContinuation {
@@ -71,13 +77,12 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
   get open(): boolean {
     return this.#pending?.started === true;
   }
-  get resumesSettlement() {
-    return this.#pending?.handOver?.key === ORDER_SETTLEMENT;
-  }
-  get explanationKey() {
-    return this.#pending?.sourceChosenAgain
-      ? "permission_sign_in.explanation"
-      : "permission_sign_in.account_change";
+  get title() {
+    if (!this.#pending) return undefined;
+    const { permission, title } = this.#pending;
+    const manager = roleHasPermission("manager", permission);
+    const key = manager ? "permission_sign_in.manager" : "permission_sign_in.admin";
+    return fill(key, { action: t(title) });
   }
   get unresolved(): boolean {
     return this.#needsReconciliation || this.#reconciling;
@@ -108,12 +113,12 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
     permission,
     signal,
     handOver,
-    sourceChosenAgain,
+    title,
   }: {
     permission: string;
     signal: AbortSignal;
     handOver?: DashboardHandOver;
-    sourceChosenAgain?: true;
+    title: PermissionSignInTitle;
   }): Promise<Outcome> {
     if (signal.aborted || this.#pending !== undefined || this.unresolved)
       return Promise.resolve("stopped");
@@ -126,7 +131,7 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
         resolve,
         started: false,
         handOver,
-        sourceChosenAgain,
+        title,
       };
       this.#pending = pending;
       signal.addEventListener("abort", pending.abort, { once: true });

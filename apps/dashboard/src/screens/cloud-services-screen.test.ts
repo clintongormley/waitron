@@ -2044,12 +2044,12 @@ it("names the missing menu right and offers in-place sign-in at Cloud confirmati
   const api = new DashboardApi("", fetched);
   const confirmations = () =>
     fetched.mock.calls.filter(([url]) => String(url).endsWith("/complete")).length;
-  let requested: string | undefined;
+  let requested: { permission: string; title: string } | undefined;
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
     api,
     permissionContinuation: {
-      async signIn({ permission }: { permission: string }) {
-        requested = permission;
+      async signIn({ permission, title }: { permission: string; title: string }) {
+        requested = { permission, title };
         return "signed-in";
       },
     } as CloudServicesScreen["permissionContinuation"],
@@ -2059,7 +2059,7 @@ it("names the missing menu right and offers in-place sign-in at Cloud confirmati
   await expect.poll(() => cloudError(el)).not.toBeNull();
   expect(cloudError(el)!.textContent).toContain("Manage menus");
   click(el, "permission-sign-in");
-  expect(requested).toBe("menu.manage");
+  expect(requested).toEqual({ permission: "menu.manage", title: "permission_sign_in.cloud" });
   await new Promise((resolve) => setTimeout(resolve));
   await el.updateComplete;
   expect(confirmations()).toBe(1);

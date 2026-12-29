@@ -41,6 +41,7 @@ function fixture(afterRead: () => void = () => {}) {
 it("a request sent during sign-in cannot count as activity after the new cookie completes", async () => {
   const { epoch, session, continuation } = fixture();
   const outcome = continuation.signIn({
+    title: "permission_sign_in.cloud",
     permission: "system.manage",
     signal: new AbortController().signal,
   });
@@ -76,6 +77,7 @@ it.each([false, true])(
   async (authenticated) => {
     const { session, continuation } = fixture();
     const outcome = continuation.signIn({
+      title: "permission_sign_in.cloud",
       permission: "system.manage",
       signal: new AbortController().signal,
     });
@@ -109,7 +111,11 @@ it("a sign-in whose preparation fails answers stopped, never rejecting", async (
   });
 
   await expect(
-    continuation.signIn({ permission: "fiscal.remedy", signal: new AbortController().signal }),
+    continuation.signIn({
+      title: "permission_sign_in.cloud",
+      permission: "fiscal.remedy",
+      signal: new AbortController().signal,
+    }),
   ).resolves.toBe("stopped");
 });
 
@@ -128,6 +134,7 @@ it("a completed sign-in whose session read fails answers rather than rejecting",
     },
   });
   const outcome = continuation.signIn({
+    title: "permission_sign_in.cloud",
     permission: "fiscal.remedy",
     signal: new AbortController().signal,
   });
@@ -142,6 +149,7 @@ const HAND_OVER = { key: "screen.case", value: { caseId: "rec-1", text: "typed" 
 it("hands over its value once, once the session holds the permission, to the matching key only", async () => {
   const { session, continuation } = fixture();
   const outcome = continuation.signIn({
+    title: "permission_sign_in.cloud",
     permission: "fiscal.remedy",
     signal: new AbortController().signal,
     handOver: HAND_OVER,
@@ -164,6 +172,7 @@ it("gives nothing when the sign-in ends on an account without the permission it 
     takenOnRead = continuation.takeHandOver("screen.case");
   });
   const outcome = continuation.signIn({
+    title: "permission_sign_in.cloud",
     permission: "fiscal.remedy",
     signal: new AbortController().signal,
     handOver: HAND_OVER,
@@ -190,6 +199,7 @@ it.each([
 ])("forgets the hand-over after %s", async (_, end) => {
   const { continuation } = fixture();
   const outcome = continuation.signIn({
+    title: "permission_sign_in.cloud",
     permission: "fiscal.remedy",
     signal: new AbortController().signal,
     handOver: HAND_OVER,
@@ -204,6 +214,7 @@ it.each([
 it("forgets the hand-over when the completed sign-in ends unauthenticated", async () => {
   const { session, continuation } = fixture();
   const outcome = continuation.signIn({
+    title: "permission_sign_in.cloud",
     permission: "fiscal.remedy",
     signal: new AbortController().signal,
     handOver: HAND_OVER,
@@ -233,6 +244,7 @@ it.each([
   const { session, continuation } = fixture();
   continuation.follow(new URL("https://box.test/reporting/fiscal-filing"));
   const outcome = continuation.signIn({
+    title: "permission_sign_in.cloud",
     permission: "fiscal.remedy",
     signal: new AbortController().signal,
     handOver: HAND_OVER,
@@ -250,6 +262,7 @@ it("keeps the hand-over while the address keeps its path", async () => {
   const { session, continuation } = fixture();
   continuation.follow(new URL("https://box.test/reporting/fiscal-filing"));
   const outcome = continuation.signIn({
+    title: "permission_sign_in.cloud",
     permission: "fiscal.remedy",
     signal: new AbortController().signal,
     handOver: HAND_OVER,

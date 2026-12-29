@@ -1508,6 +1508,7 @@ describe("putting a case right", () => {
     await vi.waitFor(() => expect(signIn).toHaveBeenCalledOnce());
     expect(signIn).toHaveBeenCalledWith({
       permission: "fiscal.remedy",
+      title: "permission_sign_in.filing",
       signal: expect.any(AbortSignal),
       handOver: {
         key: "fiscal-filing.case",

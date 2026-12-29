@@ -10,6 +10,24 @@ import type { DashboardRequest } from "./request.js";
  * known ids. */
 export type NavGroupId = string;
 
+export type PermissionSignInTitle =
+  | "permission_sign_in.cloud"
+  | "permission_sign_in.certificate"
+  | "permission_sign_in.filing"
+  | "permission_sign_in.print"
+  | "permission_sign_in.replace"
+  | "permission_sign_in.save"
+  | "permission_sign_in.open_page"
+  | "permission_sign_in.keep_tip"
+  | "permission_sign_in.refund"
+  | "permission_sign_in.delete_menu"
+  | "permission_sign_in.devices"
+  | "permission_sign_in.refund_booking"
+  | "permission_sign_in.keep"
+  | "permission_sign_in.disk"
+  | "permission_sign_in.check_payment"
+  | "permission_sign_in.record_outcome";
+
 export interface DashboardPermissionContinuation {
   snapshot(): { accountGeneration: number; authenticated: boolean; permissions: readonly string[] };
   subscribe(
@@ -19,8 +37,7 @@ export interface DashboardPermissionContinuation {
     permission: string;
     signal: AbortSignal;
     handOver?: DashboardHandOver;
-    /** Tells the person to choose the source again and that the action will not run by itself. */
-    sourceChosenAgain?: true;
+    title: PermissionSignInTitle;
   }): Promise<"signed-in" | "stopped">;
   /** The value handed over by the last completed sign-in when its key is `key`, given once and
    * only while the account signed in holds the permission that sign-in asked for. */
@@ -41,9 +58,10 @@ export interface DashboardHandOver {
 export function signInInPlace(
   continuation: DashboardPermissionContinuation,
   permission: string,
+  title: PermissionSignInTitle,
   handOver?: DashboardHandOver,
 ): Promise<"signed-in" | "stopped"> {
-  return continuation.signIn({ permission, signal: new AbortController().signal, handOver });
+  return continuation.signIn({ permission, title, signal: new AbortController().signal, handOver });
 }
 
 /** What a contributed screen is handed at construction. */

@@ -4531,7 +4531,7 @@ it.each(["drawer_entry.permission", "drawer_close.permission"] as const)(
 it.each([
   ["staff.field_display_name", "person.display_name"],
   ["planned.title", "nav.planned_actual"],
-  ["customer_menu.keep_live_link", "permission_sign_in.stop"],
+  ["customer_menu.keep_live_link", "recovery_pack_dialog.stop"],
 ] as const)("shares the Galician label between %s and %s", (key, source) => {
   expect(dashboardText(key, "gl-ES")).toBe(dashboardText(source, "gl-ES"));
 });

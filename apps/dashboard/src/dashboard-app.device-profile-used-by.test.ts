@@ -324,12 +324,14 @@ it.each(["stop", "allowed", "refused"])(
     const open = page.getByRole("button", { name: "Open these devices" });
     await expect.element(open, { timeout: 1000 }).toBeVisible();
     await open.click();
-    await expect.element(page.getByRole("button", { name: "Stop" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Cancel" })).toBeVisible();
     const signIn = app.shadowRoot!.querySelector("[data-test=permission-sign-in]")!;
-    expect(signIn.textContent).toContain("Signing in changes the dashboard account.");
-    expect(signIn.textContent).not.toContain("Choose the source again");
+    expect((signIn as HTMLElementTagNameMap["wt-dialog"]).heading).toBe(
+      "Sign in as a manager to see these devices",
+    );
+    expect(signIn.querySelector("p")).toBeNull();
     if (outcome === "stop") {
-      await page.getByRole("button", { name: "Stop" }).click();
+      await page.getByRole("button", { name: "Cancel" }).click();
     } else {
       const login = app.shadowRoot!.querySelector("dashboard-login-screen")!;
       const field = (name: string) =>
@@ -352,7 +354,7 @@ it.each(["stop", "allowed", "refused"])(
       login.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!.click();
       await expect.poll(() => signedIn).toBe(true);
     }
-    await expect.element(page.getByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
     await expect
       .poll(() => location.pathname)
       .toBe(outcome === "allowed" ? "/devices/profile/dp1" : "/device-profiles");

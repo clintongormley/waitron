@@ -303,7 +303,8 @@ it("offers the sign-in when the right to print is lost, keeping the choices", as
   right.let();
   await press("Sign in for this action");
   await expect.poll(() => button("Print 1 code")?.disabled).toBe(false);
-  expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "venue.configure" }));
+  const request = { title: "permission_sign_in.print", permission: "venue.configure" };
+  expect(signIn).toHaveBeenCalledWith(expect.objectContaining(request));
   expect(refusal()).toBeUndefined();
   expect(chosen()).toBe("Bar");
   expect(pills()).toEqual(["All", "1", "2*", "3"]);

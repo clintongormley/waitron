@@ -24,6 +24,16 @@ afterEach(() => {
   setLocale(originalLocale);
 });
 
+it("leaves the heading to the permission window and omits Remember my email", async () => {
+  const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+    api: { getGoogleConfig: async () => ({ configured: false }) } as DashboardApi,
+    continuation: true,
+  });
+  expect(el.shadowRoot!.querySelector("[name=email]")).not.toBeNull();
+  expect.soft(el.shadowRoot!.querySelector("h1")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-test=remember-email]")).toBeNull();
+});
+
 it.each(["password", "totp", "recovery"] as const)(
   "tracks submitted %s authentication before settlement and suppresses only the passkey offer",
   async (factor) => {

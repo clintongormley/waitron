@@ -1687,7 +1687,12 @@ it.each(["allowed", "own part", "sign in", "remount", "stop", "changed"])(
     await el.updateComplete;
     if (direct) expect(signIn).not.toHaveBeenCalled();
     else
-      expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "payment.take" }));
+      expect(signIn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "permission_sign_in.keep_tip",
+          permission: "payment.take",
+        }),
+      );
     if (mode === "stop") {
       await expect.poll(() => button()?.hasAttribute("disabled")).toBe(false);
       expect(keepOrderOverpayment).not.toHaveBeenCalled();
@@ -1718,9 +1723,11 @@ it.each(["allowed", "own part", "sign in", "remount", "stop", "changed"])(
   },
 );
 
-it.each(["dashboard", "till", "failed"])("refreshes a pending %s refund", async (source) => {
+const refundSources = ["dashboard", "till", "failed", "sign-in"];
+it.each(refundSources)("checks a pending %s refund", async (source) => {
   const dashboard = source !== "till";
   const outcome = source === "failed" ? "failed" : "completed";
+  const signIn = vi.fn();
   let tillCompleted = false;
   setLocale("en");
   const resolveOrderRefund = vi.fn(async () => ({ outcome }));
@@ -1760,7 +1767,8 @@ it.each(["dashboard", "till", "failed"])("refreshes a pending %s refund", async 
     orderId: "bill-1",
     mayReprint: () => true,
     permissionContinuation: {
-      snapshot: () => ({ permissions: ["payment.take"] }),
+      snapshot: () => ({ permissions: source === "sign-in" ? [] : ["payment.take"] }),
+      signIn,
       takeHandOver: () => undefined,
     } as unknown as import("@waitron/dashboard-kit").DashboardPermissionContinuation,
   });
@@ -1771,6 +1779,15 @@ it.each(["dashboard", "till", "failed"])("refreshes a pending %s refund", async 
   expect(check?.textContent?.trim()).toBe("Check again");
   tillCompleted = !dashboard;
   check!.click();
+  if (source === "sign-in") {
+    expect(signIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "permission_sign_in.check_payment",
+        permission: "payment.take",
+      }),
+    );
+    return;
+  }
   await expect.poll(() => root.textContent).not.toContain("Waiting for the card provider");
   if (dashboard) expect(resolveOrderRefund).toHaveBeenCalledExactlyOnceWith("bill-1", "refund-2");
   else expect(resolveOrderRefund).not.toHaveBeenCalled();

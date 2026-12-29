@@ -316,7 +316,8 @@ export class TableCodesPage extends LitElement {
       if (
         continuation &&
         !continuation.snapshot().permissions.includes(permission) &&
-        (await signInInPlace(continuation, permission)) !== "signed-in"
+        (await signInInPlace(continuation, permission, "permission_sign_in.open_page")) !==
+          "signed-in"
       )
         return;
     await this.#open(path);

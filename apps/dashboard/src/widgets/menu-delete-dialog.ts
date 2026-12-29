@@ -128,7 +128,11 @@ export class MenuDeleteDialog extends LitElement {
 
   private signIn(): void {
     if (this.permissionContinuation)
-      void signInInPlace(this.permissionContinuation, this.permission);
+      void signInInPlace(
+        this.permissionContinuation,
+        this.permission,
+        "permission_sign_in.delete_menu",
+      );
   }
 
   private async deleteMenu(): Promise<void> {

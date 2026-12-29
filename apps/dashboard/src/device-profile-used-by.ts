@@ -28,7 +28,7 @@ export async function openProfileDevices(
     return session.authenticated && session.permissions.includes(PERMISSION);
   };
   if (!mayManage()) {
-    const outcome = await signInInPlace(continuation, PERMISSION);
+    const outcome = await signInInPlace(continuation, PERMISSION, "permission_sign_in.devices");
     if (outcome !== "signed-in" || !mayManage()) return;
   }
   if (navigationGuardFor(window) === navigation && navigation.href === origin)

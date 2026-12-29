@@ -574,7 +574,9 @@ export class BookingPaymentActions extends LitElement {
       drawer: this.drawer,
       drawers: this.drawers,
     };
-    await signInInPlace(continuation, this.refused, { key: CARRIED_CHOICE, value });
+    const title =
+      choice === "keep" ? "permission_sign_in.keep" : "permission_sign_in.refund_booking";
+    await signInInPlace(continuation, this.refused, title, { key: CARRIED_CHOICE, value });
     this.signingIn = null;
     if (this.isConnected) this.#resume(continuation.takeHandOver(CARRIED_CHOICE));
   }

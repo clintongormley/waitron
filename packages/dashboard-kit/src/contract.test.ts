@@ -54,9 +54,12 @@ it("signs in in place for the permission with a signal nothing aborts, answering
   const signIn = vi.fn<DashboardPermissionContinuation["signIn"]>(async () => "stopped");
   const continuation = { signIn } as unknown as DashboardPermissionContinuation;
 
-  await expect(signInInPlace(continuation, "sale.refund")).resolves.toBe("stopped");
+  await expect(
+    signInInPlace(continuation, "sale.refund", "permission_sign_in.refund"),
+  ).resolves.toBe("stopped");
   expect(signIn).toHaveBeenCalledExactlyOnceWith({
     permission: "sale.refund",
+    title: "permission_sign_in.refund",
     signal: expect.any(AbortSignal),
   });
   expect(signIn.mock.calls[0]![0].signal.aborted).toBe(false);

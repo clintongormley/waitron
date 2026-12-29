@@ -56,7 +56,7 @@ vi.mock("@waitron/dashboard-modules", async (original) => ({
             html`<p data-test="evidence-surface">Empty evidence surface</p>
               <wt-button
                 data-test="evidence-sign-in"
-                @click=${() => void ctx.permissionContinuation?.signIn({ permission: "system.manage", signal: new AbortController().signal })}
+                @click=${() => void ctx.permissionContinuation?.signIn({ title: "permission_sign_in.cloud", permission: "system.manage", signal: new AbortController().signal })}
                 >Sign in</wt-button
               >`,
         };
@@ -195,17 +195,36 @@ async function fillLogin(app: DashboardApp) {
 }
 async function begin(h: Awaited<ReturnType<typeof mount>>) {
   const controller = new AbortController();
-  const result = h.continuation.signIn({ permission: "system.manage", signal: controller.signal });
+  const result = h.continuation.signIn({
+    title: "permission_sign_in.cloud",
+    permission: "system.manage",
+    signal: controller.signal,
+  });
   await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
   return { controller, result };
 }
 
-it("gives a read-only module an explicit local sign-in and Stop preserves the current session/surface", async () => {
+it.each([
+  ["node.manage", "cloud", "an administrator to change Waitron Cloud"],
+  ["menu.manage", "cloud", "a manager to change Waitron Cloud"],
+  ["system.manage", "certificate", "a manager to check this certificate"],
+] as const)("names the default role for %s", async (permission, action, expected) => {
+  const h = await mount();
+  const controller = new AbortController();
+  const title = `permission_sign_in.${action}` as const;
+  const result = h.continuation.signIn({ title, permission, signal: controller.signal });
+  await vi.waitFor(() => expect(dialog(h.app)?.heading).toBe("Sign in as " + expected));
+  controller.abort();
+  await expect(result).resolves.toBe("stopped");
+});
+
+it("gives a read-only module an explicit local sign-in and Cancel preserves the current session/surface", async () => {
   const h = await mount();
   const before = h.continuation.snapshot();
   const { controller, result } = await begin(h);
   expect(h.continuation.snapshot().accountGeneration).toBeGreaterThan(before.accountGeneration);
-  expect(dialog(h.app)!.textContent).toContain("dashboard account");
+  expect(dialog(h.app)!.heading).toBe("Sign in as a manager to change Waitron Cloud");
+  expect(dialog(h.app)!.querySelector("p")).toBeNull();
   controller.abort();
   await expect(result).resolves.toBe("stopped");
   await vi.waitFor(() => expect(dialog(h.app)).toBeNull());
@@ -218,7 +237,7 @@ it("gives a read-only module an explicit local sign-in and Stop preserves the cu
   expect(h.request).not.toHaveBeenCalled();
 });
 
-it("offers a visible keyboard Stop and ignores an old dialog close after reopening", async () => {
+it("offers a visible keyboard Cancel and ignores an old dialog close after reopening", async () => {
   const h = await mount();
   const first = await begin(h);
   const oldDialog = dialog(h.app)!;
@@ -226,6 +245,7 @@ it("offers a visible keyboard Stop and ignores an old dialog close after reopeni
     "[data-test=permission-stop]",
   )!;
   await stop.updateComplete;
+  expect(stop.textContent!.trim()).toBe("Cancel");
   expect(stop.shadowRoot!.querySelector("button")!.checkVisibility()).toBe(true);
   await userEvent.click(stop.shadowRoot!.querySelector("button")!);
   await expect(first.result).resolves.toBe("stopped");
@@ -272,7 +292,7 @@ it.each(["other-account", "same-account", "no-privilege"] as const)(
 );
 
 it.each(["success", "unavailable"] as const)(
-  "Stop during a submitted password reconciles %s settlement without replay and blocks another authentication",
+  "Cancel during a submitted password reconciles %s settlement without replay and blocks another authentication",
   async (outcome) => {
     const h = await mount();
     const submitted = held<{ personId: string; offerPasskey: boolean }>();
@@ -291,7 +311,11 @@ it.each(["success", "unavailable"] as const)(
     expect(h.continuation.snapshot().authenticated).toBe(false);
     expect(h.app.shadowRoot!.querySelector("[data-test=evidence-surface]")).toBeNull();
     await expect(
-      h.continuation.signIn({ permission: "system.manage", signal: new AbortController().signal }),
+      h.continuation.signIn({
+        title: "permission_sign_in.cloud",
+        permission: "system.manage",
+        signal: new AbortController().signal,
+      }),
     ).resolves.toBe("stopped");
     h.setMe(identity(["fiscal.view", "system.manage"], "actual-cookie-account"));
     if (outcome === "success")
@@ -305,7 +329,7 @@ it.each(["success", "unavailable"] as const)(
   },
 );
 
-it("keeps protected content cleared when post-Stop reconciliation fails and offers Read again", async () => {
+it("keeps protected content cleared when post-Cancel reconciliation fails and offers Read again", async () => {
   const h = await mount();
   const submitted = held<{ personId: string; offerPasskey: boolean }>();
   h.login.mockImplementation(() => submitted.promise);
@@ -350,7 +374,7 @@ it("a reset during submitted authentication prevents late reconciliation from re
   expect(h.app.shadowRoot!.querySelector("[data-test=evidence-surface]")).toBeNull();
 });
 
-it("tracks an explicit passkey verification through Stop without cancelling its session write", async () => {
+it("tracks an explicit passkey verification through Cancel without cancelling its session write", async () => {
   const h = await mount();
   const submitted = held<{ personId: string }>();
   const verify = vi.fn(() => submitted.promise);
@@ -533,7 +557,7 @@ it("same-account rights changes discard the previous screen instance and notify 
   expect(h.request).not.toHaveBeenCalled();
 });
 
-it("Stop before submission preserves the existing idle expiry instead of dropping or extending it", async () => {
+it("Cancel before submission preserves the existing idle expiry instead of dropping or extending it", async () => {
   const h = await mount();
   vi.useFakeTimers();
   h.setMe({ ...identity(), sessionExpiresInSeconds: 300, sessionIdleTimeoutSeconds: 1800 });
@@ -550,7 +574,7 @@ it("Stop before submission preserves the existing idle expiry instead of droppin
   expect(h.continuation.snapshot().authenticated).toBe(false);
 });
 
-it("reconnects live updates for the preserved session's new epoch on sign-in start and Stop", async () => {
+it("reconnects live updates for the preserved session's new epoch on sign-in start and Cancel", async () => {
   const h = await mount();
   const live = { start: vi.fn(), stop: vi.fn() };
   h.app.liveUpdates = live;
@@ -579,6 +603,7 @@ it("asks the leave coordinator about another edited form before opening login", 
   value = "edited";
   draft.changed();
   const result = h.continuation.signIn({
+    title: "permission_sign_in.cloud",
     permission: "system.manage",
     signal: new AbortController().signal,
   });
@@ -1295,45 +1320,7 @@ it("keeps a filing send in view when Back is pressed until its outcome arrives",
   expect(inScreen("[data-test=case-changed]")).not.toBeNull();
 });
 
-const ACCOUNT_CHANGE = "Signing in changes the dashboard account.";
-const STOP_EXPLANATION =
-  "Stop closes this sign-in. A sign-in already submitted can still change the dashboard account; the dashboard will read the actual session afterwards.";
-
-it.each([
-  [
-    "an order's settlement",
-    { handOver: { key: "orders.settlement", value: {} } },
-    [ACCOUNT_CHANGE],
-  ],
-  [
-    "a booking's payment",
-    { handOver: { key: "bookings.close-choice", value: {} } },
-    [ACCOUNT_CHANGE, STOP_EXPLANATION],
-  ],
-  ["an ordinary action", {}, [ACCOUNT_CHANGE, STOP_EXPLANATION]],
-  [
-    "a source chosen again",
-    { sourceChosenAgain: true },
-    [
-      `${ACCOUNT_CHANGE} Choose the source again after signing in; the action will not run automatically.`,
-      STOP_EXPLANATION,
-    ],
-  ],
-] as const)("a sign-in for %s says what it changes", async (_case, asked, sentences) => {
-  const { app, continuation } = await mount();
-  const result = continuation.signIn({
-    permission: "system.manage",
-    signal: new AbortController().signal,
-    ...asked,
-  });
-  await vi.waitFor(() => expect(dialog(app)?.open).toBe(true));
-  const prompt = dialog(app)!;
-  expect([...prompt.querySelectorAll("p")].map((p) => p.textContent)).toEqual(sentences);
-  prompt.querySelector<HTMLElement>("[data-test=permission-stop]")!.click();
-  await expect(result).resolves.toBe("stopped");
-});
-
-it("carries an edited refund straight to sign-in and keeps the amount on Stop", async () => {
+it("carries an edited refund straight to sign-in and keeps the amount on Cancel", async () => {
   await import("./widgets/order-detail-dialog.js");
   const { detail, balance } = paidOrder();
   const refundOrderOverpayment = vi.fn();
@@ -1364,6 +1351,8 @@ it("carries an edited refund straight to sign-in and keeps the amount on Stop", 
   const discard = shell.querySelector("wt-unsaved-changes")!;
   await vi.waitFor(() => expect(discard.open || dialog(app)?.open).toBe(true));
   expect(discard.open).toBe(false);
+  expect(dialog(app)!.heading).toBe("Sign in as a manager to refund this payment");
+  expect(dialog(app)!.querySelector("p")).toBeNull();
   dialog(app)!.querySelector<HTMLElement>("[data-test=permission-stop]")!.click();
   await vi.waitFor(() => expect(dialog(app)?.open).not.toBe(true));
   expect(bill()?.querySelector("wt-price-input")?.value).toBe("2.00");
