@@ -1221,9 +1221,19 @@ lane L's trials against the stand-in agency and the plan's reader:
   the agency's total is right.
 - **The order shows this box's receipt, not the old box's.** The alert names both, and Copied bills lists the old one.
 
-**A reopened bill the old box had already corrected closes only if nobody here changed its dishes or
-discounts: since the switch when it was open then, since this reopening when it was closed (A2463, the
-watcher's choice, 26 December 2026).** Closing it then files nothing. A dish that never got a receipt row, such as a
+**A reopened bill the old box had already corrected (A2463, A2612).** Staff can take every dish off
+during this reopening and close against what both boxes left on the receipt. In the 42.00 cash example
+in `return-every-dish-off.test.ts`, the old box took 10.00 off. The new box credited 32.00. The meal
+goes on a new bill. Reopening an already empty bill and pressing Print does not do this.
+
+A full invoice made on one box while the other corrected the receipt can still prevent that close.
+In the 42.00 example with a 10.00 credit here and a full invoice there, removing a further 6.00 and
+printing left 16.00 with the simulated agency instead of 26.00. Removing the rest and refunding
+42.00 left the bill open. With 10.00 goodwill there and the full invoice here, taking 10.00 of food
+off left the right 22.00. Removing the rest left the bill open and the refund was refused.
+
+**With dishes left**, an unchanged close can file nothing. The comparison starts at the switch for
+a bill open then and at this reopening for a closed bill (watcher, 26 December 2026). A dish that never got a receipt row, such as a
 beer a set menu covers, counts as added when it was sent or moved since the switch, or has no sent time. What
 stays open:
 

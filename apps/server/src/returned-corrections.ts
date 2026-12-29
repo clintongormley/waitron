@@ -3,6 +3,13 @@ import { cameBackSql, correctivesOf, type Transaction } from "@waitron/db";
 import type { SaleId } from "@waitron/shared";
 import { billFingerprints } from "./copied-bill-fingerprint.js";
 
+export function removedSinceReopening(billId: string) {
+  return sql`exists (select 1 from bill_reopenings r join order_events e
+    on e.from_order_id = r.working_order_id and e.at >= r.reopened_at
+  where r.working_order_id = ${billId} and r.closed_at is null
+    and e.kind in ('dish.cancelled', 'dish.moved'))`;
+}
+
 /** What closing files when the returned corrections stand. */
 export const UNCHANGED = { lines: [], split: [], identities: [], changed: false };
 
@@ -57,10 +64,7 @@ export async function readReturnedCorrections(
             and max(coalesce(l.sent_at, '9'), coalesce((select max(m.at) from order_events m where m.line_id = l.id
               and m.kind = 'dish.moved'), '')) >= (select activated_at from handover_activations
                 order by rowid desc limit 1))
-          or exists (select 1 from bill_reopenings r join order_events e
-              on e.from_order_id = r.working_order_id and e.at >= r.reopened_at
-            where r.working_order_id = ${billId} and r.closed_at is null
-              and e.kind in ('dish.cancelled', 'dish.moved'))
+          or ${removedSinceReopening(billId)}
           or exists (select 1 from bill_discounts d where d.reapplies_adjustment_id is null
             and (d.working_order_id = ${billId} or d.line_id in (
               select id from working_order_lines where working_order_id = ${billId}))) as changed

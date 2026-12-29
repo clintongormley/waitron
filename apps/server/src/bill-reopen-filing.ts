@@ -1,4 +1,9 @@
-import { correctionTargetFor, recordCorrection, type RecordCorrectionInput } from "@waitron/core";
+import {
+  correctionTargetFor,
+  recordCorrection,
+  type StandingCredit,
+  type RecordCorrectionInput,
+} from "@waitron/core";
 import { readLiveSeriesIdTx, type Transaction } from "@waitron/db";
 import { prepareIssueClock } from "@waitron/fiscal";
 import { seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
@@ -36,26 +41,25 @@ export async function fileChange(
   return saleId;
 }
 
-/** Credits the whole invoice of `billId`, which holds no dish, under its reopening. */
+/** Files the credit of all that is left of the bill's invoice, `left` when given; nothing when that
+ * is nothing. */
 export async function fileWholeCredit(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
   cfg: SaleOriginConfig,
   billId: string,
   reopeningId: string,
-): Promise<SaleId> {
+  left: StandingCredit | null,
+): Promise<SaleId | null> {
+  if (left?.vatBreakdown.length === 0) return null;
   const invoice = (await readOrderInvoice(tx, billId))!;
   const target = await correctionTargetFor(tx, invoice.id);
+  const { total, lines } = left ?? (await wholeCreditOf(tx, target, invoice));
   return fileCorrection(
     tx,
     deps,
     cfg,
-    {
-      correctsSaleId: target,
-      ...(await wholeCreditOf(tx, target, invoice)),
-      wholeInvoice: true,
-      authz: { reopeningId },
-    },
+    { correctsSaleId: target, total, lines, wholeInvoice: true, authz: { reopeningId } },
     { saleId: invoice.id, target },
     false,
   );

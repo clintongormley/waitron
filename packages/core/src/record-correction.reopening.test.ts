@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
@@ -26,10 +26,11 @@ import {
   workingOrderId,
   type SaleId,
 } from "@waitron/shared";
-import { clockAt, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
+import { clockAt, seedBareSale, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
 import { previewCorrectionAmounts, readCorrectionHistorySources } from "./correction-history.js";
 import { recordCorrection, type RecordCorrectionInput } from "./record-correction.js";
 import { recordSale, type RecordSaleLine } from "./record-sale.js";
+import { returnedCredit } from "./standing-credit.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -295,6 +296,70 @@ it("refuses a reopening whose document is no longer the latest version", async (
   const reopeningId = await reopen(billId, saleId);
   await file(saleId, reopeningId);
   await expectRefused(saleId, reopeningId, "not_latest_version");
+});
+
+describe("a whole credit where another box's correction came back without its lines (A2483)", () => {
+  const SPLIT = [{ rate: "21.00", base: "-5.00", tax: "-1.05" }];
+  /** Another box took one Coffee off the reopened bill, 6.05, and its record is here now. */
+  async function correctedElsewhere() {
+    const { billId, saleId } = await closedBill();
+    const reopeningId = await reopen(billId, saleId);
+    const theirs = await seedBareSale(
+      suite.db,
+      { ...seed, seriesId: correctiveSeriesId },
+      {
+        total: "-6.05",
+        invoiceNumber: 900,
+        correctsSaleId: saleId,
+        vatBreakdown: SPLIT,
+        restatesSaleId: saleId,
+        restatedTotal: "6.05",
+        restatedVatBreakdown: [{ rate: "21.00", base: "5.00", tax: "1.05" }],
+      },
+    );
+    await suite.db.execute(sql`insert into fake_fiscal_records
+      (record_id, node_id, sale_id, sequence, kind, invoice_number, total, state, vat_breakdown)
+      select ${crypto.randomUUID()}, node_id, ${theirs}, 900, 'correction', 900, '6.05', state,
+        ${JSON.stringify([{ rate: "21.00", base: "5.00", tax: "1.05" }])}
+      from fake_fiscal_records where sale_id = ${saleId}`);
+    const credit = await withTransaction(suite.db, (tx) => returnedCredit(tx, saleId));
+    const { clock: at, ...input } = await oneCoffeeOff(saleId);
+    const whole = { ...input, clock: at, ...credit!, wholeInvoice: true };
+    const fileWhole = (authz: RecordCorrectionInput["authz"], more = {}) =>
+      withTransaction(suite.db, (tx) =>
+        recordCorrection(tx, backend, { ...whole, ...more, authz }),
+      );
+    return { saleId, reopeningId, credit, fileWhole };
+  }
+
+  it("files minus what both left, as one line at each rate under the invoice's number", async () => {
+    const { reopeningId, credit, fileWhole } = await correctedElsewhere();
+    expect(credit).toMatchObject({ total: "-6.05", vatBreakdown: SPLIT });
+    const { saleId: filed } = await fileWhole({ reopeningId });
+    const lines = await suite.db.select().from(saleLines).where(eq(saleLines.saleId, filed));
+    expect(lines).toMatchObject([
+      { name: "A/1", quantity: -1000, unitPrice: 500, lineTotal: -500, lineGross: -605 },
+    ]);
+  });
+
+  it("refuses any other total, and the same credit on a person's own authority", async () => {
+    const { reopeningId, fileWhole } = await correctedElsewhere();
+    await expect(fileWhole({ reopeningId }, { total: "-6.04" })).rejects.toMatchObject({
+      code: "sale.correction_not_whole",
+    });
+    const { id: sessionId } = await withTransaction(suite.db, (tx) =>
+      loginWithPin(tx, { deviceId: seed.deviceId, personId: managerId, pin: "2468" }),
+    );
+    await expect(fileWhole({ sessionId })).rejects.toMatchObject({
+      code: "sale.correction_history_unusable",
+    });
+  });
+
+  it("reads none of an invoice every correction of which has its lines", async () => {
+    const { billId, saleId } = await closedBill();
+    await file(saleId, await reopen(billId, saleId));
+    expect(await withTransaction(suite.db, (tx) => returnedCredit(tx, saleId))).toBeNull();
+  });
 });
 
 describe("what closing a reopened bill may file that no other correction may (A1950)", () => {

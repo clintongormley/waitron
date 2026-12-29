@@ -2217,6 +2217,11 @@ it("words the refusals of Reopen bill and of closing a reopened bill in both lan
     ],
     ["bill.closed_at_zero", "This bill was corrected to zero", "Esta cuenta se corrigió a cero"],
     [
+      "bill.changed_on_both_boxes",
+      "The two boxes hold different records of the same bill.",
+      "Los dos servidores tienen registros distintos de una misma cuenta.",
+    ],
+    [
       "bill.changed_since_last_close",
       "This bill has changed since it was closed",
       "Esta cuenta ha cambiado desde que se cerró",

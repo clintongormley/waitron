@@ -1,6 +1,11 @@
 import { withWriteUndone } from "./undone-write.js";
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
+import {
+  correctionTargetFor,
+  earlierCorrectionTotalsOf,
+  latestVersionOf,
+  returnedCredit,
+} from "@waitron/core";
 import {
   billReopenings,
   collectionSchedule,
@@ -256,6 +261,9 @@ export async function refuseClosedAtZero(
   const corrections = await earlierCorrectionTotalsOf(tx, brandSaleId(sale.id));
   if (corrections.length === 0) return;
   if (corrections.reduce((sum, { total }) => sum + total, sale.total) !== 0) return;
+  // Two boxes' corrections can come to nothing in all and not at each rate.
+  const target = await correctionTargetFor(tx, brandSaleId(sale.id));
+  if ((await returnedCredit(tx, target))?.vatBreakdown.length) return;
   // A payment on account is charged on its own receipt, which the bill's takes off.
   const onAccount = (await readBillAdvances(tx, [billId])).credits.get(billId) ?? [];
   if (onAccount.every(({ gross }) => isZeroDecimal(gross)))

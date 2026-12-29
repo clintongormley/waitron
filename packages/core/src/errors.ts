@@ -42,8 +42,8 @@ declare module "@waitron/shared" {
     };
     /** A correction filed on a bill reopening's authority (`authorizeReopening`) whose reopening is
      * closed or unknown (`not_open`), is of a bill that invoice does not stand for (`other_bill`),
-     * or started from a version since restated (`not_latest_version`). Refused before a number is
-     * allocated. */
+     * or started from a version since restated, or for a whole credit from a version of another
+     * invoice (`not_latest_version`). Refused before a number is allocated. */
     "sale.correction_reopening_invalid": {
       saleId: string;
       reopeningId: string;
@@ -128,8 +128,9 @@ declare module "@waitron/shared" {
     };
     /** Thrown by `recordCorrection` for a whole-invoice credit (`wholeInvoice`) whose `correction`,
      * at the cent, is not minus `invoiceTotal` net of its `correctionCount` corrective invoices;
-     * when there are any, also when that is zero or the lines differ from `standingCredit`'s in
-     * what `standingFor` compares. Refused before a number is allocated. */
+     * when there are any, also when that is zero (unless `returnedCredit` answers for a reopening's
+     * close) or the lines differ from that answer's or `standingCredit`'s in what `standingFor`
+     * compares. Refused before a number is allocated. */
     "sale.correction_not_whole": {
       saleId: string;
       invoiceTotal: string;

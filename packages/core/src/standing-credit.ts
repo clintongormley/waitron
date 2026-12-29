@@ -7,12 +7,13 @@ import {
   type Decimal,
   type SaleId,
 } from "@waitron/shared";
-import type { Transaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { invoiceSeries, sales, type Transaction } from "@waitron/db";
 import { readStored, type StoredHistory } from "./correction-history.js";
 import { latestVersionOf } from "./correction-target.js";
-import { atCents, type RecordSaleLine } from "./record-sale.js";
+import { atCents, formatInvoiceNumber, type RecordSaleLine } from "./record-sale.js";
 import { receiptStandingAndLines, type ReceiptStanding } from "./receipt-standing.js";
-import { latestVersionFigures } from "./restatement-figures.js";
+import { latestVersionFigures, restate, reversed, storedFigures } from "./restatement-figures.js";
 import "./errors.js";
 
 export interface StandingCredit {
@@ -20,7 +21,8 @@ export interface StandingCredit {
   vatBreakdown: VatBreakdownLine[];
   /** Each line refunds did not take to nothing, a line taking an advance off left out
    * as {@link standingCredit} says, reversed by what is left of it and naming it in
-   * `correctsLineId`, numbered from 1 in the invoice's order. */
+   * `correctsLineId`, numbered from 1 in the invoice's order. {@link returnedCredit}'s are one for
+   * each rate and name none. */
   lines: RecordSaleLine[];
 }
 
@@ -42,6 +44,49 @@ export async function standingCredit(
   options?: { keepDeductions?: boolean },
 ): Promise<StandingCredit> {
   return (await standingCreditAndLines(tx, targetId, known, options)).credit;
+}
+
+const leftOf = ({ sale, corrections }: Pick<StoredHistory, "sale" | "corrections">) =>
+  corrections.map(storedFigures).reduce(restate, storedFigures(sale));
+
+/** What the sale `saleId` and every correction of it come to at each rate, whichever box filed them. */
+export async function leftAtEachRate(tx: Transaction, saleId: SaleId) {
+  return leftOf(await readStored(tx, saleId));
+}
+
+/**
+ * The credit that takes the correction target `targetId` to zero when another box corrected it too,
+ * whose corrections come back without their lines, so what is left of each dish is not known: minus
+ * the sum of its own figures and every correction's at each rate, as one line for each rate under
+ * the invoice's number. A rate already at nothing has none. Null when every correction of it that
+ * moved money has its lines here.
+ */
+export async function returnedCredit(
+  tx: Transaction,
+  targetId: SaleId,
+  known?: StoredHistory,
+): Promise<StandingCredit | null> {
+  const { sale, corrections, earlierLines } = known ?? (await readStored(tx, targetId));
+  const withLines = new Set(earlierLines.map(({ saleId }) => saleId));
+  if (corrections.every(({ id, vatBreakdown }) => vatBreakdown.length === 0 || withLines.has(id)))
+    return null;
+  const { total, vatBreakdown } = reversed(leftOf({ sale, corrections }));
+  const [invoice] = await tx
+    .select({ code: invoiceSeries.code, number: sales.invoiceNumber })
+    .from(sales)
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(eq(sales.id, targetId));
+  const lines = vatBreakdown.map(({ rate, base, tax }, index) => ({
+    lineNo: index + 1,
+    name: formatInvoiceNumber(invoice!.code, invoice!.number),
+    descriptions: {},
+    quantity: "-1",
+    unitPrice: negateDecimal(base),
+    vatRate: rate,
+    lineTotal: base,
+    lineGross: sumDecimals([base, tax]),
+  }));
+  return { total, vatBreakdown, lines };
 }
 
 /** {@link standingCredit}'s answer with what it was read from. */

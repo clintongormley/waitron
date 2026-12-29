@@ -1522,6 +1522,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
   });
 
   it.each([
+    "bill.changed_on_both_boxes",
     "bill.dish_holds_goodwill",
     "bill.refund_in_progress",
     "order.payment_in_flight",

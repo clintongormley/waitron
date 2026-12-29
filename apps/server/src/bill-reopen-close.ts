@@ -64,6 +64,12 @@ import { optionalDocument } from "./optional-document.js";
 import { billLinesToKeep, type KeptBillLines } from "./kept-bill-lines.js";
 import { correctiveReceiptPrints, deliverPartialCorrective } from "./partial-corrective.js";
 import { bumpPartyRevision } from "./parties.js";
+import {
+  leftWithEveryDishOff,
+  hasRemainingDish,
+  refusedClose,
+  refuseSomethingLeft,
+} from "./bill-changed-on-both-boxes.js";
 import { refuseOtherEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -115,7 +121,7 @@ export interface SourceClosing {
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
  * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so is
  * one whose dishes come to less than its advances (`bill.overpaid`), except at the day close. A bill holding no dish files
- * a whole credit of its invoice. A customer waiting on it counts as something to file, and is filed
+ * a whole credit of its invoice, or what {@link leftWithEveryDishOff} says. A customer waiting on it counts as something to file, and is filed
  * last ({@link fileWaitingCustomer}); a correction naming them is not filed again there, and the answer's `correctiveSaleId` is null. Every other reopened bill {@link nextSource} finds closes first
  * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
@@ -157,21 +163,25 @@ export async function closeReopenedBill(
       operator.personId,
       isDeviceConfig(cfg) ? cfg.origin : null,
     );
+  const left = await leftWithEveryDishOff(tx, billId);
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
-  const change = (await holdsADish(tx, billId))
-    ? await changeSinceLastClose(tx, deps, cfg, billId, {
-        asked: sources.asked,
-        closing: { reopenedAt: reopening.reopenedAt },
-      })
-    : null;
+  const change =
+    left === null && (await holdsADish(tx, billId))
+      ? await changeSinceLastClose(tx, deps, cfg, billId, {
+          asked: sources.asked,
+          closing: { reopenedAt: reopening.reopenedAt },
+        })
+      : null;
   const customer = (await readWaitingCustomers(tx, [billId])).get(billId);
-  const changed = change === null || change.changed || customer !== undefined;
+  const changed = (change?.changed ?? left?.vatBreakdown.length !== 0) || customer !== undefined;
   const how = typeof closing === "function" ? await closing(changed, customer) : closing;
   if (how === "unchanged" && changed)
     throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
   const correctiveSaleId =
     change === null
-      ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id)
+      ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id, left).catch(
+          refusedClose(tx, billId),
+        )
       : change.changed
         ? await fileChange(tx, deps, cfg, change, reopening.id).catch((error: unknown) => {
             if (!isAppError(error) || !hasCode(error, "sale.correction_exceeds_total")) throw error;
@@ -181,6 +191,8 @@ export async function closeReopenedBill(
   const named =
     correctiveSaleId && (await namesWaitingCustomer(tx, reopening.versionId, correctiveSaleId));
   const filed = named ? correctiveSaleId : undefined;
+
+  await refuseSomethingLeft(tx, billId);
 
   // While the bill is still open, which is the only status whose revision moves.
   await bumpRevisionKeepingPayment(tx, [billId]);
@@ -483,6 +495,20 @@ export async function readCorrectionDue(
         ((await waitsForAnother(tx, waiting)) || (await heldOf(tx, deps, cfg, id)) === "nothing");
       const chosen = email !== null || theirs ? { email } : undefined;
       const emailedTo = showAddress ? await readEmailTo(tx, deps, billId, chosen) : null;
+      if (!(await hasRemainingDish(tx, billId))) {
+        // Closed to be undone: what the close refuses is not offered.
+        const { correctiveSaleId } = await closeReopenedBill(
+          tx,
+          { ...deps, log: undefined },
+          cfg,
+          billId,
+          "printed",
+          { personId: null },
+          undefined,
+          { asked: false, unsent: true },
+        );
+        if (correctiveSaleId === null && !waiting) return {};
+      }
       return {
         correctionDue: {
           fullInvoice,
@@ -669,7 +695,7 @@ async function holdsADish(tx: Transaction, billId: string): Promise<boolean> {
 }
 
 /**
- * Closes, as `split`, every still-reopened bill {@link nextSource} finds for `billId`, oldest first,
+ * Closes, as `split`, every still-reopened bill {@link reopenedSources} finds for `billId`, oldest first,
  * so no dish is charged on two live receipts once `billId` issues, delivering each correction as {@link closeAndDeliverReopenedBill} does. Bills in
  * `closing` are being closed further up the same call and are left to it. The day close first makes
  * each ready ({@link readySourceForDayClose}), closes it naming nobody, writing a discount that no
