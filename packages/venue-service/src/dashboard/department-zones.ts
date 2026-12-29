@@ -124,20 +124,17 @@ export function zoneChanges(draft: ZoneDraft[], saved: ZoneDraft[]) {
 
 export function zoneFieldError(
   error: unknown,
-): { field: keyof ZoneEditInput; message: string } | undefined {
+): { field: keyof ZoneEditInput; message: string; zoneConflict?: true } | undefined {
   const { code, params } = refusalOf(error);
   const counter = counterZoneRefusal(error, "orderStart");
   if (counter !== undefined) return { field: "orderStart", message: counter };
   if (code === "zone.name_taken") return { field: "name", message: t("venue.zone_name_taken") };
   const field = fields.find((key) => key === params?.field);
-  if (code === "management.request_invalid" && field)
-    return {
-      field,
-      message:
-        field === "tablePayFirst" && params?.reason === "tableOrdering"
-          ? t("table_codes.ordering_active")
-          : t("venue.field_refused"),
-    };
+  if (code === "management.request_invalid" && field) {
+    if (field === "tablePayFirst" && params?.reason === "tableOrdering")
+      return { field, zoneConflict: true, message: t("table_codes.ordering_active") };
+    return { field, message: t("venue.field_refused") };
+  }
 }
 
 export function zoneRefusal(changes: ReturnType<typeof zoneChanges>, error: unknown) {

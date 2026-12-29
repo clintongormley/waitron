@@ -333,7 +333,10 @@ export class DepartmentSettings extends LitElement {
     const first = this.offeredTabs.find((tab) => marked.has(tab));
     if (first && first !== this.tab) this.selectTab(first, true);
     void this.updateComplete.then(() => {
-      if (this.isConnected) void focusFirstInvalid(this.shadowRoot!);
+      if (!this.isConnected) return;
+      const conflict = this.shadowRoot!.querySelector<HTMLElement>("wt-switch[data-zone-conflict]");
+      if (conflict) conflict.focus();
+      else void focusFirstInvalid(this.shadowRoot!);
     });
   }
   private submitOnEnter(event: KeyboardEvent) {
@@ -842,7 +845,10 @@ export class DepartmentSettings extends LitElement {
     const { zones, phone, ...errors } = this.shownErrors;
     const invalidZones = zones
       ? zone.missingZoneFields(this.draft.zones, this.baseline!.zones)
-      : Number(!!this.zoneError || (!!this.phoneError && !this.phoneError.zoneConflict));
+      : Number(
+          (!!this.zoneError && !this.zoneError.zoneConflict) ||
+            (!!this.phoneError && !this.phoneError.zoneConflict),
+        );
     const invalidLimits = phone ? zone.invalidLimits(this.draft.phone, this.draft.zones) : 0;
     const count = slot === "footer" ? 0 : Object.keys(errors).length + invalidZones + invalidLimits;
     return html`<wt-form-actions
@@ -914,7 +920,7 @@ export class DepartmentSettings extends LitElement {
       Object.keys(errors).map((field) => tabFor(field as Field, this.offeredTabs)),
     );
     if (this.phoneError && !this.phoneError.zoneConflict) marked.add("phone");
-    if (this.zoneError) marked.add(this.zoneErrorTab);
+    if (this.zoneError && !this.zoneError.zoneConflict) marked.add(this.zoneErrorTab);
     if (this.receipt?.invalid) marked.add("receipt");
     const offered = this.offeredTabs;
     const counter = diningTab(offered) === "service";

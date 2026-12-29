@@ -2313,13 +2313,23 @@ it.each([
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]!.body).toMatchObject({ zones: [{ id: "z3", tablePayFirst: !initial }] });
     expect(el.tab).toBe("tables");
-    expect(
-      strip(el)
-        .items.filter((item) => item.marked)
-        .map((item) => item.key),
-    ).toEqual(["tables"]);
+    const marked = strip(el)
+      .items.filter((item) => item.marked)
+      .map((item) => item.key);
+    expect.soft(marked).toEqual(initial ? ["tables"] : []);
     expect(controls[0]!.hasAttribute("aria-invalid")).toBe(false);
-    expect(controls[1]!.getAttribute("aria-invalid")).toBe("true");
+    expect.soft(controls[1]!.getAttribute("aria-invalid")).toBe(initial ? "true" : null);
+    await expect.poll(() => input.matches(":focus")).toBe(true);
+    expect(input).toHaveAccessibleDescription(
+      message + " Dishes go to the kitchen once the bill is paid.",
+    );
+    if (!initial) {
+      const line = controls[1]!.nextElementSibling!;
+      expect(getComputedStyle(line).color).toBe(
+        getComputedStyle(line.closest("section")!.querySelector("h2 + .hint")!).color,
+      );
+      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBeFalsy();
+    }
     expect(shownPanel(el).textContent).toContain(message);
     phoneEdit(editor, { phone: { phoneOrders: false } });
     await userEvent.click(input);

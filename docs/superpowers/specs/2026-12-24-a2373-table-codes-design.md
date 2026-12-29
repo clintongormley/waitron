@@ -1,9 +1,10 @@
 # Table QR codes: the Dashboard screen (A2373)
 
 **29 December 2026 · [A2523, slice 3b](../plans/2026-12-27-d-a2523-department-page.md).**
-On **Online table orders**, show a zone restriction in secondary text under the
-affected switch or choice. Keep the reason available to screen readers. Reserve
-red for mistakes such as an empty limit. The owner wrote “the "patio takes orders
+On **Online table orders** and **Table service**, show a phone ordering restriction
+in secondary text under the affected switch or choice. Keep the reason available
+to screen readers. Reserve red for mistakes such as an empty limit.
+The owner wrote “the "patio takes orders
 from phones" shouldn't be red - it's not an error” (29 December 2026, 14:49,
 relayed in Lane E’s questions for #7729).
 
