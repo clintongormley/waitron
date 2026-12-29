@@ -6,7 +6,10 @@ import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { computeDailyClose } from "@waitron/reporting";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { listAccountantExport } from "./accountant-export.js";
+import { readDailyTips } from "./tip-shares.js";
 import type { BillBalance } from "./bill-balance.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
@@ -26,7 +29,7 @@ import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { takeOver } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
-import { chooseVenuePrinters, receiptPrinter } from "./testing/venue-printing.js";
+import { chooseVenuePrinters, drawerJobs, receiptPrinter } from "./testing/venue-printing.js";
 import "./errors.js";
 
 /** Runs once the card's answer is stored and before the request that asked files the correction. */
@@ -385,7 +388,28 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
       await dayClose(14);
       ok(await tillRefund(bill, acme, "3.00", { outside: true }));
       expect(await listed(bill)).toEqual([100]);
+      await venuePrinters();
+      const drawers = await drawerJobs(venue());
       ok(await keepOnTill(bill, "1.00"));
+      expect(await drawerJobs(venue())).toBe(drawers);
+      expect(await wentOut(acme)).toEqual({ printed: [tillPrinter()], emailed: [], alerts: [] });
+      expect(
+        venue().db.all(
+          sql`select outcome, amount from advance_outcomes where advance_sale_id = ${acme}`,
+        ),
+      ).toEqual([{ outcome: "given_back", amount: 300 }]);
+      const book = await inTx(venue(), (tx) =>
+        listAccountantExport(tx, { from: "2027-01-14", to: "2027-01-14" }),
+      );
+      expect(
+        receipts.correctivesOf(acme).map(({ id }) => {
+          const row = book.invoices.find((invoiceRow) => invoiceRow.id === id)!;
+          return [row.total, row.bookingPayment?.refunded];
+        }),
+      ).toEqual([
+        ["-3.00", "3.00"],
+        ["-1.00", undefined],
+      ]);
       expect(await listed(bill)).toEqual([]);
       expect(corrected(acme)).toEqual([-300, -100]);
       expect(await figures({ bill, acme })).toEqual({
@@ -407,6 +431,91 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     ok(await onAdvance.close(bill));
     expect(corrected(acme)).toEqual([-300]);
     expect(await figures({ bill, acme })).toEqual(settledAt(700));
+  });
+
+  it.each(["Keep", "Refund"])("settles only once when Keep races %s", async (other) => {
+    const { bill, acme } = await closedOver({ guest: "none" });
+    const request =
+      other === "Keep"
+        ? ([
+            `${bill}/overpaid/keep-as-tip`,
+            { submissionId: randomUUID(), overpaid: "3.00" },
+          ] as const)
+        : await pressOf(bill, "outside_waitron", "3.00");
+    const replies = await Promise.all([
+      keepOnTill(bill, "3.00"),
+      dashboard("POST", request[0], request[1]),
+    ]);
+    expect(replies.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(corrected(acme)).toEqual([-300]);
+    expect(await moneyOf(bill)).toMatchObject({
+      overpaid: "0.00",
+      tips: other === "Refund" && replies[1].status === 200 ? "0.00" : "3.00",
+    });
+  });
+
+  it("rolls back a kept tip when its correction cannot be filed and lets the till retry", async () => {
+    const { bill, acme } = await closedOver({ guest: "none" });
+    const { db } = venue();
+    db.run(
+      sql`create trigger refuse_correction before insert on sales when new.corrects_sale_id is not null begin select raise(abort,'refused'); end`,
+    );
+    try {
+      expect((await keepOnTill(bill, "3.00")).status).toBe(500);
+    } finally {
+      db.run(sql`drop trigger refuse_correction`);
+    }
+    expect(await moneyOf(bill)).toMatchObject({ overpaid: "3.00", tips: "0.00" });
+    expect(corrected(acme)).toEqual([]);
+    ok(await keepOnTill(bill, "3.00"));
+    expect(corrected(acme)).toEqual([-300]);
+  });
+
+  it("shares the return with the staff of the day the booking tip was kept", async () => {
+    const { bill, acme } = await closedOver({ guest: "none" });
+    at(21);
+    ok(await keepOnTill(bill, "3.00"));
+    at(22);
+    ok(await undoTip(bill, acme, "3.00"));
+    at(23);
+    await inTx(venue(), async (tx) => {
+      const input = {
+        businessDay: "2027-01-21",
+        timeZone: "Europe/Madrid",
+        dayCutover: "05:00",
+        cutoverChanges: [],
+      };
+      const days = await readDailyTips(tx, input, null, "2027-01-22");
+      expect
+        .soft(
+          days.map((row) => [
+            row.businessDay,
+            row.day,
+            [...row.shares.values()].reduce((a, b) => a + b, 0),
+          ]),
+        )
+        .toEqual([
+          ["2027-01-21", "2027-01-21", 300],
+          ["2027-01-22", "2027-01-21", -300],
+        ]);
+      const { cash } = await computeDailyClose(tx, input);
+      expect
+        .soft(cash.byOrigin.flatMap((row) => row.byMethod))
+        .toMatchObject([{ method: "outside_waitron", amount: "0.00", tip: "3.00" }]);
+      const book = await listAccountantExport(tx, { from: "2027-01-22", to: "2027-01-22" });
+      expect(book.refundsWithoutCorrective).toMatchObject([
+        { saleId: acme, amount: "0.00", tip: "3.00" },
+      ]);
+    });
+  });
+
+  it("reprints the guest's early receipt without the tip kept later", async () => {
+    const { bill, guest } = await closedOver({ guest: "own receipt" });
+    const original = await advances.readTicket(guest!);
+    expect(original.payments).toMatchObject([{ amount: "5.00", tip: "0.00" }]);
+    ok(await keepOnTill(bill, "8.00"));
+    expect(corrected(guest!)).toEqual([-500]);
+    expect((await advances.readTicket(guest!)).payments).toEqual(original.payments);
   });
 
   it("returns a booking tip the next morning without correcting the meal again", async () => {

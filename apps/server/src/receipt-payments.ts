@@ -342,7 +342,7 @@ export async function readReceiptPayments(
       id: printed.id,
       due,
     });
-  if (workingOrderId === null) return listed(await tenderLines());
+  if (workingOrderId === null) return listed(await tenderLines(printed.total));
   if (settled) {
     const owed = (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed ?? 0;
     const { lines } = await readReceivedPayments(tx, workingOrderId, true);
