@@ -5539,6 +5539,7 @@ export const en = {
   "box_status.system.failed.chip":
     "The update could not be prepared: the disk was opened with the master key when the box last started.",
   "box_status.system.failed.other": "The update could not be prepared.",
+  "box_status.system.failed.restart": "The box could not be restarted.",
   "box_status.state.ok": "Fine",
   "box_status.state.attention": "Needs attention",
   "box_status.state.stopped": "Something can't be saved or paid",
@@ -11286,6 +11287,7 @@ export const es: Record<StringKey, string> = {
   "box_status.system.failed.chip":
     "No se ha podido preparar la actualización: el disco se abrió con la clave maestra la última vez que arrancó el servidor.",
   "box_status.system.failed.other": "No se ha podido preparar la actualización.",
+  "box_status.system.failed.restart": "No se ha podido reiniciar el servidor.",
   "box_status.state.ok": "Bien",
   "box_status.state.attention": "Necesita atención",
   "box_status.state.stopped": "Algo no se puede guardar o cobrar",

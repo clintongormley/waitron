@@ -12,14 +12,16 @@ import { restartWindow } from "./box-shutdown-actions.js";
 type System = NonNullable<BoxHealth["system"]>;
 type Press = "prepare" | "restart";
 
-/** How long an accepted press is shown while the box still answers as before it: the box first
- * checks its disk, or for up to a minute itself, and only then writes down what it is doing. */
-const ACCEPTED_MS: Record<Press, number> = { prepare: 30_000, restart: 120_000 };
+/** How long an accepted press is shown while the box still answers as before it: a read sent before
+ * the press, or a step that failed again at once. */
+const ACCEPTED_MS = 30_000;
 
 const PREPARING_FAILED = new Map<string | null | undefined, StringKey>([
   ["fetch", "box_status.system.failed.fetch"],
   ["space", "box_status.system.failed.space"],
   ["chip", "box_status.system.failed.chip"],
+  ["restart", "box_status.system.failed.restart"],
+  ["not_running", "box_status.system.failed.restart"],
 ]);
 const TRIAL_FAILED = new Map<string, StringKey>([
   ["docker", "box_status.system.undone.waitron"],
@@ -32,9 +34,9 @@ const TRIAL_FAILED = new Map<string, StringKey>([
 const HOST_FAILED = new Set(["box_host.failed", "box_host.unavailable"]);
 
 function preparingFailed(reason: System["reason"]): string {
-  return reason === "upgrade_pending"
-    ? codeMessage("box_system.upgrade_pending")
-    : t(PREPARING_FAILED.get(reason) ?? "box_status.system.failed.other");
+  if (reason === "upgrade_pending") return codeMessage("box_system.upgrade_pending");
+  if (reason === "busy") return codeMessage("box_host.busy");
+  return t(PREPARING_FAILED.get(reason) ?? "box_status.system.failed.other");
 }
 
 function undone({ reason }: System): string {
@@ -57,7 +59,7 @@ function wordsOf({ state, step, date }: System): [line: string, detail: string] 
     case "ready":
       return [t("box_status.system.ready"), fixes];
     case "restarting":
-      return [t("box_status.system.updating"), fixes];
+      return [t("box_status.system.updating"), t("box_status.restart.done")];
     case "updated":
       return [t("box_status.system.updated"), fixes];
     default:
@@ -90,14 +92,14 @@ export class BoxSystemUpdate implements ReactiveController {
     const accepted = this.#accepted;
     if (
       accepted &&
-      (JSON.stringify(system) !== accepted.before ||
-        Date.now() - accepted.at >= ACCEPTED_MS[accepted.press])
+      (JSON.stringify(system) !== accepted.before || Date.now() - accepted.at >= ACCEPTED_MS)
     )
       this.#accepted = null;
     if (system?.state !== "available" && system?.state !== "failed") this.#prepareError = "";
   }
 
-  get #shown(): System | undefined {
+  /** What the row draws: an accepted press before the box says so itself. */
+  get shown(): System | undefined {
     if (!this.#system || !this.#accepted) return this.#system;
     const { date } = this.#system;
     return this.#accepted.press === "prepare"
@@ -106,12 +108,12 @@ export class BoxSystemUpdate implements ReactiveController {
   }
 
   get restarting(): boolean {
-    return this.#shown?.state === "restarting";
+    return this.shown?.state === "restarting";
   }
 
   /** Meanwhile a restart or a shutdown could make a good update fail. */
   get checking(): boolean {
-    return this.#shown?.state === "checking";
+    return this.shown?.state === "checking";
   }
 
   #button(): HTMLElement | null {
@@ -171,7 +173,7 @@ export class BoxSystemUpdate implements ReactiveController {
   }
 
   row(stopped: boolean) {
-    const system = this.#shown;
+    const system = this.shown;
     if (!system) return nothing;
     const { state, reason, wentBack } = system;
     const failed = state === "failed";
@@ -179,7 +181,11 @@ export class BoxSystemUpdate implements ReactiveController {
     const refused = this.#prepareError || (failed && !wentBack ? preparingFailed(reason) : "");
     const ready = state === "ready";
     return html`<ul class="rows">
-      <li data-test="row-system" data-state=${failed ? "attention" : nothing}>
+      <li
+        data-test="row-system"
+        data-state=${failed ? "attention" : nothing}
+        ?data-restarting=${state === "restarting"}
+      >
         ${
           failed
             ? html`<span class="dot attention"

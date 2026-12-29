@@ -153,6 +153,7 @@ export const catalanBoxStatus = {
   "box_status.system.failed.chip":
     "No s’ha pogut preparar l’actualització: el disc es va obrir amb la clau mestra l’última vegada que el servidor va arrencar.",
   "box_status.system.failed.other": "No s’ha pogut preparar l’actualització.",
+  "box_status.system.failed.restart": "No s’ha pogut reiniciar el servidor.",
   "box_status.state.ok": "Correcte",
   "box_status.state.attention": "Requereix atenció",
   "box_status.state.stopped": "Hi ha alguna cosa que no es pot desar o cobrar",

@@ -151,6 +151,7 @@ export const basqueBoxStatus = {
   "box_status.system.failed.chip":
     "Ezin izan da eguneratzea prestatu: zerbitzaria azkenekoz abiatu zenean, diskoa gako nagusiarekin ireki zen.",
   "box_status.system.failed.other": "Ezin izan da eguneratzea prestatu.",
+  "box_status.system.failed.restart": "Ezin izan da zerbitzaria berrabiarazi.",
   "box_status.state.ok": "Ondo",
   "box_status.state.attention": "Arreta behar du",
   "box_status.state.stopped": "Zerbait ezin da gorde edo kobratu",

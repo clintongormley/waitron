@@ -151,6 +151,7 @@ export const galicianBoxStatus = {
   "box_status.system.failed.chip":
     "Non se puido preparar a actualización: o disco abriuse coa chave mestra a última vez que arrancou o servidor.",
   "box_status.system.failed.other": "Non se puido preparar a actualización.",
+  "box_status.system.failed.restart": "Non se puido reiniciar o servidor.",
   "box_status.state.ok": "Sen incidencias",
   "box_status.state.attention": "Necesita atención",
   "box_status.state.stopped": "Algo non se pode gardar ou cobrar",

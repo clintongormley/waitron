@@ -470,6 +470,10 @@ export class BoxStatusScreen extends LitElement {
             });
           this.#equipment.read(health);
           this.#system.read(health);
+          if (this.#system.checking) {
+            this.restartOpen = false;
+            this.shutdownConfirmation = null;
+          }
           this.health = health;
           this.#healthReadAt = performance.now();
           if (health.clock.waiting === undefined) this.clockConfirmError = "";
@@ -974,7 +978,7 @@ export class BoxStatusScreen extends LitElement {
         <div class="power">${this.#renderRestart()}${this.#automaticUpgrades()}</div>`;
     const alerts = this.alerts;
     const { rows, other, checksUnavailable } = boxStatusRows(
-      health,
+      { ...health, system: this.#system.shown },
       alerts ?? [],
       this.onboardingIntent,
       this.scheduled,
@@ -1122,14 +1126,10 @@ export class BoxStatusScreen extends LitElement {
 
   #renderRestart(): TemplateResult | typeof nothing {
     if (!this.canRestart) return nothing;
-    return restartAction(
-      this.restartAsked,
-      () => {
-        this.restartError = "";
-        this.restartOpen = true;
-      },
-      this.#system.checking,
-    );
+    return restartAction(this.restartAsked, this.#system.checking, () => {
+      this.restartError = "";
+      this.restartOpen = true;
+    });
   }
 
   #renderRestartDialog(): TemplateResult | typeof nothing {

@@ -116,6 +116,7 @@ function clock() {
   return (ms: number) => (now += ms);
 }
 
+const RESTARTING = "The box is restarting.";
 const RAN_BEFORE = "The box is running the system it had before.";
 
 it.each<[string, System, string[], string | null]>([
@@ -127,7 +128,7 @@ it.each<[string, System, string[], string | null]>([
     null,
   ],
   ["3 ready", system("ready"), ["The update is ready", FIXES], "Update and restart"],
-  ["5 restarting", system("restarting"), ["Updating", FIXES], null],
+  ["5 restarting", system("restarting"), ["Updating", RESTARTING], null],
   ["6 checking", system("checking"), ["Checking the update", "The box may restart again."], null],
   ["7 updated", system("updated"), ["Updated", FIXES], null],
   [
@@ -190,36 +191,30 @@ it("shows no row when the box has nothing to say, nor to a person who may not pr
 });
 
 it.each([
-  ["space", "There is not enough disk space for the update."],
-  ["upgrade_pending", "A Waitron upgrade has not finished."],
+  ["space", false, "There is not enough disk space for the update."],
+  ["upgrade_pending", false, "A Waitron upgrade has not finished."],
   [
     "chip",
+    false,
     "The update could not be prepared: the disk was opened with the master key when the box last started.",
   ],
-  ["install", "The update could not be prepared."],
-  ["constructor", "The update could not be prepared."],
-  [null, "The update could not be prepared."],
-])("says what failed while preparing: %s", async (reason, sentence) => {
-  const { words } = await open(failed(reason));
-  expect(words()[2]).toBe(sentence);
+  ["not_running", false, "The box could not be restarted."],
+  ["busy", false, codeMessage("box_host.busy")],
+  ["constructor", false, "The update could not be prepared."],
+  [null, false, "The update could not be prepared."],
+  ["docker", true, "The update did not work: Waitron did not start."],
+  ["waitron", true, "The update did not work: Waitron did not start."],
+  ["network", true, "The update did not work: the box had no network."],
+  ["clock", true, "The update did not work: the box could not check its time over the internet."],
+  ["start", true, "The update did not work: the new system did not start."],
+  [null, true, "The update did not work."],
+])("says what failed: %s, on trial: %s", async (reason, wentBack, sentence) => {
+  expect((await open(failed(reason, wentBack))).words()[wentBack ? 0 : 2]).toBe(sentence);
 });
 
-it.each([
-  ["docker", ": Waitron did not start."],
-  ["waitron", ": Waitron did not start."],
-  ["network", ": the box had no network."],
-  ["clock", ": the box could not check its time over the internet."],
-  ["disk", ": the new system did not start."],
-  ["start", ": the new system did not start."],
-  [null, "."],
-])("says what failed in the trial: %s", async (reason, end) => {
-  const { words } = await open(failed(reason, true));
-  expect(words()[0]).toBe("The update did not work" + end);
-});
-
-it("shows the button working until the box accepts, then the first step", async () => {
+it("shows the button working until the box accepts, then the first step, and moves focus when the button or the row goes", async () => {
   const accepted = deferred<void>();
-  const { api, button, press, words, answers } = await open(system("available"), {
+  const { el, q, api, button, press, words, answers } = await open(system("available"), {
     api: { prepareBoxSystem: vi.fn(() => accepted.promise) },
   });
   await press("system-action");
@@ -230,18 +225,22 @@ it("shows the button working until the box accepts, then the first step", async 
   accepted.resolve();
   await answers(system("available"));
   expect(words()).toEqual(["Preparing the update · step 1 of 4", "Tills keep selling."]);
+  expect(el.shadowRoot!.activeElement).toBe(q("[data-test=row-system] .name"));
   await answers(system("preparing", { step: 3 }));
   expect(words()[0]).toBe("Preparing the update · step 3 of 4");
   await answers(system("available"));
   expect(words()[0]).toBe("Update available");
+  button()!.focus();
+  await answers(undefined);
+  expect(el.shadowRoot!.activeElement).toBe(q("h1"));
 });
 
 it("does not repeat an old failure while a new preparation starts, but not for ever", async () => {
   const pass = clock();
-  const { press, words, answers } = await open(failed("fetch"));
+  const { press, words, answers, upgradesTab } = await open(failed("fetch"));
   await press("system-action");
   await answers(failed("fetch"));
-  expect(words()[0]).toBe("Preparing the update · step 1 of 4");
+  expect([words()[0], upgradesTab()]).toEqual(["Preparing the update · step 1 of 4", "Upgrades"]);
   await answers(failed("space"));
   expect(words()[2]).toBe("There is not enough disk space for the update.");
   await press("system-action");
@@ -272,20 +271,6 @@ it("says in the row why the box refused to prepare, until a preparation starts",
   expect(words()).toEqual(["Update available", FIXES]);
 });
 
-it("moves focus to the row's name when Prepare update goes", async () => {
-  const { el, press, answers, row } = await open(system("available"));
-  await press("system-action");
-  await answers(system("preparing", { step: 1 }));
-  expect(el.shadowRoot!.activeElement).toBe(row()!.querySelector(".name"));
-});
-
-it("moves focus to the page's heading when the row goes with its button", async () => {
-  const { el, q, answers } = await open(system("available"));
-  q("[data-test=system-action]")!.focus();
-  await answers(undefined);
-  expect(el.shadowRoot!.activeElement).toBe(q("h1"));
-});
-
 it("shows Updating before the next read, and the box's own restarting sentence", async () => {
   const pass = clock();
   const { el, press, dialog, words, answers, row, q } = await open(system("ready"));
@@ -293,36 +278,36 @@ it("shows Updating before the next read, and the box's own restarting sentence",
   await press("system-restart-confirm");
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(row()!.querySelector(".name"));
   expect(dialog()!.open).toBe(false);
-  // The box checks itself for up to a minute before it writes down that it restarts.
-  pass(60_000);
+  pass(29_999);
   await answers(system("ready"));
-  expect(words()).toEqual(["Updating", FIXES]);
-  expect(text(q("[data-test=box-restart-done]"))).toBe("The box is restarting.");
+  expect(words()).toEqual(["Updating", RESTARTING]);
+  expect(text(q("[data-test=box-restart-done]"))).toBe(RESTARTING);
   expect(q("[data-test=box-restart]")).toBeNull();
   await answers(system("restarting"));
   expect(q("[data-test=box-restart-done]")).not.toBeNull();
   await answers("nothing");
-  expect(words()).toEqual(["Updating", FIXES]);
+  expect(words()).toEqual(["Updating", RESTARTING]);
   expect(text(q("[data-test=load-error]"))).toContain(readStateCopy("en").unreachable);
-  expect(Number(getComputedStyle(row()!).opacity)).toBeLessThan(1);
+  expect(getComputedStyle(row()!).opacity).toBe("1");
   await answers(system("checking"));
   expect(words()[0]).toBe("Checking the update");
-  expect(getComputedStyle(row()!).opacity).toBe("1");
   expect(q("[data-test=box-restart-done]")).toBeNull();
+  await answers("nothing");
+  expect(Number(getComputedStyle(row()!).opacity)).toBeLessThan(1);
 });
 
-it("ends Updating at a failure, and two minutes on when the box never restarted", async () => {
+it("ends Updating at a failure, and half a minute on when the box never restarted", async () => {
   const pass = clock();
   const { press, words, answers, q } = await open(system("ready"));
   await press("system-action");
   await press("system-restart-confirm");
   await answers(failed("restart"));
-  expect(words()[2]).toBe("The update could not be prepared.");
+  expect(words()[2]).toBe("The box could not be restarted.");
   expect(q("[data-test=box-restart-done]")).toBeNull();
   await answers(system("ready"));
   await press("system-action");
   await press("system-restart-confirm");
-  pass(120_000);
+  pass(30_000);
   await answers(system("ready"));
   expect(words()[0]).toBe("The update is ready");
   expect(q("[data-test=box-restart]")).not.toBeNull();
@@ -347,15 +332,18 @@ it.each([
   expect(refused()).toBe("");
 });
 
-it("greys Restart the box and Shut down this box only while the box checks itself", async () => {
-  const { q, answers } = await open(system("checking"), {
+it("greys Restart the box and Shut down this box, and closes their questions, only while the box checks itself", async () => {
+  const { el, q, answers } = await open(system("restarting"), {
     health: { shutdown: { phase: "idle", available: true } },
   });
-  const greyed = () =>
-    ["box-restart", "box-shutdown"].map((name) =>
-      q(`[data-test=${name}]`)!.hasAttribute("disabled"),
-    );
-  expect(greyed()).toEqual([true, true]);
+  const buttons = () => ["box-restart", "box-shutdown"].map((name) => q(`[data-test=${name}]`)!);
+  const greyed = () => buttons().map((button) => button.hasAttribute("disabled"));
+  const asked = () => el.shadowRoot!.querySelectorAll("wt-dialog[open]").length;
+  for (const button of buttons()) button.click();
+  await answers(system("restarting"));
+  expect(asked()).toBe(2);
+  await answers(system("checking"));
+  expect([asked(), ...greyed()]).toEqual([0, true, true]);
   await answers(system("updated"));
   expect(greyed()).toEqual([false, false]);
 });

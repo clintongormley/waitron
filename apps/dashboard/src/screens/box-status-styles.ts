@@ -200,7 +200,7 @@ export const boxStatusStyles = css`
     box-sizing: border-box;
     min-block-size: anchor-size(--box-status-first-row block);
   }
-  .station-tabs[data-kept] [data-test="row-system"],
+  .station-tabs[data-kept] [data-test="row-system"]:not([data-restarting]),
   .health:has(.station-tabs[data-kept]) > :is(.legend, .note) {
     opacity: var(--wt-opacity-disabled);
   }

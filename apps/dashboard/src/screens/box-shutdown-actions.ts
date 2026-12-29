@@ -35,7 +35,7 @@ export function renderShutdownPauseActions(
   `;
 }
 
-export function restartAction(accepted: boolean, open: () => void, disabled = false) {
+export function restartAction(accepted: boolean, disabled: boolean, open: () => void) {
   const action = html`<span class="restart-action">
     <wt-button variant="secondary" data-test="box-restart" ?disabled=${disabled} @click=${open}
       >${t("box_status.restart.title")}</wt-button
