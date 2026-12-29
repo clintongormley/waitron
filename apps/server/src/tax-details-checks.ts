@@ -1,7 +1,22 @@
 import { getCountryPack } from "@waitron/country-packs";
+import type { Transaction } from "@waitron/db";
 import type { FiscalContribution } from "@waitron/fiscal";
-import { AppError, hasCode, isAppError } from "@waitron/shared";
+import { AppError, hasCode, isAppError, type NodeId } from "@waitron/shared";
 import "./errors.js";
+
+/** What a box that may change its tax ID needs for it; a box that may not has none. */
+export interface TaxIdChangeAccess {
+  nodeId: NodeId;
+  readClock: () => Promise<boolean>;
+  busy: () => boolean;
+  alone: (tx: Transaction) => Promise<boolean>;
+}
+
+export async function refuseBusyOrSpare(access: TaxIdChangeAccess, tx: Transaction): Promise<void> {
+  if (access.busy()) throw new AppError("sif.identity_change_waiting", { reason: "busy" });
+  if (!(await access.alone(tx)))
+    throw new AppError("sif.identity_change_waiting", { reason: "spare" });
+}
 
 /** Why the fiscal module refuses a legal name that is not empty, if it does. */
 export function legalNameRefusal(

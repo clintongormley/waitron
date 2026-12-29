@@ -150,11 +150,12 @@ export interface FiscalCertificateSeat {
    * nothing; it throws when they do not fit `asked`, tidied and checked. The caller then runs
    * `write` in its own transaction, before its other writes: it throws unless the certificate is
    * still the one shown and the file still in date. `committed` is called once that transaction has
-   * committed. */
+   * committed. An undefined `certificate` is a new tax ID saved without a file: `write` then stores
+   * nothing, and throws unless the installed certificate, if there is one, was accepted for it. */
   prepareSave?(
     deps: { db: Database; ring: KeyRing; nodeId: string; clock(): Date; log?: FiscalDutyLog },
     asked: { personId: string; legalName: string; taxId: string },
-    certificate: unknown,
+    certificate: unknown | undefined,
   ): Promise<{ write(tx: Transaction, personId: string): Promise<void>; committed(): void }>;
   /** Remembers that the authority did not accept a certificate, for the card to say. */
   refusal?: {

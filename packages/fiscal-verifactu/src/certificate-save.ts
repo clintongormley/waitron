@@ -18,15 +18,28 @@ type PrepareSave = NonNullable<FiscalCertificateSeat["prepareSave"]>;
 export const prepareCertificateSave: PrepareSave = async (deps, asked, certificate) => {
   const { db, clock } = deps;
   const { personId, legalName, taxId } = asked;
-  const body = parseInstallBody(certificate);
   const notValidated = () => new AppError("fiscal.certificate_not_validated", {});
+  const remembered = readValidAnswer(db, personId);
+  const fits = remembered?.taxId === taxId && (remembered.boundName ?? legalName) === legalName;
+  const valid = fits ? remembered : null;
+  if (certificate === undefined)
+    return {
+      async write(tx) {
+        const revision = await credentialRevision(tx, { purpose: "fiscal.aeat" });
+        if (revision === null) return;
+        if (valid === null || !("revision" in valid.certificate)) throw notValidated();
+        if (valid.certificate.revision !== revision) throw notValidated();
+      },
+      committed: () => forgetValidAnswer(db, personId),
+    };
+
+  const body = parseInstallBody(certificate);
   const timeZone = await db.withWriteLock(async () => {
     if ((await credentialRevision(db, { purpose: "fiscal.aeat" })) !== body.expectedRevision)
       throw new AppError("fiscal.certificate_changed", {});
     return venueTimeZone(db);
   });
-  const valid = readValidAnswer(db, personId);
-  if (valid?.taxId !== taxId || (valid.boundName ?? legalName) !== legalName) throw notValidated();
+  if (valid === null) throw notValidated();
   const local = await checkLocally(body, { taxId, timeZone, installedFingerprint: null }, clock());
   if (!local.ok) throw notValidated();
   const { fingerprint } = local.details;

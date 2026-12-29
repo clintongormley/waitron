@@ -61,9 +61,14 @@ export async function setupVenue(
   {
     nodeId,
     staffLanguage,
-  }: { nodeId?: string; staffLanguage?: VenueRequest["staffLanguage"] } = {},
+    apply = applyVenue,
+  }: {
+    nodeId?: string;
+    staffLanguage?: VenueRequest["staffLanguage"];
+    apply?: typeof applyVenue;
+  } = {},
 ): Promise<Venue> {
-  const venue = await applyVenue(
+  const venue = await apply(
     planVenue(
       {
         country: "ES",

@@ -84,6 +84,17 @@ it("opens the new installation before the first invoice and retires only the old
   ]);
 });
 
+it("opens no installation for the tax ID it already has", async () => {
+  const change = await preparation();
+  const same = { ...change, taxId: change.expected };
+  await expect(changes.changePreparationTaxId(suite.db, same)).rejects.toMatchObject({
+    params: { reason: "unchanged" },
+  });
+  expect(await suite.db.select().from(verifactuIdentities)).toMatchObject([
+    { numeroInstalacion: "00010", revocadoEn: null },
+  ]);
+});
+
 it("leaves the old ID alone without checked time", async () => {
   const change = await preparation();
   change.readClock.mockResolvedValue(false);

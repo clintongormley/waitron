@@ -301,6 +301,7 @@ import { SERVER_SETTINGS_KEYS } from "./mail-settings.js";
 import { mountEmailSettingsApi } from "./email-settings-api.js";
 import { mountFiscalCertificateApi } from "./fiscal-certificate-api.js";
 import { mountTaxDetailsApi } from "./tax-details-api.js";
+import type { TaxIdChangeAccess } from "./tax-details-checks.js";
 import { createMailpitClient } from "./mailpit-client.js";
 import { mountSetupCloudResult } from "./setup-cloud-result.js";
 import { createSetupOperationStore } from "./setup-operation.js";
@@ -2434,26 +2435,26 @@ async function bootServer(
     cloud: null,
   };
   mountThemesApi(app, { db }, log);
+  const taxIdChange: TaxIdChangeAccess | undefined =
+    config.onboardingIntent === "prepare" &&
+    config.environment === "preproduction" &&
+    !config.devMode
+      ? {
+          nodeId: tradingContext.nodeId,
+          readClock: timeServiceSynchronised,
+          alone: (tx) => servesAlone(tx, tradingContext.nodeId),
+          busy: () =>
+            !cloudPrimary() ||
+            shutdown.status().phase !== "idle" ||
+            goLive.view().status === "running",
+        }
+      : undefined;
   mountVenueSettingsApi(
     app,
     {
       db,
       fiscal: enabledFiscal,
-      ...(config.onboardingIntent === "prepare" &&
-      config.environment === "preproduction" &&
-      !config.devMode
-        ? {
-            taxIdChange: {
-              nodeId: tradingContext.nodeId,
-              readClock: timeServiceSynchronised,
-              alone: (tx) => servesAlone(tx, tradingContext.nodeId),
-              busy: () =>
-                !cloudPrimary() ||
-                shutdown.status().phase !== "idle" ||
-                goLive.view().status === "running",
-            },
-          }
-        : {}),
+      taxIdChange,
       venueLocale,
       contentLanguageRules,
       contentLanguageNote,
@@ -2543,6 +2544,7 @@ async function bootServer(
       nodeId: tradingContext.nodeId,
       environment: config.environment,
       mayUseCertificate: () => filesRecords() || practiceCertificate(),
+      taxIdChange,
       now,
     },
     log,

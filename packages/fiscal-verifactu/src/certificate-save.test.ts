@@ -1,6 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { dirname } from "node:path";
-import { credentialRevision, loadKeyRing, tryGetCredential } from "@waitron/credentials";
+import {
+  credentialRevision,
+  loadKeyRing,
+  putCredential,
+  tryGetCredential,
+} from "@waitron/credentials";
 import { openVenueDatabase, withTransaction } from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -178,6 +183,42 @@ describe("prepareCertificateSave", () => {
     const [first, second] = [await prepare(), await prepare()];
     await save(first);
     await expect(save(second)).rejects.toMatchObject(changed);
+  });
+
+  describe("for a new tax ID sent without a file", () => {
+    const install = (which: Candidate) =>
+      withTransaction(suite.db, async (tx) => {
+        const { pfxBase64, passphrase } = bodyOf(which);
+        const value = { pfxBase64, passphrase, certKind: "representante" };
+        await putCredential(tx, ring, { personId: "ana", purpose: "fiscal.aeat", value });
+        return { revision: (await credentialRevision(tx, ref))! };
+      });
+    const prepareWithoutFile = () => prepareCertificateSave(deps(), asked, undefined);
+
+    it("needs no valid answer while no certificate is installed", async () => {
+      forgetValidAnswer(suite.db, "ana");
+      await save(await prepareWithoutFile());
+      expect(await revision()).toBeNull();
+    });
+
+    it("needs the valid answer for the installed certificate, writes nothing and forgets it", async () => {
+      const certificate = await install(file);
+      await expect(save(await prepareWithoutFile())).rejects.toMatchObject(NOT_VALIDATED);
+      rememberValidAnswer(suite.db, "ana", { ...answer, certificate, taxId: "B87654323" });
+      await expect(save(await prepareWithoutFile())).rejects.toMatchObject(NOT_VALIDATED);
+      rememberValidAnswer(suite.db, "ana", { ...answer, certificate });
+      await save(await prepareWithoutFile());
+      expect(await revision()).toBe(certificate.revision);
+      expect(await installed()).toBeNull();
+      expect(readValidAnswer(suite.db, "ana")).toBeNull();
+    });
+
+    it("is stopped by a certificate installed meanwhile", async () => {
+      rememberValidAnswer(suite.db, "ana", { ...answer, certificate: await install(file) });
+      const prepared = await prepareWithoutFile();
+      await install(otherFile);
+      await expect(save(prepared)).rejects.toMatchObject(NOT_VALIDATED);
+    });
   });
 
   it.each([

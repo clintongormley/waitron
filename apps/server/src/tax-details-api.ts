@@ -10,22 +10,28 @@ import {
 } from "@waitron/db";
 import type { FiscalContribution } from "@waitron/fiscal";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
-import { renameTaxpayer } from "@waitron/provisioning";
+import { renameTaxpayer, setPreparationTaxId } from "@waitron/provisioning";
 import { AppError } from "@waitron/shared";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
-import { checkedTaxId, legalNameRefusal } from "./tax-details-checks.js";
+import {
+  checkedTaxId,
+  legalNameRefusal,
+  refuseBusyOrSpare,
+  type TaxIdChangeAccess,
+} from "./tax-details-checks.js";
 import { normalizeVenueText, readVenueDetails } from "./venue-details.js";
 import "./errors.js";
 
 export interface TaxDetailsApiDeps {
   db: Database;
   ring: KeyRing;
-  fiscal: Pick<FiscalContribution, "certificate" | "venueFields">;
+  fiscal: Pick<FiscalContribution, "certificate" | "venueFields" | "changePreparationTaxId">;
   nodeId: string;
   environment: DeploymentEnvironment;
   /** Whether this box files, or may use a certificate though its sales are never sent. */
   mayUseCertificate(): boolean;
+  taxIdChange?: TaxIdChangeAccess;
   now(): Date;
 }
 
@@ -74,6 +80,8 @@ export function mountTaxDetailsApi(app: Hono, deps: TaxDetailsApiDeps, log: Logg
       const typed = nameAndTaxId(body);
       const shown = nameAndTaxId(body.expected);
       const { certificate } = body;
+      const { taxIdChange } = deps;
+      const { changePreparationTaxId } = deps.fiscal;
       const prepareSave = deps.fiscal.certificate?.prepareSave;
       // Asked before the file is opened and again in the write: either answer may have changed.
       const admit = async (tx: Transaction) => {
@@ -102,11 +110,15 @@ export function mountTaxDetailsApi(app: Hono, deps: TaxDetailsApiDeps, log: Logg
       const taxId =
         typed.taxId === shown.taxId ? saved.taxId : checkedTaxId(typed.taxId, saved.country);
       const newName = legalName !== shown.legalName;
-      if (!newName && certificate === undefined)
+      const newTaxId = taxId !== saved.taxId;
+      if (!newName && !newTaxId && certificate === undefined)
         throw new AppError("venue.detail_invalid", { field: "legalName", reason: "unchanged" });
 
+      if (newTaxId && !(taxIdChange && changePreparationTaxId))
+        throw new AppError("sif.identity_change_waiting", { reason: "live" });
+
       const prepared =
-        certificate === undefined
+        certificate === undefined && !newTaxId
           ? undefined
           : await prepareSave?.(
               { db: deps.db, ring: deps.ring, nodeId: deps.nodeId, clock: deps.now, log },
@@ -114,14 +126,30 @@ export function mountTaxDetailsApi(app: Hono, deps: TaxDetailsApiDeps, log: Logg
               certificate,
             );
       // Whatever does not hold here throws: a returned refusal would keep half of the change.
-      await withTransaction(deps.db, async (tx) => {
+      const write = async (tx: Transaction) => {
         const { personId, saved } = await admit(tx);
         await prepared?.write(tx, personId);
-        if (!newName) return;
-        const change = { expected: saved.legalName, legalName, personId };
-        if (!(await renameTaxpayer(tx, change)).renamed)
-          throw new AppError("venue.detail_changed", { field: "legalName" });
-      });
+        if (newName) {
+          const change = { expected: saved.legalName, legalName, personId };
+          if (!(await renameTaxpayer(tx, change)).renamed)
+            throw new AppError("venue.detail_changed", { field: "legalName" });
+        }
+        if (newTaxId) await setPreparationTaxId(tx, taxId, personId);
+      };
+      if (newTaxId)
+        await changePreparationTaxId!(deps.db, {
+          nodeId: taxIdChange!.nodeId,
+          operatorId: personId,
+          taxId,
+          expected: saved.taxId,
+          readClock: taxIdChange!.readClock,
+          check: async (tx) => {
+            await admit(tx);
+            await refuseBusyOrSpare(taxIdChange!, tx);
+          },
+          setTaxId: write,
+        });
+      else await withTransaction(deps.db, write);
       prepared?.committed();
       return c.json({
         model: await withTransaction(deps.db, (tx) => readVenueDetails(tx, deps.now())),

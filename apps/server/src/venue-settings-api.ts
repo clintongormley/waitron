@@ -31,7 +31,6 @@ import {
 } from "@waitron/provisioning";
 import {
   AppError,
-  type NodeId,
   FALLBACK_LOCALE,
   normalizeIban,
   offeredReceiptLanguages,
@@ -46,7 +45,12 @@ import { KITCHEN_TICKET_WORDS } from "./i18n/kitchen-ticket.js";
 import { configuredKitchenLanguage } from "./kitchen-language.js";
 import type { Logger } from "./logger.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { checkedTaxId, legalNameRefusal } from "./tax-details-checks.js";
+import {
+  checkedTaxId,
+  legalNameRefusal,
+  refuseBusyOrSpare,
+  type TaxIdChangeAccess,
+} from "./tax-details-checks.js";
 import { readVenueReceiptLanguageRules } from "./venue-locale.js";
 import {
   normalizeVenueText,
@@ -226,12 +230,7 @@ export function mountVenueSettingsApi(
   deps: {
     db: Database;
     fiscal: FiscalContribution;
-    taxIdChange?: {
-      nodeId: NodeId;
-      readClock: () => Promise<boolean>;
-      busy: () => boolean;
-      alone: (tx: Transaction) => Promise<boolean>;
-    };
+    taxIdChange?: TaxIdChangeAccess;
     addressLookup?: AddressLookupAccess;
     now?: () => Date;
     readBackupDeadlines?: () => BackupDeadlines;
@@ -522,9 +521,7 @@ export function mountVenueSettingsApi(
             permission: "venue.configure",
           });
           await requireFreshManagementSignIn(tx, sessionId);
-          if (access.busy()) throw new AppError("sif.identity_change_waiting", { reason: "busy" });
-          if (!(await access.alone(tx)))
-            throw new AppError("sif.identity_change_waiting", { reason: "spare" });
+          await refuseBusyOrSpare(access, tx);
         },
         setTaxId: (tx, id) => setPreparationTaxId(tx, id, operatorId),
       });

@@ -493,6 +493,24 @@ change of the box's time does not move (`certificate-valid-answer.ts`). It keeps
 fingerprint, or the stored certificate's revision, the tax ID, a bound name, when AEAT answered and
 at which address. It never keeps the file or passphrase. The person's next check forgets it first.
 
+`PUT /management-api/venue-details/tax-details` saves the legal name, the tax ID and a certificate
+together, or none of them, and asks AEAT nothing (`tax-details-api.ts`; the certificate's part is
+`prepareCertificateSave`, `packages/fiscal-verifactu/src/certificate-save.ts`). No screen calls it
+yet. The body carries `legalName`, `taxId`, `expected` with the two saved values the page showed
+and, for a new file only, `certificate` with `pfxBase64`, `passphrase` and `expectedRevision`. It
+needs `venue.configure` and a sign-in from the last 15 minutes, and with a certificate also
+`system.manage` and a box that may use one. It answers `{ model }`, as the other venue details
+requests do.
+
+A certificate is saved only when the remembered answer of `check` is for that file, that tax ID and,
+where the answer was bound to one, that name. A new tax ID sent without a file needs an answer for
+the installed certificate, when there is one. Otherwise nothing is saved and the answer is
+`fiscal.certificate_not_validated` (409). A certificate that changed since the page was read is
+refused with `fiscal.certificate_changed` (409), and another name or tax ID with
+`venue.detail_changed` (409). A new tax ID opens a new installation, and is refused where
+`venue-details/tax-id` refuses it, with `sif.identity_change_waiting`. A successful save forgets the
+remembered answer; a refused one keeps it.
+
 `waitron-credentials set --purpose fiscal.aeat` still writes the certificate, but it stores the
 file as given, so a file exported by macOS (40-bit RC2, or a `security` export under a passphrase outside ASCII, which plain Node cannot open) must be
 installed through the dashboard or setup instead, and it records no install. The dashboard card, the certificate alerts and the reminder emails read the latest install

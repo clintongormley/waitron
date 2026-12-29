@@ -35,6 +35,7 @@ export async function changePreparationTaxId(
   change: PreparationTaxIdChange,
 ): Promise<void> {
   const { nodeId, expected, taxId, operatorId, readClock, check } = change;
+  if (taxId === expected) refuse("unchanged");
   const environment = "preproduction";
   async function source(tx: Transaction) {
     if ((await readDeploymentEnvironment(tx)) !== environment) refuse("live");

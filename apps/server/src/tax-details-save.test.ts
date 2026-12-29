@@ -1,20 +1,29 @@
 import { Hono } from "hono";
 import { loadKeyRing } from "@waitron/credentials";
-import { readActivityForSubject, readTaxpayer, withTransaction } from "@waitron/db";
+import {
+  readActivityForSubject,
+  readTaxpayer,
+  stampDeployment,
+  withTransaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
 import { FISCAL_SLOT } from "@waitron/fiscal-verifactu";
 import { removeBuiltInPermissionForTest } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { outsideManagement } from "./cloud-remote-management.js";
 import { mountTaxDetailsApi, type TaxDetailsApiDeps } from "./tax-details-api.js";
 import { aeatNetwork, firstCertificate, standInForAeat } from "./testing/aeat-stand-in.js";
+import { applyVenueUnderInstallation } from "./testing/bill-venue.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { setupVenue, type Venue } from "./testing/venue-fixtures.js";
 import { readVenueDetails } from "./venue-details.js";
 
+vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
+  readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
+}));
 vi.mock("undici", async (original) =>
   (await import("./testing/aeat-stand-in.js")).undiciWithoutNetwork(original),
 );
@@ -33,7 +42,7 @@ let shown: { legalName: string; taxId: string };
 let certificate: ReturnType<typeof firstCertificate>;
 beforeEach(async () => {
   standInForAeat();
-  venue = await setupVenue(suite.db);
+  venue = await setupVenue(suite.db, { apply: applyVenueUnderInstallation("00010") });
   await fresh(true);
   const { legalName, taxId } = (await readTaxpayer(suite.db))!;
   shown = { legalName, taxId };
@@ -211,6 +220,141 @@ describe("saving the name and the certificate", () => {
     );
     expect(await stored()).toEqual(before);
   });
+});
+
+describe("saving a new tax ID", () => {
+  const NEW_TAX_ID = "B12345674";
+  const access = {
+    readClock: async () => true,
+    alone: async () => true,
+    busy: () => false,
+  };
+  const preparing = (over: object = {}, deps: Partial<TaxDetailsApiDeps> = {}) =>
+    mount({ taxIdChange: { nodeId: venue.cfg.nodeId, ...access, ...over }, ...deps });
+  const waiting = (reason: string) => refused(409, "sif.identity_change_waiting", { reason });
+
+  beforeEach(async () => {
+    await stampDeployment(suite.db, "preproduction");
+    certificate = firstCertificate(NEW_TAX_ID);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  /** Puts the box in a later minute, whose installation name is still free. */
+  const nextMinute = () => {
+    const wall = Date.now.bind(Date);
+    vi.spyOn(Date, "now").mockImplementation(() => wall() + 60_000);
+  };
+
+  it("saves name, tax ID and certificate together, under exactly one new installation", async () => {
+    const send = preparing();
+    const before = await stored();
+    await check(send, { taxId: NEW_TAX_ID });
+    const answer = await save(send, { taxId: "b-12345674", certificate });
+    const model = await withTransaction(suite.db, (tx) => readVenueDetails(tx));
+    expect(answer).toEqual({ status: 200, answer: { model } });
+    expect(model.issuer).toMatchObject({ legalName: NEW_NAME, taxId: NEW_TAX_ID });
+    const after = await stored();
+    expect(after).toMatchObject({ certificates: [{ tax_id: NEW_TAX_ID }], vault: [{}] });
+    expect(after.activity.map(({ kind }) => kind).sort()).toEqual([
+      "taxpayer.legal_name_changed",
+      "taxpayer.tax_id_changed",
+    ]);
+    expect(after.installations).toHaveLength(before.installations.length + 1);
+    expect(aeatNetwork.asked).toHaveLength(1);
+
+    const expected = { legalName: NEW_NAME, taxId: NEW_TAX_ID };
+    const again = { legalName: "Santet SL", taxId: "b-12345674", expected };
+    expect((await save(send, again)).status).toBe(200);
+    expect((await stored()).installations).toEqual(after.installations);
+  });
+
+  it("without a file needs a valid answer only while a certificate is installed", async () => {
+    const send = preparing();
+    const alone = { legalName: shown.legalName, taxId: NEW_TAX_ID };
+    expect((await save(send, alone)).status).toBe(200);
+    const expected = { ...shown, taxId: NEW_TAX_ID };
+    await check(send, { legalName: shown.legalName, taxId: NEW_TAX_ID });
+    const install = { ...alone, expected, certificate };
+    expect((await save(send, install)).status).toBe(200);
+
+    const before = await stored();
+    nextMinute();
+    const next = { legalName: shown.legalName, taxId: "11111111H", expected };
+    expect(await save(send, next)).toEqual(NOT_VALIDATED);
+    expect(await stored()).toEqual(before);
+  });
+
+  it("a failure after the write undoes all three, and a used minute keeps the valid answer", async () => {
+    const send = preparing();
+    expect((await save(send, { taxId: "11111111H" })).status).toBe(200);
+    const before = await stored();
+    const expected = { legalName: NEW_NAME, taxId: "11111111H" };
+    await check(send, { taxId: NEW_TAX_ID });
+    const change = { legalName: "Santet SL", taxId: NEW_TAX_ID, expected, certificate };
+    expect(await save(send, change)).toEqual(
+      refused(400, "sif.allocation_invalid", { reason: "series_collision" }),
+    );
+    expect(await stored()).toEqual(before);
+    nextMinute();
+    expect((await save(send, change)).status).toBe(200);
+  });
+
+  it("changes nothing when the certificate expires before the write", async () => {
+    let now = new Date();
+    const readClock = async () => {
+      now = new Date(Date.now() + 400 * 86_400_000);
+      return true;
+    };
+    const send = preparing({ readClock }, { now: () => now });
+    const before = await stored();
+    await check(send, { taxId: NEW_TAX_ID });
+    expect(await save(send, { taxId: NEW_TAX_ID, certificate })).toEqual(NOT_VALIDATED);
+    expect(await stored()).toEqual(before);
+  });
+
+  it.each([
+    ["busy", { busy: () => true }],
+    ["spare", { alone: async () => false }],
+    ["second_clock_missing", { readClock: async () => false }],
+  ])("refuses %s and changes nothing", async (reason, over) => {
+    const before = await stored();
+    expect(await save(preparing(over), { taxId: NEW_TAX_ID })).toEqual(waiting(reason));
+    expect(await stored()).toEqual(before);
+  });
+
+  it("stops when the right goes, or the name changes, while the clock is read", async () => {
+    const rename = async () =>
+      void suite.db.run(sql`update taxpayer set legal_name = 'Meanwhile SL' where id = 1`);
+    const send = (meanwhile: () => Promise<void>) =>
+      preparing({ readClock: () => meanwhile().then(() => true) });
+    expect(await save(send(rename), { taxId: NEW_TAX_ID })).toEqual(
+      refused(409, "venue.detail_changed", { field: "legalName" }),
+    );
+    const expected = { ...shown, legalName: "Meanwhile SL" };
+    const change = { taxId: NEW_TAX_ID, expected };
+    expect(
+      await save(
+        send(() => withdraw("venue.configure")),
+        change,
+      ),
+    ).toEqual(refused(403, "authorization.not_permitted", { permission: "venue.configure" }));
+    expect((await stored()).taxpayer).toMatchObject(expected);
+  });
+
+  it.each(["on a live restaurant", "where the fiscal module cannot change it"])(
+    "is refused %s before the file is opened",
+    async (where) => {
+      const prepareSave = vi.fn<PrepareSave>();
+      const { fiscal } = withPrepare(prepareSave);
+      const send =
+        where === "on a live restaurant"
+          ? mount({ fiscal, environment: "production" })
+          : preparing({}, { fiscal: { ...fiscal, changePreparationTaxId: undefined } });
+      expect(await save(send, { taxId: NEW_TAX_ID, certificate })).toEqual(waiting("live"));
+      expect(prepareSave).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("refusing a save before a file is opened", () => {
