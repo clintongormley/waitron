@@ -307,12 +307,12 @@ describe("a close the box refuses or does not answer", () => {
         return Response.json({ outcome: "settled", balance: { ...balance, status: "settled" } });
       });
       const till = setUp({ api: { closeZeroBill: client.closeZeroBill.bind(client) } });
-      if (empty) Object.assign(till.request, { emptyWithTip: true });
+      if (empty) Object.assign(till.request, { emptyAfterPayment: true });
       till.till.refused.mockResolvedValue(true);
       await press(till, empty ? "close" : "print");
       expect(posted).toHaveLength(2);
       expect(posted[1]).toEqual(posted[0]);
-      expect(posted[0]).not.toHaveProperty("emptyWithTip");
+      expect(posted[0]).not.toHaveProperty("emptyAfterPayment");
       expect(till.till.closed.mock.calls).toEqual(empty ? [[BILL, undefined, undefined]] : []);
       expect(till.api.printReceipt).not.toHaveBeenCalled();
     },

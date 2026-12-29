@@ -263,12 +263,14 @@ export function mayHoldOnlyTip(bill: PartyBill): boolean {
   );
 }
 
-export function onlyTip(balance: BillBalance | null | undefined): boolean {
+export function tipOrFullyRefunded(balance: BillBalance | null | undefined): boolean {
   return (
     !!balance &&
     isZeroDecimal(decimal(balance.total)) &&
     isZeroDecimal(decimal(balance.received)) &&
-    compareDecimal(decimal(balance.tips), decimal("0")) > 0 &&
+    (compareDecimal(decimal(balance.tips), decimal("0")) > 0 ||
+      (balance.payments.some((p) => p.state === "received") &&
+        !paymentsHoldMoney(balance.payments))) &&
     !balance.payments.some((p) => p.state === "pending")
   );
 }
@@ -286,7 +288,7 @@ export function canCloseRefundedZeroBill(bill: PartyBill, balance: BillBalance |
     awaitsReceipt(balance.status, balance.saleId) &&
     isZeroDecimal(decimal(balance.total)) &&
     isZeroDecimal(decimal(balance.outstanding)) &&
-    (!paymentsHoldMoney(balance.payments) || onlyTip(balance)) &&
+    (!paymentsHoldMoney(balance.payments) || tipOrFullyRefunded(balance)) &&
     !balance.payments.some((payment) =>
       payment.refunds.some((refund) => refund.state === "pending"),
     )

@@ -17,7 +17,7 @@ import {
   amountToPay,
   canCloseRefundedZeroBill,
   mayClosePaid,
-  onlyTip,
+  tipOrFullyRefunded,
   overpaidOf,
   owing,
   paidInPart,
@@ -181,7 +181,9 @@ export class TableOrderPaySummary {
       bill !== undefined &&
       mayClosePaid(bill, this.balanceShown()) &&
       screen.billLinesState === "ready" &&
-      (screen.lines.length > 0 || bill.reopened === true || onlyTip(this.balanceShown())) &&
+      (screen.lines.length > 0 ||
+        bill.reopened === true ||
+        tipOrFullyRefunded(this.balanceShown())) &&
       screen.billDraftReady &&
       screen.retainedDraft === null &&
       !this.billHasUnsent() &&

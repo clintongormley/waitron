@@ -1,3 +1,4 @@
+import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
@@ -6,7 +7,7 @@ import { billPayments, taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { issueHeldBill } from "./bill-payment-settlement.js";
-import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
+import { pressClose, expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { REASONS, type AdjustmentVenue } from "./testing/adjustment-venue.js";
 import { cutDownOn, discountsHeldOn, salesOf, writtenAsItStood } from "./testing/bill-discounts.js";
 import {
@@ -14,6 +15,7 @@ import {
   provisionBillVenue,
   send,
   tabWith,
+  refundAsManager,
   takeCashContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
@@ -87,6 +89,31 @@ describe("closing after money moved writes a discount that no longer holds as it
     expect(await writtenAsItStood(venue, billId)).toMatchObject([
       { data: { discountId, why: "cut_down", takes: "18.00" } },
     ]);
+  });
+
+  it("a refund before the discount cannot excuse it at Close", async () => {
+    const billId = await tabWith(venue, TORTE, "Steak");
+    const id = await takeCashContribution(venue, billId, "26.00");
+    expect((await refundAsManager(venue, billId, id, "1.00")).status).toBe(200);
+    await cutDownOn(venue, giver, billId);
+    expect(await pressClose(venue, venue.cookie, billId)).toMatchObject({
+      status: 409,
+      json: { code: "adjustment.no_longer_applies" },
+    });
+    expect(await salesOf(venue, billId)).toEqual([]);
+  });
+
+  it("a refund before reopening cannot excuse a discount carried over", async () => {
+    const billId = await tabWith(venue, TORTE, "Steak");
+    const id = await takeCashContribution(venue, billId, "26.00");
+    await cutDownOn(venue, giver, billId);
+    expect((await refundAsManager(venue, billId, id, "1.00")).status).toBe(200);
+    const reopenedAt = new Date(Date.now() + 1000).toISOString();
+    await expect(
+      inTx(venue, (tx) =>
+        crystalliseBillDiscounts(tx, venue.cfg, billId, { asked: true, closing: { reopenedAt } }),
+      ),
+    ).rejects.toMatchObject({ code: "adjustment.no_longer_applies" });
   });
 
   it("keeps the excess as a tip before the first receipt", async () => {

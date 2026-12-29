@@ -2488,7 +2488,7 @@ unir su mesa a otra ni mover a sus clientes a otra zona.
 
 Estos botones no aparecen mientras la cuenta tiene platos sin enviar, salvo en un mostrador que cobra
 antes de enviar, donde también envían los platos. Tampoco aparecen mientras hay un pago con tarjeta o
-una devolución en curso. Si la cuenta no tiene platos y solo tiene una propina, **Cerrar cuenta**
+una devolución en curso. Si la cuenta no tiene platos después de devolver todo el dinero o dejar una propina, **Cerrar cuenta**
 la cierra sin ticket.
 
 Si no queda nada por pagar después de devolver el dinero de más o dejarlo de propina, cierra la cuenta.

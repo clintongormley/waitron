@@ -74,6 +74,8 @@ import { reissue } from "./testing/reissued-receipt.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import {
+  openedAt,
+  storeCash,
   changeThenPress,
   expectClosedByButton,
   pressClose,
@@ -1975,6 +1977,16 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await invoicesOf(billId)).toEqual([]);
   });
 
+  it("Close settles a fully refunded empty bill without filing anything", async () => {
+    const { tabId: billId } = await seatedWith(venue, "Croquettes");
+    const paymentId = await take(billId, "cash", "5.00");
+    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+    expect((await giveBack(billId, paymentId, "5.00")).status).toBe(200);
+    await closeAfterDecision(billId);
+    expect(fiscalRecordCount(venue, billId)).toBe(0);
+    expect(await invoicesOf(billId)).toEqual([]);
+  });
+
   it("Finish closes a cancelled-to-empty bill after the money is given back, without an invoice", async () => {
     const { tabId: billId, partyId } = await seatedWith(venue, "Croquettes");
     const paymentId = await take(billId, "cash", "5.00");
@@ -2253,21 +2265,55 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await invoicesOf(billId)).toEqual([]);
   });
 
-  it("Close after card refund recovery a day later files the day the payments were taken", async () => {
+  async function cardSettledAt(id: string, settledAt: string) {
+    await liftPaymentGuard(venue.db, () =>
+      venue.db.update(payments).set({ settledAt }).where(eq(payments.billPaymentId, id)),
+    );
+  }
+
+  it.each(["none", "keep", "cash", "card"] as const)(
+    "manual Close keeps the ordinary sale date after %s",
+    async (way) => {
+      for (const [at, operationDate, issueDate] of [
+        ["2026-03-19T11:00:00Z", "2026-03-17", "2026-03-19"],
+        ["2026-03-16T23:30:00Z", null, "2026-03-17"],
+      ] as const) {
+        const { tabId: id } = await seatedWith(venue, "Croquettes", "Croquettes");
+        openedAt(venue, id, "2026-03-16T21:00:00.000Z");
+        const paid = "2026-03-16T21:30:00.000Z";
+        const appAt = (time: string) => venue.appAt(clockAtIso(time));
+        const method = way === "card" ? "card" : "cash";
+        const payment =
+          way === "none"
+            ? await storeCash(venue, id, "20.00", paid)
+            : await take(id, method, "15.00", "0.00", appAt(paid));
+        if (way === "card") await cardSettledAt(payment, paid);
+        const adjusted = "2026-03-16T22:00:00.000Z";
+        if (way !== "none")
+          expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1)).status).toBe(200);
+        if (way === "keep")
+          expect((await keepAsTip(id, "5.00", randomUUID(), appAt(adjusted))).status).toBe(200);
+        if (way === "cash" || way === "card") {
+          const refund = await giveBack(id, payment, "5.00", randomUUID(), {
+            asManager: true,
+            at: adjusted,
+          });
+          expect(refund.status).toBe(200);
+        }
+        const closed = await pressClose({ db: venue.db, app: appAt(at) }, venue.cookie, id);
+        expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+        expect((await filedFor(venue, id)).record).toEqual({ operationDate, issueDate });
+      }
+    },
+  );
+
+  it("Close after card refund recovery without a trusted opening uses the issue day", async () => {
     const { billId, paymentId } = await overpaidBill("card");
-    await inTx(venue, async (tx) => {
-      // Close of day would give the same calendar date if recovery ignored the payment.
-      await tx
-        .update(workingOrders)
-        .set({ trustedOpenedAt: null })
-        .where(eq(workingOrders.id, billId));
-      await liftPaymentGuard(tx, () =>
-        tx
-          .update(payments)
-          .set({ settledAt: "2026-11-24T23:03:00.000Z" })
-          .where(eq(payments.billPaymentId, paymentId)),
-      );
-    });
+    await venue.db
+      .update(workingOrders)
+      .set({ trustedOpenedAt: null })
+      .where(eq(workingOrders.id, billId));
+    await cardSettledAt(paymentId, "2026-11-24T23:03:00.000Z");
     venue.card.scriptNextRefund({ made: "completed", answer: LOST });
     const asked = await giveBack(billId, paymentId, "5.00");
     expect(asked.json).toMatchObject({ refund: { state: "pending" } });
@@ -2288,8 +2334,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(closed.status, JSON.stringify(closed.json)).toBe(200);
     expect(await statusOf(venue, billId)).toBe("settled");
     const { supplyDay, record } = await filedFor(venue, billId);
-    expect(supplyDay).toBe("2026-11-25");
-    expect(record).toEqual({ operationDate: "2026-11-25", issueDate: "2026-11-26" });
+    expect(supplyDay).toBeNull();
+    expect(record).toEqual({ operationDate: null, issueDate: "2026-11-26" });
   });
 });
 

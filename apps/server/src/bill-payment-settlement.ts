@@ -235,7 +235,6 @@ interface ReadyBill {
   /** Cancelled, owing nothing, with the last of its money given back: it ends, and issues nothing. */
   cancelled: boolean;
   empty: boolean;
-  afterRefund: boolean;
 }
 
 export async function readyToIssue(
@@ -307,7 +306,7 @@ export async function readyToIssue(
     zero &&
     !issued &&
     !crediting &&
-    (adjusted || (options.closeZero === "pressed" && held.some(receivedHoldsMoney))) &&
+    (adjusted || (options.closeZero === "pressed" && ownReceived.length > 0)) &&
     !(await hasStoredLines(tx, workingOrderId));
   if (zero && options.keptAt === undefined) {
     const closing = options.closeZero || advancesPaidAll || issuedAfterRefund || cancelled;
@@ -337,7 +336,6 @@ export async function readyToIssue(
       figures,
       cancelled,
       empty,
-      afterRefund: refunds.some((refund) => refund.state === "completed"),
     },
   };
 }
@@ -501,8 +499,7 @@ async function issueOrSettleWhenFullyPaid(
     deps.log,
     earlier(
       options.mealEndedBy,
-      options.datedByLatestAcceptance === undefined &&
-        !(options.closeZero === "pressed" && found.ready.afterRefund)
+      options.datedByLatestAcceptance === undefined
         ? undefined
         : await latestAcceptance(
             tx,
@@ -678,7 +675,7 @@ export async function issueHeldBill(
   cfg: TradingContext & Pick<DeviceRequestConfig | CustomerPaymentConfig, "origin">,
   workingOrderId: string,
   operatorId: string | undefined,
-  options: Pick<IssueOptions, "paymentUnderWay"> = {},
+  options: Pick<IssueOptions, "paymentUnderWay"> & { correctionOpenedAt?: string } = {},
 ): Promise<TillSaleResult | null> {
   // Issuing would settle the bill before staff could send the waiting order.
   if (await billHasUnsent(tx, workingOrderId)) return null;
@@ -692,6 +689,14 @@ export async function issueHeldBill(
         latest === undefined || row.receivedAt! >= latest.receivedAt! ? row : latest,
       undefined,
     );
+  // Ending a correction releases a payment that arrived during it. A bill already
+  // balanced by a refund or tip still waits for staff to close it.
+  if (
+    options.correctionOpenedAt !== undefined &&
+    !hasBookingPayment(rows) &&
+    (!completing || completing.receivedAt! < options.correctionOpenedAt)
+  )
+    return null;
   const staff = completing?.source === "customer" ? undefined : completing;
   const issuer: DeviceRequestConfig | CustomerPaymentConfig = staff
     ? { ...cfg, origin: storedDeviceOrigin(staff) }

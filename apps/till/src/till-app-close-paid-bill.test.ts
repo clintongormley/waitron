@@ -723,18 +723,24 @@ const givenBack = {
     }),
   ],
 };
-it.each([true, false])("closes a table bill with a kept tip, empty %s", async (empty) => {
+it.each([
+  [true, true],
+  [false, true],
+  [true, false],
+])("closes a table bill, empty %s, kept tip %s", async (empty, kept) => {
   const { innerWidth, innerHeight } = window;
   await browserPage.viewport(390, 844);
   try {
     const { el, api } = await openPaid({
       smallScreen: true,
-      bill: { total: "0.00", holdsMoney: true },
-      balance: {
-        ...givenBack,
-        tips: "1.00",
-        payments: [paymentOf({ applied: "0.00", tip: "1.00" })],
-      },
+      bill: { total: "0.00", ...(kept && { holdsMoney: true }) },
+      balance: !kept
+        ? givenBack
+        : {
+            ...givenBack,
+            tips: "1.00",
+            payments: [paymentOf({ applied: "0.00", tip: "1.00" })],
+          },
       api: {
         readCurrentOrders: vi.fn(async () => ({
           ...NO_ORDERS,
@@ -751,7 +757,9 @@ it.each([true, false])("closes a table bill with a kept tip, empty %s", async (e
     expect(words(el)).toEqual(empty ? ["Close bill"] : PAIR);
     press(el, empty ? "close" : "print");
     await expect.poll(() => vi.mocked(api.closeZeroBill).mock.calls.length).toBe(1);
-    expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyWithTip).toBe(empty || undefined);
+    expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyAfterPayment).toBe(
+      empty || undefined,
+    );
   } finally {
     await browserPage.viewport(innerWidth, innerHeight);
   }

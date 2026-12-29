@@ -821,13 +821,12 @@ export async function closeInvoiceCorrection(
   await handleCorrectionAlerts(tx, correction, deps.clock.now().instant);
   // Refused when issuing the table's invoice is refused (`clock.unconfirmed`, say); retrying once
   // that cause clears issues it.
-  if (isDeviceConfig(cfg))
-    await issueAdvanceBill(tx, deps, cfg, correction.originalSaleId, actor.personId);
+  if (isDeviceConfig(cfg)) await issueAdvanceBill(tx, deps, cfg, correction, actor.personId);
   return readInvoiceCorrection(tx, deps.backend, cfg, correctionId);
 }
 
 /**
- * When `saleId` is an advance, issues the invoice of the bill its payment is on if that bill is
+ * When the corrected sale is an advance, issues the invoice of the bill its payment is on if that bill is
  * paid off: a payment taken while the advance's correction was open issued none, and its money
  * has already moved, so the invoice is issued as that payment's completion would have issued it
  * ({@link issueHeldBill}). A bill copied from the old box that staff have not answered stays held
@@ -837,12 +836,14 @@ async function issueAdvanceBill(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,
   cfg: DeviceRequestConfig,
-  saleId: string,
+  correction: InvoiceCorrectionRow,
   operatorId: string,
 ): Promise<void> {
-  const advance = await billOfAdvance(tx, saleId);
+  const advance = await billOfAdvance(tx, correction.originalSaleId);
   if (advance === undefined) return;
-  await issueHeldBill(tx, deps, cfg, advance.workingOrderId, operatorId);
+  await issueHeldBill(tx, deps, cfg, advance.workingOrderId, operatorId, {
+    correctionOpenedAt: correction.createdAt,
+  });
 }
 
 /** The money `correction`'s refunds have given back, and its completed refunds in order; refused

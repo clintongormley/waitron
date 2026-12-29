@@ -2565,7 +2565,7 @@ a súa mesa a outra nin mover os seus comensais a outra zona.
 
 Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás nun mostrador que cobra antes de
 enviar, onde tamén envían os pratos. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha
-devolución en curso. Se a conta non ten pratos e só ten unha propina, **Pecha a conta**
+devolución en curso. Se a conta non ten pratos despois de devolver todos os cartos ou deixar unha propina, **Pecha a conta**
 péchaa sen tícket.
 
 Se non queda nada por pagar despois de devolver os cartos de máis ou deixalos de propina, pecha a conta.

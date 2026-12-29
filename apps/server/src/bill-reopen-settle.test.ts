@@ -57,8 +57,6 @@ import {
 } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
-// One refund window (plan Task 2c.2, spec §2.3): a reopened bill closes by itself once money
-// settles it; after a change by staff, the button closes it.
 let v: ReopenedSettleVenue;
 
 useVenueDb({

@@ -2372,7 +2372,7 @@ la seva taula a una altra, ni moure els seus comensals a una altra zona.
 
 Aquests botons no apareixen mentre el compte té plats per enviar, excepte en un Taulell que cobra abans
 d’enviar, on també envien els plats. Tampoc no apareixen mentre hi ha un pagament amb targeta o una
-devolució en curs. Si el compte no té plats i només té una propina, **Tanca el compte**
+devolució en curs. Si el compte no té plats després de tornar-ho tot o de deixar una propina, **Tanca el compte**
 el tanca sense tiquet.
 
 Si no queda res per pagar després de tornar els diners de més o deixar-los de propina, tanca el compte.

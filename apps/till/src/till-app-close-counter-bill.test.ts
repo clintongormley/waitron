@@ -788,10 +788,16 @@ const tipKept = paymentOf({
   ],
 });
 
-it.each([true, false])("closes a Counter bill with a kept tip, empty %s", async (empty) => {
+it.each([
+  [true, true],
+  [false, true],
+  [true, false],
+])("closes a Counter bill, empty %s, kept tip %s", async (empty, kept) => {
   const { el, api } = await openCounter({
     sent: true,
-    balance: { tips: "1.00", payments: [tipKept] },
+    balance: kept
+      ? { tips: "1.00", payments: [tipKept] }
+      : { payments: [{ ...tipKept, tip: "0.00" }] },
     ...(empty && {
       order: { lines: [] },
       api: {
@@ -813,7 +819,7 @@ it.each([true, false])("closes a Counter bill with a kept tip, empty %s", async 
   ).toBeGreaterThanOrEqual(8);
   press(el, empty ? "close" : "print");
   await expect.poll(() => closes(api).length).toBe(1);
-  expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyWithTip).toBe(empty || undefined);
+  expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyAfterPayment).toBe(empty || undefined);
 });
 
 it.each<[string, Setup["balance"]]>([

@@ -49,7 +49,7 @@ export interface PaidBillCloseTill {
   saveDelivery(billId: string, delivery: InvoiceDeliveryChoice): Promise<void>;
   /** Read after any save, so it names the bill as last saved. */
   request(billId: string): Parameters<TillApi["closeZeroBill"]>[1];
-  emptyWithTip?(billId: string): boolean;
+  emptyAfterPayment?(billId: string): boolean;
   /** For a bill reopened after its receipt or invoice, what differs after every change to it or its
    * money; undefined for any other. */
   reopened?(billId: string): string | undefined;
@@ -222,7 +222,7 @@ async function closePaidBill(
       if (!live()) return undefined;
     }
     request = till.request(billId);
-    if (till.emptyWithTip?.(billId)) request = { ...request, emptyWithTip: true };
+    if (till.emptyAfterPayment?.(billId)) request = { ...request, emptyAfterPayment: true };
     if (reopened && way !== "close") {
       const receipt: RefundReceiptChoice =
         way === "email" ? { medium: "email", recipient } : { medium: "print" };
@@ -391,8 +391,8 @@ export class PaidBillClose {
     held = this.till.invoice(billId),
   ) {
     const buttons = this.buttons(billId);
-    if (this.till.emptyWithTip?.(billId))
-      return { ...buttons, print: false, email: false, emptyWithTip: true, invoice: null };
+    if (this.till.emptyAfterPayment?.(billId))
+      return { ...buttons, print: false, email: false, emptyAfterPayment: true, invoice: null };
     if (buttons.correction) return { ...buttons, invoice: null };
     const takesOrders = this.till.takesOrders();
     // The box saves another way for a full invoice only from a till that takes orders.

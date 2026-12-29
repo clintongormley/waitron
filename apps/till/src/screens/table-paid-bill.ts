@@ -1,6 +1,6 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import { readBillCustomer, type OpenBillCustomer } from "../customer-change-flow-bill.js";
-import { awaitsReceipt, billLabel, onlyTip } from "../state/bill-state.js";
+import { awaitsReceipt, billLabel, tipOrFullyRefunded } from "../state/bill-state.js";
 import {
   PaidBillClose,
   saveInvoiceDelivery,
@@ -158,13 +158,13 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
       dining: app.dining().tableBillDining(billId),
       shownInvoice: shownInvoiceFor(app.payInvoiceFacts(), billId),
     }),
-    emptyWithTip: (billId) => {
+    emptyAfterPayment: (billId) => {
       const screen = bill.renderRoot.querySelector("till-table-order-screen");
       return (
         screen?.orderId === billId &&
         screen.lines.length === 0 &&
         !reopened(billId) &&
-        onlyTip(app.billBalance())
+        tipOrFullyRefunded(app.billBalance())
       );
     },
     reopened: (billId) => {

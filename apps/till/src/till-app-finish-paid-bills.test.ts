@@ -154,10 +154,11 @@ async function openBox(
         payments: [cardPaymentOf({ applied: total })],
       });
     }),
-    closeZeroBill: vi.fn(async (id: string) => {
+    closeZeroBill: vi.fn(async (id: string, billRequest: { emptyAfterPayment?: true }) => {
       log.push(`close ${id}`);
       const bill = billFor(id);
       bill.status = "settled";
+      if (billRequest.emptyAfterPayment) return undefined;
       return { ...invoiceOf(bill.total), invoiceType: bill.invoiceType };
     }),
     printReceipt: vi.fn(async (id: string) => void log.push(`print ${id}`)),
@@ -850,6 +851,19 @@ describe("still refuses", () => {
   });
 });
 
+it("Finish closes an empty refunded bill without printing", async () => {
+  const refunded = balanceOf({ total: "0.00", outstanding: "0.00", payments: [givenBack] });
+  const { el, log } = await openBox([{ ...first, total: "0.00" }], {
+    api: {
+      getBillBalance: vi.fn().mockResolvedValue(refunded),
+      getTabLines: vi.fn(async () => ({ lines: [], revision: 0, receiptTradingName: null })),
+    },
+  });
+  await expect.poll(() => rowsOf(el)).toEqual([["Bill 1 · €0.00", "Close bill", false]]);
+  await finish(el);
+  await expect.poll(() => log).toEqual(["close wo-4", "finish"]);
+});
+
 it("Finish finds the free dish on another bill holding only a tip", async () => {
   const { el, log } = await openBox([already, { ...second, total: "0.00", holdsMoney: true }], {
     api: {
@@ -890,11 +904,6 @@ it.each([true, false])("Finish closes a bill after Keep as tip, empty %s", async
       revision: 0,
       receiptTradingName: null,
     });
-    vi.mocked(api.closeZeroBill).mockImplementation(async (id) => {
-      log.push("close " + id);
-      box.billFor(id).status = "settled";
-      return undefined;
-    });
   }
   const keep = () =>
     sheet(el)?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-keep-as-tip]");
@@ -908,7 +917,7 @@ it.each([true, false])("Finish closes a bill after Keep as tip, empty %s", async
   await expect
     .poll(() => log)
     .toEqual(empty ? ["close wo-4", "finish"] : ["close wo-4", "print wo-4", "finish"]);
-  expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyWithTip).toBe(empty || undefined);
+  expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyAfterPayment).toBe(empty || undefined);
 });
 
 it("settles an overpaid bill as before, and closes the paid one beside it on Finish", async () => {

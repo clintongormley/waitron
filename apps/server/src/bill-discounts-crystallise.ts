@@ -430,22 +430,21 @@ function fitted(
 }
 
 // A refund or tip from a previous close cannot excuse a new discount.
-async function returnedOrKept(tx: Transaction, billId: string, since?: string): Promise<boolean> {
+async function returnedOrKept(tx: Transaction, billId: string, since: string): Promise<boolean> {
   const payments = await tx
     .select({ id: billPayments.id, method: billPayments.method, state: billPayments.state })
     .from(billPayments)
     .where(eq(billPayments.workingOrderId, billId));
   if (hasBookingPayment(payments)) return false;
   const tips = await readKeeps(tx, [billId]);
-  if (tips.some(({ keptAt }) => since === undefined || keptAt >= since)) return true;
+  if (tips.some(({ keptAt }) => keptAt >= since)) return true;
   const refunds = await refundsOfPayments(
     tx,
     payments.map(({ id }) => id),
   );
   return refunds.some(
     ({ state, completedAt }) =>
-      state === "completed" &&
-      (since === undefined || (completedAt !== null && completedAt >= since)),
+      state === "completed" && completedAt !== null && completedAt >= since,
   );
 }
 
@@ -466,7 +465,15 @@ export async function crystalliseBillDiscounts(
   if (
     options.asked &&
     standing.length > 0 &&
-    (!options.closing || !(await returnedOrKept(tx, billId, options.closing.reopenedAt)))
+    (!options.closing ||
+      !(await returnedOrKept(
+        tx,
+        billId,
+        standing.reduce(
+          (latest, { held }) => (held.givenAt > latest ? held.givenAt : latest),
+          options.closing.reopenedAt ?? "",
+        ),
+      )))
   )
     refuseStanding(billId, standing);
   await withPlacedOrderOpenForDiscounts(tx, billId, async () => {

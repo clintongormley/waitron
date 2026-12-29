@@ -1,7 +1,12 @@
 import { compareDecimal, decimal, type Decimal } from "@waitron/shared";
 import { isNetworkFailure } from "../api/client.js";
 import type { BillBalance } from "../api/payments-api.js";
-import { overpaidOf, onlyTip, paymentsHoldMoney, reservedOf } from "../state/bill-state.js";
+import {
+  overpaidOf,
+  tipOrFullyRefunded,
+  paymentsHoldMoney,
+  reservedOf,
+} from "../state/bill-state.js";
 import { PaidBillClose, saveInvoiceDelivery, type CloseWay } from "../state/close-paid-bill.js";
 import { CounterBillBalanceRead } from "../state/counter-overpaid.js";
 import { receiptSaved, saveReceiptForNothing } from "../state/counter-nothing-to-pay.js";
@@ -34,7 +39,7 @@ function mayClose(balance: BillBalance, total: string): boolean {
       ({ state, refunds }) =>
         state === "pending" || refunds.some((refund) => refund.state === "pending"),
     ) &&
-    !(isZero(total) && paymentsHoldMoney(balance.payments) && !onlyTip(balance))
+    !(isZero(total) && paymentsHoldMoney(balance.payments) && !tipOrFullyRefunded(balance))
   );
 }
 
@@ -82,7 +87,7 @@ export class CounterPaidBill {
           const choice = placement.invoiceChoice();
           if (choice?.orderId === billId) choice.invoice = { ...choice.invoice, delivery };
         },
-        emptyWithTip: () => placement.store.lineCount === 0,
+        emptyAfterPayment: () => placement.store.lineCount === 0,
         request: (billId) => ({
           ...counterZeroTender(app.takesCash(), bill.capabilities),
           sent: placement.stage() === "collect",
@@ -167,7 +172,7 @@ export class CounterPaidBill {
     const reads = store.persisted && (isZero(due) || (sent && screen.sentBalance === undefined));
     const balance = known === null && reads ? this.#balance.balanceFor(this.#order(store)) : known;
     if (!isZero(known || !sent || !balance ? due : balance.outstanding)) return undefined;
-    if (store.lineCount === 0 && !onlyTip(balance)) return undefined;
+    if (store.lineCount === 0 && !tipOrFullyRefunded(balance)) return undefined;
     if (balance && (!mayClose(balance, total) || (!store.dirty && overpaidOf(balance) !== null)))
       return undefined;
     const { hasSetMenus } = counterSetMenuPrices(screen.setMenuBill, store);

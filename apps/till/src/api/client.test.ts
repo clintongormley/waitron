@@ -2602,7 +2602,7 @@ describe("TillApi", () => {
         method: "cash",
         expectedEdit: null,
         shownInvoice: null,
-        emptyWithTip: true,
+        emptyAfterPayment: true,
       }),
     ).resolves.toBeUndefined();
     expect(postedBodies(fetchStub)).toMatchObject([{ amount: "0.00" }]);

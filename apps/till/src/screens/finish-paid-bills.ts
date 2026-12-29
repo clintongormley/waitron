@@ -11,7 +11,7 @@ import {
   emptyOpenBill,
   finishBlocker,
   overpaidOf,
-  onlyTip,
+  tipOrFullyRefunded,
   mayHoldOnlyTip,
   owing,
   paidOpenBill,
@@ -40,7 +40,7 @@ type PaidBillsApp = TillApp["viewOptions"];
 /** Each bill's balance, with what a reopened one is due when closed. */
 type Balances = Map<
   string,
-  (BillBalance & { delivery?: InvoiceDeliveryOptions; emptyWithTip?: true }) | undefined
+  (BillBalance & { delivery?: InvoiceDeliveryOptions; emptyAfterPayment?: true }) | undefined
 >;
 
 const hasDishes = (app: PaidBillsApp, bill: PartyBill) =>
@@ -118,21 +118,21 @@ export async function readBalances(api: TillApi, bills: readonly PartyBill[]): P
       readRefundBalance(api, id),
       reopened ? readInvoiceDeliveryOptions(api, id) : null,
     ]);
-    let emptyWithTip = false;
-    if (!reopened && balance && onlyTip(balance)) {
+    let emptyAfterPayment = false;
+    if (!reopened && balance && tipOrFullyRefunded(balance)) {
       const tab = await withinLimit(
         (signal) => api.getTabLines(id, { signal }),
         READ_LIMIT_MS,
       ).catch(() => undefined);
       if (!tab || tab.revision !== balance.revision) return [id, undefined] as const;
-      emptyWithTip = tab.lines.length === 0;
+      emptyAfterPayment = tab.lines.length === 0;
     }
     return [
       id,
       balance && {
         ...balance,
         ...(delivery && { delivery }),
-        ...(emptyWithTip && { emptyWithTip: true as const }),
+        ...(emptyAfterPayment && { emptyAfterPayment: true as const }),
       },
     ] as const;
   });
@@ -189,7 +189,7 @@ export function paidBillRows(app: PaidBillsApp, bills: readonly PartyBill[], bal
   const till = tablePaidBillTill(app);
   return bills.map((bill) => {
     const id = bill.workingOrderId;
-    if (balances.get(id)?.emptyWithTip)
+    if (balances.get(id)?.emptyAfterPayment)
       return { label: billNumberLabel(bill), total: bill.total, words: t("deferred_close.close") };
     const delivery = balances.get(id)?.delivery;
     const correction = correctionOf(till, id, delivery);
@@ -228,7 +228,7 @@ export async function closePaidBills(
       { requestUpdate: () => {} },
       {
         ...tablePaidBillTill(app),
-        emptyWithTip: () => !!balances.get(id)?.emptyWithTip,
+        emptyAfterPayment: () => !!balances.get(id)?.emptyAfterPayment,
         shows: () => true,
         say: (error) => (said = error),
         refused: async (billId, cause) => {
