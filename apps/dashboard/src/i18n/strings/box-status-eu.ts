@@ -62,8 +62,7 @@ export const basqueBoxStatus = {
   "box_status.network.disconnected": "Konektatu gabe",
   "box_status.network.failed": "Ezin izan da sarea kargatu.",
   "box_status.network.guide": "Sarearen gida",
-  "box_status.legend":
-    "Eguneratuta: {time} · laranja: arreta behar du, denak funtzionatzen jarraitzen du · gorria: zerbait ezin da gorde edo kobratu",
+  "box_status.updated": "Azken egiaztapena · {time}",
   "box_status.tabs": "Zerbitzariaren atalak",
   "box_status.tab.selling": "Saltzea",
   "box_status.tab.box": "Zerbitzaria",

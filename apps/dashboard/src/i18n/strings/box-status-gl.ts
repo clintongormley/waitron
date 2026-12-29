@@ -64,8 +64,7 @@ export const galicianBoxStatus = {
   "box_status.network.disconnected": "Sen conexión",
   "box_status.network.failed": "Non se puido cargar a rede.",
   "box_status.network.guide": "Guía da rede",
-  "box_status.legend":
-    "Actualizado {time} · ámbar: necesita atención, todo segue funcionando · vermello: algo non se pode gardar ou cobrar",
+  "box_status.updated": "Última comprobación · {time}",
   "box_status.tabs": "Partes do servidor",
   "box_status.tab.selling": "Vender",
   "box_status.tab.box": "Servidor",

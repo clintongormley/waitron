@@ -728,7 +728,7 @@ describe("boxStatusRows", () => {
       }),
       [],
     );
-    expect(row(rows, "sales").details).toEqual([t("box_status.sales.none")]);
+    expect(row(rows, "sales")).toMatchObject({ line: "No sales yet", details: [] });
     expect(row(rows, "clock")).toMatchObject({
       line: "The box cannot tell if its clock is in sync",
       details: [says + " You can keep selling."],

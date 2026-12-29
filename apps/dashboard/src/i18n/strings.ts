@@ -5431,8 +5431,7 @@ export const en = {
   "box_status.network.failed": "The network could not be loaded.",
   "box_status.network.guide": "Network guide",
 
-  "box_status.legend":
-    "Updated {time} · amber: needs attention, everything still works · red: something can't be saved or paid",
+  "box_status.updated": "Last checked · {time}",
   "box_status.tabs": "Parts of the box",
   "box_status.tab.selling": "Selling",
   "box_status.tab.box": "Box",
@@ -5512,7 +5511,7 @@ export const en = {
   "box_status.retry": "Retry now",
   "box_status.retry_help_label": "What Retry now does",
   "box_status.retry_help":
-    "Tries the waiting records again after a failed send. They may still have to wait before sending. It does not release stopped records.",
+    "Tries the waiting records again after a failed send. They may still have to wait before sending. It does not release records on hold.",
   "box_status.retry_help_guide": "More about trying again",
   "box_status.retried":
     "{count} records will be tried again as soon as the tax agency allows the next send.",
@@ -11121,8 +11120,7 @@ export const es: Record<StringKey, string> = {
   "box_status.network.failed": "No se ha podido cargar la red.",
   "box_status.network.guide": "Guía de red",
 
-  "box_status.legend":
-    "Actualizado {time} · ámbar: necesita atención, todo sigue funcionando · rojo: algo no se puede guardar o cobrar",
+  "box_status.updated": "Última comprobación · {time}",
   "box_status.tabs": "Partes del servidor",
   "box_status.tab.selling": "Vender",
   "box_status.tab.box": "Servidor",

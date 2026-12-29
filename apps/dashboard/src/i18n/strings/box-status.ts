@@ -66,8 +66,7 @@ export const catalanBoxStatus = {
   "box_status.network.disconnected": "Sense connexió",
   "box_status.network.failed": "No s’ha pogut carregar la xarxa.",
   "box_status.network.guide": "Guia de xarxa",
-  "box_status.legend":
-    "Actualitzat {time} · ambre: requereix atenció, tot continua funcionant · vermell: hi ha alguna cosa que no es pot desar o cobrar",
+  "box_status.updated": "Última comprovació · {time}",
   "box_status.tabs": "Parts del servidor",
   "box_status.tab.selling": "Vendre",
   "box_status.tab.box": "Servidor",
@@ -424,8 +423,7 @@ export const valencianBoxStatus = {
   "box_status.shutdown.older_backup":
     "Pot ser que calga una còpia anterior per a restaurar les dades.",
   "box_status.shutdown.cancel": "Cancel·la i reprén la faena",
-  "box_status.legend":
-    "Actualitzat {time} · ambre: requerix atenció, tot continua funcionant · roig: hi ha alguna cosa que no es pot guardar o cobrar",
+  "box_status.updated": "Última comprovació · {time}",
   "box_status.state.attention": "Requerix atenció",
   "box_status.state.stopped": "Hi ha alguna cosa que no es pot guardar o cobrar",
   "box_status.sales.clock_waiting": "No es pot cobrar fins que es confirme l’hora del servidor",

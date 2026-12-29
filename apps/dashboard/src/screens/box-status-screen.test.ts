@@ -1067,20 +1067,17 @@ describe("dashboard-box-status-screen", () => {
     ]);
     expect(rows.map((row) => row.getAttribute("data-state"))).toEqual(Array(7).fill("ok"));
     expect(text(q(el, "[data-test=row-disk] .name"))).toBe(t("box_status.part.disk"));
-    expect(text(q(el, "[data-test=legend]"))).toContain(
-      t("box_status.legend").split("·")[1]!.trim(),
-    );
     expect(q(el, "[data-test=fillers]")).toBeNull();
   });
 
-  it("never breaks the Updated line's time across two lines", async () => {
+  it("never breaks the Last checked line's time across two lines", async () => {
     vi.setSystemTime(new Date("2026-10-22T20:00:00Z"));
     onTestFinished(() => {
       vi.useRealTimers();
     });
     const { el } = await mount(stubApi());
     const legend = q(el, "[data-test=legend]") as HTMLElement;
-    expect(legend.textContent).toContain("Updated Today\u00a019:45");
+    expect(legend.textContent).toContain("Last checked · Today\u00a019:45");
     const broken: string[] = [];
     let checked = 0;
     for (let width = 260; width >= 40; width -= 1) {
@@ -1093,7 +1090,7 @@ describe("dashboard-box-status-screen", () => {
     expect(broken).toEqual([]);
   });
 
-  it("refreshes the last sale and Updated at browser midnight without another health read", async () => {
+  it("refreshes the last sale and Last checked at browser midnight without another health read", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     vi.setSystemTime(new Date(2026, 9, 22, 23, 59, 59));
     onTestFinished(() => {
@@ -1111,12 +1108,12 @@ describe("dashboard-box-status-screen", () => {
     const sale = () => text(q(el, "[data-test=row-sales] .detail"));
     const updated = () => text(q(el, "[data-test=legend]"));
     expect(sale()).toBe("Last sale · Today 19:43");
-    expect(updated()).toContain("Updated Today 19:45");
+    expect(updated()).toBe("Last checked · Today 19:45");
 
     await vi.advanceTimersByTimeAsync(1000);
     await el.updateComplete;
     expect(sale()).toBe("Last sale · Yesterday 19:43");
-    expect(updated()).toContain("Updated Yesterday 19:45");
+    expect(updated()).toBe("Last checked · Yesterday 19:45");
     expect(api.getBoxHealth).toHaveBeenCalledTimes(1);
   });
 
@@ -3556,6 +3553,32 @@ it("opens Selling first, then shows Disk space under Box with the worst spoken s
   expect(location.pathname).toBe("/box-status/view/box");
   expect(q(el, "[data-test=row-disk]")?.checkVisibility()).toBe(true);
   expect(q(el, "[data-test=row-sales]")?.checkVisibility()).toBe(false);
+});
+
+it("shows no green dot or action before the first sale", async () => {
+  const { el } = await mount(stubApi({}, health({ sales: { lastAt: null } })));
+  expect(text(q(el, "[data-test=row-sales] .line"))).toBe("No sales yet");
+  expect(q(el, "[data-test=row-sales] :is(.dot, wt-button)")).toBeNull();
+});
+
+it.each([
+  ["storage.disk_full", "disk", "Disk space"],
+  ["clock.unusable", "clock", "Clock"],
+  ["waiting", "clock", "Clock"],
+] as const)("takes staff from stopped Sales to the cause for %s", async (cause, target, label) => {
+  openTab("selling");
+  const answer = health({ sales: { lastAt: null } });
+  if (cause === "waiting") {
+    answer.clock.waiting = { boxAt: answer.at, agreed: 1, hostAnswers: true, cause: "start" };
+  } else {
+    answer.notices = [{ key: cause, code: cause, severity: "error", owner: "box", params: {} }];
+  }
+  const { el } = await mount(stubApi({}, answer));
+  const button = q(el, "[data-test=row-sales] wt-button");
+  expect(text(button)).toBe("Go to " + label);
+  await userEvent.click(button!);
+  expect(location.pathname).toBe("/box-status/view/box/row/" + target);
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=row-" + target + "] .name"));
 });
 
 it("focuses the linked disk row on a spare without tabs", async () => {

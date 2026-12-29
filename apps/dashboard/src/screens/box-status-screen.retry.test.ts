@@ -220,6 +220,7 @@ describe("box-status-screen Retry now", () => {
     expect(tooltip.getAttribute("guide-label")).toBe(t("box_status.retry_help_guide"));
     expect(tooltip.getAttribute("aria-label")).toBe(t("box_status.retry_help_label"));
     expect(text(tooltip)).toBe(t("box_status.retry_help"));
+    expect(text(tooltip)).toContain("It does not release records on hold.");
     expect(q(el, "[data-test=row-tax] [data-test=awaiting-certificate]")).toBeNull();
   });
 

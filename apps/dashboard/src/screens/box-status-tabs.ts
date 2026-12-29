@@ -38,7 +38,7 @@ function worst(rows: PartRow[]): PartState {
 export function healthSummary(at: string, freedBytes: number | null) {
   return html`
     <p class="legend" data-test="legend">
-      ${wholeTimes(fill("box_status.legend", { time: boxStatusRecentTime(at) }))}
+      ${wholeTimes(fill("box_status.updated", { time: boxStatusRecentTime(at) }))}
     </p>
     ${
       freedBytes === null

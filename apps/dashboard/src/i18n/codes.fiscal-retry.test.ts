@@ -12,7 +12,7 @@ it("words the Retry now refusals in English", () => {
     "This box does not send records to the tax agency.",
   );
   expect(codeMessage("fiscal.awaiting_certificate")).toBe(
-    "Nothing can be sent until the tax agency's certificate is installed.",
+    "Nothing can be sent until your certificate for the tax agency is installed.",
   );
 });
 
@@ -20,6 +20,6 @@ it("words the Retry now refusals in Spanish", () => {
   setLocale("es");
   expect(codeMessage("fiscal.not_filing")).toBe("Este servidor no envía registros a Hacienda.");
   expect(codeMessage("fiscal.awaiting_certificate")).toBe(
-    "No se puede enviar nada hasta que se instale el certificado de la AEAT.",
+    "No se puede enviar nada hasta que se instale tu certificado para Hacienda.",
   );
 });

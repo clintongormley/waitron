@@ -96,6 +96,7 @@ export interface PartRow {
   alerts: AlertView[];
   /** The screen the row's action opens; null when the row has none. */
   screen: string | null;
+  target?: "disk" | "clock";
 }
 
 type Notice = BoxHealth["notices"][number];
@@ -174,6 +175,7 @@ export function unmarkedRow(row: PartRow, health: BoxHealth, practice: boolean):
   if (row.state !== "ok") return false;
   if (row.id === "upgrade") return true;
   if (row.id === "clock") return health.clock.sync.source === "unavailable";
+  if (row.id === "sales") return health.sales.lastAt === null;
   if (row.id === "tax") return practice || !health.filing || health.sales.lastAt === null;
   return row.id === "readers" && !health.readers?.length;
 }
@@ -310,6 +312,21 @@ export function boxStatusRows(
           : {}),
       };
     }
+    if (id === "sales" && state === "stopped") {
+      // A full disk stops everything, so it wins over a wrong clock.
+      const disk = stopped.some(({ code }) => code === "storage.disk_full");
+      return {
+        id,
+        state,
+        screen: null,
+        alerts: rowAlerts,
+        details,
+        target: disk ? "disk" : "clock",
+        line: disk
+          ? t("box_status.sales.disk_full")
+          : lineOf(id, health, notices, stopped, rowAlerts, blocked, bucketFailure),
+      };
+    }
     return {
       id,
       state,
@@ -345,22 +362,14 @@ function lineOf(
   blocked: AlertView | undefined,
   bucketFailure: string | undefined,
 ): string {
-  if (id === "sales") {
-    // A full disk stops everything, so it wins over a wrong clock.
-    const reason =
-      stopped.find((notice) => notice.code === "storage.disk_full") ??
-      stopped.find((notice) => notice.code === "clock.unusable");
-    if (reason?.code === "storage.disk_full") return t("box_status.sales.disk_full");
-    if (reason !== undefined) return t(STOPPED_WORDS[reason.code]!);
-  } else {
-    const words = stopped.find((notice) => Object.hasOwn(STOPPED_WORDS, notice.code));
-    if (words !== undefined) return t(STOPPED_WORDS[words.code]!);
-  }
+  const words = stopped.find((notice) => Object.hasOwn(STOPPED_WORDS, notice.code));
+  if (words !== undefined) return t(STOPPED_WORDS[words.code]!);
   if (waitingOn(id, health))
     return blocked === undefined
       ? t("box_status.sales.clock_waiting")
       : alertMessage(blocked.code, blocked.params, currentLocale());
-  if (id === "sales") return t("box_status.sales.ok");
+  if (id === "sales")
+    return t(health.sales.lastAt === null ? "box_status.sales.none" : "box_status.sales.ok");
   // Keep the dated result above a waiting alert when both are present.
   const first =
     alerts.find((alert) => alert.code !== "upgrade.waiting" && alert.code !== "clock.sync_off") ??
@@ -459,11 +468,9 @@ function detailsOf(
 ): string[] {
   switch (id) {
     case "sales":
-      return [
-        health.sales.lastAt === null
-          ? t("box_status.sales.none")
-          : fill("box_status.sales.last", { time: boxStatusRecentTime(health.sales.lastAt) }),
-      ];
+      return health.sales.lastAt === null
+        ? []
+        : [fill("box_status.sales.last", { time: boxStatusRecentTime(health.sales.lastAt) })];
     case "tax": {
       if (health.outbox === null) return [];
       const since = notices.find((notice) => notice.code === "fiscal.records_unsent")?.params.since;

@@ -753,13 +753,9 @@ export class BoxStatusScreen extends LitElement {
     );
   }
 
-  #goToButton(screen: string): TemplateResult {
-    return html`<wt-button
-      size="sm"
-      variant="secondary"
-      data-test="go-to"
-      @click=${(event: MouseEvent) => this.#goTo(event, screen)}
-      >${goToLabel(screen)}</wt-button
+  #goToButton(label: string, go: (event: MouseEvent) => void): TemplateResult {
+    return html`<wt-button size="sm" variant="secondary" data-test="go-to" @click=${go}
+      >${label}</wt-button
     >`;
   }
 
@@ -927,7 +923,8 @@ export class BoxStatusScreen extends LitElement {
       </div>
       <div class="actions">
         ${this.#stopping || outbox === null ? nothing : this.#retryAction(health)}
-        ${screensOf(this.canOpen, row, health, exhausted).map((screen) => this.#goToButton(screen))}
+        ${row.target ? this.#goToButton(fill("alerts.go_to", { screen: t(`box_status.part.${row.target}`) }), () => this.#selectTab("box", row.target)) : nothing}
+        ${screensOf(this.canOpen, row, health, exhausted).map((screen) => this.#goToButton(goToLabel(screen), (event) => this.#goTo(event, screen)))}
         ${!this.#stopping && row.id === "upgrade" ? this.#upgradeAction(health.upgradeBackup, row) : nothing}
         ${offerFree ? this.#freeAction(bytes, urgent) : nothing}
         ${!this.#stopping && row.id === "clock" ? this.#clockActions(health, row) : nothing}
@@ -935,13 +932,15 @@ export class BoxStatusScreen extends LitElement {
     </li>`;
   }
 
+  #selectTab(tab: BoxTab, row: PartRow["target"] | null = null) {
+    void this.#url.write({ dashboard: "box-status", view: tab, row });
+    this.restoreTab();
+  }
+
   #renderBody(): TemplateResult | typeof nothing {
     const health = this.health;
     const alertsFailed = this.failingReads.has("listAlerts");
-    const select = (tab: BoxTab) => {
-      void this.#url.write({ dashboard: "box-status", view: tab, row: null });
-      this.restoreTab();
-    };
+    const select = (tab: BoxTab) => this.#selectTab(tab);
     if (this.#healthPending)
       return loadingTabs(this.tab, select, this.#healthRead.render("box-health-loading"));
     if (health === null)
