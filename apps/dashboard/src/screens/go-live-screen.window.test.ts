@@ -164,7 +164,7 @@ it("shows a saved name in the card, with no red line and an empty tick, and read
   expect(m.find(".form-message")).toBeNull();
   expect(tick(m).checked).toBe(false);
   expect(strip(m)).toBeUndefined();
-  expect(m.read.mock.calls).toEqual([[false], [false, true]]);
+  expect(m.read.mock.calls).toEqual([[false], [false]]);
   await vi.waitFor(() => expect(focused(m)).toBe(change(m)));
 });
 
@@ -186,7 +186,7 @@ it.each([
     again().click();
     await vi.waitFor(() => expect(button(m)).not.toBeNull());
     expect(strip(m)).toBeUndefined();
-    expect(m.read.mock.calls).toEqual([[false], [false, true], [false]]);
+    expect(m.read.mock.calls).toEqual([[false], [false], [false]]);
   },
 );
 

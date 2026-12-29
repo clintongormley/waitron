@@ -322,9 +322,9 @@ export class GoLiveScreen extends LitElement {
     if (!retried && generation === this.#generation) await this.#focusHeading();
   }
 
-  /** `pressed`: Go live was pressed and its answer lost, so this asks what became of it. `reread`:
-   * why the page reads again without being opened. */
-  async #read(pressed = false, answer?: GoLivePage, reread?: "press" | "window"): Promise<void> {
+  /** `pressed`: Go live was pressed and its answer lost, so this asks what became of it.
+   * `afterWindow`: the certificate window has closed, and may have changed the details itself. */
+  async #read(pressed = false, answer?: GoLivePage, afterWindow = false): Promise<void> {
     const generation = this.#generation;
     try {
       const run = await this.api.getGoLive();
@@ -339,16 +339,14 @@ export class GoLiveScreen extends LitElement {
         if (stopped && this.permissionContinuation?.takeHandOver(GO_BACK)) await this.#goBack();
         return;
       }
-      const { api } = this;
-      const page =
-        answer ?? (await (reread ? api.getGoLivePage(false, true) : api.getGoLivePage(pressed)));
+      const page = answer ?? (await this.api.getGoLivePage(pressed));
       if (generation !== this.#generation) return;
       if ("running" in page) return this.#follow({ ...run, status: "running" });
       if ("live" in page) return await this.#opened(pressed);
       if (this.form && !("legalName" in page)) this.#dropForm();
       if (
         this.form &&
-        !reread &&
+        !afterWindow &&
         "legalName" in page &&
         (this.form.legalName !== page.legalName || this.form.taxId !== page.taxId)
       ) {
@@ -383,7 +381,7 @@ export class GoLiveScreen extends LitElement {
       if (this.#cause(refused).action === "sign_in_administrator") {
         this.form = undefined;
         this.refused = refused;
-      } else if (!this.form || reread === "window") {
+      } else if (!this.form || afterWindow) {
         this.form = undefined;
         this.failedRead = { error };
       }
@@ -540,7 +538,7 @@ export class GoLiveScreen extends LitElement {
     this.#feedback.reset();
     this.#scope?.changed();
     this.busy = true;
-    await this.#read(false, undefined, afterWindow ? "window" : "press");
+    await this.#read(false, undefined, !!afterWindow);
     if (generation !== this.#generation) return;
     this.busy = false;
     this.installed = !!afterWindow?.installed;
