@@ -2734,6 +2734,9 @@ The retry is laid out again from the sale and still unmarked (`reprintJobOn`,
 `apps/server/src/print-job-reprint.ts`). An original still waiting on a disabled printer, or on a
 USB or Bluetooth printer no agent sees, may be moved to another printer the same way; the move ends it on its own printer
 in the transaction that queues the reprint.
+An email of the original ends such a print too, at a disabled printer or once it has been queued for
+over a minute and never handed to an agent (`originalsEmailMayEnd`,
+`apps/server/src/owed-receipts.ts`). If that email then fails, a receipt's next `/reprint` is the original.
 
 For retries, the dashboard combines `canResendPrintJob`, or a waiting job's `stuck`, with a
 sale-wide reservation read in `print-jobs-routes.ts` that skips the job itself. For a completed thermal

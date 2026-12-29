@@ -344,7 +344,7 @@ export const galicianCorrections = {
   "invoice.delivery_email": "Correo electrónico",
   "invoice.delivery_email_address": "Último enderezo de correo: {address}",
   "invoice.delivery_error": "Non se puido enviar a factura.",
-  "invoice.delivery_failed": "Sen entregar.",
+  "invoice.delivery_failed": "Non se entregou.",
   "invoice.delivery_held": "Á espera na impresora de oficina ({reason}).",
   "invoice.delivery_late_check": "Pode que a factura xa se entregase.",
   "invoice.delivery_late_success": "Un intento de entrega completouse finalmente.",

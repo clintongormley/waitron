@@ -7702,6 +7702,82 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(sent()[1]!.submissionId).not.toBe(sent()[0]!.submissionId);
   });
 
+  it.each([
+    ["phone", "a table's card"],
+    ["wide till", "a table's card"],
+    ["phone", "the card for a dish added to a reopened bill whose new customer waits"],
+  ])(
+    "on a %s, opens Paid and asks for one print when Check again finds %s approved after Back",
+    async (device, card) => {
+      const waits = card !== "a table's card";
+      const [applied, before] = waits ? ["20.00", "100.00"] : ["120.00", "0.00"];
+      const earlier = waits ? [paymentOf({ applied: before, tendered: before })] : [];
+      const issued = { ...invoiceOf("120.00"), invoiceType: waits ? "F1" : "F2" } as const;
+      // Holds the till's own recheck, so that only the press asks.
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      onTestFinished(() => void vi.useRealTimers());
+      if (device === "wide till") {
+        await pageAt(1024, 768);
+        onTestFinished(resetPage);
+      }
+      const answer = (state: "pending" | "received") => {
+        const { submissionId } = sent()[0]!;
+        const payment = cardPaymentOf({ id: "late", submissionId, applied, tip: "0.00", state });
+        const held =
+          state === "pending"
+            ? ({ received: before, reserved: applied } as const)
+            : ({ received: "120.00", status: "settled" } as const);
+        const balance = balanceOf({
+          outstanding: "0.00",
+          ...held,
+          payments: [...earlier, payment],
+        });
+        return { outcome: state === "pending" ? "timeout" : state, payment, balance };
+      };
+      const printReceipt = vi.fn().mockResolvedValue(undefined);
+      const { el } = await mountApp({
+        ...withReader,
+        smallScreen: device === "phone",
+        previewBillPayment: vi.fn().mockResolvedValue({ ...wholeCard, applied, charged: applied }),
+        takeBillPayment: vi.fn(async () => answer("pending")),
+        checkBillReaderPayment: vi.fn(async () => answer("received")),
+        getBillBalance: vi.fn(async () =>
+          sent().length === 0
+            ? balanceOf({ received: before, outstanding: applied, payments: earlier })
+            : answer("pending").balance,
+        ),
+        ...(waits && {
+          getPartyBills: vi
+            .fn()
+            .mockResolvedValue([
+              billOf({ outstanding: applied, hasPayments: true, reopened: true }),
+            ]),
+        }),
+        getFiledTicket: vi.fn().mockResolvedValue(issued),
+        printReceipt,
+      });
+      await openTable(el);
+      await openDialog(el, "rest");
+      await takeBillPaymentFromDialog(el);
+      await expect.poll(() => dialog(el)?.busy).toBe(false);
+      await closeBillPay(el);
+      await openDialog(el, "rest");
+      expect(printReceipt).not.toHaveBeenCalled();
+
+      const check = inDialog(el, "[data-quiet-pay-card]")!;
+      expect(text(check)).toBe("Check again");
+      check.click();
+
+      const paid = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");
+      await expect.poll(() => paid()?.shadowRoot!.querySelector("till-paid-screen")).toBeTruthy();
+      expect(dialog(el)).toBeNull();
+      emit(paid()!, "settlement-close");
+      await flush(el);
+      expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", OWED_PRINT);
+      expect(sent()).toHaveLength(1);
+    },
+  );
+
   it("a payment Check again left pending still offers a manager once Pay is opened again", async () => {
     const takeBillPayment = vi
       .fn()

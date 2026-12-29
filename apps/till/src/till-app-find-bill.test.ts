@@ -1522,6 +1522,109 @@ describe("A737 Find a bill page", () => {
         t("paid.receipt_emailed"),
       );
     });
+    const waitingPrint = { ...wentNoWay, id: null, status: "queued", at: null };
+    const printedLate = { ...wentNoWay, lateSuccess: true };
+    const no = "invoice.delivery_failed";
+    const doubt = "invoice.delivery_unknown";
+    const queued = { status: "queued", jobId: "j1", canRetry: false };
+    const gaveUp = { status: "failed", jobId: "j1", canRetry: true };
+    const notQueued = { status: "not_queued" };
+    const openUndelivered = async (
+      workingOrderId: string | null,
+      current: object,
+      print: object,
+      email: boolean,
+      undelivered: boolean,
+    ) => {
+      const status = {
+        ...delivery(current, email),
+        originalCompleted: false,
+        ...(undelivered ? { undelivered } : {}),
+      };
+      const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+      const { el, view } = await open({
+        getDeviceEquipment: vi.fn().mockResolvedValue({
+          roles: [roleOf("receipt", BAR_PRINTER, [BAR_PRINTER])],
+        }),
+        getTransactionReceipt: vi.fn().mockResolvedValue({
+          ...saleResult,
+          invoiceType: "F2",
+          ...(workingOrderId ? { workingOrderId } : { deliveryTracked: true }),
+        }),
+        getTransactionReceiptPrint: vi.fn().mockResolvedValue(print),
+        getReceiptPrintStatus: vi.fn().mockResolvedValue(print),
+        getTransactionDeliveries: vi.fn().mockResolvedValue(status),
+        getReceiptEmailDeliveries: vi.fn().mockResolvedValue(status),
+        reprintTransaction,
+      });
+      emit(view, "find-transaction-open", {
+        row: transactionRow({ saleId: "sale-9", workingOrderId }),
+      });
+      await vi.waitFor(() =>
+        expect(
+          ticket(el)?.shadowRoot!.querySelector('[data-test="original-delivery"]'),
+        ).toBeTruthy(),
+      );
+      const root = ticket(el)!.shadowRoot!;
+      return {
+        el,
+        root,
+        box: root.querySelector('[data-test="original-delivery"]')!,
+        reprintTransaction,
+      };
+    };
+    const payersOwn = null;
+    describe.each([true, false])("the box can email: %s", (email) => {
+      it.each([
+        ["a payer's own receipt waiting at a stuck printer", payersOwn, waitingPrint, queued],
+        ["a bill's receipt waiting at a stuck printer", "bill-7", waitingPrint, queued],
+        ["a listed bill's receipt", "bill-7", wentNoWay, notQueued],
+        ["a listed receipt the printer spoke for late", "bill-7", printedLate, notQueued, doubt],
+      ] as const)(
+        "says so in amber on %s",
+        async (_, workingOrderId, current, print, words: typeof no | typeof doubt = no) => {
+          const { box } = await openUndelivered(workingOrderId, current, print, email, true);
+          expect(box.querySelector('[data-test="delivery-status"]')?.textContent).toBe(t(words));
+          expect(box.hasAttribute("data-warning")).toBe(true);
+          expect(box.querySelector('[data-test="email-invoice"]') !== null).toBe(email);
+        },
+      );
+    });
+    it.each([
+      ["whose print was queued seconds ago", waitingPrint, queued],
+      ["since made a full invoice", wentNoWay, notQueued],
+    ])("draws no delivery section for a receipt %s", async (_, current, print) => {
+      const { box } = await openUndelivered("bill-7", current, print, false, false);
+      expect(box.getBoundingClientRect().height).toBe(0);
+    });
+    it("says only that the print failed on an undelivered receipt whose print gave up", async () => {
+      const { box } = await openUndelivered("bill-7", wentNoWay, gaveUp, false, true);
+      expect(box.hasAttribute("data-warning")).toBe(true);
+      expect(box.textContent).toContain(t("invoice.print_failed"));
+      expect(box.textContent).not.toContain(t(no));
+    });
+    it("prints a copy from Print again while a payer's own receipt waits", async () => {
+      const opened = await openUndelivered(payersOwn, waitingPrint, queued, false, true);
+      await printAgain(opened.el);
+      expect(opened.reprintTransaction).toHaveBeenCalledExactlyOnceWith(
+        "sale-9",
+        undefined,
+        BAR_PRINTER.id,
+      );
+    });
+    it("offers no copy of a bill's receipt whose first paper still waits", async () => {
+      const { el, root } = await openUndelivered("bill-7", waitingPrint, queued, false, true);
+      await userEvent.click(root.querySelector<HTMLElement>("[data-test=reprint]")!);
+      await flush(el);
+      expect(root.querySelector("wt-combobox[name=printerId]")).toBeNull();
+      const note = root.querySelector(".print-again-content .note p")!;
+      expect(note.textContent).toBe(t("paid.receipt_active"));
+      const button = root.querySelector(".print-again-content wt-form-actions wt-button")!;
+      expect(button.getBoundingClientRect().top - note.getBoundingClientRect().bottom).toBeCloseTo(
+        12,
+        1,
+      );
+    });
     it.each([
       ["may have arrived", "unknown", true],
       ["failed", "failed", false],

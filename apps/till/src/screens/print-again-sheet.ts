@@ -116,6 +116,11 @@ export function foundPrintAgainView(
   const whole = (full && ticket.deliveries?.actions.print?.printers) || [];
   const printers = printAgainPrinters(receipt, designation !== null, whole);
   const receiptOffered = printers.some((printer) => !printer.whole);
+  const delivery = ticket.deliveries?.current?.status;
+  const receiptWaiting =
+    designation === null &&
+    !deliversAsFullInvoice(ticket.result) &&
+    (delivery === "queued" || delivery === "sending");
   return {
     hint: role?.resolved?.name ?? "",
     printers,
@@ -125,8 +130,11 @@ export function foundPrintAgainView(
       ticket.deliveryBusy ||
       ticket.originalReceiptBusy ||
       (choosesPrinter && printers.length === 0),
-    note:
-      choosesPrinter && designation !== null && (ticket.invoicePrinterReadFailed || !receiptOffered)
+    note: receiptWaiting
+      ? html`<p>${t("paid.receipt_active")}</p>`
+      : choosesPrinter &&
+          designation !== null &&
+          (ticket.invoicePrinterReadFailed || !receiptOffered)
         ? receiptPrinterNote(
             {
               result: ticket.result,
@@ -153,7 +161,7 @@ export interface PrintAgainView {
   /** The languages a copy may print in; Language shows only with more than one. */
   languages: string[];
   defaultLanguage: string;
-  /** Why the sheet offers no receipt printer, or that the receipt printers could not be read. */
+  /** Why the sheet cannot print a receipt, or that the receipt printers could not be read. */
   note: TemplateResult | typeof nothing;
   busy: boolean;
   print: PrintAgain;
@@ -206,7 +214,7 @@ export const printAgainSheetStyles = css`
   }
 
   .print-again-content .note {
-    margin: var(--wt-space-2) var(--wt-space-4) 0;
+    margin: var(--wt-space-2) var(--wt-space-4) calc(var(--wt-space-2) + 1px);
   }
 
   .print-again-content .note p {

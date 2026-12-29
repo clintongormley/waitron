@@ -18,6 +18,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
+import type { InvoiceDeliveryStatus } from "../api/invoice-delivery-api.js";
 import {
   PrintAgainSheet,
   foundPrintAgainView,
@@ -368,8 +369,12 @@ it("leaves out the device's own printer while it is switched off", () => {
 function foundView(
   role: RoleEquipment | undefined,
   read: Partial<{ failed: boolean }> = {},
-  designation: "original" | "duplicate" = "duplicate",
-  ticket: Partial<{ receiptCopiesOnly: boolean; result: { invoiceType: "F2" | "R1" } }> = {},
+  designation: "original" | "duplicate" | null = "duplicate",
+  ticket: Partial<{
+    receiptCopiesOnly: boolean;
+    result: { invoiceType: "F1" | "F2" | "R1" };
+    deliveries: InvoiceDeliveryStatus;
+  }> = {},
 ) {
   const opened = vi.fn();
   const view = foundPrintAgainView(
@@ -416,6 +421,39 @@ it("offers a bill's original no other receipt printer when the device has none a
   expect(root.querySelector("[data-test=receipt-no-printer]")!.textContent!.trim()).toBe(
     "No receipt printer is assigned to this device.",
   );
+});
+
+const deliveryOf = (status: "queued" | "sending" | "failed") =>
+  ({ current: { status }, actions: { print: null } }) as unknown as InvoiceDeliveryStatus;
+const own = { receiptCopiesOnly: true };
+
+it.each([
+  ["a bill's receipt that is queued", {}, "queued"],
+  ["a bill's receipt that is being sent", {}, "sending"],
+  ["a guest's own receipt that prints nothing", own, "queued"],
+] as const)("says %s is already waiting", async (_, ticket, status) => {
+  const { view } = foundView(roleOf("receipt", bar, [bar]), {}, null, {
+    ...ticket,
+    deliveries: deliveryOf(status),
+  });
+  const { root, button } = await opened(view);
+  expect(button().hasAttribute("disabled")).toBe(true);
+  expect(root.querySelector(".print-again-content .note")!.textContent!.trim()).toBe(
+    "This receipt is already waiting for delivery.",
+  );
+});
+
+it.each([
+  ["a bill's receipt that prints a copy", "duplicate", {}, "queued"],
+  ["a bill's receipt whose delivery failed", null, {}, "failed"],
+  ["a guest's own receipt that prints a copy", "duplicate", own, "queued"],
+  ["a full invoice", null, { result: { invoiceType: "F1" } }, "queued"],
+] as const)("does not say %s is already waiting", (_, designation, ticket, status) => {
+  const { view } = foundView(roleOf("receipt", bar, [bar]), {}, designation, {
+    ...ticket,
+    deliveries: deliveryOf(status),
+  });
+  expect(view.note).toBe(nothing);
 });
 
 it("offers an orderless corrective invoice's original, which goes by the route that takes a printer, every usable receipt printer", async () => {

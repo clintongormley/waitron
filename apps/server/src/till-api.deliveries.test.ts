@@ -70,6 +70,7 @@ import { createOpenOrder } from "./working-order-open.js";
 import { decodeTicket, opensDrawer, printedLines } from "./testing/decode-ticket.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { claimJobs } from "./testing/venue-printing.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readInvoiceDeliveries } from "./invoice-delivery-status.js";
 import {
@@ -85,6 +86,7 @@ import { claimInvoiceReceipt } from "./invoice-print.js";
 import { invoiceMail } from "./invoice-mail.js";
 import { runMailPass } from "./mail-sender.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
+import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 
 const LOCALE = "es-ES";
 const suite = useVenueDb({
@@ -2210,6 +2212,124 @@ describe("a receipt original that failed before an email original was sent", () 
       body: { error: { code: "print_job.not_resendable", params: { id: original } } },
     });
     expect(await jobsOf(saleId)).toEqual(jobs);
+  });
+});
+
+describe("a receipt whose first print waits", () => {
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+  /** A bill's receipt whose original print waits on a network printer of its own. */
+  async function waitingReceipt(set: () => Partial<typeof printJobs.$inferInsert>, active = true) {
+    const v = await venue();
+    const printer = await withTransaction(suite.db, (tx) =>
+      createPrinter(tx, { name: "Bar", transport: "network_tcp", host: "192.0.2.30", port: 9100 }),
+    );
+    const { orderId, saleId } = await invoice(v, false);
+    const switchTo = (on: boolean) =>
+      suite.db.update(printers).set({ active: on }).where(eq(printers.id, printer.id));
+    await receiptOriginal({ ...v, receiptPrinterId: printer.id }, saleId, set());
+    await switchTo(active);
+    const read = async () =>
+      (await send(v, "GET", `/api/sales/${orderId}/deliveries?medium=email`)).body!;
+    const claim = () => claimJobs(suite, v.agentId, printer.id);
+    return { v, printerId: printer.id, orderId, saleId, switchTo, read, claim };
+  }
+
+  it.each([
+    ["at a switched-off printer", () => ({}), false],
+    ["at a printer it was never handed to", () => ({ createdAt: ago(120_000) }), true],
+  ])(
+    "emails a bill's receipt waiting %s, and the printer prints nothing once back on",
+    async (_, set, active) => {
+      const { v, orderId, saleId, switchTo, read, claim } = await waitingReceipt(set, active);
+      v.email.transport = false;
+      expect(await read()).toMatchObject({ undelivered: true, actions: { email: null } });
+      v.email.transport = true;
+      expect(await read()).toMatchObject({
+        undelivered: true,
+        actions: { email: { designation: "original" } },
+      });
+
+      expect(await emailIt(v, orderId)).toMatchObject({
+        status: 200,
+        body: { medium: "email", designation: "original", status: "queued" },
+      });
+      expect(await jobsOf(saleId)).toEqual([
+        expect.objectContaining({ status: "failed", lastError: "print_job.moved" }),
+      ]);
+      await switchTo(true);
+      expect(await claim()).toEqual([]);
+      const after = await read();
+      expect(after).toMatchObject({ actions: { email: null } });
+      expect(after).not.toHaveProperty("undelivered");
+      expect(await emailIt(v, orderId)).toEqual(refusal(409, "invoice_delivery.active"));
+    },
+  );
+
+  it.each<[string, () => Partial<typeof printJobs.$inferInsert>]>([
+    ["was queued seconds ago", () => ({ createdAt: ago(5_000) })],
+    ["was handed out before", () => ({ createdAt: ago(120_000), claimedAt: ago(90_000) })],
+    [
+      "failed once and is tried again",
+      () => ({ createdAt: ago(120_000), status: "failed", attempts: 1 }),
+    ],
+  ])("neither offers nor accepts the email of one whose print %s", async (_, set) => {
+    const { v, orderId, saleId, read } = await waitingReceipt(set);
+    const status = await read();
+    expect(status).toMatchObject({ actions: { email: null } });
+    expect(status).not.toHaveProperty("undelivered");
+    const jobs = await jobsOf(saleId);
+
+    expect(await emailIt(v, orderId)).toEqual(refusal(409, "invoice_delivery.active"));
+    expect(await jobsOf(saleId)).toEqual(jobs);
+  });
+
+  it("refuses the email, leaving the print alone, when an agent takes it after the offer was read", async () => {
+    const { v, orderId, saleId, read, claim } = await waitingReceipt(() => ({
+      createdAt: ago(120_000),
+    }));
+    expect(await read()).toMatchObject({ actions: { email: { designation: "original" } } });
+    expect(await claim()).toHaveLength(1);
+    const jobs = await jobsOf(saleId);
+    expect(jobs).toEqual([expect.objectContaining({ status: "printing" })]);
+
+    expect(await emailIt(v, orderId)).toEqual(refusal(409, "invoice_delivery.active"));
+    expect(await jobsOf(saleId)).toEqual(jobs);
+    expect(await deliveryRows(saleId)).toEqual([]);
+  });
+
+  it("leaves a copy waiting at a switched-off printer when the receipt is emailed", async () => {
+    const { v, printerId, orderId, saleId, switchTo } = await waitingReceipt(() => ({}));
+    const copy = await withTransaction(suite.db, (tx) =>
+      enqueuePrintJob(tx, printerId, new Uint8Array([27, 64]), null, { saleId, receiptCopy: true }),
+    );
+    await switchTo(false);
+    expect((await emailIt(v, orderId)).status).toBe(200);
+    expect(await jobsOf(saleId)).toEqual([
+      expect.objectContaining({ status: "failed", receiptCopy: false }),
+      expect.objectContaining({ id: copy.jobId, status: "queued" }),
+    ]);
+  });
+
+  it("says a receipt recorded as not delivered is undelivered until its email is asked for", async () => {
+    const v = await venue();
+    const record = (saleId: string) =>
+      withTransaction(suite.db, (tx) => recordReceiptUndelivered(tx, saleId, null));
+    const { orderId, saleId } = await invoice(v, false);
+    const read = async () =>
+      (await send(v, "GET", `/api/sales/${orderId}/deliveries?medium=email`)).body;
+    expect(await read()).not.toHaveProperty("undelivered");
+    await record(saleId);
+    expect(await read()).toMatchObject({ undelivered: true });
+    expect((await emailIt(v, orderId)).status).toBe(200);
+    expect(await read()).not.toHaveProperty("undelivered");
+    await emailWorkerPass("throws");
+    expect(await read()).toMatchObject({ current: { status: "unknown" } });
+    expect(await read()).not.toHaveProperty("undelivered");
+
+    const full = await invoice(v);
+    await record(full.saleId);
+    expect((await readStatus(v, full.orderId)).body).not.toHaveProperty("undelivered");
   });
 });
 

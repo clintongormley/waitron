@@ -159,10 +159,9 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   €7 on the paid one. [Example](superpowers/plans/2026-12-26-f-a2361-finish-table.md#till-pr--owner-lands).
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
-  it). In **Bills**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011
-  parts 1, 2, 3a, 3b, 3f, 3l and 3m. Check delivery after **Back** during a card payment at a table,
-  and after **Check again** at the Counter with and without **Back**.
-  Cover a late receipt request that fails again on the next sign-in.
+  it). In **Bills**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Left open by A2011
+  parts 1, 2, 3a, 3b, 3f, 3l and 3m. After **Back** at a table, if nobody presses **Check again**,
+  the receipt comes about ten minutes later or is listed, and the email address typed is lost.
   [Detail](backlog/fiscal.md#a2011-every-receipt-or-invoice-waitron-issues-is-printed-or-emailed)
 
 - **Make `packages/provisioning`'s tests regime-agnostic** (fiscal; the owner lands it): point the

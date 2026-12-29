@@ -9,6 +9,7 @@ import {
   movablePrintsOf,
   noCompletedPrint,
   noDeliveryDoneOrUnderway,
+  originalsEmailMayEnd,
   printMayStillCome,
 } from "./owed-receipts.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
@@ -41,6 +42,20 @@ export async function owedEarlierOf(
   return owed.map(({ id }) => brandSaleId(id));
 }
 
+/** Ends each of `jobIds` still waiting; whether any was. */
+async function endWaitingPrints(tx: Transaction, jobIds: readonly string[]): Promise<boolean> {
+  const ended = [];
+  for (const jobId of jobIds) if (await endMovedPrintJob(tx, jobId)) ended.push(jobId);
+  await endInvoicePrintDeliveries(tx, ended);
+  return ended.length > 0;
+}
+
+/** Ends the prints {@link originalsEmailMayEnd} names, for an email that replaces them; whether
+ * there was one. The caller's transaction must be undone if that email is refused. */
+export async function endPrintsForEmail(tx: Transaction, saleId: string): Promise<boolean> {
+  return endWaitingPrints(tx, await originalsEmailMayEnd(tx, [saleId]));
+}
+
 /**
  * Delivers each of `documents` by `deliver`, ending its prints waiting on a printer switched off
  * ({@link movablePrintsOf}). An error `deliver` throws that its savepoint undoes
@@ -58,9 +73,7 @@ export async function deliverOwedEarlier<D extends SaleId | { saleId: SaleId }>(
     const delivered = await optionalDocument(tx, "deliverOwedEarlier", saleId, async () => {
       const stuck = await movablePrintsOf(tx, saleId);
       await deliver(document);
-      const ended = [];
-      for (const jobId of stuck) if (await endMovedPrintJob(tx, jobId)) ended.push(jobId);
-      await endInvoicePrintDeliveries(tx, ended);
+      await endWaitingPrints(tx, stuck);
       return true;
     });
     if (delivered !== true) await recordReceiptUndelivered(tx, saleId, personId);

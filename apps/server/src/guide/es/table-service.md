@@ -224,7 +224,7 @@ Desde **Pagado**, vuelve a la mesa, cobra la siguiente cuenta o empieza una vent
 **Documento para el cliente**, pulsa **Listo**. Al salir, la caja solicita el ticket si aún está
 pendiente. Si la impresora está desactivada o no funciona, se
 imprime por sí solo cuando vuelva a funcionar; si al día siguiente no se ha impreso, imprímelo desde la
-venta. Si al salir la caja dice **No se pudo imprimir el ticket.**, el servidor rechazó la impresión o no respondió; la cuenta sigue cerrada y el servidor imprime el ticket por sí solo unos diez minutos después del cobro. No vuelvas a cobrar. Si el dispositivo no tiene impresora de tickets, elige una o envía el
+venta. Para enviarlo antes, ábrelo en **Cuentas** y elige **Enviar por correo electrónico**, si se ofrece. Si al salir la caja dice **No se pudo imprimir el ticket.**, el servidor rechazó la impresión o no respondió; la cuenta sigue cerrada y el servidor imprime el ticket por sí solo unos diez minutos después del cobro. No vuelvas a cobrar. Si el dispositivo no tiene impresora de tickets, elige una o envía el
 correo antes de cerrar; si no, el panel indica que el ticket no ha llegado al cliente, y se imprime si el dispositivo pasa a tener una en el plazo de un día, salvo que ya lo hayas impreso desde **Pedidos**. Cierras la mesa por separado.
 Si el cliente ya tiene el ticket, imprime una copia solo si te la pide.
 Si necesitas un documento más tarde, abre la venta en **Cuentas** y elige **Imprimir otra vez**.
@@ -473,13 +473,19 @@ no imprimen nada.
 Para una factura completa antigua sin cuenta, una corrección de factura o una factura de anulación, ábrela en **Cuentas** y
 elige **Imprimir otra vez**, y luego una impresora A4 para el formato de factura o, cuando se haya
 completado un original, una impresora de tickets para una copia compacta. Una corrección de factura, una factura de anulación o una factura completa hecha a partir de
-un ticket también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o
+un ticket o emitida por un cambio de cliente también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o
 **Volver a enviar el correo** si falló, salvo que el servidor de correo haya rechazado la dirección.
-Una corrección de factura, una factura de anulación o una factura completa hecha a partir de un ticket
-que no ha llegado a su cliente también puede salir por la impresora de tickets. Mientras siga en cola para la impresora de oficina
+Si uno de estos documentos no ha llegado a su cliente, también puede salir por la impresora de tickets. Mientras siga en cola para la impresora de oficina
 o el correo, pulsa **Imprimir en {printer} en su lugar**, que nombra la impresora de tickets. Si
 falla la impresión, comprueba el destino de **Reintentar original** o elige la impresora de tickets
 indicada en su lugar.
+
+Si el correo está configurado, desde **Cuentas** también puedes enviar por correo un ticket o una
+factura completa que no ha llegado a su cliente, incluidos los propios de un comensal, si ahí se
+ofrece el envío por correo. También sirve para un documento que sigue esperando a una impresora de
+tickets desactivada o que, pasado un minuto, ninguna impresora de tickets ha recogido. El correo cancela la impresión pendiente, así que no saldrá más tarde. **Cuentas** muestra
+**No se ha entregado.** en un ticket así, salvo que haya fallado su impresión. También puede aparecer en
+**Avisos** del panel.
 
 Si la caja indica que la impresora de oficina se ha quedado sin papel, añade papel y espera la
 factura. El aviso puede seguir en la pantalla de inicio de sesión si la caja se bloquea. Si puede que
@@ -489,7 +495,7 @@ la factura se haya impreso, revisa la impresora antes de volver a enviarla.
 
 En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abrir esa factura. Los
 demás avisos de factura no tienen botón, y tampoco el de una factura completa hecha a partir de un
-ticket o emitida con **Emitir factura nueva**: cuando uno dice que la factura no ha llegado a su cliente,
+ticket o emitida por un cambio de cliente: cuando uno dice que la factura no ha llegado a su cliente,
 ábrela en **Cuentas** en una caja para imprimirla o enviarla por correo. También aparece un
 aviso si el correo de un ticket falla o puede que no haya llegado, si no había
 impresora para él, si la impresora no pudo imprimir el ticket de una cuenta que quedó sin
@@ -498,8 +504,8 @@ El ticket o la factura completa del pago de una reserva, y la corrección que se
 **No presentada**, **Cancelar** o **Devolver…**, también tienen un aviso si no se han podido imprimir o enviar por correo, o esperan a una
 impresora desactivada. Si es el pago, **Ir a Pedidos** lo abre y ahí puedes imprimirlo, salvo
 que sea una factura completa que aún espera a su impresora. Una factura completa, o su corrección, que
-espera a una impresora de tickets desactivada se imprime cuando vuelves a activarla. También puedes elegir
-**Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
+espera a una impresora de tickets desactivada se imprime cuando vuelves a activarla. También puedes enviarla
+por correo desde **Cuentas** en una caja, si se ofrece, o elegir **Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
 El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Cuentas** en una caja para
 imprimirlo o enviarlo por correo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
@@ -515,7 +521,7 @@ desaparecen en cuanto configuras el correo, incluso antes de que Waitron envíe 
 
 Si usas **Dar por pagado** y el ticket no se puede imprimir ni enviar por correo, también recibes un
 aviso de entrega. Si la impresora está desactivada, el ticket queda en cola. El aviso desaparece
-cuando vuelves a activar la impresora.
+cuando vuelves a activar la impresora o envías el ticket por correo desde **Cuentas** en una caja.
 
 Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o
 indica un intervalo. Abre **Filtros** para buscar por **Estado**, **Solo con abono**,

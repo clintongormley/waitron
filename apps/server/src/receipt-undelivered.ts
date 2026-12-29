@@ -1,11 +1,11 @@
 import { emailDeductedPayer } from "./bill-payment-customer.js";
-import { and, eq, gte, inArray, isNotNull, not, or, type SQL } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, or, type SQL } from "drizzle-orm";
 import { billAdvances, invoiceDeliveries, printJobs, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { recordUnsentInvoiceDelivery } from "./invoice-delivery.js";
 import { readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
-import { deliversAsFullInvoice, deliversAsFullInvoiceSql } from "./invoice-selection.js";
+import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { optionalDocument } from "./optional-document.js";
 import { neitherVoidedNorReissued, UNDELIVERED_KEY } from "./owed-receipts.js";
 import { deviceMayPrintReceipts, printerLookup, type PrinterLookup } from "./receipt-print.js";
@@ -163,22 +163,18 @@ const recordedUndelivered = (id: string) =>
   inArray(invoiceDeliveries.requestKey, [restoredAdvanceKey(id), `${UNDELIVERED_KEY}${id}`]);
 
 /** Whether sale `id` is the receipt or invoice of a bill payment, or of a booking payment a bill has
- * taken off, that was recorded as not delivered, or such a receipt, not a full invoice, whose
- * original's email failed or ended unknown, whatever became of it since. */
+ * taken off, with an original delivery that failed or ended unknown, whatever became of it since, or
+ * whose original the box would now offer by email. */
 export async function isUndeliveredAdvance(tx: Transaction, id: string): Promise<boolean> {
-  return advanceHasDelivery(
-    tx,
-    id,
-    or(
-      recordedUndelivered(id),
-      and(
-        not(deliversAsFullInvoiceSql()),
-        eq(invoiceDeliveries.medium, "email"),
-        eq(invoiceDeliveries.designation, "original"),
-        inArray(invoiceDeliveries.status, ["failed", "unknown"]),
-      ),
-    )!,
-  );
+  const failed = and(
+    eq(invoiceDeliveries.designation, "original"),
+    inArray(invoiceDeliveries.status, ["failed", "unknown"]),
+  )!;
+  if (await advanceHasDelivery(tx, id, failed)) return true;
+  const advance = eq(billAdvances.advanceSaleId, id);
+  if ((await tx.select().from(billAdvances).where(advance)).length === 0) return false;
+  const { actions } = await readReceiptEmailDeliveries(tx, id, { emailAvailable: true });
+  return actions.email?.designation === "original";
 }
 
 /** {@link isUndeliveredAdvance}, while its original has not gone out and
@@ -188,7 +184,7 @@ export async function owesUndeliveredAdvance(tx: Transaction, id: string): Promi
 }
 
 /** {@link owesUndeliveredAdvance}, only for one recorded as not delivered: a failed or unknown email
- * alone does not count. */
+ * or print alone does not count. */
 export async function owesRecordedAdvance(tx: Transaction, id: string): Promise<boolean> {
   return (await advanceHasDelivery(tx, id, recordedUndelivered(id))) && originalOwed(tx, id);
 }
@@ -208,8 +204,9 @@ async function stands(tx: Transaction, id: string): Promise<boolean> {
 
 /**
  * For a correction or credit of a receipt that {@link neitherVoidedNorReissued} keeps, once a
- * delivery of it was recorded or its original print gave up: whether its original has still not gone
- * out, one under way included. Null for any other sale, a full invoice's correction included.
+ * delivery of it was recorded or its original print gave up or is stuck: whether its original has
+ * still not gone out, one under way included. Null for any other sale, a full invoice's correction
+ * included.
  */
 export async function listedCorrection(
   tx: Transaction,
@@ -227,8 +224,8 @@ export async function listedCorrection(
     );
   if (sale === undefined || deliversAsFullInvoice(sale)) return null;
   const delivery = await readReceiptEmailDeliveries(tx, id, { emailAvailable: false });
-  if (!delivery.history.some((attempt) => attempt.id !== null) && !(await printGaveUp(tx, id)))
-    return null;
+  const tried = delivery.undelivered || delivery.history.some((attempt) => attempt.id !== null);
+  if (!tried && !(await printGaveUp(tx, id))) return null;
   return { owed: !delivery.originalCompleted };
 }
 

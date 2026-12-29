@@ -67,7 +67,8 @@ export function standsAsFullInvoice(
 }
 
 interface TicketOriginal {
-  result: Pick<TillSaleResult, "invoiceType"> | undefined;
+  historical?: boolean;
+  result: Pick<TillSaleResult, "invoiceType" | "deliveryTracked"> | undefined;
   originalReceiptPrint?: OriginalReceiptPrint;
   deliveries?: InvoiceDeliveryStatus | null;
 }
@@ -109,6 +110,20 @@ export function receiptWentOutSince({ result, deliveries }: TicketOriginal): boo
     (current.status === "failed" || current.status === "unknown")
   );
 }
+
+/** Whether Bills says itself that a receipt went nowhere. A failed print has its own words. */
+export function receiptUndelivered(ticket: TicketOriginal): boolean {
+  return (
+    ticket.historical === true &&
+    ticket.deliveries?.undelivered === true &&
+    ticket.originalReceiptPrint?.status !== "failed"
+  );
+}
+
+/** What Print again prints while a receipt's original is under way: the box still prints a copy of a
+ * receipt with no bill of its own whose print is stuck. */
+export const waitingDesignation = (ticket: TicketOriginal): "duplicate" | null =>
+  ticket.deliveries?.undelivered && ticket.result?.deliveryTracked ? "duplicate" : null;
 
 export type TicketDeliveryTarget = { id: string; transaction: boolean };
 
@@ -229,4 +244,20 @@ export function deliveryWords(
         ? fill(t("invoice.a4_stopped_answering"), { printer: attempt.printerName })
         : t("invoice.a4_check_paper");
   }
+}
+
+/** What a ticket's delivery section says of the latest attempt. */
+export function ticketDeliveryWords(
+  ticket: TicketOriginal,
+  mayHaveArrived: boolean,
+  autoRefresh: boolean,
+): string | undefined {
+  const current = ticket.deliveries?.current;
+  const receipt = !deliversAsFullInvoice(ticket.result);
+  const words =
+    current && !receiptWentOutSince(ticket)
+      ? deliveryWords(current, mayHaveArrived, autoRefresh, receipt)
+      : undefined;
+  if (words !== undefined || !receiptUndelivered(ticket)) return words;
+  return t(mayHaveArrived ? "invoice.delivery_unknown" : "invoice.delivery_failed");
 }

@@ -214,7 +214,7 @@ has refused the address.
 
 Go back, pay the next bill or start a new sale from **Paid**. If the **Customer document**
 window opens, press **Done**. The box requests any receipt still owed when you leave. If the printer is switched off or not working, it prints by itself when it is back; if it has
-not printed by the next day, print it from the sale. If the till says **Receipt could not print.** after you leave, the box refused the print or did not answer; the bill stays closed, and the box prints the receipt by itself about ten minutes after the payment. Do not take the payment again. If the device has no receipt printer, choose one
+not printed by the next day, print it from the sale. To send it sooner, open it in **Bills** and choose **Send by email**, if it is offered. If the till says **Receipt could not print.** after you leave, the box refused the print or did not answer; the bill stays closed, and the box prints the receipt by itself about ten minutes after the payment. Do not take the payment again. If the device has no receipt printer, choose one
 or send the email before closing; otherwise the dashboard lists the receipt as not delivered, and it prints if the device gets one within a day, unless you have printed it from **Orders** by then. You close the table separately.
 If the guest already has a receipt, print a copy only if they ask for another one.
 For a document later, open the sale in **Bills** and choose **Print again**.
@@ -453,12 +453,18 @@ available; cancelling, changing the document or printer, and **Back** print noth
 For an older full invoice with no bill, an invoice correction or a cancellation invoice, open it in **Bills** and choose
 **Print again**, then an A4 printer for the invoice layout or, once an original has completed, a
 receipt printer for a compact copy.
-An invoice correction, a cancellation invoice or a full invoice made from a receipt can also go by email from there: choose
-**Send by email**, or **Send the email again** after a failed one, unless the mail server refused the
-address. An invoice correction, a cancellation invoice or a full invoice made from a receipt that has not
-reached its customer can also go to the receipt printer. While it is still queued for the office
+An invoice correction, a cancellation invoice, or a full invoice made from a receipt or issued when the customer was changed
+can also go by email from there: choose **Send by email**, or **Send the email
+again** after a failed one, unless the mail server refused the address. If one of these has not
+reached its customer, it can also go to the receipt printer. While it is still queued for the office
 printer or email, press **Print on {printer} instead**, which names the receipt printer. If printing
 fails, check the destination named by **Retry original** or choose the named receipt printer instead.
+
+If email is set up, you can also email a receipt or full invoice that did not reach its customer, a
+guest's own included, from **Bills**, if sending by email is offered there. That covers one still waiting for
+a receipt printer that is switched off, or one no receipt printer has taken after a minute. The email cancels the waiting print, so it does not
+come out later. **Bills** says **Not delivered.** on such a receipt, unless its print failed. It may
+also be listed under **Alerts** on the dashboard.
 
 If the till says the office printer is out of paper, add paper and wait for the invoice. The notice
 can stay on the sign-in screen if the till locks. If the invoice may have printed, check the printer
@@ -467,8 +473,7 @@ before sending it again.
 ## Print from dashboard Orders {#dashboard-documents}
 
 From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. Other invoice
-alerts have no button, and neither does one for a full invoice made from a receipt or issued with
-**Issue new invoice**: when one says the invoice has not reached its customer, open it in **Bills** on a till to print it or send it by email. A receipt has an alert too when its email failed or
+alerts have no button, and neither does one for a full invoice made from a receipt or issued when the customer was changed: when one says the invoice has not reached its customer, open it in **Bills** on a till to print it or send it by email. A receipt has an alert too when its email failed or
 may not have arrived, when there was no printer for it, when the printer
 could not print the receipt of a bill left unpaid, or when a bill still open at the end of the
 business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it.
@@ -476,8 +481,8 @@ A booking payment's receipt or full invoice, and the correction that **No-show**
 **Refund…** issues for it, have an alert too when they could not be printed or emailed, or are waiting for a printer that is switched off.
 For the payment, **Go to Orders** opens it, where you can print it, unless it is a full invoice still
 waiting for its printer. A full invoice, or its correction, that is waiting for a switched-off receipt
-printer prints once you switch that printer back on. You can also choose **Print on another printer** in
-[Print queue](printers.md#print-queue).
+printer prints once you switch that printer back on. You can also email it from **Bills** on a till, if that is offered, or choose
+**Print on another printer** in [Print queue](printers.md#print-queue).
 An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Bills** on a till to print or email it. Each alert goes once its document
 is printed or emailed or, if it was waiting for a switched-off printer, once you switch that printer back on or move the
@@ -493,7 +498,7 @@ even before Waitron sends the messages.
 
 If you use **Count as paid** and the receipt cannot print or go by email, you also get a delivery
 alert. If the printer is switched off, the receipt waits in the queue. The alert clears when you
-switch the printer back on.
+switch the printer back on or email the receipt from **Bills** on a till.
 
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
 Open **Filters** to narrow the results by **Status**, **Only credited**,

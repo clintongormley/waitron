@@ -3976,7 +3976,7 @@ export const es: Record<StringKey, string> = {
   "invoice.delivery_sent_a4": "Impresa en A4.",
   "invoice.delivery_sent_email": "Enviada por correo electrónico.",
   "invoice.delivery_email_address": "Última dirección de correo: {address}",
-  "invoice.delivery_failed": "No entregada.",
+  "invoice.delivery_failed": "No se ha entregado.",
   "invoice.delivery_unknown": "Puede que no se haya entregado.",
   "invoice.delivery_unknown_held": "Puede que aún se imprima.",
   "invoice.delivery_late_success": "Un intento de entrega se completó al final.",

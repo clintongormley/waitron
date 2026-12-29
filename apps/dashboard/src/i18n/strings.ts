@@ -6235,7 +6235,7 @@ export const es: Record<StringKey, string> = {
   "orders.detail.delivery_sent_a4": "Impresa en A4.",
   "orders.detail.delivery_sent_receipt": "Impresa en la impresora de tickets.",
   "orders.detail.delivery_sent_email": "Enviada por correo electrónico.",
-  "orders.detail.delivery_failed": "No entregada.",
+  "orders.detail.delivery_failed": "No se ha entregado.",
   "orders.detail.delivery_late_success": "Entregada al final.",
   "orders.detail.delivery_late_success_earlier": "Un intento de entrega se completó al final.",
   "orders.detail.delivery_late_check": "Puede que la factura ya haya llegado al cliente.",
