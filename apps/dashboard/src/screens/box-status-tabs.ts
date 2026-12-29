@@ -3,7 +3,11 @@ import { keptRead } from "@waitron/ui/src/first-read-notice.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { tabEdges } from "@waitron/ui/src/tab-marks.js";
 import "@waitron/ui/src/components/wt-tabs.js";
-import { t } from "../i18n/t.js";
+import { formatBytes } from "@waitron/dashboard-kit";
+import { wholeTimes } from "../widgets/alert-format.js";
+import { boxStatusRecentTime } from "./box-status-rows.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import type { BoxHealth } from "../api/servers-api.js";
 import type { PartRow, PartId, PartState } from "./box-status-rows.js";
 
 const tabs = ["selling", "box", "upgrades"] as const;
@@ -30,7 +34,21 @@ function worst(rows: PartRow[]): PartState {
   return rows.some((row) => row.state === "attention") ? "attention" : "ok";
 }
 
-// Keep the same tab strip focused when the first reply replaces the placeholders.
+export function healthSummary(at: string, freedBytes: number | null) {
+  return html`
+    <p class="legend" data-test="legend">
+      ${wholeTimes(fill("box_status.updated", { time: boxStatusRecentTime(at) }))}
+    </p>
+    ${
+      freedBytes === null
+        ? nothing
+        : html`<p role="status">
+            ${fill("box_status.freed", { size: formatBytes(freedBytes, currentLocale()) })}
+          </p>`
+    }
+  `;
+}
+
 export function healthPage(header: TemplateResult | typeof nothing, strip: TemplateResult) {
   return html`<div class="health">${header}${strip}</div>`;
 }
@@ -96,6 +114,30 @@ export function boxStatusTabs(
 }
 
 type PanelContent = TemplateResult | typeof nothing;
+export function localChecks(
+  header: TemplateResult,
+  role: Exclude<BoxHealth["role"], "main">,
+  rows: PartRow[],
+  notice: PanelContent,
+  render: (row: PartRow) => TemplateResult,
+  network: PanelContent,
+  restart: PanelContent,
+) {
+  const title = role === "removed" ? t("servers.standing.removed") : t(`box_status.role.${role}`);
+  return healthPage(
+    html`${header}
+      <p class="box-role" data-test="box-role">${title}</p>`,
+    html`${keptRead(
+        notice,
+        html`<ul class="rows">
+          ${rows.filter(({ id }) => id === "clock" || id === "disk").map(render)}
+        </ul>`,
+      )}
+      ${network}
+      <div class="power">${restart}</div>`,
+  );
+}
+
 export function boxPanel(
   tab: BoxTab,
   parts: PartRow[],
@@ -125,18 +167,12 @@ export function boxPanel(
           : notice
       }
     </div>
-    ${
-      tab === "box"
-        ? html`${network}
-            <p class="note" data-test="fillers">${t("box_status.fillers")}</p>
-            ${power}`
-        : nothing
-    }
+    ${tab === "box" ? html`${network} ${power}` : nothing}
     ${tab === "upgrades" ? automatic : nothing}`;
 }
 
 export function recoveryControl(root: ShadowRoot | null) {
-  if (!root?.activeElement || root.querySelector("wt-tabs")) return null;
+  if (!root?.activeElement || root.querySelector(".health")) return null;
   return (
     [
       "[data-test=box-restart]",
@@ -154,15 +190,15 @@ export function focusBoxRow(
   previous: string | null,
 ) {
   const tabs = root.querySelector("wt-tabs");
-  if (!tabs) return false;
+  if (!tabs && !root.querySelector(".health")) return false;
   const control = previous ? root.querySelector<HTMLElement>(previous) : null;
   const name = target
-    ? tabs.querySelector<HTMLElement>(
-        `[slot="${tab}"] [data-test="row-${CSS.escape(target)}"] .name`,
+    ? root.querySelector<HTMLElement>(
+        `${tabs ? `[slot="${tab}"] ` : ""}[data-test="row-${CSS.escape(target)}"] .name`,
       )
     : null;
   if (control || name)
-    void tabs.updateComplete.then(() => {
+    void Promise.resolve(tabs?.updateComplete).then(() => {
       if (control) {
         (control.checkVisibility() ? control : root.querySelector("h1"))?.focus();
       } else if (name && !deepActiveElement()?.matches("input,textarea,[contenteditable]")) {
@@ -171,4 +207,17 @@ export function focusBoxRow(
       }
     });
   return true;
+}
+
+export function otherAlerts(other: number, go: (event: MouseEvent) => void) {
+  return html`<p class="other" data-test="other">
+    ${
+      other === 1
+        ? t("box_status.other_alerts_one")
+        : fill("box_status.other_alerts", { count: String(other) })
+    }
+    <wt-button size="sm" variant="secondary" data-test="see-all" @click=${go}
+      >${t("alerts.see_all")}</wt-button
+    >
+  </p>`;
 }

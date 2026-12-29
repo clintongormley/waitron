@@ -1,5 +1,4 @@
 import type { StringKey } from "../strings.js";
-import { basqueBackups } from "./backups-eu.js";
 import { basqueServers } from "./servers-eu.js";
 import { basqueSignInAndShell } from "./sign-in-shell-eu.js";
 import { basqueUsersAndAccessRoles } from "./users-and-access-roles-eu.js";
@@ -63,8 +62,7 @@ export const basqueBoxStatus = {
   "box_status.network.disconnected": "Konektatu gabe",
   "box_status.network.failed": "Ezin izan da sarea kargatu.",
   "box_status.network.guide": "Sarearen gida",
-  "box_status.legend":
-    "Eguneratuta: {time} · laranja: arreta behar du, denak funtzionatzen jarraitzen du · gorria: zerbait ezin da gorde edo kobratu",
+  "box_status.updated": "Azken egiaztapena · {time}",
   "box_status.tabs": "Zerbitzariaren atalak",
   "box_status.tab.selling": "Saltzea",
   "box_status.tab.box": "Zerbitzaria",
@@ -72,20 +70,22 @@ export const basqueBoxStatus = {
   "box_status.shutting_down": "Zerbitzaria itzaltzen",
   "box_status.part.sales": "Salmentak",
   "box_status.part.tax": "Zerga Agentzia",
-  "box_status.part.bucket": "Etengabeko kopia",
   "box_status.part.spare": basqueServers["servers.standing.standby"],
   "box_status.spare.rebuilding": "Kopia berreraikitzen",
-  "box_status.spare.unknown": "Ez dakigu kopia eguneratuta dagoen",
+  "box_status.spare.unknown": "Zerbitzariak ezin du jakin noizkoa den kopia",
   "box_status.spare.behind": "{seconds} s atzeratuta",
-  "box_status.spare.pending": "Eguneratzeko zain",
+  "box_status.spare.pending": "Azken aldaketak jasotzen",
   "box_status.spare.last": "Jasotako azken kopia · {time}",
-  "box_status.spare.switch_copy":
-    "Aldatzean, ordezko zerbitzari honen kopia eguneratzen da lehenik.",
   "box_status.part.printers": basqueSignInAndShell["nav.printers"],
   "box_status.part.readers": basqueSignInAndShell["nav.payments"],
   "box_status.part.clock": "Erlojua",
   "box_status.part.disk": "Diskoko lekua",
   "box_status.part.upgrade": "Waitronen bertsioa",
+  "box_status.upgrades.on": "Aktibatuta, {start} eta {end} artean",
+  "box_status.upgrades.off": "Desaktibatuta",
+  "box_status.role.replaced": "Zerbitzari hau ordeztu egin da. Ez du saltzen.",
+  "box_status.upgrades.spare": "Desaktibatuta, ordezko zerbitzari bat dagoen bitartean",
+  "box_status.upgrades.change": "Aldatu",
   "box_status.upgrade_settings.title": "Eguneratze automatikoak",
   "box_status.upgrade_settings.start": "Hasiera-ordua",
   "box_status.upgrade_settings.end": "Amaiera-ordua",
@@ -123,18 +123,20 @@ export const basqueBoxStatus = {
   "box_status.upgrade.last": "Zerbitzari honetatik kanpoko azken kopia · {time}",
   "box_status.upgrade.upgraded": "{fromVersion} bertsiotik {toVersion} bertsiora eguneratu da",
   "box_status.upgrade.rolled_back":
-    "{fromVersion} bertsioa ireki da berriro. Eskainitakoa {toVersion} zen.",
+    "{toVersion} bertsiorako eguneratzeak ez du funtzionatu. Zerbitzaria {fromVersion} bertsiora itzuli da.",
   "box_status.state.ok": "Ondo",
   "box_status.state.attention": "Arreta behar du",
   "box_status.state.stopped": "Zerbait ezin da gorde edo kobratu",
   "box_status.sales.ok": "Normaltasunez erregistratzen dira",
   "box_status.sales.last": "Azken salmenta · {time}",
   "box_status.sales.none": "Oraindik ez dago salmentarik",
-  "box_status.sales.clock_waiting":
-    "Kobrantzak etenda daude zerbitzariaren ordua berretsi arte. Ikusi «Erlojua» lerroa.",
-  "box_status.notice.disk_full": "Ezin da ezer gorde, zerbitzariaren diskoa beteta dago",
+  "box_status.sales.clock_waiting": "Ezin da kobratu zerbitzariaren ordua berretsi arte",
+  "box_status.sales.disk_full": "Ezin da salmentarik gorde: diskoa beteta dago",
+  "box_status.disk.full": "Diskoa beteta dago: ezin da ezer gorde",
+  "box_status.disk.low": "Ia beteta: {total} guztira, {free} libre",
   "box_status.notice.clock_unusable":
     "Ezin dira salmentak erregistratu, zerbitzariaren ordua okerra da",
+  "box_status.tax.practice": "Praktikako salmentak ez dira bidaltzen",
   "box_status.tax.ok": "Normaltasunez bidaltzen dira",
   "box_status.tax.not_filing": "Zerbitzari honek ez dio erregistrorik bidaltzen Zerga Agentziari",
   "box_status.tax.unsent":
@@ -143,9 +145,9 @@ export const basqueBoxStatus = {
     "Erregistro 1 bidali gabe · zerbitzaria bere kabuz saiatuko da berriro",
   "box_status.tax.unsent_held": "{count} erregistro bidali gabe · gutxienez bat geldirik dago",
   "box_status.tax.unsent_held_one": "Erregistro 1 bidali gabe · geldirik dago",
-  "box_status.tax.last_accepted": "Onartutako azkena · {time}",
+  "box_status.tax.last_accepted": "Onartutako azken erregistroa · {time}",
   "box_status.tax.unsent_since": "Bidali gabe noiztik · {time}",
-  "box_status.tax.none_accepted": "Oraindik ez da bat ere onartu",
+  "box_status.tax.nothing_yet": "Oraindik ez dago ezer bidaltzeko",
   "box_status.retry": retryNow,
   "box_status.retry_help_label": `Zer egiten du «${retryNow}» aukerak?`,
   "box_status.retry_help":
@@ -157,38 +159,28 @@ export const basqueBoxStatus = {
     "Zerga Agentziak hurrengo bidalketa baimendu bezain laster, erregistro 1 berriro bidaltzen saiatuko da zerbitzaria.",
   "box_status.retried_none": "Ez zegoen berriro bidaltzeko zain zegoen erregistrorik.",
   "box_status.retry_awaiting_certificate":
-    "Ezin da ezer bidali Zerga Agentziaren ziurtagiria instalatu arte.",
+    "Ezin da ezer bidali Zerga Agentziarako zure ziurtagiria instalatu arte.",
   "box_status.bucket.off": "Konfiguratu gabe",
-  "box_status.bucket.starting": basqueBackups["stream.state.opening"],
   "box_status.bucket.ok": "Eguneratuta",
   "box_status.bucket.behind": "{minutes} min atzeratuta",
   "box_status.bucket.not_copying": "Ez da kopiatzen ari",
-  "box_status.bucket.last": "Berretsitako azken igoera · {time}",
+  "box_status.backups.last": "Azken segurtasun-kopia · {time}",
   "box_status.printers.none": "Ez dago inprimagailurik konfiguratuta",
   "box_status.readers.none": "Ez dago txartel-irakurgailurik konfiguratuta",
+  "box_status.readers.other": "Txartelak {name} gailuan kobratzen dira",
   "box_status.no_problems": "Ez da arazorik jakinarazi",
-  "box_status.clock.ok": "Zuzena",
-  "box_status.clock.unknown": "Oraindik ez da Zerga Agentziaren orduarekin alderatu",
-  "box_status.clock.compared":
-    "Zerga Agentziaren orduarekin alderatuta · {time} · {seconds} s-ko aldea",
-  "box_status.clock.compared_ahead":
-    "Zerga Agentziaren orduarekin alderatuta · {time} · zerbitzariaren erlojua {seconds} s aurreratuta zegoen",
-  "box_status.clock.compared_behind":
-    "Zerga Agentziaren orduarekin alderatuta · {time} · zerbitzariaren erlojua {seconds} s atzeratuta zegoen",
-  "box_status.clock.synced": "Internet bidez sinkronizatuta",
-  "box_status.clock.not_synced": "Internet bidez sinkronizatu gabe",
-  "box_status.clock.waiting":
-    "Kobrantzak etenda daude. Zerbitzaria ordu bera duten gailuak konektatzeko zain dago (oraingoz 2tik {agreed}). Zerbitzariaren ordua: {boxAt}.",
-  "box_status.clock.waiting_jumped":
-    "Kobrantzak etenda daude. Zerbitzariaren ordua bat-batean aldatu da eta ezin du Internet bidez egiaztatu. Ordu bera duten gailuak konektatzeko zain dago (oraingoz 2tik {agreed}). Zerbitzariaren ordua: {boxAt}.",
-  "box_status.clock.waiting_future_date":
-    "Zerga Agentziak salmenta bat ukatu du etorkizuneko data zuelako. Kobrantzak etenda daude ordua egiaztatu arte. Zerbitzariaren ordua: {boxAt}.",
-  "box_status.clock.waiting_identity_change":
-    "Software-ekoizle berriak zerga-instalazio berri bat behar du. Zerbitzariaren ordua berrestean irekiko da. Ordura arte kobrantzak etenda daude. Zerbitzariaren ordua: {boxAt}.",
-  "box_status.clock.waiting_host_silent":
-    "Zerbitzariak ezin du Interneteko ordua kontsultatu, ordua irakurtzen duen osagaiak ez duelako erantzuten. Horregatik geratzen da zain abiatzen den bakoitzean.",
-  "box_status.clock.waiting_host_silent_jumped":
-    "Zerbitzariak ezin du Interneteko ordua kontsultatu, ordua irakurtzen duen osagaiak ez duelako erantzuten. Waitronek ezin du erlojua zuzendu osagai horrek erantzun arte.",
+  "box_status.clock.synced": "Interneteko orduarekin sinkronizatuta",
+  "box_status.clock.not_synced": "Interneteko orduarekin sinkronizatu gabe",
+  "box_status.clock.not_reached":
+    "Zerbitzaria ordua Internetetik lortzen saiatzen ari da oraindik.",
+  "box_status.clock.not_running":
+    "Zerbitzariaren ordua mantentzen duen zatia ez dago martxan, eta baliteke erlojua gaizki egotea.",
+  "box_status.clock.unreadable": "Zerbitzariak ezin du jakin erlojua sinkronizatuta dagoen",
+  "box_status.clock.sells": "Saltzen jarrai dezakezu.",
+  "box_status.clock.says": "Zerbitzariaren ordua: {boxAt}.",
+  "box_status.clock.agreed": "Bat datozen gailuak: 2tik {agreed}.",
+  "box_status.clock.waiting_jumped": "Zerbitzariaren erlojuak jauzi egin du.",
+  "box_status.clock.waiting_future_date": "Zerga Agentziak salmenta bat ukatu du orduagatik.",
   "box_status.clock.confirm": "Data eta ordua zuzenak dira",
   "box_status.clock.confirm_help": `Berretsi goiko data eta ordua konfiantzazko erloju batekoekin bat badatoz soilik. Bestela, aukeratu «${checkThisDevice}».`,
   "box_status.clock.confirm_help_host_silent": `Berretsi goiko data eta ordua konfiantzazko erloju batekoekin bat badatoz soilik. Alderatzeko, aukeratu «${checkThisDevice}». Bat ez badatoz, zerbitzariak ezin du erlojua zuzendu Interneteko ordua irakurtzen duen osagaiak erantzun arte, eta kobrantzek etenda jarraituko dute.`,
@@ -234,22 +226,23 @@ export const basqueBoxStatus = {
   "box_status.clock_check_help_guide": "Erlojua egiaztatzeari buruzko informazio gehiago",
   "box_status.disk.free": "{total} guztira, {free} libre",
   "box_status.disk.unreadable": "Zerbitzariak ezin du diskoa neurtu",
-  "box_status.disk.database": "Datu-basea: {size}",
+  "box_status.disk.database": "Zure datuak: {size}",
   "box_status.disk.backups": "Zerbitzari honetako segurtasun-kopiak: {size}",
   "box_status.disk.not_locked":
     "Diskoa blokeatu gabe: hura lapurtzen duenak bertan dagoen guztia irakurri ahal izango du.",
   "box_status.disk.logs": "Erregistro teknikoak: {size}",
-  "box_status.disk.other": "Diskoaren gainerakoa: {size}",
+  "box_status.disk.other": "Gainerako guztia: {size}",
   "box_status.free": "Askatu {size}",
-  "box_status.free_nothing": "Ez dago ezer askatzeko",
+  "box_status.free_help": "Zure salmentak, ezarpenak eta segurtasun-kopiak gorde egiten dira.",
+  "box_status.free_none": "Zerbitzariak ez du bere kabuz ezaba dezakeen ezer.",
+  "box_status.free_deletes":
+    "Hutsegiteen txosten eta erregistro zaharrak eta eten den kopia baten fitxategiak ezabatzen ditu.",
   "box_status.free_read_only":
     "Zerbitzari honek irakurtzeko soilik den kopia bat gordetzen du eta ezin du hemendik lekurik askatu.",
   "box_status.free_backup_running":
     "Segurtasun-kopia bat egiten ari da eta aldi baterako fitxategiak ez dira kontatzen.",
   "box_status.freed": "{size} askatu dira.",
-  "box_status.free_help_label": "Zer ezabatzen du «Askatu» aukerak?",
-  "box_status.free_help":
-    "Hutsegiteen txosten eta erregistro tekniko zaharrak eta eten den segurtasun-kopia baten fitxategiak ezabatzen ditu. Salmentak, ezarpenak eta segurtasun-kopiak gordetzen dira.",
+  "box_status.free_help_label": "Zer gordetzen du «Askatu» aukerak?",
   "box_status.free_help_guide": "Lekua askatzeari buruzko informazio gehiago",
   "box_status.shutdown.title": "Itzali Waitron zerbitzari hau",
   "box_status.shutdown.check_and_shut_down": "Egiaztatu eta itzali",
@@ -261,7 +254,7 @@ export const basqueBoxStatus = {
   "box_status.shutdown.bucket_check":
     "Waitronek egiaztatuko du segurtasun-kopien kokapenean azken eguneratzea dagoela, Waitron zerbitzaria itzaltzeko esan aurretik.",
   "box_status.shutdown.checking_bucket":
-    "Waitron etengabeko kopia egiaztatzen ari da azken segurtasun-kopiaren ondoren. Utzi Waitron zerbitzaria piztuta.",
+    "Segurtasun-kopien kokapenak dena duela egiaztatzen. Utzi zerbitzaria piztuta.",
   "box_status.shutdown.retry_check": basqueServers["servers.join_check_again"],
   "box_status.shutdown.download_what":
     "Waitronek lana eten eta azken segurtasun-kopia bat egiaztatzen du Waitron zerbitzari honetan, deskarga dezazun.",
@@ -324,7 +317,6 @@ export const basqueBoxStatus = {
     "Berrabiarazi abisu batek hala dioenean. Salmenta-puntuko terminalek saltzeari utziko diote Waitron zerbitzaria berriro prest egon arte.",
   "box_status.restart_help_guide":
     "Waitron zerbitzaria berrabiarazteari buruzko informazio gehiago",
-  "box_status.fillers": `Aukeratu zenbat kopia gorde «${basqueSignInAndShell["nav.backup"]}» atalean. Kopia zaharrak ezabatzen dira berria ondo gorde ondoren bakarrik, edo kopia egin aurretik lekurik ez badago. Horrek ez du berehala lekurik askatzen diskoa beteta badago. Gorde datu-basea, segurtasun-kopien zifratze-gakoa eta gordetako kopiak.`,
   "box_status.checks_unavailable":
     "Ezin izan dira egiaztapen batzuk egin. Baliteke orri honek arazo guztiak ez erakustea.",
   "box_status.other_alerts": "Beste {count} abisu",

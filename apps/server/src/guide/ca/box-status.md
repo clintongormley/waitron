@@ -1,7 +1,7 @@
 # Estat del servidor
 
 A **Estat del servidor** pots veure d’un cop d’ull com van les vendes, els enviaments a Hisenda,
-la còpia contínua, les impressores, els lectors de targetes, el rellotge i l’espai al disc.
+les còpies de seguretat, les impressores, els lectors de targetes, el rellotge i l’espai al disc.
 Aquí pots alliberar espai si el disc s’omple. Quan un avís ho demana, un responsable o un
 administrador pot reiniciar Waitron des d’aquí. Per llegir el registre, obre **Diagnòstics**.
 
@@ -17,8 +17,7 @@ Obre **Sistema → Estat del servidor**, just a sobre de **Diagnòstics**. Nomé
 si pots gestionar el sistema. S’actualitza aproximadament cada 15 segons. La pots deixar oberta,
 però les actualitzacions automàtiques no compten com a activitat i la sessió pot caducar.
 
-Si el servidor només conserva una còpia de lectura d’un altre servidor, no pots prémer
-**Allibera**. A **Espai al disc** veuràs el motiu.
+En un servidor substituït només veus Rellotge, Espai al disc i Xarxa, sense pestanyes. Pots reiniciar un servidor substituït. No ofereix **Allibera** ni permet canviar la xarxa wifi.
 
 Si tens un problema al tauler i en vols conservar un fitxer, tria la bafarada amb el signe
 d’exclamació de la barra superior (**Informa d’un problema**). Si no veus el botó, obre el tauler per HTTPS.
@@ -53,16 +52,16 @@ pots veure si n’hi ha de noves.
 
 ## Què indica cada fila {#rows}
 
-Cada fila té un punt de color.
+Les files sense punt són informatives.
 
 - **Verd** indica que tot va bé.
-- **Ambre** indica que cal parar-hi atenció, però tot continua funcionant.
+- **Ambre** indica que cal parar-hi atenció o que falta configurar alguna cosa.
 - **Vermell** indica que hi ha alguna cosa que no es pot desar o cobrar. Pot ser que el disc
   sigui ple, que la data no permeti registrar vendes o que els cobraments esperin la confirmació
   de l’hora. En tots tres casos, **Vendes** també es posa en vermell.
 
-Cada fila mostra els avisos corresponents. A **Còpia contínua**, **Servidor de reserva**,
-**Impressores** i **Lectors de targetes**, si tens accés a la pàgina, hi trobaràs un botó per
+Cada fila mostra els avisos corresponents. A **Còpies de seguretat**, **Servidor de reserva**,
+**Impressores** i **Lectors de targetes**, si tens accés a la pàgina i la fila és ambre o vermella, hi trobaràs un botó per
 obrir-la, com ara **Ves a Còpies de seguretat**. Els avisos amb pàgina pròpia també tenen un
 botó per obrir-la. Damunt de les pestanyes, al costat de **Mostra tots els avisos**, veuràs quants
 avisos queden fora de les files.
@@ -78,17 +77,17 @@ Quan tot va bé, veuràs aquestes dades.
 - **Hisenda** indica **S’envien amb normalitat** i l’última vegada que Hisenda va acceptar
   registres. És l’hora del servidor en començar aquell enviament. Si el servidor no envia
   registres a Hisenda, ho veuràs aquí.
-- **Còpia contínua** indica **Al dia** i l’hora de l’**Últim enviament confirmat**. Si no hi ha
-  cap còpia, hi diu **Sense configurar**. Si va endarrerida, veuràs els minuts de retard.
-  Si s’atura, llegeix el motiu i obre [Còpies de seguretat](backups.md#bucket-copy) per veure
-  què pots fer.
-- **Servidor de reserva** substitueix **Còpia contínua** quan el principal envia la còpia a un
-  servidor de reserva aparellat. Veuràs el retard en segons i quan ha aplicat l’última actualització.
-  Si hi diu **Actualització pendent** o **S’està reconstruint la còpia**, deixa tots dos servidors
-  encesos. **No se sap si la còpia està al dia** indica que el principal no pot confirmar el
-  progrés.
-  Comprova la parella a **Servidors**. Abans del traspàs es posa al dia la còpia del servidor de
-  reserva. La campana avisa si hi ha més d’un minut de canvis pendents o si fa dos minuts que el
+  Abans de la primera venda real, pots veure **Encara no hi ha res per enviar**.
+  A Demostració i Preparació veuràs **Les vendes de pràctica no s’envien**.
+- **Còpies de seguretat** mostra l’hora de la còpia més recent entre les programades i la contínua.
+  Si una còpia va endarrerida, veuràs l’avís encara que una altra estigui al dia.
+  Obre [Còpies de seguretat](backups.md) per veure els detalls.
+- **Servidor de reserva** mostra la còpia contínua quan s’envia al servidor de reserva aparellat.
+  En aquest cas, **Còpies de seguretat** només mostra les còpies programades.
+  Veuràs el retard en segons i quan ha aplicat l’última actualització.
+  Si hi diu **S’estan rebent els últims canvis** o **S’està reconstruint la còpia**, deixa tots dos servidors
+  encesos. Si hi diu **El servidor no pot saber quan es va fer la còpia**, comprova la parella a **Servidors**.
+  Abans del traspàs es posa al dia la còpia del servidor de reserva. La campana avisa si hi ha més d’un minut de canvis pendents o si fa dos minuts que el
   principal no hi pot contactar.
 - **Impressores** indica **No s’ha detectat cap problema** i els noms de les impressores
   configurades.
@@ -99,13 +98,11 @@ Quan tot va bé, veuràs aquestes dades.
   la pàgina oberta, el servidor consulta el proveïdor com a màxim un cop cada cinc minuts.
   L’avís pot arribar amb uns minuts de retard. Si els pagaments amb targeta estan desactivats,
   la fila no apareix.
-- **Rellotge** indica **Correcte** i quan s’ha comparat per última vegada amb l’hora d’Hisenda.
-  Si el servidor de reserva marca una altra hora, o si un dispositiu discrepa quan el servidor
+  Si només fas servir datàfons independents, en veuràs els noms sense punt.
+- **Rellotge** indica si el servidor està sincronitzat amb l’hora d’internet. Si el servidor de reserva marca una altra hora, o si un dispositiu discrepa quan el servidor
   no està sincronitzat per internet, compara els dos rellotges abans de decidir quin cal corregir.
-  Si encara no hi ha cap comparació útil, per exemple just després d’arrencar, hi diu
-  **Encara no s’ha comparat amb l’hora d’Hisenda**.
-- **Espai al disc** mostra l’espai lliure i el total, i quant ocupen la base de dades, les còpies
-  locals, els registres d’activitat i la resta del disc. La resta inclou uns 8 MB de reserva
+- **Espai al disc** mostra l’espai lliure i el total, i quant ocupen les teves dades, les còpies
+  locals, els registres d’activitat i tota la resta. **Tota la resta** inclou uns 8 MB de reserva
   per poder arrencar amb el disc ple i eliminar fitxers innecessaris. Si els ha fet servir per
   arrencar, les caixes queden aturades fins que hi ha uns 24 MB lliures i el servidor torna a
   reservar els 8 MB.
@@ -141,7 +138,7 @@ la pàgina t’avisa que hi pot faltar algun problema.
 
 ## Horari nocturn de les actualitzacions {#automatic-upgrades}
 
-A **Sistema → Estat del servidor → Actualitzacions**, tria **Actualitzacions automàtiques**. Introdueix l’hora
+A **Sistema → Estat del servidor → Actualitzacions**, **Actualitzacions automàtiques** indica si estan activades i en quin horari. Tria **Canvia**. Introdueix l’hora
 d’inici i la de finalització en l’hora local del restaurant. Deixa almenys 60 minuts entre
 les dues hores. Pots acabar després de mitjanit.
 
@@ -190,19 +187,14 @@ targeta, torna a obrir **Estat del servidor** per consultar-ho de nou.
 
 ## Torna a enviar els registres pendents {#retry-now}
 
-Si el servidor envia registres a Hisenda, a la fila **Hisenda** veuràs **Torna-ho a provar ara**.
-Després d’un enviament fallit, el servidor fa una pausa abans de tornar-ho a provar. Amb el botó
-pots saltar-te la pausa mentre hi hagi registres pendents d’enviar.
+Després d’un enviament fallit, el servidor fa una pausa. Si queden registres pendents i el servidor té el certificat, prem **Torna-ho a provar ara** a la fila **Hisenda** per saltar-te la pausa.
 
 La fila indica quants registres es tornaran a intentar enviar. Hisenda demana un interval entre
 enviaments. Els registres esperen fins al pròxim enviament permès, llevat que hi hagi un lot
 complet de 1.000 registres, que es pot enviar de seguida. Si el servidor encara no pot contactar
 amb Hisenda, tornen a quedar pendents.
 
-Sense el certificat d’Hisenda, el servidor no envia res. El botó queda desactivat i la fila
-n’explica el motiu. Instal·la el certificat a **Ajustos del local → Negoci**. El servidor ho
-torna a provar en un màxim de cinc minuts. Després podràs prémer el botó si queden registres
-pendents.
+Sense el certificat, la fila explica per què el servidor no pot enviar els registres. Instal·la el certificat a **Ajustos del local → Negoci**. El servidor ho torna a provar en un màxim de cinc minuts.
 
 Si Hisenda rebutja diversos registres seguits pel mateix motiu, **Torna-ho a provar ara** no
 allibera els registres aturats. El servidor torna a provar d’enviar el primer cada hora.
@@ -246,8 +238,7 @@ torna a obrir la pàgina i comprova el resultat.
 ## Com alliberar espai al servidor {#free-space}
 
 A **Espai al disc**, el botó **Allibera** indica quant espai pots recuperar abans de prémer-lo,
-per exemple **Allibera 120 MB**. Quan gairebé no queda res per eliminar, hi diu **No hi ha res per
-alliberar** i no el pots prémer.
+per exemple **Allibera 120 MB**. Si gairebé no queda res per alliberar, el botó desapareix. Si el disc és ple o gairebé ple i les còpies ocupen espai, pots obrir **Còpies de seguretat** des d’aquesta fila.
 
 **Allibera** només elimina fitxers que el servidor ja no necessita.
 
@@ -410,22 +401,19 @@ el rellotge ha fet un salt o Hisenda ha rebutjat una venda amb data futura.
 
 ## Quan els cobraments esperen la confirmació de l’hora {#clock-waiting}
 
-Després d’arrencar, el servidor no accepta cobraments fins que es confirma l’hora. Les comandes
-continuen arribant a l’estació. A **Rellotge** veuràs **El servidor espera que es connectin
-dispositius
-i que coincideixin amb la seva hora**, amb la data i l’hora del servidor. La campana també t’avisa.
+En arrencar, **Rellotge** indica **No es pot cobrar fins que es confirmi l’hora del servidor**.
+Veus la data i l’hora del servidor i quants dispositius coincideixen. La campana també t’avisa.
+Les comandes continuen arribant a l’estació.
 
-Si el rellotge s’avança o s’endarrereix més d’un minut de cop sense sincronització per internet,
-el servidor també espera. La fila comença amb **L’hora del servidor ha canviat de cop**.
-L’hora es confirma de la mateixa manera.
+Si el rellotge s’avança o s’endarrereix més d’un minut sense sincronització per internet,
+també veus **El rellotge del servidor ha saltat**. Pots confirmar l’hora de la mateixa manera.
 
 Si Hisenda rebutja una venda amb data futura sense que el servidor estigui sincronitzat per
-internet, la fila comença amb **Hisenda ha rebutjat una venda amb data futura**. En aquest cas,
-encara que els dispositius coincideixin, cal confirmar o corregir l’hora aquí o amb
-**Comprova l’hora** en una caixa.
+internet, veus **Hisenda ha rebutjat una venda per la seva hora**. No n’hi ha prou que els
+dispositius coincideixin. Confirma o corregeix l’hora aquí o amb **Comprova l’hora** en una caixa.
 
-Tampoc n’hi ha prou que coincideixin els dispositius quan veus **El nou productor del programari
-necessita una instal·lació fiscal nova**. Confirma o corregeix l’hora de la mateixa manera.
+Quan un nou productor del programari necessita una instal·lació fiscal nova, veus la data i l’hora
+del servidor sense el nombre de dispositius. Tampoc n’hi ha prou que coincideixin en aquest cas.
 
 El servidor confirma l’hora tot sol quan el [servei d’hora](box-status.md#clock-service) contacta
 amb un servidor d’hora per internet. Excepte en cas de venda rebutjada o instal·lació fiscal
@@ -444,10 +432,7 @@ espera a cada arrencada. Pots confirmar l’hora, però no la pots corregir fins
 
 ## El servei d’hora del servidor {#clock-service}
 
-El servei d’hora manté el rellotge en hora per internet. Si el servidor pot consultar el servei,
-a **Rellotge** veuràs **Sincronitzat per internet** quan funciona i ha contactat amb un servidor
-d’hora. Altrament hi diu **Sense sincronització per internet**. Si no el pot consultar, per exemple
-en un portàtil, no veuràs cap dels dos missatges.
+Quan el servidor pot consultar el servei d’hora, veus **Sincronitzat amb l’hora d’internet** o **Sense sincronitzar amb l’hora d’internet**. Si el servei no respon, la fila diu **El servidor no pot saber si el seu rellotge està sincronitzat**.
 
 Quan el servei no manté el rellotge en hora, qui pot gestionar el sistema rep un avís només
 a la campana, sense correu. L’avís explica el motiu.

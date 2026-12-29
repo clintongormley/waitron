@@ -161,6 +161,7 @@ export const boxStatusStyles = css`
   .free,
   .restart-action,
   .retry,
+  .clock-confirm-action,
   .clock-check-action {
     position: relative;
     display: flex;
@@ -169,6 +170,7 @@ export const boxStatusStyles = css`
   }
   /* Room for the half of its help badge that hangs past its end, help on or off, so the
        badge never covers a Go to after it and turning help on moves nothing. */
+  .clock-confirm-action,
   .retry:not(:last-child) {
     margin-inline-end: max(0px, calc(var(--wt-help-badge-target) / 2 - var(--wt-space-2)));
   }
@@ -195,8 +197,7 @@ export const boxStatusStyles = css`
     box-sizing: border-box;
     min-block-size: anchor-size(--box-status-first-row block);
   }
-  .health:has(.station-tabs[data-kept]) > :is(.legend, .note),
-  .station-tabs[data-kept] [data-test="fillers"] {
+  .health:has(.station-tabs[data-kept]) > :is(.legend, .note) {
     opacity: var(--wt-opacity-disabled);
   }
   .box-network,
@@ -259,6 +260,11 @@ export const boxStatusStyles = css`
     margin: 0;
     font-size: var(--wt-font-size-md);
   }
+  .box-role {
+    margin: 0 0 var(--wt-space-4);
+  }
+  .read-kept:has(+ .box-network) .rows,
+  .kept-rows:has(+ .rows) .rows,
   .kept-rows:has(+ .box-network) .rows {
     margin-bottom: var(--wt-space-2);
   }

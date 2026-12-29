@@ -1,9 +1,10 @@
+import type { NodeStanding } from "@waitron/membership";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { isReceiptPrinter, printers, sales, type Database, type Transaction } from "@waitron/db";
 import type { ShutdownView } from "./admin-shutdown.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { persons } from "@waitron/identity";
-import { cardReaders } from "@waitron/payments";
+import { cardReaders, readPaymentsSettings } from "@waitron/payments";
 import type { SpareFollowView } from "./spare-follow.js";
 import type { StreamView } from "@waitron/stream";
 import type { DiskFullState } from "./disk-full-state.js";
@@ -59,6 +60,8 @@ export interface BoxHealth {
   printers: { id: string; name: string }[];
   /** Null when the payments module is off: its table does not exist. */
   readers: { id: string; name: string }[] | null;
+  otherCardMachines?: string[];
+  role: "main" | "replaced" | "removed";
   /** False on a mirror or fenced node, whose read-only gate refuses a free-space deletion. */
   canFree: boolean;
   disk: DiskUsage & {
@@ -106,6 +109,7 @@ export interface BoxHealthReaders {
   leftovers: () => Promise<LeftoverSurvey>;
   /** Boot's own test of whether the payments migration set is applied. */
   paymentsEnabled: boolean;
+  standing?: NodeStanding | undefined;
   canFree: () => boolean;
 }
 
@@ -168,7 +172,20 @@ export async function collectBoxHealth(
           .where(and(isNull(cardReaders.disabledAt), isNull(cardReaders.deletedAt)))
           .orderBy(asc(cardReaders.name))
       : null;
+    const otherCardMachines =
+      readerRows?.length === 0
+        ? await readPaymentsSettings(db)
+            .then(({ doc }) => doc.otherCardMachines.map(({ name }) => name))
+            .catch((error: unknown) => {
+              readers.notices.log.log("error", "staff_notice.source_unavailable", {
+                owner: "other-card-machines",
+                errorCode: codeOf(error),
+              });
+              return null;
+            })
+        : [];
     return {
+      otherCardMachines,
       lastAt,
       printers: printerRows,
       readers: readerRows,
@@ -189,6 +206,7 @@ export async function collectBoxHealth(
   );
 
   const noticesUnavailable = [...read.unavailable];
+  if (rows.otherCardMachines === null) noticesUnavailable.push("other-card-machines");
   let outbox: BoxHealth["outbox"] = null;
   const outboxReader = readers.outbox;
   const readsOutbox = filing && outboxReader !== undefined;
@@ -231,6 +249,7 @@ export async function collectBoxHealth(
   delete stream.pruneBlockedSince;
 
   const waiting = readers.startClock?.() ?? null;
+  const canFree = readers.canFree();
   return {
     at,
     sales: { lastAt: rows.lastAt },
@@ -250,7 +269,9 @@ export async function collectBoxHealth(
     },
     printers: rows.printers,
     readers: rows.readers,
-    canFree: readers.canFree(),
+    ...(rows.otherCardMachines?.length ? { otherCardMachines: rows.otherCardMachines } : {}),
+    canFree,
+    role: canFree ? "main" : readers.standing === "sell-only" ? "replaced" : "removed",
     disk: {
       ...usage,
       ...(notLocked ? { notLocked: true } : {}),

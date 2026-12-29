@@ -1,7 +1,7 @@
 # Box status
 
 **Box status** shows, on one page, whether each part of the box is working: sales, the tax agency,
-the continuous copy, printers, card readers, the clock and disk space. It is also where you free space
+backups, printers, card readers, the clock and disk space. It is also where you free space
 on the box when its disk fills up, and where a Manager or Admin restarts Waitron on the box when
 an alert says to. To read the box's log, use **Diagnostics** instead.
 
@@ -33,8 +33,7 @@ see it.
 The page reads the box again about every 15 seconds, so you can leave it open. These automatic
 reads do not count as activity, so an open page does not keep you signed in.
 
-On a box that only keeps a read-only copy of another box, the **Free** button cannot be pressed,
-and the page says why under **Disk space**.
+On a replaced box, you see only Clock, Disk space and Network, without tabs. You can restart a replaced box. It does not offer **Free** or Wi-Fi changes.
 
 ## Read the box’s log {#diagnostics}
 
@@ -51,17 +50,17 @@ it from the box. Use **Refresh descriptions** to check for new submissions.
 
 ## Read the rows {#rows}
 
-Each part has a row with a coloured dot:
+A row without a dot gives information only.
 
 - **Green** means the part is fine.
-- **Amber** means it needs attention, but everything still works.
+- **Amber** means something needs attention or has not been set up.
 - **Red** means something can't be saved or paid: the disk is full, the clock is too wrong to
   record a sale, or payments wait for the box's time to be confirmed. Each of these also turns
   **Sales** red.
 
-A row shows the alerts for that part. The **Continuous copy**, **Spare box**, **Printers** and
+A row shows the alerts for that part. The **Backups**, **Spare box**, **Printers** and
 **Card readers** rows have a **Go to …** button, such as **Go to Backups**, that opens their own page
-when you can open it, and an alert that has a page of its own adds a button for that page too.
+when the row is amber or red and you can open the page. An alert that has a page of its own adds a button for that page too.
 Alerts that belong to none of the rows are counted above the tabs, beside **See all alerts**.
 
 In **Tax agency**, select **filing case** where it appears in an incident or a summary for one
@@ -75,13 +74,16 @@ When nothing is wrong, each row says:
 - **Tax agency**: **Sent normally**, and when the box last had records accepted by the tax agency
   (the time, by the box's own clock, that the box began that round of sending). A box that does not
   send records to the tax agency says so instead.
-- **Continuous copy**: **Up to date**, with the time under **Last confirmed upload**. It says **Not set up**
-  when no copy is set up, and how many minutes behind the copy is when it falls behind.
-  If the copy stops, read the reason here, then open [Backups](backups.md#bucket-copy) for the available steps.
-- **Spare box**: when your main box copies to a paired spare, this replaces **Continuous copy**.
+  Before your first live sale, you may see **Nothing to send yet**.
+  In Demo and Preparation, you see **Practice sales are not sent**.
+- **Backups** shows the latest time from your scheduled backups and continuous copy.
+  If a backup is overdue, you still see the warning even when another copy is up to date.
+  Open [Backups](backups.md) for the details.
+- **Spare box** shows the continuous copy when it goes to a paired spare.
+  In that case, **Backups** covers scheduled backups only.
   It shows the measured delay in seconds and when the spare last applied an update.
-  Keep both boxes on when you see **Update pending** or **Rebuilding the copy**.
-  **Freshness unknown** means the main box cannot confirm its progress. Open the **Servers** page to check the pair.
+  Keep both boxes on when you see **Receiving the latest changes** or **Rebuilding the copy**.
+  If you see **The box cannot tell how recent the copy is**, open the **Servers** page to check the pair.
   A switch first brings this spare's copy up to date. The bell warns above a minute of pending changes and after two minutes without reaching the spare.
 - **Printers**: **No problems reported**, and the names of the printers set up.
   Here and in the bell, you’ll see the station name if a dish sent in the last 24 hours has no printed ticket and the station has no printer or station screen in use.
@@ -89,11 +91,10 @@ When nothing is wrong, each row says:
   card provider reports as offline shows here, as **“Bar” is offline.** While the bell or this page
   is open, the box asks the provider at most every five minutes, so it can show a few minutes late.
   This row is not there when card payments are turned off.
-- **Clock**: **Correct**, and when the box last compared its clock with the tax agency's. If the spare disagrees, or a device does while the box is not keeping time over the internet, compare both clocks before choosing which to correct. When it
-  has no usable comparison, for example just after the box starts, it says **Not yet compared with
-  the tax agency**.
-- **Disk space**: how much space is free out of the total, and how much the database, the backups
-  kept on the box, the logs and the rest of the disk take. The rest of the disk includes about 8 MB
+  If you use only standalone card machines, you’ll see their names without a dot.
+- **Clock** shows whether the box is in sync with internet time. If the spare disagrees, or a device does while the box is not keeping time over the internet, compare both clocks before choosing which to correct.
+- **Disk space**: how much space is free out of the total, and how much your data, the backups
+  kept on the box, the logs and everything else take. **Everything else** includes about 8 MB
   the box keeps spare so that, on a full disk, it can still start and delete what it no longer
   needs. After a start that used that space, the tills stay stopped until about 24 MB is free and
   the box has put the 8 MB aside again.
@@ -127,7 +128,7 @@ it may not show every problem.
 
 ## Set the overnight upgrade hours {#automatic-upgrades}
 
-In **System → Box status → Upgrades**, choose **Automatic upgrades**. Enter the start and end in the venue’s
+In **System → Box status → Upgrades**, **Automatic upgrades** shows whether upgrades are on and at what times. Choose **Change**. Enter the start and end in the venue’s
 local time, with at least 60 minutes between them. You can end after midnight.
 
 **Allow automatic installation** is on by default. While it is on, the box installs new versions by
@@ -167,19 +168,14 @@ missing, reopen **Box status** to ask the box again.
 
 ## Try the waiting records again {#retry-now}
 
-On a box that sends records to the tax agency, the **Tax agency** row has a **Retry now** button.
-After a failed send, the box pauses before it tries the waiting records again. **Retry now** tries
-them again without waiting out that pause. It can be pressed only while the row says records are
-not yet sent.
+After a failed send, the box pauses before it tries again. If records still wait and the box has its certificate, choose **Retry now** in the **Tax agency** row to skip the pause.
 
 After you press it, the row says how many records will be tried again. They may not go straight
 away: the tax agency asks for a wait between two sends, and the records are tried when it allows
 the next send, except that a full batch of 1,000 records may go at once. If the box still cannot
 reach the tax agency, they wait again.
 
-While the box has no certificate for the tax agency, nothing is sent, so **Retry now** cannot be
-pressed and the row says why. Install the certificate in **Venue settings → Business**. The box tries again
-within five minutes, and after that the button can be pressed while records are still not sent.
+Without the certificate, the row tells you why the box cannot send records. Install the certificate in **Venue settings → Business**. The box tries again within five minutes.
 
 Records stopped after the tax agency refused several records in a row for the same reason are not
 released by **Retry now**. The box keeps trying the first of them every hour, and the bell's alert
@@ -216,8 +212,7 @@ while it was sending.
 ## Free space on the box {#free-space}
 
 The **Free** button on the **Disk space** row shows how much it can free before you press it, for
-example **Free 120 MB**. When there is almost nothing to free, it reads **Nothing to free** and
-cannot be pressed.
+example **Free 120 MB**. When there’s almost nothing to free, the button disappears. If the disk is low or full and backups take up space, you can open **Backups** from this row.
 
 **Free** deletes only files the box no longer needs:
 
@@ -372,20 +367,18 @@ again.
 
 ## When payments wait for the box's time {#clock-waiting}
 
-After a start, the box takes no payment until its time is confirmed. Orders still reach the station.
-The **Clock** row then says **Waiting for devices to connect and agree with the box's time**, with
-the box's date and time, and the bell has an alert saying so. The box also waits when its clock
-jumps by more than a minute, forwards or back, while it is not kept in time over the internet: the
-**Clock** row then starts with **The box's clock jumped**, and its time is confirmed in the same
-ways.
+After a start, **Clock** says **Payments wait until the box’s time is confirmed**. You see the
+box’s date and time and how many devices agree. The bell also warns you. Orders still reach the station.
 
-The box also waits when the tax agency refuses a sale as dated in the future while the box is not
-kept in time over the internet: the **Clock** row then starts with **The tax agency refused a
-sale**. Devices agreeing with the box do not end this wait: confirm or correct the time on this page,
-or staff use **Check the time** on a till.
+If the clock moves forward or back by more than a minute while out of sync with internet time,
+you also see **The box’s clock jumped**. You can confirm the time in the same ways.
 
-When the **Clock** row says **The new software producer needs a new fiscal installation**, devices
-agreeing with the box do not end the wait either: confirm or correct the time in the same ways.
+If the tax agency refuses a sale dated in the future while the clock is out of sync, you see
+**The tax agency refused a sale because of its time**. Agreeing devices cannot end this wait.
+Confirm or correct the time here or use **Check the time** on a till.
+
+A new software producer needs a new fiscal installation. While it waits for confirmation, you
+see the box’s date and time without a device count. Agreeing devices cannot end this wait either.
 
 The box confirms its time by itself as soon as its [time service](box-status.md#clock-service)
 reaches a time server over the internet, or, unless it waits because
@@ -405,10 +398,7 @@ that part answers.
 
 ## The box's time service {#clock-service}
 
-The box has a time service that keeps its clock right over the internet. Where the box can read
-that service, the **Clock** row says **Kept in time over the internet** when the service is
-running and has reached a time server, and **Not kept in time over the internet** otherwise. When
-the box cannot read it, for example on a laptop, the row says neither.
+When the box can read its time service, you see **In sync with internet time** or **Not in sync with internet time**. If the service does not answer, the row says **The box cannot tell if its clock is in sync**.
 
 When the service is not keeping the clock right, the bell warns the people who can manage the
 system. The warning comes by the bell only, not by email, and says why:

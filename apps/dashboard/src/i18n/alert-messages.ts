@@ -956,43 +956,43 @@ export const ALERT_MESSAGES: Readonly<
       "El rellotge del servidor marca {clockAt:minute}, una data anterior al 28 d’octubre de 2024. Per això, no es pot registrar cap venda per a l’Agència Tributària. Si el servici d’hora funciona, posa el rellotge en hora tot sol quan contacta amb un servidor d’hora per internet. Mentrestant, o si el servici no funciona, normalment el pot posar en hora un administrador a Estat del servidor.",
   },
   "clock.peer_disagrees": {
-    en: "A connected device's clock and this box's clock differ by {differenceMs:duration}. Check the date and time on this box and the connected devices.",
-    es: "El reloj de un dispositivo conectado y el reloj de este servidor difieren en {differenceMs:duration}. Comprueba la fecha y la hora de este servidor y de los dispositivos conectados.",
+    en: "A connected device's clock and this box's clock differ by {differenceMs:duration}.",
+    es: "El reloj de un dispositivo conectado y el reloj de este servidor difieren en {differenceMs:duration}.",
     "eu-ES":
-      "Konektatutako gailu baten eta Waitron zerbitzari honen erlojuen arteko aldea: {differenceMs:duration}. Egiaztatu data eta ordua zerbitzari honetan eta konektatutako gailuetan.",
+      "Konektatutako gailu baten eta Waitron zerbitzari honen erlojuen arteko aldea: {differenceMs:duration}.",
     "gl-ES":
-      "Hai unha diferenza de {differenceMs:duration} entre o reloxo dun dispositivo conectado e o deste servidor. Comproba a data e a hora do servidor e dos dispositivos conectados.",
+      "Hai unha diferenza de {differenceMs:duration} entre o reloxo dun dispositivo conectado e o deste servidor.",
     "ca-ES":
-      "Hi ha una diferència de {differenceMs:duration} entre el rellotge d’un dispositiu connectat i el d’aquest servidor. Comprova la data i l’hora del servidor i dels dispositius connectats.",
+      "Hi ha una diferència de {differenceMs:duration} entre el rellotge d’un dispositiu connectat i el d’aquest servidor.",
     "ca-ES-valencia":
-      "Hi ha una diferència de {differenceMs:duration} entre el rellotge d’un dispositiu connectat i el d’este servidor. Comprova la data i l’hora del servidor i dels dispositius connectats.",
+      "Hi ha una diferència de {differenceMs:duration} entre el rellotge d’un dispositiu connectat i el d’este servidor.",
     variants: {
       peer: {
         mode: "replace",
-        en: "The spare box's clock and this box's clock differ by {differenceMs:duration}. Check the date and time on both boxes.",
-        es: "El reloj del servidor de reserva y el reloj de este servidor difieren en {differenceMs:duration}. Comprueba la fecha y la hora de ambos servidores.",
+        en: "The spare box's clock and this box's clock differ by {differenceMs:duration}.",
+        es: "El reloj del servidor de reserva y el reloj de este servidor difieren en {differenceMs:duration}.",
         "eu-ES":
-          "Ordezko Waitron zerbitzariaren eta zerbitzari honen erlojuen arteko aldea: {differenceMs:duration}. Egiaztatu data eta ordua bi zerbitzarietan.",
+          "Ordezko Waitron zerbitzariaren eta zerbitzari honen erlojuen arteko aldea: {differenceMs:duration}.",
         "gl-ES":
-          "Hai unha diferenza de {differenceMs:duration} entre o reloxo do servidor de reserva e o deste servidor. Comproba a data e a hora dos dous servidores.",
+          "Hai unha diferenza de {differenceMs:duration} entre o reloxo do servidor de reserva e o deste servidor.",
         "ca-ES":
-          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor de reserva i el d’aquest servidor. Comprova la data i l’hora de tots dos servidors.",
+          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor de reserva i el d’aquest servidor.",
         "ca-ES-valencia":
-          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor de reserva i el d’este servidor. Comprova la data i l’hora dels dos servidors.",
+          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor de reserva i el d’este servidor.",
       },
     },
   },
   "clock.disagrees": {
-    en: "{count} devices agree that the time is {deviceAt:minute}, but the box's clock reads {boxAt:minute}. Check the box's date and time on the Box status page.",
-    es: "{count} dispositivos coinciden en que marcan {deviceAt:minute}, pero el servidor marca {boxAt:minute}. Comprueba la fecha y la hora del servidor en Estado del servidor.",
+    en: "{count} devices agree that the time is {deviceAt:minute}, but the box's clock reads {boxAt:minute}.",
+    es: "{count} dispositivos coinciden en que marcan {deviceAt:minute}, pero el servidor marca {boxAt:minute}.",
     "eu-ES":
-      "{count} gailuk ordu bera erakusten dute ({deviceAt:minute}), baina Waitron zerbitzariaren erlojuak {boxAt:minute} dio. Egiaztatu data eta ordua «Waitron zerbitzariaren egoera» orrian.",
+      "{count} gailuk ordu bera erakusten dute ({deviceAt:minute}), baina Waitron zerbitzariaren erlojuak {boxAt:minute} dio.",
     "gl-ES":
-      "{count} dispositivos coinciden na hora ({deviceAt:minute}), pero o servidor marca {boxAt:minute}. Comproba a data e a hora en «Estado do servidor».",
+      "{count} dispositivos coinciden na hora ({deviceAt:minute}), pero o servidor marca {boxAt:minute}.",
     "ca-ES":
-      "{count} dispositius coincideixen que l’hora és {deviceAt:minute}, però el servidor marca {boxAt:minute}. Comprova la data i l’hora a Estat del servidor.",
+      "{count} dispositius coincideixen que l’hora és {deviceAt:minute}, però el servidor marca {boxAt:minute}.",
     "ca-ES-valencia":
-      "{count} dispositius coincidixen que l’hora és {deviceAt:minute}, però el servidor marca {boxAt:minute}. Comprova la data i l’hora a Estat del servidor.",
+      "{count} dispositius coincidixen que l’hora és {deviceAt:minute}, però el servidor marca {boxAt:minute}.",
   },
   "clock.unconfirmed": {
     en: "{cause:clock_unconfirmed}",

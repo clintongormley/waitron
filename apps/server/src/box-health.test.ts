@@ -1,11 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, invoiceSeries, printers, withTransaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  invoiceSeries,
+  printers,
+  saveSettings,
+  withTransaction,
+} from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import type { TrustedReading } from "@waitron/fiscal";
 import type { OwnedStaffNoticeSource } from "./staff-notices.js";
-import { cardReaders, PAYMENTS_MIGRATIONS } from "@waitron/payments";
+import {
+  cardReaders,
+  PAYMENTS_MIGRATIONS,
+  PAYMENTS_SETTINGS,
+  readPaymentsSettings,
+} from "@waitron/payments";
 import { sql } from "drizzle-orm";
 import { collectBoxHealth, type BoxHealthReaders } from "./box-health.js";
 import { deviceNoticeSources } from "./box-staff-notices.js";
@@ -115,6 +126,7 @@ describe("collectBoxHealth", () => {
       printers: [],
       readers: [],
       canFree: true,
+      role: "main",
       disk: {
         freeBytes: 5_000,
         totalBytes: 100_000,
@@ -204,6 +216,38 @@ describe("collectBoxHealth", () => {
       { id: first, name: "Bar" },
       { id: second, name: "Kitchen" },
     ]);
+  });
+
+  it("names standalone machines separately from connected readers only with payments on", async () => {
+    await seedFixtureVenue();
+    await withTransaction(suite.db, async (tx) => {
+      const { doc, revision } = await readPaymentsSettings(tx);
+      await saveSettings(tx, PAYMENTS_SETTINGS, {
+        doc: {
+          ...doc,
+          otherCardMachines: [{ id: "bank", name: "Bank terminal", paysInto: "other" }],
+        },
+        expectedRevision: revision,
+        personId: null,
+      });
+    });
+    expect(await collectBoxHealth(suite.db, stubReaders())).toMatchObject({
+      readers: [],
+      otherCardMachines: ["Bank terminal"],
+    });
+    const off = await collectBoxHealth(suite.db, stubReaders({ paymentsEnabled: false }));
+    expect(off.readers).toBeNull();
+    expect(off.otherCardMachines).toBeUndefined();
+  });
+
+  it("keeps disk and clock checks when standalone machine settings cannot be read", async () => {
+    await seedFixtureVenue();
+    await suite.db.run(sql`insert into settings (module, version, revision, doc, updated_at)
+       values ('payments', 99, 1, '{}', ${NOW.toISOString()}) on conflict(module) do update set version = 99`);
+    const answer = await collectBoxHealth(suite.db, stubReaders());
+    expect(answer.noticesUnavailable).toContain("other-card-machines");
+    expect(answer.clock.sync.synced).toBe(true);
+    expect(answer.disk.totalBytes).toBe(100_000);
   });
 
   it("lists only card readers that are switched on, not deleted", async () => {
@@ -369,6 +413,17 @@ describe("collectBoxHealth", () => {
     }
     await vi.waitFor(() => expect(done).toBe(true));
     await reading;
+  });
+
+  it.each([
+    ["sell-only", "replaced"],
+    ["evicted", "removed"],
+  ] as const)("identifies a read-only box with standing %s as %s", async (standing, role) => {
+    const health = await collectBoxHealth(
+      suite.db,
+      stubReaders({ canFree: () => false, standing }),
+    );
+    expect(health.role).toBe(role);
   });
 
   it("passes whether a free-space deletion may run through", async () => {

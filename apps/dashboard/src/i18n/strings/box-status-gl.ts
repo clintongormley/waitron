@@ -1,5 +1,4 @@
 import type { StringKey } from "../strings.js";
-import { galicianBackups } from "./backups-gl.js";
 import { galicianServers } from "./servers-gl.js";
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 import { galicianUsersAndAccessRoles } from "./users-and-access-roles-gl.js";
@@ -65,8 +64,7 @@ export const galicianBoxStatus = {
   "box_status.network.disconnected": "Sen conexión",
   "box_status.network.failed": "Non se puido cargar a rede.",
   "box_status.network.guide": "Guía da rede",
-  "box_status.legend":
-    "Actualizado {time} · ámbar: necesita atención, todo segue funcionando · vermello: algo non se pode gardar ou cobrar",
+  "box_status.updated": "Última comprobación · {time}",
   "box_status.tabs": "Partes do servidor",
   "box_status.tab.selling": "Vender",
   "box_status.tab.box": "Servidor",
@@ -74,20 +72,22 @@ export const galicianBoxStatus = {
   "box_status.shutting_down": "Apagando o servidor",
   "box_status.part.sales": "Vendas",
   "box_status.part.tax": "Axencia Tributaria",
-  "box_status.part.bucket": "Copia continua",
   "box_status.part.spare": galicianServers["servers.standing.standby"],
   "box_status.spare.rebuilding": "Reconstruíndo a copia",
-  "box_status.spare.unknown": "Estado da copia descoñecido",
+  "box_status.spare.unknown": "O servidor non pode saber cando se fixo a copia",
   "box_status.spare.behind": "{seconds}\u00a0s de atraso",
-  "box_status.spare.pending": "Actualización pendente",
+  "box_status.spare.pending": "Recibindo os últimos cambios",
   "box_status.spare.last": "Última copia recibida · {time}",
-  "box_status.spare.switch_copy":
-    "Ao cambiar, primeiro ponse ao día a copia deste servidor de reserva.",
   "box_status.part.printers": galicianSignInAndShell["nav.printers"],
   "box_status.part.readers": galicianSignInAndShell["nav.payments"],
   "box_status.part.clock": "Reloxo",
   "box_status.part.disk": "Espazo no disco",
   "box_status.part.upgrade": "Versión de Waitron",
+  "box_status.upgrades.on": "Activadas, entre as {start} e as {end}",
+  "box_status.upgrades.off": "Desactivadas",
+  "box_status.role.replaced": "Este servidor foi substituído. Non vende.",
+  "box_status.upgrades.spare": "Desactivadas mentres haxa un servidor de reserva",
+  "box_status.upgrades.change": "Cambia",
   "box_status.upgrade_settings.title": "Actualizacións automáticas",
   "box_status.upgrade_settings.start": "Hora de inicio",
   "box_status.upgrade_settings.end": "Hora de remate",
@@ -123,19 +123,20 @@ export const galicianBoxStatus = {
   "box_status.upgrade.last": "Última copia fóra deste servidor · {time}",
   "box_status.upgrade.upgraded": "Actualizouse da versión {fromVersion} á {toVersion}",
   "box_status.upgrade.rolled_back":
-    "Volveuse abrir a versión {fromVersion}. A versión ofrecida era a {toVersion}.",
+    "A actualización a {toVersion} non funcionou. O servidor volveu a {fromVersion}.",
   "box_status.state.ok": "Sen incidencias",
   "box_status.state.attention": "Necesita atención",
   "box_status.state.stopped": "Algo non se pode gardar ou cobrar",
   "box_status.sales.ok": "Rexístranse con normalidade",
   "box_status.sales.last": "Última venda · {time}",
   "box_status.sales.none": "Aínda non hai vendas",
-  "box_status.sales.clock_waiting":
-    "Os cobramentos están en pausa ata que se confirme a hora do servidor. Consulta a fila «Reloxo».",
-  "box_status.notice.disk_full":
-    "Non se pode gardar nada porque o servidor quedou sen espazo no disco",
+  "box_status.sales.clock_waiting": "Non se pode cobrar ata que se confirme a hora do servidor",
+  "box_status.sales.disk_full": "Non se poden gardar vendas: o disco está cheo",
+  "box_status.disk.full": "O disco está cheo: non se pode gardar nada",
+  "box_status.disk.low": "Case cheo: quedan {free} libres de {total}",
   "box_status.notice.clock_unusable":
     "Non se poden rexistrar vendas porque a hora do servidor é incorrecta",
+  "box_status.tax.practice": "As vendas de práctica non se envían",
   "box_status.tax.ok": "Envíanse con normalidade",
   "box_status.tax.not_filing": "Este servidor non envía rexistros á Axencia Tributaria",
   "box_status.tax.unsent":
@@ -146,7 +147,7 @@ export const galicianBoxStatus = {
   "box_status.tax.unsent_held_one": "1 rexistro pendente de enviar · está retido",
   "box_status.tax.last_accepted": "Último rexistro aceptado · {time}",
   "box_status.tax.unsent_since": "Pendentes de enviar desde · {time}",
-  "box_status.tax.none_accepted": "Aínda non se aceptou ningún",
+  "box_status.tax.nothing_yet": "Aínda non hai nada que enviar",
   "box_status.retry": retryNow,
   "box_status.retry_help_label": `Que fai «${retryNow}»`,
   "box_status.retry_help":
@@ -158,38 +159,27 @@ export const galicianBoxStatus = {
     "Volverase tentar o envío de 1 rexistro en canto a Axencia Tributaria permita o seguinte envío.",
   "box_status.retried_none": "Non había ningún rexistro pendente de volver enviar.",
   "box_status.retry_awaiting_certificate":
-    "Non se pode enviar nada ata que se instale o certificado da Axencia Tributaria.",
+    "Non se pode enviar nada ata que se instale o teu certificado para a Axencia Tributaria.",
   "box_status.bucket.off": "Sen configurar",
-  "box_status.bucket.starting": galicianBackups["stream.state.opening"],
   "box_status.bucket.ok": "Ao día",
   "box_status.bucket.behind": "{minutes}\u00a0min de atraso",
   "box_status.bucket.not_copying": "Non se está a facer a copia",
-  "box_status.bucket.last": "Último envío confirmado · {time}",
+  "box_status.backups.last": "Última copia · {time}",
   "box_status.printers.none": "Non hai impresoras configuradas",
   "box_status.readers.none": "Non hai lectores de tarxetas configurados",
+  "box_status.readers.other": "Cóbrase con tarxeta en {name}",
   "box_status.no_problems": "Non se detectou ningún problema",
-  "box_status.clock.ok": "Correcto",
-  "box_status.clock.unknown": "Aínda non se comparou coa hora da Axencia Tributaria",
-  "box_status.clock.compared":
-    "Comparación coa hora da Axencia Tributaria · {time} · {seconds}\u00a0s de diferenza",
-  "box_status.clock.compared_ahead":
-    "Comparación coa hora da Axencia Tributaria · {time} · o reloxo do servidor adiantaba {seconds}\u00a0s",
-  "box_status.clock.compared_behind":
-    "Comparación coa hora da Axencia Tributaria · {time} · o reloxo do servidor atrasaba {seconds}\u00a0s",
-  "box_status.clock.synced": "Sincronízase por internet",
-  "box_status.clock.not_synced": "Non se sincroniza por internet",
-  "box_status.clock.waiting":
-    "Os cobramentos están en pausa. O servidor agarda a que se conecten dispositivos coa mesma hora ({agreed} de 2 polo de agora). O reloxo do servidor marca {boxAt}.",
-  "box_status.clock.waiting_jumped":
-    "Os cobramentos están en pausa. A hora do servidor cambiou de golpe e non se pode comprobar por internet. O servidor agarda a que se conecten dispositivos coa mesma hora ({agreed} de 2 polo de agora). O reloxo do servidor marca {boxAt}.",
-  "box_status.clock.waiting_future_date":
-    "A Axencia Tributaria rexeitou unha venda porque a data do servidor estaba adiantada. Os cobramentos están en pausa ata que se comprobe a hora. O reloxo do servidor marca {boxAt}.",
-  "box_status.clock.waiting_identity_change":
-    "O novo produtor do programa precisa unha nova instalación fiscal, que se abrirá cando se confirme a hora do servidor. Ata entón, os cobramentos están en pausa. O reloxo do servidor marca {boxAt}.",
-  "box_status.clock.waiting_host_silent":
-    "O servidor non pode consultar a hora por internet porque o compoñente que a le non responde. Por iso queda á espera cada vez que arranca.",
-  "box_status.clock.waiting_host_silent_jumped":
-    "O servidor non pode consultar a hora por internet porque o compoñente que a le non responde. Waitron non pode corrixir o reloxo ata que ese compoñente responda.",
+  "box_status.clock.synced": "Sincronizado coa hora de internet",
+  "box_status.clock.not_synced": "Sen sincronizar coa hora de internet",
+  "box_status.clock.not_reached": "O servidor segue intentando obter a hora de internet.",
+  "box_status.clock.not_running":
+    "A parte do servidor que mantén a hora non está en marcha e o seu reloxo pode estar mal.",
+  "box_status.clock.unreadable": "O servidor non pode saber se o seu reloxo está sincronizado",
+  "box_status.clock.sells": "Podes seguir vendendo.",
+  "box_status.clock.says": "O reloxo do servidor marca {boxAt}.",
+  "box_status.clock.agreed": "Dispositivos que coinciden: {agreed} de 2.",
+  "box_status.clock.waiting_jumped": "O reloxo do servidor saltou.",
+  "box_status.clock.waiting_future_date": "A Axencia Tributaria rexeitou unha venda pola súa hora.",
   "box_status.clock.confirm": "A data e a hora son correctas",
   "box_status.clock.confirm_help": `Confirma a data e a hora só se coinciden coas dun reloxo de confianza. Se non coinciden, escolle «${checkThisDevice}».`,
   "box_status.clock.confirm_help_host_silent": `Confirma a data e a hora só se coinciden coas dun reloxo de confianza. Para comparalas, escolle «${checkThisDevice}». Se non coinciden, o servidor non pode corrixir o reloxo mentres o compoñente que le a hora non responda e os cobramentos seguen en pausa.`,
@@ -236,21 +226,22 @@ export const galicianBoxStatus = {
   "box_status.clock_check_help_guide": "Máis información sobre como comprobar a hora",
   "box_status.disk.free": "Quedan {free} libres de {total}",
   "box_status.disk.unreadable": "O servidor non pode medir o espazo no disco",
-  "box_status.disk.database": "Base de datos {size}",
+  "box_status.disk.database": "os teus datos {size}",
   "box_status.disk.backups": "copias neste servidor {size}",
   "box_status.disk.not_locked": "Disco sen bloquear: quen o roube poderá ler todo o que hai nel.",
   "box_status.disk.logs": "rexistros de actividade {size}",
-  "box_status.disk.other": "resto do disco {size}",
+  "box_status.disk.other": "todo o demais {size}",
   "box_status.free": "Libera {size}",
-  "box_status.free_nothing": "Non hai espazo que liberar",
+  "box_status.free_help": "Conserva as túas vendas, a configuración e as copias de seguridade.",
+  "box_status.free_none": "O servidor non ten nada que poida eliminar por si só.",
+  "box_status.free_deletes":
+    "Elimina informes de erros e rexistros de actividade antigos, e ficheiros de copias interrompidas.",
   "box_status.free_read_only":
     "Este servidor só garda unha copia de só lectura e non pode liberar espazo desde aquí.",
   "box_status.free_backup_running":
     "Hai unha copia de seguridade en curso e os seus ficheiros temporais non se contan.",
   "box_status.freed": "Liberáronse {size}.",
-  "box_status.free_help_label": "Que se elimina ao liberar espazo",
-  "box_status.free_help":
-    "Elimina informes de erros e rexistros de actividade antigos, e ficheiros de copias de seguridade interrompidas. Consérvanse as vendas, a configuración e as copias de seguridade.",
+  "box_status.free_help_label": "Que se conserva ao liberar espazo",
   "box_status.free_help_guide": "Máis información sobre como liberar espazo",
   "box_status.shutdown.title": "Apaga este servidor",
   "box_status.shutdown.check_and_shut_down": "Comproba e apaga",
@@ -262,7 +253,7 @@ export const galicianBoxStatus = {
   "box_status.shutdown.bucket_check":
     "Waitron comproba que a localización das copias de seguridade recibiu a última actualización antes de indicarche que apagues o servidor.",
   "box_status.shutdown.checking_bucket":
-    "Waitron comproba a copia continua despois da copia de seguridade final. Deixa o servidor acendido.",
+    "Comprobando que a localización das copias de seguridade o ten todo. Deixa o servidor acendido.",
   "box_status.shutdown.retry_check": galicianServers["servers.join_check_again"],
   "box_status.shutdown.download_what":
     "Waitron pon o traballo en pausa e comproba neste servidor unha última copia de seguridade que poderás descargar.",
@@ -319,7 +310,6 @@ export const galicianBoxStatus = {
   "box_status.restart_help":
     "Reiníciao cando o indique un aviso. Os puntos de venda deixan de vender ata que o servidor volva estar listo.",
   "box_status.restart_help_guide": "Máis información sobre como reiniciar o servidor",
-  "box_status.fillers": `Escolle cantas copias queres conservar en «${galicianSignInAndShell["nav.backup"]}». As antigas só se eliminan despois de gardar unha nova ou antes dunha copia se falta espazo. Isto non libera espazo de inmediato se o disco está cheo. Conserva a base de datos, a chave de cifrado e as copias gardadas.`,
   "box_status.checks_unavailable":
     "Non se puideron facer algunhas comprobacións. É posible que a páxina non amose todos os problemas.",
   "box_status.other_alerts": "{count} avisos máis",

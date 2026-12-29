@@ -1,3 +1,5 @@
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
+import { place, scheduled, switchedOff, unusable } from "../testing/backup-answers-fixture.js";
 import { boxHealthSample as health } from "./box-status.test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
@@ -74,6 +76,7 @@ function stubApi(
   alerts: AlertView[] = [],
 ): DashboardApi {
   return {
+    getBackupStatus: async () => switchedOff(),
     getBoxNetwork: vi.fn().mockRejectedValue({ code: "box_host.unavailable" }),
     getBoxHealth: vi.fn().mockResolvedValue(answer),
     getBoxShutdownStaff: async () => [],
@@ -106,6 +109,15 @@ const qa = (el: BoxStatusScreen, selector: string) => [
 ];
 const freeButton = (el: BoxStatusScreen) => q(el, "[data-test=free]") as HTMLElement | null;
 const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+it("names standalone machines without a reader status dot", async () => {
+  openTab("selling");
+  const { el } = await mount(
+    stubApi({}, health({ readers: [], otherCardMachines: ["Counter", "Terrace"] })),
+  );
+  expect(text(q(el, "[data-test=row-readers] .line"))).toBe("Cards are taken on Counter, Terrace");
+  expect(q(el, "[data-test=row-readers] .dot")).toBeNull();
+});
+
 it("offers checked shutdown and opens Servers for a paired handover", async () => {
   const idle = health({ shutdown: { phase: "idle", available: true, paired: true } });
   const checking = { phase: "checking", available: true, paired: true } as const;
@@ -468,7 +480,7 @@ it("offers to retry the direct bucket check while keeping bucket lag visible", a
   await userEvent.click(retry);
   await expect
     .poll(() => text(q(el, "[data-test=box-shutdown-status]")))
-    .toContain("Checking the continuous copy");
+    .toContain("Checking that your backup location has everything. Leave the box on.");
   expect(resolveBoxShutdown).toHaveBeenCalledExactlyOnceWith("retry");
 });
 
@@ -588,12 +600,6 @@ function tokenColour(host: HTMLElement, token: string): string {
   return colour;
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => (resolve = r));
-  return { promise, resolve };
-}
-
 describe("dashboard-box-status-screen", () => {
   it("opens upgrade settings for a system manager even before the first offer", async () => {
     openTab("upgrades");
@@ -610,11 +616,13 @@ describe("dashboard-box-status-screen", () => {
     const { el } = await mount(api);
     expect(q(el, "[data-test=automatic-upgrades]")).toBeNull();
 
-    Object.assign(el, { canManageUpgrades: true });
-    await el.updateComplete;
     expect(getBoxUpgradeSettings).not.toHaveBeenCalled();
+    Object.assign(el, { canManageUpgrades: true });
+    const row = () => q(el, "[data-test=row-automatic]");
+    await expect.poll(() => text(row())).toContain("On, between 03:00 and 05:00");
+    expect(row()?.querySelector(".dot.ok")).toBeTruthy();
     const button = q(el, "[data-test=automatic-upgrades]");
-    expect(text(button)).toBe("Automatic upgrades");
+    expect(text(button)).toBe("Change");
     await userEvent.click(button!);
     const dialog = q(el, "dashboard-upgrade-settings-dialog");
     const start = () =>
@@ -626,17 +634,51 @@ describe("dashboard-box-status-screen", () => {
     api.liveData.refresh();
     await expect.poll(() => text(q(el, "[data-test=legend]"))).toContain("19:50");
     expect(start()?.value).toBe("02:00");
-    expect(getBoxUpgradeSettings).toHaveBeenCalledTimes(1);
+    expect(getBoxUpgradeSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it("recovers the hours when Change can read them after a failed page read", async () => {
+    openTab("upgrades");
+    const getBoxUpgradeSettings = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue({
+      version: 1,
+      revision: 1,
+      automatic: true,
+      start: "23:00",
+      end: "02:00",
+    });
+    const { el } = await mount(stubApi({ getBoxUpgradeSettings }));
+    el.canManageUpgrades = true;
+    const line = () => text(q(el, "[data-test=row-automatic] .words"));
+    await expect.poll(line).toBe("The box could not read upgrade settings.");
+    await userEvent.click(q(el, "[data-test=automatic-upgrades]")!);
+    await expect.poll(line).toBe("On, between 23:00 and 02:00");
+  });
+
+  it("shows why automatic upgrades are off with a spare and offers no change", async () => {
+    openTab("upgrades");
+    const { el } = await mount(
+      stubApi({}, health({ shutdown: { phase: "idle", available: true, paired: true } })),
+    );
+    el.canManageUpgrades = true;
+    await el.updateComplete;
+    const row = q(el, "[data-test=row-automatic]");
+    expect(text(row)).toContain("Off while there is a spare box");
+    expect(row?.querySelector(".dot, wt-button")).toBeNull();
   });
 
   it.each([
     ["en", "upgraded", "Waitron version", "Upgraded from 1.2.2 to 1.2.3"],
-    ["en", "rolled-back", "Waitron version", "Reopened version 1.2.2. The offer was for 1.2.3."],
+    [
+      "en",
+      "rolled-back",
+      "Waitron version",
+      "The upgrade to 1.2.3 did not work. The box went back to 1.2.2.",
+    ],
     [
       "es",
       "rolled-back",
       "Versión de Waitron",
-      "Volvió a la versión 1.2.2. La versión ofrecida era la 1.2.3.",
+      "La actualización a 1.2.3 no ha funcionado. El servidor ha vuelto a 1.2.2.",
     ],
   ] as const)("shows the finished upgrade in %s after %s", async (locale, status, label, line) => {
     openTab("upgrades");
@@ -660,8 +702,13 @@ describe("dashboard-box-status-screen", () => {
     expect(text(row?.querySelector(".name") ?? null)).toBe(label);
     expect(text(row?.querySelector(".line") ?? null)).toBe(line);
     expect(text(row?.querySelector(".detail") ?? null)).toBe(formatRecentMinute(finishedAt));
-    expect(row?.querySelector(".dot")).toBeNull();
-    expect(row?.hasAttribute("data-state")).toBe(false);
+    if (status === "rolled-back") {
+      expect(row?.getAttribute("data-state")).toBe("attention");
+      expect(row?.querySelector(".dot.attention")).not.toBeNull();
+    } else {
+      expect(row?.querySelector(".dot")).toBeNull();
+      expect(row?.hasAttribute("data-state")).toBe(false);
+    }
   });
 
   it("keeps the offered version in the question until saved and refuses a replacement", async () => {
@@ -829,6 +876,8 @@ describe("dashboard-box-status-screen", () => {
     await expect.poll(() => getBoxHealth.mock.calls.length).toBe(2);
     await userEvent.click(dialog.querySelector("[data-test=save]")!);
     await expect.poll(go).toBeNull();
+    expect(text(q(el, "[data-test=row-automatic] .words"))).toBe("Off");
+    expect(q(el, "[data-test=row-automatic] .dot")).toBeNull();
     pending.resolve({ ...previous, at: "2026-10-22T19:51:00.000Z" });
     await expect.poll(() => text(q(el, "[data-test=legend]"))).toContain("19:51");
     expect(go()).toBeNull();
@@ -892,7 +941,221 @@ describe("dashboard-box-status-screen", () => {
     expect(q(el, "[data-test=row-upgrade]")).toBeNull();
   });
 
-  it("shows the spare copy limit and receives freshness through the passive page refresh", async () => {
+  it("does not give an all-clear before the scheduled read answers or after it fails", async () => {
+    const read = deferred<never>();
+    const api = stubApi({ getBackupStatus: () => read.promise });
+    const { el } = await mount(api, () => true);
+    const backups = () => q(el, "[data-test=row-bucket]")!;
+    expect(backups()).toBeNull();
+    expect(q(el, "[slot=leading-box] .station-dot")).toBeNull();
+    read.reject(new Error("unavailable"));
+    await flush(el);
+    expect(backups().querySelector(".dot")).toBeNull();
+    expect(q(el, "[data-test=row-clock]")!.closest("[data-test=load-error]")).toBeNull();
+    expect(text(backups())).toContain("The backup status could not be loaded.");
+    expect(
+      el.shadowRoot!.textContent!.match(/The backup status could not be loaded/g),
+    ).toHaveLength(1);
+    expect(q(el, "[data-first-read-retry]")).not.toBeNull();
+  });
+
+  it("keeps Try again beside a backup alert when the first read fails", async () => {
+    const { el } = await mount(
+      stubApi(
+        {
+          getBackupStatus: vi.fn().mockRejectedValue(new Error("offline")),
+        },
+        health(),
+        [alert("backup.stream_stopped", "backup", { params: { reason: "disk_full" } })],
+      ),
+      () => true,
+    );
+    expect(text(q(el, "[data-test=row-bucket]"))).toContain("continuous copy is stopped");
+    expect(q(el, "[data-test=row-bucket] [data-first-read-retry]")).not.toBeNull();
+  });
+
+  it("makes no claim about existing copies with unreadable backup settings", async () => {
+    const { el } = await mount(
+      stubApi({ getBackupStatus: async () => unusable() }, health({ stream: { state: "off" } })),
+      () => true,
+    );
+    expect(text(q(el, "[data-test=row-bucket] .line"))).toContain("settings");
+    expect(q(el, "[data-test=row-bucket] .detail")).toBeNull();
+  });
+
+  it("keeps the last good backup warning and retries a failed refresh", async () => {
+    const getBackupStatus = vi
+      .fn()
+      .mockResolvedValueOnce(scheduled([place("bucket", { stale: true })]))
+      .mockResolvedValueOnce(scheduled([place("bucket", { stale: true })]))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(switchedOff());
+    const getBoxHealth = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue(health());
+    const api = stubApi({ getBackupStatus, getBoxHealth });
+    const { el } = await mount(api, () => true);
+    api.liveData.refresh();
+    await flush(el);
+    const line = () => text(q(el, "[data-test=row-bucket]"));
+    expect(line()).toContain("overdue");
+    api.liveData.refresh();
+    await flush(el);
+    expect(line()).toContain("overdue");
+    expect(q(el, "[data-first-read-retry]")).toBeNull();
+    api.liveData.refresh();
+    await flush(el);
+    expect(q(el, "[data-test=load-error]")).toBeNull();
+    expect(line()).toContain("The backup status could not be loaded.");
+    await userEvent.click(q(el, "[data-first-read-retry]")!);
+    await expect.poll(line).toContain("Up to date");
+  });
+
+  it("accepts local-only backups in Demo alone", async () => {
+    const api = stubApi(
+      { getBackupStatus: async () => scheduled([place("primary")]) },
+      health({ stream: { state: "off" } }),
+    );
+    const { el } = await mount(api, () => true);
+    const backups = () => q(el, "[data-test=row-bucket]")!;
+    expect(backups().getAttribute("data-state")).toBe("attention");
+    el.onboardingIntent = "demo";
+    await el.updateComplete;
+    expect(backups().getAttribute("data-state")).toBe("ok");
+  });
+
+  it("refreshes the hours when a second manager turns upgrades off", async () => {
+    const getBoxUpgradeSettings = vi
+      .fn()
+      .mockResolvedValueOnce({ automatic: true, start: "02:00", end: "04:00" })
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ automatic: false });
+    const api = stubApi({ getBoxUpgradeSettings });
+    const { el } = await mount(api);
+    el.canManageUpgrades = true;
+    const line = () => text(q(el, "[data-test=row-automatic] .words"));
+    await flush(el);
+    expect(line()).toContain("02:00");
+    api.liveData.refresh();
+    await flush(el);
+    expect(line()).toBe("On, between 02:00 and 04:00");
+    api.liveData.refresh();
+    await flush(el);
+    expect(line()).toContain("02:00");
+    expect(line()).toContain(t("box_status.upgrade_settings.read_failed"));
+    api.liveData.refresh();
+    await flush(el);
+    expect(line()).toBe("Off");
+  });
+
+  it("keeps the hours during shutdown without Change", async () => {
+    openTab("upgrades");
+    const { el } = await mount(
+      stubApi(
+        { getBoxUpgradeSettings: async () => ({ automatic: true, start: "02:00", end: "04:00" }) },
+        health({ shutdown: { phase: "checking", available: true } }),
+      ),
+    );
+    el.canManageUpgrades = true;
+    await flush(el);
+    expect(text(q(el, "[data-test=row-automatic]"))).toContain("On, between 02:00 and 04:00");
+    expect(q(el, "[data-test=automatic-upgrades]")).toBeNull();
+  });
+
+  it("leaves healthy rows without Go to buttons", async () => {
+    const { el } = await mount(stubApi(), () => true);
+    expect(qa(el, "[data-test=go-to]")).toHaveLength(0);
+  });
+
+  it("keeps two overdue destinations alongside a stopped copy and its cause", async () => {
+    const { el } = await mount(
+      stubApi(
+        {
+          getBackupStatus: async () =>
+            scheduled([place("bucket", { stale: true }), place("primary", { stale: true })]),
+        },
+        health(),
+        [
+          alert("backup.stream_stopped", "backup", { params: { reason: "disk_full" } }),
+          ...["bucket", "primary"].map((destination) =>
+            alert("backup.destination_overdue", "backup", { params: { destination } }),
+          ),
+        ],
+      ),
+      () => true,
+    );
+    const words = text(q(el, "[data-test=row-bucket]"));
+    expect.soft(words.match(/are overdue/g)).toHaveLength(2);
+    expect.soft(words.match(/continuous copy is stopped/g)).toHaveLength(1);
+    expect(words).toContain("New changes are not reaching it");
+    expect(qa(el, "[data-test=row-bucket] .detail").length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("counts hidden printer alerts on a replaced box", async () => {
+    const { el } = await mount(
+      stubApi({}, health({ role: "replaced", canFree: false }), [PRINTER_ALERT]),
+    );
+    expect(text(q(el, "[data-test=other]"))).toContain("1 other alert");
+  });
+
+  it("does not describe unread machines as absent", async () => {
+    const { el } = await mount(
+      stubApi({}, health({ readers: [], noticesUnavailable: ["other-card-machines"] })),
+    );
+    expect(text(q(el, "[data-test=row-readers]"))).toContain(t("box_status.checks_unavailable"));
+    expect(q(el, "[data-test=row-readers] .dot")).toBeNull();
+  });
+
+  it("omits repeated faults but keeps distinct alerts", async () => {
+    const codes = ["storage.disk_full", "clock.unusable"];
+    const { el } = await mount(
+      stubApi(
+        {},
+        health({
+          notices: codes.map((code) => ({
+            key: code,
+            code,
+            owner: "box",
+            params: {},
+            severity: "error",
+          })),
+          stream: { state: "off" },
+        }),
+        [...codes.map((code) => alert(code, "box")), alert("backup.disabled", "backup")],
+      ),
+      () => true,
+    );
+    expect(qa(el, "[data-test=row-alert]").map(text)).toEqual([]);
+  });
+
+  it("shows the newest backup, but an overdue destination still takes precedence", async () => {
+    vi.setSystemTime(new Date("2026-10-22T20:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const older = place("bucket", { lastBackupAt: "2026-10-22T18:00:00Z" });
+    const newer = place("primary", { lastBackupAt: "2026-10-22T19:45:00Z" });
+    const getBackupStatus = vi
+      .fn()
+      .mockResolvedValueOnce(scheduled([older]))
+      .mockResolvedValue(scheduled([{ ...older, stale: true }, newer]));
+    const api = stubApi({ getBackupStatus }, health(), [
+      alert("backup.destination_overdue", "backup", { params: { destination: "bucket" } }),
+    ]);
+    const { el } = await mount(api, () => true);
+    const backups = () => q(el, "[data-test=row-bucket]")!;
+    expect(text(backups())).toContain("Last backup · Today 19:44");
+    api.liveData.refresh();
+    await flush(el);
+    expect(text(backups())).toContain("Last backup · Today 19:45");
+    expect(text(backups()).match(/Backups to off-box storage are overdue/g)).toHaveLength(1);
+    expect(backups().getAttribute("data-state")).toBe("attention");
+  });
+
+  it("shows the spare copy without instructions and receives freshness through the passive page refresh", async () => {
     const spare = {
       peerNodeId: "spare",
       generation: "gen-1-main-20261114T120000Z",
@@ -922,9 +1185,10 @@ describe("dashboard-box-status-screen", () => {
         ),
     });
     const { el } = await mount(api);
-    expect(q(el, "[data-test=row-bucket]")).toBeNull();
+    expect(text(q(el, "[data-test=row-bucket] .name"))).toBe("Backups");
+    expect(text(q(el, "[data-test=row-bucket] .line"))).toBe("Backups off");
     expect(text(q(el, "[data-test=row-spare]"))).toContain("Rebuilding the copy");
-    expect(text(q(el, "[data-test=row-spare]"))).toContain(
+    expect(text(q(el, "[data-test=row-spare]"))).not.toContain(
       "A switch first brings this spare's copy up to date.",
     );
     api.liveData.refresh();
@@ -938,32 +1202,31 @@ describe("dashboard-box-status-screen", () => {
       setLocale(locale);
       const api = stubApi(
         {},
-        health({}, { freeBytes: 0, reclaimable: { bytes: 0, backupRunning: false } }),
+        health(
+          {
+            notices: [
+              {
+                key: "full",
+                code: "storage.disk_full",
+                severity: "error",
+                owner: "box",
+                params: {},
+              },
+            ],
+          },
+          { freeBytes: 0, reclaimable: { bytes: 0, backupRunning: false } },
+        ),
       );
-      const { el } = await mount(api);
-      expect(text(freeButton(el))).toBe(t("box_status.free_nothing"));
-      expect(freeButton(el)!.hasAttribute("disabled")).toBe(true);
-      const guidance = text(q(el, "[data-test=fillers]"));
-      expect(guidance).toContain(t("backup.title"));
-      if (locale === "en") {
-        expect(guidance).toContain(
-          "only after a new backup succeeds, or before a backup that is short of room",
-        );
-        expect(guidance).toContain("cannot free a full disk now");
-        expect(guidance).not.toContain("Leave without changes to stop");
-        expect(guidance).toContain("database, backup encryption key and saved backups");
-        expect(guidance).not.toMatch(/installer|installed|support/i);
-      } else {
-        expect(guidance).toBe(es["box_status.fillers"]);
-        expect(guidance).toContain("solo se borran después de guardar una nueva");
-        expect(guidance).toContain("o antes de una copia si falta sitio");
-        expect(guidance).toContain("no libera espacio de inmediato en un disco lleno");
-        expect(guidance).not.toContain("Sal sin hacer cambios para parar");
-        expect(guidance).toContain(
-          "Conserva la base de datos, la clave de cifrado de copias y las copias guardadas",
-        );
-        expect(guidance).not.toMatch(/instal|soporte|encargad|gerente|responsable/i);
-      }
+      const { el } = await mount(api, (screen) => screen === "backup");
+      expect(freeButton(el)).toBeNull();
+      const disk = q(el, "[data-test=row-disk]")!;
+      expect(text(disk)).toContain(
+        locale === "en"
+          ? "The box has nothing it can delete by itself."
+          : "El servidor no tiene nada que pueda borrar por sí solo.",
+      );
+      expect(text(disk.querySelector("[data-test=go-to]"))).toContain(t("nav.backup"));
+      expect(q(el, "[data-test=fillers]")).toBeNull();
       cleanupWidgets();
       expect(api.freeBoxSpace).not.toHaveBeenCalled();
     },
@@ -984,20 +1247,17 @@ describe("dashboard-box-status-screen", () => {
     ]);
     expect(rows.map((row) => row.getAttribute("data-state"))).toEqual(Array(7).fill("ok"));
     expect(text(q(el, "[data-test=row-disk] .name"))).toBe(t("box_status.part.disk"));
-    expect(text(q(el, "[data-test=legend]"))).toContain(
-      t("box_status.legend").split("·")[1]!.trim(),
-    );
-    expect(text(q(el, "[data-test=fillers]"))).toBe(t("box_status.fillers"));
+    expect(q(el, "[data-test=fillers]")).toBeNull();
   });
 
-  it("never breaks the Updated line's time across two lines", async () => {
+  it("never breaks the Last checked line's time across two lines", async () => {
     vi.setSystemTime(new Date("2026-10-22T20:00:00Z"));
     onTestFinished(() => {
       vi.useRealTimers();
     });
     const { el } = await mount(stubApi());
     const legend = q(el, "[data-test=legend]") as HTMLElement;
-    expect(legend.textContent).toContain("Updated Today\u00a019:45");
+    expect(legend.textContent).toContain("Last checked · Today\u00a019:45");
     const broken: string[] = [];
     let checked = 0;
     for (let width = 260; width >= 40; width -= 1) {
@@ -1010,7 +1270,7 @@ describe("dashboard-box-status-screen", () => {
     expect(broken).toEqual([]);
   });
 
-  it("refreshes the last sale and Updated at browser midnight without another health read", async () => {
+  it("refreshes the last sale and Last checked at browser midnight without another health read", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     vi.setSystemTime(new Date(2026, 9, 22, 23, 59, 59));
     onTestFinished(() => {
@@ -1028,12 +1288,12 @@ describe("dashboard-box-status-screen", () => {
     const sale = () => text(q(el, "[data-test=row-sales] .detail"));
     const updated = () => text(q(el, "[data-test=legend]"));
     expect(sale()).toBe("Last sale · Today 19:43");
-    expect(updated()).toContain("Updated Today 19:45");
+    expect(updated()).toBe("Last checked · Today 19:45");
 
     await vi.advanceTimersByTimeAsync(1000);
     await el.updateComplete;
     expect(sale()).toBe("Last sale · Yesterday 19:43");
-    expect(updated()).toContain("Updated Yesterday 19:45");
+    expect(updated()).toBe("Last checked · Yesterday 19:45");
     expect(api.getBoxHealth).toHaveBeenCalledTimes(1);
   });
 
@@ -1071,7 +1331,7 @@ describe("dashboard-box-status-screen", () => {
     const big = await mount(stubApi());
     expect(text(freeButton(big.el))).toBe(fill("box_status.free", { size: size(45_000_000) }));
     expect(text(freeButton(big.el))).toBe("Free 45 MB");
-    expect(freeButton(big.el)!.getAttribute("variant")).toBe("primary");
+    expect(freeButton(big.el)!.getAttribute("variant")).toBe("secondary");
     expect(freeButton(big.el)!.hasAttribute("disabled")).toBe(false);
     cleanupWidgets();
 
@@ -1079,16 +1339,15 @@ describe("dashboard-box-status-screen", () => {
       stubApi({}, health({}, { reclaimable: { bytes: 500_000, backupRunning: false } })),
     );
     expect(text(freeButton(least.el))).toBe("Free 1 MB");
-    expect(freeButton(least.el)!.getAttribute("variant")).toBe("primary");
+    expect(freeButton(least.el)!.getAttribute("variant")).toBe("secondary");
     expect(freeButton(least.el)!.hasAttribute("disabled")).toBe(false);
     cleanupWidgets();
 
     const below = await mount(
       stubApi({}, health({}, { reclaimable: { bytes: 499_999, backupRunning: false } })),
     );
-    expect(text(freeButton(below.el))).toBe(t("box_status.free_nothing"));
-    expect(freeButton(below.el)!.getAttribute("variant")).toBe("secondary");
-    expect(freeButton(below.el)!.hasAttribute("disabled")).toBe(true);
+    expect(freeButton(below.el)).toBeNull();
+    expect(text(q(below.el, "[data-test=row-disk]"))).not.toContain("delete");
   });
 
   it("shows box status loading shapes and offers no free-space button before the first answer", async () => {
@@ -1106,7 +1365,7 @@ describe("dashboard-box-status-screen", () => {
     expect(freeButton(el)).toBeNull();
     pending.resolve(health());
     await flush(el);
-    expect(freeButton(el)!.getAttribute("variant")).toBe("primary");
+    expect(freeButton(el)!.getAttribute("variant")).toBe("secondary");
     expect(tab.matches(":focus")).toBe(true);
   });
 
@@ -1138,7 +1397,7 @@ describe("dashboard-box-status-screen", () => {
     expect(q(el, `[data-test=box-${pending}-loading] ${notice}`)).not.toBeNull();
   });
 
-  it("frees once per press, stays blue and disabled while sent, then reads the box and the bell again", async () => {
+  it("frees once per press, stays outlined and disabled while sent, then reads the box and the bell again", async () => {
     const sent = deferred<FreedSpaceView>();
     const api = stubApi({ freeBoxSpace: vi.fn().mockReturnValue(sent.promise) });
     const { el } = await mount(api);
@@ -1147,7 +1406,7 @@ describe("dashboard-box-status-screen", () => {
 
     await userEvent.click(freeButton(el)!);
     await el.updateComplete;
-    expect(freeButton(el)!.getAttribute("variant")).toBe("primary");
+    expect(freeButton(el)!.getAttribute("variant")).toBe("secondary");
     expect(freeButton(el)!.hasAttribute("disabled")).toBe(true);
     freeButton(el)!.click();
     await el.updateComplete;
@@ -1277,7 +1536,7 @@ describe("dashboard-box-status-screen", () => {
 
     refreshed.resolve(health({}, { reclaimable: { bytes: 499_999, backupRunning: false } }));
     await flush(el);
-    expect(text(freeButton(el))).toBe(t("box_status.free_nothing"));
+    expect(freeButton(el)).toBeNull();
   });
 
   it("shows a failed refresh after a press as a failed read, not a failed press", async () => {
@@ -1474,7 +1733,7 @@ describe("dashboard-box-status-screen", () => {
   });
 
   it.each([true, false])(
-    "links an ended connection only to a Cloud copy (Cloud %s)",
+    "keeps the scheduled Cloud alert alongside a local copy failure (Cloud copy %s)",
     async (cloud) => {
       const ended = alert("backup.destination_overdue", "backup", {
         params: { destination: "cloud", cloudEnded: true },
@@ -1488,9 +1747,9 @@ describe("dashboard-box-status-screen", () => {
       };
       const { el } = await mount(stubApi({}, health({ stream }), [ended]), () => true);
       const bucket = q(el, "[data-test=row-bucket]")!;
-      expect(text(bucket).includes("no longer connected to Waitron Cloud")).toBe(cloud);
+      expect(text(bucket).includes("no longer connected to Waitron Cloud")).toBe(true);
       expect(text(bucket).includes("Go to Diagnostics")).toBe(!cloud);
-      expect(text(bucket).includes(goToLabel("cloud"))).toBe(cloud);
+      expect(text(bucket).includes(goToLabel("cloud"))).toBe(true);
     },
   );
 
@@ -1549,12 +1808,15 @@ describe("dashboard-box-status-screen", () => {
     );
   });
 
-  it("explains what free-space deletion removes in a help-mode tooltip", async () => {
+  it("explains deletion beside Free and what is kept in Help", async () => {
     const { el } = await mount(stubApi());
     const tooltip = q(el, "[data-test=row-disk] wt-help-tooltip")!;
     expect(tooltip.getAttribute("mode")).toBe("help-mode");
-    expect(tooltip.getAttribute("aria-label")).toBe(t("box_status.free_help_label"));
-    expect(text(tooltip)).toBe(t("box_status.free_help"));
+    expect(tooltip.getAttribute("aria-label")).toBe("What Free keeps");
+    expect(text(tooltip)).toBe("Your sales, settings and backups are kept.");
+    expect(text(q(el, "[data-test=row-disk] .words"))).toContain(
+      "Deletes old crash reports and logs, and files left by an interrupted backup.",
+    );
   });
 
   it.each([
@@ -1590,14 +1852,51 @@ describe("dashboard-box-status-screen", () => {
     expect(q(quiet.el, "[data-test=checks-unavailable]")).toBeNull();
   });
 
-  it("draws the button quiet on a read-only copy, and says why", async () => {
-    const api = stubApi({}, health({ canFree: false }));
+  it.each([
+    ["replaced", "This box has been replaced. It does not sell."],
+    ["removed", "Removed"],
+  ] as const)("shows only local checks on a %s box", async (role, words) => {
+    openTab("selling");
+    const api = stubApi(
+      {
+        getBoxNetwork: async () => ({
+          wired: { connected: true, address: "192.0.2.8" },
+          wifi: { connectedSsidHex: null, savedSsidHex: "426172" },
+          change: null,
+          bootCopy: { state: "absent", reason: "cable-only", failure: null },
+        }),
+      },
+      health({
+        role,
+        canFree: false,
+        notices: [
+          { key: "full", code: "storage.disk_full", severity: "error", owner: "box", params: {} },
+        ],
+      }),
+    );
     const { el } = await mount(api);
-    expect(freeButton(el)!.getAttribute("variant")).toBe("secondary");
-    expect(freeButton(el)!.hasAttribute("disabled")).toBe(true);
-    expect(text(q(el, "[data-test=read-only]"))).toBe(t("box_status.free_read_only"));
-    freeButton(el)!.click();
+    el.canRestart = true;
     await el.updateComplete;
+    expect(q(el, "wt-tabs")).toBeNull();
+    expect(text(q(el, "[data-test=box-role]"))).toBe(words);
+    expect(getComputedStyle(q(el, "[data-test=box-role]")!).fontSize).toBe(
+      getComputedStyle(q(el, "[data-test=row-clock] .line")!).fontSize,
+    );
+    expect(
+      q(el, "[data-test=box-network]")!.getBoundingClientRect().top -
+        q(el, "[data-test=row-disk]")!.getBoundingClientRect().bottom,
+    ).toBeCloseTo(8);
+    expect(qa(el, ".rows li").map((node) => node.getAttribute("data-test"))).toEqual([
+      "row-clock",
+      "row-disk",
+    ]);
+    expect(q(el, "[data-test=row-disk]")?.getAttribute("data-state")).toBe("attention");
+    expect(text(q(el, "[data-test=box-network]"))).toContain("192.0.2.8");
+    expect(
+      q(el, "[data-test=wifi-scan], [data-test=wifi-forget], [data-test=automatic-upgrades]"),
+    ).toBeNull();
+    expect(!!q(el, "[data-test=box-restart]")).toBe(true);
+    expect(freeButton(el)).toBeNull();
     expect(api.freeBoxSpace).not.toHaveBeenCalled();
   });
 });
@@ -1613,14 +1912,15 @@ describe("dashboard-box-status-screen's layout", () => {
     return mounted;
   }
 
-  it.each(["low", "spare", "backup", "unknown"])(
+  it.each(["low", "replaced", "backup", "unknown"])(
     "puts Disk not locked last for %s",
     async (state) => {
       const low = "storage.space_low";
       const params = { freeBytes: 1_800_000_000 };
       const answer = health(
         {
-          canFree: state !== "spare",
+          role: state === "replaced" ? "replaced" : "main",
+          canFree: state !== "replaced",
           notices:
             state === "low"
               ? [{ key: low, code: low, severity: "warning", params, owner: "box" }]
@@ -1647,10 +1947,13 @@ describe("dashboard-box-status-screen's layout", () => {
       const { el } = await mountAt(358, stubApi({}, answer, alerts));
       const words = q(el, "[data-test=row-disk] .words")!;
       expect(q(el, "[data-test=row-disk]")!.getAttribute("data-state")).toBe(
-        state === "low" ? "attention" : "ok",
+        state === "low" || state === "unknown" ? "attention" : "ok",
       );
       if (state === "unknown") expect(words.querySelectorAll(".detail")).toHaveLength(1);
-      if (state === "low") expect(text(words)).toContain(alertMessage(low, params, "en"));
+      if (state === "low") {
+        expect(text(words)).toContain("Nearly full: 1.8 GB free of 32 GB");
+        expect(text(words)).not.toContain(alertMessage(low, params, "en"));
+      }
       expect(text(words.lastElementChild)).toBe(
         "Disk not locked: anybody who steals it can read everything on it.",
       );
@@ -1717,12 +2020,12 @@ describe("dashboard-box-status-screen's layout", () => {
     );
   });
 
-  it("keeps the read-only sentence as close to the details as the details are to the line", async () => {
-    const { el } = await mount(stubApi({}, health({ canFree: false })));
+  it("keeps the disk figures below the line on a replaced box without a Free explanation", async () => {
+    const { el } = await mount(stubApi({}, health({ role: "replaced", canFree: false })));
     const detail = box(el, "[data-test=row-disk] .detail");
     const line = box(el, "[data-test=row-disk] .line");
-    const aside = box(el, "[data-test=row-disk] [data-test=read-only]");
-    expect(aside.top - detail.bottom).toBe(detail.top - line.bottom);
+    expect(detail.top).toBeGreaterThanOrEqual(line.bottom);
+    expect(q(el, "[data-test=row-disk] .aside")).toBeNull();
   });
 });
 
@@ -2359,7 +2662,10 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       const el = await mountClock(waitingApi());
       expect(q(el, "[data-test=row-clock]")!.getAttribute("data-state")).toBe("stopped");
       expect(text(confirmButton(el))).toBe("The date and time are right");
-      expect(text(q(el, "[data-test=row-clock] [data-test=clock-confirm-help]"))).toBe(
+      const help = q(el, "[data-test=clock-confirm] + wt-help-tooltip")!;
+      expect(help.getAttribute("mode")).toBe("help-mode");
+      expect(help.getAttribute("guide-href")).toBe("/help/en/box-status#clock-waiting");
+      expect(text(help)).toBe(
         "Press this only if the date and time above match a clock you trust. If they do not, use “Check with this device's time”.",
       );
       expect(text(openButton(el))).toBe(t("box_status.clock.admin.open"));
@@ -2463,11 +2769,13 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
         );
         expect(text(q(el, "h1"))).toBe(words["nav.box_status"]);
         expect(text(q(el, "[data-test=row-clock] .line"))).toBe(
-          words["box_status.clock.waiting"]!.replace("{agreed}", "1").replace(
-            "{boxAt}",
-            formatAbsoluteTime(BOX_AT, locale),
-          ),
+          words["box_status.sales.clock_waiting"],
         );
+        const clockText = text(q(el, "[data-test=row-clock]"));
+        expect(clockText).toContain(
+          words["box_status.clock.says"]!.replace("{boxAt}", formatAbsoluteTime(BOX_AT, locale)),
+        );
+        expect(clockText).toContain(words["box_status.clock.agreed"]!.replace("{agreed}", "1"));
         await userEvent.click(confirmButton(el)!);
         await flush(el);
         const refusal = q(
@@ -2655,9 +2963,12 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       expect(text(openButton(el))).toBe("Check with this device's time");
       expect(text(confirmButton(el))).toBe(t("box_status.clock.confirm"));
       expect(text(q(el, "[data-test=row-clock] .line"))).toBe(
-        `${fill("box_status.clock.waiting", { agreed: "0", boxAt: "22 Oct 2026 18:10" })} It cannot see its internet time, because the part of the box that reads it is not answering, so it waits like this at every start.`,
+        "Payments wait until the box’s time is confirmed",
       );
-      expect(text(q(el, "[data-test=row-clock] [data-test=clock-confirm-help]"))).toBe(
+      expect(text(q(el, "[data-test=row-clock]"))).toContain(
+        "The box’s clock says 22 Oct 2026 18:10. Devices that agree: 0 of 2. The box cannot tell if its clock is in sync.",
+      );
+      expect(text(q(el, "[data-test=clock-confirm] + wt-help-tooltip"))).toBe(
         "Press this only if the date and time above match a clock you trust, or use “Check with this device's time” to compare them. If they do not match, the box cannot correct its clock while the part that reads its internet time is not answering, so payments keep waiting.",
       );
     });
@@ -2718,9 +3029,10 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       expect(q(el, "[data-test=row-clock] [data-test=clock-admin-sign-in]")).not.toBeNull();
     });
 
-    it("offers neither once the start is confirmed", async () => {
+    it("keeps an unsynchronised clock amber without either action once the start is confirmed", async () => {
       const el = await mountClock(waitingApi({ ...WAITING_CLOCK, waiting: undefined }));
-      expect(q(el, "[data-test=row-clock]")!.getAttribute("data-state")).toBe("ok");
+      expect(q(el, "[data-test=row-clock]")!.getAttribute("data-state")).toBe("attention");
+      expect(text(q(el, "[data-test=row-clock] .line"))).toBe("Not in sync with internet time");
       expect(confirmButton(el)).toBeNull();
       expect(openButton(el)).toBeNull();
     });
@@ -3061,8 +3373,7 @@ describe("couldn't-load panels across the page's reads", () => {
     );
     expect(at.top).toBeLessThanOrEqual(rows.getBoundingClientRect().top);
     expect(at.bottom).toBeGreaterThan(rows.getBoundingClientRect().top);
-    for (const kept of [q(el, "[data-test=legend]")!, rows, q(el, "[data-test=fillers]")!])
-      expect(opacity(kept)).toBeLessThan(1);
+    for (const kept of [q(el, "[data-test=legend]")!, rows]) expect(opacity(kept)).toBeLessThan(1);
   };
 
   it("floats the panel over the kept rows, greyed, when a later read of the box fails", async () => {
@@ -3433,6 +3744,52 @@ it("opens Selling first, then shows Disk space under Box with the worst spoken s
   expect(q(el, "[data-test=row-sales]")?.checkVisibility()).toBe(false);
 });
 
+it("shows no green dot or action before the first sale", async () => {
+  const { el } = await mount(stubApi({}, health({ sales: { lastAt: null } })));
+  expect(text(q(el, "[data-test=row-sales] .line"))).toBe("No sales yet");
+  expect(q(el, "[data-test=row-sales] :is(.dot, wt-button)")).toBeNull();
+});
+
+it.each([
+  ["storage.disk_full", "disk", "Disk space"],
+  ["clock.unusable", "clock", "Clock"],
+  ["waiting", "clock", "Clock"],
+] as const)("takes staff from stopped Sales to the cause for %s", async (cause, target, label) => {
+  openTab("selling");
+  const answer = health({ sales: { lastAt: null } });
+  if (cause === "waiting") {
+    answer.clock.waiting = { boxAt: answer.at, agreed: 1, hostAnswers: true, cause: "start" };
+  } else {
+    answer.notices = [{ key: cause, code: cause, severity: "error", owner: "box", params: {} }];
+  }
+  const { el } = await mount(stubApi({}, answer));
+  const button = q(el, "[data-test=row-sales] wt-button");
+  expect(text(button)).toBe("Go to " + label);
+  await userEvent.click(button!);
+  expect(location.pathname).toBe("/box-status/view/box/row/" + target);
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=row-" + target + "] .name"));
+});
+
+it("keeps the last check and failed checks visible on a replaced box", async () => {
+  const answer = health(
+    { role: "replaced", canFree: false, noticesUnavailable: ["disk"] },
+    { reclaimable: { bytes: 0, backupRunning: true } },
+  );
+  const { el } = await mount(
+    stubApi({ listAlerts: vi.fn().mockRejectedValue(new Error("offline")) }, answer),
+  );
+  expect.soft(text(q(el, "[data-test=legend]"))).toContain("Last checked");
+  expect.soft(q(el, "[data-test=checks-unavailable]")).not.toBeNull();
+  expect.soft(q(el, "[data-test=alerts-unavailable]")).not.toBeNull();
+  expect(q(el, "[data-test=backup-running]")).toBeNull();
+});
+
+it("focuses the linked disk row on a replaced box without tabs", async () => {
+  history.replaceState(null, "", "/box-status/view/box/row/disk");
+  const { el } = await mount(stubApi({}, health({ role: "replaced", canFree: false })));
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=row-disk] .name"));
+});
+
 it("focuses the named row when a link opens Box status before health arrives", async () => {
   const original = location.href;
   onTestFinished(() => history.replaceState(null, "", original));
@@ -3641,7 +3998,10 @@ it("keeps Automatic upgrades pressable when no offer can be refreshed", async ()
     button,
   );
   expect
-    .soft(rect.top - q(el, "[data-test=load-error]")!.getBoundingClientRect().bottom)
+    .soft(
+      q(el, "[data-test=row-automatic]")!.getBoundingClientRect().top -
+        q(el, "[data-test=load-error]")!.getBoundingClientRect().bottom,
+    )
     .toBeCloseTo(16);
   expect.soft(getComputedStyle(q(el, ".legend")!).opacity).toBe("0.5");
   expect(getComputedStyle(q(el, "[slot=leading-box]")!).opacity).toBe(
@@ -3750,6 +4110,15 @@ it("keeps keyboard focus on Restart when the first read recovers from Selling", 
 
 it("withdraws blocked actions as shutdown starts", async () => {
   const current = health({
+    notices: [
+      {
+        key: "fiscal.records_unsent",
+        code: "fiscal.records_unsent",
+        severity: "warning",
+        params: { count: 12 },
+        owner: "box",
+      },
+    ],
     outbox: { lastAcceptedAt: null, waiting: 12, awaitingCertificate: false },
     clock: {
       ...health().clock,
@@ -3892,4 +4261,14 @@ it("places the Basque upgrade choices below the warning beside the sidebar", asy
   const action = q(el, "[data-test=upgrade-allow]")!.getBoundingClientRect();
   expect(action.top).toBeGreaterThanOrEqual(words.bottom);
   expect(q(el, "[data-test=row-upgrade] .actions")!.getBoundingClientRect().left).toBe(words.left);
+});
+
+it("shows the current sync result when the bell still has a previous warning", async () => {
+  const { el } = await mount(
+    stubApi({}, health(), [alert("clock.sync_off", "box", { params: { reason: "off" } })]),
+  );
+  const row = q(el, "[data-test=row-clock]")!;
+  expect(text(row.querySelector(".line"))).toBe("In sync with internet time");
+  expect(row.getAttribute("data-state")).toBe("ok");
+  expect(row.querySelector("[data-test=row-alert]")).toBeNull();
 });

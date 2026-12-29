@@ -1,7 +1,7 @@
 # Estado del servidor
 
 **Estado del servidor** muestra en una sola página si cada parte del servidor funciona: las ventas,
-Hacienda, la copia continua, las impresoras, los lectores de tarjetas, el reloj y el espacio en
+Hacienda, las copias de seguridad, las impresoras, los lectores de tarjetas, el reloj y el espacio en
 disco. También es donde se libera espacio cuando el disco del servidor se llena, y donde un encargado o administrador
 reinicia Waitron en el servidor cuando una alerta lo indica. Para leer el
 registro del servidor, usa **Diagnóstico**.
@@ -37,8 +37,7 @@ La página vuelve a leer el servidor más o menos cada 15 segundos, así que pue
 Estas lecturas automáticas no cuentan como actividad, así que tener la página abierta no mantiene
 tu sesión iniciada.
 
-En un servidor que solo guarda una copia de solo lectura de otro servidor, el botón **Liberar** no se puede
-pulsar, y la página explica por qué bajo **Espacio en disco**.
+En un servidor sustituido solo ves Reloj, Espacio en disco y Red, sin pestañas. Puedes reiniciar un servidor sustituido. No ofrece **Liberar** ni permite cambiar la red wifi.
 
 ## Consulta el registro del servidor {#diagnostics}
 
@@ -57,17 +56,17 @@ comprobar si hay nuevas solicitudes.
 
 ## Lee las filas {#rows}
 
-Cada parte tiene una fila con un punto de color:
+Las filas sin punto son informativas.
 
 - **Verde** significa que la parte está bien.
-- **Ámbar** significa que necesita atención, pero todo sigue funcionando.
+- **Ámbar** significa que algo necesita atención o está sin configurar.
 - **Rojo** significa que algo no se puede guardar o cobrar: el disco está lleno, la hora del
   servidor es tan incorrecta que no se puede registrar una venta, o los cobros esperan a que se
   confirme la hora del servidor. Cualquiera de ellos pone también en rojo **Ventas**.
 
-Cada fila muestra los avisos de esa parte. Las filas **Copia continua**, **Servidor de reserva**,
+Cada fila muestra los avisos de esa parte. Las filas **Copias de seguridad**, **Servidor de reserva**,
 **Impresoras** y **Lectores de tarjetas** tienen un botón **Ir a …**, como **Ir a Copias de seguridad**,
-que abre su propia página cuando puedes abrirla, y un aviso que tiene su propia página añade un botón
+que abre su propia página si la fila está en ámbar o rojo y tienes acceso. Un aviso que tiene su propia página añade un botón
 para esa página. Los avisos que no corresponden a ninguna fila se cuentan encima de las pestañas, junto a
 **Ver todos los avisos**.
 
@@ -82,17 +81,18 @@ Cuando no pasa nada, cada fila dice:
 - **Hacienda**: **Se envían con normalidad**, y cuándo aceptó Hacienda registros del servidor por
   última vez (la hora, según el reloj del servidor, en que el servidor empezó esa ronda de envío). Un
   servidor que no envía registros a Hacienda lo dice.
-- **Copia continua**: **Al día**, con la hora en **Último envío confirmado**. Dice **No
-  configurada** cuando no hay ninguna copia configurada, y cuántos minutos de retraso lleva
-  cuando se retrasa.
-  Si se detiene la copia, lee aquí el motivo y abre [Copias de seguridad](backups.md#bucket-copy) para ver qué puedes hacer.
-- **Servidor de reserva**: cuando el servidor principal copia a un servidor de reserva emparejado, esta fila sustituye
-  a **Copia continua**. Muestra el retraso medido en segundos y cuándo se recibió la
-  última copia. Deja ambos servidores encendidos cuando veas **Actualización pendiente** o
+  Antes de tu primera venta real, puedes ver **Todavía no hay nada que enviar**.
+  En Demostración y Preparación verás **Las ventas de práctica no se envían**.
+- **Copias de seguridad** muestra la hora de la copia más reciente entre las programadas y la continua.
+  Si una copia se retrasa, verás el aviso aunque otra esté al día.
+  Abre [Copias de seguridad](backups.md) para ver los detalles.
+- **Servidor de reserva** muestra la copia continua cuando se envía al servidor de reserva emparejado.
+  En ese caso, **Copias de seguridad** solo muestra las copias programadas.
+  Muestra el retraso medido en segundos y cuándo se recibió la
+  última copia. Deja ambos servidores encendidos cuando veas **Recibiendo los últimos cambios** o
   **Reconstruyendo la copia**.
-  **Actualización desconocida** significa que el servidor principal no puede confirmar su progreso.
-  Abre la página **Servidores** para comprobar el par. Al cambiar, primero se pone al día la copia de este
-  servidor de reserva. La campana avisa si hay cambios pendientes durante más de un minuto o no se puede contactar con el servidor de reserva durante dos minutos.
+  Si ves **El servidor no puede saber cuándo se hizo la copia**, abre la página **Servidores** para comprobar el par.
+  Al cambiar, primero se pone al día la copia de este servidor de reserva. La campana avisa si hay cambios pendientes durante más de un minuto o no se puede contactar con el servidor de reserva durante dos minutos.
 - **Impresoras**: **Sin problemas**, y los nombres de las impresoras configuradas.
   Aquí y en la campana verás el nombre de la estación si un plato enviado en las últimas 24 horas no tiene ticket impreso y la estación no tiene impresora ni pantalla de estación en uso.
 - **Lectores de tarjetas**: **Sin problemas**, y los nombres de los lectores configurados. Un
@@ -100,12 +100,11 @@ Cuando no pasa nada, cada fila dice:
   conexión.** Mientras la campana o esta página están abiertas, el servidor pregunta al proveedor como
   mucho cada cinco minutos, así que puede aparecer con unos minutos de retraso. Esta fila no aparece
   cuando los pagos con tarjeta están desactivados.
-- **Reloj**: **Correcto**, y cuándo comparó el servidor su hora con la de Hacienda por última vez. Si el servidor de reserva discrepa, o un dispositivo mientras el servidor no mantiene su hora por internet, compara ambos relojes antes de elegir cuál corregir.
-  Cuando no tiene una comparación válida, por ejemplo justo después de arrancar el servidor, dice
-  **Aún no se ha comparado con Hacienda**.
-- **Espacio en disco**: cuánto espacio queda libre del total, y cuánto ocupan la base de datos,
-  las copias guardadas en el servidor, los registros de actividad y el resto del disco. El resto del
-  disco incluye unos 8 MB que el servidor guarda en reserva para poder arrancar y quitar, con el disco
+  Si solo usas datáfonos independientes, verás sus nombres sin punto.
+- **Reloj** indica si el servidor está sincronizado con la hora de internet. Si el servidor de reserva discrepa, o un dispositivo mientras el servidor no mantiene su hora por internet, compara ambos relojes antes de elegir cuál corregir.
+- **Espacio en disco**: cuánto espacio queda libre del total, y cuánto ocupan tus datos,
+  las copias guardadas en el servidor, los registros de actividad y todo lo demás. **Todo lo demás**
+  incluye unos 8 MB que el servidor guarda en reserva para poder arrancar y quitar, con el disco
   lleno, lo que ya no necesita. Tras un arranque que usó ese espacio, las cajas siguen paradas
   hasta que quedan libres unos 24 MB y el servidor ha vuelto a apartar los 8 MB.
   Si ves **Disco sin bloquear**, quien robe el disco podrá leer todo lo que hay en él.
@@ -140,7 +139,7 @@ se han podido hacer, la página avisa de que puede no mostrar todos los problema
 
 ## Configura el horario nocturno de actualización {#automatic-upgrades}
 
-En **Sistema → Estado del servidor → Actualizaciones**, elige **Actualizaciones automáticas**. Introduce las horas
+En **Sistema → Estado del servidor → Actualizaciones**, **Actualizaciones automáticas** indica si están activadas y en qué horario. Elige **Cambiar**. Introduce las horas
 de inicio y fin en la hora local del establecimiento, con al menos 60 minutos entre ambas. La
 hora de fin puede ser después de medianoche.
 
@@ -186,19 +185,14 @@ elimine. Para volver a usarla, busca la red e introduce su contraseña de nuevo.
 
 ## Vuelve a intentar los registros que esperan {#retry-now}
 
-En un servidor que envía registros a Hacienda, la fila **Hacienda** tiene un botón **Reintentar
-ahora**. Después de un envío fallido, el servidor hace una pausa antes de volver a intentar los
-registros que esperan. **Reintentar ahora** los vuelve a intentar sin esperar a que acabe esa
-pausa. Solo se puede pulsar mientras la fila dice que hay registros sin enviar.
+Después de un envío fallido, el servidor hace una pausa. Si quedan registros pendientes y el servidor tiene el certificado, pulsa **Reintentar ahora** en la fila **Hacienda** para saltarte la pausa.
 
 Después de pulsarlo, la fila dice cuántos registros se volverán a intentar. Puede que no salgan
 enseguida: Hacienda pide una espera entre dos envíos, y los registros se intentan cuando permite el
 siguiente envío, salvo que un lote completo de 1.000 registros puede salir enseguida. Si el servidor
 sigue sin poder conectar con Hacienda, vuelven a esperar.
 
-Mientras el servidor no tenga el certificado de la AEAT, no se envía nada, así que **Reintentar
-ahora** no se puede pulsar y la fila explica por qué. Instala el certificado en **Ajustes del local → Negocio**. El servidor lo vuelve a intentar en cinco minutos como mucho, y después el botón se puede
-pulsar mientras sigan quedando registros sin enviar.
+Sin el certificado, la fila explica por qué el servidor no puede enviar los registros. Instala el certificado en **Ajustes del local → Negocio**. El servidor lo vuelve a intentar en cinco minutos como mucho.
 
 Los registros parados después de que Hacienda rechazara varios seguidos por el mismo motivo no se
 liberan con **Reintentar ahora**. El servidor sigue intentando el primero de ellos cada hora, y el
@@ -237,8 +231,7 @@ el resultado.
 ## Libera espacio en el servidor {#free-space}
 
 El botón **Liberar** de la fila **Espacio en disco** muestra cuánto puede liberar antes de que lo
-pulses, por ejemplo **Liberar 120 MB**. Cuando no hay casi nada que liberar, dice **Nada que
-liberar** y no se puede pulsar.
+pulses, por ejemplo **Liberar 120 MB**. Si apenas queda espacio que liberar, el botón desaparece. Si el disco está casi lleno o lleno y las copias ocupan espacio, puedes abrir **Copias de seguridad** desde esta fila.
 
 **Liberar** solo borra archivos que el servidor ya no necesita:
 
@@ -403,21 +396,19 @@ hora.
 
 ## Cuando los cobros esperan la hora del servidor {#clock-waiting}
 
-Tras un arranque, el servidor no acepta cobros hasta que se confirma su hora. Los pedidos siguen
-llegando a la estación. La fila **Reloj** dice entonces **Esperando a que se conecten dispositivos y
-coincidan con la hora del servidor**, con la fecha y la hora del servidor, y la campana muestra un aviso
-que lo dice. El servidor también espera cuando su reloj salta más de un minuto, hacia delante o hacia
-atrás, mientras no se pone en hora por internet: la fila **Reloj** empieza entonces con **El reloj
-del servidor ha saltado**, y su hora se confirma de las mismas maneras.
+Al arrancar, **Reloj** indica **No se puede cobrar hasta que se confirme la hora del servidor**.
+Ves la fecha y la hora del servidor y cuántos dispositivos coinciden. La campana también te avisa.
+Los pedidos siguen llegando a la estación.
 
-El servidor también espera cuando Hacienda rechaza una venta por tener fecha futura mientras el servidor
-no se pone en hora por internet: la fila **Reloj** empieza entonces con **Hacienda rechazó una
-venta**. Que los dispositivos coincidan con el servidor no termina esta espera: confirma o corrige la
-hora en esta página, o el personal usa **Comprobar la hora** en una caja.
+Si el reloj se adelanta o se atrasa más de un minuto sin estar sincronizado por internet,
+también ves **El reloj del servidor ha saltado**. Puedes confirmar la hora de las mismas maneras.
 
-Cuando la fila **Reloj** dice **El productor del software nuevo necesita una nueva instalación
-fiscal**, que los dispositivos coincidan con el servidor tampoco termina la espera: confirma o corrige
-la hora de las mismas maneras.
+Si Hacienda rechaza una venta con fecha futura mientras el reloj no está sincronizado, ves
+**Hacienda ha rechazado una venta por su hora**. No basta con que los dispositivos coincidan.
+Confirma o corrige la hora aquí o usa **Comprobar la hora** en una caja.
+
+Cuando un nuevo productor del software necesita una nueva instalación fiscal, ves la fecha y la
+hora del servidor sin el número de dispositivos. Tampoco basta con que coincidan en este caso.
 
 El servidor confirma su hora por sí solo en cuanto su [servicio de hora](box-status.md#clock-service)
 contacta con un servidor de hora por internet, o, salvo si espera por una venta
@@ -439,11 +430,7 @@ hasta que esa parte responda.
 
 ## El servicio de hora del servidor {#clock-service}
 
-El servidor tiene un servicio de hora que mantiene su reloj en hora por internet. Cuando el servidor
-puede leer ese servicio, la fila **Reloj** dice **Se pone en hora por internet** cuando el servicio
-funciona y ha contactado con un servidor de hora, y **No se pone en hora por internet** en otro
-caso. Cuando el servidor no puede leerlo, por ejemplo en un portátil, la fila no dice ninguna de las
-dos.
+Cuando el servidor puede consultar el servicio de hora, ves **Sincronizado con la hora de internet** o **No sincronizado con la hora de internet**. Si el servicio no responde, la fila dice **El servidor no puede saber si su reloj está sincronizado**.
 
 Cuando el servicio no mantiene el reloj en hora, la campana avisa a las personas que pueden
 gestionar el sistema. El aviso llega solo por la campana, no por correo, y dice por qué:

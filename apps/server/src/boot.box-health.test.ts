@@ -260,7 +260,7 @@ describe("the running server's Box status read and free-space deletion", () => {
         expect(read.status).toBe(403);
         expect(await read.json()).toMatchObject({ error: { code: "node.spare", params: {} } });
       } else {
-        expect((await box.get()).canFree).toBe(false);
+        expect(await box.get()).toMatchObject({ canFree: false, role: "replaced" });
       }
       const refused = await box.free();
       expect(refused.status).toBe(403);

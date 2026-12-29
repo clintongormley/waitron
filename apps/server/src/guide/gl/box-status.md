@@ -1,7 +1,7 @@
 # Estado do servidor
 
 En **Estado do servidor** ves nunha soa páxina como funcionan as vendas, os envíos á Axencia Tributaria,
-a copia continua, as impresoras, os lectores de tarxetas e o reloxo, e canto espazo queda no disco.
+as copias de seguridade, as impresoras, os lectores de tarxetas e o reloxo, e canto espazo queda no disco.
 Aquí podes liberar espazo cando se enche o disco. Se un aviso pide reiniciar Waitron no servidor,
 un responsable ou un administrador pode facelo aquí. Para ler o rexistro de actividade, abre **Diagnóstico**.
 
@@ -33,8 +33,7 @@ Só ven esta opción as persoas que poden xestionar o sistema.
 A páxina consulta o servidor cada 15 segundos aproximadamente. Podes deixala aberta.
 As consultas automáticas non contan como actividade, polo que non manteñen a sesión aberta.
 
-Se o servidor só conserva unha copia de só lectura doutro servidor, non podes premer **Libera**.
-En **Espazo no disco** ves o motivo.
+Nun servidor substituído só ves Reloxo, Espazo no disco e Rede, sen lapelas. Podes reiniciar un servidor substituído. Non ofrece **Libera** nin permite cambiar a rede wifi.
 
 ## Consulta o rexistro de actividade do servidor {#diagnostics}
 
@@ -52,17 +51,17 @@ para eliminala do servidor. Con **Actualiza as descricións** podes ver se chego
 
 ## Interpreta as filas {#rows}
 
-Cada parte ten unha fila cun punto de cor.
+As filas sen punto son informativas.
 
 - **Verde** indica que todo vai ben.
-- **Ámbar** indica que algo precisa atención, aínda que todo segue a funcionar.
+- **Ámbar** indica que algo precisa atención ou está sen configurar.
 - **Vermello** indica que algo non se pode gardar ou cobrar. O disco está cheo, a data do servidor
   impide rexistrar vendas ou os cobramentos agardan a que se confirme a hora. En todos estes casos
   tamén se pon en vermello a fila **Vendas**.
 
-Cada fila amosa os avisos que lle corresponden. En **Copia continua**, **Servidor de reserva**,
+Cada fila amosa os avisos que lle corresponden. En **Copias de seguridade**, **Servidor de reserva**,
 **Impresoras** e **Lectores de tarxetas** tes un botón **Vai a…** para abrir a páxina correspondente
-se tes acceso, por exemplo **Vai a Copias de seguridade**. Se un aviso ten páxina propia, tamén
+se tes acceso e a fila está en ámbar ou vermello, por exemplo **Vai a Copias de seguridade**. Se un aviso ten páxina propia, tamén
 aparece un botón para abrila. Enriba das lapelas, a carón de **Ve todos os avisos**, ves cantos
 avisos non corresponden a ningunha fila.
 
@@ -77,14 +76,17 @@ Cando todo vai ben, ves o seguinte.
 - **Axencia Tributaria** indica **Envíanse con normalidade** e a última vez que a Axencia Tributaria
   aceptou rexistros. A hora é a do inicio desa quenda de envíos segundo o reloxo do servidor.
   Se o servidor non envía rexistros á Axencia Tributaria, indícao aquí.
-- **Copia continua** indica **Ao día** e a hora do **Último envío confirmado**. Se non hai copia,
-  indica **Sen configurar**. Se leva atraso, ves cantos minutos. Se para, le aquí o motivo
-  e abre [Copias de seguridade](backups.md#bucket-copy) para ver as opcións.
-- **Servidor de reserva** substitúe a **Copia continua** cando o principal copia a un servidor de
-  reserva vinculado. Ves o atraso medido en segundos e cando aplicou a última actualización.
-  Se ves **Actualización pendente** ou **Reconstruíndo a copia**, deixa os dous servidores acendidos.
-  **Estado da copia descoñecido** significa que o principal non pode confirmar o progreso.
-  Abre **Servidores** para comprobar a parella. Antes do traspaso ponse ao día a copia da reserva.
+  Antes da primeira venda real, podes ver **Aínda non hai nada que enviar**.
+  En Demostración e Preparación verás **As vendas de práctica non se envían**.
+- **Copias de seguridade** amosa a hora da copia máis recente entre as programadas e a continua.
+  Se unha copia leva atraso, verás o aviso aínda que outra estea ao día.
+  Abre [Copias de seguridade](backups.md) para ver os detalles.
+- **Servidor de reserva** amosa a copia continua cando se envía ao servidor de reserva vinculado.
+  Nese caso, **Copias de seguridade** só amosa as copias programadas.
+  Ves o atraso medido en segundos e cando aplicou a última actualización.
+  Se ves **Recibindo os últimos cambios** ou **Reconstruíndo a copia**, deixa os dous servidores acendidos.
+  Se ves **O servidor non pode saber cando se fixo a copia**, abre **Servidores** para comprobar a parella.
+  Antes do traspaso ponse ao día a copia da reserva.
   A campá avisa se hai máis dun minuto de cambios pendentes ou se pasan dous minutos sen contactar coa reserva.
 - **Impresoras** indica **Non se detectou ningún problema** e os nomes das impresoras configuradas.
   Aquí e na campá verás o nome da estación se un prato enviado nas últimas 24 horas non ten tícket impreso e a estación non ten impresora nin pantalla de estación en uso.
@@ -93,12 +95,11 @@ Cando todo vai ben, ves o seguinte.
   **«Bar» está sen conexión.** Mentres a campá ou esta páxina están abertas, o servidor consulta
   o provedor como máximo unha vez cada cinco minutos. O aviso pode tardar uns minutos.
   Se desactivas os pagamentos con tarxeta, non aparece esta fila.
-- **Reloxo** indica **Correcto** e cando se comparou por última vez coa hora da Axencia Tributaria.
-  Se a hora da reserva non coincide, ou se non coincide a dun dispositivo cando o servidor non se
-  sincroniza por internet, compara os dous reloxos antes de decidir cal corrixir. Se aínda non hai
-  unha comparación válida, por exemplo ao arrancar, ves **Aínda non se comparou coa hora da Axencia Tributaria**.
-- **Espazo no disco** indica o espazo libre e o total, e canto ocupan a base de datos, as copias
-  gardadas no servidor, os rexistros de actividade e o resto do disco. O resto inclúe uns 8 MB
+  Se só usas datáfonos independentes, verás os seus nomes sen punto.
+- **Reloxo** indica se o servidor está sincronizado coa hora de internet. Se a hora da reserva non coincide, ou se non coincide a dun dispositivo cando o servidor non se
+  sincroniza por internet, compara os dous reloxos antes de decidir cal corrixir.
+- **Espazo no disco** indica o espazo libre e o total, e canto ocupan os teus datos, as copias
+  gardadas no servidor, os rexistros de actividade e todo o demais. **Todo o demais** inclúe uns 8 MB
   que o servidor reserva para poder arrancar e eliminar o que xa non precisa co disco cheo.
   Se usa ese espazo ao arrancar, os puntos de venda seguen parados ata que quedan uns 24 MB libres e
   o servidor volve reservar os 8 MB.
@@ -134,7 +135,7 @@ a páxina advirte de que pode haber problemas que non aparezan nela.
 
 ## Configura o horario nocturno das actualizacións {#automatic-upgrades}
 
-En **Sistema → Estado do servidor → Actualizacións**, escolle **Actualizacións automáticas**. Introduce a hora de inicio
+En **Sistema → Estado do servidor → Actualizacións**, **Actualizacións automáticas** indica se están activadas e en que horario. Escolle **Cambia**. Introduce a hora de inicio
 e a de remate na hora do local, cun mínimo de 60 minutos entre elas. Podes rematar despois da medianoite.
 
 **Permite a instalación automática** está activado de xeito predeterminado. Mentres o estea, o servidor
@@ -177,19 +178,14 @@ Se falta a ficha, volve abrir **Estado do servidor** para consultar outra vez o 
 
 ## Volve enviar os rexistros pendentes {#retry-now}
 
-Nos servidores que envían rexistros á Axencia Tributaria, a fila **Axencia Tributaria** ten o botón
-**Téntao de novo agora**. Se falla un envío, o servidor fai unha pausa antes de volver tentalo.
-Con **Téntao de novo agora** saltas esa pausa. Só podes premelo se a fila indica que quedan
-rexistros por enviar.
+Tras un envío fallido, o servidor fai unha pausa. Se quedan rexistros pendentes e o servidor ten o certificado, preme **Téntao de novo agora** na fila **Axencia Tributaria** para saltar a pausa.
 
 Ao premelo ves cantos rexistros se volverán enviar. Pode que non saian decontado.
 A Axencia Tributaria pide un tempo de espera entre envíos e o servidor volve tentalo cando
 se permite o seguinte envío. Un lote completo de 1.000 rexistros pode saír de inmediato.
 Se o servidor segue sen contactar coa Axencia Tributaria, os rexistros volven quedar á espera.
 
-Sen certificado para a Axencia Tributaria non se envía nada. **Téntao de novo agora** queda
-desactivado e a fila explica o motivo. Instala o certificado en **Axustes do local → Negocio**.
-O servidor volve tentalo nun prazo de cinco minutos. Despois podes premer o botón se quedan rexistros pendentes.
+Sen o certificado, a fila explica por que o servidor non pode enviar os rexistros. Instala o certificado en **Axustes do local → Negocio**. O servidor volve tentalo nun prazo de cinco minutos.
 
 Se a Axencia Tributaria rexeita varios rexistros seguidos polo mesmo motivo e quedan retidos,
 **Téntao de novo agora** non os libera. O servidor volve tentar enviar o primeiro cada hora.
@@ -226,8 +222,7 @@ e comproba o resultado.
 ## Libera espazo no servidor {#free-space}
 
 Na fila **Espazo no disco**, o botón **Libera** indica canto espazo podes liberar antes de premelo,
-por exemplo **Libera 120 MB**. Se apenas queda nada que eliminar, indica **Non hai espazo que liberar**
-e non podes premelo.
+por exemplo **Libera 120 MB**. Se apenas queda nada que liberar, o botón desaparece. Se o disco está cheo ou case cheo e as copias ocupan espazo, podes abrir **Copias de seguridade** desde esta fila.
 
 **Libera** só elimina ficheiros que o servidor xa non precisa.
 
@@ -374,19 +369,19 @@ volva agardar pola hora.
 
 ## Cando os cobramentos agardan pola hora do servidor {#clock-waiting}
 
-Tras o arranque, o servidor non acepta pagamentos ata que se confirme a hora. Os pedidos seguen chegando
-á estación. A fila **Reloxo** indica que o servidor agarda a que se conecten dispositivos coa mesma hora,
-amosa a data e a hora do servidor e aparece un aviso na campá. Se o reloxo adianta ou atrasa de golpe
-máis dun minuto sen estar sincronizado por internet, o servidor tamén agarda. En **Reloxo** ves
-**A hora do servidor cambiou de golpe**. Podes confirmar a hora do mesmo xeito.
+Ao arrancar, **Reloxo** indica **Non se pode cobrar ata que se confirme a hora do servidor**.
+Ves a data e a hora do servidor e cantos dispositivos coinciden. A campá tamén te avisa.
+Os pedidos seguen chegando á estación.
 
-O servidor tamén agarda se a Axencia Tributaria rexeita unha venda con data futura cando o reloxo non
-se sincroniza por internet. En **Reloxo** ves **A Axencia Tributaria rexeitou unha venda**.
-Neste caso non abonda con que a hora dos dispositivos coincida. Confirma ou corrixe a hora nesta páxina
-ou usa **Comproba a hora** nun punto de venda.
+Se o reloxo adianta ou atrasa máis dun minuto sen estar sincronizado por internet, tamén ves
+**O reloxo do servidor saltou**. Podes confirmar a hora do mesmo xeito.
 
-Se **Reloxo** indica **O novo produtor do programa precisa unha nova instalación fiscal**, tampouco
-abonda con que coincidan os dispositivos. Confirma ou corrixe a hora do mesmo xeito.
+Se a Axencia Tributaria rexeita unha venda con data futura cando o reloxo non está sincronizado,
+ves **A Axencia Tributaria rexeitou unha venda pola súa hora**. Non abonda con que a hora dos
+dispositivos coincida. Confirma ou corrixe a hora aquí ou usa **Comproba a hora** nun punto de venda.
+
+Cando un novo produtor do programa precisa unha nova instalación fiscal, ves a data e a hora
+do servidor sen o número de dispositivos. Tampouco abonda con que coincidan neste caso.
 
 O servidor confirma a hora por si só en canto o [servizo de hora](box-status.md#clock-service)
 contacta cun servidor de hora por internet. Salvo se agarda por unha venda rexeitada ou unha nova
@@ -405,10 +400,7 @@ en cada arranque. Podes confirmar a hora, pero non corrixila ata que responda es
 
 ## O servizo de hora do servidor {#clock-service}
 
-O servidor ten un servizo de hora que mantén o reloxo en hora por internet. Se pode consultar
-ese servizo, a fila **Reloxo** indica **Sincronízase por internet** cando o servizo funciona
-e contactou cun servidor de hora. Noutro caso indica **Non se sincroniza por internet**.
-Se non pode consultalo, por exemplo nun portátil, non aparece ningunha das dúas indicacións.
+Cando o servidor pode consultar o servizo de hora, ves **Sincronizado coa hora de internet** ou **Sen sincronizar coa hora de internet**. Se o servizo non responde, a fila indica **O servidor non pode saber se o seu reloxo está sincronizado**.
 
 Cando o servizo non mantén o reloxo en hora, as persoas que poden xestionar o sistema reciben
 un aviso só pola campá, sen correo. O aviso explica o motivo.

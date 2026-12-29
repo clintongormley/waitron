@@ -66,8 +66,7 @@ export const catalanBoxStatus = {
   "box_status.network.disconnected": "Sense connexió",
   "box_status.network.failed": "No s’ha pogut carregar la xarxa.",
   "box_status.network.guide": "Guia de xarxa",
-  "box_status.legend":
-    "Actualitzat {time} · ambre: requereix atenció, tot continua funcionant · vermell: hi ha alguna cosa que no es pot desar o cobrar",
+  "box_status.updated": "Última comprovació · {time}",
   "box_status.tabs": "Parts del servidor",
   "box_status.tab.selling": "Vendre",
   "box_status.tab.box": "Servidor",
@@ -75,20 +74,22 @@ export const catalanBoxStatus = {
   "box_status.shutting_down": "Apagant el servidor",
   "box_status.part.sales": "Vendes",
   "box_status.part.tax": "Hisenda",
-  "box_status.part.bucket": "Còpia contínua",
   "box_status.part.spare": catalanServers["servers.standing.standby"],
   "box_status.spare.rebuilding": "S’està reconstruint la còpia",
-  "box_status.spare.unknown": "No se sap si la còpia està al dia",
+  "box_status.spare.unknown": "El servidor no pot saber quan es va fer la còpia",
   "box_status.spare.behind": "{seconds}\u00a0s de retard",
-  "box_status.spare.pending": "Actualització pendent",
+  "box_status.spare.pending": "S’estan rebent els últims canvis",
   "box_status.spare.last": "Última còpia rebuda · {time}",
-  "box_status.spare.switch_copy":
-    "Abans de fer el canvi, es posa al dia la còpia del servidor de reserva.",
   "box_status.part.printers": "Impressores",
   "box_status.part.readers": "Lectors de targetes",
   "box_status.part.clock": "Rellotge",
   "box_status.part.disk": "Espai al disc",
   "box_status.part.upgrade": "Versió de Waitron",
+  "box_status.upgrades.on": "Activades, entre les {start} i les {end}",
+  "box_status.upgrades.off": "Desactivades",
+  "box_status.role.replaced": "Aquest servidor s’ha substituït. No ven.",
+  "box_status.upgrades.spare": "Desactivades mentre hi hagi un servidor de reserva",
+  "box_status.upgrades.change": "Canvia",
   "box_status.upgrade_settings.title": "Actualitzacions automàtiques",
   "box_status.upgrade_settings.start": "Hora d’inici",
   "box_status.upgrade_settings.end": "Hora de finalització",
@@ -124,18 +125,20 @@ export const catalanBoxStatus = {
   "box_status.upgrade.last": "Última còpia fora d’aquest servidor · {time}",
   "box_status.upgrade.upgraded": "S’ha passat de la versió {fromVersion} a la {toVersion}",
   "box_status.upgrade.rolled_back":
-    "S’ha tornat a obrir la versió {fromVersion}. L’oferta era per a la {toVersion}.",
+    "L’actualització a {toVersion} no ha funcionat. El servidor ha tornat a {fromVersion}.",
   "box_status.state.ok": "Correcte",
   "box_status.state.attention": "Requereix atenció",
   "box_status.state.stopped": "Hi ha alguna cosa que no es pot desar o cobrar",
   "box_status.sales.ok": "Es registren amb normalitat",
   "box_status.sales.last": "Última venda · {time}",
   "box_status.sales.none": "Encara no hi ha vendes",
-  "box_status.sales.clock_waiting":
-    "Els cobraments esperen que es confirmi l’hora del servidor. Consulta la fila «Rellotge».",
-  "box_status.notice.disk_full": "No es pot desar res: el servidor s’ha quedat sense espai al disc",
+  "box_status.sales.clock_waiting": "No es pot cobrar fins que es confirmi l’hora del servidor",
+  "box_status.sales.disk_full": "No es poden desar vendes: el disc és ple",
+  "box_status.disk.full": "El disc és ple: no es pot desar res",
+  "box_status.disk.low": "Gairebé ple: {free} lliures de {total}",
   "box_status.notice.clock_unusable":
     "No es poden registrar vendes: l’hora del servidor és incorrecta",
+  "box_status.tax.practice": "Les vendes de pràctica no s’envien",
   "box_status.tax.ok": "S’envien amb normalitat",
   "box_status.tax.not_filing": "Aquest servidor no envia registres a Hisenda",
   "box_status.tax.unsent":
@@ -146,7 +149,7 @@ export const catalanBoxStatus = {
   "box_status.tax.unsent_held_one": "1 registre pendent d’enviar · està aturat",
   "box_status.tax.last_accepted": "Últim registre acceptat · {time}",
   "box_status.tax.unsent_since": "Pendents d’enviar des de · {time}",
-  "box_status.tax.none_accepted": "Encara no se n’ha acceptat cap",
+  "box_status.tax.nothing_yet": "Encara no hi ha res per enviar",
   "box_status.retry": "Torna-ho a provar ara",
   "box_status.retry_help_label": "Què fa «Torna-ho a provar ara»",
   "box_status.retry_help":
@@ -158,38 +161,27 @@ export const catalanBoxStatus = {
     "Es tornarà a provar d’enviar 1 registre tan bon punt Hisenda permeti el proper enviament.",
   "box_status.retried_none": "No hi havia cap registre pendent de tornar a enviar.",
   "box_status.retry_awaiting_certificate":
-    "No es pot enviar res fins que s’instal·li el certificat d’Hisenda.",
+    "No es pot enviar res fins que s’instal·li el teu certificat per a Hisenda.",
   "box_status.bucket.off": "Sense configurar",
-  "box_status.bucket.starting": "Engegant-se",
   "box_status.bucket.ok": "Al dia",
   "box_status.bucket.behind": "{minutes}\u00a0min de retard",
   "box_status.bucket.not_copying": "No s’està fent la còpia",
-  "box_status.bucket.last": "Últim enviament confirmat · {time}",
+  "box_status.backups.last": "Última còpia · {time}",
   "box_status.printers.none": "No hi ha impressores configurades",
   "box_status.readers.none": "No hi ha lectors de targetes configurats",
+  "box_status.readers.other": "Es cobra amb targeta a {name}",
   "box_status.no_problems": "No s’ha detectat cap problema",
-  "box_status.clock.ok": "Correcte",
-  "box_status.clock.unknown": "Encara no s’ha comparat amb l’hora d’Hisenda",
-  "box_status.clock.compared":
-    "Comparat amb l’hora d’Hisenda el dia {time} · {seconds}\u00a0s de diferència",
-  "box_status.clock.compared_ahead":
-    "Comparat amb l’hora d’Hisenda el dia {time} · el servidor anava {seconds}\u00a0s avançat",
-  "box_status.clock.compared_behind":
-    "Comparat amb l’hora d’Hisenda el dia {time} · el servidor anava {seconds}\u00a0s endarrerit",
-  "box_status.clock.synced": "Sincronitzat per internet",
-  "box_status.clock.not_synced": "Sense sincronització per internet",
-  "box_status.clock.waiting":
-    "El servidor espera que es connectin dispositius i que coincideixin amb la seva hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_jumped":
-    "L’hora del servidor ha canviat de cop i el servidor no pot comprovar-la per internet. Espera que es connectin dispositius i que coincideixin amb la seva hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_future_date":
-    "Hisenda ha rebutjat una venda amb data futura. No s’accepten cobraments fins que es comprovi l’hora. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_identity_change":
-    "El nou productor del programari necessita una instal·lació fiscal nova, que s’obrirà quan es confirmi l’hora del servidor. Fins aleshores no s’accepten cobraments. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_host_silent":
-    "El servidor no pot consultar l’hora d’internet perquè el component que la llegeix no respon. Per això, el servidor espera així cada cop que s’engega.",
-  "box_status.clock.waiting_host_silent_jumped":
-    "El servidor no pot consultar l’hora d’internet perquè el component que la llegeix no respon. Waitron no pot ajustar el rellotge fins que aquest component respongui.",
+  "box_status.clock.synced": "Sincronitzat amb l’hora d’internet",
+  "box_status.clock.not_synced": "Sense sincronitzar amb l’hora d’internet",
+  "box_status.clock.not_reached": "El servidor continua intentant obtenir l’hora d’internet.",
+  "box_status.clock.not_running":
+    "La part del servidor que manté l’hora no està en marxa i el seu rellotge pot anar malament.",
+  "box_status.clock.unreadable": "El servidor no pot saber si el seu rellotge està sincronitzat",
+  "box_status.clock.sells": "Pots continuar venent.",
+  "box_status.clock.says": "El rellotge del servidor marca {boxAt}.",
+  "box_status.clock.agreed": "Dispositius que coincideixen: {agreed} de 2.",
+  "box_status.clock.waiting_jumped": "El rellotge del servidor ha saltat.",
+  "box_status.clock.waiting_future_date": "Hisenda ha rebutjat una venda per la seva hora.",
   "box_status.clock.confirm": "La data i l’hora són correctes",
   "box_status.clock.confirm_help": `Confirma-ho només si la data i l’hora de dalt coincideixen amb les d’un rellotge fiable. Si no coincideixen, tria «${checkThisDevice}».`,
   "box_status.clock.confirm_help_host_silent": `Confirma-ho només si la data i l’hora de dalt coincideixen amb les d’un rellotge fiable, o tria «${checkThisDevice}» per comparar-les. Si no coincideixen, el servidor no pot corregir el rellotge mentre el component que consulta l’hora d’internet no respon, de manera que els cobraments continuen en espera.`,
@@ -238,21 +230,22 @@ export const catalanBoxStatus = {
   "box_status.clock_check_help_guide": "Més informació sobre com comprovar el rellotge",
   "box_status.disk.free": "{free} lliures de {total}",
   "box_status.disk.unreadable": "El servidor no pot mesurar l’espai al disc",
-  "box_status.disk.database": "Base de dades {size}",
+  "box_status.disk.database": "les teves dades {size}",
   "box_status.disk.backups": "còpies d’aquest servidor {size}",
   "box_status.disk.not_locked": "Disc sense bloquejar: qui el robi podrà llegir tot el que hi ha.",
   "box_status.disk.logs": "registres d’activitat {size}",
-  "box_status.disk.other": "resta del disc {size}",
+  "box_status.disk.other": "tota la resta {size}",
   "box_status.free": "Allibera {size}",
-  "box_status.free_nothing": "No hi ha res per alliberar",
+  "box_status.free_help": "Conserva les teves vendes, la configuració i les còpies de seguretat.",
+  "box_status.free_none": "El servidor no té res que pugui eliminar tot sol.",
+  "box_status.free_deletes":
+    "Elimina informes d’errors i registres d’activitat antics, i fitxers d’una còpia interrompuda.",
   "box_status.free_read_only":
     "Aquest servidor només conserva una còpia de lectura i no pot alliberar espai des d’aquí.",
   "box_status.free_backup_running":
     "Hi ha una còpia en curs i els seus fitxers temporals no es compten.",
   "box_status.freed": "S’han alliberat {size}.",
-  "box_status.free_help_label": "Què s’elimina quan s’allibera espai",
-  "box_status.free_help":
-    "Elimina informes d’error i registres d’activitat antics, i fitxers de còpies interrompudes. Es conserven les vendes, la configuració i les còpies de seguretat.",
+  "box_status.free_help_label": "Què es conserva quan s’allibera espai",
   "box_status.free_help_guide": "Més informació sobre com alliberar espai",
   "clock.on_break": "En descans",
   "box_status.shutdown.title": "Apaga aquest servidor",
@@ -265,7 +258,7 @@ export const catalanBoxStatus = {
   "box_status.shutdown.bucket_check":
     "Waitron comprova que l’última actualització hagi arribat a la ubicació de la còpia de seguretat abans d’indicar-te que apaguis el servidor.",
   "box_status.shutdown.checking_bucket":
-    "S’està comprovant la còpia contínua després de la còpia de seguretat final. Deixa el servidor encès.",
+    "S’està comprovant que la ubicació de la còpia de seguretat ho té tot. Deixa el servidor encès.",
   "box_status.shutdown.retry_check": "Torna a comprovar",
   "box_status.shutdown.download_what":
     "Waitron posa la feina en pausa i comprova una còpia de seguretat final en aquest servidor perquè la puguis descarregar.",
@@ -326,8 +319,6 @@ export const catalanBoxStatus = {
   "box_status.restart_help":
     "Reinicia’l quan ho indiqui un avís. Les caixes deixen de vendre fins que torni.",
   "box_status.restart_help_guide": "Més informació sobre com reiniciar el servidor",
-  "box_status.fillers":
-    "Tria quants arxius vols conservar a «Còpies de seguretat». Els arxius antics només s’eliminen quan acaba bé una còpia nova o abans d’una còpia que necessita més espai. Això no allibera un disc que ja és ple. Conserva la base de dades, la clau de xifratge i les còpies desades.",
   "box_status.checks_unavailable":
     "No s’han pogut fer algunes comprovacions. Pot ser que la pàgina no mostri tots els problemes.",
   "box_status.other_alerts": "{count} avisos més",
@@ -337,6 +328,9 @@ export const catalanBoxStatus = {
 } satisfies Partial<Record<BoxStatusKey, string>>;
 
 export const valencianBoxStatus = {
+  "box_status.role.replaced": "Este servidor s’ha substituït. No ven.",
+  "box_status.upgrades.spare": "Desactivades mentre hi haja un servidor de reserva",
+  "box_status.readers.other": "Es cobra amb targeta en {name}",
   "box_status.upgrade.not_recorded":
     "No s’ha pogut registrar la teua sol·licitud i no s’ha canviat res.",
   "box_status.upgrade.risk":
@@ -393,7 +387,7 @@ export const valencianBoxStatus = {
   "box_status.shutdown.bucket_check":
     "Waitron comprova que l’última actualització haja arribat a la ubicació de la còpia de seguretat abans d’indicar-te que apagues el servidor.",
   "box_status.shutdown.checking_bucket":
-    "S’està comprovant la còpia contínua després de la còpia de seguretat final. Deixa el servidor encés.",
+    "S’està comprovant que la ubicació de la còpia de seguretat ho té tot. Deixa el servidor encés.",
   "box_status.shutdown.download_what":
     "Waitron posa la faena en pausa i comprova una còpia de seguretat final en este servidor perquè la pugues descarregar.",
   "box_status.shutdown.checked": "Waitron ha comprovat la còpia de seguretat en este servidor.",
@@ -427,14 +421,15 @@ export const valencianBoxStatus = {
   "box_status.shutdown.older_backup":
     "Pot ser que calga una còpia anterior per a restaurar les dades.",
   "box_status.shutdown.cancel": "Cancel·la i reprén la faena",
-  "box_status.legend":
-    "Actualitzat {time} · ambre: requerix atenció, tot continua funcionant · roig: hi ha alguna cosa que no es pot guardar o cobrar",
+  "box_status.updated": "Última comprovació · {time}",
   "box_status.state.attention": "Requerix atenció",
   "box_status.state.stopped": "Hi ha alguna cosa que no es pot guardar o cobrar",
-  "box_status.sales.clock_waiting":
-    "Els cobraments esperen que es confirme l’hora del servidor. Consulta la fila «Rellotge».",
-  "box_status.notice.disk_full":
-    "No es pot guardar res: el servidor s’ha quedat sense espai al disc",
+  "box_status.sales.clock_waiting": "No es pot cobrar fins que es confirme l’hora del servidor",
+  "box_status.sales.disk_full": "No es poden guardar vendes: el disc està ple",
+  "box_status.disk.full": "El disc està ple: no es pot guardar res",
+  "box_status.disk.low": "Quasi ple: {free} lliures de {total}",
+  "box_status.disk.database": "les teues dades {size}",
+  "box_status.tax.nothing_yet": "Encara no hi ha res per a enviar",
   "box_status.tax.not_filing": "Este servidor no envia registres a Hisenda",
   "box_status.retry_help":
     "Torna a intentar l’enviament dels registres pendents després d’un enviament fallit. Pot ser que encara hagen d’esperar abans d’enviar-se. Els registres parats continuen parats.",
@@ -445,22 +440,10 @@ export const valencianBoxStatus = {
   "box_status.retried_one":
     "Es tornarà a provar d’enviar 1 registre tan prompte com Hisenda permeta el pròxim enviament.",
   "box_status.retry_awaiting_certificate":
-    "No es pot enviar res fins que s’instal·le el certificat d’Hisenda.",
-  "box_status.bucket.starting": "Arrancant",
-  "box_status.clock.compared_behind":
-    "Comparat amb l’hora d’Hisenda el dia {time} · el servidor anava {seconds}\u00a0s retardat",
-  "box_status.clock.waiting":
-    "El servidor espera que es connecten dispositius i que coincidisquen amb la seua hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_jumped":
-    "L’hora del servidor ha canviat de colp i el servidor no pot comprovar-la per internet. Espera que es connecten dispositius i que coincidisquen amb la seua hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_future_date":
-    "Hisenda ha rebutjat una venda amb data futura. No s’accepten cobraments fins que es comprove l’hora. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_identity_change":
-    "El nou productor del programari necessita una instal·lació fiscal nova, que s’obrirà quan es confirme l’hora del servidor. Fins aleshores no s’accepten cobraments. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_host_silent":
-    "El servidor no pot consultar l’hora d’internet perquè el component que la llig no respon. Per això, el servidor espera així cada vegada que arranca.",
-  "box_status.clock.waiting_host_silent_jumped":
-    "El servidor no pot consultar l’hora d’internet perquè el component que la llig no respon. Waitron no pot ajustar el rellotge fins que este component responga.",
+    "No es pot enviar res fins que s’instal·le el teu certificat per a Hisenda.",
+  "box_status.clock.not_reached": "El servidor continua intentant obtindre l’hora d’internet.",
+  "box_status.clock.agreed": "Dispositius que coincidixen: {agreed} de 2.",
+  "box_status.clock.waiting_future_date": "Hisenda ha rebutjat una venda per la seua hora.",
   "box_status.clock.confirm_help": `Confirma-ho només si la data i l’hora de dalt coincidixen amb les d’un rellotge fiable. Si no coincidixen, tria «${checkThisDeviceValencian}».`,
   "box_status.clock.confirm_help_host_silent": `Confirma-ho només si la data i l’hora de dalt coincidixen amb les d’un rellotge fiable, o tria «${checkThisDeviceValencian}» per a comparar-les. Si no coincidixen, el servidor no pot corregir el rellotge mentre el component que consulta l’hora d’internet no respon, de manera que els cobraments continuen en espera.`,
   "box_status.clock.confirm_refused_moved":
@@ -493,7 +476,8 @@ export const valencianBoxStatus = {
     "Compara el rellotge del servidor amb el d’este dispositiu. Si els cobraments estan en espera i la diferència no supera un minut, es confirma l’hora i es reprenen els cobraments. Si el servidor pot ajustar el seu rellotge, també pots usar l’hora d’este dispositiu. Comprova abans que siga correcta. Esta comprovació no funciona a la pantalla del servidor.",
   "box_status.disk.backups": "còpies d’este servidor {size}",
   "box_status.disk.not_locked": "Disc sense bloquejar: qui el robe podrà llegir tot el que hi ha.",
-  "box_status.free_nothing": "No hi ha res per a alliberar",
+  "box_status.free_help": "Conserva les teues vendes, la configuració i les còpies de seguretat.",
+  "box_status.free_none": "El servidor no té res que puga eliminar tot sol.",
   "box_status.free_read_only":
     "Este servidor només conserva una còpia de lectura i no pot alliberar espai des d’ací.",
   "box_status.restart.what":
@@ -504,8 +488,6 @@ export const valencianBoxStatus = {
     "Este servidor només conserva una còpia de lectura d’un altre servidor i no es pot reiniciar des d’ací.",
   "box_status.restart_help":
     "Reinicia’l quan ho indique un avís. Les caixes deixen de vendre fins que torne.",
-  "box_status.fillers":
-    "Tria quants arxius vols conservar a «Còpies de seguretat». Els arxius antics només s’eliminen quan acaba bé una còpia nova o abans d’una còpia que necessita més espai. Això no allibera un disc que ja està ple. Conserva la base de dades, la clau de xifratge i les còpies guardades.",
   "box_status.checks_unavailable":
     "No s’han pogut fer algunes comprovacions. Pot ser que la pàgina no mostre tots els problemes.",
   "box_status.alerts_unavailable": "No s’han pogut carregar els avisos.",

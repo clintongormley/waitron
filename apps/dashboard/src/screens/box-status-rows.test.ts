@@ -5,6 +5,7 @@ import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import {
   networkOutcome,
+  unmarkedRow,
   boxStatusRows,
   partOfAlert,
   partsOfNotice,
@@ -20,6 +21,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const says = "The box’s clock says 22\u00a0Oct\u00a02026\u00a019:45.";
 const LAST_SALE = "2026-10-22T19:43:00.000Z";
 const MEASURED = "2026-10-22T12:03:00.000Z";
 const UPLOADED = "2026-10-22T19:44:00.000Z";
@@ -43,10 +45,11 @@ function quietHealth(overrides: Partial<BoxHealth> = {}): BoxHealth {
     },
     clock: {
       authority: { state: "ok", driftSeconds: -2, measuredAt: MEASURED },
-      sync: { synced: true, source: "unavailable", warn: false },
+      sync: { synced: true, source: "timedatectl", warn: false },
     },
     printers: [{ id: "p1", name: "Bar" }],
     readers: [{ id: "r1", name: "Reader 1" }],
+    role: "main",
     canFree: true,
     disk: {
       freeBytes: 1_800_000_000,
@@ -97,12 +100,22 @@ describe("partOfAlert", () => {
     expect(partOfAlert({ area: "card_reader", code: "reader.battery_low" })).toBe("readers");
     expect(partOfAlert({ area: "backup", code: "backup.stream_behind" })).toBe("bucket");
     expect(partOfAlert({ area: "backup", code: "backup.stream_paused" })).toBe("bucket");
-    expect(partOfAlert({ area: "fiscal", code: "fiscal.clock_drift" })).toBe("clock");
+    expect(partOfAlert({ area: "fiscal", code: "fiscal.clock_drift" })).toBeNull();
     expect(partOfAlert({ area: "box", code: "clock.behind_last_sale" })).toBe("clock");
     expect(partOfAlert({ area: "box", code: "sif.identity_change_blocked" })).toBe("clock");
     expect(partOfAlert({ area: "fiscal", code: "fiscal.submission_delayed" })).toBe("tax");
     expect(partOfAlert({ area: "fiscal", code: "fiscal.awaiting_certificate" })).toBe("tax");
     expect(partOfAlert({ area: "box", code: "storage.space_low" })).toBe("disk");
+  });
+
+  it("counts a protection warning above the practice rows", () => {
+    const { rows, other } = boxStatusRows(
+      quietHealth(),
+      [alert("append_only.triggers_restored", "fiscal")],
+      "prepare",
+    );
+    expect(row(rows, "tax").alerts).toEqual([]);
+    expect(other).toBe(1);
   });
 
   it("lists an unexpected stop among the other alerts", () => {
@@ -114,15 +127,16 @@ describe("partOfAlert", () => {
     expect(partOfAlert({ area: "box", code })).toBeNull();
   });
 
-  it("keeps a scheduled backup failure off a running continuous copy", () => {
+  it("includes scheduled backup faults even while the continuous copy runs", () => {
     const warning = alert("backup.archive_settings_unusable", "backup");
-    expect(partOfAlert(warning, "streaming")).toBeNull();
-    expect(partOfAlert(warning, "off")).toBe("bucket");
+    const { rows, other } = boxStatusRows(quietHealth(), [warning]);
+    expect(row(rows, "bucket")).toMatchObject({ state: "attention", alerts: [warning] });
+    expect(other).toBe(0);
   });
 
   it("leaves every other alert off the rows", () => {
     expect(partOfAlert({ area: "kitchen", code: "station.printer_down" })).toBeNull();
-    expect(partOfAlert({ area: "backup", code: "backup.destination_failed" })).toBeNull();
+    expect(partOfAlert({ area: "backup", code: "backup.destination_failed" })).toBe("bucket");
     expect(partOfAlert({ area: "invoice_delivery", code: "invoice_delivery.failed" })).toBeNull();
   });
 });
@@ -325,7 +339,7 @@ describe("boxStatusRows", () => {
     });
     expect(row(rows, "bucket")).toMatchObject({
       line: t("box_status.bucket.ok"),
-      details: ["Last confirmed upload · Today\u00a019:44"],
+      details: ["Last backup · Today\u00a019:44"],
       screen: "backup",
     });
     expect(row(rows, "printers")).toMatchObject({
@@ -339,10 +353,8 @@ describe("boxStatusRows", () => {
       screen: "payments",
     });
     expect(row(rows, "clock")).toMatchObject({
-      line: t("box_status.clock.ok"),
-      details: [
-        "Compared with the tax agency at 22\u00a0Oct\u00a02026\u00a012:03 · 2\u00a0s apart",
-      ],
+      line: t("box_status.clock.synced"),
+      details: [],
       screen: null,
     });
     expect(row(rows, "disk")).toMatchObject({
@@ -352,10 +364,10 @@ describe("boxStatusRows", () => {
       }),
       details: [
         [
-          fill("box_status.disk.database", { size: "120\u00a0MB" }),
+          "Your data 120\u00a0MB",
           fill("box_status.disk.backups", { size: "300\u00a0MB" }),
           fill("box_status.disk.logs", { size: "40\u00a0MB" }),
-          fill("box_status.disk.other", { size: "29.7\u00a0GB" }),
+          "everything else 29.7\u00a0GB",
         ].join(" · "),
       ],
       screen: null,
@@ -363,19 +375,16 @@ describe("boxStatusRows", () => {
   });
 
   it.each(["ca-ES", "ca-ES-valencia"])(
-    "introduces the full tax-agency comparison date in %s",
+    "shows the box date rather than the comparison date in %s",
     (locale) => {
       setLocale(locale);
       const health = quietHealth();
-      for (const [driftSeconds, day] of [
-        [-90, 1],
-        [-2, 11],
-        [90, 22],
-      ] as const) {
-        const measuredAt = `2026-10-${String(day).padStart(2, "0")}T12:03:00.000Z`;
-        health.clock.authority = { state: "ok", driftSeconds, measuredAt };
+      health.clock.sync = { synced: false, source: "timedatectl", warn: true };
+      for (const day of [1, 11, 22]) {
+        health.at = `2026-10-${String(day).padStart(2, "0")}T19:45:00.000Z`;
         const clock = row(boxStatusRows(health, []).rows, "clock");
-        expect(clock.details[0]).toContain(` el dia ${day}\u00a0`);
+        expect(clock.details[0]).toContain(` ${day}\u00a0`);
+        expect(clock.details[0]).toContain("19:45");
       }
     },
   );
@@ -384,12 +393,13 @@ describe("boxStatusRows", () => {
     const { rows } = boxStatusRows(quietHealth({ notices: [DISK_FULL] }), []);
     expect(row(rows, "sales")).toMatchObject({
       state: "stopped",
-      line: t("box_status.notice.disk_full"),
+      line: "Sales cannot be saved: the disk is full",
     });
     expect(row(rows, "disk")).toMatchObject({
       state: "stopped",
-      line: t("box_status.notice.disk_full"),
+      line: "The disk is full: nothing can be saved",
     });
+    expect(row(rows, "disk").details[0]).toBe("1.8\u00a0GB free of 32\u00a0GB");
     expect(row(rows, "clock").state).toBe("ok");
   });
 
@@ -397,7 +407,7 @@ describe("boxStatusRows", () => {
     const { rows } = boxStatusRows(quietHealth({ notices: [CLOCK_UNUSABLE, DISK_FULL] }), []);
     expect(row(rows, "sales")).toMatchObject({
       state: "stopped",
-      line: t("box_status.notice.disk_full"),
+      line: "Sales cannot be saved: the disk is full",
     });
     expect(row(rows, "clock")).toMatchObject({
       state: "stopped",
@@ -422,10 +432,12 @@ describe("boxStatusRows", () => {
     );
     expect(row(rows, "disk")).toMatchObject({
       state: "attention",
-      line: fill("box_status.disk.free", {
-        free: "1.8\u00a0GB",
-        total: "32\u00a0GB",
-      }),
+      line:
+        "Nearly full: " +
+        fill("box_status.disk.free", {
+          free: "1.8\u00a0GB",
+          total: "32\u00a0GB",
+        }),
     });
     expect(row(rows, "sales").state).toBe("ok");
   });
@@ -488,7 +500,7 @@ describe("boxStatusRows", () => {
     });
   });
 
-  it("turns Clock, Tax and Bucket amber on their own alerts", () => {
+  it("keeps drift under other alerts while Tax and Bucket show their own warnings", () => {
     const drift = alert("fiscal.clock_drift", "fiscal", { params: { seconds: 90 } });
     const delayed = alert("fiscal.submission_delayed", "fiscal", {
       params: { count: 4, hours: 5 },
@@ -496,9 +508,9 @@ describe("boxStatusRows", () => {
     const behind = alert("backup.stream_behind", "backup", { params: { minutes: 20 } });
     const { rows, other } = boxStatusRows(quietHealth(), [drift, delayed, behind]);
     expect(row(rows, "clock")).toMatchObject({
-      state: "attention",
-      line: alertMessage("fiscal.clock_drift", { seconds: 90 }, "en"),
-      alerts: [drift],
+      state: "ok",
+      line: "In sync with internet time",
+      alerts: [],
     });
     expect(row(rows, "tax")).toMatchObject({
       state: "attention",
@@ -506,7 +518,7 @@ describe("boxStatusRows", () => {
       alerts: [delayed],
     });
     expect(row(rows, "bucket")).toMatchObject({ state: "attention", alerts: [behind] });
-    expect(other).toBe(0);
+    expect(other).toBe(1);
   });
 
   it("shows retention trouble on the bucket row while the copy is current", () => {
@@ -571,10 +583,15 @@ describe("boxStatusRows", () => {
     );
     expect(row(rows, "tax")).toMatchObject({ state: "ok", line: t("box_status.tax.not_filing") });
     expect(row(rows, "printers")).toMatchObject({
+      state: "attention",
       line: t("box_status.printers.none"),
       details: [],
     });
-    expect(row(rows, "readers")).toMatchObject({ line: t("box_status.readers.none"), details: [] });
+    expect(row(rows, "readers")).toMatchObject({
+      state: "attention",
+      line: t("box_status.readers.none"),
+      details: [],
+    });
     expect(row(rows, "bucket")).toMatchObject({ line: t("box_status.bucket.off"), details: [] });
   });
 
@@ -644,7 +661,8 @@ describe("boxStatusRows", () => {
     const line = (stream: BoxHealth["stream"]) =>
       row(boxStatusRows(quietHealth({ stream }), []).rows, "bucket");
     expect(line({ ...base, state: "opening", lagMs: 0 })).toMatchObject({
-      line: t("box_status.bucket.starting"),
+      state: "attention",
+      line: "The continuous copy is starting",
       details: [],
     });
     expect(line({ ...base, state: "streaming", lagMs: 59_999 }).line).toBe(
@@ -684,9 +702,18 @@ describe("boxStatusRows", () => {
       [],
     );
     expect(row(rows, "disk")).toMatchObject({
+      state: "attention",
       line: t("box_status.disk.unreadable"),
       details: [],
     });
+  });
+
+  it("omits a zero backup size but keeps the remaining figures", () => {
+    const health = quietHealth();
+    const { rows } = boxStatusRows({ ...health, disk: { ...health.disk, backupsBytes: 0 } }, []);
+    expect(row(rows, "disk").details).toEqual([
+      "Your data 120\u00a0MB · logs 40\u00a0MB · everything else 29.7\u00a0GB",
+    ]);
   });
 
   it("leaves out the disk parts it cannot read", () => {
@@ -701,7 +728,7 @@ describe("boxStatusRows", () => {
     ]);
   });
 
-  it("words a box with no sales yet, and a clock never compared", () => {
+  it("words a box with no sales yet, and an unreadable clock", () => {
     const { rows } = boxStatusRows(
       quietHealth({
         sales: { lastAt: null },
@@ -712,10 +739,10 @@ describe("boxStatusRows", () => {
       }),
       [],
     );
-    expect(row(rows, "sales").details).toEqual([t("box_status.sales.none")]);
+    expect(row(rows, "sales")).toMatchObject({ line: "No sales yet", details: [] });
     expect(row(rows, "clock")).toMatchObject({
-      line: t("box_status.clock.unknown"),
-      details: [],
+      line: "The box cannot tell if its clock is in sync",
+      details: [says + " You can keep selling."],
     });
   });
 
@@ -728,7 +755,7 @@ describe("boxStatusRows", () => {
     });
     expect(row(quiet, "sales").line).toBe(es["box_status.sales.ok"]);
     expect(row(quiet, "tax").line).toBe(t("box_status.tax.ok"));
-    expect(row(quiet, "clock").line).toBe(t("box_status.clock.ok"));
+    expect(row(quiet, "clock").line).toBe(t("box_status.clock.synced"));
     expect(row(quiet, "disk").line).toBe(
       fill("box_status.disk.free", {
         free: "1,8\u00a0GB",
@@ -746,56 +773,6 @@ describe("boxStatusRows", () => {
     );
     setLocale("en");
     expect(row(unsent, "tax").line).not.toBe(fill("box_status.tax.unsent", { count: "12" }));
-  });
-
-  it("says whether the clock keeps internet time only when the box can tell", () => {
-    const withSync = (sync: BoxHealth["clock"]["sync"]) =>
-      row(
-        boxStatusRows(
-          quietHealth({
-            clock: {
-              authority: { state: "ok", driftSeconds: 0, measuredAt: MEASURED },
-              sync,
-            },
-          }),
-          [],
-        ).rows,
-        "clock",
-      ).details;
-    expect(withSync({ source: "timedatectl", synced: true, warn: false })).toContain(
-      t("box_status.clock.synced"),
-    );
-    expect(withSync({ source: "timedatectl", synced: false, warn: true })).toContain(
-      t("box_status.clock.not_synced"),
-    );
-    const silent = withSync({ source: "unavailable", synced: false, warn: false });
-    expect(silent).not.toContain(t("box_status.clock.synced"));
-    expect(silent).not.toContain(t("box_status.clock.not_synced"));
-    expect(silent).toHaveLength(1);
-  });
-
-  it("turns the Clock amber with the bell's drift sentence when its own read says the clock is off", () => {
-    const { rows } = boxStatusRows(
-      quietHealth({
-        clock: {
-          authority: { state: "warning", driftSeconds: -3600, measuredAt: MEASURED },
-          sync: { synced: false, source: "unavailable", warn: false },
-        },
-      }),
-      [],
-    );
-    expect(row(rows, "clock")).toMatchObject({
-      state: "attention",
-      line: alertMessage("fiscal.clock_drift", { seconds: 3600 }, "en"),
-      details: [
-        fill("box_status.clock.compared_behind", {
-          time: "22\u00a0Oct\u00a02026\u00a012:03",
-          seconds: "3600",
-        }),
-      ],
-      alerts: [],
-    });
-    expect(row(rows, "clock").line).not.toBe(t("box_status.clock.ok"));
   });
 
   it("turns Card readers amber on a battery alert, with its sentence", () => {
@@ -823,45 +800,61 @@ describe("boxStatusRows", () => {
   });
 });
 
-describe("the Clock row's comparison with the tax agency", () => {
-  function clockRow(health: Partial<BoxHealth>): PartRow {
-    return row(boxStatusRows(quietHealth(health), []).rows, "clock");
+describe("internet time on the Clock row", () => {
+  function read(
+    source: BoxHealth["clock"]["sync"]["source"],
+    reason?: string,
+    changes: Partial<BoxHealth> = {},
+  ) {
+    const health = quietHealth({
+      clock: {
+        authority: { state: "warning", driftSeconds: 90, measuredAt: MEASURED },
+        sync: { source, synced: false, warn: source === "timedatectl" },
+      },
+      ...changes,
+    });
+    const alerts = reason ? [alert("clock.sync_off", "box", { params: { reason } })] : [];
+    const clock = row(boxStatusRows(health, alerts).rows, "clock");
+    return { ...clock, unmarked: unmarkedRow(clock, health, false) };
   }
 
-  const compared = () =>
-    fill("box_status.clock.compared", {
-      time: "22\u00a0Oct\u00a02026\u00a012:03",
-      seconds: "2",
+  it("marks an unreadable service only with the production warning", () => {
+    expect(read("unavailable")).toMatchObject({ unmarked: true, state: "ok" });
+    expect(read("unavailable", "unreachable")).toMatchObject({
+      unmarked: false,
+      state: "attention",
+      line: "The box cannot tell if its clock is in sync",
+      details: [says + " You can keep selling."],
     });
-
-  it("says which way the clock is off past a minute, and only how far apart within one", () => {
-    const detail = (driftSeconds: number) =>
-      clockRow({
-        clock: {
-          authority: { state: "warning", driftSeconds, measuredAt: MEASURED },
-          sync: { synced: false, source: "unavailable", warn: false },
-        },
-      }).details[0];
-    const time = "22\u00a0Oct\u00a02026\u00a012:03";
-    expect(detail(90)).toBe(
-      `Compared with the tax agency at ${time} · the box was 90\u00a0s ahead`,
-    );
-    expect(detail(-90)).toBe(
-      `Compared with the tax agency at ${time} · the box was 90\u00a0s behind`,
-    );
-    expect(detail(61)).toBe(fill("box_status.clock.compared_ahead", { time, seconds: "61" }));
-    expect(detail(-60)).toBe(fill("box_status.clock.compared", { time, seconds: "60" }));
-    expect(detail(60)).toBe(fill("box_status.clock.compared", { time, seconds: "60" }));
-    expect(detail(-61)).toBe(fill("box_status.clock.compared_behind", { time, seconds: "61" }));
-    expect(detail(2)).toBe(fill("box_status.clock.compared", { time, seconds: "2" }));
-    expect(detail(-2)).toBe(fill("box_status.clock.compared", { time, seconds: "2" }));
   });
 
-  it("adds only the comparison to a quiet Clock row", () => {
-    const { rows } = boxStatusRows(quietHealth(), []);
-    expect(row(rows, "clock").state).toBe("ok");
-    expect(row(rows, "clock").details).toEqual([compared()]);
+  it("shows loss of sync before a bell alert and only promises retries for a running service", () => {
+    expect(read("timedatectl")).toMatchObject({
+      state: "attention",
+      line: "Not in sync with internet time",
+      details: [says + " You can keep selling."],
+    });
+    expect(read("timedatectl", "unsynchronised").details).toEqual([
+      "The box keeps trying to get the time from the internet. " + says + " You can keep selling.",
+    ]);
   });
+
+  it.each(["off", "stopped"])(
+    "explains a service that is %s without promising sales on a full disk or replaced box",
+    (reason) => {
+      const details = [
+        "The part of the box that keeps the time is not running, so its clock may be wrong. " +
+          says,
+      ];
+      expect(
+        read("timedatectl", reason, { notices: [notice("storage.disk_full", "error")] }).details,
+      ).toEqual(details);
+      expect(
+        read("timedatectl", reason, { shutdown: { phase: "checking", available: true } }).details,
+      ).toEqual(details);
+      expect(read("timedatectl", reason, { role: "replaced" }).details).toEqual(details);
+    },
+  );
 });
 
 describe("spare copy row", () => {
@@ -875,16 +868,19 @@ describe("spare copy row", () => {
     lastAppliedAt: UPLOADED,
     clockAt: UPLOADED,
   };
-  it("replaces the to-spare bucket with measured seconds, last applied and how a switch brings the copy up to date", () => {
+  it("keeps scheduled backups separate from the spare’s measured delay and last applied time", () => {
     const result = boxStatusRows(
-      quietHealth({ stream: { state: "off", toSpare: true }, spare: { ...spare, lagMs: 2300 } }),
+      quietHealth({
+        stream: { ...quietHealth().stream, toSpare: true },
+        spare: { ...spare, lagMs: 2300 },
+      }),
       [],
     );
     const copy = row(result.rows, "spare");
-    expect(result.rows.some((r) => r.id === "bucket")).toBe(false);
+    expect(row(result.rows, "bucket").details).toEqual([]);
     expect(copy.line).toBe("3\u00a0s behind");
     expect(copy.details).toContain("Last copy received · Today\u00a019:44");
-    expect(copy.details).toContain("A switch first brings this spare's copy up to date.");
+    expect(copy.details).not.toContain("A switch first brings this spare's copy up to date.");
     expect(copy.screen).toBe("servers");
   });
   it("keeps rebuilding and unknown separate from a quiet caught-up copy", () => {
@@ -901,7 +897,7 @@ describe("spare copy row", () => {
         boxStatusRows(quietHealth({ spare: { ...spare, state: "unknown", lagMs: null } }), []).rows,
         "spare",
       ).line,
-    ).toBe("Freshness unknown");
+    ).toBe("The box cannot tell how recent the copy is");
     expect(boxStatusRows(quietHealth({ spare: null }), []).rows.some((r) => r.id === "spare")).toBe(
       false,
     );
@@ -912,11 +908,12 @@ describe("spare copy row", () => {
         stream: { state: "off", toSpare: true },
         spare: { ...spare, appliedTXID: "0000000000000001" },
       }),
-      [alert("backup.stream_behind", "backup")],
+      [alert("backup.stream_behind", "backup"), alert("backup.disabled", "backup")],
     );
     const copy = row(result.rows, "spare");
     expect(copy.line).not.toBe("Up to date");
-    expect(copy.alerts).toHaveLength(1);
+    expect(copy.alerts.map((a) => a.code)).toEqual(["backup.stream_behind"]);
+    expect(row(result.rows, "bucket").alerts.map((a) => a.code)).toEqual(["backup.disabled"]);
   });
   it("keeps an actual bucket copy row beside a paired spare", () => {
     const rows = boxStatusRows(quietHealth({ spare }), []).rows;
@@ -937,7 +934,8 @@ describe("spare copy row", () => {
       boxStatusRows(quietHealth({ spare: { ...spare, appliedTXID: "0000000000000001" } }), []).rows,
       "spare",
     );
-    expect(copy.line).toBe("Update pending");
+    expect(copy.state).toBe("attention");
+    expect(copy.line).toBe("Receiving the latest changes");
   });
 });
 
@@ -958,75 +956,45 @@ describe("the Clock row while the start waits for its time", () => {
       },
     });
 
-  it("stops the row with what it waits for and the box's date and time, in place of the bell's sentence", () => {
-    const { rows, other } = boxStatusRows(waitingHealth(true), [UNCONFIRMED]);
-    expect(row(rows, "clock")).toMatchObject({
-      state: "stopped",
-      line: `Waiting for devices to connect and agree with the box's time (1 of 2 so far): no payments are taken. The box's clock says 22\u00a0Oct\u00a02026\u00a019:45.`,
-      alerts: [],
-    });
-    expect(other).toBe(0);
-  });
-
-  it("says the clock jumped when that is why it waits, with its own silent-host sentence", () => {
-    const line = `The box's clock jumped and it cannot check the time over the internet. Waiting for devices to connect and agree with the box's time (1 of 2 so far): no payments are taken. The box's clock says 22\u00a0Oct\u00a02026\u00a019:45.`;
-    expect(row(boxStatusRows(waitingHealth(true, "clock_jumped"), []).rows, "clock")).toMatchObject(
-      { state: "stopped", line },
-    );
-    expect(
-      row(boxStatusRows(waitingHealth(false, "clock_jumped"), []).rows, "clock"),
-    ).toMatchObject({
-      state: "stopped",
-      line: `${line} It cannot see its internet time, because the part of the box that reads it is not answering, and its clock cannot be corrected from Waitron until that part answers.`,
-    });
-  });
-
-  it("says the tax agency refused a sale dated in the future, with no device count or every-start sentence", () => {
-    const line = `The tax agency refused a sale as dated in the future: no payments are taken until the time is checked. The box's clock says 22\u00a0Oct\u00a02026\u00a019:45.`;
-    expect(
-      row(boxStatusRows(waitingHealth(true, "future_date_refused"), []).rows, "clock"),
-    ).toMatchObject({ state: "stopped", line });
-    expect(
-      row(boxStatusRows(waitingHealth(false, "future_date_refused"), []).rows, "clock"),
-    ).toMatchObject({
-      state: "stopped",
-      line: `${line} ${t("box_status.clock.waiting_host_silent_jumped")}`,
-    });
-  });
-
-  it("says the tax agency refused a sale dated in the future in Spanish", () => {
-    setLocale("es");
-    expect(
-      row(boxStatusRows(waitingHealth(false, "future_date_refused"), []).rows, "clock").line,
-    ).toBe(
-      `${es["box_status.clock.waiting_future_date"].replace("{boxAt}", "22\u00a0oct\u00a02026\u00a019:45")} ${es["box_status.clock.waiting_host_silent_jumped"]}`,
-    );
-  });
-
+  const headline = "Payments wait until the box’s time is confirmed";
   it.each([
-    [
-      "en",
-      `The new software producer needs a new fiscal installation, which opens once the box's time is confirmed: no payments are taken until then. The box's clock says 22\u00a0Oct\u00a02026\u00a019:45.`,
-      "It cannot see its internet time, because the part of the box that reads it is not answering, and its clock cannot be corrected from Waitron until that part answers.",
-    ],
-    [
-      "es",
-      es["box_status.clock.waiting_identity_change"].replace(
+    ["start", says + " Devices that agree: 1 of 2."],
+    ["clock_jumped", "The box’s clock jumped. " + says + " Devices that agree: 1 of 2."],
+    ["future_date_refused", "The tax agency refused a sale because of its time. " + says],
+    ["identity_change", says],
+  ] as const)("shows only the applicable confirmation details for %s", (cause, detail) => {
+    for (const answers of [true, false]) {
+      const { rows, other } = boxStatusRows(waitingHealth(answers, cause), [UNCONFIRMED]);
+      const silent =
+        answers || cause === "identity_change"
+          ? ""
+          : " The box cannot tell if its clock is in sync.";
+      expect(row(rows, "clock")).toMatchObject({
+        state: "stopped",
+        line: headline,
+        details: [detail + silent],
+        alerts: [],
+      });
+      expect(other).toBe(0);
+    }
+  });
+
+  it.each(["future_date_refused", "identity_change"] as const)(
+    "omits device agreement in Spanish for %s",
+    (cause) => {
+      setLocale("es");
+      const time = es["box_status.clock.says"].replace(
         "{boxAt}",
         "22\u00a0oct\u00a02026\u00a019:45",
-      ),
-      es["box_status.clock.waiting_host_silent_jumped"],
-    ],
-  ])(
-    "says a new fiscal installation opens once the time is confirmed, with no device count, in %s",
-    (locale, line, silent) => {
-      setLocale(locale);
-      expect(
-        row(boxStatusRows(waitingHealth(true, "identity_change"), [UNCONFIRMED]).rows, "clock"),
-      ).toMatchObject({ state: "stopped", line, alerts: [] });
-      expect(
-        row(boxStatusRows(waitingHealth(false, "identity_change"), []).rows, "clock").line,
-      ).toBe(`${line} ${silent}`);
+      );
+      expect(row(boxStatusRows(waitingHealth(false, cause), []).rows, "clock")).toMatchObject({
+        line: es["box_status.sales.clock_waiting"],
+        details: [
+          cause === "identity_change"
+            ? time
+            : `${es["box_status.clock.waiting_future_date"]} ${time} ${es["box_status.clock.unreadable"]}.`,
+        ],
+      });
     },
   );
 
@@ -1040,6 +1008,7 @@ describe("the Clock row while the start waits for its time", () => {
       ]);
       expect(row(rows, "clock")).toMatchObject({
         state: "stopped",
+        details: [],
         line: "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying.",
       });
       expect(row(rows, "clock").alerts.map(({ code }) => code)).toEqual([
@@ -1051,10 +1020,10 @@ describe("the Clock row while the start waits for its time", () => {
     },
   );
 
-  it("tells the Sales row that payments wait, pointing at the Clock row", () => {
+  it("tells the Sales row that payments wait", () => {
     expect(row(boxStatusRows(waitingHealth(true), []).rows, "sales")).toMatchObject({
       state: "stopped",
-      line: "Payments wait until the box's time is confirmed: see the Clock row",
+      line: headline,
     });
   });
 
@@ -1068,9 +1037,7 @@ describe("the Clock row while the start waits for its time", () => {
       line: "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying.",
       alerts: [],
     });
-    expect(sales(waiting, []).line).toBe(
-      "Payments wait until the box's time is confirmed: see the Clock row",
-    );
+    expect(sales(waiting, []).line).toBe(headline);
     expect(sales(quietHealth(), [blocked]).line).toBe(t("box_status.sales.ok"));
   });
 
@@ -1078,7 +1045,7 @@ describe("the Clock row while the start waits for its time", () => {
     const { rows, other } = boxStatusRows(quietHealth(), [UNCONFIRMED]);
     expect(row(rows, "clock")).toMatchObject({
       state: "ok",
-      line: t("box_status.clock.ok"),
+      line: t("box_status.clock.synced"),
       alerts: [],
     });
     expect(other).toBe(0);

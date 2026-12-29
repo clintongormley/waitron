@@ -1,3 +1,4 @@
+import { switchedOff } from "../testing/backup-answers-fixture.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -30,6 +31,7 @@ function health(outbox: NonNullable<BoxHealth["outbox"]>): BoxHealth {
     },
     printers: [{ id: "p1", name: "Bar" }],
     readers: [],
+    role: "main",
     canFree: true,
     disk: {
       freeBytes: 1_800_000_000,
@@ -54,6 +56,7 @@ function stubApi(answer: BoxHealth): DashboardApi {
     listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [] }),
     freeBoxSpace: vi.fn(),
     retryFiscalSubmissions: vi.fn().mockResolvedValue({ waiting: 12 }),
+    getBackupStatus: async () => switchedOff(),
     liveData: new LiveData(),
   } as unknown as DashboardApi;
 }
@@ -79,9 +82,9 @@ describe.each(["light", "dark"] as const)(
         false,
       ],
       [
-        "Retry now disabled",
-        health({ lastAcceptedAt: LAST, waiting: 0, awaitingCertificate: false }),
-        "[data-test=row-tax] [data-test=retry][disabled]",
+        "a certificate warning without Retry now",
+        health({ lastAcceptedAt: LAST, waiting: 12, awaitingCertificate: true }),
+        "[data-test=row-tax]:not(:has([data-test=retry])) [data-test=awaiting-certificate]",
         false,
       ],
       [

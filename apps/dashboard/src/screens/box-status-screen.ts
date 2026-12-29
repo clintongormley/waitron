@@ -4,7 +4,10 @@ import { dashboardPath } from "../navigation.js";
 import {
   boxPanel,
   healthPage,
+  healthSummary,
+  otherAlerts,
   loadingTabs,
+  localChecks,
   recoveryControl,
   focusBoxRow,
   boxStatusTabs,
@@ -12,6 +15,12 @@ import {
   type BoxTab,
 } from "./box-status-tabs.js";
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
+import {
+  automaticUpgrades,
+  settingsDialog,
+  readHours,
+  upgradeRisk,
+} from "./box-status-upgrades.js";
 import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatBytes, isUnreachableReadError } from "@waitron/dashboard-kit";
@@ -33,6 +42,7 @@ import type { DashboardApi } from "../api/client.js";
 import type {
   AlertView,
   BoxHealth,
+  BoxUpgradeSettings,
   BoxNetwork,
   FiscalRetryView,
   ShutdownDecision,
@@ -41,13 +51,8 @@ import type {
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import {
-  goToLabel,
-  streamAlertSuggestsDiagnostics,
-  wholeTimes,
-  wholeTimesStyles,
-} from "../widgets/alert-format.js";
-import { streamFailureAlert } from "./stream-status-guidance.js";
+import { goToLabel, wholeTimes, wholeTimesStyles } from "../widgets/alert-format.js";
+import type { BackupStatusView } from "../api/backup-api.js";
 import {
   clockDoneWords,
   clockUnusable,
@@ -68,14 +73,18 @@ import { guideHref } from "../help-guide.js";
 import "./upgrade-settings-dialog.js";
 import { restartAction, renderShutdownPauseActions } from "./box-shutdown-actions.js";
 import { renderShutdownStatus } from "./box-shutdown-status.js";
-import { renderBoxStatusAlertWords } from "./box-status-alerts.js";
+import {
+  renderBoxStatusAlertWords,
+  screensOf,
+  retryAction,
+  retriedWords,
+} from "./box-status-alerts.js";
 import { focusedRetryPanel, refocusGoneRetry } from "./box-status-retry-focus.js";
 import { wifiRequestError } from "./box-wifi-dialog.js";
 import {
   boxStatusAbsoluteTime,
-  boxStatusRecentTime,
   boxStatusRows,
-  cloudConnectionEnded,
+  unmarkedRow,
   ssidName,
   type PartRow,
 } from "./box-status-rows.js";
@@ -89,7 +98,7 @@ const LEAST_TO_FREE = 500_000;
  * when no read caught the box away: the whole outage can fall between two health reads. */
 const RESTART_AWAY_MS = 30_000;
 
-type ReadName = "getBoxHealth" | "listAlerts";
+type ReadName = "getBoxHealth" | "listAlerts" | "getBackupStatus";
 
 @customElement("dashboard-box-status-screen")
 export class BoxStatusScreen extends LitElement {
@@ -106,6 +115,10 @@ export class BoxStatusScreen extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
+  @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
+  get practice() {
+    return this.onboardingIntent === "demo" || this.onboardingIntent === "prepare";
+  }
   @property({ attribute: false }) canCheckClock = false;
   @property({ attribute: false }) canRestart = false;
   @property({ attribute: false }) canMakeRecoveryPack = false;
@@ -123,9 +136,11 @@ export class BoxStatusScreen extends LitElement {
   readonly #healthRead = new FirstListRead(this, () => this.#healthPending);
   get #healthPending(): boolean {
     if (this.health === null) return !this.failingReads.has("getBoxHealth");
-    return this.alerts === null && !this.failingReads.has("listAlerts");
+    return (
+      (this.alerts === null && !this.failingReads.has("listAlerts")) ||
+      (this.health.role === "main" && this.canOpen("backup") && this.scheduled === undefined)
+    );
   }
-  /** The bell's own list, as last read; null until it has been read once. */
   @state() private alerts: AlertView[] | null = null;
   @state() private failingReads: ReadonlySet<ReadName> = new Set();
   @state() private retrying = false;
@@ -134,7 +149,6 @@ export class BoxStatusScreen extends LitElement {
   @state() private retryError: string | null = null;
   /** After a press the waiting count is stale until the box is read again. */
   @state() private awaitingRetryRead = false;
-  /** Whether the latest read left nothing to try again; a press needs it false to start. */
   #nothingLeftToRetry = false;
   /** The free-space press's refusal; no read clears it. */
   @state() private actionError: string | null = null;
@@ -143,12 +157,9 @@ export class BoxStatusScreen extends LitElement {
   /** After a press the figure on the button is stale until the box is read again. */
   @state() private awaitingFigure = false;
   @state() private clockCheckOpen = false;
-  /** The times the open check compares; null while it is asked for, or when it was refused. */
   @state() private clockReading: ClockReading | null = null;
   @state() private settingClock = false;
-  /** What the open check did to the box's clock; null until it did anything. */
   @state() private clockDone: "set" | "set-sign-in" | "confirmed" | null = null;
-  /** The check's refusal, shown above the dialog's buttons. */
   @state() private clockCheckError = "";
   @state() private confirmingClock = false;
   /** The Clock row's confirmation refusal; the next press clears it. */
@@ -170,6 +181,20 @@ export class BoxStatusScreen extends LitElement {
   #healthReadAt = 0;
   #healthError: unknown;
   #alertsError: unknown;
+  @state() private scheduled?: BackupStatusView | null;
+  #backupMissed = false;
+  readonly #backups = new DashboardQueries(
+    this,
+    () => this.api,
+    () => {
+      if (this.scheduled && !this.#backupMissed) {
+        this.#backupMissed = true;
+        return;
+      }
+      this.scheduled ??= null;
+      this.#readFailed("getBackupStatus");
+    },
+  );
   #networkError: unknown;
   #recoverFocus: string | null = null;
   #focusedRetry: string | null = null;
@@ -230,9 +255,24 @@ export class BoxStatusScreen extends LitElement {
     void this.#watchNetwork();
     void this.#watchHealth();
     void this.#watchAlerts();
+    if (this.canOpen("backup")) void this.#watchBackups();
   }
 
-  override willUpdate(): void {
+  #watchBackups() {
+    return this.#backups
+      .watch("getBackupStatus", [], (answer) => {
+        this.#backupMissed = false;
+        this.scheduled = answer;
+        this.#readSucceeded("getBackupStatus");
+      })
+      .catch(() => undefined);
+  }
+
+  override willUpdate(changes: Map<PropertyKey, unknown>): void {
+    if (changes.has("canManageUpgrades") && this.canManageUpgrades)
+      void readHours(this.api).then((hours) => {
+        this.hours ??= hours;
+      });
     this.#recoverFocus = recoveryControl(this.shadowRoot);
     this.#focusedRetry = focusedRetryPanel(this.shadowRoot);
     if (this.health && !this.#healthPending && this.#recoverFocus) {
@@ -275,7 +315,9 @@ export class BoxStatusScreen extends LitElement {
             ? [this.#healthQueries, () => this.#watchHealth()]
             : name === "listAlerts"
               ? [this.#alertQueries, () => this.#watchAlerts()]
-              : [this.#networkQueries, () => this.#watchNetwork()];
+              : name === "getBackupStatus"
+                ? [this.#backups, () => this.#watchBackups()]
+                : [this.#networkQueries, () => this.#watchNetwork()];
         await queries.settled(name);
         if (queries.failing(name)) await watch();
       }),
@@ -371,16 +413,7 @@ export class BoxStatusScreen extends LitElement {
         this.upgradeError = "";
       }}
     >
-      ${
-        offer
-          ? html`<p>
-                ${fill("box_status.upgrade.when", { version: offer.version, start: offer.start, end: offer.end })}
-              </p>
-              <p>
-                ${offer.lastAt ? fill("box_status.upgrade.risk_time", { time: boxStatusRecentTime(offer.lastAt) }) : t("box_status.upgrade.risk")}
-              </p>`
-          : nothing
-      }
+      ${upgradeRisk(offer)}
       <wt-form-actions slot="footer" .error=${this.upgradeError}>
         <wt-button
           slot="cancel"
@@ -421,6 +454,14 @@ export class BoxStatusScreen extends LitElement {
         [],
         (read) => this.#readHealth(read),
         (health) => {
+          const dialog = this.renderRoot.querySelector("dashboard-upgrade-settings-dialog");
+          const before = this.hours;
+          if (this.health && this.canManageUpgrades && !dialog?.isOpen)
+            void readHours(this.api.background ?? this.api).then((hours) => {
+              if (dialog?.isOpen || before !== this.hours) return;
+              this.missedHours = hours ? 0 : this.missedHours + 1;
+              this.hours = hours ?? before ?? null;
+            });
           this.health = health;
           this.#healthReadAt = performance.now();
           if (health.clock.waiting === undefined) this.clockConfirmError = "";
@@ -430,6 +471,7 @@ export class BoxStatusScreen extends LitElement {
           this.#restartAnswered();
           if ((this.retryAnswer?.waiting ?? 0) > 0 && this.#nothingLeftToRetry)
             this.retryAnswer = null;
+          this.#healthError = undefined;
           this.#readSucceeded("getBoxHealth");
         },
       )
@@ -591,14 +633,27 @@ export class BoxStatusScreen extends LitElement {
     if (!this.canCheckClock) return this.#clockAdminSignIn();
     return html`${
       offersConfirm(health, row)
-        ? html`<wt-button
-            variant="secondary"
-            data-test="clock-confirm"
-            ?disabled=${this.confirmingClock}
-            ?loading=${this.confirmingClock}
-            @click=${() => void this.#confirmClock()}
-            >${t("box_status.clock.confirm")}</wt-button
-          >`
+        ? html`<span class="clock-confirm-action"
+            ><wt-button
+              variant="secondary"
+              data-test="clock-confirm"
+              ?disabled=${this.confirmingClock}
+              ?loading=${this.confirmingClock}
+              @click=${() => void this.#confirmClock()}
+              >${t("box_status.clock.confirm")}</wt-button
+            ><wt-help-tooltip
+              mode="help-mode"
+              data-test="clock-confirm-help"
+              aria-label=${t("box_status.clock.confirm")}
+              guide-href=${guideHref("box-status.clock-waiting")}
+              guide-label=${t("box_status.clock_check_help_guide")}
+              >${t(
+                this.#clockHostSilent(health)
+                  ? "box_status.clock.confirm_help_host_silent"
+                  : "box_status.clock.confirm_help",
+              )}</wt-help-tooltip
+            >
+          </span>`
         : nothing
     }${this.#clockCheckButton(health)}`;
   }
@@ -732,49 +787,19 @@ export class BoxStatusScreen extends LitElement {
     );
   }
 
-  #goToButton(screen: string): TemplateResult {
-    return html`<wt-button
-      size="sm"
-      variant="secondary"
-      data-test="go-to"
-      @click=${(event: MouseEvent) => this.#goTo(event, screen)}
-      >${goToLabel(screen)}</wt-button
+  #goToButton(label: string, go: (event: MouseEvent) => void): TemplateResult {
+    return html`<wt-button size="sm" variant="secondary" data-test="go-to" @click=${go}
+      >${label}</wt-button
     >`;
   }
 
-  /** The row's own screen, then its alerts' screens, each once; never this page. */
-  #screensOf(row: PartRow, health: BoxHealth): string[] {
-    const ended = row.alerts.find(cloudConnectionEnded);
-    if (ended?.screen) return this.canOpen(ended.screen) ? [ended.screen] : [];
-    const screens = [row.screen, ...row.alerts.map((alert) => alert.screen ?? null)];
-    const failure = row.id === "bucket" ? streamFailureAlert(health.stream) : undefined;
-    if (
-      row.alerts.some(streamAlertSuggestsDiagnostics) ||
-      (failure !== undefined && streamAlertSuggestsDiagnostics(failure))
-    )
-      screens.push("diagnostics");
-    return [
-      ...new Set(
-        screens.filter(
-          (screen): screen is string =>
-            screen !== null && screen !== "box-status" && this.canOpen(screen),
-        ),
-      ),
-    ];
-  }
-
-  #freeAction(health: BoxHealth): TemplateResult {
-    const can = this.#canFree();
-    const bytes = health.disk.reclaimable.bytes;
-    const label =
-      bytes >= LEAST_TO_FREE
-        ? fill("box_status.free", { size: formatBytes(bytes, currentLocale()) })
-        : t("box_status.free_nothing");
+  #freeAction(bytes: number, urgent: boolean): TemplateResult {
+    const label = fill("box_status.free", { size: formatBytes(bytes, currentLocale()) });
     return html`<span class="free">
       <wt-button
         data-test="free"
-        variant=${can || this.freeing ? "primary" : "secondary"}
-        ?disabled=${!can || this.freeing}
+        variant=${urgent ? "primary" : "secondary"}
+        ?disabled=${!this.#canFree() || this.freeing}
         ?loading=${this.freeing}
         @click=${() => void this.#free()}
         >${label}</wt-button
@@ -827,39 +852,22 @@ export class BoxStatusScreen extends LitElement {
     );
   }
 
-  #retriedWords(waiting: number): string {
-    if (waiting === 0) return t("box_status.retried_none");
-    if (waiting === 1) return t("box_status.retried_one");
-    return fill("box_status.retried", { count: String(waiting) });
-  }
-
-  #retryAction(health: BoxHealth): TemplateResult {
-    const can = this.#canRetry(health);
-    return html`<span class="retry">
-      <wt-button
-        data-test="retry"
-        variant=${can || this.retrying ? "primary" : "secondary"}
-        ?disabled=${!can || this.retrying}
-        ?loading=${this.retrying}
-        @click=${() => void this.#retry()}
-        >${t("box_status.retry")}</wt-button
-      ><wt-help-tooltip
-        mode="help-mode"
-        aria-label=${t("box_status.retry_help_label")}
-        guide-href=${guideHref("box-status.retry-now")}
-        guide-label=${t("box_status.retry_help_guide")}
-        >${t("box_status.retry_help")}</wt-help-tooltip
-      >
-    </span>`;
-  }
-
   #renderRow(row: PartRow, health: BoxHealth): TemplateResult {
     const disk = row.id === "disk";
-    const outbox = row.id === "tax" ? health.outbox : null;
-    const historical = row.id === "upgrade" && row.alerts.length === 0;
-    return html`<li data-test="row-${row.id}" data-state=${historical ? nothing : row.state}>
+    const cleanup = disk && health.canFree && !this.#stopping;
+    const bytes = health.disk.reclaimable.bytes;
+    const offerFree = cleanup && bytes >= LEAST_TO_FREE;
+    const urgent =
+      disk &&
+      health.notices.some(
+        ({ code }) => code === "storage.space_low" || code === "storage.disk_full",
+      );
+    const exhausted = cleanup && !offerFree && urgent;
+    const outbox = row.id === "tax" && !this.practice ? health.outbox : null;
+    const unmarked = unmarkedRow(row, health, this.practice);
+    return html`<li data-test="row-${row.id}" data-state=${unmarked ? nothing : row.state}>
       ${
-        historical
+        unmarked
           ? nothing
           : html`<span class="dot ${row.state}"
               ><span class="state-words"
@@ -867,12 +875,15 @@ export class BoxStatusScreen extends LitElement {
               ></span
             >`
       }
-      <div class="name" tabindex="-1">${t(`box_status.part.${row.id}` as StringKey)}</div>
+      <div class="name" tabindex="-1">
+        ${t(row.id === "bucket" ? "nav.backup" : (`box_status.part.${row.id}` as StringKey))}
+      </div>
       <div class="words" role=${row.id === "upgrade" ? "status" : nothing}>
-        ${renderBoxStatusAlertWords(row, this.canOpen)}
+        ${row.id === "bucket" && row.unread && row.line === t("backup.status_load_error") ? nothing : renderBoxStatusAlertWords(row, this.canOpen)}
+        ${row.id === "bucket" && this.failingReads.has("getBackupStatus") && !this.#outage() && !this.#keptUnderPanel() ? dashboardReadNotice(this.#backups.anyFailure?.error, () => this.#retryReads(["getBackupStatus"]), t("backup.status_load_error")) : nothing}
         ${row.id === "upgrade" && health.upgradeBackup?.permission && !this.upgradeQuestion && this.upgradeError ? formMessage(this.upgradeError) : nothing}
         ${
-          disk && health.disk.reclaimable.backupRunning
+          disk && health.canFree && health.disk.reclaimable.backupRunning
             ? html`<p class="aside" data-test="backup-running">
                 ${t("box_status.free_backup_running")}
               </p>`
@@ -886,32 +897,20 @@ export class BoxStatusScreen extends LitElement {
             : nothing
         }
         ${
-          row.id === "clock" && this.canCheckClock && offersConfirm(health, row)
-            ? html`<p class="aside" data-test="clock-confirm-help">
-                  ${t(
-                    this.#clockHostSilent(health)
-                      ? "box_status.clock.confirm_help_host_silent"
-                      : "box_status.clock.confirm_help",
-                  )}
-                </p>
-                ${
-                  this.clockConfirmError === ""
-                    ? nothing
-                    : html`<div data-test="clock-confirm-refused">
-                        ${formMessage(this.clockConfirmError)}
-                      </div>`
-                }`
+          row.id === "clock" &&
+          this.canCheckClock &&
+          offersConfirm(health, row) &&
+          this.clockConfirmError !== ""
+            ? html`<div data-test="clock-confirm-refused">
+                ${formMessage(this.clockConfirmError)}
+              </div>`
             : nothing
         }
-        ${
-          disk && !health.canFree
-            ? html`<p class="aside" data-test="read-only">${t("box_status.free_read_only")}</p>`
-            : nothing
-        }
+        ${offerFree || exhausted ? html`<p class="aside">${t(offerFree ? "box_status.free_deletes" : "box_status.free_none")}</p>` : nothing}
         ${disk && health.disk.notLocked ? html`<p class="detail">${t("box_status.disk.not_locked")}</p>` : nothing}
         ${
           outbox?.awaitingCertificate === true &&
-          !row.alerts.some((alert) => alert.code === "fiscal.awaiting_certificate")
+          row.line !== t("box_status.retry_awaiting_certificate")
             ? html`<p class="aside" data-test="awaiting-certificate">
                 ${t("box_status.retry_awaiting_certificate")}
               </p>`
@@ -920,7 +919,7 @@ export class BoxStatusScreen extends LitElement {
         ${
           outbox !== null && this.retryAnswer !== null
             ? html`<p class="aside" role="status" data-test="retried">
-                ${this.#retriedWords(this.retryAnswer.waiting)}
+                ${retriedWords(this.retryAnswer.waiting)}
               </p>`
             : nothing
         }
@@ -931,63 +930,45 @@ export class BoxStatusScreen extends LitElement {
         }
       </div>
       <div class="actions">
-        ${this.#stopping || outbox === null ? nothing : this.#retryAction(health)}
-        ${this.#screensOf(row, health).map((screen) => this.#goToButton(screen))}
+        ${!this.#stopping && outbox && (this.#canRetry(health) || this.retrying || this.awaitingRetryRead) ? retryAction(this.#canRetry(health), this.retrying, () => void this.#retry()) : nothing}
+        ${row.target ? this.#goToButton(fill("alerts.go_to", { screen: t(`box_status.part.${row.target}`) }), () => this.#selectTab("box", row.target)) : nothing}
+        ${screensOf(this.canOpen, row, health, exhausted).map((screen) => this.#goToButton(goToLabel(screen), (event) => this.#goTo(event, screen)))}
         ${!this.#stopping && row.id === "upgrade" ? this.#upgradeAction(health.upgradeBackup, row) : nothing}
-        ${!this.#stopping && disk ? this.#freeAction(health) : nothing}
+        ${offerFree ? this.#freeAction(bytes, urgent) : nothing}
         ${!this.#stopping && row.id === "clock" ? this.#clockActions(health, row) : nothing}
       </div>
     </li>`;
   }
 
+  #selectTab(tab: BoxTab, row: PartRow["target"] | null = null) {
+    void this.#url.write({ dashboard: "box-status", view: tab, row });
+    this.restoreTab();
+  }
+
   #renderBody(): TemplateResult | typeof nothing {
     const health = this.health;
     const alertsFailed = this.failingReads.has("listAlerts");
-    const select = (tab: BoxTab) => {
-      void this.#url.write({ dashboard: "box-status", view: tab, row: null });
-      this.restoreTab();
-    };
+    const select = (tab: BoxTab) => this.#selectTab(tab);
     if (this.#healthPending)
       return loadingTabs(this.tab, select, this.#healthRead.render("box-health-loading"));
     if (health === null)
       return html`${this.#renderNetwork()}
         <div class="power">${this.#renderRestart()}${this.#automaticUpgrades()}</div>`;
     const alerts = this.alerts;
-    const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? []);
+    const { rows, other, checksUnavailable } = boxStatusRows(
+      health,
+      alerts ?? [],
+      this.onboardingIntent,
+      this.scheduled,
+    );
     const kept = this.#keptUnderPanel();
     const phase = this.#stopping?.phase;
     const selling =
       phase === "paused" || phase === "stalled" ? "stopped" : phase ? "hidden" : undefined;
     const header = html`
-      <p class="legend" data-test="legend">
-        ${wholeTimes(fill("box_status.legend", { time: boxStatusRecentTime(health.at) }))}
-      </p>
-      ${
-        this.freedBytes === null
-          ? nothing
-          : html`<p role="status">
-              ${fill("box_status.freed", { size: formatBytes(this.freedBytes, currentLocale()) })}
-            </p>`
-      }
+      ${healthSummary(health.at, this.freedBytes)}
       ${this.#stopping && !this.#stopping.goLive ? this.#renderShutdown() : nothing}
-      ${
-        alerts === null || other === 0
-          ? nothing
-          : html`<p class="other" data-test="other">
-              ${
-                other === 1
-                  ? t("box_status.other_alerts_one")
-                  : fill("box_status.other_alerts", { count: String(other) })
-              }
-              <wt-button
-                size="sm"
-                variant="secondary"
-                data-test="see-all"
-                @click=${(event: MouseEvent) => this.#goTo(event, "alerts")}
-                >${t("alerts.see_all")}</wt-button
-              >
-            </p>`
-      }
+      ${alerts && other ? otherAlerts(other, (event) => this.#goTo(event, "alerts")) : nothing}
       ${
         checksUnavailable
           ? html`<p class="note" data-test="checks-unavailable">
@@ -1003,6 +984,16 @@ export class BoxStatusScreen extends LitElement {
           : nothing
       }
     `;
+    if (health.role !== "main")
+      return localChecks(
+        header,
+        health.role,
+        rows,
+        kept ? this.#pageNotice(false) : nothing,
+        (row) => this.#renderRow(row, health),
+        this.#renderNetwork(),
+        this.#renderRestart(),
+      );
     return healthPage(
       header,
       boxStatusTabs(
@@ -1048,16 +1039,16 @@ export class BoxStatusScreen extends LitElement {
 
   #pageNotice(inline: boolean): TemplateResult {
     return dashboardReadNotice(
-      this.#outage() ?? this.#healthError,
-      () => this.#retryReads(["getBoxHealth", "listAlerts", "getBoxNetwork"]),
-      t("box_status.read_error"),
+      this.#outage() ?? this.#healthError ?? this.#backups.anyFailure?.error,
+      () => this.#retryReads(["getBoxHealth", "listAlerts", "getBoxNetwork", "getBackupStatus"]),
+      this.failingReads.has("getBoxHealth")
+        ? t("box_status.read_error")
+        : t("backup.status_load_error"),
       false,
       inline,
     );
   }
 
-  /** Whether the rows on screen are from before the box's read failed, so the page's panel floats
-   * over them and they are greyed. */
   #keptUnderPanel(): boolean {
     return this.health !== null && this.failingReads.has("getBoxHealth") && !this.#healthPending;
   }
@@ -1068,6 +1059,7 @@ export class BoxStatusScreen extends LitElement {
       this.failingReads.has("getBoxHealth") && this.#healthError,
       this.failingReads.has("listAlerts") && this.#alertsError,
       this.networkState === "failed" && this.#networkError,
+      this.#backups.anyFailure?.error,
     ].filter(isUnreachableReadError);
     return errors.length > 1 ? errors[0] : undefined;
   }
@@ -1430,7 +1422,7 @@ export class BoxStatusScreen extends LitElement {
       pending,
       this.networkAccepted,
       this.#networkBusy(),
-      !!this.#stopping,
+      !!this.#stopping || this.health?.canFree === false,
       () =>
         this.renderRoot.querySelector("dashboard-box-wifi-dialog")?.show(network!.wired.connected),
       () => {
@@ -1445,19 +1437,16 @@ export class BoxStatusScreen extends LitElement {
 
   #automaticUpgrades() {
     if (!this.canManageUpgrades) return nothing;
-    if (this.#stopping) return html`<p class="note">${t("box_status.upgrade_settings.title")}</p>`;
-    return html`<div class="box-upgrades">
-      <wt-button
-        variant="secondary"
-        data-test="automatic-upgrades"
-        @click=${(event: Event) =>
-          this.renderRoot
-            .querySelector("dashboard-upgrade-settings-dialog")
-            ?.show(event.currentTarget as HTMLElement)}
-        >${t("box_status.upgrade_settings.title")}</wt-button
-      >
-    </div>`;
+    return automaticUpgrades(
+      this.health,
+      this.hours,
+      (button) => this.renderRoot.querySelector("dashboard-upgrade-settings-dialog")?.show(button),
+      this.missedHours > 1,
+    );
   }
+
+  @state() private missedHours = 0;
+  @state() private hours?: BoxUpgradeSettings | null;
 
   override render(): TemplateResult {
     return html`
@@ -1467,17 +1456,21 @@ export class BoxStatusScreen extends LitElement {
       ${this.#shutdownDialog()}
       ${
         this.canManageUpgrades
-          ? html`<dashboard-upgrade-settings-dialog
-              @upgrades-paused=${() => {
+          ? settingsDialog(
+              this.api,
+              (hours) => {
+                this.missedHours = 0;
+                this.hours = hours;
+              },
+              () => {
                 this.#upgradeEpoch++;
                 if (this.health?.upgradeBackup) {
                   const next = { ...this.health };
                   delete next.upgradeBackup;
                   this.health = next;
                 }
-              }}
-              .api=${this.api}
-            ></dashboard-upgrade-settings-dialog>`
+              },
+            )
           : nothing
       }
       <dashboard-box-wifi-dialog

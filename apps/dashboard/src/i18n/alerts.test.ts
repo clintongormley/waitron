@@ -2885,3 +2885,14 @@ it("Missing money in six languages names each payment and refund and counts omit
     }
   }
 });
+
+it("leaves clock advice out of disagreement alerts", () => {
+  for (const peer of [true, false])
+    expect(alertMessage("clock.peer_disagrees", { peer, differenceMs: 20000 }, "en")).toMatch(
+      /20 seconds\.$/,
+    );
+  const at = "2026-10-22T19:45:00Z";
+  expect(
+    alertMessage("clock.disagrees", { count: 2, deviceAt: at, boxAt: at }, "en"),
+  ).not.toContain("Check the box");
+});
