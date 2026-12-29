@@ -192,6 +192,7 @@ async function setupVenue(): Promise<{
   const venue = await provisionTestVenue(suite.db, {
     taxId: nextNif(),
     legalName: "Deli Recibos SL",
+    name: "Main room",
     addressLine1: "Main Street 1",
     admin: {
       pinHash: fixturePinHash("1234"),
