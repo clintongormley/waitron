@@ -12,6 +12,7 @@ import {
 import { checkWithAuthority, type CheckTransport } from "./certificate-check.js";
 import { dateFault, taxpayerFault, venueTimeZone } from "./certificate-install.js";
 import { openCertificate } from "./certificate-open.js";
+import { latestInstall } from "./certificate-record.js";
 import "./errors.js";
 
 export interface CertificateValidation {
@@ -30,6 +31,8 @@ export interface CertificateValidation {
     | "check_failed";
   /** Only with `expired` and `not_yet_valid`: the venue-local day, YYYY-MM-DD. */
   date?: string;
+  /** Only when true: the certificate checked is not the one the newest install names. */
+  unrecorded?: true;
 }
 
 export type ValidateDeps = Parameters<NonNullable<FiscalCertificateSeat["validate"]>>[0] & {
@@ -59,12 +62,13 @@ async function readStored(deps: ValidateDeps) {
   } catch (error) {
     if (!isAppError(error) || error.code === "credentials.missing") throw error;
   }
-  return { taxpayer, timeZone, material };
+  const recorded = (await latestInstall(deps.db, deps.nodeId))?.fingerprint;
+  return { taxpayer, timeZone, material, recorded };
 }
 
 async function examine(
   deps: ValidateDeps,
-  { taxpayer, timeZone, material }: Awaited<ReturnType<typeof readStored>>,
+  { taxpayer, timeZone, material, recorded }: Awaited<ReturnType<typeof readStored>>,
   now: Date,
 ): Promise<CertificateValidation> {
   if (material === null) return { reason: "unreadable" };
@@ -72,9 +76,13 @@ async function examine(
   // and still fail there.
   const opened = await openCertificate(material.pfx, material.passphrase, { prepare: true });
   if (!opened.ok || !opened.identity) return { reason: "unreadable" };
+  const unrecorded = recorded !== undefined && recorded !== opened.details.fingerprint;
+  const say = (answer: CertificateValidation): CertificateValidation =>
+    unrecorded ? { ...answer, unrecorded } : answer;
   const badDate = dateFault(opened.details, timeZone, now);
-  if (badDate !== null) return badDate;
-  if (taxpayerFault(opened.details, taxpayer.taxId) !== null) return { reason: "other_taxpayer" };
+  if (badDate !== null) return say(badDate);
+  if (taxpayerFault(opened.details, taxpayer.taxId) !== null)
+    return say({ reason: "other_taxpayer" });
   prepareCandidate(material, opened.identity, opened.details.fingerprint);
   const checked = await checkWithAuthority({
     material,
@@ -87,8 +95,8 @@ async function examine(
       fetchFor: mtlsFetch,
     },
   });
-  if (!checked.ok) return { reason: checked.reason };
-  return dateFault(opened.details, timeZone, deps.clock()) ?? { reason: "valid" };
+  if (!checked.ok) return say({ reason: checked.reason });
+  return say(dateFault(opened.details, timeZone, deps.clock()) ?? { reason: "valid" });
 }
 
 /** Checks the stored certificate as filing would use it, and changes nothing. */

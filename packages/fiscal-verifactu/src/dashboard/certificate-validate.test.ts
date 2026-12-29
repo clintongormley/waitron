@@ -67,7 +67,7 @@ async function open({
   };
   const error = () => root.querySelector("wt-form-actions")!.error;
   const native = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
-  const answer = async (value: { reason?: string; date?: string; code?: string }) => {
+  const answer = async (value: Record<string, unknown>) => {
     await press(find("validate-again") ? "validate-again" : "validate");
     calls.at(-1)!.wait[value.code ? "reject" : "resolve"](value);
     await vi.waitFor(() => expect(find("validate")!.loading).toBe(false));
@@ -214,12 +214,19 @@ it.each([
   [{ ...installed, stage: "expired" as const }, "valid", "Expired on 14 Mar 2028", "fault"],
   [installed, "not_yet_valid", "Valid from 14 Mar 2026", "fault"],
   [null, "valid", "not recorded", ""],
-])("says the certificate's own dates (%#)", async (onBox, reason, line, look) => {
-  const { answer, words, panel } = await open({ card: { installed: onBox } });
-  await answer({ reason, date: "2026-03-14" });
-  expect(words("dd")).toEqual([onBox ? "CASA DELGADO SL · B12345674" : line, line]);
-  expect(panel.shadowRoot!.querySelector("dd:last-child")!.className).toBe(look);
-});
+  [{ ...installed, stage: "expired" as const }, "not_accepted", "not recorded", "", true],
+])(
+  "says the certificate's own dates (%#)",
+  async (onBox, reason, line, look, unrecorded = false) => {
+    const { answer, words, panel } = await open({ card: { installed: onBox } });
+    await answer({ reason, date: "2026-03-14", unrecorded });
+    expect(words("dd")).toEqual([
+      onBox && !unrecorded ? "CASA DELGADO SL · B12345674" : line,
+      line,
+    ]);
+    expect(panel.shadowRoot!.querySelector("dd:last-child")!.className).toBe(look);
+  },
+);
 
 it.each(["light", "dark"] as const)("has no accessibility violations (%s)", async (theme) => {
   setLocale(theme === "light" ? "en" : "es");

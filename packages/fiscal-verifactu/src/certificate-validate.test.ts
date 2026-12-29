@@ -13,7 +13,7 @@ import {
   startAnsweringServer,
   type AnsweringServer,
 } from "../test/certificate-fixtures.js";
-import { seedTaxpayerNodeSif } from "../test/fixtures.js";
+import { seedTaxpayerNodeSif, TAXPAYER_A } from "../test/fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { RC4_CANDIDATE } from "../test/openssl-certificates.js";
 import { mtlsFetch } from "./aeat-transport.js";
@@ -73,6 +73,7 @@ async function fixture(file: Stored | null = good, answer: Partial<Answer> = {})
   const deps: ValidateDeps = {
     db: suite.db,
     ring,
+    nodeId: TAXPAYER_A.nodeId,
     environment: "preproduction",
     signal: controller.signal,
     authorize,
@@ -158,6 +159,26 @@ describe("validateCertificate", () => {
     const f = await fixture(good, answer);
     await expect(f.run()).resolves.toEqual({ reason });
     expect(f.server.requests()).toBe(1);
+  });
+
+  it("marks every answer about another certificate than the install record names", async () => {
+    const f = await fixture();
+    const record = (id: string, fingerprint: string, at: string) =>
+      suite.db.run(
+        sql`insert into verifactu_certificates (id,node_id,installed_at,source,kind,fingerprint,valid_from,valid_until) values (${id},${TAXPAYER_A.nodeId},${at},'setup','sello',${fingerprint},${at},${at})`,
+      );
+    await record("i-1", good.fingerprint, "2026-10-01T09:00:00.000Z");
+    await expect(f.run()).resolves.toEqual({ reason: "valid" });
+    await record("i-2", "AA:01", "2026-10-02T09:00:00.000Z");
+    for (const [reason, file] of Object.entries({
+      valid: good,
+      expired: authority.issue({ notAfter: new Date("2026-09-30T22:30:00Z") }),
+      other_taxpayer: authority.issue({ organizationIdentifier: "VATES-B87654321" }),
+      closed: authority.issue({ signedBy: "stranger" }),
+    })) {
+      const answer = await f.run({}, { expectedRevision: await store(file) });
+      expect(answer).toMatchObject({ reason, unrecorded: true });
+    }
   });
 
   it("answers closed when AEAT drops the connection over the certificate", async () => {

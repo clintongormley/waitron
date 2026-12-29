@@ -130,6 +130,7 @@ export function mountFiscalCertificateApi(
             {
               db: deps.db,
               ring: deps.ring,
+              nodeId: deps.nodeId,
               environment: deps.environment,
               signal,
               clock: deps.now,

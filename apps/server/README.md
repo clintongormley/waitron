@@ -470,14 +470,18 @@ with no fresh sign-in. It checks the dates and the tax ID and, when those pass, 
 an install, to the address for the stored type. When AEAT accepts, it checks the dates once more. It opens the stored file as filing does, without
 rewriting an old one, so a file that filing cannot open is answered `unreadable`.
 
-The answer is a `reason`, with a `date` for `expired` and `not_yet_valid`. It never carries a tax ID,
+The answer is a `reason`, with a `date` for `expired` and `not_yet_valid`, and `unrecorded: true` when
+the newest install record names another certificate than the one checked. It never carries a tax ID,
 AEAT's own text or an HTTP status. The check writes nothing, holds no database lock while AEAT answers
 and stops when the browser goes away. Permission and revision are checked before and after it: a
 certificate replaced meanwhile is refused with `fiscal.certificate_changed`, and a box with none stored
 answers `credentials.missing` (both 409). The check does not extend the session.
 
-After `waitron-credentials set`, the check uses the certificate just written, while the card and the
-window can still name the previous one, because that command records no install.
+After `waitron-credentials set`, the check uses the certificate just written, while the card still
+names the previous one, because that command records no install. The window names it too until the
+answer arrives; with `unrecorded: true` it then says "not recorded" in its place. When the file just
+written cannot be opened, the answer is `unreadable` without `unrecorded`, and the window goes on
+naming the previous certificate.
 
 `POST /management-api/fiscal-certificate/diagnose` is an older route that is still mounted. It is due
 to be removed.

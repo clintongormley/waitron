@@ -147,8 +147,8 @@ export class AeatCertificateValidate extends LitElement {
   #certificate(): [who: string, dates: string, fault?: "fault"] {
     const { installed: c, timeZone } = this.card;
     const missing = t("aeat_certificate.not_recorded");
-    if (c === null) return [missing, missing];
-    const reason = this.answer?.reason;
+    const { reason, unrecorded } = this.answer ?? {};
+    if (c === null || unrecorded) return [missing, missing];
     const who = `${c.organisation ?? "—"} · ${c.taxId ?? t("aeat_certificate.no_tax_id")}`;
     const until = day(c.validUntil, timeZone);
     if (c.stage === "expired" || reason === "expired")

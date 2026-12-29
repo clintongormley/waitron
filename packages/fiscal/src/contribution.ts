@@ -140,6 +140,7 @@ export interface FiscalCertificateSeat {
     deps: {
       db: Database;
       ring: KeyRing;
+      nodeId: string;
       environment: DeploymentEnvironment;
       signal: AbortSignal;
       authorize(tx: Transaction): Promise<unknown>;
@@ -147,7 +148,7 @@ export interface FiscalCertificateSeat {
     },
     body: unknown,
     now: Date,
-  ): Promise<{ readonly reason: string; readonly date?: string }>;
+  ): Promise<{ readonly reason: string; readonly date?: string; readonly unrecorded?: true }>;
   /** Remembers that the authority did not accept a certificate, for the card to say. */
   refusal?: {
     /** Names the certificate of the newest install that `nodeId` finds, or null; `mark` takes it. */
