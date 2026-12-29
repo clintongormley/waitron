@@ -22,6 +22,7 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDay } from "@waitron/shared";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import * as pinCheck from "./pin-check-ahead.js";
 import { capturedPendingPayment, inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
@@ -433,9 +434,19 @@ it("keeps a single reservation during collection, then releases a decline for a 
   const { take, submissionId } = await readerBooking();
   venue.card.failNextCollect();
   const release = venue.card.holdNextCollect();
+  const stop = () =>
+    send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${submissionId}/payments/${submissionId}/cancel`,
+      {},
+    );
   const taking = take();
   try {
     await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+    venue.card.collectCalls[0]!.onReaderCheckout?.(async () => "requested");
+    expect((await stop()).json.outcome).toBe("requested");
     expect((await take()).json.outcome).toBe("pending");
     expect((await take({ ...approve(), submissionId: randomUUID() })).json.code).toBe(
       "booking.payments_changed",
@@ -444,6 +455,7 @@ it("keeps a single reservation during collection, then releases a decline for a 
     release();
   }
   expect((await taking).json.outcome).toBe("declined");
+  expect((await stop()).json.outcome).toBe("unavailable");
   expect
     .soft(await suite.db.select().from(workingOrders))
     .toMatchObject([{ id: submissionId, status: "abandoned" }]);
@@ -480,4 +492,15 @@ it("issues a late charge after seating and lists the receipt when its printer ha
     { saleId, medium: "receipt", status: "failed" },
   ]);
   expect(venue.card.collectCalls).toHaveLength(1);
+});
+
+it("waits for clock confirmation before reserving or charging a booking", async () => {
+  let waiting = true;
+  venue.app = venue.appWith({ backend: gateSeatOnStartClock(venue.backend, () => waiting) });
+  const { take } = await readerBooking();
+  expect(await take()).toEqual(refused(409, "clock.unconfirmed"));
+  expect(venue.card.collectCalls).toEqual([]);
+  expect(await suite.db.select().from(workingOrders)).toEqual([]);
+  waiting = false;
+  expect((await take()).json.outcome).toBe("received");
 });

@@ -740,8 +740,10 @@ export async function completeBillPayment(
       tip: billPayments.tip,
       workingOrderId: billPayments.workingOrderId,
       method: billPayments.method,
+      advanceBookingId: workingOrders.advanceBookingId,
     })
     .from(billPayments)
+    .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
     .where(eq(billPayments.id, billPaymentId));
   const provided = await findPaymentByBillPayment(tx, billPaymentId);
   if (provided?.state === "partially_refunded") {
@@ -779,7 +781,8 @@ export async function completeBillPayment(
       ? undefined
       : Math.min(pending!.applied, actual);
   let remainingAfter: number | undefined;
-  if (pending!.method === "card") {
+  if (pending!.advanceBookingId) remainingAfter = 0;
+  else if (pending!.method === "card") {
     const { held, advances } = await readHeld(tx, [pending!.workingOrderId]);
     const funds = fundsOf(
       pending!.workingOrderId,
@@ -832,7 +835,7 @@ export async function completeBillPayment(
   const takenAt = { ...cfg, origin: storedDeviceOrigin(payment!) };
   const printers = printerLookup(tx, takenAt.origin);
   await recordBillDrawerPayment(tx, takenAt, payment!, printers);
-  if (await settleBookingCard(tx, deps, takenAt, payment!, provided))
+  if (pending!.advanceBookingId && (await settleBookingCard(tx, deps, takenAt, payment!, provided)))
     return { payment: payment!, invoice: null };
   // Before the bill's invoice: money received while this card waited may have paid the rest, and
   // that invoice then takes this card's advance off instead of filing its money.

@@ -1,3 +1,5 @@
+import { bookingAdvances, bookings } from "@waitron/bookings";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { CARD_PROVIDERS } from "@waitron/composition";
@@ -13,6 +15,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   refunds,
+  sales,
   tenders,
   billPayments,
   devices,
@@ -694,6 +697,29 @@ async function strandBillPayment(
   return billPaymentId;
 }
 
+async function advanceOrder(v: Venue) {
+  const [booking] = await suite.db
+    .insert(bookings)
+    .values({
+      bookingDate: "2026-09-28",
+      bookingTime: "21:00",
+      partySize: 2,
+      contactName: "Guest",
+      createdBy: v.managerId,
+    })
+    .returning();
+  return (
+    await seedWorkingOrder(suite.db, {
+      source: "device",
+      deviceId: v.deviceId,
+      nodeId: v.cfg.nodeId,
+      advanceBookingId: booking!.id,
+      advanceBookingDate: booking!.bookingDate,
+      advancePartySize: 2,
+    })
+  ).id;
+}
+
 async function billPaymentOf(id: string) {
   const [row] = await suite.db
     .select({
@@ -1004,6 +1030,22 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
       params: { paymentId: id, reason: "ambiguous", providerStatus: "failed" },
     });
     expect((await billPaymentOf(id)).state).toBe("pending");
+  });
+
+  it("invoices only the nine euros captured on a ten euro booking request", async () => {
+    const v = await setup();
+    const orderId = await advanceOrder(v);
+    const id = await strandBillPayment(v, orderId, { kind: "captured", amount: "9.00" }, "10.00");
+    const result = await send(v, "POST", billResolvePath(id));
+    expect(await result.json()).toMatchObject({ outcome: "received" });
+    expect(
+      await suite.db
+        .select({ total: sales.total, tender: tenders.amount })
+        .from(sales)
+        .innerJoin(bookingAdvances, eq(bookingAdvances.advanceSaleId, sales.id))
+        .innerJoin(tenders, eq(tenders.saleId, sales.id))
+        .where(eq(tenders.billPaymentId, id)),
+    ).toEqual([{ total: 900, tender: 900 }]);
   });
 
   it("completes a stored short bill capture without inventing a full payment", async () => {
@@ -1841,6 +1883,7 @@ describe("provider-confirmed partial-refund release", () => {
   const releasePath = (id: string) => `/management-api/payments/partial-refunds/${id}/release`;
   async function partial(
     options: {
+      booking?: boolean;
       bill?: "pending" | "failed";
       placed?: boolean;
       unidentified?: boolean;
@@ -1862,7 +1905,7 @@ describe("provider-confirmed partial-refund release", () => {
       lookupCompletedRefunds: lookup,
     });
     const v = await setup({ extra: provider, partialRefundRelease: options.supported ?? true });
-    const orderId = await openOrder(v);
+    const orderId = options.booking ? await advanceOrder(v) : await openOrder(v);
     const bill = options.bill
       ? await strandBillPayment(v, orderId, { kind: "captured" }, options.amount)
       : null;
@@ -1962,6 +2005,29 @@ describe("provider-confirmed partial-refund release", () => {
       (await post(v, retainPath(payment.id), { ...allocation, applied: "1.00", remaining: "1.00" }))
         .status,
     ).toBe(400);
+  });
+
+  it("retains a booking advance after a partial refund without treating it as a tip", async () => {
+    const { v, payment, evidence } = await partial({ bill: "pending", booking: true });
+    evidence.refunds.pop();
+    const list = await send(v, "GET", "/management-api/payments/bill-payments");
+    expect(await list.json()).toMatchObject([
+      { retention: { ...allocation, outstanding: "0.00" } },
+    ]);
+    for (let i = 0; i < 2; i++) {
+      const result = await post(v, retainPath(payment.id), allocation);
+      expect(await result.json()).toMatchObject({
+        outcome: "retained",
+        ...allocation,
+        outstanding: "0.00",
+      });
+    }
+    expect(
+      await suite.db
+        .select({ total: sales.total })
+        .from(sales)
+        .innerJoin(bookingAdvances, eq(bookingAdvances.advanceSaleId, sales.id)),
+    ).toEqual([{ total: 110 }]);
   });
 
   it("retains net money and collects only the remainder", async () => {
