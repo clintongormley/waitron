@@ -239,6 +239,11 @@ async function paidCounter() {
   await inTx(v, (tx) => setZoneSalePolicyOverride(tx, f.az, "orderStart", "counter"));
   f.tab = await counterOrder(v, "Burger");
   await inTx(v, async (tx) => {
+    await setProfileServiceScope(tx, f.otherProfile, {
+      departmentId: f.a,
+      allowedZoneIds: [f.hidden],
+      startingZoneId: f.hidden,
+    });
     await retargetOrderServiceContext(tx, f.tab, f.az);
     await VENUE_SERVICE.writePartyAllergy(
       tx,
@@ -255,6 +260,24 @@ async function paidCounter() {
     "100.00",
   );
   return f;
+}
+
+async function expectPaidServiceOnly(f: Awaited<ReturnType<typeof paidCounter>>, revision: number) {
+  const bill = `/api/working-orders/${f.tab}`;
+  expect(await get(f.desk.cookie, `${bill}/lines`)).toMatchObject({
+    status: 200,
+    body: { settled: true, lines: [{ name: "Burger" }] },
+  });
+  expect(await get(f.other.cookie, `${bill}/lines`)).toMatchObject({
+    status: 403,
+    body: { error: { code: "service_zone.not_allowed" } },
+  });
+  expect(await post(f.desk.cookie, `${bill}/reopen`, { expectedRevision: revision })).toMatchObject(
+    {
+      status: 403,
+      body: { error: { code: "service_zone.not_allowed" } },
+    },
+  );
 }
 
 async function pending(f: Awaited<ReturnType<typeof ready>>) {
@@ -867,6 +890,7 @@ describe("department transfer till writes", () => {
           allergyAnswer: null,
         },
       });
+      await expectPaidServiceOnly(f, before.tab!.revision);
       expect(await history()).toEqual(saved);
     },
   );
@@ -928,6 +952,7 @@ describe("department transfer till writes", () => {
     const pickup = () =>
       inTx(v, async (tx) => (await orderWatchZones(tx, [before.tab!])).get(f.tab));
     expect(await pickup()).toBe(f.bz);
+    await expectPaidServiceOnly(f, revision);
     expect((await get(f.source.cookie, requestPath(f.tab))).body.requests[0]).toMatchObject({
       currentDepartmentId: f.b,
     });
@@ -946,6 +971,10 @@ describe("department transfer till writes", () => {
       ).status,
     ).toBe(200);
     expect(await pickup()).toBe(f.az);
+    expect(await get(f.desk.cookie, `/api/working-orders/${f.tab}/lines`)).toMatchObject({
+      status: 403,
+      body: { error: { code: "service_zone.not_allowed" } },
+    });
   });
 
   it("seats a parked Counter order and sends its burger once", async () => {
