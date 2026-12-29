@@ -125,8 +125,10 @@ case "$step" in
     printf '%s\n' "$date" > "$copy/etc/waitron-system"
     sync
     # GRUB does not read the boot part's journal, so nothing may be left in it.
+    trap 'fsfreeze -u "$boot" || true' EXIT
     fsfreeze -f "$boot"
     fsfreeze -u "$boot"
+    trap - EXIT
     ;;
   settings)
     # Changed by people on the running system, perhaps days after it was copied.

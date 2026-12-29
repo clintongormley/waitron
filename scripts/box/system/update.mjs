@@ -141,8 +141,9 @@ export async function runStep(step, { paths = SYSTEM_PATHS, ...box } = {}) {
   try {
     // The lock belongs to the open file, which this process shares, so it outlives the tool.
     const { status } = spawnSync("flock", ["-n", "3"], { stdio: ["ignore", "ignore", 2, lock.fd] });
-    const waits = (await upgradeWaits(paths.upgrades)) && "upgrade_pending";
-    const refused = status === 0 ? waits : "busy";
+    // Not recorded: without the lock, this could replace what the other step records.
+    if (status !== 0) throw failed("busy");
+    const refused = (await upgradeWaits(paths.upgrades)) && "upgrade_pending";
     await { prepare, restart }[step]({ date, paths, refused, from, to, ...box });
   } finally {
     await lock.close();

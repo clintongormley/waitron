@@ -59,7 +59,9 @@ echo "image $4" > "$COPY$3"`,
   sync: 'echo "sync $*" >> "$CALLS"; [ "${FAIL:-}" != sync ]',
   // What the box would find after the restart.
   systemctl: 'cp "$BOOT/once.env" "$BOOT/trial" "$CALLS-at-restart/"; [ "${FAIL:-}" != systemctl ]',
-  fsfreeze: 'echo "fsfreeze $*" >> "$CALLS"',
+  // With FAIL, the first attempt to unfreeze fails.
+  fsfreeze: `echo "fsfreeze $*" >> "$CALLS"
+[ "\${FAIL:-}" != fsfreeze ] || [ "$1" = -f ] || [ "$(grep -c "fsfreeze -u" "$CALLS")" -gt 1 ]`,
 }))
   writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`, { mode: 0o700 });
 
@@ -306,6 +308,12 @@ describe("a step that fails leaves the running system and deletes the copy", () 
   });
 });
 
+it("unfreezes the boot part when the script stops while it is frozen", async () => {
+  const { state, calls } = await prepare({ knobs: { FAIL: "fsfreeze" } });
+  expect(state).toMatchObject({ state: "failed", reason: "install" });
+  expect(calls.match(/^fsfreeze -\w/gm)).toEqual(["fsfreeze -f", "fsfreeze -u", "fsfreeze -u"]);
+});
+
 describe("refuses before it makes a copy", () => {
   async function refuses(reason, options) {
     const { error, calls, state } = await prepare(options);
@@ -468,7 +476,8 @@ describe("the restart step", () => {
     };
     await restart({ checks });
     expect(second.error).toMatchObject({ reason: "busy" });
-    expect(meanwhile.state).toMatchObject({ state: "failed", step: null, reason: "busy" });
+    expect(meanwhile.error).toMatchObject({ reason: "busy" });
+    expect(meanwhile.state).toEqual(recorded(ready));
     expect(meanwhile.calls).toBe("");
     expect(await readState(paths)).toMatchObject({ state: "trial" });
   });
