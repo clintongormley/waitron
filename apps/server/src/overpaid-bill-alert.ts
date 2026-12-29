@@ -53,18 +53,29 @@ export function overpaidBillAlertSource(
       // The bookings tables need not exist on a box that has never taken a booking payment.
       if (tx.get(sql`select 1 from working_orders where advance_booking_id is not null limit 1`)) {
         const late = tx.all<{ id: string; since: string }>(sql`
+          with recursive guests(tab, party) as (
+            select o.id, o.party_id from working_orders charge
+            join bookings b on b.id = charge.advance_booking_id
+            join working_orders o on o.id = b.tab_id
+            where charge.advance_booking_id is not null
+            union
+            select g.tab, p.merged_into_party_id from guests g join parties p on p.id = g.party
+            where p.merged_into_party_id is not null
+          ), bills(tab, id, status) as (
+            select g.tab, w.id, w.status from guests g join working_orders w on w.id = g.tab
+            union
+            select g.tab, w.id, w.status from guests g join working_orders w on w.party_id = g.party
+          )
           select advance.id, advance.issued_at as since
           from working_orders charge
           join bookings b on b.id = charge.advance_booking_id
-          join working_orders original on original.id = b.tab_id
           join sales advance on advance.working_order_id = charge.id
           where charge.advance_booking_id is not null
-            and exists (select 1 from working_orders bill
-              join sales meal on meal.working_order_id = bill.id
-              where bill.party_id = original.party_id)
-            and not exists (select 1 from working_orders bill
-              where bill.party_id = original.party_id and bill.status in ('open', 'placed')
-                and not exists (select 1 from sales s where s.working_order_id = bill.id))`);
+            and exists (select 1 from bills join sales meal on meal.working_order_id = bills.id
+              where bills.tab = b.tab_id)
+            and not exists (select 1 from bills
+              where bills.tab = b.tab_id and bills.status in ('open', 'placed')
+                and not exists (select 1 from sales s where s.working_order_id = bills.id))`);
         const left = await advancesLeftWaiting(
           tx,
           late.map(({ id }) => id),
