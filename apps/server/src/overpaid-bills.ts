@@ -7,6 +7,7 @@ import {
 } from "@waitron/shared";
 import { readIssuedSales } from "./sale-due.js";
 import { keptTipShares } from "./kept-tip-shares.js";
+import { mostOverpaid } from "./closed-money-counted-once.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
 import {
   advanceExcessCentsSql,
@@ -85,10 +86,15 @@ export const keptBillShares = sql`
     from bill_kept_tips k cross join bill_payments bp on bp.id = k.bill_payment_id`;
 
 export async function outstandingBills(tx: Transaction, clock: BusinessDayClock, now: Date) {
-  return reportBills(
+  const bills = await reportBills(
     tx,
     sql`select *, null as keptBy from (${overpaidRelation(await openExcess(tx, clock, now))})`,
   );
+  const closed = bills.filter(({ open }) => !open).map(({ bill }) => bill);
+  const most = await mostOverpaid(tx, closed);
+  return bills
+    .map((row) => ({ ...row, cents: Math.min(row.cents, most.get(row.bill) ?? Infinity) }))
+    .filter(({ cents }) => cents > 0);
 }
 
 async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaidRelation>) {

@@ -9,6 +9,7 @@ import {
   subtractDecimal,
   type Decimal,
 } from "@waitron/shared";
+import { takenOffTwice } from "./closed-money-counted-once.js";
 import { readBillAdvances } from "./bill-advances.js";
 import { advancesTakenOff, readBillFigures } from "./bill-payment-rows.js";
 import {
@@ -21,9 +22,10 @@ import {
   owedAfterDeferred,
 } from "./closed-bill-money.js";
 
-/** A reopened bill's price after advances and give-backs, or the total
- * left by the other box's returned corrections. `kept` includes a deferred payment, and a lower
- * total comes off that part first. Negative owed means overpaid. */
+/** A reopened bill's price after advances and give-backs, or the total left by the other box's
+ * returned corrections, what both boxes took off counted once ({@link takenOffTwice}) unless that
+ * money has gone back twice. `kept` includes a deferred payment, and a lower total comes off that
+ * part first. Negative owed means overpaid. */
 export interface ReopenedBillMoney {
   /** Apply the difference to the whole meal so its deposit stays in the displayed total. */
   returnedAdjustment?: number;
@@ -161,12 +163,16 @@ async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sa
   )
     return;
 
-  const total = invoicedCents(tx, sale.own);
+  const invoiced = invoicedCents(tx, sale.own);
+  const once = invoiced + ((await takenOffTwice(tx, [billId])).get(billId) ?? 0);
+  // Counting once only stops money going back again. It never asks for money already given back.
+  const received = sale.kept - sale.deferred - sale.advanceReturned;
+  const total = Math.min(once, Math.max(invoiced, received));
   if (useClose) return total;
 
   // A change of price alone leaves the same dishes. Compare with the price before the
   // corrections that came back.
-  if (decimalToCents(liveDue) - sale.givenBack === total - returned.deltaCents) return total;
+  if (decimalToCents(liveDue) - sale.givenBack === invoiced - returned.deltaCents) return total;
 }
 
 function moneyAt(

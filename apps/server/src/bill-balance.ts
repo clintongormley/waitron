@@ -50,8 +50,6 @@ import {
   type PaymentMove,
   type PaymentRefund,
   type AdvanceExcess,
-  advanceExcesses,
-  closedBillMoney,
   failedRefundReturned,
   heldInAdvances,
   paymentMove,
@@ -60,6 +58,7 @@ import {
   tenderedPayments,
   undecidedPayments,
 } from "./closed-bill-money.js";
+import { advanceExcessesOnce, closedMoneyCountedOnce } from "./closed-money-counted-once.js";
 import { cardSaleMoment, type CardTiming } from "./sale-day.js";
 import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
 import { billStaffNames, readKeeps } from "./kept-tip-shares.js";
@@ -173,7 +172,7 @@ export interface BillBalance {
   cancelled?: true;
   total: Decimal;
   /** The net applied of the received payments; on a settled or reopened bill, the total less what
-   * it owes ({@link closedBillMoney}, {@link reopenedMoneyAt}). */
+   * it owes ({@link closedMoneyCountedOnce}, {@link reopenedMoneyAt}). */
   received: Decimal;
   /** Pending amounts still held against the bill, including cards counted as paid. */
   reserved: Decimal;
@@ -635,7 +634,11 @@ export async function readBillBalance(
     rows.filter((row) => row.method === "card").map((row) => row.id),
   );
   const { meal, due, issued } = await readBillFigures(tx, workingOrderId, advances, total);
-  const excesses = advanced.size ? advanceExcesses(tx, workingOrderId) : [];
+  const closed =
+    order.status === "settled"
+      ? (await closedMoneyCountedOnce(tx, [workingOrderId])).get(workingOrderId)
+      : undefined;
+  const excesses = advanced.size ? await advanceExcessesOnce(tx, workingOrderId, closed?.most) : [];
   const inAdvances = heldInAdvances(excesses);
   const inAdvance = centsToDecimal(inAdvances);
   // The total follows the receipts, so a refund whose correction is still to be filed leaves it.
@@ -655,10 +658,7 @@ export async function readBillBalance(
       : addDecimal(meal, centsToDecimal(reopened.returnedAdjustment));
   const funds = fundsOf(workingOrderId, totalAtPay, current);
   const alreadyRefunded = reopened && money(centsToDecimal(reopened.handedBack));
-  const owed =
-    order.status === "settled"
-      ? (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed
-      : reopened?.owed;
+  const owed = (closed ?? reopened)?.owed;
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
@@ -669,6 +669,7 @@ export async function readBillBalance(
           tx,
           workingOrderId,
           order.status === "open" ? liveExcess : undefined,
+          closed?.own,
         )
       : [];
   const heldTotal = undecided.reduce((sum, move) => sum + move.cents, 0);

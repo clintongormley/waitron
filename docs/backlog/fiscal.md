@@ -1252,8 +1252,24 @@ stays open:
   last copy, closed once and reopened unchanged; a deposit's refund both boxes finished; a bill the old box
   closed and then made a full invoice.
 - When both boxes took the same 12.00 salad off a 37.00 bill, 12.00 is filed twice (A2469). The bill then
-  closes at 13.00 with 25.00 of food on it and offers 12.00 back again. Alerts says the receipt was corrected on more
-  than one box.
+  closes at 13.00 with 25.00 of food on it. Alerts says the receipt was corrected on more than one box.
+- Money given back on such a bill is counted once only when both boxes took the same line off whole, or when the
+  bill was open at a switch and nobody has changed it here since, except to close it, and it held no discount
+  (A2547). It is still offered twice when each box took the wine off a set menu by itself (4.00 of 24.00), when both
+  already held the same 5.00 discount, when each gave the same 5.00 discount by itself (which may be right), or when
+  the old box also added another of the dish both took off. When both took a plate off a 35.00 bill and added a 4.00
+  snack before the switch, the old box then took the wine off, and here the snack came off and 5.00 went back, 10.00
+  is due and 6.00 is offered; without the plate main offers 6.00 as well. With the wine off before the switch and the
+  snack on hold then, sent here after it and cancelled by the old box, 4.00 is due after 6.00 went back and 0.00 is
+  offered. With the wine off and a second plate added before the switch, the old box then cancelling one plate and this
+  box the other, 5.00 is due and 0.00 is offered. Find a bill still uses the old sum: it can list a bill with nothing left to give back, or 10.00 where 5.00
+  is left.
+- The closed bill's figures then do not add up on screen: 35.00 paid less 5.00 back shows a total of 25.00 and nothing
+  overpaid, and once reopened a total of 30.00. With a 22.00 deposit on 25.00 the total reads 17.00.
+- A 25.00 bill, 22.00 of it a deposit, paid at the switch and corrected only by the old box, says 5.00 can be kept
+  as a tip. Pressing it is refused: only the deposit's 2.00 can be kept. Refund offers all 5.00.
+- A deposit bill both boxes corrected, once reopened, owes nothing, is overpaid nothing and cannot be closed again
+  (`bill.changed_since_last_close`).
 - Once closed, it takes no goodwill refund, full invoice or customer change on the main box.
 - On a third box, a bill still reopened when it took over, which only the first box had corrected, stays refused.
 - **A deposit's money given back here after the old box's day close (A2539), to be settled before the first

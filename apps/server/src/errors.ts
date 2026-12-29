@@ -899,7 +899,7 @@ declare module "@waitron/shared" {
     "advance.party_bill_open": { workingOrderId: string };
     /** A refund of the advance `saleId` after the invoice `finalSaleId` took it off, unless it can
      * correct both (`refuseUncorrectableAdvance`), or it gives back no more than the advance holds over
-     * its closed bill (`advanceExcesses`). `invoiceNumber` is `finalSaleId`'s own number, or
+     * its closed bill (`advanceExcessesOnce`). `invoiceNumber` is `finalSaleId`'s own number, or
      * that of the full invoice it was since made; its own payments still hold `finalMoneyLeft`.
      * While its bill is not fully paid, that is what has been paid on it so far, and `reopenBill`
      * marks a table's bill, `finalNotFullyPaid` any other with something paid on it. */
