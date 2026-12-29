@@ -7013,8 +7013,8 @@ A Go live names the live restaurant's installation as a first setup does (`choos
 `apps/server/src/go-live-build.ts`), with these differences. The internet time service takes
 precedence. When it cannot confirm the time, an administrator with fresh `node.manage` proof can
 confirm it from another device (owner, 28 December 2026, 18:18). The server accepts an explicit
-answer within five seconds if the two clocks agree within 30 seconds. Reading the details does
-not consume the confirmation. Starting the run consumes it. Both choices of the
+answer within five seconds if the two clocks agree within 30 seconds. Only the sign-in that
+confirmed can use it. Reading the details leaves it in place. Starting the run consumes it. Both choices of the
 installation name and the check before writing it use the original confirmation only while the
 boot id still matches and the clock has moved with uptime to within one second. Restarting the
 server loses it. Live checks again on its first start. See the “Go live clock” cases in
