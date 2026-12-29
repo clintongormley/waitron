@@ -281,7 +281,7 @@ export async function readPaymentsAndRefunds(
   return { rows, refunds, advanced };
 }
 /** A pending payment, one being replaced by another left out. */
-const isReserved = ({ row }: PaymentMoney) =>
+export const isReserved = ({ row }: PaymentMoney) =>
   row.state === "pending" && row.readerChoice !== "replace";
 export function fundsOf(
   workingOrderId: string,

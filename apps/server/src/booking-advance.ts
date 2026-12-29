@@ -249,8 +249,8 @@ export async function issueBookingAdvance(
   const tender: SettleSaleTender = {
     method: card ? "card" : "other",
     billPaymentId: card?.id,
-    amount: req.amount,
-    tipAmount: "0.00",
+    amount: card ? centsToDecimal(card.applied + card.tip) : req.amount,
+    tipAmount: centsToDecimal(card?.tip ?? 0),
     cashTendered: null,
     settledAt: card ? new Date(card.receivedAt!) : reading.instant,
   };
@@ -432,7 +432,7 @@ export async function describeAdvances(
       kind: row.kind,
       waiting: left !== null,
       left,
-      outcome: used ? null : (outcomes.get(saleId) ?? null),
+      outcome: used || left !== null ? null : (outcomes.get(saleId) ?? null),
       correctiveGoes:
         target === undefined
           ? null

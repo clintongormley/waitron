@@ -1,5 +1,6 @@
+import { openStuckBills } from "./overpaid-bills.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
-import { clockAt } from "./testing/deferred-close-fixture.js";
+import { clockAt, deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { serveSent } from "./testing/serve-line.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
@@ -19,6 +20,7 @@ import {
   printJobs,
   readVenueClock,
   sales,
+  tenders,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -390,6 +392,12 @@ it("checks a pending booking charge twice through the bill and shows one advance
     .update(bookings)
     .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
     .where(eq(bookings.id, id));
+  expect(await inTx(venue, (tx) => openStuckBills(tx, [order.id, tabId]))).toMatchObject([
+    { id: tabId },
+  ]);
+  expect(
+    (await send(venue.app, venue.cookie, "GET", `/api/working-orders/${tabId}/payments`)).json,
+  ).toMatchObject({ reserved: "40.00", outstanding: "0.00", overpaid: "0.00" });
   const url = `/api/working-orders/${order.id}/payments/${submissionId}/check`;
   expect
     .soft(
@@ -549,6 +557,40 @@ it("waits for clock confirmation before reserving or charging a booking", async 
   expect((await take()).json.outcome).toBe("received");
 });
 
+it("keeps a reader tip refundable without increasing the booking credit", async () => {
+  const { id, take } = await readerBooking();
+  const collect = venue.card.collect.bind(venue.card);
+  vi.spyOn(venue.card, "collect").mockImplementationOnce((params) =>
+    collect({ ...params, amount: centsToDecimal(1200) }),
+  );
+  expect((await take({ ...approve(), amount: "10.00" })).json.outcome).toBe("received");
+  const [capture] = await suite.db.select().from(payments);
+  const saleId = capture!.saleId!;
+  expect((await read(id)).json.booking).toMatchObject({ payments: [{ saleId, total: "10.00" }] });
+  expect(await suite.db.select().from(tenders)).toMatchObject([
+    { saleId, amount: 1200, tipAmount: 200 },
+  ]);
+  const { pressBody, press, tenderOf } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const body = await pressBody(saleId, "10.00", await tenderOf(saleId), { extra: "2.00" });
+  expect((await press(saleId, body)).status).toBe(200);
+  expect(venue.card.refundCalls).toMatchObject([
+    { amount: "2.00", processorRef: capture!.paymentRef },
+    { amount: "10.00", processorRef: capture!.paymentRef },
+  ]);
+});
+
+it("keeps the unrefunded part of an unused card advance available", async () => {
+  const { id, take } = await readerBooking();
+  expect((await take()).json.outcome).toBe("received");
+  const [sale] = await suite.db.select().from(sales);
+  const { pressBody, press, tenderOf } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const body = await pressBody(sale!.id, "10.00", await tenderOf(sale!.id));
+  expect((await press(sale!.id, body)).status).toBe(200);
+  expect((await read(id)).json.booking).toMatchObject({
+    payments: [{ waiting: true, left: "30.00", outcome: null }],
+  });
+});
+
 it.each(["before applying", "after applying", "after closing"])(
   "original card refund %s",
   async (when) => {
@@ -650,7 +692,8 @@ it("flags a card advance confirmed after the meal was paid until it is refunded"
 it("reserves the unanswered booking charge on the seated bill", async () => {
   const { id, take, submissionId } = await readerBooking();
   const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
-  const { tableId, tabId } = await seatedWith(venue, TORTE);
+  const { tableId, tabId, partyId } = await seatedWith(venue, TORTE);
+  serveSent(venue, tabId);
   venue.card.failNextCollect();
   const release = venue.card.holdNextCollect();
   const taking = take({ ...approve(), amount: "10.00" });
@@ -672,6 +715,22 @@ it("reserves the unanswered booking charge on the seated bill", async () => {
       reserved: "10.00",
       outstanding: "8.00",
       payments: [{ submissionId, state: "pending" }],
+    });
+    venue.card.collectCalls[0]!.onReaderCheckout?.(async () => "requested");
+    const stop = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${tabId}/payments/${submissionId}/cancel`,
+      {},
+    );
+    expect(stop.json.outcome).toBe("requested");
+    const later = deferredCloseKit(venue, venue.zoneId);
+    await expect(
+      later.close(await later.requestFor(tabId, "18.00", partyId)),
+    ).rejects.toMatchObject({
+      code: "order.payment_in_flight",
+      params: { workingOrderId: tabId },
     });
     expect(await cash(tabId, "18.00")).toMatchObject({
       status: 409,
