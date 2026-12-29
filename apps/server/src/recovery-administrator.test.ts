@@ -8,7 +8,7 @@ import { afterEach, expect, it } from "vitest";
 import { hashPassword } from "@waitron/identity";
 import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
-import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { mountAdministratorChoice, renderEnvironmentSection } from "./recovery-administrator.js";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 
@@ -126,11 +126,7 @@ it("shows only the lockout and retains Stop on a short administrator form", () =
     secure: true,
     message: { kind: "throttled", minutes: 2 },
   });
-  expect(section).toContain(
-    formLine(
-      "Too many wrong passwords. Recovery actions that need the administrator password are blocked for 2 minutes. Nothing was changed.",
-    ),
-  );
+  expect(section).toContain(formLine("Too many wrong passwords. You can try again in 2 minutes."));
   expect(section).not.toContain("these files included");
   expect(section).toContain('value="keep" formnovalidate');
 });
@@ -145,14 +141,14 @@ it.each(["en-GB", "es-ES"] as const)("shows only the explanation over HTTP in %s
 it.each(["en-GB", "es-ES"] as const)(
   "draws a choice refused over HTTP as the only red line in %s",
   (locale) => {
-    const shared = START_AGAIN_PAGE_WORDS[locale];
+    const shared = WAITING_PAGE_WORDS[locale];
     const section = renderEnvironmentSection({
       locale,
       secure: false,
       message: { kind: "insecure" },
     });
     expect(section).toBe(
-      `<p>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].detail)}</p>${formLine(shared.insecure)}`,
+      `<p>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].detail)}</p>${formLine(shared.carryOn.failed)}`,
     );
   },
 );
@@ -176,7 +172,7 @@ it("focuses a missing password without a sentence and keeps Stop available", () 
 it.each(["en-GB", "es-ES"] as const)(
   "marks a missing or wrong password beside the field alone, and draws a failed request above the buttons, in %s",
   (locale) => {
-    const shared = START_AGAIN_PAGE_WORDS[locale];
+    const shared = WAITING_PAGE_WORDS[locale];
     const draw = (kind: "passwordMissing" | "wrongPassword" | "notFinished") =>
       renderEnvironmentSection({ locale, secure: true, message: { kind } });
     const missing = draw("passwordMissing");
@@ -190,7 +186,7 @@ it.each(["en-GB", "es-ES"] as const)(
     expect(html).not.toContain('role="alert"');
     const failed = draw("notFinished");
     expect(failed).toContain(
-      `${formLine(shared.notFinished)}\n<p class="recovery-actions"><button`,
+      `${formLine(shared.carryOn.failed)}\n<p class="recovery-actions"><button`,
     );
     expect(failed).not.toContain("aria-invalid");
   },

@@ -27,6 +27,7 @@ import { reportAndPage, reportAndPageOf } from "./testing/start-failure-report.j
 import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { escapeHtml } from "./html-page.js";
+import { bottomText } from "./recovery-start-again.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { START_FAILURE_CAUSE_WORDS, START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 
@@ -952,6 +953,8 @@ describe("a start refused before it began", () => {
     for (const lang of ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"] as const) {
       const pattern = lang === "en-GB" || lang === "es-ES" ? checked[lang] : NEVER_DELETE_CA;
       const entries = strings(START_AGAIN_PAGE_WORDS[lang]);
+      for (const kind of ["insecure", "otherPage", "notFinished", "moveUnavailable"] as const)
+        entries.push([kind, bottomText({ kind }, lang)]);
       expect(entries.length, lang).toBe(11);
       for (const [key, value] of entries) {
         expect(typeof value, `${lang} ${key}`).toBe("string");
@@ -1169,7 +1172,7 @@ describe("recoveryApp's Start again choice", () => {
     const response = await surface.request("/recovery-api/start-again", { method: "POST" });
     expect(response.status).toBe(403);
     const html = await response.text();
-    expect(html).toContain(escapeHtml(WORDS.insecure));
+    expect(html).toContain(escapeHtml(WAITING_PAGE_WORDS["en-GB"].carryOn.failed));
     expect(html).not.toContain("This choice cannot be made over HTTP.");
     expect(html).not.toContain('type="password"');
   });

@@ -134,7 +134,7 @@ it("opens Start without bookings from its row, in both languages, with Stop", as
   }
   expect(
     await (await f.request("choice=move&password=administrator+password", false)).text(),
-  ).toContain("secure");
+  ).toContain("Request unsuccessful, please try again.");
   expect(f.restart).not.toHaveBeenCalled();
   const refused = await f.request("choice=move&password=wrong");
   expect(refused.status).toBe(403);

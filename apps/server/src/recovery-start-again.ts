@@ -1,4 +1,5 @@
 import { basename } from "node:path";
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
@@ -40,11 +41,15 @@ export type StartAgainMessage =
 export function bottomText(message: StartAgainMessage, locale: SupportedLocale): string {
   const text = START_AGAIN_PAGE_WORDS[locale];
   switch (message.kind) {
-    case "passwordMissing":
+    case "moveUnavailable":
+      return ENVIRONMENT_RECOVERY_WORDS[locale].unavailable;
     case "choiceMissing":
-      return "";
+    case "otherPage":
+    case "insecure":
+    case "notFinished":
     case "failed":
       return WAITING_PAGE_WORDS[locale].carryOn.failed;
+    case "passwordMissing":
     case "wrongPassword":
     case "diskFull":
     case "moved":

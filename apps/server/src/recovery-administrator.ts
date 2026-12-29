@@ -1,7 +1,6 @@
 import { isSecure } from "./encrypted-connection.js";
 import { escapeHtml } from "./html-page.js";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
-import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import type { Context, Hono } from "hono";
 import { verifyPassword } from "@waitron/identity";
@@ -204,28 +203,12 @@ export function renderEnvironmentSection(input: {
   focusStop?: boolean;
 }): string {
   const { locale, secure, message } = input;
-  const shared = START_AGAIN_PAGE_WORDS[locale];
   const text = input.text ?? ENVIRONMENT_RECOVERY_WORDS[locale];
   let error = "";
-  switch (message?.kind) {
-    case "moveUnavailable":
-      error = input.listed === undefined ? text.unavailable : shared.moveUnavailable;
-      break;
-    case "notFinished":
-      error = input.text?.notFinished ?? shared.notFinished;
-      break;
-    case "throttled":
-      error = shared.throttled(message.minutes);
-      break;
-    case "choiceMissing":
-      error = WAITING_PAGE_WORDS[locale].carryOn.failed;
-      break;
-    case "passwordMissing":
-    case "wrongPassword":
-      break;
-    default:
-      if (message !== undefined) error = bottomText(message, locale);
-  }
+  if (message?.kind === "moveUnavailable") error = text.unavailable;
+  else if (message?.kind === "notFinished" && input.text?.notFinished)
+    error = input.text.notFinished;
+  else if (message) error = bottomText(message, locale);
   const explanation = `<p>${escapeHtml(text.detail)}</p>`;
   if (!secure) return `${explanation}${error === "" ? "" : formLine(error)}`;
   return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>

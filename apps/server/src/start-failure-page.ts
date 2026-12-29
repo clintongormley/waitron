@@ -135,7 +135,8 @@ h2 + .line { margin-block-start: 0; }
 .box-form .field input[required] { min-height: var(--wt-field-height); padding: var(--wt-space-5) var(--wt-space-3) var(--wt-space-2); }
 .box-form .field:has([aria-invalid]) label { color: var(--wt-color-danger); }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--wt-space-2); }
-.foot, .box-form .field + .recovery-actions { margin-block: 25px var(--wt-space-2); }
+.foot, .box-form .field + .recovery-actions, setup-recovery-reset wt-form-actions { margin-block-start: 25px; }
+.foot, .box-form .field + .recovery-actions { margin-block-end: var(--wt-space-2); }
 .foot .quiet { margin-inline-end: auto; }
 @media (max-width: 640px) {
 .logo { flex-grow: 0; }

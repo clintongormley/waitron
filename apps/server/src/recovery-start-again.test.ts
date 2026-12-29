@@ -22,10 +22,13 @@ import { FULL_DISK_BYTES } from "./boot-failure.js";
 import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import {
+  bottomText,
   mountStartAgainChoice,
   type StartAgainMessage,
   type StartAgainView,
@@ -80,6 +83,8 @@ describe("interrupted setup confirmation", () => {
   it("shows each refusal above the actions without marking a valid password field", () => {
     for (const locale of LANGS) {
       const text = START_AGAIN_PAGE_WORDS[locale];
+      const failed = WAITING_PAGE_WORDS[locale].carryOn.failed;
+      expect(bottomText({ kind: "choiceMissing" }, locale)).toBe(failed);
       const bottomOnly: Array<[StartAgainMessage, string]> = [
         [
           { kind: "filesChanged" },
@@ -99,12 +104,12 @@ describe("interrupted setup confirmation", () => {
             ? "Request unsuccessful, please try again."
             : "No se pudo completar la solicitud. Inténtalo de nuevo.",
         ],
-        [{ kind: "insecure" }, text.insecure],
-        [{ kind: "otherPage" }, text.otherPage],
+        [{ kind: "insecure" }, failed],
+        [{ kind: "otherPage" }, failed],
         [{ kind: "busy" }, text.busy],
-        [{ kind: "moveUnavailable" }, text.moveUnavailable],
+        [{ kind: "moveUnavailable" }, ENVIRONMENT_RECOVERY_WORDS[locale].unavailable],
         [{ kind: "notSaved" }, text.notSaved],
-        [{ kind: "notFinished" }, text.notFinished],
+        [{ kind: "notFinished" }, failed],
         [{ kind: "throttled", minutes: 1 }, `${text.throttled(1)}`],
         [{ kind: "throttled", minutes: 4 }, `${text.throttled(4)}`],
       ];
@@ -115,17 +120,20 @@ describe("interrupted setup confirmation", () => {
         expect(html, message.kind).not.toContain("aria-invalid");
       }
     }
+  });
+
+  it("shows how long to wait for one minute and several minutes", () => {
     expect(START_AGAIN_PAGE_WORDS["en-GB"].throttled(1)).toBe(
-      "Too many wrong passwords. Recovery actions that need the administrator password are blocked for 1 minute. Nothing was changed.",
+      "Too many wrong passwords. You can try again in 1 minute.",
     );
     expect(START_AGAIN_PAGE_WORDS["en-GB"].throttled(4)).toBe(
-      "Too many wrong passwords. Recovery actions that need the administrator password are blocked for 4 minutes. Nothing was changed.",
+      "Too many wrong passwords. You can try again in 4 minutes.",
     );
     expect(START_AGAIN_PAGE_WORDS["es-ES"].throttled(1)).toBe(
-      "Demasiadas contraseñas incorrectas. Las opciones de recuperación que requieren la contraseña de administrador están bloqueadas durante 1 minuto. No se ha cambiado nada.",
+      "Demasiadas contraseñas incorrectas. Puedes volver a intentarlo en 1 minuto.",
     );
     expect(START_AGAIN_PAGE_WORDS["es-ES"].throttled(4)).toBe(
-      "Demasiadas contraseñas incorrectas. Las opciones de recuperación que requieren la contraseña de administrador están bloqueadas durante 4 minutos. No se ha cambiado nada.",
+      "Demasiadas contraseñas incorrectas. Puedes volver a intentarlo en 4 minutos.",
     );
   });
 
