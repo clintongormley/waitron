@@ -43,6 +43,8 @@ export interface FoundBillOpeningHost {
   documentDelivery(): TillDocumentDelivery;
   navigation(): TillNavigation;
   mayPrintReceipt(): boolean;
+  deviceSheet: import("../widgets/pay-device-sheet.js").DeviceSheetSource;
+  bookingPayActive(id?: string): void;
   deviceEquipment(): DeviceEquipment | null;
   capabilities(): CapabilityFlag[];
   permissions(): string[];

@@ -1,4 +1,9 @@
-import { SECOND_READER, twoReaderEquipment } from "../../test/pay-equipment-fixtures.js";
+import { actionSheetPart, chooseOption, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
+import {
+  devicesWith,
+  SECOND_READER,
+  twoReaderEquipment,
+} from "../../test/pay-equipment-fixtures.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -527,7 +532,11 @@ it("reviews a booking advance without a meal total and keeps the amount on Back"
   const root = el.shadowRoot!;
   const take = () => root.querySelector("wt-menu-row");
   expect(take()).toBeNull();
-  el.equipment = twoReaderEquipment(SECOND_READER);
+  const active = vi.fn();
+  el.devices = { ...devicesWith(twoReaderEquipment(SECOND_READER)), active };
+  await el.updateComplete;
+  expect(take()).toBeNull();
+  el.devices = { ...el.devices, capabilities: ["integrated-card-payment", "print-receipt"] };
   await el.updateComplete;
   expect(take()?.label).toBe("Take card payment");
   take()!.shadowRoot!.querySelector("button")!.click();
@@ -545,8 +554,23 @@ it("reviews a booking advance without a meal total and keeps the amount on Back"
   pay().shadowRoot!.querySelector("button")!.click();
   await el.updateComplete;
   expect(words(root.querySelector("[data-quiet-pay-amount]"))).toBe("€10.00");
+  const sheet = root.querySelector("till-device-sheet");
+  expect(sheet).not.toBeNull();
+  expect(active).toHaveBeenLastCalledWith("booking-1");
+  const picks: unknown[] = [];
+  el.addEventListener("pay-equipment-pick", (event) => picks.push((event as CustomEvent).detail));
+  await frames(2);
+  sheet!.show();
+  await sheet!.updateComplete;
+  await frames(2);
+  await slidIn(actionSheetPart(sheet!.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!));
+  await chooseOption(sheet!.shadowRoot!.querySelector('[name="cardReaderId"]')!, "r3");
+  expect(picks).toEqual([{ role: "card_terminal", id: "r3", takeOver: false }]);
+  sheet!.hide();
+  await vi.waitFor(() => expect(sheet!.shadowRoot!.querySelector("[data-open]")).toBeNull());
   send(root.querySelector("wt-top-bar")!, "wt-back");
   await el.updateComplete;
+  expect(active).toHaveBeenLastCalledWith(undefined);
   expect(words(pay())).toBe("Pay €10.00");
   send(root.querySelector("wt-top-bar")!, "wt-back");
   await el.updateComplete;

@@ -1,4 +1,4 @@
-import type { DeviceEquipment } from "../api/device-session-api.js";
+import { renderDeviceSheet, type PayDeviceSheetInputs } from "./pay-device-sheet.js";
 import { payReaderOf } from "../state/pay-equipment.js";
 import { typedMoney } from "../state/bill-payment.js";
 import { amountPay, amountPayStyles } from "./amount-pay.js";
@@ -156,7 +156,7 @@ export class TillFoundBookingDialog extends LitElement {
   ];
 
   @property({ attribute: false }) api!: TillApi;
-  @property({ attribute: false }) equipment: DeviceEquipment | null = null;
+  @property({ attribute: false }) devices?: PayDeviceSheetInputs & { active(id?: string): void };
   @state() private payStep?: "amount" | "review";
   @state() private amount = "";
   readonly #amountFeedback = new AmountFeedback(this);
@@ -189,7 +189,13 @@ export class TillFoundBookingDialog extends LitElement {
     void this.#read();
   }
 
+  override updated(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("payStep"))
+      this.devices?.active(this.payStep === "review" ? this.bookingId : undefined);
+  }
+
   override disconnectedCallback(): void {
+    if (this.payStep === "review") this.devices?.active();
     this.#endDraft();
     super.disconnectedCallback();
   }
@@ -363,7 +369,9 @@ export class TillFoundBookingDialog extends LitElement {
               >
                 <wt-icon slot="leading" name="menu-retry" size="lg" aria-hidden="true"></wt-icon>
               </wt-menu-row>`
-          : !this.closed && payReaderOf(this.equipment).kind === "ready"
+          : !this.closed &&
+              this.devices?.capabilities.includes("integrated-card-payment") &&
+              payReaderOf(this.devices.equipment).kind === "ready"
             ? html`<wt-menu-row
                 action
                 .label=${t("found_booking.take_card")}
@@ -395,6 +403,7 @@ export class TillFoundBookingDialog extends LitElement {
         wrapBack: true,
         close: () => (this.payStep = "amount"),
         amount: formatMoney(typedMoney(this.amount)!, currentLocale()),
+        ...(this.devices && { equipment: renderDeviceSheet(this, this.devices, this.busy) }),
         actions: html``,
       });
     return amountPay(
@@ -565,6 +574,7 @@ export class TillFoundBookingDialog extends LitElement {
         .fullScreen=${true}
         .ariaLabel=${t("action.pay")}
         @wt-close=${(event: Event) => {
+          if (event.target !== event.currentTarget) return;
           event.stopPropagation();
           this.payStep = undefined;
         }}

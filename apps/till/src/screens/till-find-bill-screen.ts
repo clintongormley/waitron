@@ -982,7 +982,7 @@ export class TillFindBillScreen extends LitElement {
           : html`<till-found-booking-dialog
               .api=${this.api}
               .bookingId=${this.booking}
-              .equipment=${this.equipment}
+              .devices=${this.snapshot?.devices}
               .timeZone=${this.options?.timeZone}
               @found-booking-close=${(event: CustomEvent<{ changed: boolean }>) => {
                 this.booking = undefined;
