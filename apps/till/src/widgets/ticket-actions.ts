@@ -32,7 +32,7 @@ export function ticketActions(
   const r = a.result;
   const giveBack = () =>
     a.dispatchEvent(new CustomEvent("give-back-open", { bubbles: true, composed: true }));
-  return html`${a.reopen ? reopenRow(a.reopen) : nothing} ${printActions} ${printAgain}
+  return html`${printActions} ${printAgain}
   ${
     r.invoiceType === "F2" && r.credits === undefined
       ? html`<till-receipt-full-invoice
@@ -51,5 +51,6 @@ export function ticketActions(
         ></till-receipt-customer-change>`
       : nothing
   }
+  ${a.reopen ? reopenRow(a.reopen) : nothing}
   ${a.refundable ? refundRow(a.refundableTenders, giveBack) : nothing} ${a.history?.payButton()}`;
 }
