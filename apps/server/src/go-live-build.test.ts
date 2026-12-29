@@ -20,7 +20,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
-import { loadKeyRing, putCredential, tryGetCredential } from "@waitron/credentials";
+import {
+  backupKey,
+  loadKeyRing,
+  makeMasterKey,
+  putCredential,
+  tryGetCredential,
+} from "@waitron/credentials";
 import {
   nodes,
   openVenueDatabase,
@@ -28,7 +34,10 @@ import {
   persons,
   products,
   readDeploymentEnvironment,
+  readMasterKeyPublicKeys,
+  readSettings,
   readVenueSettings,
+  RECOVERY_PACK_SETTINGS,
   sales,
   tenders,
   venueCredentials,
@@ -46,9 +55,11 @@ import { AppError } from "@waitron/shared";
 import { VENUE_HOLDER_FILE } from "@waitron/store";
 import { absences } from "@waitron/workforce";
 import { request as setupPage } from "../test/first-fiscal.js";
+import { writeBackupKey, type BackupKeyRecord } from "./backup-env-writer.js";
 import { createTurns } from "./backup-turns.js";
 import { startServer, type StartedServer } from "./boot.js";
 import { loadBoxEnv } from "./box-env.js";
+import { diskKeyId, saveDiskRoot } from "./disk-root.js";
 import { readSavedSmtp } from "./email-delivery.js";
 import {
   prepareLive,
@@ -64,6 +75,7 @@ import { fullPractice, ring, SESSIONS, TILLS } from "./testing/full-practice.js"
 import { agency, CERTIFICATE } from "./testing/go-live-agency.js";
 import { confirmMasterKey, diskHost, nightHours, sell } from "./testing/go-live.js";
 import { createHourTestClock, type HourTestClock } from "./testing/hour-test-clock.js";
+import { mintMasterKey } from "./testing/master-key.js";
 import { rowsIn } from "./testing/missing-ids.js";
 import { practiceRequest } from "./testing/practice-export.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
@@ -326,6 +338,52 @@ it("the disk host is asked for exactly one slot to be added, and for none to be 
   const live = await (await practice.prepare()).finish();
   // Practice's key beside live's box id would make the host remove practice's slot.
   expect(slots).toEqual([{ boxId: live.nodeId, retire: false, current: "fresh-setup" }]);
+});
+
+/** `practiceInUse` with a master key, its disk key file and a `backup.env` for it, changed by
+ * `held`. `slots` is what the disk host is asked to add from the disk key file. */
+async function practiceWithKey(held: Partial<BackupKeyRecord> = {}) {
+  const slots: unknown[] = [];
+  const practice = await practiceInUse({
+    writeDiskMasterSlot: async ({ boxId, masterKeyId, retire, currentMasterKeyId }) => {
+      if (!retire) slots.push({ boxId, masterKeyId, current: currentMasterKeyId });
+    },
+  });
+  const bytes = makeMasterKey();
+  const keyId = diskKeyId(bytes);
+  const stateDir = join(root, "state");
+  await mintMasterKey(source.db, { bytes });
+  await saveDiskRoot(stateDir, bytes);
+  await writeBackupKey(stateDir, {
+    ...{ key: backupKey(bytes, 1).toString("base64url"), keyNumber: 1 },
+    ...{ masterKeyId: keyId, masterKeyDay: "2026-12-20", ...held },
+  });
+  return { ...practice, keyId, slots };
+}
+
+it("with practice's master key, the disk host is asked to add one slot, as a fresh setup asks", async () => {
+  const practice = await practiceWithKey();
+  const live = await (await practice.prepare()).finish();
+  expect(practice.slots).toEqual([
+    { boxId: live.nodeId, masterKeyId: practice.keyId, current: "fresh-setup" },
+  ]);
+});
+
+it.each<[string, Partial<BackupKeyRecord>]>([
+  ["was not made from its current master key", { masterKeyId: "0123456789abcdef" }],
+  ["is too short", { key: "short" }],
+])("live gets a new master key when practice's backup key %s", async (_why, held) => {
+  const practice = await practiceWithKey(held);
+  const live = await (await practice.prepare()).finish();
+  expect(practice.slots).toEqual([]);
+  await inLive(live, async (db) => {
+    const keys = await readMasterKeyPublicKeys(db);
+    expect(keys).toHaveLength(1);
+    expect(await readMasterKeyPublicKeys(source.db)).not.toContainEqual(keys[0]);
+    const { doc } = await readSettings(db, RECOVERY_PACK_SETTINGS);
+    expect(doc.pending).toBe(true);
+    expect(doc).not.toHaveProperty("carriedKey");
+  });
 });
 
 const refused = (reason: string) => ({ code: "go_live.refused", params: { reason } });
