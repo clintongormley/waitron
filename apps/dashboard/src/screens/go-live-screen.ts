@@ -350,8 +350,11 @@ export class GoLiveScreen extends LitElement {
       const page = await this.api.getGoLivePage(true).catch(() => undefined);
       if (generation !== this.#generation) return;
       if (page && "legalName" in page) this.#known = page;
-      const now = page && "refusal" in page ? this.#cause(page.refusal).action : undefined;
-      this.mayStart = opened && !!page && now !== this.#cause(ended.failed, "failed").action;
+      const now = page && "refusal" in page ? page.refusal : undefined;
+      // The same cause still, with what can be freed counted by now.
+      if (now && failureKey(now) === failureKey(ended.failed)) ended = { ...ended, failed: now };
+      const own = this.#cause(ended.failed, "failed").action;
+      this.mayStart = opened && !!page && (!now || this.#cause(now).action !== own);
     }
     this.#failure = { error: ended.failed, certificate: this.#known?.certificate };
     this.ended = ended;
