@@ -1,4 +1,4 @@
-import { isRecoveryAnswer } from "./done-answers.js";
+import { isRecoveryAnswer } from "@waitron/ui/src/recovery-answer.js";
 import { html, type LitElement } from "lit";
 import {
   EMPTY_REQUIRED,

@@ -23,7 +23,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import type { DashboardApi } from "../api/client.js";
-import type { GoLiveForm } from "../api/servers-api.js";
+import type { GoLiveForm, GoLiveView } from "../api/servers-api.js";
 import { codeOf, paramsOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -41,6 +41,8 @@ import {
   type GoLiveCause,
   type GoLiveError,
 } from "./go-live-causes.js";
+import "./go-live-progress.js";
+import type { GoLiveEnded } from "./go-live-progress.js";
 import { staffPersonHref } from "./staff-address.js";
 
 const certificatePart = DASHBOARD_MODULES.find(
@@ -53,7 +55,7 @@ const asRefusal = (error: unknown): GoLiveError => ({
   params: paramsOf(error) ?? {},
 });
 
-/** Going live on the same box, up to the press. It has no address: nothing opens it yet. Emits
+/** Going live on the same box, up to the end of the run. It has no address: nothing opens it yet. Emits
  * `go-live-cancelled` once Cancel has emptied the form. */
 @customElement("dashboard-go-live")
 export class GoLiveScreen extends LitElement {
@@ -126,13 +128,17 @@ export class GoLiveScreen extends LitElement {
   @state() private busy = false;
   /** The certificate's own field says what is wrong. */
   @state() private fieldRefused = false;
+  /** Going live runs. `from` is the box's answer that said so, where that says how far it is. */
+  @state() private run?: { from?: GoLiveView };
+  /** How the run ended. Nothing draws it yet. */
+  @state() private ended?: GoLiveEnded;
   /** Cancel and the button beside it do not fit on one line. */
   @state() private stacked = false;
   readonly #certificate = createRef<GoLiveCertificatePart>();
   readonly #feedback = new FormFeedback(this);
   readonly #firstRead = new FirstListRead(
     this,
-    () => !this.form && !this.failedRead && !this.refused,
+    () => !this.form && !this.failedRead && !this.refused && !this.run && !this.ended,
   );
   /** Watches the heading: as wide as the buttons' row, and stacking never changes its size. */
   readonly #width = new ResizeObserver(() => void this.#fitButtons());
@@ -221,6 +227,8 @@ export class GoLiveScreen extends LitElement {
     this.form = undefined;
     this.failedRead = undefined;
     this.refused = undefined;
+    this.run = undefined;
+    this.ended = undefined;
     this.busy = false;
     this.fieldRefused = false;
     this.#feedback.reset();
@@ -232,8 +240,12 @@ export class GoLiveScreen extends LitElement {
   async #read(): Promise<void> {
     const generation = this.#generation;
     try {
+      const run = await this.api.getGoLive();
+      if (generation !== this.#generation) return;
+      if (run.status === "running" || run.status === "saved") return this.#follow(run);
       const page = await this.api.getGoLivePage();
       if (generation !== this.#generation) return;
+      if ("running" in page) return this.#follow();
       this.form = "legalName" in page ? page : undefined;
       if ("refusal" in page) this.refused = page.refusal;
       else if (!this.form) this.failedRead = { error: page };
@@ -245,6 +257,15 @@ export class GoLiveScreen extends LitElement {
         this.refused = refused;
       } else if (!this.form) this.failedRead = { error };
     }
+  }
+
+  /** Nothing typed is kept, so leaving asks no question. */
+  #follow(from?: GoLiveView): void {
+    this.#empty();
+    this.form = undefined;
+    this.busy = false;
+    this.#scope?.commit(false);
+    this.run = { from };
   }
 
   #cause(error: GoLiveError): GoLiveCause {
@@ -274,12 +295,13 @@ export class GoLiveScreen extends LitElement {
     try {
       const aeatCert = await this.#certificate.value?.value();
       if (generation !== this.#generation) return;
-      await this.api.goLive({
+      const run = await this.api.goLive({
         shown: { legalName, taxId },
         ...(aeatCert === undefined ? {} : { aeatCert }),
       });
-      // `busy` stays: going live has started.
-      if (generation === this.#generation) this.#scope?.commit(true);
+      if (generation !== this.#generation) return;
+      this.#follow(run);
+      await this.#focusHeading();
     } catch (error) {
       if (generation !== this.#generation) return;
       this.busy = false;
@@ -417,16 +439,26 @@ export class GoLiveScreen extends LitElement {
   }
 
   override render() {
-    return html`<h1>${t("go_live.title")}</h1>
+    const heading = this.run || this.ended ? "go_live.running_title" : "go_live.title";
+    return html`<h1>${t(heading)}</h1>
       ${this.#firstRead.render()}
       ${
-        this.failedRead
-          ? dashboardReadNotice(this.failedRead.error, () => this.#load(true))
-          : this.form
-            ? this.#form(this.form)
-            : this.refused
-              ? this.#refusal(this.refused)
-              : nothing
+        this.run
+          ? html`<dashboard-go-live-progress
+              .api=${this.api}
+              .from=${this.run.from}
+              @go-live-ended=${({ detail }: CustomEvent<GoLiveEnded>) => {
+                this.run = undefined;
+                this.ended = detail;
+              }}
+            ></dashboard-go-live-progress>`
+          : this.failedRead
+            ? dashboardReadNotice(this.failedRead.error, () => this.#load(true))
+            : this.form
+              ? this.#form(this.form)
+              : this.refused
+                ? this.#refusal(this.refused)
+                : nothing
       }`;
   }
 }

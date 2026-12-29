@@ -5,7 +5,7 @@ import { LeaveController } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
-import { goLivePage } from "./go-live-screen.test-support.js";
+import { goLiveApi, goLivePage } from "./go-live-screen.test-support.js";
 import "./go-live-screen.js";
 
 class GoLiveLeaveApp extends LitElement {
@@ -21,10 +21,7 @@ afterEach(cleanupWidgets);
 
 async function open() {
   const { el: app } = await mountWidget<GoLiveLeaveApp>("go-live-leave-test-app", {
-    api: {
-      getGoLivePage: async () => goLivePage,
-      goLive: async () => ({}),
-    } as unknown as DashboardApi,
+    api: goLiveApi({ getGoLivePage: async () => goLivePage }),
   });
   const screen = app.shadowRoot!.querySelector<GoLiveScreen>("dashboard-go-live")!;
   const root = screen.shadowRoot!;

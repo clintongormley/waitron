@@ -2110,6 +2110,19 @@ it("reads and presses the box's Go live routes", async () => {
   ]);
 });
 
+it("follows a Go live without counting as the person's own activity", async () => {
+  const fetchImpl = vi.fn(async () => jsonResponse({}));
+  const active = vi.fn();
+  const api = new DashboardApi("", fetchImpl, undefined, active);
+  await api.getGoLive();
+  await api.getRecoveryStatus();
+  expect(callsOf(fetchImpl)).toEqual([
+    ["/api/box/go-live", "GET", undefined],
+    ["/recovery-api/status", "GET", undefined],
+  ]);
+  expect(active).not.toHaveBeenCalled();
+});
+
 it("asks for a bill's full invoice on the chosen printer under the given request key", async () => {
   const attempt = { id: "delivery-1", medium: "a4", status: "queued" };
   const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(attempt));
