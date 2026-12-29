@@ -291,7 +291,7 @@ describe("the copy's start.cfg", () => {
 });
 
 describe("a step that fails leaves the running system and deletes the copy", () => {
-  const no = () => Promise.reject(new Error("no"));
+  const no = () => Promise.reject(Object.assign(new Error("no"), { reason: "changed" }));
   it.each([
     ["the copy", { knobs: { FAIL: "copy" } }, "copy"],
     ["no internet", { knobs: { FAIL: "internet" } }, "fetch"],
@@ -483,6 +483,12 @@ describe("the restart step", () => {
       await noTrial(change && { ...ready, ...change, ...kept });
     },
   );
+
+  it("records no reason when the protocol has no word for it", async () => {
+    const checks = () => Promise.reject(Object.assign(new Error("no"), { reason: "changed" }));
+    const { state } = await restart({ checks });
+    expect(state).toEqual(recorded({ ...ready, state: "failed", reason: null }));
+  });
 
   it("holds the upgrade lock until the restart", async () => {
     let second, meanwhile;

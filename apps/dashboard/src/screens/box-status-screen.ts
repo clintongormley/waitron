@@ -1153,7 +1153,7 @@ export class BoxStatusScreen extends LitElement {
     this.shutdownError = "";
     try {
       this.shutdownStaff = await this.api.getBoxShutdownStaff();
-      this.shutdownConfirmation = "start";
+      if (!this.#system.checking) this.shutdownConfirmation = "start";
     } catch (error) {
       this.shutdownError = codeMessage(codeOf(error));
     } finally {

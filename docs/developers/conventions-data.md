@@ -5237,7 +5237,7 @@ restart and every tenth, and `time_service.restart_failed` once per distinct fai
 The same file's `boxHostRequests()` asks the host's B3 requests, `storage.list`/`storage.release` and the three `system.*` requests, and answers the same way, with
 two more answers, `unsupported` (the host does not take that request) and `invalid` (nothing sent),
 and one difference: a whole reply line that arrived before the connection broke is read as the
-reply, not `lost`; the routes in `apps/server/src/box-host-api.ts` call it for the network and screen requests, and `apps/server/src/box-system.ts` for the `system.*` requests, all behind `system.manage` ([B3 PR 9's plan](../superpowers/plans/2026-11-06-b3-9-host-routes.md)). Both
+reply, not `lost`; the routes in `apps/server/src/box-host-api.ts` call it for the network and screen requests, and `apps/server/src/box-system.ts` for the `system.*` requests; a person's requests are behind `system.manage`, and the server sends `system.read` itself, for Box status and the alerts ([B3 PR 9's plan](../superpowers/plans/2026-11-06-b3-9-host-routes.md)). Both
 clients read an empty socket path as the default, `/run/waitron-box/box.sock`.
 
 **Who may set it** (`apps/server/src/clock-correction.ts`, one correction per server, built in

@@ -31,6 +31,9 @@ async function upgradeWaits(folder) {
   return files.some((name) => name !== "attempt.json.tmp");
 }
 
+/** The protocol refuses a whole reading over a reason it does not know. */
+const known = (reason) => (SYSTEM_FAILURES.includes(reason) ? reason : null);
+
 /** Whether a trial is open, by its mark or its record. */
 export const trialOpen = async (paths) =>
   Boolean((await readNotes(paths)).mark) || (await readState(paths))?.state === "trial";
@@ -107,7 +110,7 @@ async function prepare({
       throw error;
     }
   } catch (error) {
-    await record("failed", error.reason ?? step ?? "check");
+    await record("failed", known(error.reason) ?? step ?? "check");
     throw error;
   }
 }
@@ -175,11 +178,10 @@ export async function underLock(paths, work) {
  * whoever holds the lock is not the other step. Never back to "ready": a Waitron upgrade deletes
  * the record because the copy is then out of date.
  */
-async function recordRefusal(left, date, paths, { reason }) {
+async function recordRefusal(left, paths, { reason }) {
   const state = await readState(paths);
-  if (state?.state !== left || state.date !== date || reason === "not_ready") return;
-  const known = SYSTEM_FAILURES.includes(reason) ? reason : null;
-  await writeState(paths, { ...state, state: "failed", reason: known });
+  if (state?.state !== left || reason === "not_ready") return;
+  await writeState(paths, { ...state, state: "failed", reason: known(reason) });
 }
 
 /** Runs the service's step for the day that was asked for, under the upgrade lock. */
@@ -191,7 +193,7 @@ export async function runStep(step, { paths = SYSTEM_PATHS, ...box } = {}) {
       ({ prepare, restart })[step]({ date, paths, ...found, ...box }),
     );
   } catch (error) {
-    await recordRefusal({ prepare: "preparing", restart: "ready" }[step], date, paths, error);
+    await recordRefusal({ prepare: "preparing", restart: "ready" }[step], paths, error);
     throw error;
   }
 }

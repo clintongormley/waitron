@@ -104,17 +104,19 @@ describe("the system update's reading", () => {
     expect(host.systemRead).not.toHaveBeenCalled();
   });
 
-  it("keeps the last answer while the host is silent, and shows nothing once it cannot answer", async () => {
+  it("keeps the last answer for ten minutes while the host is silent, and not once it cannot answer", async () => {
     const host = fakeHost();
     const { system, pass } = setUp(host);
-    await system.row();
-    for (const [reason, kept] of Object.entries({
-      timeout: true,
-      unsupported: false,
-      lost: false,
-    })) {
-      host.systemRead.mockResolvedValue({ available: false, reason } as never);
+    for (const [reason, after, kept] of [
+      ["host_failed", 3_000, true],
+      ["timeout", 10 * 60_000, false],
+      ["unsupported", 3_000, false],
+    ] as const) {
       pass(3_000);
+      host.systemRead.mockResolvedValueOnce({ available: true, ...READING });
+      await system.row();
+      host.systemRead.mockResolvedValueOnce({ available: false, reason } as never);
+      pass(after);
       expect(await system.updateWaits(), reason).toBe(kept);
       expect(await system.row()).toEqual(kept ? { state: "available", date: TESTED } : undefined);
     }

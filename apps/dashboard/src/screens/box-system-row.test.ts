@@ -333,8 +333,10 @@ it.each([
 });
 
 it("greys Restart the box and Shut down this box, and closes their questions, only while the box checks itself", async () => {
+  const staff = deferred<never[]>();
   const { el, q, answers } = await open(system("restarting"), {
     health: { shutdown: { phase: "idle", available: true } },
+    api: { getBoxShutdownStaff: vi.fn().mockResolvedValueOnce([]).mockReturnValue(staff.promise) },
   });
   const buttons = () => ["box-restart", "box-shutdown"].map((name) => q(`[data-test=${name}]`)!);
   const greyed = () => buttons().map((button) => button.hasAttribute("disabled"));
@@ -346,6 +348,11 @@ it("greys Restart the box and Shut down this box, and closes their questions, on
   expect([asked(), ...greyed()]).toEqual([0, true, true]);
   await answers(system("updated"));
   expect(greyed()).toEqual([false, false]);
+  buttons()[1]!.click();
+  await answers(system("checking"));
+  staff.resolve([]);
+  await expect.poll(() => buttons()[1]!.hasAttribute("loading")).toBe(false);
+  expect(asked()).toBe(0);
 });
 
 it("has no button while the box is stopped", async () => {

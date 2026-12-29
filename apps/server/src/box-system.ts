@@ -10,6 +10,8 @@ import type { Logger } from "./logger.js";
 import { createTtlCache } from "./ttl-cache.js";
 
 const READING_MS = 3_000;
+/** As long as a trial can take: a host that stays silent must not grey Box status for ever. */
+const KEPT_MS = 10 * 60_000;
 
 const STEPS = { copy: 1, fetch: 2, install: 3, key: 4 } as const satisfies Record<
   SystemStep,
@@ -69,14 +71,16 @@ export function boxSystem({
   tested?: string;
 }) {
   const cache = createTtlCache<SystemReading | null>({ ttlMs: READING_MS, now });
-  let known: SystemReading | null = null;
+  let known: { reading: SystemReading; at: number } | null = null;
   const read = async () => {
     if (!serving()) return null;
     return cache.get("system", async () => {
       const answer = await systemRead({ source: "server" });
-      if (answer.available) known = answer;
-      else if (answer.reason === "unsupported") known = null;
-      return known;
+      const at = now().getTime();
+      if (answer.available) known = { reading: answer, at };
+      else if (answer.reason === "unsupported" || (known && Math.abs(at - known.at) >= KEPT_MS))
+        known = null;
+      return known?.reading ?? null;
     });
   };
   const day = { date: tested };
