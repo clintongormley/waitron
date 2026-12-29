@@ -1863,7 +1863,13 @@ export class DashboardApp extends LitElement {
             taxRefusal,
             wasSignInCancelled,
             save: async (body, signal, installed) => {
-              const result = await this.api.saveTaxDetails(body, signal, installed);
+              const result = await this.api
+                .saveTaxDetails(body, signal, installed)
+                .catch((error: unknown) => {
+                  if (codeOf(error) === "venue.detail_changed")
+                    this.api.liveData.invalidate([{ type: "taxpayer" }]);
+                  throw error;
+                });
               this.api.liveData.invalidate([{ type: "taxpayer" }]);
               return result;
             },

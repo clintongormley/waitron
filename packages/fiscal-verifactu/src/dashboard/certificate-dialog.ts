@@ -47,9 +47,8 @@ import {
   type CertificateRefusal,
 } from "./certificate-fields.js";
 
-/** The conflict, and the request primitive's codes for a POST whose reply was lost, which may have
- * committed. */
 const VAULT_MAY_HAVE_CHANGED = new Set([
+  "credentials.missing",
   "fiscal.certificate_changed",
   "connection.failed",
   "server.internal",
