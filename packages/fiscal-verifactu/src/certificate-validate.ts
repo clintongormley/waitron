@@ -14,25 +14,20 @@ import { dateFault, taxpayerFault, venueTimeZone } from "./certificate-install.j
 import { openCertificate } from "./certificate-open.js";
 import "./errors.js";
 
-export const CERTIFICATE_VALIDATION_REASONS = [
-  "valid",
-  "expired",
-  "not_yet_valid",
-  "other_taxpayer",
-  "not_accepted",
-  "aeat_refused",
-  "unreadable",
-  "unreachable",
-  "closed",
-  "aeat_fault",
-  "aeat_http",
-  "check_failed",
-] as const;
-
-export type CertificateValidationReason = (typeof CERTIFICATE_VALIDATION_REASONS)[number];
-
 export interface CertificateValidation {
-  reason: CertificateValidationReason;
+  reason:
+    | "valid"
+    | "expired"
+    | "not_yet_valid"
+    | "other_taxpayer"
+    | "not_accepted"
+    | "aeat_refused"
+    | "unreadable"
+    | "unreachable"
+    | "closed"
+    | "aeat_fault"
+    | "aeat_http"
+    | "check_failed";
   /** Only with `expired` and `not_yet_valid`: the venue-local day, YYYY-MM-DD. */
   date?: string;
 }

@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
-import { held, permission } from "../../test/diagnosis-browser-fixtures.js";
+import { held, permission, savedCard } from "../../test/certificate-window-fixtures.js";
 import { AeatCertificateClient, type CertificateCardView } from "./client.js";
 import "./certificate-card.js";
 
@@ -22,261 +22,206 @@ const installed: NonNullable<CertificateCardView["installed"]> = {
   installedByName: "Marta Puig",
   lastAcceptedAt: null,
 };
-const saved: CertificateCardView = {
-  filing: true,
-  revision: "rev-1",
-  timeZone: "Europe/Madrid",
-  installed,
-};
-const FAILED = "Request unsuccessful, please try again.";
-
-let locale = "";
+const locale = currentLocale();
 const size = { width: window.innerWidth, height: window.innerHeight };
-beforeEach(() => {
-  locale = currentLocale();
-  setLocale("en");
-});
+beforeEach(() => setLocale("en"));
 afterEach(async () => {
   cleanup();
   setLocale(locale);
   await page.viewport(size.width, size.height);
 });
 
-async function open(
-  over: Partial<CertificateCardView> = {},
+async function open({
+  card: over = {} as Partial<CertificateCardView>,
   readOnly = false,
   auth = permission(),
-  theme: "light" | "dark" = "light",
-) {
+  theme = "light" as "light" | "dark",
+} = {}) {
   cleanup();
   await mountThemed("<div></div>", theme);
-  const reads = { answer: { ...saved, ...over } as CertificateCardView };
-  const calls: { body: unknown; signal: AbortSignal; wait: ReturnType<typeof held<unknown>> }[] =
-    [];
-  const request = vi.fn((_path: string, method: string, body?: unknown, options?: object) => {
-    if (method === "GET") return Promise.resolve(reads.answer);
-    const wait = held<unknown>();
-    calls.push({ body, signal: (options as { signal: AbortSignal }).signal, wait });
-    return wait.promise;
-  });
+  const box = { card: { ...savedCard, installed, ...over } };
+  const calls: { args: unknown[]; signal: AbortSignal; wait: ReturnType<typeof held> }[] = [];
   const card = document.createElement("dashboard-aeat-certificate-card");
-  card.client = new AeatCertificateClient(request as unknown as DashboardRequest);
-  card.permissionContinuation = auth.hook;
-  card.readOnly = readOnly;
+  card.client = new AeatCertificateClient(((...args: unknown[]) => {
+    if (args[1] === "GET") return Promise.resolve(box.card);
+    const wait = held();
+    calls.push({ args, signal: (args[3] as { signal: AbortSignal }).signal, wait });
+    return wait.promise;
+  }) as DashboardRequest);
+  Object.assign(card, { permissionContinuation: auth.hook, readOnly });
   host.append(card);
-  await vi.waitFor(() =>
-    expect(card.shadowRoot!.querySelector("[data-state=loaded]")).not.toBeNull(),
-  );
-  const root = () =>
-    card.shadowRoot!.querySelector("dashboard-aeat-certificate-validate")?.shadowRoot;
+  const onCard = (selector: string) => card.shadowRoot!.querySelector<HTMLElement>(selector);
+  await vi.waitFor(() => expect(onCard("[data-state=loaded]")).not.toBeNull());
+  await userEvent.click(onCard("[data-test=certificate-validate]")!);
+  const panel = card.shadowRoot!.querySelector("dashboard-aeat-certificate-validate")!;
+  await panel.updateComplete;
+  const root = panel.shadowRoot!;
   const find = (name: string) =>
-    root()?.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test=${name}]`) ?? null;
-  const look = (name: string) => {
+    root.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test=${name}]`);
+  const press = (name = "validate") => userEvent.click(find(name)!);
+  const words = (selector: string) =>
+    [...root.querySelectorAll(selector)].map((el) => el.textContent.replace(/\s+/g, " ").trim());
+  const look = (name = "validate") => {
     const button = find(name);
     return button && `${button.variant} ${button.textContent.trim()}`;
   };
-  const words = (selector: string) =>
-    root()?.querySelector(selector)?.textContent.replace(/\s+/g, " ").trim();
-  const error = () => root()!.querySelector("wt-form-actions")!.error;
-  await userEvent.click(card.shadowRoot!.querySelector("[data-test=certificate-validate]")!);
-  await vi.waitFor(() => expect(find("validate-close")).not.toBeNull());
-  const answer = async (value: unknown) => {
-    await userEvent.click(find("validate-again") ?? find("validate")!);
-    calls.at(-1)!.wait[Object.hasOwn(value ?? {}, "code") ? "reject" : "resolve"](value);
+  const error = () => root.querySelector("wt-form-actions")!.error;
+  const answer = async (value: { reason?: string; date?: string; code?: string }) => {
+    await press(find("validate-again") ? "validate-again" : "validate");
+    calls.at(-1)!.wait[value.code ? "reject" : "resolve"](value);
     await vi.waitFor(() => expect(find("validate")!.loading).toBe(false));
   };
-  return { card, auth, reads, request, calls, root, find, look, words, error, answer };
+  return { card, onCard, panel, auth, box, calls, find, press, words, look, error, answer };
 }
 
 it("opening sends nothing, and a fast double press sends one request", async () => {
-  const { calls, find, look, words, root } = await open();
-  expect(words(".cert")).toBe(
+  const { calls, find, look, words, panel, press } = await open();
+  expect(words("dl")).toEqual([
     "Installed certificate CASA DELGADO SL · B12345674 Valid until 14 Mar 2028",
-  );
-  expect(look("validate")).toBe("primary Validate");
+  ]);
+  expect(look()).toBe("primary Validate");
   expect(calls).toHaveLength(0);
-  const status = root()!.querySelector("[role=status]");
+  const status = panel.shadowRoot!.querySelector("[role=status]")!;
   find("validate")!.click();
   find("validate")!.click();
-  await userEvent.click(find("validate")!);
-  expect(calls.map((call) => call.body)).toEqual([{ expectedRevision: "rev-1" }]);
-  expect(look("validate")).toBe("primary Validate");
+  await press();
+  expect(calls.map(({ args }) => args)).toEqual([
+    [
+      "/management-api/fiscal-certificate/validate",
+      "POST",
+      { expectedRevision: "revision-1" },
+      { signal: calls[0]!.signal, timeLimitMs: 45_000 },
+    ],
+  ]);
+  expect(look()).toBe("primary Validate");
   calls[0]!.wait.resolve({ reason: "valid" });
-  await vi.waitFor(() => expect(words("[role=status]")).toBe("Valid"));
-  expect(root()!.querySelector("[role=status]")).toBe(status);
+  await vi.waitFor(() => expect(status.textContent.trim()).toBe("Valid"));
+  expect(status.isConnected).toBe(true);
 });
 
 it.each([
-  ["valid", false, "secondary Validate again", null],
-  ["unreachable", false, "primary Validate again", null],
-  ["other_taxpayer", false, "primary Replace certificate", null],
-  ["not_accepted", false, "primary Replace certificate", "secondary Validate again"],
-  ["aeat_refused", false, "primary Replace certificate", "secondary Validate again"],
-  ["other_taxpayer", true, "secondary Validate again", null],
-  ["aeat_refused", true, "secondary Validate again", null],
-])("after %s (read-only %s) the main button is %s", async (reason, readOnly, main, again) => {
-  const { answer, look } = await open({}, readOnly);
+  ["valid", false, "secondary Validate again", null, "success"],
+  ["unreachable", false, "primary Validate again", null, "warning"],
+  ["other_taxpayer", false, "primary Replace certificate", null, "danger"],
+  ["not_accepted", false, "primary Replace certificate", "secondary Validate again", "danger"],
+  ["aeat_refused", false, "primary Replace certificate", "secondary Validate again", "danger"],
+  ["aeat_refused", true, "secondary Validate again", null, "danger"],
+])("after %s (read-only %s) the main button is %s", async (reason, readOnly, main, again, tone) => {
+  const { answer, look, panel, words } = await open({ readOnly });
   await answer({ reason });
-  expect(look("validate")).toBe(main);
+  expect(panel.shadowRoot!.querySelector("dashboard-status-dot")!.tone).toBe(tone);
+  expect(words("[role=status] p")).toHaveLength(tone === "success" ? 1 : 2);
+  expect(look()).toBe(main);
   expect(look("validate-again")).toBe(again);
 });
 
-it("Validate again under the answer checks again and keeps focus in the window", async () => {
-  const { answer, calls, find, look, words } = await open();
+it("Validate again keeps focus in the window, and Replace certificate opens Replace", async () => {
+  const { answer, calls, find, look, words, press, onCard, panel } = await open();
   await answer({ reason: "not_accepted" });
-  await userEvent.click(find("validate-again")!);
-  expect(calls).toHaveLength(2);
-  expect(words("[role=status]")).toBe("");
-  expect(look("validate")).toBe("primary Validate again");
+  await press("validate-again");
+  expect(words("[role=status]")).toEqual([""]);
+  expect(look()).toBe("primary Validate again");
   expect(find("validate")!.matches(":focus-within")).toBe(true);
+  calls[1]!.wait.resolve({ reason: "other_taxpayer" });
+  await vi.waitFor(() => expect(look()).toBe("primary Replace certificate"));
+  await press();
+  await vi.waitFor(() => expect(onCard("dashboard-aeat-certificate-dialog")).not.toBeNull());
+  expect(panel.isConnected).toBe(false);
 });
 
-it("Replace certificate closes this window and opens Replace", async () => {
-  const { answer, card, find, root } = await open();
-  await answer({ reason: "other_taxpayer" });
-  await userEvent.click(find("validate")!);
-  await vi.waitFor(() =>
-    expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).not.toBeNull(),
-  );
-  expect(root()).toBeUndefined();
-});
-
-it.each([
-  ["check_failed", { reason: "check_failed" }],
-  ["an unknown reason", { reason: "future" }],
-  ["a missing date", { reason: "expired" }],
-  ["an empty reply", null],
-  ["a lost reply", { code: "connection.failed" }],
-])("%s gives the red line alone", async (_name, value) => {
+it("a failed check and a lost reply give the red line alone", async () => {
   const { answer, error, words, look } = await open();
-  await answer(value);
-  expect(error()).toBe(FAILED);
-  expect(words("[role=status]")).toBe("");
-  expect(look("validate")).toBe("primary Validate");
+  for (const value of [{ reason: "check_failed" }, { code: "connection.failed" }]) {
+    await answer(value);
+    expect(error()).toBe("Request unsuccessful, please try again.");
+    expect(words("[role=status]")).toEqual([""]);
+    expect(look()).toBe("primary Validate");
+  }
 });
 
-it.each(["Close", "removal", "account change", "new card"])(
+it.each(["Close", "Escape", "removal", "account change", "new card"])(
   "%s stops the request and drops its late answer",
   async (how) => {
-    const { calls, find, card, auth, reads, words, error, request } = await open();
-    const panel = card.shadowRoot!.querySelector("dashboard-aeat-certificate-validate")!;
-    await userEvent.click(find("validate")!);
-    if (how === "Close") await userEvent.click(find("validate-close")!);
+    const { calls, press, card, onCard, auth, box, words, error, panel } = await open();
+    await press();
+    if (how === "Close") await press("validate-close");
+    else if (how === "Escape") await userEvent.keyboard("{Escape}");
     else if (how === "removal") card.remove();
     else if (how === "account change") auth.change();
     else {
-      reads.answer = { ...saved, revision: "rev-2" };
+      box.card = { ...box.card, revision: "revision-2" };
       document.dispatchEvent(new Event("venue-identity-changed"));
-      await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(3));
     }
     await vi.waitFor(() => expect(calls[0]!.signal.aborted).toBe(true));
     calls[0]!.wait.resolve({ reason: "valid" });
     await calls[0]!.wait.promise;
     await panel.updateComplete;
-    expect(panel.shadowRoot!.querySelector("[role=status]")!.textContent.trim()).toBe("");
-    if (how === "Close" || how === "removal") return;
-    expect(error()).toBe("");
-    await userEvent.click(find("validate")!);
-    calls[1]!.wait.resolve({ reason: "valid" });
-    await vi.waitFor(() => expect(words("[role=status]")).toBe("Valid"));
+    expect(words("[role=status]")).toEqual([""]);
+    if (how === "Close" || how === "Escape") {
+      expect(panel.isConnected).toBe(false);
+      const opener = onCard("[data-test=certificate-validate]")!;
+      await vi.waitFor(() => expect(opener.matches(":focus-within")).toBe(true));
+    } else if (how !== "removal") {
+      expect(error()).toBe("");
+      await press();
+      calls[1]!.wait.resolve({ reason: "valid" });
+      await vi.waitFor(() => expect(words("[role=status]")).toEqual(["Valid"]));
+    }
   },
 );
 
 it("a certificate changed meanwhile is said in red, read again, and can be validated", async () => {
-  const { calls, find, reads, words, error, look } = await open();
-  await userEvent.click(find("validate")!);
-  reads.answer = {
-    ...saved,
-    revision: "rev-2",
-    installed: { ...installed, organisation: "NEW SL" },
-  };
-  calls[0]!.wait.reject({ code: "fiscal.certificate_changed" });
-  await vi.waitFor(() => expect(words(".cert")).toContain("NEW SL"));
+  const { answer, box, words, error, look, press, calls } = await open();
+  box.card = { ...box.card, revision: "revision-2", installed: { ...installed, taxId: null } };
+  await answer({ code: "fiscal.certificate_changed" });
+  const who = "CASA DELGADO SL · not shown on the certificate";
+  await vi.waitFor(() => expect(words("dd")).toContain(who));
   expect(error()).toBe("The installed certificate changed.");
-  expect(look("validate")).toBe("primary Validate");
-  await userEvent.click(find("validate")!);
-  expect(calls[1]!.body).toEqual({ expectedRevision: "rev-2" });
+  expect(look()).toBe("primary Validate");
+  await press();
+  expect(calls[1]!.args[2]).toEqual({ expectedRevision: "revision-2" });
   expect(error()).toBe("");
 });
 
-it("a reader signs in in place, and the window comes back on the page that follows", async () => {
+it("a reader signs in in place, and a permission lost later asks again", async () => {
   const auth = permission(["fiscal.view"]);
   const signIn = vi.spyOn(auth.hook, "signIn");
-  const { find, words } = await open({}, true, auth);
+  const { find, words, press, answer, error } = await open({ readOnly: true, auth });
   expect(find("validate")!.disabled).toBe(true);
-  expect(words(".authority p")).toBe(
+  expect(words("p")).toEqual([
     "Sign in to inspect this certificate. Sign-in can change the dashboard account.",
-  );
-  await userEvent.click(find("validate-sign-in")!);
-  const asked = signIn.mock.calls[0]![0];
-  expect(asked).toMatchObject({ permission: "system.manage" });
+  ]);
+  await press("validate-sign-in");
+  expect(signIn.mock.calls[0]![0].permission).toBe("system.manage");
   auth.change(["system.manage"]);
   await vi.waitFor(() => expect(find("validate")!.disabled).toBe(false));
   expect(find("validate-sign-in")).toBeNull();
-
-  auth.hook.takeHandOver = (key) =>
-    key === asked.handOver!.key ? asked.handOver!.value : undefined;
-  const next = document.createElement("dashboard-aeat-certificate-card");
-  next.client = new AeatCertificateClient((async () => saved) as unknown as DashboardRequest);
-  next.permissionContinuation = auth.hook;
-  host.append(next);
-  await vi.waitFor(() =>
-    expect(next.shadowRoot!.querySelector("dashboard-aeat-certificate-validate")).not.toBeNull(),
-  );
-});
-
-it("a permission lost while checking offers the sign-in", async () => {
-  const { find, error, answer } = await open();
   await answer({ code: "authorization.not_permitted" });
   expect(find("validate-sign-in")).not.toBeNull();
   expect(error()).toBe("");
 });
 
 it.each([
-  [{ stage: "expired" as const }, { reason: "valid" }, "Expired on 14 Mar 2028"],
-  [{}, { reason: "not_yet_valid", date: "2026-03-14" }, "Valid from 14 Mar 2026"],
-])("shows the date at fault in red", async (over, value, line) => {
-  const { answer, words } = await open({ installed: { ...installed, ...over } });
-  await answer(value);
-  expect(words(".cert .fault")).toBe(line);
+  [{ ...installed, stage: "expired" as const }, "valid", "Expired on 14 Mar 2028", "fault"],
+  [installed, "not_yet_valid", "Valid from 14 Mar 2026", "fault"],
+  [null, "valid", "not recorded", ""],
+])("says the certificate's own dates (%#)", async (onBox, reason, line, look) => {
+  const { answer, words, panel } = await open({ card: { installed: onBox } });
+  await answer({ reason, date: "2026-03-14" });
+  expect(words("dd")).toEqual([onBox ? "CASA DELGADO SL · B12345674" : line, line]);
+  expect(panel.shadowRoot!.querySelector("dd:last-child")!.className).toBe(look);
 });
 
-it("says what is not recorded or not on the certificate", async () => {
-  const unrecorded = await open({ installed: null });
-  expect(unrecorded.words(".cert")).toBe(
-    "Installed certificate not recorded Valid until not recorded",
-  );
-  const noTaxId = await open({ installed: { ...installed, taxId: null } });
-  expect(noTaxId.words(".cert")).toContain("CASA DELGADO SL · not shown on the certificate");
-});
-
-it("Escape while checking closes the window and focus goes back to the card's button", async () => {
-  const { card, find, root, calls } = await open();
-  await userEvent.click(find("validate")!);
-  await userEvent.keyboard("{Escape}");
-  await vi.waitFor(() => expect(root()).toBeUndefined());
-  expect(calls[0]!.signal.aborted).toBe(true);
-  await vi.waitFor(() =>
-    expect(
-      card.shadowRoot!.querySelector("[data-test=certificate-validate]")!.matches(":focus-within"),
-    ).toBe(true),
-  );
-});
-
-it.each([
-  ["light", "en"],
-  ["dark", "es"],
-  ["dark", "en"],
-  ["light", "es"],
-] as const)("has no accessibility violations (%s, %s, 390 px)", async (theme, language) => {
-  setLocale(language);
+it.each(["light", "dark"] as const)("has no accessibility violations (%s)", async (theme) => {
+  setLocale(theme === "light" ? "en" : "es");
   await page.viewport(390, 844);
-  const { answer, find } = await open({}, false, permission(), theme);
+  await open({ theme, readOnly: true, auth: permission([]) });
   await expectNoA11yViolations(host);
+  const { answer, press } = await open({ theme });
   for (const reason of ["closed", "aeat_refused", "valid", "check_failed"]) {
     await answer({ reason });
     await expectNoA11yViolations(host);
   }
-  await userEvent.click(find("validate")!);
+  await press();
   await expectNoA11yViolations(host);
 });

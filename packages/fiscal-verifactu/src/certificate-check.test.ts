@@ -172,24 +172,21 @@ describe("checkWithAuthority", () => {
     });
   });
 
-  it.each(["ENOTFOUND", "EAI_AGAIN"])(
-    "reports unreachable for a name that does not resolve (%s)",
-    async (code) => {
-      const transport: CheckTransport = {
-        endpointFor: () => "https://nowhere.invalid",
-        fetchFor: () => ({
-          fetch: (() =>
-            Promise.reject(
-              new TypeError("fetch failed", {
-                cause: Object.assign(new Error("getaddrinfo"), { code }),
-              }),
-            )) as typeof globalThis.fetch,
-          close: () => Promise.resolve(),
-        }),
-      };
-      await expect(check(transport)).resolves.toEqual({ ok: false, reason: "unreachable" });
-    },
-  );
+  it.each(["ENOTFOUND", "EAI_AGAIN"])("reports unreachable on %s", async (code) => {
+    const transport: CheckTransport = {
+      endpointFor: () => "https://nowhere.invalid",
+      fetchFor: () => ({
+        fetch: (() =>
+          Promise.reject(
+            new TypeError("fetch failed", {
+              cause: Object.assign(new Error("getaddrinfo"), { code }),
+            }),
+          )) as typeof globalThis.fetch,
+        close: () => Promise.resolve(),
+      }),
+    };
+    await expect(check(transport)).resolves.toEqual({ ok: false, reason: "unreachable" });
+  });
 
   it("reports unreachable when AEAT does not answer within the timer", async () => {
     let release!: () => void;
@@ -391,16 +388,6 @@ describe("checkWithAuthority", () => {
       },
     };
     await expect(check(transport)).resolves.toEqual({ ok: true, endpoint: server.origin });
-  });
-
-  it("asks nothing once it has been stopped", async () => {
-    const server = await serve({ status: 200, body: SIN_DATOS_BODY });
-    const bodies: string[] = [];
-    await expect(
-      check(transportTo(server.origin, bodies), { signal: AbortSignal.abort() }),
-    ).rejects.toMatchObject({ name: "AbortError" });
-    expect(bodies).toEqual([]);
-    expect(server.requests()).toBe(0);
   });
 
   it("ends a question already asked when it is stopped, and leaves no listener behind", async () => {

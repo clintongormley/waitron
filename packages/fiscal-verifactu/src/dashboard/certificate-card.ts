@@ -358,17 +358,12 @@ export class AeatCertificateCard extends LitElement {
       </dl>`;
   }
 
-  #focus(name: string): void {
-    this.shadowRoot?.querySelector<HTMLElement>(`[data-test=${name}]`)?.focus();
-  }
-
-  /** The card's own Replace button has focus first, so the next window gives it back there. */
-  async #replace(revision: string | null): Promise<void> {
+  async #back(name: string): Promise<HTMLElement | null | undefined> {
     this.validating = false;
     await this.updateComplete;
-    this.#focus("certificate-action");
-    this.checkedAt = undefined;
-    this.dialog = { revision };
+    const button = this.shadowRoot?.querySelector<HTMLElement>(`[data-test=${name}]`);
+    button?.focus();
+    return button;
   }
 
   #windows(card: CertificateCardView | undefined): TemplateResult {
@@ -405,11 +400,10 @@ export class AeatCertificateCard extends LitElement {
             .readOnly=${this.readOnly}
             .permissionContinuation=${this.permissionContinuation}
             @aeat-certificate-changed=${this.#refresh}
-            @certificate-replace=${() => void this.#replace(card.revision)}
+            @certificate-replace=${async () => (await this.#back("certificate-action"))?.click()}
             @wt-close=${(event: Event) => {
               event.stopPropagation();
-              this.validating = false;
-              void this.updateComplete.then(() => this.#focus("certificate-validate"));
+              void this.#back("certificate-validate");
             }}
           ></dashboard-aeat-certificate-validate>`
         : nothing

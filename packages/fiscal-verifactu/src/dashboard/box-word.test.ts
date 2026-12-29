@@ -37,7 +37,7 @@ function namesTheBoxAServer(text: string): boolean {
 it("reads every table", () => {
   expect(texts("en").map(([key]) => key)).toEqual(
     expect.arrayContaining([
-      "aeat_certificate.diagnosis.title",
+      "aeat_certificate.validate.title",
       "conflict_recovery.title",
       "fiscal.certificate_changed",
       "cert_help.aria_label",

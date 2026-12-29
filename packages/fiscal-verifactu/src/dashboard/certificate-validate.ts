@@ -10,48 +10,41 @@ import {
   subscribeLocale,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import {
-  certificateAnswer,
-  certificateAnswerStyles,
-  certificateAnswerView,
-} from "./certificate-answer.js";
-import type {
-  AeatCertificateClient,
-  CertificateCardView,
-  CertificateValidateView,
-} from "./client.js";
+import type { CertificateValidation } from "../certificate-validate.js";
+import { answerStyles, answerView, certificateAnswer } from "./certificate-answer.js";
+import type { AeatCertificateClient, CertificateCardView } from "./client.js";
 import { day } from "./dates.js";
 import { t, type AeatCertificateKey } from "./strings.js";
 
 /** The hand-over key that reopens this window when a sign-in replaces the page under it. */
 export const VALIDATE_WINDOW = "aeat-certificate-validate";
+const CHANGED = "aeat_certificate.validate.revision_changed";
 
 @customElement("dashboard-aeat-certificate-validate")
 export class AeatCertificateValidate extends LitElement {
   static override styles = [
     baseStyles,
-    certificateAnswerStyles,
+    answerStyles,
     css`
-      .cert,
-      .cert dd,
-      .authority p {
+      dl,
+      dd,
+      p {
         margin: 0;
       }
-      .cert dt {
+      dt {
         color: var(--wt-color-text-muted);
       }
-      .cert dd {
+      dd {
         overflow-wrap: anywhere;
       }
       .fault {
         color: var(--wt-color-danger);
       }
       .answer .word,
-      .again,
-      .authority {
+      .more {
         margin-block-start: var(--wt-space-4);
       }
-      .authority {
+      .more:not([hidden]) {
         display: grid;
         gap: var(--wt-space-3);
         justify-items: start;
@@ -64,180 +57,145 @@ export class AeatCertificateValidate extends LitElement {
   @property({ attribute: false }) readOnly = false;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @state() private running?: AbortController;
-  @state() private answer?: CertificateValidateView;
+  @state() private answer?: CertificateValidation;
   @state() private error?: AeatCertificateKey;
   @state() private denied = false;
-  /** Whether this certificate has been answered, so the next press is "again". */
   #answered = false;
-  #account?: number;
-  #unsubscribe: (() => void)[] = [];
+  #unsubscribe: ((() => void) | undefined)[] = [];
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#account = this.permissionContinuation?.snapshot().accountGeneration;
-    this.#unsubscribe = [subscribeLocale(() => this.requestUpdate())];
-    const account = this.permissionContinuation?.subscribe(({ accountGeneration }) => {
-      if (accountGeneration !== this.#account) {
-        this.#account = accountGeneration;
-        this.denied = false;
-        this.error = undefined;
-        this.#reset();
-      }
-      this.requestUpdate();
-    });
-    if (account) this.#unsubscribe.push(account);
+    let account = this.permissionContinuation?.snapshot().accountGeneration;
+    this.#unsubscribe = [
+      subscribeLocale(() => this.requestUpdate()),
+      this.permissionContinuation?.subscribe(({ accountGeneration }) => {
+        if (accountGeneration !== account) this.#reset();
+        account = accountGeneration;
+        this.requestUpdate();
+      }),
+    ];
   }
 
   override disconnectedCallback(): void {
     this.#reset();
-    for (const unsubscribe of this.#unsubscribe) unsubscribe();
+    for (const unsubscribe of this.#unsubscribe) unsubscribe?.();
     super.disconnectedCallback();
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (!changed.get("card")) return;
-    this.#reset();
-    // The new card is what the sentence announces, so it outlives the old one.
-    if (this.error !== "aeat_certificate.validate.revision_changed") this.error = undefined;
+    // The new card is what CHANGED announces, so that sentence outlives the old one.
+    if (changed.get("card")) this.#reset(this.error === CHANGED ? CHANGED : undefined);
   }
 
-  #reset(): void {
+  #reset(error?: AeatCertificateKey): void {
     this.running?.abort();
     this.running = undefined;
     this.answer = undefined;
     this.#answered = false;
+    this.denied = false;
+    this.error = error;
   }
 
   get #authorized(): boolean {
-    const snapshot = this.permissionContinuation?.snapshot();
-    if (this.denied) return false;
-    return snapshot
-      ? snapshot.authenticated && snapshot.permissions.includes("system.manage")
-      : !this.readOnly;
+    const now = this.permissionContinuation?.snapshot();
+    if (this.denied || !now) return !this.denied && !this.readOnly;
+    return now.authenticated && now.permissions.includes("system.manage");
   }
 
-  async #validate(): Promise<void> {
+  readonly #validate = async (): Promise<void> => {
     if (this.running || !this.#authorized) return;
     const running = new AbortController();
     this.running = running;
     this.answer = undefined;
     this.error = undefined;
-    // "Validate again" under the answer goes with it, and would take focus out of the window.
+    // The button under the answer goes with it, and would take focus out of the window.
     this.shadowRoot!.querySelector<HTMLElement>("[data-test=validate]")!.focus();
     try {
       const answer = await this.client.validate(this.card.revision, running.signal);
       if (this.running !== running) return;
-      if (certificateAnswer(answer, false) === null) {
-        this.error = "aeat_certificate.refused.check_failed";
-      } else {
-        this.answer = answer;
-        this.#answered = true;
-      }
+      if (certificateAnswer(answer, false) === null) throw new Error("no answer to draw");
+      this.answer = answer;
+      this.#answered = true;
     } catch (error) {
       if (this.running !== running) return;
       const code = codeOf(error);
-      if (code === "authorization.not_permitted") this.denied = true;
-      else if (code === "fiscal.certificate_changed") {
-        this.error = "aeat_certificate.validate.revision_changed";
-        this.#tell("aeat-certificate-changed");
-      } else this.error = "aeat_certificate.refused.check_failed";
+      this.denied = code === "authorization.not_permitted";
+      if (code === "fiscal.certificate_changed") this.#tell("aeat-certificate-changed", CHANGED);
+      else if (!this.denied) this.error = "aeat_certificate.refused.check_failed";
     }
     this.running = undefined;
-  }
+  };
 
-  #tell(name: string): void {
+  #tell(name: string, error?: AeatCertificateKey): void {
+    this.error = error;
     this.dispatchEvent(new CustomEvent(name));
   }
 
-  async #signIn(continuation: DashboardPermissionContinuation): Promise<void> {
-    await signInInPlace(continuation, "system.manage", "permission_sign_in.certificate", {
-      key: VALIDATE_WINDOW,
-      value: true,
-    });
+  readonly #signIn = async (): Promise<void> => {
+    const continuation = this.permissionContinuation!;
+    const handOver = { key: VALIDATE_WINDOW, value: true };
+    await signInInPlace(continuation, "system.manage", "permission_sign_in.certificate", handOver);
     // Still open, so nothing is left to reopen it later.
     if (this.isConnected) continuation.takeHandOver(VALIDATE_WINDOW);
-  }
+  };
 
-  #certificate(): TemplateResult {
+  #certificate(): [who: string, dates: string, fault?: "fault"] {
     const { installed: c, timeZone } = this.card;
-    const none = t("aeat_certificate.not_recorded");
+    const missing = t("aeat_certificate.not_recorded");
+    if (c === null) return [missing, missing];
     const reason = this.answer?.reason;
-    const expired = c?.stage === "expired" || reason === "expired";
-    const early = reason === "not_yet_valid";
-    const dates =
-      c && expired
-        ? t("aeat_certificate.expired_on", { date: day(c.validUntil, timeZone) })
-        : c && early
-          ? `${t("aeat_certificate.valid_from")} ${day(c.validFrom, timeZone)}`
-          : `${t("aeat_certificate.valid_until")} ${c ? day(c.validUntil, timeZone) : none}`;
-    return html`<dl class="cert">
-      <dt>${t("aeat_certificate.validate.installed")}</dt>
-      <dd>
-        ${c ? `${c.organisation ?? "—"} · ${c.taxId ?? t("aeat_certificate.no_tax_id")}` : none}
-      </dd>
-      <dd class=${c && (expired || early) ? "fault" : nothing}>${dates}</dd>
-    </dl>`;
+    const who = `${c.organisation ?? "—"} · ${c.taxId ?? t("aeat_certificate.no_tax_id")}`;
+    const until = day(c.validUntil, timeZone);
+    if (c.stage === "expired" || reason === "expired")
+      return [who, t("aeat_certificate.expired_on", { date: until }), "fault"];
+    if (reason === "not_yet_valid")
+      return [who, `${t("aeat_certificate.valid_from")} ${day(c.validFrom, timeZone)}`, "fault"];
+    return [who, `${t("aeat_certificate.valid_until")} ${until}`];
   }
 
-  #authority(): TemplateResult {
-    const continuation = this.permissionContinuation;
-    return html`<div class="authority">
-      <p>${t("aeat_certificate.validate.authority")}</p>
-      ${
-        continuation
-          ? html`<wt-button
-              data-test="validate-sign-in"
-              variant="secondary"
-              @click=${() => void this.#signIn(continuation)}
-              >${t("aeat_certificate.validate.sign_in")}</wt-button
-            >`
-          : nothing
-      }
-    </div>`;
+  #button(test: string, label: AeatCertificateKey, press: () => unknown, slot?: "cancel") {
+    return html`<wt-button
+      slot=${slot ?? nothing}
+      data-test=${test}
+      variant="secondary"
+      @click=${press}
+      >${t(label)}</wt-button
+    >`;
   }
 
   override render(): TemplateResult {
-    const answer = this.answer ? certificateAnswer(this.answer, this.card.practice === true) : null;
+    const { answer: given, card, permissionContinuation } = this;
     const authorized = this.#authorized;
+    const answer = given ? certificateAnswer(given, card.practice === true) : null;
     const replace = answer?.tone === "danger" && !this.readOnly;
-    const label = this.#answered
-      ? "aeat_certificate.validate.again"
-      : "aeat_certificate.validate.run";
-    const retry =
-      replace && (this.answer!.reason === "not_accepted" || this.answer!.reason === "aeat_refused");
-    const quiet = !authorized || (!replace && answer !== null && answer.tone !== "warning");
+    const settled = answer !== null && answer.tone !== "warning" && !replace;
+    const retry = replace && /^(not_accepted|aeat_refused)$/.test(given!.reason);
+    const [who, dates, fault] = this.#certificate();
+    const label = this.#answered ? "again" : "run";
+    const close = () => this.shadowRoot!.querySelector("wt-dialog")!.requestClose("cancel");
     return html`<wt-dialog open form-width heading=${t("aeat_certificate.validate.title")}>
       <div>
-        ${this.#certificate()} ${certificateAnswerView(answer)}
-        ${
-          retry
-            ? html`<div class="again">
-                <wt-button
-                  data-test="validate-again"
-                  variant="secondary"
-                  @click=${() => void this.#validate()}
-                  >${t("aeat_certificate.validate.again")}</wt-button
-                >
-              </div>`
-            : nothing
-        }
-        ${authorized ? nothing : this.#authority()}
+        <dl>
+          <dt>${t("aeat_certificate.validate.installed")}</dt>
+          <dd>${who}</dd>
+          <dd class=${fault ?? nothing}>${dates}</dd>
+        </dl>
+        ${answerView(answer)}
+        <div class="more" ?hidden=${authorized && !retry}>
+          ${authorized ? nothing : html`<p>${t("aeat_certificate.validate.authority")}</p>`}
+          ${!authorized && permissionContinuation ? this.#button("validate-sign-in", "aeat_certificate.validate.sign_in", this.#signIn) : nothing}
+          ${retry ? this.#button("validate-again", "aeat_certificate.validate.again", this.#validate) : nothing}
+        </div>
       </div>
       <wt-form-actions slot="footer" .error=${this.error ? t(this.error) : ""}>
-        <wt-button
-          slot="cancel"
-          data-test="validate-close"
-          variant="secondary"
-          @click=${() => void this.shadowRoot!.querySelector("wt-dialog")!.requestClose("cancel")}
-          >${t("fiscal_filing.close")}</wt-button
-        >
+        ${this.#button("validate-close", "fiscal_filing.close", close, "cancel")}
         <wt-button
           data-test="validate"
-          variant=${quiet ? "secondary" : "primary"}
+          variant=${settled || !authorized ? "secondary" : "primary"}
           ?loading=${this.running !== undefined}
           ?disabled=${!authorized}
-          @click=${() => (replace ? this.#tell("certificate-replace") : void this.#validate())}
-          >${t(replace ? "aeat_certificate.replace" : label)}</wt-button
+          @click=${() => (replace ? this.#tell("certificate-replace") : this.#validate())}
+          >${t(replace ? "aeat_certificate.replace" : `aeat_certificate.validate.${label}`)}</wt-button
         >
       </wt-form-actions>
     </wt-dialog>`;

@@ -1,24 +1,20 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui-core/components/dashboard-status-dot";
-import type { CertificateValidateView } from "./client.js";
+import type { CertificateValidation } from "../certificate-validate.js";
 import { calendarDay } from "./dates.js";
 import { t, type AeatCertificateKey } from "./strings.js";
-
-export interface CertificateAnswer {
-  tone: "success" | "danger" | "warning";
-  word: string;
-  sentence?: string;
-}
 
 const WORDS = {
   success: "aeat_certificate.validate.valid",
   danger: "aeat_certificate.validate.not_valid",
   warning: "aeat_certificate.validate.not_checked",
 } as const;
+type Tone = keyof typeof WORDS;
+export type CertificateAnswer = { tone: Tone; word: string; sentence?: string };
 
 const ANSWERS: Record<
-  Exclude<CertificateValidateView["reason"], "check_failed">,
-  [CertificateAnswer["tone"], AeatCertificateKey?]
+  Exclude<CertificateValidation["reason"], "check_failed">,
+  [Tone, AeatCertificateKey?]
 > = {
   valid: ["success"],
   expired: ["danger", "aeat_certificate.refused.expired"],
@@ -43,14 +39,11 @@ export function certificateAnswer(
   const [tone, key] = ANSWERS[reason as keyof typeof ANSWERS];
   const sentence =
     practice && reason === "unreachable" ? "aeat_certificate.validate.test_unreachable" : key;
-  return {
-    tone,
-    word: t(WORDS[tone]),
-    sentence: sentence && t(sentence, date ? { date: calendarDay(date) } : {}),
-  };
+  const at = { date: date ? calendarDay(date) : "" };
+  return { tone, word: t(WORDS[tone]), sentence: sentence && t(sentence, at) };
 }
 
-export const certificateAnswerStyles = css`
+export const answerStyles = css`
   .answer {
     display: grid;
     gap: var(--wt-space-1);
@@ -64,9 +57,8 @@ export const certificateAnswerStyles = css`
   }
 `;
 
-/** Keep it on the page with null before the answer: a live region added with its words already in
- * it may not be announced. */
-export function certificateAnswerView(answer: CertificateAnswer | null): TemplateResult {
+/** Draw it with null before the answer: a live region added with its words may not be announced. */
+export function answerView(answer: CertificateAnswer | null): TemplateResult {
   return html`<div class="answer" role="status">
     ${
       answer

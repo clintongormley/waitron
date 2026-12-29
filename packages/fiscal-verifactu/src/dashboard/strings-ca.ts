@@ -1,73 +1,6 @@
 import type { AeatCertificateKey } from "./strings.js";
 
 export const ca: Record<AeatCertificateKey, string> = {
-  "aeat_certificate.diagnosis.title": "Diagnostica la connexió",
-  "aeat_certificate.diagnosis.source": "Certificat que vols comprovar",
-  "aeat_certificate.diagnosis.installed": "Certificat instal·lat",
-  "aeat_certificate.diagnosis.candidate": "Substitut triat, sense instal·lar",
-  "aeat_certificate.diagnosis.confirm": "Utilitza aquest certificat",
-  "aeat_certificate.diagnosis.inspect": "Torna a llegir",
-  "aeat_certificate.diagnosis.check": "Comprova",
-  "aeat_certificate.diagnosis.again": "Torna a comprovar",
-  "aeat_certificate.diagnosis.stop": "Atura",
-  "aeat_certificate.diagnosis.revision_changed":
-    "El certificat instal·lat ha canviat. La comprovació no ha canviat res.",
-  "aeat_certificate.diagnosis.reload_card": "Atura i torna a carregar la fitxa desada",
-  "aeat_certificate.diagnosis.edit": "Canvia el fitxer triat",
-  "aeat_certificate.diagnosis.sign_in": "Inicia la sessió amb permís per gestionar el sistema",
-  "aeat_certificate.diagnosis.authority":
-    "Inicia la sessió per comprovar el certificat. Pot canviar el compte del tauler. Hauràs de tornar a triar el fitxer i introduir-ne la contrasenya.",
-  "aeat_certificate.diagnosis.missing_authority":
-    "Aquest compte no té permís per comprovar certificats.",
-  "aeat_certificate.diagnosis.unread": "Encara no s’ha llegit",
-  "aeat_certificate.diagnosis.environment": "Entorn configurat",
-  "aeat_certificate.diagnosis.destination": "Destinació configurada",
-  "aeat_certificate.diagnosis.kind": "Tipus de fitxer del certificat",
-  "aeat_certificate.diagnosis.saved": "Registre d’instal·lació desat",
-  "aeat_certificate.diagnosis.unverified":
-    "Encara no s’ha comparat el registre desat amb el fitxer del certificat.",
-  "aeat_certificate.diagnosis.verified":
-    "El fitxer del certificat coincideix amb el registre d’instal·lació desat.",
-  "aeat_certificate.diagnosis.no_saved": "No hi ha cap registre d’instal·lació desat.",
-  "aeat_certificate.diagnosis.observed": "Observació",
-  "aeat_certificate.diagnosis.cause": "Causa",
-  "aeat_certificate.diagnosis.choices": "Opcions disponibles",
-  "aeat_certificate.diagnosis.cause_unknown": "No s’ha determinat la causa. No s’ha canviat res.",
-  "aeat_certificate.diagnosis.http":
-    "La comprovació ha rebut el codi HTTP {status}. No s’ha determinat la causa. No s’ha canviat res.",
-  "aeat_certificate.diagnosis.query":
-    "La consulta amb el fitxer del certificat triat ha acabat ({time}). No s’ha instal·lat res. Això no garanteix que el proper enviament tingui èxit.",
-  "aeat_certificate.diagnosis.repair": "Aquí no es poden fer reparacions.",
-  "aeat_certificate.diagnosis.intro":
-    "Obrir aquest tauler no envia res a l’AEAT. «Torna a llegir» comprova el fitxer triat sense contactar amb l’AEAT. «Comprova» fa una sola consulta de lectura a l’AEAT. No envia registres ni instal·la res.",
-  "aeat_certificate.diagnosis.busy": "S’està comprovant el fitxer del certificat…",
-  "aeat_certificate.diagnosis.unavailable":
-    "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
-  "aeat_certificate.diagnosis.copy": "Copia les dades observades",
-  "aeat_certificate.diagnosis.copied": "S’han copiat les dades.",
-  "aeat_certificate.diagnosis.copy_failed": "El navegador no ha pogut copiar les dades.",
-  "aeat_certificate.diagnosis.preproduction": "Preproducció",
-  "aeat_certificate.diagnosis.production": "Producció",
-  "aeat_certificate.diagnosis.no_candidate":
-    "Tria el fitxer de substitució i introdueix-ne la contrasenya. No s’utilitza mai el certificat instal·lat en lloc seu.",
-  "aeat_certificate.diagnosis.local-ready":
-    "El fitxer del certificat triat ha superat les comprovacions locals. No s’ha fet cap consulta per la xarxa.",
-  "aeat_certificate.diagnosis.local-finding":
-    "Les comprovacions locals han detectat un problema amb el fitxer del certificat triat.",
-  "aeat_certificate.diagnosis.other_taxpayer": "Aquest certificat correspon a un altre NIF.",
-  "aeat_certificate.diagnosis.name-lookup-failed":
-    "No s’ha pogut resoldre el nom de la destinació.",
-  "aeat_certificate.diagnosis.connection-refused": "S’ha rebutjat la connexió.",
-  "aeat_certificate.diagnosis.deadline-elapsed": "S’ha esgotat el temps de comprovació.",
-  "aeat_certificate.diagnosis.connection-closed":
-    "La connexió s’ha tancat abans d’acabar la comprovació.",
-  "aeat_certificate.diagnosis.tls-protocol-failed": "Ha fallat la connexió segura.",
-  "aeat_certificate.diagnosis.http-response": "S’ha rebut una resposta HTTP.",
-  "aeat_certificate.diagnosis.soap-fault": "S’ha rebut un rebuig estructurat de SOAP.",
-  "aeat_certificate.diagnosis.reply-unparseable": "No s’ha pogut llegir la resposta.",
-  "aeat_certificate.diagnosis.reply-too-large": "La resposta ha superat el límit de mida.",
-  "aeat_certificate.diagnosis.cancelled": "S’ha cancel·lat la comprovació.",
-  "aeat_certificate.diagnosis.unknown": "La comprovació no ha donat cap resultat.",
   "aeat_certificate.validate.title": "Valida el certificat",
   "aeat_certificate.validate.installed": "Certificat instal·lat",
   "aeat_certificate.validate.run": "Valida",
@@ -84,8 +17,6 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.validate.sign_in": "Inicia la sessió amb permís per gestionar el sistema",
   "aeat_certificate.validate.authority":
     "Inicia la sessió per comprovar el certificat. Pot canviar el compte del tauler.",
-  "aeat_certificate.validate.missing_authority":
-    "Aquest compte no té permís per comprovar certificats.",
 
   "aeat_certificate.title": "Certificat de l’AEAT",
   "aeat_certificate.load_error": "No s’ha pogut carregar el certificat de l’AEAT.",
@@ -463,30 +394,9 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.detail.now": "Què passa ara",
 };
 export const valencia: Partial<Record<AeatCertificateKey, string>> = {
-  "aeat_certificate.diagnosis.confirm": "Utilitza este certificat",
-  "aeat_certificate.diagnosis.stop": "Para",
-  "aeat_certificate.diagnosis.reload_card": "Para i torna a carregar la fitxa guardada",
-  "aeat_certificate.diagnosis.missing_authority":
-    "Este compte no té permís per comprovar certificats.",
-  "aeat_certificate.diagnosis.saved": "Registre d’instal·lació guardat",
-  "aeat_certificate.diagnosis.unverified":
-    "Encara no s’ha comparat el registre guardat amb el fitxer del certificat.",
-  "aeat_certificate.diagnosis.verified":
-    "El fitxer del certificat coincidix amb el registre d’instal·lació guardat.",
-  "aeat_certificate.diagnosis.no_saved": "No hi ha cap registre d’instal·lació guardat.",
-  "aeat_certificate.diagnosis.query":
-    "La consulta amb el fitxer del certificat triat ha acabat ({time}). No s’ha instal·lat res. Això no garantix que el proper enviament tinga èxit.",
-  "aeat_certificate.diagnosis.repair": "Ací no es poden fer reparacions.",
-  "aeat_certificate.diagnosis.intro":
-    "Obrir este tauler no envia res a l’AEAT. «Torna a llegir» comprova el fitxer triat sense contactar amb l’AEAT. «Comprova» fa una sola consulta de lectura a l’AEAT. No envia registres ni instal·la res.",
-  "aeat_certificate.diagnosis.no_candidate":
-    "Tria el fitxer de substitució i introduïx-ne la contrasenya. No s’utilitza mai el certificat instal·lat en lloc seu.",
-  "aeat_certificate.diagnosis.other_taxpayer": "Este certificat correspon a un altre NIF.",
   "aeat_certificate.validate.cannot_submit":
     "Este certificat no permet enviar registres per al teu NIF.",
   "aeat_certificate.validate.other_taxpayer": "Este certificat correspon a un altre NIF.",
-  "aeat_certificate.validate.missing_authority":
-    "Este compte no té permís per comprovar certificats.",
   "aeat_certificate.matches": "coincidix amb el negoci",
   "aeat_certificate.does_not_match": "no coincidix amb el negoci",
   "aeat_certificate.not_accepted_on": "L’AEAT no ha acceptat este certificat el {date}.",

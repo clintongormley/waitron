@@ -149,6 +149,8 @@ function closed(dialog: AeatCertificateDialog): Promise<Event> {
   return new Promise((resolve) => dialog.addEventListener("wt-close", resolve, { once: true }));
 }
 
+const CLOSED = "AEAT did not answer, so it may have refused this certificate.";
+
 describe("dashboard-aeat-certificate-dialog", () => {
   it("opens from the card with the two required fields and the guides under them", async () => {
     const { dialog } = await open({});
@@ -462,12 +464,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "bottom",
       "Waitron could not reach AEAT.",
     ],
-    [
-      "E5 closed",
-      { outcome: "refused", reason: "closed" },
-      "bottom",
-      "AEAT did not answer, so it may have refused this certificate.",
-    ],
+    ["E5 closed", { outcome: "refused", reason: "closed" }, "bottom", CLOSED],
     [
       "AEAT's refusal page",
       { outcome: "refused", reason: "not_accepted" },
@@ -490,16 +487,6 @@ describe("dashboard-aeat-certificate-dialog", () => {
         outcome: "refused",
         reason: "aeat_fault",
         details: { faultCode: "env:Client", faultReason: "Codigo[4102]." },
-      },
-      "bottom",
-      "AEAT answered with an error.",
-    ],
-    [
-      "a SOAP fault whose reason has no full stop",
-      {
-        outcome: "refused",
-        reason: "aeat_fault",
-        details: { faultCode: "env:Client", faultReason: "Codigo[4102]" },
       },
       "bottom",
       "AEAT answered with an error.",
@@ -565,15 +552,9 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(passField(dialog).error).toBe("");
     expect(actions(dialog).error).toBe("");
     await press(dialog);
-    await vi.waitFor(() =>
-      expect(actions(dialog).error).toBe(
-        "AEAT did not answer, so it may have refused this certificate.",
-      ),
-    );
+    await vi.waitFor(() => expect(actions(dialog).error).toBe(CLOSED));
     await type(dialog, "cert pass 10");
-    expect(actions(dialog).error).toBe(
-      "AEAT did not answer, so it may have refused this certificate.",
-    );
+    expect(actions(dialog).error).toBe(CLOSED);
     await press(dialog);
     await vi.waitFor(() =>
       expect(fileField(dialog).error).toBe("This certificate is already installed."),

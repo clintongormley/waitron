@@ -112,9 +112,8 @@ describe("dashboard-aeat-certificate-card", () => {
     expect(text(card, "h2")).toBe("AEAT certificate");
     const help = card.shadowRoot!.querySelector("wt-help-tooltip")!;
     expect(help.ariaLabel).toBe("Help: AEAT certificate");
-    expect(help.guideHref).toBe("/help/en/aeat-certificate#diagnosis");
+    expect(help.guideHref).toBe("/help/en/aeat-certificate#validate");
     expect(help.textContent.trim()).toBe("");
-    expect(text(card, "[data-test=certificate-validate]")).toBe("Validate certificate");
     expect(rows(card)).toEqual({
       "Issued to": "BAR LUCÍA S.L.",
       "Tax ID": "B12345674 · matches the business",
@@ -468,7 +467,7 @@ describe("dashboard-aeat-certificate-card", () => {
     expect(text(card, "h2")).toBe("Certificado de la AEAT");
     expect(rows(card)["Válido hasta"]).toBe("3 oct 2027 · quedan 350 días");
     expect(card.shadowRoot!.querySelector("wt-help-tooltip")!.guideHref).toBe(
-      "/help/es/aeat-certificate#diagnosis",
+      "/help/es/aeat-certificate#validate",
     );
   });
 

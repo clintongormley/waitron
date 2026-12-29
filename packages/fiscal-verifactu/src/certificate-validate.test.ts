@@ -99,6 +99,7 @@ function everything() {
   });
 }
 
+const UNREADABLE = { reason: "unreadable" };
 const fault = (text: string) => SOAP_FAULT_BODY.replace("Test fault", text);
 
 describe("validateCertificate", () => {
@@ -121,16 +122,12 @@ describe("validateCertificate", () => {
     [
       "old encryption",
       () => ({ ...RC4_CANDIDATE, pfx: Buffer.from(RC4_CANDIDATE.pfxBase64, "base64") }),
-      { reason: "unreadable" },
+      UNREADABLE,
     ],
-    ["no private key", () => authority.issue({ withKey: false }), { reason: "unreadable" }],
-    ["a wrong passphrase", () => ({ ...good, passphrase: "other" }), { reason: "unreadable" }],
-    [
-      "a file that is too large",
-      () => ({ ...good, pfx: randomBytes(101 * 1024) }),
-      { reason: "unreadable" },
-    ],
-    ["an unknown stored type", () => ({ ...good, certKind: "bogus" }), { reason: "unreadable" }],
+    ["no private key", () => authority.issue({ withKey: false }), UNREADABLE],
+    ["a wrong passphrase", () => ({ ...good, passphrase: "other" }), UNREADABLE],
+    ["too large a file", () => ({ ...good, pfx: randomBytes(101 * 1024) }), UNREADABLE],
+    ["an unknown stored type", () => ({ ...good, certKind: "bogus" }), UNREADABLE],
   ])("answers %s without asking AEAT", async (_name, file, answer) => {
     const f = await fixture(file());
     await expect(validateCertificate(f.deps, f.body, NOW)).resolves.toEqual(answer);
@@ -144,9 +141,9 @@ describe("validateCertificate", () => {
       await tx.run(sql`update venue_credentials set ciphertext = x'00'`);
       return credentialRevision(tx, { purpose: "fiscal.aeat" });
     });
-    await expect(validateCertificate(f.deps, { expectedRevision }, NOW)).resolves.toEqual({
-      reason: "unreadable",
-    });
+    await expect(validateCertificate(f.deps, { expectedRevision }, NOW)).resolves.toEqual(
+      UNREADABLE,
+    );
   });
 
   it.each<[string, Partial<Answer>]>([

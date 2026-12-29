@@ -148,8 +148,7 @@ it.each(["same-account", "other-account", "no-permission"])(
     expect(posts()).toHaveLength(0);
     await userEvent.click(q(panel, "[data-test=validate]"));
     await vi.waitFor(() => expect(q(panel, "[role=status]").textContent.trim()).toBe("Valid"));
-    expect(posts()).toHaveLength(1);
-    expect(posts()[0]![2]).toEqual({ expectedRevision: "revision-1" });
+    expect(posts().map((call) => call[2])).toEqual([{ expectedRevision: "revision-1" }]);
     expect(q<HTMLInputElement>(password, "input").value).toBe("");
   },
 );

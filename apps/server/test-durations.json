@@ -453,7 +453,6 @@
   "src/card-reader-delete.db.test.ts": 3,
   "src/category-sales-page.test.ts": 28.2,
   "src/cert-expiry.test.ts": 0.1,
-  "src/certificate-diagnosis.browser.test.ts": 7.3,
   "src/certificate-reminder-mail.test.ts": 4.5,
   "src/certificate-reminder-worker.test.ts": 2.8,
   "src/chain-height.test.ts": 2.4,
