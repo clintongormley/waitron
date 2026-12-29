@@ -194,7 +194,7 @@ describe("GET /management-api/fiscal-certificate", () => {
     expect(seat.calls).toEqual(["read", "read.authorized"]);
   });
 
-  it("answers filing false on a box that does not send records", async () => {
+  it("answers filing false on a box that neither sends records nor is in Preparation", async () => {
     const venue = await setupVenue();
     const response = await get(mount(fakeSeat(), { filing: false }), venue.manager.cookie);
     expect(response.status).toBe(200);
@@ -340,7 +340,7 @@ describe("POST /management-api/fiscal-certificate", () => {
     expect(seat.calls).toEqual([]);
   });
 
-  it("refuses fiscal.certificate_not_used on a box that does not send records", async () => {
+  it("refuses fiscal.certificate_not_used on a box that neither sends records nor is in Preparation", async () => {
     const venue = await setupVenue();
     await withTransaction(suite.db, (tx) =>
       setFreshManagementSignIn(tx, venue.manager.token, false),

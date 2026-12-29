@@ -376,6 +376,7 @@ describe("authorized certificate diagnosis HTTP boundary", () => {
           seat: FISCAL_SLOT.certificate!,
           diagnosisRunner: runner,
           filing: () => mode !== "not-filing",
+          practice: () => false,
           now: () => new Date(),
         },
         () => {},

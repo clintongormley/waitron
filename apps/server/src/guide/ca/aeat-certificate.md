@@ -36,7 +36,7 @@ Si es rebutja el certificat quan acabes una configuració interrompuda, corregei
 Abans de continuar, l’assistent et tornarà a demanar que confirmis que vas iniciar la configuració.
 
 Si el servidor no ha pogut comprovar el certificat, torna a prémer **Següent** a l’assistent o
-**Desa** a la finestra de substitució. Si la comprovació no acaba després de diversos intents,
+**Desa** a la finestra del certificat. Si la comprovació no acaba després de diversos intents,
 torna a exportar el certificat amb un xifratge modern o tria un altre fitxer.
 
 Si la configuració s’atura durant l’activació, segueix [els passos de recuperació](backup-recovery.md#interrupted-setup).
@@ -49,7 +49,7 @@ instal·lar-lo, [confirma l’inici de sessió](staff.md#account-access).
 En un servidor de preparació pots instal·lar-lo quan vulguis. Les vendes de pràctica no s’envien
 mai a l’Agència Tributària.
 
-Si després del canvi no es carreguen les dades del certificat, tria **Torna-ho a provar** per
+Si després d’instal·lar-lo no es carreguen les dades del certificat, tria **Torna-ho a provar** per
 llegir el certificat desat sense haver de tornar a instal·lar-lo.
 
 Si la substitució falla per un error HTTP o per una fallada inesperada de la comprovació, el
@@ -64,7 +64,7 @@ pendents. Instal·la un certificat nou.
 ## Consulta què s’ha observat {#diagnosis}
 
 Si tornes a prémer **Desa** i encara no saps què ha fallat, obre **Diagnostica la connexió**
-des de la fitxa del certificat a **Ajustos del local → Negoci** o des d’una substitució rebutjada.
+des de la fitxa del certificat a **Ajustos del local → Negoci** o després que es rebutgi un certificat.
 Obrir el tauler no envia cap consulta. El tauler separa **Observació**, **Causa** i
 **Opcions disponibles**. Un codi d’estat HTTP o una connexió tancada no expliquen per si sols
 per què ha fallat la sol·licitud.
@@ -114,8 +114,8 @@ Prem **Atura** o la tecla Esc per cancel·lar l’intent i tancar el tauler. El 
 el certificat instal·lat ni els registres fiscals. Si tries **Copia les dades observades**, es
 copia un resum del diagnòstic sense el fitxer, la contrasenya ni les dades d’identitat del certificat.
 
-Tria **Substitueix el certificat** o **Canvia el fitxer triat** per tornar a l’editor.
-Només el botó **Desa** de l’editor pot instal·lar un substitut després de fer les seves comprovacions.
+Tria **Instal·la el certificat**, **Substitueix el certificat** o **Canvia el fitxer triat** per tornar a l’editor.
+Només el botó **Desa** de l’editor pot instal·lar un certificat després de fer les seves comprovacions.
 El tauler de diagnòstic no pot reparar la configuració de xarxa del servidor ni resoldre un rebuig
 extern persistent. Les dades et poden ajudar a decidir què fer, però repetir la mateixa comprovació
 no resol el problema.

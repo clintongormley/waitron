@@ -17,7 +17,7 @@ export function fiscalDrainEnabled(policy: FiscalDrainPolicy): boolean {
   return policy.fiscalTestSubmissions;
 }
 
-/** A box in Preparation, which may use an AEAT certificate but never sends a record. */
+/** A box in Preparation, which may use an AEAT certificate but never sends its practice sales. */
 export function isPreparationBox(box: {
   environment: DeploymentEnvironment;
   onboardingIntent?: OnboardingIntent | undefined;

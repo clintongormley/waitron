@@ -8,7 +8,7 @@ import {
 export type CertificateKind = "sello" | "representante";
 
 export interface CertificateCardView {
-  /** True where the box may use a certificate; `practice` marks one that never sends records. */
+  /** True where the box may use a certificate; `practice` marks one whose sales are never sent. */
   filing: boolean;
   practice?: true;
   revision: string | null;

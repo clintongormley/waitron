@@ -426,8 +426,8 @@ gateway, or explicitly switch authentication off.
 
 ### Installing or replacing the AEAT certificate after setup
 
-The setup wizard installs the first AEAT certificate. After that, a manager or administrator
-installs or replaces it on the dashboard, under Venue settings → Business → AEAT certificate.
+When you set up Live, the wizard installs the first AEAT certificate. Setup asks for none in Demo or
+Preparation. After setup, a manager or administrator installs or replaces it on the dashboard, under Venue settings → Business → AEAT certificate.
 The card behind it uses `GET /management-api/fiscal-certificate`, which needs `fiscal.view`, and
 `POST /management-api/fiscal-certificate`, which needs `system.manage`
 (`src/fiscal-certificate-api.ts`). Boot mounts both only when the enabled fiscal module offers a
@@ -440,7 +440,7 @@ is refused with `fiscal.certificate_not_used` (409).
 
 The POST body carries `pfxBase64`, `passphrase` and `expectedRevision`, the revision the card read.
 The certificate's type (`sello` or `representante`) is read from the file's policies: a file naming
-no seal policy, or whose policies cannot be read, is a representative's. Before anything is replaced it checks, in order
+no seal policy, or whose policies cannot be read, is a representative's. Before anything is saved it checks, in order
 (`installCertificate`, `packages/fiscal-verifactu/src/certificate-install.ts`):
 
 1. the file is at most 100 KiB;
@@ -463,7 +463,7 @@ installed through the dashboard or setup instead, and it records no install. The
 record, so after a write from the command line they go on describing the previous certificate. Use
 the dashboard unless you have no other way in.
 
-On a box that may use a certificate, you can open **Diagnose connection** from the card or a refused replacement.
+On a box that may use a certificate, you can open **Diagnose connection** from the card or after a refused install.
 **Read again** checks the chosen certificate file locally. **Run check** sends one read-only query. Both use
 `POST /management-api/fiscal-certificate/diagnose`, mounted only when the seat supplies both
 diagnostic methods and boot supplies its runner. This route requires `system.manage` and a box that

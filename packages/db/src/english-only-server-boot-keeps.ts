@@ -11,7 +11,7 @@ export const SERVER_BOOT_KEEPS = {
   },
   "apps/server/src/boot.practice-certificate.test.ts": {
     reason: VERIFACTU_NAMES,
-    findings: 12,
+    findings: 5,
   },
   "apps/server/src/boot.promote-endpoint.test.ts": {
     reason: VERIFACTU_NAMES,

@@ -199,49 +199,53 @@ describe("dashboard-aeat-certificate-dialog", () => {
     beforeEach(() => page.viewport(width, 900));
     afterEach(() => page.viewport(...original));
 
-    it("keeps one width through a chosen file and refusals", async () => {
-      const answers: InstallAnswerView[] = [
-        { outcome: "refused", reason: "passphrase_wrong", field: "passphrase" },
-        { outcome: "refused", reason: "check_failed" },
-      ];
-      const { dialog } = await open({
-        reads: [async () => view({ revision: null, installed: null, practice: true })],
-        install: async () => answers.shift()!,
-      });
-      const root = q(dialog, "wt-modal").shadowRoot!;
-      const shape = () => {
-        const body = root.querySelector<HTMLElement>(".body")!;
-        return {
-          width: root.querySelector("dialog")!.offsetWidth,
-          sideways: body.scrollWidth > body.clientWidth,
+    it.each(["en", "es"])(
+      "keeps one width through a chosen file and refusals: %s",
+      async (language) => {
+        setLocale(language);
+        const answers: InstallAnswerView[] = [
+          { outcome: "refused", reason: "passphrase_wrong", field: "passphrase" },
+          { outcome: "refused", reason: "check_failed" },
+        ];
+        const { dialog } = await open({
+          reads: [async () => view({ revision: null, installed: null, practice: true })],
+          install: async () => answers.shift()!,
+        });
+        const root = q(dialog, "wt-modal").shadowRoot!;
+        const shape = () => {
+          const body = root.querySelector<HTMLElement>(".body")!;
+          return {
+            width: root.querySelector("dialog")!.offsetWidth,
+            sideways: body.scrollWidth > body.clientWidth,
+          };
         };
-      };
-      const steady = { width: expected, sideways: false };
-      const seen = { empty: shape() } as Record<string, ReturnType<typeof shape>>;
+        const steady = { width: expected, sideways: false };
+        const seen = { empty: shape() } as Record<string, ReturnType<typeof shape>>;
 
-      await choose(dialog, new File([BYTES], "a.p12"));
-      await fileField(dialog).updateComplete;
-      seen.chosen = shape();
+        await choose(dialog, new File([BYTES], "a.p12"));
+        await fileField(dialog).updateComplete;
+        seen.chosen = shape();
 
-      await type(dialog, "x");
-      await press(dialog);
-      await vi.waitFor(() => expect(passField(dialog).error).not.toBe(""));
-      await passField(dialog).updateComplete;
-      seen.refusedField = shape();
+        await type(dialog, "x");
+        await press(dialog);
+        await vi.waitFor(() => expect(passField(dialog).error).not.toBe(""));
+        await passField(dialog).updateComplete;
+        seen.refusedField = shape();
 
-      await type(dialog, "y");
-      await press(dialog);
-      await vi.waitFor(() => expect(actions(dialog).error).not.toBe(""));
-      await actions(dialog).updateComplete;
-      seen.refusedBottom = shape();
+        await type(dialog, "y");
+        await press(dialog);
+        await vi.waitFor(() => expect(actions(dialog).error).not.toBe(""));
+        await actions(dialog).updateComplete;
+        seen.refusedBottom = shape();
 
-      expect(seen).toEqual({
-        empty: steady,
-        chosen: steady,
-        refusedField: steady,
-        refusedBottom: steady,
-      });
-    });
+        expect(seen).toEqual({
+          empty: steady,
+          chosen: steady,
+          refusedField: steady,
+          refusedBottom: steady,
+        });
+      },
+    );
   });
 
   it("opens with focus on its body, and Tab moves to the file", async () => {

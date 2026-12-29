@@ -112,6 +112,10 @@ export const SERVER_FIXTURE_KEEPS = {
     reason: "Spanish translation of the void reason for the Spanish venue",
     findings: 2,
   },
+  "apps/server/src/testing/aeat-stand-in.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 7,
+  },
   "apps/server/src/testing/deferred-close-fixture.ts": {
     reason: VERIFACTU_NAMES,
     findings: 10,

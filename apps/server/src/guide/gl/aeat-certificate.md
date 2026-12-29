@@ -37,7 +37,7 @@ Se se rexeita o certificado ao rematar unha configuración interrompida, corríx
 Antes de continuar, Waitron pedirache que volvas confirmar que o local é teu.
 
 Se o servidor non puido comprobar o certificado, preme outra vez **Seguinte** na configuración
-ou **Garda** na xanela de substitución. Se a comprobación segue sen rematar, exporta de novo
+ou **Garda** na xanela do certificado. Se a comprobación segue sen rematar, exporta de novo
 o certificado cun cifrado moderno ou escolle outro ficheiro.
 
 Se a configuración se detén durante a activación, segue [os pasos de recuperación](backup-recovery.md#interrupted-setup).
@@ -50,7 +50,7 @@ instalalo, [confirma o inicio de sesión](staff.md#account-access).
 Nun servidor de preparación podes instalalo cando queiras. As vendas de práctica nunca se envían
 á AEAT.
 
-Se os datos do certificado non se cargan despois de substituílo, preme **Téntao de novo**
+Se os datos do certificado non se cargan despois de instalalo, preme **Téntao de novo**
 para ler o certificado gardado sen volver instalalo.
 
 Se a substitución falla por un erro HTTP ou por un fallo inesperado na comprobación, o
@@ -64,7 +64,7 @@ Instala un certificado novo.
 ## Consulta o resultado da comprobación {#diagnosis}
 
 Se ao volver premer **Garda** segues sen saber que fallou, abre **Diagnostica a conexión** na
-ficha do certificado de **Axustes do local → Negocio** ou desde a substitución rexeitada.
+ficha do certificado de **Axustes do local → Negocio** ou despois de que se rexeite un certificado.
 Abrir o panel non envía ningunha consulta. O panel separa **Resultado observado**, **Causa**
 e **Opcións dispoñibles**. Nin un estado HTTP nin unha conexión pechada abondan para saber
 por que fallou a solicitude.
@@ -113,8 +113,8 @@ Preme **Detén** ou a tecla Esc para cancelar o intento e pechar o panel. O diag
 intactos o certificado instalado e os rexistros fiscais. **Copia os datos da comprobación** copia
 un resumo cando o pides. Exclúe o ficheiro, o contrasinal e os datos de identidade do certificado.
 
-Usa **Substitúe o certificado** ou **Edita o ficheiro seleccionado** para volver ao editor.
-Só **Garda** no editor pode instalar un substituto, despois das súas propias comprobacións.
+Usa **Instala o certificado**, **Substitúe o certificado** ou **Edita o ficheiro seleccionado** para volver ao editor.
+Só **Garda** no editor pode instalar un certificado, despois das súas propias comprobacións.
 O panel non pode reparar a configuración de rede do servidor nin resolver un rexeitamento
 externo persistente. O resumo pode axudarche a decidir que facer. Repetir a mesma comprobación
 non soluciona o problema.

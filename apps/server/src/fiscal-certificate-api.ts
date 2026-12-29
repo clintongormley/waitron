@@ -24,8 +24,8 @@ export interface FiscalCertificateApiDeps {
   nodeId: string;
   environment: DeploymentEnvironment;
   filing(): boolean;
-  /** Whether this box may use a certificate though it never sends records. Left out: it may not. */
-  practice?(): boolean;
+  /** Whether this box may use a certificate though its sales are never sent. */
+  practice(): boolean;
   now(): Date;
 }
 
@@ -57,8 +57,7 @@ export function mountFiscalCertificateApi(
     },
     "fiscal_certificate.failed",
   );
-  const inPractice = () => deps.practice?.() ?? false;
-  const mayUseCertificate = () => deps.filing() || inPractice();
+  const mayUseCertificate = () => deps.filing() || deps.practice();
   app.get(path, (c) =>
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);
@@ -75,7 +74,7 @@ export function mountFiscalCertificateApi(
       );
       return c.json({
         filing: mayUseCertificate(),
-        ...(inPractice() ? { practice: true } : {}),
+        ...(deps.practice() ? { practice: true } : {}),
         ...card,
       });
     }),

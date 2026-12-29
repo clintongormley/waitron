@@ -32,7 +32,7 @@ this attempt**, then **Enter new setup details**; if that is not offered, use **
 If a certificate is refused while finishing an interrupted setup, correct it first. Setup then
 asks you to confirm ownership again before you continue.
 
-If the box could not check the certificate, try **Next** again in setup or **Save** again in the replacement dialog. If the check repeatedly cannot finish, export the certificate again with modern encryption or choose another file.
+If the box could not check the certificate, try **Next** again in setup or **Save** again in the certificate window. If the check repeatedly cannot finish, export the certificate again with modern encryption or choose another file.
 
 If setup stops during activation, follow [the recovery steps](backup-recovery.md#interrupted-setup).
 
@@ -42,11 +42,11 @@ Open **Venue settings → Business** to install or replace the certificate. If a
 
 On a Preparation box you can install it at any time; practice sales are never sent to the tax agency.
 
-If the certificate details fail to load after a replacement, select **Try again** to read the saved certificate without installing it again.
+If the certificate details fail to load after you install it, select **Try again** to read the saved certificate without installing it again.
 
 If replacing a certificate fails with an HTTP error or an unexpected check failure, the current
 certificate stays installed. Check the internet connection, or choose another file in the
-dialog. Select **Save** to check again. Select **Cancel** to stop without replacing
+certificate window. Select **Save** to check again. Select **Cancel** to stop without replacing
 the current certificate.
 An HTTP status alone does not tell you whether waiting will help.
 
@@ -56,7 +56,7 @@ certificate.
 ## Find out what a check observed {#diagnosis}
 
 When repeating Save does not explain the failure, open **Diagnose connection** from the certificate
-card in **Venue settings → Business**, or from a refused replacement. Opening the panel sends no query.
+card in **Venue settings → Business**, or after a refused install. Opening the panel sends no query.
 It keeps **Observed**, **Cause** and **Available choices** separate: an HTTP status or a closed
 connection alone does not establish why the request failed.
 
@@ -101,7 +101,7 @@ inspect again before running another check. **Read again** cannot reuse the old 
 certificate and fiscal records unchanged. **Copy evidence** copies a limited diagnostic summary
 when you choose it; it excludes the file, passphrase and certificate identity details.
 
-Use **Replace certificate** or **Edit selected file** to return to the separate editor.
-Only that editor's **Save** can install a replacement, after running its own checks.
+Use **Install certificate**, **Replace certificate** or **Edit selected file** to return to the separate editor.
+Only that editor's **Save** can install a certificate, after running its own checks.
 This panel cannot repair the box's network configuration or a persistent external refusal.
 Its evidence can help you choose your next step, but another identical check is not a repair.

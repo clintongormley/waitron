@@ -34,7 +34,7 @@ nuevo**.
 Si se rechaza el certificado al terminar una configuración interrumpida, corrígelo primero. Después
 se te pedirá que confirmes de nuevo que eres quien inició la configuración antes de continuar.
 
-Si el servidor no pudo comprobar el certificado, pulsa **Siguiente** de nuevo en la configuración o **Guardar** de nuevo en el diálogo de sustitución. Si la comprobación no consigue terminar tras varios intentos, exporta de nuevo el certificado con cifrado moderno o elige otro archivo.
+Si el servidor no pudo comprobar el certificado, pulsa **Siguiente** de nuevo en la configuración o **Guardar** de nuevo en la ventana del certificado. Si la comprobación no consigue terminar tras varios intentos, exporta de nuevo el certificado con cifrado moderno o elige otro archivo.
 
 Si la configuración se detiene durante la activación, sigue [los pasos de recuperación](backup-recovery.md#interrupted-setup).
 
@@ -44,11 +44,11 @@ Abre **Ajustes del local → Negocio** para instalar o sustituir el certificado.
 
 En un servidor de preparación puedes instalarlo cuando quieras; las ventas de práctica nunca se envían a la AEAT.
 
-Si no se cargan los datos del certificado tras sustituirlo, pulsa **Reintentar** para consultar el certificado guardado sin volver a instalarlo.
+Si no se cargan los datos del certificado tras instalarlo, pulsa **Reintentar** para consultar el certificado guardado sin volver a instalarlo.
 
 Si al sustituir un certificado aparece un error HTTP o un fallo inesperado en la comprobación,
-el certificado actual sigue instalado. Comprueba la conexión a internet o elige otro archivo en el
-diálogo. Pulsa **Guardar** para repetir la comprobación. Pulsa
+el certificado actual sigue instalado. Comprueba la conexión a internet o elige otro archivo en la
+ventana del certificado. Pulsa **Guardar** para repetir la comprobación. Pulsa
 **Cancelar** para parar sin sustituir el certificado actual. El código HTTP por sí solo no indica si esperar ayudará.
 
 Si la ficha del certificado dice que la AEAT no aceptó el certificado, los registros fiscales
@@ -57,7 +57,7 @@ esperan. Instala un certificado nuevo.
 ## Averigua qué ha observado una comprobación {#diagnosis}
 
 Si repetir Guardar no explica el fallo, abre **Diagnosticar conexión** desde la ficha del certificado
-en **Ajustes del local → Negocio** o desde una sustitución rechazada. Abrir el panel no envía ninguna consulta.
+en **Ajustes del local → Negocio** o después de que se rechace un certificado. Abrir el panel no envía ninguna consulta.
 Separa **Observado**, **Causa** y **Opciones**: un código HTTP o una conexión cerrada
 no determinan por sí solos por qué ha fallado la solicitud.
 
@@ -103,7 +103,7 @@ Vuelve a abrir el diagnóstico, pulsa **Usar este certificado** e inspecciona an
 certificado instalado y los registros fiscales. **Copiar datos observados** copia un resumen limitado
 del diagnóstico cuando lo eliges; excluye el archivo, la contraseña y los datos de identidad del certificado.
 
-Usa **Sustituir certificado** o **Cambiar archivo** para volver al editor separado.
-Solo **Guardar**, en ese editor, puede instalar una sustitución tras realizar sus propias comprobaciones.
+Usa **Instalar certificado**, **Sustituir certificado** o **Cambiar archivo** para volver al editor separado.
+Solo **Guardar**, en ese editor, puede instalar un certificado tras realizar sus propias comprobaciones.
 Este panel no repara la configuración de red del servidor ni un rechazo externo persistente.
 Su evidencia te ayuda a elegir el siguiente paso, pero otra comprobación idéntica no es una reparación.
