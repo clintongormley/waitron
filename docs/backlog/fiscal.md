@@ -1228,11 +1228,17 @@ goes on a new bill. Reopening an already empty bill and pressing Print does not 
 A closed bill at zero can still have amounts left at different VAT rates. In the late-record
 example in the same test, Reopen refuses with 10.00 at one rate and −10.00 at the other.
 
-A full invoice made on one box while the other corrected the receipt can still prevent that close.
+When one box made a full invoice and the other corrected the receipt, Print can now refuse
+a close that would leave the receipt at −10.00. Paying a second bill can also fail when it
+has dishes moved from the first and payment needs the first to close.
 In the 42.00 example with a 10.00 credit here and a full invoice there, removing a further 6.00 and
 printing left 16.00 with the simulated agency instead of 26.00. Removing the rest and refunding
-42.00 left the bill open. With 10.00 goodwill there and the full invoice here, taking 10.00 of food
+42.00 left the bill open. In a separate trial, keeping the money as a tip also left it open.
+With 10.00 goodwill there and the full invoice here, taking 10.00 of food
 off left the right 22.00. Removing the rest left the bill open and the refund was refused.
+
+When only a change of customer details came back, cancelling every dish in the 37.00 example
+in `return-old-box-corrected.test.ts` left the bill open. Moving them to another bill closed it at zero.
 
 **With dishes left**, an unchanged close can file nothing. The comparison starts at the switch for
 a bill open then and at this reopening for a closed bill (watcher, 26 December 2026). A dish that never got a receipt row, such as a
