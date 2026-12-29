@@ -6,7 +6,7 @@ Las copias programadas y la copia en directo usan cada una la carpeta que elijas
 
 Con las copias programadas activadas, elige **Hacer copia ahora** en **Copias de seguridad** para hacer una copia en tus destinos guardados. Consulta el estado en esa página para ver el resultado. Cuenta como una de tus copias guardadas, así que, con un límite de dos, dos copias manuales sustituyen a las anteriores.
 
-Usa una carpeta para la copia en directo que no contenga la copia de otro flujo. Cuando Waitron diga que la carpeta contiene una copia que no puede usar, elige **Cambiar la ubicación** e introduce otra carpeta.
+Reserva una carpeta para cada copia en directo. Cuando Waitron diga que la carpeta contiene una copia que no puede usar, elige **Cambiar la ubicación** e introduce otra carpeta.
 
 Puedes compartir una carpeta de copias entre servidores: cada servidor elimina solo sus propias copias. Tras una restauración, elige una carpeta nueva si quieres conservar para siempre todas las copias anteriores, porque el servidor restaurado puede eliminarlas pasados 90 días, o antes si cambias cuántas copias guardar o qué antigüedad pueden tener. Waitron deja intactas las copias de otros servidores y los archivos que no reconoce; gestiona esos archivos cuando necesites más espacio.
 

@@ -3791,7 +3791,7 @@ export const CODE_MESSAGES: Readonly<
   "mirror.bucket_stream_active": {
     "eu-ES":
       "Ezin da ordezko Waitron zerbitzaririk gehitu segurtasun-kopien kokapenerako zuzeneko kopia aktibo dagoen bitartean.",
-    en: "A spare cannot be added while live backup to your backup location is on.",
+    en: "A spare cannot be added while the live backup to your backup location is on.",
     es: "No se puede añadir un servidor de reserva mientras la copia en directo a la ubicación de la copia de seguridad esté activada.",
     "ca-ES":
       "No es pot afegir un servidor de reserva mentre la còpia en directe a la ubicació de la còpia de seguretat estigui activada.",

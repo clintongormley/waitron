@@ -1378,6 +1378,21 @@ it.each([
   expect(codeMessage(code, "es")).toBe(spanish);
 });
 
+it.each([
+  ["ca-ES", "un servidor de reserva i una còpia en directe a la ubicació de la còpia de seguretat"],
+  [
+    "ca-ES-valencia",
+    "un servidor de reserva i una còpia en directe a la ubicació de la còpia de seguretat",
+  ],
+  [
+    "gl-ES",
+    "un servidor de reserva e unha copia en directo na túa localización das copias de seguridade",
+  ],
+  ["eu-ES", "ordezko zerbitzaria eta segurtasun-kopien kokapenera bidalitako zuzeneko kopia"],
+])("distinguishes the spare from the live backup location at shutdown in %s", (locale, words) => {
+  expect(codeMessage("box.shutdown_unavailable", locale)).toContain(words);
+});
+
 it("uses the Galician backup location name in a shutdown refusal", () => {
   expect(codeMessage("box.shutdown_bucket_unchecked", "gl-ES")).toBe(
     "Waitron non puido confirmar que a última actualización chegase á localización das copias de seguridade.",
