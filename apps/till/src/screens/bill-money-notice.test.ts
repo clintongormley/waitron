@@ -363,37 +363,61 @@ describe("bill money notices", () => {
     expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("5.00")} as tip`);
   });
 
-  it("shows a disabled Refund and the waiting message while a card refund is pending", () => {
-    const waiting = card("15.00");
-    overpaid({
-      balance: balance({
-        payments: [
-          {
-            ...waiting,
-            refunds: [
+  it.each([
+    ["1.00", "failed", "5.00", "15.00"],
+    ["1.00", "completed", "4.00", "14.00"],
+    ["5.00", "completed", "0.00", "10.00"],
+  ] as const)(
+    "holds Refund until the €%s card refund is %s",
+    (appliedAmount, answer, left, received) => {
+      const payment = card("15.00");
+      const show = (state: BillRefundView["state"], amount: string) =>
+        overpaid({
+          balance: balance({
+            overpaid: amount,
+            outstanding: amount === "0.00" ? amount : "-" + amount,
+            received: state === "pending" ? "15.00" : received,
+            payments: [
               {
-                ...refundOf(waiting.id),
-                appliedAmount: "1.00",
-                state: "pending",
-                completedAt: null,
+                ...payment,
+                refunds: [
+                  {
+                    ...refundOf(payment.id),
+                    appliedAmount,
+                    state,
+                    completedAt: state === "pending" ? null : "2026-09-30T20:06:00.000Z",
+                  },
+                ],
               },
             ],
-          },
-        ],
-      }),
-    });
-    expect(text(host.querySelector("[data-pay-refunding]"))).toBe(
-      "Card refund in progress " + money("-1.00"),
-    );
-    expect(text(host.querySelector("[data-last]"))).toBe("Overpaid €4.00");
-    const refund = host.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-give-back]");
-    expect(text(refund)).toBe(`Refund ${money("5.00")}`);
-    expect(refund?.disabled).toBe(true);
-    expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
-    expect(text(host.querySelector("[data-overpaid] [role=status]"))).toContain(
-      "A card refund on this bill is still waiting for the card provider.",
-    );
-  });
+          }),
+        });
+      show("pending", "5.00");
+      expect(text(host.querySelector("[data-pay-refunding]"))).toBe(
+        "Card refund in progress " + money("-" + appliedAmount),
+      );
+      expect(text(host.querySelector("[data-last]"))).toBe(
+        appliedAmount === "1.00" ? "Overpaid €4.00" : "",
+      );
+      expect(host.querySelector("[data-give-back]")).toBeNull();
+      expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+      expect(host.querySelector(".bill-order-totals > [role=status]")).toBeNull();
+      expect(text(host.querySelector("[data-view-payments]"))).toBe("View payments");
+
+      const asked = show(answer, left);
+      expect(host.querySelector("[data-pay-refunding]")).toBeNull();
+      const refund = host.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-give-back]");
+      if (left === "0.00") {
+        expect(host.querySelector("[data-last]")).toBeNull();
+        expect(refund).toBeNull();
+      } else {
+        expect(text(refund)).toBe("Refund " + money(left));
+        expect(refund?.disabled).toBe(false);
+        refund!.click();
+        expect(asked).toEqual(["give back " + left]);
+      }
+    },
+  );
 
   it("offers both actions on a bill that comes to nothing", () => {
     const asked = overpaid({
