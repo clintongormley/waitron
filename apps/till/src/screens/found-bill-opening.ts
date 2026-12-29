@@ -438,6 +438,9 @@ export class FoundBillOpening {
       .busy=${this.host.findBillBusy()}
       .active=${this.host.drill?.kind === "find-bill"}
       .snapshot=${snapshot}
+      @pay-equipment-pick=${this.host.deviceSheet.pick}
+      @pay-equipment-sticker=${this.host.deviceSheet.sticker}
+      @pay-equipment-nfc=${this.host.deviceSheet.askNfc}
       @find-bill-payments=${(event: CustomEvent<string>) => {
         if (this.host.drill?.kind === "find-bill" && !this.host.findBillBusy())
           snapshot.payments(event.detail);
