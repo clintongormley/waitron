@@ -143,7 +143,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.go_live.new": "Ziurtagiri berria",
   "aeat_certificate.go_live.another": "Erabili beste ziurtagiri bat",
   "aeat_certificate.go_live.needed":
-    "Zerbitzariak {name} negozioaren ziurtagiria behar du zure salmentak Zerga Agentziari bidaltzeko.",
+    "Waitron zerbitzariak {name} negozioaren ziurtagiria behar du zure salmentak Zerga Agentziari bidaltzeko.",
   "aeat_certificate.go_live.refused_expired": "Ziurtagiri hau iraungi da.",
   "aeat_certificate.go_live.refused_not_yet_valid": "Ziurtagiri hau oraindik ez da baliozkoa.",
   "aeat_certificate.refused.passphrase_wrong": "Pasahitz honek ez du fitxategia irekitzen.",

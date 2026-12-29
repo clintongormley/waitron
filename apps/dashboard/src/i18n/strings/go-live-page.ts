@@ -15,15 +15,11 @@ export const catalanGoLivePage: GoLiveWords = {
     "Els teus lectors de targetes deixen de funcionar fins que tornis a connectar Stripe.",
   "go_live.understand": "Entenc que no es pot desfer",
   "go_live.not_started": "El pas a En servei no ha començat. No ha canviat res.",
-  "fresh_sign_in.go_live_authenticator_required":
-    "Introdueix el codi actual de l’autenticador. Els codis de recuperació no permeten passar a En servei.",
 };
 
 export const valencianGoLivePage: GoLiveWords = {
   "go_live.stripe":
     "Els teus lectors de targetes deixen de funcionar fins que tornes a connectar Stripe.",
-  "fresh_sign_in.go_live_authenticator_required":
-    "Introduïx el codi actual de l’autenticador. Els codis de recuperació no permeten passar a En servei.",
 };
 
 export const galicianGoLivePage: GoLiveWords = {
@@ -40,8 +36,6 @@ export const galicianGoLivePage: GoLiveWords = {
     "Os teus lectores de tarxetas deixan de funcionar ata que volvas conectar Stripe.",
   "go_live.understand": "Entendo que non se pode desfacer",
   "go_live.not_started": "O paso a En servizo non comezou. Non cambiou nada.",
-  "fresh_sign_in.go_live_authenticator_required":
-    "Introduce o código actual da aplicación de autenticación. Os códigos de recuperación non permiten pasar a En servizo.",
 };
 
 export const basqueGoLivePage: GoLiveWords = {
@@ -58,6 +52,4 @@ export const basqueGoLivePage: GoLiveWords = {
     "Zure txartel-irakurgailuek ez dute funtzionatuko Stripe berriro konektatu arte.",
   "go_live.understand": "Ulertzen dut ezin dela atzera egin",
   "go_live.not_started": "Zerbitzuan modurako aldaketa ez da hasi. Ez da ezer aldatu.",
-  "fresh_sign_in.go_live_authenticator_required":
-    "Idatzi autentifikazio-aplikazioaren uneko kodea. Berreskuratze-kodeekin ezin da Zerbitzuan modura pasatu.",
 };
