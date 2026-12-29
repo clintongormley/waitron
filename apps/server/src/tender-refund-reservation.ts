@@ -189,7 +189,14 @@ export async function reserveTenderRefund(
     mayLeaveOwing = false,
     reopenedAdvance = false,
     backedOutExcess = false,
-  }: { mayLeaveOwing?: boolean; reopenedAdvance?: boolean; backedOutExcess?: boolean } = {},
+    storedPrint,
+  }: {
+    mayLeaveOwing?: boolean;
+    reopenedAdvance?: boolean;
+    backedOutExcess?: boolean;
+    /** Stored in place of the refund's own {@link refundPrint}; the caller answers a repeat. */
+    storedPrint?: string;
+  } = {},
 ): Promise<{
   refund: typeof refunds.$inferSelect;
   replayed: boolean;
@@ -398,7 +405,7 @@ export async function reserveTenderRefund(
     saleId,
     tenderId,
     submissionId,
-    fingerprint: print,
+    fingerprint: storedPrint ?? print,
     appliedAmount,
     tipAmount,
     reason: correction?.reason ?? reason,
