@@ -188,7 +188,9 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
                 })
           }
           ${reason && !keep ? html`<p role="status">${reason}</p>` : nothing}`
-        : nothing
+        : notice.settledElsewhere && refundPending
+          ? html`<p role="status">${reason}</p>`
+          : nothing
     }
     ${history}
   </div>`;
