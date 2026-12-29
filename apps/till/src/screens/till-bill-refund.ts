@@ -30,7 +30,6 @@ import {
   refusalOf,
   unansweredAfter,
   type RefundPress,
-  type RefundAsk,
   type RefundSubmission,
   moneyPlus,
   issuedRefund,
@@ -226,9 +225,7 @@ export function chooseRefundPayment(
   };
 }
 
-export function renderBillRefunding(view: {
-  unanswered?: RefundAsk;
-  inDoubt?: RefundSubmission;
+type RefundingView = ReturnType<typeof unansweredOf> & {
   api: TillApi;
   open: BillRefunding;
   balance: BillBalance | null;
@@ -251,7 +248,8 @@ export function renderBillRefunding(view: {
   close: () => void;
   approve: (event: Event) => void;
   cancelApproval: () => void;
-}) {
+};
+export function renderBillRefunding(view: RefundingView) {
   const { open, balance, billLabel } = view;
   const excess = excessUpTo(balance, open.most);
   const excessOnly = issuedRefund(balance);
@@ -300,7 +298,7 @@ export function renderBillRefunding(view: {
       @pay-equipment-sticker=${view.deviceSheet.sticker}
       @pay-equipment-nfc=${view.deviceSheet.askNfc}
       .terminal=${open.terminal}
-      .refusal=${open.refusal}
+      .refusal=${view.refusal}
       .busy=${open.busy}
       .reasons=${open.reasons}
       .reasonsLoading=${open.reasonsLoading}
@@ -435,6 +433,7 @@ export class BillRefunds {
     if (open === null || open.live?.current() === false) return leavingSheet(nothing);
     const pending = this.#unansweredRefund;
     const balance = this.#balanceOf(open);
+    const recorded = refundBalance(open, this.app.billPaying);
     const latest = balance?.payments.find((p) => p.id === open.payment.id);
     // A replay must send the original amounts even if the live list now shows that very refund.
     const replay =
@@ -442,11 +441,11 @@ export class BillRefunds {
     const payment = latest && !open.live && !replay && !open.terminal ? latest : open.payment;
     return leavingSheet(
       renderBillRefunding({
-        ...unansweredOf(open, pending, this.#sentFrom, balance),
+        ...unansweredOf(open, pending, this.#sentFrom, recorded),
         api: this.actions.api,
         open: { ...open, payment },
         balance,
-        recorded: refundBalance(open, this.app.billPaying),
+        recorded,
         previous:
           open.live?.cashReturned && !open.busy
             ? {

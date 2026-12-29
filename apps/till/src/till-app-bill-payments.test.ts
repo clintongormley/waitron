@@ -11827,6 +11827,7 @@ describe("till-app: giving back a bill payment", () => {
     ["a new number once the bill lists the first", true, true],
     ["the first one's number while the bill does not list it", false, true],
     ["the first one's number when the bill lists it only behind the open window", true, false],
+    ["the first one's number when the bill lists it behind the window that sent it", true, null],
   ])("after a lost answer, sends the same part refund with %s", async (_, saved, payClosed) => {
     const stream = liveReadFixture();
     let again = false;
@@ -11870,13 +11871,15 @@ describe("till-app: giving back a bill payment", () => {
       .toBe(t("bill_refund.unconfirmed"));
     if (payClosed) offline = false;
     again = true;
-    inRefund(el, "[data-refund-close]")!.click();
-    await expect.poll(() => refundDialog(el)).toBeNull();
-    if (payClosed) {
-      await closeBillPay(el);
-      await openDialog(el, "rest");
+    if (payClosed !== null) {
+      inRefund(el, "[data-refund-close]")!.click();
+      await expect.poll(() => refundDialog(el)).toBeNull();
+      if (payClosed) {
+        await closeBillPay(el);
+        await openDialog(el, "rest");
+      }
+      await press(el, '[data-payment-refund="pay-1"]');
     }
-    await press(el, '[data-payment-refund="pay-1"]');
     if (!payClosed) {
       expect(inRefund(el, "wt-form-actions")!.error).toBe(t("bill_refund.unconfirmed"));
       offline = false;
@@ -11886,7 +11889,8 @@ describe("till-app: giving back a bill payment", () => {
         .poll(() => inRefund(el, "[data-refunded]")?.textContent)
         .toMatch(/€10.00 refunded.*09:10/);
       expect(inRefund(el, "wt-form-actions")!.error).toBe("");
-      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "50.00" });
+      const value = payClosed === null ? "10.00" : "50.00";
+      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value });
     }
     await refundTen();
     await expect.poll(() => refundDialog(el)).toBeNull();

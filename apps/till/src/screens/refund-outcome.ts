@@ -288,25 +288,27 @@ export function refundParts(open: BillRefunding, purpose: "approval" | "send") {
 
 /** `sent` as this window shows it while it has no answer. `unanswered` is the request a press here
  * would send again: one this window sent or, until the box refuses it, one sent outside Waitron for
- * this bill and payment from any window, since with another note it would be a second refund. */
+ * this bill and payment from any window, since with another note it would be a second refund.
+ * Once `recorded` lists the refund, the window no longer says that it may have been made. */
 export function unansweredOf(
   open: BillRefunding,
   sent: RefundSubmission | null,
   from: { id: number; key: string } | null,
-  balance: BillBalance | null,
+  recorded: BillBalance | null,
 ) {
-  if (!sent?.unconfirmed) return {};
+  if (!sent?.unconfirmed) return { refusal: open.refusal };
   const { key, request } = sent;
   const [billId, paymentId] = JSON.parse(key);
   const own = from?.key === key && billId === open.billId;
-  const doubt = own && stillUnanswered(sent, balance);
+  const unlisted = stillUnanswered(sent, recorded);
   const whole = open.live?.balance.refundDestinations?.overpaid.length;
   const again = request.outside
     ? own && paymentId === refundParts({ ...open, asked: request }, "send")[0]!.paymentId
     : from?.id === open.id;
   return {
     unanswered: again ? request : undefined,
-    inDoubt: doubt && (whole || paymentId === open.payment.id) ? doubt : undefined,
+    inDoubt: own && unlisted && (whole || paymentId === open.payment.id) ? sent : undefined,
+    refusal: !unlisted && open.refusal?.code === "network" ? null : open.refusal,
   };
 }
 

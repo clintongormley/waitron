@@ -266,7 +266,8 @@ export class TillBillRefundDialog extends LitElement {
   /** The refund this window repeats that no answer has come back for: its drawer or note stays as
    * sent. */
   @property({ attribute: false }) unanswered?: RefundAsk;
-  /** The refund of this money, sent from any window, that no answer has come back for. */
+  /** The refund of this money, sent from any window, without an answer, until
+   * the bill lists it or the box refuses it. */
   @property({ attribute: false }) inDoubt?: RefundSubmission;
   readonly #drawer = new RefundDrawer(this, () => {
     if (this.shownRefusal?.code === "waiter_float.refund_at_till") this.shownRefusal = null;

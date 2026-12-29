@@ -26,16 +26,16 @@ export function compactKeys(host: ReactiveControllerHost): MediaQueryController 
  * move the keys. When the body still scrolls by more than its padding under the keys, it gives up
  * that room, then takes tighter spacing (`tight`), which a short screen has from the start. While
  * it scrolls by more than all its padding, it then takes the tightest (`tightest`), and then a list
- * of refund ways scrolls (always in Bills, elsewhere only with earlier refunds), moving to the
- * chosen way only when that way or the list's room changes. When it still scrolls, it is scrolled
- * so the keypad's last row ends above the buttons, with as much of the body's padding under it as
- * is left over its heading but never less than a quarter of it, whenever its contents change size
- * or, while that list scrolls, at every redraw. No step goes back while the window keeps its size,
- * nor does the height of what holds the keypad, so a field that goes moves no key; a resized window
- * measures again from full-size keys. In a dialog, choosing from a dropdown or focusing the amount
- * scrolls to the keys again. A form sheet keeps the first rows in view on opening, unless only the
- * space around them is hidden by scrolling to the keys, and scrolls to the keys when the amount or
- * keypad takes focus.
+ * of refund ways scrolls (in Bills, elsewhere only with earlier refunds, and only where one and a
+ * half choices show), moving to the chosen way only when that way or the list's room changes. When
+ * it still scrolls, it is scrolled so the keypad's last row ends above the buttons, with as much of
+ * the body's padding under it as is left over its heading but never less than a quarter of it,
+ * whenever its contents change size or, while that list scrolls, at every redraw. No step goes back
+ * while the window keeps its size, nor does the height of what holds the keypad, so a field that
+ * goes moves no key; a resized window measures again from full-size keys. In a dialog, choosing
+ * from a dropdown or focusing the amount scrolls to the keys again. A form sheet keeps the first
+ * rows in view on opening, unless only the space around them is hidden by scrolling to the keys,
+ * and scrolls to the keys when the amount or keypad takes focus.
  */
 export class DialogKeysFit implements ReactiveController {
   readonly #host: LitElement;
