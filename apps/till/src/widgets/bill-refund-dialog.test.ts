@@ -1967,6 +1967,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     const el = await mount({
       payment: acme,
       takesCash: true,
+      drawerApi: { refundDrawers: async () => [{ id: "bar", name: "Bar" }] },
       suggested: "8.00",
       overpaid: { ...named, payments, destinations },
     });
@@ -1978,6 +1979,23 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     expect(outside.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       ways.getBoundingClientRect().bottom + 1,
     );
+
+    ways.scrollTop = 0;
+    button(el, '[data-way="cash"]').focus();
+    el.requestUpdate();
+    await settled(el);
+    expect(ways.scrollTop).toBe(0);
+
+    ways.scrollTop = ways.scrollHeight;
+    button(el, '[data-way="cash"]').click();
+    await expect.poll(() => field(el, "drawer")).not.toBeNull();
+    await settled(el);
+    const view = ways.getBoundingClientRect();
+    for (const part of ['[data-way="cash"]', "[name=drawer]"]) {
+      const { top, bottom } = button(el, part).getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(view.top - 1);
+      expect(bottom).toBeLessThanOrEqual(view.bottom + 1);
+    }
   });
   it("keeps a refund choice reachable above the keys sideways", async () => {
     await pageAt(844, 390);

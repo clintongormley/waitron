@@ -48,6 +48,8 @@ export class DialogKeysFit implements ReactiveController {
   #held: HTMLElement | null = null;
   /** The least space left under the keys while `#held` is set. */
   #gap = Infinity;
+  /** The way the scrolling list last moved to, and the list's room then. */
+  #listed: { chosen: Element | undefined; room: string } | null = null;
   #dialog: LitElement | null = null;
   #scroller: HTMLElement | null = null;
   /** The dialog's children being watched: what the host draws in it can change. */
@@ -200,7 +202,11 @@ export class DialogKeysFit implements ReactiveController {
     if (ways?.hasAttribute("data-scroll-refunds")) {
       const view = ways.getBoundingClientRect();
       const chosen = [...ways.querySelectorAll("wt-choice-tile")].find((tile) => tile.selected);
-      for (const part of [chosen?.nextElementSibling, chosen]) {
+      const room = ways.style.getPropertyValue("--refund-room");
+      // Otherwise the list stays where staff scrolled it.
+      const moves = chosen !== this.#listed?.chosen || room !== this.#listed?.room;
+      this.#listed = { chosen, room };
+      for (const part of moves ? [chosen?.nextElementSibling, chosen] : []) {
         if (!part) continue;
         const { top, bottom } = part.getBoundingClientRect();
         ways.scrollTop += Math.max(0, bottom - view.bottom) + Math.min(0, top - view.top);
@@ -227,6 +233,7 @@ export class DialogKeysFit implements ReactiveController {
     const ways = this.#dialog?.querySelector<HTMLElement>("[data-scroll-refunds]");
     ways?.removeAttribute("data-scroll-refunds");
     ways?.style.removeProperty("--refund-room");
+    this.#listed = null;
     this.#held?.style.removeProperty("min-block-size");
     this.#held = null;
     this.#gap = Infinity;

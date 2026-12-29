@@ -3979,6 +3979,13 @@ it.each(
     const other = way === "cash" ? "outside_waitron" : "cash";
     find(`[data-way=${other}]`)!.click();
     await fits(other);
+    // Scrolled by hand, the list stays, also when another way takes the focus before its press.
+    const list = find("[data-how]")!;
+    list.scrollTop = other === "cash" ? list.scrollHeight : 0;
+    const byHand = list.scrollTop;
+    find(`[data-way=${way}]`)!.focus();
+    await measured();
+    expect(list.scrollTop).toBe(byHand);
   },
 );
 

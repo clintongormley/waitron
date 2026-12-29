@@ -12443,6 +12443,7 @@ describe("till-app: giving back a bill payment", () => {
     lose(new TypeError("Failed to fetch"));
     await signInAndAskRefund(el, ...asked);
     await expect.poll(() => inRefund(el, "[name=outside-note]")).toHaveProperty("disabled", true);
+    expect(refunds()).toHaveLength(1);
   });
 });
 
