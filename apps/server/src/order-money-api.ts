@@ -12,6 +12,9 @@ import {
   requireUuidParam,
 } from "@waitron/server-kit";
 import { checkBillActor, requireSettledBill, requireDashboardPermission } from "./acting-person.js";
+import { holdCorrectionFiling } from "./correction-filing-hold.js";
+import { fileAfterRefund } from "./invoice-correction-alerts.js";
+import { correctionOfLeg } from "./tender-refund-reservation.js";
 import { resumeBillCardRefund, resumeTenderRefund } from "./tender-refund-sends.js";
 import { refuseUntilRefundable } from "./tender-refund-completion.js";
 import { AppError, decimal, jobOrigin } from "@waitron/shared";
@@ -109,7 +112,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
       return c.json(
         await refundPayment(
-          { ...money, db: deps.db, backend: deps.backend, cfg },
+          { ...money, db: deps.db, backend: deps.backend, cfg, log },
           cfg,
           id,
           c.req.param("paymentId"),
@@ -126,7 +129,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const id = requireBillParam(c.req.param("id").toLowerCase());
       const refundId = requireUuidParam(c.req.param("refundId"), "BillRefundId").toLowerCase();
       const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
-      const tender = await withTransaction(deps.db, async (tx) => {
+      const { tender, correctionId } = await withTransaction(deps.db, async (tx) => {
         const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
         const authority = await checkBillActor(tx, cfg, { personId, sessionId });
         await requireSettledBill(tx, id);
@@ -153,13 +156,22 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
           );
         if (!match) throw new AppError("bill.refund_not_found", { refundId });
         await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, money.clock.now());
-        return match.tenderId !== null;
+        const tender = match.tenderId !== null;
+        return { tender, correctionId: tender ? await correctionOfLeg(tx, refundId) : undefined };
       });
-      const context = { ...money, db: deps.db, backend: deps.backend, cfg };
-      const refund = tender
-        ? await resumeTenderRefund(context, refundId, "manager")
-        : (await resumeBillCardRefund(context, refundId, "manager")).refund;
-      return c.json({ outcome: refund.state });
+      const context = { ...money, db: deps.db, backend: deps.backend, cfg, log };
+      const release =
+        correctionId === undefined ? undefined : holdCorrectionFiling(deps.db, correctionId);
+      try {
+        const refund = tender
+          ? await resumeTenderRefund(context, refundId, "manager")
+          : (await resumeBillCardRefund(context, refundId, "manager")).refund;
+        if (refund.state === "completed" && correctionId !== undefined)
+          await fileAfterRefund(context, cfg, correctionId, refundId);
+        return c.json({ outcome: refund.state });
+      } finally {
+        release?.();
+      }
     }),
   );
 

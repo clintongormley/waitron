@@ -3,7 +3,6 @@ import { carryNewTenderRefund, refuseUntilRefundable } from "./tender-refund-com
 import { requireEconomicWrite } from "./trading-admission.js";
 import { refunds, tenders, type Transaction } from "@waitron/db";
 import type { PinAttempts } from "@waitron/identity";
-import type { Logger } from "@waitron/server-kit";
 import { payments, type PaymentProvider } from "@waitron/payments";
 import { AppError, centsToDecimal } from "@waitron/shared";
 import { failedRefundReturned } from "./closed-bill-money.js";
@@ -29,7 +28,7 @@ import "./errors.js";
 
 /** Once `stopSignal` is aborted the recovery pass looks up no further refund; each sent one it did
  * not ask about stays pending for a later pass. */
-export type TenderRefundDeps = BillRefundDeps & { stopSignal?: AbortSignal; log?: Logger };
+export type TenderRefundDeps = BillRefundDeps;
 type RefundRow = typeof refunds.$inferSelect;
 
 export function toTenderRefundView(row: RefundRow): TenderRefundView {

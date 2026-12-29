@@ -562,6 +562,31 @@ describe("the document that corrects a refund on a closed bill", () => {
     expect((await wentOut(made.acme)).printed).toEqual([printers[kind]]);
   });
 
+  it.each(kinds)("a guest's %s is corrected as Check again completes its refund", async (kind) => {
+    const printers = await venuePrinters();
+    const made = await closedOver({ invoice: kind, guest: "own receipt" });
+    const correction = await answeredLate(made, "5.00");
+    const { id: refund } = venue().db.get<{ id: string }>(
+      sql`select tender_refund_id as id from invoice_correction_refunds
+      where invoice_correction_id = ${correction}`,
+    )!;
+    const filedOnce = async () => {
+      expect(await figures(made)).toEqual(settledAt(1000, 1000, 1000));
+      expect(corrected(made.guest!)).toEqual([-500]);
+      expect(await wentOut(made.guest!)).toEqual({
+        printed: [printers[kind]],
+        emailed: [],
+        alerts: [],
+      });
+    };
+
+    const answer = ok(await dashboard("POST", `${made.bill}/refunds/${refund}/resolve`));
+    expect(answer.json).toEqual({ outcome: "completed" });
+    await filedOnce();
+    await recover();
+    await filedOnce();
+  });
+
   it.each(kinds)("Acme's %s given back in cash is emailed as it was, or listed", async (kind) => {
     const made = await closedOver({ invoice: kind });
     ok(await press(made.bill, "cash", "6.00"));

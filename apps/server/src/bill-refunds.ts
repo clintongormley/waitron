@@ -8,6 +8,7 @@ import {
   paymentReturned,
   usedByPayment,
 } from "./closed-bill-money.js";
+import type { Logger } from "@waitron/server-kit";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { fileAfterRefund } from "./invoice-correction-alerts.js";
 import { fileCorrectionIn } from "./invoice-corrections.js";
@@ -139,6 +140,7 @@ export type BillRefundDeps = Pick<TillSaleDeps, "db" | "backend" | "clock" | "ad
   clockUnconfirmed?: () => boolean;
   /** Whether invoice email can be sent now; absent, a corrective filed here is not emailed. */
   invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
+  log?: Logger;
 };
 
 /** The practice simulator by its name, else the pooled provider of that name; a name neither
