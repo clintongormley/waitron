@@ -24,7 +24,6 @@ async function waitingRefusal(tx: Transaction) {
     .where(
       and(
         inArray(estado, ["pendiente", "enviando"]),
-        isNotNull(codigoError),
         notInArray(codigoError, [...AGENCY_SENDING_FAULT_CODES]),
       ),
     )
@@ -33,7 +32,7 @@ async function waitingRefusal(tx: Transaction) {
 }
 
 /**
- * Shows an error at once when AEAT refuses a whole sending. Otherwise warns when records have
+ * Shows an error at once while {@link waitingRefusal} finds one. Otherwise warns when records have
  * waited past {@link SUBMISSION_DELAYED_WARN_MS} to reach AEAT, with a stronger alert past
  * {@link SUBMISSION_DELAYED_ERROR_MS}.
  */

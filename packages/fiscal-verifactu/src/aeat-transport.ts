@@ -305,7 +305,8 @@ export function refusedSending(error: unknown): SendingRefusal | null {
     return null;
   if (!error.faultCode || isServerFault(error.faultCode)) return null;
   const [, codigo, mensaje] = CODED_FAULT.exec(error.faultReason ?? "") ?? [];
-  if (codigo === undefined || AGENCY_SENDING_FAULT_CODES.includes(codigo)) return null;
+  if (codigo === undefined || AGENCY_SENDING_FAULT_CODES.includes(String(Number(codigo))))
+    return null;
   return { codigoError: Number(codigo), mensajeError: mensaje!.trim() };
 }
 

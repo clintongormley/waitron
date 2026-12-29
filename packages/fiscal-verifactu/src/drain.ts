@@ -403,7 +403,10 @@ async function drainDue(
           ...failure,
           ids: [...new Set([...failure.ids, ...batch.map((row) => row.id)])],
         });
-        await backoffBatch(tx, batch, now, counts, refusedSending(error));
+        const refusal = refusedSending(error);
+        // AEAT reads a sending only once it has accepted the certificate.
+        if (refusal !== null) await clearCertificateRefusal(tx);
+        await backoffBatch(tx, batch, now, counts, refused === null ? refusal : "certificate");
       });
       forgetTechnicalFailure(db, environment, failure);
       break;
@@ -802,17 +805,17 @@ async function setAside(
  * Backs a failed batch off: `enviando` -> `pendiente`, `incidencia = true`, and each row's own
  * `proximo_intento_en` pushed out by `backoffMs(row.intentos)`. The whole batch is treated as
  * "retry later": there is no persisted response to read per-line outcomes from. `refusal` is AEAT's
- * reason for refusing the whole batch, if it gave one.
+ * reason for refusing the whole batch, if it gave one, or that it refused the certificate.
  */
 async function backoffBatch(
   tx: Transaction,
   batch: DueRow[],
   now: Date,
   result: CommittedCounts,
-  refusal: SendingRefusal | null,
+  refusal: SendingRefusal | "certificate" | null,
 ): Promise<void> {
   for (const row of batch) {
-    const answer = refusal ?? refusalBefore(row);
+    const answer = refusal === "certificate" ? null : (refusal ?? refusalBefore(row));
     await waitAndSendAgain(tx, row, now, result, { csv: undefined, ...answer });
   }
 }
