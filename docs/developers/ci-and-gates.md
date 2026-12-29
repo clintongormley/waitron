@@ -3919,6 +3919,40 @@ exclusions. The number using the fallback dropped from 372 to 50.
 [13 Nov nightly](https://github.com/clintongormley/waitron/actions/runs/43350911465/attempts/1),
 [GitHub incident history](https://www.githubstatus.com/history).
 
+**29 December 2026, A2422.** Server part 24 of nightly 52432737975 was stopped at its 404-second
+limit with four files still running and seven not started. The table missed 341 of the files that ran.
+The refresh uses the 143 passing coverage-on server logs of the six full `main` runs linked below and
+the rebuild above with base `cd4716ecee02ab06797b244af53d8ee9bad27524`; the stopped part's log is left
+out, and no earlier row was kept without a fresh measurement. Only the 28 December manual run succeeded
+as a whole: four of the others failed and the 27 December manual run was cancelled, but all their
+server parts passed apart from the stopped one. The slowest checkout took 1 second, a text search of
+the logs found no download HTTP 5xx, and GitHub listed no incident from 25 to 29 December. Vitest listed
+1,954 files at that base with the ordinary Server CI exclusions; the number using the fallback dropped
+from 342 to 1.
+
+The first four runs were on our own test machines, as were seven parts of the 28 December manual run;
+its other 17 parts and the whole 29 December nightly were on GitHub's. Among files that took over 3
+seconds in the 27 December nightly, the median file took 1.64 times as long on GitHub's machines on 28
+December and 1.57 times on 29 December.
+
+`src/return-both-corrected.test.ts` set the longest part at 24, 26 and 28 parts alike. With 184 tests it
+took 157 seconds on our machine and 309 on GitHub's; with 191 it took 282 on GitHub's. The same change
+splits it into three files, with the same 191 tests. Their three weights are its median of 156.6 seconds
+shared out by the test times in the 29 December log, so the next refresh replaces them.
+
+A replay packed the committed table with four workers and gave every file its slowest time from any of
+the six runs, the stopped part included. The longest part came to 304 seconds at 24 parts, 273 at 26 and
+258 at 28. In the 29 December nightly, the 23 passing parts ran 8 to 13 seconds longer than their replay.
+The watcher's limit for keeping 24 parts was 340, so 24 stay, though this worst case is over the
+four-minute target. `src/boot.place-copy.test.ts`, at 209 seconds, is the only file left over 200.
+[29 Dec nightly](https://github.com/clintongormley/waitron/actions/runs/52432737975/attempts/1),
+[28 Dec manual](https://github.com/clintongormley/waitron/actions/runs/52258841479/attempts/1),
+[28 Dec nightly](https://github.com/clintongormley/waitron/actions/runs/52208362595/attempts/1),
+[27 Dec manual](https://github.com/clintongormley/waitron/actions/runs/52062801506/attempts/1),
+[27 Dec nightly](https://github.com/clintongormley/waitron/actions/runs/52043123917/attempts/1),
+[26 Dec nightly](https://github.com/clintongormley/waitron/actions/runs/51882553529/attempts/1),
+[GitHub incident history](https://www.githubstatus.com/history).
+
 ### Package duration tables
 
 When one shard finishes much later than its siblings, check the setup and file timings before
