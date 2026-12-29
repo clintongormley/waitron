@@ -612,6 +612,41 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     expect(await moneyOf(bill)).toMatchObject({ tips: "2.00", overpaid: "0.00" });
   });
 
+  it("returns an earlier booking tip while a later correction waits", async () => {
+    const { bill, acme } = await paidBooking({ guest: "none" });
+    ok(await reopen(bill));
+    ok(await settled.billDiscount(bill, "3.00"));
+    ok(await keepOnTill(bill, "3.00"));
+    ok(await reopen(bill));
+    await receipts.draft(partyOf(bill), bill, advanceVenue.offerFor("Small plate"));
+    ok(await settled.billDiscount(bill, "2.00"));
+    ok(await tillRefund(bill, acme, "2.00", { outside: true }));
+    expect(billOf(bill).status).toBe("open");
+    expect(corrected(acme)).toEqual([-300]);
+    ok(await undoTip(bill, acme, "3.00"));
+    expect((await moneyOf(bill)).tips).toBe("0.00");
+    await dayClose(14);
+    expect(corrected(acme)).toEqual([-300, -200]);
+    expect(await figures({ bill, acme })).toEqual({ total: 500, held: 500, filed: 500, acme: 500 });
+  });
+
+  it("records only the refund as given back when one correction includes a kept tip", async () => {
+    const { bill, acme } = await paidBooking({ guest: "none" });
+    ok(await reopen(bill));
+    await receipts.draft(partyOf(bill), bill, advanceVenue.offerFor("Small plate"));
+    ok(await settled.billDiscount(bill, "5.00"));
+    ok(await tillRefund(bill, acme, "2.00", { outside: true }));
+    ok(await keepOnTill(bill, "3.00"));
+    expect(corrected(acme)).toEqual([]);
+    await dayClose(14);
+    expect(corrected(acme)).toEqual([-500]);
+    expect(
+      venue().db.all(
+        sql`select outcome, amount from advance_outcomes where advance_sale_id = ${acme}`,
+      ),
+    ).toEqual([{ outcome: "given_back", amount: 200 }]);
+  });
+
   it("keeps the original card tip out of a refund while the correction waits", async () => {
     const bill = await advances.seated("Small plate", "Small plate");
     ok(

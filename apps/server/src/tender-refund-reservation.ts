@@ -255,16 +255,10 @@ export async function reserveTenderRefund(
   if (correctionLink === undefined) {
     const open = await openCorrectionOf(tx, saleId);
     if (open !== undefined) {
-      // Only a tip taken off this receipt by the waiting correction can go back before filing.
+      // A kept tip can predate the waiting correction. A tip added at payment cannot go back here.
       const payment =
         appliedAmount === 0 && tipAmount > 0 ? await billPaymentOf(tx, tenderId) : undefined;
-      if (
-        !payment ||
-        !tx.get(
-          sql`select 1 from bill_kept_tips where bill_payment_id = ${payment} and invoice_correction_id = ${open}`,
-        ) ||
-        tipAmount > (await remainingKeptTip(tx, payment))
-      )
+      if (!payment || tipAmount > (await remainingKeptTip(tx, payment)))
         throw correctionOpenRefusal(saleId, open);
     }
   } else if (
