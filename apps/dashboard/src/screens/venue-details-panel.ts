@@ -51,6 +51,7 @@ import {
 } from "./venue-details-form.js";
 import "./bank-account-dialog.js";
 import "./legal-name-dialog.js";
+import "./tax-id-dialog.js";
 import "./registered-address-dialog.js";
 import { businessCard, businessCardStyles } from "./venue-business-card.js";
 import type { TaxpayerField, VenueIdentityChanged } from "./taxpayer-field-dialog.js";
@@ -61,6 +62,8 @@ function withTaxpayerField(
   field: TaxpayerField,
 ): VenueDetailsModel {
   switch (field) {
+    case "taxId":
+      return { ...target, issuer: { ...target.issuer, taxId: source.issuer.taxId } };
     case "legalName":
       return { ...target, issuer: { ...target.issuer, legalName: source.issuer.legalName } };
     case "taxpayerDomicile":
@@ -178,6 +181,7 @@ export class VenueDetailsPanel extends LitElement {
   #registeredAddressLoad?: Promise<AddressLookupProvider | undefined>;
   @state() private cloudAddressProvider?: AddressLookupProvider;
   @state() private addressAttribution?: string;
+  @state() private taxIdAvailable = false;
   @state() private model?: VenueDetailsModel;
   @state() private draft?: VenueDetailValues;
   @state() private submitting = false;
@@ -216,6 +220,7 @@ export class VenueDetailsPanel extends LitElement {
   constructor() {
     super();
     this.addEventListener("venue-settings-hidden", () => {
+      this.renderRoot.querySelector("dashboard-tax-id-dialog")?.dismiss();
       this.renderRoot.querySelector("dashboard-legal-name-dialog")?.dismiss();
       this.renderRoot.querySelector("dashboard-registered-address-dialog")?.dismiss();
       this.renderRoot.querySelector("dashboard-bank-account-dialog")?.dismiss();
@@ -227,6 +232,7 @@ export class VenueDetailsPanel extends LitElement {
     this.#generation += 1;
     this.#retries = new AbortController();
     this.#registerDraft();
+    if (this.section === "business" && !this.readOnly) void this.#taxId();
     void this.#load();
   }
   override disconnectedCallback(): void {
@@ -244,6 +250,19 @@ export class VenueDetailsPanel extends LitElement {
   #setReadError(failure: { error: unknown } | null): void {
     this.readError = failure;
     this.onConnectionFailure?.(isUnreachableReadError(failure?.error), () => this.#load());
+  }
+
+  async #taxId(open = false) {
+    const generation = this.#generation;
+    try {
+      const state = await this.api.taxIdChangeState();
+      if (generation !== this.#generation) return;
+      this.taxIdAvailable = state.available;
+      if (open && state.available && this.model && !this.readOnly)
+        this.renderRoot.querySelector("dashboard-tax-id-dialog")?.start(this.model, state);
+    } catch (error) {
+      if (generation === this.#generation) this.#setReadError({ error });
+    }
   }
 
   async #load(): Promise<boolean> {
@@ -651,6 +670,7 @@ export class VenueDetailsPanel extends LitElement {
       (field: TaxpayerField) => (event: CustomEvent<VenueIdentityChanged>) => {
         if (generation === this.#generation) {
           this.#showAnswer(field, event.detail.model);
+          if (field === "taxId") this.#showAnswer("bankAccount", event.detail.model);
           this.#readAfterAnswer();
         }
       };
@@ -680,6 +700,9 @@ export class VenueDetailsPanel extends LitElement {
                 this.readOnly
                   ? undefined
                   : {
+                      taxId: this.taxIdAvailable
+                        ? changeBusiness(() => void this.#taxId(true))
+                        : undefined,
                       legalName: changeBusiness((shown) =>
                         this.renderRoot
                           .querySelector("dashboard-legal-name-dialog")
@@ -696,6 +719,12 @@ export class VenueDetailsPanel extends LitElement {
                       ),
                     },
               )}
+              <dashboard-tax-id-dialog
+                .api=${this.api}
+                .lateRefusalFor=${this.lateRefusalFor}
+                @venue-identity-changed=${identityChanged("taxId")}
+                @venue-identity-stale=${identityStale}
+              ></dashboard-tax-id-dialog>
               <dashboard-legal-name-dialog
                 .api=${this.api}
                 .lateRefusalFor=${this.lateRefusalFor}

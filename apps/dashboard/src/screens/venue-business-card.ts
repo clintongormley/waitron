@@ -48,6 +48,7 @@ export const businessCardStyles = css`
 `;
 
 interface BusinessActions {
+  taxId?: () => void;
   legalName(): void;
   registeredAddress(): void;
   bankAccount(): void;
@@ -95,6 +96,7 @@ export function businessCard(model: VenueDetailsModel, actions?: BusinessActions
       <div>
         <dt>${t("venue_details.tax_id")}</dt>
         <dd data-test="saved-taxId">${issuer.taxId}</dd>
+        ${changeButton("change-tax-id", "venue_details.change_tax_id", actions?.taxId)}
       </div>
       <div>
         <dt>${t("venue_details.country")}</dt>

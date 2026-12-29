@@ -279,7 +279,9 @@ export class VenueApi extends PaymentsApi {
   taxIdChangeState(): Promise<
     { available: false } | { available: true; connected: boolean; activeReader: boolean }
   > {
-    return this.#request("/management-api/venue-details/tax-id", "GET");
+    return this.#request("/management-api/venue-details/tax-id", "GET", undefined, {
+      passive: true,
+    });
   }
   async changeTaxId(input: {
     taxId: string;

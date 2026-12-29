@@ -52,6 +52,21 @@ export const catalanVenueSettings = {
   "venue_details.dayCutover": "La jornada comença a les",
   "venue_details.address": "Adreça",
   "venue_details.legal_name": "Nom o raó social",
+  "venue_details.change_tax_id": "Canvia el NIF",
+  "venue_details.tax_id_both":
+    "En desar, es desconnecta el proveïdor de targetes i es treu el compte bancari.",
+  "venue_details.tax_id_provider": "En desar, es desconnecta el proveïdor de targetes.",
+  "venue_details.tax_id_bank": "En desar, es treu el compte bancari.",
+  "venue_details.tax_id_invalid": "Aquest NIF no és vàlid.",
+  "venue_details.tax_id_unchanged": "El NIF ja és aquest.",
+  "venue_details.tax_id_changed": "El NIF ha canviat en una altra sessió.",
+  "venue_details.tax_id_not_saved": "No s’ha pogut confirmar el canvi de NIF.",
+  "venue_details.tax_id_spare": "El NIF no s’ha canviat. Aquest restaurant té un altre servidor.",
+  "venue_details.tax_id_live": "El NIF no es pot canviar en un restaurant En servei.",
+  "venue_details.tax_id_busy": "El NIF no s’ha canviat. El servidor està acabant un altre canvi.",
+  "venue_details.tax_id_clock": "El NIF no s’ha canviat. El servidor no ha pogut comprovar l’hora.",
+  "venue_details.tax_id_reader":
+    "El NIF no es pot canviar mentre hi hagi un lector de targetes configurat.",
   "venue_details.tax_id": "NIF",
   "venue_details.country": "País",
   "venue_details.change_legal_name": "Canvia el nom o la raó social",
@@ -163,6 +178,15 @@ export const catalanVenueSettings = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianVenueSettings = {
+  "venue_details.tax_id_both":
+    "En guardar, es desconnecta el proveïdor de targetes i es lleva el compte bancari.",
+  "venue_details.tax_id_provider": "En guardar, es desconnecta el proveïdor de targetes.",
+  "venue_details.tax_id_bank": "En guardar, es lleva el compte bancari.",
+  "venue_details.tax_id_invalid": "Este NIF no és vàlid.",
+  "venue_details.tax_id_unchanged": "El NIF ja és este.",
+  "venue_details.tax_id_spare": "El NIF no s’ha canviat. Este restaurant té un altre servidor.",
+  "venue_details.tax_id_reader":
+    "El NIF no es pot canviar mentre hi haja un lector de targetes configurat.",
   "venue_settings.tip_future": "La data no pot ser posterior a hui.",
   "venue_settings.tip_own": "Cada cambrer, les seues",
   "venue_settings.tip_shared": "Es repartixen",

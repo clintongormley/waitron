@@ -24,7 +24,7 @@ export interface VenueIdentityChanged {
   model: VenueDetailsModel;
 }
 
-export type TaxpayerField = "legalName" | "taxpayerDomicile" | "bankAccount";
+export type TaxpayerField = "taxId" | "legalName" | "taxpayerDomicile" | "bankAccount";
 
 export interface TaxpayerFieldSettings<V = string> {
   /** The field a `venue.detail_invalid` refusal names when it is this dialog's. */
@@ -34,7 +34,7 @@ export interface TaxpayerFieldSettings<V = string> {
   /** Names the dialog's `data-test` hooks: `<dataTest>-dialog`, `save-<dataTest>`, `cancel-<dataTest>`. */
   dataTest: string;
   heading: StringKey;
-  note: StringKey;
+  note?: StringKey;
   changedElsewhere: StringKey;
   /** Reported when a save is refused after its dialog has closed. */
   notSaved: StringKey;
@@ -141,7 +141,11 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
   @state() private busy = false;
   /** A refusal's sentence by field name, kept until a field changes or Save is pressed again. */
   @state() private refusal: Record<string, string> = {};
-  @state() private bottom = "";
+  @state() protected bottom = "";
+  protected refusalMessage(code: string, _reason: unknown): string {
+    void _reason;
+    return code === "venue.detail_changed" ? t(this.settings.changedElsewhere) : codeMessage(code);
+  }
 
   readonly #feedback = new FormFeedback(this);
   #scope?: DraftScope<Snapshot<Draft, V>>;
@@ -300,8 +304,7 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
         );
         await this.#focusField(Object.keys(this.refusal)[0]!);
       } else {
-        this.bottom =
-          code === "venue.detail_changed" ? t(this.settings.changedElsewhere) : codeMessage(code);
+        this.bottom = this.refusalMessage(code, params?.reason);
       }
     }
   }
@@ -351,7 +354,9 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
                     ),
                   ),
               })}
-              <p class="note">${t(settings.note)}</p>`
+              <p class="note" ?hidden=${!settings.note}>
+                ${settings.note ? t(settings.note) : nothing}
+              </p>`
           : nothing
       }
       <wt-form-actions slot="footer" .error=${bottom}>

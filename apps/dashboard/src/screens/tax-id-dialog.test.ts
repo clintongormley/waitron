@@ -1,0 +1,109 @@
+import { LiveData } from "@waitron/dashboard-kit";
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
+import { setLocale } from "../i18n/t.js";
+import "./venue-details-panel.js";
+
+afterEach(() => {
+  cleanupWidgets();
+  setLocale("en-GB");
+});
+
+async function business(activeReader = false, connected = true, available = true) {
+  setLocale("en-GB");
+  const model = venueDetailsFixture();
+  model.bankAccount = { iban: "ES1234", bankName: null };
+  const changeTaxId = vi.fn(async ({ taxId }: { taxId: string }) => {
+    model.issuer.taxId = taxId;
+    model.bankAccount = null;
+    return { model: structuredClone(model) };
+  });
+  const api = {
+    liveData: new LiveData(),
+    getVenueDetails: async () => structuredClone(model),
+    taxIdChangeState: async () => ({ available, activeReader, connected }),
+    changeTaxId,
+  };
+  const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-venue-details-panel"]>(
+    "dashboard-venue-details-panel",
+    { section: "business", api: api as unknown as import("../api/client.js").DashboardApi },
+  );
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("[data-test=issuer]")).toBeTruthy();
+  const button = () => root.querySelector<HTMLElement>("[data-test=change-tax-id]");
+  async function open() {
+    await expect.poll(button).toBeTruthy();
+    button()!.click();
+    const host = root.querySelector("dashboard-tax-id-dialog")!;
+    await expect.poll(() => host.shadowRoot?.querySelector("wt-input")).toBeTruthy();
+    const dialog = host.shadowRoot!;
+    const input = dialog.querySelector("wt-input")!;
+    const save =
+      dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save-tax-id]")!;
+    async function submit() {
+      input.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "B87654321" } }));
+      await host.updateComplete;
+      save.click();
+      await host.updateComplete;
+    }
+    return { dialog, input, save, submit };
+  }
+  return { root, button, open, changeTaxId };
+}
+
+it("leaves the tax ID read-only outside Preparation", async () => {
+  expect((await business(false, false, false)).button()).toBeNull();
+});
+
+it("shows what saving removes and updates the ID and account together", async () => {
+  const { open, root, changeTaxId } = await business();
+  const { dialog, input, save, submit } = await open();
+  expect(input.value).toBe("B12345678");
+  expect(save.disabled).toBe(true);
+  expect(dialog.textContent).toContain(
+    "Saving disconnects your card provider and removes the bank account.",
+  );
+  await submit();
+  expect(changeTaxId).toHaveBeenCalledWith({ taxId: "B87654321", expected: "B12345678" });
+  await expect
+    .poll(() => root.querySelector("[data-test=saved-taxId]")?.textContent)
+    .toBe("B87654321");
+  expect(root.querySelector("#business-card")?.textContent).not.toContain("ES1234");
+});
+
+it("locks the field and links to Card readers before typing", async () => {
+  const { dialog, input, save } = await (await business(true)).open();
+  expect(input.disabled).toBe(true);
+  expect(save.disabled).toBe(true);
+  expect(dialog.textContent).toContain(
+    "The tax ID cannot be changed while a card reader is set up.",
+  );
+  expect(dialog.textContent).not.toContain("Saving");
+  expect(dialog.querySelector('[href="/payments"]')?.textContent?.trim()).toBe("Card readers");
+});
+
+it.each([
+  ["venue.detail_invalid", "invalid", "This tax ID is not valid."],
+  ["venue.detail_invalid", "unchanged", "This is already the tax ID."],
+  ["venue.detail_changed", "", "The tax ID changed in another session."],
+  ["payment.provider_in_use", "", "while a card reader is set up", "/payments"],
+  ["sif.identity_change_waiting", "busy", "finishing another change"],
+  ["sif.identity_change_waiting", "live", "on a live restaurant"],
+  ["sif.identity_change_waiting", "spare", "another box", "/servers"],
+  [
+    "sif.identity_change_waiting",
+    "second_clock_missing",
+    "could not check its time",
+    "/box-status",
+  ],
+] as const)("explains %s %s", async (code, reason, words, href?: string) => {
+  const { open, changeTaxId } = await business(false, false);
+  changeTaxId.mockRejectedValueOnce({ code, params: { field: "taxId", reason } });
+  const { dialog, input, submit } = await open();
+  await submit();
+  await expect
+    .poll(() => input.error || dialog.querySelector("wt-form-actions")?.error)
+    .toContain(words);
+  if (href) expect(dialog.querySelector(`[href="${href}"]`)).toBeTruthy();
+});
