@@ -44,7 +44,11 @@ afterEach(() => {
   setLocale(locale);
 });
 
-async function draw(certificate: unknown, pressed = false) {
+async function draw(
+  certificate: unknown,
+  pressed = false,
+  failure?: { code: string; params: object },
+) {
   const ref = createRef<GoLiveCertificatePart>();
   const changed = vi.fn();
   const again = async (nowPressed: boolean) => {
@@ -56,6 +60,7 @@ async function draw(certificate: unknown, pressed = false) {
           taxId: "B12345674",
           busy: false,
           pressed: nowPressed,
+          failure,
           changed,
         },
         html`<a href="/x">Between</a>`,
@@ -233,4 +238,38 @@ it("changes language with the page", async () => {
   await vi.waitFor(() => expect(text(drawn.find("h2"))).toBe("Usar otro certificado"));
   expect(held(drawn)[2]).toEqual(["Hacienda no lo aceptó el 11 ene 2027. No dio el motivo.", true]);
   expect(password(drawn)!.error).toBe("Esta contraseña no abre el archivo.");
+});
+
+const refusedTest = (code: string) => ({
+  code: "go_live.refused",
+  params: { reason: "fiscal_test", status: "rejected", rejectionCodes: [code] },
+});
+const refusedCertificate = {
+  code: "setup.certificate_refused",
+  params: { reason: "unreadable" },
+};
+
+it.each([
+  [holding(), refusedTest("4112"), "Cannot be used for tax ID B12345674"],
+  [holding(), refusedCertificate, "This certificate cannot be used"],
+  [{ ...holding(), installed: null }, refusedCertificate, "This certificate cannot be used"],
+  // What the box reads in the certificate says more.
+  [
+    holding({ taxId: "B99999999", taxIdMatches: false }),
+    refusedCertificate,
+    "For tax ID B99999999, not B12345674",
+  ],
+])(
+  "asks for another once the run failed over the one it holds: %o %o",
+  async (card, failure, line) => {
+    const m = await draw(card, false, failure);
+    expect(text(m.find(".bad"))).toBe(line);
+    expect(text(m.find("h2"))).toBe("Use another certificate");
+    expect(m.find("wt-file-input")).not.toBeNull();
+  },
+);
+
+it("does not ask for another after a failure about something else", async () => {
+  const m = await draw(holding(), false, refusedTest("4104"));
+  expect(m.find(".another")).toBeNull();
 });

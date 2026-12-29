@@ -142,6 +142,8 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.go_live.not_accepted":
     "L’Agència Tributària no el va acceptar el {date}. No en va donar el motiu.",
   "aeat_certificate.go_live.other_taxpayer": "És del NIF {nif}, no del {taxId}",
+  "aeat_certificate.go_live.not_for_tax_id": "No serveix per al NIF {taxId}",
+  "aeat_certificate.go_live.unusable": "Aquest certificat no es pot fer servir",
   "aeat_certificate.go_live.valid_from": "Vàlid només a partir del {date}",
   "aeat_certificate.go_live.new": "Certificat nou",
   "aeat_certificate.go_live.another": "Fes servir un altre certificat",
@@ -498,6 +500,8 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
     "Després, les vendes continuen, però no s’envien a l’Agència Tributària fins que se n’instal·le un de nou.",
   "aeat_certificate.go_live.needed":
     "El servidor necessita el certificat de {name} per a enviar les teues vendes a l’Agència Tributària.",
+  "aeat_certificate.go_live.not_for_tax_id": "No servix per al NIF {taxId}",
+  "aeat_certificate.go_live.unusable": "Este certificat no es pot usar",
   "aeat_certificate.go_live.refused_expired": "Este certificat ha caducat.",
   "aeat_certificate.go_live.refused_not_yet_valid": "Este certificat encara no és vàlid.",
   "aeat_certificate.refused.passphrase_wrong": "La contrasenya no obri el fitxer.",

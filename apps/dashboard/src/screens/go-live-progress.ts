@@ -7,12 +7,15 @@ import { isRecoveryAnswer } from "@waitron/ui/src/recovery-answer.js";
 import { createWaitCountdown, formatRemaining } from "@waitron/ui/src/wait-countdown.js";
 import type { DashboardApi } from "../api/client.js";
 import type { GoLiveView } from "../api/servers-api.js";
+import { codeOf, paramsOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import type { GoLiveError } from "./go-live-causes.js";
+import { lacksTheRight, type GoLiveError } from "./go-live-causes.js";
 
-/** `stopped`: the box still holds Preparation closed. */
-export type GoLiveEnded = { live: true } | { failed: GoLiveError; stopped: boolean };
+/** `stopped`: the box still holds Preparation closed. `refused`: the person may no longer go live, and
+ * the run may go on. */
+export type GoLiveEnded =
+  { live: true } | { failed: GoLiveError; stopped: boolean } | { refused: GoLiveError };
 
 const ASK_EVERY_MS = 2_000;
 const LONG_RESTART_MS = 60_000;
@@ -20,7 +23,27 @@ const SHORT_WAIT_MS = 300_000;
 const STEPS = ["checking", "waiting", "saving", "restarting"] as const;
 type Step = (typeof STEPS)[number];
 /** Preparation is back and knows of no run: the box restarted before live was saved. */
-const UNKNOWN: GoLiveError = { code: "server.internal", params: {} };
+export const UNKNOWN: GoLiveError = { code: "server.internal", params: {} };
+
+/** The four steps, the first `reached` of them done. `long`: the one it is on takes longer. */
+export function goLiveSteps(reached: number, long = false) {
+  const steps = STEPS.map((name, at) => {
+    const state = at < reached ? "done" : at === reached ? "working" : "waiting";
+    const label =
+      long && at === reached
+        ? "go_live.restart_long"
+        : state === "done"
+          ? (`go_live.${name}_done` as const)
+          : (`go_live.${name}` as const);
+    return { name, label: t(label), state } as const;
+  });
+  return progressSteps(steps, {
+    done: t("go_live.step_done"),
+    working: t("go_live.step_working"),
+    waiting: t("go_live.step_waiting"),
+  });
+}
+export const ALL_STEPS = STEPS.length;
 
 /** Follows a Go live to its end by asking the box. Emits `go-live-ended` once, with a
  * `GoLiveEnded`; a box whose start failed gets the browser instead. */
@@ -107,6 +130,9 @@ export class GoLiveProgress extends LitElement {
       }
     } catch (error) {
       if (gone()) return;
+      const code = codeOf(error);
+      if (lacksTheRight(code))
+        return this.#end({ refused: { code, params: paramsOf(error) ?? {} } });
       if (this.step === "saving") this.#reach("restarting");
       const start = isUnreachableReadError(error)
         ? undefined
@@ -158,23 +184,8 @@ export class GoLiveProgress extends LitElement {
   }
 
   override render() {
-    const reached = STEPS.indexOf(this.step);
     const left = this.#left.remainingMs;
-    const steps = STEPS.map((name, at) => {
-      const state = at < reached ? "done" : at === reached ? "working" : "waiting";
-      const long = this.longRestart && at === reached;
-      const label = long
-        ? "go_live.restart_long"
-        : state === "done"
-          ? (`go_live.${name}_done` as const)
-          : (`go_live.${name}` as const);
-      return { name, label: t(label), state } as const;
-    });
-    return html`${progressSteps(steps, {
-        done: t("go_live.step_done"),
-        working: t("go_live.step_working"),
-        waiting: t("go_live.step_waiting"),
-      })}
+    return html`${goLiveSteps(STEPS.indexOf(this.step), this.longRestart)}
       <p role="status">${this.#announced()}</p>
       <p>${t(this.longRestart ? "go_live.restart_long_keep" : "go_live.keep_open")}</p>
       ${

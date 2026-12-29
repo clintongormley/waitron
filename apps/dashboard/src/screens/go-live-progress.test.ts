@@ -233,6 +233,18 @@ it("ends as failed when Preparation is back with no run, and only once the page 
   expect(m.ended.mock.calls).toEqual([[{ failed, stopped: false }]]);
 });
 
+it.each(["authorization.not_permitted", "person.suspended"])(
+  "ends when the person may no longer go live: %s",
+  async (code) => {
+    const m = await follow();
+    await m.next({ lost: { code, params: { permission: "node.manage" }, status: 403 } });
+    await m.pass(4_000);
+    const refused = { code, params: { permission: "node.manage" } };
+    expect(m.ended.mock.calls).toEqual([[{ refused }]]);
+    expect(m.api.getGoLive).toHaveBeenCalledTimes(2);
+  },
+);
+
 it("asks no more once it is off the page, not even about an answer still to come", async () => {
   const m = await follow();
   let answer!: (view: GoLiveView) => void;

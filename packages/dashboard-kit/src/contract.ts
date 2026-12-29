@@ -463,6 +463,8 @@ export interface GoLiveCertificateState {
   certificate: unknown;
   legalName: string;
   taxId: string;
+  /** Why the last run failed, until another begins. */
+  failure?: { code: string; params: object };
   busy: boolean;
   /** The page's own checks show once it was pressed. */
   pressed: boolean;
