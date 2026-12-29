@@ -1,10 +1,12 @@
 import { randomBytes } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import { recordSale } from "@waitron/core";
 import { credentialRevision, loadKeyRing, putCredential } from "@waitron/credentials";
 import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError } from "@waitron/shared";
 import { SOAP_ENDPOINTS_SELLO } from "@waitron/verifactu";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   makeAuthority,
@@ -13,11 +15,14 @@ import {
   startAnsweringServer,
   type AnsweringServer,
 } from "../test/certificate-fixtures.js";
-import { seedTaxpayerNodeSif, TAXPAYER_A } from "../test/fixtures.js";
+import { seedTaxpayerNodeSif, seedTaxpayerWithSif, TAXPAYER_A } from "../test/fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { RC4_CANDIDATE } from "../test/openssl-certificates.js";
+import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { mtlsFetch } from "./aeat-transport.js";
+import { VerifactuBackend } from "./backend.js";
 import { validateCertificate, type ValidateDeps } from "./certificate-validate.js";
+import { verifactuRecords } from "./schema/index.js";
 import { FISCAL_SLOT } from "./slot.js";
 
 vi.mock("./aeat-transport.js", async (importOriginal) => {
@@ -37,7 +42,7 @@ const ring = loadKeyRing({
 });
 
 type Answer = Parameters<typeof startAnsweringServer>[1];
-type Stored = { pfx: Buffer; passphrase: string; certKind?: string };
+type Stored = { pfx: Buffer; passphrase: string; certKind?: string; storedText?: string };
 
 const servers: AnsweringServer[] = [];
 afterEach(async () => {
@@ -50,7 +55,7 @@ async function store(file: Stored): Promise<string | null> {
       personId: null,
       purpose: "fiscal.aeat",
       value: {
-        pfxBase64: file.pfx.toString("base64"),
+        pfxBase64: file.storedText ?? file.pfx.toString("base64"),
         passphrase: file.passphrase,
         certKind: file.certKind ?? "sello",
       },
@@ -119,6 +124,7 @@ describe("validateCertificate", () => {
     ["no private key", () => authority.issue({ withKey: false }), UNREADABLE],
     ["a wrong passphrase", () => ({ ...good, passphrase: "other" }), UNREADABLE],
     ["too large a file", () => ({ ...good, pfx: randomBytes(101 * 1024) }), UNREADABLE],
+    ["file text that decodes to nothing", () => ({ ...good, storedText: "!!!!" }), UNREADABLE],
     ["an unknown stored type", () => ({ ...good, certKind: "bogus" }), UNREADABLE],
   ])("answers %s without asking AEAT", async (_name, file, answer) => {
     const f = await fixture(file());
@@ -218,6 +224,38 @@ describe("validateCertificate", () => {
     const onRequest = () => void store(authority.issue()).then(release);
     const f = await fixture(good, { hold, onRequest });
     await expect(f.run()).rejects.toMatchObject({ code: "fiscal.certificate_changed" });
+  });
+
+  it("lets a sale and its fiscal record commit while AEAT is asked", async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    let arrived!: () => void;
+    const asked = new Promise<void>((resolve) => (arrived = resolve));
+    const f = await fixture(good, { hold, onRequest: () => arrived() });
+    const { nodeId, seriesId } = await seedTaxpayerWithSif(suite.db, { nif: TAX_ID });
+    const answer = f.run();
+    try {
+      await Promise.race([asked, answer]);
+      const backend = new VerifactuBackend({
+        deploymentEnvironment: "production",
+        clock: steadyClock,
+        db: suite.db,
+      });
+      const sale = withTransaction(suite.db, (tx) =>
+        recordSale(tx, backend, saleInput({ nodeId, seriesId })),
+      ).then(({ saleId }) => saleId);
+      const saleId = await Promise.race([sale, delay(10_000, "waited for AEAT", { ref: false })]);
+      expect(saleId).not.toBe("waited for AEAT");
+      const records = await suite.db
+        .select({ saleId: verifactuRecords.saleId })
+        .from(verifactuRecords)
+        .where(eq(verifactuRecords.saleId, saleId));
+      expect(records).toEqual([{ saleId }]);
+    } finally {
+      release();
+    }
+    await expect(answer).resolves.toEqual({ reason: "valid" });
+    expect(f.server.requests()).toBe(1);
   });
 
   it.each([1, 2])("refuses when permission is refused at check %i", async (refusedAt) => {

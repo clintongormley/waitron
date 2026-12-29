@@ -889,7 +889,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
 
 describe("certificate check self-service choices", () => {
   const refusals: Array<[string, InstallAnswerView]> = [
-    ["HTTP 403", { outcome: "refused", reason: "aeat_http" }],
+    ["an HTTP error", { outcome: "refused", reason: "aeat_http" }],
     ["unexpected failure", { outcome: "refused", reason: "check_failed" }],
     ["unknown reason", { outcome: "refused", reason: "future_reason" }],
   ];

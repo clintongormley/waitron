@@ -45,7 +45,10 @@ function shipping(build: string, image: string): string[] {
   const problems: string[] = [];
   if (!build.includes("/certificate-open-entry.ts=dist/certificate-open.js"))
     problems.push("missing child build");
-  const copies = image.match(/^COPY\b(?:[^\n]*\\\n)*[^\n]*/gm) ?? [];
+  const runtime = image
+    .split(/^(?=FROM )/m)
+    .findLast((stage) => /^FROM \S+ AS runtime\n/.test(stage));
+  const copies = runtime?.match(/^COPY\b(?:[^\n]*\\\n)*[^\n]*/gm) ?? [];
   const copied = (file: string, to: string) =>
     copies.some((copy) => copy.includes(`/src/apps/server/dist/${file} `) && copy.endsWith(to));
   if (!copied("certificate-open.js", " /app/")) problems.push("missing image child");
@@ -58,13 +61,13 @@ it("builds and copies the program that opens a certificate, and its generated no
   const image = read("deploy/Dockerfile");
   expect(shipping(build, image)).toEqual([]);
   expect(shipping("", image)).toEqual(["missing child build"]);
-  expect(
-    shipping(build, image.replace("/src/apps/server/dist/certificate-open.js \\\n", "")),
-  ).toEqual(["missing image child"]);
-  expect(
-    shipping(
-      build,
-      image.replace("/src/apps/server/dist/certificate-open.js.NOTICES.txt \\\n", ""),
-    ),
-  ).toEqual(["missing child notices"]);
+  const without = (file: string) => image.replaceAll(`/dist/${file} `, "/dist/other ");
+  expect(shipping(build, without("certificate-open.js"))).toEqual(["missing image child"]);
+  expect(shipping(build, without("certificate-open.js.NOTICES.txt"))).toEqual([
+    "missing child notices",
+  ]);
+  expect(shipping(build, image.replace(" AS runtime\n", " AS another\n"))).toEqual([
+    "missing image child",
+    "missing child notices",
+  ]);
 });

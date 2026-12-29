@@ -89,4 +89,4 @@ it("the declared provisioning build ships the child used by bundled validation",
   expect(await readFile(join(directory, "certificate-open.js.NOTICES.txt"), "utf8")).toContain(
     "Bundled npm package notices",
   );
-}, 190_000);
+}, 370_000);

@@ -2254,9 +2254,7 @@ The historical run did not record its pipe ordering.
 The runner tests retain those two delayed-output cases and controlled checks for
 pipe end, close, cancellation, late messages and a pipe that outlives the child.
 Child evidence is delivered only after the recorded process exits; pipe draining
-stays within the existing total attempt budget. Run the server's
-`fiscal-certificate-diagnosis-runner.test.ts`
-and `fiscal-certificate-diagnosis-process.test.ts` together.
+stays within the existing total attempt budget.
 
 ## Real-process tests need time to observe child exit
 
@@ -2321,10 +2319,6 @@ With the source fixture it received `interrupted`/`unavailable` after a valid re
 `SIGTERM`; the standalone fixture completes. The original result, process-death, admission,
 cancellation, output-held and deadline assertions keep their existing bounds.
 
-Run it together with `fiscal-certificate-diagnosis-runner.test.ts` and
-`fiscal-certificate-diagnosis-bundle.test.ts`. The runner suite still launches the source fixture through `tsx`; this change does not
-qualify AEAT or alter the production runner.
-
 **28 December 2026 (A2574):** loading counts against a child's whole time limit too. Two recovery
 cases, in `hour-recovery-placement-1.test.ts` and `hour-recovery-placement-3.test.ts`, started a
 child that loaded about 1,500 source files through `tsx`, which took 3.5 to 5.8 s on a Mac.
@@ -2338,15 +2332,6 @@ A test that gives a real file copy a short deadline also measures the machine ru
 Use controlled `setTimeout` and `clearTimeout` callbacks when checking cancellation and settlement
 ordering. Keep the filesystem real, wait for the destination result, then advance the timer.
 Keep real-time deadline coverage in tests that check cancellation itself.
-
-A1257's one-millisecond certificate startup case kept that same work budget for
-its subsequent no-child admission check. Main run `41032398364` refused that
-second check from the runner's elapsed-work guard. A controlled monotonic-clock
-probe reproduced the refusal by advancing two milliseconds during the second
-attempt, then accepted the same `"next"` result with a fixed clock. The startup
-case now keeps the real clock through child termination and its elapsed-time
-assertion, then fixes only the follow-up check's clock. Its original assertions
-and deadline values remain unchanged.
 
 A1035 reproduced the folder failure from main run `39976326621` with 150 ms of synchronous work
 after both destinations started. Each had its own 100 ms timer: both fired at about 150 ms,
