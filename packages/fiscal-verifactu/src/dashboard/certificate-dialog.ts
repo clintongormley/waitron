@@ -83,6 +83,11 @@ export class AeatCertificateDialog extends LitElement {
     baseStyles,
     exportGuidesStyles,
     css`
+      /* A wt-dialog is as wide as its content, which changes with the file and any refusal. */
+      wt-dialog::part(dialog) {
+        width: var(--wt-modal-compact-width);
+        box-sizing: border-box;
+      }
       .form {
         display: grid;
         gap: var(--wt-space-4);

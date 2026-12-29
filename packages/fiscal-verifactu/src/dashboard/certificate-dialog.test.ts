@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { render } from "lit";
 import { EMPTY_REQUIRED, applyTokens } from "@waitron/ui";
 import {
@@ -189,6 +189,70 @@ describe("dashboard-aeat-certificate-dialog", () => {
     const { dialog } = await open({ reads: [async () => view({ practice: true })] });
     expect(q(dialog, "wt-dialog").getAttribute("heading")).toBe("Replace AEAT certificate");
     expect(q(dialog, "[data-test=certificate-intro]")).toBeNull();
+  });
+
+  describe.each([
+    [1280, 448],
+    [390, 351],
+  ])("in a %i px wide browser", (width, expected) => {
+    const original = [innerWidth, innerHeight] as const;
+    beforeEach(() => page.viewport(width, 900));
+    afterEach(() => page.viewport(...original));
+
+    describe.each(["en", "es"])("%s", (language) => {
+      it.each([
+        ["a first certificate, live", { revision: null, installed: null }],
+        [
+          "a first certificate, Preparation",
+          { revision: null, installed: null, practice: true as const },
+        ],
+        ["a replacement, live", {}],
+        ["a replacement, Preparation", { practice: true as const }],
+      ])("keeps one width through a chosen file and refusals: %s", async (_, card) => {
+        setLocale(language);
+        const answers: InstallAnswerView[] = [
+          { outcome: "refused", reason: "passphrase_wrong", field: "passphrase" },
+          { outcome: "refused", reason: "check_failed" },
+        ];
+        const { dialog } = await open({
+          reads: [async () => view(card)],
+          install: async () => answers.shift()!,
+        });
+        const root = q(dialog, "wt-dialog").shadowRoot!;
+        const shape = () => {
+          const body = root.querySelector<HTMLElement>(".body")!;
+          return {
+            width: root.querySelector("dialog")!.offsetWidth,
+            sideways: body.scrollWidth > body.clientWidth,
+          };
+        };
+        const steady = { width: expected, sideways: false };
+        const seen = { empty: shape() } as Record<string, ReturnType<typeof shape>>;
+
+        await choose(dialog, new File([BYTES], "a.p12"));
+        await fileField(dialog).updateComplete;
+        seen.chosen = shape();
+
+        await type(dialog, "x");
+        await press(dialog);
+        await vi.waitFor(() => expect(passField(dialog).error).not.toBe(""));
+        await passField(dialog).updateComplete;
+        seen.refusedField = shape();
+
+        await type(dialog, "y");
+        await press(dialog);
+        await vi.waitFor(() => expect(actions(dialog).error).not.toBe(""));
+        await actions(dialog).updateComplete;
+        seen.refusedBottom = shape();
+
+        expect(seen).toEqual({
+          empty: steady,
+          chosen: steady,
+          refusedField: steady,
+          refusedBottom: steady,
+        });
+      });
+    });
   });
 
   it("asks for no certificate type: the server reads it from the file", async () => {
