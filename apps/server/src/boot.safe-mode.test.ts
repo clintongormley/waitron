@@ -1,11 +1,18 @@
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { drain } from "@waitron/fiscal-verifactu";
+import { decodeRegistroRow, fromRegistroRow } from "@waitron/fiscal-verifactu/src/registro-row.js";
 import { openFreshManagementSession } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { checkChain } from "@waitron/verifactu";
+import { createFakeAeat } from "@waitron/verifactu/testing";
+import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
+import { provisionBillVenue } from "./testing/bill-venue.js";
+import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import {
   ephemeralServerFixture,
   withTradingBootServer,
@@ -106,3 +113,78 @@ it.each([true, false])(
     );
   },
 );
+
+it("keeps selling and filing in one series and chain across a safe start and return", async () => {
+  const db = suite.db;
+  const {
+    cfg: { nodeId },
+    cookie,
+    offerFor,
+  } = await provisionBillVenue(db, { printReceipts: true });
+  const sell = async (base: string, safe: boolean) => {
+    const equipment = await fetch(base + "/api/device/equipment", { headers: { cookie } });
+    expect(equipment.status).toBe(200);
+    const { notices } = (await equipment.json()) as { notices: { code: string }[] };
+    expect(notices.some((n) => n.code === "box.safe_mode")).toBe(safe);
+    const id = randomUUID();
+    const response = await fetch(base + "/api/working-orders/" + id + "/payments", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({
+        dining: "eat_in",
+        submissionId: id,
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered: "3.00",
+        basket: { lines: [{ menuItemId: offerFor("Small beer"), quantity: "1" }] },
+      }),
+    });
+    expect(response.status, await response.text()).toBe(200);
+  };
+  await withTradingBootServer(
+    {
+      db,
+      nodeId,
+      scratchPrefix: "safe-sales-",
+      httpPort,
+      start: async (env) => {
+        const file = join(env.WAITRON_STATE_DIR!, "safe-mode.json");
+        const boot = () => startServer(env, env, { boxHost: synchronisedBoxHost() });
+        for (const attempt of [0, 1, 2]) {
+          if (attempt === 1) await writeFile(file, JSON.stringify({ nodeId }));
+          const server = await boot();
+          try {
+            await sell("http://127.0.0.1:" + httpPort(), attempt > 0);
+          } finally {
+            await server.close();
+          }
+        }
+        await unlink(file);
+        return boot();
+      },
+    },
+    (base) => sell(base, false),
+  );
+  const records = db
+    .all<Record<string, unknown>>(sql`select * from verifactu_records order by secuencia`)
+    .map((row) => fromRegistroRow(decodeRegistroRow(row)));
+  expect(records).toHaveLength(4);
+  expect(checkChain(records)).toEqual({ scope: "complete", issues: [] });
+  for (const [index, record] of records.entries()) {
+    expect(record).toEqual({
+      ...records[0],
+      IDFactura: { ...records[0]!.IDFactura, NumSerieFactura: `A/${index + 1}` },
+      FechaHoraHusoGenRegistro: record.FechaHoraHusoGenRegistro,
+      Encadenamiento: record.Encadenamiento,
+      Huella: record.Huella,
+    });
+  }
+  const now = new Date();
+  const client = createFakeAeat({ serverNow: now }).client();
+  const result = await drain(
+    { db, environment: "preproduction", resolveClient: async () => client, skipRetryMs: 300_000 },
+    now,
+  );
+  expect(result.recordsAccepted).toBe(4);
+}, 60_000);
