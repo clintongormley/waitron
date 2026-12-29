@@ -211,11 +211,11 @@ describe("drain — the name in an envío's heading", () => {
     const seeded = await seedPendingEnvios(suite.db, { count: 1 });
     const aeat = createFakeAeat({ serverNow: new Date("2026-07-21T00:00:00Z") });
     const client = aeat.client();
-    const asked: string[] = [];
+    const asked: (string | undefined)[] = [];
     const resolveClient = staticResolver({
       ...client,
       consultar: (cabecera, filtro) => {
-        asked.push(cabecera.ObligadoEmision.NombreRazon);
+        asked.push(cabecera.ObligadoEmision?.NombreRazon);
         return client.consultar(cabecera, filtro);
       },
     });
