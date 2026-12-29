@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import type { WtDialog, WtMasterKeyInput } from "@waitron/ui";
+import { PACK_WARNING } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { DashboardApi } from "../api/client.js";
 import type { MadeRecoveryPack, RecoveryPackStatus } from "../api/backup-api.js";
@@ -473,7 +474,7 @@ describe("the new master key", () => {
   it("uses the Valencian warning in the pack window", async () => {
     const { el } = await shown("ca-ES-valencia");
     expect(words(el.shadowRoot!.querySelector("[data-test=shown-warning]"))).toBe(
-      "Este paquet de recuperació només es mostra una vegada.",
+      PACK_WARNING["ca-ES-valencia"],
     );
   });
   it("reports the new key when the Backups card hands over its PDF", async () => {
