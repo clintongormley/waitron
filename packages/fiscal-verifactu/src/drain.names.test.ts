@@ -262,7 +262,10 @@ describe("drain — the name in an envío's heading", () => {
       sifId: sortsFirst("c1"),
       firstSecuencia: 100,
       entorno: "preproduction",
-      rows: [{ nombreRazonEmisor: OLD, generadoEn: generatedAt(0) }],
+      rows: [
+        { nombreRazonEmisor: OLD, generadoEn: generatedAt(0) },
+        { nombreRazonEmisor: OLD, generadoEn: generatedAt(1) },
+      ],
     });
     const renamed = await seedPinnedChain(suite.db, seeded, {
       sifId: sortsLast("c1"),
@@ -281,7 +284,7 @@ describe("drain — the name in an envío's heading", () => {
       { cabecera: NEW, records: renamed.registroIds.map((ref) => ({ name: NEW, ref })) },
     ]);
     expect(result.batchesSent).toBe(1);
-    expect(await estados(refused.registroIds)).toEqual(["pendiente"]);
+    expect(await estados(refused.registroIds)).toEqual(["pendiente", "pendiente"]);
     expect(await incidentCodes()).toEqual(["fiscal.environment_mismatch"]);
   });
 });
