@@ -292,6 +292,7 @@ export async function readBillAdvances(
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billAdvances.billPaymentId,
       applied: billPayments.applied,
+      kept: keptOfPaymentSql,
       method: billPayments.method,
       saleId: sales.id,
       code: invoiceSeries.code,
@@ -412,13 +413,21 @@ function keptCredit(
   return { groups: [{ rate, ...splitGross(applied, rate) }], gross: applied };
 }
 
+/** The tips staff kept from the payment of the query, in cents: a bill took them off with the rest. */
+export const keptOfPaymentSql =
+  sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k where k.bill_payment_id = ${billPayments}.id)`.mapWith(
+    Number,
+  );
+
 /** Whether Keep the difference took a booking's payment off its bill for less than it paid. */
 export function tookLessThanPaid(advance: {
   method: BillPaymentMethod;
   applied: number;
+  /** {@link keptOfPaymentSql}. */
+  kept: number;
   total: number;
 }): boolean {
-  return advance.method === "booking_advance" && advance.applied < advance.total;
+  return advance.method === "booking_advance" && advance.applied + advance.kept < advance.total;
 }
 
 /** Refuses an edit leaving a reopened bill overpaid by more than its payments, but a booking's that

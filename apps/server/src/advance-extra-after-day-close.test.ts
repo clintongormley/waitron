@@ -584,15 +584,16 @@ it("opens a closed bill at all it is overpaid, offering all of it", async () => 
   const { billExtra } = (await send(app, cookie, "GET", giveBack)).json;
   expect(billExtra).toMatchObject({ held: "3.00", overpaid: "12.00" });
   expect(billExtra).toMatchObject({ inAdvances: true });
-  expect(await keep("12.00")).toMatchObject({ json: { code: "bill.below_advances" } });
-  ok(await keep("8.00"));
+  expect(await keep("8.00")).toMatchObject({
+    json: { code: "bill.overpaid_changed", params: { overpaid: "12.00" } },
+  });
+  expect(await listed(bill)).toEqual([1200]);
+  ok(await keep("12.00"));
   const opened = await onAdvance.balance(bill);
-  expect(opened).toMatchObject({ outstanding: "0.00", overpaid: "4.00" });
-  expect(opened.refundDestinations!.overpaid.map(({ maximum }) => maximum)).toEqual([
-    "4.00",
-    "4.00",
-  ]);
-  expect(await inTableList()).toEqual([undefined, "4.00"]);
+  expect(opened).toMatchObject({ outstanding: "0.00", overpaid: "0.00", tips: "12.00" });
+  expect(opened.refundDestinations!.overpaid).toEqual([]);
+  expect(await inTableList()).toEqual([undefined, undefined]);
+  expect(advances.keptAndDeclared(bill)).toEqual({ kept: 1600, declared: 1600 });
 });
 
 it("keeps a bill closed at 0.00 on its own day, also once paid more and refunded", async () => {

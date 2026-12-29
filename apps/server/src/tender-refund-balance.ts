@@ -5,7 +5,7 @@ import {
   returnedElsewhere,
   usedByPayment,
 } from "./closed-bill-money.js";
-import { and, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   billAdvances,
   receivedBeforeTip,
@@ -32,6 +32,7 @@ import {
 } from "@waitron/shared";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import type { RefundableTender } from "./tender-refund-types.js";
+import { keptOfPaymentSql } from "./bill-advances.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import "./errors.js";
 
@@ -141,7 +142,7 @@ async function bookingPaymentRefundable(
       and(
         eq(billAdvances.advanceSaleId, saleId),
         inArray(workingOrders.status, ["open", "placed", "settled"]),
-        gte(billPayments.applied, paid),
+        sql`${billPayments.applied} + ${keptOfPaymentSql} >= ${paid}`,
       ),
     );
   return (
@@ -255,12 +256,22 @@ export async function readRefundableTenders(
   const blocked = emergencyRefundTenders(tx, [saleId]);
   const result: RefundableTender[] = [];
   for (const row of rows) {
+    // A booking's tender names no bill payment: its kept tip is found through the bill that took it off.
+    const [booked] =
+      row.billPaymentId === null
+        ? await tx
+            .select({ kept: keptOfPaymentSql })
+            .from(billAdvances)
+            .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+            .where(eq(billAdvances.advanceSaleId, saleId))
+        : [];
+    const keptTip = centsToDecimal(booked?.kept ?? 0);
     const refundable =
       row.method === "cash" ||
       row.method === "card" ||
       (row.method === "other" &&
         (await bookingPaymentRefundable(tx, saleId, decimalToCents(row.amount), closedBooking)));
-    if (!refundable) continue;
+    if (!refundable && !booked?.kept) continue;
     const returns = ledger.filter(
       (refund) => refund.tenderId === row.id && refund.state !== "failed",
     );
@@ -269,7 +280,7 @@ export async function readRefundableTenders(
     // A reopened bill can move meal money into tips. A Keep from outside
     // the tender cannot reduce the meal or add a tip to that tender.
     const amount = addDecimal(row.amount, centsToDecimal(used.get(row.billPaymentId ?? "") ?? 0));
-    let meal = subtractDecimal(amount, row.tipAmount);
+    let meal = subtractDecimal(subtractDecimal(amount, row.tipAmount), keptTip);
     if (original) {
       const returned = sumDecimals(
         priorBill
@@ -337,6 +348,7 @@ export async function readRefundableTenders(
             );
       [applied, tip] = subtractUnmatchedProviderReturns(applied, tip, provided, accounted);
     }
+    if (!refundable) applied = ZERO;
     const cardOnly = blocked.has(row.id) && (await canRetryCollection(tx, row.id));
     if (blocked.has(row.id) && !cardOnly) applied = tip = ZERO;
     if (compareDecimal(addDecimal(applied, tip), ZERO) === 0 && pending === undefined) continue;

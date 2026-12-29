@@ -343,7 +343,7 @@ describe("the money on a reopened bill", () => {
     expect(await partyBillOf(partyId, tabId)).not.toHaveProperty("keptTip");
   });
 
-  it("keeps nothing when the extra includes a receipted advance", async () => {
+  it("requires the whole extra including the receipted advance", async () => {
     const id = await seated("Salad bowl");
     await advance(id, "10.00");
     await pay(id, "cash", "5.00");
@@ -352,11 +352,13 @@ describe("the money on a reopened bill", () => {
       where working_order_id = ${id}`);
     const before = await balanceOf(id);
     expect(before).toMatchObject({ total: "6.00", overpaid: "9.00" });
-    expect(await keepAsTip(id, "9.00")).toMatchObject({
+    expect(await keepAsTip(id, "5.00")).toMatchObject({
       status: 409,
-      json: { code: "bill.below_advances", params: { advances: "10.00", excess: "4.00" } },
+      json: { code: "bill.overpaid_changed", params: { overpaid: "9.00" } },
     });
     expect(await balanceOf(id)).toEqual(before);
+    ok(await keepAsTip(id, "9.00"));
+    expect(await balanceOf(id)).toMatchObject({ total: "6.00", overpaid: "0.00", tips: "9.00" });
   });
 
   it("keeps as a tip only the €4.50 really overpaid after €5 went back to the first card", async () => {

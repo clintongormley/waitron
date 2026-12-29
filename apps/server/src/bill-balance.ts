@@ -297,7 +297,7 @@ async function refundDestinations(
   const { booked, guests } = byBooking(advances);
   let sources = payable.filter(({ row }) => !advanced.has(row.id));
   const kept = new Map<string, number>();
-  if (sources.some(({ row }) => row.tip > 0)) {
+  if (payable.some(({ row }) => row.tip > 0)) {
     for (const { paymentId, remaining } of await keptTipShares(tx, [workingOrderId]))
       kept.set(paymentId, (kept.get(paymentId) ?? 0) + remaining);
   }
@@ -320,6 +320,9 @@ async function refundDestinations(
     for (const { paymentId, held } of excesses) applied.set(paymentId, held);
     // Money with no receipt of its own goes back first, so fewer receipts are corrected.
     sources = [...sources, ...guests, ...booked];
+  }
+  for (const payment of advances) {
+    if (kept.has(payment.row.id) && !sources.includes(payment)) sources.push(payment);
   }
   for (const { row } of sources) {
     const card = cards.get(row.id);

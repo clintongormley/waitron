@@ -2260,28 +2260,25 @@ describe("a closed bill whose advance holds more than it took off", () => {
     expect(await statusOf(venue, billId)).toBe("settled");
     return { billId, paymentId };
   }
-  const refusal = { advances: "10.00", excess: "4.00" };
 
-  it("refuses to keep an advance's extra as tip", async () => {
+  it("keeps the guest advance’s extra without issuing another meal receipt", async () => {
     const { billId } = await closedBelowAdvance();
-
-    expect(await keepAsTip(billId, "4.00")).toMatchObject({
-      status: 409,
-      json: { code: "bill.below_advances", params: { workingOrderId: billId, ...refusal } },
-    });
+    const before = await invoicesOf(billId);
+    expect(await keepAsTip(billId, "4.00")).toMatchObject({ status: 200 });
+    expect(await balanceOf(billId)).toMatchObject({ tips: "4.00", overpaid: "0.00" });
+    expect(await invoicesOf(billId)).toEqual(before);
   });
 
-  it("still keeps the bill's own extra", async () => {
+  it("refuses a stale sum before keeping both the cash and the advance’s extra", async () => {
     const { billId, paymentId } = await closedBelowAdvance("5.00");
-
-    expect(await keepAsTip(billId, "9.00")).toMatchObject({
+    expect(await keepAsTip(billId, "9.01")).toMatchObject({
       status: 409,
-      json: { code: "bill.below_advances", params: { workingOrderId: billId, ...refusal } },
+      json: { code: "bill.overpaid_changed", params: { workingOrderId: billId, overpaid: "9.00" } },
     });
     expect(await paymentOf(paymentId!)).toEqual({ applied: "0.00", tip: "0.00" });
-
-    expect(await keepAsTip(billId, "5.00")).toMatchObject({ status: 200 });
+    expect(await keepAsTip(billId, "9.00")).toMatchObject({ status: 200 });
     expect(await paymentOf(paymentId!)).toEqual({ applied: "0.00", tip: "5.00" });
+    expect(await balanceOf(billId)).toMatchObject({ tips: "9.00", overpaid: "0.00" });
   });
 });
 
