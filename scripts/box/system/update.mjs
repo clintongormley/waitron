@@ -30,6 +30,23 @@ async function upgradeWaits(folder) {
   return files.some((name) => name !== "attempt.json.tmp");
 }
 
+/** Whether a trial is open, by its mark or its record. */
+export const trialOpen = async (paths) =>
+  Boolean((await readNotes(paths)).mark) || (await readState(paths))?.state === "trial";
+
+/** Whether Waitron itself passed: without that, a trial would accept a copy that cannot sell. */
+export const canSell = (passed) =>
+  ["container:app", "waitron"].every((name) => passed.includes(name));
+
+/** The record of the copy of `date`, unless a restart into it must be refused. */
+export async function readyCopy({ date, paths, refused, to }) {
+  if (refused) throw failed(refused);
+  const state = await readState(paths);
+  if (state?.state !== "ready" || state.date !== date || state.system !== to)
+    throw failed("not_ready");
+  return state;
+}
+
 /**
  * Makes an updated copy of the running system, up to its disk key. The running system stays as it
  * is; a step that fails deletes the copy and is recorded.
@@ -52,8 +69,7 @@ async function prepare({
     step = next;
     return record("preparing");
   };
-  if ((await readNotes(paths)).mark || (await readState(paths))?.state === "trial")
-    throw failed("trial_open");
+  if (await trialOpen(paths)) throw failed("trial_open");
   try {
     if (refused) throw failed(refused);
     if (date <= (await fs.readFile(paths.systemDate, "utf8")).trim()) throw failed("date");
@@ -106,14 +122,10 @@ async function restart({
   waitMs = 60_000,
   sleep = delay,
 }) {
-  if (refused) throw failed(refused);
-  const state = await readState(paths);
-  if (state?.state !== "ready" || state.date !== date || state.system !== to)
-    throw failed("not_ready");
-  // The trial asks only for what passes here, so without these it would accept a copy that cannot sell.
+  const state = await readyCopy({ date, paths, refused, to });
   const until = performance.now() + waitMs;
   let passed = await checks();
-  while (!["container:app", "waitron"].every((name) => passed.includes(name))) {
+  while (!canSell(passed)) {
     if (performance.now() >= until) throw failed("not_running");
     await sleep(2000);
     passed = await checks();
@@ -135,11 +147,13 @@ async function restart({
   }
 }
 
-/** Runs the service's step for the day that was asked for, under the upgrade lock. */
-export async function runStep(step, { paths = SYSTEM_PATHS, ...box } = {}) {
-  const date = (await fs.readFile(paths.request, "utf8")).trim();
+/**
+ * Runs `work` under the upgrade lock with the running system, the other one, and why a restart must
+ * be refused, if it must.
+ */
+export async function underLock(paths, work) {
   const { running: from } = await readNotes(paths);
-  if (!from || !isDay(date)) throw failed("arguments");
+  if (!from) throw failed("arguments");
   const to = from === "a" ? "b" : "a";
   const lock = await fs.open(paths.lock, "a", 0o600);
   try {
@@ -149,10 +163,19 @@ export async function runStep(step, { paths = SYSTEM_PATHS, ...box } = {}) {
     if (status !== 0) throw failed("busy");
     // A folder that cannot be read counts as waiting, as it does there.
     const refused = (await upgradeWaits(paths.upgrades).catch(() => true)) && "upgrade_pending";
-    await { prepare, restart }[step]({ date, paths, refused, from, to, ...box });
+    await work({ from, to, refused });
   } finally {
     await lock.close();
   }
+}
+
+/** Runs the service's step for the day that was asked for, under the upgrade lock. */
+export async function runStep(step, { paths = SYSTEM_PATHS, ...box } = {}) {
+  const date = (await fs.readFile(paths.request, "utf8")).trim();
+  if (!isDay(date)) throw failed("arguments");
+  await underLock(paths, (found) =>
+    ({ prepare, restart })[step]({ date, paths, ...found, ...box }),
+  );
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))

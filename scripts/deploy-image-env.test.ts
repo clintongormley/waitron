@@ -1253,7 +1253,7 @@ describe("the host modules a box carries", () => {
       "system-update file loop",
     ).split(" ");
     const needed = new Set(["system/copy.sh"]);
-    for (const file of ["system/update.mjs", "system/services.mjs"])
+    for (const file of ["system/update.mjs", "system/services.mjs", "system/system-host.mjs"])
       for (const module of importClosure(file)) needed.add(module);
     expect([...image].sort()).toEqual([...needed].sort());
     expect(
@@ -1268,6 +1268,9 @@ describe("the host modules a box carries", () => {
     expect(BUILD).toMatch(/^install .*\/waitron-system-update@\.service" "\$root\/etc\/systemd/m);
     expect(read("deploy/box/waitron-system-update@.service")).toContain(
       `\nExecStart=/usr/bin/node ${box}/system-update/system/update.mjs %i\n`,
+    );
+    expect(read("deploy/box/waitron-box.sh")).toContain(
+      '\nSYSTEM_HOST="$HOST_DIR/box/system-update/system/system-host.mjs"\n',
     );
   });
 

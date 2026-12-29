@@ -2296,6 +2296,7 @@ describe("system requests", () => {
     ["a time while idle", { at: recorded.at }],
     ["no target", { ...recorded, state: "ready", target: null }],
     ["a time without a zone", { ...recorded, state: "ready", at: "2026-12-26T21:00:00.000" }],
+    ["a time on no real day", { ...recorded, state: "ready", at: "2026-02-30T21:00:00.000Z" }],
     ["preparing without its step", { ...recorded, state: "preparing" }],
     ["a step while ready", { ...recorded, state: "ready", step: "copy" }],
     ["an unknown reason", { ...recorded, state: "failed", reason: "container:app" }],

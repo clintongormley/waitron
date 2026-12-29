@@ -22,6 +22,8 @@ NETWORK_HOST="${WAITRON_TEST_HOST_ROOT:-}/opt/waitron-host/box/network-host.mjs"
 NETWORK_CHANGE="${WAITRON_TEST_HOST_ROOT:-}/opt/waitron-host/box/network-change.mjs"
 HOST_DIR="${WAITRON_HOST_DIR:-${WAITRON_TEST_HOST_ROOT:-}/opt/waitron-host}"
 STORAGE_HOST="$HOST_DIR/box/storage/storage-host.mjs"
+SYSTEM_HOST="$HOST_DIR/box/system-update/system/system-host.mjs"
+SYSTEM_DATE="${WAITRON_TEST_HOST_ROOT:-}/etc/waitron-system"
 HOST_NODE="$HOST_DIR/node/bin/node"
 
 # 2024-10-28T00:00:00Z and 2100-01-01T00:00:00Z, in milliseconds.
@@ -393,6 +395,17 @@ main() {
     else
       refuse host_failed
     fi
+    exit 0
+  fi
+  if [[ "$line" = "system.read "* || "$line" = "system.prepare "* || "$line" = "system.restart "* ]] && [ -f "$SYSTEM_HOST" ] && [ -f "$SYSTEM_DATE" ]; then
+    if [[ "$line" != "system.read "* ]]; then
+      umask 077
+      mkdir -p -m 0700 "$STATE_DIR"
+      exec 9> "$STATE_DIR/system.lock"
+      if ! flock -n 9; then refuse busy; exit 0; fi
+    fi
+    # Resolved first, as for box/storage above.
+    if reply="$(printf '%s' "$line" | node "$(readlink -f -- "$SYSTEM_HOST")")"; then answer "$reply"; else refuse host_failed; fi
     exit 0
   fi
   if [ ${#line} -gt 700 ]; then refuse request_invalid; exit 0; fi

@@ -97,7 +97,7 @@ done
 install -D -m 0644 "$repo/scripts/box/upgrades/contracts.mjs" "$root/opt/waitron-host/box/upgrades/contracts.mjs"
 # The system update's own set, laid out as deploy/waitron.sh's install_upgrade_driver replaces it.
 system_update="$root/opt/waitron-host/box/.system-update.recipe/set"
-for file in system/update.mjs system/services.mjs system/copy.sh system/start-record.mjs system/checks.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs; do
+for file in system/update.mjs system/services.mjs system/system-host.mjs system/copy.sh system/start-record.mjs system/checks.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs host-protocol.mjs name-tag.mjs wifi-boot-copy.mjs wifi-record.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs; do
   install -D -m 0644 "$repo/scripts/box/$file" "$system_update/$file"
 done
 ln -s .system-update.recipe/set "$root/opt/waitron-host/box/system-update"

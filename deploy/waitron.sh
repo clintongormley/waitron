@@ -422,7 +422,7 @@ BOX_STORAGE_MODULES="storage-host.mjs host-protocol.mjs name-tag.mjs upgrades/co
 BOX_STORAGE="$WAITRON_HOST_DIR/box/storage"
 # What a system update and its trial need. An upgrade reads this list in the new version's
 # waitron.sh, not here, so a file added later still reaches an older box.
-BOX_SYSTEM_UPDATE_FILES="system/update.mjs system/services.mjs system/copy.sh system/start-record.mjs system/checks.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs"
+BOX_SYSTEM_UPDATE_FILES="system/update.mjs system/services.mjs system/system-host.mjs system/copy.sh system/start-record.mjs system/checks.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs host-protocol.mjs name-tag.mjs wifi-boot-copy.mjs wifi-record.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs"
 BOX_SYSTEM_UPDATE="$WAITRON_HOST_DIR/box/system-update"
 # systemd's PATH for a service (systemd-path search-binaries-default, systemd 257 on Debian 13).
 SERVICE_PATH_DIRS="/usr/local/sbin /usr/local/bin /usr/sbin /usr/bin"
