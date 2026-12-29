@@ -49,6 +49,19 @@ No servidor principal, abre **Sistema → Servidores**, abre o menú da fila do 
 
 Se a lista non se volve cargar despois de **Retira do local** ou **Quita da lista**, escolle **Téntao de novo** para ver a lista actual antes de facer outro cambio.
 
+## Inicia en modo seguro {#safe-mode}
+
+Se o servidor principal falla varias veces ao arrancar, abre o seu enderezo seguro. Se aparece
+**Inicia en modo seguro**, escolle esa opción, introduce o contrasinal dun administrador e confirma.
+
+Podes seguir tomando pedidos, envialos á cociña, imprimir e cobrar en efectivo. Para cobrar con
+tarxeta, usa un datáfono independente. As reservas consérvanse, pero non se ven. Desactívanse
+os pedidos en liña e os servizos de Waitron Cloud, incluídas as copias de seguridade e os correos.
+
+O modo seguro segue activo aínda que reinicies o servidor. Cando poidas interromper o servizo,
+escolle **Rematar o modo seguro** no Panel como administrador e confirma. O servidor tenta
+arrancar con normalidade.
+
 ## Restablece un servidor de Demostración ou Preparación {#reset-this-box}
 
 Abre **Servidores** no enderezo do propio servidor e escolle **Restablece este servidor** no menú da fila **Este servidor**. Precisas o permiso **Xestiona servidores**. Se o servidor de reserva aínda forma parte do local, segue [Retira un servidor de reserva](servers.md#remove-a-spare).

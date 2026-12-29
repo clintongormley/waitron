@@ -1517,11 +1517,11 @@ code from one table (`START_FAILURE_CAUSES`, `apps/server/src/start-failure-caus
 page's language. The rows and forms for **Recover from backup**, **Set up again**, **Discard this recovery**,
 **Reset this box** and **Go back to Preparation** warn about possible loss. A code the table does not hold gives "Waitron did not start".
 
-Each way out the box allows is a row that opens a page of its own (`/?bookings`, `/?go-back`,
+Each way out the box allows is a row that opens a page of its own (`/?safe`, `/?go-back`,
 `/?reset`, `/?discard`, `/?recover`, `/?set-up`, `/?setup`), over HTTPS only. For damaged data or settings, **Open setup**
 asks for the administrator password when the box can read it. A readable restaurant with no
 administrator password has no row. Only the last browser to open setup can use the two choices.
-**Back** ends that permission. The box checks its role again before moving files. **Start without bookings** stands only where the page names
+**Back** ends that permission. The box checks its role again before moving files. **Start in safe mode** stands only where the page names
 no cause. On the page for wrong data, a spare or replaced box, or a spare taking over, shows **Try again** and no form, and refuses that form posted directly: the restaurant sells, or may sell, on another box. On all but the spare taking over, the title says that this is not the main box. Below come the steps to the spare box, or to another box for a live restaurant, where the
 cause and the box's place in the pair call for them. The place is read once, from the closed databases
 and the marks beside them, when the page is built (`apps/server/src/start-failure-box.ts`); files that
@@ -1822,9 +1822,16 @@ registry entries and unreadable spreads. The test header defines its limits.
 - Computed property names, whole objects passed by reference, error subclasses and free text are
   outside the scan. The watchdog writes directly to the log.
 
-### Bookings recovery (A483, 14 November 2026)
+### Safe mode (A2555)
 
-After failed starts reach the existing recovery level, a page that names no cause offers **Start without bookings** when Bookings is effectively On, including an absent override. It opens a form of its own, whose button is **Switch Bookings off and start again**. HTTPS, a local primary role (including a sole box with no saved role row) and an active administrator password are required; Stop changes nothing. The action saves only Bookings Off under the venue lock, then clears failed starts and restarts after the response. It does not offer this action for full-disk, refused-before-start or stopped-while-running pages, and a spare or replaced box refuses it. `recovery-bookings.test.ts` covers saved settings and failed-save behavior; the shared administrator tests own origin, throttle and form parsing. Administrators without a password cannot use this action.
+**Start in safe mode** takes an administrator’s password over HTTPS. **Cancel** returns to the
+failed-start page. Under the venue lock the server checks the box again, saves its node ID and
+start time in `safe-mode.json` and requests a retry. The saved module settings stay unchanged.
+The till shows a notice. The Dashboard offers **End safe mode**, which requires **Manage boxes**,
+removes the file and requests a restart.
+
+`recovery-safe-mode.test.ts` covers the form, saved settings and failed writes.
+`boot.safe-mode.test.ts` checks the box ID, the till notice and who may end safe mode.
 
 ### Wrong-environment recovery (A1501, 11 November 2026)
 

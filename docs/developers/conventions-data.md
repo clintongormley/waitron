@@ -8051,7 +8051,7 @@ write that makes the box live. The next start moves the files, before the server
   does not say `live`, when a piece has not come in, or when live holds a sale, payment, refund or
   invoice record or cannot be read. The venue folder is held from the first of those questions to
   the write, and a start reads the file again once it holds that folder, so none opens live in
-  between. Unlike Bookings Off and Reset, it is also offered when the last failed start recorded
+  between. Unlike **Start in safe mode** and **Reset this box**, it is also offered when the last failed start recorded
   a full disk, but not on the page a start serves at once because the disk is full.
 - After the way back the start deletes live's disk key file, the swap file and `go-live/`; on an
   encrypted disk live's slot stays until the next Go live removes it, and its recovery pack still

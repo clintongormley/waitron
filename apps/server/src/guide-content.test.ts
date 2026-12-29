@@ -206,6 +206,7 @@ describe("the user guides", () => {
       "adding-a-spare",
       "switch-label",
       "remove-a-spare",
+      "safe-mode",
       "reset-this-box",
       "emergency",
       "old-box-returns",
