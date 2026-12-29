@@ -788,12 +788,45 @@ const tipKept = paymentOf({
   ],
 });
 
+it.each([
+  [true, true],
+  [false, true],
+  [true, false],
+])("closes a Counter bill, empty %s, kept tip %s", async (empty, kept) => {
+  const { el, api } = await openCounter({
+    sent: true,
+    balance: kept
+      ? { tips: "1.00", payments: [tipKept] }
+      : { payments: [{ ...tipKept, tip: "0.00" }] },
+    ...(empty && {
+      order: { lines: [] },
+      api: {
+        getTabLines: vi.fn(async () => ({ lines: [], revision: 4 })),
+        closeZeroBill: vi.fn(async () => undefined),
+      },
+    }),
+  });
+  await ready(el);
+  expect(words(el)).toEqual(empty ? ["Close bill"] : ["Print receipt", "Email receipt"]);
+  const button = counter(el).shadowRoot!.querySelector("[data-view-payments]")!;
+  const pane = button.closest(".basket-cell")!;
+  expect(
+    pane.getBoundingClientRect().right - button.getBoundingClientRect().right,
+  ).toBeGreaterThanOrEqual(8);
+  expect(
+    button.getBoundingClientRect().top -
+      pane.querySelector("till-basket")!.getBoundingClientRect().bottom,
+  ).toBeGreaterThanOrEqual(8);
+  press(el, empty ? "close" : "print");
+  await expect.poll(() => closes(api).length).toBe(1);
+  expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyAfterPayment).toBe(empty || undefined);
+});
+
 it.each<[string, Setup["balance"]]>([
   ["is reopened", { status: "open", saleId: "sale-1" }],
   ["is printed", { saleId: "sale-1" }],
   ["is cancelled", { cancelled: true }],
   ["has a card waiting", { reserved: "9.00", payments: [cardWaiting] }],
-  ["holds only a tip", { tips: "1.00", payments: [tipKept] }],
   ["is overpaid", { outstanding: "-2.00", overpaid: "2.00" }],
   ["is being paid on another bill", { beingPaidOn: { billId: "order-8", billNumber: 2 } }],
 ])("offers no way to close an order that %s", async (_, balance) => {

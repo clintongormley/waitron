@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import * as closing from "./bill-reopen-close.js";
 import { readBillBalance } from "./bill-balance.js";
 import { openTillSession } from "./testing/session-device.js";
@@ -188,7 +189,7 @@ async function snapshot(p: Fixture) {
   };
 }
 
-async function refundExcess(p: Fixture, overpaid: string) {
+async function refundExcessAndClose(p: Fixture, overpaid: string) {
   const [payment] = await venue.db
     .select()
     .from(billPayments)
@@ -203,6 +204,8 @@ async function refundExcess(p: Fixture, overpaid: string) {
     { overpaid: true, withoutPin: true },
   );
   expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  expect((await snapshot(p)).bill[0]?.status).toBe("open");
+  expect(await pressClose(venue, venue.cookie.manager, p.billId)).toMatchObject({ status: 200 });
 }
 
 async function expectExcess(p: Fixture, overpaid: string) {
@@ -504,7 +507,7 @@ describe("finishing paid food service", () => {
       expect(answer).toEqual({ status: 200, body: { state: "open", changedBillIds: [p.billId] } });
       expect(fiscalRecordCount(venue)).toBe(records);
       expect((await snapshot(p)).tenders).toEqual(before.tenders);
-      await refundExcess(p, "26.00");
+      await refundExcessAndClose(p, "26.00");
       const after = await snapshot(p);
       const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
       expect(filed).toEqual([expect.objectContaining({ correctsSaleId: receipt!.id })]);
@@ -697,7 +700,7 @@ describe("finishing paid food service", () => {
         .select()
         .from(sales)
         .where(eq(sales.workingOrderId, bill.billId));
-      await refundExcess(bill, "26.00");
+      await refundExcessAndClose(bill, "26.00");
       const filed = await venue.db
         .select()
         .from(sales)
@@ -717,7 +720,7 @@ describe("finishing paid food service", () => {
         cancellations: joined.cancellations.map((item) => ({ ...item, removeCharge: true })),
       }),
     ).toMatchObject({ status: 200, body: { state: "open" } });
-    await refundExcess(p, "26.00");
+    await refundExcessAndClose(p, "26.00");
     expect((await snapshot(p)).party[0]?.state).toBe("open");
     const kept = await send(
       venue.app,
@@ -727,6 +730,10 @@ describe("finishing paid food service", () => {
       { submissionId: randomUUID(), overpaid: "26.00" },
     );
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+    expect((await snapshot(other)).bill[0]?.status).toBe("open");
+    expect(await pressClose(venue, venue.cookie.manager, other.billId)).toMatchObject({
+      status: 200,
+    });
     expect((await snapshot(other)).bill[0]?.status).toBe("settled");
     expect((await snapshot(p)).party[0]?.state).toBe("open");
   });
@@ -1458,7 +1465,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
     const before = await snapshot(p);
     const answer = await post(p, await ticked(p, refund), venue.cookie.manager);
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-    await refundExcess(p, "10.00");
+    await refundExcessAndClose(p, "10.00");
     const after = await snapshot(p);
     const [receipt] = before.sales.filter((sale) => sale.workingOrderId === p.billId);
     const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
@@ -1592,7 +1599,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
         const answer = await post(p, { ...confirmed, cancellations, expectedRefunds }, cookie);
         expect(answer.body).toEqual({ state: "open", changedBillIds: [p.billId] });
       }
-      await refundExcess(p, overpaid);
+      await refundExcessAndClose(p, overpaid);
       if (overpaid === "5.00") {
         const filed = (await snapshot(p)).sales;
         const receipt = filed.find((row) => row.workingOrderId === p.billId)!;
@@ -1681,7 +1688,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
       state: "open",
       changedBillIds: [p.billId],
     });
-    await refundExcess(p, "6.00");
+    await refundExcessAndClose(p, "6.00");
     const filed = (await snapshot(p)).sales;
     const receipt = filed.find((row) => row.workingOrderId === p.billId)!;
     const corrections = filed.filter((row) => row.correctsSaleId === receipt.id);
@@ -1857,7 +1864,7 @@ describe("Removing a charge at Finish reopens the paid bill", () => {
       body: { state: "open", changedBillIds: [p.billId] },
     });
     expect((await snapshot(p)).tenders).toEqual(before.tenders);
-    await refundExcess(p, "2.00");
+    await refundExcessAndClose(p, "2.00");
     const after = await snapshot(p);
     const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
     expect(filed).toHaveLength(1);
@@ -2079,7 +2086,7 @@ describe("Removing a charge at Finish reopens the paid bill", () => {
         status: 200,
         body: { state: "open", changedBillIds: [p.billId] },
       });
-      await refundExcess(p, "26.00");
+      await refundExcessAndClose(p, "26.00");
       const after = await snapshot(p);
       const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
       expect(filed).toHaveLength(1);

@@ -10,7 +10,7 @@ import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import {
   cashPayment,
   provisionBillVenue,
-  refundCashAsManager,
+  refundAsManager,
   seatedHeldWith,
   seatedWith,
   send,
@@ -361,22 +361,32 @@ const LATE_CLOSES: LateClose[] = [
     },
   },
   {
-    way: "Keep as tip",
+    way: "the button after Keep as tip",
     total: 2000,
     tendered: 2300,
     close: async (venue, id, taken) => {
       await storeCash(venue, id, "23.00", taken);
       const path = `/api/working-orders/${id}/overpaid/keep-as-tip`;
       const body = { submissionId: randomUUID(), overpaid: "3.00" };
-      await answered(send(venue.app, venue.cookie, "POST", path, body));
+      await expectClosedByButton(
+        venue,
+        venue.cookie,
+        id,
+        await send(venue.app, venue.cookie, "POST", path, body),
+      );
     },
   },
   {
-    way: "a refund of the overpaid part",
+    way: "the button after a refund of the overpaid part",
     total: 2000,
     close: async (venue, id, taken) => {
       const payment = await storeCash(venue, id, "23.00", taken);
-      await refundCashAsManager(venue, id, payment, "3.00");
+      await expectClosedByButton(
+        venue,
+        venue.cookie,
+        id,
+        await refundAsManager(venue, id, payment, "3.00"),
+      );
     },
   },
   {

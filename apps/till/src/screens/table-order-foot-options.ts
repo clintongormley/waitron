@@ -3,7 +3,7 @@ import { centsToDecimal, compareDecimal, decimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import { linesOf } from "../state/bill-lines.js";
-import { emptyOpenBill } from "../state/bill-state.js";
+import { emptyOpenBill, canCloseRefundedZeroBill, mayHoldOnlyTip } from "../state/bill-state.js";
 import { newOrderItems } from "../state/new-order-count.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { renderOrderFoot, type OrderFoot } from "../widgets/order-foot.js";
@@ -25,6 +25,7 @@ export function openingTablePane(
   if (
     bill?.status === "settled" ||
     bill?.reopened ||
+    (bill && (mayHoldOnlyTip(bill) || canCloseRefundedZeroBill(bill, null))) ||
     screen.billLinesState === "failed" ||
     (screen.embedded && screen.activeTableId === undefined) ||
     (screen.billLinesState === "ready" && screen.lines.length > 0) ||

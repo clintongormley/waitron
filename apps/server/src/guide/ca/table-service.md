@@ -271,8 +271,7 @@ pagat de més, el compte no mostra el nom. Fins que el compte no es tanqui, pots
 altre client: tria **Canvia**, o un altre cop **⋮** → **Factura completa**. Si al final el tiquet ha de continuar
 sent un tiquet, obre les dades de la mateixa manera i tria **Fes un tiquet**. Només s’emet l’última tria.
 
-Tot s’emet quan tanques el compte amb els seus botons o amb **Tanca la taula**, o quan un cobrament, una
-devolució o els diners de més que es deixen de propina el deixen pagat exactament
+Tot s’emet quan tanques el compte amb els seus botons o amb **Tanca la taula**, o quan un cobrament cobreix el saldo pendent
 ([Tanca un compte sense res per pagar](table-service.md#close-paid-bill)). Si ningú no el tanca, Waitron normalment ho
 emet tot al final de la jornada. Si abans cancel·les tots els plats, només s’emet la correcció a zero i el
 client nou no rep cap factura.
@@ -2360,8 +2359,7 @@ En una taula, si un compte torna a estar obert i el seu tiquet o la seva factura
 **Imprimeix el tiquet corregit** i **Envia el tiquet corregit**, o **Imprimeix la factura corregida** i
 **Envia la factura corregida**. Fes abans tots els canvis: un sol document corregit recull tots els
 canvis de plats i descomptes.
-Si no ha canviat res, **Tanca sense canvis** tanca el compte sense emetre res. Si un cobrament, una
-devolució o els diners de més que es deixen de propina deixen el compte pagat exactament, es tanca sol.
+Si no ha canviat res, **Tanca sense canvis** tanca el compte sense emetre res. Un cobrament que cobreix el saldo pendent tanca el compte.
 
 Si en aquest compte hi ha [un client nou](table-service.md#full-invoice) que espera la factura, els botons són
 **Imprimeix la factura** i **Envia la factura**. En tancar el compte s’emet la factura nova i es corregeix o
@@ -2374,7 +2372,12 @@ la seva taula a una altra, ni moure els seus comensals a una altra zona.
 
 Aquests botons no apareixen mentre el compte té plats per enviar, excepte en un Taulell que cobra abans
 d’enviar, on també envien els plats. Tampoc no apareixen mentre hi ha un pagament amb targeta o una
-devolució en curs ni en un compte de 0,00 € que només té una propina.
+devolució en curs. Si el compte no té plats després de tornar-ho tot o de deixar una propina, **Tanca el compte**
+el tanca sense tiquet.
+
+Si no queda res per pagar després de tornar els diners de més o deixar-los de propina, tanca el compte.
+En tancar-lo, tria com lliurar el tiquet o la factura. Si has descomptat el pagament d’una reserva, el compte
+es tanca sol quan tornes tot l’excés o el deixes de propina.
 
 ## Descompta el pagament d’una reserva {#booking-payment}
 

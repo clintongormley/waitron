@@ -49,6 +49,7 @@ export interface PaidBillCloseTill {
   saveDelivery(billId: string, delivery: InvoiceDeliveryChoice): Promise<void>;
   /** Read after any save, so it names the bill as last saved. */
   request(billId: string): Parameters<TillApi["closeZeroBill"]>[1];
+  emptyAfterPayment?(billId: string): boolean;
   /** For a bill reopened after its receipt or invoice, what differs after every change to it or its
    * money; undefined for any other. */
   reopened?(billId: string): string | undefined;
@@ -61,11 +62,15 @@ export interface PaidBillCloseTill {
   refused(billId: string, cause: unknown): Promise<boolean>;
   /** `undelivered` is set when a till that may print could not send the document of a bill still on
    * screen. The buttons wait for the bill to be read again. */
-  closed(billId: string, ticket: ZeroCloseResult, undelivered?: Undelivered): void | Promise<void>;
+  closed(
+    billId: string,
+    ticket: ZeroCloseResult | undefined,
+    undelivered?: Undelivered,
+  ): void | Promise<void>;
 }
 
 type PaidBillClosing =
-  | { ticket: ZeroCloseResult; undelivered?: Undelivered }
+  | { ticket: ZeroCloseResult | undefined; undelivered?: Undelivered }
   /** `again` sends the same close again: on a bill it had closed, the box answers with what it
    * issued. */
   | { refusal: CounterError; cause: unknown; again?: () => Promise<PaidBillClosing | undefined> };
@@ -217,6 +222,7 @@ async function closePaidBill(
       if (!live()) return undefined;
     }
     request = till.request(billId);
+    if (till.emptyAfterPayment?.(billId)) request = { ...request, emptyAfterPayment: true };
     if (reopened && way !== "close") {
       const receipt: RefundReceiptChoice =
         way === "email" ? { medium: "email", recipient } : { medium: "print" };
@@ -226,7 +232,7 @@ async function closePaidBill(
     return live() ? { refusal: refusalOf(cause), cause } : undefined;
   }
   const send = async (): Promise<PaidBillClosing | undefined> => {
-    let ticket: ZeroCloseResult | null;
+    let ticket: ZeroCloseResult | null | undefined;
     const close = () => api.closeZeroBill(billId, request);
     try {
       ticket = await payWholeAfterAnswer(till.allergy(), billId, live, close);
@@ -237,6 +243,7 @@ async function closePaidBill(
     } catch (cause) {
       return live() ? { refusal: refusalOf(cause), cause, again: send } : undefined;
     }
+    if (!ticket) return live() ? { ticket } : undefined;
     const { correction } = ticket;
     const full = correction?.fullInvoice ?? deliversAsFullInvoice(ticket);
     const documents = till.documentDelivery();
@@ -384,6 +391,8 @@ export class PaidBillClose {
     held = this.till.invoice(billId),
   ) {
     const buttons = this.buttons(billId);
+    if (this.till.emptyAfterPayment?.(billId))
+      return { ...buttons, print: false, email: false, emptyAfterPayment: true, invoice: null };
     if (buttons.correction) return { ...buttons, invoice: null };
     const takesOrders = this.till.takesOrders();
     // The box saves another way for a full invoice only from a till that takes orders.
@@ -509,7 +518,7 @@ export class PaidBillClose {
       if (!closed && !this.till.shows(billId)) {
         const read = (signal: AbortSignal) => this.till.api().getBillBalance(billId, { signal });
         const balance = await withinLimit(read, READ_LIMIT_MS).catch(() => undefined);
-        // A settled bill answers a second close with its receipt; an open one would be closed by it.
+        // Repeating the request on an open bill would close it.
         closed = balance?.status === "settled";
       }
       if (!closed || view.session !== this.till.operatorSession()) return;
@@ -521,7 +530,7 @@ export class PaidBillClose {
     this.#update(view, { emailing: false });
     const { ticket, undelivered } = closing;
     const opens = shown && this.till.mayPrint();
-    if (undelivered && shown && !opens) this.till.say(unsentOf(ticket));
+    if (ticket && undelivered && shown && !opens) this.till.say(unsentOf(ticket));
     await this.till.closed(billId, ticket, opens ? undelivered : undefined);
   }
 }

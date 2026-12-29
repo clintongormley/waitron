@@ -1,3 +1,4 @@
+import { hasBookingPayment } from "./bill-payment-method.js";
 import { reconcileOldReceipt } from "./copied-bill-return.js";
 import {
   completePaidGuestOrder,
@@ -41,7 +42,7 @@ import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
 import { ZERO } from "./bill-allocation.js";
 import { type Attestation, attestationColumns } from "./payment-attestation.js";
-import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
+import { crystalliseBillDiscounts, returnedOrKept } from "./bill-discounts-crystallise.js";
 import {
   settlingPayments,
   partPaymentTenders,
@@ -57,6 +58,7 @@ import {
   receivedHoldsMoney,
   linkCardBillPayments,
   readPaymentRows,
+  receivedBefore,
   billPaymentTotal,
 } from "./bill-payment-rows.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
@@ -140,7 +142,6 @@ export async function issueAdvanceIfOwed(
 ): Promise<void> {
   if (!payment.ownReceipt || payment.state !== "received" || figures?.issued !== undefined) return;
   const workingOrderId = payment.workingOrderId;
-  // Read again: `payment` was written after any figures the caller read.
   const { held, advances } = await readHeld(tx, [workingOrderId], figures?.advances);
   const bill = figures ?? (await readBillFigures(tx, workingOrderId, advances));
   if (bill.issued !== undefined || advances.payments.has(payment.id)) return;
@@ -156,20 +157,6 @@ export async function issueAdvanceIfOwed(
   if (await isCancelled(tx, workingOrderId)) return;
   await issueAdvance(tx, deps, { ...cfg, printers }, payment);
 }
-// A reader payment can arrive after its row was written. Compare the highest rowid
-// at receipt in that case, and the payment's own rowid for immediate payments.
-async function receivedBefore(
-  tx: Transaction,
-  payment: PaymentRow,
-): Promise<(row: PaymentRow) => boolean> {
-  const rows = await tx
-    .select({ id: billPayments.id, written: sql<number>`${billPayments}.rowid` })
-    .from(billPayments)
-    .where(eq(billPayments.workingOrderId, payment.workingOrderId));
-  const written = new Map(rows.map(({ id, written }) => [id, written]));
-  const own = written.get(payment.id)!;
-  return (row) => row.state === "received" && (row.receivedAfterRow ?? written.get(row.id)!) < own;
-}
 type IssueOptions = {
   // The room can stop requiring payment while the guest is at the card provider.
   payFirstCheckout?: boolean;
@@ -184,6 +171,7 @@ type IssueOptions = {
    * also files a product taken off sale. */
   unattended?: true;
   closeZero?: boolean | "pressed";
+  manualClose?: { refused?: AppError };
   keptAt?: string;
   refundCompletedAt?: string;
   /** When a payment on the bill was received, by a caller that has just received it: on a settled
@@ -205,6 +193,7 @@ interface IssueOutcome {
   /** The bill was reopened and its settle close ({@link settleReopenedBill}) closed it, so
    * there is no invoice to answer. */
   closedReopened?: true;
+  closedEmpty?: true;
 }
 export async function issueWhenFullyPaid(
   tx: Transaction,
@@ -231,7 +220,7 @@ interface ReadyBill {
   figures: BillFigures;
   /** Cancelled, owing nothing, with the last of its money given back: it ends, and issues nothing. */
   cancelled: boolean;
-  emptyAt?: string;
+  empty: boolean;
 }
 
 export async function readyToIssue(
@@ -257,10 +246,12 @@ export async function readyToIssue(
   if (order?.status !== "open" && order?.status !== "placed") return notYet;
   // A copied bill waits for staff's answer (answerCopiedBill).
   if (order.beforeRestore && options.paymentUnderWay !== true) return notYet;
-  // A reopened bill has its receipt; only closeReopenedBill closes it again.
-  if (order.status === "open" && order.reopened) return { ...notYet, reopened: true };
   const { rows, refunds, advanced } = await readPaymentsAndRefunds(tx, workingOrderId);
   const received = rows.filter((row) => row.state === "received");
+  const adjusted = options.keptAt !== undefined || options.refundCompletedAt !== undefined;
+  if (adjusted && !order.cancelled && !options.closeZero && !hasBookingPayment(received))
+    return notYet;
+  if (order.status === "open" && order.reopened) return { ...notYet, reopened: true };
   // The rest's invoice is settled by the payments that paid no advance; each advance's money is on
   // its own ticket, and the invoice takes the advance's credit off instead.
   const advances =
@@ -297,20 +288,20 @@ export async function readyToIssue(
   const cancelled = zero && order.cancelled;
   const unpaid = { outcome: { invoice: null, figures } };
   if (order.cancelled && !zero) return unpaid;
-  const at = options.keptAt ?? options.refundCompletedAt;
-  const emptyAt =
-    zero && !issued && !crediting && at !== undefined && !(await hasStoredLines(tx, workingOrderId))
-      ? at
-      : undefined;
+  const empty =
+    zero &&
+    !issued &&
+    !crediting &&
+    (adjusted || (options.closeZero === "pressed" && received.length > 0)) &&
+    !(await hasStoredLines(tx, workingOrderId));
   if (zero && options.keptAt === undefined) {
     const closing = options.closeZero || advancesPaidAll || issuedAfterRefund || cancelled;
-    if (!closing && emptyAt === undefined) return unpaid;
-    if ((!issuedAfterRefund || cancelled) && held.some(receivedHoldsMoney)) return unpaid;
+    if (!closing && !empty) return unpaid;
+    const allowTips = !cancelled && (options.closeZero === "pressed" || issuedAfterRefund);
+    if (!allowTips && held.some(receivedHoldsMoney)) return unpaid;
   }
   if (compareDecimal(fundsOf(workingOrderId, due, held).received, due) !== 0) return unpaid;
-  // An advance's open correction could still file a corrective the invoice would not take off.
-  // Money already moved cannot be refused: the invoice waits, and closing or discarding that
-  // correction issues it if the bill is still paid off (`issueAdvanceBill` in invoice-corrections.ts).
+  // An open correction could still change the advance. Money already taken must stand.
   const correcting =
     credits.length === 0 ? undefined : await advanceWithOpenCorrection(tx, workingOrderId);
   if (correcting !== undefined) {
@@ -328,7 +319,7 @@ export async function readyToIssue(
       held,
       figures,
       cancelled,
-      emptyAt,
+      empty,
     },
   };
 }
@@ -463,14 +454,17 @@ async function issueOrSettleWhenFullyPaid(
     return { invoice, figures };
   }
 
-  if (found.ready.emptyAt !== undefined) {
-    await settleEmptyBill(tx, workingOrderId, found.ready.emptyAt, paid, deps.log);
-    return { invoice: null, figures };
+  if (found.ready.empty) {
+    const closedAt =
+      options.keptAt ?? options.refundCompletedAt ?? deps.clock.now().instant.toISOString();
+    await settleEmptyBill(tx, workingOrderId, closedAt, paid, deps.log);
+    return { invoice: null, figures, closedEmpty: true };
   }
 
   const asked = options.moneyMoved !== true && options.unattended !== true;
   await crystalliseBillDiscounts(tx, cfg, workingOrderId, {
     asked,
+    closing: options.closeZero === "pressed" ? {} : undefined,
     discounts: figures.discounts,
   });
   // A card already captured cannot be undone by refusing its invoice, so a line whose product has
@@ -665,7 +659,7 @@ export async function issueHeldBill(
   cfg: TradingContext & Pick<DeviceRequestConfig | CustomerPaymentConfig, "origin">,
   workingOrderId: string,
   operatorId: string | undefined,
-  options: Pick<IssueOptions, "paymentUnderWay"> = {},
+  options: Pick<IssueOptions, "paymentUnderWay"> & { endingCorrection?: true } = {},
 ): Promise<TillSaleResult | null> {
   // Issuing would settle the bill before staff could send the waiting order.
   if (await billHasUnsent(tx, workingOrderId)) return null;
@@ -679,6 +673,13 @@ export async function issueHeldBill(
         latest === undefined || row.receivedAt! >= latest.receivedAt! ? row : latest,
       undefined,
     );
+  // A card captured before the correction can arrive during recovery. Only a
+  // later refund or kept tip leaves the balanced bill waiting for staff.
+  if (
+    options.endingCorrection &&
+    (await returnedOrKept(tx, workingOrderId, completing?.receivedAt ?? ""))
+  )
+    return null;
   const staff = completing?.source === "customer" ? undefined : completing;
   const issuer: DeviceRequestConfig | CustomerPaymentConfig = staff
     ? { ...cfg, origin: storedDeviceOrigin(staff) }

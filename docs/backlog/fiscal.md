@@ -25,9 +25,9 @@ receipt or credit that a till cannot print (it may not print receipts, has no re
 print could not be queued) is emailed to the address its receipt was emailed to, else listed as not delivered
 (`deliverPartialCorrective`, `apps/server/src/partial-corrective.ts`; "where the correction a person's card leg
 files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue with neither a receipt printer
-nor email set up that alert never clears, as it has no "handled" button. On a till with no receipt printer, the Refund sheet offers
-print or email for the correction of a reopened bill and fills in the known address (#6981), and for a bill's first receipt that
-the refund issues (#7012); staff can also pick a receipt printer there (#7077). Left for part 3e: the same choice on
+nor email set up that alert never clears, as it has no "handled" button. On a till with no receipt printer, staff choose print or email at Close for the bill’s first receipt or
+correction after a refund. On a bill with a booking payment, Refund still offers the choice for the document
+it issues (#6981, #7012) and lets staff pick a receipt printer (#7077). Left for part 3e: the same choice on
 Close without paying; and an email choice for a receipt
 (`apps/server/src/give-back-plan.ts` refuses it). The
 first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26), but **Print again** gives a copy
@@ -68,14 +68,14 @@ printer** in Print queue moves it (`reprintJobOn`, `apps/server/src/print-job-re
 Orders also refuses to print an ordinary full invoice while it waits on a switched-off printer
 (`invoice_delivery.active`). The dashboard's corrective remedy (`corrective-invoice`) is
 switched off and delivers nothing; switching it on must also deliver what it files.
-A reopened bill that closes by itself, by its closing button or by settling an overpayment, when it can neither email nor print, or when its print job cannot be saved,
+When a reopened bill closes and Waitron cannot email, print or save its print job, it
 lists its correction as not delivered (`apps/server/src/bill-reopen-close.ts`).
 **Change customer** and **Make it a full invoice** no longer close a reopened bill: the new customer waits, and the close
 files and sends that customer's documents too, listing any it cannot send (A2369,
 `apps/server/src/waiting-customer-filing.ts`). The closing button's answer names only the document the customer keeps, so as the bill
 closes the till does not say that the dishes' correction or the credit was listed: **Alerts** lists it, and
 **Bills** says "Not delivered." on a receipt, or on a receipt's correction or credit. After **Cancel dish** in Finish
-table, the bill stays open. **Refund** can deliver the correction when it settles the bill.
+table, the bill stays open. For bills with a booking payment, **Refund** can deliver the correction when it settles the bill.
 When a reopened bill's refund gives back money from a payment with its own receipt, closing the bill files two
 corrections: the payment's and the bill's. If neither can print, the till offers only the bill's to print or email. The
 payment's, which can be the one whose amount changed, is listed in **Alerts** and says "Not delivered." in **Bills**, where it can be emailed, but the till does not say so as the bill closes (seen on Finish

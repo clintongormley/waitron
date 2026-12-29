@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
@@ -327,6 +328,8 @@ describe("Pay for items on a printed bill", () => {
     );
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
+    expect(await pressClose(venue, venue.cookie, party.tabId)).toMatchObject({ status: 200 });
     expect(await statusOf(venue, party.tabId)).toBe("settled");
     expect(await ticketsOf(party.tabId)).toEqual([2100]);
     const [credit] = await fixture.creditsOf(venue, original.id);
@@ -1342,6 +1345,8 @@ describe("Pay for items on a printed bill with an advance", () => {
     );
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
+    expect(await pressClose(venue, venue.cookie, party.tabId)).toMatchObject({ status: 200 });
     expect(await statusOf(venue, party.tabId)).toBe("settled");
     const money = (await paymentRows(venue, party.tabId)).map((row) => [
       row.id,

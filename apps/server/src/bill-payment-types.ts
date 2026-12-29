@@ -109,3 +109,5 @@ export type SettledBill = {
   invoice: TillSaleResult;
   correction?: ClosingCorrection;
 };
+export type ZeroClose =
+  SettledBill | { outcome: "settled"; balance: BillBalance; invoice?: never; correction?: never };

@@ -2585,6 +2585,29 @@ describe("TillApi", () => {
     throw new TypeError("lost");
   };
 
+  it("refuses a missing receipt for a free dish even when only a tip is held", async () => {
+    const balance = { status: "settled", total: "0.00", tips: "1.00" };
+    const api = new TillApi("", wholeBillReplies("open", "0.00", { outcome: "settled", balance }));
+    await expect(api.closeZeroBill("wo1", asShown)).rejects.toEqual({
+      code: "bill.payments_received",
+      workingOrderId: "wo1",
+    });
+  });
+
+  it("asks the box again for an already closed empty bill without looking up a receipt", async () => {
+    const fetchStub = wholeBillReplies("settled", "0.00", { outcome: "settled" });
+    const api = new TillApi("", fetchStub);
+    await expect(
+      api.closeZeroBill("wo1", {
+        method: "cash",
+        expectedEdit: null,
+        shownInvoice: null,
+        emptyAfterPayment: true,
+      }),
+    ).resolves.toBeUndefined();
+    expect(postedBodies(fetchStub)).toMatchObject([{ amount: "0.00" }]);
+  });
+
   it.each(["open", "settled"] as const)(
     "sends the correction's chosen way, answers what became of it, and repeats a close that got no answer (%s)",
     async (status) => {

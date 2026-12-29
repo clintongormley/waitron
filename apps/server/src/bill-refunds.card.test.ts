@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { guestHistory } from "./guest-order-money.js";
 import { dirname } from "node:path";
 import { readDrawerCloseReminders } from "./drawer-close-reminders.js";
@@ -1197,8 +1198,9 @@ it("reduces the balance of a paid receipt for a provider refund after cash went 
     (await refund(billId, card.id, { applied: "5.00", cashInstead: true })).answer,
   ).toMatchObject({
     status: 200,
-    json: { balance: { status: "settled" } },
+    json: { balance: { status: "open" } },
   });
+  expect(await pressClose(venue, venue.cookie, billId)).toMatchObject({ status: 200 });
   const [sale] = await venue.db
     .select({ id: sales.id })
     .from(sales)
@@ -1225,6 +1227,7 @@ it("prints the original card charge and the cash payout on a receipt copy", asyn
   expect(
     (await refund(billId, card.id, { applied: "5.00", cashInstead: true })).answer.status,
   ).toBe(200);
+  expect(await pressClose(venue, venue.cookie, billId)).toMatchObject({ status: 200 });
 
   await printSaleReceipt({ db: venue.db, backend: venue.backend }, venue.cfg, billId, "duplicate");
   const lines = printedLines((await documentJobs()).at(-1)!.payload).map((line) =>
@@ -1769,6 +1772,7 @@ it("replays one cash payout of an invoiced kept tip across two payments", async 
       },
     ),
   ).toMatchObject({ status: 200 });
+  expect(await pressClose(venue, venue.cookie, billId)).toMatchObject({ status: 200 });
   const app = dashboardOrders(clockAtIso(new Date().toISOString()));
   const submissionId = randomUUID();
   const submit = (balanceSeen: string) =>
@@ -2021,6 +2025,7 @@ it("tracks the drawer for a kept cash tip across a lost reply and reassignment",
       },
     ),
   ).toMatchObject({ status: 200 });
+  expect(await pressClose(venue, venue.cookie, billId)).toMatchObject({ status: 200 });
   const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
   const drawer = device!.cashDrawerPrinterId!;
   const atDrawer = eq(printers.id, drawer);
@@ -4618,6 +4623,7 @@ it("reserves a kept card tip until retry confirms the payout in Find a bill", as
     },
   );
   expect(kept.status).toBe(200);
+  expect(await pressClose(venue, venue.cookie, tabId)).toMatchObject({ status: 200 });
   expect(await otherPhonePayments(tabId)).toEqual([]);
   const filter = parseTransactionsQuery(new URLSearchParams({ preset: "any", type: "overpaid" }));
   const history = async () =>

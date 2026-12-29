@@ -132,6 +132,24 @@ const openCorrectionOn = (saleId: string) =>
   );
 
 describe("Refund the difference on a booking's payment", () => {
+  it("keeps the booking intact until staff refund the difference and closes it once", async () => {
+    const b = await booked();
+    expect(await press(b, { override: undefined })).toMatchObject({
+      status: 409,
+      json: { code: "advance.exceeds_bill" },
+    });
+    expect(documentOf(b)).toBe(1000);
+    const submissionId = randomUUID();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(await refund(b, "outside_waitron", "4.00", { submissionId })).toMatchObject({
+        status: 200,
+        json: { status: "settled", outstanding: "0.00", overpaid: "0.00" },
+      });
+      expect(documentOf(b)).toBe(600);
+      await expectHeldAndDeclared(b, 600);
+    }
+  });
+
   it.each([
     { way: "cash", invoice: "full", by: "PIN", filed: "R1", prints: true },
     { way: "outside_waitron", invoice: "full", by: "own right", filed: "R1", prints: false },

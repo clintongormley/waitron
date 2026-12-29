@@ -271,8 +271,7 @@ Until the bill closes, you can correct the details or name another customer: cho
 **Full invoice** again. If the receipt should stay a receipt after all, open the details in the same way and
 choose **Receipt instead**. Only your last choice is issued.
 
-Everything is issued when you close the bill with its buttons or with **Finish table**, or when a payment, a
-refund or extra money kept as a tip leaves it paid exactly
+Everything is issued when you close the bill with its buttons or with **Finish table**, or when a payment covers the balance
 ([Close a bill with nothing left to pay](table-service.md#close-paid-bill)). If nobody closes it, Waitron
 normally issues everything at the end of the business day. If you cancel every dish first, only the correction to
 zero is issued, and the new customer gets no invoice.
@@ -2357,8 +2356,7 @@ If this device has no printer assigned for the document, the print button closes
 At a table, a bill that is open again while its receipt or invoice still stands has **Print corrected
 receipt** and **Email corrected receipt** instead, or **Print corrected invoice** and **Email corrected
 invoice**. Make every change first: one corrected document covers every change to the dishes and discounts. If nothing has changed,
-**Close, no changes** closes the bill without issuing anything. If a payment, a refund or extra
-money kept as a tip leaves the bill paid exactly, it closes by itself.
+**Close, no changes** closes the bill without issuing anything. A payment that covers the balance closes the bill.
 
 If that bill has [a new customer](table-service.md#full-invoice) waiting for an invoice, the buttons say
 **Print invoice** and **Email invoice**. Closing the bill issues the new invoice and corrects or cancels the
@@ -2371,7 +2369,11 @@ table into another, or move its guests to another zone.
 
 You do not see these buttons while the bill has unsent dishes, except at a Counter that takes payment
 before sending, where they also send the dishes. Nor do you see them while a card payment or refund is
-under way, or on a €0.00 bill that holds only a tip.
+under way. If the bill has no dishes after a full refund or a kept tip, **Close bill** closes it without a receipt.
+
+After a refund or **Keep as tip**, close the bill yourself if nothing is left to pay. Choose how to
+send the receipt or invoice when you close. If you took a booking’s payment off the bill, the bill
+still closes automatically when the refund or tip clears the extra.
 
 ## Take off a booking's payment {#booking-payment}
 

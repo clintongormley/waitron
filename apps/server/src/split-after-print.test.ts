@@ -1,3 +1,4 @@
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
@@ -1873,8 +1874,9 @@ describe("Reopen bill stopping the dishes that never came", () => {
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     expect(given.json).toMatchObject({
       refund: { state: "completed", appliedAmount: "7.00" },
-      balance: { status: "settled", received: "3.00", overpaid: "0.00" },
+      balance: { status: "open", received: "3.00", overpaid: "0.00" },
     });
+    await expectClosedByButton(venue, venue.cookie, newBill, given);
     const receipt = await invoiceOf(newBill);
     expect(await filedSales(venue.db, [receipt.id])).toEqual(
       new Map([[receipt.id, { kind: "F2", total: "3.00" }]]),

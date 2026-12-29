@@ -1,5 +1,5 @@
 import { IssuanceRefusal, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
-import { withRecoverableWrite, type Transaction } from "@waitron/db";
+import { withTransaction, withRecoverableWrite, type Transaction } from "@waitron/db";
 import {
   AppError,
   centsToDecimal,
@@ -92,6 +92,7 @@ export async function settleReopenedBill(
     keptAt?: string;
     unattended?: true;
     closeZero?: boolean | "pressed";
+    manualClose?: { refused?: AppError };
   },
 ): Promise<{ invoice: null; figures?: BillFigures; closedReopened?: true }> {
   const notYet = { invoice: null, figures: options.figures };
@@ -114,7 +115,11 @@ export async function settleReopenedBill(
       return undefined;
     },
     (error: unknown) => {
-      if (options.closeZero === "pressed" || !isAppError(error) || diskFullIn(error)) throw error;
+      if (!isAppError(error) || diskFullIn(error)) throw error;
+      if (options.closeZero === "pressed") {
+        if (options.manualClose) options.manualClose.refused = error;
+        throw error;
+      }
       return error;
     },
   );
@@ -135,13 +140,25 @@ export async function settleReopenedBill(
   };
 }
 
-/** Records an absorbed issuance refusal's incident, which only an escaping refusal would have
- * recorded, and logs the refused close's code. */
+// A manual close rolls back the whole issuance before its advance alerts can be saved.
+export async function reportManualClose(deps: TillSaleDeps, billId: string, refused: AppError) {
+  try {
+    await withTransaction(deps.db, (tx) => reportRefusedClose(tx, deps, billId, refused, true));
+  } catch {
+    warnOfClose(deps, "bill.reopened_close_refused", {
+      billId,
+      errorCode: refused.code,
+      alertFailed: true,
+    });
+  }
+}
+
 async function reportRefusedClose(
   tx: Transaction,
   deps: TillSaleDeps,
   billId: string,
   refused: AppError,
+  alreadyReported = false,
 ): Promise<void> {
   for (const { advanceCorrectionId: id } of await waitingAdvanceCorrections(tx, billId)) {
     const row = await readCorrectionRow(tx, id);
@@ -149,7 +166,7 @@ async function reportRefusedClose(
     if (pendingRefundId === null && completed >= row.gross)
       await recordFilingRefusal(tx, row, completed - kept, refused, deps.clock.now().instant);
   }
-  if (refused instanceof IssuanceRefusal)
+  if (!alreadyReported && refused instanceof IssuanceRefusal)
     await recordIncidentOnce(tx, {
       origin: refused.incident.origin,
       detectedAt: refused.incident.detectedAt,

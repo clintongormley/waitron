@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -886,6 +887,8 @@ describe("A1515 pay for items on the card reader", () => {
 
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     expect(given.json).toMatchObject({ refund: { state: "completed", appliedAmount: "5.00" } });
+    expect(await invoiceCount(sourceId)).toBe(0);
+    expect((await pressClose(venue, venue.cookie, sourceId)).status).toBe(200);
     expect(await invoiceCount(sourceId)).toBe(1);
     const again = await send(venue.app, venue.cookie, "POST", refundPath, request);
     expect(again.json).toMatchObject({ refund: { state: "completed" } });

@@ -295,6 +295,29 @@ describe("a close the box refuses or does not answer", () => {
     expect(till.flow.buttons(BILL).waiting).toBe(false);
   });
 
+  it.each([true, false])(
+    "requires a receipt after retrying Close with a kept tip unless empty (%s)",
+    async (empty) => {
+      const posted: unknown[] = [];
+      const balance = balanceOf({ total: "0.00", outstanding: "0.00", tips: "1.00" });
+      const client = new TillApi("", async (_, init) => {
+        if (init?.method !== "POST") return Response.json(balance);
+        posted.push(JSON.parse(init.body as string));
+        if (posted.length === 1) throw new TypeError("Failed to fetch");
+        return Response.json({ outcome: "settled", balance: { ...balance, status: "settled" } });
+      });
+      const till = setUp({ api: { closeZeroBill: client.closeZeroBill.bind(client) } });
+      if (empty) Object.assign(till.request, { emptyAfterPayment: true });
+      till.till.refused.mockResolvedValue(true);
+      await press(till, empty ? "close" : "print");
+      expect(posted).toHaveLength(2);
+      expect(posted[1]).toEqual(posted[0]);
+      expect(posted[0]).not.toHaveProperty("emptyAfterPayment");
+      expect(till.till.closed.mock.calls).toEqual(empty ? [[BILL, undefined, undefined]] : []);
+      expect(till.api.printReceipt).not.toHaveBeenCalled();
+    },
+  );
+
   it("sends the same request again after an answer that never came", async () => {
     const posted: unknown[] = [];
     const balance = balanceOf({ outstanding: "0.00", received: "120.00" });

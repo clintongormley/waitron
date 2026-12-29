@@ -36,6 +36,7 @@ import { ask, giveBackBody } from "./testing/full-invoice-give-back.js";
 import { commandFor, inTx } from "./testing/party-venue.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
 import { refundAsManager, send, statusOf } from "./testing/bill-venue.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { dailyBill, reopenedDaily, type DailyOptions } from "./testing/daily-bill.js";
 import { specRows } from "./testing/set-menu-spec-fixture.js";
 
@@ -101,7 +102,7 @@ it.each<
     const result = await response.text();
     expect(response.status, result).toBe(200);
     expect.soft(JSON.parse(result)).toEqual({ state: "open", changedBillIds: [tabId] });
-    await payBack(billFixture, back);
+    await payBackAndClose(billFixture, back);
     expect(
       await venue.db
         .select({ restatedTotal: sales.restatedTotal })
@@ -261,7 +262,7 @@ it("refuses a stale Hake quote before saving the correction and binds the price 
   expect((await finish("8.00")).json).toEqual(result);
   expect((await finish("8.00")).json).toEqual(result);
   expect((await finish("7.99")).json).toMatchObject({ code: "submission.id_reused" });
-  await payBack(billFixture, "8.00");
+  await payBackAndClose(billFixture, "8.00");
   const sellers = await inTx(venue, async (tx) => {
     const clock = await resolveVenueClock(tx, venue.cfg.nodeId);
     const day = businessDayAt(clock, venue.clock.now().instant);
@@ -450,7 +451,7 @@ it.each(["waiting", "served", "reopen"])(
       });
       expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
     } else await checkFinish(order, missing, [wine.id], "30.00");
-    await payBack(order, "30.00");
+    await payBackAndClose(order, "30.00");
     expect(await filedByRate(order)).toEqual({ "10.00": 0, "21.00": 0 });
   },
 );
@@ -519,7 +520,7 @@ it.each<
       chosen.map((name) => ({ soup, main, water: water.id })[name]),
       back,
     );
-    if (back !== "0.00") await payBack(order, back);
+    if (back !== "0.00") await payBackAndClose(order, back);
     const left = decimalToCents(decimal(paid)) - decimalToCents(decimal(back));
     const total = await inTx(venue, (tx) => storedOrderTotal(tx, tabId));
     expect.soft(decimalToCents(total)).toBe(left);
@@ -550,7 +551,7 @@ it.each([
       expect.soft(refused).toMatchObject({ status: 409, json });
     } else expect.soft(chosen).toEqual({ overpaid: back });
     await checkFinish(order, [main], price === null ? [] : [main], back);
-    if (back !== "0.00") await payBack(order, back);
+    if (back !== "0.00") await payBackAndClose(order, back);
     const left = subtractDecimal(decimal(paid), decimal(back));
     expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe(left);
     const filed = await venue.db.select().from(sales);
@@ -581,7 +582,7 @@ it.each(["Soup first", "Bass first", "Bass alone"])(
     }
     const picked = choice === "Soup first" ? [soup, bass] : [bass, soup];
     await checkFinish(order, [...picked, lastSoup], picked, "20.00");
-    await payBack(order, "20.00");
+    await payBackAndClose(order, "20.00");
     expect(await filedByRate(order)).toEqual({ "10.00": 2700 });
   },
 );
@@ -745,7 +746,7 @@ it("clears both rates when only free Water was served on a takeaway Daily", asyn
   expect(await filedByRate(order)).toEqual({ "10.00": 1719, "21.00": 181 });
   const both = [order.main, order.soup];
   await checkFinish(order, both, both, "19.00");
-  await payBack(order, "19.00");
+  await payBackAndClose(order, "19.00");
   expect(await filedByRate(order)).toEqual({ "10.00": 0, "21.00": 0 });
 });
 
@@ -762,7 +763,7 @@ it("returns the full Daily with one free Water served and the other waiting", as
   const missing = [...paid, order.water.id];
   await checkFinish(order, missing, paid, "19.00", "not_listed");
   await checkFinish(order, missing, missing, "19.00");
-  await payBack(order, "19.00");
+  await payBackAndClose(order, "19.00");
   expect(await filedByRate(order)).toEqual({ "10.00": 0, "21.00": 0 });
 });
 
@@ -777,7 +778,7 @@ it("quotes and refunds Sirloin from an advance above the remaining meal", async 
   expect(await venue.db.select().from(sales)).toEqual(before);
   const [advance, cash] = await venue.db.select().from(billPayments);
   await payBack(order, "9.00", cash);
-  await payBack(order, "4.00", advance);
+  await payBackAndClose(order, "4.00", advance);
   expect(await filedByRate(order)).toEqual({ "10.00": 600 });
 });
 
@@ -794,7 +795,7 @@ it("clears the remaining Soup and Water shares after refunding Sirloin separatel
     preparationStarted: false,
   });
   expect(saved.status, JSON.stringify(saved.json)).toBe(200);
-  await payBack(bill, "13.00");
+  await payBackAndClose(bill, "13.00");
   const order = await quoteFor(bill);
   expect(await filedByRate(order)).toEqual({ "10.00": 450, "21.00": 150 });
   const opening = await send(app, cookie, "POST", `/api/parties/${order.partyId}/finish`, {
@@ -806,7 +807,7 @@ it("clears the remaining Soup and Water shares after refunding Sirloin separatel
     params: { dishes: [{ lineId: order.soup, needsFinishPreview: true }] },
   });
   await checkFinish(order, [order.soup], [order.soup], "6.00");
-  await payBack(order, "6.00");
+  await payBackAndClose(order, "6.00");
   expect(await filedByRate(order)).toEqual({ "10.00": 0, "21.00": 0 });
 });
 
@@ -828,7 +829,7 @@ it.each([
       preparationStarted: false,
     });
     expect(saved.status, JSON.stringify(saved.json)).toBe(200);
-    await payBack(bill, "8.00");
+    await payBackAndClose(bill, "8.00");
     const soup = rows.find((row) => row.productId === spec.productIds.Soup)!.id;
     const order = await quoteFor(bill);
     const missing = [soup, water.id];
@@ -839,10 +840,26 @@ it.each([
         state: "open",
         changedBillIds: [tabId],
       });
-    await payBack(order, back);
+    await payBackAndClose(order, back);
     expect(await filedByRate(order)).toEqual({ "10.00": filed });
   },
 );
+
+async function closeAfterRefund({
+  venue,
+  app,
+  cookie,
+  tabId,
+}: Awaited<ReturnType<typeof dailyBill>>) {
+  expect(await statusOf(venue, tabId)).toBe("open");
+  const closed = await pressClose({ db: venue.db, app }, cookie, tabId);
+  expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+}
+
+async function payBackAndClose(...args: Parameters<typeof payBack>) {
+  await payBack(...args);
+  await closeAfterRefund(args[0]);
+}
 
 async function payBack(
   { venue, app, cookie, personId, tabId, hasAssignedDrawer }: Awaited<ReturnType<typeof dailyBill>>,
@@ -878,6 +895,7 @@ it.each([
     const [onAccount, cash] = await order.venue.db.select().from(billPayments);
     await payBack(order, paid, cash);
     if (paid === "9.10") await payBack(order, "2.00", onAccount);
+    await closeAfterRefund(order);
     expect(await filedByRate(order)).toEqual({ "10.00": 800 });
   },
 );
@@ -1019,7 +1037,7 @@ it.each<
       .filter((row) => row.productId && !row.parentLineId)
       .map(({ id }) => id);
     await checkFinish(order, missing, [idOf(order, dish)], back);
-    await payBack(order, back);
+    await payBackAndClose(order, back);
     expect({ "10.00": 0, "21.00": 0, ...(await filedByRate(order)) }).toEqual({
       "10.00": at10,
       "21.00": at21,
@@ -1050,7 +1068,7 @@ it("offers a refund worth more than is left beside a payment with its own receip
   expect(await filedByRate(order)).toEqual({ "10.00": 467 });
   const [onAccount, cash] = await order.venue.db.select().from(billPayments);
   await payBack(order, "1.67", cash);
-  await payBack(order, "0.33", onAccount);
+  await payBackAndClose(order, "0.33", onAccount);
   expect(await filedByRate(order)).toEqual({ "10.00": 267 });
 });
 
@@ -1104,7 +1122,7 @@ it.each([
     });
     const tapped = [bass!, first!, soup!];
     await checkFinish(order, tapped, tapped, "6.25");
-    await payBack(order, "6.25", (await order.venue.db.select().from(billPayments)).at(-1));
+    await payBackAndClose(order, "6.25", (await order.venue.db.select().from(billPayments)).at(-1));
     expect(await filedByRate(order)).toEqual({ "10.00": 1575 });
   },
 );
@@ -1130,7 +1148,7 @@ it("reports the debt for all four dishes and refunds the selected three", async 
     overpaid: "-1.00",
   });
   await checkFinish(order, missing, [soup, bass, water], "10.00");
-  await payBack(order, "10.00");
+  await payBackAndClose(order, "10.00");
   expect(await filedByRate(order)).toEqual({ "10.00": 800 });
 });
 
@@ -1171,7 +1189,7 @@ it("leaves one Soup charged when taking all three off would leave money owing", 
   expect(await order.quote(...all)).toEqual({ overpaid: "-7.00" });
   expect(await order.quote(steak, other)).toEqual({ overpaid: "7.00" });
   await checkFinish(order, all, [soup, steak], "7.00");
-  await payBack(order, "7.00");
+  await payBackAndClose(order, "7.00");
   expect(await filedByRate(order)).toEqual({ "10.00": 700 });
 });
 
@@ -1231,7 +1249,7 @@ it.each([
     expect(stale.json).toMatchObject({ code: "party.unserved_dishes" });
     expect(await order.venue.db.select().from(sales)).toHaveLength(1);
     await checkFinish(order, missing, selected, "7.00");
-    await payBack(order, "7.00");
+    await payBackAndClose(order, "7.00");
     expect(await filedByRate(order)).toEqual({ "10.00": 700 });
   },
 );
@@ -1331,7 +1349,7 @@ describe.each([false, true])("reverse selection %s", (reverse) => {
       const selected = indices.map((i) => rows[i]!.id);
       if (reverse) selected.reverse();
       await checkFinish(order, selected, selected, back);
-      await payBack(order, back);
+      await payBackAndClose(order, back);
       expect(await filedByRate(order)).toEqual({ "10.00": left });
       if (dish === "Hake") {
         const [record] = await order.venue.db
@@ -1357,7 +1375,7 @@ it.each(["013", "031", "103", "130", "301", "310"])(
     const rows = order.rows.filter((r) => r.productId);
     const selected = [...sequence].map((i) => rows[Number(i)]!.id);
     await checkFinish(order, selected, selected, "6.25");
-    await payBack(order, "6.25");
+    await payBackAndClose(order, "6.25");
     expect(await filedByRate(order)).toEqual({ "10.00": 1425, "21.00": 150 });
   },
 );
@@ -1431,7 +1449,7 @@ it.each([false, true])(
     const chosen = [ids[0]!, ids[3]!];
     if (reverse) chosen.reverse();
     await checkFinish(order, [...chosen, ids[1]!], chosen, "10.00");
-    await payBack(order, "10.00");
+    await payBackAndClose(order, "10.00");
     expect(await filedByRate(order)).toEqual({ "10.00": 1200 });
   },
 );

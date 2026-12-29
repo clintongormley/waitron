@@ -10691,7 +10691,7 @@ describe("till-app: giving back a bill payment", () => {
     },
   );
 
-  it("withholds the zero-total close while a refunded payment still holds a tip", async () => {
+  it("offers Print and Email for a free dish with a kept tip once the balance is known", async () => {
     const bill = billOf({
       total: "0.00",
       outstanding: "0.00",
@@ -10714,7 +10714,8 @@ describe("till-app: giving back a bill payment", () => {
     });
     const order = await openTable(el);
     await showBillFooter(order);
-    expect(order.shadowRoot!.querySelector("[data-bill-payments]")).not.toBeNull();
+    expect(order.shadowRoot!.querySelector('[data-foot="close-print"]')).not.toBeNull();
+    expect(order.shadowRoot!.querySelector('[data-foot="close-email"]')).not.toBeNull();
     expect(order.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
     order.billBalance = null;
     await order.updateComplete;

@@ -442,6 +442,7 @@ export class FinishTable {
       const { refusal, unanswered } = await closePaidBills(
         this.host.viewOptions,
         bills,
+        open.balances,
         () => this.#overpaid === open && this.#overpaidCurrent(open),
         this.#undelivered,
         this.#unanswered,

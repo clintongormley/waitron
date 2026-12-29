@@ -1,6 +1,6 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import { readBillCustomer, type OpenBillCustomer } from "../customer-change-flow-bill.js";
-import { awaitsReceipt, billLabel } from "../state/bill-state.js";
+import { awaitsReceipt, billLabel, tipOrFullyRefunded } from "../state/bill-state.js";
 import {
   PaidBillClose,
   saveInvoiceDelivery,
@@ -158,6 +158,15 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
       dining: app.dining().tableBillDining(billId),
       shownInvoice: shownInvoiceFor(app.payInvoiceFacts(), billId),
     }),
+    emptyAfterPayment: (billId) => {
+      const screen = bill.renderRoot.querySelector("till-table-order-screen");
+      return (
+        screen?.orderId === billId &&
+        screen.lines.length === 0 &&
+        !reopened(billId) &&
+        tipOrFullyRefunded(app.billBalance())
+      );
+    },
     reopened: (billId) => {
       const row = reopened(billId);
       return row && [row.revision, row.total, row.outstanding, row.overpaid].join();
@@ -172,7 +181,7 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
       return row?.status === "settled";
     },
     closed: (billId, ticket, undelivered) => {
-      if (undelivered) {
+      if (ticket && undelivered) {
         bill.result = ticket;
         bill.showTicket(billId, true, {
           surface: "table",

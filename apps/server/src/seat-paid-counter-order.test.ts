@@ -1,3 +1,5 @@
+import { closeZeroBill } from "./bill-payments.js";
+import { closeRequest } from "./testing/exactly-paid-fixture.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -323,6 +325,19 @@ describe.each(DESTINATIONS)("a Counter order whose dishes make a set menu, seate
 
     await keepAsTip(id, "6.00");
     expect(await paymentsOf(venue, id)).toMatchObject([{ applied: 1400, tip: 600 }]);
+    expect(await statusOf(venue, id)).toBe("open");
+    await closeZeroBill(
+      specDeps(spec),
+      venue.cfg,
+      id,
+      {
+        ...closeRequest(),
+        kind: "contribution",
+        method: "cash",
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
+      },
+      venue.operator,
+    );
     expect(await statusOf(venue, id)).toBe("settled");
   });
 

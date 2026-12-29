@@ -673,6 +673,13 @@ export class BillRefunds {
     const balance = refundBalance(open, this.app.billPaying);
     this.#unansweredRefund = stillUnanswered(this.#unansweredRefund, balance);
     if (!balance || balance.cancelled || !owing(balance)) return;
+    // Only bills with a booking payment still issue the bill's document at Refund.
+    if (
+      !balance.payments.some(
+        ({ method, state }) => method === "booking_advance" && state === "received",
+      )
+    )
+      return;
     const api = this.actions.api;
     const read = () => readInvoiceDeliveryOptions(api, open.billId);
     const deliveryOptions = (await read()) ?? (this.#billRefundingNow(id) && (await read()));

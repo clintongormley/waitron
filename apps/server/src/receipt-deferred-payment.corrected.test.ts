@@ -128,6 +128,7 @@ it("prints the whole 10.00 again once 14.00 came off, 4.00 went back and a 10.00
   await takenOff(billId, "14.00");
   const cash = (await onAdvance.balance(billId)).payments.find(({ method }) => method === "cash")!;
   ok(await settled.refund(billId, cash.id, "4.00", { overpaid: true }));
+  ok(await onAdvance.close(billId));
   expect(await newest(billId)).toMatchObject({ total: 1600, owed: "0.00" });
   await onAdvance.reopen(billId);
   await addDish(venue(), party, venue().offerFor("Croquettes"), "fire");

@@ -1,7 +1,12 @@
 import { compareDecimal, decimal, type Decimal } from "@waitron/shared";
 import { isNetworkFailure } from "../api/client.js";
 import type { BillBalance } from "../api/payments-api.js";
-import { overpaidOf, paymentsHoldMoney, reservedOf } from "../state/bill-state.js";
+import {
+  overpaidOf,
+  tipOrFullyRefunded,
+  paymentsHoldMoney,
+  reservedOf,
+} from "../state/bill-state.js";
 import { PaidBillClose, saveInvoiceDelivery, type CloseWay } from "../state/close-paid-bill.js";
 import { CounterBillBalanceRead } from "../state/counter-overpaid.js";
 import { receiptSaved, saveReceiptForNothing } from "../state/counter-nothing-to-pay.js";
@@ -21,8 +26,8 @@ import type { TillCounterScreen } from "./till-counter-screen.js";
 
 const isZero = (amount: string) => compareDecimal(decimal(amount), decimal("0")) === 0;
 
-/** A first bill whose money nothing is moving: no card or refund under way, and nothing kept once
- * the order comes to 0.00. */
+/** A first bill whose money nothing is moving: no card or refund under way, and
+ * only tips may remain on a zero total. */
 function mayClose(balance: BillBalance, total: string): boolean {
   return (
     (balance.status === "open" || balance.status === "placed") &&
@@ -34,7 +39,7 @@ function mayClose(balance: BillBalance, total: string): boolean {
       ({ state, refunds }) =>
         state === "pending" || refunds.some((refund) => refund.state === "pending"),
     ) &&
-    !(isZero(total) && paymentsHoldMoney(balance.payments))
+    !(isZero(total) && paymentsHoldMoney(balance.payments) && !tipOrFullyRefunded(balance))
   );
 }
 
@@ -82,6 +87,7 @@ export class CounterPaidBill {
           const choice = placement.invoiceChoice();
           if (choice?.orderId === billId) choice.invoice = { ...choice.invoice, delivery };
         },
+        emptyAfterPayment: () => placement.store.lineCount === 0,
         request: (billId) => ({
           ...counterZeroTender(app.takesCash(), bill.capabilities),
           sent: placement.stage() === "collect",
@@ -109,7 +115,7 @@ export class CounterPaidBill {
         closed: (billId, ticket, undelivered) => {
           void app.handOver.afterPayment(billId);
           bill.releaseCounterOrder(billId);
-          if (undelivered) {
+          if (ticket && undelivered) {
             bill.result = ticket;
             bill.showTicket(billId, true, { surface: "counter", cashChange: null, undelivered });
           }
@@ -154,7 +160,7 @@ export class CounterPaidBill {
     const sent = stage === "collect";
     if (
       due === null ||
-      store.lineCount === 0 ||
+      (store.lineCount === 0 && !store.persisted) ||
       (sent ? unsent || !screen.paymentWindow : unsent && screen.orderFlow !== "prepay") ||
       !(bill.permissions.includes("payment.take") || bill.capabilities.includes("take-orders")) ||
       screen.payHeld ||
@@ -166,6 +172,7 @@ export class CounterPaidBill {
     const reads = store.persisted && (isZero(due) || (sent && screen.sentBalance === undefined));
     const balance = known === null && reads ? this.#balance.balanceFor(this.#order(store)) : known;
     if (!isZero(known || !sent || !balance ? due : balance.outstanding)) return undefined;
+    if (store.lineCount === 0 && !tipOrFullyRefunded(balance)) return undefined;
     if (balance && (!mayClose(balance, total) || (!store.dirty && overpaidOf(balance) !== null)))
       return undefined;
     const { hasSetMenus } = counterSetMenuPrices(screen.setMenuBill, store);

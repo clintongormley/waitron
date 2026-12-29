@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -159,6 +160,7 @@ describe("money given back on a bill the day close left below its advances", () 
 
     await refund(bill, null, "5.00");
     await refund(bill, advance!, "20.00");
+    ok(await pressClose(venue(), venue().cookie, bill));
 
     expect(onAdvance.filedByRate(bill)).toEqual({});
     expect(billOf(bill).status).toBe("settled");
@@ -179,6 +181,7 @@ describe("money given back on a bill the day close left below its advances", () 
     await refund(bill, null, "5.00");
     await refund(bill, paid[which]!, amount);
     await refund(bill, paid[1 - which]!, rest);
+    ok(await pressClose(venue(), venue().cookie, bill));
 
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 900 });
     expect(billOf(bill).status).toBe("settled");
@@ -194,6 +197,7 @@ describe("money given back on a bill the day close left below its advances", () 
 
     await refund(bill, null, "5.00");
     await refund(bill, advance!, "20.00");
+    ok(await pressClose(venue(), venue().cookie, bill));
 
     expect(onAdvance.filedByRate(bill)).toEqual({});
     expect(billOf(bill).status).toBe("settled");
@@ -218,6 +222,7 @@ describe("money given back on a bill the day close left below its advances", () 
 
     await reopen(bill);
     await refund(bill, second!, "10.00");
+    ok(await pressClose(venue(), venue().cookie, bill));
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 600 });
     expect(billOf(bill).status).toBe("settled");
     expect(await listed(bill)).toEqual([]);
@@ -256,6 +261,7 @@ describe("an advance a closed bill no longer takes off, but whose money still pa
     await refund(bill, null, "5.00");
     await refund(bill, second!, "10.00");
     await refund(bill, first!, "1.00");
+    ok(await pressClose(venue(), venue().cookie, bill));
 
     expect(await paying(bill)).toEqual([
       { saleId: first, advance: { standing: true } },
@@ -309,6 +315,7 @@ describe("a bill raised again after the day close took an advance off for nothin
     noon(15);
     await reopen(bill);
     await refund(bill, second!, "1.00");
+    ok(await pressClose(venue(), venue().cookie, bill));
     expect(billOf(bill).status).toBe("settled");
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 900 });
     expect(await listed(bill)).toEqual([]);
@@ -330,6 +337,7 @@ describe("a bill raised again after the day close took an advance off for nothin
     noon(15);
     await reopen(bill);
     await refund(bill, advance!, "4.00");
+    ok(await pressClose(venue(), venue().cookie, bill));
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 1600 });
     expect(await listed(bill)).toEqual([]);
   });

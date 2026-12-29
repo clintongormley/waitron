@@ -27,6 +27,7 @@ import { readFindBill } from "./find-bill-bills.js";
 import { listOpenInvoiceCorrections } from "./invoice-corrections.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { ACME, bookedParty } from "./testing/booked-party.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
@@ -760,13 +761,15 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     expect((await onAdvance.balance(bill)).tips).toBe("7.00");
   });
 
-  it("returns a guest tip to the reader card after Keep closes the mixed bill", async () => {
+  it("returns a guest tip to the reader card after closing a cash and card bill with a kept tip", async () => {
     const bill = await advances.seated("Small plate", "Small plate");
     const guest = await advances.cardDeposit(bill, "5.00", "reader");
     await settled.pay(bill, "cash", "5.00");
     ok(await reopen(bill));
     ok(await settled.billDiscount(bill, "8.00"));
     ok(await keepOnTill(bill, "8.00"));
+    expect(billOf(bill).status).toBe("open");
+    ok(await pressClose(venue(), venue().cookie, bill));
     expect(billOf(bill).status).toBe("settled");
     expect(await advances.viewOf(guest)).toMatchObject({ extraPaid: "3.00" });
     ok(await undoTip(bill, guest, "1.00", {}));
