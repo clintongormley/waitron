@@ -2,7 +2,7 @@ import { hasInvoice } from "./sent-order-open.js";
 import { refundableOf } from "./bill-balance.js";
 import { advancesTakenOff, readPaymentRows } from "./bill-payment-rows.js";
 import { refundsOfPayments } from "./closed-bill-money.js";
-import { reopenedMoneyAt } from "./reopened-bill-money.js";
+import { reopenedMoneyAt, waitingAdvanceRefundSql } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { deliverCustomerReceipt, type CustomerPaymentConfig } from "./bill-payment-customer.js";
 import type { BillPaymentMethod } from "./bill-payment-method.js";
@@ -263,7 +263,7 @@ export interface AdvancePaymentMoney {
    * zero, what its payment took less the refunds filed corrections gave back from it. */
   left: Decimal;
   /** Still part of the issued advance until the correction is filed. */
-  waitingCorrection?: Decimal;
+  waitingTip?: Decimal;
   /** The tips, in cents, of the completed `refunds` against its tender on the advance. */
   tipGivenBack: number;
   /** The applied amounts, in cents, of those refunds that are no leg of a Correct invoice: what
@@ -338,10 +338,6 @@ export async function readBillAdvances(
     .select({
       saleId: refunds.saleId,
       tips: sql<number>`sum(${refunds.tipAmount})`.mapWith(Number),
-      waiting:
-        sql<number>`sum(case when ${invoiceCorrections.state} = 'open' then ${refunds.appliedAmount} else 0 end)`.mapWith(
-          Number,
-        ),
       filed:
         sql<number>`sum(case when ${invoiceCorrections.state} = 'filed' then ${refunds.appliedAmount} else 0 end)`.mapWith(
           Number,
@@ -387,11 +383,10 @@ export async function readBillAdvances(
     });
     credits.set(advance.workingOrderId, list);
     const givenBack = refundsBack.find((row) => row.saleId === advance.saleId);
-    const waiting = advance.waitingTip + (givenBack?.waiting ?? 0);
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       keptPart: tookLessThanPaid(advance),
-      ...(waiting > 0 && { waitingCorrection: centsToDecimal(waiting) }),
+      ...(advance.waitingTip > 0 && { waitingTip: centsToDecimal(advance.waitingTip) }),
       ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
       ticket: {
         invoiceNumber,
@@ -444,7 +439,7 @@ export function tookLessThanPaid(advance: {
 
 /** Refuses an edit leaving a reopened bill overpaid by more than its payments, but a booking's that
  * kept the difference, can still give back. Any edit but a cancellation or discount of a reopened
- * bill must also leave the original bill enough to cover its advances. */
+ * bill must also cover the advances still applied after any refunds and tips awaiting filing. */
 export async function refuseBelowAdvances(
   tx: Transaction,
   billId: string,
@@ -455,6 +450,9 @@ export async function refuseBelowAdvances(
   const credits = advances.credits.get(billId);
   if (credits === undefined) return;
   const remaining = await left();
+  let waiting = sumDecimals(
+    [...advances.payments.values()].map((payment) => payment.waitingTip ?? ZERO),
+  );
   if (await isReopenedIn(tx, null, billId)) {
     const { rows } = await readPaymentRows(tx, [billId]);
     const isKept = (row: { id: string }) => advances.payments.get(row.id)?.keptPart === true;
@@ -481,6 +479,10 @@ export async function refuseBelowAdvances(
         });
     }
     if (edit === "adjustment") return;
+    const row = await tx.get<{ cents: number }>(
+      sql`select ${waitingAdvanceRefundSql(sql`${billId}`)} as cents`,
+    );
+    waiting = centsToDecimal(row.cents);
   }
   const guests = await guestAdvancesBeforeIssue(tx, billId);
   const protectedCredits =
@@ -489,9 +491,7 @@ export async function refuseBelowAdvances(
       : credits.filter((credit) => !guests.has(credit.saleId));
   const credited = subtractDecimal(
     sumDecimals(protectedCredits.map((credit) => credit.gross)),
-    sumDecimals(
-      [...advances.payments.values()].map((payment) => payment.waitingCorrection ?? ZERO),
-    ),
+    waiting,
   );
   const excess = subtractDecimal(credited, remaining);
   if (compareDecimal(excess, ZERO) <= 0) return;
