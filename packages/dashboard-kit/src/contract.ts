@@ -389,6 +389,7 @@ export interface MenuPeriodUsageProvider {
 export interface DashboardBookingPayment {
   note?: string;
   place:
+    | "card"
     | "outside_waitron"
     | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   saleId: string;
@@ -410,15 +411,22 @@ export interface DashboardBookingPayment {
         note?: string;
         on: string;
         place:
-          "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+          | "card"
+          | "outside_waitron"
+          | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
       }
     | null;
   /** While it is waiting, whether its corrective would be emailed to the guest, printed on the
    * named venue printer, or go neither way (`none`); null when it is not waiting. */
   correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;
   /** The bill that took it off, by its table's name (null when it names none), with what has gone
-   * back from it there: `refunded` in cash, `refundedOutside` outside Waitron. */
-  usedOn: { table: string | null; refunded?: string; refundedOutside?: string } | null;
+   * back from it there: `refunded` in cash, `refundedCard` to the card, `refundedOutside` outside Waitron. */
+  usedOn: {
+    table: string | null;
+    refunded?: string;
+    refundedCard?: string;
+    refundedOutside?: string;
+  } | null;
 }
 
 /** A booking as the server's search for a customer answers it. */

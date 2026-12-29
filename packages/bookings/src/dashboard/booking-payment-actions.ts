@@ -329,10 +329,13 @@ export class BookingPaymentActions extends LitElement {
       this.drawers = drawers;
       const payments = this.#waiting(this.reread ?? active.booking, active);
       const cash = new Set(
-        payments.flatMap(({ place }) => (place === "outside_waitron" ? [] : [place.id])),
+        payments.flatMap(({ place }) => (typeof place === "object" ? [place.id] : [])),
       );
       const outside = payments.some(({ place }) => place === "outside_waitron");
-      this.method = !drawers.length || !cash.size ? "outside_waitron" : outside ? "" : "cash";
+      const card = payments.some(({ place }) => place === "card");
+      if (!drawers.length) this.method = "outside_waitron";
+      else if (card || (outside && cash.size)) this.method = "";
+      else this.method = cash.size ? "cash" : "outside_waitron";
       if (cash.size === 1) this.drawer = drawers.find(({ id }) => cash.has(id))?.id ?? "";
       else if (!cash.size)
         this.drawer = drawers.length === 1 ? drawers[0]!.id : (readRefundDrawer(drawers) ?? "");

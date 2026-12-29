@@ -193,3 +193,24 @@ it("puts a failed refund opening below the refund", () => {
     drawn.querySelector('[part="booking-drawer-failed"]')?.previousElementSibling?.textContent,
   ).toContain("Refunded from Side drawer");
 });
+
+it("shows the card on the advance and its refund before or after use", () => {
+  const card = { ...advance, place: "card" as const };
+  expect
+    .soft(
+      lines(
+        {
+          ...card,
+          outcome: { kind: "given_back", on: "2026-12-14", place: "card" },
+        },
+        "en-GB",
+      ),
+    )
+    .toEqual([
+      "Advance payment: Receipt S/4 · €40.00 · Card · 7 Dec 2026",
+      "Refunded to the card · 14 Dec 2026",
+    ]);
+  expect(lines({ ...card, usedOn: { table: null, refundedCard: "4.00" } }, "en-GB")[1]).toBe(
+    "Used on a bill · €4.00 refunded to the card",
+  );
+});
