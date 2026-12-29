@@ -29,7 +29,8 @@ import {
   refundsOfPayments,
   undecidedPayments,
 } from "./closed-bill-money.js";
-import { excessShares, overpaidShares, readBillBalance, type BillBalance } from "./bill-balance.js";
+import { readTillBalance } from "./guest-split.js";
+import { excessShares, overpaidShares, type BillBalance } from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import {
   type HeldMoney,
@@ -191,7 +192,7 @@ export async function keepOverpaidAsTip(
       keptAt,
       moneyMoved: issuedExtra !== undefined,
     });
-  return readBillBalance(tx, workingOrderId, { now: deps.clock.now().instant });
+  return readTillBalance(tx, workingOrderId, { now: deps.clock.now().instant });
 }
 
 /** Refuses to keep more of a closed bill's extra than the `own` cents its own payments hold: the rest

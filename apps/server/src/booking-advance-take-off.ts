@@ -15,7 +15,8 @@ import {
 } from "@waitron/shared";
 import { linkBookingAdvance, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { money, ZERO } from "./bill-allocation.js";
-import { readBillBalance, type BillBalance } from "./bill-balance.js";
+import { readTillBalance } from "./guest-split.js";
+import type { BillBalance } from "./bill-balance.js";
 import { advancesLeftWaiting } from "./booking-advance-left.js";
 import { waitingBookingAdvances } from "./booking-advance-waiting.js";
 import { fundsOf, readBillFigures, readHeld } from "./bill-payment-rows.js";
@@ -119,7 +120,7 @@ export async function takeOffBookingAdvance(
   const earlier = await findSubmission(tx, workingOrderId, submissionId);
   if (earlier.payment?.fingerprint === fingerprintOf(req)) {
     const now = deps.clock.now().instant;
-    return readBillBalance(tx, workingOrderId, {
+    return readTillBalance(tx, workingOrderId, {
       waiting: { seats: deps.bookingPayments, now },
       now,
     });
@@ -247,7 +248,7 @@ export async function takeOffBookingAdvance(
     );
   }
   await issueWhenFullyPaid(tx, pinned, cfg, workingOrderId, operator.personId, {});
-  return readBillBalance(tx, workingOrderId, {
+  return readTillBalance(tx, workingOrderId, {
     waiting: { seats: deps.bookingPayments, now: reading.instant },
     now: reading.instant,
   });

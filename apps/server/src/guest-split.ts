@@ -166,8 +166,12 @@ export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOff
 type GuestSplit = NonNullable<Awaited<ReturnType<typeof readGuestSplit>>>;
 type TillBill = BillBalance & { split?: GuestSplit };
 
-/** `bill` for a till, with the phones' split while there is one. */
-export async function withGuestSplit(tx: Transaction, bill: BillBalance): Promise<TillBill> {
+export async function readTillBalance(
+  tx: Transaction,
+  id: string,
+  options: Parameters<typeof readBillBalance>[2],
+): Promise<TillBill> {
+  const bill = await readBillBalance(tx, id, options);
   const split = await readGuestSplit(tx, bill);
   return split ? { ...bill, split } : bill;
 }
@@ -180,7 +184,7 @@ export async function readTillBill(
   now: Date,
 ): Promise<TillBill> {
   const waiting = { seats: deps.bookingPayments ?? [], now, customers: deps.customerBookings };
-  return withGuestSplit(tx, await readBillBalance(tx, id, { showTimeZone: true, waiting, now }));
+  return readTillBalance(tx, id, { showTimeZone: true, waiting, now });
 }
 
 /** Refuses a payment for `people` that the split, as it stands now, cannot take. */

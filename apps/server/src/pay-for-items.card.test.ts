@@ -31,6 +31,7 @@ import { discardDraft, submitDraft, type Draft } from "./order-drafts.js";
 import { payForItems, type PayForItemsRequest } from "./pay-for-items.js";
 import {
   cashPayment,
+  startTwoShares,
   inTx,
   partyRevisionOf,
   paymentRows,
@@ -466,9 +467,11 @@ describe("A1515 pay for items on the card reader", () => {
 
   it("a captured card issues the new bill's ticket", async () => {
     const sourceId = await coffeeAndTorte();
+    await startTwoShares(venue, sourceId);
 
     const paid = await payTorteByReader(sourceId);
 
+    expect(paid.json.sourceBalance).toMatchObject({ split: { left: 2, shares: ["1.50", "1.50"] } });
     expect(paid.status).toBe(200);
     const newBill = paid.json.billId as string;
     expect(paid.json.payment).toMatchObject({

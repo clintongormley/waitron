@@ -40,6 +40,7 @@ import { refuseStoppingPendingPayment } from "./bill-reopen-close.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { reopenedOverpaid } from "./reopened-bill-money.js";
+import { readTillBalance } from "./guest-split.js";
 import { ownOverpaid, readBillBalance, toRefundView } from "./bill-balance.js";
 import { readBillExcess, readOnePaymentMoney } from "./bill-payment-rows.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
@@ -194,7 +195,7 @@ async function resultOf(
       ...toRefundView({ ...refund, paymentId }, originalMethod),
       ...failedRefundReturned(tx, refund),
     },
-    balance: await readBillBalance(tx, workingOrderId, { now }),
+    balance: await readTillBalance(tx, workingOrderId, { now }),
     ...(receipt === undefined ? {} : { receipt }),
     replayed,
   };

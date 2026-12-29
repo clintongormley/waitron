@@ -33,7 +33,13 @@ import { ALL_MODULES, VENUE_SERVICE, enabledFloorAnnotators } from "./modules.js
 import { closedBillMoney } from "./closed-bill-money.js";
 import { readReceiptPayments } from "./receipt-payments.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
-import { withTablePayFirst, inTx, send, type BillVenue } from "./testing/bill-venue.js";
+import {
+  startTwoShares,
+  withTablePayFirst,
+  inTx,
+  send,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
@@ -477,12 +483,17 @@ describe("Take off a booking's payment", () => {
 
   it("a retry of the same request answers as the first did and writes nothing more", async () => {
     const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    await startTwoShares(venue, billId);
     const submissionId = randomUUID();
     const first = await takeOff(billId, advanceSaleId, venue.cookie, submissionId);
     const before = written();
 
     const again = await takeOff(billId, advanceSaleId, venue.cookie, submissionId);
 
+    expect(first).toMatchObject({
+      status: 200,
+      json: { outstanding: "400.00", split: { left: 2, shares: ["200.00", "200.00"] } },
+    });
     expect(again).toEqual(first);
     expect(written()).toEqual(before);
   });

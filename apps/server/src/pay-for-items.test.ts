@@ -1,3 +1,4 @@
+import { startTwoShares } from "./testing/bill-venue.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -191,6 +192,7 @@ describe("A1515 pay for items: cash and hand-keyed card", () => {
 
   it("the answer carries the table's bill as the payment left it", async () => {
     const { partyId, billId } = await seatedBill({ product: "soup" }, { product: "hake" });
+    await startTwoShares(v, billId);
     const req = await request(partyId, billId, [{ lineId: await lineOf(billId, "hake") }], {
       method: "cash",
       applied: "15.00",
@@ -200,6 +202,7 @@ describe("A1515 pay for items: cash and hand-keyed card", () => {
 
     const paid = await payForItems(deps(), v.cfg, billId, req, v.operator, null);
 
+    expect(paid.sourceBalance).toMatchObject({ split: { left: 2, shares: ["3.00", "3.00"] } });
     expect(paid.sourceBalance).toMatchObject({
       workingOrderId: billId,
       status: "open",
