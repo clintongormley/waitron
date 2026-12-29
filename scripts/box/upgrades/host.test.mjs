@@ -27,8 +27,12 @@ import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { isDeepStrictEqual, promisify } from "node:util";
-import { showsFailurePage } from "./host.mjs";
-import { checkInstalledUpgradeQuiet, installedVenueTimeZone, stopUpgradeWriters } from "./host.mjs";
+import {
+  checkInstalledUpgradeQuiet,
+  installedVenueTimeZone,
+  showsFailurePage,
+  stopUpgradeWriters,
+} from "./host.mjs";
 import { VENUE_LOCK_FILE } from "../../../packages/store/src/venue-lock.js";
 import {
   GO_LIVE_SWAP_FILE,
@@ -2521,13 +2525,14 @@ describe("asking the server whether it shows the failure page", () => {
     ["no cause", 200, failurePage({ lastErrorCode: null })],
     ["a box not at the page", 200, failurePage({ level: "normal" })],
     ["silence", 0],
+    ["an answer never ended", 200, failurePage(), false, "write"],
   ])(
     "believes only the failure page's own answer (%s)",
-    async (_, status, body, page = false) => {
+    async (_, status, body, page = false, send = "end") => {
       const names = { hostnames: ["localhost"], ipAddresses: ["127.0.0.1"], now: new Date() };
       const { serverCertPem: cert, serverKeyPem: key } = mintSelfSignedServerCert(names);
       const server = createHttpsServer({ cert, key }, (_request, response) => {
-        if (status) response.writeHead(status).end(body);
+        if (status) response.writeHead(status)[send](body);
       });
       await once(server.listen(0, "127.0.0.1"), "listening");
       onTestFinished(() => (server.closeAllConnections(), server.close()));

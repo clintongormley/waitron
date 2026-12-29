@@ -254,7 +254,7 @@ async function appIsRunning(compose, run) {
 export async function showsFailurePage(compose, run) {
   // Ending `docker exec` may leave the script running, so it also ends itself.
   const script =
-    'setTimeout(()=>process.exit(),8000).unref();require("node:https").get({host:"127.0.0.1",port:Number(process.env.WAITRON_HTTP_PORT||443),path:"/recovery-api/status",rejectUnauthorized:false},(s)=>{if(s.statusCode===200)s.pipe(process.stdout);else s.resume()})';
+    'setTimeout(()=>process.exit(1),8000).unref();require("node:https").get({host:"127.0.0.1",port:Number(process.env.WAITRON_HTTP_PORT||443),path:"/recovery-api/status",rejectUnauthorized:false},(s)=>{if(s.statusCode===200)s.pipe(process.stdout);else s.resume()})';
   const args = [...compose, "exec", "-T", "app", "node", "-e", script];
   try {
     const { stdout } = await run("docker", args, undefined, { timeout: 10_000 });
