@@ -19,6 +19,8 @@ import { receiptLabelsFor } from "@waitron/country-packs";
 import { prepareIssueClock, type FiscalBackend, type TrustedClock } from "@waitron/fiscal";
 import type {
   BookingAdvanceServices,
+  CustomerBookings,
+  BookingDocumentDelivery,
   DescribedAdvance,
   IssueBookingAdvanceRequest,
 } from "@waitron/module";
@@ -26,6 +28,7 @@ import type { Logger } from "@waitron/server-kit";
 import {
   AppError,
   centsToDecimal,
+  decimalToCents,
   jobOrigin,
   localCalendarDate,
   saleId as brandSaleId,
@@ -89,6 +92,71 @@ async function receiptFacts(tx: Transaction, tableId: string | null) {
   };
 }
 
+async function bookingIssueTime(tx: Transaction, deps: BookingAdvanceDeps, cfg: SaleOriginConfig) {
+  await requireEconomicWrite(tx, cfg, deps.admission);
+  const clock = await prepareIssueClock(tx, cfg, deps.clock);
+  const reading = clock.now();
+  await deps.backend.refuseUntilRecordable(tx, reading);
+  deps.backend.assertRecordableAt(reading);
+  return { clock, reading };
+}
+
+async function bookingDocument(
+  tx: Transaction,
+  deps: BookingAdvanceDeps,
+  cfg: SaleOriginConfig,
+  req: Pick<
+    IssueBookingAdvanceRequest,
+    "bookingId" | "tableId" | "amount" | "invoice" | "delivery"
+  >,
+) {
+  const recipient = req.invoice.kind === "full" ? req.invoice.recipient : null;
+  const invoice = await selectOrderInvoice(tx, deps.backend, cfg, req.bookingId, req.amount, {
+    invoiceType: recipient === null ? "F2" : "F1",
+    ...recipientColumns(recipient),
+    receiptLocale: null,
+  });
+  const receipt = await receiptFacts(tx, req.tableId);
+  const printer = await checkBookingDelivery(
+    tx,
+    deps,
+    receipt.departmentId,
+    recipient === null ? "receipt" : "invoice",
+    req.delivery,
+  );
+  return { invoice, receipt, printer, recipient };
+}
+
+export async function exactBooking(
+  tx: Transaction,
+  seat: CustomerBookings | undefined,
+  id: string,
+) {
+  // Find also accepts the sale id of a payment on the booking.
+  const booking = (await seat?.find(tx, [id]))?.found.find((each) => each.id === id);
+  if (!seat || !booking) throw new AppError("booking.not_found", { bookingId: id });
+  return { seat, booking };
+}
+
+export async function prepareBookingReaderPayment(
+  tx: Transaction,
+  deps: BookingAdvanceDeps & { customerBookings?: CustomerBookings },
+  cfg: SaleOriginConfig,
+  req: Pick<IssueBookingAdvanceRequest, "bookingId" | "amount" | "invoice"> & {
+    delivery: BookingDocumentDelivery;
+  },
+) {
+  const { booking } = await exactBooking(tx, deps.customerBookings, req.bookingId);
+  if (booking.status !== "booked")
+    throw new AppError("booking.invalid_transition", { bookingId: req.bookingId });
+  if (decimalToCents(req.amount) <= 0)
+    throw new AppError("management.request_invalid", { field: "amount" });
+  await bookingIssueTime(tx, deps, cfg);
+  await bookingDocument(tx, deps, cfg, { ...req, tableId: booking.tableId });
+  const { tableId, bookingDate, partySize } = booking;
+  return { tableId, bookingDate, partySize };
+}
+
 /**
  * A booking's payment before its day: one line of `amount` at the dine-in rate of the day it
  * arrived, filed from the dashboard with that day as its operation date, settled by one `other`
@@ -101,11 +169,7 @@ export async function issueBookingAdvance(
   cfg: SaleOriginConfig,
   req: IssueBookingAdvanceRequest,
 ): Promise<{ saleId: string }> {
-  await requireEconomicWrite(tx, cfg, deps.admission);
-  const clock = await prepareIssueClock(tx, cfg, deps.clock);
-  const reading = clock.now();
-  await deps.backend.refuseUntilRecordable(tx, reading);
-  deps.backend.assertRecordableAt(reading);
+  const { clock, reading } = await bookingIssueTime(tx, deps, cfg);
   const today = localCalendarDate(reading.instant, reading.offsetMinutes);
   if (req.receivedOn > today) {
     throw new AppError("management.request_invalid", { field: "receivedOn" });
@@ -129,20 +193,7 @@ export async function issueBookingAdvance(
     req.amount,
     req.receivedOn,
   );
-  const recipient = req.invoice.kind === "full" ? req.invoice.recipient : null;
-  const invoice = await selectOrderInvoice(tx, deps.backend, cfg, req.bookingId, req.amount, {
-    invoiceType: recipient === null ? "F2" : "F1",
-    ...recipientColumns(recipient),
-    receiptLocale: null,
-  });
-  const receipt = await receiptFacts(tx, req.tableId);
-  const printer = await checkBookingDelivery(
-    tx,
-    deps,
-    receipt.departmentId,
-    recipient === null ? "receipt" : "invoice",
-    req.delivery,
-  );
+  const { invoice, receipt, printer, recipient } = await bookingDocument(tx, deps, cfg, req);
   const configured = await readSaleOperationDescription(tx, cfg, {
     kind: "department",
     departmentId: receipt.departmentId,

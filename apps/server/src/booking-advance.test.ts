@@ -27,8 +27,8 @@ import type { ModuleRouteContext } from "@waitron/module";
 import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import { AppError, decimal } from "@waitron/shared";
 import { createDepartment, createServiceZone } from "@waitron/venue-service";
-import { bookingAdvanceServices } from "./booking-advance.js";
-import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
+import { bookingAdvanceServices, prepareBookingReaderPayment } from "./booking-advance.js";
+import { ALL_MODULES, enabledCustomerBookings, enabledTableRemovals } from "./modules.js";
 import { moduleCoreServices } from "./parties.js";
 import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import {
@@ -574,6 +574,73 @@ describe("emailing a booking's receipt made a full invoice", () => {
       },
     });
     expect(written()).toEqual(before);
+  });
+});
+
+describe("before a booking reader charge", () => {
+  function prepare(bookingId: string, { full = true, available = true, amount = "3500.00" } = {}) {
+    return inTx(venue, (tx) =>
+      prepareBookingReaderPayment(
+        tx,
+        {
+          admission: testTradingAdmission(),
+          backend: venue.backend,
+          clock: clockAtIso(RECORDED_AT),
+          invoiceEmailAvailable: () => Promise.resolve(available),
+          customerBookings: enabledCustomerBookings(ALL_MODULES),
+        },
+        { ...venue.cfg, simplifiedInvoiceLimit: decimal("3000.00") },
+        {
+          bookingId,
+          amount: decimal(amount),
+          invoice: full ? { kind: "full", recipient: ACME } : { kind: "ticket" },
+          delivery: { medium: "email", recipient: "ana@example.com" },
+        },
+      ),
+    );
+  }
+
+  it("checks the customer and delivery, returning the booking facts without issuing", async () => {
+    const tableId = await tableIn();
+    const id = await booking(tableId);
+    const before = written();
+    await expect(prepare(id, { full: false })).rejects.toMatchObject({
+      code: "sale.total_exceeds_simplified_limit",
+    });
+    await expect(prepare(id, { available: false })).rejects.toMatchObject({
+      code: "invoice_delivery.email_unavailable",
+    });
+    await expect(prepare(id)).resolves.toEqual({
+      tableId,
+      bookingDate: "2026-12-14",
+      partySize: 40,
+    });
+    expect(written()).toEqual(before);
+  });
+
+  it("refuses zero and waits for the box clock even for a small deposit", async () => {
+    const id = await booking(null);
+    await expect(prepare(id, { amount: "0.00" })).rejects.toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "amount" },
+    });
+    vi.spyOn(venue.backend, "refuseUntilRecordable").mockRejectedValue(
+      new AppError("clock.unconfirmed", {}),
+    );
+    await expect(prepare(id, { amount: "10.00", full: false })).rejects.toMatchObject({
+      code: "clock.unconfirmed",
+    });
+  });
+
+  it("refuses a payment's sale id and a booking seated since the till opened it", async () => {
+    const id = await booking(await tableIn());
+    const paid = await record(id, payment({ kind: "ticket" }));
+    expect(paid.status).toBe(201);
+    await expect(prepare((paid.json as { saleId: string }).saleId)).rejects.toMatchObject({
+      code: "booking.not_found",
+    });
+    expect((await send("POST", `/management-api/bookings/${id}/seat`)).status).toBe(200);
+    await expect(prepare(id)).rejects.toMatchObject({ code: "booking.invalid_transition" });
   });
 });
 

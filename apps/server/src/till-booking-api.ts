@@ -8,10 +8,10 @@ import {
   requirePeriod,
   requireUuidParam,
 } from "@waitron/server-kit";
-import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
+import { MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
-import { bookingAdvanceServices } from "./booking-advance.js";
+import { bookingAdvanceServices, exactBooking } from "./booking-advance.js";
 import { bookingTableOffLayout } from "./booking-floor-layout.js";
 import { bookingsForDay } from "./floor-booking-warnings.js";
 import { bookingTime } from "./floor-booking-move-api.js";
@@ -68,11 +68,7 @@ export function mountTillBookingApi(
     seat: CustomerBookings;
     booking: Awaited<ReturnType<CustomerBookings["read"]>>[number];
   }> {
-    const seat = deps.customerBookings;
-    // `find` also answers the booking whose payment `id` names.
-    const booking = (await seat?.find(tx, [id]))?.found.find((each) => each.id === id);
-    if (seat === undefined || booking === undefined)
-      throw new AppError("booking.not_found", { bookingId: id });
+    const { seat, booking } = await exactBooking(tx, deps.customerBookings, id);
     if (booking.tableId !== null) await checkZones(tx, session, [{ tableId: booking.tableId }]);
     return { seat, booking };
   }
