@@ -13,7 +13,7 @@ const ACTION_LABELS = {
   free_space: "go_live.free_space",
   see_space: "go_live.see_space",
   open_venue_settings: "go_live.open_venue_settings",
-  change_details: "go_live.change_details",
+  change_details: "go_live.change",
   card_readers: "nav.payments",
   servers: "nav.servers",
   users: "nav.staff",
