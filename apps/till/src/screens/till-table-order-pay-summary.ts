@@ -338,9 +338,16 @@ export class TableOrderPaySummary {
     if (this.screen.billGone !== null && this.screen.orderId === undefined) return false;
     if (!this.screen.canSettle || !this.chargeable()) return false;
     const draftDue = this.#draftBillDue(this.options.draftStore);
-    return draftDue === undefined
-      ? this.#overpaidHere() === null
-      : compareDecimal(draftDue, decimal("0")) > 0;
+    if (draftDue !== undefined) return compareDecimal(draftDue, decimal("0")) > 0;
+    const balance = this.balanceShown();
+    // Before the first dish the booking counts as paid without being overpaid.
+    if (
+      balance?.total === "0.00" &&
+      balance.received !== "0.00" &&
+      balance.payments.some((payment) => payment.method === "booking_advance")
+    )
+      return false;
+    return this.#overpaidHere() === null;
   }
 
   /** Also when new dishes leave a paid bill paid. */
