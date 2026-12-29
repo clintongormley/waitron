@@ -76,7 +76,7 @@ Reps una d’aquestes tres respostes:
   contactar amb l’AEAT o ha rebut un error de l’AEAT. Si l’AEAT no ha respost, pot haver rebutjat el
   certificat.
 
-La finestra indica quin és el motiu. Si apareix **Torna a validar**, prem-lo per repetir
+La finestra indica quin és el motiu. Si hi apareix **Torna a validar**, prem-lo per repetir
 la comprovació.
 
 Si pots llegir la fitxa però no pots gestionar el sistema, prem
