@@ -199,6 +199,20 @@ async function refusedStaysOpen(saleId: string, correctionId: string) {
 }
 
 describe("full invoice corrections by dish", () => {
+  it("keeps a goodwill correction independent of a kitchen cancellation", async () => {
+    const billId = await tabWith(venue, TORTE, "Octopus");
+    await fixture.chooseFullInvoice(venue, billId);
+    await fixture.payPart(venue, billId, { cash: "38.00" });
+    const saleId = await fixture.saleOf(venue, billId);
+    const id = await fixture.refundableCancelFor(venue, billId, 1, reasonId);
+    await press(saleId, ask("goodwill", "19.00"));
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1900)]);
+    expect(refundsOf(saleId)).toEqual([{ method: "cash", refund: 1900 }]);
+    expect(
+      venue.db.all(sql`select amount from adjustment_refunds where adjustment_id = ${id}`),
+    ).toEqual([]);
+  });
+
   it("shares goodwill across both dishes", async () => {
     const { saleId } = await fullInvoiceOf([TORTE, "Octopus"], { cash: "38.00" });
 
