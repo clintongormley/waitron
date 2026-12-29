@@ -68,6 +68,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.cancelled": "Cancelouse a comprobación.",
   "aeat_certificate.diagnosis.unknown": "A comprobación non deu un resultado concluínte.",
   "aeat_certificate.validate.title": "Valida o certificado",
+  "aeat_certificate.validate.installed": "Certificado instalado",
   "aeat_certificate.validate.run": "Valida",
   "aeat_certificate.validate.again": "Valida de novo",
   "aeat_certificate.validate.valid": "Válido",
@@ -89,8 +90,6 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.load_error": "Non se puido cargar o certificado da AEAT.",
   "aeat_certificate.help_label": "Axuda sobre o certificado da AEAT",
   "aeat_certificate.help_guide": "Guía do certificado da AEAT",
-  "aeat_certificate.help":
-    "«Diagnostica a conexión» permite comprobar o ficheiro do certificado ou facer unha consulta de só lectura á AEAT.",
   "aeat_certificate.issued_to": "Emitido a nome de",
   "aeat_certificate.tax_id": "NIF",
   "aeat_certificate.type": "Tipo",

@@ -65,6 +65,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.cancelled": "Egiaztapena bertan behera utzi da.",
   "aeat_certificate.diagnosis.unknown": "Egiaztapenak ez du emaitza zehatzik eman.",
   "aeat_certificate.validate.title": "Balioztatu ziurtagiria",
+  "aeat_certificate.validate.installed": "Instalatutako ziurtagiria",
   "aeat_certificate.validate.run": "Balioztatu",
   "aeat_certificate.validate.again": "Balioztatu berriro",
   "aeat_certificate.validate.valid": "Baliozkoa",
@@ -85,8 +86,6 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.load_error": "Ezin izan da AEATren ziurtagiria kargatu.",
   "aeat_certificate.help_label": "Laguntza: AEATren ziurtagiria",
   "aeat_certificate.help_guide": "AEATren ziurtagiriaren gida",
-  "aeat_certificate.help":
-    "Erabili «Egin konexioaren diagnostikoa» ziurtagiriaren fitxategia egiaztatzeko edo AEATri irakurtzeko soilik den kontsulta bat bidaltzeko.",
   "aeat_certificate.issued_to": "Titularra",
   "aeat_certificate.tax_id": "IFZ",
   "aeat_certificate.type": "Mota",

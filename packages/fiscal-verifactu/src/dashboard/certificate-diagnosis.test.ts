@@ -3,10 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
 import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
-import { VERIFACTU_DASHBOARD } from "./index.js";
 import { AeatCertificateClient } from "./client.js";
 import { AeatCertificateDiagnosis } from "./certificate-diagnosis.js";
-import { rememberDiagnosisReturn } from "./certificate-diagnosis-state.js";
 import { evidence, held, permission, savedCard } from "../../test/diagnosis-browser-fixtures.js";
 import type {
   CertificateDiagnosisRequest,
@@ -249,29 +247,6 @@ it("account change clears native candidate controls and old copy/evidence", asyn
   expect(request).toHaveBeenCalledTimes(1);
   expect(panel.shadowRoot!.textContent).not.toMatch(/PRIVATE_/);
 });
-it("the actual contribution exposes diagnosis on the reader card without invoking install", async () => {
-  const host = document.createElement("div");
-  document.body.append(host);
-  hosts.push(host);
-  const request = vi.fn(async () => savedCard);
-  const auth = permission(["fiscal.view"]);
-  const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
-    request: request as DashboardRequest,
-    permissionContinuation: auth.hook,
-  });
-  render(handle.render(true), host);
-  const card = host.querySelector("dashboard-aeat-certificate-card")!;
-  await vi.waitFor(() =>
-    expect(card.shadowRoot?.querySelector("[data-test=certificate-diagnose]")).not.toBeNull(),
-  );
-  await userEvent.click(card.shadowRoot!.querySelector("[data-test=certificate-diagnose]")!);
-  await vi.waitFor(() =>
-    expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-diagnosis")).not.toBeNull(),
-  );
-  const panel = card.shadowRoot!.querySelector("dashboard-aeat-certificate-diagnosis")!;
-  expect(panel.permissionContinuation).toBe(auth.hook);
-  expect(request).toHaveBeenCalledTimes(1);
-});
 it("focuses the cleared file after cancelling certificate sign-in", async () => {
   const auth = permission(["fiscal.view"]);
   auth.hook.signIn = async () => "stopped";
@@ -285,51 +260,6 @@ it("focuses the cleared file after cancelling certificate sign-in", async () => 
   const field = panel.shadowRoot!.querySelector("wt-file-input")!;
   expect(field.files).toEqual([]);
   await expect.poll(() => field.shadowRoot!.querySelector("input")!.matches(":focus")).toBe(true);
-});
-it("returns from sign-in to the empty certificate file control", async () => {
-  const host = document.createElement("div");
-  document.body.append(host);
-  hosts.push(host);
-  const auth = permission();
-  rememberDiagnosisReturn(auth.hook, "candidate");
-  const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
-    request: vi.fn(async () => savedCard) as DashboardRequest,
-    permissionContinuation: auth.hook,
-  });
-  render(handle.render(false), host);
-  const card = host.querySelector("dashboard-aeat-certificate-card")!;
-  await vi.waitFor(() => {
-    const panel = card.shadowRoot?.querySelector("dashboard-aeat-certificate-diagnosis");
-    const field = panel?.shadowRoot?.querySelector("wt-file-input");
-    expect(field?.files).toEqual([]);
-    expect(field!.shadowRoot!.querySelector("input")!.matches(":focus")).toBe(true);
-  });
-});
-it("discards a Diagnose return after sign-in when the box does not file", async () => {
-  const host = document.createElement("div");
-  document.body.append(host);
-  hosts.push(host);
-  const request = vi.fn(async () => ({ ...savedCard, filing: false }));
-  const auth = permission();
-  rememberDiagnosisReturn(auth.hook, "installed");
-  const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
-    request: request as DashboardRequest,
-    permissionContinuation: auth.hook,
-  });
-  render(handle.render(false), host);
-  const card = host.querySelector("dashboard-aeat-certificate-card")!;
-  await vi.waitFor(() =>
-    expect(card.shadowRoot?.querySelector("[data-state=loaded]")).not.toBeNull(),
-  );
-  expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-diagnosis")).toBeNull();
-
-  request.mockResolvedValueOnce(savedCard);
-  card.remove();
-  host.append(card);
-  await vi.waitFor(() =>
-    expect(card.shadowRoot?.querySelector("[data-test=certificate-diagnose]")).not.toBeNull(),
-  );
-  expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-diagnosis")).toBeNull();
 });
 it("Stop aborts pending transport and detach ignores its late settlement", async () => {
   const wait = held<CertificateDiagnosisResult>();

@@ -113,6 +113,8 @@ describe("dashboard-aeat-certificate-card", () => {
     const help = card.shadowRoot!.querySelector("wt-help-tooltip")!;
     expect(help.ariaLabel).toBe("Help: AEAT certificate");
     expect(help.guideHref).toBe("/help/en/aeat-certificate#diagnosis");
+    expect(help.textContent.trim()).toBe("");
+    expect(text(card, "[data-test=certificate-validate]")).toBe("Validate certificate");
     expect(rows(card)).toEqual({
       "Issued to": "BAR LUCÍA S.L.",
       "Tax ID": "B12345674 · matches the business",
@@ -314,13 +316,14 @@ describe("dashboard-aeat-certificate-card", () => {
     );
     expect(card.shadowRoot!.querySelector("dl")).toBeNull();
     expect(button(card)).toBeNull();
-    expect(card.shadowRoot!.querySelector("[data-test=certificate-diagnose]")).toBeNull();
+    expect(card.shadowRoot!.querySelector("[data-test=certificate-validate]")).toBeNull();
     expect(card.shadowRoot!.querySelector("wt-help-tooltip")).toBeNull();
   });
 
   it('shows "Installed: not recorded" with Replace certificate when the vault has one but no row', async () => {
     const { card } = await mount(async () => view(null, { revision: "rev-1" }));
     expect(rows(card)).toEqual({ Installed: "not recorded" });
+    expect(text(card, "[data-test=certificate-validate]")).toBe("Validate certificate");
     expect(button(card)?.textContent?.trim()).toBe("Replace certificate");
   });
 
@@ -519,11 +522,11 @@ describe("the certificate card on a Preparation box", () => {
     );
   const words = (card: AeatCertificateCard) => card.shadowRoot!.textContent;
 
-  it("says none is installed, and offers Install certificate and Diagnose connection", async () => {
+  it("says none is installed, and offers Install certificate alone", async () => {
     const { card } = await mount(async () => practice(null));
     expect(text(card, "[data-test=certificate-message]")).toBe("No certificate installed.");
     expect(button(card)?.textContent?.trim()).toBe("Install certificate");
-    expect(text(card, "[data-test=certificate-diagnose]")).toBe("Diagnose connection");
+    expect(card.shadowRoot!.querySelector("[data-test=certificate-validate]")).toBeNull();
     expect(words(card)).not.toContain("iscal records");
   });
 

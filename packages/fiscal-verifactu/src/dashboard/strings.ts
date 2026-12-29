@@ -70,6 +70,7 @@ const en = {
   "aeat_certificate.diagnosis.unknown": "The check did not establish an observation.",
 
   "aeat_certificate.validate.title": "Validate certificate",
+  "aeat_certificate.validate.installed": "Installed certificate",
   "aeat_certificate.validate.run": "Validate",
   "aeat_certificate.validate.again": "Validate again",
   "aeat_certificate.validate.valid": "Valid",
@@ -89,8 +90,6 @@ const en = {
   "aeat_certificate.load_error": "The AEAT certificate could not be loaded.",
   "aeat_certificate.help_label": "Help: AEAT certificate",
   "aeat_certificate.help_guide": "AEAT certificate guide",
-  "aeat_certificate.help":
-    "Use Diagnose connection to check the certificate file or ask AEAT a read-only question.",
   "aeat_certificate.issued_to": "Issued to",
   "aeat_certificate.tax_id": "Tax ID",
   "aeat_certificate.type": "Type",
@@ -526,6 +525,7 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.unknown": "La comprobación no ha establecido ninguna observación.",
 
   "aeat_certificate.validate.title": "Validar certificado",
+  "aeat_certificate.validate.installed": "Certificado instalado",
   "aeat_certificate.validate.run": "Validar",
   "aeat_certificate.validate.again": "Validar de nuevo",
   "aeat_certificate.validate.valid": "Válido",
@@ -546,8 +546,6 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.load_error": "No se pudo cargar el certificado de la AEAT.",
   "aeat_certificate.help_label": "Ayuda: Certificado de la AEAT",
   "aeat_certificate.help_guide": "Guía del certificado de la AEAT",
-  "aeat_certificate.help":
-    "Usa Diagnosticar conexión para comprobar el archivo del certificado o enviar una consulta de solo lectura a la AEAT.",
   "aeat_certificate.issued_to": "Emitido a",
   "aeat_certificate.tax_id": "NIF",
   "aeat_certificate.type": "Tipo",

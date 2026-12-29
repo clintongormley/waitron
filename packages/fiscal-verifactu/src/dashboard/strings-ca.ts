@@ -69,6 +69,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.cancelled": "S’ha cancel·lat la comprovació.",
   "aeat_certificate.diagnosis.unknown": "La comprovació no ha donat cap resultat.",
   "aeat_certificate.validate.title": "Valida el certificat",
+  "aeat_certificate.validate.installed": "Certificat instal·lat",
   "aeat_certificate.validate.run": "Valida",
   "aeat_certificate.validate.again": "Torna a validar",
   "aeat_certificate.validate.valid": "Vàlid",
@@ -90,8 +91,6 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.load_error": "No s’ha pogut carregar el certificat de l’AEAT.",
   "aeat_certificate.help_label": "Ajuda del certificat de l’AEAT",
   "aeat_certificate.help_guide": "Guia del certificat de l’AEAT",
-  "aeat_certificate.help":
-    "Amb «Diagnostica la connexió» pots comprovar el fitxer del certificat o fer una consulta de només lectura a l’AEAT.",
   "aeat_certificate.issued_to": "Titular",
   "aeat_certificate.tax_id": "NIF",
   "aeat_certificate.type": "Tipus",

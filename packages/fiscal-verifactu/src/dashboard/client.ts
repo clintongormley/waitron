@@ -93,6 +93,15 @@ export class AeatCertificateClient {
     );
   }
 
+  validate(expectedRevision: string | null, signal: AbortSignal): Promise<CertificateValidateView> {
+    return this.#request(
+      `${PATH}/validate`,
+      "POST",
+      { expectedRevision },
+      { signal, timeLimitMs: 45_000 },
+    );
+  }
+
   install(body: InstallBody): Promise<InstallAnswerView> {
     return this.#request<InstallAnswerView>(PATH, "POST", body);
   }

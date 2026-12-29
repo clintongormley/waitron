@@ -14,6 +14,20 @@ describe("AeatCertificateClient", () => {
     });
   });
 
+  it("validate POSTs the revision alone, and allows the box 45 seconds", async () => {
+    const answer = { reason: "valid" };
+    const request = vi.fn<(...args: unknown[]) => Promise<never>>(async () => answer as never);
+    const client = new AeatCertificateClient(request as unknown as DashboardRequest);
+    const { signal } = new AbortController();
+    await expect(client.validate("rev-1", signal)).resolves.toBe(answer);
+    expect(request).toHaveBeenCalledWith(
+      "/management-api/fiscal-certificate/validate",
+      "POST",
+      { expectedRevision: "rev-1" },
+      { signal, timeLimitMs: 45_000 },
+    );
+  });
+
   it("install POSTs the body unchanged", async () => {
     const answer = { outcome: "installed", reason: "installed" };
     const request = vi.fn<(...args: unknown[]) => Promise<never>>(async () => answer as never);
