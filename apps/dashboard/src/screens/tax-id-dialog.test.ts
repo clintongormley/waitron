@@ -71,7 +71,7 @@ it("lets a venue editor save without a card warning or another sign-in", async (
   expect(parseFloat(getComputedStyle(box).width)).toBeCloseTo(Math.min(448, innerWidth * 0.9), 1);
   expect(save.disabled).toBe(true);
   expect(input.disabled).toBe(false);
-  expect(dialog.querySelector("p.note:not([hidden])")).toBeNull();
+  expect(dialog.querySelector("p.note")).toBeNull();
   await submit();
   const [request, current] = changeTaxId.mock.calls[0]!;
   expect(request).toEqual({ taxId: "B87654323", expected: "B12345674" });
@@ -127,4 +127,5 @@ it("offers administrator sign-in when Servers is unavailable", async () => {
   expect(dialog.querySelector('[href="/servers"]')).toBeNull();
   dialog.querySelector<HTMLElement>("wt-button.note")!.click();
   expect(right.signIn.mock.calls[0]?.[0].permission).toBe("node.manage");
+  expect(right.signIn.mock.calls[0]?.[0].title).toBe("permission_sign_in.open_page");
 });

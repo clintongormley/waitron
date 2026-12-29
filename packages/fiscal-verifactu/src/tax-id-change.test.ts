@@ -6,7 +6,6 @@ import { seedTaxpayers, TAXPAYER_A } from "../test/fixtures.js";
 import * as release from "./hour-release.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
 import * as changes from "./tax-id-change.js";
-import { FISCAL_SLOT } from "./slot.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 const { nodeId } = TAXPAYER_A;

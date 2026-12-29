@@ -373,21 +373,19 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
       ${
         open
           ? html`${this.renderFields({
-                draft: this.draft,
-                errors,
-                busy: this.busy,
-                change: (draft) => this.#change(draft),
-                submitOnEnter: (event) =>
-                  submitOnEnter(
-                    event,
-                    this.renderRoot.querySelector<HTMLElement>(
-                      `[data-test=save-${settings.dataTest}]`,
-                    ),
+              draft: this.draft,
+              errors,
+              busy: this.busy,
+              change: (draft) => this.#change(draft),
+              submitOnEnter: (event) =>
+                submitOnEnter(
+                  event,
+                  this.renderRoot.querySelector<HTMLElement>(
+                    `[data-test=save-${settings.dataTest}]`,
                   ),
-              })}
-              <p class="note" ?hidden=${!settings.note}>
-                ${settings.note ? t(settings.note) : nothing}
-              </p>`
+                ),
+            })}
+            ${settings.note ? html`<p class="note">${t(settings.note)}</p>` : nothing}`
           : nothing
       }
       <wt-form-actions slot="footer" .error=${bottom}>

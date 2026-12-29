@@ -76,7 +76,11 @@ export class TaxIdDialog extends fields.TaxpayerFieldDialog {
               aria-description=${this.bottom || nothing}
               @click=${async () => {
                 if (!auth || !signIn) return;
-                const result = await signInInPlace(auth, "node.manage");
+                const result = await signInInPlace(
+                  auth,
+                  "node.manage",
+                  "permission_sign_in.open_page",
+                );
                 if (result === "signed-in" && auth.snapshot().permissions.includes("node.manage"))
                   location.assign("/servers");
               }}
