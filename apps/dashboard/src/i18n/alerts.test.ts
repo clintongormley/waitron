@@ -2538,11 +2538,13 @@ it("names the document whose payment was over-refunded", () => {
   expect(message(true)).toBe(`${start} receipt A/12.`);
 });
 
-it("says a receipt or an invoice was corrected on more than one box", () => {
+it("names the sale corrected on more than one box", () => {
   const code = "bill.corrected_twice";
   const rest = "A/12 was corrected on more than one box.";
-  expect(alertMessage(code, { invoice: "A/12" }, "en")).toBe(`Invoice ${rest}`);
-  expect(alertMessage(code, { invoice: "A/12", receipt: true }, "en")).toBe(`Receipt ${rest}`);
+  expect(alertMessage(code, { invoice: "A/12" }, "en")).toBe(`The sale on invoice ${rest}`);
+  expect(alertMessage(code, { invoice: "A/12", receipt: true }, "en")).toBe(
+    `The sale on receipt ${rest}`,
+  );
 });
 
 it.each([
