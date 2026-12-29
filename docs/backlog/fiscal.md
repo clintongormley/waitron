@@ -1217,9 +1217,13 @@ lane L's trials against the stand-in agency and the plan's reader:
   customer while the old one gave money back. The sentence is still true.
   Since A2611 it also appears when this box changes the amount after the old box's correction. Usually the old
   box had made the receipt a full invoice, and this box corrects that invoice. In the trial, 23 of the 1,134
-  closed bills with the right total newly showed it.
+  closed bills with the right total newly showed it. Those 23 exclude another case. The old box gives back
+  5.00 and makes a full invoice. After its records come back, this box gives back a separate 3.00 as goodwill.
+  The bill is right and the warning appears.
 - **There is one alert for each receipt, not each bill.** A bill with a deposit can raise two.
-- **With three boxes**, a second doubled refund is silent once the first alert was marked handled.
+- **A handled warning can hide a later double refund.** In that example, if somebody marks the warning handled
+  and the old box also refunds the same 3.00, the records coming back a second time raise no new warning.
+  Before A2611 that second return raised the warning. With three boxes a second doubled refund can also be silent.
 - **Silent:** two earlier boxes sold the bill and this box did not (60.00 where 30.00 is right); one box cancels a
   receipt and the other corrects it; only part of a bill was
   split off and sold there, and the whole bill here; an advance was taken on both and the bill is still open; the old

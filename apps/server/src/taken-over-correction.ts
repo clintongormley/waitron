@@ -26,7 +26,8 @@ export const correctedByBothBoxes = (tx: Transaction) =>
     left join sale_reissues ri on ri.invoice_sale_id = iif(own.replaces_original = 1, own.corrects_sale_id, own.id)
     join sales s on s.id = coalesce(ri.original_sale_id, iif(own.replaces_original = 1, own.corrects_sale_id, own.id))
     join sales filed on ${correctivesOf(sql`filed`, sql`s.id`)} and filed.node_id <> k.node_id
-      and (filed.rowid < k.rowid or filed.total <> 0)
+      and (filed.rowid < k.rowid or filed.total <> 0
+        or exists (select 1 from json_each(filed.vat_breakdown) v where v.value ->> 'base' + 0 <> 0))
     join sales n on n.id = iif(filed.corrects_sale_id = own.id, own.id, s.id)
     join invoice_series i on i.id = n.series_id
     where k.corrects_sale_id is not null and ${correctivesOf(sql`k`, sql`s.id`)}
