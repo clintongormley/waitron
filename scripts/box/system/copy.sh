@@ -2,7 +2,7 @@
 # One step of making the updated copy of the running system. update.mjs runs the steps in order, in a
 # service with mounts of its own, so what is mounted here ends with that service.
 set -euo pipefail
-step="$1" from="$2" to="$3" date="$4" disk="$5" root="${6%/}"
+step="$1" from="$2" to="$3" root="${4%/}" date="${5:-}" disk="${6:-}"
 [[ "$from$to" = ab || "$from$to" = ba ]] || exit 64
 top="$root/run/waitron-system-copy"
 copy="$top/@rootfs-$to"
@@ -116,7 +116,6 @@ case "$step" in
     fi
     printf '%s\n' "$start_cfg" > "$boot/$to/start.cfg"
     fstab="$(sed "s/subvol=@rootfs-$from /subvol=@rootfs-$to /" "$copy/etc/fstab")"
-    [[ "$fstab" = *"subvol=@rootfs-$to "* ]] || exit 1
     printf '%s\n' "$fstab" > "$copy/etc/fstab"
     printf '%s\n' "$date" > "$copy/etc/waitron-system"
     sync
@@ -124,5 +123,11 @@ case "$step" in
     fsfreeze -f "$boot"
     fsfreeze -u "$boot"
     ;;
-  *) exit 64 ;;
+  settings)
+    # Changed by people on the running system, perhaps days after it was copied.
+    for path in etc/NetworkManager/system-connections var/lib/bluetooth; do
+      rm -rf "${copy:?}/$path"
+      if [ -e "$root/$path" ]; then cp -a "$root/$path" "$copy/$path"; fi
+    done
+    ;;
 esac

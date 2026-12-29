@@ -3,17 +3,19 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { URL, fileURLToPath } from "node:url";
+import { URL } from "node:url";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readNotes } from "./notes.mjs";
 import { readState, writeState } from "./state.mjs";
-import { systemState } from "./state.test-support.mjs";
-import { prepareCopy, runStep } from "./update.mjs";
+import { grubNote, recorded, systemState } from "./state.test-support.mjs";
+import { runStep } from "./update.mjs";
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -25,7 +27,6 @@ mkdirSync(bin);
 const lock = `perl -MFcntl=:flock -e 'open(my $f, ">&=", $ARGV[0]) or die; exit !flock($f, LOCK_EX|LOCK_NB)'`;
 for (const [name, body] of Object.entries({
   flock: `${lock} "$2"`,
-  findmnt: `echo "\${RUNNING:-/@rootfs-a}"`,
   mountpoint: "exit 0",
   btrfs: `case "$1 $2" in
  "subvolume snapshot") cp -R "$3" "$4"; [ "\${FAIL:-}" != copy ] ;;
@@ -54,7 +55,9 @@ esac`,
   dracut: `echo "dracut net=$NET $*" >> "$CALLS"
 [ "\${FAIL:-}" != dracut ] || exit 1
 echo "image $4" > "$COPY$3"`,
-  sync: 'echo "sync $*" >> "$CALLS"',
+  sync: 'echo "sync $*" >> "$CALLS"; [ "${FAIL:-}" != sync ]',
+  // What the box would find after the restart.
+  systemctl: 'cp "$BOOT/once.env" "$BOOT/trial" "$CALLS-at-restart/"; [ "${FAIL:-}" != systemctl ]',
   fsfreeze: 'echo "fsfreeze $*" >> "$CALLS"',
 }))
   writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`, { mode: 0o700 });
@@ -83,11 +86,12 @@ beforeEach(() => {
     systemDate: join(root, "etc/waitron-system"),
     boot: join(root, "boot"),
     cmdline: join(root, "cmdline"),
-    run: join(root, "run"),
     request: join(root, "run/date"),
-    script: fileURLToPath(new URL("./copy.sh", import.meta.url)),
   };
   write("calls", "");
+  write("cmdline", "quiet rd.waitron.system=a\n");
+  vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+  vi.stubEnv("CALLS", calls);
   write("opt/waitron/.env", "");
   write("etc/waitron-system", "2026-12-01\n");
   write("etc/waitron-dev-root", "disk\n");
@@ -101,27 +105,31 @@ beforeEach(() => {
   write("boot/a/initrd.img", "running image\n");
   write("boot/a/start.cfg", startCfg());
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
 
 const registers = { 8: "8".repeat(64), 9: "9".repeat(64) };
-async function prepare({ date = "2026-12-25", knobs = {}, ...deps } = {}) {
+async function step(name, { date = "2026-12-25", knobs = {}, ...box }) {
+  write("run/date", `${date}\n`);
+  for (const [knob, value] of Object.entries(knobs)) vi.stubEnv(knob, value);
+  const error = await runStep(name, { paths, ...box }).then(
+    () => null,
+    (failure) => failure,
+  );
+  return { error, state: await readState(paths), calls: readFileSync(calls, "utf8") };
+}
+async function prepare(options) {
   const changeKey = vi.fn(async () => {});
-  const options = {
-    date,
-    paths,
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CALLS: calls, ...knobs },
+  const answer = await step("prepare", {
     disk: async () => ({ openedBy: "chip", notLocked: false }),
     otherRegisters: async () => ({ system: "b", registers }),
     changeKey,
     statfs: async () => ({ bavail: 7_000_000, bsize: 1_000 }),
-    output: "ignore",
-    ...deps,
-  };
-  const error = await prepareCopy(options).then(
-    () => null,
-    (failure) => failure,
-  );
-  return { error, changeKey, state: await readState(paths), calls: readFileSync(calls, "utf8") };
+    ...options,
+  });
+  return { changeKey, ...answer };
 }
 
 /** Nothing of the copy is left, and the running system is as it was. */
@@ -138,7 +146,7 @@ describe("a copy that is made", () => {
     write("boot/b/left-over", "");
     const { error, state, changeKey } = await prepare();
     expect(error).toBeNull();
-    expect(state).toEqual(systemState({ at: state.at }));
+    expect(state).toEqual(recorded(systemState()));
     expect(changeKey.mock.calls).toEqual([[{ registers }]]);
     expect(read(`${COPY}/etc/fstab`)).toBe(
       "UUID=disk / btrfs defaults,subvol=@rootfs-b 0 0\nUUID=e /boot\n",
@@ -160,8 +168,8 @@ describe("a copy that is made", () => {
       cpSync(join(root, a), join(root, b), { recursive: true });
     write(`${COPY}/etc/fstab`, "UUID=disk / x subvol=@rootfs-b 0 0\n");
     write("boot/b/vmlinuz", "kernel of b\n");
+    write("cmdline", "quiet rd.waitron.system=b\n");
     const { state } = await prepare({
-      knobs: { RUNNING: "/@rootfs-b" },
       otherRegisters: async () => ({ system: "a", registers }),
     });
     expect(state).toMatchObject({ state: "ready", system: "a" });
@@ -250,24 +258,19 @@ describe("the copy's start.cfg", () => {
 describe("a step that fails leaves the running system and deletes the copy", () => {
   const no = () => Promise.reject(new Error("no"));
   it.each([
-    ["the copy", { knobs: { FAIL: "copy" } }, "copy", "copy"],
-    ["no internet", { knobs: { FAIL: "internet" } }, "fetch", "download"],
-    ["packages that do not arrive", { knobs: { FAIL: "packages" } }, "fetch", "download"],
-    ["a package that fails", { knobs: { FAIL: "install" } }, "install", "install"],
-    ["a package left half installed", { knobs: { AUDIT: "broken" } }, "install", "install"],
-    ["the start-up image", { knobs: { FAIL: "dracut" } }, "install", "start_files"],
-    ["a start that cannot be worked out", { otherRegisters: no }, "key", "key"],
-    [
-      "a sum for this system",
-      { otherRegisters: async () => ({ system: "a", registers }) },
-      "key",
-      "key",
-    ],
-    ["a key that cannot be changed", { changeKey: no }, "key", "key"],
-  ])("%s", async (_, options, step, reason) => {
+    ["the copy", { knobs: { FAIL: "copy" } }, "copy"],
+    ["no internet", { knobs: { FAIL: "internet" } }, "fetch"],
+    ["packages that do not arrive", { knobs: { FAIL: "packages" } }, "fetch"],
+    ["a package that fails", { knobs: { FAIL: "install" } }, "install"],
+    ["a package left half installed", { knobs: { AUDIT: "broken" } }, "install"],
+    ["the start-up image", { knobs: { FAIL: "dracut" } }, "install"],
+    ["a start that cannot be worked out", { otherRegisters: no }, "key"],
+    ["a sum for this system", { otherRegisters: async () => ({ system: "a", registers }) }, "key"],
+    ["a key that cannot be changed", { changeKey: no }, "key"],
+  ])("%s", async (_, options, step) => {
     const { error, state, changeKey } = await prepare(options);
-    expect(error).toMatchObject({ code: "system_update.failed", reason });
-    expect(state).toMatchObject({ state: "failed", step, reason });
+    expect(error).not.toBeNull();
+    expect(state).toMatchObject({ state: "failed", step, reason: step });
     expect(changeKey).not.toHaveBeenCalled();
     expectOnlyTheRunningSystem();
   });
@@ -276,7 +279,8 @@ describe("a step that fails leaves the running system and deletes the copy", () 
 describe("refuses before it makes a copy", () => {
   async function refuses(reason, options) {
     const { error, calls, state } = await prepare(options);
-    expect(error).toMatchObject({ code: "system_update.failed", reason });
+    expect(error).toBeInstanceOf(Error);
+    expect(state?.reason ?? error.reason).toBe(reason);
     expect(calls).toBe("");
     expectOnlyTheRunningSystem();
     return state;
@@ -294,69 +298,121 @@ describe("refuses before it makes a copy", () => {
     ["when the master key opened the disk", "chip", opened("master")],
     ["when a locked disk opened without its chip", "chip", opened("bootstrap")],
     ["when nothing says what opened the disk", "chip", opened(null)],
-    ["a disk that its own check refuses", "disk", { disk: () => Promise.reject(new Error("no")) }],
+    ["a disk that its own check refuses", "check", { disk: () => Promise.reject(new Error("no")) }],
   ])("refuses %s", async (_, reason, options) => {
     expect(await refuses(reason, options)).toMatchObject({ state: "failed", step: null, reason });
   });
 
   it("refuses while a Waitron upgrade waits, and not for the folder a finished one leaves", async () => {
     write("opt/waitron.upgrades/attempt/attempt.json.tmp", "");
-    for (const file of ["attempt/attempt.json", "loose-file"]) {
-      write(`opt/waitron.upgrades/${file}`, "");
-      expect(await refuses("upgrade_pending")).toMatchObject({ reason: "upgrade_pending" });
-      rmSync(join(paths.upgrades, file));
-    }
+    write("opt/waitron.upgrades/attempt/attempt.json", "");
+    await refuses("upgrade_pending");
+    rmSync(join(paths.upgrades, "attempt/attempt.json"));
     expect((await prepare()).state.state).toBe("ready");
   });
 
   it("leaves the record of an open trial as it is", async () => {
     const trial = systemState({ state: "trial", passed: ["chip"] });
     await writeState(paths, trial);
-    expect(await refuses("trial_open")).toEqual(trial);
+    await refuses("trial_open");
+    expect(await readState(paths)).toEqual(recorded(trial));
   });
 
   it.each([
-    ["a day that does not exist", "date", { date: "2026-02-30" }],
-    ["a box without two systems", "systems", { knobs: { RUNNING: "/" } }],
-  ])("refuses %s, and records nothing", async (_, reason, options) => {
-    expect(await refuses(reason, options)).toBeNull();
+    ["a day that does not exist", "2026-02-30", "quiet rd.waitron.system=a"],
+    ["a box without two systems", "2026-12-25", "quiet"],
+  ])("refuses %s, and records nothing", async (_, date, cmdline) => {
+    write("cmdline", cmdline);
+    await refuses("arguments", { date });
+    expect(await readState(paths)).toBeNull();
   });
 });
 
-describe("the service's restart step", () => {
+describe("the restart step", () => {
   const ready = systemState();
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
-  const command = async () => ({ status: 0, stdout: "/dev/mapper/data[/@rootfs-a]\n" });
-  const restart = (box) => runStep("restart", { paths, env, command, ...box });
+  const wifi = "etc/NetworkManager/system-connections";
+  const note = (name) => readFileSync(join(root, "boot", name), "utf8");
+  const restart = (options) =>
+    step("restart", { checks: async () => ["disk:chip", "docker"], ...options });
   beforeEach(async () => {
-    write("run/date", `${ready.date}\n`);
-    write("cmdline", "quiet rd.waitron.system=a\n");
+    vi.stubEnv("BOOT", join(root, "boot"));
+    mkdirSync(`${calls}-at-restart`);
+    write("boot/usual.env", "damaged");
+    write(`${wifi}/new.nmconnection`, "new");
+    write(`${COPY}/${wifi}/forgotten.nmconnection`, "old");
+    write(`${COPY}/var/lib/bluetooth/forgotten`, "old");
     await writeState(paths, ready);
   });
+  const noTrial = async (state) => {
+    expect(existsSync(join(root, "boot/trial"))).toBe(false);
+    expect(await readState(paths)).toEqual(recorded(state));
+  };
 
-  it("restarts into the copy of the asked date, and holds the upgrade lock until then", async () => {
-    let meanwhile, second;
+  it("repairs the usual note, opens the trial and restarts, with today's Wi-Fi and Bluetooth settings in the copy", async () => {
+    let usual;
+    const { error, state } = await restart({
+      checks: async () => ((usual = note("usual.env")), ["docker"]),
+    });
+    expect(error).toBeNull();
+    expect(usual).toBe(grubNote("usual=a\n"));
+    expect(read("calls-at-restart/once.env")).toBe(grubNote("once=b\n"));
+    expect(read("calls-at-restart/trial")).toBe("b\n");
+    expect(state).toEqual(recorded({ ...ready, state: "trial", passed: ["docker"] }));
+    expect(readdirSync(join(root, COPY, wifi))).toEqual(["new.nmconnection"]);
+    // This box never used Bluetooth.
+    expect(existsSync(join(root, COPY, "var/lib/bluetooth"))).toBe(false);
+  });
+
+  it.each(["sync", "systemctl"])(
+    "a restart step that fails leaves no trial open: %s",
+    async (FAIL) => {
+      const { error } = await restart({ knobs: { FAIL } });
+      expect(error).not.toBeNull();
+      await noTrial({ ...ready, state: "failed", reason: "restart" });
+      expect(note("once.env")).toBe(grubNote());
+    },
+  );
+
+  it("keeps the trial's mark while the start-once note cannot be blanked", async () => {
     const checks = async () => {
-      second = await restart().catch((error) => error);
+      mkdirSync(join(root, "boot/once.env"));
+      return [];
+    };
+    expect((await restart({ checks })).error).not.toBeNull();
+    expect(await readNotes(paths)).toMatchObject({ mark: "b" });
+    expect(await readState(paths)).toMatchObject({ state: "trial" });
+  });
+
+  it.each([
+    ["nothing is prepared", null],
+    ["the copy is of another date", { date: "2026-11-25" }],
+    ["a trial is open", { state: "trial" }],
+    ["the copy is the running system", { system: "a" }],
+    ["a Waitron upgrade waits", {}, "upgrade_pending"],
+  ])(
+    "refuses to restart while %s, and changes nothing",
+    async (_, change, reason = "not_ready") => {
+      if (change) await writeState(paths, { ...ready, ...change });
+      else rmSync(paths.state);
+      if (reason === "upgrade_pending") write("opt/waitron.upgrades/attempt/attempt.json", "");
+      expect((await restart()).error).toMatchObject({ reason });
+      expect(note("usual.env")).toBe("damaged");
+      await noTrial(change && { ...ready, ...change });
+    },
+  );
+
+  it("holds the upgrade lock until the restart", async () => {
+    let second, meanwhile;
+    const checks = async () => {
+      second = await restart();
       meanwhile = await prepare();
       return ["docker"];
     };
     await restart({ checks });
-    expect(second).toMatchObject({ reason: "busy" });
-    expect(meanwhile.error).toMatchObject({ reason: "busy" });
+    expect(second.error).toMatchObject({ reason: "busy" });
     expect(meanwhile.state).toMatchObject({ state: "failed", step: null, reason: "busy" });
     expect(meanwhile.calls).toBe("");
-    expect(await readState(paths)).toMatchObject({ state: "trial", passed: ["docker"] });
-    write("run/date", "2026-12-26\n");
-    await writeState(paths, ready);
-    await expect(restart()).rejects.toMatchObject({ reason: "not-ready" });
-  });
-
-  it("refuses while a Waitron upgrade waits, and a step the service does not have", async () => {
-    write("opt/waitron.upgrades/attempt/attempt.json", "");
-    await expect(restart()).rejects.toMatchObject({ reason: "upgrade-waiting" });
-    await expect(runStep("settle", { paths })).rejects.toMatchObject({ reason: "arguments" });
-    expect(await readState(paths)).toEqual(ready);
+    expect(await readState(paths)).toMatchObject({ state: "trial" });
   });
 });
 

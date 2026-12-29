@@ -934,12 +934,11 @@ describe("waitron.sh and a system update", () => {
   const REFUSAL =
     "waitron.sh: this box is checking a system update; nothing was refreshed or reset";
   const record = (sb) => `${sb.boxDir}.system-update.json`;
-  /** An installed box whose recorded system update is `state`, or holds the damaged text `state`. */
+  /** An installed box whose recorded system update is `state`. */
   function updatingBox(state) {
     const sb = sandbox({ systemd: true });
     installedBox(sb);
-    const named = ["ready", "trial"].includes(state);
-    writeFileSync(record(sb), named ? JSON.stringify({ schema: 1, state, step: null }) : state);
+    writeFileSync(record(sb), JSON.stringify({ state, step: null }));
     const node = join(sb.root, "host/node/bin");
     mkdirSync(node, { recursive: true });
     copyFileSync(HOST_NODE_STUB, join(node, "node"));
@@ -947,10 +946,6 @@ describe("waitron.sh and a system update", () => {
   }
   const upgrade = (sb, env) =>
     run(sb, ["install", "my-branch"], { WAITRON_SH_REFRESHED: "1", ...env });
-  function trialMark(sb) {
-    mkdirSync(join(sb.root, "boot"));
-    writeFileSync(join(sb.root, "boot/trial"), "b\n");
-  }
 
   it.each([
     [["install", "my-branch"]],
@@ -967,21 +962,6 @@ describe("waitron.sh and a system update", () => {
     expect(readFileSync(record(sb), "utf8")).toBe(saved);
   });
 
-  it.each(["", '{"schema":1,"sta'])(
-    "with the damaged record %j, asks the trial's mark on the boot part",
-    (text) => {
-      const sb = updatingBox(text);
-      trialMark(sb);
-      const held = upgrade(sb);
-      expect(held.status).toBe(1);
-      expect(held.stderr).toBe(`${REFUSAL}\n`);
-      rmSync(join(sb.root, "boot/trial"));
-      const result = upgrade(sb);
-      expect(result.status, result.stderr).toBe(0);
-      expect(existsSync(record(sb))).toBe(false);
-    },
-  );
-
   it("puts off the nightly offer during a trial without a failure", () => {
     const sb = updatingBox("trial");
     const result = run(sb, ["check-upgrade-offer"], { WT_INSTALLED_RELEASE_REF: "v1.2.2" });
@@ -989,17 +969,11 @@ describe("waitron.sh and a system update", () => {
     expect(result.stdout).toBe('{"status":"deferred","reason":"system-update-trial"}\n');
   });
 
-  it.each(["offline", "run"])("still lets the box start Waitron during a trial: %s", (step) => {
+  it("still lets the box start Waitron during a trial", () => {
     const sb = updatingBox("trial");
-    if (step === "offline") mkdirSync(`${sb.boxDir}.upgrades/interrupted`, { recursive: true });
-    trialMark(sb);
-    const result = run({ ...sb, entry: join(HERE, "../deploy/box/upgrade-restart.sh") }, [step]);
+    const result = run({ ...sb, entry: join(HERE, "../deploy/box/upgrade-restart.sh") }, ["run"]);
     expect(result.status, result.stderr).toBe(0);
-    expect(loggedCalls(sb)).toContainEqual(
-      step === "offline"
-        ? expect.stringContaining(`cli.mjs offline-recovery ${sb.boxDir}`)
-        : "compose up -d --pull never",
-    );
+    expect(loggedCalls(sb)).toContainEqual("compose up -d --pull never");
   });
 
   it("an upgrade deletes a prepared system update before it renews the host scripts, and a refused one keeps it", () => {

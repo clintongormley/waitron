@@ -335,13 +335,12 @@ system_case system-update-accept
 ```
 
 - `system-update-accept`: the update is accepted, and the sale and its fiscal record are unchanged.
-  `result.json` gives the seconds of each step (`fetch`, `install` and `start-files` are steps 3 to 5)
-  and the most space used. The case also requires each check by name, the trial's mark, notes that
-  `grub-editenv` reads, and four tools in the start-up image that the stick brought.
+  The case also requires each check by name, the trial's mark and notes that `grub-editenv` reads. Its
+  log gives the free bytes of the system part and the boot part after each step (`A2412_FREE`).
 - `system-update-stopped`: Waitron is kept stopped in the copy. The box must return within the
   trial's limit, with the reason.
 - `system-update-power-cut`: the power goes while packages are unpacked, once the new disk key's slot
-  is written, and during the trial. `cut-key-header.json` shows what the second cut left.
+  is written, and during the trial.
 - `system-update-broken-copy`: a copy with a key for other registers, one with a disk part that does
   not mount, and one without its kernel. Each time the PC must restart by itself, so a question for
   the master key fails the case.
@@ -352,15 +351,11 @@ system_case system-update-accept
   everything in the run's `evidence` folder there, except `lost+found`, and update the dates and
   versions in its README. One case in `start-record.test.mjs` quotes the start of the boot part's id.
 
-The emulated PC gets 4 processors; `B3_SYSTEM_CPUS` lowers that. These cases, like the upgrade cases,
+The emulated PC gets 4 processors and keeps the box's own time limits. These cases, like the upgrade cases,
 run with QEMU's `restrict=off`, which opens the whole network to the emulated PC. The box needs
 Debian's servers and internet time.
 
-The box keeps its shipped time limits. If a step or the trial only runs out of time, make the base
-again with `-e B3_SYSTEM_SLOWER=3`: it multiplies the limits of the copy's commands, the trial and its
-checks by that number, inside the emulated box only, and `result.json` says so.
-
-Each run prints how long it took, keeps its logs and small files, and deletes its disk, also when it
+Each run prints how long it took, keeps its logs, and deletes its disk, also when it
 fails. The base stays until you delete `/work/system-base`. Allow room for two more copies of its disk
 during `system-update-broken-copy`.
 

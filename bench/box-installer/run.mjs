@@ -35,23 +35,14 @@ import {
   usbGuestScript,
 } from "../../scripts/box/usb-drive-rig.mjs";
 import { stayedUpCheck } from "./upgrade.mjs";
-import {
-  rehearseSystemUpdate,
-  systemUpdateCases,
-  systemUpdateSettings,
-  takeBase,
-} from "./system-update.mjs";
+import { rehearseSystemUpdate, systemUpdateSettings, takeBase } from "./system-update.mjs";
 
-const argv = process.argv.slice(2);
-// parseRigArgs does not know these cases, so it checks the other arguments under a name it knows.
-const systemCase = systemUpdateCases.find((name) => name === argv[argv.indexOf("--case") + 1]);
-const rigArgs = parseRigArgs(argv.map((arg) => (arg === systemCase ? "installed-setup" : arg)));
-const caseName = systemCase ?? rigArgs.caseName;
-const { runDir } = rigArgs;
-const system = systemCase && systemUpdateSettings(systemCase);
+const { caseName, runDir } = parseRigArgs(process.argv.slice(2));
+const systemCase = caseName.startsWith("system-update-");
+const system = systemCase && systemUpdateSettings(caseName);
 const notLockedCase = caseName === "installed-not-locked";
 const upgradeCase =
-  system?.making || ["upgrade-manual", "upgrade-power-cut", "upgrade-goes-back"].includes(caseName);
+  system.making || ["upgrade-manual", "upgrade-power-cut", "upgrade-goes-back"].includes(caseName);
 if (upgradeCase && !process.env.B3_UPGRADE_STATE) throw new Error("B3_UPGRADE_STATE must be set");
 const release = process.env.B3_UPGRADE_RELEASE;
 if (caseName === "upgrade-goes-back" && !release) throw new Error("B3_UPGRADE_RELEASE must be set");
@@ -407,7 +398,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
     "-m",
     "4096",
     "-smp",
-    system?.cpus ?? "2",
+    systemCase ? "4" : "2",
     "-nographic",
     "-no-reboot",
     "-smbios",
@@ -956,7 +947,6 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
       runDir,
       paths: { target, vars, tpmRoot, proof },
       boot,
-      header: headerProof,
     });
   if (systemCase && !system.making) await rehearseSystem();
   else if (caseName === "installed-refusals") {
@@ -1058,7 +1048,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
       const stage = await boot("upgrade-stage", false, "A950_STAGED", 6300000, undefined, {
         stage: true,
         payload: upgradeStage({
-          offered: caseName === "upgrade-goes-back" || system?.making,
+          offered: caseName === "upgrade-goes-back" || system.making,
           bucket,
         }),
       });

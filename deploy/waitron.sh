@@ -418,7 +418,7 @@ BOX_STORAGE_MODULES="storage-host.mjs host-protocol.mjs name-tag.mjs upgrades/co
 BOX_STORAGE="$WAITRON_HOST_DIR/box/storage"
 # What update.mjs needs. An upgrade reads this list in the new version's waitron.sh, not here, so a
 # file added later still reaches an older box.
-BOX_SYSTEM_UPDATE_FILES="system/update.mjs system/copy.sh system/start-record.mjs system/checks.mjs system/trial.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs"
+BOX_SYSTEM_UPDATE_FILES="system/update.mjs system/copy.sh system/start-record.mjs system/checks.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs"
 BOX_SYSTEM_UPDATE="$WAITRON_HOST_DIR/box/system-update"
 # systemd's PATH for a service (systemd-path search-binaries-default, systemd 257 on Debian 13).
 SERVICE_PATH_DIRS="/usr/local/sbin /usr/local/bin /usr/sbin /usr/bin"
@@ -1052,14 +1052,7 @@ say_not_opened() (
   echo "The new version is installed but did not open. The old version cannot be put back."
 )
 
-# A damaged record does not say whether a trial is open, so the trial's mark on the boot part does.
-# Refusing on the damage alone could block every later upgrade, and an upgrade is what deletes it.
-system_trial_open() {
-  local record="${WAITRON_DIR}.system-update.json" state
-  [ -e "$record" ] || return 1
-  state="$(sed -nE 's/.*"state"[[:space:]]*:[[:space:]]*"([a-z]+)".*/\1/p' "$record" 2>/dev/null)" || state=""
-  [ "$state" = trial ] || { [ -z "$state" ] && [ -e "${WAITRON_TEST_HOST_ROOT:-}/boot/trial" ]; }
-}
+system_trial_open() { grep -qs '"state":"trial"' "${WAITRON_DIR}.system-update.json"; }
 
 refuse_pending_upgrade() {
   if system_trial_open; then die "this box is checking a system update; nothing was refreshed or reset"; fi

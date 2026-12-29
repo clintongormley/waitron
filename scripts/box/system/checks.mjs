@@ -1,5 +1,10 @@
-import { readDiskOpening, runDiskCommand } from "../disk-start.mjs";
-import { networkAddresses, networkBus, networkDevices } from "../network-manager.mjs";
+import { readDiskOpening } from "../disk-start.mjs";
+import {
+  networkAddresses,
+  networkBus,
+  networkCommand,
+  networkDevices,
+} from "../network-manager.mjs";
 
 const BOX = "/opt/waitron";
 const COMPOSE = ["compose", "--project-directory", BOX, "-f", `${BOX}/compose.yml`];
@@ -7,21 +12,11 @@ const COMPOSE = ["compose", "--project-directory", BOX, "-f", `${BOX}/compose.ym
 /**
  * The names of the checks that pass now, in the order in which one failure explains the next. A
  * name holds what must stay the same: how the disk was opened, and each container.
- * @param {{
- *   command?:(name:string, args:string[]) => Promise<{status:number, stdout:string}>,
- *   openedBy?:() => Promise<string|null>,
- * }} [box]
- * @returns {Promise<string[]>}
  */
 export async function passingChecks({
-  command = (name, args) => runDiskCommand(name, args, undefined, { timeoutMs: 20_000 }),
+  run = (...command) => networkCommand({ budget: 20_000 })(...command),
   openedBy = readDiskOpening,
 } = {}) {
-  const run = async (name, args) => {
-    const { status, stdout } = await command(name, args);
-    if (status !== 0) throw new Error(`${name} failed`);
-    return stdout;
-  };
   const when = (passes, name) => (passes ? [name] : []);
   const checks = [
     async () => {

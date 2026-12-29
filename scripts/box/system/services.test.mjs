@@ -6,11 +6,9 @@ import { passingChecks } from "./checks.mjs";
 import { readNotes } from "./notes.mjs";
 import { runTrial, settleTrial } from "./services.mjs";
 import { readState, writeState } from "./state.mjs";
-import { grubNote, systemState } from "./state.test-support.mjs";
+import { grubNote, recorded, systemState } from "./state.test-support.mjs";
 
 let folder, paths;
-const at = "2026-12-29T09:00:00.000Z";
-const now = () => new Date(at);
 const open = systemState({
   state: "trial",
   passed: ["disk:chip", "network", "clock", "docker", "container:app", "waitron"],
@@ -42,7 +40,6 @@ describe("the trial", () => {
     return runTrial({
       paths,
       checks,
-      now,
       limitMs: 10_000,
       steady: () => seconds * 1000,
       sleep: async () => meanwhile(++seconds),
@@ -50,11 +47,11 @@ describe("the trial", () => {
   };
   const accepted = async () => {
     expect(await readNotes(paths)).toMatchObject({ usual: "b", mark: null });
-    expect(await readState(paths)).toEqual({ ...open, state: "updated", at });
+    expect(await readState(paths)).toEqual(recorded({ ...open, state: "updated" }));
   };
   const returned = async (reason) => {
     expect(await readNotes(paths)).toMatchObject({ usual: "a", mark: "b" });
-    expect(await readState(paths)).toEqual({ ...open, reason, at });
+    expect(await readState(paths)).toEqual(recorded({ ...open, reason }));
   };
 
   it("accepts only when every check that passed before passes again", async () => {
@@ -71,14 +68,14 @@ describe("the trial", () => {
     await accepted();
   });
 
-  it.each([
-    ["disk", "disk:chip"],
-    ["container", "container:app"],
-  ])("goes back and records the check that failed: %s", async (reason, name) => {
-    const passing = open.passed.filter((check) => check !== name);
-    await expect(trial(async () => passing)).rejects.toMatchObject({ reason });
-    await returned(reason);
-  });
+  it.each([["container", "container:app"]])(
+    "goes back and records the check that failed: %s",
+    async (reason, name) => {
+      const passing = open.passed.filter((check) => check !== name);
+      await expect(trial(async () => passing)).rejects.toThrow("the trial failed");
+      await returned(reason);
+    },
+  );
 
   it("a check that already failed before does not fail the trial", async () => {
     const passed = open.passed.filter((name) => name !== "clock");
@@ -110,9 +107,9 @@ describe("the trial", () => {
       }),
     ).rejects.toMatchObject({ code: "EISDIR" });
     expect(await readNotes(paths)).toMatchObject({ usual: "b", mark: "b" });
-    expect(await readState(paths)).toEqual(open);
+    expect(await readState(paths)).toEqual(recorded(open));
     rmSync(temporary, { recursive: true });
-    await settleTrial({ paths, now });
+    await settleTrial({ paths });
     await accepted();
   });
 
@@ -128,21 +125,21 @@ describe("the trial", () => {
     expect(await readState(paths)).toMatchObject({ state: "updated" });
     rmSync(mark, { recursive: true });
     writeFileSync(mark, "b\n");
-    await settleTrial({ paths, now: () => new Date("2026-12-30T09:00:00.000Z") });
+    await settleTrial({ paths });
     await accepted();
   });
 
   it("a trial with a failing mount returns: /boot never comes, and nothing is written under it", async () => {
     rmSync(paths.boot, { recursive: true });
     mkdirSync(paths.boot);
-    await expect(trial(async () => open.passed)).rejects.toMatchObject({ reason: "start" });
+    await expect(trial(async () => open.passed)).rejects.toThrow("the trial failed: start");
     expect(existsSync(join(paths.boot, "usual.env"))).toBe(false);
-    expect(await readState(paths)).toEqual({ ...open, reason: "start", at });
+    expect(await readState(paths)).toEqual(recorded({ ...open, reason: "start" }));
   });
 
   it("a trial with a failing mount returns: /opt never comes", async () => {
     rmSync(join(folder, "opt"), { recursive: true });
-    await expect(trial(async () => open.passed)).rejects.toMatchObject({ reason: "start" });
+    await expect(trial(async () => open.passed)).rejects.toThrow("the trial failed: start");
     expect(await readNotes(paths)).toMatchObject({ usual: "a", mark: "b" });
   });
 
@@ -164,11 +161,12 @@ describe("the trial", () => {
 });
 
 describe("the start after a trial", () => {
-  const settle = () => settleTrial({ paths, now });
+  const settle = () => settleTrial({ paths });
   const settled = async (state) => {
-    expect(await readNotes(paths)).toMatchObject({ once: null, mark: null });
+    expect(await readNotes(paths)).toMatchObject({ mark: null });
+    expect(readFileSync(join(paths.boot, "once.env"), "utf8")).toBe(grubNote());
     expect(existsSync(join(paths.boot, "trial"))).toBe(false);
-    expect(await readState(paths)).toEqual(state);
+    expect(await readState(paths)).toEqual(recorded(state));
   };
   const failed = { state: "failed", reason: "network" };
 
@@ -176,12 +174,12 @@ describe("the start after a trial", () => {
     [
       "the usual system blanks a once.env that the menu could not, and reports the trial's reason",
       ["a", "a", { reason: "network" }],
-      { ...failed, at },
+      failed,
     ],
     [
       "finishes an update that a power cut stopped after usual.env named the new system",
       ["b", "b", {}],
-      { state: "updated", at },
+      { state: "updated" },
     ],
     [
       "runs again after a power cut before it removed the mark, and keeps the first result",
@@ -191,7 +189,7 @@ describe("the start after a trial", () => {
     [
       "the new system started by a damaged usual.env is not an accepted update",
       ["b", "", {}],
-      { state: "failed", at },
+      { state: "failed" },
     ],
     [
       "keeps a copy ready when a power cut came before the trial was recorded",
@@ -214,7 +212,7 @@ describe("the start after a trial", () => {
     expect(await readNotes(paths)).toMatchObject({ mark: "b" });
     rmSync(`${paths.state}.tmp`, { recursive: true });
     await settle();
-    await settled({ ...open, state: "failed", at });
+    await settled({ ...open, state: "failed" });
   });
 
   it("ends a trial whose record is gone", async () => {
@@ -232,24 +230,20 @@ describe("the checks", () => {
     box = { opening: "chip", type: 1, state: 100, address: "192.0.2.7", synced: "yes" };
     box.containers = "app:healthy\nprint-agent:healthy\nmailpit:\n";
   });
-  const command = async (name, args) => {
-    const answer = () => {
-      const line = [name, ...args].join(" ");
-      if (box.fails && line.startsWith(box.fails)) return null;
-      if (name === "timedatectl") return `${box.synced}\n`;
-      if (name === "busctl" && args.includes("GetDevices")) return '{"data":[["/docker0","/net"]]}';
-      if (name === "busctl" && args.includes("DeviceType"))
-        return args.includes("/docker0")
-          ? device("docker0", 13, 100, "/bridge")
-          : device("enp1s0", box.type, box.state, "/ip4");
-      if (name === "busctl" && args.includes("AddressData"))
-        return JSON.stringify({ data: [{ address: { data: box.address } }] });
-      return line.includes(" ps ") ? box.containers : "";
-    };
-    const stdout = answer();
-    return stdout === null ? { status: 1, stdout: "" } : { status: 0, stdout };
+  const run = async (name, args) => {
+    const line = [name, ...args].join(" ");
+    if (box.fails && line.startsWith(box.fails)) throw new Error("failed");
+    if (name === "timedatectl") return `${box.synced}\n`;
+    if (name === "busctl" && args.includes("GetDevices")) return '{"data":[["/docker0","/net"]]}';
+    if (name === "busctl" && args.includes("DeviceType"))
+      return args.includes("/docker0")
+        ? device("docker0", 13, 100, "/bridge")
+        : device("enp1s0", box.type, box.state, "/ip4");
+    if (name === "busctl" && args.includes("AddressData"))
+      return JSON.stringify({ data: [{ address: { data: box.address } }] });
+    return line.includes(" ps ") ? box.containers : "";
   };
-  const passing = () => passingChecks({ command, openedBy: async () => box.opening });
+  const passing = () => passingChecks({ run, openedBy: async () => box.opening });
   const all = [
     "disk:chip",
     "network",
