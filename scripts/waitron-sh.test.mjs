@@ -1032,6 +1032,40 @@ describe("waitron.sh and a system update", () => {
     expect(existsSync(record(sb))).toBe(false);
   });
 
+  it("an upgrade replaces the system-update files as one set, by the new version's own list", () => {
+    const sb = sandbox({ systemd: true });
+    installedBox(sb);
+    writeFileSync(join(sb.root, "etc/waitron-system"), "2026-12-20\n");
+    const box = join(sb.root, "host/box");
+    mkdirSync(join(box, ".system-update.recipe/set"), { recursive: true });
+    symlinkSync(".system-update.recipe/set", join(box, "system-update"));
+    // The disk check that starts the box is not renewed.
+    writeFileSync(join(box, "disk-start.mjs"), "old\n");
+    const files = ["disk-start.mjs", "system/added.mjs"];
+    const newer = join(sb.root, "newer-waitron.sh");
+    const list = /^BOX_SYSTEM_UPDATE_FILES=.*$/m;
+    const script = readFileSync(SCRIPT, "utf8");
+    writeFileSync(newer, script.replace(list, `BOX_SYSTEM_UPDATE_FILES="${files.join(" ")}"`));
+    const upgrade = (env) =>
+      run(sb, ["install", "my-branch"], {
+        WAITRON_SH_REFRESHED: "1",
+        WT_SELF_SCRIPT: newer,
+        ...env,
+      });
+
+    expect(upgrade({ WT_DRIVER_MISSING: "/system/added.mjs" }).status).toBe(1);
+    expect(readlinkSync(join(box, "system-update"))).toBe(".system-update.recipe/set");
+
+    const result = upgrade();
+    expect(result.status, result.stderr).toBe(0);
+    for (const file of files)
+      expect(readFileSync(join(box, "system-update", file), "utf8")).toMatch(
+        new RegExp(`^source:.*/scripts/box/${file}\n$`),
+      );
+    expect(readFileSync(join(box, "disk-start.mjs"), "utf8")).toBe("old\n");
+    expect(existsSync(join(box, ".system-update.recipe"))).toBe(false);
+  });
+
   it("a refused upgrade keeps a prepared system update", () => {
     const sb = sandbox({ systemd: true });
     installedBox(sb);

@@ -1255,10 +1255,16 @@ describe("the host modules a box carries", () => {
     }
   });
 
-  it("the image carries the system-update files", () => {
+  it("the image and a checked upgrade carry the same system-update files", () => {
     const image = imageSet("\\$system_update");
     expect([...image].sort()).toEqual(
       [...importClosure("system/update.mjs"), "system/copy.sh"].sort(),
+    );
+    expect(
+      only(WAITRON_SH, /^BOX_SYSTEM_UPDATE_FILES="([^"]+)"$/m, "update list").split(" "),
+    ).toEqual(image);
+    expect(only(WAITRON_SH, /^BOX_SYSTEM_UPDATE="([^"]+)"$/m, "update link")).toBe(
+      "$WAITRON_HOST_DIR/box/system-update",
     );
     const box = "/opt/waitron-host/box";
     expect(BUILD).toContain(`\nsystem_update="$root${box}/.system-update.recipe/set"\n`);
