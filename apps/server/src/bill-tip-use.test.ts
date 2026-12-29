@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
+import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { collectionSchedule, handoverPaymentDifferences, isTipUsed } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createPinThrottle, startManagementSession } from "@waitron/identity";
+import { createPinThrottle, loginWithPin, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { RefundAnswer } from "@waitron/payments";
 import { computeDailyClose } from "@waitron/reporting";
@@ -16,6 +17,7 @@ import { payWithTip } from "./bill-tip-use.js";
 import { collectionOrderView } from "./collection-view.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { guestHistory } from "./guest-order-money.js";
+import { mountOrdersApi } from "./orders-api.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { withTenderRefundAuthorization } from "./tender-refund-authorization.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -26,8 +28,9 @@ import { filedOf, pressClose, sentCounterOrder } from "./testing/exactly-paid-fi
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { markServedAtTable } from "./testing/serve-line.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { counterFixtureOperator, openTillSession } from "./testing/session-device.js";
-import { personHolding } from "./testing/session-holding.js";
+import { personHolding, sessionHolding } from "./testing/session-holding.js";
 import {
   answerNotPaid,
   provisionOldBox,
@@ -285,6 +288,21 @@ async function holding(permission: string) {
   return { personId, sessionId: token };
 }
 
+/** Opens a correction of €1.00 on the closed bill's own receipt. */
+async function correctionOn(billId: string) {
+  const { venue } = box;
+  const sale = await advances.restId(billId);
+  const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+  const ask = {
+    submissionId: randomUUID(),
+    gross: "1.00",
+    reasonId: reason!.id,
+    expectedSplit: await previewedSplit(venue, sale, { gross: "1.00" }),
+    override: { personId: venue.adminId, pin: "1234" },
+  };
+  await openedCorrection(venue, sale, ask, venue.cookie);
+}
+
 describe("paying with the tip", () => {
   it("writes the refund and the payment together, and no drawer job, receipt or filed record", async () => {
     const { id, paid } = await closedOwing();
@@ -422,17 +440,7 @@ describe("paying with the tip", () => {
 
   it("neither offers nor takes it while an invoice correction is open", async () => {
     const { id } = await closedOwing();
-    const { venue } = box;
-    const sale = await advances.restId(id);
-    const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
-    const ask = {
-      submissionId: randomUUID(),
-      gross: "1.00",
-      reasonId: reason!.id,
-      expectedSplit: await previewedSplit(venue, sale, { gross: "1.00" }),
-      override: { personId: venue.adminId, pin: "1234" },
-    };
-    await openedCorrection(venue, sale, ask, venue.cookie);
+    await correctionOn(id);
     await refused(press(id, "2.00", "2.00"), "invoice_correction.already_open");
     expect((await offered(id)).tipToUse).toBeUndefined();
   });
@@ -535,6 +543,162 @@ describe("paying with the tip", () => {
     const at = await takeOverOnCopy(box);
     await refused(press(id, "2.00", "7.90", { at }), "copied_bill.unanswered");
     expect((await offered(id, at)).tipToUse).toBeUndefined();
+  });
+});
+
+/** Who asks: a person on the till or the Dashboard, holding `permission` and no more. */
+type From = "till" | "Dashboard";
+async function signedIn(from: From, permission = "payment.take"): Promise<string> {
+  const { cookie, db, deviceId } = box.venue;
+  if (from === "Dashboard") return (await sessionHolding(db, [permission])).cookie;
+  const personId = await personHolding(db, [permission], { pinHash: fixturePinHash("5555") });
+  const asked = { deviceId, personId, pin: "5555" };
+  const { token } = await inTx(box.venue, (tx) => loginWithPin(tx, asked));
+  return cookie.replace(/=[^;]+/, `=${token}`);
+}
+
+const admission = testTradingAdmission();
+/** Asks to use a tip as the screens do, for `amount` of the `outstanding` they showed. */
+async function ask(
+  from: From,
+  billId: string,
+  amount: unknown,
+  outstanding: unknown,
+  more: { cookie?: string; submissionId?: unknown; at?: AdvanceVenue } = {},
+) {
+  const { venue } = more.at ?? box;
+  const { db, backend, cfg, clock } = venue;
+  const { submissionId = randomUUID() } = more;
+  const body = { submissionId, amount, outstanding };
+  const cookie = more.cookie ?? (await signedIn(from));
+  if (from === "till")
+    return send(venue.app, cookie, "POST", `/api/working-orders/${billId}/use-tip`, body);
+  const app = new Hono();
+  const invoiceEmailAvailable = async () => false;
+  const money = { admission, clock, invoiceEmailAvailable };
+  const deps = { db, backend, cfg, tradingContext: cfg, money, invoiceEmailAvailable };
+  mountOrdersApi(app, deps, () => {});
+  return send(app, cookie, "POST", `/management-api/orders/${billId}/use-tip`, body);
+}
+
+const refusal = (status: number, code: string, params?: Record<string, unknown>) => ({
+  status,
+  json: { code, ...(params && { params }) },
+});
+
+describe.each<From>(["till", "Dashboard"])("the request that uses a tip, from the %s", (from) => {
+  it("needs no refund right of a person who may take payments, and answers a resend", async () => {
+    const { id } = await closedOwing();
+    const more = { cookie: await signedIn(from), submissionId: randomUUID() };
+    const answer = { status: 200, json: { workingOrderId: id, ...PAID_OFF } };
+    expect(await ask(from, id, "2.00", "2.00", more)).toMatchObject(answer);
+    const once = stored(id);
+    expect(once.payments).toEqual([paidBy(200)]);
+    expect((await balance(id)).tipsUsed).toMatchObject([{ id: more.submissionId, amount: "2.00" }]);
+    expect(await ask(from, id, "2.00", "2.00", more)).toMatchObject(answer);
+    expect(stored(id)).toEqual(once);
+    expect(await ask(from, id, "1.00", "2.00", more)).toMatchObject(
+      refusal(409, "submission.id_reused"),
+    );
+  });
+
+  it("refuses a request that is not whole", async () => {
+    const { id } = await closedOwing();
+    const invalid = (field: string) => refusal(400, "management.request_invalid", { field });
+    for (const amount of [undefined, "0.00", "-1.00", "two", 2])
+      expect(await ask(from, id, amount, "2.00")).toMatchObject(invalid("amount"));
+    for (const outstanding of [undefined, "two"])
+      expect(await ask(from, id, "2.00", outstanding)).toMatchObject(invalid("outstanding"));
+    expect(await ask(from, id, "2.00", "2.00", { submissionId: "" })).toMatchObject(
+      invalid("submissionId"),
+    );
+    expect(stored(id)).toEqual(NOTHING);
+  });
+
+  it("refuses a bill that changed, owes nothing or is not there", async () => {
+    const { id } = await closedOwing();
+    const changed = refusal(409, "bill.changed", { workingOrderId: id });
+    expect(await ask(from, id, "1.00", "1.00")).toMatchObject(changed);
+    expect(await ask(from, id, "2.01", "2.00")).toMatchObject(changed);
+    ok(await ask(from, id, "2.00", "2.00"));
+    expect(await ask(from, id, "2.00", "0.00")).toMatchObject(
+      refusal(409, "working_order.not_open"),
+    );
+    expect(await ask(from, randomUUID(), "2.00", "2.00")).toMatchObject(
+      refusal(404, "working_order.not_found"),
+    );
+  });
+
+  it("refuses while a card refund is under way or an invoice correction is open", async () => {
+    const { id, paid } = await closedOwing();
+    box.venue.card.scriptNextRefund({
+      made: false,
+      answer: { kind: "uncertain", reason: "timeout" },
+    });
+    ok(await settled.refund(id, paid, "1.00"));
+    expect(await ask(from, id, "2.00", "2.00")).toMatchObject(
+      refusal(409, "bill.refund_in_progress"),
+    );
+    const { id: correcting } = await closedOwing();
+    await correctionOn(correcting);
+    expect(await ask(from, correcting, "2.00", "2.00")).toMatchObject(
+      refusal(409, "invoice_correction.already_open"),
+    );
+  });
+
+  it("refuses while the time waits to be confirmed", async () => {
+    const { id } = await closedOwing();
+    const unconfirmed = vi
+      .spyOn(box.venue.backend, "refuseUntilRecordable")
+      .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+    try {
+      expect(await ask(from, id, "2.00", "2.00")).toMatchObject(refusal(409, "clock.unconfirmed"));
+    } finally {
+      unconfirmed.mockRestore();
+    }
+  });
+
+  it("refuses a person who may refund but not take payments", async () => {
+    const { id } = await closedOwing();
+    const cookie = await signedIn(from, "sale.refund");
+    expect(await ask(from, id, "2.00", "2.00", { cookie })).toMatchObject(
+      refusal(403, "authorization.not_permitted", { permission: "payment.take" }),
+    );
+  });
+});
+
+describe("the request that uses a tip on an open bill", () => {
+  it("is taken from the till and refused from the Dashboard", async () => {
+    const { id } = await openOwing();
+    expect(await ask("Dashboard", id, "2.00", "7.90")).toMatchObject(
+      refusal(409, "working_order.not_settled"),
+    );
+    const { json } = ok(await ask("till", id, "2.00", "7.90"));
+    expect(json).toMatchObject({ status: "open", outstanding: "5.90", tips: "0.00" });
+  });
+
+  it("is refused while a card payment is under way, or once the bill is cancelled", async () => {
+    const { id } = await openOwing();
+    await strandedPending(box.venue, id, 100);
+    expect(await ask("till", id, "2.00", "6.90")).toMatchObject(
+      refusal(409, "order.payment_in_flight"),
+    );
+    const cancelled = await seated();
+    await refundedInApp(await card(cancelled, "5.00", "2.00"), "5.00");
+    const override = { personId: box.venue.adminId, pin: "1234" };
+    ok(await cancelBillOnTill(box.venue, cancelled, { override }));
+    expect(await ask("till", cancelled, "2.00", "0.00")).toMatchObject(
+      refusal(409, "bill.nothing_outstanding"),
+    );
+  });
+
+  it("is refused on a bill copied from another box until staff answer for it", async () => {
+    const { id } = await openOwing();
+    const cookie = await signedIn("till");
+    const at = await takeOverOnCopy(box);
+    expect(await ask("till", id, "2.00", "7.90", { cookie, at })).toMatchObject(
+      refusal(409, "copied_bill.unanswered"),
+    );
   });
 });
 
