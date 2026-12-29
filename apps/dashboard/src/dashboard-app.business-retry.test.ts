@@ -42,10 +42,12 @@ async function mount(
   getVenueDetails: DashboardApi["getVenueDetails"],
   request: (path: string, method: string) => Promise<unknown>,
   permissions: string[],
+  saveTaxDetails?: DashboardApi["saveTaxDetails"],
 ) {
   const api = {
     liveData: new LiveData(),
     getVenueDetails,
+    saveTaxDetails,
     getMe: async () => ({
       personId: "p1",
       displayName: "Ada",
@@ -175,4 +177,66 @@ it("keeps a certificate read refused by the box in the certificate card", async 
   expect(connection()).toHaveLength(0);
   expect(retries()).toHaveLength(1);
   expect(hostsOf(retries()[0]!)).toContain(certificateCard(screen));
+});
+
+it("Install reads first and refreshes the Business name only after explicit Save", async () => {
+  const model = venueDetailsFixture();
+  let current = model;
+  const save = vi.fn<DashboardApi["saveTaxDetails"]>(async ({ legalName }) => {
+    current = { ...model, issuer: { ...model.issuer, legalName } };
+    return { model: current };
+  });
+  const request = vi.fn(async (route: string, method: string) => {
+    if (method === "GET") return { ...savedCard, revision: null };
+    if (route.endsWith("/read"))
+      return {
+        outcome: "read",
+        installed: false,
+        nameDiffers: true,
+        fingerprint: "abc",
+        holder: { kind: "company", legalName: "New Company", taxId: model.issuer.taxId },
+        validUntil: "2027-06-30T10:00:00Z",
+      };
+    if (route.endsWith("/check")) return { reason: "valid" };
+    throw new Error(route);
+  });
+  const screen = await mount(
+    async () => current,
+    request,
+    ["venue.view", "venue.configure", "fiscal.view", "system.manage"],
+    save,
+  );
+  const card = () => certificateCard(screen)?.shadowRoot;
+  await expect.poll(() => card()?.querySelector("[data-test=certificate-action]")).toBeTruthy();
+  await userEvent.click(card()!.querySelector("[data-test=certificate-action]")!);
+  const dialog = () => card()?.querySelector("dashboard-aeat-certificate-dialog")?.shadowRoot;
+  const button = () => dialog()?.querySelector("[data-test=certificate-save]");
+  await expect.poll(() => button()?.textContent?.trim()).toBe("Continue");
+  const data = new DataTransfer();
+  data.items.add(new File(["abc"], "new.p12"));
+  const file = dialog()!.querySelector("wt-file-input")!.shadowRoot!.querySelector("input")!;
+  file.files = data.files;
+  file.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+  await userEvent.fill(
+    dialog()!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
+    "secret",
+  );
+  await userEvent.click(button()!);
+  await expect.poll(() => button()?.textContent?.trim()).toBe("Validate certificate");
+  expect(request.mock.calls.map(([route]) => route.split("/").at(-1))).toEqual([
+    "fiscal-certificate",
+    "read",
+  ]);
+  await userEvent.click(button()!);
+  await expect.poll(() => button()?.textContent?.trim()).toBe("Save");
+  expect(save).not.toHaveBeenCalled();
+  await userEvent.click(button()!);
+  await expect.poll(() => dialog()).toBeUndefined();
+  expect(save.mock.calls[0]![0]).toEqual({
+    expected: { legalName: "Issuer SL", taxId: "B12345674" },
+    legalName: "New Company",
+    taxId: "B12345674",
+    certificate: { expectedRevision: null, pfxBase64: "YWJj", passphrase: "secret" },
+  });
+  await expect.poll(() => detailsPanel(screen)?.shadowRoot?.textContent).toContain("New Company");
 });

@@ -104,8 +104,4 @@ export class AeatCertificateClient {
       { signal, timeLimitMs: 45_000, activity: "none" },
     );
   }
-
-  install(body: InstallBody): Promise<InstallAnswerView> {
-    return this.#request<InstallAnswerView>(PATH, "POST", body);
-  }
 }

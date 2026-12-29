@@ -1,3 +1,4 @@
+import { taxWindow } from "../../test/certificate-window-fixtures.js";
 import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
@@ -59,6 +60,7 @@ async function mount(
 ): Promise<{ card: AeatCertificateCard; request: ReturnType<typeof vi.fn> }> {
   const request = vi.fn(answer);
   const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
+    taxWindow,
     request: request as unknown as DashboardRequest,
   });
   const host = document.createElement("div");
@@ -406,13 +408,18 @@ describe("dashboard-aeat-certificate-card", () => {
     const report = vi.fn<VenueConnectionFailure>();
     const { card, request } = await mount(async () => view({}), false, report);
     button(card)!.click();
+    await vi.waitFor(() =>
+      expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).not.toBeNull(),
+    );
     await card.updateComplete;
     const dialog = card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")!;
     expect(dialog).not.toBeNull();
     request.mockRejectedValueOnce({ code: "connection.timed_out" });
     report.mockClear();
     dialog.dispatchEvent(
-      new CustomEvent("aeat-certificate-installed", {
+      new CustomEvent("venue-identity-changed", {
+        bubbles: true,
+        composed: true,
         detail: { checkedAt: "2026-12-20T10:00:00Z" },
       }),
     );
@@ -554,16 +561,20 @@ describe("the certificate card on a Preparation box", () => {
   it("says AEAT accepted a certificate this card just installed", async () => {
     const { card } = await mount(async () => practice({}));
     button(card)!.click();
+    await vi.waitFor(() =>
+      expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).not.toBeNull(),
+    );
     await card.updateComplete;
     card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")!.dispatchEvent(
-      new CustomEvent("aeat-certificate-installed", {
-        detail: { checkedAt: "2026-12-16T10:20:00.000Z" },
+      new CustomEvent("venue-identity-changed", {
+        bubbles: true,
+        composed: true,
+        detail: { replaced: true },
       }),
     );
-    await card.updateComplete;
-    expect(text(card, "[data-test=certificate-installed]")).toBe(
-      "Installed. AEAT accepted this certificate.",
-    );
+    await expect
+      .poll(() => text(card, "[data-test=certificate-installed]"))
+      .toBe("Installed. AEAT accepted this certificate.");
   });
 
   it.each([

@@ -1,3 +1,4 @@
+import { taxWindow, openedFile } from "../../test/certificate-window-fixtures.js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
@@ -41,15 +42,19 @@ afterEach(() => {
   setLocale(locale);
 });
 
-async function open(
-  theme: "light" | "dark",
-  install: () => Promise<InstallAnswerView> = () => new Promise(() => {}),
-) {
+async function open(theme: "light" | "dark", read?: () => Promise<InstallAnswerView>) {
   await mountThemed("<div></div>", theme);
   const request = vi.fn((_path: string, method: string) =>
-    method === "GET" ? Promise.resolve(card) : install(),
+    method === "GET"
+      ? Promise.resolve(card)
+      : read
+        ? read()
+        : _path.endsWith("/read")
+          ? Promise.resolve(openedFile)
+          : new Promise(() => {}),
   );
   const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
+    taxWindow,
     request: request as unknown as DashboardRequest,
   });
   render(handle.render(false), host);
@@ -111,11 +116,9 @@ describe.each(["light", "dark"] as const)("AEAT certificate dialog accessibility
     const dialog = await open(theme);
     await fill(dialog);
     await save(dialog);
-    await vi.waitFor(() =>
-      expect(q(dialog, "[data-test=certificate-save]").textContent?.trim()).toBe(
-        "Checking with AEAT…",
-      ),
-    );
+    await vi.waitFor(() => expect(q(dialog, "dl")).not.toBeNull());
+    await save(dialog);
+    await vi.waitFor(() => expect(dialog.shadowRoot!.textContent).toContain("Checking with AEAT…"));
     await expectNoA11yViolations(host);
   });
 

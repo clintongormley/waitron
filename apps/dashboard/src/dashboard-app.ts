@@ -117,6 +117,7 @@ import {
   type DashboardFurtherScreen,
   type DashboardRequest,
   type DashboardModuleContext,
+  type TaxWindow,
   type TableCodesProvider,
   type MenuPeriodUsageProvider,
   type DashboardSettingSearchDestination,
@@ -1839,6 +1840,31 @@ export class DashboardApp extends LitElement {
         renderPanel: this.#renderPanel,
         calendarViews,
         calendarPainter,
+        taxWindow: async (): Promise<TaxWindow> => {
+          const {
+            issuer: { legalName, taxId },
+          } = await this.api.getVenueDetails();
+          return {
+            saved: { legalName, taxId },
+            mode:
+              this.onboardingIntent === "prepare"
+                ? "preparation"
+                : (this.onboardingIntent ?? "live"),
+            get labels() {
+              return {
+                name: t("venue_details.legal_name"),
+                live: t("venue_details.tax_id_live"),
+                note: t("venue_details.legal_name_note"),
+                continue: t("action.continue"),
+              };
+            },
+            save: async (body, signal, installed) => {
+              const result = await this.api.saveTaxDetails(body, signal, installed);
+              this.api.liveData.invalidate([{ type: "taxpayer" }]);
+              return result;
+            },
+          };
+        },
         invoicePreviewHref: invoicePreviewHref(this.#canOpenScreen("invoices")),
       };
       this.#moduleContexts.set(c.module, ctx);
