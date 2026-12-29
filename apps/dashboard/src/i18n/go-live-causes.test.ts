@@ -187,6 +187,24 @@ it.each(REFUSED_BY_CLOUD.trim().split("\n"))("has every word in %s", (line) => {
   }
 });
 
+it.each([
+  ["en-GB", "with the name Casa Delgado S.L."],
+  ["es-ES", "con el nombre Casa Delgado S.L."],
+  ["ca-ES", "amb el nom Casa Delgado S.L."],
+  ["ca-ES-valencia", "amb el nom Casa Delgado S.L."],
+  ["gl-ES", "co nome Casa Delgado S.L."],
+  ["eu-ES", "Casa Delgado S.L. izenarekin."],
+])("ends a sentence with one full stop after a name that has its own, in %s", (locale, end) => {
+  setLocale(locale);
+  const params = { reason: "fiscal_test", status: "rejected", rejectionCodes: ["4104"] };
+  const of = { ...venue, legalName: "Casa Delgado S.L." };
+  for (const when of ["before", "failed"] as const) {
+    const { text } = goLiveCause({ code: "go_live.refused", params }, { ...of, when });
+    expect(text).toContain(end);
+    expect(text).not.toContain("..");
+  }
+});
+
 it("has its own words in every language", () => {
   const keys = Object.keys(catalogues["en-GB"]!).filter((key) => key.startsWith("go_live."));
   expect(keys).not.toEqual([]);

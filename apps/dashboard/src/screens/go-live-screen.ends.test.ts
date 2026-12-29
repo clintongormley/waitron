@@ -127,7 +127,7 @@ describe("a run that failed", () => {
     ["opened again", agency, renewed, TAX_ID, AGAIN, undefined, renewed],
     ["ended", agency, LOST, TAX_ID, AGAIN, BAD],
     // What was refused, not what somebody saved since.
-    ["ended", agency, corrected, TAX_ID, AGAIN, BAD],
+    ["ended", agency, corrected, TAX_ID, AGAIN, BAD, corrected],
     ["opened again", misspelt, corrected, NAME, AGAIN, undefined, corrected],
     ["ended", noRoom, goLivePage, FULL, SEE],
     ["opened again", noRoom, counted, FULL, "Free up space"],

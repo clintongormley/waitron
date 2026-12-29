@@ -183,17 +183,18 @@ export const lostTheRight = (): GoLiveCause => ({
   action: "sign_in_administrator",
 });
 
-/** Fills a clause. Before the start it is a sentence of its own. */
+/** Fills a clause. Before the start it is a sentence of its own. A name can end in a full stop. */
 function pickWords(
   clause: string,
   when: "before" | "failed",
   values: Readonly<Record<string, string>>,
 ): string {
-  const text = clause.replace(
+  const filled = clause.replace(
     /\[([^|\]]*)\|([^\]]*)\]|\{(\w+)\}/g,
     (whole, before: string, failed: string, name: string | undefined) =>
       name === undefined ? (when === "before" ? before : failed) : (values[name] ?? whole),
   );
+  const text = filled.replace(/\.\.$/, ".");
   if (when === "failed") return text;
   return text.charAt(0).toLocaleUpperCase(currentLocale()) + text.slice(1);
 }

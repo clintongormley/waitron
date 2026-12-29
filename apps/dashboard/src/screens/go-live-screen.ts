@@ -352,7 +352,7 @@ export class GoLiveScreen extends LitElement {
       const own = this.#cause(ended.failed, "failed").action;
       this.mayStart = opened && !!page && (!now || this.#cause(now).action !== own);
     }
-    this.#failure = { error: ended.failed, certificate: ended.pressed?.certificate };
+    this.#failure = { error: ended.failed, pressed: ended.pressed };
     this.ended = ended;
   }
 

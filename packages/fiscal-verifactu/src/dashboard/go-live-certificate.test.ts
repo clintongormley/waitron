@@ -57,7 +57,7 @@ async function draw(certificate: unknown, pressed = false, error?: Failure, then
           taxId: "B12345674",
           busy: false,
           pressed: nowPressed,
-          failure: error && { error, certificate: then },
+          failure: error && { error, pressed: { taxId: "B00000000", certificate: then } },
           changed,
         },
         html`<a href="/x">Between</a>`,
@@ -246,7 +246,8 @@ const refusedCertificate = { code: "setup.certificate_refused", params: { reason
 const unlike = { taxId: "B99999999", taxIdMatches: false };
 
 it.each([
-  [holding(), refusedTest("4112"), "Cannot be used for tax ID B12345674"],
+  // The tax ID of that press, though another is saved now.
+  [holding(), refusedTest("4112"), "Cannot be used for tax ID B00000000"],
   [holding(), refusedCertificate, "This certificate cannot be used"],
   [{ ...holding(), installed: null }, refusedCertificate, "This certificate cannot be used"],
   // What the box reads in the certificate says more.
