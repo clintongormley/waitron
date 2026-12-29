@@ -1,3 +1,4 @@
+import { settleBookingCard } from "./booking-advance.js";
 import { reconcileOldReceipt } from "./copied-bill-return.js";
 import {
   completePaidGuestOrder,
@@ -835,6 +836,8 @@ export async function completeBillPayment(
   const takenAt = { ...cfg, origin: storedDeviceOrigin(payment!) };
   const printers = printerLookup(tx, takenAt.origin);
   await recordBillDrawerPayment(tx, takenAt, payment!, printers);
+  if (await settleBookingCard(tx, deps, takenAt, payment!, provided))
+    return { payment: payment!, invoice: null };
   // Before the bill's invoice: money received while this card waited may have paid the rest, and
   // that invoice then takes this card's advance off instead of filing its money.
   await issueAdvanceIfOwed(tx, deps, takenAt, payment!, printers, undefined);

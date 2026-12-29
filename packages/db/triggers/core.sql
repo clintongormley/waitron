@@ -1156,7 +1156,11 @@ BEFORE UPDATE ON working_orders
 FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'working order cannot make that transition')
-  WHERE (old.copied_fingerprint IS NOT NULL
+  WHERE new.advance_booking_id IS NOT old.advance_booking_id
+    OR new.advance_booking_date IS NOT old.advance_booking_date
+    OR new.advance_party_size IS NOT old.advance_party_size
+    OR new.advance_table_id IS NOT old.advance_table_id
+    OR (old.copied_fingerprint IS NOT NULL
          AND new.copied_fingerprint IS NOT old.copied_fingerprint)
     OR (old.status <> 'open'
         AND (new.unplaced IS NOT old.unplaced
