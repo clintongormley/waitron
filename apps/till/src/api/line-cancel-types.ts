@@ -50,14 +50,8 @@ export interface CancellationRead {
   comesBackWith?: string[];
 }
 
-export interface RefundLink {
-  lineId: string;
-  adjustmentId: string;
-}
-
 export interface CancelItemAnswer {
   revision: number;
-  refundLinks?: RefundLink[];
 }
 
 export interface CancelItemRequest {
@@ -67,9 +61,6 @@ export interface CancelItemRequest {
   quantity: string;
   outcome: "remove_charge" | "keep_charge";
   preparationStarted?: boolean;
-  refundHandoff?: boolean;
-  /** The free items coming back with the last paid dish, by line id. */
-  withFree?: string[];
   expectedPartyRevision?: number;
   expectedBillRevision: number;
   expectedContext: CancellationContext;

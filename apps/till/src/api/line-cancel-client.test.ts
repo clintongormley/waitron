@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { TillApi } from "./client.js";
-import type { CancelItemRequest } from "./line-cancel-types.js";
+import type { CancelItemAnswer, CancelItemRequest } from "./line-cancel-types.js";
 
 const context = {
   billStatus: "open" as const,
@@ -163,7 +163,7 @@ describe("the cancellation HTTP client", () => {
     expect(JSON.parse(fetcher.mock.calls[1]![1].body as string)).toEqual(keep);
   });
 
-  it("reads the free items that come back with the last paid dish, and sends them", async () => {
+  it("reads free items but leaves refunds out of cancellation", async () => {
     const paid = { ...context, billStatus: "settled" as const };
     const read = {
       billId: "bill-4",
@@ -188,20 +188,9 @@ describe("the cancellation HTTP client", () => {
       givenFree: true,
       comesBackWith: ["dish-3"],
     });
-    const ask: CancelItemRequest = {
-      expectedEdit,
-      submissionId: "refund-1",
-      expectedPartyRevision: consent.revision,
-      expectedBillRevision: consent.billRevision,
-      quantity: "1",
-      outcome: "keep_charge",
-      refundHandoff: true,
-      withFree: ["water-1"],
-      expectedContext: consent.context,
-      reasonId: "reason-1",
-    };
-    await api.cancelItem("party-1", "dish-3", ask);
-    expect(JSON.parse(fetcher.mock.calls[2]![1].body as string).withFree).toEqual(["water-1"]);
+    expectTypeOf<CancelItemRequest>().not.toHaveProperty("refundHandoff");
+    expectTypeOf<CancelItemRequest>().not.toHaveProperty("withFree");
+    expectTypeOf<CancelItemAnswer>().not.toHaveProperty("refundLinks");
   });
 
   it("propagates a failed context read without a follow-up command", async () => {
