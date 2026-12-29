@@ -2710,7 +2710,10 @@ it("keeps a named collection link on its department even when only another remai
   const app = await make({ ...collection, live: async () => live });
   const page = await ask(app, "/pedir/deli");
   expect(page.status).toBe(200);
-  expect(await page.text()).toContain(deli.departmentId);
+  const body = await page.text();
+  expect(body).toContain(deli.departmentId);
+  expect(body).toContain("<title>Terrace</title>");
+  expect(body).toContain('"venueName":"Terrace"');
   expect((await ask(app, "/ca-valencia/order/deli")).headers.get("location")).toBe(
     "/ca-valencia/demanar/deli",
   );

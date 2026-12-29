@@ -9,6 +9,7 @@ import { orderDishes, orderPayments, type OrderDish, type OrderMoney } from "./g
 
 export interface OrderView extends OrderMoney {
   departmentId?: string;
+  departmentName?: string;
   language: string;
   progress?: "received" | "preparing" | "ready" | "collected";
   state: string;
@@ -92,6 +93,7 @@ export function receivedOrder(
     <ol>
       ${steps.map((step, index) => html`<li ?data-complete=${index < completed} aria-current=${step === current ? "step" : nothing}>${text[step]}</li>`)}
     </ol>
+    ${order.departmentName ? html`<div>${text.collectFrom!.replace("{name}", () => order.departmentName!)}</div>` : nothing}
     ${address ? html`<div>${address}<a href=${"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address)} rel="noreferrer" target="_blank">${text.map}</a></div>` : ""}
     ${details(order, language, text)}`;
 }

@@ -130,14 +130,16 @@ export function showFront(main: HTMLElement, front: MenuFront) {
               </h2>
               ${
                 front.departments
-                  ? front.departments.map((item) =>
-                      row(
-                        customerOrderPath(defaultLanguage, language, item.departmentAddress),
-                        item.departmentName,
-                        language,
-                        timing(item),
-                      ),
-                    )
+                  ? [...front.departments]
+                      .sort((a, b) => a.departmentName.localeCompare(b.departmentName, language))
+                      .map((item) =>
+                        row(
+                          customerOrderPath(defaultLanguage, language, item.departmentAddress),
+                          item.departmentName,
+                          words.language,
+                          timing(item),
+                        ),
+                      )
                   : row(
                       customerOrderPath(defaultLanguage, language),
                       text.orderToCollect!,

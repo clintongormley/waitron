@@ -15,6 +15,7 @@ export interface CustomerMenuSnapshot {
     place: string;
     label: string;
     departmentId?: string;
+    venueName?: string;
     environment?: "production" | "preproduction";
     visit?: boolean;
     tablePay?: boolean;

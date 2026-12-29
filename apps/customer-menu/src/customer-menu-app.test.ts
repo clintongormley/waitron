@@ -1317,11 +1317,29 @@ async function collectionBasket(
     { ...menu, language, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
     scheme && prepareMenuAppearance(WAITRON_DEFAULTS, menuAppearances[scheme]),
     undefined,
-    { order: { place: "collect", label: "Collection", departmentId: live.departmentId } },
+    {
+      order: {
+        place: "collect",
+        label: "Collection",
+        venueName: "Terrace",
+        departmentId: live.departmentId,
+      },
+    },
   );
   const card = () =>
     main.querySelector("customer-menu-page")!.shadowRoot!.querySelector(".place")?.textContent;
   await expect.poll(card).toContain(at ? "21:00 · Lunch for guests" : "Now · ready about 20:45");
+  if (departments) {
+    expect.soft(document.title).toBe("Terrace");
+    expect
+      .soft(
+        main
+          .querySelector("customer-menu-page")!
+          .shadowRoot!.querySelector("header .menu-title")
+          ?.textContent?.trim(),
+      )
+      .toBe("Terrace");
+  }
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
   await page.getByRole("button", { name: /View order/ }).click();
   expect(page.getByRole("button", { name: "Check order" }).query()).toBeNull();
@@ -1348,6 +1366,24 @@ it.each(["one", "two"] as const)(
       departmentId: "deli",
       at: null,
     });
+    if (count === "two") {
+      read.mockImplementation(async () =>
+        Response.json([
+          { departmentId: "restaurant" },
+          {
+            departmentId: "deli",
+            departmentName: "Deli",
+            ordering: { state: "paused" },
+            soldOut: { products: [], optionLabels: [] },
+          },
+        ]),
+      );
+      document.dispatchEvent(new Event("visibilitychange"));
+      await expect
+        .element(page.getByRole("status").getByText("No online orders right now"))
+        .toBeVisible();
+      expect.soft(page.getByRole("status").element().textContent).toContain("Collect from Deli");
+    }
     read.mockImplementation(async () =>
       Response.json({
         departmentId: "restaurant",
@@ -1361,6 +1397,8 @@ it.each(["one", "two"] as const)(
     await expect
       .element(page.getByRole("status").getByText("Online orders are closed"), { timeout: 1500 })
       .toBeVisible();
+    if (count === "two")
+      expect(page.getByRole("status").element().textContent).toContain("Collect from Deli");
     expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
   },
 );
@@ -3716,7 +3754,7 @@ it.each(["direct", "lost", "reload", "busy", "closed", "gone", "deli", "new", "p
     const deli = scenario === "deli";
     const { main, order } = collectionCancellation(undefined, deli);
     if (deli) {
-      Object.assign(order, { departmentId: "deli" });
+      Object.assign(order, { departmentId: "deli", departmentName: "Deli" });
       onTestFinished(() => {
         for (const key of Object.keys(sessionStorage))
           if (
@@ -3822,6 +3860,7 @@ it.each(["direct", "lost", "reload", "busy", "closed", "gone", "deli", "new", "p
     await expect
       .element(page.getByRole("button", { name: "Change order", exact: true }), { timeout: 1500 })
       .toBeVisible();
+    if (deli) expect(main.textContent).toContain("Collect from Deli");
     await click("Change order");
     const question = main.querySelector(".cancel-question")!;
     expect(document.activeElement).toBe(question);
@@ -9226,10 +9265,11 @@ it("keeps English ordering, menus named en and comida, and the language root dis
     { ...front, departmentName: "Restaurant", departmentAddress: "dining" },
   ];
   data.textContent = JSON.stringify({
-    front: { ...front, departments, collectionOnly: true, menus: [] },
+    front: { ...front, departments: [...departments].reverse(), collectionOnly: true, menus: [] },
   });
   mountCustomerMenu(document);
   expect(main.querySelector("h2")?.textContent?.trim()).toBe("Where will you collect?");
+  expect.soft(main.querySelector("wt-menu-row")?.getAttribute("label")).toBe("Deli");
   await expect.element(link(/Deli.*09:00/)).toHaveAttribute("href", "/en/order/deli");
   await expect.element(link(/Restaurant.*13:20/)).toHaveAttribute("href", "/en/order/dining");
   expect(main.querySelector('a[hreflang="es"]')?.getAttribute("href")).toBe("/es/pedir");
@@ -9240,10 +9280,11 @@ it("keeps English ordering, menus named en and comida, and the language root dis
   await expect.element(link(/Lunch/)).toHaveAttribute("href", "/en/menu/en");
   expect(main.querySelector('a[hreflang="es"]')?.getAttribute("href")).toBe("/es");
   data.textContent = JSON.stringify({
-    front: { ...front, language: "eu", languages: ["eu", "es"], menus: [] },
+    front: { ...front, departments, language: "eu", languages: ["eu", "es"], menus: [] },
   });
   mountCustomerMenu(document);
   expect(main.querySelector("h2")?.closest("[lang]")?.getAttribute("lang")).toBe("es");
+  expect(main.querySelector("wt-menu-row")?.lang).toBe("es");
   expect(link(/Lunch|Dinner/).query()).toBeNull();
   data.textContent = JSON.stringify({
     front: { ...front, language: "es", ordering: undefined, readyAt: undefined },

@@ -34,7 +34,7 @@ import {
 import { paidOnOldBox } from "./copied-bill-mark.js";
 import { readOrderProgress } from "./order-state-counts.js";
 import { collectionRefundsOwed } from "./closed-bill-money.js";
-import { readCollectionTimes } from "@waitron/venue-service";
+import { collectionDepartments, readCollectionTimes } from "@waitron/venue-service";
 import { collectionClosed } from "./collection-send.js";
 import { changeBasket, guestCancellationCandidate } from "./collection-cancel.js";
 import { payByOf } from "./collection-key.js";
@@ -134,7 +134,26 @@ export async function collectionOrderView<Payment>(
     !collectionClosed(
       await readCollectionTimes(tx, now, { live: false, departmentId: candidate!.departmentId }),
     );
+  const counters = await collectionDepartments(tx);
+  let departmentName;
+  if (counters.length > 1 && order.departmentId) {
+    const [saved] = await tx
+      .select({ name: workingOrderLines.departmentName })
+      .from(workingOrderLines)
+      .where(
+        and(
+          eq(workingOrderLines.workingOrderId, orderId),
+          eq(workingOrderLines.offerDepartmentId, order.departmentId),
+        ),
+      )
+      .orderBy(workingOrderLines.lineNo)
+      .limit(1);
+    departmentName =
+      saved?.name ??
+      counters.find((counter) => counter.departmentId === order.departmentId)?.departmentName;
+  }
   return {
+    ...(departmentName && { departmentName }),
     version: 1,
     departmentId: order.departmentId,
     at: now.toISOString(),

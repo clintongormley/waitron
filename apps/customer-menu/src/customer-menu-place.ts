@@ -76,6 +76,8 @@ export function orderPlace(
     );
   const closed = page.orderState === "closed";
   const collection = page.collection;
+  const department = collection?.departmentName;
+  const from = department && words.text.collectFrom!.replace("{name}", () => department);
   if (collection && !closed) {
     const warning =
       page.lostTime === "full" && page.collectionAt && time
@@ -91,22 +93,19 @@ export function orderPlace(
         }}
       >
         <wt-icon name="bag" size="lg" aria-hidden="true"></wt-icon>
-        <span
-          ><strong
-            >${collection.departmentName ? words.text.collectFrom!.replace("{name}", () => collection.departmentName!) : words.text.collect}</strong
-          >
-          <span>${summary}</span></span
-        >
+        <span><strong>${from || words.text.collect}</strong> <span>${summary}</span></span>
         <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon></button
       >${page.orderState === "failed" ? formMessage(words.text.checkFailed!) : page.lostTime ? formMessage(warning) : nothing}`;
   }
+  const status =
+    collection?.ordering.state === "paused" ? words.text.ordersPaused : words.text.ordersClosed;
   const timing = closed && collection && collectionOpening(collection, words);
   return html`<div class="place" role="status" ?data-closed=${closed}>
     <wt-icon name="bag" size="lg" aria-hidden="true"></wt-icon>
     <div>
-      <strong
-        >${closed ? (collection?.ordering.state === "paused" ? words.text.ordersPaused : words.text.ordersClosed) : words.text.collect}</strong
-      >${timing ? html`<div>${timing}</div>` : nothing}
+      <strong>${from || (closed ? status : words.text.collect)}</strong>
+      ${closed && from ? html`<div>${status}</div>` : nothing}
+      ${timing ? html`<div>${timing}</div>` : nothing}
     </div>
   </div>`;
 }

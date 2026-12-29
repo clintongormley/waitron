@@ -1,4 +1,4 @@
-import { createDepartment, GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
+import { createDepartment, updateDepartment, GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -998,6 +998,13 @@ it("identifies the collection department and its saved address before and after 
     deps.cfg,
   );
   try {
+    const placedDeli = await placed(order(one, { departmentId: deli.departmentId }));
+    await withTransaction(suite.db, (tx) =>
+      updateDepartment(tx, deli.departmentId, { name: "Bakery" }),
+    );
+    expect(await view.ordering!.collection!.order(placedDeli.orderKey)).toMatchObject({
+      order: { departmentName: "Deli" },
+    });
     const first = await view.ordering!.menu(undefined, "en", true, lunch.departmentId);
     expect(first?.menu.ordering?.edition).toBe(menuVersionId);
     expect(first?.menu.members.length).toBeGreaterThan(0);

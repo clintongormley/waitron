@@ -58,8 +58,10 @@ export function applySnapshot(
   snapshot: CustomerMenuSnapshot,
 ) {
   const doc = page.ownerDocument;
-  page.menu = snapshot.menu;
-  const { defaultLanguage, photos, menu, photoUrls, logoUrl } = snapshot;
+  const { defaultLanguage, photos, photoUrls, logoUrl } = snapshot;
+  const name = snapshot.order?.venueName;
+  const menu = name ? { ...snapshot.menu, name } : snapshot.menu;
+  page.menu = menu;
   doc.documentElement.lang = menu.language;
   doc.title = menu.name;
   const prepared = applyMenuAppearance(doc, snapshot);
@@ -202,7 +204,15 @@ export function watchAvailability(
     if (!live) {
       applied = sequence;
       chosen = undefined;
-      page.collection = undefined;
+      if (page.collection) {
+        page.collection = {
+          ...page.collection,
+          ordering: { state: "closed" },
+          times: [],
+          now: null,
+        };
+        page.requestUpdate();
+      }
       page.collectionAt = undefined;
       page.lostTime = undefined;
       page.choosingTime = false;
@@ -237,7 +247,7 @@ export function watchAvailability(
         return;
       }
       const changed = !restoring && !!page.menu?.ordering?.edition;
-      applySnapshot(page, next);
+      applySnapshot(page, { ...next, order });
       page.menuChanged = changed;
       doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
         ...next,
