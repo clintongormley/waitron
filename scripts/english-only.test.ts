@@ -697,7 +697,7 @@ describe("kept files", () => {
       "apps/till/src/state/bill-unsent.test.ts",
       "apps/till/src/state/floor-today.test.ts",
       "apps/till/src/state/printer-order.test.ts",
-      "apps/till/src/till-app-bill-payments.test.ts",
+      "apps/till/src/till-app-bill-choices.test.ts",
       "apps/till/src/till-app-boot-and-counter.test.ts",
       "apps/till/src/till-app-chain-handed-over.test.ts",
       "apps/till/src/till-app-counter-adjustments.test.ts",
