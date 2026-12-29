@@ -1055,6 +1055,25 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "Una versió més recent de Waitron fa més de 14 dies que està en espera. {reason:upgrade_waiting}",
   },
+  "upgrade.system_available": {
+    en: "A system update is available for this box.",
+    es: "Hay una actualización del sistema disponible para este servidor.",
+    "eu-ES": "Sistemaren eguneratze bat eskuragarri dago Waitron zerbitzari honetarako.",
+    "gl-ES": "Hai unha actualización do sistema dispoñible para este servidor.",
+    "ca-ES": "Hi ha una actualització del sistema disponible per a aquest servidor.",
+    "ca-ES-valencia": "Hi ha una actualització del sistema disponible per a este servidor.",
+  },
+  "upgrade.system_waiting": {
+    en: "A system update for this box has been waiting for more than 14 days.",
+    es: "Una actualización del sistema de este servidor lleva más de 14 días esperando.",
+    "eu-ES":
+      "Waitron zerbitzari honen sistemaren eguneratze batek 14 egun baino gehiago daramatza zain.",
+    "gl-ES": "Unha actualización do sistema deste servidor leva máis de 14 días en espera.",
+    "ca-ES":
+      "Una actualització del sistema d’aquest servidor fa més de 14 dies que està en espera.",
+    "ca-ES-valencia":
+      "Una actualització del sistema d’este servidor fa més de 14 dies que està en espera.",
+  },
   "customer_menu.unreachable": {
     en: "Customers may be unable to open your online menu.",
     es: "Es posible que los clientes no puedan abrir tu carta en línea.",

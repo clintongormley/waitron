@@ -112,6 +112,9 @@ export const boxStatusStyles = css`
   .aside {
     color: var(--wt-color-text-muted);
   }
+  .went-back {
+    margin-block-end: var(--wt-space-2);
+  }
   .actions {
     grid-area: actions;
     display: flex;
@@ -197,6 +200,7 @@ export const boxStatusStyles = css`
     box-sizing: border-box;
     min-block-size: anchor-size(--box-status-first-row block);
   }
+  .station-tabs[data-kept] [data-test="row-system"],
   .health:has(.station-tabs[data-kept]) > :is(.legend, .note) {
     opacity: var(--wt-opacity-disabled);
   }
@@ -264,6 +268,7 @@ export const boxStatusStyles = css`
     margin: 0 0 var(--wt-space-4);
   }
   .read-kept:has(+ .box-network) .rows,
+  .rows:has(+ .rows),
   .kept-rows:has(+ .rows) .rows,
   .kept-rows:has(+ .box-network) .rows {
     margin-bottom: var(--wt-space-2);

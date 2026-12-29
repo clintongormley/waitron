@@ -126,6 +126,33 @@ export const catalanBoxStatus = {
   "box_status.upgrade.upgraded": "S’ha passat de la versió {fromVersion} a la {toVersion}",
   "box_status.upgrade.rolled_back":
     "L’actualització a {toVersion} no ha funcionat. El servidor ha tornat a {fromVersion}.",
+  "box_status.system": "Sistema del servidor",
+  "box_status.system.available": "Actualització del sistema disponible",
+  "box_status.system.fixes": "Correccions de seguretat fins al {date}",
+  "box_status.system.prepare": "Prepara l’actualització",
+  "box_status.system.preparing": "Preparant l’actualització · pas {step} de 4",
+  "box_status.system.selling": "Les caixes continuen venent.",
+  "box_status.system.ready": "L’actualització està a punt",
+  "box_status.system.restart": "Actualitza i reinicia",
+  "box_status.system.question": "Vols actualitzar i reiniciar el servidor?",
+  "box_status.system.what":
+    "Cap caixa pot vendre fins que el servidor torni a estar en marxa. Si l’actualització no funciona, el servidor torna al sistema que té ara.",
+  "box_status.system.updating": "Actualitzant",
+  "box_status.system.checking": "Comprovant l’actualització",
+  "box_status.system.may_restart": "És possible que el servidor es torni a reiniciar.",
+  "box_status.system.updated": "Actualitzat",
+  "box_status.system.went_back": "El servidor funciona amb el sistema que tenia abans.",
+  "box_status.system.undone": "L’actualització no ha funcionat: {reason}.",
+  "box_status.system.undone_unknown": "L’actualització no ha funcionat.",
+  "box_status.system.undone.waitron": "Waitron no ha arrencat",
+  "box_status.system.undone.network": "el servidor no tenia xarxa",
+  "box_status.system.undone.clock": "el servidor no ha pogut comprovar l’hora per internet",
+  "box_status.system.undone.start": "el sistema nou no ha arrencat",
+  "box_status.system.failed.fetch": "No s’ha pogut descarregar l’actualització.",
+  "box_status.system.failed.space": "No hi ha prou espai al disc per a l’actualització.",
+  "box_status.system.failed.chip":
+    "No s’ha pogut preparar l’actualització: el disc es va obrir amb la clau mestra l’última vegada que el servidor va arrencar.",
+  "box_status.system.failed.other": "No s’ha pogut preparar l’actualització.",
   "box_status.state.ok": "Correcte",
   "box_status.state.attention": "Requereix atenció",
   "box_status.state.stopped": "Hi ha alguna cosa que no es pot desar o cobrar",
@@ -341,6 +368,13 @@ export const valencianBoxStatus = {
   "box_status.upgrade.risk_time":
     "Si el servidor s’espatlla durant l’actualització, es poden perdre les vendes posteriors a l’última còpia fora d’este servidor ({time}).",
   "box_status.upgrade.last": "Última còpia fora d’este servidor · {time}",
+  "box_status.system.what":
+    "Cap caixa pot vendre fins que el servidor torne a estar en marxa. Si l’actualització no funciona, el servidor torna al sistema que té ara.",
+  "box_status.system.may_restart": "És possible que el servidor es torne a reiniciar.",
+  "box_status.system.undone.waitron": "Waitron no ha arrancat",
+  "box_status.system.undone.start": "el sistema nou no ha arrancat",
+  "box_status.system.failed.chip":
+    "No s’ha pogut preparar l’actualització: el disc es va obrir amb la clau mestra l’última vegada que el servidor va arrancar.",
   "box_status.network.password_wpa":
     "La contrasenya ha de tindre entre 8 i 63 caràcters ASCII imprimibles (lletres sense accents, xifres, espais i signes de puntuació) o ser una clau hexadecimal de 64 dígits.",
   "box_status.network.password_sae":

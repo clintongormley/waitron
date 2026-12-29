@@ -3422,6 +3422,18 @@ it("asks the box to restart its server", async () => {
   ]);
 });
 
+it("asks the box to prepare its system update, and to restart into it, naming no day", async () => {
+  const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse({}));
+  const api = new DashboardApi("", fetchImpl);
+  await api.prepareBoxSystem();
+  await api.restartBoxSystem();
+  const calls = fetchImpl.mock.calls as [string, RequestInit][];
+  expect(calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
+    ["/api/box/system/prepare", "POST", undefined],
+    ["/api/box/system/restart", "POST", undefined],
+  ]);
+});
+
 it("rejects a refused restart with its code", async () => {
   const fetchImpl = vi
     .fn()

@@ -1700,6 +1700,22 @@ describe("an upgrade that went back or keeps waiting", () => {
   });
 });
 
+it("says in every language that a system update is there, and after 14 days that it waits", () => {
+  const told = ["en", "es", "eu-ES", "gl-ES", "ca-ES", "ca-ES-valencia"].map((locale) => [
+    alertMessage("upgrade.system_available", {}, locale),
+    alertMessage("upgrade.system_waiting", {}, locale),
+  ]);
+  expect(told[0]).toEqual([
+    "A system update is available for this box.",
+    "A system update for this box has been waiting for more than 14 days.",
+  ]);
+  expect(new Set(told.flat()).size).toBe(12);
+  for (const [available, waiting] of told) {
+    expect(available).not.toContain("14");
+    expect(waiting).toContain("14");
+  }
+});
+
 describe("the box waiting for its start's time", () => {
   const WAITING_EN =
     "The box has not confirmed its time since it started, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time (1 of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.";
