@@ -4,12 +4,12 @@ import type { FloorPlanSetDeleteImpact, FloorPlanSetsModel } from "../floor-plan
 import type { LocalDate } from "../hours-types.js";
 import type {
   DashboardRequest,
+  DepartmentPhone,
+  ZonePhoneSettings,
   LiveData,
   TableCodesDevice,
-  TableCodesLimits,
-  TableCodesPayment,
+  TableCodesAvailability,
   TableCodesPrinter,
-  TableCodesSettings,
   TableOrderingMode,
 } from "@waitron/dashboard-kit";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -27,7 +27,7 @@ export interface Department {
 export function otherActiveDepartments(departments: readonly Department[], current?: string) {
   return departments.filter((department) => department.active && department.id !== current);
 }
-export interface ServiceZone {
+export interface ServiceZone extends ZonePhoneSettings {
   id: string;
   name: string;
   departmentId: string;
@@ -56,10 +56,11 @@ export interface ZoneSalePolicy {
     tablePayFirst?: boolean;
   };
 }
-export interface DepartmentSettingsInput extends Pick<
-  DepartmentSalePolicy,
-  "paidWhen" | "collectionNumber" | "dining" | "diningStartsAs"
-> {
+export type { DepartmentPhone } from "@waitron/dashboard-kit";
+export interface DepartmentSettingsInput
+  extends
+    Partial<DepartmentPhone>,
+    Pick<DepartmentSalePolicy, "paidWhen" | "collectionNumber" | "dining" | "diningStartsAs"> {
   name: string;
   tradingName: string;
   zones?: (ZoneEditInput & { id?: string })[];
@@ -76,7 +77,7 @@ export type ZoneServiceSettingsInput = Omit<
   ZoneSalePolicy,
   "zoneId" | "effective" | "orderStart"
 > & { orderStart: "table" | "counter" };
-export type ZoneEditInput = ZoneServiceSettingsInput & { name: string };
+export type ZoneEditInput = ZoneServiceSettingsInput & ZonePhoneSettings & { name: string };
 
 export type VenueReadinessIssue =
   | { code: "venue.default_station_missing" }
@@ -124,6 +125,7 @@ export interface VenueServiceModel {
   lateSendManagerDepartmentIds: string[];
   /** Each active department that has an estimated margin, as a two-place percent ("30.00"). */
   estimatedMarginByDepartment: Record<string, string>;
+  phoneByDepartment?: Record<string, DepartmentPhone>;
   warningMinutesByDepartment: Record<string, TableWarningMinutes>;
   /** Whether the venue's region charges a different VAT rate on food taken away. */
   takeawayVat?: boolean;
@@ -144,6 +146,7 @@ export interface TableOrderingArea {
   id: string;
   name: string;
   tablePayFirst: boolean;
+  phonePayment: boolean;
   mode: TableOrderingMode;
   devices: TableCodesDevice[];
   deviceId: string | null;
@@ -159,8 +162,6 @@ export type TableCodeSheet =
     };
 
 const TABLE_ORDERING = "/management-api/venue-service/table-ordering";
-const TABLE_LIMITS = "/management-api/table-codes/approval";
-const TABLE_PAYMENT = "/management-api/table-codes/payment";
 const FLOOR_PLAN_SETS = "/management-api/venue-service/floor-plan-sets";
 
 export class VenueServiceApi {
@@ -317,10 +318,6 @@ export class VenueServiceApi {
     return this.request(TABLE_ORDERING, "GET", undefined, { passive: true });
   }
 
-  saveTableOrdering(id: string, mode: TableOrderingMode, deviceId?: string | null): Promise<void> {
-    return this.request(TABLE_ORDERING + "/" + encodeURIComponent(id), "PUT", { mode, deviceId });
-  }
-
   tableCodeSheet(id: string): Promise<TableCodeSheet> {
     return this.request("/management-api/zones/" + encodeURIComponent(id) + "/table-codes", "POST");
   }
@@ -339,22 +336,10 @@ export class VenueServiceApi {
     return this.request("/management-api/table-codes/replace", "POST", { tables });
   }
 
-  async tableCodesSettings(): Promise<TableCodesSettings> {
-    const [limits, payment] = await Promise.all([
-      this.request<TableCodesLimits>(TABLE_LIMITS, "GET", undefined, { passive: true }),
-      this.request<TableCodesPayment>(TABLE_PAYMENT, "GET", undefined, { passive: true }),
-    ]);
-    return { limits, payment };
-  }
-
-  saveTableCodesLimits(limits: TableCodesLimits): Promise<TableCodesLimits> {
-    return this.request(TABLE_LIMITS, "PUT", limits);
-  }
-
-  saveTableCodesPayment(
-    payment: Pick<TableCodesPayment, "phonePayment" | "revision">,
-  ): Promise<TableCodesPayment> {
-    return this.request(TABLE_PAYMENT, "PUT", payment);
+  tableCodesAvailability(): Promise<TableCodesAvailability> {
+    return this.request("/management-api/table-codes/availability", "GET", undefined, {
+      passive: true,
+    });
   }
 
   #read<T>(path: string): Promise<T> {

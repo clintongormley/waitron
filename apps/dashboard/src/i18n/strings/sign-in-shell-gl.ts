@@ -133,8 +133,6 @@ export const galicianSignInAndShell = {
   "nav.email_inbox": "Caixa de entrada",
   "nav.group.configuration": "Sistema",
   "nav.group.hardware": "Equipamento",
-  "nav.group.online": "Pedidos en liña",
-  "nav.ways": "Formas de pedir",
   "collection.title": "Recollida",
   "collection.way": "Forma",
   "collection.payment": "Pagamento",

@@ -104,3 +104,12 @@ export const zonesModel: VenueServiceView = {
   warningMinutesByDepartment: {},
   estimatedMarginByDepartment: {},
 };
+
+export const phoneDefaults = {
+  phoneOrders: false,
+  phonePayment: false,
+  approveEveryOrder: false,
+  approvalDishes: 12,
+  approvalCents: 5000,
+  orderDeviceIds: [],
+};

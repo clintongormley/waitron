@@ -3126,6 +3126,11 @@ available, move to the Inherit row with the arrow keys and press Enter, or click
 trigger shows the arrow unless `inTable` is set and adds `inheritedSuffix` to the accessible
 description if supplied.
 
+For multiple choices, add `show-empty-option` to use the same Inherit row. Choosing it
+clears `values`. Give **Any till** its own nonempty value and set `exclusive: true` on
+that option. Choosing it clears the named tills. Choosing a named till clears **Any till**.
+Clearing the last choice restores inheritance.
+
 In a `wt-segmented-control`, give the empty-string Inherit button a localised label without the
 followed choice's name. It shows the arrow. While Inherit is selected, the followed button
 stays unchecked and gets a ring. The group description says the followed value and the

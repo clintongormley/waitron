@@ -1,5 +1,9 @@
 # Table QR codes: the Dashboard screen (A2373)
 
+**29 December 2026 · [A2523, slice 3b](../plans/2026-12-27-d-a2523-department-page.md).**
+The department form saves phone ordering for each zone. The separate table ordering
+write route described below has retired.
+
 **27 December 2026 · [A2517](../plans/2026-12-27-a2517-table-orders.md).** Choose **Off** or **On**.
 With **On**, choose where to accept orders. The first order at a free table waits for staff.
 So does an order from a new phone when the party has paid but is still waiting for food.

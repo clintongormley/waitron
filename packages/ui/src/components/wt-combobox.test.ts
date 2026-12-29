@@ -5804,3 +5804,35 @@ test("a single choice without trailing text keeps no space for a tick on its unc
     );
   }
 });
+
+test("a zone can inherit, choose Any till explicitly or select several named tills", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Tills" multiple show-empty-option></wt-combobox>',
+    [
+      { value: "any", label: "Any till", fixed: true, exclusive: true },
+      { value: "", label: "Inherit: Hall", valueLabel: "Hall", inherited: true },
+      { value: "bar", label: "Bar" },
+      { value: "hall", label: "Hall" },
+    ],
+  );
+  const { trigger } = fieldParts(el);
+  const changes: string[][] = [];
+  el.addEventListener("wt-change", (event) =>
+    changes.push((event as CustomEvent<{ values: string[] }>).detail.values),
+  );
+  await userEvent.click(trigger);
+  const [inherit, any, bar, hall] = optionRows(el);
+  expect(inherit!.textContent).toContain("Inherit: Hall");
+  expect(inherit!.getAttribute("aria-selected")).toBe("true");
+  await userEvent.click(bar!);
+  await userEvent.click(hall!);
+  await userEvent.click(any!);
+  expect(trigger.textContent).toContain("Any till");
+  expect(any!.getAttribute("aria-selected")).toBe("true");
+  expect(inherit!.getAttribute("aria-selected")).toBe("false");
+  await userEvent.click(bar!);
+  await userEvent.click(inherit!);
+  expect(changes).toEqual([["bar"], ["bar", "hall"], ["any"], ["bar"], []]);
+  expect(trigger.textContent).toContain("Hall");
+  expect(trigger.querySelector('wt-icon[name="inherit"]')).not.toBeNull();
+});

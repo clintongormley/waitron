@@ -1,12 +1,8 @@
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { TableCodesAddress, TableCodesZone } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import {
-  holding,
-  lostRight,
-  NOT_PERMITTED,
   openPaper,
   paperWindow,
   readPrinters,
@@ -22,7 +18,6 @@ afterEach(async () => {
 type Options = NonNullable<Parameters<typeof openPaper>[0]>;
 type Opened = Awaited<ReturnType<typeof openPaper>>;
 
-const ZONE = "dashboard-table-codes-zone-dialog";
 const PAPER = "dashboard-table-codes-paper-dialog";
 
 const FAILED = { code: "server.internal" };
@@ -49,18 +44,6 @@ const press = (tag: string, label: string) => async (opened: Opened) => {
   await expect.poll(() => opened.paper(tag).button(label)?.disabled).toBe(false);
   await opened.paper(tag).press(label);
 };
-const choose = (label: string) => async (opened: Opened) => {
-  const control = opened.paper(ZONE).modal()!.querySelector("wt-segmented-control")!;
-  const options = [...control.shadowRoot!.querySelectorAll("button")];
-  await userEvent.click(options.find((option) => words(option) === label)!);
-};
-const devices = (opened: Opened) =>
-  opened.paper(ZONE).modal()!.querySelector("wt-combobox")!.shadowRoot!;
-const pickCounter = async (opened: Opened) => {
-  const list = () => opened.paper(ZONE).modal()!.querySelector("wt-combobox");
-  await expect.poll(list).toBeTruthy();
-  await chooseOption(list()!, "counter");
-};
 const open = (label: string) => (opened: Opened) => userEvent.click(opened.pageButton(label));
 const print = open("Print codes…");
 const replace = open("Replace codes…");
@@ -74,10 +57,6 @@ const printers = async (opened: Opened) => {
   await expect.poll(opened.paper(PAPER).menu).toBeTruthy();
   await userEvent.click(opened.paper(PAPER).modal()!.querySelector("wt-row-actions")!);
 };
-const field = (name: string) => page.getByRole("textbox", { name });
-const type = (name: string, value: string) => () => field(name).fill(value);
-const reads = (text: string) => () => expect.element(page.getByText(text)).toBeVisible();
-
 const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
   "while the zones load": [
     { watch: () => () => {} },
@@ -124,59 +103,6 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
         .poll(() => words(table(opened).querySelectorAll("tbody td")[1]!))
         .toBe("Needs Cloud");
     },
-  ],
-  "in the window of a zone that is off": [
-    { zoneId: "garden" },
-    shows(ZONE, "Codes on these tables only open the menu."),
-  ],
-  "with a refused save": [
-    { zoneId: "garden", save: refuse },
-    choose("On"),
-    pickCounter,
-    press(ZONE, "Save"),
-    (opened) => expect.poll(() => opened.paper(ZONE).refusal()).toBeTruthy(),
-  ],
-  "with the right to save lost": [
-    {
-      zoneId: "garden",
-      save: async () => {
-        throw NOT_PERMITTED;
-      },
-      permissionContinuation: lostRight(false).continuation,
-    },
-    choose("On"),
-    pickCounter,
-    press(ZONE, "Save"),
-    shows(ZONE, "Sign in for this action"),
-  ],
-  "with the list of devices open": [
-    { zoneId: "garden" },
-    choose("On"),
-    async (opened) => {
-      await expect
-        .poll(() => opened.paper(ZONE).modal()!.querySelector("wt-combobox"))
-        .toBeTruthy();
-      await userEvent.click(devices(opened).querySelector(".field")!);
-      await expect.poll(() => devices(opened).querySelectorAll("[role=option]").length).toBe(3);
-    },
-  ],
-  "with no device chosen": [
-    { zoneId: "garden" },
-    choose("On"),
-    press(ZONE, "Save"),
-    async (opened) => {
-      const trigger = () => devices(opened).querySelector(".trigger")!;
-      await expect.poll(() => trigger().getAttribute("aria-invalid")).toBe("true");
-      expect(trigger().getAttribute("aria-required")).toBe("true");
-      expect(devices(opened).querySelector("[data-error]")).toBeNull();
-    },
-  ],
-  "in the window of a zone paid first": [
-    { zoneId: "kiosk" },
-    ({ root }) =>
-      expect
-        .poll(() => words(root.querySelector(ZONE)!.shadowRoot!.querySelector("wt-modal")!))
-        .toContain("Kiosk is paid before the order is sent."),
   ],
   "while the Print window loads": [
     { readCodes: never, lastSavedZoneId: "bar" },
@@ -226,38 +152,6 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     pickBar2,
     press(PAPER, "Replace 1 code"),
     (opened) => expect.poll(() => opened.paper(PAPER).refusal()).toBeTruthy(),
-  ],
-  "with the card for every zone": [
-    holding({ phonePayment: true }),
-    reads("Guests can pay from their phones"),
-  ],
-  "with SumUp and email missing": [
-    holding({ card: false, email: false }),
-    reads("Connect SumUp"),
-    reads("Set up email"),
-  ],
-  "with both limits refused": [
-    holding(),
-    type("Dishes and drinks", "0"),
-    type("Amount", "0"),
-    () => userEvent.tab(),
-    reads("Enter a whole number of at least 1."),
-    reads("Enter an amount above 0 with up to two decimals."),
-  ],
-  "with the limits not saved": [
-    { ...holding(), saveLimits: refuse },
-    type("Dishes and drinks", "30"),
-    () => userEvent.keyboard("{Enter}"),
-    reads("Request unsuccessful, please try again."),
-  ],
-  "with the card's settings not read": [
-    {
-      watchSettings(publish) {
-        publish(null, FAILED);
-        return () => {};
-      },
-    },
-    reads("These settings could not be loaded."),
   ],
 };
 

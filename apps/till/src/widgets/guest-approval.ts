@@ -139,6 +139,7 @@ export function guestApproval(
     <div class="review-summary">
       ${order.unavailable ? (order.unavailable.length ? html`<div>${billNoticeText({ kind: "unavailable", dishes: order.unavailable }, false)}</div>` : html`<strong>${order.priceChanged ? guestMenuWords(locale, "en").text.priceChanged!.replace("{price}", money(order.cents)) : t("station.order_changed")}</strong>`) : nothing}
       ${reasons.includes("first") ? html`<div><strong>${t("table.first_online")}</strong></div>` : nothing}
+      ${reasons.includes("every") ? html`<div><strong>${t("table.every_online")}</strong></div>` : nothing}
       ${reasons.includes("paid_table") ? html`<div><strong>${t("table.paid_table")}</strong></div>` : nothing}
       ${reasons.includes("dishes") ? html`<div><strong>${previous.dishes ? fill(countText(previous.dishes, "table.more_items", "table.more_item"), { before: String(previous.dishes), now: String(order.dishes) }) : fill(countText(order.dishes, "table.this_items", "table.this_item"), { now: String(order.dishes) })}</strong></div>` : nothing}
       ${reasons.includes("cents") ? html`<div><strong>${previous.cents ? fill(t("table.more_money"), { before: money(previous.cents), now: money(order.cents) }) : fill(t("table.this_money"), { now: money(order.cents) })}</strong></div>` : nothing}

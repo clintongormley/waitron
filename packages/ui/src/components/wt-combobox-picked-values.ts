@@ -166,3 +166,16 @@ export class PickedValues implements ReactiveController {
     target.querySelector(".picked-overflow")!.textContent = overflow;
   }
 }
+
+export function toggleChoice(
+  values: string[],
+  choice: string,
+  options: readonly { value: string; exclusive?: true }[],
+  showEmpty: boolean,
+): string[] {
+  if (showEmpty && choice === "") return values.length ? [] : values;
+  if (values.includes(choice)) return values.filter((value) => value !== choice);
+  const exclusive = options.filter((option) => option.exclusive).map((option) => option.value);
+  if (exclusive.includes(choice)) return [choice];
+  return [...values.filter((value) => !exclusive.includes(value)), choice];
+}

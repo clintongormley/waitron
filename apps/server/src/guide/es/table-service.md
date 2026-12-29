@@ -946,6 +946,8 @@ Toca **Ya voy** junto a **Llamando** para avisar a los clientes.
 
 Si aún no habéis sentado al grupo o la mesa supera el límite de platos o de importe en diez minutos,
 el pedido en línea espera tu confirmación.
+Si la caja indica que todos los pedidos en línea de esa mesa necesitan aprobación, revisa cada pedido, aunque solo sea una bebida más.
+
 Toca **Revisar** en el aviso o en la lista de tareas de una pantalla ancha.
 En el plano, mantén pulsada la mesa y toca **Revisar**.
 Comprueba la mesa, los platos, las alergias y el total. Toca **Aceptar** para aprobar el pedido.

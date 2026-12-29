@@ -1009,6 +1009,8 @@ Toca **Xa vou** ao lado de **Chamando** para avisar os clientes.
 
 Se aínda non sentastes o grupo ou a mesa supera o límite de pratos ou de importe en dez minutos,
 o pedido en liña agarda a túa confirmación.
+Se a caixa indica que cómpre aprobar todos os pedidos en liña desa mesa, revisa cada pedido, aínda que só sexa unha bebida máis.
+
 Toca **Revisa** no aviso ou na lista de tarefas dunha pantalla ampla.
 No plano, mantén premida a mesa e toca **Revisa**.
 Comproba a mesa, os pratos, as alerxias e o total. Toca **Acepta** para aprobar o pedido.

@@ -916,6 +916,8 @@ Tap **On my way** beside **Calling** to tell the guests you’re coming.
 
 An online order waits for you if staff haven’t seated the party yet or the table exceeds
 its ten-minute limit for dishes or spending.
+If the till says every online order at this table needs approval, review each new order, even a single extra drink.
+
 Tap **Review** in the alert or in the jobs list on a wide screen.
 On the map, press and hold the table and tap **Review**.
 Check the table, dishes, allergies and total. Tap **Accept** to approve the order.

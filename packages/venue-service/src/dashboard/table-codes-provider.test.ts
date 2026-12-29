@@ -1,13 +1,13 @@
 import { LiveData, type DashboardRequest, type TableCodesView } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
+import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { tableCodes } from "./table-codes.js";
 
 const ORDERING = "/management-api/venue-service/table-ordering";
 const SETS = "/management-api/venue-service/floor-plan-sets";
 const MONTH = "/management-api/venue-service/opening-hours/month?month=";
 const CLOUD = "/management-api/table-codes/address";
-const APPROVAL = "/management-api/table-codes/approval";
-const PAYMENT = "/management-api/table-codes/payment";
+const AVAILABILITY = "/management-api/table-codes/availability";
 
 afterEach(() => vi.useRealTimers());
 
@@ -19,6 +19,7 @@ const areas = [
     name: "Terrace",
     mode: "on",
     tablePayFirst: false,
+    phonePayment: false,
     devices: [bar, hall],
     deviceId: "hall-phone",
   },
@@ -27,6 +28,7 @@ const areas = [
     name: "Deli room",
     mode: "off",
     tablePayFirst: true,
+    phonePayment: true,
     devices: [],
     deviceId: null,
   },
@@ -35,6 +37,7 @@ const areas = [
     name: "Dining room",
     mode: "off",
     tablePayFirst: false,
+    phonePayment: false,
     devices: [bar],
     deviceId: null,
   },
@@ -113,18 +116,19 @@ async function firstView(answers?: Record<string, unknown>) {
   return { view: publish.mock.calls[0]![0], error: publish.mock.calls[0]![1], request };
 }
 
-it("joins each zone with its tables, today's hours and default floor plan", async () => {
+it("joins each zone with its tables and today's hours", async () => {
   pinToday();
   const { view, request } = await firstView();
-  const back = "?back=%2Fways-to-order%2Fway%2Ftables";
   expect(view).toEqual({
     address: "ready",
     zones: [
       {
         id: "terrace",
+        departmentId: "restaurant",
         name: "Terrace",
         mode: "on",
         paidBeforeSending: false,
+        phonePayment: false,
         tableCount: 6,
         hours: [
           { startsAt: "13:00", endsAt: "18:00" },
@@ -132,28 +136,26 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
         ],
         devices: [bar, hall],
         deviceId: "hall-phone",
-        settingsHref:
-          "/venue-operations/department/restaurant/view/tables" + back + "%2Fzone%2Fterrace",
-        floorPlanHref: "/floor-plan/set/standard/zone/terrace" + back,
       },
       {
         id: "deli-room",
+        departmentId: "deli",
         name: "Deli room",
         mode: "off",
         paidBeforeSending: true,
+        phonePayment: true,
         tableCount: 0,
         hours: [],
         devices: [],
         deviceId: null,
-        settingsHref:
-          "/venue-operations/department/deli/view/tables" + back + "%2Fzone%2Fdeli-room",
-        floorPlanHref: "/venue-operations/department/deli/view/floor-plans",
       },
       {
         id: "room",
+        departmentId: "restaurant",
         name: "Dining room",
         mode: "off",
         paidBeforeSending: false,
+        phonePayment: false,
         tableCount: 12,
         hours: [
           { startsAt: "13:00", endsAt: "18:00" },
@@ -161,9 +163,6 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
         ],
         devices: [bar],
         deviceId: null,
-        settingsHref:
-          "/venue-operations/department/restaurant/view/tables" + back + "%2Fzone%2Froom",
-        floorPlanHref: "/floor-plan/set/standard/zone/room" + back,
       },
     ],
   });
@@ -204,32 +203,6 @@ it("publishes nothing but the error when the zones cannot be read", async () => 
   expect(await firstView({ [ORDERING]: failure })).toMatchObject({ view: null, error: failure });
 });
 
-it("saves one zone's choice and reads the zones again", async () => {
-  pinToday();
-  const { codes, request } = provider();
-  const publish = vi.fn();
-  const stop = codes.watch(publish);
-  await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(1));
-  await codes.save("room", "on");
-  expect(request).toHaveBeenCalledWith(ORDERING + "/room", "PUT", { mode: "on" });
-  await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
-  stop();
-});
-
-it("sends the device only when one is given, and null for Any till", async () => {
-  const { codes, request } = provider();
-  await codes.save("room", "on", "bar-till");
-  await codes.save("room", "on", null);
-  await codes.save("room", "off");
-  // As sent: a comparison of the objects would not see a device that is there but undefined.
-  const sent = (request.mock.calls as unknown[][]).map(([, , body]) => JSON.stringify(body));
-  expect(sent).toEqual([
-    '{"mode":"on","deviceId":"bar-till"}',
-    '{"mode":"on","deviceId":null}',
-    '{"mode":"off"}',
-  ]);
-});
-
 it("lists each zone's tables in number order, or null without an online address", async () => {
   const table = (label: string) => ({ id: `id of ${label}`, label });
   const sheet = (...labels: string[]) => ({
@@ -261,50 +234,47 @@ it("replaces the codes of exactly the tables it is given, with one request", asy
   expect(request.mock.calls).toEqual([["/management-api/table-codes/replace", "POST", { tables }]]);
 });
 
-const limits = { dishes: 40, cents: 40000, revision: 3 };
-const payment = { phonePayment: true, card: true, email: false, revision: 7 };
-
-it("reads both settings together, and reports a failed read", async () => {
-  const { codes, request } = provider({ [APPROVAL]: limits, [PAYMENT]: payment });
+it("reads card and email availability passively and reports a failed read", async () => {
+  const availability = { card: true, email: false };
+  const { codes, request } = provider({ [AVAILABILITY]: availability });
   const publish = vi.fn();
-  const stop = codes.watchSettings(publish);
+  const stop = codes.watchAvailability(publish);
   await vi.waitFor(() => expect(publish).toHaveBeenCalled());
   stop();
-  expect(publish.mock.calls).toEqual([[{ limits, payment }]]);
-  expect(await codes.readSettings()).toEqual({ limits, payment });
-  const read = (path: string) => [path, "GET", undefined, { passive: true }];
-  expect(request.mock.calls).toEqual([APPROVAL, PAYMENT, APPROVAL, PAYMENT].map(read));
+  expect(publish.mock.calls).toEqual([[availability]]);
+  expect(request.mock.calls).toEqual([[AVAILABILITY, "GET", undefined, { passive: true }]]);
 
   const failure = new Error("offline");
-  const broken = provider({ [APPROVAL]: limits, [PAYMENT]: failure }).codes;
+  const broken = provider({ [AVAILABILITY]: failure }).codes;
   const failed = vi.fn();
-  const stopFailed = broken.watchSettings(failed);
+  const stopFailed = broken.watchAvailability(failed);
   await vi.waitFor(() => expect(failed).toHaveBeenCalled());
   stopFailed();
   expect(failed.mock.calls).toEqual([[null, failure]]);
-  await expect(broken.readSettings()).rejects.toBe(failure);
 });
 
-it("saves each half with its own revision", async () => {
+it("refreshes availability after payment and module changes", async () => {
+  expect(QUERY_DEPENDENCIES).toHaveProperty("table-codes-availability", [
+    "settings.payments",
+    "settings.modules",
+  ]);
   const live = new LiveData();
-  const invalidate = vi.spyOn(live, "invalidate");
-  const { codes, request } = provider({ [APPROVAL]: limits, [PAYMENT]: payment }, live);
+  const { codes, request } = provider({ [AVAILABILITY]: { card: false, email: false } }, live);
   const publish = vi.fn();
-  const stop = codes.watchSettings(publish);
-  await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(1));
-
-  const newLimits = { dishes: 30, cents: 40050, revision: 3 };
-  expect(await codes.saveLimits(newLimits)).toEqual(limits);
-  expect(request).toHaveBeenCalledWith(APPROVAL, "PUT", newLimits);
-  expect(invalidate.mock.calls).toEqual([[[{ type: "settings.table_approval" }]]]);
-  await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
-
-  const newPayment = { phonePayment: false, revision: 7 };
-  expect(await codes.savePayment(newPayment)).toEqual(payment);
-  expect(request).toHaveBeenCalledWith(PAYMENT, "PUT", newPayment);
-  expect(invalidate.mock.calls.slice(1)).toEqual([[[{ type: "settings.payments" }]]]);
-  await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(3));
-  stop();
+  const stop = codes.watchAvailability(publish);
+  try {
+    await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(1));
+    request.mockResolvedValueOnce({ card: true, email: false });
+    live.invalidate([{ type: "settings.payments" }]);
+    await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
+    expect(publish).toHaveBeenLastCalledWith({ card: true, email: false });
+    request.mockResolvedValueOnce({ card: true, email: true });
+    live.invalidate([{ type: "settings.modules" }]);
+    await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(3));
+    expect(publish).toHaveBeenLastCalledWith({ card: true, email: true });
+  } finally {
+    stop();
+  }
 });
 
 it("drops the address offer when the box no longer returns it on tab return", async () => {
