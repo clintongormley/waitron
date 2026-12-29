@@ -185,6 +185,71 @@ async function fixture() {
   };
 }
 
+describe("older months awaiting a current check", () => {
+  const month = {
+    id: olderId,
+    venueId: point.venueId,
+    capturedAt: older.capturedAt,
+    status: "unchecked",
+  };
+  it("keeps a pending choice separate from the saved backup and refreshes the proof on each read", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient(f.options);
+    await client.start();
+    await client.select(point.id, point.venueId);
+    const before = await f.saved();
+    const deadline = operationExpiresAt();
+    let row = month;
+    f.rewrite = (action, result) =>
+      action === "points"
+        ? { ...result, points: [point], monthsToCheck: [row] }
+        : action === "select"
+          ? { version: 2, checking: olderId, operationExpiresAt: deadline }
+          : result;
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    const list = await client.points();
+    expect(list.points?.map((p) => p.id)).toEqual([point.id]);
+    expect(list.monthsToCheck).toEqual([month]);
+    const pending = await client.select(olderId, point.venueId);
+    expect(pending).toMatchObject({ checking: olderId, expiresAt: deadline });
+    expect(pending.point).toBeUndefined();
+    clock.mockReturnValue(now + 5000);
+    row = { ...month, status: "damaged" };
+    expect((await client.points()).monthsToCheck).toEqual([row]);
+    expect(f.calls.filter((c) => c.action === "points").map((c) => c.payload[6])).toEqual([
+      now,
+      now + 5000,
+    ]);
+    const stage = vi.fn();
+    await expect(client.restore(stage, olderId)).rejects.toMatchObject({
+      code: "setup.operation_conflict",
+    });
+    expect(stage).not.toHaveBeenCalled();
+    expect(f.calls.some((c) => c.action === "read")).toBe(false);
+    expect(await f.saved()).toEqual(before);
+  });
+
+  it.each([
+    ["wrong venue", [{ ...month, venueId: olderId }]],
+    ["already verified", [{ ...month, id: point.id }]],
+    ["unknown status", [{ ...month, status: "verified" }]],
+    [
+      "too many",
+      Array.from({ length: 50 }, (_, i) => ({
+        ...month,
+        id: olderId.slice(0, -2) + String(i).padStart(2, "0"),
+      })),
+    ],
+  ] as const)("rejects a month list with %s", async (_, rows) => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient(f.options);
+    await client.start();
+    f.rewrite = (_, result) => ({ ...result, points: [point], monthsToCheck: rows });
+    await expect(client.points()).rejects.toMatchObject(cloudUnavailable);
+  });
+});
+
 describe("live Cloud selection", () => {
   const source = {
     kind: "continuous",
