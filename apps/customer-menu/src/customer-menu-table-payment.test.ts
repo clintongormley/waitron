@@ -188,6 +188,28 @@ it("keeps Pay disabled with the current amount while checking a changed order", 
     .toBeDisabled();
 });
 
+it("shows the booking payment and asks only for the first round balance", async () => {
+  const { read, respond, show, order } = await payFirstBasket();
+  Object.assign(order, { owed: "7.50" });
+  read.mockImplementation(async (url, init) => respond(url, init));
+  await show(false, { total: "17.50", paid: "10.00", owed: "7.50" });
+  const button = page.getByRole("button", { name: "Pay €7.50" });
+  await expect.element(button, { timeout: 1500 }).toBeEnabled();
+  const root = document.querySelector("customer-menu-page")!.shadowRoot!;
+  expect(root.querySelector("[data-pay-received]")).toHaveTextContent("Paid €10.00");
+  await button.click();
+  await expect.element(page.getByRole("textbox")).toBeVisible();
+  await expect.element(button).toBeVisible();
+});
+
+it("sends a covered first round without asking for payment", async () => {
+  const { show } = await payFirstBasket();
+  await show(false, { total: "8.00", paid: "10.00", owed: "0.00" });
+  await expect
+    .element(page.getByRole("button", { name: "Send to the kitchen" }), { timeout: 1500 })
+    .toBeEnabled();
+});
+
 it("opens direct Pay without waiting for a second answer or announcing a waiter", async () => {
   const { read, respond, show } = await payFirstBasket();
   read.mockImplementation(async (url, init) => {

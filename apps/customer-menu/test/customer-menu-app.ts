@@ -253,13 +253,20 @@ export async function payFirstBasket(refusal?: string, extras: string[] = []) {
     sessionStorage.removeItem(key);
     sessionStorage.removeItem("guest-pay:signed");
   });
-  const show = async (needsWaiter: boolean) =>
+  const show = async (
+    needsWaiter: boolean,
+    balance?: { total: string; paid: string; owed: string },
+  ) =>
     release(
       Response.json({
         ...(await quote("7.00").json()),
         needsWaiter,
-        lines: ["Roast pepper", ...extras].map((_, i) => ({ key: String(i), price: "7.00" })),
+        lines: ["Roast pepper", ...extras].map((_, i) => ({
+          key: String(i),
+          price: balance?.total ?? "7.00",
+        })),
         total: ((1 + extras.length) * 7).toFixed(2),
+        ...balance,
       }),
     );
   const order = { submissionId: "", state: "pay" };
