@@ -1,3 +1,4 @@
+import { switchedOff } from "../testing/backup-answers-fixture.js";
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
 import { page, userEvent } from "vitest/browser";
 import { beforeEach, afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -93,6 +94,7 @@ function stubApi(answer: BoxHealth | Error, alerts: AlertView[] | Error = []): D
         ? vi.fn().mockRejectedValue({ code: "storage.disk_full" })
         : vi.fn().mockResolvedValue({ visible: true, alerts }),
     freeBoxSpace: vi.fn(),
+    getBackupStatus: async () => switchedOff(),
     liveData: new LiveData(),
   } as unknown as DashboardApi;
 }

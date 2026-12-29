@@ -108,6 +108,16 @@ describe("partOfAlert", () => {
     expect(partOfAlert({ area: "box", code: "storage.space_low" })).toBe("disk");
   });
 
+  it("counts a protection warning above the practice rows", () => {
+    const { rows, other } = boxStatusRows(
+      quietHealth(),
+      [alert("append_only.triggers_restored", "fiscal")],
+      "prepare",
+    );
+    expect(row(rows, "tax").alerts).toEqual([]);
+    expect(other).toBe(1);
+  });
+
   it("lists an unexpected stop among the other alerts", () => {
     expect(partOfAlert({ area: "box", code: "start.unplanned_stop" })).toBeNull();
     expect(partOfAlert({ area: "box", code: "start.selling_unconfirmed" })).toBeNull();
@@ -389,6 +399,7 @@ describe("boxStatusRows", () => {
       state: "stopped",
       line: "The disk is full: nothing can be saved",
     });
+    expect(row(rows, "disk").details[0]).toBe("1.8\u00a0GB free of 32\u00a0GB");
     expect(row(rows, "clock").state).toBe("ok");
   });
 
@@ -829,7 +840,7 @@ describe("internet time on the Clock row", () => {
   });
 
   it.each(["off", "stopped"])(
-    "explains a service that is %s without promising sales on a full disk or spare",
+    "explains a service that is %s without promising sales on a full disk or replaced box",
     (reason) => {
       const details = [
         "The part of the box that keeps the time is not running, so its clock may be wrong. " +
@@ -838,7 +849,10 @@ describe("internet time on the Clock row", () => {
       expect(
         read("timedatectl", reason, { notices: [notice("storage.disk_full", "error")] }).details,
       ).toEqual(details);
-      expect(read("timedatectl", reason, { role: "spare" }).details).toEqual(details);
+      expect(
+        read("timedatectl", reason, { shutdown: { phase: "checking", available: true } }).details,
+      ).toEqual(details);
+      expect(read("timedatectl", reason, { role: "replaced" }).details).toEqual(details);
     },
   );
 });

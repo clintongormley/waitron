@@ -34,7 +34,6 @@ function worst(rows: PartRow[]): PartState {
   return rows.some((row) => row.state === "attention") ? "attention" : "ok";
 }
 
-// Keep the same tab strip focused when the first reply replaces the placeholders.
 export function healthSummary(at: string, freedBytes: number | null) {
   return html`
     <p class="legend" data-test="legend">
@@ -116,6 +115,7 @@ export function boxStatusTabs(
 
 type PanelContent = TemplateResult | typeof nothing;
 export function localChecks(
+  header: TemplateResult,
   role: Exclude<BoxHealth["role"], "main">,
   rows: PartRow[],
   notice: PanelContent,
@@ -125,14 +125,16 @@ export function localChecks(
 ) {
   const title = role === "removed" ? t("servers.standing.removed") : t(`box_status.role.${role}`);
   return healthPage(
-    html`<p class="legend" data-test="box-role">${title}</p>`,
+    html`${header}
+      <p class="box-role" data-test="box-role">${title}</p>`,
     html`${keptRead(
-      notice,
-      html`<ul class="rows">
-        ${rows.filter(({ id }) => id === "clock" || id === "disk").map(render)}
-      </ul>`,
-    )}
-    ${network} ${role === "spare" ? nothing : html`<div class="power">${restart}</div>`}`,
+        notice,
+        html`<ul class="rows">
+          ${rows.filter(({ id }) => id === "clock" || id === "disk").map(render)}
+        </ul>`,
+      )}
+      ${network}
+      <div class="power">${restart}</div>`,
   );
 }
 
@@ -205,4 +207,17 @@ export function focusBoxRow(
       }
     });
   return true;
+}
+
+export function otherAlerts(other: number, go: (event: MouseEvent) => void) {
+  return html`<p class="other" data-test="other">
+    ${
+      other === 1
+        ? t("box_status.other_alerts_one")
+        : fill("box_status.other_alerts", { count: String(other) })
+    }
+    <wt-button size="sm" variant="secondary" data-test="see-all" @click=${go}
+      >${t("alerts.see_all")}</wt-button
+    >
+  </p>`;
 }

@@ -37,7 +37,7 @@ La página vuelve a leer el servidor más o menos cada 15 segundos, así que pue
 Estas lecturas automáticas no cuentan como actividad, así que tener la página abierta no mantiene
 tu sesión iniciada.
 
-En un servidor de reserva o sustituido solo ves Reloj, Espacio en disco y Red, sin pestañas. Puedes reiniciar un servidor sustituido. Ninguno ofrece **Liberar** ni permite cambiar la red wifi.
+En un servidor sustituido solo ves Reloj, Espacio en disco y Red, sin pestañas. Puedes reiniciar un servidor sustituido. No ofrece **Liberar** ni permite cambiar la red wifi.
 
 ## Consulta el registro del servidor {#diagnostics}
 
@@ -66,7 +66,7 @@ Las filas sin punto son informativas.
 
 Cada fila muestra los avisos de esa parte. Las filas **Copias de seguridad**, **Servidor de reserva**,
 **Impresoras** y **Lectores de tarjetas** tienen un botón **Ir a …**, como **Ir a Copias de seguridad**,
-que abre su propia página cuando puedes abrirla, y un aviso que tiene su propia página añade un botón
+que abre su propia página si la fila está en ámbar o rojo y tienes acceso. Un aviso que tiene su propia página añade un botón
 para esa página. Los avisos que no corresponden a ninguna fila se cuentan encima de las pestañas, junto a
 **Ver todos los avisos**.
 
@@ -102,9 +102,9 @@ Cuando no pasa nada, cada fila dice:
   cuando los pagos con tarjeta están desactivados.
   Si solo usas datáfonos independientes, verás sus nombres sin punto.
 - **Reloj** indica si el servidor está sincronizado con la hora de internet. Si el servidor de reserva discrepa, o un dispositivo mientras el servidor no mantiene su hora por internet, compara ambos relojes antes de elegir cuál corregir.
-- **Espacio en disco**: cuánto espacio queda libre del total, y cuánto ocupan la base de datos,
-  las copias guardadas en el servidor, los registros de actividad y el resto del disco. El resto del
-  disco incluye unos 8 MB que el servidor guarda en reserva para poder arrancar y quitar, con el disco
+- **Espacio en disco**: cuánto espacio queda libre del total, y cuánto ocupan tus datos,
+  las copias guardadas en el servidor, los registros de actividad y todo lo demás. **Todo lo demás**
+  incluye unos 8 MB que el servidor guarda en reserva para poder arrancar y quitar, con el disco
   lleno, lo que ya no necesita. Tras un arranque que usó ese espacio, las cajas siguen paradas
   hasta que quedan libres unos 24 MB y el servidor ha vuelto a apartar los 8 MB.
   Si ves **Disco sin bloquear**, quien robe el disco podrá leer todo lo que hay en él.
@@ -185,7 +185,7 @@ elimine. Para volver a usarla, busca la red e introduce su contraseña de nuevo.
 
 ## Vuelve a intentar los registros que esperan {#retry-now}
 
-En un servidor que envía registros a Hacienda, la fila **Hacienda** tiene un botón **Reintentar
+Cuando hay registros pendientes de envío a Hacienda, la fila **Hacienda** tiene un botón **Reintentar
 ahora**. Después de un envío fallido, el servidor hace una pausa antes de volver a intentar los
 registros que esperan. **Reintentar ahora** los vuelve a intentar sin esperar a que acabe esa
 pausa. Solo se puede pulsar mientras la fila dice que hay registros sin enviar.

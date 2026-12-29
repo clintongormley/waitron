@@ -240,6 +240,16 @@ describe("collectBoxHealth", () => {
     expect(off.otherCardMachines).toBeUndefined();
   });
 
+  it("keeps disk and clock checks when standalone machine settings cannot be read", async () => {
+    await seedFixtureVenue();
+    await suite.db.run(sql`insert into settings (module, version, revision, doc, updated_at)
+       values ('payments', 99, 1, '{}', ${NOW.toISOString()}) on conflict(module) do update set version = 99`);
+    const answer = await collectBoxHealth(suite.db, stubReaders());
+    expect(answer.noticesUnavailable).toContain("other-card-machines");
+    expect(answer.clock.sync.synced).toBe(true);
+    expect(answer.disk.totalBytes).toBe(100_000);
+  });
+
   it("lists only card readers that are switched on, not deleted", async () => {
     const active = await seedReader("Counter");
     await seedReader("Off", { disabledAt: "2026-11-01T00:00:00.000Z" });
@@ -406,7 +416,6 @@ describe("collectBoxHealth", () => {
   });
 
   it.each([
-    [undefined, "spare"],
     ["sell-only", "replaced"],
     ["evicted", "removed"],
   ] as const)("identifies a read-only box with standing %s as %s", async (standing, role) => {

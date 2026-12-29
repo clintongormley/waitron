@@ -1,6 +1,5 @@
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { BackupStatusView } from "../api/backup-api.js";
-import { boxBackupSummary } from "./backup-faults.js";
+import { boxBackupSummary, TOLD_BY_STATUS } from "./backup-faults.js";
 import { formatAbsoluteTime } from "@waitron/shared";
 import type { AlertView, BoxHealth, BoxNetwork, SpareFollowView } from "../api/servers-api.js";
 import { formatRecentMinute } from "../date-utils.js";
@@ -96,6 +95,9 @@ export interface PartRow {
   alerts: AlertView[];
   /** The screen the row's action opens; null when the row has none. */
   screen: string | null;
+  unread?: boolean;
+  backupRead?: boolean;
+  told?: string[];
   target?: "disk" | "clock";
 }
 
@@ -173,7 +175,7 @@ export function partsOfNotice(code: string): readonly PartId[] {
 
 export function unmarkedRow(row: PartRow, health: BoxHealth, practice: boolean): boolean {
   if (row.state !== "ok") return false;
-  if (row.id === "upgrade") return true;
+  if (row.unread || row.id === "upgrade") return true;
   if (row.id === "clock") return health.clock.sync.source === "unavailable";
   if (row.id === "sales") return health.sales.lastAt === null;
   if (row.id === "tax") return practice || !health.filing || health.sales.lastAt === null;
@@ -183,8 +185,8 @@ export function unmarkedRow(row: PartRow, health: BoxHealth, practice: boolean):
 export function boxStatusRows(
   health: BoxHealth,
   alerts: readonly AlertView[],
-  practice = false,
-  scheduled?: BackupStatusView | null | "pending",
+  intent?: "demo" | "prepare" | "live",
+  scheduled?: BackupStatusView | null,
 ): { rows: PartRow[]; other: number; checksUnavailable: boolean } {
   const parts = PART_ORDER.filter(
     (id) =>
@@ -220,7 +222,8 @@ export function boxStatusRows(
   const stream = health.spare && health.stream.toSpare ? { state: "off" as const } : health.stream;
   const bucketFailure = streamFailureMessage(stream);
   const rows = parts.map((id): PartRow => {
-    if (practice && id === "tax") {
+    if ((intent === "demo" || intent === "prepare") && id === "tax") {
+      other += alertsOn.get(id)!.length;
       return {
         id,
         state: "ok",
@@ -233,20 +236,25 @@ export function boxStatusRows(
     const notices = noticesOn.get(id)!;
     const rowAlerts = alertsOn.get(id)!;
     if (id === "bucket" && (scheduled !== undefined || stream !== health.stream)) {
-      const summary =
-        scheduled && scheduled !== "pending"
-          ? boxBackupSummary(scheduled, stream, rowAlerts)
-          : undefined;
-      let fault = summary?.fault;
-      if (!fault && rowAlerts[0])
-        fault = alertMessage(rowAlerts[0].code, rowAlerts[0].params, currentLocale());
-      if (!fault && scheduled === null) fault = t("box_status.checks_unavailable");
-      if (!fault && scheduled === "pending") fault = readStateCopy(currentLocale()).waiting;
-      if (!fault && scheduled === undefined) fault = t("backup.fault.off.first");
+      const summary = scheduled
+        ? boxBackupSummary(scheduled, stream, rowAlerts, intent === "demo")
+        : undefined;
+      const extra = rowAlerts.find(
+        (a) => !summary || !TOLD_BY_STATUS.has(a.code) || cloudConnectionEnded(a),
+      );
+      const fault =
+        summary?.fault ??
+        (extra
+          ? alertMessage(extra.code, extra.params, currentLocale())
+          : scheduled === undefined
+            ? t("backup.fault.off.first")
+            : undefined);
       return {
         id,
         state: fault ? "attention" : "ok",
-        line: fault ?? t("box_status.bucket.ok"),
+        unread: scheduled === null,
+        backupRead: !!summary,
+        line: fault ?? t(scheduled === null ? "backup.status_load_error" : "box_status.bucket.ok"),
         details: summary?.last
           ? [fill("box_status.backups.last", { time: boxStatusRecentTime(summary.last) })]
           : [],
@@ -333,6 +341,7 @@ export function boxStatusRows(
       line: lineOf(id, health, notices, stopped, rowAlerts, blocked, bucketFailure),
       details,
       alerts: rowAlerts,
+      ...(id === "disk" || id === "clock" ? { told: notices.map((n) => n.code) } : {}),
       ...(offer &&
       rowAlerts.some((a) => a.code === "upgrade.waiting" && a.params.reason === "backup")
         ? { screen: "backup", backupFacts: upgradeFacts(offer) }
@@ -370,6 +379,8 @@ function lineOf(
       : alertMessage(blocked.code, blocked.params, currentLocale());
   if (id === "sales")
     return t(health.sales.lastAt === null ? "box_status.sales.none" : "box_status.sales.ok");
+  if (id === "tax" && health.outbox?.awaitingCertificate && notices.length === 0)
+    return t("box_status.retry_awaiting_certificate");
   // Keep the dated result above a waiting alert when both are present.
   const first =
     alerts.find((alert) => alert.code !== "upgrade.waiting" && alert.code !== "clock.sync_off") ??
@@ -501,7 +512,9 @@ function detailsOf(
     case "readers":
       return names(health.readers!);
     case "disk":
-      return diskDetails(health.disk);
+      return notices.some((n) => n.code === "storage.disk_full")
+        ? [diskLine(health.disk, false), ...diskDetails(health.disk)]
+        : diskDetails(health.disk);
     case "upgrade":
       return health.lastOfferedUpgrade === undefined
         ? []

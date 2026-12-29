@@ -17,7 +17,7 @@ Obre **Sistema → Estat del servidor**, just a sobre de **Diagnòstics**. Nomé
 si pots gestionar el sistema. S’actualitza aproximadament cada 15 segons. La pots deixar oberta,
 però les actualitzacions automàtiques no compten com a activitat i la sessió pot caducar.
 
-En un servidor de reserva o substituït només veus Rellotge, Espai al disc i Xarxa, sense pestanyes. Pots reiniciar un servidor substituït. Cap dels dos ofereix **Allibera** ni permet canviar la xarxa wifi.
+En un servidor substituït només veus Rellotge, Espai al disc i Xarxa, sense pestanyes. Pots reiniciar un servidor substituït. No ofereix **Allibera** ni permet canviar la xarxa wifi.
 
 Si tens un problema al tauler i en vols conservar un fitxer, tria la bafarada amb el signe
 d’exclamació de la barra superior (**Informa d’un problema**). Si no veus el botó, obre el tauler per HTTPS.
@@ -61,7 +61,7 @@ Les files sense punt són informatives.
   de l’hora. En tots tres casos, **Vendes** també es posa en vermell.
 
 Cada fila mostra els avisos corresponents. A **Còpies de seguretat**, **Servidor de reserva**,
-**Impressores** i **Lectors de targetes**, si tens accés a la pàgina, hi trobaràs un botó per
+**Impressores** i **Lectors de targetes**, si tens accés a la pàgina i la fila és ambre o vermella, hi trobaràs un botó per
 obrir-la, com ara **Ves a Còpies de seguretat**. Els avisos amb pàgina pròpia també tenen un
 botó per obrir-la. Damunt de les pestanyes, al costat de **Mostra tots els avisos**, veuràs quants
 avisos queden fora de les files.
@@ -101,8 +101,8 @@ Quan tot va bé, veuràs aquestes dades.
   Si només fas servir datàfons independents, en veuràs els noms sense punt.
 - **Rellotge** indica si el servidor està sincronitzat amb l’hora d’internet. Si el servidor de reserva marca una altra hora, o si un dispositiu discrepa quan el servidor
   no està sincronitzat per internet, compara els dos rellotges abans de decidir quin cal corregir.
-- **Espai al disc** mostra l’espai lliure i el total, i quant ocupen la base de dades, les còpies
-  locals, els registres d’activitat i la resta del disc. La resta inclou uns 8 MB de reserva
+- **Espai al disc** mostra l’espai lliure i el total, i quant ocupen les teves dades, les còpies
+  locals, els registres d’activitat i tota la resta. **Tota la resta** inclou uns 8 MB de reserva
   per poder arrencar amb el disc ple i eliminar fitxers innecessaris. Si els ha fet servir per
   arrencar, les caixes queden aturades fins que hi ha uns 24 MB lliures i el servidor torna a
   reservar els 8 MB.
@@ -187,7 +187,7 @@ targeta, torna a obrir **Estat del servidor** per consultar-ho de nou.
 
 ## Torna a enviar els registres pendents {#retry-now}
 
-Si el servidor envia registres a Hisenda, a la fila **Hisenda** veuràs **Torna-ho a provar ara**.
+Si hi ha registres pendents d’enviar a Hisenda, a la fila **Hisenda** veuràs **Torna-ho a provar ara**.
 Després d’un enviament fallit, el servidor fa una pausa abans de tornar-ho a provar. Amb el botó
 pots saltar-te la pausa mentre hi hagi registres pendents d’enviar.
 

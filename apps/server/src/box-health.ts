@@ -61,7 +61,7 @@ export interface BoxHealth {
   /** Null when the payments module is off: its table does not exist. */
   readers: { id: string; name: string }[] | null;
   otherCardMachines?: string[];
-  role: "main" | "spare" | "replaced" | "removed";
+  role: "main" | "replaced" | "removed";
   /** False on a mirror or fenced node, whose read-only gate refuses a free-space deletion. */
   canFree: boolean;
   disk: DiskUsage & {
@@ -174,7 +174,15 @@ export async function collectBoxHealth(
       : null;
     const otherCardMachines =
       readerRows?.length === 0
-        ? (await readPaymentsSettings(db)).doc.otherCardMachines.map(({ name }) => name)
+        ? await readPaymentsSettings(db)
+            .then(({ doc }) => doc.otherCardMachines.map(({ name }) => name))
+            .catch((error: unknown) => {
+              readers.notices.log.log("error", "staff_notice.source_unavailable", {
+                owner: "other-card-machines",
+                errorCode: codeOf(error),
+              });
+              return null;
+            })
         : [];
     return {
       otherCardMachines,
@@ -198,6 +206,7 @@ export async function collectBoxHealth(
   );
 
   const noticesUnavailable = [...read.unavailable];
+  if (rows.otherCardMachines === null) noticesUnavailable.push("other-card-machines");
   let outbox: BoxHealth["outbox"] = null;
   const outboxReader = readers.outbox;
   const readsOutbox = filing && outboxReader !== undefined;
@@ -260,15 +269,9 @@ export async function collectBoxHealth(
     },
     printers: rows.printers,
     readers: rows.readers,
-    ...(rows.otherCardMachines.length ? { otherCardMachines: rows.otherCardMachines } : {}),
+    ...(rows.otherCardMachines?.length ? { otherCardMachines: rows.otherCardMachines } : {}),
     canFree,
-    role: canFree
-      ? "main"
-      : readers.standing === "evicted"
-        ? "removed"
-        : readers.standing === "sell-only"
-          ? "replaced"
-          : "spare",
+    role: canFree ? "main" : readers.standing === "sell-only" ? "replaced" : "removed",
     disk: {
       ...usage,
       ...(notLocked ? { notLocked: true } : {}),

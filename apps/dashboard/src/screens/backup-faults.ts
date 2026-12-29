@@ -120,7 +120,7 @@ const OUTLINED: ReadonlySet<BackupAction> = new Set([
 ]);
 const PLACE_ORDER = ["bucket", "cloud", "primary"];
 /** The bell's copy of the scheduled backups can be older than the status, which says the same. */
-const TOLD_BY_STATUS: ReadonlySet<string> = new Set([
+export const TOLD_BY_STATUS: ReadonlySet<string> = new Set([
   "backup.destination_overdue",
   "backup.destination_failed",
   "backup.disabled",
@@ -131,7 +131,7 @@ const spareOf = ({ toSpare }: { toSpare?: unknown }) => (toSpare === true ? "_sp
 const NOTHING = { time: null, word: null, badge: null, reason: null } as const;
 /** The one value where `on`, else none, to spread into a list. */
 const when = <T>(on: unknown, value: T): T[] => (on ? [value] : []);
-const withoutStop = (words: string) => words.replace(/[.:]$/, "");
+export const withoutStop = (words: string) => words.replace(/[.:]$/, "");
 
 /** The bell's words for one value of a word list. */
 function listed(list: string, value: unknown): string {
@@ -498,9 +498,10 @@ export function boxBackupSummary(
   status: BackupStatusView,
   copy: StreamSettingsView["status"],
   alerts: readonly AlertView[],
+  demo: boolean,
 ) {
   const stream: CopyStatus = { status: copy, configured: "stateSince" in copy };
-  const { faults, places, continuous } = orderedFaults(status, stream, alerts, false);
+  const { faults, places, continuous } = orderedFaults(status, stream, alerts, demo);
   const times = [...places.map((place) => place.lastBackupAt), continuous.time].filter(
     (time): time is string => time !== null,
   );

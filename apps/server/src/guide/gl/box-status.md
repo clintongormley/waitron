@@ -33,7 +33,7 @@ Só ven esta opción as persoas que poden xestionar o sistema.
 A páxina consulta o servidor cada 15 segundos aproximadamente. Podes deixala aberta.
 As consultas automáticas non contan como actividade, polo que non manteñen a sesión aberta.
 
-Nun servidor de reserva ou substituído só ves Reloxo, Espazo no disco e Rede, sen lapelas. Podes reiniciar un servidor substituído. Ningún dos dous ofrece **Libera** nin permite cambiar a rede wifi.
+Nun servidor substituído só ves Reloxo, Espazo no disco e Rede, sen lapelas. Podes reiniciar un servidor substituído. Non ofrece **Libera** nin permite cambiar a rede wifi.
 
 ## Consulta o rexistro de actividade do servidor {#diagnostics}
 
@@ -61,7 +61,7 @@ As filas sen punto son informativas.
 
 Cada fila amosa os avisos que lle corresponden. En **Copias de seguridade**, **Servidor de reserva**,
 **Impresoras** e **Lectores de tarxetas** tes un botón **Vai a…** para abrir a páxina correspondente
-se tes acceso, por exemplo **Vai a Copias de seguridade**. Se un aviso ten páxina propia, tamén
+se tes acceso e a fila está en ámbar ou vermello, por exemplo **Vai a Copias de seguridade**. Se un aviso ten páxina propia, tamén
 aparece un botón para abrila. Enriba das lapelas, a carón de **Ve todos os avisos**, ves cantos
 avisos non corresponden a ningunha fila.
 
@@ -98,8 +98,8 @@ Cando todo vai ben, ves o seguinte.
   Se só usas datáfonos independentes, verás os seus nomes sen punto.
 - **Reloxo** indica se o servidor está sincronizado coa hora de internet. Se a hora da reserva non coincide, ou se non coincide a dun dispositivo cando o servidor non se
   sincroniza por internet, compara os dous reloxos antes de decidir cal corrixir.
-- **Espazo no disco** indica o espazo libre e o total, e canto ocupan a base de datos, as copias
-  gardadas no servidor, os rexistros de actividade e o resto do disco. O resto inclúe uns 8 MB
+- **Espazo no disco** indica o espazo libre e o total, e canto ocupan os teus datos, as copias
+  gardadas no servidor, os rexistros de actividade e todo o demais. **Todo o demais** inclúe uns 8 MB
   que o servidor reserva para poder arrancar e eliminar o que xa non precisa co disco cheo.
   Se usa ese espazo ao arrancar, os puntos de venda seguen parados ata que quedan uns 24 MB libres e
   o servidor volve reservar os 8 MB.
@@ -178,7 +178,7 @@ Se falta a ficha, volve abrir **Estado do servidor** para consultar outra vez o 
 
 ## Volve enviar os rexistros pendentes {#retry-now}
 
-Nos servidores que envían rexistros á Axencia Tributaria, a fila **Axencia Tributaria** ten o botón
+Cando hai rexistros pendentes de envío á Axencia Tributaria, a fila **Axencia Tributaria** ten o botón
 **Téntao de novo agora**. Se falla un envío, o servidor fai unha pausa antes de volver tentalo.
 Con **Téntao de novo agora** saltas esa pausa. Só podes premelo se a fila indica que quedan
 rexistros por enviar.

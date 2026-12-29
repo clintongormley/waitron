@@ -33,7 +33,7 @@ see it.
 The page reads the box again about every 15 seconds, so you can leave it open. These automatic
 reads do not count as activity, so an open page does not keep you signed in.
 
-On a spare or replaced box, you see only Clock, Disk space and Network, without tabs. You can restart a replaced box. Neither box offers **Free** or Wi-Fi changes.
+On a replaced box, you see only Clock, Disk space and Network, without tabs. You can restart a replaced box. It does not offer **Free** or Wi-Fi changes.
 
 ## Read the box’s log {#diagnostics}
 
@@ -60,7 +60,7 @@ A row without a dot gives information only.
 
 A row shows the alerts for that part. The **Backups**, **Spare box**, **Printers** and
 **Card readers** rows have a **Go to …** button, such as **Go to Backups**, that opens their own page
-when you can open it, and an alert that has a page of its own adds a button for that page too.
+when the row is amber or red and you can open the page. An alert that has a page of its own adds a button for that page too.
 Alerts that belong to none of the rows are counted above the tabs, beside **See all alerts**.
 
 In **Tax agency**, select **filing case** where it appears in an incident or a summary for one
@@ -93,8 +93,8 @@ When nothing is wrong, each row says:
   This row is not there when card payments are turned off.
   If you use only standalone card machines, you’ll see their names without a dot.
 - **Clock** shows whether the box is in sync with internet time. If the spare disagrees, or a device does while the box is not keeping time over the internet, compare both clocks before choosing which to correct.
-- **Disk space**: how much space is free out of the total, and how much the database, the backups
-  kept on the box, the logs and the rest of the disk take. The rest of the disk includes about 8 MB
+- **Disk space**: how much space is free out of the total, and how much your data, the backups
+  kept on the box, the logs and everything else take. **Everything else** includes about 8 MB
   the box keeps spare so that, on a full disk, it can still start and delete what it no longer
   needs. After a start that used that space, the tills stay stopped until about 24 MB is free and
   the box has put the 8 MB aside again.
@@ -168,7 +168,7 @@ missing, reopen **Box status** to ask the box again.
 
 ## Try the waiting records again {#retry-now}
 
-On a box that sends records to the tax agency, the **Tax agency** row has a **Retry now** button.
+When records are waiting to be sent, the **Tax agency** row has a **Retry now** button.
 After a failed send, the box pauses before it tries the waiting records again. **Retry now** tries
 them again without waiting out that pause. It can be pressed only while the row says records are
 not yet sent.

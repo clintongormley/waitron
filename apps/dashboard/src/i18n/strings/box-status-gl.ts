@@ -85,7 +85,6 @@ export const galicianBoxStatus = {
   "box_status.part.upgrade": "Versión de Waitron",
   "box_status.upgrades.on": "Activadas, entre as {start} e as {end}",
   "box_status.upgrades.off": "Desactivadas",
-  "box_status.role.spare": "Este é o servidor de reserva. Non vende.",
   "box_status.role.replaced": "Este servidor foi substituído. Non vende.",
   "box_status.upgrades.spare": "Desactivadas mentres haxa un servidor de reserva",
   "box_status.upgrades.change": "Cambia",

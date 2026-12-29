@@ -260,6 +260,11 @@ export const boxStatusStyles = css`
     margin: 0;
     font-size: var(--wt-font-size-md);
   }
+  .box-role {
+    margin: 0 0 var(--wt-space-4);
+  }
+  .read-kept:has(+ .box-network) .rows,
+  .kept-rows:has(+ .rows) .rows,
   .kept-rows:has(+ .box-network) .rows {
     margin-bottom: var(--wt-space-2);
   }

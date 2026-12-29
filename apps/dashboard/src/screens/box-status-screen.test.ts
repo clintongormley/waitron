@@ -946,11 +946,107 @@ describe("dashboard-box-status-screen", () => {
     const api = stubApi({ getBackupStatus: () => read.promise });
     const { el } = await mount(api, () => true);
     const backups = () => q(el, "[data-test=row-bucket]")!;
-    expect(text(backups())).not.toContain("Up to date");
+    expect(backups()).toBeNull();
+    expect(q(el, "[slot=leading-box] .station-dot")).toBeNull();
     read.reject(new Error("unavailable"));
     await flush(el);
+    expect(backups().querySelector(".dot")).toBeNull();
+    expect(q(el, "[data-test=row-clock]")!.closest("[data-test=load-error]")).toBeNull();
+    expect(text(backups())).toContain("The backup status could not be loaded.");
+  });
+
+  it("keeps the last good backup warning and retries a failed refresh", async () => {
+    const getBackupStatus = vi
+      .fn()
+      .mockResolvedValueOnce(scheduled([place("bucket", { stale: true })]))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(switchedOff());
+    const api = stubApi({ getBackupStatus });
+    const { el } = await mount(api, () => true);
+    const line = () => text(q(el, "[data-test=row-bucket]"));
+    expect(line()).toContain("overdue");
+    api.liveData.refresh();
+    await flush(el);
+    expect(line()).toContain("overdue");
+    expect(q(el, "[data-first-read-retry]")).toBeNull();
+    api.liveData.refresh();
+    await flush(el);
+    expect(text(q(el, "[data-test=load-error]"))).toContain(
+      "The backup status could not be loaded.",
+    );
+    await userEvent.click(q(el, "[data-first-read-retry]")!);
+    await expect.poll(line).toContain("Up to date");
+  });
+
+  it("accepts local-only backups in Demo alone", async () => {
+    const api = stubApi(
+      { getBackupStatus: async () => scheduled([place("primary")]) },
+      health({ stream: { state: "off" } }),
+    );
+    const { el } = await mount(api, () => true);
+    const backups = () => q(el, "[data-test=row-bucket]")!;
     expect(backups().getAttribute("data-state")).toBe("attention");
-    expect(text(backups())).toContain("Some checks could not be made");
+    el.onboardingIntent = "demo";
+    await el.updateComplete;
+    expect(backups().getAttribute("data-state")).toBe("ok");
+  });
+
+  it("refreshes the hours when a second manager turns upgrades off", async () => {
+    const getBoxUpgradeSettings = vi
+      .fn()
+      .mockResolvedValueOnce({ automatic: true, start: "02:00", end: "04:00" })
+      .mockResolvedValue({ automatic: false });
+    const api = stubApi({ getBoxUpgradeSettings });
+    const { el } = await mount(api);
+    el.canManageUpgrades = true;
+    const line = () => text(q(el, "[data-test=row-automatic] .words"));
+    await flush(el);
+    expect(line()).toContain("02:00");
+    api.liveData.refresh();
+    await flush(el);
+    expect(line()).toBe("Off");
+  });
+
+  it("keeps the hours during shutdown without Change", async () => {
+    openTab("upgrades");
+    const { el } = await mount(
+      stubApi(
+        { getBoxUpgradeSettings: async () => ({ automatic: true, start: "02:00", end: "04:00" }) },
+        health({ shutdown: { phase: "checking", available: true } }),
+      ),
+    );
+    el.canManageUpgrades = true;
+    await flush(el);
+    expect(text(q(el, "[data-test=row-automatic]"))).toContain("On, between 02:00 and 04:00");
+    expect(q(el, "[data-test=automatic-upgrades]")).toBeNull();
+  });
+
+  it("leaves healthy rows without Go to buttons", async () => {
+    const { el } = await mount(stubApi(), () => true);
+    expect(qa(el, "[data-test=go-to]")).toHaveLength(0);
+  });
+
+  it("omits repeated faults but keeps distinct alerts", async () => {
+    const codes = ["storage.disk_full", "clock.unusable"];
+    const { el } = await mount(
+      stubApi(
+        {},
+        health({
+          notices: codes.map((code) => ({
+            key: code,
+            code,
+            owner: "box",
+            params: {},
+            severity: "error",
+          })),
+          stream: { state: "off" },
+        }),
+        [...codes.map((code) => alert(code, "box")), alert("backup.disabled", "backup")],
+      ),
+      () => true,
+    );
+    expect(qa(el, "[data-test=row-alert]").map(text)).toEqual([]);
   });
 
   it("shows the newest backup, but an overdue destination still takes precedence", async () => {
@@ -964,14 +1060,16 @@ describe("dashboard-box-status-screen", () => {
       .fn()
       .mockResolvedValueOnce(scheduled([older]))
       .mockResolvedValue(scheduled([{ ...older, stale: true }, newer]));
-    const api = stubApi({ getBackupStatus });
+    const api = stubApi({ getBackupStatus }, health(), [
+      alert("backup.destination_overdue", "backup", { params: { destination: "bucket" } }),
+    ]);
     const { el } = await mount(api, () => true);
     const backups = () => q(el, "[data-test=row-bucket]")!;
     expect(text(backups())).toContain("Last backup · Today 19:44");
     api.liveData.refresh();
     await flush(el);
     expect(text(backups())).toContain("Last backup · Today 19:45");
-    expect(text(backups())).toContain("Backups to off-box storage are overdue");
+    expect(text(backups()).match(/Backups to off-box storage are overdue/g)).toHaveLength(1);
     expect(backups().getAttribute("data-state")).toBe("attention");
   });
 
@@ -1673,7 +1771,6 @@ describe("dashboard-box-status-screen", () => {
   });
 
   it.each([
-    ["spare", "This is the spare box. It does not sell."],
     ["replaced", "This box has been replaced. It does not sell."],
     ["removed", "Removed"],
   ] as const)("shows only local checks on a %s box", async (role, words) => {
@@ -1700,6 +1797,13 @@ describe("dashboard-box-status-screen", () => {
     await el.updateComplete;
     expect(q(el, "wt-tabs")).toBeNull();
     expect(text(q(el, "[data-test=box-role]"))).toBe(words);
+    expect(getComputedStyle(q(el, "[data-test=box-role]")!).fontSize).toBe(
+      getComputedStyle(q(el, "[data-test=row-clock] .line")!).fontSize,
+    );
+    expect(
+      q(el, "[data-test=box-network]")!.getBoundingClientRect().top -
+        q(el, "[data-test=row-disk]")!.getBoundingClientRect().bottom,
+    ).toBeCloseTo(8);
     expect(qa(el, ".rows li").map((node) => node.getAttribute("data-test"))).toEqual([
       "row-clock",
       "row-disk",
@@ -1709,7 +1813,7 @@ describe("dashboard-box-status-screen", () => {
     expect(
       q(el, "[data-test=wifi-scan], [data-test=wifi-forget], [data-test=automatic-upgrades]"),
     ).toBeNull();
-    expect(!!q(el, "[data-test=box-restart]")).toBe(role !== "spare");
+    expect(!!q(el, "[data-test=box-restart]")).toBe(true);
     expect(freeButton(el)).toBeNull();
     expect(api.freeBoxSpace).not.toHaveBeenCalled();
   });
@@ -1726,15 +1830,15 @@ describe("dashboard-box-status-screen's layout", () => {
     return mounted;
   }
 
-  it.each(["low", "spare", "backup", "unknown"])(
+  it.each(["low", "replaced", "backup", "unknown"])(
     "puts Disk not locked last for %s",
     async (state) => {
       const low = "storage.space_low";
       const params = { freeBytes: 1_800_000_000 };
       const answer = health(
         {
-          role: state === "spare" ? "spare" : "main",
-          canFree: state !== "spare",
+          role: state === "replaced" ? "replaced" : "main",
+          canFree: state !== "replaced",
           notices:
             state === "low"
               ? [{ key: low, code: low, severity: "warning", params, owner: "box" }]
@@ -1764,7 +1868,10 @@ describe("dashboard-box-status-screen's layout", () => {
         state === "low" || state === "unknown" ? "attention" : "ok",
       );
       if (state === "unknown") expect(words.querySelectorAll(".detail")).toHaveLength(1);
-      if (state === "low") expect(text(words)).toContain(alertMessage(low, params, "en"));
+      if (state === "low") {
+        expect(text(words)).toContain("Nearly full: 1.8 GB free of 32 GB");
+        expect(text(words)).not.toContain(alertMessage(low, params, "en"));
+      }
       expect(text(words.lastElementChild)).toBe(
         "Disk not locked: anybody who steals it can read everything on it.",
       );
@@ -1831,8 +1938,8 @@ describe("dashboard-box-status-screen's layout", () => {
     );
   });
 
-  it("keeps the disk figures below the line on a spare without a Free explanation", async () => {
-    const { el } = await mount(stubApi({}, health({ role: "spare", canFree: false })));
+  it("keeps the disk figures below the line on a replaced box without a Free explanation", async () => {
+    const { el } = await mount(stubApi({}, health({ role: "replaced", canFree: false })));
     const detail = box(el, "[data-test=row-disk] .detail");
     const line = box(el, "[data-test=row-disk] .line");
     expect(detail.top).toBeGreaterThanOrEqual(line.bottom);
@@ -3581,9 +3688,23 @@ it.each([
   expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=row-" + target + "] .name"));
 });
 
-it("focuses the linked disk row on a spare without tabs", async () => {
+it("keeps the last check and failed checks visible on a replaced box", async () => {
+  const answer = health(
+    { role: "replaced", canFree: false, noticesUnavailable: ["disk"] },
+    { reclaimable: { bytes: 0, backupRunning: true } },
+  );
+  const { el } = await mount(
+    stubApi({ listAlerts: vi.fn().mockRejectedValue(new Error("offline")) }, answer),
+  );
+  expect.soft(text(q(el, "[data-test=legend]"))).toContain("Last checked");
+  expect.soft(q(el, "[data-test=checks-unavailable]")).not.toBeNull();
+  expect.soft(q(el, "[data-test=alerts-unavailable]")).not.toBeNull();
+  expect(q(el, "[data-test=backup-running]")).toBeNull();
+});
+
+it("focuses the linked disk row on a replaced box without tabs", async () => {
   history.replaceState(null, "", "/box-status/view/box/row/disk");
-  const { el } = await mount(stubApi({}, health({ role: "spare", canFree: false })));
+  const { el } = await mount(stubApi({}, health({ role: "replaced", canFree: false })));
   expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=row-disk] .name"));
 });
 

@@ -264,7 +264,7 @@ export interface BoxHealth {
   /** Null when the payments module is off. */
   readers: { id: string; name: string }[] | null;
   otherCardMachines?: string[];
-  role: "main" | "spare" | "replaced" | "removed";
+  role: "main" | "replaced" | "removed";
   canFree: boolean;
   disk: {
     notLocked?: true;

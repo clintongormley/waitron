@@ -1,3 +1,4 @@
+import { switchedOff } from "../testing/backup-answers-fixture.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -55,6 +56,7 @@ function stubApi(answer: BoxHealth): DashboardApi {
     listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [] }),
     freeBoxSpace: vi.fn(),
     retryFiscalSubmissions: vi.fn().mockResolvedValue({ waiting: 12 }),
+    getBackupStatus: async () => switchedOff(),
     liveData: new LiveData(),
   } as unknown as DashboardApi;
 }
@@ -81,7 +83,7 @@ describe.each(["light", "dark"] as const)(
       ],
       [
         "Retry now disabled",
-        health({ lastAcceptedAt: LAST, waiting: 0, awaitingCertificate: false }),
+        health({ lastAcceptedAt: LAST, waiting: 12, awaitingCertificate: true }),
         "[data-test=row-tax] [data-test=retry][disabled]",
         false,
       ],

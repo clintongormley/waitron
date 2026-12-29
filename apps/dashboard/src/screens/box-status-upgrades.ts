@@ -35,7 +35,7 @@ export function automaticUpgrades(
       ${on ? html`<span class="dot ok"><span class="state-words">${t("box_status.state.ok")}</span></span>` : nothing}
       <div class="name">${title}</div>
       <div class="words" role="status">${line}</div>
-      ${paired ? nothing : html`<div class="actions">${button(t("box_status.upgrades.change"))}</div>`}
+      ${paired || (health.shutdown && health.shutdown.phase !== "idle") ? nothing : html`<div class="actions">${button(t("box_status.upgrades.change"))}</div>`}
     </li>
   </ul>`;
 }

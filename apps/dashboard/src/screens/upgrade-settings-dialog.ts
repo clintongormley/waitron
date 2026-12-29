@@ -90,6 +90,10 @@ export class UpgradeSettingsDialog extends LitElement {
     return this.opener !== null && this.draft === null && this.readError === undefined;
   }
 
+  get isOpen() {
+    return this.opener !== null;
+  }
+
   async show(opener: HTMLElement): Promise<void> {
     if (this.opener) return;
     this.opener = opener;

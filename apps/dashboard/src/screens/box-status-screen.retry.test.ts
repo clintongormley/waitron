@@ -1,3 +1,4 @@
+import { switchedOff } from "../testing/backup-answers-fixture.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -86,6 +87,7 @@ function stubApi(answer: BoxHealth, alerts: AlertView[] = []): DashboardApi {
     listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts } satisfies AlertsResponse),
     freeBoxSpace: vi.fn(),
     retryFiscalSubmissions: vi.fn().mockResolvedValue({ waiting: 12 } satisfies FiscalRetryView),
+    getBackupStatus: async () => switchedOff(),
     liveData: new LiveData(),
   } as unknown as DashboardApi;
 }
@@ -163,14 +165,11 @@ describe("box-status-screen Retry now", () => {
     expect(q(el, "[data-test=row-tax] wt-help-tooltip")).toBeNull();
   });
 
-  it("is quiet and disabled while nothing waits, even with the unsent notice", async () => {
+  it("hides Retry now while nothing waits, even with the unsent notice", async () => {
     const { el } = await mount(
       stubApi(health({ outbox: outbox({ waiting: 0 }), notices: [UNSENT] })),
     );
-    const button = retryButton(el)!;
-    expect(text(button)).toBe("Retry now");
-    expect(button.getAttribute("variant")).toBe("secondary");
-    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(retryButton(el)).toBeNull();
   });
 
   it("is quiet and disabled while records wait but no send has failed", async () => {
@@ -197,13 +196,16 @@ describe("box-status-screen Retry now", () => {
       expect(text(aside)).toBe(t("box_status.retry_awaiting_certificate"));
     });
 
-    it("draws no aside when the bell's alert already says so on the row", async () => {
+    it("keeps the certificate aside instead of repeating the bell alongside the count", async () => {
       const { el } = await mount(stubApi(waiting(), [CERTIFICATE_ALERT]));
       const button = retryButton(el)!;
       expect(button.getAttribute("variant")).toBe("secondary");
       expect(button.hasAttribute("disabled")).toBe(true);
-      expect(q(el, "[data-test=row-tax] [data-test=row-alert]")).not.toBeNull();
-      expect(q(el, "[data-test=row-tax] [data-test=awaiting-certificate]")).toBeNull();
+      expect(q(el, "[data-test=row-tax] [data-test=row-alert]")).toBeNull();
+      expect(text(q(el, "[data-test=row-tax] .words"))).toContain(
+        t("box_status.retry_awaiting_certificate"),
+      );
+      expect(q(el, "[data-test=row-tax] [data-test=awaiting-certificate]")).not.toBeNull();
     });
   });
 
