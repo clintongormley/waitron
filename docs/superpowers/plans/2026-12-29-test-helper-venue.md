@@ -101,3 +101,19 @@ files:
 - apps/server/src/vat-rate-at-issue.test.ts
 - docs/superpowers/plans/2026-12-29-test-helper-venue.md
 ```
+
+## Fourth PR · Demo sales, permission sign-in and recovery
+
+Reuse the same helper in these three suites. Keep the demo date's time zone and the sign-in email explicit. Run the same four files before and after, keeping move-merge.filing unchanged alongside the three edited suites. Leave it and transfer-lines.filing for the watcher to consider together.
+
+```text
+Land-check:
+product: 0-0
+tests: 30-40
+files:
+- apps/server/scripts/demo-seed/seed-sales.dated.test.ts
+- apps/server/src/permission-continuation.browser.test.ts
+- apps/server/src/recovery-page-personal-data.test.ts
+- docs/backlog.md
+- docs/superpowers/plans/2026-12-29-test-helper-venue.md
+```

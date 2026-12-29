@@ -7,12 +7,10 @@ import { eq } from "drizzle-orm";
 import { products, saleLines, sales } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "../../src/testing/provision-test-venue.js";
 import { hashPassword, hashPin } from "@waitron/identity";
 import { localCalendarDate } from "@waitron/menu";
 import { timeZoneOffsetMinutes } from "@waitron/shared";
-import { ALL_MODULES } from "../../src/modules.js";
 import { seedSales } from "./seed-sales.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,35 +54,15 @@ const suite = useVenueDb({
 
 describe("seedSales across a rate change", () => {
   it("files each sale at the rate of its own day", async () => {
-    const venue = await applyVenue(
-      planVenue(
-        {
-          country: "ES",
-          taxId: "81000001G",
-          legalName: "Casa Delgado SL",
-          name: "Main room",
-          fiscalTerritory: "ES-common",
-          invoiceLocales: ["es-ES"],
-          addressLine1: "Calle Mayor 1",
-          addressLine2: null,
-          postalCode: "28013",
-          city: "Madrid",
-          province: "Madrid",
-          timeZone: VENUE_ZONE,
-          dayCutover: "05:00",
-          seriesCode: "A",
-          correctiveSeriesCode: "R",
-          admin: {
-            displayName: "Administrator",
-            pinHash: hashPin("1234"),
-            passwordHash: hashPassword("dashPass123"),
-            email: "owner@example.test",
-          },
-        },
-        ALL_MODULES,
-      ),
-      { db: suite.db, modules: ALL_MODULES },
-    );
+    const venue = await provisionTestVenue(suite.db, {
+      taxId: "81000001G",
+      legalName: "Casa Delgado SL",
+      timeZone: VENUE_ZONE,
+      admin: {
+        pinHash: hashPin("1234"),
+        passwordHash: hashPassword("dashPass123"),
+      },
+    });
 
     await suite.db
       .insert(products)

@@ -11,9 +11,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { loginWithPin, persons, startManagementSession } from "@waitron/identity";
-import { applyHistoricalTestVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
 import "@waitron/payments-sumup";
 import { AppError, nodeId as brandNodeId } from "@waitron/shared";
 import { createErrorBoundary, MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -145,35 +144,15 @@ let venueCfg: Parameters<typeof mountManagementApi>[1]["venueCfg"];
 
 async function setupVenue(): Promise<{ adminId: string; clerkId: string }> {
   nif += 1;
-  const venue = await applyHistoricalTestVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: `${String(71_000_000 + nif).padStart(8, "0")}K`,
-        legalName: "Recovery Deli SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: ["es-ES"],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Owner",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: `${String(71_000_000 + nif).padStart(8, "0")}K`,
+    legalName: "Recovery Deli SL",
+    admin: {
+      displayName: "Owner",
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   venueCfg = {
     nodeId: brandNodeId(venue.nodeId),
     locale: "es-ES",
