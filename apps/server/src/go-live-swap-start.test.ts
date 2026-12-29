@@ -20,6 +20,7 @@ import { createGoLiveKeep, type KeepIo } from "./go-live-keep.js";
 import type { EntryDeps } from "./node-entry-deps.js";
 import { runEntry } from "./node-entry.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
+import { PLANTED_SECRETS } from "./testing/planted-secrets.js";
 
 type Owner = "practice" | "live";
 const NEW = "go-live/live";
@@ -78,8 +79,9 @@ async function box() {
     const startServer = vi.fn<EntryDeps["startServer"]>(async () => ({ close: async () => {} }));
     const serveRecovery = vi.fn<EntryDeps["serveRecovery"]>(async () => {});
     const log = vi.fn();
+    const baseEnv = { WAITRON_CREDENTIALS_KEY: PLANTED_SECRETS.credentialsKey };
     await runEntry({
-      ...{ args: [], baseEnv: {}, stateDir, venueDir, spareBytes: 0, startServer, log },
+      ...{ args: [], baseEnv, stateDir, venueDir, spareBytes: 0, startServer, log },
       ...{ loadBoxEnv, readRecoveryState, writeRecoveryState, serveRecovery, exit: vi.fn() },
       ...{ assertNotAhead: async () => {}, scheduleStayedUp: () => {} },
       installShutdownHandlers: () => {},
