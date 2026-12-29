@@ -373,8 +373,10 @@ export class GoLiveScreen extends LitElement {
       const { result } = await this.api.confirmGoLiveClock(challengeId, device);
       if (generation !== this.#generation) return;
       if (result === "confirmed") return await this.#load();
-      if (result === "same_machine") this.timeState = "box";
-      else if (result === "differs") this.timeState = "different";
+      if (result === "same_machine") {
+        this.timeState = "box";
+        await this.#focusHeading();
+      } else if (result === "differs") this.timeState = "different";
       else
         this.clockError = () =>
           result === "boot_unavailable"
@@ -388,6 +390,7 @@ export class GoLiveScreen extends LitElement {
       if (this.#cause(refusal).action === "sign_in_administrator") {
         this.form = undefined;
         this.clocks = undefined;
+        this.clockError = undefined;
         this.refused = refusal;
         await this.#focusHeading();
         return;
@@ -401,10 +404,11 @@ export class GoLiveScreen extends LitElement {
   #times({ box, at }: { box: number; at: number }) {
     const onBox = this.timeState === "box";
     const both = this.timeState === "both";
-    const seconds = this.timeState === "different";
+    const different = this.timeState === "different";
+    const seconds = different || both;
     const confirm = !this.timeState && !this.clockError;
     const words = (key: Parameters<typeof boxTimeWord>[1]) => boxTimeWord(currentLocale(), key);
-    const reason = onBox ? words("box_time.on_box") : seconds ? t("go_live.time_wrong") : "";
+    const reason = onBox ? words("box_time.on_box") : different ? t("go_live.time_wrong") : "";
     const intro = both ? words("box_time.correct_device") : confirm ? t("go_live.time_intro") : "";
     return html`${intro ? html`<p>${intro}</p>` : nothing}
       <p>

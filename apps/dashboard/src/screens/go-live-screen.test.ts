@@ -424,6 +424,8 @@ describe("stopped when the page opens", () => {
     for (const time of times) expect(time.textContent).toMatch(/\d+:\d+:\d+/);
     expect(m.el.shadowRoot!.textContent).not.toContain("confirm them");
     await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
+    await userEvent.click(m.find('wt-button[variant="link"]'));
+    expect(m.find("strong").textContent).toMatch(/\d+:\d+:\d+/);
   });
 
   it("keeps the clock refusal in the page language", async () => {
@@ -433,6 +435,7 @@ describe("stopped when the page opens", () => {
   });
 
   it("offers an administrator sign-in when the clock check refuses permission", async () => {
+    let networkFailure = true;
     const signIn = vi.fn(async () => "stopped");
     const refusal = refused("time_not_synchronised");
     const m = await stopped(refusal, {
@@ -440,10 +443,14 @@ describe("stopped when the page opens", () => {
       api: {
         getGoLivePage: async () => ({ refusal }),
         goLiveClockChallenge: async () => {
+          if (networkFailure) throw new Error("offline");
           throw { code: "authorization.not_permitted", params: { permission: "node.manage" } };
         },
       } as unknown as DashboardApi,
     });
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(redLine(m)).toBe(GENERAL));
+    networkFailure = false;
     await userEvent.click(choice(m));
     await vi.waitFor(() => expect(redLine(m)).toBe(cannot("Only an administrator can go live.")));
     await userEvent.click(choice(m));
@@ -506,6 +513,7 @@ describe("stopped when the page opens", () => {
     await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(message));
     expect(button(m)).toBeNull();
     if (result === "same_machine") {
+      await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
       expect(choice(m)).toBeNull();
       expect(m.find('wt-button[variant="link"]')).toBeNull();
     } else expect(choice(m).textContent!.trim()).toBe("Check again");
