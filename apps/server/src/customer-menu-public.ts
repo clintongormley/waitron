@@ -1,4 +1,4 @@
-import { frontSnapshot, type CollectionLive } from "./customer-menu-front.js";
+import * as landing from "./customer-menu-front.js";
 import type { DishSelection } from "./guest-payment-items.js";
 import { createHash } from "node:crypto";
 import { MONEY } from "./bill-allocation.js";
@@ -14,7 +14,6 @@ import {
   findGuestDish,
   guestMenuWords,
   customerMenuPath,
-  customerOrderPath,
   parseCustomerMenuPath,
   isUuid,
   isValidEmail,
@@ -30,7 +29,6 @@ import {
   sharedRead,
   type createPublicMenuView,
 } from "./customer-menu-public-view.js";
-
 import { escapeHtml } from "./html-page.js";
 import type { Logger } from "./logger.js";
 
@@ -419,8 +417,9 @@ export function createCustomerMenuApp(
       CUSTOMER_MENU_FONT_HASH.test(fontHash);
     const front = page && !page.address && !page.list && !page.ordering;
     let signal = false;
-    let availability: CollectionLive | undefined;
-    let departments: CollectionLive[] = [];
+    let availability: landing.CollectionLive | undefined;
+    let departments: landing.CollectionLive[] = [];
+    let selected: landing.CollectionLive | undefined;
     const orderRequest =
       paymentRoute ||
       order ||
@@ -519,20 +518,20 @@ export function createCustomerMenuApp(
       if (!(await allowed(c.req.raw))) return c.notFound();
       if (!serving()) return unavailable();
       signal = !!front || !!page?.ordering || pathname === "/_order/collect";
-      if (signal && collection) {
-        const live = (await collection.live()) as typeof availability | CollectionLive[];
+      if ((signal || orderLink) && collection) {
+        const live = (await collection.live()) as typeof availability | landing.CollectionLive[];
         if (!serving()) return unavailable();
-        if (Array.isArray(live)) departments = live;
-        else if (live?.ordering && live.ordering.state !== "off") availability = live;
+        if (Array.isArray(live)) {
+          departments = live;
+          availability = live[0];
+        } else if (live?.ordering && live.ordering.state !== "off") availability = live;
       }
       if (collect && !collection) return c.notFound();
       if (page?.ordering) {
-        if (!availability) return c.notFound();
-        const { defaultLanguage, languages } = availability;
-        const language = page.language ?? defaultLanguage;
-        if (!languages.includes(language)) return c.notFound();
-        const canonical = customerOrderPath(defaultLanguage, page.language);
-        if (query || canonical !== pathname) return redirect(canonical);
+        const target = landing.collectionDestination(page, availability, departments);
+        if (!target) return c.notFound();
+        if (query || target.canonical !== pathname) return redirect(target.canonical);
+        selected = target.selected;
       }
       if (write) {
         if (method !== "POST")
@@ -768,12 +767,16 @@ export function createCustomerMenuApp(
             "no-store",
           );
         }
-        if (collect || table) {
-          const snapshot = await view.ordering!.menu?.(undefined, page?.language, collect);
+        if ((collect && (!page?.ordering || selected)) || table) {
+          const id = orderLink
+            ? undefined
+            : ((departments.length ? selected : availability)?.departmentId ?? undefined);
+          const snapshot = await view.ordering!.menu?.(undefined, page?.language, collect, id);
           if (!snapshot) return c.notFound();
           const environment = await view.ordering!.environment?.();
+          const venueName = table ? undefined : availability?.venue?.name;
           const order = !table
-            ? { place: "collect", label: "Collection" }
+            ? { place: "collect", label: "Collection", departmentId: id, venueName }
             : {
                 place: table.zoneId,
                 label: table.visitor!.label,
@@ -781,7 +784,7 @@ export function createCustomerMenuApp(
                 tablePay: table.visit && view.writePayment && view.readPayment && true,
               };
           return reply(
-            renderMenu(snapshot.menu.language, snapshot.menu.name, "", {
+            renderMenu(snapshot.menu.language, venueName ?? snapshot.menu.name, "", {
               ...snapshot,
               order: { ...order, ...(environment && { environment }) },
             }),
@@ -795,8 +798,9 @@ export function createCustomerMenuApp(
             ? reply(JSON.stringify(snapshot), "application/json", SHORT_CACHE)
             : c.json({ error: { code: "menu.not_current", params: {} } }, 404);
         }
-        const snapshot = await (collectionLive ?? live!)();
-        return reply(JSON.stringify(snapshot), "application/json", "public, max-age=5");
+        const read = collectionLive ?? live;
+        if (read)
+          return reply(JSON.stringify(await read()), "application/json", "public, max-age=5");
       }
       if (asset !== undefined) {
         const bytes = await readFile(join(root, asset));
@@ -823,8 +827,10 @@ export function createCustomerMenuApp(
         availability?.defaultLanguage ?? firstMenu?.values().next().value?.defaultLanguage;
       if (!defaultLanguage) return c.notFound();
       const language = page.language ?? defaultLanguage;
-      if (address === undefined) {
-        const entries = [...menus.values()].flatMap((snapshots) => snapshots.get(language) ?? []);
+      if (address === undefined || page.ordering) {
+        const entries = page.ordering
+          ? []
+          : [...menus.values()].flatMap((snapshots) => snapshots.get(language) ?? []);
         const first = entries[0];
         if (availability ? !availability.languages.includes(language) : !first) return c.notFound();
         if (query) return redirect(pathname);
@@ -832,13 +838,15 @@ export function createCustomerMenuApp(
         if (page.list && list !== pathname) return redirect(list);
         if (!availability && entries.length === 1 && first)
           return redirect(customerMenuPath(defaultLanguage, first.address, language));
-        const front = frontSnapshot(
+        const front = landing.frontSnapshot(
           availability,
           language,
           entries,
           venueName,
           venueAddress,
           availability ? cloudOrigin : undefined,
+          departments,
+          page.ordering,
         );
         // Cloud reaches the box by its private staff name.
         const origin =

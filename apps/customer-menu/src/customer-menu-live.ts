@@ -1,7 +1,8 @@
+import { collectionKeys, selectedCollection } from "./collection-page.js";
 import { basketKey } from "./customer-menu-basket.js";
 import { forgetChangedOrder } from "./guest-table-send.js";
 import { TableCheckout } from "./table-checkout.js";
-import type { MenuUnavailable } from "@waitron/shared";
+import { customerOrderPath, type MenuUnavailable } from "@waitron/shared";
 import { collectionValue, saveCollectionValue } from "./collection-send.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
 import { focusOrder, followTable, type DishRequest } from "./guest-table.js";
@@ -57,8 +58,10 @@ export function applySnapshot(
   snapshot: CustomerMenuSnapshot,
 ) {
   const doc = page.ownerDocument;
-  page.menu = snapshot.menu;
-  const { defaultLanguage, photos, menu, photoUrls, logoUrl } = snapshot;
+  const { defaultLanguage, photos, photoUrls, logoUrl } = snapshot;
+  const name = snapshot.order?.venueName;
+  const menu = name ? { ...snapshot.menu, name } : snapshot.menu;
+  page.menu = menu;
   doc.documentElement.lang = menu.language;
   doc.title = menu.name;
   const prepared = applyMenuAppearance(doc, snapshot);
@@ -164,9 +167,9 @@ export function watchAvailability(
   let issued = 0;
   let applied = 0;
   const collecting = place === "collect" && !page.orderPass;
-  const [saved, savedEdition] = collecting
-    ? (collectionValue("collection-time")?.split("|") ?? [])
-    : [];
+  const keys = collectionKeys(order.departmentId);
+  if (collecting) page.collectionKeys = keys;
+  const [saved, savedEdition] = collecting ? (collectionValue(keys.time)?.split("|") ?? []) : [];
   let chosen: string | null | undefined = saved === "now" ? null : saved;
   if (collecting)
     page.chooseTime = (at) => {
@@ -194,20 +197,39 @@ export function watchAvailability(
       cache: "no-store",
     });
     if (!response.ok) return;
-    const live = (await response.json()) as CollectionAvailability & {
+    type Live = CollectionAvailability & {
       menuVersionId: string | null;
       soldOut: MenuUnavailable;
     };
+    const choices = (await response.json()) as Live | Live[];
     if (signal.aborted || page.inert || page.sendingCollection || sequence <= applied) return;
-    if (collecting && Array.isArray(live)) {
+    if (
+      collecting &&
+      !order.departmentId &&
+      Array.isArray(choices) &&
+      choices.some((item) => item.departmentId)
+    ) {
+      location.replace(customerOrderPath(page.defaultLanguage, page.menu!.language));
+      return;
+    }
+    const live = selectedCollection(choices, order.departmentId);
+    if (!live) {
       applied = sequence;
       chosen = undefined;
-      page.collection = undefined;
+      if (page.collection) {
+        page.collection = {
+          ...page.collection,
+          ordering: { state: "closed" },
+          times: [],
+          now: null,
+        };
+        page.requestUpdate();
+      }
       page.collectionAt = undefined;
       page.lostTime = undefined;
       page.choosingTime = false;
       page.orderState = "closed";
-      if (collectionValue("collection-time")) sessionStorage.removeItem("collection-time");
+      if (collectionValue(keys.time)) sessionStorage.removeItem(keys.time);
       return;
     }
     const at =
@@ -236,8 +258,9 @@ export function watchAvailability(
         applied = sequence;
         return;
       }
-      applySnapshot(page, next);
-      page.menuChanged = !restoring;
+      const changed = !restoring && !!page.menu?.ordering?.edition;
+      applySnapshot(page, { ...next, order });
+      page.menuChanged = changed;
       doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
         ...next,
         order,
@@ -250,7 +273,7 @@ export function watchAvailability(
         page.collection = live;
         chosen = at;
         if (at !== undefined && slot)
-          saveCollectionValue("collection-time", [at ?? "now", slot.menuVersionId].join("|"));
+          saveCollectionValue(keys.time, [at ?? "now", slot.menuVersionId].join("|"));
         if (lost) page.lostTime ??= "closed";
         page.collectionAt = at;
       }

@@ -315,12 +315,14 @@ async function liveDays(tx: Transaction, at: Date) {
     const day = await readCollectionTimes(tx, at, { live: true });
     const departmentId =
       day.zoneId && (await VENUE_SERVICE.resolveZoneContext(tx, day.zoneId)).departmentId;
-    return [{ departmentId, day }];
+    return [{ departmentId, day, departmentName: undefined, departmentAddress: undefined }];
   }
   const days = [];
-  for (const { departmentId } of choices)
+  for (const { departmentId, departmentName, departmentAddress } of choices)
     days.push({
       departmentId,
+      departmentName,
+      departmentAddress,
       day: await readCollectionTimes(tx, at, { live: true, departmentId }),
     });
   return days;
@@ -330,13 +332,13 @@ function readCollectionLive(db: Database, venueLocale: string, at: Date) {
   return db.withReadTransaction(async (tx) => {
     const days = await liveDays(tx, at);
     const answers = [];
-    for (const { day, departmentId } of days) {
+    for (const { day, departmentId, departmentName, departmentAddress } of days) {
       const { enabled, times, menu, reopensAt } = day;
       const { editionOf, editions } = collectionEditions(day);
 
       const now = times.find((time) => time.now);
       answers.push({
-        ...(days.length > 1 ? { departmentId } : {}),
+        ...(enabled ? { departmentId, departmentName, departmentAddress } : {}),
         ...(await readLiveBasics(tx, venueLocale, at, departmentId, editions, true)),
         ordering:
           day.pause ??
@@ -422,7 +424,7 @@ export function createPublicMenuView(
     }
   }
 
-  async function collectionMenu(requested?: string, language?: string) {
+  async function collectionMenu(requested?: string, language?: string, departmentId?: string) {
     if (!area?.collection || !cfg) return;
     for (;;) {
       const building = revision;
@@ -431,10 +433,15 @@ export function createPublicMenuView(
       for (const id of collected.keys()) {
         if (!editions.some((item) => item.versionId === id)) collected.delete(id);
       }
+      const current = departmentId
+        ? days.find((item) => item.departmentId === departmentId)
+        : days.length === 1
+          ? days[0]
+          : undefined;
       const selected = requested
         ? editions.find((item) => item.versionId === requested)
-        : days.length === 1
-          ? (days[0]!.day.menu ?? editions[0])
+        : current
+          ? (current.day.menu ?? collectionEditions(current.day).editions[0])
           : undefined;
       if (!selected) {
         if (requested) return;
@@ -560,8 +567,8 @@ export function createPublicMenuView(
         ...(area.tables &&
           tableReads(db, area.now, area.tables.ring, { booking, payment: area.payment })),
         read: async () => (await readAvailability(db, venueLocale, area)).live,
-        async menu(edition?: string, language?: string, collect = false) {
-          if (collect) return collectionMenu(edition, language);
+        async menu(edition?: string, language?: string, collect = false, departmentId?: string) {
+          if (collect) return collectionMenu(edition, language, departmentId);
           if (edition && area.collection && cfg) {
             const menu = await collectionMenu(edition, language);
             if (menu || !area.visitor) return menu;

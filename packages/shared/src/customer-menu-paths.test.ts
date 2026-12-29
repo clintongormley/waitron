@@ -76,3 +76,16 @@ it.each([
   expect(customerOrderPath("en", language)).toBe("/" + language + "/" + word);
   expect(customerOrderPath("ca", "eu")).toBe("/eu/demanar");
 });
+
+it("keeps the collection department when following a printed link or switching language", () => {
+  expect(parseCustomerMenuPath("/pedir/deli")).toEqual({ ordering: true, address: "deli" });
+  expect(parseCustomerMenuPath("/ca-valencia/demanar/deli")).toEqual({
+    language: "ca-valencia",
+    ordering: true,
+    address: "deli",
+  });
+  expect(customerOrderPath("es", undefined, "deli")).toBe("/pedir/deli");
+  expect(customerOrderPath("es", "ca-valencia", "deli")).toBe("/ca-valencia/demanar/deli");
+  expect(parseCustomerMenuPath("/pedir/-deli")).toBeUndefined();
+  expect(parseCustomerMenuPath("/pedir/deli/extra")).toBeUndefined();
+});

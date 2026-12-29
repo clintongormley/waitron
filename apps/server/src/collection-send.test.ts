@@ -1,4 +1,4 @@
-import { createDepartment, GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
+import { createDepartment, updateDepartment, GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -12,6 +12,7 @@ import {
   openVenueDatabase,
   invoiceDeliveries,
   outgoingMail,
+  readSettings,
   saveSettings,
   serviceCommands,
   withTransaction,
@@ -78,7 +79,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const settings = (doc: { enabled?: boolean; intervalMinutes?: number; zoneId?: string }) =>
+const settings = (doc: {
+  address?: string;
+  enabled?: boolean;
+  intervalMinutes?: number;
+  zoneId?: string;
+}) =>
   withTransaction(suite.db, (tx) =>
     saveSettings(tx, COLLECTION_SETTINGS, {
       personId: null,
@@ -970,6 +976,53 @@ it("reads only the collection time belonging to the signed order", async () => {
     for (const key of [first.workingOrderId, first.orderKey + "x"]) {
       expect(await read(key)).toEqual({ status: 401, error: "pass.invalid" });
     }
+  } finally {
+    view.close();
+  }
+});
+
+it("identifies the collection department and its saved address before and after a second opens", async () => {
+  await settings({ address: "terrace" });
+  const terrace = { departmentId: lunch.departmentId, departmentAddress: "terrace" };
+  expect(await collectionLive(suite.db, "en", deps.now)()).toMatchObject(terrace);
+  const deli = await addDeli(suite.db, lunch);
+  expect(await collectionLive(suite.db, "en", deps.now)()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining(terrace),
+      expect.objectContaining({ departmentId: deli.departmentId, departmentName: "Deli" }),
+    ]),
+  );
+  const view = createPublicMenuView(
+    suite.db,
+    deps.cfg.locale,
+    { zoneId: lunch.zoneId, now: deps.now, collection: { ring } },
+    deps.cfg,
+  );
+  try {
+    const placedDeli = await placed(order(one, { departmentId: deli.departmentId }));
+    await withTransaction(suite.db, (tx) =>
+      updateDepartment(tx, deli.departmentId, { name: "Bakery" }),
+    );
+    expect(await view.ordering!.collection!.order(placedDeli.orderKey)).toMatchObject({
+      order: { departmentName: "Deli" },
+    });
+    await withTransaction(suite.db, async (tx) => {
+      const current = await readSettings(tx, COLLECTION_SETTINGS);
+      await saveSettings(tx, COLLECTION_SETTINGS, {
+        expectedRevision: current.revision,
+        personId: null,
+        doc: {
+          ...current.doc,
+          [deli.departmentId]: { ...current.doc[deli.departmentId]!, enabled: false },
+        },
+      });
+    });
+    expect(await view.ordering!.collection!.order(placedDeli.orderKey)).toMatchObject({
+      order: { departmentName: "Deli" },
+    });
+    const first = await view.ordering!.menu(undefined, "en", true, lunch.departmentId);
+    expect(first?.menu.ordering?.edition).toBe(menuVersionId);
+    expect(first?.menu.members.length).toBeGreaterThan(0);
   } finally {
     view.close();
   }

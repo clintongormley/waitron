@@ -1,3 +1,4 @@
+import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { applyMenuAppearance } from "./customer-menu-live.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
@@ -16,8 +17,16 @@ import {
 import { collectionOpening, type CollectionAvailability } from "./customer-menu-place.js";
 
 type Timing = Pick<CollectionAvailability, "at" | "timeZone" | "ordering">;
+type CollectionRow = Timing & {
+  readyAt?: string;
+  firstTime?: string;
+  departmentName: string;
+  departmentAddress?: string;
+};
 export type MenuFront = Pick<CustomerMenuSnapshot, "appearance" | "fontUrls"> &
   (Timing | { ordering?: never }) & {
+    departments?: CollectionRow[];
+    collectionOnly?: boolean;
     name: string;
     address: string | null;
     language: string;
@@ -74,44 +83,79 @@ export function showFront(main: HTMLElement, front: MenuFront) {
     front.reportUrl ??
     (cloudOrigin &&
       reportContentUrl(cloudOrigin, location.origin + location.pathname, words.language));
-  const timing = !front.ordering
-    ? undefined
-    : front.readyAt
-      ? text.collectNow +
-        " · " +
-        text.readyAbout!.replace(
-          "{time}",
-          formatClockTime(front.readyAt, front.timeZone, words.language),
-        )
-      : front.firstTime
-        ? text.readyAt!.replace(
+  const languagePath = (code: string) =>
+    front.collectionOnly
+      ? customerOrderPath(defaultLanguage, code)
+      : front.ordering
+        ? "/" + encodeURIComponent(code)
+        : customerMenuPath(defaultLanguage, undefined, code);
+  const timing = (item: MenuFront | CollectionRow) =>
+    !item.ordering
+      ? undefined
+      : item.readyAt
+        ? text.collectNow +
+          " · " +
+          text.readyAbout!.replace(
             "{time}",
-            formatClockTime(front.firstTime, front.timeZone, words.language),
+            formatClockTime(item.readyAt, item.timeZone, words.language),
           )
-        : (collectionOpening(front, words) ??
-          (front.ordering.state === "paused"
-            ? text.ordersPaused
-            : front.ordering.state === "closed"
-              ? text.ordersClosed
-              : undefined));
-  const row = (path: string, label: string, lang: string, hint?: string) =>
+        : item.firstTime
+          ? text.readyAt!.replace(
+              "{time}",
+              formatClockTime(item.firstTime, item.timeZone, words.language),
+            )
+          : (collectionOpening(item, words) ??
+            (item.ordering.state === "paused"
+              ? text.ordersPaused
+              : item.ordering.state === "closed" || item.ordering.state === "off"
+                ? text.ordersClosed
+                : undefined));
+  const row = (path: string, label: string, lang: string, hint?: string, disabled = false) =>
     html`<wt-menu-row
       lang=${lang}
       href=${path}
       label=${label}
       description=${hint ?? ""}
-      chevron
+      ?disabled=${disabled}
+      ?chevron=${!disabled}
     ></wt-menu-row>`;
-  render(
+  const chooser =
+    languages.length > 1 ? menuLanguages(doc, front, defaultLanguage, languagePath) : nothing;
+  const view = (departments = front.departments, single: MenuFront | CollectionRow = front) =>
     html` <article class="menu-front" style=${styleMap(appearance?.tokens ?? {})}>
       <header>
         <h1>${name}</h1>
-        ${languages.length > 1 ? menuLanguages(doc, front, defaultLanguage, (code) => (front.ordering ? "/" + encodeURIComponent(code) : customerMenuPath(defaultLanguage, undefined, code))) : nothing}
+        ${chooser}
       </header>
       ${
         front.ordering
-          ? html`<h2 lang=${words.language}>${text.orderForCollection}</h2>
-              ${row(customerOrderPath(defaultLanguage, language), text.orderToCollect!, words.language, timing)}`
+          ? html`<h2 lang=${words.language}>
+                ${front.collectionOnly ? text.orderFrom : text.orderForCollection}
+              </h2>
+              ${
+                departments
+                  ? repeat(
+                      [...departments].sort((a, b) =>
+                        a.departmentName.localeCompare(b.departmentName, language),
+                      ),
+                      (item) => item.departmentAddress,
+                      (item) =>
+                        row(
+                          customerOrderPath(defaultLanguage, language, item.departmentAddress),
+                          item.departmentName,
+                          words.language,
+                          timing(item),
+                          item.ordering.state !== "open",
+                        ),
+                    )
+                  : row(
+                      customerOrderPath(defaultLanguage, language),
+                      text.orderToCollect!,
+                      words.language,
+                      timing(single),
+                      single.ordering?.state !== "open",
+                    )
+              }`
           : nothing
       }
       ${
@@ -122,7 +166,45 @@ export function showFront(main: HTMLElement, front: MenuFront) {
       }
       ${address ? html`<p><wt-icon name="map-pin" aria-hidden="true"></wt-icon>${address}</p>` : nothing}
       ${report ? html`<a lang=${words.language} target="_top" href=${report}>${text.reportContent}</a>` : nothing}
-    </article>`,
-    main,
-  );
+    </article>`;
+  render(view(), main);
+  if (!front.ordering) return;
+  const list = main.querySelector(".menu-front")!;
+  const poll = () => void refresh();
+  const timer = window.setInterval(poll, 10_000);
+  doc.addEventListener("visibilitychange", poll);
+  let request: AbortController | undefined;
+  async function refresh() {
+    request?.abort();
+    if (!list.isConnected) {
+      window.clearInterval(timer);
+      doc.removeEventListener("visibilitychange", poll);
+      return;
+    }
+    if (doc.hidden) return;
+    request = new AbortController();
+    const { signal } = request;
+    try {
+      const response = await fetch("/_order/api/live/collect", {
+        cache: "no-store",
+        signal,
+      });
+      if (!response.ok) return;
+      type Choice = CollectionAvailability & { departmentAddress?: string };
+      const live = (await response.json()) as Choice | Choice[];
+      if (signal.aborted || !list.isConnected) return;
+      const choices = (Array.isArray(live) ? live : [live]).map((item) => ({
+        ...item,
+        departmentName: item.departmentName ?? text.orderToCollect!,
+        readyAt: item.now?.readyAt,
+        firstTime: item.times[0]?.at,
+      }));
+      render(
+        !front.departments && choices.length === 1 ? view(undefined, choices[0]) : view(choices),
+        main,
+      );
+    } catch {
+      // Keep the last times until the next successful read.
+    }
+  }
 }

@@ -8,6 +8,8 @@ import { customerMenuPageStyles } from "./customer-menu-page-styles.js";
 import { orderDishes, orderPayments, type OrderDish, type OrderMoney } from "./guest-table.js";
 
 export interface OrderView extends OrderMoney {
+  departmentId?: string;
+  departmentName?: string;
   language: string;
   progress?: "received" | "preparing" | "ready" | "collected";
   state: string;
@@ -91,6 +93,7 @@ export function receivedOrder(
     <ol>
       ${steps.map((step, index) => html`<li ?data-complete=${index < completed} aria-current=${step === current ? "step" : nothing}>${text[step]}</li>`)}
     </ol>
+    ${order.departmentName ? html`<div>${text.collectFrom!.replace("{name}", () => order.departmentName!)}</div>` : nothing}
     ${address ? html`<div>${address}<a href=${"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address)} rel="noreferrer" target="_blank">${text.map}</a></div>` : ""}
     ${details(order, language, text)}`;
 }
@@ -191,11 +194,16 @@ export interface ChangedOrder {
     lines: import("./customer-menu-basket.js").CollectionLines;
   };
 }
-export function prepareChange(key: string, result: ChangedOrder, number: number | null) {
+export function prepareChange(
+  key: string,
+  result: ChangedOrder,
+  number: number | null,
+  keys: import("./collection-page.js").CollectionKeys,
+) {
   rememberOrder(key, number);
   const { wantedAt, menuVersionId } = result.basket;
-  saveCollectionValue("collection-time", wantedAt + "|" + menuVersionId);
-  saveCollectionValue("collection-order-key", key);
+  saveCollectionValue(keys.time, wantedAt + "|" + menuVersionId);
+  saveCollectionValue(keys.order, key);
 }
 
 export function orderActions({

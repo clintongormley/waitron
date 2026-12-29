@@ -82,6 +82,7 @@ export async function collectionOrderView<Payment>(
   const [row] = await tx
     .select({
       paidOnOldBox,
+      departmentId: workingOrders.departmentId,
       number: workingOrders.orderNumber,
       collectedAt: workingOrders.collectedAt,
       status: workingOrders.status,
@@ -130,12 +131,34 @@ export async function collectionOrderView<Payment>(
   const basket = candidate && (await changeBasket(tx, orderId, candidate));
   const open =
     basket &&
-    (await collectionDepartments(tx)).length <= 1 &&
     !collectionClosed(
       await readCollectionTimes(tx, now, { live: false, departmentId: candidate!.departmentId }),
     );
+  const counters = await collectionDepartments(tx);
+  let departmentName;
+  if (
+    order.departmentId &&
+    counters.some((counter) => counter.departmentId !== order.departmentId)
+  ) {
+    const [saved] = await tx
+      .select({ name: workingOrderLines.departmentName })
+      .from(workingOrderLines)
+      .where(
+        and(
+          eq(workingOrderLines.workingOrderId, orderId),
+          eq(workingOrderLines.offerDepartmentId, order.departmentId),
+        ),
+      )
+      .orderBy(workingOrderLines.lineNo)
+      .limit(1);
+    departmentName =
+      saved?.name ??
+      counters.find((counter) => counter.departmentId === order.departmentId)?.departmentName;
+  }
   return {
+    ...(departmentName && { departmentName }),
     version: 1,
+    departmentId: order.departmentId,
     at: now.toISOString(),
     number: paid ? order.number : null,
     state,

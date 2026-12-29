@@ -1,3 +1,4 @@
+import { foldForSearch } from "./text-search.js";
 import { wordingLanguage } from "./content-languages.js";
 import { isUuid } from "./ids.js";
 import { isCustomerMenuAddress } from "./menu-document/guest-menu.js";
@@ -10,14 +11,16 @@ function rootPath(
   dictionary: Record<keyof typeof words, string>,
   defaultLanguage: string,
   language?: string,
+  address?: string,
 ) {
   const fallback = wordingLanguage(languages, defaultLanguage, "en");
   const word = dictionary[language ? wordingLanguage(languages, language, fallback) : fallback];
-  return language ? "/" + encodeURIComponent(language) + "/" + word : "/" + word;
+  const root = language ? "/" + encodeURIComponent(language) + "/" + word : "/" + word;
+  return address === undefined ? root : root + "/" + encodeURIComponent(address);
 }
 
-export function customerOrderPath(defaultLanguage: string, language?: string) {
-  return rootPath(orderWords, defaultLanguage, language);
+export function customerOrderPath(defaultLanguage: string, language?: string, address?: string) {
+  return rootPath(orderWords, defaultLanguage, language, address);
 }
 
 export function customerMenuPath(
@@ -25,10 +28,7 @@ export function customerMenuPath(
   address?: string,
   language?: string,
 ): string {
-  return (
-    rootPath(words, defaultLanguage, language) +
-    (address === undefined ? "" : "/" + encodeURIComponent(address))
-  );
+  return rootPath(words, defaultLanguage, language, address);
 }
 
 interface MenuPath {
@@ -48,7 +48,12 @@ export function parseCustomerMenuPath(pathname: string): MenuPath | undefined {
   if (language !== undefined && !/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(language)) return;
   if (!parts.length) return { language };
   const [word, address, detail, dishId] = parts;
-  if (isOrder(word!)) return parts.length === 1 ? { language, ordering: true } : undefined;
+  if (isOrder(word!)) {
+    if (address === undefined) return { language, ordering: true };
+    return parts.length === 2 && isCustomerMenuAddress(address)
+      ? { language, ordering: true, address }
+      : undefined;
+  }
   if (!isMenu(word!)) return;
   if (address === undefined) return { language, list: true };
   if (!isCustomerMenuAddress(address)) return;
@@ -62,4 +67,12 @@ export function parseCustomerMenuPath(pathname: string): MenuPath | undefined {
     isUuid(dishId)
   )
     return { language, address, dishId };
+}
+
+export function collectionAddressWord(name: string) {
+  return foldForSearch(name)
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-/, "")
+    .slice(0, 63)
+    .replace(/-$/, "");
 }

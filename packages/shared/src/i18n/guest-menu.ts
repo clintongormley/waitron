@@ -175,8 +175,11 @@ chooseTime|Choose a time|Elige una hora|Tria una hora|Escolle unha hora
 collectNow|Now|Ahora|Ara|Agora
 readyAbout|ready about {time}|listo sobre las {time}|a punt cap a les {time}|listo sobre as {time}
 menus|Menus|Cartas|Cartes|Cartas
+orderFrom|Order from|Pide en|Demana a|Pide en
+orderFromDepartment|Order from {name}|Pide en {name}|Demana a {name}|Pide en {name}
 orderForCollection|Order for collection|Pedidos para recoger|Comandes per recollir|Pedidos para recoller
 orderToCollect|Order to collect|Pedir para recoger|Demanar per recollir|Pedir para recoller
+collectFrom|Collect from {name}|Recoger en {name}|Recollir a {name}|Recoller en {name}
 collect|Collect|Recoger|Recollir|Recoller
 whenCollect|When will you collect?|¿Cuándo lo recoges?|Quan ho recolliràs?|Cando o recolles?
 collectionToday|Open today at {time}|Abren hoy a las {time}|Obren avui a les {time}|Abren hoxe ás {time}

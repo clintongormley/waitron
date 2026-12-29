@@ -321,7 +321,8 @@ export function savedPicks(edit: ReturnedPick): Picks {
   };
 }
 
-export function basketKey(edition: string) {
+export function basketKey(edition: string, departmentId?: string) {
+  if (departmentId) return JSON.stringify(["guest-basket", "collect", departmentId, edition]);
   return JSON.stringify(["guest-basket", location.pathname.split("/dish/")[0], edition]);
 }
 
@@ -348,7 +349,7 @@ export function dishPrompt(
 
 export function readDraft(
   storageKey: string,
-  collecting: boolean,
+  collecting: import("./collection-page.js").CollectionKeys | undefined,
   menu: PublicGuestMenu,
   counts: Map<string, DishEntry | SetSelection>,
   lost: string[],
@@ -360,7 +361,7 @@ export function readDraft(
   } = { nextSet: 0 };
   try {
     if (collecting) {
-      const saved = JSON.parse(collectionValue("collection-contact") ?? "null") as {
+      const saved = JSON.parse(collectionValue(collecting.contact) ?? "null") as {
         name: string;
         email: string;
       } | null;
@@ -373,11 +374,11 @@ export function readDraft(
   }
   if (!collecting) return result;
   try {
-    const last = JSON.parse(localStorage.getItem("collection-last") ?? "null");
+    const last = JSON.parse(localStorage.getItem(collecting.last) ?? "null");
     if (Array.isArray(last?.entries)) {
       result.last = last;
       if (
-        !collectionValue("collection-contact") &&
+        !collectionValue(collecting.contact) &&
         typeof last.name === "string" &&
         typeof last.email === "string"
       )

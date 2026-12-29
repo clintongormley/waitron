@@ -2552,16 +2552,31 @@ it("leaves room for a new menu visit when dish photos reach their limit", async 
   expect((await ask(app, "/en/menu/lunch")).status).toBe(429);
 });
 
-it("reports a phone across departments without opening the guest chooser", async () => {
+it("reports the first available phone while offering each department separately", async () => {
   const { make, collection } = await collectionApp();
   const live = [null, "+34 123 456 789", "123"].map((phone, i) => ({
     departmentId: String(i),
-    venue: { phone },
+    departmentName: "Counter " + i,
+    departmentAddress: "counter-" + i,
+    defaultLanguage: "en",
+    languages: ["en", "es"],
+    venue: { name: "Terrace", phone },
     ordering: { state: "paused" },
   }));
   const app = await make({ ...collection, live: async () => live });
   const response = await ask(app, "/order");
-  expect(response.status).toBe(404);
+  expect(response.status).toBe(200);
+  const chooser = await response.text();
+  expect(chooser).toContain('"collectionOnly":true');
+  expect(chooser).toContain('"menus":[]');
+  expect(chooser).toContain('"departmentAddress":"counter-2"');
+  expect(chooser).toContain('"departmentName":"Counter 0"');
+  expect((await ask(app, "/es/pedir/old")).headers.get("location")).toBe("/es/pedir");
+  const home = await ask(app, "/");
+  expect(home.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  const both = await home.text();
+  expect(both).toContain('"departmentAddress":"counter-1"');
+  expect(both).toContain('"address":"lunch"');
   expect(response.headers.get("X-Waitron-Collection")).toBe("1");
   expect(response.headers.get("X-Waitron-Collection-Phone")).toBe("+34 123 456 789");
   const available = await ask(app, "/_order/api/live/collect");
@@ -2676,4 +2691,48 @@ it("leaves Cloud's collection contact alone on a refused host", async () => {
   const reply = await ask(app, "/");
   expect(reply.status).toBe(404);
   expect(reply.headers.has("X-Waitron-Collection")).toBe(false);
+});
+
+it("keeps a named collection link on its department even when only another remains", async () => {
+  const { make, collection } = await collectionApp();
+  const counter = (address: string) => ({
+    departmentId: crypto.randomUUID(),
+    departmentAddress: address,
+    departmentName: address.toUpperCase(),
+    venue: { name: "Terrace" },
+    languages: ["en", "es", "ca-valencia"],
+    defaultLanguage: "es",
+    ordering: { state: "open" },
+  });
+  const deli = counter("deli");
+  const restaurant = counter("restaurant");
+  let live: object = [restaurant, deli];
+  const app = await make({ ...collection, live: async () => live });
+  const emailed = await ask(app, "/_order/o/" + "a".repeat(22) + "." + "b".repeat(43));
+  expect(emailed.headers.has("X-Waitron-Collection")).toBe(false);
+  const html = await emailed.text();
+  expect(html).toContain("<title>Terrace</title>");
+  expect(html).toContain('"venueName":"Terrace"');
+  const page = await ask(app, "/pedir/deli");
+  expect(page.status).toBe(200);
+  const body = await page.text();
+  expect(body).toContain(deli.departmentId);
+  expect(body).toContain("<title>Terrace</title>");
+  expect(body).toContain('"venueName":"Terrace"');
+  expect((await ask(app, "/ca-valencia/order/deli")).headers.get("location")).toBe(
+    "/ca-valencia/demanar/deli",
+  );
+  for (const remaining of [{ ...deli, departmentAddress: "snacks" }, restaurant]) {
+    live = remaining;
+    const stale = await ask(app, "/pedir/deli");
+    expect.soft(stale.status).toBe(200);
+    const body = await stale.text();
+    expect.soft(body).toContain('"collectionOnly":true');
+    expect.soft(body).toContain('"departmentName":"' + remaining.departmentName + '"');
+    expect.soft(body).toContain('"departmentAddress":"' + remaining.departmentAddress + '"');
+  }
+  expect(await (await ask(app, "/pedir")).text()).toContain(restaurant.departmentId);
+  expect(await (await ask(app, "/_order/collect")).text()).toContain(restaurant.departmentId);
+  live = { ...restaurant, ordering: { state: "off" } };
+  expect((await ask(app, "/pedir/deli")).headers.get("location")).toBe("/_order/collect");
 });

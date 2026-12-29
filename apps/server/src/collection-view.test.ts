@@ -309,37 +309,42 @@ async function changeableOrder() {
   return { id, menuVersionId, send, press };
 }
 
-it("shows the basket before Change and retries with just one refund", async () => {
-  const { id, menuVersionId, send, press } = await changeableOrder();
-  expect(await view(id)).toMatchObject({
-    cancelUntil: at("12:49").toISOString(),
-    basket: {
-      menuVersionId,
-      wantedAt: one,
-      lines: [{ quantity: 1, setMenuId: null, picks: [{ menuItemId: steak().menuItemId }] }],
-    },
-  });
-  const reply = await press();
-  await waitForRefund();
-  expect(reply).toMatchObject({ order: { state: "cancelled" } });
-  expect(reply).not.toHaveProperty("basket");
-  expect(await view(id)).not.toHaveProperty("basket");
-  vi.setSystemTime(at("13:00"));
-  expect(await press()).toEqual(reply);
-  expect(await press(false)).toMatchObject({ error: { code: "submission.id_reused" } });
-  expect(await suite.db.select().from(refunds)).toMatchObject([{ appliedAmount: 2500 }]);
-  expect(send).toHaveBeenCalledTimes(1);
-});
+it.each([false, true])(
+  "shows the original basket and retries Change with just one refund, second department %s",
+  async (second) => {
+    const { id, menuVersionId, send, press } = await changeableOrder();
+    if (second) await addDeli(suite.db, lunch);
+    expect(await view(id)).toMatchObject({
+      departmentId: lunch.departmentId,
+      cancelUntil: at("12:49").toISOString(),
+      basket: {
+        menuVersionId,
+        wantedAt: one,
+        lines: [{ quantity: 1, setMenuId: null, picks: [{ menuItemId: steak().menuItemId }] }],
+      },
+    });
+    const reply = await press();
+    expect(reply).toMatchObject({ order: { state: "cancelled" } });
+    await waitForRefund();
+    expect(reply).not.toHaveProperty("basket");
+    expect(await view(id)).not.toHaveProperty("basket");
+    vi.setSystemTime(at("13:00"));
+    expect(await press()).toEqual(reply);
+    expect(await press(false)).toMatchObject({ error: { code: "submission.id_reused" } });
+    expect(await suite.db.select().from(refunds)).toMatchObject([{ appliedAmount: 2500 }]);
+    expect(send).toHaveBeenCalledTimes(1);
+  },
+);
 
-it.each(["second department", "pause", "closed", "cutoff", "no basket", "staff cancellation"])(
+it.each(["paused with Deli open", "pause", "closed", "cutoff", "no basket", "staff cancellation"])(
   "keeps the paid order when Change loses eligibility at %s",
   async (why) => {
     const { id, press } = await changeableOrder();
-    if (why === "second department") {
+    if (why === "paused with Deli open") {
       expect(await view(id)).toHaveProperty("basket");
       await addDeli(suite.db, lunch);
     }
-    if (why === "pause")
+    if (why === "pause" || why === "paused with Deli open")
       await withTransaction(suite.db, (tx) =>
         saveSettings(tx, COLLECTION_PAUSE, {
           doc: { [lunch.departmentId]: { paused: true, until: null } },
@@ -369,7 +374,7 @@ it.each(["second department", "pause", "closed", "cutoff", "no basket", "staff c
     expect(result).toMatchObject({
       status: 409,
       error: {
-        code: ["pause", "closed", "second department"].includes(why)
+        code: ["pause", "closed", "paused with Deli open"].includes(why)
           ? "ordering.not_open"
           : "order.cannot_cancel",
       },
@@ -1563,6 +1568,7 @@ it("gives each order the state it is in now, also when its send is repeated", as
     vi.setSystemTime(at(time));
     const shown = await view(await place(body));
     expect.soft(shown, name).toEqual({
+      departmentId: lunch.departmentId,
       version: 1,
       at: at(time).toISOString(),
       readyAt: one,
@@ -2087,6 +2093,9 @@ it("says what can be collected before opening, open, closed and off, in one read
     if (Array.isArray(one)) throw new Error("Expected one counter");
     expect.soft(one.menus[0]?.names.es).toBe("Test offers");
     expect.soft(one, clock).toEqual({
+      departmentId: lunch.departmentId,
+      departmentName: department!.name,
+      departmentAddress: undefined,
       version: 1,
       at: at(clock).toISOString(),
       timeZone: "Europe/Madrid",
