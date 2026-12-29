@@ -2554,6 +2554,8 @@ Comprova qui ha pagat, la data i l’import abans de triar el pagament. Amb un t
 el pagament a este compte. No el pots passar a un altre. Si cal pagar els plats abans que vagen
 a la cuina, Waitron et pregunta primer per les al·lèrgies si encara no has respost per a este grup.
 
+Si el pagament cobrix el compte, Waitron envia de seguida a la cuina els plats pendents de pagament. El compte continua obert.
+
 Suposa que l’empresa ha pagat 10,00 € en reservar.
 
 - Si el menjar costa 14,00 €, cobra els 4,00 € pendents a **Cobra**.

@@ -1,3 +1,4 @@
+import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { checkGuestRefund } from "./guest-advance-refund.js";
 import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
@@ -664,6 +665,8 @@ export async function refundPayment(
                 operator.personId,
                 isDeviceConfig(cfg) ? cfg.origin : null,
               );
+            if (booking && isDeviceConfig(cfg))
+              await releaseWhenNothingOwed(tx, deps, cfg, workingOrderId);
             if (isDeviceConfig(cfg) && (await isReopenedIn(tx, null, workingOrderId)))
               await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
                 unattended: true,

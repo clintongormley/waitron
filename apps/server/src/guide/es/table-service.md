@@ -2518,6 +2518,8 @@ Comprueba quién pagó, la fecha y el importe antes de elegir el pago. Con un to
 pago completo a esta cuenta. No puedes pasarlo a otra. Si hay platos que deben pagarse antes de
 salir a cocina, Waitron pregunta primero por las alergias, salvo que ya hayas respondido para este grupo.
 
+Si el pago cubre la cuenta, Waitron envía a cocina los platos pendientes de pago en ese momento. La cuenta sigue abierta.
+
 Supón que la empresa pagó 10,00 € al reservar.
 
 - Si la comida cuesta 14,00 €, cobra los 4,00 € pendientes en **Cobrar**.

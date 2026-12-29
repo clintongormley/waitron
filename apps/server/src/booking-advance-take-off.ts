@@ -1,4 +1,5 @@
 import "./errors.js";
+import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { eq } from "drizzle-orm";
 import { billPayments, workingOrders, type Transaction } from "@waitron/db";
 import type { BookingPayments } from "@waitron/module";
@@ -98,6 +99,7 @@ export async function takeOffBookingAdvance(
     await seat.usedOnBill(tx, advanceSaleId, (ids) =>
       advancesLeftWaiting(tx, ids).then((left) => left.size > 0),
     );
+  await releaseWhenNothingOwed(tx, deps, cfg, workingOrderId);
   return readTillBalance(tx, workingOrderId, {
     waiting: { seats: deps.bookingPayments, now: reading.instant },
     now: reading.instant,

@@ -879,7 +879,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
     expect(await bookingStatus(bookingId)).toBe("completed");
   });
 
-  it.each(["10.00", "12.00", "5.00", "cancel", "discard"])(
+  it.each(["10.00", "12.00", "22.00", "5.00", "cancel", "discard"])(
     "checks allergies before applying a booking advance at a pay-first table (%s)",
     (mode) =>
       withTablePayFirst(venue, async () => {
@@ -919,12 +919,14 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
         });
         expect(seat.status, JSON.stringify(seat.json)).toBe(200);
         const id = seat.json.tabId as string;
-        await inTx(venue, async (tx) => {
-          const round = await priceTabRound(tx, venue.cfg, id, [
-            { menuItemId: venue.offerFor("Croquettes"), quantity: mode === "cancel" ? "2" : "1" },
-          ]);
-          await insertTabRound(tx, venue.cfg, round, round.rows);
-        });
+        const addRound = () =>
+          inTx(venue, async (tx) => {
+            const round = await priceTabRound(tx, venue.cfg, id, [
+              { menuItemId: venue.offerFor("Croquettes"), quantity: mode === "cancel" ? "2" : "1" },
+            ]);
+            await insertTabRound(tx, venue.cfg, round, round.rows);
+          });
+        await addRound();
         const read = () =>
           venue.db.all(
             sql`select l.sent_at, t.id as ticket, t.quantity from working_order_lines l left join ticket_items t on t.working_order_line_id=l.id where l.working_order_id=${id}`,
@@ -978,12 +980,26 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             venue.operatorId,
           ),
         );
+        const sent = { sent_at: expect.anything(), ticket: expect.anything(), quantity: 1000 };
+        if (amount === "22.00") {
+          const applied = await apply();
+          expect(applied.status).toBe(200);
+          await addRound();
+          const bill = await getBillBalance(venue, id, { now: new Date() });
+          const result = await steps.refund(id, bill.payments[0]!.id, "2.00", {
+            overpaid: true,
+          });
+          expect(result.status, JSON.stringify(result.json)).toBe(200);
+          expect(await statusOf(id)).toBe("open");
+          expect(read()).toEqual([sent, sent]);
+          return;
+        }
         if (amount === "12.00") {
           expect(await apply()).toMatchObject({
             status: 200,
             json: { status: "open", overpaid: "2.00" },
           });
-          expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
+          expect(read()).toEqual([sent]);
           return;
         }
         if (amount === "5.00") {
@@ -996,7 +1012,9 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             status: 200,
             json: { status: "open", outstanding: draft ? "0.00" : "10.00" },
           });
-          expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
+          expect(read()).toEqual(
+            draft ? [sent] : [{ sent_at: null, ticket: null, quantity: null }],
+          );
           const closed = draft
             ? await send(
                 venue.app,
@@ -1014,12 +1032,11 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
                 reasonId: await inTx(venue, cancelReasonId),
                 approver: { personId: venue.adminId, pin: "1234" },
               });
-          const sent = [{ sent_at: expect.anything(), ticket: expect.anything(), quantity: 1000 }];
-          expect(read()).toEqual(sent);
+          expect(read()).toEqual([sent]);
           await expectClosedByButton(venue, venue.cookie, id, closed);
         } else {
           const applied = await apply();
-          expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
+          expect(read()).toEqual([sent]);
           await expectClosedByButton(venue, venue.cookie, id, applied);
           for (let i = 0; i < 2; i++)
             expect(await apply()).toMatchObject({

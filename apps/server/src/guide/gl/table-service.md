@@ -2595,6 +2595,8 @@ Comproba quen pagou, a data e o importe antes de escoller o pagamento. Cun toque
 pagamento a esta conta. Non podes pasalo a outra. Se hai que pagar os pratos antes de que vaian
 á cociña, Waitron pregúntache primeiro polas alerxias se aínda non respondiches por este grupo.
 
+Se o pagamento cobre a conta, Waitron envía decontado á cociña os pratos pendentes de pagamento. A conta segue aberta.
+
 Supoñamos que a empresa pagou 10,00 € ao reservar.
 
 - Se a comida custa 14,00 €, cobra os 4,00 € pendentes en **Cobra**.

@@ -2397,6 +2397,8 @@ Check the payer, date and amount before you choose a payment. One tap adds the f
 this bill. You can’t move it to another bill. If dishes need to be paid for before they go to
 the kitchen, Waitron asks about allergies first unless you’ve already answered for this party.
 
+If the payment covers the bill, Waitron sends the dishes waiting for payment to the kitchen straight away. The bill stays open.
+
 Suppose the company paid €10.00 when it booked.
 
 - For a €14.00 meal, collect the remaining €4.00 in **Pay**.
