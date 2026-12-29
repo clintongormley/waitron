@@ -305,6 +305,7 @@ enriba dos botóns que pechan a conta, ou en **Cobra** mentres quede algo por pa
 non mostra o nome. Ata que a conta se peche, podes corrixir os datos ou indicar outro cliente: escolle **Cambia**,
 ou de novo **⋮** → **Factura completa**. Se ao final o tícket debe seguir sendo tícket, abre os datos do mesmo xeito
 e escolle **Usa un tícket**. Só se emite o último que escolliches.
+Se a súa mesa xa rematou, [faino desde o tícket](table-service.md#print-bill).
 
 Todo se emite cando pechas a conta cos seus botóns ou con **Pecha a mesa**, ou cando un pagamento cobre o saldo pendente
 ([Pechar unha conta sen nada por pagar](table-service.md#close-paid-bill)). Se ninguén a pecha, Waitron
@@ -1656,7 +1657,7 @@ está aberta.
   de reabrir desde o seu tícket.
 
 Para converter o tícket en factura completa, ou para cambiar o cliente, faino desde o tícket en **Contas** antes
-de abrir de novo a conta. Se a conta xa está aberta e non cambiaches nada, escolle antes **Pecha sen cambios**.
+de reabrir a conta. Se a conta xa está aberta e non cambiaches nada, escolle antes **Pecha sen cambios**.
 
 Mentres hai un pagamento con tarxeta ou unha devolución en curso, non podes cambiar nin pechar a conta. Ata que se
 pecha, a conta di **Reaberta** na lista **Abertas** de **Contas**: tócaa para continuar. O tícket dun pedido de

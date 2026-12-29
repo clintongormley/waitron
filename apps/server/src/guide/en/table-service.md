@@ -270,6 +270,7 @@ buttons that close the bill, or on **Pay** while money is still owed. An overpai
 Until the bill closes, you can correct the details or name another customer: choose **Change**, or **⋮** →
 **Full invoice** again. If the receipt should stay a receipt after all, open the details in the same way and
 choose **Receipt instead**. Only your last choice is issued.
+If its table has finished, [do it from the receipt](table-service.md#print-bill) instead.
 
 Everything is issued when you close the bill with its buttons or with **Finish table**, or when a payment covers the balance
 ([Close a bill with nothing left to pay](table-service.md#close-paid-bill)). If nobody closes it, Waitron

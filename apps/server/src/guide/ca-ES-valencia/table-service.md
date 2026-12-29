@@ -271,6 +271,8 @@ amb **Canvia**, damunt dels botons que tanquen el compte, o en **Cobra** mentre 
 pagat de més, el compte no mostra el nom. Fins que el compte no es tanque, pots corregir les dades o indicar un
 altre client: tria **Canvia**, o una altra vegada **⋮** → **Factura completa**. Si al final el tiquet ha de continuar
 sent un tiquet, obri les dades de la mateixa manera i tria **Fes un tiquet**. Només s’emet l’última tria.
+Si la seua taula ja ha acabat, [fes-ho des
+del tiquet](table-service.md#print-bill).
 
 Tot s’emet quan tanques el compte amb els seus botons o amb **Tanca la taula**, o quan un cobrament cobrix el saldo pendent
 ([Tanca un compte sense res per pagar](table-service.md#close-paid-bill)). Si ningú el tanca, Waitron normalment ho

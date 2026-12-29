@@ -282,6 +282,8 @@ cliente** si la cuenta ya tiene factura completa. La cuenta sigue abierta y mues
 pagado de más, la cuenta no muestra el nombre. Hasta que la cuenta se cierre, puedes corregir los datos o indicar
 otro cliente: elige **Cambiar**, o de nuevo **⋮** → **Factura completa**. Si al final el ticket debe seguir siendo
 ticket, abre los datos de la misma forma y elige **Ticket en su lugar**. Solo se emite lo último que elegiste.
+Si su mesa ya ha terminado, [hazlo desde el
+ticket](table-service.md#print-bill).
 
 Todo se emite cuando cierras la cuenta con sus botones o con **Cerrar mesa**, o cuando un cobro cubre el saldo pendiente
 ([Cerrar una cuenta sin nada por pagar](table-service.md#close-paid-bill)). Si nadie la cierra, Waitron
