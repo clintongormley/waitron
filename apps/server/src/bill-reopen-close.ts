@@ -194,7 +194,7 @@ export async function closeReopenedBill(
     correctiveSaleId && (await namesWaitingCustomer(tx, reopening.versionId, correctiveSaleId));
   const filed = named ? correctiveSaleId : undefined;
 
-  if (!sources.forPayment) await refuseSomethingLeft(tx, billId);
+  if (!sources.forPayment || closingAbove.size === 0) await refuseSomethingLeft(tx, billId);
 
   // While the bill is still open, which is the only status whose revision moves.
   await bumpRevisionKeepingPayment(tx, [billId]);
@@ -249,6 +249,7 @@ export async function closeSettledReopenedBill(
   billId: string,
   personId: string | null,
   asked: boolean,
+  forPayment = false,
 ): Promise<void> {
   await closeAndDeliverReopenedBill(
     tx,
@@ -258,7 +259,7 @@ export async function closeSettledReopenedBill(
     personId,
     (changed, emailing) => (!changed ? "unchanged" : emailing ? "emailed" : "printed"),
     undefined,
-    { asked },
+    { asked, ...(forPayment ? { forPayment: true } : {}) },
   );
 }
 

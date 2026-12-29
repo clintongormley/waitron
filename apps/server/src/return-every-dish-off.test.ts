@@ -11,14 +11,26 @@ import { AppError, centsToDecimal, workingOrderId } from "@waitron/shared";
 import { refusedClose } from "./bill-changed-on-both-boxes.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, send, statusOf, strandedPending, type Answer } from "./testing/bill-venue.js";
+import {
+  inTx,
+  seatedWith,
+  send,
+  statusOf,
+  strandedPending,
+  type Answer,
+} from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { repeatRefused } from "./testing/customer-fix.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { chooseFullInvoice, makeFullInvoice, saleOf } from "./testing/full-invoice-give-back.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
-import { reopenInPlace, reopeningsOf } from "./testing/split-after-print-fixture.js";
+import {
+  printBill,
+  reopenInPlace,
+  reopeningsOf,
+  serve,
+} from "./testing/split-after-print-fixture.js";
 import {
   answerNotPaid,
   comesBack,
@@ -464,6 +476,34 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
       expect(agency.holds(now)).toBe(held);
     },
   );
+
+  it("closes both bills when the moved dishes are paid on a reopened bill", async () => {
+    let other = "";
+    const { now, id } = await switched({
+      setUp: async (old) => {
+        const party = await seatedWith(old.venue, "Octopus", "Croquettes", "Croquettes");
+        const bill = party.tabId;
+        other = await on(old).moveToNewBill(bill, 3);
+        on(old).ok(await serve(old.venue, party, bill));
+        on(old).ok(await printBill(old.venue, party, bill));
+        await on(old).settled.pay(other, "cash", "10.00");
+        return bill;
+      },
+      before: async (box, bill) => {
+        await toFull(box, bill);
+        await toFull(box, other);
+      },
+    });
+    await on(now).reopen(other);
+    await on(now).reopen(id);
+    await on(now).moveDish(id, other, 1);
+    await on(now).moveDish(id, other, 2);
+    on(now).ok(await on(now).advances.cash(other, "30.00"));
+    expect([isOpen(now, id), isOpen(now, other)]).toEqual([false, false]);
+    const agency = standInAgency();
+    await agency.file(now);
+    expect(agency.holds(now)).toBe("30.00");
+  });
 
   it("refuses a full invoice made here before the old box's correction came back", async () => {
     const { now, id } = await switched({ before: toFull });

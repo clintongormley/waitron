@@ -1233,6 +1233,9 @@ When one box made a full invoice and the other corrected the receipt, Print can 
 a close that would leave the receipt at −10.00. Paying for dishes moved to a second bill closes the
 first as part of payment. In the two moved-dish examples the simulated agency held 10.00 for
 20.00 paid with the full invoice on the old box, and 20.00 for 30.00 paid with it here.
+When both bills had full invoices here, paying another 30.00 on the reopened second bill
+closed both. The simulated agency held 30.00 against 40.00 paid across the two bills.
+The exception is for payment. Printing the second bill before payment still checks the first.
 In the 42.00 example with a 10.00 credit here and a full invoice there, removing a further 6.00 and
 printing left 16.00 with the simulated agency instead of 26.00. Removing the rest and refunding
 42.00 left the bill open with 16.00 still at the simulated agency. In a separate trial without

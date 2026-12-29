@@ -128,8 +128,8 @@ declare module "@waitron/shared" {
     };
     /** Thrown by `recordCorrection` for a whole-invoice credit (`wholeInvoice`) whose `correction`,
      * at the cent, is not minus `invoiceTotal` net of its `correctionCount` corrective invoices;
-     * when there are any, also when that is zero (unless `returnedCredit` answers for a reopening's
-     * close) or the lines differ from that answer's or `standingCredit`'s in what `standingFor`
+     * when there are any, also when that is zero (unless `returnedCredit` leaves a rate to correct
+     * on a reopening's close) or the lines differ from that answer's or `standingCredit`'s in what `standingFor`
      * compares. Refused before a number is allocated. */
     "sale.correction_not_whole": {
       saleId: string;
