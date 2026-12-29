@@ -1,6 +1,13 @@
 import { spaceCache, spaceUsed } from "./start-failure-space.js";
 import { randomUUID } from "node:crypto";
-import { requestProvenFromBox } from "./request-from-box.js";
+import { mountRecoveryBackup } from "./recovery-backup.js";
+import {
+  type BackupOffer,
+  backupForm,
+  backupOffer,
+  preparingBackup,
+} from "./recovery-backup-page.js";
+import { requestFromBox, requestProvenFromBox } from "./request-from-box.js";
 import { mountRecoveryReset, renderRecoveryReset, resetName } from "./recovery-reset.js";
 import { isSecure } from "./encrypted-connection.js";
 import { mountSetupChoice, setupPasswords, movePath, type SetupChoice } from "./recovery-setup.js";
@@ -44,7 +51,14 @@ import {
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
-import { REPORT_TO_COME, causeUnknown, isStuck, startFailureText } from "./start-failure-cause.js";
+import {
+  REPORT_TO_COME,
+  alteredProtection,
+  backupOffered,
+  causeUnknown,
+  isStuck,
+  startFailureText,
+} from "./start-failure-cause.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
 import { boxMessageLocale, formLine, type BoxMessage } from "./guide-pages.js";
@@ -124,6 +138,7 @@ const boxEnvironment = async ({ roots, baseEnv }: EnvironmentRecoveryDeps) => {
 interface PageParts {
   state?: RecoveryState;
   section?: string;
+  backup?: BackupOffer;
   /** Stands right over Try again. */
   above?: string;
   rows?: string;
@@ -135,6 +150,7 @@ const lineOf = (line: string) =>
 
 /** `place`: read once, when the page is built. */
 type PageDeps = RecoveryDeps & {
+  backupSaved?: boolean;
   place?: Promise<StartFailureBox> | undefined;
   sizes?: ReturnType<typeof spaceCache>;
 };
@@ -151,13 +167,20 @@ async function renderPage(
   const sent = ownCause ? undefined : await deps.reports?.acceptedFor(state.lastErrorCode);
   const box = deps.environment && (await boxEnvironment(deps.environment));
   const place = await deps.place;
-  const text = startFailureText(state, locale, { sent, wayOut: rows !== "", box, place });
+  const text = startFailureText(state, locale, {
+    sent,
+    wayOut: rows !== "" || (!!parts.backup && alteredProtection(state)),
+    box,
+    place,
+  });
   const lines = (text.red ? formLine(text.red) : "") + text.lines.map(lineOf).join("");
-  const retry = text.retry
-    ? `<form method="post" action="/recovery-api/retry" class="box-form">
-${state.triedAgain ? formLine(START_FAILURE_FRAME_WORDS[locale].triedAgain) : ""}<button type="submit">${escapeHtml(page.retry)}</button>
+  const retry =
+    text.retry && !deps.backupSaved
+      ? `<form method="post" action="/recovery-api/retry" class="box-form">
+${state.triedAgain && !(parts.backup && parts.backup !== true) ? formLine(START_FAILURE_FRAME_WORDS[locale].triedAgain) : ""}<button type="submit"${parts.backup ? ' class="secondary"' : ""}>${escapeHtml(page.retry)}</button>
 </form>\n`
-    : "";
+      : "";
+  if (parts.backup) return backupOffer(locale, state, text.title, lines, retry, rows, parts.backup);
   const full = state.lastErrorCode === "storage.disk_full" || state.lastErrorCode === "reset.space";
   const sizes = full && deps.box ? await spaceUsed(deps.box, deps.logDir, locale, deps.sizes) : "";
   return {
@@ -239,7 +262,7 @@ export function startAgainDraw(
 export function recoveryApp(given: RecoveryDeps) {
   // The files of a box with a part still running may be in use, and its page says nothing of them.
   const place = given.box && !isStuck(given.state) ? readStartFailureBox(given.box) : undefined;
-  const deps = { ...given, place, sizes: spaceCache() };
+  const deps = { ...given, place, sizes: spaceCache(), backupSaved: false };
   const app = new Hono();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active = 0;
@@ -249,32 +272,41 @@ export function recoveryApp(given: RecoveryDeps) {
   const id = randomUUID();
   let restarting = false;
   const retry = (source: "pressed" | "automatic") => {
-    if (requested) return;
+    if (requested || deps.backupSaved) return;
     requested = true;
     clearTimeout(timer);
     return deps.onRetry(source);
   };
+  let backup: ReturnType<typeof mountRecoveryBackup> | undefined;
   const arm = () => {
     if (enabled && !requested && !active)
-      timer = setTimeout(
-        () => restartAfterResponse(undefined, () => retry("automatic"), deps.log),
-        300_000,
-      );
+      timer = setTimeout(() => {
+        if (backup?.busy()) arm();
+        else restartAfterResponse(undefined, () => retry("automatic"), deps.log);
+      }, 300_000);
+  };
+  const stopRetry = () => {
+    enabled = false;
+    clearTimeout(timer);
   };
   const startRetry = () => {
-    enabled = !deps.refusedAtStart && !deps.state.refused;
+    enabled = !deps.backupSaved && !deps.refusedAtStart && !deps.state.refused;
     arm();
-    return () => {
-      enabled = false;
-      clearTimeout(timer);
-    };
+    return stopRetry;
   };
   app.use(async (c, next) => {
     const { method, path } = c.req;
     const move = method === "POST" && path === movePath;
     if (move && (requested || restarting)) return c.body(null, 409);
     const form = move || (method === "POST" && path.startsWith("/recovery-api/"));
-    if (!form && !(method === "GET" && ["/", "/recovery-api/report"].includes(path))) return next();
+    if (
+      !form &&
+      !(
+        method === "GET" &&
+        ["/", "/recovery-api/report", "/recovery-api/backup/progress"].includes(path)
+      )
+    )
+      return next();
     clearTimeout(timer);
     active++;
     try {
@@ -325,6 +357,17 @@ export function recoveryApp(given: RecoveryDeps) {
     };
   };
   type View = EnvironmentView & { offers: ReturnType<typeof offersFor> };
+  const canSave = async (offers: View["offers"]) => {
+    const box = await deps.place;
+    return (
+      backupOffered(deps.state) &&
+      box?.is === "main" &&
+      !box.practice &&
+      !(await offers.goBack()) &&
+      !(await offers.reset()) &&
+      !(await offers.discard())
+    );
+  };
   const rowsFor = async ({ locale, secure, offers }: View) => {
     const words = START_FAILURE_FRAME_WORDS[locale];
     const rows = [];
@@ -407,7 +450,7 @@ export function recoveryApp(given: RecoveryDeps) {
     };
   const drawBookings = choicePage(
     (locale) => START_FAILURE_FRAME_WORDS[locale].withoutBookings,
-    (view) => renderBookingsRecovery(view, view.offers.bookings),
+    (view) => renderBookingsRecovery(view, view.offers.bookings, deps.backupSaved),
   );
   const drawGoBack = choicePage(
     (locale) => GO_BACK_WORDS[locale].move,
@@ -466,6 +509,29 @@ export function recoveryApp(given: RecoveryDeps) {
     };
   };
   const pages: Record<string, (view: View) => Promise<BoxMessage>> = {};
+  if (deps.failedStart && (failedStart || backupOffered(deps.state))) {
+    const drawBackup = async (view: View & { unreadable?: boolean }) => {
+      if (!view.secure || view.stopped || !(await canSave(view.offers))) return drawFirst(view);
+      if (view.unreadable)
+        return renderPage(deps, view.locale, {
+          backup: { cause: "damaged" },
+          rows: (await rowsFor(view)).rows,
+        });
+      return backupForm(view, alteredProtection(deps.state));
+    };
+    pages.backup = drawBackup;
+    backup = mountRecoveryBackup(
+      app,
+      deps.failedStart,
+      () => canSave(offersFor(true)),
+      formAnswer(drawBackup),
+      deps.log ?? (() => {}),
+      () => {
+        deps.backupSaved = true;
+        stopRetry();
+      },
+    );
+  }
   if (failedStart) {
     Object.assign(pages, { bookings: drawBookings, [GO_BACK_QUERY]: drawGoBack, reset: drawReset });
     mountBookingsRecovery(app, { ...failedStart, elsewhere }, formAnswer(drawBookings), deps.log);
@@ -524,15 +590,33 @@ export function recoveryApp(given: RecoveryDeps) {
     if (restarting) return c.html(restartingPage(locale, c.req.query("recover") !== undefined));
     const secure = isSecure(c);
     const onBox = requestProvenFromBox(c);
-    const asked = Object.keys(pages).find((query) => c.req.query(query) !== undefined);
+    const asked = Object.keys(pages).find(
+      (query) => c.req.query(query) !== undefined && (query !== "backup" || !requestFromBox(c)),
+    );
+    const view = { locale, secure, offers: offersFor(secure) };
+    const showBackup =
+      !asked && pages.backup && secure && !requestFromBox(c) && (await canSave(view.offers));
+    const result =
+      showBackup && c.req.query("preparing") !== undefined ? backup?.result(c) : undefined;
     const links = new URLSearchParams(asked === undefined ? {} : { [asked]: "" });
+    if (result) links.set("preparing", "");
     if (!onBox && c.req.query(REPORT_QUERY) !== undefined) {
       const report = reportMessage(locale, links);
       links.set(REPORT_QUERY, "");
       return c.html(renderStartFailurePage(locale, report, links));
     }
     const draw = asked === undefined ? drawFirst : pages[asked]!;
-    const page = await draw({ locale, secure, offers: offersFor(secure) });
+    const page =
+      result === "preparing"
+        ? preparingBackup(locale)
+        : result === "failed"
+          ? backupForm(view, alteredProtection(deps.state), true)
+          : result || showBackup
+            ? await renderPage(deps, locale, {
+                backup: result ?? true,
+                rows: result && "name" in result ? "" : (await rowsFor(view)).rows,
+              })
+            : await draw(view);
     return c.html(renderStartFailurePage(locale, page, links));
   });
 
@@ -580,6 +664,7 @@ export function recoveryApp(given: RecoveryDeps) {
   });
 
   app.post("/recovery-api/retry", (c) => {
+    if (deps.backupSaved) return c.body(null, 409);
     restarting = true;
     restartAfterResponse(outgoingOf(c), () => retry("pressed"), deps.log);
     if (!c.req.header("Accept")?.includes("text/html")) return c.json({ ok: true });

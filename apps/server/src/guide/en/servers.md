@@ -104,6 +104,8 @@ Type the word shown, choose **Reset this box** and sign in again if asked. The b
 
 ## Start here when the main box has failed {#emergency}
 
+If you have no spare and the box won’t start, open its HTTPS address on another device. If you see **Save a backup**, choose it and enter an administrator’s password. Keep the page open and check the file in Downloads. Before you restore it with the master key, shut down the old box and leave it off. The file won’t include any later sales. If the page warns that another box cannot start from this copy, use an older backup instead.
+
 Use a spare that has finished joining this venue. Switch off the old main box and keep it off,
 because two running main boxes could take payments and file separately. A switch cannot
 be undone.

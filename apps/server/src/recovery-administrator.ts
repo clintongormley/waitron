@@ -19,16 +19,20 @@ import { boxMessageLocale, formLine } from "./guide-pages.js";
 import { sentFromThisOrigin } from "./own-page.js";
 
 export type AuthorizeAdministrator = (hashes: readonly string[]) => Promise<void>;
-export interface AdministratorChoiceDeps {
+export type AdministratorChoiceDeps = {
   path: string;
   stateDir: string;
   throttleId: string;
-  choose: (authorize: AuthorizeAdministrator) => Promise<string>;
-  onFinished: () => Promise<void>;
   openSetup?: (c: Context, stop: boolean, passwordChecked: boolean) => Response;
   eventPrefix?: string;
   unexpectedFailure?: "failed" | "notFinished";
-}
+} & (
+  | {
+      choose: (authorize: AuthorizeAdministrator) => Promise<string>;
+      onFinished: () => Promise<void>;
+    }
+  | { respond: (authorize: AuthorizeAdministrator, c: Context) => Promise<Response> }
+);
 export type AdministratorView = {
   locale: SupportedLocale;
   secure: boolean;
@@ -108,7 +112,7 @@ export function mountAdministratorChoice(
       const password = form.get("password") ?? "";
       if (!deps.openSetup && !password) return answer(400, { kind: "passwordMissing" });
       let passwordChecked = false;
-      const folder = await deps.choose(async (hashes) => {
+      const authorize: AuthorizeAdministrator = async (hashes) => {
         if (!password) {
           missing = true;
           throw new AppError("setup.owner_required", {});
@@ -127,7 +131,9 @@ export function mountAdministratorChoice(
         if (!verified) throw new AppError("setup.owner_required", {});
         await finish("success");
         passwordChecked = true;
-      });
+      };
+      if ("respond" in deps) return await deps.respond(authorize, c);
+      const folder = await deps.choose(authorize);
       if (deps.openSetup) {
         const response = deps.openSetup(c, false, passwordChecked);
         record("info", "recovery.setup_opened", { password: passwordChecked });
@@ -197,7 +203,7 @@ export function renderEnvironmentSection(input: {
   withoutPassword?: boolean;
   passwordId?: string;
   listed?: string;
-  secureDetail?: string;
+  secureDetail?: string | string[];
   variant?: "secondary" | "danger";
   /** Gives Stop the focus when the form opens. */
   focusStop?: boolean;
@@ -211,7 +217,11 @@ export function renderEnvironmentSection(input: {
   else if (message) error = bottomText(message, locale);
   const explanation = `<p>${escapeHtml(text.detail)}</p>`;
   if (!secure) return `${explanation}${error === "" ? "" : formLine(error)}`;
-  return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
+  const details = [input.secureDetail ?? []]
+    .flat()
+    .map((line) => `<p>${escapeHtml(line)}</p>`)
+    .join("");
+  return `${explanation}${details}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
 ${input.listed === undefined ? "" : `<input type="hidden" name="listed" value="${escapeHtml(input.listed)}">`}
 ${input.withoutPassword ? "" : administratorPasswordField(locale, message, input.passwordId)}
 ${error === "" ? "" : formLine(error)}

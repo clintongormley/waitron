@@ -1,3 +1,5 @@
+import { mountRecoveryBackup } from "./recovery-backup.js";
+import { backupRequest } from "./testing/recovery-backup.js";
 import { randomUUID } from "node:crypto";
 import { EventEmitter, once } from "node:events";
 import { existsSync } from "node:fs";
@@ -729,4 +731,213 @@ it.each(["supervised", "direct"])("a start refused on the spare says so (%s)", a
       },
     );
   expect(await shown(deps.serveRecovery.mock.calls[0]?.[0])).toEqual(IS_SPARE);
+});
+
+it.each([
+  ["a joined spare", paired],
+  ["a spare", spare],
+  ["a handover", move(nodeId, other, "filing_relinquished")],
+  ["a replacement", superseded],
+] as const)(
+  "refuses a stopped backup after %s even with the administrator password",
+  async (_, arrange) => {
+    const roots = await failedBox("production", true, all(withAdmin, arrange));
+    const app = new Hono();
+    mountRecoveryBackup(
+      app,
+      { roots, baseEnv: {} },
+      () => true,
+      async () => "",
+      () => {},
+      () => {},
+    );
+    expect((await backupRequest(app, typed)).status).toBe(409);
+  },
+);
+
+it("requires the offer, another device and an administrator password before making a backup", async () => {
+  const roots = await failedBox("production", true, withAdmin);
+  const app = new Hono();
+  let offered = false;
+  mountRecoveryBackup(
+    app,
+    { roots, baseEnv: {} },
+    () => offered,
+    async () => "",
+    () => {},
+    () => {},
+  );
+  expect((await backupRequest(app, typed)).status).toBe(409);
+  offered = true;
+  expect((await backupRequest(app, typed, { address: "127.0.0.1" })).status).toBe(403);
+  expect((await backupRequest(app, typed, { secure: false })).status).toBe(403);
+  expect((await backupRequest(app, new URLSearchParams("choice=move"))).status).toBe(400);
+  const wrong = new URLSearchParams("choice=move&password=incorrect");
+  expect((await backupRequest(app, wrong)).status).toBe(403);
+  const started = await backupRequest(app, typed);
+  expect(started.status).toBe(303);
+  expect(started.headers.get("location")).toBe("/?preparing");
+  const cookie = started.headers.get("set-cookie")!.split(";")[0]!;
+  expect((await backupRequest(app, "progress")).status).toBe(403);
+  await vi.waitFor(async () => {
+    const progress = await backupRequest(app, "progress", { cookie });
+    expect(await progress.json()).toMatchObject({ status: "refused", cause: "no_key" });
+  });
+});
+
+it.each([
+  [VERSION, 303],
+  ["migrations.incomplete", 303],
+  [FULL, 409],
+  [UNKNOWN, 409],
+] as const)("checks the backup offer on the first page for %s", async (code, expected) => {
+  const roots = await failedBox("production", true, withAdmin);
+  const app = await failedApp(roots, code);
+  const page = await (await backupRequest(app, "")).text();
+  expect(page.includes("&amp;backup=")).toBe(expected === 303);
+  if (code === VERSION) {
+    expect(page).toContain(UNUSABLE);
+    expect(page).toContain("then the backup you saved");
+    expect(page).not.toContain(LOST);
+    for (const options of [{ secure: false }, { address: "127.0.0.1" }])
+      expect(await (await backupRequest(app, "", options)).text()).not.toContain("Save a backup");
+  } else if (code === "migrations.incomplete") {
+    expect(page).not.toContain("then the backup you saved");
+    expect(page).toContain("The restaurant&#39;s data is still on this box.");
+  }
+  await checkBackupRequest(app, expected);
+});
+
+it.each([UNKNOWN, MISSING])("offers a backup after a failed press for %s", async (code) => {
+  const roots = await failedBox("production", true, withAdmin);
+  const app = await failedApp({ ...roots, state: { ...roots.state, triedAgain: true } }, code);
+  const page = await (await backupRequest(app, "")).text();
+  expect(page).toContain("Waitron tried again and did not start.");
+  expect(page).toContain('<button type="submit" class="secondary">Try again</button>');
+  expect(page).toContain("Save a backup");
+  expect(page).toContain("then the backup you saved");
+  expect(page).not.toContain("Another box cannot start from this backup");
+  await checkBackupRequest(app, 303);
+});
+
+it("allows a backup after an altered invoice protection stopped trading, without reopening other choices", async () => {
+  const roots = await failedBox("production", true, withAdmin);
+  await writeRecoveryState(roots.stateDir, {
+    ...roots.state,
+    lastErrorCode: "append_only.triggers_changed",
+    refused: true,
+    refusedTriggers: { missing: [], altered: ["sales_append_only_delete"] },
+  });
+  const deps = entryDeps(roots);
+  await runEntry(deps);
+  const app = deps.serveRecovery.mock.calls[0]![0];
+  for (const action of ["reset", "go-live/back", "bookings/off"]) {
+    expect((await app.request("/recovery-api/" + action, { method: "POST" })).status).toBe(404);
+  }
+  const first = await (await backupRequest(app, "")).text();
+  expect(first).toContain("Save a backup");
+  expect(first).toContain(LOST);
+  expect(first).not.toContain("then the backup you saved");
+  const form = await (await backupRequest(app, "?backup")).text();
+  expect(form).toContain("Another box cannot start from this backup");
+  expect(form).not.toContain("To restore it, you need the master key");
+  await checkBackupRequest(app, 303);
+});
+
+import * as reset from "./recovery-reset.js";
+import * as restore from "./recovery-restore.js";
+
+it.each([
+  ["reset", "Reset this box"],
+  ["discard", "Discard this recovery"],
+])("withholds backups while offering %s", async (choice, label) => {
+  using offerReset = vi.spyOn(reset, "mountRecoveryReset");
+  using offerDiscard = vi.spyOn(restore, "discardOffered");
+  if (choice === "reset") offerReset.mockReturnValue(async () => "assets/setup.js");
+  else offerDiscard.mockResolvedValue("before");
+  const app = await failedApp(await failedBox("production", true, withAdmin), VERSION);
+  const first = await (await backupRequest(app, "")).text();
+  expect(first).toContain(label);
+  expect.soft(first.includes("Save a backup")).toBe(false);
+  expect
+    .soft((await (await backupRequest(app, "?backup")).text()).includes("Save a backup"))
+    .toBe(false);
+  await checkBackupRequest(app, 409);
+});
+
+import * as swap from "./recovery-go-live.js";
+it.each(["practice", "go back"])("withholds backups for %s", async (why) => {
+  using back = vi.spyOn(swap, "goBackOffered");
+  back.mockResolvedValue(why === "go back");
+  const stamp = why === "practice" ? "preproduction" : "production";
+  const roots = await failedBox(stamp, true, withAdmin);
+  const app = await failedApp(roots, VERSION);
+  for (const query of ["", "?backup"] as const)
+    expect.soft(await (await backupRequest(app, query)).text()).not.toContain("Save a backup");
+  await checkBackupRequest(app, 409);
+});
+
+async function checkBackupRequest(app: Hono, expected: number) {
+  const response = await backupRequest(app, typed);
+  if (response.status === 303) {
+    const cookie = response.headers.get("set-cookie")!.split(";")[0]!;
+    expect((await backupRequest(app, "cancel", { cookie })).status).toBe(303);
+  }
+  expect(response.status).toBe(expected);
+}
+
+import * as downloads from "./backup-download.js";
+
+it.each([
+  ["no_key", VERSION, "this box holds no backup key."],
+  ["older_key", VERSION, "backups still use the previous backup key."],
+  ["over_limit", VERSION, "The backup is over 4\u00a0GB"],
+  ["no_room", "migrations.incomplete", "The box does not have enough free space"],
+  ["unknown", VERSION, "The backup file could not be prepared."],
+] as const)("shows the recovery choices after a %s backup refusal", async (cause, code, words) => {
+  const app = await failedApp(await failedBox("production", true, withAdmin), code);
+  const create = downloads.createBackupDownload;
+  using spy = vi.spyOn(downloads, "createBackupDownload");
+  spy.mockImplementation(async (deps) => {
+    const download = await create(deps);
+    if (cause !== "no_key")
+      download.view = () => ({ status: "refused", id: "file", askedBy: "recovery", cause });
+    return download;
+  });
+  const answer = await backupRequest(app, typed);
+  const cookie = answer.headers.get("set-cookie")!.split(";")[0]!;
+  await vi.waitFor(async () =>
+    expect(await (await backupRequest(app, "progress", { cookie })).json()).toMatchObject({
+      status: "refused",
+      cause,
+    }),
+  );
+  const page = await (await backupRequest(app, "?preparing", { cookie })).text();
+  expect(page).toContain('role="alert"');
+  expect(page).toContain(words);
+  expect(page.includes('id="backup-password"')).toBe(cause === "unknown");
+  expect(page.includes(LOST)).toBe(code === VERSION && cause !== "unknown");
+  expect(page).not.toContain("The restaurant&#39;s data is still on this box.");
+  expect(page).not.toContain("&amp;backup=");
+  expect(await (await backupRequest(app, "")).text()).toContain("&amp;backup=");
+});
+
+it("keeps the backup form open for a wrong administrator password on another device", async () => {
+  const app = await failedApp(await failedBox("production", true, withAdmin), VERSION);
+  const form = await (await backupRequest(app, "?backup")).text();
+  expect(form).toContain("To restore it, you need the master key");
+  expect(form).toContain('action="/recovery-api/backup?box-language=en-GB"');
+  for (const options of [{ secure: false }, { address: "127.0.0.1" }]) {
+    expect(await (await backupRequest(app, "?backup", options)).text()).not.toContain(
+      'action="/recovery-api/backup',
+    );
+  }
+  const answer = await backupRequest(app, new URLSearchParams("choice=move&password=incorrect"));
+  expect(answer.status).toBe(403);
+  const page = await answer.text();
+  expect(page).toContain('aria-describedby="backup-password-error"');
+  expect(page).toContain(
+    'id="backup-password-error">This is not an administrator&#39;s password.</p>',
+  );
+  expect(page).not.toContain('value="incorrect"');
 });

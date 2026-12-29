@@ -1,0 +1,97 @@
+const catalan = {
+  laterSales: "Les vendes a partir d’ara no seran a la còpia que has desat.",
+  damaged: "Waitron no pot llegir les dades d’aquest servidor, així que no s’ha desat cap còpia.",
+  save: "Desa una còpia de seguretat",
+  preparing: "S’està preparant el fitxer… No tanquis aquesta pàgina.",
+  check: "Comprova que la còpia sigui a Baixades",
+  again: "Torna-la a desar",
+  off: "Apaga aquest servidor i deixa’l apagat. Les vendes noves no serien a la còpia.",
+  sales: "La còpia que desis aquí inclou totes les vendes d’aquest servidor.",
+  setup:
+    "En aquest dispositiu, obre la pàgina de configuració d’un servidor Waitron que encara no estigui configurat.",
+  choose: "Tria {join} i després la còpia que has desat.",
+  cancel: "Cancel·la",
+  where: "El fitxer es desa a Baixades, en aquest dispositiu.",
+  keep: "Guarda’l bé: pot ser l’única còpia amb les últimes vendes.",
+  key: "Per restaurar la còpia necessites la clau mestra. És a la primera pàgina del paquet de recuperació.",
+  altered:
+    "Un altre servidor no pot arrencar amb aquesta còpia: s’ha modificat la protecció de les seves factures.",
+};
+export const RECOVERY_BACKUP_WORDS = {
+  "en-GB": {
+    laterSales: "Sales from now on will not be in the backup you saved.",
+    damaged: "Waitron cannot read the data on this box, so no backup was saved.",
+    save: "Save a backup",
+    preparing: "Preparing the file… Keep this page open.",
+    check: "Check that the backup is in Downloads",
+    again: "Save it again",
+    off: "Shut down this box and leave it off. New sales on it would not be in the backup.",
+    sales: "The backup you save here includes every sale made on this box.",
+    setup: "On this device, open the setup page of a Waitron box that is not set up yet.",
+    choose: "Choose {join}, then the backup you saved.",
+    cancel: "Cancel",
+    where: "The file is saved in Downloads on this device.",
+    keep: "Keep it safe: it may be the only backup with the latest sales.",
+    key: "To restore it, you need the master key. It is on the first page of the recovery pack.",
+    altered:
+      "Another box cannot start from this backup: the protection of its invoices was changed.",
+  },
+  "es-ES": {
+    laterSales: "Las ventas a partir de ahora no estarán en la copia que has guardado.",
+    damaged:
+      "Waitron no puede leer los datos de este servidor, así que no se ha guardado ninguna copia.",
+    save: "Guardar una copia de seguridad",
+    preparing: "Preparando el archivo… No cierres esta página.",
+    check: "Comprueba que la copia está en Descargas",
+    again: "Guardarla de nuevo",
+    off: "Apaga este servidor y déjalo apagado. Las ventas nuevas en él no estarían en la copia.",
+    sales: "La copia que guardes aquí incluye todas las ventas de este servidor.",
+    setup:
+      "En este dispositivo, abre la página de configuración de un servidor Waitron que aún no esté configurado.",
+    choose: "Elige {join} y después la copia que has guardado.",
+    cancel: "Cancelar",
+    where: "El archivo se guarda en Descargas, en este dispositivo.",
+    keep: "Consérvalo bien: puede ser la única copia con las últimas ventas.",
+    key: "Para restaurar la copia necesitas la clave maestra. Está en la primera página del paquete de recuperación.",
+    altered:
+      "Otro servidor no puede arrancar con esta copia: se ha modificado la protección de sus facturas.",
+  },
+  "ca-ES": catalan,
+  "ca-ES-valencia": {
+    ...catalan,
+    laterSales: "Les vendes a partir d’ara no estaran en la còpia que has guardat.",
+    damaged: "Waitron no pot llegir les dades d’este servidor, així que no s’ha guardat cap còpia.",
+    save: "Guarda una còpia de seguretat",
+    preparing: "S’està preparant el fitxer… No tanques esta pàgina.",
+    check: "Comprova que la còpia estiga en Baixades",
+    again: "Torna-la a guardar",
+    off: "Apaga este servidor i deixa’l apagat. Les vendes noves no estarien en la còpia.",
+    sales: "La còpia que guardes ací inclou totes les vendes d’este servidor.",
+    setup:
+      "En este dispositiu, obri la pàgina de configuració d’un servidor Waitron que encara no estiga configurat.",
+    choose: "Tria {join} i després la còpia que has guardat.",
+    where: "El fitxer es guarda en Baixades, en este dispositiu.",
+    key: "Per a restaurar la còpia necessites la clau mestra. Està en la primera pàgina del paquet de recuperació.",
+    altered:
+      "Un altre servidor no pot arrancar amb esta còpia: s’ha modificat la protecció de les seues factures.",
+  },
+  "gl-ES": {
+    laterSales: "As vendas a partir de agora non estarán na copia que gardaches.",
+    damaged: "Waitron non pode ler os datos deste servidor, así que non se gardou ningunha copia.",
+    save: "Gardar unha copia de seguridade",
+    preparing: "Preparando o ficheiro… Non peches esta páxina.",
+    check: "Comproba que a copia está en Descargas",
+    again: "Gardala de novo",
+    off: "Apaga este servidor e déixao apagado. As novas vendas non estarían na copia.",
+    sales: "A copia que gardes aquí inclúe todas as vendas deste servidor.",
+    setup:
+      "Neste dispositivo, abre a páxina de configuración dun servidor Waitron que aínda non estea configurado.",
+    choose: "Escolle {join} e despois a copia que gardaches.",
+    cancel: "Cancelar",
+    where: "O ficheiro gárdase en Descargas, neste dispositivo.",
+    keep: "Gárdao ben: pode ser a única copia coas últimas vendas.",
+    key: "Para restaurar a copia necesitas a clave mestra. Está na primeira páxina do paquete de recuperación.",
+    altered:
+      "Outro servidor non pode arrancar con esta copia: modificouse a protección das súas facturas.",
+  },
+};

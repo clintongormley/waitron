@@ -1,3 +1,4 @@
+import { RECOVERY_BACKUP_WORDS } from "./i18n/recovery-backup.js";
 import type { Hono } from "hono";
 import { join } from "node:path";
 import { AppError, readVariable } from "@waitron/shared";
@@ -71,6 +72,7 @@ export async function bookingsOffered(deps: FailedStartDeps): Promise<boolean> {
 export async function renderBookingsRecovery(
   view: AdministratorView,
   offered: () => Promise<boolean>,
+  backupSaved = false,
 ): Promise<ChoiceDrawn> {
   const text = BOOKINGS_RECOVERY_WORDS[view.locale];
   if (view.stopped || !(await offered())) return choiceClosed(view, text);
@@ -79,7 +81,9 @@ export async function renderBookingsRecovery(
     path: "/recovery-api/bookings/off",
     passwordId: "bookings-password",
     text,
-    secureDetail: text.secureDetail,
+    secureDetail: backupSaved
+      ? [RECOVERY_BACKUP_WORDS[view.locale].laterSales, text.secureDetail]
+      : text.secureDetail,
     variant: "secondary",
   });
   return { form };

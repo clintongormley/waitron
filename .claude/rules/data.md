@@ -96,7 +96,7 @@ are relative to this file.
   does not own it, a value replaced before the page was built, or a spelling other than raw,
   JSON-escaped once or twice, or URL-encoded still relies on the convention that no code's params and no logged
   message carry a secret. The page's
-  password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch`, the failed-start Bookings-Off action, an unfinished restore's
+  password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch`, the failed-start Bookings-Off action, **Save a backup**, an unfinished restore's
   **Discard this recovery** and **Go back to Preparation**, take
   the administrator password over HTTPS only. For damaged data or settings, **Open setup** uses the
   same form, omitting the password only when the administrators cannot be read. The first two's Move choices, the last two and **Reset this

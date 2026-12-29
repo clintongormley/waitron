@@ -4,6 +4,7 @@ import {
   PACK_KEY_LABEL,
   SETUP_PACK_LEAD,
 } from "@waitron/recovery-pack/src/i18n/pack-words.js";
+import { BACKUP_FAILURES } from "@waitron/shared/src/i18n/backup-failures.js";
 import { basqueLanguageSettings } from "./strings/language-settings-eu.js";
 import { basqueVenueSettings } from "./strings/venue-settings-eu.js";
 import { basqueAppearance } from "./strings/appearance-eu.js";
@@ -3116,19 +3117,12 @@ export const en = {
   "backup.download.leave":
     "The file downloads by itself when ready, if the Dashboard is still open.",
   "backup.download.notice_ready": "The backup file has not been downloaded yet.",
-  "backup.download.notice_failed": "The backup file could not be prepared.",
+  ...BACKUP_FAILURES["en-GB"],
   "backup.download.ready": "The box keeps the file until {time}.",
   "backup.download.delete": "Delete the file",
   "backup.download.delete_question": "Delete the file?",
-  "backup.download.refused.over_limit": "The backup is over 4\u00a0GB, the most you can download.",
-  "backup.download.refused.no_room":
-    "The box does not have enough free space to prepare the backup file.",
   "backup.download.refused.no_room_figures":
     "The box does not have enough free space to prepare the backup file: {needed} needed, {free} free.",
-  "backup.download.refused.no_key":
-    "The file was not prepared because this box holds no backup key.",
-  "backup.download.refused.older_key":
-    "The file was not prepared because the box's backups still use the previous backup key.",
   "backup.download.refused.settings_changed":
     "The file was not prepared because the backup settings changed.",
   "backup.download.refused.box_restarted": "The box restarted before the backup file was ready.",
@@ -8775,20 +8769,12 @@ export const es: Record<StringKey, string> = {
   "backup.download.leave":
     "El archivo se descargará automáticamente cuando esté listo si el panel sigue abierto.",
   "backup.download.notice_ready": "El archivo de la copia de seguridad aún no se ha descargado.",
-  "backup.download.notice_failed": "No se pudo preparar el archivo de la copia de seguridad.",
+  ...BACKUP_FAILURES["es-ES"],
   "backup.download.ready": "El servidor conserva el archivo hasta las {time}.",
   "backup.download.delete": "Eliminar el archivo",
   "backup.download.delete_question": "¿Eliminar el archivo?",
-  "backup.download.refused.over_limit":
-    "La copia supera los 4\u00a0GB, el máximo que se puede descargar.",
-  "backup.download.refused.no_room":
-    "El servidor no tiene espacio libre suficiente para preparar el archivo de la copia.",
   "backup.download.refused.no_room_figures":
     "El servidor no tiene espacio libre suficiente para preparar el archivo de la copia: necesita {needed} y tiene {free} libres.",
-  "backup.download.refused.no_key":
-    "El archivo no se ha preparado porque este servidor no tiene clave de las copias.",
-  "backup.download.refused.older_key":
-    "El archivo no se ha preparado porque las copias del servidor siguen usando la clave anterior.",
   "backup.download.refused.settings_changed":
     "El archivo no se ha preparado porque han cambiado los ajustes de las copias.",
   "backup.download.refused.box_restarted":

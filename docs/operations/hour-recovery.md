@@ -4,6 +4,8 @@ Choose a usable archive, bucket copy or Waitron Cloud backup, then find the reco
 holds that copy's master key. A pack made with a newer master key does not open an older
 backup. A backup file opens with that master key; keep your Cloud login separate from it.
 
+If you use **Save a backup** on the failed-start page, check the file in Downloads and leave the old box off. The pause in automatic retries lasts only until the process restarts.
+
 ## Switch a running box after an invoice identity conflict
 
 When a filing response conflicts with this box's active invoice identity, new invoices and new

@@ -125,6 +125,24 @@ export function setupAfterFailure(state: RecoveryState): boolean {
   return cause === DATA || cause === SETTINGS;
 }
 
+export function alteredProtection(state: RecoveryState) {
+  return (
+    state.lastErrorCode === "append_only.triggers_changed" &&
+    !!state.refusedTriggers?.altered.length
+  );
+}
+
+export const failedUpdate = (state: RecoveryState) => layoutOf(state) === UPDATE;
+
+export function backupOffered(state: RecoveryState) {
+  const layout = layoutOf(state);
+  if (alteredProtection(state)) return true;
+  if (state.lastErrorCode === "append_only.triggers_changed")
+    return !!state.triedAgain && !!state.refusedTriggers?.missing.length;
+  if (state.refused) return false;
+  return layout === VERSION || layout === UPDATE || (layout === UNKNOWN && !!state.triedAgain);
+}
+
 export const isStuck = (state: RecoveryState) => state.lastErrorCode === HOLDER_STALLED;
 
 /** One way to open the restaurant on another box; `join` is the name `{join}` stands for. */

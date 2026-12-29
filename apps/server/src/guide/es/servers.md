@@ -115,6 +115,8 @@ Escribe la palabra que aparece, elige **Restablecer este servidor** y vuelve a i
 
 ## Iniciar aquí si ha fallado el servidor principal {#emergency}
 
+Si no tienes servidor de reserva y el servidor no arranca, abre su dirección HTTPS en otro dispositivo. Si aparece **Guardar una copia de seguridad**, elige esa opción e introduce la contraseña de un administrador. Deja la página abierta y comprueba el archivo en Descargas. Antes de restaurarlo con la clave maestra, apaga el servidor anterior y déjalo apagado. El archivo no incluirá las ventas posteriores. Si la página avisa de que otro servidor no puede arrancar con esta copia, usa una copia anterior.
+
 Usa un servidor de reserva que haya terminado de unirse a este local. Apaga el servidor principal
 anterior y mantenlo apagado, porque dos servidores principales encendidos podrían cobrar y enviar
 registros por separado. El cambio no se puede deshacer.

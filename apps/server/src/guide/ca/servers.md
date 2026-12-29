@@ -120,6 +120,8 @@ configuració inicial i tria com vols configurar el servidor.
 
 ## Si falla el servidor principal, comença aquí {#emergency}
 
+Si no tens servidor de reserva i el servidor no arrenca, obre’n l’adreça HTTPS en un altre dispositiu. Si veus **Desa una còpia de seguretat**, tria aquesta opció i introdueix la contrasenya d’un administrador. Deixa la pàgina oberta i comprova el fitxer a Baixades. Abans de restaurar-lo amb la clau mestra, apaga el servidor anterior i deixa’l apagat. El fitxer no inclourà les vendes posteriors. Si la pàgina avisa que un altre servidor no pot arrencar amb aquesta còpia, fes servir una còpia anterior.
+
 Fes servir un servidor de reserva que ja s’hagi incorporat al local. Apaga el principal antic
 i deixa’l apagat. Dos servidors principals en marxa podrien cobrar i enviar registres a Hisenda
 per separat. El canvi és irreversible.
