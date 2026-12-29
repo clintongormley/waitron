@@ -1688,7 +1688,10 @@ it.each(["allowed", "own part", "sign in", "remount", "stop", "changed"])(
     if (direct) expect(signIn).not.toHaveBeenCalled();
     else
       expect(signIn).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "permission_sign_in.take", permission: "payment.take" }),
+        expect.objectContaining({
+          title: "permission_sign_in.keep_tip",
+          permission: "payment.take",
+        }),
       );
     if (mode === "stop") {
       await expect.poll(() => button()?.hasAttribute("disabled")).toBe(false);

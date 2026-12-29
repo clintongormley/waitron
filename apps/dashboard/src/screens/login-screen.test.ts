@@ -323,6 +323,37 @@ describe("login-screen", () => {
     },
   );
 
+  it("opens permission sign-in empty and preserves the saved account through Change and Google", async () => {
+    const saved = JSON.stringify({ email: "saved@example.test", method: "password" });
+    localStorage.setItem("waitron-login-preference", saved);
+    const navigate = vi.fn();
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+      api: stubApi(),
+      navigate,
+      continuation: true,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=email]")?.value).toBe("");
+    await continueWithEmail(el);
+    root.querySelector<HTMLElement>("[data-test=change-account]")!.click();
+    await flush(el);
+    expect.soft(localStorage.getItem("waitron-login-preference")).toBe(saved);
+    root.querySelector<HTMLElement>("[data-test=google-login]")!.click();
+    await flush(el);
+    expect(navigate).toHaveBeenCalledWith("https://accounts.google.test/login");
+    expect(localStorage.getItem("waitron-login-preference")).toBe(saved);
+  });
+
+  it("fills the permission window even for a wide heading", async () => {
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+      api: stubApi(),
+      continuation: true,
+    });
+    el.style.width = "532px";
+    expect(el.shadowRoot!.querySelector<HTMLElement>(".screen")!.offsetWidth).toBe(el.offsetWidth);
+  });
+
   it("restores a remembered Google method without redirecting until clicked", async () => {
     localStorage.setItem(
       "waitron-login-preference",

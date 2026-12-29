@@ -282,7 +282,7 @@ export class OrderDetailDialog extends LitElement {
           "refundId" in request
             ? "permission_sign_in.check_payment"
             : "overpaid" in request
-              ? "permission_sign_in.take"
+              ? "permission_sign_in.keep_tip"
               : "permission_sign_in.refund";
         await signInInPlace(continuation, permission, title, {
           key: ORDER_SETTLEMENT,

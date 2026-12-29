@@ -109,6 +109,10 @@ export class LoginScreen extends LitElement {
         --wt-form-actions-surface: var(--wt-color-surface-raised);
       }
 
+      .screen.continuation {
+        max-width: none;
+      }
+
       .field {
         display: block;
         margin-bottom: var(--wt-space-4);
@@ -265,9 +269,8 @@ export class LoginScreen extends LitElement {
   /** Holds back the passkey autofill and Google reads while the person may prove already signed in. */
   @property({ attribute: false }) checkingSession = false;
   @property({ attribute: false }) reload: () => void = () => location.reload();
-  private readonly rememberedLogin = readLoginPreference();
   @state() private busy = false;
-  @state() private email = this.rememberedLogin?.email ?? "";
+  @state() private email = "";
   @state() private password = "";
   private temporaryPassword = "";
   @state() private recovery: "sent" | "resend" | null = null;
@@ -283,12 +286,12 @@ export class LoginScreen extends LitElement {
     | "factor"
     | "reset-password"
     | "setup-account"
-    | "setup-passkey" = this.rememberedLogin?.method ?? "email";
-  private rememberedEmail = this.rememberedLogin?.email;
+    | "setup-passkey" = "email";
+  private rememberedEmail: string | undefined;
   private offerAfterLogin = false;
   private completedLogin: CompletedLogin | null = null;
   @state() private passkeyFactorRequired = false;
-  @state() private rememberEmail = this.rememberedLogin?.persistent ?? false;
+  @state() private rememberEmail = false;
   private readonly resetSentAt = new Map<string, number>();
   #codeDeadline = 0;
   #emailAvailable = false;
@@ -380,13 +383,23 @@ export class LoginScreen extends LitElement {
     document.addEventListener("visibilitychange", this.#onPasskeyWake);
     window.addEventListener("focus", this.#onPasskeyWake);
     if (this.noticeCode === "node.reset") return;
-    if (this.rememberedLogin !== null && this.step === "password") this.#focusField("password");
+    if (!this.hasUpdated && !this.continuation) {
+      const saved = readLoginPreference();
+      if (saved) {
+        this.email = saved.email;
+        this.rememberedEmail = saved.email;
+        this.step = saved.method;
+        this.rememberEmail = saved.persistent;
+      }
+    }
+    if (this.rememberedEmail !== undefined && this.step === "password")
+      this.#focusField("password");
     if (!this.checkingSession) this.#prepareWaysToSignIn();
   }
 
   #prepareWaysToSignIn(): void {
     if (this.noticeCode === "node.reset") return;
-    if (this.rememberedLogin === null) void this.#conditionalPasskeyLogin();
+    if (this.rememberedEmail === undefined) void this.#conditionalPasskeyLogin();
     void this.#readConfiguration().catch(() => undefined);
   }
 
@@ -630,7 +643,7 @@ export class LoginScreen extends LitElement {
   }
 
   #cancelLogin(): void {
-    forgetLoginPreference();
+    if (!this.continuation) forgetLoginPreference();
     this.#resetLoginForm();
   }
 
@@ -1112,7 +1125,8 @@ export class LoginScreen extends LitElement {
       const { authorizationUrl } = await this.api.beginGoogleLogin();
       if (!this.#current(generation)) return;
       this.#clearSecrets();
-      prepareGoogleLoginPreference(this.rememberEmail, this.rememberedEmail);
+      if (!this.continuation)
+        prepareGoogleLoginPreference(this.rememberEmail, this.rememberedEmail);
       preparePermissionReturn(window.location.pathname);
       this.navigate(authorizationUrl);
     } catch (error) {
@@ -1327,7 +1341,7 @@ export class LoginScreen extends LitElement {
     const invitation = this.step === "setup-account";
     return html`
       <div
-        class="screen"
+        class=${this.continuation ? "screen continuation" : "screen"}
         @click=${(event: Event) => {
           if (event.target instanceof Element && event.target.closest("wt-button, a, label, input"))
             this.#dismissSessionNotice();
