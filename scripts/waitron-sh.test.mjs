@@ -514,6 +514,7 @@ case "$2" in
       exit 0
     fi
     if [ -n "\${WT_LEAVES:-}" ]; then
+      if [ "$WT_LEAVES" = empty ]; then mkdir -p "\${WAITRON_DIR}.upgrades/attempt"; kill -HUP $$; fi
       mkdir -p "\${WAITRON_DIR}.upgrades/attempt/copies"
       printf '%s\n' "$WT_LEAVES" > "\${WAITRON_DIR}.upgrades/attempt/attempt.json"
       exit 1
@@ -1165,6 +1166,9 @@ describe("waitron.sh recovery owner", () => {
 
   it.each([
     [{ target: "old", restored: true, failure: "checks failed" }, "The old version was put back."],
+    [{ target: "old", restored: true, copied: false }, "Waitron was not upgraded."],
+    [{ target: "candidate", notOpened: "sales", failedParts: ["print-agent"] }, "print agent"],
+    [{ target: "candidate", notOpened: "sales", failedParts: ["app"] }, "server"],
     [{ target: "candidate", notOpened: "sales" }, "The new version stayed installed"],
   ])("reports a failed manual install %j", (outcome, sentence) => {
     const sb = sandbox({ systemd: true });
@@ -1178,16 +1182,21 @@ describe("waitron.sh recovery owner", () => {
     expect(result.stdout).not.toContain("Waitron is ready");
   });
 
-  it.each(["candidate", "committed"])("restarts recovery after interruption in %s", (phase) => {
-    const sb = sandbox({ systemd: true });
-    installedBox(sb);
-    const result = run(sb, ["install", "my-branch"], {
-      WAITRON_SH_REFRESHED: "1",
-      WT_LEAVES: JSON.stringify({ mode: "manual", phase }),
-    });
-    expect(result.status).toBe(1);
-    expect(loggedCalls(sb).some((call) => call.includes("restart waitron-app.service"))).toBe(true);
-  });
+  it.each(["empty", "candidate", "committed"])(
+    "restarts recovery after interruption in %s",
+    (phase) => {
+      const sb = sandbox({ systemd: true });
+      installedBox(sb);
+      const result = run(sb, ["install", "my-branch"], {
+        WAITRON_SH_REFRESHED: "1",
+        WT_LEAVES: phase === "empty" ? phase : JSON.stringify({ mode: "manual", phase }),
+      });
+      expect(result.status).toBe(phase === "empty" ? 129 : 1);
+      expect(loggedCalls(sb).some((call) => call.includes("restart waitron-app.service"))).toBe(
+        true,
+      );
+    },
+  );
 
   it("says when a manual opening is unfinished", () => {
     const sentence = "The manual upgrade has not finished opening Waitron.";
@@ -1260,6 +1269,7 @@ describe("waitron.sh manual upgrade invocation", () => {
       expect(composeCalls(sb).some((call) => /^up\b/.test(call))).toBe(false);
       if (held) {
         expect(result.stderr).toContain("upgrade pending");
+        expect(result.stderr).toContain("waitron.sh restore | waitron.sh keep");
         expect(calls).not.toContain("restart waitron-app.service");
         expect(result.stdout).not.toContain("Waitron is ready");
       }

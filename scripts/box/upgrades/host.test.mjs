@@ -2738,6 +2738,7 @@ describe("a chosen version that does not open", () => {
         await up(args);
         return { stdout: "" };
       }
+      if (args.at(-1) === "sale" && docker.refuseSale) throw new Error("sale refused");
       for (const check of ["readiness", "sale"])
         if (args.at(-1) === check) return { stdout: JSON.stringify([{ name: check, ok: true }]) };
       if (file === "du" && calls.filter((call) => call[0] === "-sk").length === 2) {
@@ -3124,6 +3125,18 @@ describe("a chosen version that does not open", () => {
     expect(box.count("sales")).toBe(2);
   });
 
+  it("restores a configured box after a failed manual test sale", async () => {
+    const box = await night();
+    box.docker.refuseSale = true;
+    expect(await box.applyByHand()).toMatchObject({
+      target: "old",
+      restored: true,
+      failure: "sale refused",
+    });
+    expect(box.docker.app).toMatchObject(oldAgain);
+    expect(await box.attempts()).toEqual([]);
+  });
+
   it("uses the installed server socket and tells the operator about the wait", async () => {
     const box = await night();
     const messages = vi.spyOn(process.stderr, "write");
@@ -3180,6 +3193,7 @@ describe("a chosen version that does not open", () => {
       expect(await box.applyByHand(() => true)).toMatchObject({
         target: "candidate",
         notOpened: expect.any(String),
+        failedParts: [why === "already stopped" ? "stopped" : "app"],
       });
       expect(box.docker.app).toMatchObject(opensAgain);
       expect(await box.attempts()).toEqual([]);
@@ -3192,6 +3206,18 @@ describe("a chosen version that does not open", () => {
   );
 
   /** The box as it is after a power cut while the new version was opening. */
+  it("requires a terminal to keep a failed manual upgrade after losing the copy", async () => {
+    const box = await cutWhileOpening();
+    const directory = await box.attempt();
+    const saved = { ...(await box.marker()), phase: "awaiting-choice", mode: "manual" };
+    await writeFile(join(directory, "attempt.json"), JSON.stringify(saved));
+    rmSync(join(directory, "copies"), { recursive: true });
+    const tty = process.stdin.isTTY;
+    onTestFinished(() => (process.stdin.isTTY = tty));
+    process.stdin.isTTY = false;
+    await expect(box.recover("keep")).rejects.toThrow("Keep was not confirmed.");
+  });
+
   async function cutWhileOpening() {
     const box = await night();
     box.docker.opening = () => (box.docker.down = () => true);

@@ -116,7 +116,7 @@ Si no uses impressores o lectors de targetes, tria **Marca com a no necessari** 
 
 Consulta **Versió de Waitron** per a saber quan ha acabat l’intent i si el servidor ha
 instal·lat la versió oferta o ha tornat a l’anterior.
-Abans de la primera actualització automàtica, esta fila només apareix mentres hi ha un avís sobre una actualització o el permís continua vigent.
+Abans de la primera actualització, esta fila només apareix mentres hi ha un avís sobre una actualització o el permís continua vigent.
 Si reps un correu que t’avisa que s’ha
 tornat a la versió anterior, obri **Sistema → Estat del servidor → Actualitzacions** i comprova esta fila.
 
@@ -157,7 +157,7 @@ i el servidor mostra la pàgina de recuperació, continua esperant este horari,
 però normalment no espera que es tanquen els comptes ni que hi haja una còpia de seguretat al dia.
 Un servidor que en té un altre de reserva encara no instal·la versions noves a soles.
 
-La campana avisa els responsables i administradors quan una actualització automàtica no s’ha
+La campana avisa els responsables i administradors quan una actualització no s’ha
 completat i el servidor ha tornat a la versió anterior, quan una actualització automàtica ha
 instal·lat una versió nova que al principi no va arrencar bé, quan no s’ha instal·lat una versió nova
 perquè no s’ha pogut confirmar que hi haja una còpia de seguretat al dia fora del servidor,

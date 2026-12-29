@@ -1344,11 +1344,14 @@ cmd_checked_install() (
   if [ "$mode" = manual ]; then
     if [ -n "$target" ] && is_release_tag "$current"; then apply+=(--from "${current#v}"); fi
     trap 'exit 1' HUP INT TERM
-    trap 'if upgrade_pending; then flock -u 9; exec 9>&-; as_root systemctl --no-block restart waitron-app.service; fi; rm -rf -- "$stage"' EXIT
+    trap 'if compgen -G "${WAITRON_DIR}.upgrades/*" >/dev/null; then flock -u 9; exec 9>&-; as_root systemctl --no-block restart waitron-app.service; fi; rm -rf -- "$stage"' EXIT
   fi
   result="$(upgrade_cli "${apply[@]}" bash "$WAITRON_HOST_DIR/waitron.sh" __candidate "$ref" "$metadata" "$WAITRON_DIR" "$@")" || status=$?
   if [ "$mode" != manual ] || [[ "$result" != *'"target":"old"'* ]]; then
     [ -z "$result" ] || printf '%s\n' "$result"
+  fi
+  if [ "$mode" = manual ] && grep -qs '"phase":"awaiting-choice"' "${WAITRON_DIR}.upgrades"/*/attempt.json; then
+    echo "waitron.sh restore | waitron.sh keep (only during setup or with an unusable copy, without a producer change)" >&2
   fi
   [ "$status" -eq 0 ] || { say_opening_unfinished >&2 || true; exit "$status"; }
   trap 'rm -rf -- "$stage"' EXIT
@@ -1361,11 +1364,18 @@ cmd_checked_install() (
   as_root systemctl --no-block restart waitron-app.service
   if [[ "$result" == *'"target":"old"'* ]]; then
     "$HOST_NODE" -e 'console.error(JSON.parse(process.argv[1]).failure)' "$result"
+    if [[ "$result" == *'"copied":false'* && "$result" == *'"restored":true'* ]]; then die "Waitron was not upgraded."; fi
     if [[ "$result" == *'"restored":true'* ]]; then die "The old version was put back."; fi
     die "Waitron was not upgraded. The old version is running."
   fi
   if [[ "$result" == *'"notOpened":'* ]]; then
-    die "The new version stayed installed but failed its health check."
+    local part="Waitron"
+    case "$result" in
+      *'"failedParts":["print-agent"]'*) part="The print agent" ;;
+      *'"failedParts":["app","print-agent"]'*) part="The server and print agent" ;;
+      *'"failedParts":["app"]'*|*'"failedParts":["stopped"]'*) part="The server" ;;
+    esac
+    die "The new version stayed installed. $part failed the health check."
   fi
   announce_ready
 )

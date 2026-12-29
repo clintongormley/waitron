@@ -117,7 +117,7 @@ Si no usas impresoras o lectores de tarjetas, elige **Marcar como no necesario**
 
 Consulta **Versión de Waitron** para ver cuándo terminó el intento y si el servidor
 instaló la versión ofrecida o volvió a la anterior.
-Antes de la primera actualización automática, esta fila solo aparece mientras hay un aviso sobre una o el permiso sigue vigente.
+Antes de la primera actualización, esta fila solo aparece mientras hay un aviso sobre una o el permiso sigue vigente.
 Si recibes un correo sobre una actualización revertida,
 abre **Sistema → Estado del servidor → Actualizaciones** y consulta esta fila.
 
@@ -158,7 +158,7 @@ arranca y el servidor muestra la página de recuperación, sigue esperando a ese
 pero normalmente no espera a que se cierren las cuentas ni a que haya una copia de seguridad al día. Un servidor que tiene otro de
 reserva todavía no instala versiones nuevas por sí solo.
 
-La campana avisa a los encargados y administradores cuando una actualización automática no ha
+La campana avisa a los encargados y administradores cuando una actualización no ha
 terminado y el servidor ha vuelto a la versión anterior, cuando una actualización automática ha
 instalado una versión nueva que al principio no arrancó bien, cuando no se ha instalado una versión
 nueva porque no se ha podido confirmar que haya una copia de seguridad al día fuera del servidor,

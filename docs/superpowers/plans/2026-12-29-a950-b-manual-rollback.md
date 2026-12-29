@@ -44,12 +44,13 @@ versions so the overnight offer skips that release and still accepts another.
 Adapt the manual and power-cut rehearsals without adding tests of the rehearsal itself. Once lane A frees the emulator, repeat
 `upgrade-goes-back` with manual install for run 2. Kill the new server before it becomes
 healthy. Require the old version running with identical sales and fiscal records.
+The watcher extended the size range at 17:08 for review fixes only.
 Two independent Claude reviews cover restart and data protection. The owner lands B.
 
 ```
 Land-check:
-product: 30-90
-tests: 110-200
+product: 30-110
+tests: 110-240
 files:
 - scripts/box/upgrades/host*.mjs
 - scripts/box/upgrades/transaction*.mjs
@@ -63,6 +64,7 @@ files:
 - bench/box-installer/run.mjs
 - bench/box-installer/README.md
 - scripts/box/upgrade-rehearsal.test.mjs
+- apps/server/src/guide/*/box-status.md
 - deploy/README.md
 - docs/backlog/box.md
 - docs/operations/release.md

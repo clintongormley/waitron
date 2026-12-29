@@ -167,7 +167,7 @@ async function openOrGoBack(directory, host, marker, resultPath) {
       const failure = `the new version did not open (${opened.join(", ")})`;
       return restore(directory, host, { ...marker, failure }, resultPath);
     }
-    marker = { ...marker, notOpened };
+    marker = { ...marker, notOpened, failedParts: opened };
   }
   // Before the save: if that fails, the normal restart rules are already back.
   await host.start(candidate);

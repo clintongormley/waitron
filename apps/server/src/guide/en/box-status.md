@@ -108,7 +108,7 @@ If you don’t use printers or card readers, choose **Mark as not needed** on th
 
 Check **Waitron version** to see when the attempt finished and whether your box installed
 the offered version or went back to the previous one.
-Before the first automatic upgrade, this row shows only while there is a warning about one or your permission is in effect.
+Before the first upgrade, this row shows only while there is a warning about one or your permission is in effect.
 If you receive an email about an upgrade
 that rolled back, open **System → Box status → Upgrades** and check this row.
 
@@ -144,7 +144,7 @@ cannot, it normally keeps its version and tries again the next night. If Waitron
 start and the box shows the recovery page, it still waits for these hours, but normally
 for neither open bills nor the backup. A box with a spare does not install new versions by itself yet.
 
-The bell warns managers and administrators when an automatic upgrade did not finish and the box went
+The bell warns managers and administrators when an upgrade did not finish and the box went
 back to the previous version, when an automatic upgrade installed a new version that did not start
 properly at first, when a new version was not installed because an up-to-date backup outside the box
 could not be confirmed, or when a new version has been waiting for more than 14 days.
