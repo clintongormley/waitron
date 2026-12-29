@@ -48,6 +48,7 @@ export const basqueBackupRecovery = {
   "backup_key_dialog.unconfirmed":
     "{number}. gakoa gorde da, baina Waitron zerbitzariak ezin izan du berretsi segurtasun-kopiek hori erabiltzen dutenik.",
   "master_key_dialog.heading": "Gako nagusi berria sortu nahi duzu?",
+  "todo.dismissed": "Abisua baztertu da: {name}",
   "todo.title": "Egiteke",
   "todo.tills_title": "Kutxak",
   "todo.pack": "Ez da deskargatu, inprimatu edo kopiatu. Segurtasun-kopiak irekitzeko behar duzu.",

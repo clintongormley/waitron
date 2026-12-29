@@ -2090,9 +2090,8 @@ export class DashboardApp extends LitElement {
       <dashboard-recovery-pack-dialog
         .api=${this.api}
         @recovery-pack-closed=${async (event: CustomEvent<Promise<void> | undefined>) => {
-          const tasks = this.renderRoot.querySelector("dashboard-still-to-do");
           await event.detail;
-          if (tasks?.isConnected) void tasks.refresh();
+          void this.renderRoot.querySelector("dashboard-still-to-do")?.refresh();
         }}
       ></dashboard-recovery-pack-dialog>
       <dashboard-fresh-sign-in-dialog

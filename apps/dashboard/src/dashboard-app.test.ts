@@ -14416,6 +14416,7 @@ describe("Still to do on live Overview", () => {
     root.querySelector<HTMLElement>("[data-test=dismiss]")!.click();
     await expect.poll(() => root.querySelector("[role=alert]")?.textContent?.trim()).toBeTruthy();
     expect(root.querySelector("[data-test=email]")).toBeTruthy();
+    expect(root.activeElement).toBe(root.querySelector("[data-test=dismiss]"));
     expect(root.querySelector("wt-toast")).toBeNull();
   });
 
@@ -14593,9 +14594,44 @@ describe("Still to do on live Overview", () => {
     dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-test=key-continue]")!.click();
     await flush(el);
     vi.mocked(api.getStillToDo).mockResolvedValue([]);
+    tasks(el)!.querySelector<HTMLElement>("[data-test=pack]")!.focus();
     used.resolve(true);
     await flush(el);
     expect(tasks(el)?.querySelector("wt-card")).toBeNull();
+    expect(overview(el)!.shadowRoot!.activeElement).toBe(
+      overview(el)!.shadowRoot!.querySelector("h1"),
+    );
+  });
+  it("refreshes the current Overview when the report outlasts the first visit", async () => {
+    const { api, dialog, el } = await enter(true, meResponse.permissions);
+    const used = deferred<boolean>();
+    vi.mocked(api.reportSetupPackUse).mockReturnValue(used.promise);
+    pressPack(el);
+    await flush(el);
+    dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-test=key-continue]")!.click();
+    await flush(el);
+    const first = tasks(el);
+    setLocale("en-GB");
+    await flush(el);
+    expect(tasks(el)).not.toBe(first);
+    expect(tasks(el)?.querySelector("wt-card")).toBeTruthy();
+    vi.mocked(api.getStillToDo).mockResolvedValue([]);
+    used.resolve(true);
+    await flush(el);
+    expect(tasks(el)?.querySelector("wt-card")).toBeNull();
+  });
+  it("returns focus to Overview when Undo finds the task already finished", async () => {
+    const { api, el } = await enter(["email"]);
+    const root = tasks(el)!;
+    root.querySelector<HTMLElement>("[data-test=dismiss]")!.click();
+    await flush(el);
+    vi.mocked(api.getStillToDo).mockResolvedValue([]);
+    root.querySelector<HTMLElement>("button[slot=action]")!.focus();
+    root.querySelector<HTMLElement>("button[slot=action]")!.click();
+    await flush(el);
+    expect(overview(el)!.shadowRoot!.activeElement).toBe(
+      overview(el)!.shadowRoot!.querySelector("h1"),
+    );
   });
   it("a double click dismisses just one line and Undo returns focus to it", async () => {
     const { api, el } = await enter(["cards", "email"]);
@@ -14607,7 +14643,9 @@ describe("Still to do on live Overview", () => {
       await flush(el);
     }
     expect(api.dismissTask).toHaveBeenCalledOnce();
-    expect(root.querySelector("wt-toast")!.message).toContain(t("alerts.area.payments"));
+    expect(root.querySelector("wt-toast")!.message).toBe(
+      fill("todo.dismissed", { name: t("alerts.area.payments") }),
+    );
     root.querySelector<HTMLElement>("button[slot=action]")!.click();
     await flush(el);
     expect(root.activeElement).toBe(root.querySelector("[data-test=cards]"));
@@ -14620,6 +14658,10 @@ describe("Still to do on live Overview", () => {
       const root = tasks(el)!;
       const left = (row: string) =>
         root.querySelector('[data-test="' + row + '"]')!.getBoundingClientRect().left;
+      const title = root.querySelector("strong")!.getBoundingClientRect();
+      const sentence = root.querySelector("p")!.getBoundingClientRect();
+      expect(title.right).toBeLessThanOrEqual(sentence.left);
+      expect(sentence.right).toBeLessThanOrEqual(left("pack"));
       expect(left("pack")).toBe(left("email"));
       expect(left("cards")).toBe(left("email"));
     } finally {

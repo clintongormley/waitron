@@ -698,7 +698,9 @@ describe("confirming the new master key", () => {
     expect(seen).toHaveLength(1);
     expect(
       words(
-        el.shadowRoot!.querySelector('wt-banner[tone="warning"] [data-test=backup-key-unchanged]'),
+        el.shadowRoot!.querySelector(
+          'wt-banner[tone="warning"][role=alert] [data-test=backup-key-unchanged]',
+        ),
       ),
     ).toBe("The box took the new master key, but backups still use the old backup key.");
   });

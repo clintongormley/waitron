@@ -99,11 +99,23 @@ export class StillToDo extends LitElement {
     super.connectedCallback();
     void this.refresh();
   }
+  #focus(target?: HTMLElement | null) {
+    if (target) target.focus();
+    else this.closest("dashboard-overview-screen")?.focusTitle();
+  }
+
   async refresh() {
     const read = ++this.#read;
     try {
       const rows = await this.api.getStillToDo();
-      if (read === this.#read) this.rows = rows;
+      if (read !== this.#read) return;
+      const lostPack =
+        this.shadowRoot?.activeElement?.matches("[data-test=pack]") && !rows.includes("pack");
+      this.rows = rows;
+      if (lostPack) {
+        await this.updateComplete;
+        this.#focus(this.renderRoot.querySelector("section wt-button"));
+      }
     } catch {
       if (read === this.#read) this.rows = [];
     }
@@ -124,17 +136,24 @@ export class StillToDo extends LitElement {
         const next = this.renderRoot.querySelectorAll<HTMLElement>("section wt-button:first-child")[
           index
         ];
-        if (next) next.focus();
-        else this.parentElement?.shadowRoot?.querySelector("h1")?.focus();
+        this.#focus(next);
       } else {
         await this.refresh();
         await this.updateComplete;
-        this.renderRoot.querySelector<HTMLElement>(`[data-task="${task}"] wt-button`)?.focus();
+        this.#focus(this.renderRoot.querySelector(`[data-task="${task}"] wt-button`));
       }
     } catch (error) {
       this.failure = codeMessage(codeOf(error, "server.internal"));
     } finally {
       this.busy = false;
+      if (this.failure) {
+        await this.updateComplete;
+        this.#focus(
+          this.renderRoot.querySelector(
+            dismissed ? `[data-task="${task}"] [data-test=dismiss]` : "button[slot=action]",
+          ),
+        );
+      }
     }
   }
   override render() {
@@ -172,7 +191,7 @@ export class StillToDo extends LitElement {
               class="page-toast"
               variant="bar"
               .open=${true}
-              .message=${fill("menus.removed_one", { name: t(titles[removed]) })}
+              .message=${fill("todo.dismissed", { name: t(titles[removed]) })}
               @wt-close=${() => {
                 this.removed = undefined;
               }}

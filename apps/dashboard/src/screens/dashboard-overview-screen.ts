@@ -1,3 +1,4 @@
+import { focusAsHeading } from "@waitron/ui-core/heading-focus";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { panelReadFailure } from "@waitron/dashboard-kit";
 import { renderDepartmentTakings } from "../widgets/department-takings-table.js";
@@ -169,12 +170,17 @@ export class OverviewScreen extends LitElement {
     </div>`;
   }
 
+  focusTitle(): void {
+    const title = this.renderRoot.querySelector("h1");
+    if (title) focusAsHeading(title);
+  }
+
   override render(): TemplateResult {
     const hasReadError = this.overviewErrorKey !== null || this.overdueErrorKey !== null;
     const overdueOrders =
       hasReadError && this.overdueOrders?.length === 0 ? null : this.overdueOrders;
     return html`
-      <h1 tabindex="-1">${t("overview.title")}</h1>
+      <h1>${t("overview.title")}</h1>
       ${
         this.overview
           ? html`<p class="business-day" data-test="business-day">

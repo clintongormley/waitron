@@ -11,6 +11,7 @@ export const catalanBackupRecovery = {
   "action.increase": "Augmenta {label}",
   "problem_report.title": "Informa d’un problema",
   "master_key_dialog.heading": "Vols crear una clau mestra nova?",
+  "todo.dismissed": "Recordatori descartat: {name}",
   "todo.title": "Pendent de fer",
   "todo.tills_title": "Caixes",
   "todo.pack":
@@ -171,6 +172,7 @@ export const catalanBackupRecovery = {
 
 export const valencianBackupRecovery = {
   "action.decrease": "Reduïx {label}",
+  "todo.dismissed": "Recordatori descartat: {name}",
   "todo.title": "Pendent de fer",
   "todo.tills_title": "Caixes",
   "todo.pack":

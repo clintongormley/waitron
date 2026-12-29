@@ -2217,6 +2217,7 @@ export const en = {
   "recovery_pack.master_key_none": "None yet",
   "recovery_pack.make_master_key": "Make a new master key",
   "master_key_dialog.heading": "Make a new master key?",
+  "todo.dismissed": "Reminder dismissed: {name}",
   "todo.title": "Still to do",
   "todo.tills_title": "Tills",
   "todo.pack": "It has not been downloaded, printed or copied. You need it to open your backups.",
@@ -7831,6 +7832,7 @@ export const es: Record<StringKey, string> = {
   "recovery_pack.master_key_none": "Ninguna todavía",
   "recovery_pack.make_master_key": "Crear una clave maestra nueva",
   "master_key_dialog.heading": "¿Crear una clave maestra nueva?",
+  "todo.dismissed": "Recordatorio descartado: {name}",
   "todo.title": "Falta por hacer",
   "todo.tills_title": "Cajas",
   "todo.pack":

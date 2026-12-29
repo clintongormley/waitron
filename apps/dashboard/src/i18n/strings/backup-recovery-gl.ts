@@ -48,6 +48,7 @@ export const galicianBackupRecovery = {
   "backup_key_dialog.unconfirmed":
     "Gardouse a chave {number}, pero o servidor non puido confirmar que as copias de seguridade a usen.",
   "master_key_dialog.heading": "Queres crear unha chave mestra nova?",
+  "todo.dismissed": "Lembrete descartado: {name}",
   "todo.title": "Pendente de facer",
   "todo.tills_title": "Caixas",
   "todo.pack":
