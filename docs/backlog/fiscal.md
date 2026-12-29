@@ -37,7 +37,8 @@ arrive can hold two. Neither an email nor **Print again** at another printer can
 try that may have printed, on that print or on one it was sent again for, or, at a printer that is switched on, one queued
 under a minute ago (`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`):
 **Print again** then gives a copy, marked DUPLICADO, of a guest's own receipt, or of a bill's receipt with a failed
-delivery before; on any other bill's receipt it says that the receipt is already waiting. So while its printer stays off, a receipt that stopped
+delivery before; on any other bill's receipt, and on a guest's own with no failed delivery before that was opened on the
+till while its print was stuck, it says that the receipt is already waiting. So while its printer stays off, a receipt that stopped
 halfway cannot be emailed. A print that never connects gives up after its
 fifth try, about two minutes after the first, or a full invoice's after its first; from then on it no longer counts as waiting.
 Limit: a print that gave up, or whose printer was deleted, after stopping halfway can still be emailed as an original,

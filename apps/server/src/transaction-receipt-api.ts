@@ -40,7 +40,6 @@ import { originalsEmailMayEnd, owesFirstPaper } from "./owed-receipts.js";
 import { reprintJobOn } from "./print-job-reprint.js";
 import {
   deliveryTracked,
-  isAdvanceSale,
   listedCorrection,
   owesRecordedAdvance,
   owesUndeliveredAdvance,
@@ -65,6 +64,7 @@ import {
   printOwedCredit,
 } from "./reissue-credit-delivery.js";
 import { requestCfg } from "./request-config.js";
+import { isPartPayment } from "./tender-refund-reservation.js";
 import { requireRecipient } from "./till-request-fields.js";
 import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -174,7 +174,7 @@ export function mountTransactionReceiptApi(
   ) {
     const state = await readInvoiceDeliveryState(tx, id, {
       includeSimplifiedEmail:
-        (await isAdvanceSale(tx, id)) || (await listedCorrection(tx, id)) !== null,
+        (await isPartPayment(tx, id)) || (await listedCorrection(tx, id)) !== null,
       emailAvailable: options.withEmail
         ? async (sale) =>
             canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, await readEmailTransport(tx))
@@ -252,7 +252,7 @@ export function mountTransactionReceiptApi(
         const state = await invoiceState(tx, session, id);
         if (state.receipt.status === "not_queued")
           throw new AppError("print_job.not_found", { id });
-        if (!state.receipt.canRetry)
+        if (!state.receipt.canRetry || !state.stands)
           throw new AppError("print_job.not_resendable", { id: state.receipt.jobId });
         if (state.receiptPrinterWithdrawn)
           throw new AppError("invoice_delivery.printer_invalid", {});

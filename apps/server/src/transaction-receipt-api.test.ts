@@ -2530,6 +2530,24 @@ describe("a receipt whose original is stuck at a printer", () => {
     });
   });
 
+  it("does not retry a guest's own receipt that gave up once a full invoice has replaced it", async () => {
+    const { saleId, jobId } = await stuck();
+    await setJob(jobId, { status: "failed", attempts: MAX_DELIVERY_ATTEMPTS });
+    const path = `/api/transactions/${saleId}/receipt-print`;
+    const credit = await projectionInvoice({ creditsSaleId: saleId, total: -1200 });
+    const invoice = await projectionInvoice({
+      counterpartyTaxId: "B00000000",
+      counterpartyLegalName: "Stored recipient",
+    });
+    const reissue = { originalSaleId: saleId, creditSaleId: credit.id, invoiceSaleId: invoice.id };
+    await inTx(venue, (tx) => tx.insert(saleReissues).values(reissue));
+    expect(await send(venue.app, venue.cookie, "POST", `${path}/retry`, {})).toMatchObject({
+      status: 409,
+      json: { code: "print_job.not_resendable" },
+    });
+    expect(await papersOf(saleId)).toEqual(["old failed original"]);
+  });
+
   it("prints one original when Print is pressed three times at once", async () => {
     const { saleId, press } = await stuck();
     expect(await Promise.all([press(), press(), press()])).toEqual([200, 200, 200]);

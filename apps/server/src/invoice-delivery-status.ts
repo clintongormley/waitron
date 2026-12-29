@@ -158,6 +158,8 @@ export interface InvoiceDeliveryState {
    * `printers`, so it may not be sent there again.
    */
   receiptPrinterWithdrawn: boolean;
+  /** What {@link listableDocument} says of the sale. */
+  stands: boolean;
   /** How the original went out (see {@link originalWent}). */
   original: OriginalWay | null;
 }
@@ -362,6 +364,7 @@ async function readStates(
       printers,
       receipt,
       receiptPrinterWithdrawn: withdrawn,
+      stands: sale.stands === 1,
       original,
     });
   }
