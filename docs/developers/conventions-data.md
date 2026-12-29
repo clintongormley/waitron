@@ -8080,14 +8080,14 @@ write that makes the box live. The next start moves the files, before the server
 - While the file says `opened`, a job (`apps/server/src/go-live-cleanup.ts`) looks every 15 seconds
   whether the time is confirmed, and makes its first try once it has been confirmed for two minutes
   with no new wait begun, not even one that ended between two looks. It then deletes `go-live/practice/` and `go-live/live/`, flushes that to the disk, removes
-  every master-key slot and disk key file but those of live's current key, and deletes the swap file
+  every master-key slot and disk key file but those of live's current key (with the exception below), and deletes the swap file
   last. A failure is tried again after ten minutes, or, if a wait began
   meanwhile, once the time has again been confirmed for two minutes. If an
   earlier start had already deleted practice, the slots are tried once more and the swap file goes
   either way. Practice's recovery pack opens the disk until somebody makes a new recovery pack on live,
   and after that only through a slot left behind. Once the clean-up is over, each full start of a box that has an
   encrypted disk and is neither a spare nor fenced adds a job that tries once more to remove such a slot
-  (`leftDiskKeyJob`), if `disk-root/` holds another key's file and the current key is not one shown to nobody.
+  (`leftDiskKeyJob`), if `disk-root/` holds another key's file and the current key's pack is saved or the key is the one from practice.
 - The box restarts as live as soon as `save` is done, without waiting for the page. Test: "restarts as
   live as soon as it is saved, where nobody has saved its pack" in `go-live-api.boot.test.ts`.
 - Live starts under practice's master key and backup key, with a disk slot of its own for that key
@@ -8102,11 +8102,13 @@ write that makes the box live. The next start moves the files, before the server
   `carriedKey`, the one from practice: a Preparation page left open can still report that key. Test: "a
   pack with the key practice brought leaves the pack pending, until a new key's is used" in
   `backup-recovery-pack-api.make.test.ts`.
-- The clean-up job removes practice's slot although `pending` is there, because live's own slot opens
-  with the same key, or with one that somebody took from live. It leaves the slots and key files alone
-  only while live runs under a key that Go live made, which nobody was shown: a pending key with no
-  `madeBy` that is not `carriedKey`. Taking a new key then removes practice's slot. Tests: "%s practice's
-  slot while live %s and nobody has saved its pack" in `go-live-cleanup.test.ts`.
+- The clean-up job, and the one try at each later start, leave the slots and key files alone while
+  `pending` is there, unless live runs under `carriedKey`: practice's pack holds that key, and live's
+  own slot opens with it. A key that somebody made on live is left alone too, because the box takes it
+  before the page shows it. A start after its pack is saved tries to remove the older slots. The confirmation
+  of a new key does not wait: it tries at once to remove every other slot. Tests: "%s practice's slot while live %s and nobody has
+  saved its pack" and "removes at a later start the old key that the disk would not give up" in
+  `go-live-cleanup.test.ts`.
 - When practice had Stripe on, live's Still to do says so (`hadStripe`), since the login does not come.
 
 Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as live, as practice again

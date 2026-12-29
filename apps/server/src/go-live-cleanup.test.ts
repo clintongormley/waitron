@@ -221,8 +221,9 @@ it.each<[string, () => Promise<unknown>, string[], string?]>([
 const alerts = () => recoveryPackAlertSource.read({ tx: live.db as never, now: new Date() });
 
 const drawn = { madeAt: "2026-12-29T09:00:00.000Z", madeBy: null, cloudQr: false };
-const pend = (record: Parameters<typeof savePackRecord>[1]) =>
-  withTransaction(live.db, (tx) => savePackRecord(tx, record, undefined, true));
+const pend = (record: Parameters<typeof savePackRecord>[1], pending = true) =>
+  withTransaction(live.db, (tx) => savePackRecord(tx, record, undefined, pending));
+const packSaved = (number: number) => pend({ ...drawn, number, masterKeyPack: number }, false);
 /** Makes a key that a person took from live's Dashboard, whose pack is unused. */
 const takenKey = async (number: number) => {
   const madeBy = await seedPerson(live.db);
@@ -238,11 +239,11 @@ const withRecord = (record: Parameters<typeof savePackRecord>[1]) => async () =>
 
 it.each<[string, string, () => Promise<string>, string[]]>([
   ["removes", "has practice's own key", withRecord({ pending: true, carriedKey: 1 }), []],
-  ["removes", "has a key somebody took from it", () => takenKey(1), []],
-  ["leaves", "has a key nobody was shown", withRecord({ pending: true }), [PRACTICE_KEY]],
+  ["leaves", "has a key somebody took from it", () => takenKey(1), [PRACTICE_KEY]],
+  ["leaves", "has a key that Go live made", withRecord({ pending: true }), [PRACTICE_KEY]],
   [
     "leaves",
-    "has a key nobody was shown, with its pack drawn",
+    "has a key that Go live made, with its pack drawn",
     withRecord({ ...drawn, number: 1, masterKeyPack: 1 }),
     [PRACTICE_KEY],
   ],
@@ -260,16 +261,17 @@ it.each<[string, string, () => Promise<string>, string[]]>([
   ]);
 });
 
-it("removes the slots a new key's confirmation could not, before its pack is used", async () => {
+it("removes the slots a new key's confirmation could not, once its pack is saved", async () => {
   await newKey();
   await pend({ pending: true, carriedKey: 1 });
   const slot = await takenKey(2);
   expect(host.slots).toHaveLength(3);
+  await packSaved(2);
   await runUntil(2);
   expect(there()).toEqual([]);
   expect(host.slots).toEqual([slot]);
   expect(await keyFiles()).toEqual([keyOf(slot)]);
-  expect(await alerts()).toHaveLength(1);
+  expect(await alerts()).toEqual([]);
 });
 
 it("leaves practice's slot while live has none of its own for the key they share", async () => {
@@ -360,6 +362,11 @@ it("removes at a later start the old key that the disk would not give up", async
   await pend({ pending: true, carriedKey: 1 });
   await runUntil(2);
   const slot = await takenKey(2);
+  const held = [...host.slots];
+  expect(await nextStart()).toBe(false);
+  expect(host.slots).toEqual(held);
+  expect(await keyFiles()).toHaveLength(2);
+  await packSaved(2);
   deps.writeDiskMasterSlot = () => Promise.reject(new AppError("box_host.busy", {}));
   expect(await nextStart()).toBe(true);
   expect(log).toHaveBeenLastCalledWith("warn", "go_live.disk_slot_retire_failed", {
@@ -379,7 +386,7 @@ it("removes at a later start the old key that the disk would not give up", async
 });
 
 it.each<[string, () => Promise<unknown>]>([
-  ["the current key was shown to nobody", withRecord({ pending: true })],
+  ["nobody has saved the current key's pack", withRecord({ pending: true })],
   ["there is no current key", async () => {}],
   ["the current key has no slot", () => newKey().then(() => host.slots.pop())],
 ])("keeps the old key at a later start while %s", async (_, prepare) => {

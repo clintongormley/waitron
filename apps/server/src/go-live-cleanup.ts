@@ -34,20 +34,20 @@ export interface GoLiveCleanupDeps extends DiskSlotDeps {
 const unfinished = (reason: string) => new AppError("go_live.swap_unfinished", {}, { reason });
 const errorCode = (error: unknown) => errnoOf(error) ?? codeOf(error);
 
-/** Whether live runs under a key that Go live made: it was shown to nobody, so only practice's own
- * can open the disk. A key that came from practice, or that a person took from live, has a slot of
- * live's own. The pack's number does not tell them apart: Go live draws a pack for its key too. */
-async function keyShownToNobody(live: Database): Promise<boolean> {
+/** Whether live runs under a key whose pack nobody is known to have saved, so that an older pack may
+ * be the only one that opens the disk. A key's maker proves nothing: the box takes the key before
+ * the page shows it. The key that came from practice does not count: practice's pack has it. */
+async function keyNotSaved(live: Database): Promise<boolean> {
   const { pending, carriedKey } = (await readSettings(live, RECOVERY_PACK_SETTINGS)).doc;
   const key = await readCurrentMasterKey(live);
-  return pending === true && key !== null && key.madeBy === null && key.number !== carriedKey;
+  return pending === true && key !== null && key.number !== carriedKey;
 }
 
 /** False when the old slots or key files are still there. */
 function keepCurrentKey(deps: GoLiveCleanupDeps, noneLeft = async () => false): Promise<boolean> {
   const { stateDir, live, nodeId, log } = deps;
   const prune = (keyId: string) => pruneDiskRoots(stateDir, keyId);
-  const leave = async () => (await keyShownToNobody(live)) || (await noneLeft());
+  const leave = async () => (await keyNotSaved(live)) || (await noneLeft());
   return keepOnlySlot(live, nodeId, deps, prune, leave).catch((error: unknown) => {
     slotLeft(log, errorCode(error));
     return false;
