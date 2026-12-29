@@ -1,3 +1,4 @@
+import { readTillPartyBills } from "./till-party-bills.js";
 import { readBillBalance } from "./bill-balance.js";
 import { issueBookingPayment } from "./testing/booked-party.js";
 import { linkBookingAdvance } from "./bill-advances.js";
@@ -2917,6 +2918,9 @@ it.each([
     const balance = () => inTx((tx) => readBillBalance(tx, billId, { now: at }));
     if (!sent) {
       const overpaid = missing === "both" ? "20.00" : "22.00";
+      expect(
+        await inTx((tx) => readTillPartyBills(tx, paymentDeps, v.cfg, vi.fn(), partyId)),
+      ).toMatchObject([{ workingOrderId: billId, overpaid }]);
       expect.soft(await balance()).toMatchObject({
         total: missing === "both" ? "0.00" : "8.00",
         received: "30.00",
