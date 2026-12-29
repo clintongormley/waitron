@@ -11,7 +11,7 @@ type VenueOverrides = Partial<Omit<VenueRequest, "admin">> & {
 
 /**
  * Seed an existing fiscal identity in the caller's open database. The caller handles resets.
- * For a signed first allocation in a venue directory, see scripts/testing/venue.ts.
+ * For a signed first allocation in a venue directory, see apps/server/scripts/testing/venue.ts.
  */
 export function provisionTestVenue(
   db: Database,
