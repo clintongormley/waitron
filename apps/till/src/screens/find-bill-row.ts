@@ -253,11 +253,11 @@ function rowIcon(iconName: string | null) {
     : nothing;
 }
 
-export function kindBadge(type: string, iconName: string | null) {
+export function kindBadge(type: string, iconName: string | null, amount?: string) {
   return html`<span class="kind" data-kind
     >${rowIcon(iconName)}<wt-lozenge data-tag wrap tone=${type === "refund" ? "danger" : "neutral"}
       >${label(type)}</wt-lozenge
-    ></span
+    >${amount ? html`<span class="whole">${amount}</span>` : nothing}</span
   >`;
 }
 

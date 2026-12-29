@@ -112,9 +112,7 @@ export function openRow(
     : b.deferred
       ? t("table.bill_deferred")
       : Number(b.stillOwed) === 0
-        ? b.refunded
-          ? money(b.refunded)
-          : t("table.bill_paid")
+        ? t("table.bill_paid")
         : Number(b.paid) > 0
           ? counterBalance(b.stillOwed)
           : "";
@@ -131,8 +129,8 @@ export function openRow(
       >${place}${guest && guest !== place ? html`<span class="guest"> · ${guest}</span>` : nothing}</span
     >
     <span class="amount">${b.unpriced ? "—" : money(b.priceAfterRefunds ?? b.total)}</span>
-    ${b.refunded ? kindBadge("refund", "undo") : nothing}
+    ${b.refunded ? kindBadge("refund", "undo", money(b.refunded)) : nothing}
     <span class="way"><span class="detail">${state()}${extra ? " · " + extra : ""}</span></span>
-    ${due ? html`<span class="number">${due}</span>` : nothing}
+    ${due && !b.refunded ? html`<span class="number">${due}</span>` : nothing}
   </button>`;
 }

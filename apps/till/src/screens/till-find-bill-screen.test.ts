@@ -448,7 +448,7 @@ it("Open replaces Paid with the refund and still opens the order", async () => {
   ] as const) {
     const button = buttons[index]!;
     expect(words(button.querySelector(".amount"))).toBe(price);
-    expect(words(button.querySelector(".number"))).toBe(amount);
+    expect(words(button.querySelector(".kind"))).toContain(amount);
     expect(words(button.querySelector('[data-tag][tone="danger"]'))).toBe("Refund");
     expect(button.querySelector('wt-icon[name="undo"]')).not.toBeNull();
     expect(words(button)).toContain(t("counter.floor_preparing"));
