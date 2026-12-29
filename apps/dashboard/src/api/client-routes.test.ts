@@ -3348,3 +3348,61 @@ it("returns a kept tip without requesting a refund of the meal", async () => {
     ],
   ]);
 });
+
+describe("Preparation tax ID", () => {
+  const url = "/management-api/venue-details/tax-id";
+  const input = { taxId: "B12345674", expected: "A12345674" };
+  const collision = (code: string, reason: string) =>
+    jsonResponse({ error: { code, params: { reason } } }, false, 409);
+
+  it("reads what Save would disconnect and retries the same change only after each minute turns", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-29T09:00:57Z"));
+      const state = { available: true, connected: true, activeReader: false };
+      const answer = { model: venueDetailsFixture() };
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(state))
+        .mockResolvedValueOnce(collision("sif.allocation_invalid", "series_collision"))
+        .mockResolvedValueOnce(collision("sif.identity_change_waiting", "minute_in_use"))
+        .mockResolvedValueOnce(jsonResponse(answer));
+      const api = new DashboardApi("", fetchImpl);
+      expect(await api.taxIdChangeState()).toEqual(state);
+      const saved = api.changeTaxId(input);
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(callsOf(fetchImpl)).toEqual([
+        [url, "GET", undefined],
+        [url, "PUT", input],
+      ]);
+      await vi.advanceTimersByTimeAsync(2001);
+      expect(callsOf(fetchImpl).slice(1)).toEqual([
+        [url, "PUT", input],
+        [url, "PUT", input],
+      ]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await saved).toEqual(answer);
+      expect(callsOf(fetchImpl).slice(3)).toEqual([[url, "PUT", input]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["series_collision", 3],
+    ["history_invalid", 1],
+  ] as const)("stops after the allowed attempts for %s", async (reason, count) => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn().mockResolvedValue(collision("sif.allocation_invalid", reason));
+      const result = new DashboardApi("", fetchImpl)
+        .changeTaxId(input)
+        .catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(180_000);
+      expect(await result).toMatchObject({ params: { reason } });
+      expect(fetchImpl).toHaveBeenCalledTimes(count);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

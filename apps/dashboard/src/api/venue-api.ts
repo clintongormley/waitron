@@ -13,6 +13,7 @@ import type {
 } from "@waitron/shared";
 import type { PlanPlacement } from "@waitron/ui";
 import type { DepartmentReceiptModel as DepartmentReceiptSettings } from "./department-receipts.js";
+import { codeOf, paramsOf } from "../i18n/codes.js";
 import { PaymentsApi } from "./payments-api.js";
 import type { PrintJobPreview, PrintPaperWidth } from "./printing-api.js";
 
@@ -274,6 +275,33 @@ export class VenueApi extends PaymentsApi {
     input: VenueDetailWrite,
   ): Promise<{ changed: boolean; model: VenueDetailsModel }> {
     return this.#request("/management-api/venue-details", "PATCH", input);
+  }
+  taxIdChangeState(): Promise<
+    { available: false } | { available: true; connected: boolean; activeReader: boolean }
+  > {
+    return this.#request("/management-api/venue-details/tax-id", "GET");
+  }
+  async changeTaxId(input: {
+    taxId: string;
+    expected: string;
+  }): Promise<{ model: VenueDetailsModel }> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.#request<{ model: VenueDetailsModel }>(
+          "/management-api/venue-details/tax-id",
+          "PUT",
+          input,
+        );
+      } catch (error) {
+        const code = codeOf(error);
+        const reason = paramsOf(error)?.reason;
+        const used =
+          (code === "sif.allocation_invalid" && reason === "series_collision") ||
+          (code === "sif.identity_change_waiting" && reason === "minute_in_use");
+        if (!used || attempt >= 2) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 60_000 - (Date.now() % 60_000)));
+      }
+    }
   }
   renameTaxpayer(input: {
     legalName: string;
