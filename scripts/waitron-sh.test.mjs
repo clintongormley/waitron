@@ -930,6 +930,143 @@ describe("waitron.sh pending manual upgrade", () => {
   });
 });
 
+describe("waitron.sh and a system update", () => {
+  const RECOVERY = join(HERE, "../deploy/box/upgrade-restart.sh");
+  const REFUSAL =
+    "waitron.sh: this box is checking a system update; nothing was refreshed or reset";
+  const record = (sb) => `${sb.boxDir}.system-update.json`;
+  const saveRecord = (sb, state) =>
+    writeFileSync(record(sb), JSON.stringify({ schema: 1, state, step: null, system: "b" }));
+
+  function trialMark(sb) {
+    mkdirSync(join(sb.root, "boot"));
+    writeFileSync(join(sb.root, "boot/trial"), "b\n");
+  }
+
+  describe("an upgrade during a trial is refused", () => {
+    const commands = [
+      [["install", "my-branch"]],
+      [["--reset", "--yes", "install", "my-branch"]],
+      [["reset", "--yes"]],
+    ];
+
+    it.each(commands)("refuses %j before it touches anything", (args) => {
+      const sb = sandbox({ systemd: true });
+      installedBox(sb);
+      saveRecord(sb, "trial");
+      writeFileSync(sb.log, "");
+      const saved = readFileSync(record(sb), "utf8");
+      const result = run(sb, args);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toBe(`${REFUSAL}\n`);
+      expect(readFileSync(sb.log, "utf8")).toBe("");
+      expect(readFileSync(record(sb), "utf8")).toBe(saved);
+    });
+
+    it.each(commands)("goes on with %j when a copy is only prepared", (args) => {
+      const sb = sandbox({ systemd: true });
+      installedBox(sb);
+      saveRecord(sb, "ready");
+      const result = run(sb, args, { WAITRON_SH_REFRESHED: "1" });
+      expect(result.status, result.stderr).toBe(0);
+    });
+
+    it.each(["", '{"schema":1,"sta'])(
+      "with the damaged record %j, asks the trial's mark on the boot part",
+      (text) => {
+        const sb = sandbox({ systemd: true });
+        installedBox(sb);
+        writeFileSync(record(sb), text);
+        trialMark(sb);
+        const upgrade = () => run(sb, ["install", "my-branch"], { WAITRON_SH_REFRESHED: "1" });
+        const held = upgrade();
+        expect(held.status).toBe(1);
+        expect(held.stderr).toBe(`${REFUSAL}\n`);
+        rmSync(join(sb.root, "boot/trial"));
+        const result = upgrade();
+        expect(result.status, result.stderr).toBe(0);
+        expect(existsSync(record(sb))).toBe(false);
+      },
+    );
+
+    it("puts off the nightly offer without a failure", () => {
+      const sb = sandbox();
+      const host = join(sb.root, "host/node/bin");
+      mkdirSync(host, { recursive: true });
+      copyFileSync(HOST_NODE_STUB, join(host, "node"));
+      saveRecord(sb, "trial");
+      const result = run(sb, ["check-upgrade-offer"], { WT_INSTALLED_RELEASE_REF: "v1.2.2" });
+      expect(result.status).toBe(75);
+      expect(result.stdout).toBe('{"status":"deferred","reason":"system-update-trial"}\n');
+    });
+
+    it.each(["offline", "run"])("still lets the box start Waitron: %s", (step) => {
+      const sb = sandbox({ systemd: true });
+      installedBox(sb);
+      const host = join(sb.root, "host/node/bin");
+      mkdirSync(host, { recursive: true });
+      copyFileSync(HOST_NODE_STUB, join(host, "node"));
+      if (step === "offline") mkdirSync(`${sb.boxDir}.upgrades/interrupted`, { recursive: true });
+      saveRecord(sb, "trial");
+      trialMark(sb);
+      const result = run({ ...sb, entry: RECOVERY }, [step]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(loggedCalls(sb)).toContainEqual(
+        step === "offline"
+          ? expect.stringContaining(`cli.mjs offline-recovery ${sb.boxDir}`)
+          : "compose up -d --pull never",
+      );
+    });
+  });
+
+  it("an upgrade deletes a prepared system update before it renews the host scripts", () => {
+    const sb = sandbox({ systemd: true });
+    installedBox(sb);
+    saveRecord(sb, "ready");
+    const result = run(sb, ["install", "my-branch"], {
+      WAITRON_SH_REFRESHED: "1",
+      WT_INSTALL_FAIL: "/host/box/upgrades/candidate.mjs",
+    });
+    expect(result.status).toBe(1);
+    expect(loggedCalls(sb).filter((call) => call.startsWith("install "))).toHaveLength(1);
+    expect(existsSync(record(sb))).toBe(false);
+  });
+
+  it("a refused upgrade keeps a prepared system update", () => {
+    const sb = sandbox({ systemd: true });
+    installedBox(sb);
+    saveRecord(sb, "ready");
+    const result = run(sb, ["install", "my-branch"], {
+      WAITRON_SH_REFRESHED: "1",
+      WT_UPGRADE_BUSY: "1",
+    });
+    expect(result.status).toBe(1);
+    expect(existsSync(record(sb))).toBe(true);
+  });
+
+  it.each([
+    ["a checked upgrade on a two-system box installs no Debian package on the running system", 1],
+    ["a hand-installed box still gets them", 0],
+  ])("%s", (_name, twoSystems) => {
+    const sb = sandbox({ systemd: true });
+    installedBox(sb);
+    writeFileSync(join(sb.root, "etc/os-release"), "ID=debian\n");
+    if (twoSystems) writeFileSync(join(sb.root, "etc/waitron-system"), "2026-12-20\n");
+    const result = run(sb, ["install", "my-branch"], {
+      WAITRON_SH_REFRESHED: "1",
+      WT_LIBATOMIC_MISSING: "1",
+      WT_BLUEZ_MISSING: "1",
+      WT_REALTEK_FIRMWARE_MISSING: "1",
+      WT_FIRMWARE_POLICY: "firmware-realtek:\n  Candidate: 20250410-2",
+    });
+    expect(result.status, result.stderr).toBe(0);
+    const apt = loggedCalls(sb).filter((call) => call.startsWith("apt-get "));
+    const packages = apt.filter((call) => / install /.test(call)).map((c) => c.split(" ").at(-1));
+    if (twoSystems) expect(apt).toEqual([]);
+    else expect(packages).toEqual(["libatomic1", "bluez", "firmware-realtek"]);
+  });
+});
+
 describe("waitron.sh candidate preparation", () => {
   it("builds one resolved source in a private folder without replacing the installed files", () => {
     const sb = sandbox();

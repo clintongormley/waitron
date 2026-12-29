@@ -257,9 +257,13 @@ load_print_agent_apparmor() {
   rm -f "$tmp"
 }
 
+# On a box with two systems, only a system update changes the Debian packages, and only in its copy.
+has_two_systems() { [ -e "${WAITRON_TEST_HOST_ROOT:-}/etc/waitron-system" ]; }
+
 # A minimal Debian install has no BlueZ, so the print agent finds no Bluetooth printer. Bluetooth is
 # optional: apt_get's die is kept inside a subshell, and a failure warns and the install carries on.
 ensure_bluez() {
+  if has_two_systems; then return 0; fi
   command -v apt-get >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1 || return 0
   [ "$(dpkg-query -W -f '${db:Status-Status}' bluez 2>/dev/null)" != installed ] || return 0
   if ! (apt_get update && apt_get install -y --no-install-recommends bluez); then
@@ -270,6 +274,7 @@ ensure_bluez() {
 }
 
 ensure_realtek_firmware() {
+  if has_two_systems; then return 0; fi
   local os_release="${WAITRON_TEST_HOST_ROOT:-}/etc/os-release"
   command -v apt-get >/dev/null 2>&1 && [ -r "$os_release" ] || return 0
   if ! (unset ID; . "$os_release" && [ "${ID:-}" = debian ]); then
@@ -1043,7 +1048,17 @@ say_not_opened() (
   echo "The new version is installed but did not open. The old version cannot be put back."
 )
 
+# A damaged record does not say whether a trial is open, so the trial's mark on the boot part does.
+# Refusing on the damage alone could block every later upgrade, and an upgrade is what deletes it.
+system_trial_open() {
+  local record="${WAITRON_DIR}.system-update.json" state
+  [ -e "$record" ] || return 1
+  state="$(sed -nE 's/.*"state"[[:space:]]*:[[:space:]]*"([a-z]+)".*/\1/p' "$record" 2>/dev/null)" || state=""
+  [ "$state" = trial ] || { [ -z "$state" ] && [ -e "${WAITRON_TEST_HOST_ROOT:-}/boot/trial" ]; }
+}
+
 refuse_pending_upgrade() {
+  if system_trial_open; then die "this box is checking a system update; nothing was refreshed or reset"; fi
   if say_not_opened >&2; then die "nothing was refreshed or reset"; fi
   if upgrade_pending; then
     die "upgrade pending — run 'waitron.sh status', then choose restore or keep (only restore if the producer changes); nothing was refreshed or reset"
@@ -1093,6 +1108,7 @@ cmd_check_upgrade_offer() (
     || defer_upgrade_offer upgrade-lock-unavailable
   flock -n 9 || defer_upgrade_offer upgrade-busy
   if upgrade_pending; then defer_upgrade_offer upgrade-pending; fi
+  if system_trial_open; then defer_upgrade_offer system-update-trial; fi
   current="$(installed_app_ref)" && is_release_tag "$current" \
     || defer_upgrade_offer installed-version-unavailable
   result="$(upgrade_cli "$verb" "${current#v}" "$RELEASE_TRUST" "$offer")" || status=$?
@@ -1208,6 +1224,7 @@ install_upgrade_driver() {
 
 # Node's own Linux build loads libatomic.so.1, which a minimal Debian install does not have.
 ensure_host_node_libraries() {
+  if has_two_systems; then return 0; fi
   command -v apt-get >/dev/null 2>&1 || return 0
   [ "$(dpkg-query -W -f '${db:Status-Status}' libatomic1 2>/dev/null)" != installed ] || return 0
   apt_get update
@@ -1290,6 +1307,7 @@ cmd_checked_install() (
     fi
   fi
   if [ "$trust_ready" -eq 1 ]; then refuse_legacy_release_trust; fi
+  rm -f -- "${WAITRON_DIR}.system-update.json"
   install_upgrade_driver "$stage"
   if [ "$trust_ready" -eq 1 ]; then
     install_release_trust "$stage"
