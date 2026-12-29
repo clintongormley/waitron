@@ -2159,7 +2159,7 @@ promise.
 ### A2559: a full invoice refused for its customer (watcher, 2026-12-28)
 
 A full invoice of 42.00 names a wrong tax number or name, and AEAT refuses it. **Change customer** on the
-till issues one R4 "S" of 42.00 replacing 0.00, and closes the refused cases and their alerts
+till issues one R4 "S" of 42.00 replacing 0.00, and closes the refused cases
 (`packages/fiscal-verifactu/src/refused-versions.ts`), when AEAT has answered every document of the
 invoice, refused at least one, and holds 0.00 in all. Q73 and Q74 of the
 [adviser's questions](../compliance/asesor-questions.md) ask whether it is the right document. What it
@@ -2167,10 +2167,10 @@ leaves as it is, tried on 28 December 2026 with a pretend AEAT unless marked:
 
 - **A refund AEAT accepts while the invoice stays refused.** 12.00 is refunded and accepted: AEAT holds
   -12.00, 30.00 is right, and Change customer does not put it right. The case stays open, except when the R4
-  itself was refused `1112` and is issued again after the refund: then only the `1112` alert shows.
+  itself was refused `1112` and is issued again after the refund: then it closes, and no
+  alert says the amount is wrong.
 - **That refused R4 is not issued again by the box itself**, because AEAT does not hold the invoice it
-  corrects. Its case stays open until staff press Send the replacement, or Change customer again; the
-  first leaves its alert open.
+  corrects. Its case stays open until staff press Send the replacement, or Change customer again.
 - **AEAT accepts the invoice while the form is open** (after Send again). The form said an updated invoice; the
   press files a credit and a new invoice. AEAT holds 42.00 either way.
 - **A customer waits on the reopened bill of a refused invoice, and the dishes' correction cannot name them.**

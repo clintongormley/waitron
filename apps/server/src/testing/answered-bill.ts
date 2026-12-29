@@ -110,14 +110,10 @@ export async function answeredBill(
 }
 
 /** AEAT answers what waits, holds `total` and has no case left open. */
-export async function settlesAt(
-  bill: Awaited<ReturnType<typeof answeredBill>>,
-  total: string,
-  alerts = 0,
-) {
+export async function settlesAt(bill: Awaited<ReturnType<typeof answeredBill>>, total: string) {
   await bill.answer();
   expect(await bill.holds()).toBe(total);
-  expect(await bill.open()).toEqual({ cases: 0, alerts });
+  expect(await bill.open()).toEqual({ cases: 0, alerts: 0 });
 }
 
 export async function pressOnPage(

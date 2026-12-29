@@ -2381,7 +2381,7 @@ describe.each([false, true])("a record refused by the old box, or here: %s", (he
     const { status: cases, alerts } = await shown();
     const ids = [target.recordId, undecided.recordId, remedyId];
     expect(ids.map((id) => cases[id])).toEqual([status, "open", "open"]);
-    expect(ids.map((id) => alerts.includes(id))).toEqual([here && status === "open", here, false]);
+    expect(alerts).toEqual([]);
   });
 });
 
