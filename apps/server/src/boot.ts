@@ -46,7 +46,7 @@ import { startCustomerMenuListener } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
 import { inSafeMode } from "./safe-mode.js";
-import { createCloudBootConnection, cloudVenueSettings } from "./cloud-boot-connection.js";
+import { bootCloud, cloudVenueSettings } from "./cloud-boot-connection.js";
 import { emergencySpareReader } from "./cloud-emergency-spare.js";
 import { cloudMove } from "./cloud-handover-box.js";
 import { cloudErrorReportsJob } from "./cloud-error-reports.js";
@@ -1592,7 +1592,8 @@ async function bootServer(
     ? enabledAtStart.filter(({ name }) => name !== "bookings" && name !== "payments")
     : enabledAtStart;
   const paymentsEnabled = running.some((module) => module.name === "payments");
-  const cloudConnection = createCloudBootConnection(
+  const { cloudConnection, takeover } = bootCloud(
+    safeMode,
     config,
     cloudOrigin,
     cloudVenue,
@@ -4216,6 +4217,7 @@ async function bootServer(
       }),
     );
   }
+  if (takeover) jobRunner.add(takeover);
   if (cloudConnection) jobRunner.add(cloudErrorReportsJob(errorReports, cloudPrimary));
   if (problemReports) jobRunner.add(cloudProblemReportsJob(problemReports, problemReportsWritable));
   if (suggestionRunner)
