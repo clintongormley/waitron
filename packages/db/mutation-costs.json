@@ -45,7 +45,6 @@
   "src/schema/adjustments/bill-discounts.ts": 221.9,
   "src/schema/adjustments/index.ts": 0.1,
   "src/schema/adjustments/reasons.ts": 82.7,
-  "src/schema/adjustments/refund-links.ts": 64.5,
   "src/schema/bill-advances.ts": 81.7,
   "src/schema/bill-payments.ts": 218.2,
   "src/schema/change-log.ts": 6.7,

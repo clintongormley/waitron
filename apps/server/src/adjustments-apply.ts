@@ -867,7 +867,7 @@ export async function applyAdjustment(
       const activity =
         attendance === undefined
           ? undefined
-          : { recorder: attendance.recorder, at: attendance.clock.now().instant.toISOString() };
+          : { recorder: attendance.recorder, at: at!.toISOString() };
       // Earlier cancellations can release this dish at its own list price.
       const { line } = plan;
       let listPrice = line?.list ?? line?.unit;
