@@ -115,6 +115,7 @@ export interface PartialRefundView {
 }
 
 export interface StuckBillPaymentRow {
+  bookingPayment?: true;
   billState?: "pending" | "failed";
   partialRefund?: PartialRefundView;
   retention?: RetainedAllocation;
