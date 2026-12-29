@@ -372,7 +372,7 @@ const en = {
   "fiscal_filing.now.fiscal.aceptado_con_errores":
     "AEAT stored this record and counts it as accepted, with the error above.",
   "fiscal_filing.now.fiscal.anulacion_retenida":
-    "This cancellation is not sent, because AEAT refused the invoice it cancels. It holds nothing behind it.",
+    "This cancellation is not sent, because AEAT refused the invoice it cancels.",
   "fiscal_filing.now.fiscal.huella_divergente": "This record is refused and is not sent again.",
   "fiscal_filing.now.fiscal.duplicado_anulado":
     "AEAT holds this invoice as cancelled, so this record is refused and is not sent again.",
@@ -802,7 +802,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.now.fiscal.aceptado_con_errores":
     "La AEAT guardó este registro y lo cuenta como aceptado, con el error indicado.",
   "fiscal_filing.now.fiscal.anulacion_retenida":
-    "Esta anulación no se envía porque la AEAT rechazó la factura que anula. No detiene nada detrás.",
+    "Esta anulación no se envía porque la AEAT rechazó la factura que anula.",
   "fiscal_filing.now.fiscal.huella_divergente":
     "Este registro está rechazado y no se vuelve a enviar.",
   "fiscal_filing.now.fiscal.duplicado_anulado":

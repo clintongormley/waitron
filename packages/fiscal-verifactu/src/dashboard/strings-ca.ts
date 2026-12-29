@@ -376,7 +376,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.now.fiscal.aceptado_con_errores":
     "L’AEAT ha desat el registre i el considera acceptat amb l’error indicat.",
   "fiscal_filing.now.fiscal.anulacion_retenida":
-    "Aquesta anul·lació no s’envia perquè l’AEAT ha rebutjat la factura que anul·la. No reté cap registre posterior.",
+    "Aquesta anul·lació no s’envia perquè l’AEAT ha rebutjat la factura que anul·la.",
   "fiscal_filing.now.fiscal.huella_divergente": "El registre s’ha rebutjat i no es torna a enviar.",
   "fiscal_filing.now.fiscal.duplicado_anulado":
     "L’AEAT té la factura com a anul·lada. El registre s’ha rebutjat i no es torna a enviar.",
@@ -570,7 +570,7 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "fiscal_filing.now.fiscal.aceptado_con_errores":
     "L’AEAT ha guardat el registre i el considera acceptat amb l’error indicat.",
   "fiscal_filing.now.fiscal.anulacion_retenida":
-    "Esta anul·lació no s’envia perquè l’AEAT ha rebutjat la factura que anul·la. No reté cap registre posterior.",
+    "Esta anul·lació no s’envia perquè l’AEAT ha rebutjat la factura que anul·la.",
   "fiscal_filing.now.stopped":
     "Mentre el conflicte continue actiu, este servidor no emetrà factures.",
   "fiscal_filing.kind.F3": "Una factura completa que substituïx factures simplificades anteriors.",

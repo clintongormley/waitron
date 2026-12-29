@@ -1485,6 +1485,9 @@ describe("putting a case right", () => {
       "AEAT never held the invoice this cancels, so there is nothing to send or correct. The case stays open.",
     );
     expect(action(details)).toBeNull();
+    expect(flat(details.querySelector("[data-test=now] dd"))).toBe(
+      "This cancellation is not sent, because AEAT refused the invoice it cancels. While the conflict is active, this box issues no invoices.",
+    );
 
     setLocale("es");
     const spanish = await openDetails((await mount(request)).screen);

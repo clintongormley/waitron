@@ -373,7 +373,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.now.fiscal.aceptado_con_errores":
     "A AEAT gardou este rexistro e considérao aceptado co erro indicado arriba.",
   "fiscal_filing.now.fiscal.anulacion_retenida":
-    "Non se envía esta anulación porque a AEAT rexeitou a factura que anula. Non retén ningún rexistro posterior.",
+    "Non se envía esta anulación porque a AEAT rexeitou a factura que anula.",
   "fiscal_filing.now.fiscal.huella_divergente":
     "Este rexistro foi rexeitado e non se volve enviar.",
   "fiscal_filing.now.fiscal.duplicado_anulado":

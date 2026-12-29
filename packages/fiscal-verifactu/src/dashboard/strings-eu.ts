@@ -378,7 +378,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.now.fiscal.aceptado_con_errores":
     "AEATk erregistro hau gorde eta onartutzat jo du, goian adierazitako errorearekin.",
   "fiscal_filing.now.fiscal.anulacion_retenida":
-    "Baliogabetze hau ez da bidaliko, AEATk baztertu egin zuelako baliogabetzen duen faktura. Ez du ondorengo erregistrorik atxikitzen.",
+    "Baliogabetze hau ez da bidaliko, AEATk baztertu egin zuelako baliogabetzen duen faktura.",
   "fiscal_filing.now.fiscal.huella_divergente":
     "Erregistro hau baztertu da eta ez da berriro bidaliko.",
   "fiscal_filing.now.fiscal.duplicado_anulado":
