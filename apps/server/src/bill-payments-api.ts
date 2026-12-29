@@ -7,7 +7,11 @@ import { claimLive, perDatabase } from "./live-in-process.js";
 import { readOutsideCardDetails, type OutsideCardDetails } from "./outside-card.js";
 import { parseBillEditExpected, parseBillEditExpecteds } from "./bill-editing.js";
 import { eq } from "drizzle-orm";
-import { canChooseReaderPayment, seatedReservations } from "./bill-payment-rows.js";
+import {
+  canChooseReaderPayment,
+  isBookingPayment,
+  seatedReservations,
+} from "./bill-payment-rows.js";
 import type { Context, Hono } from "hono";
 import { billPayments, withTransaction } from "@waitron/db";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -757,6 +761,7 @@ export function mountBillPaymentsApi(
               await assertStillSignedIn(tx, session);
               await authorize(tx, { sessionId: session.sessionId, permission: "payment.take" });
               if (
+                (choice === "count-paid" && isBookingPayment(tx, current.id)) ||
                 !canChooseReaderPayment(
                   current,
                   await findPaymentByBillPayment(tx, current.id),

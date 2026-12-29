@@ -20,7 +20,8 @@ export async function computeDepartmentClosedBills(tx: Transaction, input: Daily
     from working_orders wo
     join sales s on s.working_order_id = wo.id
     left join bill_reopenings open on open.working_order_id = wo.id and open.closed_at is null
-    where coalesce(wo.settled_at, open.settled_at_before) is not null
+    where wo.advance_booking_id is null
+      and coalesce(wo.settled_at, open.settled_at_before) is not null
       and ${window(sql`case
         when s.source = 'business_day_close' and s.total = 0 and not exists (
           select 1 from bill_payments p

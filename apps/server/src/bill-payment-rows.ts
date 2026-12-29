@@ -78,6 +78,12 @@ export async function storeBillPayment(
   return payment!;
 }
 
+export function isBookingPayment(tx: Transaction, paymentId: string): boolean {
+  return !!tx.get(sql`select 1 from bill_payments p
+    join working_orders o on o.id = p.working_order_id
+    where p.id = ${paymentId} and o.advance_booking_id is not null`);
+}
+
 export function canChooseReaderPayment(
   payment: PaymentRow,
   card: { state: string; provider: string; readerDispatchedAt: string | null } | undefined,
@@ -142,13 +148,16 @@ export const onOldReceipt = (payment: SQL) => sql`exists (select 1 from tenders 
 export async function seatedReservations(tx: Transaction, ids: readonly string[]) {
   if (!tx.get(sql`select 1 from working_orders where advance_booking_id is not null limit 1`))
     return [];
+  // Start with bookings so SQLite can look up payments by order instead of scanning them all.
   return tx
     .select({ row: billPayments, tabId: bookings.tabId })
-    .from(workingOrders)
-    .innerJoin(bookings, eq(bookings.id, workingOrders.advanceBookingId))
-    .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
+    .from(bookings)
+    .crossJoin(workingOrders)
+    .crossJoin(billPayments)
     .where(
       and(
+        eq(bookings.id, workingOrders.advanceBookingId),
+        eq(billPayments.workingOrderId, workingOrders.id),
         eq(billPayments.state, "pending"),
         eq(bookings.status, "seated"),
         inArray(bookings.tabId, [...ids]),

@@ -1774,15 +1774,13 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "bill.booking_refund_owed": {
-    en: "The bill was paid without deducting the advance payment. {amount:money} left to refund.",
-    es: "Se pagó la cuenta sin descontar el pago a cuenta. Quedan {amount:money} por devolver.",
-    "ca-ES":
-      "S’ha pagat el compte sense descomptar el pagament a compte. Queden {amount:money} per retornar.",
+    en: "The advance payment was not deducted from the bill. {amount:money} left to refund.",
+    es: "No se descontó el pago a cuenta. Quedan {amount:money} por devolver.",
+    "ca-ES": "No s’ha descomptat el pagament a compte. Queden {amount:money} per retornar.",
     "ca-ES-valencia":
-      "S’ha pagat el compte sense descomptar el pagament a compte. Queden {amount:money} per retornar.",
-    "gl-ES":
-      "Pagouse a conta sen descontar o pagamento a conta. Quedan {amount:money} por devolver.",
-    "eu-ES": "Kontua aurrerakina kendu gabe ordaindu da. {amount:money} falta dira itzultzeko.",
+      "No s’ha descomptat el pagament a compte. Queden {amount:money} per retornar.",
+    "gl-ES": "Non se descontou o pagamento a conta. Quedan {amount:money} por devolver.",
+    "eu-ES": "Ez da aurrerakina kendu kontutik. {amount:money} falta dira itzultzeko.",
   },
   "bill.collection_refund_owed": {
     en: "Order {orderNumber} was cancelled. {amount:money} left to refund.",

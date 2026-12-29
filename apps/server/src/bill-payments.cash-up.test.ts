@@ -196,7 +196,11 @@ describe("the cash-up counts money on the day it is reported and the device it m
       total: "10.00",
     });
     expect((await dailyClose("2026-12-31")).cash.byOrigin).toEqual([]);
-    expect((await dailyClose("2027-01-01")).cash.byOrigin).toEqual([
+    const report = await dailyClose("2027-01-01");
+    expect(report.departmentTakings.map((row) => row.billsClosed)).toEqual([
+      { count: 0, total: "0.00" },
+    ]);
+    expect(report.cash.byOrigin).toEqual([
       {
         source: "device",
         deviceId: venue.deviceId,
