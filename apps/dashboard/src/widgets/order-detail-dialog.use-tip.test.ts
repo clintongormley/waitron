@@ -1,3 +1,7 @@
+import { LiveData, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
+import type { DashboardApi } from "../api/client.js";
+import type { OrderDetailDialog } from "./order-detail-dialog.js";
+import { paidOrder } from "./order-detail-dialog.test-fixture.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -89,4 +93,55 @@ it("uses the same desktop width as Refund", async ({ onTestFinished }) => {
   const { root } = await openTip();
   const dialog = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
   await expect.poll(() => dialog.getBoundingClientRect().width, { timeout: 1000 }).toBe(480);
+});
+
+it("opens from a closed bill, returns focus on Cancel and follows the current offer", async () => {
+  setLocale("en");
+  const { detail, balance } = paidOrder();
+  const liveData = new LiveData();
+  let tipToUse: string | undefined = "2.00";
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    orderId: detail.row.id,
+    mayReprint: () => true,
+    permissionContinuation: {
+      takeHandOver: () => undefined,
+    } as unknown as DashboardPermissionContinuation,
+    api: {
+      liveData,
+      getOrder: async () => detail,
+      getOrderMoney: async () => ({
+        ...balance,
+        overpaid: "0.00",
+        received: "27.00",
+        payments: [{ ...balance.payments[0]!, applied: "27.00", tip: "2.00" }],
+        refundDestinations: undefined,
+        outstanding: "3.00",
+        tips: "2.00",
+        tipToUse,
+      }),
+    } as unknown as DashboardApi,
+  });
+  const root = el.shadowRoot!;
+  const button = () => root.querySelector<HTMLElement>("[data-use-tip]");
+  const step = () => root.querySelector("dashboard-order-use-tip");
+  await expect.poll(() => button()?.textContent?.trim()).toBe("Use the tip");
+  button()!.click();
+  await expect.poll(() => step()?.shadowRoot?.textContent).toContain("€1.00 left to pay.");
+  step()!.shadowRoot!.querySelector<HTMLElement>("[slot=cancel]")!.click();
+  await expect.poll(step).toBeNull();
+  await expect.poll(() => root.activeElement === button()).toBe(true);
+  button()!.click();
+  await expect.poll(() => step()?.limit).toBe("2.00");
+  tipToUse = "1.00";
+  liveData.invalidate([{ type: "bill_kept_tips" }]);
+  await expect.poll(() => step()?.limit).toBe("1.00");
+  tipToUse = undefined;
+  liveData.invalidate([{ type: "bill_kept_tips" }]);
+  await expect
+    .poll(
+      () => root.querySelector("wt-dialog:not(.details)")?.querySelector("wt-form-actions")?.error,
+    )
+    .toBe("Someone else changed this bill.");
+  expect(step()).toBeNull();
+  expect(button()).toBeNull();
 });

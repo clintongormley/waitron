@@ -295,12 +295,12 @@ export function cardFields(
   };
 }
 
-export function changedRefund(message: string, close: () => void) {
-  return html`<wt-dialog
-    .open=${true}
-    heading=${t("orders.detail.refund_payment")}
-    @wt-close=${close}
-  >
+export function changedRefund(
+  message: string,
+  close: () => void,
+  heading = t("orders.detail.refund_payment"),
+) {
+  return html`<wt-dialog .open=${true} heading=${heading} @wt-close=${close}>
     <wt-form-actions slot="footer" .error=${message}>
       <wt-button slot="cancel" variant="secondary" @click=${close}>${t("action.close")}</wt-button>
     </wt-form-actions>
@@ -378,6 +378,7 @@ export function settlementButtons(
   busy: boolean,
   refund: () => void,
   keep: () => void,
+  useTip: () => void,
 ) {
   const selected = target(balance);
   const available = offersFor(balance, selected.kind).some(
@@ -385,7 +386,13 @@ export function settlementButtons(
   );
   const amount = formatMoney(selected.amount, currentLocale());
   const tip = ui.keepableOverpaid(balance);
-  return html`${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${busy} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
+  return html`${
+    balance.tipToUse
+      ? html`<wt-button data-use-tip variant="secondary" .disabled=${busy} @click=${useTip}
+          >${billMoneyWords(currentLocale())["use_tip.title"]}</wt-button
+        >`
+      : nothing
+  }${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${busy} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
   ${
     tip
       ? html`<wt-button data-keep-tip variant="secondary" .disabled=${busy} @click=${keep}

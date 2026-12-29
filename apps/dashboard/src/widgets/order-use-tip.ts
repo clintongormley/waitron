@@ -126,7 +126,10 @@ export class OrderUseTip extends LitElement {
       .open=${true}
       heading=${title}
       .beforeClose=${this.#beforeClose}
-      @wt-close=${() => this.#draft?.scope.dispose()}
+      @wt-close=${() => {
+        this.#draft?.scope.dispose();
+        this.dispatchEvent(new CustomEvent("use-tip-close"));
+      }}
     >
       <div class="body-step"><span role="status">${this.#notice}</span>${field}</div>
       ${refundFooter(

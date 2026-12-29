@@ -430,6 +430,14 @@ export const billSettlementMessages = {
     "ca-ES": "Al compte no hi ha cap import pagat de més.",
     "gl-ES": "Nesta conta non se pagou nada de máis.",
   },
+  "bill.changed": {
+    "eu-ES": "Beste norbaitek kontu hau aldatu du.",
+    en: "Someone else changed this bill.",
+    es: "Otra persona ha cambiado esta cuenta.",
+    "ca-ES": "Una altra persona ha canviat aquest compte.",
+    "ca-ES-valencia": "Una altra persona ha canviat este compte.",
+    "gl-ES": "Outra persoa cambiou esta conta.",
+  },
   "bill.overpaid_changed": {
     "eu-ES": "Kontu honetan gehiegi ordaindutako zenbatekoa aldatu da.",
     en: "What this bill was paid over its total has changed.",

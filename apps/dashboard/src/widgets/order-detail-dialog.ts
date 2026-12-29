@@ -435,11 +435,11 @@ export class OrderDetailDialog extends LitElement {
       (await this.#draft.coordinator.request({ scopes: [this], reason, proceed() {} })) ===
         "proceeded");
 
-  #returnToBill() {
+  #returnToBill(selector = "[data-refund-card]") {
     void this.updateComplete.then(() => {
       if (!this.orderId || this.card || this.changedBalance) return;
-      const refund = this.renderRoot.querySelector<HTMLElement>("[data-refund-card]");
-      if (refund) refund.focus();
+      const button = this.renderRoot.querySelector<HTMLElement>(selector);
+      if (button) button.focus();
       else this.renderRoot.querySelector("wt-dialog")?.focusHeading();
     });
   }
@@ -557,6 +557,26 @@ export class OrderDetailDialog extends LitElement {
     </wt-dialog>`;
   }
 
+  @state() private usingTip = false;
+
+  #tipForm(balance: OrderMoney) {
+    const close = () => {
+      this.usingTip = false;
+      this.#returnToBill("[data-use-tip]");
+    };
+    if (!balance.tipToUse)
+      return orderMoney.changedRefund(
+        codeMessage("bill.changed"),
+        close,
+        billMoneyWords(currentLocale())["use_tip.title"],
+      );
+    return html`<dashboard-order-use-tip
+      .limit=${balance.tipToUse}
+      .outstanding=${balance.outstanding}
+      @use-tip-close=${close}
+    ></dashboard-order-use-tip>`;
+  }
+
   #settlement(balance: OrderMoney) {
     if (
       !this.permissionContinuation ||
@@ -575,10 +595,12 @@ export class OrderDetailDialog extends LitElement {
           submissionId: crypto.randomUUID(),
           overpaid: keepableOverpaid(balance)!,
         }),
+      () => (this.usingTip = true),
     );
   }
 
   #clearMoney() {
+    this.usingTip = false;
     this.#closeCard();
     this.changedBalance = false;
     this.#queries.release("getOrderMoney");
@@ -956,7 +978,7 @@ export class OrderDetailDialog extends LitElement {
               this.#returnToBill();
             })
           : nothing
-      }${this.card && this.balance ? this.#cardForm(this.balance) : nothing}${
+      }${this.usingTip && this.balance ? this.#tipForm(this.balance) : nothing}${this.card && this.balance ? this.#cardForm(this.balance) : nothing}${
         this.mayExport
           ? html`<dashboard-invoice-email-dialog
               .api=${this.api}
