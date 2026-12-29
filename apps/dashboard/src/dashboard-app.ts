@@ -966,7 +966,7 @@ export class DashboardApp extends LitElement {
   );
   readonly #monthNotice = new MonthDownloadNotice(
     this,
-    (toast, close) => this.#closeToast(toast, close),
+    (toast, close, options) => this.#closeToast(toast, close, options),
     (close) => this.#spaceStep(close),
   );
   readonly #venueThemeQueries = new DashboardQueries(
@@ -1471,11 +1471,11 @@ export class DashboardApp extends LitElement {
   }
 
   /** Runs `close`; focus that was inside `toast` goes back to where it was before the toast. */
-  #closeToast(toast: Element | null, close: () => void): void {
+  #closeToast(toast: Element | null, close: () => void, options?: FocusOptions): void {
     const hadFocus = toast?.matches(":focus-within") === true;
     close();
     const previous = this.#focusBeforeToast;
-    if (hadFocus && previous?.isConnected) previous.focus();
+    if (hadFocus && previous?.isConnected) previous.focus(options);
   }
 
   #watchDiskStop(): void {
@@ -2342,7 +2342,7 @@ export class DashboardApp extends LitElement {
       }
       const controls = [
         heading,
-        backup?.querySelector("[data-test=backup-admin-sign-in]"),
+        (backup ?? root)?.querySelector("[data-test=backup-admin-sign-in]"),
         tabs,
         panel?.shadowRoot?.querySelector(".foot"),
         ...(screen.matches("dashboard-overview-screen")

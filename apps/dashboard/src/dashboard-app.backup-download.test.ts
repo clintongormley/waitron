@@ -398,6 +398,10 @@ it.each([
     await shows(refused("unknown"));
     const says = "The backup file could not be prepared.";
     expect(notice(el)).toEqual({ says, tone: "error", button: undefined });
+    const heading = backupFront(el)!.querySelector("h1")!;
+    await expect
+      .poll(() => refusal(el)!.getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(heading.getBoundingClientRect().bottom);
     await shows(next);
     expect(notice(el)).toBeNull();
   },

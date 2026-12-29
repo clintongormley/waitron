@@ -35,7 +35,8 @@ export class MonthDownloadNotice extends DownloadNotice<MonthDownloadDto> {
       this.#observer = new IntersectionObserver(([entry], observer) => {
         if (observer !== this.#observer) return;
         this.lineVisible = entry!.isIntersecting;
-        if (this.lineVisible && this.notice?.kind === "refused") this.replace(this.notice);
+        if (this.lineVisible && this.notice?.kind === "refused")
+          this.replace(this.notice, { preventScroll: true });
         else this.shell.requestUpdate();
       });
       this.#observer.observe(line);

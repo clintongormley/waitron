@@ -369,6 +369,14 @@ describe("the shell's notice for the tax office's month file", () => {
     line.scrollIntoView({ block: "center" });
     await expect.poll(() => refusal(el)).toBeNull();
     expect(el.shadowRoot!.activeElement).toBe(account);
+    const below = line.nextElementSibling as HTMLElement;
+    below.tabIndex = 0;
+    below.focus();
+    await expect.poll(() => refusal(el)).not.toBeNull();
+    refusal(el)!.querySelector<HTMLElement>("[data-test=toast-admin-sign-in]")!.focus();
+    line.scrollIntoView({ block: "center" });
+    await expect.poll(() => below.matches(":focus")).toBe(true);
+    expect(reason.getBoundingClientRect().bottom).toBeGreaterThan(0);
   });
 
   it("tells the person when the file could not be prepared", async () => {
@@ -575,7 +583,7 @@ describe("the shell's notice for the tax office's month file", () => {
     expect(location.pathname).toBe("/backup");
   });
 
-  async function mountWithBackupAccess() {
+  async function mountWithBackupAccess(overrides = {}) {
     const background = vi
       .fn()
       .mockResolvedValueOnce(building())
@@ -604,12 +612,29 @@ describe("the shell's notice for the tax office's month file", () => {
           recoveryKeySet: true,
           keyFingerprint: null,
         }),
+        ...overrides,
       },
     );
     const { el } = await mount(api);
     await expect.poll(() => background.mock.calls.length).toBe(1);
     return { el, api, liveData };
   }
+
+  it("keeps the backup sign-in above the month refusal on Scheduled backup", async () => {
+    history.replaceState(null, "", "/backup/view/scheduled");
+    const { el, liveData } = await mountWithBackupAccess({
+      getBackupStatus: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
+    });
+    changed(liveData);
+    const button = () =>
+      el
+        .shadowRoot!.querySelector("dashboard-backup-screen")
+        ?.shadowRoot?.querySelector("[data-test=backup-admin-sign-in]");
+    await expect.poll(button).toBeTruthy();
+    await expect
+      .poll(() => refusal(el)?.getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(button()!.getBoundingClientRect().bottom);
+  });
 
   it("dismisses the month refusal when its page button opens Backups", async () => {
     history.replaceState(null, "", "/invoices");

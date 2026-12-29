@@ -77,7 +77,11 @@ export abstract class DownloadNotice<V extends FileView> {
    * Backups, if not already there, which runs what it is given as it leaves. */
   constructor(
     protected readonly shell: Shell,
-    private readonly closeToast: (toast: Element | null, close: () => void) => void,
+    private readonly closeToast: (
+      toast: Element | null,
+      close: () => void,
+      options?: FocusOptions,
+    ) => void,
     private readonly spaceStep: (close: () => void) => TemplateResult | typeof nothing,
   ) {
     this.#queries = new DashboardQueries(
@@ -176,11 +180,15 @@ export abstract class DownloadNotice<V extends FileView> {
     this.replace({ kind: "ready", file });
   }
 
-  protected replace(next: Notice<V> | null): void {
-    this.closeToast(this.shell.renderRoot.querySelector(`[data-test=${this.toast}]`), () => {
-      this.notice = next;
-      this.shell.requestUpdate();
-    });
+  protected replace(next: Notice<V> | null, options?: FocusOptions): void {
+    this.closeToast(
+      this.shell.renderRoot.querySelector(`[data-test=${this.toast}]`),
+      () => {
+        this.notice = next;
+        this.shell.requestUpdate();
+      },
+      options,
+    );
   }
 
   async #save(file: Ready<V>): Promise<void> {
