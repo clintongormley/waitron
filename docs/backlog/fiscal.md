@@ -1012,6 +1012,11 @@ connected leaves the next paper the original. Limits:
 - The till and Orders still record a marked paper as the original's delivery.
 - Print queue's preview shows such a waiting print without DUPLICADO until it is handed to the printer (read, not run).
 - If staff print on another printer while the first is switched off, two DUPLICADO papers come out once it is on again.
+- A full invoice that an old box returns while it was still printing refuses **Print again**, as today. An invoice printer
+  or an email works.
+- A paper an old box hands back as failed, but which may have come out, carries the reason `timeout`, so the new box's
+  next paper says DUPLICADO. If that sale was then emailed and nobody knows whether the email arrived, the new box lists
+  the paper as not delivered and does not know about the doubtful email.
 - The server’s Print action on an unchanged reopened bill (`close-reopened`, A2548) can still give a second unmarked
   full invoice or correction when the old box printed after the last copy before an emergency switch.
   Lane L reproduced it with a full invoice on 28 December 2026.

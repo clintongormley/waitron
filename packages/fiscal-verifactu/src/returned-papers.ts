@@ -7,14 +7,23 @@ import type { ReturnRow } from "./handover-return.js";
  * apps/server). `max(went)` makes SQLite take the other columns from the row that went furthest. */
 export function withPapers(tx: Transaction, sales: ReturnRow[]): ReturnRow[] {
   const ids = sql`(select value from json_each(${JSON.stringify(sales.map((sale) => sale.id))}))`;
+  const mayHaveLeftPaper = sql`(j.reprint_document ->> '$.mayHavePrinted' is not null
+    or (j.claimed_at is not null and coalesce(j.last_delivery_failure
+      not in ('print_job.could_not_connect', 'print_job.connection_refused'), true)))`;
+  // A paper that may be out outranks a doubtful email, or the next box would print a second original.
   const rows = tx.all<ReturnRow>(sql`select id, max(went), json_object('medium', medium,
       'createdAt', at, 'recipient', recipient, 'personId', iif(went, person_id, null),
-      'status', iif(went = 2, 'sent', iif(went, 'unknown', 'failed'))) as paper
+      'status', case when went = 4 then 'sent' when went in (1, 3) then 'unknown' else 'failed' end,
+      'failureCode', iif(went = 2, 'timeout', null)) as paper
     from (select sale_id as id, medium, recipient, person_id, coalesce(completed_at, expired_at,
-        reported_at, created_at) as at, iif(status = 'sent', 2, status in ('sending', 'unknown')) as went
+        reported_at, created_at) as at,
+        case when status = 'sent' then 4
+          when status in ('sending', 'unknown') then iif(medium = 'email', 1, 3)
+          when failure_code = 'timeout' then 2 else 0 end as went
       from invoice_deliveries where sale_id in ${ids} and designation = 'original'
-      union all select s.id, 'receipt', null, null, coalesce(j.delivered_at, j.created_at), iif(j.status = 'done', 2,
-        j.status = 'printing') from print_jobs j join sales s on s.id = j.sale_id where s.id in ${ids} and j.kind = 'document'
+      union all select s.id, 'receipt', null, null, coalesce(j.delivered_at, j.created_at),
+        case j.status when 'done' then 4 when 'printing' then 3 else iif(${mayHaveLeftPaper}, 2, 0) end
+        from print_jobs j join sales s on s.id = j.sale_id where s.id in ${ids} and j.kind = 'document'
         and (j.receipt_copy = 0 or (j.receipt_copy = 1 and j.status = 'done' and s.counterparty_tax_id is null))
       union all select id, 'receipt', null, null, issued_at, 0 from sales where id in ${ids} and source = 'device'
         and (working_order_id is not null or exists (select 1 from bill_advances
@@ -28,10 +37,12 @@ export const paperPerson = ({ paper }: ReturnRow) =>
 
 /** `undelivered:` is apps/server's `UNDELIVERED_KEY`. An email with no person becomes a receipt. */
 export async function storePaper(tx: Transaction, paper: typeof invoiceDeliveries.$inferInsert) {
-  const { saleId, status, createdAt, medium, recipient, personId } = paper;
+  const { saleId, status, failureCode, createdAt, medium, recipient, personId } = paper;
   const requestKey = `${status === "failed" ? "undelivered" : "returned"}:${saleId}`;
   const way = personId ? { medium, recipient, personId } : { medium: "receipt" as const };
   const times = { createdAt, [status === "sent" ? "completedAt" : "reportedAt"]: createdAt };
-  const row = { saleId, requestKey, status, ...times, designation: "original" } as const;
-  await tx.insert(invoiceDeliveries).values({ ...row, ...way, generation: 1 });
+  const result = { status, failureCode, designation: "original" } as const;
+  await tx
+    .insert(invoiceDeliveries)
+    .values({ saleId, requestKey, ...result, ...times, ...way, generation: 1 });
 }

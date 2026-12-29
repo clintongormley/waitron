@@ -13,6 +13,9 @@ import {
   parties,
   departments,
   diningTables,
+  invoiceDeliveries,
+  printers,
+  printJobs,
   type Database,
   sales,
   saleLines,
@@ -3117,6 +3120,45 @@ it("a resent batch writes no second link", async () => {
     ).toEqual({ complete: true });
 
   expect(await returnedLinks()).toEqual([{ saleId: source.saleId, workingOrderId: bill.id }]);
+});
+
+const doubt = { status: "failed", medium: "receipt", failureCode: "timeout" };
+const noDoubt = { status: "failed", failureCode: null };
+const marked = { reprintDocument: { mayHavePrinted: true } };
+const unreported = { lastDeliveryFailure: null, lastDeliveryFailureAt: null };
+it.each([
+  ["a print that stopped halfway as failed with its doubt", "stopped_answering", {}, doubt],
+  ["the half print, not the doubtful email after it", "stopped_answering", {}, doubt, "ana"],
+  ["the doubt of a print that later had no power", "could_not_connect", marked, doubt],
+  ["the doubt of a print nobody reported", "delivery_failed", unreported, doubt],
+  ["a print still printing", "could_not_connect", { status: "printing" }, { status: "unknown" }],
+  ["no doubt without power", "could_not_connect", {}, noDoubt],
+  ["no doubt when refused", "connection_refused", {}, noDoubt],
+  ["no doubt when no agent took it", "delivery_failed", { claimedAt: null }, noDoubt],
+])("returns %s, also a second time", async (_name, failure, print, expected, personId?: string) => {
+  const { saleId, ...source } = await original("Source", 1, copyBase);
+  const at = "2026-07-20T17:21:00.000Z";
+  await suite.db
+    .insert(printers)
+    .values({ id: "bar", name: "Bar", transport: "network_tcp", host: "192.0.2.9" });
+  const job = { printerId: "bar", payload: Buffer.from("x"), saleId, receiptCopy: false };
+  const failed = { status: "failed", claimedAt: at, lastDeliveryFailureAt: at };
+  const lastDeliveryFailure = `print_job.${failure}`;
+  await suite.db
+    .insert(printJobs)
+    .values({ ...job, ...failed, lastDeliveryFailure, ...print } as never);
+  if (personId) {
+    await seedPerson(suite.db, { id: personId, displayName: "Ana" });
+    const email = { medium: "email", recipient: "ana@example.test", requestKey: "email" } as const;
+    const sent = { designation: "original", status: "unknown", generation: 1 } as const;
+    await suite.db.insert(invoiceDeliveries).values({ saleId, personId, ...email, ...sent });
+  }
+  await receiveOwn(source);
+  expect(await receiver.db.select().from(invoiceDeliveries)).toMatchObject([expected]);
+  const { sales } = await withTransaction(receiver.db, (tx) =>
+    readReturnedOriginals(tx, source.nodeId),
+  );
+  expect(JSON.parse(String(sales[0]!.paper))).toMatchObject(expected);
 });
 
 describe("a sale handed on by a box that received it from an earlier box", () => {
