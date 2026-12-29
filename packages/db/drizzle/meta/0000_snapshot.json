@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "baed268d-2b8f-4f07-9e13-662191b7e18e",
+  "id": "85c82a7b-c319-4531-b48a-a2cbfa643a16",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -161,6 +161,30 @@
           "value": "length(\"day_cutover_changes\".\"day_cutover\") = 8 and \"day_cutover_changes\".\"day_cutover\" glob '[0-2][0-9]:[0-5][0-9]:00' and substr(\"day_cutover_changes\".\"day_cutover\", 1, 2) <= '23'"
         }
       }
+    },
+    "day_reports": {
+      "name": "day_reports",
+      "columns": {
+        "end_at": {
+          "name": "end_at",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "written_at": {
+          "name": "written_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "settings": {
       "name": "settings",
