@@ -374,7 +374,6 @@ export async function clearServiceDeleteSettings(
     .update(floorZones)
     .set({
       isCounterDefault: false,
-      orderStart: null,
       paidWhen: null,
       collectionNumber: null,
       tablePayFirst: false,

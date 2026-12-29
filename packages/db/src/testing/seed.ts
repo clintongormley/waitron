@@ -334,7 +334,6 @@ export async function seedZone(
   input: {
     id?: string;
     name: string;
-    displayOrder?: number;
     active?: boolean;
     departmentId?: string;
     isCounterDefault?: boolean;
@@ -368,7 +367,7 @@ export async function seedZone(
   }
   const [zone] = await db
     .insert(floorZones)
-    .values({ ...input, departmentId })
+    .values({ orderStart: "table", ...input, departmentId })
     .returning({ id: floorZones.id, departmentId: floorZones.departmentId });
   return zone!;
 }

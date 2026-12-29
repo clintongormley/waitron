@@ -410,11 +410,11 @@ export const CONTROLS: readonly Control[] = [
     change: {
       rewrite: {
         name: "floor_zones",
-        from: "`display_order` integer DEFAULT 0",
-        to: "`display_order` integer DEFAULT 1",
+        from: "`today_revision` integer DEFAULT 0",
+        to: "`today_revision` integer DEFAULT 1",
       },
     },
-    expect: ["changed table floor_zones.columns[display_order].defaultValue"],
+    expect: ["changed table floor_zones.columns[today_revision].defaultValue"],
   },
   {
     ...sqlOnly,

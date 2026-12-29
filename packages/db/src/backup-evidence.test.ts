@@ -286,8 +286,8 @@ describe("core backup source binding", () => {
     for (const db of [before.db, after.db]) {
       db.run(sql`insert into departments (id, name, trading_name, created_at)
         values ('department', 'Dining', 'Dining', '2026-10-20T00:00:00Z')`);
-      db.run(sql`insert into floor_zones (id, name, department_id, created_at)
-        values ('zone', 'Room', 'department', '2026-10-20T00:00:00Z')`);
+      db.run(sql`insert into floor_zones (order_start, id, name, department_id, created_at)
+        values ('table', 'zone', 'Room', 'department', '2026-10-20T00:00:00Z')`);
       db.run(sql`insert into working_orders
         (id, source, order_number, opened_at, dining, zone_id, department_id, service_mode)
         values ('order', 'operator_script', 1, '2026-10-20T00:00:00Z', 'eat_in',

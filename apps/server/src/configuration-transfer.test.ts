@@ -484,7 +484,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 74,
+  version: 75,
   contentLanguages: null,
   holidayArea: null,
   bankAccount: null,
@@ -6578,11 +6578,11 @@ it("A725 transfers station and department choices", async () => {
     });
     await tx
       .update(departments)
-      .set({ printTradingName: false })
+      .set({ printTradingName: false, phoneOrders: true, approvalDishes: 12, approvalCents: 15500 })
       .where(eq(departments.id, department.id));
     await tx
       .update(floorZones)
-      .set({ collectionNumber: "numbered", orderDeviceId: (await seedDevice(tx, {})).deviceId })
+      .set({ collectionNumber: "numbered", orderDeviceIds: [(await seedDevice(tx, {})).deviceId] })
       .where(eq(floorZones.id, explicit.id));
   });
   const versions = await schemaVersionsByModule({ venue: suite.db, node: suite.node }, ALL_MODULES);
@@ -6593,7 +6593,9 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(74);
+  expect(exported.version).toBe(75);
+  for (const row of [...exported.tables.departments!, ...exported.tables.floor_zones!])
+    expect(row).not.toHaveProperty("order_device_ids");
   expect(exported.tables).not.toHaveProperty("table_service_statuses");
   expect(exported.tables.kitchen_stations!.length).toBeGreaterThan(0);
   for (const station of exported.tables.kitchen_stations!)
@@ -6610,6 +6612,13 @@ it("A725 transfers station and department choices", async () => {
     beforeCommit: async (tx) => importConfigurationTables(tx, decoded, ALL_MODULES, versions),
   });
   expect((await readSettings(targetSuite.db, TABLE_APPROVAL_SETTINGS)).doc).toEqual(doc);
+  expect(
+    await targetSuite.db
+      .select()
+      .from(departments)
+      .where(eq(departments.name, "Receipt department"))
+      .get(),
+  ).toMatchObject({ phoneOrders: true, approvalDishes: 12, approvalCents: 15500 });
   const modes = await targetSuite.db.execute(sql`
     select z.name, d.print_trading_name as trading_name, z.collection_number as zone_collection
     from floor_zones z
@@ -7741,10 +7750,6 @@ it("transfers order start policies under the same department and zone ids", asyn
     const department = await createDepartment(tx, {
       name: "Order start department",
     });
-    await tx
-      .update(departments)
-      .set({ orderStart: "table" })
-      .where(eq(departments.id, department.id));
     const counter = await createServiceZone(tx, {
       name: "Counter zone",
       orderStart: "counter",
@@ -7766,8 +7771,8 @@ it("transfers order start policies under the same department and zone ids", asyn
     versions,
   );
   expect(
-    exported.tables.departments!.find((row) => row.id === sourceIds.departmentId)!.order_start,
-  ).toBe("table");
+    exported.tables.departments!.find((row) => row.id === sourceIds.departmentId)!,
+  ).not.toHaveProperty("order_start");
   expect(
     exported.tables.floor_zones!.find((row) => row.id === sourceIds.counterId)!.order_start,
   ).toBe("counter");
@@ -7787,22 +7792,20 @@ it("transfers order start policies under the same department and zone ids", asyn
     department_id: string;
     zone_id: string;
     name: string;
-    department_start: string;
     zone_start: string;
   }>(sql`select d.id as department_id, z.id as zone_id, z.name,
-    d.order_start as department_start, z.order_start as zone_start
+    z.order_start as zone_start
     from floor_zones z
     join departments d on d.id = z.department_id
     where d.name = 'Order start department' order by z.name`);
   expect(
-    imported.rows.map(({ name, department_start, zone_start }) => ({
+    imported.rows.map(({ name, zone_start }) => ({
       name,
-      department_start,
       zone_start,
     })),
   ).toEqual([
-    { name: "Counter zone", department_start: "table", zone_start: "counter" },
-    { name: "Table zone", department_start: "table", zone_start: "table" },
+    { name: "Counter zone", zone_start: "counter" },
+    { name: "Table zone", zone_start: "table" },
   ]);
   for (const row of imported.rows) {
     expect(row.department_id).toBe(sourceIds.departmentId);

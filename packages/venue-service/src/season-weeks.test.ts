@@ -81,7 +81,7 @@ async function venue() {
     invoiceLocales: ["es-ES"],
     timeZone: "Europe/Madrid",
   });
-  const zone = await seedZone(db, { name: "Dining room", displayOrder: 0 });
+  const zone = await seedZone(db, { name: "Dining room" });
   return scoped(async (tx) => {
     const departmentId = (await createDepartment(tx, { name: "Restaurant" })).id;
     await configureZone(tx, { zoneId: zone!.id, departmentId });
@@ -154,7 +154,7 @@ it("saves and reads opening hours up to both off-quarter changeover edges", asyn
 
 it("a saved empty zone week and an unsaved week give the same hours, guides and season split", async () => {
   const v = await venue();
-  const other = await seedZone(db, { name: "Second room", displayOrder: 1 });
+  const other = await seedZone(db, { name: "Second room" });
   const stationId = await seedKitchenStation(db, { name: "Kitchen" });
   await scoped(async (tx) => {
     await configureZone(tx, { zoneId: other!.id, departmentId: v.departmentId });

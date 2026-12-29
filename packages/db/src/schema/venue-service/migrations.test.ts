@@ -250,7 +250,6 @@ describe("the venue-service tables carry no taxpayer column", () => {
         primaryKey: ["id"],
         foreignKeys: [
           "(department_id) -> departments(id)",
-          "(order_device_id) -> devices(id)",
           "(today_set_id) -> floor_plan_sets(id)",
         ],
       },
@@ -364,7 +363,7 @@ describe("the venue-service foreign keys refuse a missing target", () => {
       .returning({ id: departments.id });
     const [zone] = await db
       .insert(floorZones)
-      .values({ name: `Terrace ${fixtureId}`, departmentId: department!.id })
+      .values({ orderStart: "table", name: `Terrace ${fixtureId}`, departmentId: department!.id })
       .returning({ id: floorZones.id });
     const menu = await insertMenu(`Drinks ${fixtureId}`);
     return {
@@ -379,111 +378,40 @@ describe("the venue-service foreign keys refuse a missing target", () => {
     return v;
   }
 
-  it("order start defaults to counter for a department and null for a zone", async () => {
+  it("stores service only on zones", async () => {
     const v = await orderStartPolicies();
     expect(
-      (
-        await db.execute(sql`select order_start from departments
-      where id = ${v.departmentId}`)
-      ).rows,
-    ).toEqual([{ order_start: "counter" }]);
-    expect(
-      (
-        await db.execute(sql`select order_start from floor_zones
-      where id = ${v.zoneId}`)
-      ).rows,
-    ).toEqual([{ order_start: null }]);
-  });
-
-  it("order start stores table and counter independently on each policy", async () => {
-    const v = await orderStartPolicies();
-    await db.execute(
-      sql`update departments set order_start = 'table' where id = ${v.departmentId}`,
-    );
+      (await db.execute(sql`select * from departments where id = ${v.departmentId}`)).rows[0],
+    ).not.toHaveProperty("order_start");
+    const read = async () =>
+      (await db.execute(sql`select order_start from floor_zones where id = ${v.zoneId}`)).rows;
+    expect(await read()).toEqual([{ order_start: "table" }]);
     await db.execute(sql`update floor_zones set order_start = 'counter' where id = ${v.zoneId}`);
-    expect(
-      (
-        await db.execute(sql`select p.order_start as department_start, q.order_start as zone_start
-      from departments p join floor_zones q on q.id = ${v.zoneId}
-      where p.id = ${v.departmentId}`)
-      ).rows,
-    ).toEqual([{ department_start: "table", zone_start: "counter" }]);
-    await db.execute(sql`update departments set order_start = 'counter'
-      where id = ${v.departmentId}`);
-    await db.execute(sql`update floor_zones set order_start = 'table'
-      where id = ${v.zoneId}`);
-    expect(
-      (
-        await db.execute(sql`select p.order_start as department_start, q.order_start as zone_start
-      from departments p join floor_zones q on q.id = ${v.zoneId}
-      where p.id = ${v.departmentId}`)
-      ).rows,
-    ).toEqual([{ department_start: "counter", zone_start: "table" }]);
-    await db.execute(sql`update floor_zones set order_start = null where id = ${v.zoneId}`);
-    expect(
-      (
-        await db.execute(sql`select order_start from floor_zones
-      where id = ${v.zoneId}`)
-      ).rows,
-    ).toEqual([{ order_start: null }]);
-  });
-
-  it.each(["department", "zone"] as const)(
-    "order start rejects an unknown value on %s policy insert and update",
-    async (policy) => {
-      const v = await orderStartPolicies();
-      const insert =
-        policy === "department"
-          ? sql`insert into departments (id, name, trading_name, created_at, order_start)
-            values ('invalid', 'Invalid', 'Invalid', '2026-11-15T00:00:00Z', 'tab')`
-          : sql`update floor_zones set order_start = 'tab' where id = ${v.zoneId}`;
-      const insertError = await captureError(() => withTransaction(db, (tx) => tx.execute(insert)));
-      expect(isRefusal(insertError, CHECK_VIOLATION)).toBe(true);
-      expect(engineErrorMessage(insertError)).toContain(
-        policy === "department" ? "departments_order_start_ck" : "floor_zones_order_start_ck",
-      );
-      await db.execute(
-        policy === "department"
-          ? sql`update departments set order_start = 'table' where id = ${v.departmentId}`
-          : sql`update floor_zones set order_start = 'counter' where id = ${v.zoneId}`,
-      );
-      const update =
-        policy === "department"
-          ? sql`update departments set order_start = 'tab' where id = ${v.departmentId}`
-          : sql`update floor_zones set order_start = 'tab' where id = ${v.zoneId}`;
-      const updateError = await captureError(() => withTransaction(db, (tx) => tx.execute(update)));
-      expect(isRefusal(updateError, CHECK_VIOLATION)).toBe(true);
-      expect(engineErrorMessage(updateError)).toContain(
-        policy === "department" ? "departments_order_start_ck" : "floor_zones_order_start_ck",
-      );
-      expect(
-        (
-          await db.execute(
-            policy === "department"
-              ? sql`select order_start from departments where id = ${v.departmentId}`
-              : sql`select order_start from floor_zones where id = ${v.zoneId}`,
-          )
-        ).rows,
-      ).toEqual([{ order_start: policy === "department" ? "table" : "counter" }]);
-    },
-  );
-
-  it("order start refuses explicit department null instead of applying its default", async () => {
-    const v = await orderStartPolicies();
+    expect(await read()).toEqual([{ order_start: "counter" }]);
+    await db.execute(sql`update floor_zones set order_start = 'table' where id = ${v.zoneId}`);
     const error = await captureError(() =>
-      withTransaction(db, (tx) =>
-        tx.execute(sql`update departments set order_start = null where id = ${v.departmentId}`),
-      ),
+      db.execute(sql`update floor_zones set order_start = null where id = ${v.zoneId}`),
     );
     expect(engineErrorMessage(error)).toContain(
-      "NOT NULL constraint failed: departments.order_start",
+      "NOT NULL constraint failed: floor_zones.order_start",
     );
+    expect(await read()).toEqual([{ order_start: "table" }]);
+  });
+
+  it("rejects unknown zone service on insert and update", async () => {
+    const v = await orderStartPolicies();
+    for (const statement of [
+      sql`insert into floor_zones (id, name, department_id, created_at, order_start)
+        values ('invalid', 'Invalid', ${v.departmentId}, '2026-11-15T00:00:00Z', 'tab')`,
+      sql`update floor_zones set order_start = 'tab' where id = ${v.zoneId}`,
+    ]) {
+      const error = await captureError(() => withTransaction(db, (tx) => tx.execute(statement)));
+      expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
+      expect(engineErrorMessage(error)).toContain("floor_zones_order_start_ck");
+    }
     expect(
-      (
-        await db.execute(sql`select order_start from departments
-      where id = ${v.departmentId}`)
-      ).rows,
-    ).toEqual([{ order_start: "counter" }]);
+      (await db.execute(sql`select order_start from floor_zones where id = ${v.zoneId}`)).rows,
+    ).toEqual([{ order_start: "table" }]);
   });
 
   it("a department sells to eat in, starting eaten in, unless told otherwise", async () => {
@@ -986,12 +914,11 @@ describe("department policy columns", () => {
     const id = await department();
     expect(
       (
-        await db.execute(sql`select order_start, paid_when, collection_number,
+        await db.execute(sql`select paid_when, collection_number,
       print_trading_name, transfer_desk_profile_id from departments where id = ${id}`)
       ).rows,
     ).toEqual([
       {
-        order_start: "counter",
         paid_when: "prepay",
         collection_number: "none",
         print_trading_name: 1,
@@ -1001,7 +928,6 @@ describe("department policy columns", () => {
   });
 
   it.each([
-    ["order_start", "tab", "table", "counter", "departments_order_start_ck"],
     ["paid_when", "later", "ticket_then_pay", "prepay", "departments_paid_when_ck"],
     ["collection_number", "ticket", "numbered", "none", "departments_collection_number_ck"],
   ])(
@@ -1089,7 +1015,7 @@ describe("single-venue defaults", () => {
     async function add(name: string, isCounterDefault: boolean) {
       return single.db
         .insert(floorZones)
-        .values({ name, departmentId: department!.id, isCounterDefault });
+        .values({ orderStart: "table", name, departmentId: department!.id, isCounterDefault });
     }
     await add("Counter", true);
     const error = await captureError(() => add("Other counter", true));

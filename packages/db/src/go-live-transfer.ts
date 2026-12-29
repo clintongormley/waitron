@@ -17,8 +17,8 @@ export const CORE_BOX_TRANSFER = {
   ],
   columns: {
     floor_zones: {
-      columns: ["order_device_id"],
-      clears: { order_device_id: ["order_device_id"] },
+      columns: ["order_device_ids"],
+      jsonReferences: [{ column: "order_device_ids", paths: [["*"]] }],
     },
     dining_tables: { columns: ["order_code_generation", "order_code_hash"] },
     printers: {

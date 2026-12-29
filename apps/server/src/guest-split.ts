@@ -243,6 +243,7 @@ export async function setGuestSplit(
   { submissionId, billId, set }: SplitPress,
   pass: string | null,
   now: Date,
+  tableId: string | undefined,
   payment: TablePaymentDeps | undefined,
 ) {
   const refuse = (code: string, params = {}) => new GuestPaymentRefusal(409, code, params);
@@ -253,7 +254,7 @@ export async function setGuestSplit(
     GUEST_SPLIT,
     { set, pass },
     async (): Promise<SavedSplit> => {
-      if (pass !== null && !(await phonePaymentAvailable(tx, payment)))
+      if (pass !== null && !(await phonePaymentAvailable(tx, payment, tableId)))
         throw refuse("payment.not_offered");
       const bill = await readBillBalance(tx, billId, { now });
       if (bill.status !== "open" || bill.saleId || bill.cancelled)

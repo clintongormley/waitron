@@ -40,11 +40,16 @@ async function orderTills(tx: Transaction, deviceId?: string) {
   return tills;
 }
 
-export async function tableOrderingAreas(tx: Transaction) {
+export async function tableOrderingAreas(tx: Transaction, departmentId?: string) {
   const tills = await orderTills(tx);
-  return (await activeServiceZones(tx))
+  return (
+    await activeServiceZones(
+      tx,
+      departmentId ? eq(floorZones.departmentId, departmentId) : undefined,
+    )
+  )
     .filter((row) => row.zoneOrderStart === "table")
-    .map(({ id, name, tablePayFirst, tableOrdering, orderDeviceId }) => {
+    .map(({ id, name, tablePayFirst, tableOrdering, orderDeviceIds }) => {
       const choices = tills
         .filter((till) => till.selectedZoneIds.includes(id))
         .map(({ id, name, profile }) => ({ id, name, profile }));
@@ -54,7 +59,7 @@ export async function tableOrderingAreas(tx: Transaction) {
         tablePayFirst,
         mode: tableOrdering,
         devices: choices,
-        deviceId: choices.some((till) => till.id === orderDeviceId) ? orderDeviceId : null,
+        deviceId: choices.find((till) => orderDeviceIds?.includes(till.id))?.id ?? null,
       };
     });
 }
@@ -69,9 +74,12 @@ export async function saveTableOrdering(
   if (mode !== "off" && mode !== "on")
     throw new AppError("management.request_invalid", { field: "mode" });
   const zone = await resolveZoneContext(tx, zoneId);
+  const [room] = await activeServiceZones(tx, eq(floorZones.id, zoneId));
   if (
     zone.serviceMode !== "table_tab" ||
-    (mode === "on" && zone.tablePayFirst && !(await phonePaymentAvailable?.(tx)))
+    (mode === "on" &&
+      zone.tablePayFirst &&
+      (!(room!.phonePayment ?? room!.departmentPayment) || !(await phonePaymentAvailable?.(tx))))
   )
     throw new AppError("management.request_invalid", { field: "mode" });
   if (
@@ -83,7 +91,10 @@ export async function saveTableOrdering(
     throw new AppError("management.request_invalid", { field: "deviceId" });
   const [saved] = await tx
     .update(floorZones)
-    .set({ tableOrdering: mode, orderDeviceId: deviceId })
+    .set({
+      tableOrdering: mode,
+      orderDeviceIds: deviceId === undefined ? undefined : deviceId === null ? [] : [deviceId],
+    })
     .where(and(eq(floorZones.id, zoneId), eq(floorZones.orderStart, "table")))
     .returning({ id: floorZones.id });
   if (!saved) throw new AppError("management.request_invalid", { field: "mode" });

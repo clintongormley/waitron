@@ -407,7 +407,6 @@ describe("the floor plan sets port", () => {
         departmentId: d.departmentId,
         orderStart: "table",
       });
-      await tx.update(floorZones).set({ displayOrder: -1 }).where(eq(floorZones.id, zone.id));
       return zone;
     });
     for (const zoneId of [d.zoneId, patio.id]) {

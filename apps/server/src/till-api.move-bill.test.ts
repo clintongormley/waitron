@@ -383,7 +383,7 @@ describe("a bill moved between service modes sends each dish to the kitchen once
       expect(original).toMatchObject([{ receiptCopy: false }]);
 
       const destination = await inTx(venue, async (tx) => {
-        const zone = await seedZone(tx, { name: `Collection ${id}`, displayOrder: 100 });
+        const zone = await seedZone(tx, { name: `Collection ${id}` });
         await offerProducts(tx, { zone: { zoneId: zone.id }, paidWhen: "prepay" });
         await setZoneSalePolicyOverride(tx, zone.id, "collectionNumber", "numbered");
         await replaceZoneClosedWeek(

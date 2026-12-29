@@ -348,10 +348,6 @@ describe("A773 station policy: pass coverage", () => {
     await waiting(venue, "grill", "fryer");
     const T = venue.party.zoneId;
     const C = venue.counter.zoneId;
-    await withTransaction(db, async (tx) => {
-      await tx.update(floorZones).set({ displayOrder: 2 }).where(eq(floorZones.id, C));
-      await tx.update(floorZones).set({ displayOrder: 1 }).where(eq(floorZones.id, T));
-    });
     const names = await db
       .select({ id: floorZones.id, name: floorZones.name })
       .from(floorZones)
@@ -383,8 +379,6 @@ describe("A773 station policy: pass coverage", () => {
           .update(kitchenStations)
           .set({ name })
           .where(eq(kitchenStations.id, venue.stations[station as keyof typeof renamed]));
-      await tx.update(floorZones).set({ displayOrder: 1 }).where(eq(floorZones.id, T));
-      await tx.update(floorZones).set({ displayOrder: 2 }).where(eq(floorZones.id, C));
     });
     await waiting(venue, "grill", "fryer", "kitchen", "bar");
     await burgerAtTable(venue, "fire");

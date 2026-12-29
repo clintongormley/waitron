@@ -1,3 +1,4 @@
+import { effectiveTableOrdering } from "@waitron/venue-service";
 import { paymentSendsDishes } from "./bill-payment-allergy.js";
 import { endGuestOrders } from "./guest-approval.js";
 import { phonePaymentAvailable, type TablePaymentDeps } from "./table-payment.js";
@@ -17,6 +18,7 @@ import {
 } from "@waitron/credentials";
 import {
   diningTables,
+  departments,
   floorZones,
   guestTableOrders,
   parties,
@@ -266,12 +268,16 @@ export async function tillBillLink(
   if (!table) return null;
   const at = eq(diningTables.id, table.tableId);
   const [room] = await tx
-    .select({ ordering: floorZones.tableOrdering, payFirst: floorZones.tablePayFirst })
+    .select({ ordering: effectiveTableOrdering, payFirst: floorZones.tablePayFirst })
     .from(diningTables)
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(at);
   // `openBillLink` does not check this; the guest's `openBill` read does.
-  if (room!.ordering === "off" || (room!.payFirst && !(await phonePaymentAvailable(tx, payment))))
+  if (
+    room!.ordering === "off" ||
+    (room!.payFirst && !(await phonePaymentAvailable(tx, payment, table.tableId)))
+  )
     return null;
   const visit = { ...(await scanTable(tx, at))!, openedAt: now };
   const link = await signBillLink(tx, await orderingSecret(tx, ring), visit, billId);
@@ -507,7 +513,7 @@ async function currentTable(tx: Transaction, partyId: string, scanned: string) {
 }
 
 export interface TableOptions {
-  payFirstAvailable?: (tx: Transaction) => Promise<boolean>;
+  payFirstAvailable?: (tx: Transaction, tableId: string) => Promise<boolean>;
   booking?: NonNullable<FloorAnnotator["seating"]>["read"];
   payment?: TablePaymentDeps;
 }
@@ -527,7 +533,7 @@ export function tableSummary(
   ) => {
     const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
     if (visit.error !== undefined) return visit;
-    const phonePayment = await phonePaymentAvailable(tx, payment);
+    const phonePayment = await phonePaymentAvailable(tx, payment, visit.tableId);
     const header = await guestTableHeader(tx, visit, at, undefined, booking, phonePayment);
     if (visit.replaced) header.ordering = { state: "closed", bookedFor: null };
     const menuOnly = header.ordering.state === "menu_only";

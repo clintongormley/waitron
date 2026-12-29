@@ -280,7 +280,7 @@ export const CORE_CONFIGURATION_TRANSFER = {
       name: "floor_zones",
       leaveBehindWhenFalse: "active",
       omit: [
-        "order_device_id",
+        "order_device_ids",
         "today_business_day",
         "today_revision",
         "today_set_id",

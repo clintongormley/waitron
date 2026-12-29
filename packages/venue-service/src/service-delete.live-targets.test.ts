@@ -193,7 +193,7 @@ const actions: [string, string, (tx: Transaction, f: Fixture) => Promise<unknown
     "service_zone.not_found",
     (tx, f) =>
       service.saveZoneServiceSettings(tx, f.zone, {
-        orderStart: null,
+        orderStart: "table",
         paidWhen: null,
         collectionNumber: null,
       }),

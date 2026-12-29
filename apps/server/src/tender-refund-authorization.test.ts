@@ -120,8 +120,8 @@ beforeEach(async () => {
     await db
       .insert(floorZones)
       .values([
-        { name: "Inside", departmentId },
-        { name: "Outside", departmentId },
+        { orderStart: "table", name: "Inside", departmentId },
+        { orderStart: "table", name: "Outside", departmentId },
       ])
       .returning()
   ).map((row) => row.id);

@@ -70,7 +70,10 @@ async function routed() {
   await db.insert(kitchenStations).values({ name: "Kitchen", isDefault: true });
   const zone = async (name: string, departmentId: string) =>
     (
-      await db.insert(floorZones).values({ name, departmentId }).returning({ id: floorZones.id })
+      await db
+        .insert(floorZones)
+        .values({ orderStart: "table", name, departmentId })
+        .returning({ id: floorZones.id })
     )[0]!.id;
   let barZone: string;
   let counterZone: string;

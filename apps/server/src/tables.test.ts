@@ -142,8 +142,8 @@ describe("a joined table's parts", () => {
 describe("zone CRUD", () => {
   it("lists active zones by name and moves a renamed zone into place", async () => {
     await setupVenue();
-    await asApp((tx) => createZone(tx, { name: "Room 10", displayOrder: 0 }));
-    const { id } = await asApp((tx) => createZone(tx, { name: "Room 2", displayOrder: 1 }));
+    await asApp((tx) => createZone(tx, { name: "Room 10" }));
+    const { id } = await asApp((tx) => createZone(tx, { name: "Room 2" }));
     expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual(["Room 2", "Room 10"]);
     await asApp((tx) => updateZone(tx, id, { name: "Upstairs" }));
     expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual([
@@ -159,7 +159,7 @@ describe("zone CRUD", () => {
 
   it("listZones returns exactly the FloorZone shape (id/name/active — no createdAt)", async () => {
     await setupVenue();
-    const { id } = await asApp((tx) => createZone(tx, { name: "Dining room", displayOrder: 3 }));
+    const { id } = await asApp((tx) => createZone(tx, { name: "Dining room" }));
     const [z] = await asApp((tx) => listZones(tx));
     expect(z).toEqual({ id, name: "Dining room", active: true });
   });
@@ -173,15 +173,16 @@ describe("zone CRUD", () => {
     expect(await asApp((tx) => listZones(tx))).toEqual([]);
     expect(await asApp((tx) => listZones(tx, { includeInactive: true }))).toEqual([]);
     expect(await db.select().from(floorZones).where(eq(floorZones.id, id))).toContainEqual(
-      expect.objectContaining({ id, name: "Closed room", displayOrder: 0, active: false }),
+      expect.objectContaining({ id, name: "Closed room", active: false }),
     );
   });
 
-  it("createZone defaults displayOrder to 0 when omitted", async () => {
+  it("createZone stores the name without a position", async () => {
     await setupVenue();
     const { id } = await asApp((tx) => createZone(tx, { name: "Solo" }));
     const [z] = await db.select().from(floorZones).where(eq(floorZones.id, id));
-    expect(z).toMatchObject({ name: "Solo", displayOrder: 0 });
+    expect(z).toMatchObject({ name: "Solo" });
+    expect(z).not.toHaveProperty("displayOrder");
   });
 
   it("rejects a duplicate name (zone.name_taken) and an unknown id (zone.not_found)", async () => {
@@ -223,8 +224,8 @@ describe("zone CRUD", () => {
     await db.execute(sql`create trigger test_zone_key_clash before update on floor_zones
       when new.name = 'Trigger collision'
       begin
-        insert into floor_zones (id, name, department_id, created_at)
-        values (old.id, 'Another zone', old.department_id, old.created_at);
+        insert into floor_zones (order_start, id, name, department_id, created_at)
+        values ('table', old.id, 'Another zone', old.department_id, old.created_at);
       end`);
     try {
       await expect(
@@ -241,17 +242,16 @@ describe("zone CRUD", () => {
     ]);
   });
 
-  it("updateZone leaves the saved position untouched on rename", async () => {
+  it("updateZone sorts the renamed zone by name even when sent a position", async () => {
     await setupVenue();
-    const { id } = await asApp((tx) => createZone(tx, { name: "Terrace", displayOrder: 3 }));
+    const { id } = await asApp((tx) => createZone(tx, { name: "Terrace" }));
+    const room = await asApp((tx) => createZone(tx, { name: "Room" }));
     const patch = { name: "Patio", displayOrder: 4 };
     await asApp((tx) => updateZone(tx, id, patch));
-    expect(
-      await db
-        .select({ name: floorZones.name, displayOrder: floorZones.displayOrder })
-        .from(floorZones)
-        .where(eq(floorZones.id, id)),
-    ).toEqual([{ name: "Patio", displayOrder: 3 }]);
+    expect(await asApp((tx) => listZones(tx))).toEqual([
+      { id, name: "Patio", active: true },
+      { id: room.id, name: "Room", active: true },
+    ]);
   });
 
   it("updateZone surfaces a name collision as zone.name_taken", async () => {
@@ -266,7 +266,7 @@ describe("zone CRUD", () => {
 
   it("updateZone refuses to restore or reorder a deleted zone", async () => {
     await setupVenue();
-    const { id } = await asApp((tx) => createZone(tx, { name: "Patio", displayOrder: 5 }));
+    const { id } = await asApp((tx) => createZone(tx, { name: "Patio" }));
     await asApp(async (tx) =>
       tx.execute(sql`update floor_zones set active = false where id = ${id}`),
     );

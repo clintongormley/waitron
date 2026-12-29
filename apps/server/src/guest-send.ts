@@ -4,7 +4,6 @@ import { survivingParty } from "./party-allergy.js";
 import { ensureToday } from "./floor-today-store.js";
 import { unusedSeat, abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
 import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-approval.js";
-import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
 import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
@@ -14,10 +13,11 @@ import { listCourses } from "./kitchen.js";
 import { readCurrentOrders, readGroups } from "./order-group-reads.js";
 import { placeGuestGroups } from "./order-group-submission.js";
 import {
+  departments,
+  floorZones,
   guestTableOrders,
   workingOrders,
   parties,
-  readSettings,
   withTransaction,
   type Transaction,
 } from "@waitron/db";
@@ -117,7 +117,8 @@ export async function tableOrderTarget(
   } else if (header.ordering.state !== "open") refuse(409, "table.not_open", header.ordering);
   if (
     header.payFirst &&
-    !(await (options.payFirstAvailable?.(tx) ?? phonePaymentAvailable(tx, options.payment)))
+    !(await (options.payFirstAvailable?.(tx, visit.tableId) ??
+      phonePaymentAvailable(tx, options.payment, visit.tableId)))
   )
     refuse(409, "ordering.not_open", { state: "off", opensAt: null });
   if (!billId) {
@@ -785,7 +786,6 @@ export async function tableApproval(
   previous: { dishes: number; cents: number },
 ) {
   const { dishes, cents } = orderAmounts(order);
-  const { doc } = await readSettings(tx, TABLE_APPROVAL_SETTINGS);
   const reasons = [];
   if (!order.partyId) reasons.push("first");
   else if (order.noVisibleBills) {
@@ -793,8 +793,19 @@ export async function tableApproval(
     const bills = await readFamilyBills(tx, [order.partyId]);
     if (bills.some((bill) => bill.status === "settled")) reasons.push("paid_table");
   }
-  if (previous.dishes + dishes > doc.dishes) reasons.push("dishes");
-  if (previous.cents + cents > doc.cents) reasons.push("cents");
+  const [approval] = await tx
+    .select({
+      zone: floorZones.approveEveryOrder,
+      department: departments.approveEveryOrder,
+      dishes: departments.approvalDishes,
+      cents: departments.approvalCents,
+    })
+    .from(floorZones)
+    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
+    .where(eq(floorZones.id, order.header.place));
+  if (approval!.zone ?? approval!.department) reasons.push("every");
+  if (previous.dishes + dishes > approval!.dishes) reasons.push("dishes");
+  if (previous.cents + cents > approval!.cents) reasons.push("cents");
   return { dishes, cents, reason: reasons[0] ?? null, reasons };
 }
 

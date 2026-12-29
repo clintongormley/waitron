@@ -658,28 +658,22 @@ describe("seating from order start", () => {
     });
   });
 
-  it.each(["counter", "table"])(
-    "refuses seating in counter service (stored department service: %s)",
-    async (departmentStart) => {
-      const { cfg, zoneId } = await setupVenue();
-      const tableId = randomUUID();
-      await withTransaction(db, async (tx) => {
-        await tx.execute(
-          sql`update departments set order_start = ${departmentStart} where id = (select department_id from floor_zones where id = ${zoneId})`,
-        );
-        await tx.execute(
-          sql`insert into dining_tables (id, label, zone_id, created_at) values (${tableId}, 'Counter table', ${zoneId}, ${nowIso()})`,
-        );
-        await tx.update(diningTables).set({ onFloor: true }).where(eq(diningTables.id, tableId));
-      });
-      await expect(
-        withTransaction(db, (tx) => openPartyTab(tx, cfg, { tableId })),
-      ).rejects.toMatchObject({ code: "service_zone.mode_incompatible" });
-      expect(
-        (await db.execute(sql`select party_id from party_tables where table_id = ${tableId}`)).rows,
-      ).toEqual([]);
-    },
-  );
+  it("refuses seating in counter service", async () => {
+    const { cfg, zoneId } = await setupVenue();
+    const tableId = randomUUID();
+    await withTransaction(db, async (tx) => {
+      await tx.execute(
+        sql`insert into dining_tables (id, label, zone_id, created_at) values (${tableId}, 'Counter table', ${zoneId}, ${nowIso()})`,
+      );
+      await tx.update(diningTables).set({ onFloor: true }).where(eq(diningTables.id, tableId));
+    });
+    await expect(
+      withTransaction(db, (tx) => openPartyTab(tx, cfg, { tableId })),
+    ).rejects.toMatchObject({ code: "service_zone.mode_incompatible" });
+    expect(
+      (await db.execute(sql`select party_id from party_tables where table_id = ${tableId}`)).rows,
+    ).toEqual([]);
+  });
 });
 describe("openTab service context", () => {
   it("derives the service zone from the table and prices its menu offer", async () => {
@@ -747,8 +741,8 @@ describe("openTab service context", () => {
         select id from departments `);
       await tx.execute(sql`update floor_zones set order_start = 'table' where id = ${zoneId}`);
       const downstairsZone = await tx.execute<{ id: string }>(sql`
-        insert into floor_zones (id, name, department_id, created_at)
-        values (${randomUUID()}, 'Downstairs', ${department.rows[0]!.id}, ${nowIso()}) returning id`);
+        insert into floor_zones (order_start, id, name, department_id, created_at)
+        values ('table', ${randomUUID()}, 'Downstairs', ${department.rows[0]!.id}, ${nowIso()}) returning id`);
       await tx.execute(
         sql`update floor_zones set department_id = ${department.rows[0]!.id} where id = ${downstairsZone.rows[0]!.id}`,
       );

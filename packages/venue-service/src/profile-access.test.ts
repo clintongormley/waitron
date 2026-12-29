@@ -92,8 +92,6 @@ async function seedVenueWithZones(): Promise<Venue> {
       departmentId: restaurant.id,
     });
     const counter = await createServiceZone(tx, { name: "Counter", departmentId: deli.id });
-    await tx.update(floorZones).set({ displayOrder: 2 }).where(eq(floorZones.id, dining.id));
-    await tx.update(floorZones).set({ displayOrder: 1 }).where(eq(floorZones.id, terrace.id));
     return {
       restaurant: restaurant.id,
       deli: deli.id,
@@ -338,7 +336,6 @@ describe("a profile's service access", () => {
         name: "Patio",
         departmentId: venue.restaurant,
       });
-      await tx.update(floorZones).set({ displayOrder: 3 }).where(eq(floorZones.id, zone.id));
       await tx.execute(sql`update floor_zones set active = false where id = ${venue.terrace}`);
       return zone.id;
     });
@@ -373,11 +370,10 @@ describe("a profile's service access", () => {
   it("starts in the first allowed zone by name once the starting zone is deactivated", async () => {
     const venue = await seedVenueWithZones();
     await scoped(async (tx) => {
-      const zone = await createServiceZone(tx, {
+      await createServiceZone(tx, {
         name: "Patio",
         departmentId: venue.restaurant,
       });
-      await tx.update(floorZones).set({ displayOrder: 0 }).where(eq(floorZones.id, zone.id));
     });
     // Patio sorts before Terrace but is outside the subset, so it is never the fallback.
     await save(

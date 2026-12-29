@@ -3,6 +3,7 @@ import { clearZoneMenus } from "./service-delete-settings.js";
 import { offeredKey } from "@waitron/menu/src/placement-offer.js";
 import { createHash } from "node:crypto";
 import type { OrderStart } from "./zone-order-start.js";
+export { effectiveTableOrdering } from "./operations-service-zones.js";
 import { activeServiceZones, applyCounterService } from "./operations-service-zones.js";
 import { rangeSpanInDay } from "./service-day.js";
 import { stopInstant } from "./last-orders.js";
@@ -114,11 +115,15 @@ export function wireTime(value: string): string {
 
 export async function listServiceZones(
   tx: Transaction,
-  options: { withActiveFlag?: boolean } = {},
+  options: { withActiveFlag?: boolean; withPhone?: boolean } = {},
 ) {
   const rows = await activeServiceZones(tx);
   return rows.map(
     ({
+      approveEveryOrder,
+      phonePayment,
+      orderDeviceIds,
+      orderingOverride,
       zoneOrderStart,
       zonePaidWhen,
       departmentPaidWhen,
@@ -136,6 +141,9 @@ export async function listServiceZones(
         name,
         departmentId,
         departmentName,
+        ...(options.withPhone
+          ? { approveEveryOrder, orderDeviceIds, phonePayment, tableOrdering: orderingOverride }
+          : {}),
         ...(options.withActiveFlag ? { active } : {}),
         serviceMode,
         ...(serviceMode === "table_tab" && tablePayFirst ? { tablePayFirst } : {}),
@@ -348,8 +356,9 @@ export async function configureZone(
   input: {
     zoneId: string;
     departmentId: string;
-    orderStart?: OrderStart | null;
+    orderStart?: OrderStart;
   },
+  phonePaymentAvailable?: (tx: Transaction) => Promise<boolean>,
 ): Promise<void> {
   const [zone] = await tx
     .select({ id: floorZones.id, departmentId: floorZones.departmentId })
@@ -384,6 +393,8 @@ export async function configureZone(
       eq(floorZones.id, input.zoneId),
       input.orderStart === undefined ? "departmentId" : "orderStart",
     );
+  if (zone.departmentId !== input.departmentId)
+    await checkTableOrdering(tx, zone.id, phonePaymentAvailable, true);
   // A zone cell may name only its department's periods.
   await tx
     .delete(routingCellPeriods)
@@ -412,7 +423,6 @@ export async function createServiceZone(
   input: {
     name: string;
     departmentId: string;
-    displayOrder?: number;
     orderStart?: OrderStart;
   },
 ): Promise<{ id: string }> {
@@ -428,7 +438,6 @@ export async function createServiceZone(
       .insert(floorZones)
       .values({
         name: input.name,
-        displayOrder: input.displayOrder ?? 0,
         departmentId: input.departmentId,
         orderStart: input.orderStart ?? "table",
       })
@@ -543,11 +552,9 @@ type DepartmentPolicyField = Pick<
   DepartmentSalePolicyRow,
   "paidWhen" | "collectionNumber" | "printTradingName" | "dining" | "diningStartsAs"
 >;
-type ZoneSalePolicyRow = Pick<
-  typeof floorZones.$inferSelect,
-  "orderStart" | "paidWhen" | "collectionNumber"
-> & { zoneId: string };
-type ZonePolicyField = Pick<ZoneSalePolicyRow, "orderStart" | "paidWhen" | "collectionNumber">;
+type ZonePolicyField = Pick<typeof floorZones.$inferSelect, "paidWhen" | "collectionNumber"> & {
+  orderStart: OrderStart;
+};
 
 export async function listSalePolicies(tx: Transaction) {
   const activeDepartments = await listDepartments(tx);
@@ -654,13 +661,19 @@ export interface DepartmentEditInput
   estimatedMarginBp?: number | null;
   noOrderWarnMinutes?: number | null;
   quietWarnMinutes?: number | null;
+  orderDeviceIds?: string[];
+  phoneOrders?: boolean;
+  phonePayment?: boolean;
+  approveEveryOrder?: boolean;
+  approvalDishes?: number;
+  approvalCents?: number;
 }
 
 export async function saveDepartmentEditSettings(
   tx: Transaction,
   departmentId: string,
   input: DepartmentEditInput,
-): Promise<void> {
+) {
   await updateDepartment(tx, departmentId, {
     name: input.name,
     tradingName: input.tradingName,
@@ -672,9 +685,23 @@ export async function saveDepartmentEditSettings(
       ? {}
       : { estimatedMarginBp: input.estimatedMarginBp }),
   });
+  const [before] = await tx
+    .select({
+      orders: departments.phoneOrders,
+      payment: departments.phonePayment,
+      tills: departments.orderDeviceIds,
+    })
+    .from(departments)
+    .where(eq(departments.id, departmentId));
   const settings = {
+    phoneOrders: input.phoneOrders,
+    orderDeviceIds: input.orderDeviceIds,
+    phonePayment: input.phonePayment,
     noOrderWarnMinutes: input.noOrderWarnMinutes,
     quietWarnMinutes: input.quietWarnMinutes,
+    approveEveryOrder: input.approveEveryOrder,
+    approvalDishes: input.approvalDishes,
+    approvalCents: input.approvalCents,
     paidWhen: input.paidWhen,
     collectionNumber: input.collectionNumber,
     ...(input.dining === undefined ? {} : { dining: input.dining }),
@@ -683,24 +710,49 @@ export async function saveDepartmentEditSettings(
   await tx.update(departments).set(settings).where(eq(departments.id, departmentId));
   if (input.transfers !== undefined)
     await setDepartmentTransferSettings(tx, departmentId, input.transfers);
+  return {
+    addedTills: input.orderDeviceIds?.filter((id) => !before!.tills?.includes(id)),
+    enabling: input.phoneOrders === true && !before!.orders,
+    paymentChanged: input.phonePayment !== undefined && input.phonePayment !== before!.payment,
+  };
 }
 
 export type ZoneServiceSettingsInput = ZonePolicyField & { tablePayFirst?: boolean };
 
-export type ZoneEditInput = ZoneServiceSettingsInput & { name: string };
+export type ZoneEditInput = ZoneServiceSettingsInput & {
+  name: string;
+  orderDeviceIds?: string[] | null;
+  phonePayment?: boolean | null;
+  approveEveryOrder?: boolean | null;
+  tableOrdering?: "on" | "off" | null;
+};
+
+interface DepartmentPhoneChange {
+  enabling: boolean;
+  paymentChanged: boolean;
+}
 
 export async function saveZoneSettings(
   tx: Transaction,
   zoneId: string,
   input: ZoneEditInput,
   phonePaymentAvailable?: (tx: Transaction) => Promise<boolean>,
+  change?: DepartmentPhoneChange,
 ): Promise<void> {
-  if (!(await listServiceZones(tx)).some((zone) => zone.id === zoneId))
-    throw new AppError("service_zone.not_found", { zoneId });
+  const previous = (await listServiceZones(tx, { withPhone: true })).find(
+    (zone) => zone.id === zoneId,
+  );
+  if (!previous) throw new AppError("service_zone.not_found", { zoneId });
   try {
     await tx
       .update(floorZones)
-      .set({ name: input.name })
+      .set({
+        name: input.name,
+        orderDeviceIds: input.orderDeviceIds,
+        phonePayment: input.phonePayment,
+        approveEveryOrder: input.approveEveryOrder,
+        tableOrdering: input.tableOrdering,
+      })
       .where(and(eq(floorZones.id, zoneId), eq(floorZones.active, true)));
   } catch (error) {
     if (
@@ -712,7 +764,28 @@ export async function saveZoneSettings(
       throw new AppError("zone.name_taken", { name: input.name });
     throw error;
   }
-  await saveZoneServiceSettings(tx, zoneId, input, phonePaymentAvailable);
+  const unchanged =
+    change &&
+    previous.serviceMode === "table_tab" &&
+    input.orderStart === "table" &&
+    !change.enabling &&
+    !change.paymentChanged &&
+    (input.tableOrdering === undefined || input.tableOrdering === previous.tableOrdering) &&
+    (input.phonePayment === undefined || input.phonePayment === previous.phonePayment) &&
+    (input.tablePayFirst === undefined || input.tablePayFirst === !!previous.tablePayFirst);
+  await saveZoneServiceSettings(
+    tx,
+    zoneId,
+    unchanged
+      ? {
+          orderStart: input.orderStart,
+          paidWhen: input.paidWhen,
+          collectionNumber: input.collectionNumber,
+        }
+      : input,
+    phonePaymentAvailable,
+    change,
+  );
 }
 
 export async function saveZoneServiceSettings(
@@ -720,27 +793,49 @@ export async function saveZoneServiceSettings(
   zoneId: string,
   input: ZoneServiceSettingsInput,
   phonePaymentAvailable?: (tx: Transaction) => Promise<boolean>,
+  change?: DepartmentPhoneChange,
 ): Promise<void> {
   await setZoneSalePolicyOverride(tx, zoneId, "orderStart", input.orderStart);
   await setZoneSalePolicyOverride(tx, zoneId, "paidWhen", input.paidWhen);
   await setZoneSalePolicyOverride(tx, zoneId, "collectionNumber", input.collectionNumber);
-  if (input.tablePayFirst === undefined) return;
+  if (input.tablePayFirst === undefined) {
+    if (
+      change?.enabling ||
+      change?.paymentChanged ||
+      ("tableOrdering" in input && input.tableOrdering !== undefined) ||
+      ("phonePayment" in input && input.phonePayment !== undefined)
+    )
+      await checkTableOrdering(tx, zoneId, phonePaymentAvailable, change?.enabling);
+    return;
+  }
   if (!input.tablePayFirst) await assertNoTablesWaitingForPayment(tx, zoneId);
   if (input.tablePayFirst && (await resolveZoneContext(tx, zoneId)).serviceMode !== "table_tab")
     throw new AppError("management.request_invalid", { field: "tablePayFirst" });
-  const [saved] = await tx
+  await tx
     .update(floorZones)
     .set({ tablePayFirst: input.tablePayFirst })
-    .where(eq(floorZones.id, zoneId))
-    .returning({ ordering: floorZones.tableOrdering });
-  if (
-    !saved ||
-    (input.tablePayFirst && saved.ordering === "on" && !(await phonePaymentAvailable?.(tx)))
-  )
-    throw new AppError("management.request_invalid", {
-      field: "tablePayFirst",
-      reason: "tableOrdering",
-    });
+    .where(eq(floorZones.id, zoneId));
+  if (input.tablePayFirst)
+    await checkTableOrdering(tx, zoneId, phonePaymentAvailable, change?.enabling);
+}
+
+export async function checkTableOrdering(
+  tx: Transaction,
+  zoneId: string,
+  available?: (tx: Transaction) => Promise<boolean>,
+  enabling = false,
+) {
+  const [zone] = await activeServiceZones(tx, eq(floorZones.id, zoneId));
+  if (!zone?.tablePayFirst || zone.tableOrdering !== "on") return;
+  if ((zone.phonePayment ?? zone.departmentPayment) && (await available?.(tx))) return;
+  if (enabling && zone.orderingOverride === null) {
+    await tx.update(floorZones).set({ tableOrdering: "off" }).where(eq(floorZones.id, zoneId));
+    return;
+  }
+  throw new AppError("management.request_invalid", {
+    field: "tablePayFirst",
+    reason: "tableOrdering",
+  });
 }
 
 async function assertNoTablesWaitingForPayment(tx: Transaction, zoneId: string): Promise<void> {

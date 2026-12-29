@@ -13,6 +13,7 @@ import {
   devices,
   diningTables,
   drawerOpens,
+  departments,
   floorZones,
   installChangeFeed,
   joinRequests,
@@ -632,13 +633,18 @@ describe("the device delete impact", () => {
   it("releases every room assigned to the deleted till and keeps the other till's rooms", async () => {
     const { cfg, barTill, pass } = await seed();
     const [zone] = await suite.db.select().from(floorZones).limit(1);
+    await suite.db
+      .update(departments)
+      .set({ orderDeviceIds: [barTill, pass] })
+      .where(eq(departments.id, zone!.departmentId));
     const rooms = await suite.db
       .insert(floorZones)
       .values(
-        [barTill, pass, barTill].map((orderDeviceId, i) => ({
+        [[barTill], [pass], [barTill, pass]].map((orderDeviceIds, i) => ({
+          orderStart: "table" as const,
           name: "Dining room " + i,
           departmentId: zone!.departmentId,
-          orderDeviceId,
+          orderDeviceIds,
         })),
       )
       .returning({ id: floorZones.id });
@@ -654,10 +660,14 @@ describe("the device delete impact", () => {
             ),
           )
           .orderBy(floorZones.name)
-      ).map((room) => room.orderDeviceId);
-    expect(await assignments()).toEqual([barTill, pass, barTill]);
+      ).map((room) => room.orderDeviceIds);
+    expect(await assignments()).toEqual([[barTill], [pass], [barTill, pass]]);
     await inTx((tx) => deleteDevice(tx, cfg, barTill));
-    expect(await assignments()).toEqual([null, pass, null]);
+    expect(await assignments()).toEqual([[], [pass], [pass]]);
+    expect(
+      (await suite.db.select().from(departments).where(eq(departments.id, zone!.departmentId)))[0]!
+        .orderDeviceIds,
+    ).toEqual([pass]);
   });
 
   it("lets a new device take the deleted device's name at the same venue", async () => {

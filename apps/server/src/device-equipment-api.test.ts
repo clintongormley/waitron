@@ -15,6 +15,7 @@ import { Hono, type Context } from "hono";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  departments,
   floorZones,
   guestTableOrders,
   billPayments,
@@ -178,9 +179,10 @@ beforeEach(async () => {
 it("routes waiting table labels to the assigned PIN screen and widens signed-in alerts at 90 seconds", async () => {
   const { zoneId } = venue;
   const { id: tableId } = await inTx((tx) => createTable(tx, { zoneId, label: "Garden 12" }));
-  const assign = (orderDeviceId: string | null) =>
-    suite.db.update(floorZones).set({ orderDeviceId }).where(eq(floorZones.id, zoneId));
-  await assign(a);
+  const assign = (orderDeviceIds: string[] | null) =>
+    suite.db.update(floorZones).set({ orderDeviceIds }).where(eq(floorZones.id, zoneId));
+  await assign(null);
+  await suite.db.update(departments).set({ orderDeviceIds: [a, b] });
   const phoneId = randomUUID();
   const openedAt = Date.now();
   await suite.db.insert(guestTableOrders).values({
@@ -222,14 +224,17 @@ it("routes waiting table labels to the assigned PIN screen and widens signed-in 
     return (await send(app, cookie, "GET", "/api/tables/guest-orders")).json;
   };
   expect(await pin(venue.cookie)).toMatchObject({ waitingTables: ["Garden 12"] });
+  expect(await pin(venue.cookie2)).toMatchObject({ waitingTables: ["Garden 12"] });
+  expect(await signed(venue.cookie2, 0)).toMatchObject([{ alert: true }]);
+  await assign([a]);
   expect(await pin(venue.cookie2)).toMatchObject({ waitingTables: [] });
   expect(await signed(venue.cookie, 0)).toMatchObject([{ alert: true }]);
   expect(await signed(venue.cookie2, 89999)).toMatchObject([{ alert: false }]);
   expect(await signed(venue.cookie2, 90000)).toMatchObject([{ alert: true }]);
-  await assign(null);
+  await assign([]);
   expect(await pin(venue.cookie)).toMatchObject({ waitingTables: [] });
   expect(await signed(venue.cookie2, 90000)).toMatchObject([{ alert: true }]);
-  await assign(a);
+  await assign([a]);
   const { id: other } = await inTx((tx) => createZone(tx, { name: "Patio" }));
   const select = (id: string) =>
     inTx(async (tx) => {

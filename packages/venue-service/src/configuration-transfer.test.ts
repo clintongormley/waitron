@@ -996,9 +996,9 @@ describe("service-period configuration", () => {
 });
 
 describe("configuration order starts", () => {
-  const readOrdering = (table_ordering: string, table_pay_first: number) =>
+  const readOrdering = (table_ordering: string | null, table_pay_first: number) =>
     VENUE_SERVICE_CONFIGURATION_TRANSFER.validate({
-      departments: [{ id: RESTAURANT, order_start: "counter" }],
+      departments: [{ id: RESTAURANT }],
       floor_zones: [
         {
           id: "seating",
@@ -1009,7 +1009,42 @@ describe("configuration order starts", () => {
         },
       ],
     });
+  it.each([
+    ["phone_orders", 2],
+    ["phone_payment", null],
+    ["approval_dishes", 0],
+    ["approval_cents", 1.5],
+  ] as const)("refuses an invalid department %s", (column, value) => {
+    expect(() =>
+      VENUE_SERVICE_CONFIGURATION_TRANSFER.validate({
+        departments: [{ id: RESTAURANT, [column]: value }],
+      }),
+    ).toThrowError(refusal(`departments.${column}`));
+  });
+  it.each(["approve_every_order", "phone_payment"])(
+    "allows inheritance only for a zone’s %s",
+    (column) => {
+      const validate = (department: unknown, zone: unknown) =>
+        VENUE_SERVICE_CONFIGURATION_TRANSFER.validate({
+          departments: [{ id: RESTAURANT, [column]: department }],
+          floor_zones: [
+            {
+              id: "seating",
+              order_start: "table",
+              department_id: RESTAURANT,
+              [column]: zone,
+            },
+          ],
+        });
+      expect(() => validate(1, null)).not.toThrow();
+      expect(() => validate(0, 1)).not.toThrow();
+      expect(() => validate(1, 0)).not.toThrow();
+      expect(() => validate(null, 1)).toThrowError(refusal(`departments.${column}`));
+      expect(() => validate(1, 2)).toThrowError(refusal(`floor_zones.${column}`));
+    },
+  );
   it("imports table ordering with either payment timing", () => {
+    expect(() => readOrdering(null, 0)).not.toThrow();
     expect(() => readOrdering("off", 1)).not.toThrow();
     expect(() => readOrdering("on", 0)).not.toThrow();
     expect(() => readOrdering("on", 1)).not.toThrow();
@@ -1024,7 +1059,7 @@ describe("configuration order starts", () => {
   );
   it("accepts a stored zero or one for table payment timing and refuses other kinds", () => {
     const tables = (value: unknown) => ({
-      departments: [{ id: RESTAURANT, order_start: "table" }],
+      departments: [{ id: RESTAURANT }],
       floor_zones: [
         { id: "seating", order_start: "table", department_id: RESTAURANT, table_pay_first: value },
       ],
@@ -1041,13 +1076,20 @@ describe("configuration order starts", () => {
     const validate = VENUE_SERVICE_CONFIGURATION_TRANSFER.validate!;
     const zone = { id: "seating", department_id: RESTAURANT, order_start: "counter" };
     const tables = {
-      departments: [{ id: RESTAURANT, order_start: "table" }],
+      departments: [{ id: RESTAURANT }],
       floor_zones: [zone],
       floor_plan_tables: [{ id: "spare", zone_id: zone.id }],
     };
     expect(() => validate(tables)).toThrowError(refusal("floor_plan_tables.counter_zone"));
     zone.order_start = "table";
     expect(() => validate(tables)).not.toThrow();
+  });
+  it("refuses a service choice on a department", () => {
+    expect(() =>
+      VENUE_SERVICE_CONFIGURATION_TRANSFER.validate({
+        departments: [{ id: RESTAURANT, order_start: "table" }],
+      }),
+    ).toThrowError(refusal("departments.order_start"));
   });
 
   it.each(["departments", "floor_zones"])("refuses malformed %s order starts", (table) => {
@@ -1068,10 +1110,10 @@ describe("configuration order starts", () => {
       ).toThrowError(refusal(`${table}.order_start`));
     }
   });
-  it("requires service on the zone even when the department has a saved choice", () => {
+  it("requires service on the zone", () => {
     const validate = (service: Record<string, unknown>) =>
       VENUE_SERVICE_CONFIGURATION_TRANSFER.validate({
-        departments: [{ id: RESTAURANT, order_start: "table" }],
+        departments: [{ id: RESTAURANT }],
         floor_zones: [{ id: "zone", department_id: RESTAURANT, ...service }],
       });
     expect(() => validate({})).toThrowError(refusal("floor_zones.order_start"));

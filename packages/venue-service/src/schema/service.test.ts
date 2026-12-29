@@ -36,7 +36,6 @@ const EXPECTED: Record<
     checks: [
       "departments_no_order_warn_minutes_ck",
       "departments_quiet_warn_minutes_ck",
-      "departments_order_start_ck",
       "departments_paid_when_ck",
       "departments_collection_number_ck",
       "departments_dining_ck",

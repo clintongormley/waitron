@@ -1073,20 +1073,20 @@ async function venue(options: { timetable?: boolean; unpublished?: MenuName[] } 
   await db
     .insert(kitchenStations)
     .values({ name: `Kitchen${suffix}`, isDefault: existing.revision === 0 });
-  const zone = async (name: string, displayOrder: number, departmentId: string) =>
+  const zone = async (name: string, departmentId: string) =>
     (
       await db
         .insert(floorZones)
-        .values({ name: `${name}${suffix}`, displayOrder, departmentId })
+        .values({ orderStart: "table", name: `${name}${suffix}`, departmentId })
         .returning({ id: floorZones.id })
     )[0]!.id;
   return scoped(async (tx) => {
     const restaurant = (await createDepartment(tx, { name: `Restaurant${suffix}` })).id;
     const deli = (await createDepartment(tx, { name: `Deli${suffix}` })).id;
-    const bar = await zone("Bar", 0, restaurant);
-    const diningRoom = await zone("Dining room", 1, restaurant);
-    const terrace = await zone("Terrace", 2, restaurant);
-    const counter = await zone("Deli counter", 3, deli);
+    const bar = await zone("Bar", restaurant);
+    const diningRoom = await zone("Dining room", restaurant);
+    const terrace = await zone("Terrace", restaurant);
+    const counter = await zone("Deli counter", deli);
     for (const zoneId of [bar, diningRoom, terrace])
       await configureZone(tx, { zoneId, departmentId: restaurant });
     await configureZone(tx, { zoneId: counter, departmentId: deli, orderStart: "counter" });

@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
   floorPlanSets,
-  floorZones,
   departments,
   withTransaction,
   type Transaction,
@@ -96,24 +95,19 @@ describe("a department's floor plan sets", () => {
       const terrace = await createServiceZone(tx, {
         name: "Terrace",
         departmentId: restaurant,
-        displayOrder: 0,
       });
       const dining = await createServiceZone(tx, {
         name: "Dining room",
         departmentId: restaurant,
-        displayOrder: 1,
       });
-      await createServiceZone(tx, { name: "Counter", departmentId: bar, displayOrder: 0 });
+      await createServiceZone(tx, { name: "Counter", departmentId: bar });
 
       await createServiceZone(tx, {
         name: "Pickup",
         departmentId: restaurant,
         orderStart: "counter",
-        displayOrder: 3,
       });
 
-      const unset = await createServiceZone(tx, { name: "Unset", departmentId: restaurant });
-      await tx.update(floorZones).set({ orderStart: null }).where(eq(floorZones.id, unset.id));
       const set = await addFloorPlanSet(tx, { departmentId: restaurant, name: "Standard" });
       const [summary] = await readFloorPlanSets(tx, { setIds: [set] });
       expect(summary).toEqual({

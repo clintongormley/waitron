@@ -1,5 +1,9 @@
 import { approvedCheckout } from "./guest-approved-checkout.js";
-import { tablePaymentOffered, tableReceiptEmailAvailable } from "./table-payment.js";
+import {
+  tableAllowsPayment,
+  tablePaymentOffered,
+  tableReceiptEmailAvailable,
+} from "./table-payment.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { earlierItemsBill } from "./pay-for-items.js";
 import { reopenedColumn } from "./reopened-party-guard.js";
@@ -73,7 +77,7 @@ import {
 import {
   GuestPaymentRefusal,
   paymentTarget,
-  payingPhone,
+  resolvePayer,
   printedBillForPayment,
   refusePendingPhonePayment,
   type OnlinePayment,
@@ -195,11 +199,13 @@ export async function reserveOnlinePayment(
       if (used) throw new AppError("submission.id_reused", { submissionId });
       const reading = deps.clock.now();
       await checkTradingFor(tx, deps, cfg, reading);
-      const phoneId = visit ? await payingPhone(tx, visit, reading.instant, workingOrderId) : null;
+      const payer = visit ? await resolvePayer(tx, visit, reading.instant, workingOrderId) : null;
+      const phoneId = payer?.phoneId ?? null;
       if (
         deps.paymentsEnabled === false ||
-        (visit &&
-          ((!emailAvailable && receiptEmail === null) ||
+        (payer &&
+          (!(await tableAllowsPayment(tx, payer.tableId)) ||
+            (!emailAvailable && receiptEmail === null) ||
             !(await tablePaymentOffered(tx, deps.paymentsEnabled))))
       )
         throw new GuestPaymentRefusal(409, "payment.not_offered");
