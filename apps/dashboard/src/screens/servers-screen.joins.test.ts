@@ -736,7 +736,7 @@ const REFUSALS: [route: "check" | "approve", error: object, words: string][] = [
   [
     "check",
     { code: "mirror.bucket_stream_active" },
-    "A spare cannot be added while continuous copy to your backup location is on.",
+    "A spare cannot be added while the live backup to your backup location is on.",
   ],
   [
     "check",

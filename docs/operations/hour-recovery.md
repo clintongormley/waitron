@@ -69,13 +69,13 @@ when it has no such time. The settings date could be earlier than the last sale
 (`apps/setup/src/screens/restore-bucket-screen.test.ts`, the **Backup made** cases).
 
 For a file, Review also reads the backup location the file names, for up to 15 seconds. If that
-location was written more than 2 minutes after the file was made, the page shows **Continuous copy**
-with the date and, over HTTPS, **Use the continuous copy instead**. A page without that row does not
+location was written more than 2 minutes after the file was made, the page shows **Live backup**
+with the date and, over HTTPS, **Use the live backup instead**. A page without that row does not
 prove the file is the newest copy: the box also shows none when it cannot read the location
 (`apps/setup/src/screens/restore-check-live-backup.test.ts`,
 `apps/server/src/recovery-backup-preview.test.ts`).
 
-If Waitron Cloud offers **Use the continuous copy instead**, you can review that newer copy
+If Waitron Cloud offers **Use the live backup instead**, you can review that newer copy
 under the same approval. If **Review backup** says the old box may still be working, keep it
 off and try again 11 minutes after the last upload. The check allows one minute for clock
 differences on top of ten quiet minutes (`apps/server/src/restore-stream.test.ts`, the Cloud

@@ -78,10 +78,10 @@ When nothing is wrong, each row says:
   send records to the tax agency says so instead.
   Before your first live sale, you may see **Nothing to send yet**.
   In Demo and Preparation, you see **Practice sales are not sent**.
-- **Backups** shows the latest time from your scheduled backups and continuous copy.
+- **Backups** shows the latest time from your scheduled backups and live backup.
   If a backup is overdue, you still see the warning even when another copy is up to date.
   Open [Backups](backups.md) for the details.
-- **Spare box** shows the continuous copy when it goes to a paired spare.
+- **Spare box** shows the copy on the spare box when one is paired.
   In that case, **Backups** covers scheduled backups only.
   It shows the measured delay in seconds and when the spare last applied an update.
   Keep both boxes on when you see **Receiving the latest changes** or **Rebuilding the copy**.
@@ -452,7 +452,7 @@ The box emails everyone who can manage the system and has an email address when:
 - a scheduled backup to one place is overdue and the last good one there is over two days old.
   After a day with the box on, you can get this email even if no failure was recorded. If no backup
   has succeeded there, the two days count from the first failure. You get another email when a
-  backup is saved there again. For a continuous copy or a copy on the spare box, you get a warning
+  backup is saved there again. For a live backup or a copy on the spare box, you get a warning
   if the problem lasts, and another email when the copy catches up.
 
 When somebody [downloads a backup](backups.md#download), the box also emails every administrator with
@@ -500,7 +500,7 @@ Waitron pauses work, saves a full backup to every saved destination and checks e
 
 If Box status names a destination, check that folder or off-box storage. When several uploads fail, Box status names the first failing destination in the **Backups** list. Open **Backups** to see the result of each upload.
 
-If this box keeps a continuous copy in your backup location, leave it on until Waitron confirms your backup location received the final update. If the check pauses, check the connection to your backup location and choose **Retry check** to continue with the same backup. If you need to restart the continuous copy or change its settings, choose **Cancel and resume work**, open **Backups** and fix the copy before trying to shut down again.
+If this box keeps a live backup in your backup location, leave it on until Waitron confirms your backup location received the final update. If the check pauses, check the connection to your backup location and choose **Retry check** to continue with the same backup. If you need to restart the live backup or change its settings, choose **Cancel and resume work**, open **Backups** and fix the copy before trying to shut down again.
 
 If saving the full backup to off-box storage times out, choose **Keep waiting** to continue with the same backup. If that choice expires, retry the check to make a fresh copy. Keep the box on while Waitron checks the copy.
 

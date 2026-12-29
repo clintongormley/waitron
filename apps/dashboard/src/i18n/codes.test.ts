@@ -436,8 +436,8 @@ it("has English and Spanish copy for a bucket Save refused while the venue has a
   const code = "backup.spare_stream_active";
   expect(codeMessage(code, "en")).not.toBe(codeMessage("test.unmapped_code", "en"));
   expect(codeMessage(code, "es")).not.toBe(codeMessage("test.unmapped_code", "es"));
-  expect(codeMessage(code, "en")).toContain("has a spare box for its continuous copy");
-  expect(codeMessage(code, "es")).toContain("un servidor de reserva para su copia continua");
+  expect(codeMessage(code, "en")).toContain("This venue already has a spare box.");
+  expect(codeMessage(code, "es")).toContain("Este local ya tiene un servidor de reserva.");
   for (const language of ["en", "es"] as const)
     expect(codeMessage(code, language)).not.toMatch(/cannot be removed|no se puede retirar/);
 });
@@ -1365,8 +1365,8 @@ it.each([
   ],
   [
     "box.shutdown_unavailable",
-    "Checked shutdown is unavailable. It requires the main box, and that box must not send backups to Waitron Cloud. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. If the venue has other boxes, there can only be one, and it must be a joined spare this box can reach. Checked shutdown cannot check a spare and a direct continuous copy together.",
-    "El apagado con comprobación no está disponible. Requiere el servidor principal, y que este no envíe copias a Waitron Cloud. Necesita que las copias guardadas estén activadas y tengan al menos un destino, o una clave de copia numerada si no hay ajustes de copia guardados. Si el local tiene otros servidores, solo puede haber uno y tiene que ser un servidor de reserva vinculado y accesible desde este servidor. El apagado con comprobación no puede verificar a la vez un servidor de reserva y una copia continua directa.",
+    "Checked shutdown is unavailable. It requires the main box, and that box must not send backups to Waitron Cloud. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. If the venue has other boxes, there can only be one, and it must be a joined spare this box can reach. Checked shutdown cannot check a spare and a live backup to your backup location together.",
+    "El apagado con comprobación no está disponible. Requiere el servidor principal, y que este no envíe copias a Waitron Cloud. Necesita que las copias guardadas estén activadas y tengan al menos un destino, o una clave de copia numerada si no hay ajustes de copia guardados. Si el local tiene otros servidores, solo puede haber uno y tiene que ser un servidor de reserva vinculado y accesible desde este servidor. El apagado con comprobación no puede verificar a la vez un servidor de reserva y una copia en directo en la ubicación de la copia de seguridad.",
   ],
   [
     "box.shutdown_bucket_unchecked",
@@ -1376,6 +1376,21 @@ it.each([
 ])("explains the shutdown refusal %s in both languages", (code, english, spanish) => {
   expect(codeMessage(code, "en")).toBe(english);
   expect(codeMessage(code, "es")).toBe(spanish);
+});
+
+it.each([
+  ["ca-ES", "un servidor de reserva i una còpia en directe a la ubicació de la còpia de seguretat"],
+  [
+    "ca-ES-valencia",
+    "un servidor de reserva i una còpia en directe a la ubicació de la còpia de seguretat",
+  ],
+  [
+    "gl-ES",
+    "un servidor de reserva e unha copia en directo na túa localización das copias de seguridade",
+  ],
+  ["eu-ES", "ordezko zerbitzaria eta segurtasun-kopien kokapenera bidalitako zuzeneko kopia"],
+])("distinguishes the spare from the live backup location at shutdown in %s", (locale, words) => {
+  expect(codeMessage("box.shutdown_unavailable", locale)).toContain(words);
 });
 
 it("uses the Galician backup location name in a shutdown refusal", () => {

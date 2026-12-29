@@ -274,7 +274,7 @@ it.each([
   ["ca-ES-valencia", "Només es poden copiar les dades en un lloc alhora."],
 ] as const)("names the spare box's copy in %s", (locale, limit) => {
   const message = codeMessage("backup.spare_stream_active", locale);
-  expect(message).toContain("un servidor de reserva per a la còpia contínua.");
+  expect(message).toContain("un servidor de reserva.");
   expect(message.endsWith(limit)).toBe(true);
 });
 
@@ -801,4 +801,15 @@ it("words every part of the Box status page in both languages, with the same pla
     expect(es[key], key).not.toBe(en[key]);
     expect(placeholders(es[key]), key).toEqual(placeholders(en[key]));
   }
+});
+
+it.each([
+  ["en-GB", "Live backup"],
+  ["es-ES", "Copia en directo"],
+  ["ca-ES", "Còpia en directe"],
+  ["ca-ES-valencia", "Còpia en directe"],
+  ["gl-ES", "Copia en directo"],
+  ["eu-ES", "Zuzeneko kopia"],
+])("names the live backup in %s", (locale, name) => {
+  expect(t("stream.status.state", locale)).toBe(name);
 });

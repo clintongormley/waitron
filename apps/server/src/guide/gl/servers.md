@@ -17,7 +17,7 @@ Mentres un servidor de reserva que xa se incorporou estea apagado, o servidor pr
 Antes de comezar, comproba dúas cousas no servidor principal.
 
 - Ten unha chave das copias de seguridade, que o servidor de reserva precisa. Se non a ten, abre **Máis** en **Copias de seguridade**, entra en **Chaves e comprobación** e escolle **Cambia a chave das copias de seguridade**.
-- A copia continua, en **Copias de seguridade**, está desactivada. O local copia os cambios nun só sitio á vez e o servidor de reserva ocupa ese sitio. Para engadilo igualmente, abre a páxina **Copia continua** e escolle **Desactiva**. A localización das copias de seguridade deixará de recibir os cambios do local e, nesta versión, non poderá volver recibilos mentres o servidor de reserva siga incorporado.
+- A copia en directo, en **Copias de seguridade**, está desactivada. O local copia os cambios nun só sitio á vez e o servidor de reserva ocupa ese sitio. Para engadilo igualmente, abre a páxina **Copia en directo** e escolle **Desactiva**. A localización das copias de seguridade deixará de recibir os cambios do local e, nesta versión, non poderá volver recibilos mentres o servidor de reserva siga incorporado.
 
 Tamén precisas un dispositivo cunha sesión aberta no servidor principal cunha conta que poida abrir **Sistema → Servidores**.
 

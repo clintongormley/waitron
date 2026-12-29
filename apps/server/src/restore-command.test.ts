@@ -832,7 +832,7 @@ describe("waitron-restore restore --from-bucket", () => {
     ],
     [
       new AppError("restore.stream_only_backup_files", {}),
-      "restore failed: restore.stream_only_backup_files — this location holds backup files, not a continuous copy",
+      "restore failed: restore.stream_only_backup_files — this location holds backup files, not a live backup",
     ],
     [
       new AppError("restore.stream_folder_required", {

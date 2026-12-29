@@ -53,7 +53,7 @@ describe("each block's first line and its button", () => {
   const GOOD = ["success", "Backups up to date", null] as const;
   it.each<[State, Block, string, string, string | null]>([
     ["all-good", "backups", ...GOOD],
-    ["scheduled-off", "backups", "muted", "Backups off", "turn_on"],
+    ["scheduled-off", "backups", "muted", "Scheduled backups off", "turn_on"],
     ["continuous-starting", "backups", ...GOOD],
     ["cloud-connected", "backups", ...GOOD],
     ["spare-paired", "backups", ...GOOD],
@@ -103,16 +103,16 @@ describe("each block's first line and its button", () => {
       "The last backup stopped before reaching any destination",
       null,
     ],
-    ["continuous-stopped", "copy", "danger", "The continuous copy is stopped", "restart_copy"],
+    ["continuous-stopped", "copy", "danger", "The live backup is stopped", "restart_copy"],
     [
       "a stopped copy that cannot be started again",
       "copy",
       "danger",
-      "The continuous copy is stopped",
+      "The live backup is stopped",
       null,
     ],
-    ["continuous-paused", "copy", "danger", "The continuous copy is paused", null],
-    ["continuous-behind", "copy", "danger", "The continuous copy is 22 minutes behind", null],
+    ["continuous-paused", "copy", "danger", "The live backup is paused", null],
+    ["continuous-behind", "copy", "danger", "The live backup is 22 minutes behind", null],
     [
       "location-refused",
       "copy",
@@ -124,15 +124,15 @@ describe("each block's first line and its button", () => {
       "copy settings unusable",
       "copy",
       "danger",
-      "The continuous copy has not started",
+      "The live backup has not started",
       "change_location",
     ],
-    ["copy refused", "copy", "danger", "The continuous copy was refused", null],
+    ["copy refused", "copy", "danger", "The live backup was refused", null],
     [
       "copy needs a new backup key",
       "copy",
       "danger",
-      "The continuous copy needs a new backup key",
+      "The live backup needs a new backup key",
       "open_keys",
     ],
     [
@@ -215,7 +215,7 @@ describe("each block's first line and its button", () => {
     expect(found.packButton).toEqual({ action, filled: true });
     expect(found.pack).toMatchObject(row);
     expect(line(found)).toEqual(GOOD);
-    expect(line(found.copy!)).toEqual(["success", "Continuous copy up to date", null]);
+    expect(line(found.copy!)).toEqual(["success", "Live backup up to date", null]);
   });
 
   it.each<[string, Given, string, string, string | null]>([
@@ -226,16 +226,16 @@ describe("each block's first line and its button", () => {
       "Copy on the spare box up to date",
       null,
     ],
-    ["starting", STATES["continuous-starting"], "muted", "The continuous copy is starting", null],
+    ["starting", STATES["continuous-starting"], "muted", "The live backup is starting", null],
     [
       "not configured",
       STATES["cloud-connected"],
       "muted",
-      "Continuous copy not configured",
+      "Live backup not configured",
       "set_up_copy",
     ],
-    ["set up but off", STATES["copy-off"], "muted", "Continuous copy off", null],
-  ])("a continuous copy %s, with nothing wrong", (_name, given, ...expected) => {
+    ["set up but off", STATES["copy-off"], "muted", "Live backup off", null],
+  ])("a live backup %s, with nothing wrong", (_name, given, ...expected) => {
     const { copy } = front(given);
     expect(line(copy!)).toEqual(expected);
     expect(copy!.button?.filled ?? false).toBe(false);
@@ -250,7 +250,7 @@ describe("each block's first line and its button", () => {
 
   it("each block says its own fault", () => {
     const found = front({ ...stopped(), ...bad(LATE), ...STATES["pack-old"] });
-    expect(line(found.copy!)).toEqual(["danger", "The continuous copy is stopped", "restart_copy"]);
+    expect(line(found.copy!)).toEqual(["danger", "The live backup is stopped", "restart_copy"]);
     expect(line(found)).toEqual(["danger", `Backups to ${OFF_BOX} are overdue`, "run_now"]);
     expect(found.packButton).toEqual({ action: "print_pack", filled: false });
   });
@@ -265,13 +265,13 @@ describe("each block's first line and its button", () => {
     expect(line(front(bad(EMPTY)))).toEqual(["danger", `No backup to ${OFF_BOX} yet`, "run_now"]);
   });
 
-  it("a continuous copy that has forgotten its last copy's time, with scheduled backups off, is starting", () => {
+  it("a live backup that has forgotten its last copy's time, with scheduled backups off, is starting", () => {
     for (const state of ["opening", "streaming"] as const) {
       const status = running({ state, lastConfirmedUploadAt: null });
       const found = (more = {}) =>
         front({ status: switchedOff(), stream: stream({ ...status, ...more }) });
-      expect(line(found().copy!)).toEqual(["warning", "The continuous copy is starting", null]);
-      expect(line(found())).toEqual(["muted", "Backups off", "turn_on"]);
+      expect(line(found().copy!)).toEqual(["warning", "The live backup is starting", null]);
+      expect(line(found())).toEqual(["muted", "Scheduled backups off", "turn_on"]);
       expect(found({ toSpare: true }).copy?.line).toBe("The copy to the spare box is starting");
       expect(found().continuous?.word).toBe("starting");
     }
@@ -352,10 +352,10 @@ describe("each block's first line and its button", () => {
     expect(front(inDemo).button?.action).toBe("change_destination");
   });
 
-  it("backups off are grey beside a continuous copy, and amber with none", () => {
+  it("backups off are grey beside a live backup, and amber with none", () => {
     for (const status of [switchedOff(), notScheduled()]) {
       const beside = front({ status });
-      expect(line(beside)).toEqual(["muted", "Backups off", "turn_on"]);
+      expect(line(beside)).toEqual(["muted", "Scheduled backups off", "turn_on"]);
       expect(filled(beside)).toEqual([]);
     }
     const NONE: [Given, string][] = [
@@ -378,23 +378,23 @@ describe("each block's first line and its button", () => {
       expect(inDemo.copy).toBeUndefined();
       const none = front({ ...STATES[state], stream: noStream() });
       expect(line(none), state).toEqual(said);
-      expect(none.copy?.line).toBe("Continuous copy not configured");
+      expect(none.copy?.line).toBe("Live backup not configured");
     }
     const inDemo = front({ ...stopped(), demo: true });
-    expect(line(inDemo)).toEqual(["danger", "The continuous copy is stopped", "restart_copy"]);
+    expect(line(inDemo)).toEqual(["danger", "The live backup is stopped", "restart_copy"]);
     expect(filled(inDemo)).toEqual(["restart_copy"]);
   });
 
   it("is not green for a copy that is not running", () => {
     // A reason no alert tells of.
     const { copy } = front({ stream: stoppedStream("closing") });
-    expect(line(copy!)).toEqual(["muted", "Continuous copy off", null]);
+    expect(line(copy!)).toEqual(["muted", "Live backup off", null]);
   });
 
   it("a copy waiting for a restore's first start is amber while backups are off, and says when that start failed", () => {
     const off = STATES["waiting-backups-off"];
     expect(front({ stream: off.stream }).copy?.tone).toBe("muted");
-    expect(line(front(off).copy!)).toEqual(["warning", "The continuous copy is starting", null]);
+    expect(line(front(off).copy!)).toEqual(["warning", "The live backup is starting", null]);
     const failed = front({ ...off, alerts: STATES["a failed first start"].alerts });
     expect(line(failed.copy!)).toEqual(line(front(STATES["a failed first start"]).copy!));
   });
@@ -518,17 +518,17 @@ describe("which fault the first line names", () => {
     expect(front({ ...none, ...bad(LATE) }).line).toBe(front(bad(LATE)).line);
   });
 
-  it("once the continuous copy has stopped for want of a backup key, its button is outlined and its row keeps the reason", () => {
+  it("once the live backup has stopped for want of a backup key, its button is outlined and its row keeps the reason", () => {
     const copy = stopped("reseal_required");
     const found = front({ ...NO_KEY, ...copy });
     expect(found.copy?.button?.filled).toBe(false);
     expect(found.continuous).toEqual(front(copy).continuous);
-    expect(front(copy).copy?.line).toBe("The continuous copy is stopped");
+    expect(front(copy).copy?.line).toBe("The live backup is stopped");
   });
 
   it("names the missing key in the copy's block only when the copy stopped for it", () => {
     const KEY = "This box holds no backup key";
-    const NEW_KEY = "The continuous copy needs a new backup key";
+    const NEW_KEY = "The live backup needs a new backup key";
     const lines = (given: Given) => {
       const found = front({ ...NO_KEY, ...given });
       return [found.copy && line(found.copy), line(found)];
@@ -546,7 +546,7 @@ describe("which fault the first line names", () => {
     expect(lines({ ...unnumbered, status })).toEqual([["danger", NEW_KEY, "open_keys"], OFF]);
     expect(lines({ ...unnumbered, status: switchedOff() })[1]).toEqual([
       "muted",
-      "Backups off",
+      "Scheduled backups off",
       "turn_on",
     ]);
 
@@ -557,7 +557,7 @@ describe("which fault the first line names", () => {
       OFF,
     ]);
 
-    const other = ["danger", "The continuous copy is stopped", "restart_copy"];
+    const other = ["danger", "The live backup is stopped", "restart_copy"];
     expect(lines(stopped())).toEqual([other, ["warning", KEY, "open_keys"]]);
     expect(lines({ ...stopped(), status })).toEqual([other, ["danger", KEY, "open_keys"]]);
 
@@ -594,7 +594,7 @@ describe("which fault the first line names", () => {
       ...both(stopped(), status(["bucket", FAILED], ["cloud", UNREAD], ["primary", LATE])),
       pack: pack({ copiesChanged: true }),
     });
-    expect(line(found.copy!)).toEqual(["danger", "The continuous copy is stopped", "restart_copy"]);
+    expect(line(found.copy!)).toEqual(["danger", "The live backup is stopped", "restart_copy"]);
     expect(line(found)).toEqual([
       "danger",
       "Backups to the folder on this box are overdue",
@@ -660,7 +660,7 @@ describe("what it does not say", () => {
     const inUse = stream(running({ state: "refused", reason: "folder_in_use" }));
     expect(line(front({ ...stopped(), stream: inUse }).copy!)).toEqual([
       "danger",
-      "The continuous copy has not started",
+      "The live backup has not started",
       "change_location",
     ]);
   });
@@ -802,7 +802,7 @@ describe("the scheduled backup's row", () => {
   });
 });
 
-describe("the continuous copy's row", () => {
+describe("the live backup's row", () => {
   it("shows the last confirmed copy, or why there is none", () => {
     const row = (given: Given) => {
       const { time, word } = front(given).continuous!;

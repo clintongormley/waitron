@@ -4471,14 +4471,10 @@ describe("restore from my bucket", () => {
       { nodeId: "n1" },
       "The copy in the backup location does not say which business it belongs to, so it cannot be restored. Nothing on this box was changed.",
     ],
-    ["recovery.passphrase_invalid", undefined, "The continuous copy could not be opened."],
-    ["backup.artifact_invalid", { reason: "magic" }, "The continuous copy could not be opened."],
-    ["backup.archive_invalid", { reason: "magic" }, "The continuous copy could not be opened."],
-    [
-      "backup.archive_key_invalid",
-      { input: "backup_key" },
-      "The continuous copy could not be opened.",
-    ],
+    ["recovery.passphrase_invalid", undefined, "The live backup could not be opened."],
+    ["backup.artifact_invalid", { reason: "magic" }, "The live backup could not be opened."],
+    ["backup.archive_invalid", { reason: "magic" }, "The live backup could not be opened."],
+    ["backup.archive_key_invalid", { input: "backup_key" }, "The live backup could not be opened."],
     [
       "backup.stream_restore_failed",
       { exitCode: 1, diskFull: false },

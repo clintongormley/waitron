@@ -610,10 +610,10 @@ describe("when a backup has stopped", () => {
   });
 
   it.each([
-    [{ lagMs: 1000 }, " Continuous copy, up to date."],
+    [{ lagMs: 1000 }, " Live backup, up to date."],
     [{ lagMs: 1000, toSpare: true }, " Copy on the spare box, up to date."],
     [{ lagMs: 16 * 60_000 }, undefined],
-  ])("names the continuous copy only while it is up to date: %o", async (view, words) => {
+  ])("names the live backup only while it is up to date: %o", async (view, words) => {
     stream = { state: "streaming", reason: null, bucketProblem: null, ...view } as never;
     readSpare = async () => ({ lagMs: 0, phase: "apply" });
     await run({ bucket: "ok" });
@@ -837,7 +837,7 @@ it("refuses a record of another shape", () => {
   expect(BACKUP_WATCH.parse({ box: "a", places: [] })).toEqual({ ok: false, field: "places" });
 });
 
-describe("the continuous copy", () => {
+describe("the live backup", () => {
   const view = (over: object): HostStreamView =>
     ({ state: "streaming", reason: null, lagMs: 0, bucketProblem: null, ...over }) as never;
   const GOOD = view({});
@@ -852,7 +852,7 @@ describe("the continuous copy", () => {
   const SPARE_BEHIND = view({ lagMs: DAY, toSpare: true });
   const UNREACHABLE = { bucketProblem: { reason: "write_failed", since: "x" } };
   const SPARE_UNREACHABLE = view({ ...UNREACHABLE, toSpare: true });
-  const STREAM_STOPPED = "Not working:\n\nContinuous copy: ";
+  const STREAM_STOPPED = "Not working:\n\nLive backup: ";
   /** The copy reads `next` for `ms`, looked at every `step`. */
   const live = async (next: HostStreamView, ms: number, step = 10 * 60_000) => {
     stream = next;
@@ -875,7 +875,7 @@ describe("the continuous copy", () => {
     expect(subjects()).toEqual([STOPPED, BACK]);
     expect(texts()).toEqual([
       `${STREAM_STOPPED}last good backup 21 Dec 2026.`,
-      "Working again: Continuous copy, last good backup 26 Dec 2026.",
+      "Working again: Live backup, last good backup 26 Dec 2026.",
     ]);
   });
 
@@ -1022,7 +1022,7 @@ describe("the continuous copy", () => {
     outcomes.runStopped = { code: "x", at: now.toISOString(), since: now.toISOString() };
     await live(GOOD, 3 * DAY);
     expect(texts()).toEqual([
-      "Not working:\n\nOff-box storage: last good backup 21 Dec 2026.\n\nOther backups: Continuous copy, up to date.",
+      "Not working:\n\nOff-box storage: last good backup 21 Dec 2026.\n\nOther backups: Live backup, up to date.",
     ]);
   });
 
@@ -1137,7 +1137,7 @@ describe("the continuous copy", () => {
     await live(GOOD, HOUR);
     expect(texts()).toEqual([
       `${STREAM_STOPPED}last good backup 21 Dec 2026.\n\nOther backups: Off-box storage, last good backup 21 Dec 2026.`,
-      "Working again: Continuous copy, last good backup 24 Dec 2026.",
+      "Working again: Live backup, last good backup 24 Dec 2026.",
     ]);
   });
 

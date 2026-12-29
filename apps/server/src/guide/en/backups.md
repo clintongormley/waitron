@@ -64,17 +64,17 @@ The file holds your sales and staff data and opens only with your master key, so
 
 ## Keep your keys {#keys}
 
-The master key, on the first page of your recovery pack, opens backup files and continuous copies and authorises their restore. You also need it to restore a copy from Waitron Cloud. Keep the pack that holds the master key each backup needs.
+The master key, on the first page of your recovery pack, opens backup files and live backups and authorises their restore. You also need it to restore a copy from Waitron Cloud. Keep the pack that holds the master key each backup needs.
 
 To change the backup key, open **More** in **Backups**, then **Keys and backup check**. Choose **Change the backup key** and type the master key. New backups, except those at Waitron Cloud, then use the next backup key, which a box you removed can't read.
 
 Keep older keys and packs for the backups you still hold. See [Prove access to the selected backup](backup-recovery.md#proof) for what you need when restoring.
 
-## Continuous copy to your backup location {#bucket-copy}
+## Live backup to your backup location {#bucket-copy}
 
 Demo does not offer this copy.
 
-In **Backups**, choose **Set up** under **Continuous copy not configured** and enter your backup location's connection details. Choose **Test**, then **Save and turn on**. Check **Last confirmed copy** and **Changes still to copy** to see how recent your copy is. If you lose the box, you lose any sales made since that copy. **Last confirmed copy** tells you how long ago it was made.
+In **Backups**, choose **Set up** under **Live backup not configured** and enter your backup location's connection details. Choose **Test**, then **Save and turn on**. Check **Last confirmed copy** and **Changes still to copy** to see how recent your copy is. If you lose the box, you lose any sales made since that copy. **Last confirmed copy** tells you how long ago it was made.
 
 Use **Change location** to update the connection. If you need to restore the copy on another box, follow [Choose your copy](backup-recovery.md#source).
 

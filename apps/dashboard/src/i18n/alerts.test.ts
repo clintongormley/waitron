@@ -893,8 +893,8 @@ it("points the disk warning at the Box status page, in three sentences, in both 
 });
 
 it.each([
-  ["en-GB", "The continuous copy needs a new backup key."],
-  ["es-ES", "La copia continua necesita una nueva clave de las copias."],
+  ["en-GB", "The live backup needs a new backup key."],
+  ["es-ES", "La copia en directo necesita una nueva clave de las copias."],
 ])("explains why a copy stopped for a missing backup key in %s", (locale, message) => {
   expect(alertMessage("backup.stream_stopped", { numberedKeyRequired: true }, locale)).toBe(
     message,
@@ -1013,8 +1013,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_settings_unusable",
       "folder_in_use",
-      "The continuous copy has not started because this folder in your backup location holds a copy Waitron cannot use.",
-      "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+      "The live backup has not started because this folder in your backup location holds a copy Waitron cannot use.",
+      "La copia en directo no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
     ],
     [
       "backup.stream_stopped",
@@ -1049,8 +1049,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_stopped",
       "unknown_reason",
-      /^The continuous copy is stopped\. New changes are not reaching it\. Sales continue\.$/,
-      /^La copia continua está detenida\. Los cambios nuevos no llegan a la ubicación de la copia de seguridad\. Las ventas continúan\.$/,
+      /^The live backup is stopped\. New changes are not reaching it\. Sales continue\.$/,
+      /^La copia en directo está detenida\. Los cambios nuevos no llegan a la ubicación de la copia de seguridad\. Las ventas continúan\.$/,
     ],
   ])("explains %s with reason %s in both languages", (code, reason, en, es) => {
     expect(alertMessage(code, { reason }, "en")).toMatch(en);
@@ -1110,12 +1110,12 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
 
   it("keeps the backup location wording when the copy goes to a bucket", () => {
     expect(alertMessage("backup.stream_behind", { minutes: 20 }, "en")).toBe(
-      "The continuous copy is 20 minutes behind: your most recent sales are not in it yet. Sales continue.",
+      "The live backup is 20 minutes behind: your most recent sales are not in it yet. Sales continue.",
     );
     for (const [code, wording] of [
       ["backup.stream_paused", /your backup location/],
       ["backup.stream_bucket_unusable", /^Your backup location/],
-      ["backup.disabled", /the continuous copy/],
+      ["backup.disabled", /the live backup/],
     ] as const) {
       expect(alertMessage(code, {}, "en")).toBe(ALERT_MESSAGES[code]!.en);
       expect(alertMessage(code, {}, "es")).toBe(ALERT_MESSAGES[code]!.es);
@@ -1940,11 +1940,11 @@ describe("regional backup and box alerts", () => {
   it.each([
     [
       "ca-ES",
-      "La còpia contínua està aturada. Els canvis nous no hi arriben. Les vendes continuen.",
+      "La còpia en directe està aturada. Els canvis nous no hi arriben. Les vendes continuen.",
     ],
     [
       "ca-ES-valencia",
-      "La còpia contínua està parada. Els canvis nous no hi arriben. Les vendes continuen.",
+      "La còpia en directe està parada. Els canvis nous no hi arriben. Les vendes continuen.",
     ],
   ] as const)("adds a stopped-copy reason only when known in %s", (locale, lead) => {
     expect(alertMessage("backup.stream_stopped", { reason: "start_failed" }, locale)).toBe(
@@ -2936,5 +2936,11 @@ it("says what the card provider refunded in Basque", () => {
   );
   expect(said({ invoice: "A/12", fullInvoice: true })).toBe(
     "A/12 fakturaren 25,00 € itzuli dira SumUp bidez.",
+  );
+});
+
+it("describes the spare copy separately from the live backup in Galician", () => {
+  expect(alertMessage("backup.stream_retention_blocked", { toSpare: true }, "gl-ES")).toContain(
+    "mentres a copia funcione con normalidade",
   );
 });

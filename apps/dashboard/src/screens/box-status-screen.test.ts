@@ -1128,7 +1128,7 @@ describe("dashboard-box-status-screen", () => {
       ),
       () => true,
     );
-    expect(text(q(el, "[data-test=row-bucket]"))).toContain("continuous copy is stopped");
+    expect(text(q(el, "[data-test=row-bucket]"))).toContain("live backup is stopped");
     expect(q(el, "[data-test=row-bucket] [data-first-read-retry]")).not.toBeNull();
   });
 
@@ -1247,7 +1247,7 @@ describe("dashboard-box-status-screen", () => {
     );
     const words = text(q(el, "[data-test=row-bucket]"));
     expect.soft(words.match(/are overdue/g)).toHaveLength(2);
-    expect.soft(words.match(/continuous copy is stopped/g)).toHaveLength(1);
+    expect.soft(words.match(/live backup is stopped/g)).toHaveLength(1);
     expect(words).toContain("New changes are not reaching it");
     expect(qa(el, "[data-test=row-bucket] .detail").length).toBeGreaterThanOrEqual(3);
   });

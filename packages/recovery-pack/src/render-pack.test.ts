@@ -44,11 +44,11 @@ const bucket: PackPart = {
   kind: "bucket",
   state: "included",
   page: {
-    title: "Continuous copy",
+    title: "Live backup",
     intro:
-      "The box sends a continuous copy of the venue to your backup location. A new box rebuilt from that copy asks for this restore code.",
+      "The box sends a live backup of the venue to your backup location. A new box rebuilt from that copy asks for this restore code.",
     rows: [{ label: "Backup location", value: "s3.eu-west-3.amazonaws.com · bar-nora-backups" }],
-    secret: { label: "Restore code for the continuous copy", text: bucketCode, qr: true },
+    secret: { label: "Restore code for the live backup", text: bucketCode, qr: true },
     notes: ["1. Install Waitron on the new box and open its setup page."],
   },
 };
@@ -134,7 +134,7 @@ describe("the master key's page", () => {
         "If you have a spare box, scan the QR code on it instead of following these steps. " +
         "1. Install Waitron on a new box and open its setup page. " +
         "2. Accept your browser's warning and choose Join or recover. " +
-        "3. Open one of your copies. If there is a continuous copy, try it first. " +
+        "3. Open one of your copies. If there is a live backup, try it first. " +
         "4. When it asks for the master key, type the key above or scan its code. " +
         "5. Choose Review backup, check it, then choose Restore backup. " +
         "Where your copies were on 12 Oct 2026 " +
@@ -435,7 +435,7 @@ describe("the Spanish pack's other wording", () => {
         { kind: "bucket", state: "failed", failure: { what: "Failed.", todo: "Try again." } },
       ]),
     );
-    expect(failed[1]!.text).toContain("Copia continua: no se pudo generar");
+    expect(failed[1]!.text).toContain("Copia en directo: no se pudo generar");
   });
 });
 
@@ -510,7 +510,7 @@ describe("a part the pack does not hold", () => {
     );
     expect(pages).toHaveLength(2);
     expect(pages[1]!.text).toContain("Names");
-    expect(pages.map((page) => page.text).join(" ")).not.toContain("Continuous copy");
+    expect(pages.map((page) => page.text).join(" ")).not.toContain("Live backup");
   });
 
   it("says a failed part failed, on its own page", async () => {
@@ -522,7 +522,7 @@ describe("a part the pack does not hold", () => {
               kind: "bucket",
               state: "failed",
               failure: {
-                what: "The continuous copy's settings could not be read.",
+                what: "The live backup's settings could not be read.",
                 todo: "Make a new pack.",
               },
             },
@@ -532,8 +532,8 @@ describe("a part the pack does not hold", () => {
       ),
     );
     expect(pages).toHaveLength(3);
-    expect(pages[1]!.text).toContain("Continuous copy");
-    expect(pages[1]!.text).toContain("The continuous copy's settings could not be read.");
+    expect(pages[1]!.text).toContain("Live backup");
+    expect(pages[1]!.text).toContain("The live backup's settings could not be read.");
     expect(pages[1]!.text).toContain("Make a new pack.");
     expect(squash(pages[1]!.text)).not.toContain(bucketCode.slice(0, 40));
   });
@@ -577,7 +577,7 @@ describe("no page names where a box key is", () => {
         kind: "bucket",
         state: "failed",
         failure: {
-          what: "The continuous copy's settings could not be read.",
+          what: "The live backup's settings could not be read.",
           todo: "Make a new pack.",
         },
       };
@@ -613,7 +613,7 @@ describe("the secrets on the pages", () => {
       kind: "bucket",
       state: "included",
       page: {
-        title: "Continuous copy",
+        title: "Live backup",
         rows: [],
         secret: { label: "Restore code", text: grouped, qr: true },
         notes: [],
@@ -627,7 +627,7 @@ describe("the secrets on the pages", () => {
 
   it("draws a page's rows and notes", async () => {
     const pages = await rendered(await renderRecoveryPack(input()));
-    expect(pages[1]!.text).toContain("Continuous copy");
+    expect(pages[1]!.text).toContain("Live backup");
     expect(pages[1]!.text).toContain(
       "Backup location s3.eu-west-3.amazonaws.com · bar-nora-backups",
     );
@@ -691,7 +691,7 @@ it.each(["en", "es"] as const)(
       kind: "bucket",
       state: "included",
       page: {
-        title: "Continuous copy",
+        title: "Live backup",
         intro: "Starts a copy from your backup location.",
         address: { label: "Address", text: "https://rescue.venue.example/", qr: true },
         secret: { label: "Code", text: "ABCD-EFGH-JKLM-NPQR-STUV-WXYZ", qr: true },

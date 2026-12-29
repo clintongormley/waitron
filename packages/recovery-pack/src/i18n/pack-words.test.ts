@@ -31,12 +31,12 @@ it("says these recovery words, and no others, in Spanish", () => {
     steps: [
       "Instala Waitron en un servidor nuevo y abre su página de instalación.",
       "Acepta el aviso del navegador y elige Unirse o recuperar.",
-      "Abre una de tus copias. Si hay copia continua, prueba primero con ella.",
+      "Abre una de tus copias. Si hay copia en directo, prueba primero con ella.",
       "Cuando te pida la clave maestra, escribe la de arriba o escanea su código.",
       "Elige Revisar copia, compruébala y elige Restaurar la copia.",
     ],
     continuous: {
-      label: "Copia continua",
+      label: "Copia en directo",
       say: "Elige Restaurar desde mi ubicación de la copia de seguridad. También necesitas las claves de acceso de tu proveedor de almacenamiento.",
     },
     scheduled: {

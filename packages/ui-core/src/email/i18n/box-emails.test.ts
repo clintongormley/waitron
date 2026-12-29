@@ -54,7 +54,7 @@ describe("boxEmailMessage for backups that stopped and came back", () => {
       "en",
       [
         "Corner Bistro: a backup has stopped working",
-        "Not working:\n\nOff-box storage: last good backup 21 Dec 2026. Access was refused.\n\nBackup folder: failing since at least 22 Dec 2026.\n\nOther backups: Waitron Cloud, last good backup 23 Dec 2026; Continuous copy, up to date.",
+        "Not working:\n\nOff-box storage: last good backup 21 Dec 2026. Access was refused.\n\nBackup folder: failing since at least 22 Dec 2026.\n\nOther backups: Waitron Cloud, last good backup 23 Dec 2026; Live backup, up to date.",
         "Corner Bistro: a backup is working again",
         "Working again: Off-box storage, last good backup 25 Dec 2026.",
         "Working again: Off-box storage, last good backup 25 Dec 2026; Waitron Cloud, last good backup 24 Dec 2026. Still failing: Backup folder, Copy on the spare box.",
@@ -66,7 +66,7 @@ describe("boxEmailMessage for backups that stopped and came back", () => {
       "es",
       [
         "Corner Bistro: una copia de seguridad ha dejado de funcionar",
-        "No funcionan:\n\nAlmacenamiento fuera del servidor: última copia correcta el 21 dic 2026. Se rechazó el acceso.\n\nCarpeta de copias: falla al menos desde el 22 dic 2026.\n\nOtras copias: Waitron Cloud, última copia correcta el 23 dic 2026; Copia continua, al día.",
+        "No funcionan:\n\nAlmacenamiento fuera del servidor: última copia correcta el 21 dic 2026. Se rechazó el acceso.\n\nCarpeta de copias: falla al menos desde el 22 dic 2026.\n\nOtras copias: Waitron Cloud, última copia correcta el 23 dic 2026; Copia en directo, al día.",
         "Corner Bistro: una copia de seguridad vuelve a funcionar",
         "Vuelve a funcionar: Almacenamiento fuera del servidor, última copia correcta el 25 dic 2026.",
         "Vuelven a funcionar: Almacenamiento fuera del servidor, última copia correcta el 25 dic 2026; Waitron Cloud, última copia correcta el 24 dic 2026. Siguen fallando: Carpeta de copias, Copia en el servidor de reserva.",
@@ -78,7 +78,7 @@ describe("boxEmailMessage for backups that stopped and came back", () => {
       "ca-ES",
       [
         "Corner Bistro: una còpia de seguretat ha deixat de funcionar",
-        "No funcionen:\n\nEmmagatzematge fora del servidor: última còpia correcta el dia 21 de des. 2026. S’ha denegat l’accés.\n\nCarpeta de còpies de seguretat: falla com a mínim des del dia 22 de des. 2026.\n\nAltres còpies: Waitron Cloud, última còpia correcta el dia 23 de des. 2026; Còpia contínua, al dia.",
+        "No funcionen:\n\nEmmagatzematge fora del servidor: última còpia correcta el dia 21 de des. 2026. S’ha denegat l’accés.\n\nCarpeta de còpies de seguretat: falla com a mínim des del dia 22 de des. 2026.\n\nAltres còpies: Waitron Cloud, última còpia correcta el dia 23 de des. 2026; Còpia en directe, al dia.",
         "Corner Bistro: una còpia de seguretat torna a funcionar",
         "Torna a funcionar: Emmagatzematge fora del servidor, última còpia correcta el dia 25 de des. 2026.",
         "Tornen a funcionar: Emmagatzematge fora del servidor, última còpia correcta el dia 25 de des. 2026; Waitron Cloud, última còpia correcta el dia 24 de des. 2026. Continuen fallant: Carpeta de còpies de seguretat, Còpia al servidor de reserva.",
@@ -90,7 +90,7 @@ describe("boxEmailMessage for backups that stopped and came back", () => {
       "ca-ES-valencia",
       [
         "Corner Bistro: una còpia de seguretat ha deixat de funcionar",
-        "No funcionen:\n\nEmmagatzematge fora del servidor: última còpia correcta el dia 21 de des. 2026. S’ha denegat l’accés.\n\nCarpeta de còpies de seguretat: falla com a mínim des del dia 22 de des. 2026.\n\nAltres còpies: Waitron Cloud, última còpia correcta el dia 23 de des. 2026; Còpia contínua, al dia.",
+        "No funcionen:\n\nEmmagatzematge fora del servidor: última còpia correcta el dia 21 de des. 2026. S’ha denegat l’accés.\n\nCarpeta de còpies de seguretat: falla com a mínim des del dia 22 de des. 2026.\n\nAltres còpies: Waitron Cloud, última còpia correcta el dia 23 de des. 2026; Còpia en directe, al dia.",
         "Corner Bistro: una còpia de seguretat torna a funcionar",
         "Torna a funcionar: Emmagatzematge fora del servidor, última còpia correcta el dia 25 de des. 2026.",
         "Tornen a funcionar: Emmagatzematge fora del servidor, última còpia correcta el dia 25 de des. 2026; Waitron Cloud, última còpia correcta el dia 24 de des. 2026. Continuen fallant: Carpeta de còpies de seguretat, Còpia al servidor de reserva.",

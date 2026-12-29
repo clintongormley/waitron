@@ -108,7 +108,7 @@ const link = (found: WtMenuRow) => found.shadowRoot!.querySelector("a");
 it("says backups are up to date, with each copy's time, and offers no button to mend anything", async () => {
   const { el } = await mountState("all-good");
   expect(first(el)).toBe("Backups up to date");
-  expect(copyFirst(el)).toBe("Continuous copy up to date");
+  expect(copyFirst(el)).toBe("Live backup up to date");
   const dots = [...el.shadowRoot!.querySelectorAll("dashboard-status-dot")];
   expect(dots.map((dot) => dot.getAttribute("tone"))).toEqual(["success", "success"]);
   expect(buttons(el)).toEqual(["Back up now", "Download"]);
@@ -137,6 +137,14 @@ it("shows last and next by place and links the confirmed copy's age", async () =
   );
   expect(says(el, "continuous")[1]).toBe("2 min ago");
   expect(link(row(el, "continuous")!)?.getAttribute("href")).toBe("/backup/view/continuous");
+});
+
+it("names the last confirmed copy while a paired spare starts", async () => {
+  const { el } = await mount({
+    stream: stream({ ...running({ lastConfirmedUploadAt: null }), toSpare: true }, false),
+  });
+  await vi.waitFor(() => expect(copyFirst(el)).toBe("The copy to the spare box is starting"));
+  expect(says(el, "continuous")).toEqual(["Last confirmed copy", "Starting", ""]);
 });
 
 it("a spare box's row opens nothing", async () => {
@@ -222,22 +230,22 @@ it.each<[State, string[], string[], string[], (string | null)[]]>([
   ).toEqual(hrefs);
 });
 
-it("draws the continuous copy's block first, then the backups', then the recovery pack", async () => {
+it("draws the live backup's block first, then the backups', then the recovery pack", async () => {
   const { el } = await mountState("stopped-and-overdue");
   const cards = [...el.shadowRoot!.querySelectorAll(".card")];
   expect(cards.indexOf(block(el, "copy")!)).toBe(0);
   expect(cards.indexOf(block(el, "backups")!)).toBe(1);
   expect(cards.indexOf(block(el, "pack")!)).toBe(2);
-  expect(copyFirst(el)).toBe("The continuous copy is stopped");
+  expect(copyFirst(el)).toBe("The live backup is stopped");
   expect(first(el)).toBe("Backups to off-box storage are overdue");
   const dots = [...el.shadowRoot!.querySelectorAll("dashboard-status-dot")];
   expect(dots.map((dot) => dot.getAttribute("tone"))).toEqual(["danger", "danger"]);
   expect(buttons(el)).toEqual(["Start the copy again*", ...USUAL]);
 });
 
-it("Set up opens the Continuous copy page", async () => {
+it("Set up opens the Live backup page", async () => {
   const { el } = await mountState("never-set-up");
-  expect(copyFirst(el)).toBe("Continuous copy not configured");
+  expect(copyFirst(el)).toBe("Live backup not configured");
   expect(row(el, "continuous")).toBeNull();
   const opened = vi.fn();
   el.addEventListener("backup-open", (event) => opened((event as CustomEvent).detail));
@@ -258,10 +266,10 @@ it.each<[State, string]>([
   expect(row(el, "scheduled")!.label).toBe(label);
 });
 
-it("calls the copy's row Continuous copy while it has no time", async () => {
+it("calls the copy's row Live backup while it has no time", async () => {
   const { el } = await mountState("continuous-starting");
-  expect(copyFirst(el)).toBe("The continuous copy is starting");
-  expect(row(el, "continuous")!.label).toBe("Continuous copy");
+  expect(copyFirst(el)).toBe("The live backup is starting");
+  expect(row(el, "continuous")!.label).toBe("Live backup");
 });
 
 /** Print stands on the page too, and must not look busy. */
@@ -317,7 +325,7 @@ it("a change in one block leaves the other's first line alone", async () => {
   changed = "";
   vi.mocked(api.getStreamSettings).mockResolvedValue(stream(running({ state: "opening" })));
   api.liveData.invalidate([{ type: "backup_status" }]);
-  await vi.waitFor(() => expect(copyFirst(el)).toBe("The continuous copy is starting"));
+  await vi.waitFor(() => expect(copyFirst(el)).toBe("The live backup is starting"));
   await vi.waitFor(() => expect(changed).toContain("copy"));
   expect(changed).not.toContain("backups");
   expect(q(el, MARKS.copy)).toBe(lines.copy);
@@ -399,7 +407,7 @@ it("starts the copy again and shows why it was refused", async () => {
   vi.mocked(api.getStreamSettings).mockResolvedValue(answers().stream!);
   vi.mocked(api.listAlerts).mockResolvedValue(answers().alerts!);
   await again.click();
-  await vi.waitFor(() => expect(copyFirst(el)).toBe("Continuous copy up to date"));
+  await vi.waitFor(() => expect(copyFirst(el)).toBe("Live backup up to date"));
   expect(first(el)).toBe("Backups up to date");
   expect(refusal(el)).toBe("");
 });

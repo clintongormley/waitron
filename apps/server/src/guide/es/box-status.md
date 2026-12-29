@@ -85,10 +85,10 @@ Cuando no pasa nada, cada fila dice:
   servidor que no envía registros a Hacienda lo dice.
   Antes de tu primera venta real, puedes ver **Todavía no hay nada que enviar**.
   En Demostración y Preparación verás **Las ventas de práctica no se envían**.
-- **Copias de seguridad** muestra la hora de la copia más reciente entre las programadas y la continua.
+- **Copias de seguridad** muestra la hora de la copia más reciente entre las programadas y la copia en directo.
   Si una copia se retrasa, verás el aviso aunque otra esté al día.
   Abre [Copias de seguridad](backups.md) para ver los detalles.
-- **Servidor de reserva** muestra la copia continua cuando se envía al servidor de reserva emparejado.
+- **Servidor de reserva** muestra la copia en el servidor de reserva cuando hay uno emparejado.
   En ese caso, **Copias de seguridad** solo muestra las copias programadas.
   Muestra el retraso medido en segundos y cuándo se recibió la
   última copia. Deja ambos servidores encendidos cuando veas **Recibiendo los últimos cambios** o
@@ -491,7 +491,7 @@ correo cuando:
 - una copia programada en un sitio se retrasa y la última correcta en ese sitio tiene más de dos
   días. Tras un día con el servidor encendido, puedes recibir el correo aunque no se haya
   registrado ningún fallo. Si nunca se ha guardado una copia allí, los dos días cuentan desde el
-  primer fallo. Recibes otro correo cuando se guarda una copia allí. Para la copia continua o la
+  primer fallo. Recibes otro correo cuando se guarda una copia allí. Para la copia en directo o la
   del servidor de reserva, recibes un aviso si el problema persiste y otro cuando la copia se pone
   al día.
 
@@ -546,7 +546,7 @@ Waitron pausa el trabajo, guarda una copia completa en cada destino guardado y c
 
 Si **Estado del servidor** indica un destino, comprueba esa carpeta o ese almacenamiento fuera del servidor. Si fallan varios envíos, **Estado del servidor** indica el primer destino con un fallo en la lista de **Copias de seguridad**. Abre **Copias de seguridad** para ver el resultado de cada envío.
 
-Si este servidor guarda una copia continua en tu ubicación de la copia de seguridad, déjalo encendido hasta que Waitron confirme que la ubicación de la copia de seguridad recibió la última actualización. Si la comprobación se pausa, comprueba la conexión con la ubicación de la copia de seguridad y elige **Volver a comprobar** para continuar con la misma copia. Si necesitas reiniciar la copia continua o cambiar sus ajustes, elige **Cancelar y reanudar el trabajo**, abre **Copias de seguridad** y corrige la copia antes de intentar apagar el servidor otra vez.
+Si este servidor guarda una copia en directo en tu ubicación de la copia de seguridad, déjalo encendido hasta que Waitron confirme que la ubicación de la copia de seguridad recibió la última actualización. Si la comprobación se pausa, comprueba la conexión con la ubicación de la copia de seguridad y elige **Volver a comprobar** para continuar con la misma copia. Si necesitas reiniciar la copia en directo o cambiar sus ajustes, elige **Cancelar y reanudar el trabajo**, abre **Copias de seguridad** y corrige la copia antes de intentar apagar el servidor otra vez.
 
 Si se agota el tiempo de espera al guardar la copia de seguridad completa en almacenamiento fuera del servidor, elige **Seguir esperando** para continuar con la misma copia. Si esa opción ya no está disponible, vuelve a intentar la comprobación para hacer una nueva copia. Deja el servidor encendido mientras Waitron comprueba la copia.
 

@@ -26,8 +26,8 @@ Before you start, check two things on the main box:
 
 - It has a backup key, which the spare needs. If it has none, open **More** in **Backups**, then
   **Keys and backup check**, and choose **Change the backup key**.
-- The continuous copy in **Backups** is off. The venue copies its changes to one place at a time,
-  and a spare takes that place. To add a spare anyway, open the **Continuous copy** page and choose **Turn off**; your
+- The live backup in **Backups** is off. The venue copies its changes to one place at a time,
+  and a spare takes that place. To add a spare anyway, open the **Live backup** page and choose **Turn off**; your
   backup location then stops receiving the venue's changes, and in this version it cannot receive them again
   while the spare is there.
 

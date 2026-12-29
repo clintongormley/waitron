@@ -81,10 +81,10 @@ Quan tot va bé, veuràs aquestes dades.
   registres a Hisenda, ho veuràs aquí.
   Abans de la primera venda real, pots veure **Encara no hi ha res per enviar**.
   A Demostració i Preparació veuràs **Les vendes de pràctica no s’envien**.
-- **Còpies de seguretat** mostra l’hora de la còpia més recent entre les programades i la contínua.
+- **Còpies de seguretat** mostra l’hora de la còpia més recent entre les programades i la còpia en directe.
   Si una còpia va endarrerida, veuràs l’avís encara que una altra estigui al dia.
   Obre [Còpies de seguretat](backups.md) per veure els detalls.
-- **Servidor de reserva** mostra la còpia contínua quan s’envia al servidor de reserva aparellat.
+- **Servidor de reserva** mostra la còpia al servidor de reserva quan n’hi ha un d’aparellat.
   En aquest cas, **Còpies de seguretat** només mostra les còpies programades.
   Veuràs el retard en segons i quan ha aplicat l’última actualització.
   Si hi diu **S’estan rebent els últims canvis** o **S’està reconstruint la còpia**, deixa tots dos servidors
@@ -487,7 +487,7 @@ aquests casos.
 - Una còpia programada en un lloc va amb retard i l’última correcta en aquell lloc té més de dos
   dies. Després d’un dia amb el servidor encès, pots rebre el correu encara que no s’hagi registrat
   cap error. Si mai no s’hi ha desat cap còpia, els dos dies compten des del primer error. Rebràs
-  un altre correu quan s’hi desi una còpia. Per a la còpia contínua o la del servidor de reserva,
+  un altre correu quan s’hi desi una còpia. Per a la còpia en directe o la del servidor de reserva,
   rebràs un avís si el problema persisteix i un altre quan la còpia es posi al dia.
 
 Quan algú [descarrega una còpia de seguretat](backups.md#download), el servidor també envia un
@@ -572,12 +572,12 @@ Si **Estat del servidor** indica una destinació, comprova la carpeta o l’emma
 del servidor. Si fallen diversos enviaments, veuràs la primera destinació que ha fallat segons
 l’ordre de **Còpies de seguretat**. Obre **Còpies de seguretat** per veure el resultat de cadascun.
 
-Si tens una còpia contínua a la ubicació de la còpia de seguretat, deixa el servidor encès fins
+Si tens una còpia en directe a la ubicació de la còpia de seguretat, deixa el servidor encès fins
 que Waitron confirmi que l’última actualització hi ha arribat. Si la comprovació queda en pausa,
 comprova la connexió amb la ubicació de la còpia de seguretat i tria **Torna a comprovar** per
 continuar amb la mateixa còpia.
 
-Si has de reiniciar la còpia contínua o canviar-ne la configuració, tria **Cancel·la i reprèn
+Si has de reiniciar la còpia en directe o canviar-ne la configuració, tria **Cancel·la i reprèn
 la feina**, obre **Còpies de seguretat** i resol el problema abans de tornar a intentar l’apagada.
 
 Si s’esgota el temps per enviar la còpia completa fora del servidor, tria **Continua esperant**

@@ -453,11 +453,11 @@ describe("stream-settings-panel: the bucket form", () => {
   it.each([
     [
       "en-GB",
-      "This venue already has a spare box for its continuous copy. The venue can copy its data to only one place at a time.",
+      "This venue already has a spare box. The venue can copy its data to only one place at a time.",
     ],
     [
       "es-ES",
-      "Este local ya tiene un servidor de reserva para su copia continua. Solo se pueden copiar los datos a un sitio a la vez.",
+      "Este local ya tiene un servidor de reserva. Solo se pueden copiar los datos a un sitio a la vez.",
     ],
   ] as const)(
     "explains in %s why a paired spare prevents Test and Save, and leaves Save working",
@@ -1061,7 +1061,7 @@ describe("stream-settings-panel: once set up", () => {
   });
 
   it.each(["en-GB", "es-ES"])(
-    "in %s, explains why the continuous copy cannot use the backup key, with no button inside the alert",
+    "in %s, explains why the live backup cannot use the backup key, with no button inside the alert",
     async (locale) => {
       const before = currentLocale();
       setLocale(locale);
@@ -1077,8 +1077,8 @@ describe("stream-settings-panel: once set up", () => {
         const alert = await bottomOf(el);
         expect(alert).toBe(
           locale === "en-GB"
-            ? "The backup key this box holds is too short, so the continuous copy cannot use it."
-            : "La clave de las copias de este servidor es demasiado corta, así que la copia continua no puede usarla.",
+            ? "The backup key this box holds is too short, so the live backup cannot use it."
+            : "La clave de las copias de este servidor es demasiado corta, así que la copia en directo no puede usarla.",
         );
         expect(q(el, "[data-test=recovery-key-action]")).toBeNull();
       } finally {
@@ -1461,9 +1461,7 @@ describe("stream-settings-panel: Start the copy again", () => {
         }),
       ),
     );
-    expect(text(el, "[data-test=stream-state]")).toBe(
-      "The continuous copy needs a new backup key.",
-    );
+    expect(text(el, "[data-test=stream-state]")).toBe("The live backup needs a new backup key.");
     expect(q(el, "[data-test=restart]")).toBeNull();
   });
 
