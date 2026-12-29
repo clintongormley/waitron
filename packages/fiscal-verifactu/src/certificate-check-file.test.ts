@@ -56,7 +56,7 @@ const fault = (code: number) => ({
 
 const servers: AnsweringServer[] = [];
 afterEach(async () => {
-  await Promise.all(servers.splice(0).map((server) => server.close()));
+  await Promise.all(servers.splice(0).map((server) => server?.close()));
 });
 beforeEach(async () => {
   vi.mocked(openCertificate).mockClear();
