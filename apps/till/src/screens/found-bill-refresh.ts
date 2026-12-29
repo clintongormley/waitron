@@ -1,5 +1,5 @@
 import { lateCardNotice } from "../state/paid-settlement.js";
-import type { BillPaymentView } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { heldOrderLoadRefusal } from "../till-app-helpers.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
 import type { FoundBillOpening, FoundBillOpeningHost } from "./found-bill-opening.js";
@@ -12,7 +12,7 @@ import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import { readFoundCards, settleFoundCards } from "../state/settled-cards.js";
 import { withinLimit } from "../state/write-answer.js";
 
-import { foundBillEdit } from "../state/bill-edit.js";
+import { finishedBill, foundBillEdit } from "../state/bill-edit.js";
 import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
 
 type Bill = Awaited<ReturnType<TillApi["getFindBill"]>>;
@@ -160,6 +160,37 @@ export function openBillPay(
   });
 }
 
+function takesMoney(h: FoundBillOpeningHost): boolean {
+  return (
+    h.takesCash() ||
+    h.capabilities().includes("integrated-card-payment") ||
+    h.capabilities().includes("hand-keyed-card-payment")
+  );
+}
+
+/** Leaves a finished bill's receipt for Pay over Bills; undefined where this person or till takes no
+ * payment, or the receipt was not opened from Bills. */
+export function payAgainFrom(h: FoundBillOpeningHost, opening: FoundBillOpening) {
+  if (
+    h.historicalReceipt?.returnTo !== "find-bill" ||
+    !h.permissions().includes("payment.take") ||
+    !takesMoney(h)
+  )
+    return;
+  return ({ workingOrderId, payAgain }: BillBalance) => {
+    const label = h.result()?.invoiceNumber;
+    opening.backToFindBill(true);
+    void h.paymentChecks().openBillPaying("whole", [], undefined, {
+      surface: "counter",
+      billId: workingOrderId,
+      visit: h.operatorSession(),
+      printed: true,
+      counterPayPanel: true,
+      found: { finished: true, ...finishedBill(payAgain!), label },
+    });
+  };
+}
+
 const OPEN_INVOICE_WAIT_MS = 3000;
 
 async function readPayInvoice(
@@ -179,11 +210,7 @@ async function readPayInvoice(
     !h.placement.fullInvoices() ||
     !actions.includes("take-orders") ||
     !h.permissions().includes("payment.take") ||
-    !(
-      h.takesCash() ||
-      actions.includes("integrated-card-payment") ||
-      actions.includes("hand-keyed-card-payment")
-    )
+    !takesMoney(h)
   )
     return;
   const stop = signal ?? opening.startRead().signal;

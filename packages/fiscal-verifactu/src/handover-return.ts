@@ -22,6 +22,7 @@ import {
   withRecoverableWrite,
   type Transaction,
 } from "@waitron/db";
+import { heldAnotherWay, matchedHere, repeatedOffCard } from "./handover-return-found.js";
 import { refundFigure, paymentFigures } from "./handover-return-figures.js";
 import { checkFiscalChains } from "./handover-chain-check.js";
 import type { ChainRange } from "./handover-unreturned.js";
@@ -233,20 +234,9 @@ function kept(tx: Transaction, table: string, id: ReturnRow[string]) {
   return held(tx, table, id) ? id! : null;
 }
 
-function repeatedOffCard(tx: Transaction, row: ReturnRow) {
-  // A second card request can have its own provider key and pay out again.
-  return (
-    row.method !== "card" &&
-    row.state === "completed" &&
-    tx.all<ReturnRow>(sql`select * from refunds where sale_id = ${row.sale_id}
-      and submission_id = ${row.submission_id} and fingerprint = ${row.fingerprint}
-      and method = ${row.method} and state = 'completed'`)[0]
-  );
-}
-
 function matchesReturn(tx: Transaction, table: string, row: ReturnRow) {
   const own = held(tx, table, row.id);
-  if (!own) return table === "refunds" && Boolean(repeatedOffCard(tx, row));
+  if (!own) return table === "refunds" && heldAnotherWay(tx, row);
   const pending = table === "refunds" && row.state === "pending";
   return (
     canonicalize(normalized(table, own, pending)) === canonicalize(normalized(table, row, pending))
@@ -513,7 +503,7 @@ async function storeBatch(
             conflict.node_id !== refund.node_id;
           if (bothDrawers || !matchesReturn(paymentTx, "refunds", refund))
             disputedRefunds.push([refund, conflict]);
-        } else if (!existing && !repeatedOffCard(paymentTx, refund)) {
+        } else if (!existing && !(await matchedHere(paymentTx, refund))) {
           for (const id of refundStaffIds(refund))
             await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
           await insertRow(paymentTx, "refunds", refund);

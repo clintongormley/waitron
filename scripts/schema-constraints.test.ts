@@ -297,6 +297,8 @@ const EXPECTED_FOREIGN_KEYS = [
   ["copied_bill_answers", ["working_order_id"], "working_orders"],
   ["copied_bill_answers", ["sale_id"], "sales"],
   ["copied_bill_answers", ["person_id"], "persons"],
+  ["returned_refund_matches", ["node_id"], "nodes"],
+  ["returned_refund_matches", ["refund_id"], "refunds"],
   ["returned_sale_bills", ["sale_id"], "sales"],
   ["returned_sale_bills", ["working_order_id"], "working_orders"],
   ["bill_reopenings", ["working_order_id"], "working_orders"],

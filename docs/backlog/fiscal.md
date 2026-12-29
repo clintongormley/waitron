@@ -1473,6 +1473,9 @@ the old day's sales, money or bills closed, unless the box itself then closes th
   change VAT for the finished day the receipt was issued.
   So can Best sellers, when a bill is reopened again on a later day
   ([limit](dashboard.md#decisions-and-deliberate-limits)).
+- Still to build: a bill the day close closed at 0.00 with money left over leaves the count of closed bills of its
+  day when staff give that money back later, and joins a later day's (`packages/reporting/src/closed-bills.ts`). A refund
+  found at the card provider does not do this (A2396).
 - Still to build: a deposit charged before a VAT rate changes, and found only by the next day's check, is invoiced at the
   new rate. The watcher (26 December, 16:42) wants the rate of the day the guest paid, which articles 75.Dos and 90.Dos
   of the VAT law say.

@@ -32,6 +32,8 @@ import { guestBuild } from "./testing/guest-build.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
+import { storeFoundRefunds } from "./found-refunds.js";
+import { readTillBill } from "./guest-split.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { createOrderKey } from "./collection-key.js";
 import { cancelGuestCollection, reserveGuestCancellation } from "./collection-cancel-guest.js";
@@ -1200,6 +1202,69 @@ it.each(["partial", "mixed"])(
     ).toBeUndefined();
   },
 );
+
+it("owes a cancelled order's guest nothing once the payment check has found the refund", async () => {
+  const { db, cfg } = lunch.venue;
+  const { id, client, box } = await paidThroughSumUp();
+  client.scriptNextSendRefund({ httpStatus: 409 });
+  await box().cancel();
+  expect(await box().says()).toMatchObject({
+    alerts: [{ code: "bill.collection_refund_owed", params: { orderId: id, amount: "25.00" } }],
+  });
+  const [payment] = await db.select().from(payments);
+  const now = new Date();
+  const refund = { providerRefundRef: "in-app", amount: decimal("25.00"), at: now };
+  await withTransaction(db, (tx) =>
+    storeFoundRefunds(tx, { nodeId: cfg.nodeId, now }, payment!.id, [refund]),
+  );
+  expect(await box().says()).toEqual({
+    alerts: [],
+    guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
+  });
+  expect(await box().corrections()).toEqual([]);
+  const bill = await withTransaction(db, (tx) => readTillBill(tx, { cfg }, id, now));
+  expect(bill.outstanding).toBe("25.00");
+  expect(bill).not.toHaveProperty("payAgain");
+  expect(await cashAgain(id)).toMatchObject({
+    status: 409,
+    json: { code: "bill.nothing_outstanding" },
+  });
+});
+
+/** Staff press Cash, 25.00, for an online order they see as owing it. */
+const cashAgain = (id: string) =>
+  staffRequest(
+    lunch.venue.appWith({ invoiceEmailAvailable: async () => true }),
+    lunch.venue.cookie,
+    "POST",
+    `/api/working-orders/${id}/payments`,
+    {
+      submissionId: randomUUID(),
+      kind: "share",
+      shareOf: 1,
+      method: "cash",
+      tendered: "25.00",
+      applied: "25.00",
+      tip: "0.00",
+      shownInvoice: null,
+      expectedEdit: null,
+    },
+  );
+
+it("takes the money again for an online order that was not cancelled", async () => {
+  const { db, cfg } = lunch.venue;
+  const { id } = await paidThroughSumUp();
+  const [payment] = await db.select().from(payments);
+  const now = new Date();
+  await withTransaction(db, (tx) =>
+    storeFoundRefunds(tx, { nodeId: cfg.nodeId, now }, payment!.id, [
+      { providerRefundRef: "in-app", amount: decimal("25.00"), at: now },
+    ]),
+  );
+  const answer = await cashAgain(id);
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  expect(answer.json).toMatchObject({ outcome: "received", balance: { outstanding: "0.00" } });
+});
 
 it("counts this box's own card refund apart from what SumUp's app returned", async () => {
   const { id, client, box, outside, give } = await paidThroughSumUp();

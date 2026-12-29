@@ -60,6 +60,7 @@ const EXPECTED = [
   "payment_refunds",
   "receipt_reprints",
   "returned_invoice_records",
+  "returned_refund_matches",
   "returned_sale_bills",
   "sale_line_dishes",
   "sale_lines",

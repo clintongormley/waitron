@@ -6,10 +6,15 @@ import { CORE_MIGRATIONS } from "../migrations.js";
 import { FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from "../sql-state.js";
 import { isRefusal } from "../unique-violation.js";
 import { captureError } from "../testing/errors.js";
-import { seedCashSale, seedWorkingOrder } from "../testing/seed.js";
+import {
+  seedCashSale,
+  seedCompletedCashRefund,
+  seedPerson,
+  seedWorkingOrder,
+} from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
 import { workingOrders } from "./orders.js";
-import { returnedSaleBills } from "./returned-sale-bills.js";
+import { returnedRefundMatches, returnedSaleBills } from "./returned-sale-bills.js";
 
 const MISSING_BILL = "dddddddd-0000-4000-8000-000000000009";
 
@@ -79,5 +84,37 @@ describe("returned_sale_bills", () => {
         .from(workingOrders)
         .where(eq(workingOrders.id, billId)),
     ).toEqual([{ id: billId }]);
+  });
+});
+
+describe("returned_refund_matches", () => {
+  const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+
+  it("names a held refund and box, and is never changed or deleted", async () => {
+    const db = suite.db;
+    const sold = await seedCashSale(db);
+    const personId = await seedPerson(db, { id: "matcher", displayName: "Manager" });
+    const refundId = await seedCompletedCashRefund(db, { ...sold, personId });
+    const match = { returnedRefundId: MISSING_BILL, nodeId: sold.nodeId, refundId };
+    await db.insert(returnedRefundMatches).values(match);
+    for (const change of [
+      sql`update returned_refund_matches set returned_refund_id = 'other'`,
+      sql`delete from returned_refund_matches`,
+    ])
+      expect(
+        triggerRaised(
+          await captureError(() => db.run(change)),
+          "returned_refund_matches is append-only",
+        ),
+      ).toBe(true);
+    for (const missing of [{ refundId: MISSING_BILL }, { nodeId: MISSING_BILL }]) {
+      const error = await captureError(() =>
+        db
+          .insert(returnedRefundMatches)
+          .values({ ...match, returnedRefundId: "another", ...missing }),
+      );
+      expect(isRefusal(error, FOREIGN_KEY_VIOLATION)).toBe(true);
+    }
+    expect(await db.select().from(returnedRefundMatches)).toEqual([match]);
   });
 });

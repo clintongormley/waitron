@@ -25,6 +25,7 @@ export async function computeDepartmentClosedBills(tx: Transaction, input: Daily
           select 1 from bill_payments p
           join refunds r on r.bill_payment_id = p.id
           where p.working_order_id = wo.id and r.state = 'completed' and r.completed_at > s.issued_at
+            and r.source <> 'payment_check'
         ) then wo.trusted_opened_at
         else coalesce(wo.settled_at, open.settled_at_before)
       end`)}

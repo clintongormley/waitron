@@ -110,7 +110,8 @@ export interface Incident {
 
 /**
  * Records an incident on the caller's transaction, deduplicated to at most one OPEN incident per
- * `(source, device_id, code, sale_id, working_order_id)` by the `incidents_open_dedup` index.
+ * `(source, device_id, code, sale_id, working_order_id)`, and per `foundRefundId` where its params
+ * name one, by the `incidents_open_dedup` index.
  * Sale-linked incidents share the sale's transaction; a refused issuance uses `withIssuanceTransaction` without a sale id.
  */
 export async function recordIncident(tx: Transaction, input: RecordIncidentInput): Promise<void> {
@@ -132,7 +133,7 @@ export async function recordIncident(tx: Transaction, input: RecordIncidentInput
 
 /**
  * Like `recordIncident`, but reports whether it inserted (`true`) or found an OPEN incident with
- * the same `(source, device_id, code, sale_id, working_order_id)` (`false`), so a caller that
+ * the same key (`false`), so a caller that
  * re-detects a still-open condition on every sweep counts only real raises. Once that incident is handled the
  * key is free again.
  */
@@ -142,7 +143,7 @@ export async function recordIncidentOnce(
 ): Promise<boolean> {
   const saleId = input.saleId ?? null;
   // Raw SQL rather than the builder above, for the conflict target alone: `incidents_open_dedup`
-  // indexes EXPRESSIONS over `device_id`, `sale_id` and `working_order_id`
+  // indexes EXPRESSIONS over `device_id`, `sale_id`, `working_order_id` and `params`
   // (`packages/db/src/schema/incidents.ts` says why), and drizzle's `onConflictDoNothing({ target })` takes columns only. The target has to repeat the
   // index's expression and its partial `where`, or SQLite refuses the statement rather than
   // matching a different index. An UNTARGETED clause is not an option here: this function reads an
@@ -158,7 +159,8 @@ export async function recordIncidentOnce(
             ${input.detectedAt.toISOString()}, ${incidentRelease()})
     on conflict (source, case when device_id is null then '' else device_id end, code,
                  case when sale_id is null then '' else sale_id end,
-                 case when working_order_id is null then '' else working_order_id end)
+                 case when working_order_id is null then '' else working_order_id end,
+                 case when params ->> 'foundRefundId' is null then '' else params ->> 'foundRefundId' end)
       where acknowledged_at is null
     do nothing
     returning id

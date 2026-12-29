@@ -182,6 +182,10 @@ the same refund. Refunds on other providers, or backup payments without a unique
 If you refund an older payment in SumUp’s app, check it there too: this view finds it only if SumUp
 lists it on the refund day. That path has not yet been tested with SumUp.
 
+If the payment check that runs each night finds a refund made in your card provider’s app that Waitron did not have, **Alerts**
+on the dashboard names the provider, the amount and the receipt, for example **SumUp refunded €26.70 on receipt A/118.**
+If the guest still owes that money and the bill shows **Pay**, take it there: at the table while it is open, otherwise on the receipt in **Bills**.
+
 ## Choose documents after paying {#settlement-document}
 
 After the last payment on the bill, **Paid** shows how much you took.
@@ -2012,7 +2016,7 @@ Check the receipt's date and balance before you refund it.
 If SumUp already shows the whole payment returned when Waitron tries the card, nothing more is
 refunded, the alert says so and Waitron refuses **Cash**. If you refund the payment in SumUp’s app
 after the card refund has failed, the alert keeps showing the amount left until someone tries the
-card again.
+card again or the payment check of the next night finds the refund.
 Until then, Waitron still accepts **Cash**.
 If a refund is already under way, open it under **Open** to finish it.
 

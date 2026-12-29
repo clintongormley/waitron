@@ -122,7 +122,7 @@ export function deductedBySql(sale: SQL): SQL {
  * The applied money, in cents, the bill `bill` has kept on its sale `sale`: the sale's tenders
  * less their tips; less what the sale's filed corrections gave back, from its own tenders or from
  * an advance's it took off; less each completed refund of its own tenders made for no correction;
- * less plain refunds of advances after the bill’s give-back;
+ * less plain refunds of advances after the bill’s give-back, and those found at the provider;
  * plus each received bill payment no tender names and that paid no advance, net of its completed
  * refunds. A refund made for a correction that has not filed is still counted as kept, as the
  * sale's total still holds it. An advance's money sits on the advance's own sale, which the sale's
@@ -156,11 +156,11 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = 
       join bill_advances aa on aa.bill_payment_id = ab.id
       join refunds ar on ar.sale_id = aa.advance_sale_id
       where ab.working_order_id = ${advancesOf} and +ar.state = 'completed'
-        and exists(select 1 from invoice_corrections ac
+        and (+ar.source = 'payment_check' or exists(select 1 from invoice_corrections ac
           join invoice_correction_refunds af on af.invoice_correction_id = ac.id
           join refunds prior on prior.id = af.tender_refund_id
           where ac.original_sale_id = ${sale} and ac.state = 'filed'
-            and +prior.state = 'completed' and prior.rowid < ar.rowid)
+            and +prior.state = 'completed' and prior.rowid < ar.rowid))
         and not exists(select 1 from invoice_correction_refunds al where al.tender_refund_id = ar.id))
     + (select coalesce(sum(kp.applied - coalesce((
       select sum(kb.applied_amount) from refunds kb

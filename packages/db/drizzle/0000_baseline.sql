@@ -1701,6 +1701,15 @@ CREATE TABLE `copied_bill_answers` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `copied_bill_answers_bill_revision_key` ON `copied_bill_answers` (`working_order_id`,`bill_revision`);--> statement-breakpoint
+CREATE TABLE `returned_refund_matches` (
+	`returned_refund_id` text PRIMARY KEY NOT NULL,
+	`node_id` text NOT NULL,
+	`refund_id` text NOT NULL,
+	FOREIGN KEY (`node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`refund_id`) REFERENCES `refunds`(`id`) ON UPDATE no action ON DELETE restrict
+);
+--> statement-breakpoint
+CREATE INDEX `returned_refund_matches_refund_idx` ON `returned_refund_matches` (`refund_id`);--> statement-breakpoint
 CREATE TABLE `returned_sale_bills` (
 	`sale_id` text PRIMARY KEY NOT NULL,
 	`working_order_id` text NOT NULL,
@@ -1985,7 +1994,7 @@ CREATE TABLE `incidents` (
 CREATE INDEX `incidents_origin_open_idx` ON `incidents` (`source`,`device_id`,`detected_at`);--> statement-breakpoint
 CREATE INDEX `incidents_handled_idx` ON `incidents` (`acknowledged_at`);--> statement-breakpoint
 CREATE INDEX `incidents_code_detected_idx` ON `incidents` (`code`,`detected_at`);--> statement-breakpoint
-CREATE UNIQUE INDEX `incidents_open_dedup` ON `incidents` (`source`,case when "device_id" is null then '' else "device_id" end,`code`,case when "sale_id" is null then '' else "sale_id" end,case when "working_order_id" is null then '' else "working_order_id" end) WHERE "incidents"."acknowledged_at" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX `incidents_open_dedup` ON `incidents` (`source`,case when "device_id" is null then '' else "device_id" end,`code`,case when "sale_id" is null then '' else "sale_id" end,case when "working_order_id" is null then '' else "working_order_id" end,case when "params" ->> 'foundRefundId' is null then '' else "params" ->> 'foundRefundId' end) WHERE "incidents"."acknowledged_at" is null;--> statement-breakpoint
 CREATE TABLE `change_log` (
 	`id` text PRIMARY KEY NOT NULL,
 	`payload` text NOT NULL
@@ -2104,10 +2113,12 @@ CREATE TABLE `refunds` (
 	FOREIGN KEY (`authorized_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`requested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`attested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "refunds_source_ck" CHECK("refunds"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'customer')),
+	CONSTRAINT "refunds_source_ck" CHECK("refunds"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'customer', 'payment_check')),
 	CONSTRAINT "refunds_source_device_ck" CHECK(("refunds"."source" = 'device') = ("refunds"."device_id" is not null)),
 	CONSTRAINT "refunds_actor_ck" CHECK(case when "refunds"."source" = 'customer' then
         "refunds"."requested_by" is null and "refunds"."authorized_by" is null and "refunds"."sale_id" is not null and "refunds"."method" = 'card' and "refunds"."manual" = 0 and "refunds"."tip_amount" = 0
+        when "refunds"."source" = 'payment_check' then
+        "refunds"."requested_by" is null and "refunds"."authorized_by" is null and "refunds"."method" = 'card' and "refunds"."manual" = 0 and "refunds"."state" = 'completed' and coalesce(length(trim("refunds"."provider_refund_ref")), 0) > 0
         else "refunds"."requested_by" is not null and "refunds"."authorized_by" is not null end),
 	CONSTRAINT "refunds_parent_ck" CHECK(("refunds"."bill_payment_id" is not null and "refunds"."sale_id" is null and "refunds"."tender_id" is null)
         or ("refunds"."bill_payment_id" is null and "refunds"."sale_id" is not null and "refunds"."tender_id" is not null)),

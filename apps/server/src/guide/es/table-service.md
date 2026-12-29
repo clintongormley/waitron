@@ -190,6 +190,10 @@ sin vínculo único aparecen por separado. Si devuelves un pago antiguo desde la
 SumUp, compruébalo también allí: esta vista solo lo encuentra si SumUp lo incluye el día de la
 devolución. Ese caso aún no se ha probado con SumUp.
 
+Si la comprobación de pagos de cada noche encuentra una devolución hecha en la aplicación de tu proveedor de tarjetas que Waitron no tenía,
+**Avisos** del panel indica el proveedor, el importe y el ticket, por ejemplo **SumUp devolvió 26,70 € del ticket A/118.**
+Si el cliente aún debe ese dinero y la cuenta muestra **Cobrar**, cóbralo ahí: en la mesa si sigue abierta o, si no, en el ticket, en **Cuentas**.
+
 ## Elegir documentos después de cobrar {#settlement-document}
 
 Tras el último pago de la cuenta, **Pagado** muestra cuánto acabas de cobrar.
@@ -2104,7 +2108,8 @@ Comprueba la fecha del ticket y el saldo antes de devolverlo.
 Si SumUp ya muestra devuelto todo el pago cuando Waitron intenta la devolución a la tarjeta, no se
 devuelve nada más, el aviso lo indica y Waitron rechaza **Efectivo**. Si devuelves el pago en la
 aplicación de SumUp después de que falle la devolución a la tarjeta, el aviso sigue mostrando el
-importe pendiente hasta que alguien vuelva a intentarlo con la tarjeta.
+importe pendiente hasta que alguien vuelva a intentarlo con la tarjeta o la comprobación de pagos de la noche
+siguiente encuentre la devolución.
 Hasta entonces, Waitron sigue aceptando **Efectivo**.
 Si ya hay una devolución en curso, ábrela en **Abiertas** para terminarla.
 

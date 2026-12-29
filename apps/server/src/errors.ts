@@ -923,6 +923,18 @@ declare module "@waitron/shared" {
     /** An incident: an order for collection was cancelled, and the card provider shows `amount` of
      * its payment returned by a refund this box has no record of. */
     "bill.collection_refunded_elsewhere": { orderId: string; orderNumber: number; amount: string };
+    /** An incident: the card provider returned `amount` of a payment, and nobody has decided what it
+     * was for. `foundRefundId` is the refund stored for it; a payment on a receipt names it. */
+    "bill.refund_found": {
+      foundRefundId: string;
+      provider: string;
+      amount: string;
+      orderId: string;
+      orderNumber: number;
+      invoice?: string;
+      receipt?: boolean;
+      fullInvoice?: boolean;
+    };
     "bill.corrected_twice":
       | { orderId?: string; original: string; returned: string; standing: string }
       | { invoice: string; receipt: boolean; orderId?: string };

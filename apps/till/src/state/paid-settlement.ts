@@ -11,7 +11,9 @@ import { billLabel, finishBlocker, shownBills, stillToPay } from "./bill-state.j
 import type { CounterError } from "./counter-error.js";
 import { discountsMatch, type readItemsSource } from "./items-paid.js";
 import { nextPaidBill, owesPayment, paidPayment } from "./paid-payment.js";
+import { finishedBill } from "./bill-edit.js";
 import { moneyPlus } from "./bill-payment.js";
+import { moneyIn } from "./pending-card-watch.js";
 import { billAfterDocument } from "./reopened-bill.js";
 import type { BillPaying } from "./table-pay-quote.js";
 import type { PaidTicketContext, SettlementDocument, SettlementNext } from "./till-app-types.js";
@@ -24,7 +26,17 @@ export function checkedFoundBill(
   taken: BillPaying["taken"],
 ) {
   if (taken?.paymentId === payment.id || !open?.found || open.balance !== balance) return null;
-  return payment.state === "received" && balance.status === "settled" ? open : null;
+  return payment.state === "received" && moneyIn(balance) ? open : null;
+}
+
+/** A finished bill's Pay takes what the box offers now, and closes once it offers nothing. */
+export function followOffer(app: PaymentHost, id: number, { payAgain }: BillBalance): void {
+  const now = app.billPayingNow(id);
+  if (!now?.found?.finished || now.busy) return;
+  const found = payAgain && { ...now.found, ...finishedBill(payAgain) };
+  if (found) return void (app.billPaying = { ...now, found });
+  app.releasePaidBill(now);
+  app.placement().say("bill_pay.cash_bill_changed");
 }
 
 export function countedReceipt(

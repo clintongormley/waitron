@@ -1,3 +1,4 @@
+import { compareDecimal, decimal } from "@waitron/shared";
 import { payPortionGroups } from "./items-paid.js";
 import type { BillPaying } from "./table-pay-quote.js";
 import type { TillApi } from "../api/client.js";
@@ -97,6 +98,10 @@ export function refreshedBill(
     );
   return { ...now, balance, taken, refusal: cleared ? null : now.refusal };
 }
+
+/** A finished bill can owe again, so its status alone does not say that its money is in. */
+export const moneyIn = ({ status, received, total }: BillBalance) =>
+  status === "settled" && compareDecimal(decimal(received), decimal(total)) >= 0;
 
 export function guestSettled(before: BillBalance | null | undefined, after: BillBalance) {
   return (

@@ -201,6 +201,10 @@ datáfonos sen unha correspondencia única aparecen á parte. Se devolves un pag
 aplicación de SumUp, compróbao tamén alí. Nesta vista só aparece se SumUp o inclúe na lista do
 día da devolución. Aínda non se probou este caso con SumUp.
 
+Se a comprobación de pagamentos de cada noite atopa unha devolución feita na aplicación do teu provedor de tarxetas que Waitron non tiña,
+**Avisos** do panel de control indica o provedor, o importe e o tícket, por exemplo **SumUp devolveu 26,70 € do tícket A/118.**
+Se o cliente aínda debe ese diñeiro e a conta mostra **Cobra**, cóbrao aí: na mesa se segue aberta ou, se non, no tícket, en **Contas**.
+
 ## Escoller os documentos despois de cobrar {#settlement-document}
 
 Tras o último pagamento da conta, en **Pagado** ves canto acabas de cobrar.
@@ -2161,7 +2165,8 @@ Comproba a data do tícket e o saldo antes de devolvelo.
 Se SumUp xa mostra devolto todo o pagamento cando Waitron intenta a devolución á tarxeta, non se
 devolve nada máis, o aviso indícao e Waitron rexeita **Efectivo**. Se devolves o pagamento na
 aplicación de SumUp despois de que falle a devolución á tarxeta, o aviso segue mostrando o importe
-pendente ata que alguén volva intentalo coa tarxeta.
+pendente ata que alguén volva intentalo coa tarxeta ou a comprobación de pagamentos da noite
+seguinte atope a devolución.
 Ata entón, Waitron segue aceptando **Efectivo**.
 Se xa hai unha devolución en curso, ábrea en **Abertas** para rematala.
 

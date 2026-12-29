@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppError, backupOrigin, deviceOrigin, jobOrigin } from "@waitron/shared";
-import type { DeviceId, NodeId, Origin, SeriesId } from "@waitron/shared";
+import type { DeviceId, NodeId, Origin, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import {
@@ -569,6 +569,43 @@ describe("recordIncidentOnce", () => {
       );
     });
     expect(await suite.db.select().from(incidents)).toHaveLength(2);
+  });
+
+  describe("an alert that names the refund the payment check found", () => {
+    // Core registers no refund code, so a clock code carries the names the index reads.
+    const naming = (params: object, saleId?: SaleId): RecordIncidentInput => ({
+      origin: jobOrigin("payment_check"),
+      saleId,
+      error: new AppError("clock.degraded", { deviceId, anchorAgeSeconds: 999, ...params }),
+      severity: "warning",
+      detectedAt: BASE,
+    });
+    const raise = (input: RecordIncidentInput) =>
+      withTransaction(suite.db, (tx) => recordIncidentOnce(tx, input));
+
+    it.each(["one receipt", "open bills"])(
+      "stays open beside another found refund's on %s",
+      async (where) => {
+        const { saleId } =
+          where === "one receipt"
+            ? await sell(new FakeFiscalBackend(suite.db))
+            : { saleId: undefined };
+        expect(await raise(naming({ foundRefundId: "r1" }, saleId))).toBe(true);
+        expect(await raise(naming({ foundRefundId: "r2" }, saleId))).toBe(true);
+        expect(await raise(naming({ foundRefundId: "r1" }, saleId))).toBe(false);
+
+        const [first] = await listOpenIncidents(suite.db);
+        await withTransaction(suite.db, (tx) =>
+          markIncidentHandled(tx, { id: first!.id, personId: null, handledAt: BASE }),
+        );
+        expect(await listOpenIncidents(suite.db)).toHaveLength(1);
+      },
+    );
+
+    it("leaves an alert naming a refund as refundId to one for each sale", async () => {
+      expect(await raise(naming({ refundId: "r1" }))).toBe(true);
+      expect(await raise(naming({ refundId: "r2" }))).toBe(false);
+    });
   });
 
   it("raises a fresh one after the prior incident is acknowledged", async () => {

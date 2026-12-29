@@ -50,6 +50,7 @@ import type { TillSaleResult } from "./till-sale.js";
 import { billPaymentFingerprint } from "./bill-payment-fingerprint.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
 import { paymentInvoiceColumns } from "./bill-payment-invoice.js";
+import { closedAndOwing } from "./pay-again.js";
 import { refuseUnavailableFullInvoice } from "./working-order-invoice.js";
 import { saveHeldOrderIn } from "./working-order-held-write.js";
 import { refusePaymentInFlight, refuseRefundInProgress } from "./working-order-edit-state.js";
@@ -171,7 +172,9 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
       revision: workingOrders.revision,
       receiptLocale: workingOrders.receiptLocale,
       beforeRestore: workingOrders.beforeRestore,
-      cancelled: CANCELLED,
+      cancelled: sql`(${CANCELLED} or (${workingOrders.status} = 'settled' and exists (select 1
+        from collection_schedule o where o.order_id = ${workingOrders}.id
+          and o.cancelled_at is not null)))`.mapWith(Boolean),
       reopened: reopenedColumn,
     })
     .from(workingOrders)
@@ -259,9 +262,10 @@ export async function resultOf(
 ): Promise<BillPaymentResult> {
   const balance = await readTillBalance(tx, payment.workingOrderId, { total, now });
   const view = balance.payments.find((candidate) => candidate.id === payment.id)!;
+  // The till shows Paid for an answer with a ticket, so a closed bill that still owes gets none.
   const ticket =
     invoice ??
-    (balance.status === "settled"
+    (balance.status === "settled" && !closedAndOwing(balance)
       ? await readBillTicket(deps.backend, tx, cfg, payment.workingOrderId)
       : null);
   return {

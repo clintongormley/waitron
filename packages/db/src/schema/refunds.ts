@@ -18,7 +18,7 @@ import {
 import { devices } from "./devices.js";
 import { persons } from "./identity/persons.js";
 import { nodes } from "./nodes.js";
-import { originChecks, customerSaleSourceColumn } from "./origin.js";
+import { originChecks, refundSourceColumn } from "./origin.js";
 import { sales, tenders } from "./sales.js";
 
 export const refundState = enumType(["pending", "completed", "failed"]);
@@ -42,7 +42,7 @@ export const refunds = table(
     requestedBy: id("requested_by"),
     attestedBy: id("attested_by"),
     attestationNote: label("attestation_note"),
-    source: customerSaleSourceColumn("source").notNull(),
+    source: refundSourceColumn("source").notNull(),
     deviceId: id("device_id"),
     nodeId: id("node_id").notNull(),
     method: refundMethod("method").notNull(),
@@ -118,10 +118,13 @@ export const refunds = table(
     index("refunds_created_at_idx").on(t.createdAt),
     index("refunds_completed_at_idx").on(t.completedAt),
     ...originChecks("refunds", t.source, t.deviceId),
+    // A refund the payment check found at the provider: nobody here gave it.
     check(
       "refunds_actor_ck",
       sql`case when ${t.source} = 'customer' then
         ${t.requestedBy} is null and ${t.authorizedBy} is null and ${t.saleId} is not null and ${t.method} = 'card' and ${t.manual} = 0 and ${t.tipAmount} = 0
+        when ${t.source} = 'payment_check' then
+        ${t.requestedBy} is null and ${t.authorizedBy} is null and ${t.method} = 'card' and ${t.manual} = 0 and ${t.state} = 'completed' and coalesce(length(trim(${t.providerRefundRef})), 0) > 0
         else ${t.requestedBy} is not null and ${t.authorizedBy} is not null end`,
     ),
     check(

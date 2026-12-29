@@ -160,7 +160,7 @@ describe("settled-tender refund ledger", () => {
     });
   }
 
-  it("requires a bill payment or a sale and tender as the sole parent", async () => {
+  async function receivedBillPayment() {
     const order = await seedWorkingOrder(suite.db);
     const [payment] = await suite.db
       .insert(billPayments)
@@ -178,7 +178,11 @@ describe("settled-tender refund ledger", () => {
         receivedAt: AT,
       })
       .returning({ id: billPayments.id });
-    const bill = { bill_payment_id: payment!.id, provider_payment_ref: "pi_bill" };
+    return payment!.id;
+  }
+
+  it("requires a bill payment or a sale and tender as the sole parent", async () => {
+    const bill = { bill_payment_id: await receivedBillPayment(), provider_payment_ref: "pi_bill" };
     const invalidParents: Record<string, string | null>[] = [
       bill,
       { ...bill, tender_id: null },
@@ -331,6 +335,46 @@ describe("settled-tender refund ledger", () => {
     expect(
       suite.db.all(sql`select source, device_id, requested_by, authorized_by from refunds`),
     ).toEqual([guest]);
+  });
+
+  const found = {
+    ...guest,
+    source: "payment_check",
+    state: "completed",
+    completed_at: AT,
+    provider_status: "completed",
+    provider_refund_ref: "provider-refund-1",
+  };
+
+  it("stores a card refund the payment check found, with no person", async () => {
+    await insert({ ...found, tip_amount: 100 });
+    await insert({
+      ...found,
+      sale_id: null,
+      tender_id: null,
+      bill_payment_id: await receivedBillPayment(),
+      provider_refund_ref: "provider-refund-2",
+    });
+    expect(
+      suite.db.all(sql`select source, requested_by, authorized_by, tip_amount from refunds`),
+    ).toEqual([
+      { source: "payment_check", requested_by: null, authorized_by: null, tip_amount: 100 },
+      { source: "payment_check", requested_by: null, authorized_by: null, tip_amount: 0 },
+    ]);
+  });
+
+  it.each<Record<string, string | number | null>>([
+    { requested_by: PERSON },
+    { authorized_by: PERSON },
+    { method: "cash", provider: null, provider_payment_ref: null },
+    { manual: 1, provider: null, provider_payment_ref: null },
+    { state: "pending", completed_at: null },
+    { state: "failed", completed_at: null, failed_at: AT },
+    { provider_refund_ref: null },
+    { provider_refund_ref: " " },
+  ])("refuses a found refund with %j", async (change) => {
+    const error = await captureError(() => insert({ ...found, ...change }));
+    expect(checkFailed(error, "refunds_actor_ck")).toBe(true);
   });
 
   it("accepts origin dashboard with no device, and refuses it with one", async () => {

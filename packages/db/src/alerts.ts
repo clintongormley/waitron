@@ -18,6 +18,7 @@ export const CORE_ALERTS = {
       permission: "report.view",
       screen: "orders",
     },
+    { prefix: "bill.refund_found", area: "bills", permission: "report.view", screen: "orders" },
     {
       prefix: "bill.returned_payment_conflict",
       area: "bills",

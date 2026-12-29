@@ -2,7 +2,7 @@ import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { inheritEquipmentOption } from "../widgets/equipment-labels.js";
 import { equipmentTakeover } from "../widgets/equipment-dialog.js";
-import { LitElement, html, nothing, type TemplateResult } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
@@ -98,7 +98,7 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) historicalDelivery = false;
   @property({ attribute: false }) backKey: "floor.bills" | "action.back" = "floor.bills";
   @property() found = "";
-  @property({ attribute: false }) history?: (view: LitElement) => TemplateResult;
+  @property({ attribute: false }) history?: TicketActions["history"];
   @property({ attribute: false }) refundableTenders: RefundableTender[] = [];
   @property({ type: Boolean, attribute: "auto-refresh-bill-delivery", reflect: true })
   autoRefreshBillDelivery = false;
@@ -957,6 +957,7 @@ export class TillTicketView extends LitElement {
         fullInvoiceMade: this.fullInvoiceMade,
         refundable: this.refundable,
         refundableTenders: this.refundableTenders,
+        history: this.history,
         host: this,
       }),
     });

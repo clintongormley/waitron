@@ -42,6 +42,7 @@ import { settleFromProviderRow, CHARGED } from "./bill-payments-loop.js";
 import { billPaymentIsLive } from "./bill-reader-payment.js";
 import { completeBillPayment, failBillPayment } from "./bill-payment-settlement.js";
 import { readBillBalance } from "./bill-balance.js";
+import { listedRefundsById } from "./found-refunds.js";
 import { paymentOrderLabelFields, withPaymentOrderLabels } from "./current-order-label.js";
 import type { PaymentsApiDeps } from "./payments-api-deps.js";
 import { run } from "./payments-api-errors.js";
@@ -135,14 +136,7 @@ export function mountPaymentsResolutionRoutes(
       compareDecimal(evidence.captured, centsToDecimal(payment.amount)) !== 0
     )
       throw unknown();
-    const byRef = new Map(evidence.refunds.map((r) => [r.providerRefundRef, r]));
-    if (
-      byRef.size !== evidence.refunds.length ||
-      evidence.refunds.some(
-        (r) => !r.providerRefundRef || compareDecimal(r.amount, decimal("0")) <= 0,
-      )
-    )
-      throw unknown();
+    const byRef = listedRefundsById(paymentId, evidence.refunds);
     const recorded = new Set<string>();
     for (const refund of refunds) {
       const ref = refund.providerRefundRef;

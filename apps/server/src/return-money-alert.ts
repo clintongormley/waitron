@@ -87,7 +87,8 @@ export async function warnMissingMoney(tx: Transaction, value: unknown, now: Dat
   const known = tx.all<{ id: string }>(sql`
     select value as id from json_each(${JSON.stringify(ids)}) j
     where exists(select 1 from bill_payments where id = j.value and state = 'received')
-       or exists(select 1 from refunds where id = j.value and state = 'completed')`);
+       or exists(select 1 from refunds where id = j.value and state = 'completed')
+       or exists(select 1 from returned_refund_matches where returned_refund_id = j.value)`);
   const seen = new Set(known.map((row) => row.id));
   const history = tx.all<{ id: string; params: string; handled: string | null }>(sql`
     select id, params, acknowledged_at as handled from incidents

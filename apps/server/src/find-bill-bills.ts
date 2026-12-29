@@ -217,7 +217,16 @@ const selection = sql`r.id, r.copy_revision, r.wanted_at, r.guest_name, r.truste
   r.order_status, r.collection_status, r.departed_tables, r.invoice_type, r.recipient_tax_id,
   r.recipient_legal_name, r.recipient_identifier_type, r.recipient_identifier_country_code`;
 
-function recipientOf(row: RawBill): BillRow["recipient"] {
+export type BillCustomerRow = Pick<
+  RawBill,
+  | "invoice_type"
+  | "recipient_tax_id"
+  | "recipient_legal_name"
+  | "recipient_identifier_type"
+  | "recipient_identifier_country_code"
+>;
+
+export function recipientOf(row: BillCustomerRow): BillRow["recipient"] {
   if (row.invoice_type !== "F1" || row.recipient_tax_id === null) return null;
   return {
     taxId: row.recipient_tax_id,

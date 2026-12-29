@@ -32,6 +32,7 @@ import {
 } from "./payment-taken.js";
 import type { PayRefusal } from "./pay-refusal.js";
 import { outsideCardSummary } from "./outside-card.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 import {
   billPayBalance as drawBalance,
   alreadyRefundedRow as drawRefunded,
@@ -416,7 +417,14 @@ function paymentRow(
   </li>`;
 }
 
-export function closedBillHistory(api: TillApi, id: string | undefined, paymentId?: string) {
+/** A closed bill's money and payments for its receipt. `openPay` opens Pay from the button that
+ * `payButton` draws while the box offers it. */
+export function closedBillHistory(
+  api: TillApi,
+  id: string | undefined,
+  paymentId?: string,
+  openPay?: (bill: BillBalance) => void,
+) {
   if (!id) return;
   const show = (element?: Element) => {
     if (element) requestAnimationFrame(() => element.scrollIntoView({ block: "center" }));
@@ -443,7 +451,23 @@ export function closedBillHistory(api: TillApi, id: string | undefined, paymentI
     view?.requestUpdate();
   };
   void read();
-  return (ticket: { requestUpdate(): void }) => {
+  const payButton = () => {
+    const owing = bill;
+    if (!owing?.payAgain || !openPay) return nothing;
+    // Nothing is left beside a card with no answer: Pay opens to check it.
+    const label =
+      owing.outstanding === "0.00"
+        ? t("bill_pay.recheck")
+        : fill(t("bill_pay.amount_pay"), { amount: money(owing.outstanding) });
+    return html`<wt-button
+      data-pay
+      variant="primary"
+      @click=${() => openPay(owing)}
+      ${ignoreEarlyPress()}
+      >${label}</wt-button
+    >`;
+  };
+  const draw = (ticket: { requestUpdate(): void }) => {
     view = ticket;
     if (bill === null) {
       return firstReadNotice({ failed: "bill_pay.balance_unavailable" }, read, true, retrying);
@@ -475,6 +499,7 @@ export function closedBillHistory(api: TillApi, id: string | undefined, paymentI
       }
     </section>`;
   };
+  return Object.assign(draw, { payButton });
 }
 
 /** Whether the receipt Refund opens for a booking's payment refuses it: a receipt took the payment

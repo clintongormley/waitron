@@ -8,11 +8,13 @@ import type {
 } from "@waitron/shared";
 import type { StaffMember } from "./device-session-api.js";
 import type { InvoiceIdentity } from "./floor-api.js";
+import type { BillEditState } from "./order-types.js";
 import type {
   CloseWithoutPayingRequest,
   CloseWithoutPayingResult,
   CloseWithoutPayingView,
 } from "./close-without-paying-types.js";
+import type { StoredInvoice } from "../state/held-invoice.js";
 import type { InvoiceEvidence } from "./invoice-evidence.js";
 import type { ItemsInvoice } from "./item-payment-types.js";
 import type {
@@ -535,6 +537,9 @@ export interface BillBalance {
   /** The net tips of the received payments. */
   tips: string;
   payments: BillPaymentView[];
+  /** Present on a finished bill that owes, once the payment check has found a refund on it: the
+   * edit state (null for a bill at no table) and the invoice its payment names. */
+  payAgain?: { edit: BillEditState | null; invoice: StoredInvoice };
   /** On an open bill, or a sent Counter order with no receipt: the bill its chosen items moved to
    * while a card payment of theirs is pending. */
   beingPaidOn?: { billId: string; billNumber: number | null };
