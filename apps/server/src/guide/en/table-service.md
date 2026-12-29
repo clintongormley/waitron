@@ -323,10 +323,10 @@ in **Departments**, in the dashboard.
 Open **Venue settings → Business**. To update your legal name, choose **Change** next to **Legal name and tax ID**
 after registering the new name with the tax agency.
 
-In Preparation, choose **Change** to correct your tax ID. If you have no certificate installed,
-type the correct tax ID. With a certificate, choose **Use this name and tax ID** only if the
-details belong to your business. If the certificate belongs to your adviser, keep your own tax ID
-and choose **Validate certificate** when you install it.
+In Preparation, check your tax ID before installing an adviser’s certificate. If you have no
+certificate installed, choose **Change** and type the correct tax ID. When you install your
+adviser’s certificate, keep your own tax ID and choose **Validate certificate**.
+Choose **Use this name and tax ID** only if the details belong to your business.
 Earlier invoices keep the old tax ID.
 
 Every full invoice prints your business's registered address. If it is wrong or incomplete,

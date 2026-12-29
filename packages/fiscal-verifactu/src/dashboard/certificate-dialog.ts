@@ -278,7 +278,7 @@ export class AeatCertificateDialog extends LitElement {
     }
     const saving = details && this.#fields.canSave(details, window.saved, this.revision);
     const auth = this.permissionContinuation;
-    const edits = this.#beforeAdoption ?? this.#edits;
+    const edits = this.#opened ? (this.#beforeAdoption ?? this.#edits) : this.#edits;
     const ask = (permission: string) =>
       signInInPlace(
         auth!,

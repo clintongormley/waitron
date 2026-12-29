@@ -323,10 +323,10 @@ a **Departaments**, al tauler.
 Obre **Ajustos del local → Negoci**. Per actualitzar el nom fiscal, tria **Canvia** al costat de **Nom o raó social i NIF**
 després de registrar el nom nou a Hisenda.
 
-A Preparació, tria **Canvia** per corregir el NIF. Si no tens cap certificat instal·lat,
-escriu el NIF correcte. Si tens certificat, tria **Fes servir aquest nom i aquest NIF** només si
-les dades són les del teu negoci. Si el certificat és del teu assessor, conserva el teu NIF i tria
-**Valida el certificat** quan l’instal·lis.
+A Preparació, comprova el NIF abans d’instal·lar el certificat del teu assessor. Si no tens cap
+certificat instal·lat, tria **Canvia** i escriu el NIF correcte. Quan instal·lis el certificat
+del teu assessor, conserva el teu NIF i tria **Valida el certificat**.
+Tria **Fes servir aquest nom i aquest NIF** només si les dades són les del teu negoci.
 Les factures anteriors conserven el NIF antic.
 
 Totes les factures completes porten l’adreça fiscal de l’empresa. Si és incorrecta o incompleta,
