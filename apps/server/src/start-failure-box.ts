@@ -90,7 +90,7 @@ export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise
     }
     const marks = await readdir(join(stateDir, HANDOVER_DIR)).catch(() => []);
     if (marks.some((name) => name.startsWith("relinquished-") && !name.endsWith(".tmp")))
-      return "replaced";
+      return "unknown";
     const empty = venue?.stamp === null && (await readRestoreFlowPhase(stateDir)) === null;
     return empty ? "none" : "unknown";
   };
@@ -98,8 +98,6 @@ export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise
   // A join mark survives promotion. Only the chart can distinguish those roles here.
   if (found === "unknown" && venue?.standing === "serving-secondary")
     return { is: "spare", practice: environment === "preproduction" };
-  if (found === "unknown" && venue?.standing === "serving-primary")
-    return { is: "main", practice: environment === "preproduction" };
   // Its chart, in the same file, may say that another box sells now.
   const is = found === "main" && !venue?.stamp ? "unknown" : found;
   return { is, practice: environment === "preproduction" };

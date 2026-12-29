@@ -1,10 +1,10 @@
-import { mountSetupChoice, setupPasswords, movePath, type SetupChoice } from "./recovery-setup.js";
-import { OPEN_SETUP_WORDS, START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
-import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { randomUUID } from "node:crypto";
 import { requestProvenFromBox } from "./request-from-box.js";
 import { mountRecoveryReset, renderRecoveryReset, resetName } from "./recovery-reset.js";
 import { isSecure } from "./encrypted-connection.js";
+import { mountSetupChoice, setupPasswords, movePath, type SetupChoice } from "./recovery-setup.js";
+import { OPEN_SETUP_WORDS, START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import {
   bookingsOffered,
   mountBookingsRecovery,
@@ -118,7 +118,6 @@ interface PageParts {
   /** Stands right over Try again. */
   above?: string;
   rows?: string;
-  afterSteps?: string;
   /** A finished choice's line, in place of everything below the title. */
   answer?: string;
 }
@@ -152,14 +151,7 @@ async function renderPage(
     : "";
   return {
     title: text.title,
-    body:
-      lines +
-      section +
-      above +
-      retry +
-      rows +
-      otherBoxSections(text.ways) +
-      (parts.afterSteps ?? ""),
+    body: lines + section + above + retry + rows + otherBoxSections(text.ways),
   };
 }
 
@@ -341,9 +333,12 @@ export function recoveryApp(given: RecoveryDeps) {
   /** The first page as first opened, with `above` over Try again. */
   const drawFirst = async ({ locale, secure, offers }: View, above = "") => {
     const view = { locale, secure, offers };
-    const around = { above, ...(await rowsFor(view)) };
-    if (await offers.discard()) return renderPage(deps, locale, around);
-    return (deps.environment === undefined ? startAgainPage : drawEnvironment)(view, around);
+    const { rows, afterSteps } = await rowsFor(view);
+    const around = { above, rows };
+    const message = (await offers.discard())
+      ? await renderPage(deps, locale, around)
+      : await (deps.environment === undefined ? startAgainPage : drawEnvironment)(view, around);
+    return { ...message, body: message.body + afterSteps };
   };
   const choicePage =
     (name: (locale: SupportedLocale) => string, render: (view: View) => Promise<ChoiceDrawn>) =>
@@ -419,7 +414,7 @@ export function recoveryApp(given: RecoveryDeps) {
       },
     );
     pages.setup = draw;
-    mountSetupChoice(app, failedStart, deps.setup, formAnswer(draw));
+    mountSetupChoice(app, failedStart, deps.setup, formAnswer(draw), deps.log);
   }
   if (deps.restore) {
     pages.discard = drawDiscard;

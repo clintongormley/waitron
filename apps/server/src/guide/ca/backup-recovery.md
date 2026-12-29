@@ -61,7 +61,7 @@ Si Waitron no s’ha iniciat i veus **Obre la configuració**, tria aquesta opci
 
 Si la pàgina ofereix **Recupera una còpia de seguretat** i **Torna a configurar**, tria **Recupera una còpia de seguretat** i tingues a mà la clau mestra de la còpia. Pots perdre les vendes posteriors a la còpia. Si no tens cap còpia, tria **Torna a configurar** per introduir les dades des de zero.
 
-Totes dues opcions aparten els fitxers anteriors al servidor. Si hi ha un altre servidor amb Waitron en marxa, tria **Afegeix aquest servidor com a reserva** per obrir la pàgina d’incorporació després del reinici. Tria **Configura aquest com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
+Totes dues opcions aparten els fitxers anteriors al servidor. Si el servidor mostra aquestes opcions directament en arrencar, qualsevol persona que pugui obrir la pàgina pot iniciar el trasllat sense contrasenya. Si hi ha un altre servidor amb Waitron en marxa, tria **Afegeix aquest servidor com a reserva** per obrir la pàgina d’incorporació després del reinici. Tria **Configura aquest com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
 
 Torna a carregar la pestanya que has fet servir per configurar el servidor. Si veus **Atura la configuració**, tria **Cancel·la** perquè l’altra persona pugui continuar. Si l’atures, s’acaba la seva configuració i el servidor es reinicia. Tria **Torna a connectar** quan arrenqui.
 

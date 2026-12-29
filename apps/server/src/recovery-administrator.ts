@@ -26,7 +26,7 @@ export interface AdministratorChoiceDeps {
   throttleId: string;
   choose: (authorize: AuthorizeAdministrator) => Promise<string>;
   onFinished: () => Promise<void>;
-  openSetup?: (c: Context, stop: boolean) => Response;
+  openSetup?: (c: Context, stop: boolean, passwordChecked: boolean) => Response;
   eventPrefix?: string;
   unexpectedFailure?: "failed" | "notFinished";
 }
@@ -101,10 +101,12 @@ export function mountAdministratorChoice(
       )
         return answer(400, { kind: "choiceMissing" });
       const choice = form.get("choice");
-      if (choice === "keep") return deps.openSetup?.(c, true) ?? answer(200, undefined, true);
+      if (choice === "keep")
+        return deps.openSetup?.(c, true, false) ?? answer(200, undefined, true);
       if (choice !== "move") return answer(400, { kind: "choiceMissing" });
       const password = form.get("password") ?? "";
       if (!deps.openSetup && !password) return answer(400, { kind: "passwordMissing" });
+      let passwordChecked = false;
       const folder = await deps.choose(async (hashes) => {
         if (!password) {
           missing = true;
@@ -123,8 +125,13 @@ export function mountAdministratorChoice(
         }
         if (!verified) throw new AppError("setup.owner_required", {});
         await finish("success");
+        passwordChecked = true;
       });
-      if (deps.openSetup) return deps.openSetup(c, false);
+      if (deps.openSetup) {
+        const response = deps.openSetup(c, false, passwordChecked);
+        record("info", "recovery.setup_opened", { password: passwordChecked });
+        return response;
+      }
       completed = true;
       restartAfterResponse(outgoingOf(c), deps.onFinished, log);
       record("info", `${deps.eventPrefix ?? "recovery.environment"}_moved`, { folder });

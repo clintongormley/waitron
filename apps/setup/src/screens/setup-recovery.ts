@@ -1,3 +1,4 @@
+import { isRecoveryAnswer } from "./done-answers.js";
 import { formatDecimalNumber, shortNodeId } from "@waitron/shared";
 import type { SetupApi, SetupStatus } from "../api/client.js";
 import type { FirstSetupResolutionSnapshot, FirstSetupStatus } from "../api/first-setup-types.js";
@@ -42,8 +43,13 @@ export async function waitForRecovery(api: SetupApi, current: () => boolean, fai
   while (current() && performance.now() < deadline) {
     const first = await recoveryStatus(api);
     if (unclaimed(first)) return current();
-    if (failedStart && !first && (await api.getBoxHealth(AbortSignal.timeout(3000))) !== "waiting")
-      return "running";
+    if (failedStart && !first) {
+      if ((await api.getBoxHealth(AbortSignal.timeout(3000))) !== "waiting") return "home";
+      const recovery = await api
+        .getRecoveryStatus(AbortSignal.timeout(3000))
+        .catch(() => undefined);
+      if (isRecoveryAnswer(recovery)) return "home";
+    }
     stopped = first?.resolution === true;
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
@@ -176,7 +182,7 @@ export class SetupRecovery {
       update();
       void focus("restart-title");
       const result = await waitForRecovery(api, current, status.failedStart);
-      if (result === "running") {
+      if (result === "home") {
         sessionStorage.removeItem(recoveryDestination);
         if (current()) host.page.assign("/");
         return;
@@ -287,7 +293,7 @@ export class SetupRecovery {
         </div>
         ${
           status.failedStart
-            ? html`<form action="/recovery-api/setup" method="post">
+            ? html`<form action="/recovery-api/setup?box-language=${currentLocale()}" method="post">
                 <input type="hidden" name="choice" value="keep" />
                 <wt-form-actions>
                   <wt-button

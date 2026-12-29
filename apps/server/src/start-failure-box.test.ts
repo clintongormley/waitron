@@ -117,24 +117,34 @@ async function shown(app: Hono | undefined) {
   };
 }
 
-async function failedApp(roots: Roots, lastErrorCode: string, environment = {}) {
+async function failedApp(roots: Roots, lastErrorCode: string, environment = {}, log = vi.fn()) {
   const refusedTriggers = { missing: ["a"], altered: [] };
   const why = lastErrorCode === MISSING ? { refused: true as const, refusedTriggers } : {};
   await writeRecoveryState(roots.stateDir, { ...roots.state, lastErrorCode, ...why });
   const deps = entryDeps(roots);
-  await runEntry({ ...deps, baseEnv: { ...deps.baseEnv, ...environment } });
+  await runEntry({ ...deps, log, baseEnv: { ...deps.baseEnv, ...environment } });
   return deps.serveRecovery.mock.calls[0]![0];
 }
 const failedPage = async (roots: Roots, code: string) => shown(await failedApp(roots, code));
 
 const setupStatus = "/setup-api/first-setup/status";
-async function secureRequest(app: Hono, path: string, cookie = "", body?: URLSearchParams) {
+async function secureRequest(
+  app: Hono,
+  path: string,
+  cookie = "",
+  body?: URLSearchParams | string,
+) {
   const socket = new TLSSocket(new Socket());
   try {
     return await app.request(
       "https://box.test" + path,
       {
-        headers: { Cookie: cookie, "Accept-Language": "en-GB", Origin: "https://box.test" },
+        headers: {
+          Cookie: cookie,
+          "Accept-Language": "en-GB",
+          Origin: "https://box.test",
+          ...(typeof body === "string" && { "Content-Type": "application/json" }),
+        },
         ...(body && { method: "POST", body }),
       },
       { incoming: { socket } },
@@ -156,15 +166,31 @@ async function openSetup(app: Hono, body = typed) {
 it("only the browser that last opened setup can use it, until Back", async () => {
   const roots = await failedBox("production", true, withAdmin);
   await writeFile(join(roots.root, "index.html"), "setup entry");
-  const app = await failedApp(roots, "server.config_invalid", {
-    WAITRON_SETUP_APP_DIR: roots.root,
-  });
+  const log = vi.fn();
+  const app = await failedApp(
+    roots,
+    "server.config_invalid",
+    {
+      WAITRON_SETUP_APP_DIR: roots.root,
+    },
+    log,
+  );
   expect((await secureRequest(app, setupStatus)).status).toBe(404);
   expect(await (await app.request("/")).text()).not.toContain("setup=");
   expect((await reportAndPage(app)).page.body).toContain("setup=");
   expect(await (await secureRequest(app, "/?setup")).text()).toContain("Administrator password");
   const wrong = new URLSearchParams({ choice: "move", password: "bad" });
   expect((await secureRequest(app, "/recovery-api/setup", "", wrong)).status).toBe(403);
+  const accepted = await secureRequest(app, "/recovery-api/setup?box-language=es-ES", "", typed);
+  expect(log).toHaveBeenCalledWith("info", "recovery.setup_opened", { password: true });
+  expect(accepted.headers.get("location")).toBe("/?recover&box-language=es-ES");
+  const stop = await secureRequest(
+    app,
+    "/recovery-api/setup?box-language=es-ES",
+    "",
+    new URLSearchParams({ choice: "keep" }),
+  );
+  expect(stop.headers.get("location")).toBe("/?box-language=es-ES");
   const first = await openSetup(app);
   expect(await (await secureRequest(app, "/?recover", first)).text()).toBe("setup entry");
   expect((await secureRequest(app, setupStatus, first)).status).toBe(200);
@@ -208,6 +234,35 @@ it("asks again when administrators become readable after the form opens", async 
   const refused = await secureRequest(app, "/recovery-api/setup", "", empty);
   expect(refused.status).toBe(400);
   expect(await refused.text()).toContain('autofocus aria-invalid="true"');
+});
+
+it("ends a password-free hold if the administrator password can be checked before the move", async () => {
+  const roots = await failedBox("production", true, withAdmin);
+  const file = join(roots.venueDir, "venue.db");
+  const original = await readFile(file);
+  await garbage(file);
+  const app = await failedApp(roots, "provisioning.database_unreachable");
+  const cookie = await openSetup(app, new URLSearchParams({ choice: "move" }));
+  await writeFile(file, original);
+  const url = "/setup-api/first-setup/resolution";
+  const { inspectionId, revision, ownerGeneration } = await (
+    await secureRequest(app, url, cookie)
+  ).json();
+  const attempt = await secureRequest(
+    app,
+    url + "/recover",
+    cookie,
+    JSON.stringify({
+      inspectionId,
+      revision,
+      ownerGeneration,
+      mayHaveSales: true,
+      confirmed: true,
+    }),
+  );
+  expect(attempt.status).toBe(404);
+  expect((await secureRequest(app, setupStatus, cookie)).status).toBe(404);
+  expect(await readFile(file)).toEqual(original);
 });
 
 it("a readable restaurant without an administrator password has no setup row", async () => {
@@ -260,12 +315,15 @@ it.each<[string, Arrange]>([
   }
 });
 
-it("a box that handed over stays out of setup after losing its ID and node database", async () => {
+it("a handover mark closes setup only while its box ID is known", async () => {
   const roots = await failedBox("production", true, all(handedOver, withAdmin));
   await garbage(join(roots.venueDir, "node.db"));
+  const known = await failedApp(roots, "server.config_invalid");
+  expect((await secureRequest(known, "/recovery-api/setup", "", typed)).status).toBe(404);
   await writeFile(join(roots.stateDir, "trading.env"), "WAITRON_ENV=production\n");
-  const app = await failedApp(roots, "server.config_invalid");
-  expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(404);
+  const unknown = await failedApp(roots, "server.config_invalid");
+  expect((await shown(unknown)).ways).toEqual([...IF_OTHER, IF_NONE]);
+  await openSetup(unknown);
 });
 
 it.each([
@@ -289,6 +347,7 @@ it.each([
       WAITRON_TLS_CERT_FILE: "/cert",
       WAITRON_TLS_KEY_FILE: "/key",
     });
+    if (place === "promoted") expect((await shown(app)).ways).toEqual([...IF_OTHER, IF_NONE]);
     expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(expected);
     expect((await app.request("/recovery-api/status")).status).toBe(200);
   },

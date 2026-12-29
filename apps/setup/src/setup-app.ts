@@ -840,7 +840,13 @@ export class SetupApp extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (!this.#localeChosen) setLocale(matchBrowserLocale(this.browserLanguages));
+    if (!this.#localeChosen) {
+      const query = new URLSearchParams(location.search);
+      const language = query.has("recover") && query.get("box-language");
+      setLocale(
+        matchBrowserLocale(language ? [language, ...this.browserLanguages] : this.browserLanguages),
+      );
+    }
     if (this.#rootBaseline) this.#registerRoot();
   }
 

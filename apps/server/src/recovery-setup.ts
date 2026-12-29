@@ -4,6 +4,8 @@ import type { Context, Hono } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { AppError, isAppError } from "@waitron/shared";
 import { VENUE_FILE } from "@waitron/store";
+import { BOX_LANGUAGE, boxMessageLocale } from "./guide-pages.js";
+import type { Logger } from "./logger.js";
 import { isSecure } from "./encrypted-connection.js";
 import { readRestoreAdminVerifiers } from "./restore-request.js";
 import { mayOpenSetup, type BoxFiles } from "./start-failure-box.js";
@@ -39,9 +41,11 @@ export function mountSetupChoice(
   files: BoxFiles,
   setup: SetupChoice,
   render: Parameters<typeof mountAdministratorChoice>[2],
+  log?: Logger,
 ) {
   let owner: string | undefined;
   let moving = false;
+  let checked = false;
   const holds = (c: Context) => !!owner && getCookie(c, cookie) === owner;
   mountAdministratorChoice(
     app,
@@ -60,13 +64,15 @@ export function mountSetupChoice(
           throw new AppError("setup.start_again_set_aside_unavailable", {});
         return "";
       },
-      openSetup(c, stop) {
+      openSetup(c, stop, passwordChecked) {
+        const lang = c.req.query(BOX_LANGUAGE) ? BOX_LANGUAGE + "=" + boxMessageLocale(c) : "";
         if (moving) throw new AppError("setup.not_ready", {});
         if (stop) {
           if (holds(c)) owner = undefined;
           deleteCookie(c, cookie, { secure: true, path: "/" });
-          return c.redirect("/", 303);
+          return c.redirect(lang ? "/?" + lang : "/", 303);
         }
+        checked = passwordChecked;
         owner = randomUUID();
         setCookie(c, cookie, owner, {
           secure: true,
@@ -74,10 +80,11 @@ export function mountSetupChoice(
           sameSite: "Strict",
           path: "/",
         });
-        return c.redirect("/?recover", 303);
+        return c.redirect(lang ? "/?recover&" + lang : "/?recover", 303);
       },
     },
     render,
+    log,
   );
   app.use(async (c, next) => {
     const { path, method } = c.req;
@@ -99,6 +106,10 @@ export function mountSetupChoice(
     if (moving) return c.body(null, 409);
     moving = true;
     try {
+      if (!checked && (await setupPasswords(files))?.length !== 0) {
+        owner = undefined;
+        return c.notFound();
+      }
       return await setup.app.fetch(c.req.raw, c.env);
     } finally {
       moving = false;
