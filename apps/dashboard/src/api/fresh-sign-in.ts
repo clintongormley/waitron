@@ -5,6 +5,12 @@ const NO_RECOVERY_CODE = /^\/management-api\/(handover|box-joins\/[^/]+\/(check|
 
 export type FreshSignInContext = { allowRecoveryCode: boolean; passwordOnly?: true };
 
+// A retry can itself refuse proof. Only the original refusal after Cancel closes the pack window.
+const cancelledProofs = new WeakSet<object>();
+export function wasSignInCancelled(error: unknown): boolean {
+  return typeof error === "object" && error !== null && cancelledProofs.has(error);
+}
+
 export function createFreshSignInGate(options: {
   sessionGeneration: () => number;
   prompt: (signal: AbortSignal, context: FreshSignInContext) => Promise<boolean>;
@@ -81,12 +87,11 @@ export function createFreshSignInGate(options: {
             throw error;
           init?.signal?.addEventListener("abort", cancel, { once: true });
           try {
-            if (
-              (proofAtStart === proofVersionForRequest() && !(await ask(generation, context))) ||
-              init?.signal?.aborted ||
-              generation !== options.sessionGeneration()
-            )
+            if (proofAtStart === proofVersionForRequest() && !(await ask(generation, context))) {
+              if (typeof error === "object" && error !== null) cancelledProofs.add(error);
               throw error;
+            }
+            if (init?.signal?.aborted || generation !== options.sessionGeneration()) throw error;
           } finally {
             init?.signal?.removeEventListener("abort", cancel);
           }

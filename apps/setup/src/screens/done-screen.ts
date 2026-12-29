@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-banner.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -13,10 +14,10 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-choice-row.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-master-key-box.js";
+import { packWarningStyles } from "@waitron/ui/src/components/wt-master-key-box.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import { helpLinkStyles, introStyles, statusStyles } from "../form-styles.js";
-import { recoveryPackFileName } from "@waitron/recovery-pack/src/i18n/pack-words.js";
+import { packKeyDate, recoveryPackFileName } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { modePill } from "../mode-pill.js";
 import type { JoinCopyStage, SetupApi } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -52,6 +53,7 @@ export class SetupDoneScreen extends LitElement {
   static override styles = [
     helpLinkStyles,
     baseStyles,
+    packWarningStyles,
     pageTitleStyles,
     statusStyles,
     introStyles,
@@ -152,13 +154,6 @@ export class SetupDoneScreen extends LitElement {
       }
       wt-input[name="password"] {
         margin-block-end: var(--wt-space-4);
-      }
-      .pack-warning {
-        margin: var(--wt-space-3) 0;
-        padding: var(--wt-space-3) var(--wt-space-4);
-        border-inline-start: var(--wt-space-1) solid var(--wt-color-warning);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-surface);
       }
     `,
   ];
@@ -709,7 +704,9 @@ export class SetupDoneScreen extends LitElement {
     return html`
       <h1>${t("done.pack.heading")}</h1>
       <p data-test="pack-lead">${t("done.pack.lead")}</p>
-      <p class="pack-warning" data-test="pack-warning">${t("done.pack.warning")}</p>
+      <wt-banner tone="warning"
+        ><span slot="message" data-test="pack-warning">${t("done.pack.warning")}</span></wt-banner
+      >
       <wt-master-key-box
         data-test="master-key-box"
         .masterKey=${key}
@@ -717,11 +714,13 @@ export class SetupDoneScreen extends LitElement {
         .fileName=${recoveryPackFileName(this.onboardingIntent && t(`mode_pill.${this.onboardingIntent}`), this.masterKeyName)}
         .pdfUrl=${this.#recoveryPackUrl}
         .copy=${{
-          name: (name: string) => format("done.pack.key_name", { name }),
+          name: (name: string) =>
+            format("done.pack.key_name", { date: packKeyDate(name, currentLocale()) }),
           download: t("done.pack.download"),
           print: t("done.pack.print"),
           copy: t("done.pack.copy"),
           copied: t("done.pack.copied"),
+          downloaded: t("done.pack.downloaded"),
           copyFailed: t("done.pack.copy_failed"),
           printFailed: t("done.pack.print_failed"),
         }}

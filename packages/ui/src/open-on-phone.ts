@@ -5,7 +5,7 @@ import { qrSvg } from "@waitron/shared/src/qr.js";
 
 interface PhoneWindow {
   heading: string;
-  intro?: string;
+  onClose?: () => void;
   shortAddress?: boolean;
   network: string;
   noAddress: string;
@@ -92,12 +92,14 @@ export function openOnPhone(options: PhoneWindow, opener: HTMLElement, url: URL)
         open
         .opener=${opener}
         heading=${options.heading}
-        @wt-close=${() => host.remove()}
+        @wt-close=${() => {
+          host.remove();
+          options.onClose?.();
+        }}
       >
         <div
           style="inline-size:var(--wt-till-form-column-width);max-inline-size:100%;text-align:center"
         >
-          ${options.intro ? html`<p style="margin:0 0 var(--wt-space-4);text-align:start">${options.intro}</p>` : nothing}
           ${body}
         </div>
         <wt-form-actions slot="footer" .error=${error}>

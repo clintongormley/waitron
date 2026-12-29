@@ -46,9 +46,10 @@ While the box is making or taking the key, **Stop** and Escape do nothing. Once 
 takes the key, the dialog shows it with its name. Choose **Download** or **Print**, then
 **Continue**. **Copy** puts just the key on your clipboard.
 
-If you missed the pack during setup, the Dashboard offers a new one at administrator sign-in.
-**Download**, **Print** or **Copy** ends that offer once the box verifies the key. In
-**Backups**, you still need **Download** or **Print** to see **Continue**.
+If nobody saved the recovery pack, sign in to the live Dashboard as an administrator.
+On **Overview**, under **Still to do**, choose **Download a new recovery pack**.
+The download starts when the box confirms the new key. In **Backups**, you still
+need to choose **Download** or **Print** to see **Continue**.
 
 Restoring any new backup then needs the new master key. New backups are encrypted with a backup key from it, except those at Waitron Cloud, which use Cloud's own key. If the dialog or the page says backups still use a backup key from the old master key, choose **Change the backup key**.
 

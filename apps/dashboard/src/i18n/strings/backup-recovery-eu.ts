@@ -1,3 +1,9 @@
+import {
+  PACK_DOWNLOADED,
+  PACK_WARNING,
+  PACK_KEY_LABEL,
+  SETUP_PACK_LEAD,
+} from "@waitron/recovery-pack/src/i18n/pack-words.js";
 export const basqueBackupRecovery = {
   "action.decrease": "Txikitu {label}",
   "action.increase": "Handitu {label}",
@@ -42,8 +48,21 @@ export const basqueBackupRecovery = {
   "backup_key_dialog.unconfirmed":
     "{number}. gakoa gorde da, baina Waitron zerbitzariak ezin izan du berretsi segurtasun-kopiek hori erabiltzen dutenik.",
   "master_key_dialog.heading": "Gako nagusi berria sortu nahi duzu?",
-  "master_key_dialog.setup":
-    "Waitron zerbitzarian ez dago jasota konfigurazioan berreskuratze-paketea gorde zenik.",
+  "todo.dismissed": "Abisua baztertu da: {name}",
+  "todo.title": "Egiteke",
+  "todo.tills_title": "Kutxak",
+  "todo.pack": "Ez da deskargatu, inprimatu edo kopiatu. Segurtasun-kopiak irekitzeko behar duzu.",
+  "todo.pack_action": "Deskargatu berreskuratze-pakete berri bat",
+  "todo.tills": "Oraindik ez da kutxarik gehitu.",
+  "todo.tills_action": "Gehitu kutxa bat",
+  "todo.cards": "Oraindik ezin da txartel-irakurgailurik erabili.",
+  "todo.cards_action": "Konektatu hornitzaile bat",
+  "todo.stripe": "Txartel-irakurgailuek ez dute funtzionatuko Stripe konektatu arte.",
+  "todo.stripe_action": "Konektatu Stripe",
+  "todo.email": "Waitron zerbitzariak ezin ditu ordainagiriak posta elektronikoz bidali.",
+  "todo.email_action": "Konfiguratu posta elektronikoa",
+  "todo.backups": "Ez dago segurtasun-kopiarik Waitron zerbitzari honetatik kanpo.",
+  "todo.backups_action": "Konfiguratu segurtasun-kopiak",
   "master_key_dialog.taken":
     "Norbaitek berreskuratze-pakete bat deskargatu, inprimatu edo kopiatu du dagoeneko.",
   "master_key_dialog.text":
@@ -51,12 +70,14 @@ export const basqueBackupRecovery = {
   "master_key_dialog.make": "Sortu gako nagusi berria",
   "master_key_dialog.stop": "Gelditu",
   "master_key_shown.heading": "Berreskuratze-paketea",
-  "master_key_shown.lead":
-    "Deskargatu edo inprimatu berreskuratze-paketea eta gorde leku seguruan, Waitron zerbitzari honetatik urrun.",
-  "master_key_shown.warning": "Gako nagusia oraingo honetan bakarrik erakutsiko da.",
+  "master_key_shown.lead": SETUP_PACK_LEAD["eu-ES"],
+  "master_key_shown.earlier":
+    "Aurreko berreskuratze-pakete bat baduzu, gorde ezazu: aurreko segurtasun-kopiak irekitzen ditu.",
+  "master_key_shown.warning": PACK_WARNING["eu-ES"],
+  "master_key_shown.downloaded": PACK_DOWNLOADED["eu-ES"],
   "master_key_shown.backup_key_unchanged":
     "Waitron zerbitzariak gako nagusi berria onartu du, baina segurtasun-kopiek kopien gako zaharra erabiltzen dute oraindik.",
-  "master_key_shown.key_name": "Gako nagusia · {name}",
+  "master_key_shown.key_name": PACK_KEY_LABEL["eu-ES"],
   "master_key_shown.download": "Deskargatu",
   "master_key_shown.print": "Inprimatu",
   "master_key_shown.copy": "Kopiatu",

@@ -5,6 +5,16 @@ import { baseStyles } from "../base-styles.js";
 import { saveFileUrl } from "../save-file.js";
 import "./wt-button.js";
 
+export const packWarningStyles = css`
+  wt-banner[tone="warning"] {
+    border-radius: var(--wt-radius-md);
+    margin-bottom: var(--wt-space-3);
+  }
+  wt-banner [slot="message"] {
+    font-weight: normal;
+  }
+`;
+
 /** Every word the box shows, in the screen's language. `name` writes the whole line above the key. */
 export type MasterKeyBoxCopy = {
   name: (name: string) => string;
@@ -12,6 +22,7 @@ export type MasterKeyBoxCopy = {
   print: string;
   copy: string;
   copied: string;
+  downloaded?: string;
   copyFailed: string;
   printFailed: string;
 };
@@ -81,13 +92,13 @@ export class WtMasterKeyBox extends LitElement {
   /** Until it is set nothing is drawn. */
   @property({ attribute: false }) copy?: MasterKeyBoxCopy;
 
-  @state() private copied = false;
+  @state() private feedback?: "copied" | "downloaded";
   /** The latest press that did not work, until one does. */
   @state() private failed?: "copy" | "print";
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("masterKey")) return;
-    this.copied = false;
+    this.feedback = undefined;
     this.failed = undefined;
   }
 
@@ -102,9 +113,10 @@ export class WtMasterKeyBox extends LitElement {
     );
   }
 
-  #download(event: Event, url: string): void {
-    event.stopPropagation();
-    saveFileUrl(url, this.fileName, document.body);
+  download(): void {
+    if (this.pdfUrl === undefined) return;
+    saveFileUrl(this.pdfUrl, this.fileName, document.body);
+    this.feedback = "downloaded";
     this.#used("download");
   }
 
@@ -126,7 +138,7 @@ export class WtMasterKeyBox extends LitElement {
       refused = true;
     }
     if (key !== this.masterKey) return;
-    this.copied = !refused;
+    this.feedback = refused ? undefined : "copied";
     if (refused) this.failed = "copy";
     else this.#used("copy");
   }
@@ -160,7 +172,10 @@ export class WtMasterKeyBox extends LitElement {
             : html`<wt-button
                   data-test="download"
                   variant="secondary"
-                  @click=${(event: Event) => this.#download(event, url)}
+                  @click=${(event: Event) => {
+                    event.stopPropagation();
+                    this.download();
+                  }}
                   >${copy.download}</wt-button
                 >
                 <wt-button
@@ -177,8 +192,10 @@ export class WtMasterKeyBox extends LitElement {
           >${copy.copy}</wt-button
         >
         ${
-          this.copied
-            ? html`<p class="copied" data-test="copied" role="status">${copy.copied}</p>`
+          this.feedback && copy[this.feedback]
+            ? html`<p class="copied" data-test=${this.feedback} role="status">
+                ${copy[this.feedback]}
+              </p>`
             : nothing
         }
       </div>`;

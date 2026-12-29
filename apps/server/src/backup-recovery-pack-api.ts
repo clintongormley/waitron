@@ -282,21 +282,6 @@ export function mountBackupRecoveryPackMakeApi(
   const receiptAdmission = createLiveOperationRateLimit();
   const holder = deps.waitingMasterKey;
 
-  app.post("/api/backup/recovery-pack/pending", (c) => {
-    c.header("Cache-Control", "no-store");
-    return makeRun(c, log, async () => {
-      requireSecurePackRequest(c);
-      const token = requireManagementSession(c);
-      await authorizeManager(deps.db, {
-        managementSessionId: token,
-        permission: "system.manage",
-        touch: false,
-      });
-      const { doc } = await readSettings(deps.db, RECOVERY_PACK_SETTINGS);
-      return c.json({ pending: doc.pending === true });
-    });
-  });
-
   // Setup can be signed out by the time the person uses the pack.
   app.post("/api/backup/recovery-pack/used", (c) => {
     c.header("Cache-Control", "no-store");

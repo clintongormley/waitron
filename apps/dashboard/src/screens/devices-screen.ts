@@ -822,6 +822,10 @@ export class DevicesScreen extends LitElement {
     this.requestUpdate();
   }
 
+  openAddDevice(): void {
+    void this.#openAddDevice();
+  }
+
   async #openAddDevice(more = false): Promise<void> {
     if (this.addingDevice && !more) return;
     const epoch = ++this.#addEpoch;
@@ -1840,7 +1844,7 @@ export class DevicesScreen extends LitElement {
       data-test="open-add-device"
       @click=${() => {
         this.#listRefusals.clear();
-        void this.#openAddDevice();
+        this.openAddDevice();
       }}
       >${t("devices.add")}</wt-button
     >`;

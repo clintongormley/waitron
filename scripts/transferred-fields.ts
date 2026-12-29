@@ -251,6 +251,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
   mail: { from: ["box", "the mail server is set up again on a new box"] },
   backup: all("box", "a box's own copies, and where they go", "archive stream"),
   backup_watch: all("stays", "the box it watches, and when its copies last worked", "box places"),
+  still_to_do: all("stays", "Each live restaurant has its own setup tasks", "dismissed hadStripe"),
   cloud_error_reports: all("stays", "Live setup asks for its own choice", "enabled"),
   guest_mail: all("moves", "the venue’s collection messages", "ready receipt"),
   daily_report_mail: all(

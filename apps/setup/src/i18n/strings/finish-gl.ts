@@ -1,5 +1,11 @@
 import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
-import { SETUP_PACK_LEAD, SETUP_PACK_MODE } from "@waitron/recovery-pack/src/i18n/pack-words.js";
+import {
+  PACK_DOWNLOADED,
+  PACK_WARNING,
+  PACK_KEY_LABEL,
+  SETUP_PACK_LEAD,
+  SETUP_PACK_MODE,
+} from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import type { finishEn } from "./finish.js";
 
 export const finishGl: Record<keyof typeof finishEn, string> = {
@@ -94,8 +100,9 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.pack.permission": "Non tes permiso para crear un paquete de recuperación.",
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead": SETUP_PACK_LEAD["gl-ES"],
-  "done.pack.warning": "Esta é a única vez que se amosa a chave mestra.",
-  "done.pack.key_name": "Chave mestra · {name}",
+  "done.pack.warning": PACK_WARNING["gl-ES"],
+  "done.pack.downloaded": PACK_DOWNLOADED["gl-ES"],
+  "done.pack.key_name": PACK_KEY_LABEL["gl-ES"],
   "done.pack.download": "Descarga",
   "done.pack.print": "Imprime",
   "done.pack.copy": "Copia",

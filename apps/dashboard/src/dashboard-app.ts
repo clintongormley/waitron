@@ -12,6 +12,7 @@ import {
 import "@waitron/ui/src/guide-sheet.js";
 import { captureGuideLink } from "@waitron/ui/src/guide-page-href.js";
 import "./widgets/recovery-pack-dialog.js";
+import "./widgets/still-to-do.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./widgets/dashboard-read-notice.js";
 import "./widgets/fresh-sign-in-dialog.js";
 import "./widgets/about-dialog.js";
@@ -1292,7 +1293,6 @@ export class DashboardApp extends LitElement {
       else history.replaceState(history.state, "", url);
     }
     await this.#probeSession(preference);
-    if (googleCallback) void this.#offerSetupPack();
     this.checkingSession = false;
     if (googleCallback && this.sessionPersonId !== undefined) void signalAcceptedPasskeys(this.api);
     if (this.screen === "login") await this.#seedLocale();
@@ -1954,7 +1954,6 @@ export class DashboardApp extends LitElement {
           rememberedEmail: detail?.rememberedEmail,
         };
     await this.#probeSession(preference);
-    if (!accountSetup) void this.#offerSetupPack();
     if (this.sessionPersonId !== undefined && this.isConnected)
       void signalAcceptedPasskeys(this.api);
     if (accountSetup && this.sessionPersonId !== undefined && this.isConnected) {
@@ -1962,34 +1961,20 @@ export class DashboardApp extends LitElement {
     }
   }
 
-  async #offerSetupPack(): Promise<void> {
-    if (
-      this.onboardingIntent !== "live" ||
-      !this.#sessionPermissions.includes("system.manage") ||
-      this.tradingAdmission.state !== "ready"
-    )
-      return;
-    const generation = this.sessionGeneration;
-    try {
-      const { pending } = await this.api.getSetupPackPending();
-      if (pending && this.isConnected && generation === this.sessionGeneration) {
-        if (this.#releasePhoneActions) {
-          openOnPhone(
-            {
-              ...this.#phoneOptions(),
-              heading: t("master_key_shown.heading"),
-              close: t("master_key_dialog.stop"),
-              intro: t("master_key_dialog.setup"),
-              shortAddress: true,
-            },
-            this,
-            new URL("/backup/view/pack", location.href),
-          );
-        } else this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.showSetupOffer();
-      }
-    } catch {
-      // Sign-in still succeeds when the box cannot answer. The next sign-in asks again.
-    }
+  #downloadPendingPack(): void {
+    if (this.#releasePhoneActions) {
+      openOnPhone(
+        {
+          ...this.#phoneOptions(),
+          heading: t("master_key_shown.heading"),
+          close: t("action.close"),
+          shortAddress: true,
+          onClose: () => void this.renderRoot.querySelector("dashboard-still-to-do")?.refresh(),
+        },
+        this,
+        new URL("/overview", location.href),
+      );
+    } else this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.downloadPendingPack();
   }
 
   async #onLogout(next?: ScreenId, recoveryEmail?: string): Promise<void> {
@@ -2102,7 +2087,13 @@ export class DashboardApp extends LitElement {
     // Nothing while the reload runs: a screen would show the refusal the box's own page explains.
     if (this.reloadingForReplacedBox) return html``;
     return html`${this.leaveConfirmation()} ${this.#permissionDialog()}
-      <dashboard-recovery-pack-dialog .api=${this.api}></dashboard-recovery-pack-dialog>
+      <dashboard-recovery-pack-dialog
+        .api=${this.api}
+        @recovery-pack-closed=${async (event: CustomEvent<Promise<void> | undefined>) => {
+          await event.detail;
+          void this.renderRoot.querySelector("dashboard-still-to-do")?.refresh();
+        }}
+      ></dashboard-recovery-pack-dialog>
       <dashboard-fresh-sign-in-dialog
         .api=${this.api}
         .onSetPassword=${(email: string) => void this.#onLogout(undefined, email)}
@@ -3944,7 +3935,22 @@ export class DashboardApp extends LitElement {
           @wt-alert-go-to=${this.#onAlertGoTo}
         ></dashboard-alerts-screen>`;
       default:
-        return html`<dashboard-overview-screen .api=${this.api}></dashboard-overview-screen>`;
+        return html`<dashboard-overview-screen .api=${this.api}>
+          ${
+            this.onboardingIntent === "live" && this.#sessionPermissions.includes("system.manage")
+              ? html` <dashboard-still-to-do
+                  .api=${this.api}
+                  .downloadPack=${() => this.#downloadPendingPack()}
+                  .navigate=${(screen: "devices" | "payments" | "email" | "backup") =>
+                    this.#selectScreen(screen, async () => {
+                      if (screen !== "devices") return;
+                      await this.updateComplete;
+                      this.renderRoot.querySelector("dashboard-devices-screen")?.openAddDevice();
+                    })}
+                ></dashboard-still-to-do>`
+              : nothing
+          }
+        </dashboard-overview-screen>`;
     }
   }
 }

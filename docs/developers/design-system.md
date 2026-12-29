@@ -1142,9 +1142,11 @@ What each element sends, and what its code does not show at a glance:
   current page heading without passing Close to the enclosing window.
   A list read owns its own feedback.
 - `wt-master-key-box`: nothing is drawn until `copy` and `masterKey` are set; the screen owns the
-  button that carries on. `wt-master-key-used` — `{ action }`, for Download, a Print whose window
+  button that carries on. Call `download()` to start the same download as the button when the PDF is ready. Set `copy.downloaded` for a status message in the same place as
+  `copy.copied` when the download starts. `wt-master-key-used` — `{ action }`, for Download, a Print whose window
   opened and a Copy the browser accepted. A refused Copy or Print shows `copyFailed` or
   `printFailed` on the shared red line above the buttons.
+  Add `packWarningStyles` to the containing screen for rounded warning strips with normal-weight message text.
   When Setup loses the reply containing the pack, [`replacementPack`](../../packages/dashboard-kit/src/replacement-pack.ts)
   takes the administrator’s email, a fresh password and the cover language. It returns the confirmed
   key, PDF and a `signOut` function. Pass the key, its name and a URL for the PDF to the same box.
@@ -2490,8 +2492,8 @@ For a button, call `divertToPhone(destination)` from `@waitron/ui/src/phone-acti
 before doing any work. It dispatches `wt-open-on-phone` on the document and returns true
 when the listener cancels the event. Stop there. Omit the destination for the current page.
 Pass a page the person can reopen after signing in, with no secrets or instructions to run
-an action. For the offer after sign-in, `openOnPhone(options, opener, url)` takes an
-`intro` and `shortAddress` in the options. The short address shows only the origin in
+an action. For the recovery pack on Overview, pass `shortAddress` to `openOnPhone(options, opener, url)`
+and use `onClose` to refresh the list. The short address shows only the origin in
 text while the code keeps the page path.
 
 **A tab.** Set `help` on a `wt-tabs` item with `text` and `label`. To link to the guide, also set

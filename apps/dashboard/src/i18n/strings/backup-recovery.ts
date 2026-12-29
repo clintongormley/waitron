@@ -1,3 +1,9 @@
+import {
+  PACK_DOWNLOADED,
+  PACK_WARNING,
+  PACK_KEY_LABEL,
+  SETUP_PACK_LEAD,
+} from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanBackupRecovery = {
@@ -5,20 +11,36 @@ export const catalanBackupRecovery = {
   "action.increase": "Augmenta {label}",
   "problem_report.title": "Informa d’un problema",
   "master_key_dialog.heading": "Vols crear una clau mestra nova?",
-  "master_key_dialog.setup":
-    "Al servidor no li consta que s’hagi desat el paquet de recuperació durant la configuració.",
+  "todo.dismissed": "Recordatori descartat: {name}",
+  "todo.title": "Pendent de fer",
+  "todo.tills_title": "Caixes",
+  "todo.pack":
+    "No s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
+  "todo.pack_action": "Descarrega un paquet de recuperació nou",
+  "todo.tills": "Encara no s’ha afegit cap caixa.",
+  "todo.tills_action": "Afegeix una caixa",
+  "todo.cards": "Encara no es pot fer servir cap lector de targetes.",
+  "todo.cards_action": "Connecta un proveïdor",
+  "todo.stripe": "Els lectors de targetes no funcionen fins que connectis Stripe.",
+  "todo.stripe_action": "Connecta Stripe",
+  "todo.email": "El servidor no pot enviar tiquets per correu.",
+  "todo.email_action": "Configura el correu",
+  "todo.backups": "No hi ha còpies de seguretat fora d’aquest servidor.",
+  "todo.backups_action": "Configura les còpies",
   "master_key_dialog.taken": "Algú ja ha descarregat, imprès o copiat un paquet de recuperació.",
   "master_key_dialog.text":
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tenir l’ha pogut veure. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentre conservis alguna còpia de seguretat que pugui necessitar alguna d’aquestes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
   "master_key_dialog.make": "Crea una clau mestra nova",
   "master_key_dialog.stop": "Atura",
   "master_key_shown.heading": "Paquet de recuperació",
-  "master_key_shown.lead":
-    "Descarrega o imprimeix el paquet de recuperació i guarda’l en un lloc segur, lluny d’aquest servidor.",
-  "master_key_shown.warning": "La clau mestra només es mostra ara.",
+  "master_key_shown.lead": SETUP_PACK_LEAD["ca-ES"],
+  "master_key_shown.earlier":
+    "Si tens un paquet de recuperació anterior, guarda’l: obre les còpies de seguretat anteriors.",
+  "master_key_shown.warning": PACK_WARNING["ca-ES"],
+  "master_key_shown.downloaded": PACK_DOWNLOADED["ca-ES"],
   "master_key_shown.backup_key_unchanged":
     "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga.",
-  "master_key_shown.key_name": "Clau mestra · {name}",
+  "master_key_shown.key_name": PACK_KEY_LABEL["ca-ES"],
   "master_key_shown.download": "Descarrega",
   "master_key_shown.print": "Imprimeix",
   "master_key_shown.copy": "Copia",
@@ -150,14 +172,20 @@ export const catalanBackupRecovery = {
 
 export const valencianBackupRecovery = {
   "action.decrease": "Reduïx {label}",
-  "master_key_dialog.setup":
-    "Al servidor no li consta que s’haja guardat el paquet de recuperació durant la configuració.",
+  "todo.pack":
+    "No s’ha descarregat, imprés ni copiat. El necessites per a obrir les còpies de seguretat.",
+  "todo.tills_action": "Afig una caixa",
+  "todo.cards": "Encara no es pot usar cap lector de targetes.",
+  "todo.stripe": "Els lectors de targetes no funcionen fins que connectes Stripe.",
+  "todo.backups": "No hi ha còpies de seguretat fora d’este servidor.",
   "master_key_dialog.taken": "Algú ja ha descarregat, imprés o copiat un paquet de recuperació.",
   "master_key_dialog.text":
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tindre l’ha pogut vore. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
   "master_key_dialog.stop": "Para",
-  "master_key_shown.lead":
-    "Descarrega o imprimix el paquet de recuperació i guarda’l en un lloc segur, lluny d’este servidor.",
+  "master_key_shown.lead": SETUP_PACK_LEAD["ca-ES-valencia"],
+  "master_key_shown.warning": PACK_WARNING["ca-ES-valencia"],
+  "master_key_shown.earlier":
+    "Si tens un paquet de recuperació anterior, guarda’l: obri les còpies de seguretat anteriors.",
   "master_key_shown.backup_key_unchanged":
     "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga.",
   "master_key_shown.print": "Imprimix",

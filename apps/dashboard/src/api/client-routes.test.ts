@@ -2835,13 +2835,20 @@ describe("DashboardApi.getDiskStop", () => {
 });
 
 describe("the recovery pack calls", () => {
-  it("checks the setup offer without extending the signed-in session", async () => {
-    const send = vi.fn().mockResolvedValue(Response.json({ pending: true }));
+  it("reads open tasks passively and saves a restaurant dismissal", async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(["email"]))
+      .mockResolvedValueOnce(Response.json({ ok: true }));
     const active = vi.fn();
     const api = new DashboardApi("", send, undefined, active);
-    expect(await api.getSetupPackPending()).toEqual({ pending: true });
-    expect(callsOf(send)).toEqual([["/api/backup/recovery-pack/pending", "POST", {}]]);
+    expect(await api.getStillToDo()).toEqual(["email"]);
     expect(active).not.toHaveBeenCalled();
+    await api.dismissTask("email", true);
+    expect(callsOf(send)).toEqual([
+      ["/management-api/still-to-do", "GET", undefined],
+      ["/management-api/still-to-do", "PUT", { row: "email", dismissed: true }],
+    ]);
   });
 
   function packResponse(body: BodyInit, headers: Record<string, string>): Response {

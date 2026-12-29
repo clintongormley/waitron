@@ -1,3 +1,9 @@
+import {
+  PACK_DOWNLOADED,
+  PACK_WARNING,
+  PACK_KEY_LABEL,
+  SETUP_PACK_LEAD,
+} from "@waitron/recovery-pack/src/i18n/pack-words.js";
 export const galicianBackupRecovery = {
   "action.decrease": "Reduce {label}",
   "action.increase": "Aumenta {label}",
@@ -42,20 +48,36 @@ export const galicianBackupRecovery = {
   "backup_key_dialog.unconfirmed":
     "Gardouse a chave {number}, pero o servidor non puido confirmar que as copias de seguridade a usen.",
   "master_key_dialog.heading": "Queres crear unha chave mestra nova?",
-  "master_key_dialog.setup":
-    "O servidor non ten constancia de que se gardase o paquete de recuperación durante a configuración.",
+  "todo.dismissed": "Lembrete descartado: {name}",
+  "todo.title": "Pendente de facer",
+  "todo.tills_title": "Caixas",
+  "todo.pack":
+    "Non se descargou, imprimiu nin copiou. Necesítalo para abrir as copias de seguridade.",
+  "todo.pack_action": "Descarga un novo paquete de recuperación",
+  "todo.tills": "Aínda non se engadiu ningunha caixa.",
+  "todo.tills_action": "Engade unha caixa",
+  "todo.cards": "Aínda non se pode usar ningún lector de tarxetas.",
+  "todo.cards_action": "Conecta un provedor",
+  "todo.stripe": "Os lectores de tarxetas non funcionan ata que conectes Stripe.",
+  "todo.stripe_action": "Conecta Stripe",
+  "todo.email": "O servidor non pode enviar tíckets por correo.",
+  "todo.email_action": "Configura o correo",
+  "todo.backups": "Non hai copias de seguridade fóra deste servidor.",
+  "todo.backups_action": "Configura as copias",
   "master_key_dialog.taken": "Alguén xa descargou, imprimiu ou copiou un paquete de recuperación.",
   "master_key_dialog.text":
     "Faino só se perdiches a chave mestra ou se puido vela alguén que non debería tela. As copias de seguridade anteriores aínda precisan a chave antiga. Conserva o paquete antigo e todos os anteriores mentres gardes copias que poidan precisar algunha desas chaves. A nova chave móstrase unha soa vez, nun novo paquete de recuperación.",
   "master_key_dialog.make": "Crea unha chave mestra nova",
   "master_key_dialog.stop": "Detén",
   "master_key_shown.heading": "Paquete de recuperación",
-  "master_key_shown.lead":
-    "Descarga ou imprime o paquete de recuperación e gárdao nun lugar seguro, lonxe deste servidor.",
-  "master_key_shown.warning": "Esta é a única vez que se mostra a chave mestra.",
+  "master_key_shown.lead": SETUP_PACK_LEAD["gl-ES"],
+  "master_key_shown.earlier":
+    "Se tes un paquete de recuperación anterior, gárdao: abre as túas copias de seguridade anteriores.",
+  "master_key_shown.warning": PACK_WARNING["gl-ES"],
+  "master_key_shown.downloaded": PACK_DOWNLOADED["gl-ES"],
   "master_key_shown.backup_key_unchanged":
     "O servidor aceptou a nova chave mestra, pero as copias de seguridade aínda usan a chave de copia antiga.",
-  "master_key_shown.key_name": "Chave mestra · {name}",
+  "master_key_shown.key_name": PACK_KEY_LABEL["gl-ES"],
   "master_key_shown.download": "Descarga",
   "master_key_shown.print": "Imprime",
   "master_key_shown.copy": "Copia",

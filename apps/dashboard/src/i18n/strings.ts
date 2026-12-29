@@ -1,3 +1,9 @@
+import {
+  PACK_DOWNLOADED,
+  PACK_WARNING,
+  PACK_KEY_LABEL,
+  SETUP_PACK_LEAD,
+} from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { basqueLanguageSettings } from "./strings/language-settings-eu.js";
 import { basqueVenueSettings } from "./strings/venue-settings-eu.js";
 import { basqueAppearance } from "./strings/appearance-eu.js";
@@ -2211,20 +2217,35 @@ export const en = {
   "recovery_pack.master_key_none": "None yet",
   "recovery_pack.make_master_key": "Make a new master key",
   "master_key_dialog.heading": "Make a new master key?",
-  "master_key_dialog.setup":
-    "The box has no record of anyone saving the recovery pack during setup.",
+  "todo.dismissed": "Reminder dismissed: {name}",
+  "todo.title": "Still to do",
+  "todo.tills_title": "Tills",
+  "todo.pack": "It has not been downloaded, printed or copied. You need it to open your backups.",
+  "todo.pack_action": "Download a new recovery pack",
+  "todo.tills": "No till has been added yet.",
+  "todo.tills_action": "Add a till",
+  "todo.cards": "No card reader can be used yet.",
+  "todo.cards_action": "Connect a card provider",
+  "todo.stripe": "Your card readers do not work until you connect Stripe.",
+  "todo.stripe_action": "Connect Stripe",
+  "todo.email": "The box cannot send receipts by email.",
+  "todo.email_action": "Set up email",
+  "todo.backups": "There are no backups outside this box.",
+  "todo.backups_action": "Set up backups",
   "master_key_dialog.taken": "Someone has already downloaded, printed or copied a recovery pack.",
   "master_key_dialog.text":
     "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need one of those keys. The new key is shown once, in a new recovery pack.",
   "master_key_dialog.make": "Make a new master key",
   "master_key_dialog.stop": "Stop",
   "master_key_shown.heading": "Recovery pack",
-  "master_key_shown.lead":
-    "Download or print the recovery pack, then keep it somewhere safe, away from this box.",
-  "master_key_shown.warning": "This is the only time the master key is shown.",
+  "master_key_shown.lead": SETUP_PACK_LEAD["en"],
+  "master_key_shown.earlier":
+    "If you have an earlier recovery pack, keep it: it opens your earlier backups.",
+  "master_key_shown.warning": PACK_WARNING["en"],
+  "master_key_shown.downloaded": PACK_DOWNLOADED["en"],
   "master_key_shown.backup_key_unchanged":
     "The box took the new master key, but backups still use the old backup key.",
-  "master_key_shown.key_name": "Master key · {name}",
+  "master_key_shown.key_name": PACK_KEY_LABEL["en"],
   "master_key_shown.download": "Download",
   "master_key_shown.print": "Print",
   "master_key_shown.copy": "Copy",
@@ -7804,8 +7825,22 @@ export const es: Record<StringKey, string> = {
   "recovery_pack.master_key_none": "Ninguna todavía",
   "recovery_pack.make_master_key": "Crear una clave maestra nueva",
   "master_key_dialog.heading": "¿Crear una clave maestra nueva?",
-  "master_key_dialog.setup":
-    "El servidor no tiene constancia de que se haya guardado el paquete de recuperación durante la configuración.",
+  "todo.dismissed": "Recordatorio descartado: {name}",
+  "todo.title": "Falta por hacer",
+  "todo.tills_title": "Cajas",
+  "todo.pack":
+    "No se ha descargado, impreso ni copiado. Lo necesitas para abrir tus copias de seguridad.",
+  "todo.pack_action": "Descargar un nuevo paquete de recuperación",
+  "todo.tills": "Todavía no se ha añadido ninguna caja.",
+  "todo.tills_action": "Añadir una caja",
+  "todo.cards": "Todavía no se puede usar ningún lector de tarjetas.",
+  "todo.cards_action": "Conectar un proveedor",
+  "todo.stripe": "Tus lectores de tarjetas no funcionan hasta que conectes Stripe.",
+  "todo.stripe_action": "Conectar Stripe",
+  "todo.email": "El servidor no puede enviar tickets por correo.",
+  "todo.email_action": "Configurar el correo",
+  "todo.backups": "No hay copias de seguridad fuera de este servidor.",
+  "todo.backups_action": "Configurar las copias",
   "master_key_dialog.taken":
     "Alguien ya ha descargado, impreso o copiado un paquete de recuperación.",
   "master_key_dialog.text":
@@ -7813,12 +7848,14 @@ export const es: Record<StringKey, string> = {
   "master_key_dialog.make": "Crear una clave maestra nueva",
   "master_key_dialog.stop": "Parar",
   "master_key_shown.heading": "Paquete de recuperación",
-  "master_key_shown.lead":
-    "Descarga o imprime el paquete de recuperación y guárdalo en un lugar seguro, lejos de este servidor.",
-  "master_key_shown.warning": "Esta es la única vez que se muestra la clave maestra.",
+  "master_key_shown.lead": SETUP_PACK_LEAD["es"],
+  "master_key_shown.earlier":
+    "Si tienes un paquete de recuperación anterior, guárdalo: abre tus copias de seguridad anteriores.",
+  "master_key_shown.warning": PACK_WARNING["es"],
+  "master_key_shown.downloaded": PACK_DOWNLOADED["es"],
   "master_key_shown.backup_key_unchanged":
     "El servidor ya usa la clave maestra nueva, pero las copias siguen usando la clave de las copias anterior.",
-  "master_key_shown.key_name": "Clave maestra · {name}",
+  "master_key_shown.key_name": PACK_KEY_LABEL["es"],
   "master_key_shown.download": "Descargar",
   "master_key_shown.print": "Imprimir",
   "master_key_shown.copy": "Copiar",

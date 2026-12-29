@@ -49,7 +49,7 @@ roster roster/breaches sections/:id sections/:id/members session/me session/me/p
 staff-roster staff/:id/personal-data/export staff/page staffing/areas staffing/month staffing/rota
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles
 staffing/staff-roles/:staffRoleId/empty-devices stations stations/:id/delete-impact
-stations/:sid/printers stations/pass-coverage swaps table-codes/address table-codes/approval
+stations/:sid/printers stations/pass-coverage still-to-do swaps table-codes/address table-codes/approval
 table-codes/payment table-codes/printers tables tax-office/invoices
 tax-office/invoices/:saleId/preview tax-office/month-download tax-office/month-download/:id/file
 theme-logo-print themes themes/:id/fonts/:file units units/:id units/:id/attached-extras-count
@@ -144,7 +144,7 @@ products/availability products/takeaway-vat sections/:id/members/:memberId/folde
 sections/:id/members/:memberId/position session/me/locale session/me/password session/me/pin
 session/me/profile staff/:id staff/:id/access-roles staffing/people/:personId/staff-roles
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles/:staffRoleId
-staffing/staff-roles/:staffRoleId/holders table-codes/approval table-codes/payment theme-in-use
+staffing/staff-roles/:staffRoleId/holders still-to-do table-codes/approval table-codes/payment theme-in-use
 themes/:id venue-default-menu venue-defaults venue-details/bank-account
 venue-details/business-day-start venue-details/legal-name venue-details/registered-address
 venue-languages venue-printers venue-privacy venue-service/collection

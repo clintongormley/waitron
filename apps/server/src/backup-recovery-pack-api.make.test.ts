@@ -28,6 +28,8 @@ import {
   masterKeys,
   readCurrentMasterKey,
   readPackRecord,
+  readSettings,
+  RECOVERY_PACK_SETTINGS,
   savePackRecord,
   removeChangeFeed,
   subscribeToChanges,
@@ -1548,16 +1550,14 @@ it("prints the Cloud QR code for a person without node.manage, since the address
   expect(await record()).toMatchObject({ cloudQr: true });
 });
 
-it("keeps the offer through activation until the signed-out page uses the current key", async () => {
+it("keeps the pack pending through activation until the signed-out page uses the current key", async () => {
   const f = fixture();
   const old = await mintMasterKey(suite.db);
   await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true }));
-  const pending = () => f.post("/api/backup/recovery-pack/pending", {});
+  const pending = async () =>
+    (await readSettings(suite.db, RECOVERY_PACK_SETTINGS)).doc.pending === true;
   const used = (masterKey: string, extra: PackPostOptions = {}) =>
     f.post("/api/backup/recovery-pack/used", { masterKey }, { token: null, ...extra });
-  const offer = await pending();
-  expect(offer.status).toBe(200);
-  expect(await offer.json()).toEqual({ pending: true });
   const made = await f.make(true);
   expect((await f.confirm(made)).status).toBe(204);
   const current = made.headers.get("x-waitron-master-key")!;
@@ -1568,26 +1568,10 @@ it("keeps the offer through activation until the signed-out page uses the curren
   expect(await codeOf(refused)).toEqual({ code: "promotion.break_glass_invalid", params: {} });
   expect((await used(current, { tls: false })).status).toBe(403);
   expect((await used(current, { headers: { origin: "https://other.test" } })).status).toBe(403);
-  expect(await (await pending()).json()).toEqual({ pending: true });
+  expect(await pending()).toBe(true);
   expect((await used(current)).status).toBe(204);
-  expect(await (await pending()).json()).toEqual({ pending: false });
+  expect(await pending()).toBe(false);
   expect(await record()).toEqual(pack);
-});
-
-it("offers the pack at administrator sign-in before the separate proof for replacement", async () => {
-  const f = fixture();
-  await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true }));
-  const pending = (token: string | null) =>
-    f.post("/api/backup/recovery-pack/pending", {}, { token });
-  expect((await pending(null)).status).toBe(401);
-  expect((await pending((await openManagementSession(suite.db, "supervisor")).token)).status).toBe(
-    403,
-  );
-  const { token } = await openManagementSession(suite.db, "admin");
-  expect(await (await pending(token)).json()).toEqual({ pending: true });
-  expect((await codeOf(await f.make(true, { token }))).code).toBe(
-    "management_session.proof_required",
-  );
 });
 
 describe("the venue's pack record", () => {
@@ -1892,7 +1876,7 @@ it("refuses pack status when permission is removed during the Cloud read", async
   expect((await codeOf(response)).code).toBe("authorization.not_permitted");
 });
 
-it("a sign-in offer cannot replace the key taken in another tab before make or confirm", async () => {
+it("Overview cannot replace the key taken in another tab before make or confirm", async () => {
   const f = fixture();
   const current = await mintMasterKey(suite.db);
   await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true }));

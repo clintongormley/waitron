@@ -1,3 +1,5 @@
+import { wasSignInCancelled } from "../api/fresh-sign-in.js";
+import "@waitron/ui/src/components/wt-banner.js";
 import { reportEntry } from "../problem-report.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { packDownloadName } from "./recovery-pack-words.js";
@@ -19,10 +21,10 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-master-key-box.js";
+import { packWarningStyles } from "@waitron/ui/src/components/wt-master-key-box.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import { masterKeyFieldWords } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
-import { packCoverLocaleFor, SETUP_PACK_LEAD } from "@waitron/recovery-pack/src/i18n/pack-words.js";
+import { packCoverLocaleFor, packKeyDate } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
 import type { DashboardApi } from "../api/client.js";
@@ -65,6 +67,7 @@ type Draft = { key: string; unkept: boolean };
 export class RecoveryPackDialog extends LitElement {
   static override styles = [
     baseStyles,
+    packWarningStyles,
     css`
       :host {
         display: contents;
@@ -75,13 +78,6 @@ export class RecoveryPackDialog extends LitElement {
       }
       p {
         margin: 0 0 var(--wt-space-3);
-      }
-      .warning {
-        margin: var(--wt-space-3) 0;
-        padding: var(--wt-space-3) var(--wt-space-4);
-        border-inline-start: var(--wt-space-1) solid var(--wt-color-warning);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-surface);
       }
     `,
   ];
@@ -97,11 +93,14 @@ export class RecoveryPackDialog extends LitElement {
 
   @state() private opened = false;
   @state() private status: RecoveryPackStatus | null = null;
-  #setupOffer = false;
-  showSetupOffer(): void {
+  #overview = false;
+  #pendingUse?: Promise<void>;
+  downloadPendingPack(): void {
     if (this.opened) return;
-    this.#setupOffer = true;
     this.show(null, "master-key");
+    if (!this.opened) return;
+    this.#overview = true;
+    void this.#make();
   }
 
   @state() private kind: RecoveryPackDialogKind = "pack";
@@ -212,7 +211,7 @@ export class RecoveryPackDialog extends LitElement {
     this.#scope = undefined;
     this.#leave = undefined;
     this.opened = false;
-    this.#setupOffer = false;
+    this.#overview = false;
     this.busy = false;
     this.step = "form";
     this.refusal = "";
@@ -225,9 +224,15 @@ export class RecoveryPackDialog extends LitElement {
     this.#confirming?.abort();
     this.#confirming = null;
     this.#forgetShown();
+    const reported = this.#pendingUse;
+    this.#pendingUse = undefined;
     if (announce && wasOpen && this.#sent && this.isConnected)
       this.dispatchEvent(
-        new CustomEvent("recovery-pack-closed", { bubbles: true, composed: true }),
+        new CustomEvent("recovery-pack-closed", {
+          detail: reported,
+          bubbles: true,
+          composed: true,
+        }),
       );
   }
 
@@ -250,7 +255,7 @@ export class RecoveryPackDialog extends LitElement {
 
   #alreadyTaken(error: unknown): boolean {
     return (
-      this.#setupOffer &&
+      this.#overview &&
       codeOf(error) === "recovery.pack_invalid" &&
       (error as { params?: { reason?: unknown } }).params?.reason === "already_taken"
     );
@@ -274,12 +279,16 @@ export class RecoveryPackDialog extends LitElement {
           ? {
               locale,
               newMasterKey: true,
-              ...(this.#setupOffer ? { pendingOnly: true as const } : {}),
+              ...(this.#overview ? { pendingOnly: true as const } : {}),
             }
           : { locale, masterKey: this.key },
       );
     } catch (error) {
       if (generation !== this.#generation) return;
+      if (this.#overview && wasSignInCancelled(error)) {
+        this.#close();
+        return;
+      }
       if (answeredByBox(error)) {
         this.busy = false;
         const code = codeOf(error, "server.internal");
@@ -296,6 +305,11 @@ export class RecoveryPackDialog extends LitElement {
       }
       await this.#readStatus(api, generation);
       if (generation !== this.#generation) return;
+      if (this.#overview) {
+        this.busy = false;
+        this.refusal = t("recovery_pack_dialog.lost_new_key");
+        return;
+      }
       this.lostMasterKey = newMasterKey;
       this.step = "lost";
       this.busy = false;
@@ -434,7 +448,8 @@ export class RecoveryPackDialog extends LitElement {
       this.#unconfirmed = null;
       this.#forgetShown();
       this.lostMasterKey = true;
-      this.step = "not-kept";
+      this.step = this.#overview ? "form" : "not-kept";
+      if (this.#overview) this.refusal = t("recovery_pack_dialog.not_kept");
     } else {
       this.backupKeyUnchanged =
         answer === null || typeof answer === "string"
@@ -450,6 +465,11 @@ export class RecoveryPackDialog extends LitElement {
     }
     this.#scope?.changed();
     if (this.step !== "shown") void this.#focusMessage();
+    else if (this.#overview) {
+      await this.updateComplete;
+      if (generation === this.#generation && api === this.api)
+        this.renderRoot.querySelector("wt-master-key-box")?.download();
+    }
   }
 
   /** The press that led here was on a control now gone, so focus goes to the message. */
@@ -508,8 +528,8 @@ export class RecoveryPackDialog extends LitElement {
   }
 
   #keyUsed(event: CustomEvent<MasterKeyUsedDetail>): void {
-    if (this.shown) void this.#reportUse(this.shown.key);
-    if (!this.#setupOffer && event.detail.action === "copy") return;
+    if (this.shown) this.#pendingUse = this.#reportUse(this.shown.key);
+    if (!this.#overview && event.detail.action === "copy") return;
     this.used = true;
     this.#scope?.changed();
   }
@@ -530,7 +550,7 @@ export class RecoveryPackDialog extends LitElement {
       data-test="recovery-pack-dialog"
       ?data-taken=${this.step === "taken"}
       heading=${t(
-        this.#setupOffer || this.step === "shown" || this.step === "not-known"
+        this.#overview || this.step === "shown" || this.step === "not-known"
           ? "master_key_shown.heading"
           : this.kind === "master-key"
             ? "master_key_dialog.heading"
@@ -555,7 +575,7 @@ export class RecoveryPackDialog extends LitElement {
         ${
           this.kind === "master-key"
             ? html`<p data-test="intro">
-                ${t(this.#setupOffer ? "master_key_dialog.setup" : "master_key_dialog.text")}
+                ${t(this.#overview ? "todo.pack" : "master_key_dialog.text")}
               </p>`
             : html`${
                 this.kind === "check"
@@ -589,9 +609,13 @@ export class RecoveryPackDialog extends LitElement {
         this.step === "not-known" && this.shown
           ? html`${keyed(
               this.settled,
-              html`<p class="warning" data-test="not-known" role="alert" tabindex="-1">
-                ${t(this.diskRefusal ? `recovery_pack_dialog.disk_host_${this.diskRefusal}` : "recovery_pack_dialog.not_known")}
-              </p>`,
+              html`<div data-test="not-known" role="alert" tabindex="-1">
+                <wt-banner tone="warning" role="presentation"
+                  ><span slot="message">
+                    ${t(this.diskRefusal ? `recovery_pack_dialog.disk_host_${this.diskRefusal}` : "recovery_pack_dialog.not_known")}
+                  </span></wt-banner
+                >
+              </div>`,
             )}
             ${this.#keyBox(this.shown)}`
           : nothing
@@ -631,16 +655,22 @@ export class RecoveryPackDialog extends LitElement {
   }
 
   #shown(shown: { key: string; name: string; url: string; fileName: string }): TemplateResult {
-    const lead = this.#setupOffer
-      ? SETUP_PACK_LEAD[packCoverLocaleFor(currentLocale())]
-      : t("master_key_shown.lead");
-    return html`<p data-test="shown-lead">${lead}</p>
-      <p class="warning" data-test="shown-warning">${t("master_key_shown.warning")}</p>
+    return html`<p>
+        <span data-test="shown-lead">${t("master_key_shown.lead")}</span
+        >${this.#overview ? " " + t("master_key_shown.earlier") : nothing}
+      </p>
+      <wt-banner tone="warning"
+        ><span slot="message" data-test="shown-warning"
+          >${t("master_key_shown.warning")}</span
+        ></wt-banner
+      >
       ${
         this.backupKeyUnchanged
-          ? html`<p class="warning" data-test="backup-key-unchanged" role="alert">
-              ${t("master_key_shown.backup_key_unchanged")}
-            </p>`
+          ? html`<wt-banner tone="warning" role="alert"
+              ><span slot="message" data-test="backup-key-unchanged">
+                ${t("master_key_shown.backup_key_unchanged")}
+              </span></wt-banner
+            >`
           : nothing
       }
       ${this.#keyBox(shown)}`;
@@ -654,11 +684,13 @@ export class RecoveryPackDialog extends LitElement {
       .pdfUrl=${shown.url}
       fileName=${shown.fileName}
       .copy=${{
-        name: (name: string) => fill("master_key_shown.key_name", { name }),
+        name: (name: string) =>
+          fill("master_key_shown.key_name", { date: packKeyDate(name, currentLocale()) }),
         download: t("master_key_shown.download"),
         print: t("master_key_shown.print"),
         copy: t("master_key_shown.copy"),
         copied: t("master_key_shown.copied"),
+        downloaded: t("master_key_shown.downloaded"),
         copyFailed: t("master_key_shown.copy_failed"),
         printFailed: t("master_key_shown.print_failed"),
       }}
@@ -685,12 +717,13 @@ export class RecoveryPackDialog extends LitElement {
         ? html`<wt-form-actions slot="footer">
             <wt-button
               data-test="key-continue"
-              variant="primary"
+              slot=${this.#overview ? "cancel" : nothing}
+              variant=${this.#overview ? "secondary" : "primary"}
               @click=${() => {
                 this.#dialog()?.closeAfter("saved");
                 this.#close();
               }}
-              >${t("master_key_shown.continue")}</wt-button
+              >${t(this.#overview ? "action.close" : "master_key_shown.continue")}</wt-button
             >
           </wt-form-actions>`
         : html``;
@@ -702,7 +735,7 @@ export class RecoveryPackDialog extends LitElement {
           variant="secondary"
           ?disabled=${this.busy}
           @click=${leave}
-          >${t("master_key_dialog.stop")}</wt-button
+          >${t(this.#overview ? "action.close" : "master_key_dialog.stop")}</wt-button
         >
         <wt-button
           data-test="retry-pack"
@@ -721,7 +754,7 @@ export class RecoveryPackDialog extends LitElement {
           this.lostMasterKey
             ? html`<wt-button
                 data-test="remake-pack"
-                variant=${this.#setupOffer ? "primary" : "danger"}
+                variant=${this.#overview ? "primary" : "danger"}
                 @click=${() => this.#remake()}
                 >${t("master_key_dialog.make")}</wt-button
               >`
@@ -740,7 +773,7 @@ export class RecoveryPackDialog extends LitElement {
         variant="secondary"
         ?disabled=${this.#making}
         @click=${leave}
-        >${t(master ? "master_key_dialog.stop" : this.step === "checked" ? "action.close" : "action.cancel")}</wt-button
+        >${t(this.#overview ? "action.close" : master ? "master_key_dialog.stop" : this.step === "checked" ? "action.close" : "action.cancel")}</wt-button
       >
       ${
         this.step === "check-secrets"
@@ -774,10 +807,10 @@ export class RecoveryPackDialog extends LitElement {
             ? nothing
             : html`<wt-button
                 data-test="make-pack"
-                variant=${this.#setupOffer ? "primary" : master ? "danger" : this.busy || this.key !== "" ? "primary" : "secondary"}
+                variant=${this.#overview ? "primary" : master ? "danger" : this.busy || this.key !== "" ? "primary" : "secondary"}
                 ?disabled=${this.busy || (!master && this.key === "")}
                 @click=${() => void this.#make()}
-                >${t(master ? "master_key_dialog.make" : this.kind === "check" ? "backup_check.submit" : "recovery_pack_dialog.make")}</wt-button
+                >${t(this.#overview ? "todo.pack_action" : master ? "master_key_dialog.make" : this.kind === "check" ? "backup_check.submit" : "recovery_pack_dialog.make")}</wt-button
               >`
       }
     </wt-form-actions>`;

@@ -1,3 +1,4 @@
+import { createFreshSignInGate } from "./api/fresh-sign-in.js";
 import { boxHealthSample } from "./screens/box-status.test-helpers.js";
 import { PHONE_NETWORK } from "@waitron/shared/src/i18n/link-labels.js";
 import { qrSvg } from "@waitron/shared/src/qr.js";
@@ -14349,9 +14350,9 @@ it("opts into native system text scaling where supported", () => {
   expect(page.querySelector('meta[name="text-scale"]')?.getAttribute("content")).toBe("scale");
 });
 
-describe("the setup recovery pack at sign-in", () => {
+describe("Still to do on live Overview", () => {
   async function enter(
-    pending: boolean | Promise<{ pending: boolean }>,
+    pending: boolean | string[] | Promise<{ pending: boolean }>,
     permissions = ["system.manage", "venue.view"],
     accountSetup = false,
     code = "management_session.required",
@@ -14362,14 +14363,21 @@ describe("the setup recovery pack at sign-in", () => {
         .mockRejectedValueOnce({ code })
         .mockResolvedValue({ ...meResponse, onboardingIntent: "live", permissions }),
       getPhoneHost: async () => "192.168.3.8",
-      getSetupPackPending: vi
+      getStillToDo: vi
         .fn()
-        .mockResolvedValue(typeof pending === "boolean" ? { pending } : pending),
+        .mockImplementation(async () =>
+          Array.isArray(pending)
+            ? pending
+            : (typeof pending === "boolean" ? pending : (await pending).pending)
+              ? ["pack"]
+              : [],
+        ),
+      dismissTask: vi.fn().mockResolvedValue({ ok: true }),
       makeRecoveryPack: vi.fn().mockResolvedValue({
         pdf: new Blob(["pack"]),
         number: 2,
         madeAt: "2026-12-22T09:00:00.000Z",
-        masterKey: { key: "sample key", name: "Key 2" },
+        masterKey: { key: "sample key", name: "2026-11-23 · QZJV" },
       }),
       markRecoveryPackReceived: vi.fn().mockResolvedValue(undefined),
       reportSetupPackUse: vi.fn().mockResolvedValue(true),
@@ -14382,18 +14390,112 @@ describe("the setup recovery pack at sign-in", () => {
     return { api, el, dialog };
   }
 
-  it("offers the pack on a phone with only Stop on the box", async () => {
+  function tasks(el: DashboardApp) {
+    return el.shadowRoot!.querySelector("dashboard-still-to-do")?.shadowRoot;
+  }
+  function pressPack(el: DashboardApp) {
+    tasks(el)!.querySelector<HTMLElement>('[data-test="pack"]')!.click();
+  }
+
+  it("dismisses the last Stripe line for the restaurant and brings it back with Undo", async () => {
+    const { api, el } = await enter(["stripe"]);
+    const root = tasks(el)!;
+    expect(root.querySelector("[data-test=stripe]")?.textContent).toContain("Stripe");
+    root.querySelector<HTMLElement>("[data-test=dismiss]")!.click();
+    await expect.poll(() => root.querySelector("wt-card")).toBeNull();
+    expect(overview(el)!.shadowRoot!.activeElement).toBe(
+      overview(el)!.shadowRoot!.querySelector("h1"),
+    );
+    expect(api.dismissTask).toHaveBeenCalledWith("cards", true);
+    root.querySelector<HTMLElement>("button[slot=action]")!.click();
+    await expect.poll(() => root.querySelector("[data-test=stripe]")).toBeTruthy();
+    expect(api.dismissTask).toHaveBeenLastCalledWith("cards", false);
+  });
+
+  it("names the dismissed task and moves focus to the next action", async () => {
+    const { el } = await enter(["cards", "email"]);
+    const root = tasks(el)!;
+    const dismiss = root.querySelector<HTMLElement>("[data-test=dismiss]")!;
+    expect
+      .soft(dismiss.getAttribute("aria-label"))
+      .toBe(t("servers.join_dismiss") + ": " + t("alerts.area.payments"));
+    dismiss.click();
+    await flush(el);
+    expect(root.activeElement).toBe(root.querySelector("[data-test=email]"));
+  });
+
+  it("shows actions in server order with no Dismiss for Tills", async () => {
+    const { el } = await enter(["tills", "cards", "email", "backups"]);
+    const root = tasks(el)!;
+    expect(
+      [...root.querySelectorAll("wt-button[variant=secondary]")].map((b) =>
+        b.getAttribute("data-test"),
+      ),
+    ).toEqual(["tills", "cards", "email", "backups"]);
+    expect(root.querySelectorAll("[data-test=dismiss]")).toHaveLength(3);
+  });
+
+  it("keeps Overview usable when the administrator read is refused", async () => {
+    const reply = deferred<{ pending: boolean }>();
+    const { el, api } = await enter(reply.promise);
+    expect(api.getStillToDo).toHaveBeenCalledOnce();
+    reply.reject({ status: 403, code: "authorization.not_permitted" });
+    await flush(el);
+    expect(overview(el)).toBeTruthy();
+    expect(tasks(el)?.querySelector("wt-card, [role=alert]")).toBeNull();
+  });
+
+  it("keeps a line when Dismiss fails and explains the failure", async () => {
+    const { api, el } = await enter(["email"]);
+    vi.mocked(api.dismissTask).mockRejectedValue({ code: "server.internal" });
+    const root = tasks(el)!;
+    root.querySelector<HTMLElement>("[data-test=dismiss]")!.click();
+    const refusal = () =>
+      root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[role=alert][variant="floating-dismissible"]',
+      );
+    await expect.poll(() => refusal()?.message).toBeTruthy();
+    expect(root.querySelector("[data-test=email]")).toBeTruthy();
+    expect(root.activeElement).toBe(root.querySelector("[data-test=dismiss]"));
+    expect(root.querySelector("wt-toast")).toBeNull();
+    emit(refusal()!, "wt-close", {});
+    await expect.poll(refusal).toBeNull();
+  });
+
+  it.each([
+    ["cards", "payments"],
+    ["stripe", "payments"],
+    ["email", "email"],
+    ["backups", "backup"],
+    ["tills", "devices"],
+  ])("opens %s from Overview", async (row, screen) => {
+    const { el } = await enter([row], meResponse.permissions);
+    tasks(el)!.querySelector<HTMLElement>(`[data-test=${row}]`)!.click();
+    await expect.poll(() => location.pathname).toBe("/" + screen);
+    if (row === "tills")
+      await expect
+        .poll(() =>
+          el
+            .shadowRoot!.querySelector("dashboard-devices-screen")
+            ?.shadowRoot?.querySelector("[data-test=add-device-modal]"),
+        )
+        .toBeTruthy();
+  });
+
+  it("opens the phone link only from Overview on the box", async () => {
     document.documentElement.setAttribute("data-box-guides", "");
     onTestFinished(() => {
       document.documentElement.removeAttribute("data-box-guides");
       document.querySelector("[data-phone-dialog]")?.remove();
     });
-    const { api, dialog } = await enter(true);
+    const { api, dialog, el } = await enter(true);
     expect(dialog()?.isOpen).toBeFalsy();
+    expect(document.querySelector("[data-phone-dialog]")).toBeNull();
+    pressPack(el);
     const offer = document.querySelector("[data-phone-dialog]")!;
-    expect(offer.textContent).toContain(t("master_key_dialog.setup"));
-    expect(offer.textContent).toContain(pickLocale(PHONE_NETWORK));
-    const target = new URL("/backup/view/pack", location.href);
+
+    await expect.poll(() => offer.textContent).toContain(pickLocale(PHONE_NETWORK));
+    const target = new URL("/overview", location.href);
     target.hostname = "192.168.3.8";
     expect(offer.querySelector("p:last-child")?.textContent).toBe(target.origin);
     const code = new DOMParser().parseFromString(qrSvg(target.href), "image/svg+xml");
@@ -14402,9 +14504,12 @@ describe("the setup recovery pack at sign-in", () => {
     );
     expect(offer.querySelectorAll("wt-button")).toHaveLength(1);
     const stop = offer.querySelector<HTMLElement>("wt-button")!;
-    expect(stop.textContent?.trim()).toBe(t("master_key_dialog.stop"));
+    expect(stop.textContent?.trim()).toBe(t("action.close"));
+    vi.mocked(api.getStillToDo).mockResolvedValue([]);
     stop.click();
     await expect.poll(() => offer.isConnected).toBe(false);
+    await flush(el);
+    expect(tasks(el)?.querySelector("wt-card")).toBeNull();
     expect(api.makeRecoveryPack).not.toHaveBeenCalled();
     expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
   });
@@ -14412,29 +14517,66 @@ describe("the setup recovery pack at sign-in", () => {
   it("opens only Account settings when an administrator activates their account", async () => {
     const { el, api, dialog } = await enter(true, undefined, true);
     expect(el.shadowRoot!.querySelector("dashboard-profile-screen")).not.toBeNull();
-    expect(api.getSetupPackPending).not.toHaveBeenCalled();
+    expect(api.makeRecoveryPack).not.toHaveBeenCalled();
     expect(dialog()?.isOpen).toBeFalsy();
   });
 
+  it("returns to Overview quietly when confirmation is cancelled", async () => {
+    const { api, el, dialog } = await enter(true);
+    const prompt = vi.fn(async () => false);
+    const gate = createFreshSignInGate({ sessionGeneration: () => 0, prompt });
+    const request = gate.wrap(async () => {
+      throw { status: 403, code: "management_session.proof_required" };
+    });
+    vi.mocked(api.makeRecoveryPack).mockImplementation(() =>
+      request("/api/backup/recovery-pack", "POST"),
+    );
+    pressPack(el);
+    await flush(el);
+    expect(prompt).toHaveBeenCalledOnce();
+    expect(dialog()?.isOpen).toBeFalsy();
+    expect(tasks(el)?.querySelector("[data-test=pack]")).toBeTruthy();
+  });
+
+  it.each([new Error("offline"), { status: 429, code: "recovery.rate_limited" }])(
+    "retries the Overview download in one press after %s",
+    async (failure) => {
+      const { api, el, dialog } = await enter(true);
+      vi.mocked(api.makeRecoveryPack).mockRejectedValue(failure);
+      pressPack(el);
+      await flush(el);
+      const root = dialog()!.shadowRoot!;
+      expect(root.querySelector("wt-form-actions")?.error).toBeTruthy();
+      const retry = root.querySelector<HTMLElement>("[data-test=make-pack]")!;
+      expect(retry.textContent?.trim()).toBe(t("todo.pack_action"));
+      retry.click();
+      expect(api.makeRecoveryPack).toHaveBeenCalledTimes(2);
+      expect(api.makeRecoveryPack).toHaveBeenLastCalledWith(
+        expect.objectContaining({ pendingOnly: true }),
+      );
+    },
+  );
+
   it.each(["makeRecoveryPack", "markRecoveryPackReceived"] as const)(
-    "offers only Stop if another device took the pack before %s",
+    "offers only Close if another device took the pack before %s",
     async (operation) => {
-      const { api, dialog } = await enter(true);
+      const { api, dialog, el } = await enter(true);
       setLocale("en-GB");
       vi.mocked(api[operation]).mockRejectedValue({
         status: 400,
         code: "recovery.pack_invalid",
         params: { reason: "already_taken" },
       });
+      pressPack(el);
       await expect.poll(() => dialog()?.isOpen).toBe(true);
       const root = dialog()!.shadowRoot!;
-      root.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
       await expect
         .poll(() => root.querySelector("wt-form-actions")?.error)
         .toBe("Someone has already downloaded, printed or copied a recovery pack.");
       const panel = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
       expect(panel.getBoundingClientRect().width).toBeGreaterThan(300);
       expect(root.querySelectorAll("wt-button")).toHaveLength(1);
+      expect(root.querySelector("[data-test=cancel-pack]")?.textContent?.trim()).toBe("Close");
       root.querySelector<HTMLElement>("[data-test=cancel-pack]")!.click();
       await expect.poll(() => dialog()?.isOpen ?? false).toBe(false);
     },
@@ -14443,10 +14585,9 @@ describe("the setup recovery pack at sign-in", () => {
   it.each(["waiting", "shown"])("keeps a %s offer out of the next account", async (phase) => {
     const reply = deferred<{ pending: boolean }>();
     const { api, el, dialog } = await enter(phase === "waiting" ? reply.promise : true);
-    expect(api.getSetupPackPending).toHaveBeenCalledOnce();
+    expect(api.getStillToDo).toHaveBeenCalledOnce();
     if (phase === "shown") {
-      await expect.poll(() => dialog()?.isOpen).toBe(true);
-      dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
+      pressPack(el);
       await expect
         .poll(() => dialog()?.shadowRoot?.querySelector("wt-master-key-box"))
         .toBeTruthy();
@@ -14467,12 +14608,19 @@ describe("the setup recovery pack at sign-in", () => {
     expect(dialog()?.shadowRoot?.querySelector("wt-master-key-box")).toBeNull();
   });
 
+  it("shows the pending pack after signing in on the phone at the scanned Overview address", async () => {
+    history.replaceState(null, "", "/overview");
+    const { api, el } = await enter(true);
+    await expect.poll(() => tasks(el)?.querySelector("[data-test=pack]")).toBeTruthy();
+    expect(api.makeRecoveryPack).not.toHaveBeenCalled();
+  });
+
   it.each(["management_session.required", "management_session.expired"])(
     "keeps the scanned Backups page through phone sign-in %s",
     async (code) => {
       history.replaceState(null, "", "/backup/view/pack");
       const { el, dialog } = await enter(true, undefined, false, code);
-      await expect.poll(() => dialog()?.isOpen).toBe(true);
+      expect(dialog()?.isOpen).toBeFalsy();
       expect(location.pathname).toBe("/backup/view/pack");
       expect(el.shadowRoot!.querySelector("dashboard-backup-screen")).not.toBeNull();
     },
@@ -14499,24 +14647,12 @@ describe("the setup recovery pack at sign-in", () => {
     },
   );
 
-  it("lets the administrator dismiss the offer without replacing a key or signing out", async () => {
+  it("leaves the key alone on sign-in and offers the pending pack only on Overview", async () => {
     const { api, el, dialog } = await enter(true);
-    await expect.poll(() => dialog()?.isOpen).toBe(true);
-    setLocale("en-GB");
-    await dialog()!.updateComplete;
-    const root = dialog()!.shadowRoot!;
-    expect
-      .soft(root.querySelector("[data-test=intro]")!.textContent!.trim())
-      .toBe("The box has no record of anyone saving the recovery pack during setup.");
-    expect
-      .soft(root.querySelector("wt-button[data-test=make-pack]")!.getAttribute("variant"))
-      .toBe("primary");
-    expect(dialog()!.shadowRoot!.querySelector("[data-test=intro]")!.textContent).toContain(
-      t("master_key_dialog.setup"),
-    );
-    dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-pack]")!.click();
-    await expect.poll(() => dialog()?.isOpen ?? false).toBe(false);
-    expect(overview(el)).toBeTruthy();
+    expect(dialog()?.isOpen).toBe(false);
+    expect(tasks(el)?.querySelector("h2")?.textContent).toBe(t("todo.title"));
+    expect(tasks(el)?.querySelector("[data-test=pack]")).toBeTruthy();
+    expect(tasks(el)?.querySelector("[data-test=dismiss]")).toBeNull();
     expect(api.makeRecoveryPack).not.toHaveBeenCalled();
     expect(api.logout).not.toHaveBeenCalled();
   });
@@ -14527,26 +14663,131 @@ describe("the setup recovery pack at sign-in", () => {
       status: 403,
       code: "management_session.proof_required",
     });
+    pressPack(el);
     await expect.poll(() => dialog()?.isOpen).toBe(true);
     const root = dialog()!.shadowRoot!;
-    root.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
     await expect.poll(() => root.querySelector("wt-form-actions")?.error).toBeTruthy();
     expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
     expect(overview(el)).toBeTruthy();
   });
 
-  it("reports Copy with the confirmed key and allows Continue", async () => {
+  it("refreshes after a download reported later than Close", async () => {
+    const { api, dialog, el } = await enter(true);
+    const used = deferred<boolean>();
+    vi.mocked(api.reportSetupPackUse).mockReturnValue(used.promise);
+    pressPack(el);
+    await flush(el);
+    dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-test=key-continue]")!.click();
+    await flush(el);
+    vi.mocked(api.getStillToDo).mockResolvedValue([]);
+    tasks(el)!.querySelector<HTMLElement>("[data-test=pack]")!.focus();
+    used.resolve(true);
+    await flush(el);
+    expect(tasks(el)?.querySelector("wt-card")).toBeNull();
+    expect(overview(el)!.shadowRoot!.activeElement).toBe(
+      overview(el)!.shadowRoot!.querySelector("h1"),
+    );
+  });
+  it("refreshes the current Overview when the report outlasts the first visit", async () => {
+    const { api, dialog, el } = await enter(true, meResponse.permissions);
+    const used = deferred<boolean>();
+    vi.mocked(api.reportSetupPackUse).mockReturnValue(used.promise);
+    pressPack(el);
+    await flush(el);
+    dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-test=key-continue]")!.click();
+    await flush(el);
+    const first = tasks(el);
+    setLocale("en-GB");
+    await flush(el);
+    expect(tasks(el)).not.toBe(first);
+    expect(tasks(el)?.querySelector("wt-card")).toBeTruthy();
+    vi.mocked(api.getStillToDo).mockResolvedValue([]);
+    used.resolve(true);
+    await flush(el);
+    expect(tasks(el)?.querySelector("wt-card")).toBeNull();
+  });
+  it("returns focus to Overview when Undo finds the task already finished", async () => {
+    const { api, el } = await enter(["email"]);
+    const root = tasks(el)!;
+    root.querySelector<HTMLElement>("[data-test=dismiss]")!.click();
+    await flush(el);
+    vi.mocked(api.getStillToDo).mockResolvedValue([]);
+    root.querySelector<HTMLElement>("button[slot=action]")!.focus();
+    root.querySelector<HTMLElement>("button[slot=action]")!.click();
+    await flush(el);
+    expect(overview(el)!.shadowRoot!.activeElement).toBe(
+      overview(el)!.shadowRoot!.querySelector("h1"),
+    );
+  });
+  it("a double click dismisses just one line and Undo returns focus to it", async () => {
+    const { api, el } = await enter(["cards", "email"]);
+    const root = tasks(el)!;
+    for (const detail of [1, 2]) {
+      root
+        .querySelector<HTMLElement>("[data-test=dismiss]")!
+        .dispatchEvent(new MouseEvent("click", { detail }));
+      await flush(el);
+    }
+    expect(api.dismissTask).toHaveBeenCalledOnce();
+    expect(root.querySelector("wt-toast")!.message).toBe(
+      fill("todo.dismissed", { name: t("alerts.area.payments") }),
+    );
+    root.querySelector<HTMLElement>("button[slot=action]")!.click();
+    await flush(el);
+    expect(root.activeElement).toBe(root.querySelector("[data-test=cards]"));
+  });
+  it("aligns the action column on wide screens", async () => {
+    const before = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(1280, 900);
+      const { el } = await enter(["pack", "cards", "email"]);
+      const root = tasks(el)!;
+      const left = (row: string) =>
+        root.querySelector('[data-test="' + row + '"]')!.getBoundingClientRect().left;
+      const title = root.querySelector("strong")!.getBoundingClientRect();
+      const sentence = root.querySelector("p")!.getBoundingClientRect();
+      expect(title.right).toBeLessThanOrEqual(sentence.left);
+      expect(sentence.right).toBeLessThanOrEqual(left("pack"));
+      expect(left("pack")).toBe(left("email"));
+      expect(left("cards")).toBe(left("email"));
+      const row = root.querySelector("section")!;
+      const end = Math.max(
+        ...[...root.querySelectorAll(".actions")].map(
+          (actions) => actions.lastElementChild!.getBoundingClientRect().right,
+        ),
+      );
+      expect.soft(end).toBeCloseTo(row.getBoundingClientRect().right, 0);
+      await page.viewport(390, 900);
+      expect(getComputedStyle(row).rowGap).toBe("4px");
+      const bottom = row.querySelector("p")!.getBoundingClientRect().bottom;
+      expect(row.querySelector(".actions")!.getBoundingClientRect().top - bottom).toBe(8);
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+  it("offers Try again when Overview cannot confirm the same pack", async () => {
+    const { api, el, dialog } = await enter(true);
+    vi.mocked(api.markRecoveryPackReceived).mockRejectedValue({ code: "connection.failed" });
+    api.getRecoveryPackStatus = vi.fn().mockRejectedValue(new Error("offline"));
+    pressPack(el);
+    await expect
+      .poll(() =>
+        dialog()?.shadowRoot?.querySelector("[data-test=retry-pack]")?.textContent?.trim(),
+      )
+      .toBe(t("recovery_pack_dialog.try_again"));
+  });
+  it("reports Copy with the confirmed key and allows Close", async () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
-    const { api, dialog } = await enter(true);
+    const { api, dialog, el } = await enter(true);
+    pressPack(el);
     await expect.poll(() => dialog()?.isOpen).toBe(true);
     const root = dialog()!.shadowRoot!;
-    root.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
     await expect.poll(() => root.querySelector("wt-master-key-box")).not.toBeNull();
     setLocale("en-GB");
     await expect
       .poll(() => root.querySelector("[data-test=shown-lead]")?.textContent)
       .toBe(
-        "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
+        "You need this recovery pack to open your backups. Keep it somewhere safe, away from the box.",
       );
     expect(api.makeRecoveryPack).toHaveBeenCalledWith(
       expect.objectContaining({ newMasterKey: true, pendingOnly: true }),
@@ -14556,17 +14797,25 @@ describe("the setup recovery pack at sign-in", () => {
       .shadowRoot!.querySelector<HTMLElement>("[data-test=copy]")!
       .click();
     await expect.poll(() => root.querySelector("[data-test=key-continue]")).not.toBeNull();
+    expect(api.reportSetupPackUse).toHaveBeenCalledTimes(2);
     expect(write).toHaveBeenCalledWith("sample key");
     expect(api.reportSetupPackUse).toHaveBeenCalledWith("sample key");
   });
 
   it("skips a taken pack and never asks for a non-administrator", async () => {
     const taken = await enter(false);
-    expect(taken.api.getSetupPackPending).toHaveBeenCalledOnce();
+    expect(taken.api.getStillToDo).toHaveBeenCalledOnce();
     expect(taken.dialog()?.isOpen).toBeFalsy();
+    expect(tasks(taken.el)?.querySelector("wt-card")).toBeNull();
     cleanupWidgets();
     const staff = await enter(true, ["venue.view"]);
     expect(overview(staff.el)).toBeTruthy();
-    expect(staff.api.getSetupPackPending).not.toHaveBeenCalled();
+    expect(staff.api.getStillToDo).not.toHaveBeenCalled();
   });
+});
+
+it("Basque pack and open tasks name the Waitron box", () => {
+  setLocale("eu-ES");
+  for (const key of ["master_key_shown.lead", "todo.email", "todo.backups"] as const)
+    expect.soft(t(key)).toContain("Waitron zerbitzari");
 });

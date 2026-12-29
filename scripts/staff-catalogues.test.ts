@@ -2682,7 +2682,7 @@ const topics: {
     english: Object.fromEntries(
       Object.entries(dashboardEnglish).filter(
         ([key]) =>
-          /^(backup_check|backup_evidence|backup_key_dialog|master_key_dialog|master_key_refusal|master_key_shown|recovery_pack_dialog)\./.test(
+          /^(backup_check|backup_evidence|backup_key_dialog|master_key_dialog|master_key_refusal|master_key_shown|todo|recovery_pack_dialog)\./.test(
             key,
           ) || ["action.decrease", "action.increase", "problem_report.title"].includes(key),
       ),
@@ -3927,7 +3927,7 @@ function dashboardDeviceCodeText(
 
 function dashboardBoxAndCloudWords(strings: Strings): Strings {
   const sections =
-    /^(servers|handover_intervals|returned_invoices|copied_bills|backup|recovery_pack|stream|backup_check|backup_evidence|backup_key_dialog|master_key_dialog|master_key_refusal|master_key_shown|recovery_pack_dialog|cloud|members|email)\./;
+    /^(servers|handover_intervals|returned_invoices|copied_bills|backup|recovery_pack|stream|backup_check|backup_evidence|backup_key_dialog|master_key_dialog|master_key_refusal|master_key_shown|todo|recovery_pack_dialog|cloud|members|email)\./;
   const sharedKeys =
     /^(action\.(decrease|increase)|problem_report\.title|box_status\.bucket\.ok)$|^box_status\.spare\./;
   return Object.fromEntries(

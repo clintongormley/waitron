@@ -11,6 +11,7 @@ const COPY: MasterKeyBoxCopy = {
   print: "Print",
   copy: "Copy",
   copied: "Copied.",
+  downloaded: "Download started.",
   copyFailed: "Copy did not work.",
   printFailed: "Print did not open.",
 };
@@ -85,7 +86,11 @@ test("draws no name line for a key with no name", async () => {
 });
 
 test("without a pack PDF it offers only Copy", async () => {
-  const { el } = await box({ pdfUrl: undefined });
+  const { el, used } = await box({ pdfUrl: undefined });
+  const downloads = captureDownloads();
+  el.download();
+  expect(downloads).toEqual([]);
+  expect(used).toEqual([]);
   expect(part(el, "download")).toBeNull();
   expect(part(el, "print")).toBeNull();
   expect(words(el, "copy")).toBe("Copy");
@@ -99,6 +104,9 @@ test("Download saves the PDF under its file name and says so", async () => {
     { href: "blob:pack", name: "waitron-recovery-pack-3.pdf", onPage: true },
   ]);
   expect(used).toEqual(["download"]);
+  expect(el.shadowRoot!.querySelector("[role=status]")?.textContent?.trim()).toBe(
+    "Download started.",
+  );
   expect(document.querySelectorAll("a[download]")).toHaveLength(0);
 });
 

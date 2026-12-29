@@ -4,9 +4,9 @@ A **Còpies de seguretat**, al tauler, tria on vols guardar les còpies i prepar
 
 ## Paquet de recuperació {#recovery-pack}
 
-Si veus un codi en la pantalla del servidor, escaneja’l amb un telèfon connectat a la mateixa xarxa. Inicia la sessió i obri **Paquet de recuperació** en el telèfon. Escanejar el codi no crea cap paquet ni cap clau mestra nova.
+Si veus un codi en la pantalla del servidor, escaneja’l amb un telèfon connectat a la mateixa xarxa. Inicia la sessió en el telèfon. Escanejar el codi no crea cap paquet ni cap clau mestra nova.
 
-Si no vas guardar el paquet durant la configuració, inicia la sessió al tauler com a administrador. Si al servidor no li consta que s’haja guardat el paquet, tria **Crea una clau mestra nova**. Descarrega o imprimix el paquet o copia la clau. Si tries **Para**, la sessió es manté oberta i el tauler torna a oferir el paquet la pròxima vegada que un administrador inicie la sessió.
+Si ningú va guardar el paquet de recuperació, inicia la sessió com a administrador al tauler del restaurant real. A **Visió general**, a **Pendent de fer**, tria **Descarrega un paquet de recuperació nou**. Guarda també el paquet anterior si el tens. El necessites per a obrir les còpies de seguretat anteriors.
 
 A **Còpies de seguretat**, obri **Paquet de recuperació** i tria **Imprimix**. Escriu la clau mestra, torna a triar **Imprimix el paquet de recuperació** i torna a iniciar la sessió si se’t demana. Tria **Descarrega el PDF** o **Obri per a imprimir** i imprimix el paquet dos vegades. Guarda cada un sota clau en un lloc diferent, fora del servidor: si perds el servidor i un dels paquets, l’altre encara obri les teues còpies.
 

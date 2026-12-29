@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import type { WtDialog, WtMasterKeyInput } from "@waitron/ui";
+import { PACK_WARNING } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { DashboardApi } from "../api/client.js";
 import type { MadeRecoveryPack, RecoveryPackStatus } from "../api/backup-api.js";
@@ -371,6 +372,48 @@ describe("the new master key", () => {
   const KEY = "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5";
   const NAME = "2026-11-23 · QZJV";
 
+  it("downloads the pending pack once from Overview, only after confirmation", async () => {
+    setLocale("en-GB");
+    const api = stubApi();
+    api.makeRecoveryPack.mockResolvedValue({
+      pdf: pdf(),
+      number: 4,
+      madeAt: "2026-11-23T09:00:00.000Z",
+      fileName: "live.pdf",
+      masterKey: { key: KEY, name: NAME },
+    });
+    const answer = deferred<undefined>();
+    api.markRecoveryPackReceived.mockReturnValue(answer.promise);
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const { el } = await mountWidget<RecoveryPackDialog>("dashboard-recovery-pack-dialog", {
+      api: api as unknown as DashboardApi,
+    });
+    el.downloadPendingPack();
+    await el.updateComplete;
+    expect(api.makeRecoveryPack).toHaveBeenCalledWith({
+      locale: "en",
+      newMasterKey: true,
+      pendingOnly: true,
+    });
+    await expect.poll(() => api.markRecoveryPackReceived.mock.calls.length).toBe(1);
+    expect(clicked).not.toHaveBeenCalled();
+    expect(api.reportSetupPackUse).not.toHaveBeenCalled();
+    answer.resolve(undefined);
+    await expect.poll(() => words(inBox(el, "downloaded"))).toBe("Download started.");
+    expect(clicked).toHaveBeenCalledOnce();
+    expect((clicked.mock.contexts[0] as HTMLAnchorElement).download).toBe("live.pdf");
+    expect(api.reportSetupPackUse).toHaveBeenCalledWith(KEY);
+    expect(el.shadowRoot!.textContent).toContain(
+      "If you have an earlier recovery pack, keep it: it opens your earlier backups.",
+    );
+    const close = button(el, "key-continue")!;
+    expect(words(close)).toBe("Close");
+    expect(close.slot).toBe("cancel");
+    expect(close.getAttribute("variant")).toBe("secondary");
+    close.click();
+    await expect.poll(() => el.isOpen).toBe(false);
+  });
+
   async function shown(locale: Parameters<typeof setLocale>[0] = "en-GB") {
     setLocale(locale);
     const api = stubApi();
@@ -392,17 +435,17 @@ describe("the new master key", () => {
     [
       "en-GB",
       "Recovery pack",
-      "Download or print the recovery pack, then keep it somewhere safe, away from this box.",
-      "This is the only time the master key is shown.",
-      `Master key · ${NAME}`,
+      "You need this recovery pack to open your backups. Keep it somewhere safe, away from the box.",
+      "This recovery pack is shown only once.",
+      `Master key · made on 23 Nov 2026`,
       ["Download", "Print", "Copy"],
     ],
     [
       "es-ES",
       "Paquete de recuperación",
-      "Descarga o imprime el paquete de recuperación y guárdalo en un lugar seguro, lejos de este servidor.",
-      "Esta es la única vez que se muestra la clave maestra.",
-      `Clave maestra · ${NAME}`,
+      "Necesitas este paquete de recuperación para abrir tus copias de seguridad. Guárdalo en un lugar seguro, lejos del servidor.",
+      "Este paquete de recuperación solo se muestra una vez.",
+      `Clave maestra · creada el 23 nov 2026`,
       ["Descargar", "Imprimir", "Copiar"],
     ],
   ] as const)(
@@ -413,6 +456,12 @@ describe("the new master key", () => {
       expect(dialog.heading).toBe(heading);
       const root = el.shadowRoot!;
       expect(words(root.querySelector("[data-test=shown-lead]"))).toBe(lead);
+      expect(
+        root.querySelector('wt-banner[tone="warning"] [data-test=shown-warning]'),
+      ).toBeTruthy();
+      const warningText = el.shadowRoot!.querySelector("[data-test=shown-warning]")!;
+      expect(getComputedStyle(warningText).fontWeight).toBe("400");
+      expect(getComputedStyle(warningText.closest("wt-banner")!).borderRadius).toBe("8px");
       expect(words(root.querySelector("[data-test=shown-warning]"))).toBe(warning);
       expect(root.querySelector("[data-test=backup-key-unchanged]")).toBeNull();
       expect(words(inBox(el, "master-key-name"))).toBe(name);
@@ -425,6 +474,12 @@ describe("the new master key", () => {
     },
   );
 
+  it("uses the Valencian warning in the pack window", async () => {
+    const { el } = await shown("ca-ES-valencia");
+    expect(words(el.shadowRoot!.querySelector("[data-test=shown-warning]"))).toBe(
+      PACK_WARNING["ca-ES-valencia"],
+    );
+  });
   it("reports the new key when the Backups card hands over its PDF", async () => {
     const { api, seen } = await shown();
     expect(api.reportSetupPackUse).not.toHaveBeenCalled();
@@ -493,6 +548,7 @@ describe("the new master key", () => {
     const first = await shown();
     inBox(first.el, "download")!.click();
     await expect.poll(() => button(first.el, "key-continue")).not.toBeNull();
+    expect(words(inBox(first.el, "downloaded"))).toBe("Download started.");
     expect(clicked).toEqual([
       {
         href: expect.stringMatching(/^blob:/),
@@ -546,7 +602,7 @@ describe("the new master key", () => {
     expect(prompt).toHaveBeenCalledOnce();
     expect(makes).toBe(2);
     expect(inBox(el, "master-key")!.textContent).toBe(KEY);
-    expect(words(inBox(el, "master-key-name"))).toBe(`Master key · ${NAME}`);
+    expect(words(inBox(el, "master-key-name"))).toBe(`Master key · made on 23 Nov 2026`);
   });
 
   it("shows no key when the box answered without one, and closes as a made pack", async () => {
@@ -644,9 +700,13 @@ describe("confirming the new master key", () => {
     button(el, "make-pack")!.click();
     await expect.poll(() => inBox(el, "master-key")?.textContent).toBe(KEY);
     expect(seen).toHaveLength(1);
-    expect(words(el.shadowRoot!.querySelector("[data-test=backup-key-unchanged]"))).toBe(
-      "The box took the new master key, but backups still use the old backup key.",
-    );
+    expect(
+      words(
+        el.shadowRoot!.querySelector(
+          'wt-banner[tone="warning"][role=alert] [data-test=backup-key-unchanged]',
+        ),
+      ),
+    ).toBe("The box took the new master key, but backups still use the old backup key.");
   });
 
   it("after two failed confirms, a status naming the new key as current but an older backup key shows the key and says the backup key stayed the same", async () => {
@@ -752,6 +812,9 @@ describe("confirming the new master key", () => {
         locale,
       );
       expect(words(el.shadowRoot!.querySelector("[data-test=not-known]"))).toBe(text);
+      expect(
+        el.shadowRoot!.querySelector("[data-test=not-known] wt-banner[tone=warning]"),
+      ).toBeTruthy();
       expect(el.shadowRoot!.querySelector("[data-test=not-known]")!.getAttribute("role")).toBe(
         "alert",
       );
