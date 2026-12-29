@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { registerIcons } from "@waitron/ui";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
+import { DASHBOARD_ICONS } from "../icons.js";
 import { pressOnBox } from "../testing/phone-press.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLivePack } from "./go-live-pack.js";
@@ -16,6 +19,7 @@ import {
 } from "./go-live-pack.test-support.js";
 import "./go-live-pack.js";
 
+registerIcons(DASHBOARD_ICONS);
 beforeEach(() => {
   setLocale("en-GB");
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
@@ -49,10 +53,21 @@ async function shown(api?: Api) {
 }
 const words = (el: Element) => el.shadowRoot!.textContent!.replace(/\s+/g, " ").trim();
 const heading = (el: Element) => el.shadowRoot!.querySelector("h1")!;
+/** The heading's texts, each as the range it is drawn in. */
+function newsLines(el: Element) {
+  const walk = document.createTreeWalker(heading(el), NodeFilter.SHOW_TEXT);
+  const lines: Range[] = [];
+  while (walk.nextNode()) {
+    if (!walk.currentNode.textContent!.trim()) continue;
+    const line = document.createRange();
+    line.selectNodeContents(walk.currentNode);
+    lines.push(line);
+  }
+  return lines;
+}
 const refusal = (el: Element) => el.shadowRoot!.querySelector("wt-form-actions")!.error;
 
-const LIVE =
-  "Casa Delgado S.L. is live ✓Done: Certificate checked ✓Done: New invoice numbers ready ✓Done: Live restaurant set up ✓Done: Box restarted Next: recovery pack";
+const LIVE = "Casa Delgado S.L. is live Next: recovery pack";
 
 it("says the restaurant is live, with one way on, and sends the box's own screen to the phone", async () => {
   const { el, api } = await open();
@@ -60,6 +75,52 @@ it("says the restaurant is live, with one way on, and sends the box's own screen
   expect(el.shadowRoot!.activeElement).toBe(heading(el));
   pressOnBox(button(el, "make-pack")!);
   expect(api.makeRecoveryPack).not.toHaveBeenCalled();
+});
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+  "says it in one heading, the name on its own line and the mode's name never split, in %s",
+  async (locale) => {
+    setLocale(locale);
+    const { el } = await open();
+    expect(el.shadowRoot!.querySelectorAll("h1")).toHaveLength(1);
+    expect(heading(el).textContent!.replace(/\s+/g, " ").trim()).toBe(
+      fill("go_live.is_live", { name: "Casa Delgado S.L." }),
+    );
+    const [name, rest] = newsLines(el);
+    expect(name!.toString()).toBe("Casa Delgado S.L.");
+    if (locale !== "en-GB")
+      expect(rest!.toString()).toContain(t("mode.live").replace(" ", "\u00a0"));
+    expect(rest!.getBoundingClientRect().top).toBeGreaterThan(name!.getBoundingClientRect().top);
+    expect(rest!.getBoundingClientRect().left).toBe(name!.getBoundingClientRect().left);
+  },
+);
+
+it.each([
+  ["on a phone", 390, 844, 42, false],
+  ["on a wide screen", 1280, 800, 64, false],
+  ["beside the news on a phone held sideways", 844, 390, 42, true],
+])("draws the large tick %s", async (_case, width, height, letters, beside) => {
+  const before = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(width, height);
+  try {
+    const { el } = await open();
+    const mark = el.shadowRoot!.querySelector(".large-success-mark")!;
+    const disc = mark.getBoundingClientRect();
+    const tick = mark.querySelector("wt-icon")!.getBoundingClientRect();
+    const news = heading(el).getBoundingClientRect();
+    expect(getComputedStyle(heading(el)).fontSize).toBe(`${letters}px`);
+    expect([disc.width, disc.height]).toEqual([letters * 1.5, letters * 1.5]);
+    expect(tick.width).toBeCloseTo(letters * 0.9, 1);
+    expect(tick.height).toBeCloseTo(letters * 0.9, 1);
+    if (beside) {
+      expect(news.left).toBeCloseTo(disc.right + 16, 1);
+      expect(news.top).toBeCloseTo(disc.top, 1);
+    } else expect(news.top).toBeCloseTo(disc.bottom + 16, 1);
+    const next = el.shadowRoot!.querySelector("wt-form-actions")!.getBoundingClientRect();
+    expect(next.top).toBeCloseTo(news.bottom + 24, 1);
+  } finally {
+    await page.viewport(before.width, before.height);
+  }
 });
 
 it("makes one pack when Next is pressed twice, and shows it", async () => {

@@ -302,6 +302,8 @@ Spanish written inline in `codes.ts`'s message functions or in components.
 `--wt-font-family-mono` (text read or copied character by character, such as a key or a log line),
 `--wt-font-family-google` (the Google sign-in button only), `--wt-font-size-sm|md|lg|xl`,
 `--wt-font-size-payment-amount` (used by `wt-amount-block`),
+`--wt-font-size-news` (the live page of Go live only: three times the text size, or 64/14 of it on a
+screen over 48rem wide and 30rem high, and at most 16% of the width),
 `--wt-font-weight-normal|medium|bold`, `--wt-google-mark-size`, `--wt-google-mark-gap`,
 `--wt-google-button-line-height`, `--wt-google-button-font-size` and
 `--wt-google-button-font-weight` (Google's sign-in button, which no theme writes),
@@ -1255,10 +1257,11 @@ What each element sends, and what its code does not show at a glance:
   sending; a dialog with no visible `heading` draws no back arrow. `wt-modal` adds
   `size` (unset is `wide`) and `height`. Both send `wt-close`.
 - `largeSuccessMark` and `largeSuccessMarkStyles` draw a check on a solid green disc above
-  a confirmation: pairing, Paid, a refund whose money all went back and is recorded, and the drawer
-  close's done screen. Give the confirmation its own text because the
+  a confirmation: pairing, Paid, a refund whose money all went back and is recorded, the drawer
+  close's done screen, and the live page of Go live. Give the confirmation its own text because the
   mark is decorative. A screen that needs another size or margin sets it on `.large-success-mark`
-  in its own styles, after the shared ones.
+  in its own styles, after the shared ones. The live page of Go live makes the disc one and a half times
+  `--wt-font-size-news`, with the check at 60% of it.
 - `wt-report-dialog`: give it a stable `beforeClose`. Closing, changing `cloud` or removing the dialog
   cancels its preview, save or send request. Dashboard sets `hideDownload` on the box’s own screen. It hides Download and the sentence about keeping a file. For local saving, supply `copy.local`, the
   controller’s `reportId` and `saveProblemReport` on the client. While the report is open, the controller listens for connection changes and hides saving and Cloud delivery offline. Before saving, **Technical details** contains the file

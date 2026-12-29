@@ -28,6 +28,8 @@
   --wt-font-size-kitchen-count: calc(var(--wt-font-size-md) * 24 / 14);
   --wt-font-size-kitchen-note: calc(var(--wt-font-size-md) * 15 / 14);
   --wt-font-size-kitchen-detail: calc(var(--wt-font-size-md) * 19 / 14);
+  /* Go live's live page: follows the venue's text size, normally 42px, and 64px on a wide screen. */
+  --wt-font-size-news: min(calc(var(--wt-font-size-md) * 3), 16vw);
   --wt-card-waiting-amount-size: 2.75rem;
   --wt-card-waiting-time-size: 0.9375rem;
   --wt-card-waiting-ring-size: 96px;
@@ -226,4 +228,10 @@
     color-mix(in srgb, var(--wt-color-surface-lifted) 28%, var(--wt-color-surface)),
     var(--wt-color-surface-lifted)
   );
+}
+
+@media (width > 48rem) and (height > 30rem) {
+  :where([data-wt-theme-root]) {
+    --wt-font-size-news: min(calc(var(--wt-font-size-md) * 64 / 14), 16vw);
+  }
 }

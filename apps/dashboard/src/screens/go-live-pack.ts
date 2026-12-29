@@ -10,17 +10,16 @@ import {
 import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { progressStepsStyles } from "@waitron/ui/src/progress-steps.js";
 import { packWarningStyles } from "@waitron/ui/src/components/wt-master-key-box.js";
 import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
+import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { packCoverLocaleFor } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { NewRecoveryPack, packRefusalText, type PackApi } from "../widgets/new-recovery-pack.js";
-import { ALL_STEPS, goLiveSteps } from "./go-live-progress.js";
 
 /** The live restaurant's recovery pack, as a page. Emits `go-live-done` when the person goes to the
  * Dashboard; its detail is the report of the pack's use, if one was sent. */
@@ -30,7 +29,7 @@ export class GoLivePack extends LitElement {
     baseStyles,
     pageTitleStyles,
     packWarningStyles,
-    progressStepsStyles,
+    largeSuccessMarkStyles,
     css`
       :host {
         display: block;
@@ -38,6 +37,41 @@ export class GoLivePack extends LitElement {
       h1,
       p {
         margin: 0 0 var(--wt-space-3);
+      }
+      .large-success-mark {
+        inline-size: calc(var(--wt-font-size-news) * 1.5);
+        block-size: calc(var(--wt-font-size-news) * 1.5);
+        margin-block: var(--wt-space-3) var(--wt-space-4);
+      }
+      .large-success-mark wt-icon {
+        inline-size: 60%;
+        block-size: 60%;
+      }
+      .news h1 {
+        margin: 0;
+        font-size: var(--wt-font-size-news);
+        font-weight: var(--wt-font-weight-bold);
+        line-height: 1.08;
+        text-wrap: balance;
+      }
+      .news h1 span {
+        display: block;
+      }
+      .news + wt-form-actions {
+        margin-block-start: var(--wt-space-5);
+      }
+      /* A phone held sideways: the button stays on the screen. */
+      @media (width >= 40rem) and (height <= 30rem) {
+        .news {
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr);
+          column-gap: var(--wt-space-4);
+          align-items: start;
+          padding-block-start: var(--wt-space-3);
+        }
+        .large-success-mark {
+          margin-block: 0;
+        }
       }
     `,
   ];
@@ -206,7 +240,6 @@ export class GoLivePack extends LitElement {
     if (this.step === "shown") return this.#pack.renderShown(true, this.#used);
     if (this.step === "not-known") return this.#pack.renderNotKnown(this.#used);
     if (this.step === "taken") return nothing;
-    if (this.step === "start") return goLiveSteps(ALL_STEPS);
     return html`<wt-banner tone="warning"
         ><span slot="message"
           >${alertMessage("backup.recovery_pack_not_received", {})}</span
@@ -215,11 +248,25 @@ export class GoLivePack extends LitElement {
       <p>${t("master_key_shown.earlier")}</p>`;
   }
 
+  /** One sentence in one heading, with the name on a line of its own and the mode's name on one line. */
+  #news() {
+    const mode = t("mode.live");
+    const [before, after] = t("go_live.is_live")
+      .replace(mode, mode.replaceAll(" ", "\u00a0"))
+      .split("{name}");
+    return html`<div class="news">
+      ${largeSuccessMark}
+      <h1>${before}<span>${this.name}</span>${after}</h1>
+    </div>`;
+  }
+
   override render() {
-    return html`<h1>
-        ${this.step === "start" ? fill("go_live.is_live", { name: this.name }) : t("master_key_shown.heading")}
-      </h1>
-      ${this.#body()}
+    return html`${
+        this.step === "start"
+          ? this.#news()
+          : html`<h1>${t("master_key_shown.heading")}</h1>
+              ${this.#body()}`
+      }
       <wt-form-actions
         .error=${this.step === "taken" ? t("master_key_dialog.taken") : this.refusal}
         .stacked=${this.#phone.matches && this.step !== "shown" && (this.refusal !== "" || this.#pack.used)}
