@@ -60,7 +60,7 @@ export interface FloorAnnotator {
       now: Date,
       tableId: string,
       bookingId: string,
-      seat: (party: { name: string; partySize: number }) => Promise<T>,
+      seat: (party: { name: string; partySize: number }, saleIds: readonly string[]) => Promise<T>,
     ): Promise<T>;
   };
 }

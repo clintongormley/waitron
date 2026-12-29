@@ -32,6 +32,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
+import { applySeatedAdvances } from "./booking-advance-take-off.js";
 import { paymentOnAccountLines } from "./bill-advances.js";
 import { checkBookingDelivery, readBookingPaymentDelivery } from "./booking-payment-delivery.js";
 import { wholeCreditGoes } from "./cancel-credit.js";
@@ -347,6 +348,8 @@ export function bookingAdvanceServices(
   const fromDashboard = (): SaleOriginConfig => ({ ...cfg, origin: jobOrigin("dashboard") });
   return {
     withIssuance: (db, fn) => withIssuanceTransaction(db, fn, deps.log),
+    applySeatedAdvances: (tx, tabId, personId, saleIds) =>
+      applySeatedAdvances(tx, deps, fromDashboard(), tabId, personId, saleIds),
     readBookingPaymentDelivery: async (tx, tableId) =>
       readBookingPaymentDelivery(tx, deps, (await receiptFacts(tx, tableId)).departmentId),
     issueBookingAdvance: (tx, req) => issueBookingAdvance(tx, deps, fromDashboard(), req),

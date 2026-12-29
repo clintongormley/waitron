@@ -2809,14 +2809,7 @@ it.each([false, true])(
   async (approval) => {
     const { table, visit, deps, id, basket, billId, partyId } = await prepaidCheckout();
     await withdrawTableOrder(deps, visit.pass, id, true);
-    if (approval)
-      await inTx((tx) =>
-        saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-          doc: { dishes: 40, cents: 799 },
-          expectedRevision: 0,
-          personId: ALEX,
-        }),
-      );
+    if (approval) await db.update(departments).set({ approvalCents: 799 });
     const submissionId = randomUUID();
     const order = {
       ...basket,

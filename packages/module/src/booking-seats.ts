@@ -138,6 +138,12 @@ export interface CreditedAdvance {
 
 /** Core's verbs for a payment a booking receives before its day. */
 export interface BookingAdvanceServices {
+  applySeatedAdvances(
+    tx: Transaction,
+    tabId: string,
+    personId: string,
+    saleIds: readonly string[],
+  ): Promise<void>;
   /** Runs `fn` in a transaction whose issuance refusal is recorded as an incident once it rolls back. */
   withIssuance<T>(db: Database, fn: (tx: Transaction) => Promise<T>): Promise<T>;
   /** For the payments of a booking at `tableId`, or at none yet. */
