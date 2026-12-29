@@ -10951,6 +10951,27 @@ describe("till-app: giving back a bill payment", () => {
     expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "50.00" });
   });
 
+  it("keeps the venue clock when the refund reply omits it", async () => {
+    const refund = refundOf({ appliedAmount: "10.00" });
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([partly]),
+      getBillBalance: vi
+        .fn()
+        .mockResolvedValue({ ...holding(cashPaid), timeZone: "Pacific/Auckland" }),
+      ...refundReasons(),
+      refundBillPayment: vi.fn(async () => givenBack(cashPaid, refund)),
+    });
+    await openTable(el);
+    await openDialog(el, "rest");
+    await press(el, '[data-payment-refund="pay-1"]');
+    await typeRefund(el, "10.00");
+    await chooseRefundReason(el, "Charged twice");
+    await expect.poll(() => refundDialog(el)).toBeNull();
+    expect(dialog(el)!.balance!.timeZone).toBe("Pacific/Auckland");
+    await press(el, '[data-payment-refund="pay-1"]');
+    expect(inRefund(el, "[data-refunded]")?.textContent).toContain("09:10");
+  });
+
   it("offers what is left once the box refuses an amount another till has partly refunded", async () => {
     const elsewhere = { ...cashPaid, refunds: [refundOf({ appliedAmount: "10.00" })] };
     const getBillBalance = vi.fn().mockResolvedValue(holding(cashPaid));
@@ -11518,7 +11539,7 @@ describe("till-app: giving back a bill payment", () => {
       getPartyBills: vi.fn().mockResolvedValue([partly]),
       getBillBalance: vi.fn(async () => {
         if (offline) throw new TypeError("Failed to fetch");
-        return holding(paid());
+        return { ...holding(paid()), timeZone: "Pacific/Auckland" };
       }),
       ...refundReasons(),
       refundBillPayment,
@@ -11550,6 +11571,9 @@ describe("till-app: giving back a bill payment", () => {
       offline = false;
       stream.event("change", '[{"type":"bill_payments"}]');
       await expect.poll(() => dialog(el)!.balance!.payments[0]!.refunds).toHaveLength(1);
+      await expect
+        .poll(() => inRefund(el, "[data-refunded]")?.textContent)
+        .toMatch(/€10.00 refunded.*09:10/);
       expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "50.00" });
     }
     await refundTen();

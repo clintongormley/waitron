@@ -8,6 +8,7 @@ export {
   refundMethodName,
   refundMaximum,
   refundChoices,
+  refundLines,
   refundWayStyles,
   wayLines,
   wayLinesStyles,
@@ -395,6 +396,5 @@ export {
   type HistoryPayment,
   PAYMENT_METHODS,
   paymentHistory,
-  refundHistory,
   billHistoryStyles,
 } from "./bill-money/history.js";

@@ -226,6 +226,7 @@ export function renderBillRefunding(view: {
   api: TillApi;
   open: BillRefunding;
   balance: BillBalance | null;
+  recorded?: BillBalance | null;
   previous?: RefundNotice | null;
   billLabel: string | undefined;
   panelInset: number;
@@ -275,8 +276,8 @@ export function renderBillRefunding(view: {
       .panelInset=${view.panelInset}
       .previous=${view.previous ?? null}
       .payment=${open.payment}
-      .timeZone=${balance?.timeZone}
-      .historyPayments=${open.live?.balance.payments}
+      .timeZone=${view.recorded?.timeZone ?? balance?.timeZone}
+      .recordedPayments=${open.live?.balance.payments ?? view.recorded?.payments.filter((p) => p.id === open.payment.id)}
       .suggested=${overpaid?.destinations ? (open.live?.cashReturned ? open.suggested : excess) : (open.suggested ?? (overpaid && balance ? refundSuggested(balance, open.payment, open.most) : null))}
       .needsApproval=${{
         card: refundNeedsApproval(open.payment, false, view.permissions),
@@ -433,6 +434,7 @@ export class BillRefunds {
         api: this.actions.api,
         open,
         balance: this.#balanceOf(open),
+        recorded: refundBalance(open, this.app.billPaying),
         previous:
           open.live?.cashReturned && !open.busy
             ? {

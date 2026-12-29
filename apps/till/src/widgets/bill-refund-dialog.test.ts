@@ -1074,12 +1074,8 @@ describe("till-bill-refund-dialog: how much and why", () => {
       }),
     });
 
-    const rows = [...root(el).querySelectorAll("wt-menu-row")];
-    await Promise.all(rows.map((row) => row.updateComplete));
     expect(
-      rows.flatMap((row) =>
-        [...row.shadowRoot!.querySelectorAll("[data-refunded]")].map((line) => line.textContent),
-      ),
+      [...root(el).querySelectorAll("[data-refunded]")].map((line) => line.textContent),
     ).toEqual([expect.stringContaining("€20.00 refunded")]);
     expect(field(el, "amount")!.value).toBe("30.00");
   });
@@ -1850,6 +1846,57 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     ...{ ...overpaid, payments: [cash, acme, digits] },
     destinations: [from("cash", "cash"), from("card", digits.id), from("outside_waitron", "acme")],
   };
+  const returned = {
+    id: "r",
+    paymentId: digits.id,
+    submissionId: "s",
+    state: "completed" as const,
+    appliedAmount: "1.00",
+    tipAmount: "0.00",
+    reason: "Error",
+    createdAt: digits.createdAt,
+    completedAt: digits.createdAt,
+  };
+  it.each([
+    [640, 2],
+    [844, 2],
+    [800, 2],
+    [640, 12],
+  ])("shows the amount and keys with three ways at %i with %i refunds", async (height, count) => {
+    const refunds = Array.from({ length: count }, (_, i) => ({ ...returned, id: String(i) }));
+    const refunded = { ...named, payments: [cash, acme, { ...digits, refunds }] };
+    await pageAt(height === 800 ? 1280 : 390, height);
+    const el = await mount({
+      payment: cash,
+      takesCash: true,
+      drawerApi: { refundDrawers: async () => [{ id: "bar", name: "Bar" }] },
+      suggested: "8.00",
+      overpaid: refunded,
+    });
+    sizeActionsAsTheTill(el);
+    const sheet = root(el).querySelector("wt-step-sheet")!;
+    await slidIn(slideOf(sheet).sheet);
+    await expect.poll(() => field(el, "drawer")).not.toBeNull();
+    await settled(el);
+    await settled(el);
+    const view = sheet.shadowRoot!.querySelector("[part=rows]")!.getBoundingClientRect();
+    expect(field(el, "amount")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(view.top - 0.5);
+    expect(
+      root(el).querySelector("till-numeric-pad")!.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(view.bottom + 0.5);
+    expect(root(el).querySelectorAll('[data-way="pay-1"] [data-refunded]')).toHaveLength(count);
+    if (count === 12) {
+      const ways = root(el).querySelector<HTMLElement>("[data-how]")!;
+      ways.scrollTop = ways.scrollHeight;
+      expect(ways.scrollTop).toBeGreaterThan(0);
+    }
+  });
+  it("keeps earlier refunds under their own payment in the older picker", async () => {
+    const payment = { ...digits, refunds: [returned] };
+    const el = await mount({ payment, overpaid: { ...overpaid, payments: [payment, cash] } });
+    expect(root(el).querySelector("wt-answer-row")!.description).toContain("€1.00 refunded");
+    expect(root(el).querySelector("[data-way] [data-refunded]")).toBeNull();
+  });
   it.each([
     { window: "a payment's", width: 390, height: 640, most: 10, hidden: ["h2"] },
     { window: "a payment's", width: 390, height: 844, most: 5, hidden: [] },

@@ -656,7 +656,8 @@ por devolver.
 
 Na xanela de pagamento da conta, escolle **Devolve** a carón do pagamento. A xanela **Devolve un
 pagamento** pregúntache canto queres devolver e por que. O campo **Importe que se devolve** xa
-mostra o importe completo. Para devolver menos, introduce o importe co teclado. A propina só se
+mostra o importe completo.
+Se xa se devolveu parte do pagamento, a xanela mostra cada devolución coa data e a hora. Para devolver menos, introduce o importe co teclado. A propina só se
 devolve co pagamento enteiro. Escolle o **Motivo** na lista. Se o motivo precisa unha
 nota, como no caso de **Outro**, pedirache que a escribas. A nota queda rexistrada como motivo.
 

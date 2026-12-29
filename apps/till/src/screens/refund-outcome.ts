@@ -252,7 +252,7 @@ export function keepPayers(next: BillBalance, prior: BillBalance | null): BillBa
     ...paid,
     payer: paid.payer ?? named.get(paid.id),
   }));
-  return { ...next, payments };
+  return { ...next, timeZone: next.timeZone ?? prior?.timeZone, payments };
 }
 
 export function refundParts(open: BillRefunding, purpose: "approval" | "send") {

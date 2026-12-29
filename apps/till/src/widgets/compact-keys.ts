@@ -172,7 +172,7 @@ export class DialogKeysFit implements ReactiveController {
     const pad = this.#pad();
     const style = getComputedStyle(scroller);
     const padding = [style.paddingBlockStart, style.paddingBlockEnd].map(parseFloat);
-    const overflow = scroller.scrollHeight - scroller.clientHeight;
+    let overflow = scroller.scrollHeight - scroller.clientHeight;
     const step = this.#step;
     const spare = step === 0 ? 0 : step < 3 ? padding[1]! : padding[0]! + padding[1]!;
     if (step < 4 && overflow > spare) {
@@ -183,6 +183,17 @@ export class DialogKeysFit implements ReactiveController {
       return;
     }
     if (pad === null) return;
+    const ways = this.#dialog?.querySelector<HTMLElement>(
+      ":is([data-how],p[data-way]):has([data-refunded])",
+    );
+    if (ways && overflow > 0) {
+      // Leave at least one choice reachable, even when the keys alone fill a sideways phone.
+      ways.style.setProperty(
+        "--refund-room",
+        `max(var(--wt-tap-min), ${ways.offsetHeight - overflow}px)`,
+      );
+      overflow = scroller.scrollHeight - scroller.clientHeight;
+    }
     if (
       overflow > padding[0]! + padding[1]! &&
       this.#dialog?.localName === "wt-step-sheet" &&
@@ -201,6 +212,9 @@ export class DialogKeysFit implements ReactiveController {
   }
 
   #release(): void {
+    this.#dialog
+      ?.querySelector<HTMLElement>("[data-how],p[data-way]")
+      ?.style.removeProperty("--refund-room");
     this.#held?.style.removeProperty("min-block-size");
     this.#held = null;
     this.#gap = Infinity;

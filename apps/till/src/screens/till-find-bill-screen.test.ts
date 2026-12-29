@@ -3900,7 +3900,7 @@ it.each([640, 844, 800])("shows the amount and keys, unmoved, at %i px high", as
   await pageAt(height === 800 ? 1280 : 390, height);
   const held = [{ paymentId: "card", amount: "5.00" }];
   const destinations = ["cash", "card", "outside_waitron"].map((way) => offer(way, "5.00", byCard));
-  const three = { payments: [{}], destinations };
+  const three = { payments: [{ refunds: [completedTip, completedTip] }], destinations };
   const { sheet } = await refundKeptTip("cash", held, () => json({}), true, [bar], "", three);
   await vi.waitFor(() => expect(sheet().querySelector("[name=drawer]")).toBeTruthy());
   const pad = sheet().querySelector("till-numeric-pad")!;
@@ -5513,11 +5513,7 @@ it("shows a kept tip already returned in Bills before another refund", async () 
     "",
     true,
   );
-  const rows = [...sheet().querySelectorAll("wt-menu-row")];
-  await Promise.all(rows.map((row) => row.updateComplete));
-  expect(
-    rows.flatMap((row) =>
-      [...row.shadowRoot!.querySelectorAll("[data-refunded]")].map((line) => line.textContent),
-    ),
-  ).toEqual([expect.stringContaining("€2.00 refunded")]);
+  expect([...sheet().querySelectorAll("[data-refunded]")].map((line) => line.textContent)).toEqual([
+    expect.stringContaining("€2.00 refunded"),
+  ]);
 });

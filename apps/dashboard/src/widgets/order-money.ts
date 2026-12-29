@@ -86,6 +86,7 @@ export function refundFields(
     attempted,
     balance.drawers,
     tip,
+    balance,
   );
   const { cash, outside, paymentId } = fields;
   const payment = balance.payments.find((p) => p.id === paymentId);
@@ -101,7 +102,6 @@ export function refundFields(
       }));
   return {
     ...fields,
-    body: html`${ui.refundHistory(balance.payments, currentLocale(), balance.timeZone)}${fields.body}`,
     needsRefund: !!(outside || needsRefund),
     target: selected,
     title: (bill: string) =>
@@ -157,6 +157,7 @@ export function cardFields(
   attempted = false,
   drawers: NonNullable<OrderMoney["drawers"]> = [],
   keptTip = false,
+  history?: OrderMoney,
 ) {
   const locale = currentLocale();
   const words = billMoneyWords(locale);
@@ -197,6 +198,7 @@ export function cardFields(
   const ways = ui.refundChoices(offers, payments, {
     locale,
     chosen: value.paymentId,
+    history,
     afterCash:
       cash && asksDrawer
         ? ui.cashFrom({

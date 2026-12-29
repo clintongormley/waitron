@@ -1,5 +1,5 @@
 import { keyed } from "lit/directives/keyed.js";
-import { EMPTY_REQUIRED, refundHistory, terminalNotice } from "@waitron/ui";
+import { EMPTY_REQUIRED, refundLines, terminalNotice } from "@waitron/ui";
 import { paymentTakenStyles, refundNotice, type RefundNotice } from "./payment-taken.js";
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
 import {
@@ -121,6 +121,11 @@ export class TillBillRefundDialog extends LitElement {
         min-inline-size: 0;
       }
 
+      [data-refund-payment-choice]::part(description) {
+        white-space: pre-line;
+        color: var(--wt-color-text);
+        font-size: var(--wt-font-size-md);
+      }
       [data-how] {
         display: grid;
         gap: var(--wt-space-2);
@@ -240,7 +245,11 @@ export class TillBillRefundDialog extends LitElement {
   @property({ attribute: false }) panelInset = 0;
 
   @property() timeZone?: string;
-  @property({ attribute: false }) historyPayments?: readonly BillPaymentView[];
+  @property({ attribute: false }) recordedPayments?: readonly BillPaymentView[];
+  get historyPayments() {
+    if (this.overpaid && !this.overpaid.destinations) return undefined;
+    return this.recordedPayments ?? this.overpaid?.payments ?? [this.payment];
+  }
   @property({ attribute: false }) payment!: BillPaymentView;
   @property({ attribute: false }) noticeApi!: Pick<
     import("../api/client.js").TillApi,
@@ -677,7 +686,6 @@ export class TillBillRefundDialog extends LitElement {
         ${payNotice(this.devices?.notice ?? null)}
         ${this.overpaid && !this.terminal ? nothing : refundNotice(this.previous)}
         ${this.overpaid ? (this.overpaid.destinations ? nothing : this.#payments(this.overpaid.payments)) : this.#summary(this.payment)}
-        ${this.terminal ? nothing : refundHistory(this.historyPayments ?? this.overpaid?.payments ?? [this.payment], currentLocale(), this.timeZone)}
         ${step.fields}
       </div>
     `;
@@ -771,7 +779,7 @@ export class TillBillRefundDialog extends LitElement {
             ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
             : t(PAYMENT_METHODS[payment.method])
         }
-        .description=${this.#paid(payment)}
+        .description=${[this.#paid(payment), ...refundLines([payment], currentLocale(), this.timeZone)].join("\n")}
         @click=${() => {
           if (!current) this.#emit("bill-refund-payment", payment);
         }}

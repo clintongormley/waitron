@@ -585,7 +585,8 @@ When a bill's payment needs refunding, start with that payment so you can see ho
 available to refund.
 
 In the bill's payment window, choose **Refund** beside the payment. The **Refund a payment**
-window asks how much to refund and why. The **Amount to refund** already holds the full amount. To
+window asks how much to refund and why. The **Amount to refund** already holds the full amount.
+If part of the payment has already been refunded, the window shows each refund with its time. To
 refund less, type the amount on the keypad. A tip is refunded only with the whole payment. Choose
 the **Reason** from the list. A reason that needs a note, such as **Other**, asks you to type one,
 and the note is recorded as the reason.
