@@ -1025,6 +1025,8 @@ Limits of which paper is the original (A2011):
 
 - While a print is still waiting or being tried, **Reprint** and **Orders** give a DUPLICADO and the original can still
   come out later; **Print again** in Bills moves it once it counts as stuck.
+- For a paid receipt that nothing has tried to print or email, and that is not yet listed as not delivered, **Reprint** and
+  **Orders** give a DUPLICADO, and its original can still print by itself.
 - For an unpaid bill, **Reprint** and **Orders** print the original only once a print of it gave up, and
   all three buttons give a DUPLICADO once staff recorded it as left without paying and its print gave up.
 - The receipt routes behind **Print again**, **Reprint** and **Orders** refuse a full invoice whose print gave up;

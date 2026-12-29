@@ -536,8 +536,8 @@ Wait for any queued original on A4 or by email to finish before choosing Receipt
 
 Choose your printer and press **Print on {printer}** or **Print a copy on {printer}**. For a receipt,
 the original prints if no paper or email of it can have reached the guest; otherwise a marked copy
-prints. If the bill is still unpaid, or the original is still waiting to print, a marked copy can
-print instead. **A4** marks an
+prints. If the bill is still unpaid, or the original has not been sent yet or is still waiting to
+print, a marked copy can print instead. **A4** marks an
 office printer. Before collecting a full invoice, check the notice at the bottom for the destination
 printer. This browser remembers the last accepted printer separately for Receipt and Invoice.
 If that printer is unavailable, choose again. When you open the printer list, a sole available

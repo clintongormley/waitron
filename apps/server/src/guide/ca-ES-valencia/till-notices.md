@@ -150,7 +150,7 @@ tiquet** en ambre fins que se n’imprimix una reimpressió (un tiquet d’estac
 un rebut des de la seua venda) o un reenviament des d’**Impressores**. Un rebut original que no
 s’ha imprès també es torna a provar automàticament cada 10 minuts aproximadament durant un dia
 després de la venda; per imprimir-lo ara, obri’n la venda i prem **Torna a provar d’imprimir
-l’original** en lloc d’imprimir-ne una còpia.
+l’original**.
 
 Si Waitron no es pot connectar a una impressora de cuina, ho continua intentant. Si el compte
 continua obert al tancament del dia, el tiquet pendent es queda a la cua.

@@ -79,8 +79,9 @@ export function printAgainPrinters(
   ];
 }
 
-/** Prints a found receipt from Print again's sheet. `original`: it is a first original, which a bill
- * prints by its own route. All else goes by the copies' route, which also moves a stuck original. */
+/** Prints a found receipt from Print again's sheet. `original`: a first original not listed as not
+ * delivered, which a bill prints by its own route. All else goes by the copies' route, which also
+ * prints a listed original and moves a stuck one. */
 export type FoundReceiptPrint = (
   choice: PrintAgainChoice,
   original: boolean,

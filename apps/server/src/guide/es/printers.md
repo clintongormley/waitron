@@ -207,8 +207,8 @@ Si el panel registró la devolución en este cajón, el recuento ya la incluye a
 
 Si hiciste otro movimiento de efectivo a mano, [regístralo en la caja](table-service.md#drawer-cash-entry).
 
-Pulsa **Reimprimir** para enviar un ticket a otra impresora de tickets activa. Si ya se imprimió
-el original, o puede que sí, obtendrás un duplicado. Para imprimir en A4 una copia de una factura enviada a una
+Pulsa **Reimprimir** para enviar un ticket a otra impresora de tickets activa. Si el original
+ya se imprimió o puede haberse impreso, obtendrás un duplicado. Para imprimir en A4 una copia de una factura enviada a una
 impresora de tickets, usa **Pedidos**.
 
 Puedes elegir un rollo más estrecho para los justificantes de pago y de devolución, los

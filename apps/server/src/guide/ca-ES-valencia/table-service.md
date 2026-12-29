@@ -533,8 +533,8 @@ Espera que acabe qualsevol original en cua en A4 o per correu abans de triar Tiq
 
 Tria la impressora i prem **Imprimix en {printer}** o **Imprimix una còpia en {printer}**. En el cas
 d’un tiquet, s’imprimix l’original si és segur que al client no li ha arribat ni en paper ni per
-correu; si no, una còpia marcada. Si el compte encara no s’ha pagat, o l’original encara està pendent
-d’imprimir, pot eixir una còpia marcada. **A4** identifica una
+correu; si no, una còpia marcada. Si el compte encara no s’ha pagat, o l’original encara no s’ha
+enviat o està pendent d’imprimir, pot eixir una còpia marcada. **A4** identifica una
 impressora d’oficina. Abans de recollir una factura completa, comprova en l’avís de la part de baix la impressora
 de destinació. Este navegador recorda per separat l’última impressora acceptada per a Tiquet i per a Factura.
 Si eixa impressora no està disponible, torna a triar. Quan obris la llista d’impressores, si només n’hi ha una
@@ -1493,7 +1493,7 @@ El que passa després depén del compte:
   **Avisos** del tauler: imprimix-lo des de **Comandes** allí.
 - **Queden diners per cobrar:** Waitron registra la resta com a no pagada. Quan el client torne, obri el compte en
   [**Comptes**](table-service.md#find-a-bill) i cobra’l amb **Cobra**. Si vol un tiquet i ja s’ha
-  imprés, o potser sí, tria **Torna a imprimir** per a donar-li una còpia marcada. Només pots reobrir el compte d’una
+  imprés, o és possible que s’haja imprés, tria **Torna a imprimir** per a donar-li una còpia marcada. Només pots reobrir el compte d’una
   taula per a canviar-lo si almenys un dels plats es va marcar com a servit. Una comanda del Taulell que ha
   quedat així sense pagar no es pot reobrir.
   Si el compte va ser un error, tria-hi **Cancel·la el compte**. Així també se’n cancel·la el tiquet. Servix per al

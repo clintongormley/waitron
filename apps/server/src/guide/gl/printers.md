@@ -218,7 +218,7 @@ Se o panel rexistrou a devolución neste caixón, o reconto xa a inclúe aínda 
 Se fixeches outro movemento de efectivo á man, [rexístrao no punto de venda](table-service.md#drawer-cash-entry).
 
 Escolle **Volve imprimir** para enviar un tícket a outra impresora de tíckets activa.
-Se xa se imprimiu o orixinal, ou pode que si, obterás unha copia marcada. Para obter unha copia A4
+Se xa se imprimiu o orixinal, ou pode que se imprimise, obterás unha copia marcada. Para obter unha copia A4
 dunha factura enviada a unha impresora de tíckets, usa **Pedidos**.
 
 Podes escoller papel máis estreito para xustificantes de pagamento e de devolución,

@@ -562,8 +562,8 @@ en cola en A4 o por correo antes de elegir Ticket para una factura completa.
 
 Elige la impresora y pulsa **Imprimir en {printer}** o **Imprimir una copia en {printer}**. En el
 caso de un ticket, se imprime el original si es seguro que al cliente no le ha llegado ni en papel ni
-por correo; si no, una copia marcada. Si la cuenta sigue sin pagar, o el original aún está pendiente
-de imprimirse, puede salir una copia marcada. **A4**
+por correo; si no, una copia marcada. Si la cuenta sigue sin pagar, o el original aún no se ha
+enviado o está pendiente de imprimirse, puede salir una copia marcada. **A4**
 identifica una impresora de oficina. Antes de recoger una factura completa, comprueba la impresora de
 destino en el aviso inferior. Este navegador recuerda por separado la última impresora que aceptó un
 envío para Ticket y Factura. Si ya no está disponible, vuelve a elegir. Al abrir la lista,
@@ -1495,7 +1495,7 @@ Lo que pasa después depende de la cuenta:
   **Avisos** del panel: imprímelo allí desde **Pedidos**.
 - **Queda dinero por cobrar:** Waitron registra el resto sin pagar. Cuando el cliente vuelva, abre la cuenta en
   [**Cuentas**](table-service.md#find-a-bill) y cobra con **Cobrar**. Si quiere un ticket y ya se ha
-  impreso, o puede que sí, elige **Imprimir otra vez** para darle una copia marcada. Solo puedes reabrir la cuenta de
+  impreso, o puede haberse impreso, elige **Imprimir otra vez** para darle una copia marcada. Solo puedes reabrir la cuenta de
   una mesa para cambiarla si al menos uno de sus platos se marcó como servido. Un pedido de mostrador que
   quedó así sin pagar no se puede reabrir.
   Si la cuenta fue un error, elige allí **Cancelar cuenta**. Así se cancela también su ticket. Sirve para la cuenta de

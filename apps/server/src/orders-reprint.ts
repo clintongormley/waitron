@@ -15,8 +15,8 @@ import type { TradingContext } from "./trading-context.js";
 import { saleOfOrder } from "./orders-sale.js";
 import { billCopiesOf, type ReceiptCopy } from "./receipt-version.js";
 
-/** A copy of each document {@link billCopiesOf} names for the sale {@link saleOfOrder} finds, own
- * documents first; the first's job. A receipt copy files nothing and uses a document job, which cannot open the drawer. */
+/** Prints again each document {@link billCopiesOf} names for the sale {@link saleOfOrder} finds, own
+ * documents first; the first's job. It files nothing and uses document jobs, which cannot open the drawer. */
 export async function reprintOrderReceipt(
   tx: Transaction,
   deps: { backend: FiscalBackend; tradingContext: TradingContext },
