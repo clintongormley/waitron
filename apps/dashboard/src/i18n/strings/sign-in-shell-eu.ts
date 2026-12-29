@@ -275,6 +275,7 @@ export const basqueSignInAndShell = {
   "mode.safe.message":
     "Waitron modu seguruan dago, txartel-irakurgailurik, erreserbarik, lineako eskaerarik eta Waitron Cloud zerbitzurik gabe.",
   "mode.safe.end": "Amaitu modu segurua",
+  "mode.safe.read_only": "Ezin da modu segurua amaitu irakurtzeko soilik den zerbitzari batean.",
   "mode.safe.question": "Modu segurua amaitu nahi duzu?",
   "mode.safe.again": "Waitron abiarazten ez bada, berriro abiaraz dezakezu modu seguruan.",
   "update.message": "Waitron eguneratu da.",

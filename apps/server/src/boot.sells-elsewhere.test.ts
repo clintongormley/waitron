@@ -24,7 +24,7 @@ vi.mock("@hono/node-server", async () => {
 const { startServer, httpPort } = ephemeralServerFixture();
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-it.each(["normal", "safe", "takeover"])("practice box replacement (%s)", async (mode) => {
+it.each(["normal", "safe", "later", "takeover"])("practice box replacement (%s)", async (mode) => {
   const scratch = await mkdtemp(join(tmpdir(), "waitron-boot-elsewhere-"));
   const cloud = await installationFixture(undefined, { startupRenewal: true });
   const apply = vi.spyOn(membership, "applyCloudEmergencyChart");
@@ -36,7 +36,7 @@ it.each(["normal", "safe", "takeover"])("practice box replacement (%s)", async (
     if (mode === "takeover") cloud.revoke("practice chart");
     else {
       cloud.replaceByLiveBox();
-      await cloud.client.refresh();
+      if (mode !== "later") await cloud.client.refresh();
     }
     if (mode !== "normal")
       await writeFile(
@@ -72,18 +72,23 @@ it.each(["normal", "safe", "takeover"])("practice box replacement (%s)", async (
       );
       return;
     }
-    const response = await fetch(`http://127.0.0.1:${httpPort()}/api/device/equipment`, {
-      headers: { [DEV_DEVICE_HEADER]: deviceId },
-    });
-    expect(response.status).toBe(200);
-    const read = (await response.json()) as {
-      notices: { code: string }[];
-      noticesUnavailable: string[];
-    };
-    expect(read.noticesUnavailable).toEqual([]);
-    expect(
-      read.notices.map(({ code }) => code).filter((code) => code.startsWith("venue.")),
-    ).toEqual(["venue.sells_elsewhere"]);
+    await vi.waitFor(
+      async () => {
+        const response = await fetch(`http://127.0.0.1:${httpPort()}/api/device/equipment`, {
+          headers: { [DEV_DEVICE_HEADER]: deviceId },
+        });
+        expect(response.status).toBe(200);
+        const read = (await response.json()) as {
+          notices: { code: string }[];
+          noticesUnavailable: string[];
+        };
+        expect(read.noticesUnavailable).toEqual([]);
+        expect(
+          read.notices.map(({ code }) => code).filter((code) => code.startsWith("venue.")),
+        ).toEqual(["venue.sells_elsewhere"]);
+      },
+      { timeout: 3000 },
+    );
   } finally {
     await server?.close();
     apply.mockRestore();

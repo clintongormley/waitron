@@ -56,7 +56,8 @@ vi.mock("./stripe-account.js", async (original) => {
 const { startServer, httpPort } = ephemeralServerFixture();
 
 const sets = manifestSets();
-describe.each([false, true])("the running server with Payments Off (installed=%s)", (installed) => {
+describe.each(["absent", "off", "safe"])("Payments unavailable (%s)", (mode) => {
+  const installed = mode !== "absent";
   const suite = useVenueDb({
     migrations: migrationOptionsFor(
       sets.filter((set) => installed || set.name !== "payments"),
@@ -114,7 +115,7 @@ describe.each([false, true])("the running server with Payments Off (installed=%s
       );
       await seedModuleSettings(suite.db, {
         "fiscal-none": false,
-        payments: false,
+        payments: mode === "safe",
         "workforce-es": false,
       });
       await suite.db
@@ -157,6 +158,11 @@ describe.each([false, true])("the running server with Payments Off (installed=%s
             values ('retained-payment', 'retained-order', 'operator_script', 'stripe', 'retained-ref', 1000, 'attempting', '2026-11-14T10:00:00.000Z', '2026-11-14T10:00:00.000Z')`);
         });
       }
+      if (mode === "safe")
+        await writeFile(
+          join(scratch, "safe-mode.json"),
+          JSON.stringify({ nodeId: venue.cfg.nodeId }),
+        );
       server = await startServer(env, env, {
         cardPool: ({ db }) => {
           const card = new FakePaymentProvider(db);

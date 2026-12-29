@@ -713,6 +713,7 @@ export async function startupReplacement(
   read: ReadConnection,
   signal: AbortSignal,
   environment: "test" | "production",
+  wentLive?: () => void,
 ) {
   const state = await read().catch((error: unknown) => {
     if (error instanceof AppError && error.code === "cloud.state_invalid") return undefined;
@@ -725,6 +726,7 @@ export async function startupReplacement(
   const value = await readInstallationReply(reply);
   if (reply.status === 403 && object(value) && value.error === "revoked") {
     await checkCurrent(read, state);
+    if (environment === "test" && value.wentLive === true) wentLive?.();
     return environment === "production" ? value.replacementChart : value.emergencyChart;
   }
 }

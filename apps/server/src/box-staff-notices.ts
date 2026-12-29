@@ -203,7 +203,7 @@ const SELLS_ELSEWHERE: StaffNotice = {
 
 type CloudStatusRead = () => Promise<{ installation?: { wentLive?: true } }>;
 
-/** `venue.sells_elsewhere` while the box's saved Cloud connection says that the venue went live on
+/** `venue.sells_elsewhere` while Cloud says that the venue went live on
  * another box. The connection is read here, before the read's write-lock turns. */
 export async function sellsElsewhereNoticeSource(
   status: CloudStatusRead | undefined,

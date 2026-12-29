@@ -267,6 +267,7 @@ export function bootCloud(
   const environment = config.environment === "production" ? "production" : "test";
   const connection = () =>
     createCloudConnection({ ...venue, stateDir: config.stateDir, origin, environment });
+  let wentLive = false;
   const takeover: JobDefinition = {
     name: "cloud.takeover",
     applies: isPrimary,
@@ -275,7 +276,9 @@ export function bootCloud(
     backoff: { firstMs: 60_000, maxMs: 60_000 },
     async pass({ signal }) {
       try {
-        const chart = await connection().startupReplacement(signal);
+        const chart = await connection().startupReplacement(signal, () => {
+          wentLive = true;
+        });
         if (chart !== undefined && !signal.aborted && isPrimary()) {
           if (environment === "test") await applyCloudEmergencyChart(membership, chart, log);
           else {
@@ -292,6 +295,10 @@ export function bootCloud(
   };
   return {
     takeover,
-    savedStatus: environment === "test" ? () => connection().status() : undefined,
+    savedStatus:
+      environment === "test"
+        ? async () =>
+            wentLive ? { installation: { wentLive: true as const } } : connection().status()
+        : undefined,
   };
 }
