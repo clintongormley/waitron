@@ -8015,7 +8015,9 @@ press also needs a proof given after the sign-in, not by it nor by a recovery co
 refuse anybody without the built-in Administrator role (`person_not_allowed`). Live is made from
 practice's own business details as they are at the press. The request says which name and tax ID
 the page showed (`shown`), only to be refused `details_changed` when practice's differ; no other
-detail in it is read. `GET /api/box/go-live/page` gives what that page opens with: practice's name
+detail in it is read. The page takes no certificate file: **Change** and **Replace certificate** open the window of Venue settings
+(`openTaxWindow`, `apps/dashboard/src/tax-window.ts`), and once a window that changed something closes, the page asks
+the box again. `GET /api/box/go-live/page` gives what that page opens with: practice's name
 and tax ID, the certificate card and whether Stripe is on, or the refusal that a run's first look
 or the press's reading and check of the details would give. It leaves out the look's last question,
 whether files can move between the box's folders (`venue_folder`): asking makes and moves folders, and two at once can collide.

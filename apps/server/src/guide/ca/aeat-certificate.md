@@ -51,6 +51,8 @@ Tria el fitxer, introdueix la contrasenya i prem **Continua**. Revisa el nom o r
 En un servidor de preparació pots instal·lar-lo quan vulguis. Les vendes de pràctica no s’envien
 mai a l’Agència Tributària.
 
+En un servidor de preparació, **Canvia** i **Substitueix el certificat**, a la [pàgina Passa a En servei](going-live.md#before-you-start), obren la mateixa finestra, on tries el fitxer.
+
 Si després d’instal·lar-lo no es carreguen les dades del certificat, tria **Torna-ho a provar** per
 llegir el certificat desat sense haver de tornar a instal·lar-lo.
 

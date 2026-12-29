@@ -1,8 +1,60 @@
 # Passa a vendes reals
 
-Un servidor de preparació no es converteix en un de real. Per obrir el restaurant de debò, exporta la configuració amb què has practicat, importa-la en un servidor buit i comença a vendre-hi. Fes-ho quan tinguis el local tancat.
+Quan acabis de practicar, el teu servidor de preparació es converteix en el restaurant de debò des del Tauler. Es queden els productes, les taules, les caixes i el personal, i s’esborra tot el que vas vendre per practicar. Fes-ho amb el local tancat, perquè les caixes s’aturen mentre el servidor es reinicia.
 
-## Abans de començar {#before-you-start}
+Un servidor connectat a Waitron Cloud encara no pot passar a En servei així. En aquest cas, segueix [Passa a En servei en un altre servidor](going-live.md#another-box).
+
+## Abans de passar a En servei {#before-you-start}
+
+Només ho pot fer un administrador que tingui una adreça electrònica al seu compte. Tria **Passa a En servei** a la barra superior del Tauler.
+
+La pàgina mostra el nom o raó social i el NIF que portaran les teves factures i el certificat amb què s’envien les vendes a l’AEAT. Si el nom o el NIF no són correctes, tria **Canvia**. Per fer servir un altre certificat, tria **Substitueix el certificat**, o **Instal·la el certificat** si el servidor no en té cap. Tots obren [la mateixa finestra que Ajustos del local](aeat-certificate.md#dashboard-check). Si el servidor no pot fer servir el certificat, la pàgina diu per què, i **Passa a En servei** apareix quan n’instal·les un que funciona.
+
+**Un restaurant cada vegada.** Si diversos restaurants comparteixen NIF, no triïs **Passa a En servei** en un servidor mentre un altre dels seus estigui passant a En servei, s’estigui configurant o restaurant, estigui prenent el relleu del principal o estigui [recuperant una identitat de facturació en conflicte](box-status.md#invoice-conflict). Comença amb el segon restaurant només quan el primer hagi acabat. Si no, dos servidors poden fer servir els mateixos números de factura, i l’AEAT rebutja les factures d’un dels restaurants.
+
+## Què s’esborra i què es queda {#what-stays}
+
+S’esborren per sempre totes les vendes, les comandes obertes, les reserves, les hores treballades i les compres de Preparació, incloses les reserves futures. Si creus que les voldràs tornar a veure, [descarrega abans una còpia de seguretat](backups.md#download) i desa-la amb el seu [paquet de recuperació](backups.md#recovery-pack). Amb aquesta còpia es restaura un servidor de preparació, no el teu restaurant de debò.
+
+Es queden:
+
+- Els productes, les cartes, les taules i els horaris d’obertura.
+- Els usuaris, amb les mateixes contrasenyes, PIN i claus d’accés, i els torns des d’avui. Tothom menys tu torna a iniciar la sessió.
+- Les caixes i les impressores. No cal tornar-les a vincular.
+- Els lectors de targetes SumUp.
+- La configuració del teu servidor de correu i de les còpies de seguretat.
+
+**Stripe no es queda.** Si el fas servir, els teus lectors de targetes deixen de funcionar fins que [tornis a configurar Stripe](modules.md#set-up) i els afegeixis.
+
+## Passa a En servei {#go-live}
+
+Marca **Entenc que no es pot desfer**, tria **Passa a En servei** i confirma que ets tu si t’ho demana. Llavors la pàgina mostra tres passos:
+
+- **S’està comprovant el teu certificat amb l’Agència Tributària**.
+- **S’està configurant el restaurant En servei**. Pot trigar fins a uns dos minuts i mig, perquè el servidor espera abans de prendre els seus números de factura, per no repetir els d’un restaurant que acabi de passar a En servei. El que venguin les caixes mentrestant encara és de pràctica i també s’esborra.
+- **S’està reiniciant el servidor**. Les caixes tornen a funcionar quan torna el servidor.
+
+Deixa el servidor encès i la pàgina oberta. Si la tanques, el servidor continua igualment: tria **Passant a En servei** a la barra superior del Tauler per veure on és.
+
+Si el servidor no pot comprovar l’hora per internet, la pàgina mostra la seva hora al costat de la del teu dispositiu. Si totes dues són correctes, tria **Confirma l’hora**.
+
+Quan la pàgina diu que el teu restaurant ja està En servei, totes les vendes són reals i s’envien a l’AEAT.
+
+## Desa el paquet de recuperació {#save-pack}
+
+Tria de seguida **Següent: paquet de recuperació** i descarrega, imprimeix o copia el paquet. El necessites per obrir les còpies de seguretat, així que desa’l en un lloc segur, lluny del servidor. Guarda també el que tenies a Preparació, perquè obre les còpies anteriors. Després tria **Ves al Tauler**.
+
+Si vas sortir sense desar-lo, obre **Visió general** i, a **Pendent de fer**, tria **Descarrega un paquet de recuperació nou**. La mateixa llista mostra què més falta, com ara connectar Stripe.
+
+## Si falla {#if-it-fails}
+
+No es perd res de Preparació, i la pàgina diu per què ha fallat si el servidor ho sap. Tria el botó que ofereix per a aquella causa o **Torna a començar**, o tria **Torna a Preparació** per continuar practicant. Si el servidor ja havia aturat les caixes i no les ha pogut tornar a obrir, no poden vendre fins que triïs **Torna a Preparació**.
+
+Si el servidor es reinicia però el restaurant En servei no s’obre, el servidor mostra una pàgina pròpia. Tria-hi **Torna a Preparació** i introdueix la contrasenya d’un administrador. Un cop obert el restaurant En servei, no hi ha marxa enrere.
+
+## Passa a En servei en un altre servidor {#another-box}
+
+Fes-ho així si el restaurant de debò ha de funcionar en una altra màquina o si el servidor de preparació està connectat a Waitron Cloud. Exportes la configuració amb què has practicat, la importes en un servidor buit i comences a vendre-hi. Fes-ho quan tinguis el local tancat.
 
 Tingues a mà:
 
@@ -26,7 +78,7 @@ L’exportació no inclou les vendes, els dispositius vinculats i la impressora 
 
 ## Configura el servidor nou {#set-up}
 
-**Un restaurant cada vegada.** Si diversos restaurants comparteixen NIF, no configuris un servidor mentre un altre dels seus s’estigui configurant o restaurant, estigui prenent el relleu del principal o estigui [recuperant una identitat de facturació en conflicte](box-status.md#invoice-conflict). Obre la pàgina de configuració només quan aquell servidor hagi acabat. Si aleshores ja la tenies oberta, torna-la a carregar i omple-la una altra vegada, o espera tres minuts des que acabi l’altre servidor abans de triar **Activa aquest servidor**. Si no, dos servidors poden fer servir els mateixos números de factura, i l’AEAT rebutja les factures d’un dels restaurants.
+**Un restaurant cada vegada.** Si diversos restaurants comparteixen NIF, no configuris un servidor mentre un altre dels seus s’estigui configurant o restaurant, estigui passant a En servei, estigui prenent el relleu del principal o estigui [recuperant una identitat de facturació en conflicte](box-status.md#invoice-conflict). Obre la pàgina de configuració només quan aquell servidor hagi acabat. Si aleshores ja la tenies oberta, torna-la a carregar i omple-la una altra vegada, o espera tres minuts des que acabi l’altre servidor abans de triar **Activa aquest servidor**. Si no, dos servidors poden fer servir els mateixos números de factura, i l’AEAT rebutja les factures d’un dels restaurants.
 
 Connecta el servidor nou a la xarxa del local i engega’l. Mentre el de preparació estigui engegat, `waitron.local` pot obrir aquell, així que fes servir l’adreça amb números que mostra la pantalla del nou, com ara `http://192.168.1.21/setup/trust`. Un servidor que has restablert es continua obrint a `waitron.local`.
 

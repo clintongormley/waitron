@@ -527,6 +527,10 @@ perquè no pot comprovar el certificat del servidor de correu.
 Abans de cobrar res més, compara els dos imports de l’avís, el que ha demanat Waitron i el que
 ha comunicat el proveïdor de la targeta. Comprova el càrrec al tauler del proveïdor.
 
+## Passa a En servei des de Preparació {#go-live}
+
+Un servidor de preparació passa a En servei des de la pàgina **Passa a En servei**, no des d’Estat del servidor. Segueix [Passa a vendes reals](going-live.md). Si el servidor no té connexió a internet o li falta espai, el botó d’aquella pàgina obre Estat del servidor, on pots [comprovar la xarxa](box-status.md#network) o [alliberar espai](box-status.md#free-space).
+
 ## Com apagar aquest servidor {#shutdown}
 
 Si el servidor principal funciona sol i no envia còpies a Waitron Cloud, pots apagar-lo quan tens les

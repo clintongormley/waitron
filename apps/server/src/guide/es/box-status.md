@@ -534,6 +534,10 @@ Si no coincide un importe de tarjeta, lee las dos cifras de la alerta antes de v
 lo que solicitó Waitron y lo que indicó el proveedor de pagos. Comprueba el cobro en el panel del
 proveedor.
 
+## Pasar a En vivo desde Preparación {#go-live}
+
+Un servidor de preparación pasa a En vivo desde la página **Pasar a En vivo**, no desde Estado del servidor. Sigue [Pasar a ventas reales](going-live.md). Si el servidor no tiene conexión a internet o le falta espacio, el botón de esa página abre Estado del servidor, donde puedes [comprobar la red](box-status.md#network) o [liberar espacio](box-status.md#free-space).
+
 ## Apagar este servidor {#shutdown}
 
 En un servidor principal sin servidor de reserva y que no envía copias a Waitron Cloud, puedes apagarlo si las copias de seguridad están activadas y tienes al menos un destino guardado. Si tienes una clave de copia numerada y no hay ajustes de copia guardados, puedes descargar la copia. Abre **Estado del servidor → Servidor** y elige **Apagar este servidor**. Introduce tu contraseña de administrador cuando se te pida. Si necesitas una contraseña, créala primero en **Configuración de la cuenta**. Pide a las personas de la lista que fichen la salida antes de continuar. Para imprimir otra copia del paquete de recuperación, que tiene la clave maestra que necesitarás para restaurar, elige **Imprimir el paquete de recuperación** y escribe la clave maestra, si tienes el permiso **Gestionar el sistema**.

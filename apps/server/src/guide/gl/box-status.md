@@ -489,6 +489,10 @@ porque cunha data tan antiga non pode comprobar o certificado do servidor de cor
 Antes de cobrar máis, le os dous importes do aviso, o que solicitou Waitron e o que comunicou
 o provedor de tarxetas. Comproba o cargo no panel do provedor.
 
+## Pasa a En servizo desde Preparación {#go-live}
+
+Un servidor de preparación pasa a En servizo desde a páxina **Pasa a En servizo**, non desde Estado do servidor. Segue [Pasa a vendas reais](going-live.md). Se o servidor non ten conexión a internet ou lle falta espazo, o botón desa páxina abre Estado do servidor, onde podes [comprobar a rede](box-status.md#network) ou [liberar espazo](box-status.md#free-space).
+
 ## Apaga este servidor {#shutdown}
 
 Nun servidor principal independente que non envía copias a Waitron Cloud, podes apagar o servidor se tes as copias

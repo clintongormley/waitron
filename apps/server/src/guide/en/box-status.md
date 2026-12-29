@@ -488,6 +488,10 @@ early it cannot check the mail server's certificate.
 If a card amount differs, read the alert's two figures before taking any more money: what Waitron
 requested and what the card provider reported. Check the charge in the provider's dashboard.
 
+## Going live from Preparation {#go-live}
+
+A Preparation box goes live from the **Go live** page, not from Box status. Follow [Going live](going-live.md). If the box has no internet connection or too little free space, the button on that page opens Box status, where you can [check the network](box-status.md#network) or [free some space](box-status.md#free-space).
+
 ## Shut down this box {#shutdown}
 
 On a standalone main box that does not send backups to Waitron Cloud, you can shut down if backups are on and you have at least one saved destination. If you have a numbered backup key and no saved backup settings, you can download the backup. Open **Box status → Box** and choose **Shut down this box**. Enter your administrator password when prompted. If you need a password, set one in **Account settings** first. Ask the people listed to clock out before you continue. To print another copy of the recovery pack, which holds the master key you’ll need to restore, choose **Print the recovery pack** and type the master key, if you have **Manage the system** permission.

@@ -44,6 +44,8 @@ Choose the file, enter its password and select **Continue**. Check the legal nam
 
 On a Preparation box you can install it at any time; practice sales are never sent to the tax agency.
 
+On a Preparation box, **Change** and **Replace certificate** on the [Go live page](going-live.md#before-you-start) open the same window, where you choose the file.
+
 If the certificate details fail to load after you install it, select **Try again** to read the saved certificate without installing it again.
 
 If AEAT answers with an error, or the check fails unexpectedly, while you replace a certificate, the

@@ -52,6 +52,8 @@ Escolle o ficheiro, introduce o contrasinal e preme **Continúa**. Revisa o nome
 Nun servidor de preparación podes instalalo cando queiras. As vendas de práctica nunca se envían
 á AEAT.
 
+Nun servidor de preparación, **Cambia** e **Substitúe o certificado**, na [páxina Pasa a En servizo](going-live.md#before-you-start), abren a mesma xanela, onde escolles o ficheiro.
+
 Se os datos do certificado non se cargan despois de instalalo, preme **Téntao de novo**
 para ler o certificado gardado sen volver instalalo.
 
