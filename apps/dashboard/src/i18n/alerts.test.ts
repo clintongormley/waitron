@@ -2976,9 +2976,9 @@ it("describes the spare copy separately from the live backup in Galician", () =>
   );
 });
 
-it("names the booking advance still owed after the bill was issued", () => {
+it("names the booking advance still unused after the bill was issued", () => {
   expect(alertMessage("bill.booking_refund_owed", { amount: "40.00" }, "en")).toBe(
-    "The advance payment was not deducted from the bill. €40.00 left to refund.",
+    "A booking's advance payment was not deducted from the bill. €40.00 of it is unused.",
   );
 });
 
@@ -2991,8 +2991,8 @@ it("names the unanswered booking charge and amount", () => {
 it("distinguishes a refused booking charge from one taken without an invoice", () => {
   expect
     .soft(alertMessage("payment.booking_failed", { amount: "10.00" }, "en"))
-    .toBe("The card payment of €10.00 for a booking failed.");
+    .toBe("A card payment of €10.00 for a booking failed. The card was not charged.");
   expect(alertMessage("payment.booking_settle_failed", { amount: "10.00" }, "en")).toBe(
-    "The card was charged €10.00 for a booking, but Waitron could not issue the advance invoice.",
+    "A card payment of €10.00 for a booking was charged, but Waitron could not issue its receipt or invoice. Waitron tries again by itself.",
   );
 });

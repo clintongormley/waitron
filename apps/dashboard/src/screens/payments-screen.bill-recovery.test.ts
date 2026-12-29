@@ -1259,6 +1259,17 @@ describe("a failed read of one of the lists on Check card payments", () => {
     );
   }
 
+  it("names a booking payment without linking to its hidden bill", async () => {
+    const api = listsApi({});
+    vi.mocked(api.listStuckBillPayments).mockResolvedValue([
+      { ...PAYMENT, method: "card", bookingPayment: true },
+    ]);
+    const el = await mount(api, { canViewReport: true });
+    const row = q(el, "[data-test=bill-payment-bp-1]")!;
+    expect.soft(row.querySelector(".stuck-order")?.textContent?.trim()).toBe("Booking payment");
+    expect(row.querySelector("a")).toBeNull();
+  });
+
   it("shows a hidden bill’s payment reference without a broken link", async () => {
     const api = listsApi({});
     vi.mocked(api.listAbandonedRefunds).mockResolvedValue([

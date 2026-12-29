@@ -1,4 +1,5 @@
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
+import { ALL_ALERT_CLAIMS } from "./modules.js";
 import { jobAndBillAlertSources } from "./boot-alerts.js";
 import { createAlertRegistry, readOpenAlerts } from "./alerts.js";
 import { readFindBill } from "./find-bill-bills.js";
@@ -1084,7 +1085,7 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
     expect(await alerts(86_400_000)).toMatchObject([{ screen: "check-card-payments" }]);
     const list = await send(v, "GET", "/management-api/payments/bill-payments");
     expect(await list.json()).toMatchObject([
-      { billPaymentId: id, provider: null, applied: "10.00" },
+      { billPaymentId: id, provider: null, applied: "10.00", bookingPayment: true },
     ]);
     expect((await send(v, "POST", billResolvePath(id))).status).toBe(409);
     expect((await billPaymentOf(id)).state).toBe("pending");
@@ -1148,6 +1149,23 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
       .from(incidents)
       .where(eq(incidents.code, "payment.booking_settle_failed"));
     expect(rows.map((row) => row.workingOrderId).sort()).toEqual(orders.sort());
+    const now = new Date(Date.now() + 3_601_000);
+    const registry = createAlertRegistry({
+      claims: ALL_ALERT_CLAIMS,
+      sources: jobAndBillAlertSources(
+        () => ({}),
+        () => now,
+        { current: [] },
+      ),
+    });
+    const alerts = await withTransaction(suite.db, (tx) =>
+      readOpenAlerts(tx, { registry, now, log: noopLog }, new Set(["hardware.manage"])),
+    );
+    expect.soft(alerts.filter((a) => a.code === "payment.booking_unresolved")).toEqual([]);
+    expect(alerts.filter((a) => a.code === "payment.booking_settle_failed")).toMatchObject([
+      { screen: "check-card-payments" },
+      { screen: "check-card-payments" },
+    ]);
     expect((await settle()).received).toBe(2);
   });
 

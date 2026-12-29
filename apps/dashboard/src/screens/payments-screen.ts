@@ -1085,6 +1085,7 @@ export class PaymentsScreen extends LitElement {
   }
 
   #billOrder(row: StuckBillPaymentRow | StuckBillRefundRow | StuckTenderRefundRow): string {
+    if ("bookingPayment" in row && row.bookingPayment) return t("orders.detail.booking_payment");
     if ("saleId" in row) return fill("payments.tender.sale", { id: row.invoiceNumber });
     const order = t("payments.stuck.order").replace("{number}", String(row.orderNumber));
     return row.label ? `${order} · ${row.label}` : order;
@@ -1396,6 +1397,13 @@ export class PaymentsScreen extends LitElement {
     return t("payments.bill.state_missing");
   }
 
+  #billReference(row: StuckBillPaymentRow | StuckBillRefundRow) {
+    const name = this.#billOrder(row);
+    return "bookingPayment" in row && row.bookingPayment
+      ? name
+      : this.#billLink(row.workingOrderId, name);
+  }
+
   #billLink(id: string, text: string) {
     if (!this.canViewReport) return text;
     return html`<a href=${orderDetailPath(this.#url, "orders", id)}>${text}</a>`;
@@ -1451,9 +1459,7 @@ export class PaymentsScreen extends LitElement {
     const kind = target.kind === "payment" ? "bill-payment" : "bill-refund";
     return html`<li class="stuck" data-test=${`${kind}-${id}`}>
       <div class="stuck-body">
-        <p class="stuck-order">
-          ${this.#billLink(target.row.workingOrderId, this.#billOrder(target.row))}
-        </p>
+        <p class="stuck-order">${this.#billReference(target.row)}</p>
         <dl class="stuck-details">
           <dt>${t("payments.stuck.device")}</dt>
           <dd data-test="stuck-device">${sourceLabel(target.row)}</dd>
@@ -1900,7 +1906,7 @@ export class PaymentsScreen extends LitElement {
     const id = row.partialRefund!.paymentId;
     return html`<li class="stuck" data-test=${`partial-refund-${id}`}>
       <div class="stuck-body">
-        <p class="stuck-order">${this.#billLink(row.workingOrderId, this.#billOrder(row))}</p>
+        <p class="stuck-order">${this.#billReference(row)}</p>
         <p>${this.#providerName(row.provider!)} · ${this.#partialAmounts(row)}</p>
         ${row.billState === "failed" ? html`<p>${t("payments.partial.failed_link")}</p>` : nothing}
       </div>
