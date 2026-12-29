@@ -41,7 +41,11 @@ import type { Logger } from "./logger.js";
 import { pinnedAt } from "./issue-moment.js";
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import { deliverDepartureReceipt } from "./receipt-undelivered.js";
-import { refuseBillPaymentInFlight, settleIssuedOwingNothing } from "./till-sale.js";
+import {
+  completePrepaidBooking,
+  refuseBillPaymentInFlight,
+  settleIssuedOwingNothing,
+} from "./till-sale.js";
 import { markOrderPlaced } from "./working-order-counter.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
@@ -425,5 +429,6 @@ export async function insertDeparture(
       recordedAt: nowIso(),
     })
     .returning({ id: unpaidDepartures.id });
+  await completePrepaidBooking(tx, workingOrderId);
   return [{ id: row!.id, workingOrderId, saleId, invoiceNumber: numbers.get(saleId)!, amount }];
 }

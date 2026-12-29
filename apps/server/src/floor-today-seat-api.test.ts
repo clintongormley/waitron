@@ -745,6 +745,16 @@ it("credits the booking when a manager seats it from Dashboard", async () => {
     { ...actor, applied: 400 },
     { ...actor, applied: 600 },
   ]);
+  const change = (action: string) =>
+    dashboard.request(`/management-api/bookings/${bookingId}/${action}`, {
+      method: "POST",
+      headers: { cookie: `${MANAGEMENT_COOKIE}=${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ payments: [] }),
+    });
+  const cancel = await change("cancel");
+  expect(await cancel.json()).toMatchObject({ error: { code: "booking.invalid_transition" } });
+  expect(cancel.status).toBe(409);
+  expect((await change("complete")).status).toBe(204);
 });
 
 it("uses the booking's saved party data and links its newly opened bill", async () => {
