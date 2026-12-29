@@ -1,4 +1,4 @@
-import { taxWindow } from "../../test/certificate-window-fixtures.js";
+import { held, taxWindow } from "../../test/certificate-window-fixtures.js";
 import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
@@ -351,6 +351,40 @@ describe("dashboard-aeat-certificate-card", () => {
     }
     expect(root.querySelector(".read-list-shapes")).toBeNull();
   });
+
+  it.each(["pending", "failed"])(
+    "opens Business Change when the first certificate read is %s",
+    async (state) => {
+      const first = held();
+      const request = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(view({}));
+      const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({ request, taxWindow });
+      const host = document.createElement("div");
+      document.body.append(host);
+      hosts.push(host);
+      render(handle.render(), host);
+      const card = host.querySelector("dashboard-aeat-certificate-card")!;
+      await card.updateComplete;
+      if (state === "failed") {
+        first.reject({ code: "server.internal" });
+        await expect
+          .poll(() => card.shadowRoot!.querySelector("[data-first-read-failed]"))
+          .toBeTruthy();
+      }
+      handle.changeTaxDetails!();
+      first.resolve(view({}));
+      await expect
+        .poll(
+          () =>
+            card
+              .shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")
+              ?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-input"]>(
+                "wt-input[name=legalName]",
+              )?.value,
+        )
+        .toBe("Bar");
+      expect(request).toHaveBeenCalledTimes(state === "failed" ? 2 : 1);
+    },
+  );
 
   it("names a failed read and retries the certificate from the keyboard", async () => {
     const { card, request } = await mount(async () => {

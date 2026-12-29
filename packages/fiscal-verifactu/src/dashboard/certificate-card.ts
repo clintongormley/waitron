@@ -230,7 +230,13 @@ export class AeatCertificateCard extends LitElement {
     super.disconnectedCallback();
   }
 
-  async #load(replaced = false): Promise<void> {
+  #reading?: Promise<void>;
+  #load(replaced = false): Promise<void> {
+    this.#reading = this.#read(replaced);
+    return this.#reading;
+  }
+
+  async #read(replaced: boolean): Promise<void> {
     const generation = ++this.#generation;
     try {
       const card = await this.client.read();
@@ -251,11 +257,14 @@ export class AeatCertificateCard extends LitElement {
   }
 
   async openWindow(details: boolean) {
-    const card = this.card;
-    if (!card || this.opening) return;
-    const generation = this.#generation;
+    if (this.opening) return;
     this.opening = true;
+    const reading = this.loadError ? this.#load() : this.#reading;
+    const generation = this.#generation;
     try {
+      await reading;
+      const card = this.card;
+      if (generation !== this.#generation || !card || this.loadError) return;
       const window = await this.taxWindow();
       if (generation === this.#generation)
         this.dialog = { revision: card.revision, window, details };
