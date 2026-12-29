@@ -20,7 +20,7 @@ export interface TicketActions extends EventTarget {
   refundableTenders: RefundableTender[];
   /** Draws Pay on a finished bill that owes again. */
   history?: ReturnType<typeof closedBillHistory>;
-  /** Reopens its bill; undefined while the box would refuse it. */
+  /** Reopens its bill; undefined unless the box says it may be reopened here. */
   reopen?: (() => void) | undefined;
 }
 

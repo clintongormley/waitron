@@ -567,7 +567,7 @@ export class FoundBillOpening {
         throw error;
       }
       if (!current()) return;
-      if (row.reopenedAway) return h.openReopenedBill(workingOrderId);
+      if (row.offTable) return h.openReopenedBill(workingOrderId);
       const pending = h.unansweredWholePayments.get(row.workingOrderId);
       const restored =
         pending === undefined &&

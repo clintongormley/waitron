@@ -576,6 +576,8 @@ is open, uses `reopenBill` and asks for a holder's PIN for an earlier day. That 
 is built. Part of the rest of Task 3.1 was already on `main` (the picker's Reopened, Paid and overpaid
 words), and the till closes a reopened bill with `closeZeroBill`, so check both tasks against the code
 before building more._
+_2026-12-29 (A2531 2c-1): once the table has finished, the paid bill is reopened from its receipt in
+**Bills** and opens on its own screen (`till-reopened-bill-screen`)._
 
 Coordination (the watcher's):
 

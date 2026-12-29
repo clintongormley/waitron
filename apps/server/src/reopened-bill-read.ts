@@ -125,7 +125,7 @@ export async function removableDiscounts(tx: Transaction, billId: string) {
 }
 
 /** Of `billIds`, each one reopened whose table has finished, with when it was paid. */
-export async function readReopenedAway(
+export async function readBillsOffTable(
   tx: Transaction,
   billIds: readonly string[],
 ): Promise<Map<string, { paidAt: string | null }>> {

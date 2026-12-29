@@ -27,7 +27,7 @@ import { billCopiesOf, billDocumentsOf, type ReceiptCopy } from "./receipt-versi
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { Run } from "./till-api-errors.js";
-import { readBillReopening, readReopenedAway } from "./reopened-bill-read.js";
+import { readBillReopening, readBillsOffTable } from "./reopened-bill-read.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import {
   overridePinAttempts,
@@ -42,9 +42,9 @@ import { readClosedCounterOrder, readHeldOrder } from "./working-order-held-read
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
-/** Reopen a closed bill, and close a reopened one. Each answers the bill as {@link readBill} reads it,
- * except that a Counter order, once closed, is read sent or paid, and that a reopened bill whose table
- * has finished also says `atTable: false`. */
+/** Reopen a closed bill, and close a reopened one. Both POSTs answer the bill as {@link readBill} reads
+ * it, except that a Counter order, once closed, is read sent or paid, and that `/reopen` adds
+ * `atTable: false` once the table has finished. */
 export function mountBillReopenApi(
   app: Hono,
   deps: TillApiDeps,
@@ -99,7 +99,7 @@ export function mountBillReopenApi(
           await holdReceiptDiscountsAgain(tx, id);
           // Read before the commit, so an answer that cannot be read leaves the bill closed.
           const bill = await readBill(tx, cfg, id, partyId);
-          return (await readReopenedAway(tx, [id])).has(id) ? { ...bill, atTable: false } : bill;
+          return (await readBillsOffTable(tx, [id])).has(id) ? { ...bill, atTable: false } : bill;
         }),
       );
       return c.json(answer);

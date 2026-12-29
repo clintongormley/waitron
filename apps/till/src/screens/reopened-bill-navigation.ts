@@ -77,7 +77,7 @@ export class ReopenedBillNavigation {
     this.session = opened;
   }
 
-  /** Neither its failure nor its receipt is said: the bill then stays Reopened in Bills. */
+  /** Neither its failure nor its receipt is said; after a failure Bills still lists it as Reopened. */
   #closeIfUnchanged(session: ReopenedBillSession): void {
     const { billId, api, bill } = session;
     if (this.#reopenedHere !== billId || this.#foot(session)?.correction !== "unchanged") return;

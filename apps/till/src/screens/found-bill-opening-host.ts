@@ -38,7 +38,7 @@ export type GivingBack = {
 export interface FoundBillOpeningHost {
   live(): import("../api/live-connection.js").TillLiveConnection | undefined;
   update(): void;
-  /** `here`, from the bill's receipt: whether this till reopened it. */
+  /** `here`, from the bill's table or receipt: whether this till reopened it. */
   openReopenedBill(billId: string, here?: boolean): void;
   api(): TillApi;
   isConnected(): boolean;

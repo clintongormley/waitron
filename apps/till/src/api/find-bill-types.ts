@@ -102,7 +102,7 @@ export interface BillRow {
   state: BillState;
   earlierDay: boolean;
   /** Reopened, and its table has finished. */
-  reopenedAway?: { paidAt: string | null };
+  offTable?: { paidAt: string | null };
   /** The sale the bill issued; absent while it has none. */
   saleId?: string;
   /** That sale was made a full invoice, or reissued by Change customer. */
