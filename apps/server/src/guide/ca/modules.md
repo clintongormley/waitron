@@ -55,9 +55,9 @@ i tria **Reinicia el servidor** quan puguis interrompre el servei. Les caixes es
 Revisa els enviaments a les estacions que el reinici hagi interromput i torna’ls a enviar.
 Les reserves desades es conserven al servidor encara que desactivis Reserves.
 
-Si el servidor principal falla repetidament en arrencar, la pàgina de recuperació ofereix
-**Desactiva Reserves i torna a iniciar**. Obre l’adreça segura i introdueix la contrasenya
-d’un administrador actiu o tria **Atura** per deixar-ho tot igual.
+Si el servidor principal falla repetidament en arrencar, la seva pàgina pot oferir
+**Inicia sense reserves**. Obre la pàgina a l’adreça segura, tria aquesta opció, introdueix la contrasenya
+d’un administrador actiu i tria **Desactiva Reserves i torna a iniciar**, o **Atura** per deixar-ho tot igual.
 Un administrador sense contrasenya no pot fer servir aquesta opció de recuperació.
 
 ## Registra el pagament d’una reserva {#booking-payment-record}

@@ -3,10 +3,6 @@ import { ACCENTED_INPUTS, VERIFACTU_NAMES } from "./english-only-server-fixtures
 const IDENTITY = "Veri*Factu system identity and installation field names";
 
 export const SERVER_NZ_KEEPS = {
-  "apps/server/src/node-entry.test.ts": {
-    reason: "Spanish restore wording on the start page",
-    findings: 1,
-  },
   "apps/server/src/page-test-page.test.ts": {
     reason: "Spanish caption for the tax QR code",
     findings: 1,

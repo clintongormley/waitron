@@ -212,6 +212,7 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
       knownSecrets: NO_SECRETS,
       logDir: stateDir,
       onRetry: vi.fn(),
+      restore: { roots: { stateDir, venueDir: stateDir }, onFinished: vi.fn() },
     });
     const local = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
     expect((await recovery.request("/box-screen")).status).toBe(404);
@@ -230,16 +231,26 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
     await page.goto("https://waitron.local/box-screen");
     next = recovery;
     await page.waitForURL("https://waitron.local/", { timeout: 8500 });
-    const retry = page.locator('form[action="/recovery-api/retry"]');
+    const retry = page.locator('form[action^="/recovery-api/retry"]');
     await retry.waitFor();
-    const poll = await page.waitForResponse("**/box-screen*");
+    expect(await page.getByRole("link", { name: "Report a problem" }).count()).toBe(0);
+    const [home, report] = ["/", "/?report"].map((path) => recovery.request(path, {}, local));
+    expect(await (await report!).text()).toBe(await (await home!).text());
+    const poll = await page.waitForResponse("**/report-sent*");
     expect(poll.status()).toBe(204);
-    expect(await poll.headerValue("X-Waitron-Recovery")).toBe("1");
+    const form = { method: "POST", body: new URLSearchParams({ choice: "keep" }) };
+    const answer = await recovery.request("/recovery-api/restore/discard", form, local);
+    const answered = await browser.newPage();
+    await answered.setContent(await answer.text());
+    expect(await answered.getByRole("heading", { level: 1 }).count()).toBe(1);
+    expect(await answered.getByRole("link", { name: "Report a problem" }).count()).toBe(0);
     await retry.waitFor();
     next = waiting;
     await page.getByText(/North/).first().waitFor();
     next = recovery;
-    await retry.waitFor();
+    await recovery.request("/recovery-api/retry", { method: "POST" }, local);
+    await page.reload();
+    await page.getByText("The box is restarting").waitFor();
     next = setup;
     await page.waitForURL("https://waitron.local/box-screen", { timeout: 8500 });
     await page.getByRole("button", { name: "English" }).click();

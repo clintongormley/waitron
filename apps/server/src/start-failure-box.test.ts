@@ -1,0 +1,354 @@
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import type { Hono } from "hono";
+import { expect, it, vi } from "vitest";
+import { withNodeTransaction, writeNodeMembership } from "@waitron/db";
+import {
+  beginHandoverOperationTx,
+  box,
+  nodePairLink,
+  recordHandoverRestrictionTx,
+  type HandoverOperationState,
+} from "@waitron/node-db";
+import { hashPassword } from "@waitron/identity";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { startAgainMarkerFor, writeStartAgainMarker } from "@waitron/provisioning";
+import { loadBoxEnv } from "./box-env.js";
+import { runEntry, startServerOrFirstSetupResolution } from "./node-entry.js";
+import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
+import { requireSuccessorGone } from "./restore-handover.js";
+import { START_FAILURE_CAUSES } from "./start-failure-cause.js";
+import { writeRelinquishmentMark } from "./stop-mark.js";
+import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
+import { confirmReset, nodeId, useFailedBox } from "./testing/recovery-reset.js";
+import { reportAndPage } from "./testing/start-failure-report.js";
+
+const failedBox = useFailedBox();
+type Arrange = NonNullable<Parameters<typeof failedBox>[2]>;
+type Roots = Awaited<ReturnType<typeof failedBox>>;
+
+const other = randomUUID();
+const inNode =
+  (write: (tx: Parameters<Parameters<typeof withNodeTransaction>[1]>[0]) => Promise<unknown>) =>
+  ({ node }: Parameters<Arrange>[0]) =>
+    withNodeTransaction(node, write);
+const role = (mode: "primary" | "mirror", singletonRole: "primary" | "secondary") =>
+  inNode((tx) => tx.update(box).set({ mode, singletonRole }));
+const link = (kind: "streams" | "serves", state: "pending" | "streaming" | "copied") =>
+  inNode((tx) =>
+    tx.insert(nodePairLink).values({
+      ...{ nodeId, role: kind, state, peerNodeId: other, peerPublicKey: "pub", venueId: "venue" },
+      ...{ storeUrl: "https://spare.test:7443", accessKeyId: "key", keyVersion: 1, ringVersion: 1 },
+      secretCiphertext: new Uint8Array(1),
+      secretIv: new Uint8Array(12),
+      secretAuthTag: new Uint8Array(16),
+    }),
+  );
+const spare = role("mirror", "secondary");
+const paired = link("streams", "streaming");
+const all =
+  (...steps: Arrange[]): Arrange =>
+  async (...given) => {
+    for (const step of steps) await step(...given);
+  };
+const mark =
+  (name: string): Arrange =>
+  async (_databases, stateDir) => {
+    await mkdir(dirname(join(stateDir, name)), { recursive: true });
+    await writeFile(join(stateDir, name), "{}");
+  };
+const move = (from: string, to: string, state: HandoverOperationState = "prepared") =>
+  inNode((tx) =>
+    beginHandoverOperationTx(tx, {
+      ...{ nodeId, operationId: randomUUID(), sourceNodeId: from, destinationNodeId: to },
+      ...{ role: from === nodeId ? "source" : "destination", scenario: "controlled" },
+      ...{ binding: {}, fingerprint: "f", state, waitingReason: null },
+    }),
+  );
+const withAdmin: Arrange = ({ db }) =>
+  seedPersons(db, {
+    ...{ displayName: "Robin", role: "admin", status: "active" },
+    passwordHash: hashPassword("right"),
+  });
+const typed = new URLSearchParams({ choice: "move", password: "right" });
+const superseded = inNode((tx) =>
+  recordHandoverRestrictionTx(tx, {
+    ...{ nodeId, operationId: null, kind: "superseded", successorNodeId: other, membershipTerm: 1 },
+  }),
+);
+
+const entryDeps = ({ stateDir, venueDir }: Roots) => ({
+  args: [],
+  stateDir,
+  venueDir,
+  baseEnv: { WAITRON_HTTP_LANDING_PORT: "0" },
+  loadBoxEnv,
+  readRecoveryState,
+  writeRecoveryState,
+  startServer: vi.fn(),
+  serveRecovery: vi.fn<(app: Hono) => Promise<void>>().mockResolvedValue(),
+  serveStartClockWaiting: () => Promise.reject(new Error("no restore waits here")),
+  installShutdownHandlers: vi.fn(),
+  scheduleStayedUp: vi.fn(),
+  log: vi.fn(),
+  exit: vi.fn(),
+  spareBytes: 0,
+});
+
+/** The page's lines, each heading with its steps, and its rows. */
+async function shown(app: Hono | undefined) {
+  const html = (await reportAndPage(app!)).page.body.replaceAll("&#39;", "'");
+  const plain = html.replace(/<\/?strong>/g, "");
+  const texts = (pattern: RegExp) => [...plain.matchAll(pattern)].map((match) => match[1]!);
+  return {
+    // The report's line stands empty until Waitron has the report.
+    lines: texts(/<p class="line"[^>]*>(.*?)<\/p>/g).filter((line) => line !== ""),
+    ways: texts(/(?:<(?:h2|li)>|value="move">)(.*?)</g),
+  };
+}
+
+async function failedApp(roots: Roots, lastErrorCode: string) {
+  const refusedTriggers = { missing: ["a"], altered: [] };
+  const why = lastErrorCode === MISSING ? { refused: true as const, refusedTriggers } : {};
+  await writeRecoveryState(roots.stateDir, { ...roots.state, lastErrorCode, ...why });
+  const deps = entryDeps(roots);
+  await runEntry(deps);
+  return deps.serveRecovery.mock.calls[0]![0];
+}
+const failedPage = async (roots: Roots, code: string) => shown(await failedApp(roots, code));
+
+const UNUSABLE = "This box cannot be used.";
+const SPARE = "This is the spare box. The main box can keep working without it.";
+const ELSEWHERE = "This restaurant now sells on another box.";
+const LOST = "Sales made after the last backup may be lost.";
+const OFF = "Shut down this box.";
+const SCAN = "Scan the QR code on the spare box with a till or phone on the restaurant's network.";
+const STEPS = [
+  OFF,
+  "Open the setup page of a Waitron box that is not set up yet.",
+  "Choose Join or recover a restaurant, then choose a backup that is not kept on this box.",
+];
+const page = (lines: string[], ...ways: string[]) => ({ lines, ways });
+const NOTHING = page([]);
+const STOPPED = page([UNUSABLE]);
+const RECOVER = page([UNUSABLE, LOST], "Recover the restaurant on another box", ...STEPS);
+const SWITCH = ["Switch to the spare box", OFF, SCAN];
+const IF_OTHER = [
+  "If another box is already set up for this restaurant",
+  OFF,
+  "Scan the QR code on the other box with a till or phone on the restaurant's network.",
+];
+const IF_NONE = "If no other box is set up for this restaurant";
+const BOTH = page([UNUSABLE, LOST], ...IF_OTHER, IF_NONE, ...STEPS);
+const IS_SPARE = page([SPARE]);
+const REPLACED = page([ELSEWHERE, UNUSABLE]);
+
+const UNKNOWN = "server.internal";
+const FULL = "storage.disk_full";
+const MISSING = "append_only.triggers_changed";
+const VERSION = "provisioning.schema_mismatch";
+const WAITING = "handover.placement_failed";
+const COPY = "The emergency copy on this box has not been activated yet.";
+const STUCK = "Part of Waitron is stuck. Turning the box off and on again frees it.";
+const handovers = Object.fromEntries(
+  Object.keys(START_FAILURE_CAUSES)
+    .filter((code) => code.startsWith("handover."))
+    .map((code) => [code, code === WAITING ? NOTHING : RECOVER]),
+);
+const handedOver: Arrange = (_databases, stateDir) => writeRelinquishmentMark(stateDir, nodeId);
+const chart: Arrange = ({ db }) => {
+  const nodes = [{ nodeId, contactUrl: "https://box.test", standing: "sell-only" as const }];
+  return writeNodeMembership(db, signedMembershipDoc(2, { nodes }));
+};
+const elsewhere = { [UNKNOWN]: page([ELSEWHERE]), [VERSION]: REPLACED, [FULL]: REPLACED };
+const WRONG = "deployment.environment_mismatch";
+const NOT_MAIN = "This is not the main box, and it cannot use its data";
+const ORDINARY = "This box cannot use this restaurant&#39;s data";
+const REAL = "The data is from real sales, and this box is set up for practice.";
+const replaced = { ...elsewhere, [WRONG]: page([ELSEWHERE, REAL]) };
+const silent = { [UNKNOWN]: NOTHING, [VERSION]: STOPPED, [FULL]: STOPPED };
+const alone = { [UNKNOWN]: NOTHING, [VERSION]: RECOVER, [FULL]: RECOVER };
+
+it("lists every handover cause", () => {
+  expect(Object.keys(handovers)).toContain(WAITING);
+  expect(Object.keys(handovers).length).toBeGreaterThan(1);
+});
+
+it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction")?]>([
+  ["a main box alone", all(), alone],
+  ["a practice box", all(), silent, "preproduction"],
+  [
+    "a main box with a spare",
+    paired,
+    {
+      [UNKNOWN]: page([], ...SWITCH),
+      [WRONG]: page([REAL], "Open setup"),
+      [FULL]: page([UNUSABLE], ...SWITCH),
+      [MISSING]: page([], ...SWITCH),
+      "migrations.incomplete": page(["The restaurant's data is still on this box."], ...SWITCH),
+      "go_live.swap_unfinished": NOTHING,
+    },
+  ],
+  ["a main box whose invitation nobody used", link("streams", "pending"), alone],
+  ["a spare that became the main box", link("serves", "copied"), alone],
+  [
+    "the spare",
+    all(spare, link("serves", "copied")),
+    {
+      [UNKNOWN]: IS_SPARE,
+      [WRONG]: page([SPARE, REAL]),
+      [VERSION]: page([SPARE, UNUSABLE]),
+      "node.emergency_copy_unactivated": page([COPY, UNUSABLE]),
+      "provisioning.database_holder_stalled": page([STUCK]),
+      ...handovers,
+    },
+  ],
+  ["a spare taking over", all(spare, move(other, nodeId)), { ...silent, ...handovers }],
+  ["a box with a replacement mark", all(paired, mark("replaced.json")), replaced],
+  ["a box with a handover mark", all(paired, handedOver), elsewhere],
+  ["a box with a restriction", all(paired, superseded), elsewhere],
+  ["a main box made secondary", all(paired, role("primary", "secondary")), elsewhere],
+  ["a box its chart shuts out", all(paired, chart), elsewhere],
+  [
+    "a box whose move to another box is open",
+    all(paired, handedOver, superseded, move(nodeId, other)),
+    silent,
+  ],
+  [
+    "a box that stopped selling and has not given up filing",
+    all(paired, superseded, move(nodeId, other, "source_stepped_down")),
+    silent,
+  ],
+  [
+    "a box that gave up filing to another box",
+    all(paired, handedOver, superseded, move(nodeId, other, "filing_relinquished")),
+    elsewhere,
+  ],
+  ["a box being reset", all(paired, mark("reset-request.json")), silent],
+  ["a box joining another", all(mark("pending-adoption.json")), silent],
+  [
+    "a box without a recorded role",
+    inNode((tx) => tx.delete(box)),
+    { "node.state_missing": page([], ...IF_OTHER), [VERSION]: BOTH },
+  ],
+])("%s: the lines and the ways out", async (_, arrange, pages, stamp = "production") => {
+  const roots = await failedBox(stamp, true, arrange);
+  const drawn: Record<string, object> = {};
+  for (const code of Object.keys(pages)) drawn[code] = await failedPage(roots, code);
+  expect(drawn).toEqual(pages);
+});
+
+it.each([
+  ["the spare", spare, NOT_MAIN],
+  ["a replaced box", all(paired, mark("replaced.json")), NOT_MAIN],
+  ["a spare taking over", all(spare, move(other, nodeId)), ORDINARY],
+])(
+  "%s with data of the wrong kind has only Try again, and refuses every form",
+  async (_, given, title) => {
+    const app = await failedApp(await failedBox("production", true, all(withAdmin, given)), WRONG);
+    const { body } = (await reportAndPage(app)).page;
+    const shows = body.match(/(?<=<h1>).*?(?=<)|class="row"|(?<=action=").*?(?=[?"])/g);
+    expect(shows).toEqual([title, "/recovery-api/retry"]);
+    expect((await confirmReset(app)).status).toBe(409);
+    for (const to of ["bookings/off", "go-live/back", "restore/discard", "environment/start-again"])
+      expect([to, (await confirmReset(app, typed, true, undefined, to)).status]).toEqual([to, 409]);
+  },
+);
+
+const garbage = (file: string) => writeFile(file, "x".repeat(4096));
+const folder = (file: string) => rm(file).then(() => mkdir(file));
+it.each<[string, Arrange, ((file: string) => Promise<unknown>) | null, boolean]>([
+  ["a main box", all(), null, false],
+  [
+    "a box that has not given up filing",
+    all(superseded, move(nodeId, other, "source_stepped_down")),
+    null,
+    true,
+  ],
+  ["a box whose move is open", move(nodeId, other), null, true],
+  ["a spare whose node.db is damaged", spare, garbage, true],
+  ["a main box whose node.db is damaged", all(), garbage, true],
+  ["a main box whose node.db is a folder", all(), folder, true],
+])("after Open setup on %s, a restore asks about the other box", async (...given) => {
+  const [, arrange, damage, asks] = given;
+  const roots = await failedBox("production", true, all(withAdmin, arrange));
+  await damage?.(join(roots.venueDir, "node.db"));
+  const app = await failedApp(roots, WRONG);
+  const answer = await confirmReset(app, typed, true, undefined, "environment/start-again");
+  expect(answer.status).toBe(200);
+  expect(existsSync(join(roots.venueDir, "venue.db"))).toBe(false);
+  const refusal = await requireSuccessorGone(roots, nodeId, false).catch(({ code }) => code);
+  expect(refusal).toBe(asks ? "restore.successor_unconfirmed" : undefined);
+});
+
+it.each([
+  ["that was never set up", null, STOPPED],
+  ["that lost its settings", "production" as const, BOTH],
+])("a box %s", async (_, stamp, expected) => {
+  const roots = await failedBox(stamp, false);
+  await writeFile(join(roots.stateDir, "trading.env"), "");
+  expect(await failedPage(roots, FULL)).toEqual(expected);
+});
+
+it.each([
+  ["node.db", spare],
+  ["venue.db", chart],
+])("asks about any other box, and changes nothing, when %s cannot be read", async (file, given) => {
+  const roots = await failedBox("production", true, given);
+  await writeFile(join(roots.venueDir, file), "x".repeat(4096));
+  const settings = `WAITRON_ENV=production\nWAITRON_NODE_ID=${nodeId}\n`;
+  await writeFile(join(roots.stateDir, "trading.env"), settings);
+  await writeRecoveryState(roots.stateDir, FRESH);
+  const deps = entryDeps(roots);
+  const full = Object.assign(new Error("no space left"), { code: "ENOSPC" });
+  await runEntry({
+    ...deps,
+    statfs: async () => ({ bavail: 0, frsize: 1 }),
+    writeRecoveryState: () => Promise.reject(full),
+  });
+  await writeRecoveryState(roots.stateDir, roots.state);
+  await runEntry(deps);
+  const [onFullDisk, app] = deps.serveRecovery.mock.calls.map(([served]) => served);
+  expect(await shown(onFullDisk)).toEqual(BOTH);
+  const ways = async (served: Hono) =>
+    (await reportAndPage(served)).both.match(/class="row"|(?<=action=").*?(?=[?"])/g);
+  expect(await ways(onFullDisk!)).toBeNull();
+  expect(new Set(await ways(app!))).toEqual(new Set(["/recovery-api/retry"]));
+  expect((await confirmReset(app!)).status).toBe(409);
+  const form = new URLSearchParams({ choice: "move", password: "x" });
+  for (const to of ["bookings/off", "go-live/back", "restore/discard"])
+    expect((await confirmReset(app!, form, true, undefined, to)).status).toBe(409);
+});
+
+it.each(["supervised", "direct"])("a start refused on the spare says so (%s)", async (mode) => {
+  const roots = await failedBox("production", true, spare);
+  await writeRecoveryState(roots.stateDir, FRESH);
+  const record = join(roots.stateDir, "flows/setup/record.json");
+  await mkdir(dirname(record), { recursive: true });
+  await writeFile(record, "{}");
+  const attempt = { attemptId: randomUUID(), frozenDigest: "a".repeat(64) };
+  await writeStartAgainMarker(roots, await startAgainMarkerFor(roots, attempt));
+  await writeFile(record, '{"changed":"after the marker"}');
+  const deps = entryDeps(roots);
+  if (mode === "supervised") await runEntry(deps);
+  else
+    await startServerOrFirstSetupResolution(
+      {
+        ...deps.baseEnv,
+        WAITRON_STATE_DIR: roots.stateDir,
+        WAITRON_VENUE_DIR: roots.venueDir,
+      },
+      {},
+      {
+        startServer: deps.startServer,
+        requestRestart: deps.exit,
+        serveResolution: async (app) => {
+          await deps.serveRecovery(app);
+          return { close: async () => {} };
+        },
+      },
+    );
+  expect(await shown(deps.serveRecovery.mock.calls[0]?.[0])).toEqual(IS_SPARE);
+});

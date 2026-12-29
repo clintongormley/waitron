@@ -46,10 +46,9 @@ import {
   writeRecoveryState,
   type RecoveryState,
 } from "./recovery-state.js";
-import { escapeHtml } from "./html-page.js";
-import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
+import { reportAndPage, reportAndPageOf } from "./testing/start-failure-report.js";
 import {
   MASKED_NOTES,
   PLANTED_SECRETS,
@@ -883,12 +882,11 @@ describe("runEntry", () => {
     const d = deps({ stateDir, readRecoveryState, serveRecovery });
     await runEntry(d);
     expect(d.startServer).not.toHaveBeenCalled();
-    const page = await (await serveRecovery.mock.calls[0]![0].request("/")).text();
-    expect(page).toContain(
-      escapeHtml(OPERATOR_WORDS["append_only.triggers_changed"]!["en-GB"].title),
+    const { page, report } = await reportAndPage(serveRecovery.mock.calls[0]![0]);
+    expect(page.body).toContain(
+      "<h1>Waitron stopped to protect this restaurant&#39;s invoices</h1>",
     );
-    expect(page).toContain("<h1>Waitron stopped</h1>");
-    expect(page).toContain("<dt>Missing triggers:</dt> <dd>sales_append_only_delete</dd>");
+    expect(report).toContain("\nMissing triggers: sales_append_only_delete\n");
   });
 
   it("passes the server's OWN migrations root, never the bundle-relative null", async () => {
@@ -1268,8 +1266,8 @@ describe("runEntry", () => {
     expect(reported).toContain("loops on itself");
   });
 
-  // Owner decision 2026-09-26: the page shows the failed start's own detail, params included.
-  it("puts the params on the page, beside the curated line, through the log file", async () => {
+  // Owner decision 2026-09-26: the failed start's own detail, params included, can be read.
+  it("puts the params in the report through the log file, and the curated line on the page", async () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-entry-log-"));
     const reportFailure = vi.fn();
     const writeRecoveryState = vi.fn<(stateDir: string, next: RecoveryState) => Promise<void>>(() =>
@@ -1294,28 +1292,12 @@ describe("runEntry", () => {
     ).rejects.toThrow();
 
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
-    const body = await (
-      await recoveryApp({
-        knownSecrets: NO_SECRETS,
-        state: persisted,
-        logDir,
-        onRetry: vi.fn(),
-      }).request("/")
-    ).text();
-    expect(body).toContain("provisioning.database_ahead");
-    expect(body).toContain("This box&#39;s database was set up by a different version");
-    expect(body).toContain(
-      "params: {&quot;set&quot;:&quot;core&quot;,&quot;unknownMigrations&quot;",
-    );
+    const { page, report } = await reportAndPageOf(persisted, logDir);
+    expect(report).toContain("provisioning.database_ahead");
+    expect(page.body).toContain("<h1>This version of Waitron does not work on this box</h1>");
+    expect(report).toContain('params: {"set":"core","unknownMigrations"');
     // The control: with no log file, only the recorded code and its curated line remain.
-    const withoutLog = await (
-      await recoveryApp({
-        knownSecrets: NO_SECRETS,
-        state: persisted,
-        logDir: "/nonexistent",
-        onRetry: vi.fn(),
-      }).request("/")
-    ).text();
+    const { both: withoutLog } = await reportAndPageOf(persisted, "/nonexistent");
     expect(withoutLog).not.toContain("deadbeefhash");
 
     const reported = reportFailure.mock.calls.map((call) => String(call[0])).join("\n");
@@ -1347,7 +1329,7 @@ describe("runEntry", () => {
         onRetry: vi.fn(),
       }).request("/")
     ).text();
-    expect(body).toContain("The saved list of boxes is damaged or has an invalid signature.");
+    expect(body).toContain("This box&#39;s settings are damaged or missing.");
   });
 
   // The message is injected as a real boot failure and followed to both channels: a test rendering
@@ -1372,26 +1354,19 @@ describe("runEntry", () => {
 
     // The PROBE: the state the page will render, with the log the entry wrote, rendered.
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
-    const body = await (
-      await recoveryApp({
-        knownSecrets: NO_SECRETS,
-        state: persisted,
-        logDir,
-        onRetry: vi.fn(),
-      }).request("/")
-    ).text();
-    expect(body).not.toContain("hunter2");
-    // Present, masked: without this the line above would pass against a page showing no detail.
-    expect(body).toContain("https://waitron:***@bucket.example:9000/waitron");
+    const { report, both } = await reportAndPageOf(persisted, logDir);
+    expect(both).not.toContain("hunter2");
+    // Present, masked: without this the line above would pass against a report with no detail.
+    expect(report).toContain("https://waitron:***@bucket.example:9000/waitron");
 
     // The CONTROL, in the other direction: the same failure DOES reach the installer, scrubbed.
-    // Without it, a page that rendered nothing at all would pass the assertions above.
+    // Without it, a report that held nothing at all would pass the assertions above.
     const reported = reportFailure.mock.calls.map((call) => String(call[0])).join("\n");
     expect(reported).toContain("https://waitron:***@bucket.example:9000/waitron");
     expect(reported).not.toContain("hunter2");
   });
 
-  it("serves the page with every secret in its environment and state folder masked, in the tail and the failed start's detail", async () => {
+  it("serves the page and its report with every secret in its environment and state folder masked, in the tail and the failed start's detail", async () => {
     const stateDir = await mkdtemp(join(tmpdir(), "wt-entry-state-"));
     onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
     const baseEnv = {
@@ -1424,10 +1399,10 @@ describe("runEntry", () => {
         return Promise.resolve(undefined);
       },
     });
-    const body = await (await served!.request("/")).text();
+    const { report: body, both } = await reportAndPage(served!);
 
-    for (const spelling of plantedSpellings()) expect(body).not.toContain(spelling);
-    // The control, in the other direction: each line IS on the page, masked.
+    for (const spelling of plantedSpellings()) expect(both).not.toContain(spelling);
+    // The control, in the other direction: each line IS in the report, masked.
     for (const words of MASKED_NOTES) expect(body).toContain(words);
     expect(body).toContain("Why the last start failed");
     expect(body).toContain("start failed: admin *** end");
@@ -1519,7 +1494,7 @@ describe("runEntry", () => {
   });
 
   // Through the real migrator: a migration naming a table the venue does not have.
-  it("shows a refused migration's own line and the engine's reason on the page", async () => {
+  it("shows a refused migration's own line on the page and the engine's reason in the report", async () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-entry-log-"));
     const venueDir = await mkdtemp(join(tmpdir(), "wt-venue-"));
     const folder = await mkdtemp(join(tmpdir(), "wt-broken-set-"));
@@ -1556,16 +1531,9 @@ describe("runEntry", () => {
 
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
     expect(persisted.lastErrorCode).toBe("migrations.apply_failed");
-    const body = await (
-      await recoveryApp({
-        knownSecrets: NO_SECRETS,
-        state: persisted,
-        logDir,
-        onRetry: vi.fn(),
-      }).request("/")
-    ).text();
-    expect(body).toContain("The box&#39;s database could not be updated");
-    expect(body).toContain("no such table: devices");
+    const { page, report } = await reportAndPageOf(persisted, logDir);
+    expect(page.body).toContain("The restaurant&#39;s data is still on this box.");
+    expect(report).toContain("no such table: devices");
   });
 
   it("refuses to start the server when the database is ahead of this image", async () => {
@@ -2076,7 +2044,7 @@ setInterval(() => {}, 1000);`;
   async function recoveryPage(
     stateDir: string,
     venueDir: string,
-  ): Promise<{ english: string; spanish: string }> {
+  ): Promise<{ english: string; spanish: string; report: string }> {
     let served: Hono | undefined;
     await runEntry(
       deps({
@@ -2096,6 +2064,7 @@ setInterval(() => {}, 1000);`;
       spanish: await (
         await served!.request("/", { headers: { "Accept-Language": "es-ES" } })
       ).text(),
+      report: await (await served!.request("/recovery-api/report")).text(),
     };
   }
 
@@ -2123,7 +2092,7 @@ setInterval(() => {}, 1000);`;
   );
 
   it(
-    "a stalled holder: each refusal counts, and the third reaches the page naming the holder",
+    "a stalled holder: each refusal counts, and the third reaches the page, whose report names the holder",
     async () => {
       const stateDir = await tempDir("wt-entry-state-");
       const venueDir = join(await tempDir("wt-entry-venue-"), "venue");
@@ -2138,8 +2107,9 @@ setInterval(() => {}, 1000);`;
         holderKind: "restore",
       });
       const page = await recoveryPage(stateDir, venueDir);
-      expect(page.english).toContain("a restore from a backup");
-      expect(page.spanish).toContain("una restauración desde una copia de seguridad");
+      expect(page.english).toContain("Part of Waitron is stuck.");
+      expect(page.spanish).toContain("Una parte de Waitron se ha quedado bloqueada.");
+      expect(page.report).toContain("\nStuck program: a restore from a backup\n");
     },
     TEST_TIMEOUT_MS,
   );
@@ -2177,7 +2147,7 @@ setInterval(() => {}, 1000);`;
   );
 
   it(
-    "a box that lost its own record reaches a page whose only choice is Retry a normal boot",
+    "a box that lost its own record reaches a page whose only choice is Try again",
     async () => {
       const stateDir = await tempDir("wt-entry-state-");
       const venueDir = join(await tempDir("wt-entry-venue-"), "venue");
@@ -2203,20 +2173,19 @@ setInterval(() => {}, 1000);`;
       });
       const page = await recoveryPage(stateDir, venueDir);
       const choices = (html: string) =>
-        [...html.matchAll(/<form[^>]*action="([^"]*)"[^>]*>|<button[^>]*>([^<]*)<\/button>/g)].map(
-          (match) => match[1] ?? match[2],
-        );
-      expect(choices(page.english)).toEqual(["/recovery-api/retry", "Retry a normal boot"]);
-      expect(choices(page.spanish)).toEqual([
-        "/recovery-api/retry",
-        "Reintentar un arranque normal",
-      ]);
+        [
+          ...html
+            .slice(html.indexOf("</header>"))
+            .matchAll(/<form[^>]*action="([^"?]*)[^>]*>|<button[^>]*>([^<]*)<\/button>/g),
+        ].map((match) => match[1] ?? match[2]);
+      expect(choices(page.english)).toEqual(["/recovery-api/retry", "Try again"]);
+      expect(choices(page.spanish)).toEqual(["/recovery-api/retry", "Reintentar"]);
     },
     TEST_TIMEOUT_MS,
   );
 
   it(
-    "a holder with no holder file: each refusal counts, and the page names no particular program",
+    "a holder with no holder file: each refusal counts, and the report names no particular program",
     async () => {
       const stateDir = await tempDir("wt-entry-state-");
       const venueDir = join(await tempDir("wt-entry-venue-"), "venue");
@@ -2232,8 +2201,8 @@ setInterval(() => {}, 1000);`;
       });
       expect(state).not.toHaveProperty("holderKind");
       const page = await recoveryPage(stateDir, venueDir);
-      expect(page.english).toContain("another Waitron program");
-      expect(page.spanish).toContain("otro programa de Waitron");
+      expect(page.english).toContain("Part of Waitron is stuck.");
+      expect(page.report).not.toContain("Stuck program");
     },
     TEST_TIMEOUT_MS,
   );
@@ -2457,6 +2426,7 @@ try {
   });
 
   it("keeps a folder holding a database when no venue database is beside it, and refuses the start naming it", async () => {
+    const logDir = await mkdtemp(join(tmpdir(), "wt-entry-log-"));
     const { venueDir, folder, aside } = await venueWithAside(["venue.db"]);
     const volume = recoveryVolume(FRESH);
     const startServer = vi.fn<StartServer>();
@@ -2469,6 +2439,7 @@ try {
           assertReplacementPresent: undefined,
           startServer,
           assertNotAhead: assertAhead,
+          logDir,
           ...volume.deps,
         }),
       ),
@@ -2478,6 +2449,8 @@ try {
     expect(assertAhead).not.toHaveBeenCalled();
     expect(startServer).not.toHaveBeenCalled();
     expect(volume.current().lastErrorCode).toBe("restore.database_set_aside");
+    const { report } = await reportAndPageOf(volume.current(), logDir);
+    expect(report.split("Log tail")[0]).toContain(`params: {"folder":"${folder}"}`);
   });
 
   it("lets go of its hold on the venue folder once the server has started, or has failed to", async () => {
@@ -3416,8 +3389,8 @@ it.each(["recovery", "disk-full", "refused"] as const)(
       await runEntry(d);
       const socket = new TLSSocket(new Socket());
       try {
-        const page = await app!.request("https://box.test/", {}, { incoming: { socket } });
-        expect(await page.text()).toContain('action="/recovery-api/restore/discard"');
+        const page = await app!.request("https://box.test/?discard", {}, { incoming: { socket } });
+        expect(await page.text()).toContain('action="/recovery-api/restore/discard?');
         const answer = await app!.request(
           "https://box.test/recovery-api/restore/discard",
           {
@@ -3428,7 +3401,7 @@ it.each(["recovery", "disk-full", "refused"] as const)(
           { incoming: { socket } },
         );
         expect(answer.status).toBe(200);
-        expect(await answer.text()).toContain("restore again");
+        expect(await answer.text()).toContain("<h1>The box is restarting</h1>");
         await expect(stat(join(stateDir, "flows/restore"))).rejects.toMatchObject({
           code: "ENOENT",
         });

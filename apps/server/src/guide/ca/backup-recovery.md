@@ -66,7 +66,7 @@ Torna a carregar la pestanya que has fet servir per configurar el servidor. Si v
 Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un restaurant nou o restaurar una còpia.
 
 Si s’interromp **Torna a començar** i el servidor troba fitxers que aquesta operació no ha creat, com ara un local
-copiat d’una còpia de seguretat, el servidor no arrenca. Si la pàgina mostra els fitxers, també et demana, per la
+copiat d’una còpia de seguretat, el servidor no s’inicia. Si la pàgina mostra els fitxers, també et demana, per la
 connexió segura del servidor, la contrasenya d’administrador que vas triar durant la configuració.
 
 **Conservar-ho tot i aturar-se** deixa els fitxers com estan. La pàgina es manté fins que tornes a instal·lar Waitron.
@@ -75,10 +75,10 @@ servidor i completa l’operació. El servidor inicia una primera configuració 
 fitxer de claus del servidor. Qui copiï la carpeta fora del servidor podrà llegir els secrets desats als fitxers.
 
 Si s’afegeix, s’esborra o es modifica algun fitxer després d’obrir la pàgina, el servidor rebutja la tria i no canvia
-res. Prem **Torna a provar l’arrencada normal** per tornar a veure els fitxers. A partir del sisè intent amb una
+res. Apaga i torna a encendre el servidor per tornar a veure els fitxers. A partir del sisè intent amb una
 contrasenya incorrecta, hauràs d’esperar abans de tornar-ho a provar, com a màxim 15 minuts. Cada 15 minuts sense
-errors es descompta un intent fallit. Si la pàgina diu que encara no s’han acabat d’apartar els fitxers, prem **Torna
-a provar l’arrencada normal** per acabar de moure’ls. El servidor inicia una primera configuració nova.
+errors es descompta un intent fallit. Si el servidor no pot acabar de moure els fitxers, la pàgina
+ofereix **Torna-ho a provar**, que acaba de moure’ls. El servidor inicia una primera configuració nova.
 
 Fes servir la connexió segura del servidor. Si el navegador no hi confia, tria primer **Configura la connexió segura**
 si veus aquest enllaç. **Torna a comprovar** revisa la connexió sense fer cap reparació. **Atura** acaba aquest
@@ -284,9 +284,9 @@ Si has tancat la pàgina, obre qualsevol pàgina del servidor en un telèfon, or
 només és correcta l’hora del dispositiu. Quan s’obri **Clau mestra**, escriu la clau de la còpia triada i tria
 **Continua**. La restauració continua sola.
 
-Si el servidor indica que no ha pogut acabar d’arrencar, tria **Torna a provar l’arrencada normal**
-o, si la pàgina ho ofereix, **Descarta aquesta restauració** i torna a restaurar.
-Després de tres intents d’arrencada fallits, el servidor ho torna a provar automàticament si passen cinc minuts sense que ningú obri la pàgina de recuperació ni hi enviï cap formulari.
+Si Waitron no s’inicia, tria **Torna-ho a provar** si la pàgina ho ofereix, o
+**Descarta aquesta recuperació** i torna a restaurar.
+Després de tres intents d’arrencada fallits, el servidor ho torna a provar automàticament si passen cinc minuts sense que ningú obri la pàgina de recuperació, en baixi l’informe ni hi enviï cap formulari.
 
 Si la pàgina no troba el servidor després de restaurar, mostra **Tauler** i **Punt de venda**. Obre’n un. Pot ser que
 el navegador et torni a avisar sobre el certificat del servidor, perquè la restauració el canvia: accepta l’avís. Si la

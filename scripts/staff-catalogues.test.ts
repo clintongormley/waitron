@@ -4613,6 +4613,10 @@ import { cloudSignInCallbackCopy } from "../apps/server/src/i18n/cloud-sign-in-c
 import * as recoveryActions from "../apps/server/src/i18n/recovery-actions.js";
 import * as recoveryPage from "../apps/server/src/i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "../apps/server/src/i18n/start-again-page.js";
+import {
+  START_FAILURE_CAUSE_WORDS,
+  START_FAILURE_FRAME_WORDS,
+} from "../apps/server/src/i18n/start-failure-page.js";
 import { OLD_BOX_DATA_WORDS } from "../apps/server/src/i18n/old-box-data.js";
 
 function connectionWords(lang: keyof typeof TRUST_PAGE_WORDS) {
@@ -4686,16 +4690,9 @@ function recoveryWords(locale: keyof typeof recoveryPage.RECOVERY_PAGE_WORDS) {
   return {
     page: {
       ...page,
-      lastFailure: page.lastFailure("{at}"),
-      status: page.status("recovery", 2),
-      stoppedStatus: page.stoppedStatus("normal"),
-      uncountedStatus: page.uncountedStatus("normal"),
-      refusedAtStartStatus: page.refusedAtStartStatus("normal"),
-      freeSpace: page.freeSpace("{amount}"),
-      missingTriggers: page.missingTriggers("{names}"),
-      changedTriggers: page.changedTriggers("{names}"),
-      lastError: page.lastError("{code}", "{at}"),
+      freeSpace: recoveryPage.FREE_SPACE[locale]("{amount}"),
     },
+    frame: START_FAILURE_FRAME_WORDS[locale],
     start: {
       ...start,
       more: start.more(3),
@@ -4703,13 +4700,10 @@ function recoveryWords(locale: keyof typeof recoveryPage.RECOVERY_PAGE_WORDS) {
       many: start.throttled(2),
       moved: start.moved("{folder}"),
     },
-    generic: recoveryPage.GENERIC_WORDS[locale],
-    failures: Object.fromEntries(
-      Object.entries(recoveryPage.OPERATOR_WORDS).map(([code, words]) => [code, words[locale]]),
-    ),
-    holders: (["server", "restore", "rejoin", "provisioning", "script"] as const).map(
-      (kind) => recoveryPage.holderStalledText(kind)[locale],
-    ),
+    failures: {
+      ...START_FAILURE_CAUSE_WORDS[locale],
+      kept: recoveryPage.OPERATOR_WORDS["setup.start_again_kept"]![locale],
+    },
     environment: recoveryActions.ENVIRONMENT_RECOVERY_WORDS[locale],
     restore: recoveryActions.RESTORE_DISCARD_WORDS[locale],
     bookings: recoveryActions.BOOKINGS_RECOVERY_WORDS[locale],
@@ -4723,9 +4717,7 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     const words = publicWords(lang);
     expect(Object.keys(words).sort()).toEqual(Object.keys(source).sort());
     expect(unchangedWording(source, words).filter((key) => key.startsWith("recovery."))).toEqual([
-      "recovery.page.changedTriggers.1",
       "recovery.page.freeSpace.1",
-      "recovery.page.missingTriggers.1",
       "recovery.workbook.no",
     ]);
     checkWords(source, words);
@@ -4757,11 +4749,7 @@ it.each([
   const english = staged("en-GB");
   const words = staged(locale);
   if (locale === "gl-ES")
-    expect(unchangedWording(english, words)).toEqual([
-      "recovery.page.changedTriggers.1",
-      "recovery.page.freeSpace.1",
-      "recovery.page.missingTriggers.1",
-    ]);
+    expect(unchangedWording(english, words)).toEqual(["recovery.page.freeSpace.1"]);
   expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
   checkWords(english, words);
 });

@@ -661,7 +661,7 @@ async function bootServer(
     () => stdoutLog("warn", "log.file_unavailable"),
   );
   const reader = createLogReader({ dir: config.logDir, maxFiles: LOG_MAX_FILES });
-  // The recovery page shows the end of the log without a login, so only the file sink applies
+  // The recovery page's report has the end of the log without a login, so only the file sink applies
   // redactSecrets. Installers need stdout to distinguish a wrong password from a missing one.
   // createLogger masks personal data before the split.
   const log = createLogger(tee(stdoutSink, fileSink), now, () => verbosity.current());

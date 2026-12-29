@@ -1,7 +1,7 @@
 import { isSecure } from "./encrypted-connection.js";
 import { escapeHtml } from "./html-page.js";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
-import { GENERIC_WORDS } from "./i18n/recovery-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import type { Hono } from "hono";
 import { verifyPassword } from "@waitron/identity";
@@ -11,7 +11,6 @@ import type { Logger } from "./logger.js";
 import { errnoOf } from "./errno.js";
 import {
   formBody,
-  movedPage,
   bottomText,
   passwordInput,
   type StartAgainMessage,
@@ -27,7 +26,6 @@ export interface AdministratorChoiceDeps {
   throttleId: string;
   choose: (authorize: AuthorizeAdministrator) => Promise<string>;
   onFinished: () => Promise<void>;
-  completedPage?: (locale: SupportedLocale, folder: string) => Promise<string>;
   eventPrefix?: string;
   unexpectedFailure?: "failed" | "notFinished";
 }
@@ -37,7 +35,22 @@ export type AdministratorView = {
   message?: StartAgainMessage;
   stopped?: boolean;
   unfinished?: boolean;
+  /** The choice is made, and the box restarts. */
+  restarting?: boolean;
 };
+
+/** A choice's own page: its form. `above` stands over the first page's
+ * Try again when that page takes its place. */
+export type ChoiceDrawn = { form: string; style?: string } | { above: string };
+export function choiceClosed(
+  { locale, message }: AdministratorView,
+  text: { notFinished: string; unavailable: string },
+): ChoiceDrawn {
+  if (message === undefined) return { above: "" };
+  if (message.kind === "notFinished") return { above: formLine(text.notFinished) };
+  const insecure = message.kind === "insecure";
+  return { above: formLine(insecure ? bottomText(message, locale) : text.unavailable) };
+}
 
 export function mountAdministratorChoice(
   app: Hono,
@@ -71,6 +84,7 @@ export function mountAdministratorChoice(
           ...(message === undefined ? {} : { message }),
           ...(stopped ? { stopped } : {}),
           ...(unfinished ? { unfinished } : {}),
+          ...(completed ? { restarting: true } : {}),
         }),
         status,
       );
@@ -106,15 +120,8 @@ export function mountAdministratorChoice(
       });
       completed = true;
       restartAfterResponse(outgoingOf(c), deps.onFinished, log);
-      let result: Response;
-      try {
-        result = await answer(200, { kind: "moved", folder });
-      } catch {
-        result = c.html(await (deps.completedPage ?? movedPage)(locale, folder), 200);
-        record("warn", `${deps.eventPrefix ?? "recovery.environment"}_draw_failed`, {});
-      }
       record("info", `${deps.eventPrefix ?? "recovery.environment"}_moved`, { folder });
-      return result;
+      return await answer(200);
     } catch (error) {
       if (isAppError(error) && hasCode(error, "password.throttled")) {
         c.header("Retry-After", String(error.params.retryAfterSeconds));
@@ -156,20 +163,19 @@ export function renderEnvironmentSection(input: {
     notFinished?: string;
   };
   path?: string;
-  completed?: string;
   passwordId?: string;
   secureDetail?: string;
   variant?: "secondary" | "danger";
   /** Gives Stop the focus when the form opens. */
   focusStop?: boolean;
+  /** The data set aside is from real sales. */
+  realSales?: boolean;
 }): string {
   const { locale, secure, message } = input;
   const shared = START_AGAIN_PAGE_WORDS[locale];
   const passwordId = input.passwordId ?? "start-again-password";
   const errorId = input.passwordId ? `${passwordId}-error` : "environment-password-error";
   const text = input.text ?? ENVIRONMENT_RECOVERY_WORDS[locale];
-  if (message?.kind === "moved")
-    return `<p>${escapeHtml(input.completed ?? shared.moved(message.folder))}</p>`;
   const passwordError = message?.kind === "wrongPassword" ? text.wrong : "";
   const passwordMark = message?.kind === "passwordMissing" ? ' autofocus aria-invalid="true"' : "";
   let error = "";
@@ -184,7 +190,7 @@ export function renderEnvironmentSection(input: {
       error = shared.throttled(message.minutes);
       break;
     case "choiceMissing":
-      error = GENERIC_WORDS[locale].action;
+      error = WAITING_PAGE_WORDS[locale].carryOn.failed;
       break;
     case "passwordMissing":
     case "wrongPassword":
@@ -192,7 +198,7 @@ export function renderEnvironmentSection(input: {
     default:
       if (message !== undefined) error = bottomText(message, locale);
   }
-  const explanation = `<p>${escapeHtml(text.detail)}</p>${input.text === undefined ? `<p>${escapeHtml(shared.moveUnsent)}</p>` : ""}`;
+  const explanation = `<p>${escapeHtml(text.detail)}</p>${input.realSales ? `<p>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].unsent)}</p>` : ""}`;
   if (!secure)
     return `${explanation}${error === "" ? `<p>${escapeHtml(shared.insecureForm)}</p>` : formLine(error)}`;
   return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>

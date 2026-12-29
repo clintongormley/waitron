@@ -122,7 +122,7 @@ function namesIn(value: unknown): string[] | undefined {
     : undefined;
 }
 
-/** The names reach the page, so only the two lists of strings are kept, and nothing else. */
+/** The names reach the recovery page's report, so only the two lists of strings are kept, and nothing else. */
 function triggersIn(value: unknown): RefusedTriggers | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const { missing, altered } = value as Record<string, unknown>;

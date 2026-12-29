@@ -19,7 +19,7 @@ import type { UnservedBillDish } from "./meal-end.js";
  *
  * No code's params may carry a secret: the shared error boundary
  * (`packages/server-kit/src/error-boundary.ts`) writes them into the response and the log, and the
- * unauthenticated recovery page shows the log's tail. A param holding a person's name, email or tax
+ * unauthenticated recovery page's report has the log's tail. A param holding a person's name, email or tax
  * number uses a name on `PERSONAL_LOG_KEYS` (`./log-personal-data.ts`), which the log masks, named
  * for whose it is (`guestName`, never a bare `name`).
  *
@@ -406,12 +406,12 @@ declare module "@waitron/shared" {
     "handover.preparation_state_unusable": Record<string, never>;
     /**
      * At the start that places the accepted copy, a file step failed with `errno`. The copy is kept
-     * and pressing Retry on the recovery page tries again.
+     * and **Try again** on the recovery page places it again.
      */
     "handover.placement_failed": { errno: string };
     /**
      * At the start that places the accepted copy, the disk ran out of room with the copy needing
-     * `neededBytes`. The copy is kept and pressing Retry on the recovery page tries again.
+     * `neededBytes`. The copy is kept and the box's next start tries again.
      */
     "handover.placement_no_room": { neededBytes: number };
     "handover.no_room_at_offer": Record<string, never>;

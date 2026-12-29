@@ -120,7 +120,7 @@ import { mountMenuApi } from "./menu-api.js";
 import { mountScheduleApi } from "./schedule-api.js";
 import { mountTillApi } from "./till-api.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { FREE_SPACE } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
@@ -178,10 +178,8 @@ async function orderlessInvoice(venue: BillVenue): Promise<string> {
 
 const MiB = 1024 * 1024;
 const FLOOR = 8 * MiB;
-const TITLE = escapeHtml("The box's disk is full, so Waitron cannot save anything.");
-const DELETED = escapeHtml(
-  "The box has deleted the files it no longer needs, and the disk is still full.",
-);
+const TITLE = "<h1>The box&#39;s disk is full</h1>";
+const UNUSABLE = "This box cannot be used.";
 
 let opened: ReturnType<typeof openSmallDisk> | undefined;
 let disk: SmallDisk | undefined;
@@ -303,9 +301,9 @@ function postFormOver(
   });
 }
 
-function pageOver(port: number, ca: Buffer): Promise<{ status?: number; body: string }> {
+function pageOver(port: number, ca: Buffer, path = "/"): ReturnType<typeof postFormOver> {
   return new Promise((resolve, reject) => {
-    httpsGet({ host: "127.0.0.1", port, path: "/", ca, servername: "localhost" }, (res) => {
+    httpsGet({ host: "127.0.0.1", port, path, ca, servername: "localhost" }, (res) => {
       let body = "";
       res.setEncoding("utf8");
       res.on("data", (chunk: string) => (body += chunk));
@@ -1180,8 +1178,9 @@ describe("a start on a real full disk", () => {
       const page = await pageOver(port!, ca);
       expect(page.status).toBe(200);
       expect(page.body).toContain(TITLE);
-      expect(page.body).toContain(DELETED);
-      expect(page.body).toContain("Free space on the box&#39;s disk:</dt> <dd>0 MB.");
+      expect(page.body).toContain(UNUSABLE);
+      const report = await pageOver(port!, ca, "/recovery-api/report");
+      expect(report.body).toContain("\nFree space on the box's disk: 0 MB.\n");
       expect(readFileSync(join(stateDir, "recovery.json"))).toEqual(stateBytes);
       expect([inodeOf(recoveryLock), inodeOf(venueLock)]).toEqual(inodes);
     } finally {
@@ -1528,9 +1527,7 @@ describe("a start on a real full disk", () => {
         for (const lang of ["en", "es"]) {
           const html = await page(lang);
           expect(html).toContain("data-storage-warning");
-          expect(html).toContain(
-            RECOVERY_PAGE_WORDS[lang === "en" ? "en-GB" : "es-ES"].freeSpace("0 MB").join(": "),
-          );
+          expect(html).toContain(FREE_SPACE[lang === "en" ? "en-GB" : "es-ES"]("0 MB").join(": "));
           expect(html).toContain('id="connection-stop"');
         }
         small.unfill();

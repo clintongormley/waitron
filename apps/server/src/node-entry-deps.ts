@@ -65,7 +65,7 @@ export interface EntryDeps {
   /** Runs `onStayedUp` once the process has survived `ms` — see the counter rule in `runEntry`. */
   scheduleStayedUp: (ms: number, onStayedUp: () => void) => void;
   log: Logger;
-  /** Where the recovery page reads its log tail from, and where each start records itself. */
+  /** Where the recovery page's report reads its log tail from, and where each start records itself. */
   logDir?: string;
   /**
    * Where the migration sets live. Never `null`: null means "resolve from the bundle's own

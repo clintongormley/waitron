@@ -1,4 +1,5 @@
-import { GENERIC_WORDS, OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { START_AGAIN_PAGE_WORDS, type StartAgainPageWords } from "./i18n/start-again-page.js";
 import { isSecure } from "./encrypted-connection.js";
 import type { Context, Hono } from "hono";
@@ -15,7 +16,8 @@ import "./errors.js";
 import type { Logger } from "./logger.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { escapeHtml } from "./html-page.js";
-import { boxMessageLocale, formLine, renderBoxFormAnswer } from "./guide-pages.js";
+import { boxMessageLocale, formLine } from "./guide-pages.js";
+import { renderBoxFormAnswer } from "./start-failure-page.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { lowestFreeBytes } from "./start-space.js";
@@ -72,7 +74,7 @@ export function bottomText(message: StartAgainMessage, locale: SupportedLocale):
     case "choiceMissing":
       return "";
     case "failed":
-      return GENERIC_WORDS[locale].action;
+      return WAITING_PAGE_WORDS[locale].carryOn.failed;
     case "wrongPassword":
       return text.forgotten;
     case "throttled":

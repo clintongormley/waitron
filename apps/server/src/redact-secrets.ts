@@ -20,9 +20,9 @@
  * text it protects reaches an unauthenticated page.
  *
  * WHERE IT IS APPLIED. Every line written to the box's rotating `waitron.log`
- * (`createRotatingFileSink`, `log-file.ts`), because the recovery page serves that file's tail to
+ * (`createRotatingFileSink`, `log-file.ts`), because the recovery page's report serves that file's tail to
  * anyone on the venue's LAN with no login; the entrypoint's own boot-failure report
- * (`node-entry-failure-log.ts`); and the trigger names that page shows for a refusal (`recovery-surface.ts`).
+ * (`node-entry-failure-log.ts`); and the trigger names it gives for a refusal (`start-failure-report.ts`).
  * The box's stdout is deliberately NOT filtered — see `boot.ts`.
  *
  * The user-info half is left visible: naming the user is what makes the line diagnosable.

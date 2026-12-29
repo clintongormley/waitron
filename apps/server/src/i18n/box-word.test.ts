@@ -2,7 +2,6 @@ import { readdirSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SETUP_PLACEHOLDER_HTML } from "../setup-api.js";
 import { renderTrustPage } from "../trust-page.js";
-import { holderStalledText } from "./recovery-page.js";
 
 // The Waitron machine is "the box" in English and "servidor" in Spanish, never "equipo" (owner,
 // 2026-11-22). Weaker than its name: it walks the tables here and in ui-core/src/email/i18n,
@@ -82,8 +81,6 @@ function allTexts(): [string, string][] {
   const out: [string, string][] = [];
   for (const [file, exports] of Object.entries(tables))
     for (const [name, value] of Object.entries(exports)) collect(value, `${file}:${name}`, out);
-  for (const kind of ["server", "restore", "rejoin", "provisioning", "script"] as const)
-    collect(holderStalledText(kind), `holderStalledText(${kind})`, out);
   out.push(["setup:SETUP_PLACEHOLDER_HTML", visibleText(SETUP_PLACEHOLDER_HTML)]);
   return [...out, ...trustPages()];
 }
@@ -122,7 +119,7 @@ describe("the server's pages' word for the Waitron machine", () => {
       "./connection-bootstrap-page.ts:CONNECTION_TEXT",
       "setup:SETUP_PLACEHOLDER_HTML",
       "trustPage(false,undefined,false)",
-      "holderStalledText(server)",
+      "./start-failure-page.ts:START_FAILURE_CAUSE_WORDS",
     ])
       expect(paths.some((path) => path.startsWith(expected))).toBe(true);
   });

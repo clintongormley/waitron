@@ -95,8 +95,8 @@ for (const [name, leave] of CASES) {
     // handover, the kept copy or the old box: only the generic line.
     const state = await readRecoveryState(b.stateDir);
     expect(state.lastErrorCode).toBe("handover.placement_no_room");
-    expect(start.page).toContain("This box&#39;s disk has no room for the copy of the venue");
-    expect(start.page).toContain(`&quot;neededBytes&quot;:${acceptedSize}`);
+    expect(start.page).toContain("<h1>Moving the restaurant to this box did not finish</h1>");
+    expect(start.report).toContain(`"neededBytes":${acceptedSize}`);
     expect(userVersion(b.live)).toBe(OLD_VERSION);
     expect(sha(b.accepted)).toBe(acceptedDigest);
     expect(existsSync(`${b.live}.incoming`)).toBe(false);

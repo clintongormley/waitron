@@ -49,16 +49,15 @@ export function pageReturnPath(value: unknown): string {
   return url.pathname + url.search;
 }
 
-export function leaveWhenDone(destination: string, fromRecovery = false): string {
+export function leaveWhenDone(destination: string): string {
   return `<script>
 (() => {
   const destination = ${JSON.stringify(destination).replaceAll("<", "\\u003c")};
   const ask = async () => {
     try {
-      const response = await fetch(${fromRecovery} ? destination + "?refresh" : destination, { cache: "no-store", headers: { accept: "text/html" }, signal: AbortSignal.timeout(5000) });
+      const response = await fetch(destination, { cache: "no-store", headers: { accept: "text/html" }, signal: AbortSignal.timeout(5000) });
       const waiting = response.headers.has("${WAITING_HEADER.toLowerCase()}");
-      if (${fromRecovery} && waiting) return location.replace("/");
-      if (response.ok && !waiting && (!${fromRecovery} || !response.headers.has("X-Waitron-Recovery"))) {
+      if (response.ok && !waiting) {
         if (destination === "/" && location.pathname === "/" && location.hash === "#box-guides")
           return location.reload();
         return location.replace(destination);

@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { expect, it, vi } from "vitest";
 import { AppError } from "@waitron/shared";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { FRESH, refusedAtStart } from "./recovery-state.js";
 import { recoveryApp } from "./recovery-surface.js";
@@ -84,7 +85,7 @@ it("switches the Move refusal and the recorded folder without replaying either s
   await move.check();
   const submit = async () => {
     await page.locator("#start-again-password").fill("pw");
-    await page.locator('form[action="/recovery-api/start-again"] button[type="submit"]').click();
+    await page.locator('form[action^="/recovery-api/start-again"] button[type="submit"]').click();
   };
   await submit();
   for (const moved of [false, true]) {
@@ -102,14 +103,19 @@ it("switches the Move refusal and the recorded folder without replaying either s
           "ca-ES-valencia",
         ] as const)) {
       const button = page.locator('button[lang="' + tag + '"]');
-      if (!initial) await button.click();
+      if (!initial) {
+        await page.locator(".box-languages summary").click();
+        await button.click();
+      }
       initial = false;
       expect(await page.locator("html").getAttribute("lang")).toBe(tag);
       expect(await button.getAttribute("aria-pressed")).toBe("true");
       if (tag === "eu-ES")
         expect(await page.locator(".box-languages").getAttribute("aria-label")).toBe("Hizkuntza");
       const language = tag;
-      const heading = RECOVERY_PAGE_WORDS[language].heading;
+      const heading = moved
+        ? RECOVERY_PAGE_WORDS[language].heading
+        : START_FAILURE_CAUSE_WORDS[language].again;
       expect(await page.title()).toBe(heading);
       expect(await page.locator("h1").innerText()).toBe(heading);
       const words = START_AGAIN_PAGE_WORDS[language];

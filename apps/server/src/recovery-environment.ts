@@ -28,7 +28,7 @@ import {
   resumeEnvironmentMove,
   finishEnvironmentMove,
 } from "@waitron/provisioning";
-import { AppError, hasCode, isAppError } from "@waitron/shared";
+import { AppError, hasCode, isAppError, readVariable } from "@waitron/shared";
 import { assertDeploymentMatches } from "./deployment-guard.js";
 import { deploymentEnvironment } from "./config.js";
 import { loadBoxEnv } from "./box-env.js";
@@ -39,6 +39,8 @@ import {
   cleared,
 } from "./recovery-state.js";
 import { withRecoveryLock } from "./recovery-lock.js";
+import { requireSuccessorGone } from "./restore-handover.js";
+import { writeRelinquishmentMark } from "./stop-mark.js";
 import { movedFolder } from "./recovery-start-again.js";
 import {
   mountAdministratorChoice,
@@ -154,6 +156,8 @@ export interface EnvironmentRecoveryDeps {
   roots: Roots;
   baseEnv: NodeJS.ProcessEnv;
   onFinished: () => Promise<void>;
+  /** Whether the restaurant sells, or may sell, on another box, where the move is refused. */
+  elsewhere?: () => Promise<boolean>;
 }
 
 export async function clearMove(stateDir: string) {
@@ -179,6 +183,7 @@ async function chooseEnvironmentMove(
   deps: EnvironmentRecoveryDeps,
   authorize: AuthorizeAdministrator,
 ) {
+  if (await deps.elsewhere?.()) throw new AppError("setup.not_ready", {});
   const roots = await canonicalFirstSetupRoots(deps.roots);
   const hold = await lockVenueDatabase(roots.venueDir);
   try {
@@ -188,6 +193,12 @@ async function chooseEnvironmentMove(
       () => [],
     );
     await authorize(hashes);
+    // The move takes the evidence away, and a later restore must still ask about the other box.
+    const id = readVariable(await loadBoxEnv(deps.baseEnv, roots.stateDir), "WAITRON_NODE_ID");
+    if (id)
+      await requireSuccessorGone(roots, id, false).catch(() =>
+        writeRelinquishmentMark(roots.stateDir, id),
+      );
     const result = await beginEnvironmentMove(roots);
     try {
       await clearMove(roots.stateDir);

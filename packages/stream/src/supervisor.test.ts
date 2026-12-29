@@ -2248,8 +2248,8 @@ describe("generation housekeeping", () => {
   });
 });
 
-// #590: the recovery page shows the log's tail to anyone on the box's network
-// (`apps/server/src/recovery-surface.ts`), and Litestream's output can name the bucket, the
+// #590: the recovery page's report gives the log's tail to anyone on the box's network
+// (`apps/server/src/start-failure-report.ts`), and Litestream's output can name the bucket, the
 // endpoint and the access key id. Only the exit code and a fixed word are logged.
 describe("what the supervisor logs about Litestream", () => {
   it("logs an exit by its code and a fixed category, never the output", async () => {
@@ -2654,7 +2654,7 @@ describe("freshness", () => {
     expect(h.supervisor.status().lagMs).toBeGreaterThanOrEqual(15 * MINUTE);
   });
 
-  // The recovery page shows the log's tail: an outage is logged when a read first fails and every
+  // The recovery page's report has the log's tail: an outage is logged when a read first fails and every
   // ten minutes while it lasts, not on every tick.
   it("logs a bucket it cannot read when a read first fails and every ten minutes after, not every minute", async () => {
     const h = await streaming();

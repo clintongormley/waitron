@@ -5,7 +5,6 @@ import { dirname, join } from "node:path";
 import type { Hono } from "hono";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { FRESH, levelFor, type RecoveryState } from "./recovery-state.js";
-import { escapeHtml } from "./html-page.js";
 import { AppError } from "@waitron/shared";
 import { lockVenueDatabase } from "@waitron/db";
 import { VENUE_HOLDER_FILE } from "@waitron/store";
@@ -13,6 +12,7 @@ import { dumpFileName } from "./backup-keys.js";
 import { startFailureCode } from "./boot-failure.js";
 import { recordedStartFailureCode, runEntry } from "./node-entry.js";
 import { firstFiscalFixture } from "../test/first-fiscal.js";
+import { reportAndPage } from "./testing/start-failure-report.js";
 import { holdVenueElsewhere } from "./testing/venue-held-elsewhere.js";
 import {
   MASKED_NOTES,
@@ -95,10 +95,8 @@ function servedApp(d: ReturnType<typeof deps>): Hono {
   return vi.mocked(d.serveRecovery).mock.calls[0]![0];
 }
 
-const TITLE = escapeHtml("The box's disk is full, so Waitron cannot save anything.");
-const DELETED = escapeHtml(
-  "The box has deleted the files it no longer needs, and the disk is still full.",
-);
+const TITLE = "<h1>The box&#39;s disk is full</h1>";
+const UNUSABLE = "This box cannot be used.";
 
 describe("a start below the free-space floor", () => {
   it("deletes the leftovers before it reads the count", async () => {
@@ -151,10 +149,10 @@ describe("a start below the free-space floor", () => {
     expect(d.writeRecoveryState).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
     const app = servedApp(d);
-    const page = await (await app.request("/")).text();
-    expect(page).toContain(TITLE);
-    expect(page).toContain(DELETED);
-    expect(page).toContain("Free space on the box&#39;s disk:</dt> <dd>1 kB.");
+    const { page, report } = await reportAndPage(app);
+    expect(page.body).toContain(TITLE);
+    expect(page.body).toContain(UNUSABLE);
+    expect(report).toContain("\nFree space on the box's disk: 1 kB.\n");
     const status = (await (await app.request("/recovery-api/status")).json()) as Record<
       string,
       unknown
@@ -180,11 +178,9 @@ describe("a start below the free-space floor", () => {
   it("serves it too when the lock cannot be opened on a nearly full disk", async () => {
     const d = deps({ withRecoveryLock: rejectingLock(cannotOpen()) }, () => 10);
     await runEntry(d);
-    const page = await (await servedApp(d).request("/")).text();
-    expect(page).toContain(
-      "<dt>Level:</dt> <dd>recovery. This start was not counted: the disk is full.</dd>",
-    );
-    expect(page).not.toContain("Failed 0 times");
+    const { report, both } = await reportAndPage(servedApp(d));
+    expect(report).toContain("\nLevel: recovery. This start was not counted: the disk is full.\n");
+    expect(both).not.toContain("Failed 0 times");
     expect(d.log).toHaveBeenCalledWith("warn", "recovery.state_write_failed", {
       errorCode: "unknown",
       errno: null,
@@ -206,11 +202,11 @@ describe("a start below the free-space floor", () => {
       () => 10,
     );
     await runEntry(d);
-    const page = await (await servedApp(d).request("/")).text();
-    expect(page).toContain(TITLE);
-    for (const spelling of plantedSpellings()) expect(page).not.toContain(spelling);
-    for (const words of MASKED_NOTES) expect(page).toContain(words);
-    expect(page).toContain(`node ${VISIBLE_NODE_ID} end`);
+    const { page, report, both } = await reportAndPage(servedApp(d));
+    expect(page.body).toContain(TITLE);
+    for (const spelling of plantedSpellings()) expect(both).not.toContain(spelling);
+    for (const words of MASKED_NOTES) expect(report).toContain(words);
+    expect(report).toContain(`node ${VISIBLE_NODE_ID} end`);
   });
 
   it("still fails the start as today when the count cannot be written and there is room", async () => {
@@ -333,7 +329,7 @@ describe("a start below the free-space floor", () => {
     expect(failing.writeRecoveryState).not.toHaveBeenCalled();
   });
 
-  it("logs a free-space read that finds nothing on either page it serves", async () => {
+  it("logs a free-space read that finds nothing for either report it serves", async () => {
     let started = false;
     const atOnce = deps(
       {
@@ -350,7 +346,7 @@ describe("a start below the free-space floor", () => {
         : Promise.resolve({ bavail: 10, frsize: 1 }),
     );
     await runEntry(atOnce);
-    await servedApp(atOnce).request("/");
+    await servedApp(atOnce).request("/recovery-api/report");
     expect(atOnce.log).toHaveBeenCalledWith("warn", "recovery.free_space_unreadable", {
       errno: null,
     });
@@ -362,13 +358,13 @@ describe("a start below the free-space floor", () => {
     });
     await runEntry(level);
     vi.mocked(level.statfs).mockRejectedValue(new Error("statfs failed"));
-    await servedApp(level).request("/");
+    await servedApp(level).request("/recovery-api/report");
     expect(level.log).toHaveBeenCalledWith("warn", "recovery.free_space_unreadable", {
       errno: null,
     });
   });
 
-  it("shows free space on the page a box at the recovery level serves", async () => {
+  it("shows free space in the report a box at the recovery level serves", async () => {
     const d = deps(
       {
         readRecoveryState: vi.fn(() =>
@@ -378,8 +374,8 @@ describe("a start below the free-space floor", () => {
       () => 2_000_000,
     );
     await runEntry(d);
-    expect(await (await servedApp(d).request("/")).text()).toContain(
-      "Free space on the box&#39;s disk:</dt> <dd>2 MB.",
+    expect((await reportAndPage(servedApp(d))).report).toContain(
+      "\nFree space on the box's disk: 2 MB.\n",
     );
   });
 });

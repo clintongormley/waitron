@@ -182,8 +182,8 @@ identity copy; it does not repeat the restore. The saved administrator password 
 until boot's `runFirstStart` or `deferFirstStart` returns, then boot removes them durably before mounting sale routes. A blocking first-start refusal retains them; an ordinary first-start failure that allows
 serving does not.
 
-If this restore cannot finish, open the recovery page over HTTPS and choose **Throw this restore
-away**. Enter an active administrator's password from the selected backup, or choose **Stop** to
+If this restore cannot finish, open the recovery page over HTTPS and choose **Discard this
+recovery**. Enter an active administrator's password from the selected backup, or choose **Stop** to
 leave the restore waiting. An unreadable record stops the box while its saved-hashes attachment remains.
 After boot removes that attachment before serving, an unreadable record leaves first start pending
 and allows the box to start. For a setup-page restore,

@@ -4,6 +4,8 @@ import { ownSize, type TextSizeKey } from "@waitron/ui-core/theme";
 export const GUIDE_PAGE_TOKENS: Readonly<Record<string, readonly [string, string] | string>> = {
   "--wt-color-bg": ["#f7f7f8", "#101216"],
   "--wt-color-surface": ["#ffffff", "#191c22"],
+  "--wt-color-surface-raised": ["#ffffff", "#22262e"],
+  "--wt-color-surface-lifted": ["#d2effb", "#1e3d46"],
   "--wt-color-surface-sunken": ["#d6d9e0", "#101216"],
   "--wt-color-border": ["#d6d9e0", "#333945"],
   "--wt-color-text": ["#231f20", "#eceef2"],
@@ -36,6 +38,7 @@ export const GUIDE_PAGE_TOKENS: Readonly<Record<string, readonly [string, string
   "--wt-space-6": "32px",
   "--wt-radius-md": "8px",
   "--wt-radius-lg": "16px",
+  "--wt-shadow-2": "0 8px 24px rgb(0 0 0 / 0.16)",
   "--wt-state-outline": "2px solid var(--wt-color-focus)",
   "--wt-focus-ring": "var(--pointer-focus-ring, var(--wt-state-outline))",
   "--wt-focus-offset": "2px",

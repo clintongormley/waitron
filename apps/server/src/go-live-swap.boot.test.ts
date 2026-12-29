@@ -139,7 +139,7 @@ async function failedLive() {
 }
 const BACK = "https://box.test/recovery-api/go-live/back";
 const right = { body: { choice: "move", password: PASSWORD } };
-const CAUSE = "<p>Waitron could not start.</p>";
+const CAUSE = 'action="/recovery-api/retry';
 const OWN_ADDRESS = 'history.replaceState(null, "", "/")';
 /** The value of the control that takes the focus. */
 const focused = (html: string) => / value="([^"]*)"[^>]* autofocus/.exec(html)?.[1];
@@ -209,8 +209,7 @@ it(
 
     const done = await ask(BACK, right);
     expect(done.status).toBe(200);
-    expect(done.html).toContain("Waitron is starting again in Preparation");
-    expect(done.html).not.toContain("<h2>Go back to Preparation</h2>");
+    expect(done.html).toContain("<h1>The box is restarting</h1>");
     expect(done.html).not.toContain(CAUSE);
     expect(done.html).toContain(OWN_ADDRESS);
     await vi.waitFor(() => expect(restarted).toHaveBeenCalledWith(0));
@@ -353,48 +352,58 @@ it("offers the way back only for a live restaurant that never sold", LONG, async
   const saved = await swapFile();
   const [home, form] = ["https://box.test/", "https://box.test/?go-back"];
   const forms = async (path: string) =>
-    [...(await ask(path)).html.matchAll(/<form[^>]* action="([^"]*)/g)].map(([, to]) => to);
-  const others = ["/recovery-api/bookings/off", "/recovery-api/retry"];
-  expect(await forms(home)).toEqual(others);
-  expect((await ask(home)).html).toMatch(/href="[^"]*go-back[^>]*>Go back to Preparation</);
+    [...(await ask(path)).html.matchAll(/<form[^>]* action="([^"?]*)/g)].map(([, to]) => to);
+  const first = ["/recovery-api/retry"];
+  expect(await forms(home)).toEqual(first);
+  const row = /href="[^"]*go-back="><span><strong>Go back to Preparation</;
+  expect((await ask(home)).html).toMatch(row);
   expect(await forms(form)).toEqual(["/recovery-api/go-live/back"]);
-  expect(await forms(form.replace("https", "http"))).toEqual(["/recovery-api/retry"]);
+  expect(await forms(form.replace("https", "http"))).toEqual(first);
   expect((await ask(home.replace("https", "http"))).html).not.toContain("go-back");
   const lostPack = "The new recovery pack stops working.";
   expect((await ask(form)).html).not.toContain(lostPack);
   await removePackNote(box.stateDir);
   const opened = (await ask(form)).html;
   expect(opened).toContain(`going live.</p><p>${lostPack}</p>`);
-  expect(opened).toContain(`${CAUSE}\n<h2>Go back to Preparation</h2>`);
+  expect(opened).toContain("<h1>Go back to Preparation</h1>");
+  expect(opened).not.toContain(CAUSE);
+  // The log and the last failure are in the report alone.
+  expect(opened).not.toContain("live does not start");
   expect(focused(opened)).toBe("keep");
+  // Enter in the password field sends the first button.
+  expect(/<button[^>]* value="([^"]*)"/.exec(opened)?.[1]).toBe("keep");
   expect(focused((await ask(home)).html)).toBeUndefined();
 
   const wrong = { body: { choice: "move", password: "not hers" } };
   const { status, html } = await ask(BACK, wrong);
   expect(status).toBe(403);
   expect(html).toContain("That password does not belong to an active administrator.");
-  expect(html).toContain(CAUSE);
+  expect(html).toContain("<h1>Go back to Preparation</h1>");
   expect(html.match(/ autofocus/g)).toHaveLength(1);
   expect(html).toMatch(/<input[^>]* autofocus/);
   expect(html).not.toContain(OWN_ADDRESS);
   expect((await ask(BACK.replace("https", "http"), right)).status).toBe(403);
   expect((await ask(BACK, { ...right, origin: "https://elsewhere.test" })).status).toBe(403);
-  expect(await ask(BACK, { body: { choice: "keep" } })).toMatchObject({ status: 200 });
+  const stopped = await ask(BACK, { body: { choice: "keep" } });
+  expect(stopped.status).toBe(200);
+  expect(stopped.html).toMatch(row);
+  expect(stopped.html).not.toContain("Nothing was changed");
   expect(await swapFile()).toBe(saved);
 
-  const refused = async (sentence: string, left = others) => {
+  const refused = async (sentence: string) => {
     const before = await swapFile();
     expect((await ask(home)).html).not.toContain("go-back");
-    expect(await forms(form)).toEqual(left);
+    expect(await forms(form)).toEqual(first);
     const { status, html } = await ask(BACK, right);
     expect(status).toBe(409);
-    expect(html).toContain(`<span>${sentence}</span>`);
+    // Right above Try again.
+    expect(html).toMatch(new RegExp(`<span>${sentence}</span></p>\\s*<form [^>]*/retry[?"]`));
     expect(await swapFile()).toBe(before);
   };
-  const OPENED = "This box has already opened for sales.";
+  const OPENED = "This box has already opened for sales, so it cannot go back to Preparation.";
   const FAILED = "Request unsuccessful, please try again.";
   await rename(at("trading.env"), at(`${NEW}/trading.env`));
-  await refused(FAILED, ["/recovery-api/retry"]);
+  await refused(FAILED);
   await rename(at(`${NEW}/trading.env`), at("trading.env"));
   await writeFile(at("go-live/swap.json"), "not a swap file");
   await refused(FAILED);

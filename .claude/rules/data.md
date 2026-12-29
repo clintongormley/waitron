@@ -77,36 +77,47 @@ are relative to this file.
   zone rows to `apps/server/src/till-api.profile-zones.test.ts`. The inventory guard is weaker than
   its name.
   [Limits](../../docs/developers/conventions-ui.md#a-devices-profile-and-the-signed-in-person-must-both-allow-what-the-device-does).
-- **The unauthenticated recovery page's title and action are fixed strings chosen by the error
-  code (after a Start again Move, an answer naming the set-aside folder takes their place; the open
-  **Go back to Preparation** form takes the action's); its log
+- **The unauthenticated recovery page's title, lines and buttons are fixed, chosen by the error code
+  from one table (`apps/server/src/start-failure-cause.ts`), with the way to a spare or another box
+  where the box's own closed files allow it (`apps/server/src/start-failure-box.ts`); after a Start again
+  Move, an answer naming the set-aside folder takes their place, and each way out opens a page of its
+  own. It shows no error code, failure time, free space,
+  trigger name or log line. Those are in the English text file its **Report a problem** saves without
+  sign-in (`apps/server/src/start-failure-report.ts`), whose log
   tail is written through `redactSecrets` and the personal-data mask (except the frozen-process
-  watchdog's own line, which goes through neither), and HTML-escaped** (owner decision 2026-09-26;
+  watchdog's own line, which goes through neither)** (owner decision 2026-09-26;
   the partial personal-data mask, 2026-10-26). `redactSecrets` masks only a
-  password in a URL; the page also masks the set values of the variables the environment inventory
+  password in a URL; the report also masks most text shaped like `name@domain.ending` (not percent-encoded) and the set values of the variables the environment inventory
   marks secret, from the environment and the box files that own them, including a value a file
-  held when the page was built or at an earlier request (`apps/server/src/recovery-secrets.ts`). In place of
-  the log it shows a notice that the log is hidden when a box file exists but cannot be read, or
+  held when the page was built or for an earlier report (`apps/server/src/recovery-secrets.ts`). In place of
+  the log it says that the log is hidden when a box file exists but cannot be read, or
   when a set secret is shorter than eight characters.
   A secret outside that inventory, one the box never loaded as a variable or wrote in a file that
   does not own it, a value replaced before the page was built, or a spelling other than raw,
   JSON-escaped once or twice, or URL-encoded still relies on the convention that no code's params and no logged
   message carry a secret. The page's
   password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch`, the failed-start Bookings-Off action, an unfinished restore's
-  **Throw this restore away** and **Go back to Preparation**, take
-  the administrator password over HTTPS only; the first two's Move choices and the last two are the
-  exceptions to never suggesting removal (A1098, A1501, A2370). Only `goBackToPractice`
+  **Discard this recovery** and **Go back to Preparation**, take
+  the administrator password over HTTPS only; the first two's Move choices, the last two and **Reset this
+  box**, which takes no password, are the exceptions to never suggesting removal (A1098, A1501, A2370,
+  A2555). Only `goBackToPractice`
   (`packages/provisioning/src/go-live-swap.ts`) turns a box back, and only from a live restaurant that
   never opened and holds no sale, payment, refund or invoice record. After `go_live.swap_unfinished`, a
-  swap between practice and live that the start could not finish, it offers only **Try again**. The
+  swap between practice and live that the start could not finish, it offers only **Try again**. An open
+  page asks `/recovery-api/report-sent` whether Cloud has the report, and opens `/` only when another start answers: a visit to `/` restarts the
+  five minutes after which the box tries again by itself. The
   tail's span and the cost of taking that password without HTTPS:
   [conventions-ui.md](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guard:
   the never-delete cases in `apps/server/src/recovery-surface.test.ts`, weaker than their name;
+  for each cause's page, "shows its own page for" in `apps/server/src/start-failure-cause.test.ts`; for the
+  way to another box, "the lines and the ways out" in `apps/server/src/start-failure-box.test.ts`; for the five
+  minutes, "ignores probes" in `apps/server/src/recovery-surface.test.ts`;
+  for what stays off the page, "keeps what only the report says off the page of" in that file;
   after an unfinished swap, `apps/server/src/go-live-swap-start.test.ts`; for the way back, "does not
   go back to practice when" in `packages/provisioning/src/go-live-swap-move.test.ts` and "offers the
   way back only for a live restaurant that never sold" in `apps/server/src/go-live-swap.boot.test.ts`;
   for the inventory mask, `apps/server/src/recovery-secrets.test.ts` and the wiring cases that read
-  each entry's page (in `apps/server/src/node-entry.test.ts`,
+  each entry's page and report (in `apps/server/src/node-entry.test.ts`,
   `apps/server/src/node-entry.full-disk.test.ts` and
   `apps/server/src/first-setup-resolution.boot.test.ts`), weaker than their names.
   [Limits](../../docs/developers/conventions-ui.md#the-unauthenticated-recovery-page-curated-title-and-action-the-failed-starts-report-and-the-logs-last-lines).

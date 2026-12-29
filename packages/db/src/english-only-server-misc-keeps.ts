@@ -18,10 +18,6 @@ export const SERVER_MISC_KEEPS = {
     reason: "uses the Veri*Factu record builder and fingerprint field",
     findings: 6,
   },
-  "apps/server/src/first-setup-resolution.boot.test.ts": {
-    reason: "checks the Spanish start refusal",
-    findings: 1,
-  },
   "apps/server/src/first-setup-unused-pdf.test.ts": { reason: VERIFACTU_NAMES, findings: 1 },
   "apps/server/src/guide-pages.test.ts": {
     reason: "checks Spanish guide content, navigation and errors",

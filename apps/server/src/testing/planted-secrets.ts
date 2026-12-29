@@ -13,7 +13,7 @@ export const PLANTED_SECRETS = {
   masterKey: "mk-token_9QzXyW",
 } as const;
 
-/** A value the inventory does not mark secret, which the page must still show. */
+/** A value the inventory does not mark secret, which the report must still show. */
 export const VISIBLE_NODE_ID = "node-visible-5a7c";
 
 /**
@@ -56,7 +56,7 @@ export async function writeSecretLog(logDir: string): Promise<void> {
   );
 }
 
-/** The masked lines `writeSecretLog` wrote, as the page shows them. */
+/** The masked lines `writeSecretLog` wrote, as the report has them. */
 export const MASKED_NOTES = Object.keys(PLANTED_SECRETS).map((name) => `${name} *** end`);
 
 /** Each planted secret raw and as a JSON string body writes it, each also as HTML escapes it. */

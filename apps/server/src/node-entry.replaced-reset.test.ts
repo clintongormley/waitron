@@ -301,13 +301,14 @@ it.each(["copy", "folder", "short", "unreadable"])(
           const page = await (
             await app.request("/", { headers: { "Accept-Language": "en-GB" } })
           ).text();
-          expect(page).toContain("This box has not been reset.");
-          expect(page).toContain(
+          const [title, retry] =
             step === "short"
-              ? "There is not enough free space"
-              : "The information it has to keep could not be saved.",
-          );
-          expect(page).toContain("/recovery-api/retry");
+              ? ["The box&#39;s disk is full", true]
+              : ["This box has not been reset", true];
+          expect(page).toContain(`<h1>${title}</h1>`);
+          expect(page.includes('action="/recovery-api/retry')).toBe(retry);
+          await app.request("/recovery-api/retry", { method: "POST" });
+          await vi.waitFor(() => expect(deps.exit).toHaveBeenCalledWith(0));
           seen.steps.push("disk recovery");
           return;
         }

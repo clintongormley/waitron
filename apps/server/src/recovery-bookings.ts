@@ -22,15 +22,15 @@ import {
   updateRecoveryState,
   writeRecoveryState,
 } from "./recovery-state.js";
-import { finishedPage, formLine } from "./guide-pages.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import {
+  choiceClosed,
   mountAdministratorChoice,
   renderEnvironmentSection,
   type AdministratorView,
+  type ChoiceDrawn,
 } from "./recovery-administrator.js";
 import { BOOKINGS_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
-import { escapeHtml } from "./html-page.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
@@ -38,13 +38,15 @@ export interface FailedStartDeps {
   roots: { stateDir: string; venueDir: string };
   baseEnv: NodeJS.ProcessEnv;
   onFinished: () => Promise<void>;
+  /** Whether the restaurant sells, or may sell, on another box, where the change is refused. */
+  elsewhere?: () => Promise<boolean>;
 }
 export function canChangeFailedStart(state: RecoveryState): boolean {
   return (
     state.level === "recovery" && !state.refused && state.lastErrorCode !== "storage.disk_full"
   );
 }
-async function eligible(deps: FailedStartDeps): Promise<boolean> {
+export async function bookingsOffered(deps: FailedStartDeps): Promise<boolean> {
   const state = await readRecoveryState(deps.roots.stateDir);
   if (!canChangeFailedStart(state)) return false;
   const nodeId = readVariable(
@@ -67,24 +69,20 @@ async function eligible(deps: FailedStartDeps): Promise<boolean> {
   );
 }
 export async function renderBookingsRecovery(
-  deps: FailedStartDeps,
   view: AdministratorView,
-): Promise<string> {
+  offered: () => Promise<boolean>,
+): Promise<ChoiceDrawn> {
   const text = BOOKINGS_RECOVERY_WORDS[view.locale];
-  if (view.stopped) return `<p>${escapeHtml(text.stopped)}</p>`;
-  if (view.message?.kind !== "moved" && !(await eligible(deps).catch(() => false))) {
-    if (view.message === undefined) return "";
-    return formLine(view.message.kind === "notFinished" ? text.notFinished : text.unavailable);
-  }
-  return renderEnvironmentSection({
+  if (view.stopped || !(await offered())) return choiceClosed(view, text);
+  const form = renderEnvironmentSection({
     ...view,
     path: "/recovery-api/bookings/off",
     passwordId: "bookings-password",
     text,
     secureDetail: text.secureDetail,
     variant: "secondary",
-    completed: text.done,
   });
+  return { form };
 }
 export function mountBookingsRecovery(
   app: Hono,
@@ -100,11 +98,11 @@ export function mountBookingsRecovery(
       throttleId: "3e394bdd-919e-4d65-a2f7-a89036d80691",
       eventPrefix: "recovery.bookings",
       onFinished: deps.onFinished,
-      completedPage: finishedPage(BOOKINGS_RECOVERY_WORDS),
       choose: async (authorize) => {
         const hold = await lockVenueDatabase(deps.roots.venueDir);
         try {
-          if (!(await eligible(deps).catch(() => false))) throw new AppError("setup.not_ready", {});
+          if ((await deps.elsewhere?.()) || !(await bookingsOffered(deps).catch(() => false)))
+            throw new AppError("setup.not_ready", {});
           await authorize(await readRestoreAdminVerifiers(join(deps.roots.venueDir, VENUE_FILE)));
           const opened = await openVenueDatabase(deps.roots.venueDir);
           try {

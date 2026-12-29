@@ -119,8 +119,8 @@ declare module "@waitron/shared" {
     /**
      * Params carry the offending field names and issue codes — never the offending
      * values. The shared error boundary writes params into `waitron.log`, which the
-     * unauthenticated recovery page renders to anyone on the venue's LAN
-     * (`apps/server/src/recovery-surface.ts`), so an operator's data must never travel here.
+     * unauthenticated recovery page's report gives anyone on the venue's LAN
+     * (`apps/server/src/start-failure-report.ts`), so an operator's data must never travel here.
      */
     "fiscal.return_invalid": { reason: string };
     "bill.returned_payment_conflict":

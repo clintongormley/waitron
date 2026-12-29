@@ -1,5 +1,6 @@
 import { discardRestoreSetAside } from "./restore-file-placement.js";
 import { RESTORE_DISCARD_WORDS } from "./i18n/recovery-actions.js";
+import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import type { Hono } from "hono";
 import { AppError } from "@waitron/shared";
 import { lockVenueDatabase } from "@waitron/db";
@@ -28,12 +29,12 @@ import {
 } from "./recovery-state.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import {
+  choiceClosed,
   mountAdministratorChoice,
   renderEnvironmentSection,
   type AdministratorView,
+  type ChoiceDrawn,
 } from "./recovery-administrator.js";
-import { escapeHtml } from "./html-page.js";
-import { finishedPage } from "./guide-pages.js";
 import "./errors.js";
 
 export interface RestoreRecoveryDeps {
@@ -41,26 +42,32 @@ export interface RestoreRecoveryDeps {
   onFinished: () => Promise<void>;
 }
 
-export async function renderRestoreDiscard(
-  deps: RestoreRecoveryDeps,
-  view: AdministratorView,
+/** Whether a waiting recovery can be discarded, before or after it began to copy. */
+export type DiscardOffer = "before" | "after" | undefined;
+export async function discardOffered(
+  { roots }: RestoreRecoveryDeps,
   log?: Logger,
-): Promise<string> {
+): Promise<DiscardOffer> {
+  if ((await restoreAdminVerifiers(roots.stateDir, log)) === null) return undefined;
+  return (await readRestoreFlowPhase(roots.stateDir)) === "staged" ? "before" : "after";
+}
+
+export async function renderRestoreDiscard(
+  view: AdministratorView,
+  offered: () => Promise<DiscardOffer>,
+): Promise<ChoiceDrawn> {
   const text = RESTORE_DISCARD_WORDS[view.locale];
-  if (view.stopped) return `<p>${escapeHtml(text.stopped)}</p>`;
-  if (
-    view.message?.kind !== "moved" &&
-    (await restoreAdminVerifiers(deps.roots.stateDir, log)) === null
-  )
-    return "";
-  const phase = await readRestoreFlowPhase(deps.roots.stateDir);
-  return renderEnvironmentSection({
+  const { dataKept } = START_FAILURE_FRAME_WORDS[view.locale];
+  const offer = view.stopped ? undefined : await offered();
+  if (!(view.secure && offer)) return choiceClosed(view, text);
+  const form = renderEnvironmentSection({
     ...view,
     path: "/recovery-api/restore/discard",
     variant: "danger",
-    completed: text.done,
-    text: { ...text, detail: phase === "staged" ? text.before : text.after },
+    text: { ...text, detail: offer === "before" ? dataKept : text.after },
+    focusStop: true,
   });
+  return { form };
 }
 
 async function discard(deps: RestoreRecoveryDeps): Promise<void> {
@@ -130,7 +137,6 @@ export function mountRestoreDiscard(
       throttleId: "2272eac2-2e3b-4472-a7a9-f01f0ba802ed",
       onFinished: deps.onFinished,
       eventPrefix: "recovery.restore_discard",
-      completedPage: finishedPage(RESTORE_DISCARD_WORDS),
       choose: async (authorize) => {
         const hold = await lockVenueDatabase(deps.roots.venueDir);
         try {

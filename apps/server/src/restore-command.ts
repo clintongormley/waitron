@@ -561,7 +561,7 @@ function sharedRefusal(err: unknown): string {
   if (err.code === "go_live.swap_unfinished")
     return "restore failed: the change between Preparation and Live has not finished on this box";
   if (err.code === "restore.request_waiting")
-    return "restore failed: restore.request_waiting — a restore saved from the setup page is still waiting and this command changed nothing; start the server to run that restore. If it cannot finish, use Retry a normal boot or choose Throw this restore away on the HTTPS recovery page, using an administrator password from the selected backup; after discarding it, run this command again";
+    return "restore failed: restore.request_waiting — a restore saved from the setup page is still waiting and this command changed nothing; start the server to run that restore. If it cannot finish, use Try again or choose Discard this recovery on the HTTPS recovery page, using an administrator password from the selected backup; after discarding it, run this command again";
   // The series check could not confirm the box's time (`clockRefusal` in fiscal-verifactu's `hour-clock.ts`, and `hour-selection.ts`'s own refusals).
   const reason = (err.params as { reason?: unknown }).reason;
   if (err.code === "sif.allocation_invalid" && CLOCK_REFUSALS.has(reason))

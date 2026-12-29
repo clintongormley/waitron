@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hono } from "hono";
 import nodemailer from "nodemailer";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -28,8 +28,9 @@ import { mountManagementApi } from "./management-api.js";
 import { mountMeApi } from "./me-api.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { FRESH, afterFailure } from "./recovery-state.js";
-import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
+import { recoveryApp } from "./recovery-surface.js";
+import { reportAndPage, reportAndPageOf, waitingRecovery } from "./testing/start-failure-report.js";
 import { mountTillApi } from "./till-api.js";
 import { inTx, setupPartyVenue } from "./testing/party-venue.js";
 import { plannedZone, withRevision } from "./testing/floor-today-venue.js";
@@ -68,7 +69,7 @@ interface Rig {
   log: Logger;
   stdout: string[];
   logDir: string;
-  page: () => Promise<string>;
+  page: () => ReturnType<typeof reportAndPage>;
   file: () => Promise<string>;
 }
 
@@ -87,12 +88,14 @@ async function rig(): Promise<Rig> {
     log,
     stdout,
     logDir,
-    page: async () =>
-      (
-        await recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() }).request(
-          "/",
-        )
-      ).text(),
+    page: async () => {
+      const restore = await waitingRecovery(await tempDir("recovery-page-waiting-"));
+      const onRetry = async () => {};
+      const app = recoveryApp({ state, logDir, knownSecrets: NO_SECRETS, onRetry, restore });
+      const read = await reportAndPage(app);
+      expect(read.both).toContain('action="/recovery-api/restore/discard?');
+      return read;
+    },
     file: async () => readFile(join(logDir, "waitron.log"), "utf8"),
   };
 }
@@ -108,8 +111,8 @@ function lineFor(text: string, event: string): unknown {
 }
 
 /**
- * The event's line, on stdout and in the file, carries exactly `fields`; the page shows the code
- * and each masked key, so an empty tail cannot pass the "not on the page" checks.
+ * The event's line, on stdout and in the file, carries exactly `fields`; the report shows the code
+ * and each masked key, so an empty tail cannot pass the "not in either" checks.
  */
 async function expectLogged(
   r: Rig,
@@ -120,20 +123,20 @@ async function expectLogged(
 ): Promise<void> {
   const stdout = r.stdout.join("");
   const file = await r.file();
-  const page = await r.page();
+  const { report, both } = await r.page();
   const expected = { ...fields, at: expect.any(String), level, event };
   expect(lineFor(stdout, event)).toEqual(expected);
   expect(lineFor(file, event)).toEqual(expected);
-  expect(page).toContain(event);
+  expect(report).toContain(event);
   for (const [key, value] of Object.entries(fields)) {
     if (PERSONAL_LOG_KEYS.has(key)) {
-      expect(page).toContain(`&quot;${key}&quot;:&quot;${String(value)}&quot;`);
+      expect(report).toContain(`"${key}":"${String(value)}"`);
     }
   }
   for (const secret of hidden) {
     expect(stdout).not.toContain(secret);
     expect(file).not.toContain(secret);
-    expect(page).not.toContain(secret);
+    expect(both).not.toContain(secret);
   }
 }
 
@@ -296,13 +299,13 @@ describe("the recovery page, the log file and stdout carry no person's details",
       { method: "POST", headers: { "x-request-id": "collect-request" } },
     );
     expect(await res.json()).toEqual({ error: { code: "session.required", params: {} } });
-    const page = await r.page();
-    expect(page).toContain("http.request");
-    expect(page).toContain(`/api/working-orders/${orderId}/collect?***`);
-    expect(page).toContain("&quot;errorCode&quot;:&quot;session.required&quot;");
-    expect(page).toContain("collect-request");
-    expect(page).not.toContain(MARTHA_EMAIL);
-    expect(page).not.toContain("private-query-value");
+    const { report, both } = await r.page();
+    expect(report).toContain("http.request");
+    expect(report).toContain(`/api/working-orders/${orderId}/collect?***`);
+    expect(report).toContain('"errorCode":"session.required"');
+    expect(report).toContain("collect-request");
+    expect(both).not.toContain(MARTHA_EMAIL);
+    expect(both).not.toContain("private-query-value");
   });
 
   it("masks the email a new staff member was refused for", async () => {
@@ -587,7 +590,7 @@ describe("the recovery page, the log file and stdout carry no person's details",
     expect(stdout.map((line) => JSON.parse(line) as unknown)).toEqual(expected);
     expect(file.map((line) => JSON.parse(line) as unknown)).toEqual(expected);
 
-    const page = await r.page();
+    const { report, both } = await r.page();
     for (const code of [
       "draft.taken_over",
       "device.equipment_held",
@@ -595,7 +598,7 @@ describe("the recovery page, the log file and stdout carry no person's details",
       "restore.stream_venue_unconfirmed",
       "payment.provider_merchant_ambiguous",
     ]) {
-      expect(page).toContain(code);
+      expect(report).toContain(code);
     }
     for (const [key, masked] of [
       ["ownerName", "M***a L***s"],
@@ -605,18 +608,16 @@ describe("the recovery page, the log file and stdout carry no person's details",
       ["legalName", "J***e K***g F***r"],
       ["taxId", "1***Z"],
     ]) {
-      expect(page).toContain(`&quot;${key}&quot;:&quot;${masked}&quot;`);
+      expect(report).toContain(`"${key}":"${masked}"`);
     }
-    expect(page).toContain(
-      "&quot;code&quot;:&quot;MC2&quot;,&quot;merchantName&quot;:&quot;M***a L***s&quot;",
-    );
+    expect(report).toContain('"code":"MC2","merchantName":"M***a L***s"');
     for (const visible of [LOCATION_NAME, "MC1", "Patio 1", "Bar till"]) {
-      expect(page).toContain(visible);
+      expect(report).toContain(visible);
     }
     for (const hidden of [MARTHA_NAME, VENUE_LEGAL_NAME, VENUE_TAX_ID, TODAY_NAME]) {
       expect(r.stdout.join("")).not.toContain(hidden);
       expect(file.join("\n")).not.toContain(hidden);
-      expect(page).not.toContain(hidden);
+      expect(both).not.toContain(hidden);
     }
   });
 
@@ -669,7 +670,7 @@ describe("the recovery page, the log file and stdout carry no person's details",
     await expectLogged(r, "table.label_taken", { todayName: "S***r", field: "name" }, [TODAY_NAME]);
   });
 
-  it("reads the codes above from the log tail, not some other part of the page", async () => {
+  it("reads the codes above from the log tail, not some other part of the report", async () => {
     const { adminId } = await setupVenue();
     const r = await rig();
     await send(management(r.log), "POST", "/management-api/staff", await cookieFor(adminId), {
@@ -691,17 +692,10 @@ describe("the recovery page, the log file and stdout carry no person's details",
     const empty = await tempDir("recovery-page-personal-data-empty-");
 
     const withLog = await r.page();
-    const withoutLog = await (
-      await recoveryApp({
-        knownSecrets: NO_SECRETS,
-        state,
-        logDir: empty,
-        onRetry: vi.fn(),
-      }).request("/")
-    ).text();
+    const withoutLog = await reportAndPageOf(state, empty);
 
     for (const code of ["person.display_name_taken", "table.label_taken"]) {
-      expect(withLog).toContain(code);
+      expect(withLog.report).toContain(code);
     }
     for (const code of [
       "person.email_taken",
@@ -712,9 +706,21 @@ describe("the recovery page, the log file and stdout carry no person's details",
       "restore.stream_venue_unconfirmed",
       "payment.provider_merchant_ambiguous",
     ]) {
-      expect(withoutLog).not.toContain(code);
+      expect(withoutLog.both).not.toContain(code);
     }
-    expect(withoutLog).not.toContain("***");
+    expect(withoutLog.both).not.toContain("***");
+  });
+
+  it("masks an address inside a sentence, and leaves web addresses and package paths", async () => {
+    const r = await rig();
+    const kept =
+      "g***l@e***e.test https://waitron:***@bucket.example:9000/waitron /node_modules/@waitron/db/ .pnpm/x@1.2.3/y x@1.2.3.tgz";
+    r.log("warn", "mail.send_failed", { message: `No mailbox for ${GEORGE_EMAIL}. ${kept}` });
+    r.log("error", "server.boot_failed", { detail: `Refused <${GEORGE_EMAIL}>.\n${kept}` });
+    const { report } = await r.page();
+    expect(report).toContain(`No mailbox for g***l@e***e.test. ${kept}`);
+    expect(report.split(`Refused <g***l@e***e.test>.\n${kept}`)).toHaveLength(3);
+    expect(report).not.toContain(GEORGE_EMAIL);
   });
 
   for (const at of ["rcpt", "data"] as const) {
@@ -822,7 +828,7 @@ describe("the recovery page, the log file and stdout carry no person's details",
         [GEORGE_EMAIL],
         "error",
       );
-      expect(await r.page()).toContain("&quot;errorCode&quot;:&quot;mail.address_refused&quot;");
+      expect((await r.page()).report).toContain('"errorCode":"mail.address_refused"');
     } finally {
       await relay.close();
     }

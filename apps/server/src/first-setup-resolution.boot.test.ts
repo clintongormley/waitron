@@ -75,7 +75,8 @@ vi.mock("@hono/node-server", async () => {
   };
 });
 import { escapeHtml } from "./html-page.js";
-import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
+import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
 import { mintSelfSignedServerCert, type SelfSignedMaterial } from "./self-signed-cert.js";
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
@@ -600,43 +601,38 @@ function overHttps(
   });
 }
 
-const STATUS_EN =
-  "<dt>Level:</dt> <dd>recovery. This start was refused before it began, and was not counted.</dd>";
-const STATUS_ES =
-  "<dt>Nivel:</dt> <dd>recuperación. Este arranque se rechazó antes de empezar y no se ha contado.</dd>";
+const STATUS = "\nLevel: recovery. This start was refused before it began, and was not counted.\n";
 const REFUSED_TEXT = {
   "setup.start_again_incomplete": {
-    title:
-      "Start again did not finish: the box found files it did not expect, or could not read or delete one.",
-    action:
-      "The box has not changed files it did not expect, because they may be a venue restored from a backup. If you reinstall Waitron, the box starts fresh, but everything on it is lost.",
+    en: "<h1>Setting up this box again did not finish</h1>",
+    es: `<h1>${START_FAILURE_CAUSE_WORDS["es-ES"].again}</h1>`,
   },
 } as const;
 
 /**
- * The page's own disk lines, not any word "disk": the log tail and stack trace carry the checkout's
+ * The disk lines in full, not any word "disk": the log tail and stack trace carry the checkout's
  * path, which may contain it.
  */
-function expectNoDiskLine(body: string, locale: "en-GB" | "es-ES") {
-  const words = RECOVERY_PAGE_WORDS[locale];
-  expect(body).not.toContain(escapeHtml(words.freeSpace("")[0]));
-  expect(body).not.toContain(escapeHtml(words.uncountedStatus("recovery")[1]));
-}
+const DISK_LINES = [
+  "Free space on the box's disk",
+  "This start was not counted: the disk is full.",
+];
+const reportOver = async (port: number, language = "en-GB") =>
+  (await overHttps(port, "/recovery-api/report", language)).body;
 
-/** The page names `code` in both languages, with the refused-start status line and no disk line. */
+/** The page names `code` in both languages, the report has the refused-start line, neither a disk line. */
 async function expectRefusedPage(port: number, code: keyof typeof REFUSED_TEXT) {
   const en = await overHttps(port, "/", "en-GB");
   expect(en.status).toBe(200);
-  for (const text of [REFUSED_TEXT[code].title, REFUSED_TEXT[code].action])
-    expect(en.body).toContain(escapeHtml(text));
-  expect(en.body).toContain(STATUS_EN);
-  expectNoDiskLine(en.body, "en-GB");
+  expect(en.body).toContain(REFUSED_TEXT[code].en);
   const es = await overHttps(port, "/", "es-ES");
   expect(es.status).toBe(200);
-  const spanish = OPERATOR_WORDS[code]!["es-ES"];
-  for (const text of [spanish.title, spanish.action]) expect(es.body).toContain(escapeHtml(text));
-  expect(es.body).toContain(STATUS_ES);
-  expectNoDiskLine(es.body, "es-ES");
+  expect(es.body).toContain(REFUSED_TEXT[code].es);
+  const report = await reportOver(port);
+  expect(report).toContain(STATUS);
+  for (const line of DISK_LINES)
+    for (const body of [en.body, es.body, report])
+      for (const shown of [line, escapeHtml(line)]) expect(body).not.toContain(shown);
   const status = await overHttps(port, "/recovery-api/status");
   expect(JSON.parse(status.body)).toMatchObject({
     failures: 0,
@@ -679,7 +675,7 @@ it.each(MODES)(
   },
 );
 it.each(MODES)(
-  "a refused start's page masks every secret in its environment and state folder (%s)",
+  "a refused start's page and report mask every secret in its environment and state folder (%s)",
   async (mode) => {
     const f = await startingBox("unfinishable");
     const env = await plantSecrets(f.stateDir);
@@ -687,10 +683,11 @@ it.each(MODES)(
     const started = await startIn(mode, f, env);
     const { status, body } = await overHttps(started.port, "/", "en-GB");
     expect(status).toBe(200);
-    expect(body).toContain(escapeHtml(REFUSED_TEXT["setup.start_again_incomplete"].title));
-    for (const spelling of plantedSpellings()) expect(body).not.toContain(spelling);
-    for (const words of MASKED_NOTES) expect(body).toContain(words);
-    expect(body).toContain(`node ${VISIBLE_NODE_ID} end`);
+    expect(body).toContain(REFUSED_TEXT["setup.start_again_incomplete"].en);
+    const report = await reportOver(started.port);
+    for (const spelling of plantedSpellings()) expect(body + report).not.toContain(spelling);
+    for (const words of MASKED_NOTES) expect(report).toContain(words);
+    expect(report).toContain(`node ${VISIBLE_NODE_ID} end`);
   },
 );
 
@@ -713,10 +710,10 @@ it("a refused start after an earlier failed start shows the new code under 'Why 
       .join(""),
   );
   const started = await startIn("supervised", f);
-  const page = (await overHttps(started.port, "/", "en-GB")).body;
-  const heading = page.indexOf("Why the last start failed (");
+  const report = await reportOver(started.port);
+  const heading = report.indexOf("Why the last start failed (");
   expect(heading).toBeGreaterThan(-1);
-  const section = page.slice(heading, page.indexOf("</pre>", heading));
+  const section = report.slice(heading, report.indexOf("\nLog tail (times in UTC)\n", heading));
   expect(section).toContain("setup.start_again_incomplete");
   expect(section).not.toContain("the detail of an older start");
   expect(section).not.toContain("2026-10-20T10:00:01.000Z");
@@ -768,10 +765,10 @@ it("a deletion refused for an unlisted file names that file under 'Why the last 
     exit: () => {},
   });
   if (listener.port === undefined) throw new Error("Expected bound recovery listener");
-  const page = (await overHttps(listener.port, "/", "en-GB")).body;
-  const heading = page.indexOf("Why the last start failed (");
+  const report = await reportOver(listener.port);
+  const heading = report.indexOf("Why the last start failed (");
   expect(heading).toBeGreaterThan(-1);
-  const section = page.slice(heading, page.indexOf("</pre>", heading));
+  const section = report.slice(heading, report.indexOf("\nLog tail (times in UTC)\n", heading));
   expect(section).toContain("unlisted file: venue/venue.db");
   expect(lines).toContainEqual({
     event: "recovery.serving_refused_start",
@@ -904,9 +901,14 @@ it.each(MODES)(
 
 const FOUND_FILES = "setup.start_again_files_found" as const;
 const KEPT = "setup.start_again_kept" as const;
-const CHOICE_FORM = 'action="/recovery-api/start-again"';
+const CHOICE_FORM = 'action="/recovery-api/start-again?';
+/** The words only this cause's page has. */
 const titleOf = (code: typeof FOUND_FILES | typeof KEPT, locale: "en-GB" | "es-ES") =>
-  escapeHtml(OPERATOR_WORDS[code]![locale].title);
+  escapeHtml(
+    code === KEPT
+      ? OPERATOR_WORDS[KEPT]![locale].title
+      : START_FAILURE_CAUSE_WORDS[locale].mayBelong,
+  );
 
 /** The digest the page's form carries for the files it lists. */
 async function listedOn(port: number) {
@@ -939,7 +941,6 @@ it.each(MODES)(
       const page = await overHttps(started.port, "/", locale);
       expect(page.status).toBe(200);
       expect(page.body).toContain(titleOf(FOUND_FILES, locale));
-      expect(page.body).toContain(escapeHtml(OPERATOR_WORDS[FOUND_FILES]![locale].action));
       expect(page.body).toContain(escapeHtml(START_AGAIN_PAGE_WORDS[locale].filesFound));
       expect(page.body).toContain("<li>venue/venue.db</li>");
       expect(page.body).toContain(CHOICE_FORM);

@@ -57,11 +57,11 @@ archivos, sin cambios, a una carpeta nueva del servidor y termina «Empezar de n
 servidor empieza una configuración inicial nueva. También guarda una copia del archivo de
 claves del servidor en la carpeta apartada: quien copie esa carpeta fuera del servidor podrá abrir los
 secretos guardados en esos archivos. Si se añaden, quitan o modifican archivos después de abrir la página,
-el servidor rechaza la elección y no cambia nada: pulsa **Reintentar un arranque normal** para verlos
-de nuevo. A partir de la sexta contraseña incorrecta, la página te hace esperar antes del siguiente
+el servidor rechaza la elección y no cambia nada: apaga y vuelve a encender el
+servidor para verlos de nuevo. A partir de la sexta contraseña incorrecta, la página te hace esperar antes del siguiente
 intento, nunca más de 15 minutos, y cada 15 minutos sin una contraseña incorrecta se perdona una. Si
-la página dice que «Empezar de nuevo» estaba apartando archivos y no ha terminado, pulsa
-**Reintentar un arranque normal** para terminar de moverlos; después el servidor empieza una
+el servidor no puede terminar de mover los archivos, su página ofrece **Reintentar**, que termina de
+moverlos; después el servidor empieza una
 configuración inicial nueva.
 
 Usa la conexión segura del servidor. Si el navegador no confía en ella, elige primero **Configurar
@@ -265,10 +265,10 @@ dos son correctas y elige **Confirmar la hora**, o **Este dispositivo** si la ho
 mal. Si esa página se cerró, abre cualquier página del servidor en un móvil, ordenador o caja de la
 red del local. **Comprobar la hora** muestra los dos relojes. Elige **Sí** si coinciden y están
 bien, o **Este dispositivo** si solo ese reloj está bien. Cuando se abra **Clave maestra**,
-introduce la clave de la copia elegida y elige **Continuar**. Después la restauración sigue sola. Si en cambio el servidor muestra una página que
-indica que no pudo terminar de arrancar, elige **Reintentar un arranque normal**, o
-**Descartar esta restauración** donde esa página lo ofrece y vuelve a restaurar.
-Tras tres arranques fallidos, el servidor vuelve a intentarlo solo si pasan cinco minutos sin que nadie abra la página de recuperación ni envíe un formulario desde ella.
+introduce la clave de la copia elegida y elige **Continuar**. Después la restauración sigue sola. Si Waitron no
+arranca, elige **Reintentar** donde la página lo ofrezca, o **Descartar esta recuperación** y vuelve a
+restaurar.
+Tras tres arranques fallidos, el servidor vuelve a intentarlo solo si pasan cinco minutos sin que nadie abra la página de recuperación, descargue su informe ni envíe un formulario desde ella.
 
 Si la página no encuentra el servidor después de restaurar, muestra **Panel** y **Punto de venta**.
 Abre uno de los dos. Puede que el navegador te avise otra vez sobre el certificado del servidor,

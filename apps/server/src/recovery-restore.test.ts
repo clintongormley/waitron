@@ -22,10 +22,9 @@ import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { publishRestoreFlow } from "./restore-flow.js";
+import { START_FAILURE_CAUSE_WORDS, START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import { RESTORE_DISCARD_WORDS } from "./i18n/recovery-actions.js";
 import { recoveryFailureExpectedTextEs } from "./i18n/recovery-failure-expected-words.js";
-import { mountRestoreDiscard } from "./recovery-restore.js";
-import type { AdministratorView } from "./recovery-administrator.js";
 import type { Logger } from "./logger.js";
 
 const files = vi.hoisted(() => ({ lstat: vi.fn() }));
@@ -123,25 +122,31 @@ it("offers the discard form for unreadable state in both languages, with a safe 
   const f = await fixture("unreadable");
   for (const locale of ["en-GB", "es-ES"] as const) {
     const { move: action, stop } = RESTORE_DISCARD_WORDS[locale];
-    const body = await (await f.request("/", undefined, locale)).text();
+    const first = await (await f.request("/", undefined, locale)).text();
+    expect(first).toContain(`&amp;discard="><span><strong>${action}</strong>`);
+    expect(first).not.toContain('name="password"');
+    const body = await (await f.request("/?discard", undefined, locale)).text();
+    expect(body).toContain(`<h1>${action}</h1>`);
     expect(body).toContain(`>${action}</button>`);
-    expect(body).toContain(`formnovalidate>${stop}</button>`);
+    expect(body).toContain(`formnovalidate autofocus>${stop}</button>`);
     expect(body).toContain('name="password"');
-    expect(body).toContain('action="/recovery-api/restore/discard"');
-    expect(await (await f.request("/", undefined, locale, false)).text()).not.toContain(
-      'name="password"',
-    );
+    expect(body).toContain(`action="/recovery-api/restore/discard?box-language=${locale}"`);
+    const plain = await (await f.request("/?discard", undefined, locale, false)).text();
+    expect(plain).not.toMatch(/name="password"|class="row"/);
   }
 });
 it.each([
-  ["staged", "before"],
-  ["placing", "after"],
+  ["staged", "dataKept", START_FAILURE_FRAME_WORDS["es-ES"].dataKept],
+  ["placing", "dataLost", RESTORE_DISCARD_WORDS["es-ES"].after],
 ] as const)(
   "never calls the box a till on the Spanish %s discard page and answer",
-  async (phase, key) => {
+  async (phase, row, detail) => {
     const f = await fixture(phase);
-    const page = await (await f.request("/", undefined, "es-ES")).text();
-    expect(page).toContain(RESTORE_DISCARD_WORDS["es-ES"][key]);
+    expect(await (await f.request("/", undefined, "es-ES")).text()).toContain(
+      START_FAILURE_FRAME_WORDS["es-ES"][row],
+    );
+    const page = await (await f.request("/?discard", undefined, "es-ES")).text();
+    expect(page).toContain(`<p>${detail}</p>`);
     expect(page).not.toMatch(/\bcaja\b/i);
     const answer = await (
       await f.request(
@@ -150,7 +155,7 @@ it.each([
         "es-ES",
       )
     ).text();
-    expect(answer).toContain(RESTORE_DISCARD_WORDS["es-ES"].done);
+    expect(answer).toContain(START_FAILURE_CAUSE_WORDS["es-ES"].restartTitle);
     expect(answer).not.toMatch(/\bcaja\b/i);
   },
 );
@@ -185,7 +190,7 @@ it("keeps the restore waiting when the identity check fails for a reason other t
   expect(answer.status).toBe(409);
   const html = await answer.text();
   expect(html).toContain(
-    formLine("The restore could not be thrown away completely. The box remains stopped."),
+    formLine("The recovery could not be discarded completely. The box remains stopped."),
   );
   expect(html).toContain(formLine(recoveryFailureExpectedTextEs.restoreDiscard));
   expect(log).toHaveBeenCalledWith("warn", "recovery.restore_discard_move_failed", {
@@ -201,40 +206,6 @@ it("keeps the restore waiting when the identity check fails for a reason other t
   );
   expect((await f.discard()).status).toBe(200);
   expect(await readFile(identity, "utf8")).toBe("destination identity");
-});
-it("answers the discard's own page in the person's language when its answer fails to draw", async () => {
-  const f = await fixture("placing");
-  const log = vi.fn();
-  const onFinished = vi.fn(() => Promise.resolve());
-  const render = vi.fn(async (view: AdministratorView) => {
-    if (view.message?.kind === "moved") throw new Error("render failed");
-    return "<main></main>";
-  });
-  const app = new Hono();
-  mountRestoreDiscard(
-    app,
-    { roots: { stateDir: f.stateDir, venueDir: f.venueDir }, onFinished },
-    render,
-    log,
-  );
-  const answer = await f.request(
-    "/recovery-api/restore/discard",
-    new URLSearchParams({ choice: "move", password }).toString(),
-    "es-ES",
-    true,
-    app,
-  );
-  expect(answer.status).toBe(200);
-  const body = await answer.text();
-  const words = RESTORE_DISCARD_WORDS["es-ES"];
-  expect(body).toContain('<html lang="es-ES">');
-  expect(body).toContain(`<title>${words.move}`);
-  expect(body).toContain(`<p>${words.done}</p>`);
-  expect(body).toContain('history.replaceState(null, "", "/")');
-  expect(render).toHaveBeenCalledOnce();
-  expect(onFinished).toHaveBeenCalledOnce();
-  expect(log).toHaveBeenCalledWith("warn", "recovery.restore_discard_draw_failed", {});
-  await expect(stat(join(f.stateDir, "flows/restore"))).rejects.toMatchObject({ code: "ENOENT" });
 });
 it.each(["placing", "first-start", "unreadable"] as const)(
   "removes partial databases and configuration at %s, keeping trusted TLS",
@@ -253,11 +224,11 @@ it.each(["placing", "first-start", "unreadable"] as const)(
     for (const name of ["node.db", "venue.db.incoming", "venue.db-wal", "node.db-shm"])
       await writeFile(join(f.venueDir, name), "partial");
     await mkdir(join(f.venueDir, ".venue.db-litestream"));
-    const page = await (await f.request("/")).text();
-    expect(page).toContain("previous database");
+    const page = await (await f.request("/?discard")).text();
+    expect(page).toContain("All data on this box will be lost. The box then opens setup");
     const answer = await f.discard();
     expect(answer.status).toBe(200);
-    expect(await answer.text()).toContain("restore again");
+    expect(await answer.text()).toContain("<h1>The box is restarting</h1>");
     expect(await readdir(f.venueDir)).toEqual(["venue.lock"]);
     for (const name of [
       "trading.env",
@@ -369,9 +340,12 @@ it("keeps the recovery page usable when the restore folder cannot be read", asyn
   const answer = await f.request("/");
   expect(answer.status).toBe(200);
   const body = await answer.text();
-  expect(body).toContain("restore.flow_unreadable");
-  expect(body).toContain('action="/recovery-api/retry"');
-  expect(body).not.toContain('name="password"');
+  expect(await (await f.request("/recovery-api/report")).text()).toContain(
+    "restore.flow_unreadable",
+  );
+  expect(body).toContain("<h1>Recovering from backup did not finish</h1>");
+  expect(body).toContain("This box cannot be used.");
+  expect(body).not.toContain("<form");
 });
 
 it("refuses to discard with a wrong password and keeps the database and request", async () => {
@@ -395,7 +369,7 @@ it("shows a destructive restore discard in red with an outlined Stop", async () 
       viewport: { width: 390, height: 844 },
       colorScheme: "light",
     });
-    await page.setContent(await (await f.request("/")).text());
+    await page.setContent(await (await f.request("/?discard")).text());
     await page.evaluate(() =>
       document.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -411,7 +385,7 @@ it("shows a destructive restore discard in red with an outlined Stop", async () 
           .evaluate((node) => getComputedStyle(node.parentElement!).gap),
       )
       .toBe("12px");
-    const discard = page.getByRole("button", { name: "Throw this restore away" });
+    const discard = page.getByRole("button", { name: "Discard this recovery" });
     const stop = page.getByRole("button", { name: "Stop" });
     expect
       .soft(await discard.evaluate((node) => getComputedStyle(node).backgroundColor))

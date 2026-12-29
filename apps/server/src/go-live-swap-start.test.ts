@@ -89,8 +89,9 @@ async function box() {
     });
     const [page, options] = serveRecovery.mock.calls[0] ?? [];
     const html = await (await page?.request("/"))?.text();
+    const report = await (await page?.request("/recovery-api/report"))?.text();
     const started = startServer.mock.calls.map(([env]) => env.WAITRON_NODE_ID);
-    return { started, page, options, html, log };
+    return { started, page, options, html, report, log };
   };
   /** Every file but the ones a start writes for itself. */
   const files = async () =>
@@ -106,10 +107,10 @@ it("starts live from the swap file, once the moves are no longer refused", async
   await write("live");
   await fs.chmod(at(`${NEW}/venue`), 0o500);
   for (let n = 0; n < 2; n++) {
-    const { started, html } = await start();
+    const { started, report } = await start();
     expect(started).toEqual([]);
-    expect(html).toContain("go_live.swap_unfinished");
-    expect(html).toContain("EACCES venue/venue.db");
+    expect(report).toContain("go_live.swap_unfinished");
+    expect(report).toContain("EACCES venue/venue.db");
     expect(there(`${NEW}/venue/venue.db`)).toBe(true);
   }
   await fs.chmod(at(`${NEW}/venue`), 0o700);
@@ -123,7 +124,7 @@ it.each([
   { found: "no swap file and all of practice out", out: PIECES, full: false },
   { found: "no swap file and only the last sales out", out: ["venue/venue.db-wal"], full: false },
   { found: "the same on a full disk", out: ["venue/venue.db-wal"], full: true },
-])("offers only another try for $found, and moves nothing", async ({ out, swap, full }) => {
+])("offers at most another try for $found, and moves nothing", async ({ out, swap, full }) => {
   const { start, at, put, files } = await box();
   await put("venue/venue.db-wal");
   await put("flows/restore/admin-verifiers", '["a hash"]');
@@ -135,11 +136,12 @@ it.each([
   const writeRecoveryState = () => Promise.reject(Object.assign(new Error(), { code: "ENOSPC" }));
   const noRoom = { statfs: async () => ({ bavail: 1, frsize: 1 }), writeRecoveryState };
 
-  const { started, page, options, html } = await start(full ? noRoom : {});
+  const { started, page, options, html, report } = await start(full ? noRoom : {});
 
   expect(started).toEqual([]);
-  expect(html).toContain(full ? "storage.disk_full" : "go_live.swap_unfinished");
-  expect(html!.match(/<form[^>]*>/g)).toEqual([expect.stringContaining("/recovery-api/retry")]);
+  expect(report).toContain(full ? "storage.disk_full" : "go_live.swap_unfinished");
+  const forms = html!.match(/<form[^>]*>/g);
+  expect(forms).toEqual(full ? null : [expect.stringContaining("/recovery-api/retry")]);
   for (const path of ["reset", "restore/discard", "environment/start-again"])
     expect((await page!.request(`/recovery-api/${path}`, { method: "POST" })).status).toBe(404);
   expect(options).toMatchObject({ notSetUp: false });
@@ -248,10 +250,10 @@ it.each(
   await write(to);
 
   for (let n = 0; n < 2; n++) {
-    const { started, html } = await start();
+    const { started, report } = await start();
     expect(started).toEqual([]);
-    expect(html).toContain("go_live.swap_unfinished");
-    expect(html).toContain(`wrong ${piece}`);
+    expect(report).toContain("go_live.swap_unfinished");
+    expect(report).toContain(`wrong ${piece}`);
     expect(there("go-live/swap.json")).toBe(true);
   }
 });
@@ -326,7 +328,7 @@ it.each([
   // `node.db` first: the check reads it last.
   for (const file of [...FILES].reverse()) {
     await cut(`${ASIDE}/${file}`, file);
-    expect((await start()).html).toContain(`wrong ${file}`);
+    expect((await start()).report).toContain(`wrong ${file}`);
   }
 });
 

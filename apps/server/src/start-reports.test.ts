@@ -12,6 +12,7 @@ import {
   ENVIRONMENT_RECOVERY_MOVE_FILE,
   START_REPORTS_FILE,
 } from "@waitron/store";
+import type { VenueHolder } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
@@ -360,7 +361,8 @@ describe("the program that starts Waitron", () => {
   const noSpace = async () => ({ bavail: 0, frsize: 4096 });
   const unwritable = () => Promise.reject(Object.assign(new Error("x"), { code: "ENOSPC" }));
   const diskFull = { statfs: noSpace, writeRecoveryState: unwritable };
-  const sentence = /<p>[^<]+<\/p>\n<p>A report has been sent to Waitron\.<\/p>\n<p>/;
+  const sentence =
+    /<p class="line">(This box cannot be used\. )?A report has been sent to Waitron\.<\/p>/;
   async function openPage(b: Awaited<ReturnType<typeof entryBox>>, over: Partial<EntryDeps> = {}) {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     onTestFinished(() => void vi.useRealTimers());
@@ -385,7 +387,7 @@ describe("the program that starts Waitron", () => {
     b.reply.status = 200;
     await vi.advanceTimersByTimeAsync(minute);
     await vi.waitFor(async () => expect(await page()).toMatch(sentence));
-    expect(await page("es")).toContain("<p>Se ha enviado un informe a Waitron.</p>");
+    expect(await page("es")).toContain("Se ha enviado un informe a Waitron.</p>");
     await b.choose({ enabled: false });
     expect(await page()).not.toContain("A report has been sent");
   });
@@ -403,11 +405,27 @@ describe("the program that starts Waitron", () => {
     expect(performance.now() - began).toBeLessThan(2_000);
   });
 
+  const holder = (age: number): VenueHolder => {
+    const heartbeatAt = new Date(Date.now() - age).toISOString();
+    return { kind: "server", pid: 1, host: "box", lockedAt: heartbeatAt, heartbeatAt };
+  };
+  const held = () =>
+    Promise.reject(new AppError("provisioning.database_in_use", { database: "venue" }));
+
+  it("reports a data folder that something stuck holds", async () => {
+    const b = await entryBox();
+    const stuck = { readVenueHolder: () => holder(hour) };
+    for (let n = 0; n < 3; n++) await expect(b.start(held, stuck)).rejects.toThrow();
+    const page = await openPage(b);
+    await vi.waitFor(async () => expect(await page()).toMatch(sentence));
+    expect(b.bodies()).toMatchObject([{ code: "provisioning.database_holder_stalled", count: 1 }]);
+  });
+
   it("counts no wait for the clock, no restart it asks for and no folder in use", async () => {
     const b = await entryBox();
     await b.reports.noteFailure(full);
-    const inUse = new AppError("provisioning.database_in_use", { database: "" });
-    await expect(b.start(() => Promise.reject(inUse))).rejects.toThrow();
+    await expect(b.start(held, { readVenueHolder: () => holder(0) })).rejects.toThrow();
+    expect((await readRecoveryState(b.stateDir)).failures).toBe(0);
     let restart: (() => Promise<void>) | undefined;
     await b.start(serves, { installShutdownHandlers: (o) => void (restart = o.beforeRestart) });
     await restart!();

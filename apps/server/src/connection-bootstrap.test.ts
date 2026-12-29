@@ -11,7 +11,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { mintSelfSignedServerCert, type SelfSignedMaterial } from "./self-signed-cert.js";
 import { mountConnectionBootstrap } from "./connection-bootstrap.js";
 import { CONNECTION_TEXT } from "./i18n/connection-bootstrap-page.js";
-import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { FREE_SPACE, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { NOT_SET_UP_WORDS } from "./i18n/trust-page.js";
 import { certChain, fixtureBoxKeys } from "./testing/box-tls.js";
 
@@ -448,9 +448,7 @@ it.each(["en", "es"] as const)(
     expect(html).toContain("data-storage-warning");
     expect(html).toContain(CONNECTION_TEXT[lang].spaceRetry);
     expect(html).not.toContain(RECOVERY_PAGE_WORDS[lang === "en" ? "en-GB" : "es-ES"].retry);
-    expect(html).toContain(
-      RECOVERY_PAGE_WORDS[lang === "en" ? "en-GB" : "es-ES"].freeSpace("400 kB").join(": "),
-    );
+    expect(html).toContain(FREE_SPACE[lang === "en" ? "en-GB" : "es-ES"]("400 kB").join(": "));
     expect(html).toContain('id="connection-check"');
     bytes = 32 * 1024 * 1024;
     expect(await page()).not.toContain("data-storage-warning");

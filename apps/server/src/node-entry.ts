@@ -385,6 +385,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
     await deps.serveRecovery(
       recoveryApp({
         ...restore,
+        box: { roots: admission.roots, baseEnv: deps.baseEnv },
         state: reset
           ? { ...withFailureCode(current, reason, now()), level: "recovery" }
           : fullDiskAtStart(current, now()),
@@ -429,7 +430,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
       reason,
       surveyReason: admission.explained ?? null,
     });
-    // Both lines, so the page's "Why the last start failed" is this refusal, not an earlier start's.
+    // Both lines, so the report's "Why the last start failed" is this refusal, not an earlier start's.
     const page = pageLog(logDir, now, deps.log);
     page("info", "server.boot_started");
     page("error", "server.boot_failed", {
@@ -442,6 +443,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
     await deps.serveRecovery(
       recoveryApp({
         ...restore,
+        box: { roots: admission.roots, baseEnv: deps.baseEnv },
         state: refusedAtStart(await deps.readRecoveryState(rooted.stateDir), admission.code, now()),
         refusedAtStart: true,
         logDir,
@@ -565,30 +567,20 @@ async function runAdmittedEntry(
       lastErrorCode: state.lastErrorCode,
     });
     const httpPort = httpPortFrom(deps.baseEnv);
-    const onFinished = async () => {
-      exit(0);
+    const choice = {
+      roots: { stateDir: deps.stateDir, venueDir: deps.venueDir },
+      baseEnv: deps.baseEnv,
+      onFinished: async () => exit(0),
     };
     await deps.serveRecovery(
       recoveryApp({
-        failedStart: {
-          roots: { stateDir: deps.stateDir, venueDir: deps.venueDir },
-          baseEnv: deps.baseEnv,
-          onFinished,
-        },
-        restore: {
-          roots: { stateDir: deps.stateDir, venueDir: deps.venueDir },
-          onFinished,
-        },
+        failedStart: choice,
+        restore: choice,
+        box: choice,
         state,
         ...(state.lastErrorCode !== "deployment.environment_mismatch"
           ? {}
-          : {
-              environment: {
-                roots: { stateDir: deps.stateDir, venueDir: deps.venueDir },
-                baseEnv: deps.baseEnv,
-                onFinished,
-              },
-            }),
+          : { environment: choice }),
         logDir,
         knownSecrets: await boxSecrets(deps.baseEnv, deps.stateDir),
         // The exit is the whole retry: Docker's restart policy performs the restart.
@@ -626,7 +618,7 @@ async function runAdmittedEntry(
   const takeBackAttempt = () =>
     persistState(deps, (current) => withoutAttempt(current, attempt.before, attempt.after));
   const page = pageLog(logDir, now, deps.log);
-  // Marks where this attempt's lines begin, so the page never presents an earlier run's as its own.
+  // Marks where this attempt's lines begin, so the report never presents an earlier run's as its own.
   page("info", "server.boot_started");
 
   const failStart = async (error: unknown): Promise<void> => {
@@ -650,14 +642,15 @@ async function runAdmittedEntry(
         log: deps.log,
       });
     }
-    if (typeof error === "object" && error !== null) recordedCodes.set(error, code);
     const at = now();
+    let kept = code;
     if (code === "provisioning.database_in_use") {
-      await recordRefusal(deps, attempt, at);
+      if (await recordRefusal(deps, attempt, at)) kept = HOLDER_STALLED;
     } else {
       // The pre-boot count stands — one attempt is one failure, not two — now with the code.
       await persistState(deps, (current) => withFailureCode(current, code, at));
     }
+    if (typeof error === "object" && error !== null) recordedCodes.set(error, kept);
   };
 
   let server: StartedEntryServer;
@@ -862,17 +855,19 @@ async function runAdmittedEntry(
  *
  * Stale is `VENUE_HOLDER_STALE_MS`, shorter than the watchdog's `WATCHDOG_KILL_MS` on purpose; the
  * reason is at `WATCHDOG_KILL_MS` (`packages/store/src/venue-liveness.ts`).
+ *
+ * Answers whether the holder is stuck.
  */
 async function recordRefusal(
   deps: EntryDeps,
   attempt: { before: RecoveryState; after: RecoveryState },
   at: Date,
-): Promise<void> {
+): Promise<boolean> {
   const holder = (deps.readVenueHolder ?? readVenueHolder)(deps.venueDir);
   if (holder !== null && isVenueHolderFresh(holder, at)) {
     deps.log("warn", "recovery.venue_held", { holderKind: holder.kind });
     await persistState(deps, (current) => withoutAttempt(current, attempt.before, attempt.after));
-    return;
+    return false;
   }
   deps.log("warn", "recovery.venue_holder_stalled", {
     holderKind: holder?.kind ?? null,
@@ -880,6 +875,7 @@ async function recordRefusal(
     heartbeatAt: holder?.heartbeatAt ?? null,
   });
   await persistState(deps, (current) => withFailureCode(current, HOLDER_STALLED, at, holder?.kind));
+  return true;
 }
 
 /* v8 ignore start -- the real process wiring: `process.env`, a timer and `process.exit`. Every

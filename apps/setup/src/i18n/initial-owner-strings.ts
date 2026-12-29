@@ -1,3 +1,10 @@
+import { BOX_CANNOT_START } from "@waitron/shared";
+
+const shared = (locale: keyof typeof BOX_CANNOT_START) => {
+  const { settingsFault, restartTitle, restartSlow, dataClosed } = BOX_CANNOT_START[locale];
+  return { settingsFault, restartTitle, settingsSlow: restartSlow, restaurantClosed: dataClosed };
+};
+
 export const initialOwnerStrings = {
   en: {
     secureSetup: "Setup needs a secure connection.",
@@ -8,18 +15,16 @@ export const initialOwnerStrings = {
     settingsUnusable: "This box's settings are damaged or missing, and could not be restored.",
     reportSent: "A report has been sent to Waitron.",
     settingsSecure: "Restoring them needs a secure connection.",
-    settingsFault: "This box's settings are damaged or missing.",
+    ...shared("en-GB"),
     settingsUntil: "This box cannot be used until they are restored.",
     settingsNothingLost: "No sales, menu or invoices are lost by restoring the settings.",
     settingsRestoreHeading: "Restore the settings",
     settingsNeedKey: "You need the master key. It is on the first page of the recovery pack.",
     settingsUntilChoice:
       "This box cannot be used until you recover from backup or set it up again.",
-    settingsSlow: "Restarting is taking longer than expected.",
     settingsNoOther: "No other box is taking sales for this restaurant.",
     settingsRestore: "Restore settings",
     didNotStart: "Waitron did not start",
-    restaurantClosed: "Waitron cannot open this restaurant's data",
     spareOne: "A spare will not send it. The old files stay on this box if there is room.",
     spareMany: "A spare will not send them. The old files stay on this box if there is room.",
     unsentOne: "1 invoice record on this box has not been sent to the tax agency.",
@@ -34,7 +39,6 @@ export const initialOwnerStrings = {
       "If another box is running Waitron, either (a) add this box as a spare or (b) shut down the other box to set up this box as the main Waitron server.",
     addSpare: "Add this box as a spare",
     beMain: "Set up this box as the main Waitron server",
-    restartTitle: "The box is restarting",
     continues: "This page will continue when the box is ready.",
     boxMissing: "This page cannot find the box.",
     heading: "First setup",
@@ -116,7 +120,7 @@ export const initialOwnerStrings = {
       "Los ajustes de este servidor están dañados o faltan, y no se han podido restaurar.",
     reportSent: "Se ha enviado un informe a Waitron.",
     settingsSecure: "Para restaurarlos se necesita una conexión segura.",
-    settingsFault: "Los ajustes de este servidor están dañados o faltan.",
+    ...shared("es-ES"),
     settingsUntil: "Este servidor no se puede usar hasta que se restauren.",
     settingsNothingLost:
       "No se pierden las ventas, la carta ni las facturas al restaurar los ajustes.",
@@ -125,11 +129,9 @@ export const initialOwnerStrings = {
       "Necesitas la clave maestra. Está en la primera página del paquete de recuperación.",
     settingsUntilChoice:
       "Este servidor no se puede usar hasta que recuperes desde una copia de seguridad o lo configures de nuevo.",
-    settingsSlow: "El reinicio está tardando más de lo previsto.",
     settingsNoOther: "Ningún otro servidor registra ventas de este restaurante.",
     settingsRestore: "Restaurar los ajustes",
     didNotStart: "Waitron no ha arrancado",
-    restaurantClosed: "Waitron no puede abrir los datos de este restaurante",
     spareOne:
       "Un servidor de reserva no lo enviará. Los archivos antiguos se conservan en este servidor si hay espacio.",
     spareMany:
@@ -148,7 +150,6 @@ export const initialOwnerStrings = {
       "Si hay otro servidor con Waitron en marcha, puedes (a) añadir este servidor como reserva o (b) apagar el otro para configurar este como servidor Waitron principal.",
     addSpare: "Añadir este servidor como reserva",
     beMain: "Configurar este como servidor Waitron principal",
-    restartTitle: "El servidor se está reiniciando",
     continues: "Esta página continuará cuando el servidor esté listo.",
     boxMissing: "Esta página no encuentra el servidor.",
     heading: "Primera configuración",
@@ -234,7 +235,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
     "La configuració d’aquest servidor està malmesa o falta i no s’ha pogut restaurar.",
   reportSent: "S’ha enviat un informe a Waitron.",
   settingsSecure: "Per restaurar-la cal una connexió segura.",
-  settingsFault: "La configuració d’aquest servidor està malmesa o falta.",
+  ...shared("ca-ES"),
   settingsUntil: "Aquest servidor no es pot fer servir fins que es restauri la configuració.",
   settingsNothingLost:
     "En restaurar la configuració no es perden les vendes, la carta ni les factures.",
@@ -242,11 +243,9 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   settingsNeedKey: "Necessites la clau mestra. És a la primera pàgina del paquet de recuperació.",
   settingsUntilChoice:
     "Aquest servidor no es pot fer servir fins que el recuperis des d’una còpia de seguretat o el tornis a configurar.",
-  settingsSlow: "El reinici triga més del previst.",
   settingsNoOther: "Cap altre servidor registra vendes d’aquest restaurant.",
   settingsRestore: "Restaura la configuració",
   didNotStart: "Waitron no s’ha iniciat",
-  restaurantClosed: "Waitron no pot obrir les dades d’aquest restaurant",
   spareOne:
     "Un servidor de reserva no l’enviarà. Els fitxers antics es conserven en aquest servidor si hi ha espai.",
   spareMany:
@@ -265,7 +264,6 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
     "Si hi ha un altre servidor amb Waitron en marxa, pots (a) afegir aquest servidor com a reserva o (b) apagar l’altre per configurar aquest com a servidor Waitron principal.",
   addSpare: "Afegeix aquest servidor com a reserva",
   beMain: "Configura aquest com a servidor Waitron principal",
-  restartTitle: "El servidor s’està reiniciant",
   continues: "Aquesta pàgina continuarà quan el servidor estigui a punt.",
   boxMissing: "Aquesta pàgina no troba el servidor.",
   heading: "Primera configuració",
@@ -346,14 +344,12 @@ export const initialOwnerValencia = {
     "La configuració d’este servidor està malmesa o falta i no s’ha pogut restaurar.",
   reportSent: "S’ha enviat un informe a Waitron.",
   settingsSecure: "Per a restaurar-la cal una connexió segura.",
-  settingsFault: "La configuració d’este servidor està malmesa o falta.",
+  ...shared("ca-ES-valencia"),
   settingsUntil: "Este servidor no es pot fer servir fins que es restaure la configuració.",
   settingsUntilChoice:
     "Este servidor no es pot fer servir fins que el recuperes des d’una còpia de seguretat o el tornes a configurar.",
-  settingsSlow: "El reinici tarda més del previst.",
   settingsNoOther: "Cap altre servidor registra vendes d’este restaurant.",
   didNotStart: "Waitron no s’ha iniciat",
-  restaurantClosed: "Waitron no pot obrir les dades d’este restaurant",
   spareOne:
     "Un servidor de reserva no l’enviarà. Els fitxers antics es conserven en este servidor si hi ha espai.",
   spareMany:
@@ -424,7 +420,7 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   settingsUnusable: "Falta a configuración deste servidor ou está danada e non se puido restaurar.",
   reportSent: "Enviouse un informe a Waitron.",
   settingsSecure: "Para restaurala cómpre unha conexión segura.",
-  settingsFault: "Falta a configuración deste servidor ou está danada.",
+  ...shared("gl-ES"),
   settingsUntil: "Este servidor non se pode usar ata que se restaure a configuración.",
   settingsNothingLost:
     "Ao restaurar a configuración non se perden as vendas, a carta nin as facturas.",
@@ -432,11 +428,9 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   settingsNeedKey: "Precisas a chave mestra. Está na primeira páxina do paquete de recuperación.",
   settingsUntilChoice:
     "Este servidor non se pode usar ata que o recuperes desde unha copia de seguridade ou o configures de novo.",
-  settingsSlow: "O reinicio está tardando máis do previsto.",
   settingsNoOther: "Ningún outro servidor rexistra vendas deste restaurante.",
   settingsRestore: "Restaurar a configuración",
   didNotStart: "Waitron non se iniciou",
-  restaurantClosed: "Waitron non pode abrir os datos deste restaurante",
   spareOne:
     "Un servidor de reserva non o enviará. Os ficheiros antigos consérvanse neste servidor se hai espazo.",
   spareMany:
@@ -454,7 +448,6 @@ const galicianOwnerWords: typeof initialOwnerCa = {
     "Se hai outro servidor con Waitron en marcha, podes (a) engadir este servidor como reserva ou (b) apagar o outro para configurar este como servidor Waitron principal.",
   addSpare: "Engadir este servidor como reserva",
   beMain: "Configurar este como servidor Waitron principal",
-  restartTitle: "O servidor está a reiniciarse",
   continues: "Esta páxina continuará cando o servidor estea listo.",
   boxMissing: "Esta páxina non atopa o servidor.",
   heading: "Primeira configuración",
@@ -548,7 +541,7 @@ const basqueOwnerWords: typeof initialOwnerCa = {
     "Zerbitzari honen ezarpenak hondatuta daude edo falta dira, eta ezin izan dira leheneratu.",
   reportSent: "Txosten bat bidali da Waitronera.",
   settingsSecure: "Leheneratzeko konexio segurua behar da.",
-  settingsFault: "Zerbitzari honen ezarpenak hondatuta daude edo falta dira.",
+  ...shared("eu-ES"),
   settingsUntil: "Ezin da zerbitzari hau erabili ezarpenak leheneratu arte.",
   settingsNothingLost:
     "Ezarpenak leheneratzean ez da salmentarik, kartarik edo fakturarik galtzen.",
@@ -556,11 +549,9 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   settingsNeedKey: "Gako nagusia behar duzu. Berreskuratze-paketearen lehen orrian dago.",
   settingsUntilChoice:
     "Ezin da zerbitzari hau erabili segurtasun-kopia batetik leheneratu edo berriro konfiguratu arte.",
-  settingsSlow: "Berrabiaraztea espero baino gehiago luzatzen ari da.",
   settingsNoOther: "Beste zerbitzaririk ez da ari jatetxe honetako salmentak erregistratzen.",
   settingsRestore: "Leheneratu ezarpenak",
   didNotStart: "Waitron ez da abiarazi",
-  restaurantClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",
   spareOne:
     "Ordezko zerbitzari batek ez du bidaliko. Fitxategi zaharrak zerbitzari honetan gordetzen dira, lekurik badago.",
   spareMany:
@@ -579,7 +570,6 @@ const basqueOwnerWords: typeof initialOwnerCa = {
     "Beste zerbitzari batean Waitron martxan badago, (a) gehitu zerbitzari hau ordezko gisa edo (b) itzali bestea hau Waitron zerbitzari nagusi gisa konfiguratzeko.",
   addSpare: "Gehitu zerbitzari hau ordezko gisa",
   beMain: "Konfiguratu hau Waitron zerbitzari nagusi gisa",
-  restartTitle: "Zerbitzaria berrabiarazten ari da",
   continues: "Zerbitzaria prest dagoenean, orri honek aurrera egingo du.",
   boxMissing: "Orri honek ezin du Waitron zerbitzaria aurkitu.",
   heading: "Hasierako konfigurazioa",

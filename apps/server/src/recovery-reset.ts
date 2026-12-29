@@ -2,12 +2,15 @@ import { isDevMode } from "./config.js";
 import { mountSetup } from "./start-clock-waiting.js";
 import type { Hono } from "hono";
 import { deploymentEnvironmentFor, lockVenueDatabase, type NodeDatabase } from "@waitron/db";
-import { AppError, readVariable } from "@waitron/shared";
+import { AppError, RESET_BOX, readVariable, type SupportedLocale } from "@waitron/shared";
 import { NODE_FILE } from "@waitron/store";
 import { readBoxFilesStrictly } from "./box-env.js";
 import { isSecure } from "./encrypted-connection.js";
+import { escapeHtml } from "./html-page.js";
+import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import type { Logger } from "./logger.js";
 import { changeUnfinished, notServingPrimary, replacedOrHandedOver } from "./other-box-check.js";
+import type { ChoiceDrawn } from "./recovery-administrator.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { canChangeFailedStart, type FailedStartDeps } from "./recovery-bookings.js";
 import { readRecoveryDatabase } from "./recovery-environment.js";
@@ -16,6 +19,7 @@ import { formBody } from "./recovery-start-again.js";
 import { cleared, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { selfResetStatus, stageSelfReset } from "./self-reset.js";
 import { freeBytes } from "./free-bytes.js";
+import { address } from "./start-failure-page.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 
 function preproduction(env: NodeJS.ProcessEnv) {
@@ -60,6 +64,31 @@ export async function recoveryResetStatus({ roots, baseEnv }: FailedStartDeps) {
       NODE_FILE,
     ),
   );
+}
+
+export const resetName = (locale: SupportedLocale) =>
+  RESET_BOX[locale === "ca-ES-valencia" ? "va" : (locale.slice(0, 2) as keyof typeof RESET_BOX)][
+    "servers.self_reset"
+  ];
+
+const RESET_STYLE = `
+setup-recovery-reset { display: block; }
+setup-recovery-reset p { margin: 0 0 var(--wt-space-2); }
+setup-recovery-reset wt-input {
+margin-block-start: var(--wt-space-4);
+max-width: var(--wt-form-max-width);
+}
+setup-recovery-reset wt-button + wt-button { margin-inline-start: var(--wt-space-1); }
+setup-recovery-reset wt-form-actions { margin-top: var(--wt-space-4); }
+`;
+
+/** The page's question, which `apps/setup/src/screens/recovery-reset.ts` draws. */
+export function renderRecoveryReset(locale: SupportedLocale, entry: string): ChoiceDrawn {
+  const back = address(locale);
+  const form = `<setup-recovery-reset lang="${locale}" back="${back}"></setup-recovery-reset>
+<noscript><a class="box-button secondary" href="${back}">${escapeHtml(START_FAILURE_FRAME_WORDS[locale].back)}</a></noscript>
+<script type="module" src="/recovery-ui/${entry}"></script>`;
+  return { form, style: RESET_STYLE };
 }
 
 export function mountRecoveryReset(app: Hono, deps: FailedStartDeps, log?: Logger) {

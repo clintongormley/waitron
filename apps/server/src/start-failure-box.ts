@@ -1,0 +1,106 @@
+import {
+  deploymentEnvironmentFor,
+  readDeploymentEnvironment,
+  readNodeMembership,
+  type NodeDatabase,
+} from "@waitron/db";
+import {
+  readHandoverRestriction,
+  readNodeModeRow,
+  readOpenHandoverOperation,
+  readPairLink,
+} from "@waitron/node-db";
+import { readRestoreFlowPhase } from "@waitron/provisioning";
+import { readVariable } from "@waitron/shared";
+import {
+  NODE_FILE,
+  PENDING_ADOPTION_FILE,
+  REPLACED_RESET_FILE,
+  RESET_REQUEST_FILE,
+} from "@waitron/store";
+import { join } from "node:path";
+import { loadBoxEnv } from "./box-env.js";
+import { fileExists } from "./box-tls-install.js";
+import { isUnset } from "./env-value.js";
+import { isFenced } from "./membership-fence.js";
+import {
+  readRecoveryDatabase,
+  venueFile,
+  type EnvironmentRecoveryDeps,
+} from "./recovery-environment.js";
+import { hasRelinquishmentMark, hasReplacementMark } from "./stop-mark.js";
+
+export type BoxFiles = Pick<EnvironmentRecoveryDeps, "roots" | "baseEnv">;
+
+export interface StartFailureBox {
+  /**
+   * `paired`: the main box, with a spare that has joined. `moving`: a spare with a handover open,
+   * so the main box may have stopped for good. `none`: nothing may be said of another box, because
+   * this one is being erased, is moving to another, or never had a restaurant. `unknown`: its files
+   * do not say.
+   */
+  is: "main" | "paired" | "spare" | "moving" | "replaced" | "none" | "unknown";
+  practice: boolean;
+}
+
+/** The restaurant sells, or may sell, on another box, so this one may not open a second one. */
+export const sellsElsewhere = (box?: StartFailureBox) =>
+  box?.is === "spare" || box?.is === "moving" || box?.is === "replaced";
+
+/** Reads a box that is not running, writing nothing. Never rejects. */
+export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise<StartFailureBox> {
+  const { stateDir } = roots;
+  const env = await loadBoxEnv(baseEnv, stateDir).catch(() => ({}));
+  const nodeId = readVariable(env, "WAITRON_NODE_ID");
+  const named = readVariable(env, "WAITRON_ENV");
+  const venue = await readVenue(roots, nodeId).catch(() => undefined);
+  // Setup writes the variable, so an unset one tells nothing about a box that lost its settings.
+  const environment = venue?.stamp ?? (isUnset(named) ? null : deploymentEnvironmentFor(named));
+
+  const which = async (): Promise<StartFailureBox["is"]> => {
+    if (await hasReplacementMark(stateDir)) return "replaced";
+    for (const name of [RESET_REQUEST_FILE, REPLACED_RESET_FILE, PENDING_ADOPTION_FILE])
+      if (await fileExists(join(stateDir, name))) return "none";
+    if (nodeId) {
+      const gone = venue?.fenced || (await hasRelinquishmentMark(stateDir, nodeId));
+      return readRecoveryDatabase(
+        roots,
+        (db) => placeInPair(db as unknown as NodeDatabase, nodeId, gone),
+        NODE_FILE,
+      ).catch(() => (gone ? "none" : "unknown"));
+    }
+    const empty = venue?.stamp === null && (await readRestoreFlowPhase(stateDir)) === null;
+    return empty ? "none" : "unknown";
+  };
+  const found = await which().catch(() => "unknown" as const);
+  // Its chart, in the same file, may say that another box sells now.
+  const is = found === "main" && !venue?.stamp ? "unknown" : found;
+  return { is, practice: environment === "preproduction" };
+}
+
+async function readVenue(roots: BoxFiles["roots"], nodeId: string | undefined) {
+  if ((await venueFile(roots)) === null) return { stamp: null, fenced: false };
+  return readRecoveryDatabase(roots, async (db) => ({
+    stamp: await readDeploymentEnvironment(db),
+    fenced: !!nodeId && isFenced(await readNodeMembership(db), nodeId),
+  }));
+}
+
+/** `gone`: its files outside `node.db` say that another box replaced it. */
+async function placeInPair(
+  node: NodeDatabase,
+  nodeId: string,
+  gone: boolean,
+): Promise<StartFailureBox["is"]> {
+  const open = await readOpenHandoverOperation(node, nodeId);
+  // A box that signed its filing away has stopped for good, though its move stays open.
+  if (open?.role === "source") return open.state === "filing_relinquished" ? "replaced" : "none";
+  if (gone || (await readHandoverRestriction(node, nodeId)) !== null) return "replaced";
+  const role = await readNodeModeRow(node, nodeId);
+  if (role === null) return "unknown";
+  if (role.mode === "mirror") return open === null ? "spare" : "moving";
+  // Only a chart that shuts the main box out makes it secondary.
+  if (role.singletonRole !== "primary") return "replaced";
+  const link = await readPairLink(node, nodeId);
+  return link?.role === "streams" && link.state === "streaming" ? "paired" : "main";
+}

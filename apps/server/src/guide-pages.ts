@@ -423,30 +423,13 @@ export interface BoxMessage {
   body: string;
   style?: string;
 }
-const messageBody = ({ title, body }: BoxMessage) => `<h1>${escapeHtml(title)}</h1>\n${body}`;
+export const messageBody = ({ title, body }: BoxMessage) =>
+  `<h1>${escapeHtml(title)}</h1>\n${body}`;
 export const languageLabel = (locale: WaitingUiLocale) =>
   locale === "en-GB" ? "Language" : locale === "eu-ES" ? "Hizkuntza" : "Idioma";
 
-// Swapping a recorded answer stays in this document, since requesting it again would replay a POST.
-const SWITCH_ANSWER = `<script>
-const answerFor = lang => document.getElementById("answer-" + lang).content;
-const nav = document.querySelector(".box-languages");
-const languages = nav.querySelectorAll("button");
-for (const button of languages) button.addEventListener("click", () => {
-  const previous = nav.querySelector('button[aria-pressed="true"]');
-  if (button === previous) return;
-  const shown = document.querySelector("#box-answer");
-  shown.replaceWith(answerFor(button.lang).firstElementChild);
-  answerFor(previous.lang).append(shown);
-  document.documentElement.lang = button.dataset.answerLang ?? button.lang;
-  nav.setAttribute("aria-label", button.dataset.navLabel);
-  document.title = document.querySelector("#box-answer h1").textContent;
-  for (const choice of languages) choice.setAttribute("aria-pressed", String(choice === button));
-});
-</script>`;
-
 // The locale travels in the action URL so the POST keeps its existing body and validation.
-const POST_LANGUAGE = `<script>
+export const POST_LANGUAGE = `<script>
 document.addEventListener("submit", ({ target: form }) => {
   if (form.method !== "post") return;
   const action = new URL(form.action);
@@ -455,67 +438,33 @@ document.addEventListener("submit", ({ target: form }) => {
 });
 </script>`;
 
-const OWN_ADDRESS = `<script>history.replaceState(null, "", "/")</script>`;
-
-export function boxLanguageRow(locale: WaitingUiLocale, links?: URLSearchParams): string {
-  const languages = BOX_LANGUAGES.map(({ code: lang, label }) => {
+export function boxLanguageChoices(locale: WaitingUiLocale, links?: URLSearchParams): string {
+  return BOX_LANGUAGES.map(({ code: lang, label }) => {
     const active = lang === locale;
-    if (!links) {
-      const language = messageLocale(lang);
-      const fallback = language === lang ? "" : ' data-answer-lang="' + language + '"';
-      return `<button type="button" lang="${lang}" data-nav-label="${languageLabel(language)}"${fallback} aria-pressed="${active}">${label}</button>`;
-    }
+    if (!links)
+      return `<button type="button" lang="${lang}" data-nav-label="${languageLabel(lang)}" aria-pressed="${active}">${label}</button>`;
     if (active) return `<span lang="${lang}">${label}</span>`;
     const params = new URLSearchParams(links);
     params.set(BOX_LANGUAGE, lang);
     return `<a lang="${lang}" hreflang="${lang}" href="?${escapeHtml(params.toString())}">${label}</a>`;
-  });
-  return `<nav class="box-languages" aria-label="${languageLabel(locale)}">${languages.join("")}</nav>`;
+  }).join("");
+}
+
+export function boxLanguageRow(locale: WaitingUiLocale, links?: URLSearchParams): string {
+  return `<nav class="box-languages" aria-label="${languageLabel(locale)}">${boxLanguageChoices(locale, links)}</nav>`;
 }
 
 export function renderBoxMessage(
   locale: WaitingUiLocale,
   message: BoxMessage,
-  choice: URLSearchParams | ReadonlyMap<SupportedLocale, BoxMessage>,
-  head = "",
+  links: URLSearchParams,
 ): string {
-  const links = choice instanceof URLSearchParams;
-  const body = links
-    ? messageBody(message)
-    : `<div id="box-answer">${messageBody(message)}</div>${BOX_LANGUAGES.map(({ code }) => {
-        const answer = choice.get(code);
-        return `<template id="answer-${code}">${answer ? `<div id="box-answer">${messageBody(answer)}</div>` : ""}</template>`;
-      }).join("")}${SWITCH_ANSWER}`;
-  return renderBoxPage(locale, message.title, body, message.style, {
-    head: POST_LANGUAGE + head,
+  return renderBoxPage(locale, message.title, messageBody(message), message.style, {
+    head: POST_LANGUAGE,
     documentTitle: message.title,
-    header: boxLanguageRow(locale, links ? choice : undefined),
+    header: boxLanguageRow(locale, links),
   });
 }
-
-/** Once `finished`, a reload opens "/" instead of sending the form again. */
-export async function renderBoxFormAnswer(
-  locale: SupportedLocale,
-  message: (locale: SupportedLocale) => BoxMessage | Promise<BoxMessage>,
-  finished = false,
-): Promise<string> {
-  locale = messageLocale(locale);
-  const current = await message(locale);
-  const alternatives = new Map<SupportedLocale, BoxMessage>();
-  for (const { code } of BOX_LANGUAGES) {
-    if (code !== locale) alternatives.set(code, await message(messageLocale(code)));
-  }
-  return renderBoxMessage(locale, current, alternatives, finished ? OWN_ADDRESS : "");
-}
-
-/** The answer to a finished form, naming what was asked for and that it is done. */
-export const finishedPage =
-  (words: Record<SupportedLocale, { move: string; done: string }>) => (locale: SupportedLocale) =>
-    renderBoxFormAnswer(
-      locale,
-      (lang) => ({ title: words[lang].move, body: `<p>${escapeHtml(words[lang].done)}</p>` }),
-      true,
-    );
 
 export function boxPageAnswer(
   c: Context,
