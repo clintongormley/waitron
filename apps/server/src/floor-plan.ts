@@ -5,6 +5,7 @@ import {
   floorPlanPlacements,
   floorPlans,
   floorPlanTables,
+  tableTypes,
   floorResetTables,
   floorZones,
   newId,
@@ -60,6 +61,7 @@ export interface ZonePlanSave {
     key: string;
     label: string;
     shortName?: string;
+    typeId?: string;
     seats: number | null;
     fixed: boolean;
     placement: Placement | null;
@@ -368,14 +370,29 @@ async function checkSave(
   }
   // A set's layout shares the zone's tables, so it holds them all even before its first save.
   const masters = await layoutTables(tx, zoneId, plan?.id ?? null);
-  const masterIds = new Set(masters.map((m) => m.id));
+  const masterById = new Map(masters.map((m) => [m.id, m]));
   const followers = await followersOf(tx, [
-    ...new Set([...masterIds, ...input.tables.flatMap((t) => t.id ?? [])]),
+    ...new Set([...masterById.keys(), ...input.tables.flatMap((t) => t.id ?? [])]),
   ]);
-  const tables = input.tables;
   checkEntries(input);
+  const types = new Map(
+    (
+      await tx
+        .select({ id: tableTypes.id, seats: tableTypes.seats })
+        .from(tableTypes)
+        .where(eq(tableTypes.departmentId, departmentId))
+    ).map((t) => [t.id, t.seats]),
+  );
+  const tables = input.tables.map((table, index) => {
+    const typeId =
+      table.typeId ?? (table.id === undefined ? null : masterById.get(table.id)?.typeId);
+    if (typeId === null || typeId === undefined) return table;
+    const seats = types.get(typeId);
+    if (seats === undefined || table.partKeys.length > 0) throw invalid(`tables.${index}.typeId`);
+    return { ...table, typeId, seats };
+  });
   for (const table of tables) {
-    if (table.id !== undefined && !masterIds.has(table.id)) {
+    if (table.id !== undefined && !masterById.has(table.id)) {
       throw new AppError("table.not_found", { tableId: table.id });
     }
   }
@@ -388,7 +405,6 @@ async function checkSave(
       throw new AppError("table.label_taken", { label });
     seen.add(label);
   }
-  const masterById = new Map(masters.map((m) => [m.id, m]));
   const shortNames = resolveShortNames(
     tables.map((table) => {
       const master = table.id === undefined ? undefined : masterById.get(table.id);
@@ -430,7 +446,12 @@ async function checkSave(
 }
 
 function masterColumns(table: CheckedTable) {
-  return { shortName: table.shortName, seats: table.seats, fixed: table.fixed };
+  return {
+    typeId: table.typeId ?? null,
+    shortName: table.shortName,
+    seats: table.seats,
+    fixed: table.fixed,
+  };
 }
 
 /** A zone's first save builds today's plan at once, from the layout due now. */
@@ -658,6 +679,7 @@ function changedShared(masters: LayoutTable[], tables: CheckedTable[]): boolean 
     if (
       master.label !== table.label.trim() ||
       master.shortName !== table.shortName ||
+      master.typeId !== (table.typeId ?? null) ||
       master.seats !== table.seats ||
       master.fixed !== table.fixed
     ) {

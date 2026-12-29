@@ -11,6 +11,7 @@ import {
   floorPlanPlacements,
   floorPlans,
   floorPlanTables,
+  tableTypes,
   floorResetTables,
   shortNameColumns,
   floorZones,
@@ -1689,5 +1690,36 @@ describe("short names", () => {
       });
       expect((await shortNamesOf(zoneB)).get(terraceId)).toBe(s);
     });
+  });
+});
+
+it("refuses a type from another department even with the same seat count", async () => {
+  await inTx(v, async (tx) => {
+    const other = await createDepartment(tx, { name: fresh("Other") });
+    const [type] = await tx.select().from(tableTypes).where(eq(tableTypes.departmentId, other.id));
+    const at = await defaultLayout(tx, v.tables.zoneId);
+    const { revision } = await readLayout(tx, at);
+    await expect(
+      checkLayoutSave(
+        tx,
+        [],
+        at,
+        {
+          revision,
+          tables: [
+            {
+              key: "a",
+              label: fresh("A"),
+              typeId: type!.id,
+              seats: type!.seats,
+              fixed: false,
+              placement: null,
+              partKeys: [],
+            },
+          ],
+        },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: "floor_plan.invalid", params: { field: "tables.0.typeId" } });
   });
 });

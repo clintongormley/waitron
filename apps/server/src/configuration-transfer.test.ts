@@ -104,6 +104,7 @@ import {
   devices,
   diningTables,
   floorPlanTables,
+  tableTypes,
   floorZones,
   routingCells,
   routingCellPeriods,
@@ -4587,6 +4588,16 @@ async function shortNamedBundle(taxId: string) {
       orderStart: "table",
       departmentId: department.id,
     });
+    const types = await tx
+      .select()
+      .from(tableTypes)
+      .where(eq(tableTypes.departmentId, department.id))
+      .orderBy(tableTypes.seats);
+    expect(types.map(({ seats, lostPerSide }) => [seats, lostPerSide])).toEqual([
+      [2, 0],
+      [4, 1],
+      [6, 1],
+    ]);
     await createTable(tx, { label: "Rt table 1", zoneId: zone.id, shortName: "Rt1" });
     await saveLayout(
       tx,
@@ -4597,10 +4608,11 @@ async function shortNamedBundle(taxId: string) {
         tables: [
           {
             key: "rt1",
+            typeId: types[0]!.id,
             label: "Rt table 1",
             shortName: "Rt1",
             fixed: false,
-            seats: 2,
+            seats: 9,
             placement: { x: 0, y: 0, width: 8, height: 8, rotation: 0, shape: "rect" },
             partKeys: [],
           },
@@ -4629,6 +4641,11 @@ async function importedShortNames() {
 
 it("carries each table's short name, and the import sets the live table's key from it", async () => {
   const { transferred, versions } = await shortNamedBundle("B16180339");
+  const saved = transferred.tables.floor_plan_tables!.find((row) => row.label === "Rt table 1")!;
+  const typeId = saved.type_id;
+  expect(typeId).toEqual(expect.any(String));
+  expect(saved.seats).toBe(2);
+  expect(transferred.tables.table_types).toHaveLength(6);
   const live = transferred.tables.dining_tables!.filter((row) => row.label === "Rt table 1");
   expect(live.map((row) => row.short_name)).toEqual(["Rt1"]);
   for (const row of transferred.tables.dining_tables!)
@@ -4650,6 +4667,12 @@ it("carries each table's short name, and the import sets the live table's key fr
     .from(floorPlanTables)
     .where(eq(floorPlanTables.label, "Rt table 1"));
   expect(plan).toEqual([{ shortName: "Rt1" }]);
+  const typed = await targetSuite.db
+    .select({ id: tableTypes.id, seats: tableTypes.seats, lost: tableTypes.lostPerSide })
+    .from(floorPlanTables)
+    .innerJoin(tableTypes, eq(tableTypes.id, floorPlanTables.typeId))
+    .where(eq(floorPlanTables.label, "Rt table 1"));
+  expect(typed).toEqual([{ id: typeId, seats: 2, lost: 0 }]);
 
   await expect(
     withTransaction(targetSuite.db, (tx) =>

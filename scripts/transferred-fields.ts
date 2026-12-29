@@ -44,7 +44,8 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   extra_lists: columns(`id name customer_name kitchen_name min_picks max_picks sort active`),
   floor_plan_placements: columns(`id plan_id plan_table_id x y width height shape rotation`),
   floor_plan_sets: columns(`id department_id name is_default`),
-  floor_plan_tables: columns(`id zone_id label short_name seats fixed part_of_table_id`),
+  table_types: columns(`id department_id name seats lost_per_side`),
+  floor_plan_tables: columns(`id zone_id label short_name type_id seats fixed part_of_table_id`),
   floor_plans: columns(`id zone_id set_id revision saved_at`),
   floor_zones: columns(`
     id name active created_at department_id is_counter_default order_start

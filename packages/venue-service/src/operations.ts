@@ -1,3 +1,4 @@
+import { seedTableTypes } from "./provisioning-table-types.js";
 import { waitingCollections } from "./department-collections.js";
 import { clearZoneMenus } from "./service-delete-settings.js";
 import { offeredKey } from "@waitron/menu/src/placement-offer.js";
@@ -196,6 +197,7 @@ export async function createDepartment(
       active: departments.active,
     });
   const staffLanguage = await readStarterStaffLanguage(tx);
+  await seedTableTypes(tx, row!.id, staffLanguage);
   const menuId = await readDefaultMenuId(tx);
   if (menuId !== null) await placeOpenPeriod(tx, row!.id, menuId, staffLanguage);
   return row!;

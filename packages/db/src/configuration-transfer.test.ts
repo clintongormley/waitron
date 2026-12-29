@@ -577,3 +577,21 @@ it.each([0, false])("refuses a deleted floor zone with active=%j", (active) => {
 it("accepts the shared grey station colour for import", () => {
   expect(() => validateCoreConfiguration({ kitchen_stations: [{ colour: "grey" }] })).not.toThrow();
 });
+
+it.each([
+  ["a type from another department", "other", 4],
+  ["a different number of seats from the type", "restaurant", 2],
+] as const)("refuses a saved table with %s", (_, department, seats) => {
+  expect(() =>
+    validateCoreConfiguration({
+      floor_zones: [{ id: "inside", department_id: "restaurant" }],
+      table_types: [{ id: "four", department_id: department, seats: 4 }],
+      floor_plan_tables: [{ id: "one", label: "One", zone_id: "inside", type_id: "four", seats }],
+    }),
+  ).toThrowError(
+    expect.objectContaining({
+      code: "setup.request_invalid",
+      params: { field: "floor_plan_tables.type_id" },
+    }),
+  );
+});

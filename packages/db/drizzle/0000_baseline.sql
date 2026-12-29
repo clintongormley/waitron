@@ -47,6 +47,19 @@ CREATE TABLE `settings` (
 	CONSTRAINT "settings_doc_ck" CHECK(case when json_valid("settings"."doc") then json_type("settings"."doc") = 'object' else 0 end)
 );
 --> statement-breakpoint
+CREATE TABLE `table_types` (
+	`id` text PRIMARY KEY NOT NULL,
+	`department_id` text NOT NULL,
+	`name` text NOT NULL,
+	`seats` integer NOT NULL,
+	`lost_per_side` integer NOT NULL,
+	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "table_types_name_ck" CHECK(trim("table_types"."name") <> ''),
+	CONSTRAINT "table_types_seats_ck" CHECK("table_types"."seats" between 1 and 999),
+	CONSTRAINT "table_types_lost_per_side_ck" CHECK("table_types"."lost_per_side" between 0 and 99)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `table_types_name_key` ON `table_types` (`department_id`,`name`);--> statement-breakpoint
 CREATE TABLE `taxpayer` (
 	`id` integer PRIMARY KEY NOT NULL,
 	`country` text NOT NULL,
@@ -520,9 +533,11 @@ CREATE TABLE `floor_plan_tables` (
 	`zone_id` text NOT NULL,
 	`label` text NOT NULL,
 	`short_name` text,
+	`type_id` text,
 	`seats` integer,
 	`fixed` integer DEFAULT false NOT NULL,
 	`part_of_table_id` text,
+	FOREIGN KEY (`type_id`) REFERENCES `table_types`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`part_of_table_id`) REFERENCES `floor_plan_tables`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`zone_id`) REFERENCES `floor_zones`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "floor_plan_tables_label_ck" CHECK(trim("floor_plan_tables"."label") <> ''),
