@@ -217,7 +217,7 @@ test("cuts the start of a long subtitle and keeps its end whole, or wraps both i
 });
 
 test("a subtitle's end too long for the bar keeps its start and is cut with an ellipsis", async () => {
-  const end = " · Yesterday 09:15 · Maximiliano Fernández de Córdoba y Villanueva";
+  const end = " · Yesterday 09:15 · Bartholomew Featherstonehaugh-Cholmondeley of Marchbanks";
   const element = await mountThemed(
     `<wt-top-bar heading="A/1042" back-label="Bills" subtitle="Terrace${end}" subtitle-end="${end}"></wt-top-bar>`,
     "light",
