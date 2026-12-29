@@ -180,6 +180,12 @@ export function goLiveCause(error: GoLiveError, context: GoLiveContext): GoLiveC
   return { text: frame(cause), action: found.action };
 }
 
+/** For somebody who lost the right during a run, which may go on without them. */
+export const lostTheRight = (): GoLiveCause => ({
+  text: pickWords(t("go_live.admin_only"), "before", {}),
+  action: "sign_in_administrator",
+});
+
 /** Fills a clause. Before the start it is a sentence of its own. */
 function pickWords(
   clause: string,

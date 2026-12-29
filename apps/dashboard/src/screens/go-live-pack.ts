@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   MediaQueryController,
@@ -16,6 +16,7 @@ import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { packCoverLocaleFor } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import type { DashboardApi } from "../api/client.js";
+import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -85,10 +86,6 @@ export class GoLivePack extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     super.disconnectedCallback();
-  }
-
-  override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("api") && changed.get("api") !== undefined) this.#startAgain();
   }
 
   override firstUpdated(): void {
@@ -218,7 +215,9 @@ export class GoLivePack extends LitElement {
     if (this.step === "taken") return nothing;
     if (this.opened === "live") return goLiveSteps(ALL_STEPS);
     return html`<wt-banner tone="warning"
-        ><span slot="message">${t("go_live.pack_unsaved")}</span></wt-banner
+        ><span slot="message"
+          >${alertMessage("backup.recovery_pack_not_received", {})}</span
+        ></wt-banner
       >
       <p>${t("master_key_shown.earlier")}</p>`;
   }

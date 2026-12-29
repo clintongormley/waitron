@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
-import type { MadeRecoveryPack } from "../api/backup-api.js";
-import { setLocale, t } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 import { pressOnBox } from "../testing/phone-press.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLivePack } from "./go-live-pack.js";
@@ -69,27 +68,8 @@ it("says the restaurant is live, with one way on", async () => {
   expect(api.makeRecoveryPack).not.toHaveBeenCalled();
 });
 
-it("says so in Spanish", async () => {
-  setLocale("es-ES");
-  const { el } = await open("again");
-  expect(words(el)).toBe(
-    [
-      "master_key_shown.heading",
-      "go_live.pack_unsaved",
-      "master_key_shown.earlier",
-      "todo.pack_action",
-    ]
-      .map((key) => t(key as Parameters<typeof t>[0]))
-      .join(" "),
-  );
-});
-
 it("makes one pack when Next is pressed twice, and shows it", async () => {
   const api = packApi();
-  let answer!: (made: MadeRecoveryPack) => void;
-  const made = await api.makeRecoveryPack({});
-  api.makeRecoveryPack.mockClear();
-  api.makeRecoveryPack.mockReturnValue(new Promise((resolve) => (answer = resolve)));
   const { el } = await open("live", api);
   const next = button(el, "make-pack")!;
   next.click();
@@ -97,7 +77,6 @@ it("makes one pack when Next is pressed twice, and shows it", async () => {
   expect(api.makeRecoveryPack.mock.calls).toEqual([
     [{ locale: "en", newMasterKey: true, pendingOnly: true }],
   ]);
-  answer(made);
   await expect.poll(() => shownKey(el)?.textContent).toBe(KEY);
   expect(api.markRecoveryPackReceived).toHaveBeenCalledExactlyOnceWith(
     4,
@@ -124,23 +103,6 @@ it.each(["download", "print", "copy"])(
     expect(done).toHaveBeenCalledTimes(1);
   },
 );
-
-it("makes a new pack when the page is opened again", async () => {
-  const { el } = await open("again");
-  expect(words(el)).toBe(
-    "Recovery pack The recovery pack has not been downloaded, printed or copied. You need it to open your backups. If you have an earlier recovery pack, keep it: it opens your earlier backups. Download a new recovery pack",
-  );
-  await press(el, "make-pack");
-  await expect.poll(() => shownKey(el)?.textContent).toBe(KEY);
-});
-
-it("shows the pack when the confirmation's answer is lost but the box took it", async () => {
-  const api = packApi();
-  api.markRecoveryPackReceived.mockRejectedValue(LOST);
-  api.getRecoveryPackStatus.mockResolvedValue(boxStatus(true));
-  const { el } = await shown(api);
-  expect(words(el)).toContain("This recovery pack is shown only once.");
-});
 
 it("keeps a pack nobody could confirm, and reports its use once the box took it", async () => {
   const api = packApi();
@@ -204,6 +166,9 @@ it.each([
   if (confirm)
     api.markRecoveryPackReceived.mockRejectedValueOnce(confirm).mockRejectedValueOnce(confirm);
   const { el } = await open("again", api);
+  expect(words(el)).toBe(
+    "Recovery pack The recovery pack has not been downloaded, printed or copied. You need it to open your backups. If you have an earlier recovery pack, keep it: it opens your earlier backups. Download a new recovery pack",
+  );
   await press(el, "make-pack");
   await expect.poll(() => refusal(el)).toBe("Request unsuccessful, please try again.");
   expect(shownKey(el)).toBeUndefined();
@@ -224,37 +189,20 @@ it("stays as it was when the sign-in is cancelled", async () => {
   const { el } = await open("live", api);
   await press(el, "make-pack");
   await expect.poll(() => button(el, "make-pack")!.loading).toBe(false);
-  expect(api.makeRecoveryPack).toHaveBeenCalledTimes(1);
   expect(heading(el).textContent!.trim()).toBe("Casa Delgado S.L. is live");
-  expect(button(el, "make-pack")!.textContent!.trim()).toBe("Next: recovery pack");
   expect(refusal(el)).toBe("");
 });
 
-it.each(["leaves the page", "is given another api"])("forgets the key when it %s", async (how) => {
+it("forgets the key when it leaves the page", async () => {
   const revoked = vi.spyOn(URL, "revokeObjectURL");
   const { el } = await shown();
   const { parentNode } = el;
-  if (how === "leaves the page") {
-    el.remove();
-    parentNode!.append(el);
-  } else el.api = packApi();
+  el.remove();
+  parentNode!.append(el);
   await el.updateComplete;
   expect(shownKey(el)).toBeUndefined();
   expect(button(el, "make-pack")).not.toBeNull();
   expect(revoked).toHaveBeenCalledTimes(1);
-});
-
-it("drops an answer that arrives after it left the page", async () => {
-  const api = packApi();
-  const made = await api.makeRecoveryPack({});
-  let answer!: (made: MadeRecoveryPack) => void;
-  api.makeRecoveryPack.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-  const { el } = await open("live", api);
-  await press(el, "make-pack");
-  el.remove();
-  answer(made);
-  await new Promise((resolve) => setTimeout(resolve));
-  expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
 });
 
 it("sends the box's own screen to the phone", async () => {

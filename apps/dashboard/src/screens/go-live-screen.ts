@@ -23,6 +23,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
+import type { OpenTask } from "../api/backup-api.js";
 import type { DashboardApi } from "../api/client.js";
 import type { GoLiveForm, GoLiveView } from "../api/servers-api.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
@@ -39,6 +40,7 @@ import {
   goLiveAction,
   goLiveCause,
   lacksTheRight,
+  lostTheRight,
   type GoLiveAction,
   type GoLiveCause,
   type GoLiveError,
@@ -140,6 +142,8 @@ export class GoLiveScreen extends LitElement {
   @state() private fieldRefused = false;
   /** Going live runs. `from` is the box's answer that said so, where that says how far it is. */
   @state() private run?: { from?: GoLiveView };
+  /** The person may no longer follow `run`, which may go on. */
+  @state() private shutOut = false;
   /** The run failed. `stopped`: the box still holds Preparation closed. */
   @state() private ended?: Extract<GoLiveEnded, { failed: unknown }>;
   /** Why the way back did not work, in place of why the run failed. */
@@ -242,6 +246,7 @@ export class GoLiveScreen extends LitElement {
     this.failedRead = undefined;
     this.refused = undefined;
     this.run = undefined;
+    this.shutOut = false;
     this.ended = undefined;
     this.backRefused = undefined;
     this.live = undefined;
@@ -307,7 +312,12 @@ export class GoLiveScreen extends LitElement {
   /** The restaurant is live already. */
   async #opened(pressed: boolean): Promise<void> {
     const generation = this.#generation;
-    const unsaved = pressed || (await this.api.getStillToDo()).includes("pack");
+    // Somebody who may not see what is still to do is offered no pack.
+    const unseen = (error: unknown): OpenTask[] => {
+      if (codeOf(error) === "authorization.not_permitted") return [];
+      throw error;
+    };
+    const unsaved = pressed || (await this.api.getStillToDo().catch(unseen)).includes("pack");
     if (generation !== this.#generation) return;
     if (!unsaved) return this.#emit("go-live-done");
     this.#dropForm();
@@ -316,11 +326,8 @@ export class GoLiveScreen extends LitElement {
 
   async #end(ended: GoLiveEnded): Promise<void> {
     if ("failed" in ended) await this.#fail(ended);
-    else {
-      this.run = undefined;
-      if ("live" in ended) this.live = "live";
-      else this.refused = ended.refused;
-    }
+    else if ("live" in ended) this.live = "live";
+    else this.shutOut = true;
     await this.#focusHeading();
   }
 
@@ -357,12 +364,10 @@ export class GoLiveScreen extends LitElement {
 
   /** A sign-in can start the page afresh, and then `#read` takes the hand-over. */
   async #signInToGoBack(continuation: DashboardPermissionContinuation): Promise<void> {
-    const generation = this.#generation;
     const handOver = { key: GO_BACK, value: true };
     const outcome = await signInInPlace(continuation, "node.manage", handOver);
     if (outcome !== "signed-in" || !this.isConnected) return;
     if (continuation.takeHandOver(GO_BACK)) await this.#goBack();
-    else if (generation === this.#generation) await this.#load();
   }
 
   /** Waits a while for the report that the pack was used, which leaving could cut off. */
@@ -487,8 +492,7 @@ export class GoLiveScreen extends LitElement {
     >`;
   }
 
-  #refusal(error: GoLiveError) {
-    const { text, action } = this.#cause(error);
+  #refusal({ text, action }: GoLiveCause) {
     return html`<wt-form-actions .error=${text} .stacked=${this.stacked}
       >${this.#cancelButton()}${this.#action(action, "primary")}</wt-form-actions
     >`;
@@ -596,21 +600,23 @@ export class GoLiveScreen extends LitElement {
     return html`<h1 ${ref(this.#watch)}>${t(heading)}</h1>
       ${this.#firstRead.render()}
       ${
-        this.run
-          ? html`<dashboard-go-live-progress
-              .api=${this.api}
-              .from=${this.run.from}
-              @go-live-ended=${({ detail }: CustomEvent<GoLiveEnded>) => this.#end(detail)}
-            ></dashboard-go-live-progress>`
-          : this.ended
-            ? this.#failed(this.ended)
-            : this.failedRead
-              ? dashboardReadNotice(this.failedRead.error, () => this.#load(true))
-              : this.form
-                ? this.#form(this.form)
-                : this.refused
-                  ? this.#refusal(this.refused)
-                  : nothing
+        this.shutOut
+          ? this.#refusal(lostTheRight())
+          : this.run
+            ? html`<dashboard-go-live-progress
+                .api=${this.api}
+                .from=${this.run.from}
+                @go-live-ended=${({ detail }: CustomEvent<GoLiveEnded>) => this.#end(detail)}
+              ></dashboard-go-live-progress>`
+            : this.ended
+              ? this.#failed(this.ended)
+              : this.failedRead
+                ? dashboardReadNotice(this.failedRead.error, () => this.#load(true))
+                : this.form
+                  ? this.#form(this.form)
+                  : this.refused
+                    ? this.#refusal(this.#cause(this.refused))
+                    : nothing
       }`;
   }
 }

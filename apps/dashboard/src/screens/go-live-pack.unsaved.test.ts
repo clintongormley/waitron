@@ -23,34 +23,28 @@ afterEach(() => {
 
 const browserAsks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 
-it("has the browser ask before leaving only while a shown pack is unused", async () => {
+it("has the browser ask before leaving only while a shown pack is unused, and Discard forgets it", async () => {
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   const { el: app } = await mountWidget<GoLivePackLeaveApp>("go-live-pack-leave-test-app", {});
   const el = app.shadowRoot!.querySelector<GoLivePack>("dashboard-go-live-pack")!;
-  expect(browserAsks()).toBe(false);
-  await press(el, "make-pack");
-  await expect.poll(() => shownKey(el)).toBeTruthy();
-  expect(browserAsks()).toBe(true);
-  await press(el, "download");
-  await expect.poll(() => button(el, "to-dashboard")).not.toBeNull();
-  expect(browserAsks()).toBe(false);
-});
-
-it("forgets the pack on Discard", async () => {
-  const { el: app } = await mountWidget<GoLivePackLeaveApp>("go-live-pack-leave-test-app", {});
-  const el = app.shadowRoot!.querySelector<GoLivePack>("dashboard-go-live-pack")!;
-  await press(el, "make-pack");
-  await expect.poll(() => shownKey(el)).toBeTruthy();
-  const leaving = app.leave.coordinator.request({
-    scopes: "all",
-    reason: "navigation",
-    proceed() {},
-  });
-  await expect.poll(() => app.leave.coordinator.isAsking()).toBe(true);
+  const make = async () => {
+    expect(browserAsks()).toBe(false);
+    await press(el, "make-pack");
+    await expect.poll(() => shownKey(el)).toBeTruthy();
+    expect(browserAsks()).toBe(true);
+  };
+  await make();
+  const { coordinator } = app.leave;
+  const leaving = coordinator.request({ scopes: "all", reason: "navigation", proceed() {} });
+  await expect.poll(() => coordinator.isAsking()).toBe(true);
   await app.updateComplete;
   const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
   await question.updateComplete;
   question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   expect(await leaving).toBe("proceeded");
   await expect.poll(() => shownKey(el)).toBeUndefined();
+  await make();
+  await press(el, "download");
+  await expect.poll(() => button(el, "to-dashboard")).not.toBeNull();
+  expect(browserAsks()).toBe(false);
 });

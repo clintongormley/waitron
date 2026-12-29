@@ -108,13 +108,7 @@ function wordsFor(code: string, params: Params, when: "before" | "failed"): Word
 }
 
 /** The certificate itself is what failed, where the box's own reading of it finds no fault. */
-export function certificateFault({
-  code,
-  params,
-}: {
-  code: string;
-  params: object;
-}): "not_for_tax_id" | "unusable" | undefined {
+export function certificateFault({ code, params }: Parameters<typeof goLiveCause>[0]) {
   const words = wordsFor(code, params, "failed");
   if (words === "certificate") return "not_for_tax_id";
   return words === "unusable" ? "unusable" : undefined;

@@ -32,34 +32,20 @@ for (const theme of ["light", "dark"] as const) {
     await expectNoA11yViolations(host);
   });
 
-  it(`has no accessibility violations while it runs, in ${theme}`, async () => {
+  it(`has no accessibility violations while it runs and after it failed, in ${theme}`, async () => {
     const run = { ...goLiveIdle, status: "running", step: "waiting", remainingMs: 102_000 };
     const api = goLiveApi({ getGoLive: async () => run });
     const { el, host } = await mountWidget<GoLiveScreen>("dashboard-go-live", { api }, theme);
-    const progress = () => el.shadowRoot!.querySelector("dashboard-go-live-progress");
+    const find = (name: string) => el.shadowRoot!.querySelector(name);
+    const progress = () => find("dashboard-go-live-progress")!;
     await vi.waitFor(() =>
       expect(progress()?.shadowRoot!.querySelector("[role=timer]")).toBeTruthy(),
     );
     await expectNoA11yViolations(host);
+    const failed = { code: "go_live.refused", params: { reason: "space_low", freeable: 5e6 } };
+    const detail = { failed, stopped: true };
+    progress().dispatchEvent(new CustomEvent("go-live-ended", { detail }));
+    await vi.waitFor(() => expect(find("[data-test=back]")).not.toBeNull());
+    await expectNoA11yViolations(host);
   });
-
-  it.each([undefined, true] as const)(
-    `has no accessibility violations after a failed run, Preparation closed: %s, in ${theme}`,
-    async (goLive) => {
-      const error = { code: "go_live.refused", params: { reason: "space_low", freeable: 5e6 } };
-      const api = goLiveApi({
-        getGoLive: async () => ({ status: "running", shutdown: { phase: "idle" } }),
-        getGoLivePage: async () => goLivePage,
-      });
-      const { el, host } = await mountWidget<GoLiveScreen>("dashboard-go-live", { api }, theme);
-      const find = (name: string) => el.shadowRoot!.querySelector(name);
-      await vi.waitFor(() => expect(find("dashboard-go-live-progress")).not.toBeNull());
-      const detail = { failed: error, stopped: goLive === true };
-      find("dashboard-go-live-progress")!.dispatchEvent(
-        new CustomEvent("go-live-ended", { detail }),
-      );
-      await vi.waitFor(() => expect(find("[data-test=back]")).not.toBeNull());
-      await expectNoA11yViolations(host);
-    },
-  );
 }

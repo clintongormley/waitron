@@ -72,6 +72,4 @@ export const basqueGoLive = {
   "go_live.next_pack": "Hurrengoa: berreskuratze-paketea",
   "go_live.to_dashboard": "Joan Kontrol-panelera",
   "go_live.back": "Itzuli Prestaketara",
-  "go_live.pack_unsaved":
-    "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu. Segurtasun-kopiak irekitzeko behar duzu.",
 };
