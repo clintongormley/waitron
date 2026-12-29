@@ -72,7 +72,7 @@ it("the running server offers a system update, alerts about it and prepares it",
     });
     const { alerts } = (await send("/management-api/alerts")) as { alerts: Alert[] };
     expect(alerts.filter(({ code }) => code.startsWith("upgrade."))).toMatchObject([
-      { code: "upgrade.system_waiting", area: "box", since: "2026-02-02T00:00:00.000Z" },
+      { code: "upgrade.system_waiting", area: "box", since: null },
     ]);
     expect(await send("/api/box/system/prepare", "POST")).toEqual({});
     expect(systemPrepare).toHaveBeenCalledWith(

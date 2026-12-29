@@ -70,9 +70,8 @@ describe("systemUpdateAlertSource", () => {
     ["available until fourteen days after", "2026-12-24T23:59:59.999Z", "upgrade.system_available"],
     ["waiting from fourteen days after", "2026-12-25T00:00:00.000Z", "upgrade.system_waiting"],
   ])("says an update is %s the end of the tested day", async (_when, at, code) => {
-    const since = "2026-12-11T00:00:00.000Z";
     expect(await read(at)).toEqual([
-      { key: code, code, severity: "warning", since, screen: "box-status", params: {} },
+      { key: code, code, severity: "warning", since: null, screen: "box-status", params: {} },
     ]);
   });
 

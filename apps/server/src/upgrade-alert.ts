@@ -89,7 +89,9 @@ export function systemUpdateAlertSource({
         now.getTime() - Date.parse(since) < 14 * DAY_MS
           ? "upgrade.system_available"
           : "upgrade.system_waiting";
-      return [{ key: code, code, severity: "warning", since, screen: "box-status", params: {} }];
+      return [
+        { key: code, code, severity: "warning", since: null, screen: "box-status", params: {} },
+      ];
     },
   };
 }

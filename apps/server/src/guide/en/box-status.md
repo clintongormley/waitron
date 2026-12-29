@@ -54,7 +54,7 @@ it from the box. Use **Refresh descriptions** to check for new submissions.
 
 ## Read the rows {#rows}
 
-A row without a dot has nothing wrong.
+A row without a dot shows no problem.
 
 - **Green** means the part is fine.
 - **Amber** means something needs attention or has not been set up.
