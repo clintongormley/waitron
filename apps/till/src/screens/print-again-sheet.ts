@@ -132,7 +132,11 @@ export function foundPrintAgainView(
       !deliversAsFullInvoice(ticket.result) &&
       (delivery === "queued" || delivery === "sending");
   return {
-    hint: (stuck || receiptWaiting ? printers[0] : role?.resolved)?.name ?? "",
+    hint:
+      (stuck || receiptWaiting || (printers.length > 0 && !role?.resolved?.available)
+        ? printers[0]
+        : role?.resolved
+      )?.name ?? "",
     printers,
     languages: designation === "duplicate" ? ticket.copyLanguages : [],
     defaultLanguage: ticket.result.locale ?? ticket.invoiceLocale,
@@ -165,8 +169,8 @@ export function foundPrintAgainView(
 
 /** What the receipt screen gives Print again's sheet each time it draws. */
 export interface PrintAgainView {
-  /** The printer named on the row: the device's own receipt printer, or, while the receipt's
-   * original waits, the first one listed; empty when none is. */
+  /** The printer named on the row: the first one listed while the receipt's original waits, and when
+   * the device's own is off or missing; otherwise the device's own, which stays while none is listed. */
   hint: string;
   printers: PrintAgainPrinter[];
   /** The languages a copy may print in; Language shows only with more than one. */

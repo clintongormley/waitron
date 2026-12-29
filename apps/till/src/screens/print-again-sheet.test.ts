@@ -484,6 +484,33 @@ it("offers an orderless corrective invoice's original, which goes by the route t
   expect(root.querySelector(".print-again-content [data-test]")).toBeNull();
 });
 
+const barOff = { ...bar, available: false };
+it.each([
+  ["another printer when its own is off", roleOf("receipt", barOff, [barOff, patio]), {}, "Patio"],
+  ["its own printer, off, when it lists none", roleOf("receipt", barOff, [barOff]), {}, "Bar"],
+  ["the first listed when it has none of its own", roleOf("receipt", null, [patio]), {}, "Patio"],
+  ["its own printer while it is on", roleOf("receipt", patio, [bar, patio]), {}, "Patio"],
+  ["no printer when it has none to list", roleOf("receipt", null, []), {}, ""],
+  [
+    "the other printer when its own holds the original",
+    roleOf("receipt", bar, [bar, patio]),
+    { deliveries: { ...deliveryOf("queued"), stuckPrinterId: "bar" } },
+    "Patio",
+  ],
+] as const)("names on the row %s, as the sheet opens on it", async (_, role, ticket, name) => {
+  const { view } = foundView(role, {}, "duplicate", ticket);
+  expect(view.hint).toBe(name);
+  const { box } = await opened(view);
+  if (view.printers.length > 0) expect(box("printerId")!.value).toBe(name.toLowerCase());
+});
+
+it("names no printer on the row of a receipt already waiting, though its own is off", () => {
+  const { view } = foundView(roleOf("receipt", barOff, [barOff, patio]), {}, null, {
+    deliveries: deliveryOf("queued"),
+  });
+  expect(view.hint).toBe("");
+});
+
 it.each([
   [
     "no receipt printer",
