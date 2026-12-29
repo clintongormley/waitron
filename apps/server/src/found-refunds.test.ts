@@ -34,6 +34,7 @@ import {
 } from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
+import { moveTo } from "./testing/moved-deferred-invoice.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 
@@ -215,11 +216,15 @@ it("takes the box's time for a refund the provider dates later", async () => {
   expect(madeAtOf(cardId)).toEqual([NOW.toISOString()]);
 });
 
-it("names a full invoice as one, not as a receipt", async () => {
+it("names a full invoice as one, by the number it was moved to, not as a receipt", async () => {
   const billId = await seated("Wine");
   await chooseFullInvoice(venue(), billId);
-  await learn(await card(billId, "10.00"), [listed("5.00")]);
-  expect(flags()).toMatchObject([{ params: { invoice: expect.any(String), fullInvoice: true } }]);
+  const cardId = await card(billId, "10.00");
+  const last = await moveTo({ venue: venue() }, (await steps.tenderOf(cardId)).saleId);
+  await learn(cardId, [listed("5.00")]);
+  const { invoiceNumber } = venue().db.select().from(sales).where(eq(sales.id, last)).get()!;
+  const invoice = expect.stringMatching(new RegExp(`^F.*/${invoiceNumber}$`));
+  expect(flags()).toMatchObject([{ params: { invoice, fullInvoice: true } }]);
   expect(flags()[0]!.params).not.toHaveProperty("receipt");
 });
 
