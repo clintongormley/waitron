@@ -28,7 +28,7 @@ whether records are still going out. **Refused** leaves out an invoice once it h
 or sent again. To try waiting records again without waiting for the box's pause, use **Retry now**
 on [Box status](box-status.md#retry-now).
 
-In Demo and Preparation, practice sales are never sent to the tax agency. The report counts them as accepted, and **Last accepted** shows the time of the newest record. An invoice with a warning says **Practice: shown as accepted.**
+In Demo and Preparation, practice sales are never sent to the tax agency. The report counts them as accepted, and **Last accepted** shows the time of the newest record. An invoice with a warning may say **Practice: shown as accepted.**
 
 If the page says nothing can be sent until the tax agency's certificate is installed, install it in
 **Venue settings → Business**.

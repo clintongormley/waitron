@@ -5,7 +5,7 @@ import type { EnvioState, FilingCaseCause } from "./filing-states.js";
 
 export interface FilingProgress {
   counts: Record<EnvioState, number>;
-  /** Null in practice, where waiting and sending count as accepted. */
+  /** Generation time of the oldest waiting or sending record. Null in practice. */
   oldestWaitingGeneratedAt: string | null;
   /** In practice this is the newest generation time. */
   lastConfirmedAt: string | null;

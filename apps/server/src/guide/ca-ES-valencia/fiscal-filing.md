@@ -30,7 +30,7 @@ pendents, en curs, acceptats, acceptats amb errors, rebutjats o apartats.
 Per a tornar a enviar els pendents sense esperar que acabe la pausa del servidor, tria
 **Torna-ho a provar ara** a [Estat del servidor](box-status.md#retry-now).
 
-En Demostració i Preparació, les vendes de pràctica no s’envien mai a l’Agència Tributària. L’informe les compta com a acceptades i **Últim acceptat** mostra l’hora del registre més recent. Una factura amb un avís diu **Pràctica: es mostra com a acceptat.**
+En Demostració i Preparació, les vendes de pràctica no s’envien mai a l’Agència Tributària. L’informe les compta com a acceptades i **Últim acceptat** mostra l’hora del registre més recent. Una factura amb un avís pot dir **Pràctica: es mostra com a acceptat.**
 
 Si la pàgina indica que no es pot enviar res fins que s’instal·le el certificat de l’AEAT,
 instal·la’l a **Ajustos del local → Negoci**.
