@@ -316,7 +316,8 @@ describe("dashboard-aeat-certificate-dialog", () => {
       await press(dialog);
       await vi.waitFor(() => expect(q(dialog, ".form > wt-button")).toBeTruthy());
       expect(text(q(dialog, ".form"))).toContain("Other · B87654323");
-      expect(save(dialog)).toBeNull();
+      if (kind === "company") expect(save(dialog)).toBeNull();
+      else expect(text(save(dialog))).toBe("Validate certificate");
       await userEvent.click(q(dialog, ".form > wt-button"));
       expect(passField(dialog).value).toBe("Other");
       expect(text(q(dialog, ".form"))).not.toContain("Other · B87654323");
@@ -1309,3 +1310,32 @@ it("leaves an adopted ID with the file when sign-in drops the file", async () =>
   await press(dialog);
   expect(signIn.mock.calls[0]?.[0].handOver?.value).toBe("file");
 });
+
+it("corrects the Preparation ID before there is a certificate", async () => {
+  const { dialog, persist } = await open({
+    details: true,
+    reads: [async () => view({ installed: null, revision: null })],
+  });
+  const id = q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]");
+  expect(id.disabled).toBe(false);
+  await userEvent.fill(id.shadowRoot!.querySelector("input")!, "B98765432");
+  await press(dialog);
+  expect(persist.mock.calls[0]?.[0].taxId).toBe("B98765432");
+});
+
+it.each(["live", "preparation", "demo"] as const)(
+  "checks an adviser against the %s restaurant ID",
+  async (mode) => {
+    const { dialog, request } = await open({});
+    dialog.taxWindow.mode = mode;
+    const holder = { kind: "person", legalName: "Alex", taxId: "12345678Z" };
+    request
+      .mockResolvedValueOnce({ ...openedFile, holder })
+      .mockResolvedValueOnce({ reason: "valid" });
+    await filled(dialog);
+    await validate(dialog);
+    await vi.waitFor(() => expect(text(q(dialog, "[role=status]"))).toContain("Valid"));
+    const check = request.mock.calls.find(([url]) => url.endsWith("/check"));
+    expect(check?.[2]).toMatchObject({ taxId: "B12345674" });
+  },
+);

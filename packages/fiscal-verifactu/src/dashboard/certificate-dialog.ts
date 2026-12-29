@@ -454,7 +454,8 @@ export class AeatCertificateDialog extends LitElement {
     const result = this.step === "result";
     const checking = result && this.busy && !valid;
     const answer = this.#answer && certificateAnswer(this.#answer, window.mode === "preparation");
-    const otherHolder = read?.holder.taxId && read.holder.taxId !== details.taxId;
+    const otherCompany =
+      read?.holder.kind === "company" && read.holder.taxId && read.holder.taxId !== details.taxId;
     const label =
       valid || checking
         ? "aeat_certificate.dialog.save"
@@ -494,6 +495,7 @@ export class AeatCertificateDialog extends LitElement {
                 details: draft,
                 until,
                 expired,
+                unknownCard: !this.savedCard,
                 read: facts,
                 busy: this.busy,
                 refusal: this.#detailError,
@@ -503,7 +505,7 @@ export class AeatCertificateDialog extends LitElement {
                     this.#detailError = undefined;
                   if (edit.taxId !== undefined) {
                     this.#answer = undefined;
-                    this.#beforeAdoption ??= { ...this.#edits };
+                    if (edit.legalName !== undefined) this.#beforeAdoption ??= { ...this.#edits };
                   } else if (this.#beforeAdoption) Object.assign(this.#beforeAdoption, edit);
                   Object.assign(this.#edits, edit);
                   this.#scope?.changed();
@@ -530,7 +532,7 @@ export class AeatCertificateDialog extends LitElement {
               >`
         }
         ${
-          otherHolder || (unchanged && read)
+          otherCompany || (unchanged && read)
             ? null
             : html`<wt-button
                 data-test="certificate-save"
