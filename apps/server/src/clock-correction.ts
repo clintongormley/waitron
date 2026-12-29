@@ -74,6 +74,8 @@ export type ClockSetRefusal =
 
 export interface ClockSetInput {
   reason: "unusable" | "start";
+  /** Starting Live has its own time check, independent of Preparation's earlier start. */
+  forLive?: (step: ClockStepRequest) => void;
   source: "admin" | "staff" | "setup";
   offsetMs: number;
   /** The box's wall and steady clocks when the witness's reading arrived. */
@@ -100,7 +102,7 @@ export function moduleClockSetAnswer(answer: ClockSetAnswer): ModuleClockSetAnsw
   return answer.set ? { status: "set" } : { status: "refused", reason: answer.reason };
 }
 
-/** Sets the box's clock while the start waits or the clock reads before 28-10-2024, one set at a
+/** Sets the box's clock at start, for Go live or before 28-10-2024, one set at a
  * time: judges the stop again, asks the host, verifies the step on the boot-time clock and
  * records it. */
 export function clockCorrection(deps: {
@@ -218,12 +220,15 @@ export function clockCorrection(deps: {
     );
   }
 
-  /** The stop and the till's check, judged in one write-lock turn: at reason `start`, while the
-   * start is not confirmed by the internet; at reason `unusable`, while the clock reads before
+  /** The stop and the till's check, judged in one write-lock turn: at reason `start`, for Go live
+   * or while the start is not confirmed by the internet; at reason `unusable`, while the clock reads before
    * 28-10-2024. */
   async function admission(input: ClockSetInput): Promise<ClockSetRefusal | null> {
     const start = deps.start;
-    if (input.reason === "start" && (start === undefined || start.state.status === "by_internet"))
+    if (
+      input.reason === "start" &&
+      (start === undefined || (start.state.status === "by_internet" && !input.forLive))
+    )
       return "not_stopped";
     return deps.read(async (tx) => {
       if (input.reason === "unusable" && !unusable(reading())) return "not_stopped";
@@ -232,11 +237,16 @@ export function clockCorrection(deps: {
   }
 
   /** A step the host moved but did not verify leaves the clock where nothing confirmed it, so a
-   * start confirmed by devices or a person waits again — before any further await, because sales
+   * previously confirmed start can wait again — before any further await, because sales
    * do not take this turn and could otherwise pass the gate on the unconfirmed clock. */
-  function unverifiedStep(stepMs: number): void {
+  function unverifiedStep(stepMs: number, forLive: boolean): void {
     const state = deps.start?.state;
-    if (state?.status !== "by_devices" && state?.status !== "by_person") return;
+    if (
+      state?.status !== "by_devices" &&
+      state?.status !== "by_person" &&
+      !(forLive && state?.status === "by_internet")
+    )
+      return;
     state.backToWaiting("start");
     deps.log("warn", "clock_start.step_unverified", { stepMs });
   }
@@ -314,7 +324,7 @@ export function clockCorrection(deps: {
       const moved = Math.abs(stepMs) > MOVED_MS;
       // A held confirmation was of the clock before the step.
       if (moved) deps.start?.state.dropHeldConfirmation();
-      if (!verified && moved) unverifiedStep(stepMs);
+      if (!verified && moved) unverifiedStep(stepMs, input.forLive !== undefined);
 
       unwritten = verified || moved ? { confirmedAt: after.instant.toISOString(), stepMs } : null;
       setEnded(after.instant);
@@ -343,6 +353,7 @@ export function clockCorrection(deps: {
         ...(input.admin === undefined ? {} : { admin: input.admin }),
         nodeId: deps.nodeId,
       };
+      input.forLive?.(request);
       let confirmationId: string | null = null;
       if (!anchored) keep(request, undefined);
       else {
@@ -354,7 +365,7 @@ export function clockCorrection(deps: {
         }
       }
       deps.log("info", "clock_correction.stepped", { source: input.source, stepMs, verified });
-      if (verified && input.reason === "start" && deps.start !== undefined)
+      if (verified && input.reason === "start" && !input.forLive && deps.start !== undefined)
         await confirmSet(deps.start);
       return verified
         ? { set: true, confirmationId, stepMs, confirmedAt: after.instant.toISOString() }

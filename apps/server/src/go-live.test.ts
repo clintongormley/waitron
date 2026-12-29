@@ -174,7 +174,7 @@ async function practiceBox() {
   };
   return {
     ...{ at, request, run, ending, goLive, shutdown, backup, job, sale, sellsAgain },
-    ...{ saved, cleared, openAtSlot, folder, host, own, log },
+    ...{ saved, cleared, openAtSlot, stateDir, folder, host, own, log },
   };
 }
 type Box = Awaited<ReturnType<typeof practiceBox>>;
@@ -338,9 +338,14 @@ it.each(["look", "making"] as const)(
   "Cancel on the shutdown page during the check, at the %s: the run ends as cancelled, not as made, and practice sells",
   async (moment) => {
     const box = await practiceBox();
+    const folder = join(box.stateDir, "go-live");
+    const note = join(folder, "setup-clock-step.json");
+    await mkdir(folder, { recursive: true });
+    await writeFile(note, "[]");
     box.at[moment] = async () => void box.shutdown.cancel();
     const making = vi.spyOn(box.host, "writeDiskMasterKey");
     expect(await box.ending()).toBe("cancelled");
+    expect(existsSync(note)).toBe(false);
     expect(making).toHaveBeenCalledTimes(moment === "look" ? 0 : 1);
     expect(box.saved).toEqual([]);
     expect(box.cleared).toEqual([true]);
@@ -413,4 +418,18 @@ it("a second run while one is running is refused, and the first finishes", async
   expect(await box.ending()).toBe("made");
   expect(second).toBe("running");
   expect(box.saved).toHaveLength(1);
+});
+
+it("keeps the clock note when the server closes during the final check", async () => {
+  const box = await practiceBox();
+  const folder = join(box.stateDir, "go-live");
+  const note = join(folder, "setup-clock-step.json");
+  await mkdir(folder, { recursive: true });
+  await writeFile(note, "[]");
+  box.at.look = async () => {
+    void box.shutdown.close();
+    void box.goLive.close();
+  };
+  expect(await box.ending()).toBe("cancelled");
+  expect(existsSync(note)).toBe(true);
 });

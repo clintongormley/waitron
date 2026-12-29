@@ -20,7 +20,7 @@ import { startClockState } from "./start-clock-check.js";
 import { systemClock } from "./till-backend.js";
 import "./errors.js";
 
-/** One step noted while the venue did not exist yet, raised as `clock.corrected` under `id`. */
+/** A step for the new venue to raise as `clock.corrected` under `id`. */
 export interface SetupClockStep {
   readonly id: string;
   readonly detectedAt: string;
@@ -32,7 +32,7 @@ export type SetupClockPerson = { readonly id: string; readonly name: string } | 
 
 const notePath = (stateDir: string) => join(stateDir, SETUP_CLOCK_STEP_FILE);
 
-async function readSetupClockSteps(stateDir: string): Promise<SetupClockStep[] | null> {
+export async function readSetupClockSteps(stateDir: string): Promise<SetupClockStep[] | null> {
   try {
     return JSON.parse(await readFile(notePath(stateDir), "utf8")) as SetupClockStep[];
   } catch (error) {
@@ -41,14 +41,14 @@ async function readSetupClockSteps(stateDir: string): Promise<SetupClockStep[] |
   }
 }
 
-function noteEntry(request: ClockStepRequest, id: string): SetupClockStep {
+export function noteEntry(request: ClockStepRequest, id: string = randomUUID()): SetupClockStep {
   const person = request.admin?.personName ?? null;
   return {
     id,
     detectedAt: request.after.instant.toISOString(),
     params: {
       confirmationId: null,
-      source: "setup",
+      source: request.source,
       person,
       deviceId: null,
       device: null,
@@ -60,11 +60,21 @@ function noteEntry(request: ClockStepRequest, id: string): SetupClockStep {
       direction: request.stepMs < 0 ? "back" : "forward",
       verified: request.verified,
       unverified: !request.verified,
-      byAdmin: false,
+      byAdmin: request.source === "admin",
       byStaff: false,
-      ...(person === null ? { bySetup: true as const } : { bySetupAdmin: true as const }),
+      ...(request.source === "admin"
+        ? {}
+        : person === null
+          ? { bySetup: true as const }
+          : { bySetupAdmin: true as const }),
     },
   };
+}
+
+export async function appendClockStep(stateDir: string, entry: SetupClockStep) {
+  const noted = (await readSetupClockSteps(stateDir)) ?? [];
+  if (!noted.some((step) => step.id === entry.id))
+    await writeFileDurable(notePath(stateDir), JSON.stringify([...noted, entry]), 0o600);
 }
 
 /** No step here reads or writes the venue database: there is no stop to judge and the step goes to
@@ -109,9 +119,7 @@ export function createSetupClockSet(deps: {
         const id = ids.get(request) ?? randomUUID();
         ids.set(request, id);
         const entry = noteEntry(request, id);
-        const noted = (await readSetupClockSteps(deps.stateDir)) ?? [];
-        if (!noted.some((step) => step.id === id))
-          await writeFileDurable(notePath(deps.stateDir), JSON.stringify([...noted, entry]), 0o600);
+        await appendClockStep(deps.stateDir, entry);
         return { confirmation: null, corrected: { id: entry.id, params: entry.params } };
       },
     },

@@ -262,7 +262,7 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
   },
   {
     name: GO_LIVE_DIR,
-    backup: { exclude: "Practice's data, and a live restaurant that has not opened." },
+    backup: { exclude: "Practice's data, the live build and the notes about its clock changes." },
     kind: "folder",
     reset: "deleted",
     why: "A swap between practice and live must be finished by the next start.",

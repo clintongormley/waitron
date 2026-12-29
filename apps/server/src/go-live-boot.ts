@@ -1,4 +1,16 @@
 import "./errors.js";
+import { join } from "node:path";
+import { SETUP_CLOCK_STEP_FILE, GO_LIVE_DIR } from "@waitron/store";
+import { writeFileDurable, mkdirDurable } from "./fs-atomic.js";
+import {
+  appendClockStep,
+  noteEntry,
+  readSetupClockSteps,
+  type SetupClockStep,
+} from "./setup-clock-set.js";
+import type { clockCorrection } from "./clock-correction.js";
+import { goLiveClock } from "./go-live-clock.js";
+import type { BootReading } from "./boot-reader.js";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
 import { codeOf } from "@waitron/server-kit";
 import {
@@ -15,6 +27,7 @@ import { nameOf } from "./fiscal-certificate-api.js";
 import { createGoLiveKeep } from "./go-live-keep.js";
 import {
   assertMayOpen,
+  beforeClockCheck,
   assertPreparation,
   checkedForLive,
   readDetails,
@@ -31,6 +44,8 @@ export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onWait">
   /** Undefined where the tax agency takes no certificate. */
   certificate: Pick<FiscalCertificateSeat, "read"> | undefined;
   shutdown: Pick<AdminShutdown, "status" | "stopFor">;
+  readBoot: () => BootReading;
+  correction: Pick<ReturnType<typeof clockCorrection>, "set" | "steps">;
   restart: () => void;
 };
 
@@ -58,18 +73,63 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
   const { config, shutdown, log } = deps;
   const cloud = deps.cloud ?? NO_CLOUD;
   const steady = deps.testClock?.monotonic ?? steadyNow;
+  const clock = goLiveClock(steady, deps.testClock?.wall ?? Date.now, deps.readBoot);
   let waitEnds: number | undefined;
   const goLive = createGoLive({
     ...{ ...deps, cloud },
     onWait: (remainingMs) =>
       (waitEnds = remainingMs === undefined ? undefined : steady() + remainingMs),
   });
-  const keep = createGoLiveKeep(config, log);
+  const saved = createGoLiveKeep(config, log);
+  const folder = join(config.stateDir, GO_LIVE_DIR);
+  let pending: SetupClockStep | undefined;
+  let writing: Promise<boolean> | undefined;
+  async function writeStep(step: SetupClockStep) {
+    try {
+      await mkdirDurable(folder, 0o700);
+      await appendClockStep(folder, step);
+      pending = undefined;
+      return true;
+    } catch (error) {
+      log("warn", "go_live.clock_note_failed", { errorCode: errnoOf(error) ?? codeOf(error) });
+      return false;
+    } finally {
+      writing = undefined;
+    }
+  }
+  function flushStep() {
+    return pending ? (writing ??= writeStep(pending)) : true;
+  }
+  async function requireStep() {
+    if (await flushStep()) {
+      try {
+        const steps = await readSetupClockSteps(folder);
+        if (steps === null || Array.isArray(steps)) return steps;
+      } catch (error) {
+        log("warn", "go_live.clock_note_failed", { errorCode: errnoOf(error) ?? codeOf(error) });
+      }
+    }
+    throw new AppError("setup.clock_step_unsaved", {});
+  }
+  const keep: typeof saved = {
+    clear: () => saved.clear(),
+    async save(built) {
+      const steps = await requireStep();
+      if (steps?.length)
+        await writeFileDurable(
+          join(built.folder, SETUP_CLOCK_STEP_FILE),
+          JSON.stringify(steps),
+          0o600,
+        );
+      await saved.save(built);
+    },
+  };
+  let setting = false;
   let run: Run = { status: "idle" };
   let closing = false;
   const refuseWhileRunning = () => {
     if (closing) throw new AppError("box.shutdown_in_progress", {});
-    if (run.status === "running" || run.status === "saved") refuseGoLive("running");
+    if (setting || run.status === "running" || run.status === "saved") refuseGoLive("running");
   };
   const readCertificate = async () => {
     const { practiceNodeId: nodeId, practice, now } = deps;
@@ -83,12 +143,54 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     return { step: "waiting", remainingMs: Math.max(0, waitEnds - steady()) };
   };
   return {
+    async setTime(
+      personId: string,
+      session: string,
+      sent: Record<string, unknown>,
+      onBox: boolean,
+    ) {
+      refuseWhileRunning();
+      assertPreparation(config);
+      const measured = clock.measureSet(session, sent, onBox);
+      if (typeof measured === "string") return { result: measured };
+      setting = true;
+      try {
+        const { correction } = deps;
+        const stepsSeen = correction.steps();
+        const person = await beforeClockCheck({ ...deps, cloud }, personId);
+        if (!(await flushStep())) return { result: "pending_step" };
+        const { reading, ...request } = measured;
+        const answer = await correction.set({
+          ...request,
+          reason: "start",
+          source: "admin",
+          stepsSeen,
+          witnesses: [],
+          admin: { personId, personName: person.displayName, reading },
+          requester: { source: "admin", person: personId },
+          forLive(step) {
+            clock.forget();
+            pending = noteEntry(step);
+          },
+        });
+        const noted = await flushStep();
+        if (!answer.set) return { result: answer.reason };
+        return { result: noted ? "set" : "pending_step" };
+      } finally {
+        setting = false;
+      }
+    },
+    clock() {
+      refuseWhileRunning();
+      assertPreparation(config);
+      return clock;
+    },
     /** What the page opens with. `personId` has already been let in. */
-    async page(personId: string) {
+    async page({ personId, sessionRowId }: { personId: string; sessionRowId: string }) {
       if (run.status === "running" || run.status === "saved") return { running: true };
       if (config.onboardingIntent === "live") return { live: true };
       try {
-        await assertMayOpen({ ...deps, cloud }, personId);
+        await assertMayOpen({ ...deps, cloud, confirmedTime: clock.peek(sessionRowId) }, personId);
         const details = await readDetails(deps);
         checkedForLive(details);
         const { legalName, taxId } = details.venue;
@@ -104,6 +206,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     async look() {
       refuseWhileRunning();
       assertPreparation(config);
+      await requireStep();
       return readDetails(deps);
     },
     start(request: GoLiveRun): void {
@@ -112,7 +215,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       run = { status: "running" };
       const { legalName, taxId } = request.before.venue;
       const card = readCertificate().catch(() => undefined);
-      void goLive.run(request, keep).then(
+      void goLive.run(request, keep, clock.take(request.sessionId)).then(
         () => {
           run = { status: "saved" };
           log("info", "go_live.saved");

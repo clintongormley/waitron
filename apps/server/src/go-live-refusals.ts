@@ -67,6 +67,7 @@ export interface GoLiveRefusalDeps {
   /** The host's own environment, without the box's files. */
   baseEnv: NodeJS.ProcessEnv;
   timeServiceSynchronised: () => Promise<boolean>;
+  confirmedTime?: (() => number | undefined) | undefined;
   cloud: Pick<CloudConnection, "status">;
   now: () => Date;
   leftovers: () => Promise<Pick<LeftoverSurvey, "bytes">>;
@@ -183,22 +184,28 @@ export function assertPreparation(config: GoLiveRefusalDeps["config"]): void {
   if (config.onboardingIntent !== "prepare" || config.devMode) refuseGoLive("not_preparation");
 }
 
-/** Every check of `assertMayGoLive` that only reads. */
-export async function assertMayOpen(deps: GoLiveRefusalDeps, personId: string): Promise<void> {
+export async function beforeClockCheck(deps: GoLiveRefusalDeps, personId: string) {
   const { practice, config } = deps;
   assertPreparation(config);
   refuseUnreleasedBuild("production", deps.release ?? builtRelease());
   // One the host sets would win over live's own `trading.env`.
   if (BOX_FILE_VARIABLES["trading.env"].some((name) => !isUnset(readVariable(deps.baseEnv, name))))
     refuseGoLive("environment_fixed");
-  await personGoingLive(practice.venue, personId);
+  const person = await personGoingLive(practice.venue, personId);
   if (await anotherBox(deps)) refuseGoLive("another_box");
   if (await changeUnfinished(config.stateDir)) refuseGoLive("change_unfinished");
   await practice.venue.withReadTransaction((tx) => refuseWaitingBusinessDay(tx, deps.now()));
   const open = await practice.venue.withReadTransaction(moneyOpen);
   if (open !== null) refuseGoLive({ reason: "money_open", ...open });
   if (readerCheckRunning(practice.venue)) refuseGoLive("reader_test");
-  if (!(await deps.timeServiceSynchronised())) refuseGoLive("time_not_synchronised");
+  return person;
+}
+
+/** Every check of `assertMayGoLive` that only reads. */
+export async function assertMayOpen(deps: GoLiveRefusalDeps, personId: string): Promise<void> {
+  await beforeClockCheck(deps, personId);
+  if (!(await deps.timeServiceSynchronised()) && deps.confirmedTime?.() === undefined)
+    refuseGoLive("time_not_synchronised");
   if (!cloudDisconnected(await deps.cloud.status())) refuseGoLive("cloud_connected");
   if (await spaceLow(deps)) refuseGoLive(await tooLittleSpace(deps));
 }

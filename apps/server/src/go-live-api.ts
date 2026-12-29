@@ -1,4 +1,5 @@
 import "./errors.js";
+import { requestFromBox } from "./request-from-box.js";
 import type { Context, Hono } from "hono";
 import type { Database } from "@waitron/db";
 import {
@@ -6,6 +7,7 @@ import {
   requireFreshManagementSignIn,
   resolveManagementSession,
 } from "@waitron/identity";
+import { isAppError } from "@waitron/shared";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
 import { parseEmailSettings } from "./email-settings-api.js";
 import type { ServerGoLive } from "./go-live-boot.js";
@@ -27,6 +29,7 @@ const run = createErrorBoundary(
     "authorization.not_permitted": 403,
     "node.operation_page_required": 403,
     "go_live.refused": 409,
+    "setup.clock_step_unsaved": 409,
     "box.shutdown_in_progress": 409,
   },
   "go_live.failed",
@@ -58,6 +61,7 @@ export function mountGoLiveApi(
   app: Hono,
   { db, goLive }: { db: Database; goLive: Omit<ServerGoLive, "close"> },
   log: Logger,
+  fromBox: (c: Context) => boolean = requestFromBox,
 ): void {
   async function authorize(c: Context): Promise<string> {
     c.header("Cache-Control", "no-store");
@@ -75,11 +79,49 @@ export function mountGoLiveApi(
     }),
   );
 
+  const proven = async (c: Context) =>
+    requireFreshManagementSignIn(db, await authorize(c), {
+      allowRecoveryCode: false,
+      loginCounts: false,
+    });
+  app.post(`${GO_LIVE_PATH}/clock/challenge`, (c) =>
+    run(c, log, async () => {
+      const { sessionRowId } = await proven(c);
+      return c.json(goLive.clock().issue(sessionRowId));
+    }),
+  );
+  app.post(`${GO_LIVE_PATH}/clock/set`, (c) =>
+    run(c, log, async () => {
+      const { personId, sessionRowId } = await proven(c);
+      const sent = asObject(await readFirstFiscalBody(c, 1024), "body");
+      try {
+        return c.json(await goLive.setTime(personId, sessionRowId, sent, fromBox(c)));
+      } catch (error) {
+        // A refusal can name an open table and amount. Keep those out of the request log.
+        if (!isAppError(error) || error.code !== "go_live.refused") throw error;
+        c.set("refusalCode", error.code);
+        return c.json({ error: { code: error.code, params: error.params } }, 409);
+      }
+    }),
+  );
+  app.post(`${GO_LIVE_PATH}/clock/confirm`, (c) =>
+    run(c, log, async () => {
+      const { personId, sessionRowId } = await proven(c);
+      const sent = asObject(await readFirstFiscalBody(c, 1024), "body");
+      const answer = goLive.clock().confirm(sessionRowId, sent, fromBox(c));
+      if (answer.result === "confirmed")
+        log("info", "go_live.clock_confirmed", {
+          personId,
+          deviceMs: answer.deviceMs,
+          serverMs: answer.serverMs,
+        });
+      return c.json(answer);
+    }),
+  );
+
   app.post(GO_LIVE_PATH, (c) =>
     run(c, log, async () => {
-      const token = await authorize(c);
-      const proof = { allowRecoveryCode: false, loginCounts: false };
-      const { personId, sessionRowId } = await requireFreshManagementSignIn(db, token, proof);
+      const { personId, sessionRowId } = await proven(c);
       // Room for the largest certificate, in base64.
       const details = await parseDetails(await readFirstFiscalBody(c, 256 * 1024), goLive.look);
       // Stopping practice waits for this request to be answered.
@@ -90,9 +132,8 @@ export function mountGoLiveApi(
 
   app.get(`${GO_LIVE_PATH}/page`, (c) =>
     run(c, log, async () => {
-      const token = await authorize(c);
-      const { personId } = await resolveManagementSession(db, token, { touch: false });
-      return c.json(await goLive.page(personId));
+      const session = await resolveManagementSession(db, await authorize(c), { touch: false });
+      return c.json(await goLive.page(session));
     }),
   );
 }

@@ -57,6 +57,7 @@ export interface LiveBuildDeps {
   /** The server's own count. */
   nameWait: NameWait;
   timeServiceSynchronised: () => Promise<boolean>;
+  confirmedTime?: (() => number | undefined) | undefined;
   writeDiskMasterKey?: WriteDiskMasterKey;
   turns: PracticeSlotDeps["turns"];
   writeDiskMasterSlot?: PracticeSlotDeps["writeDiskMasterSlot"];
@@ -208,7 +209,10 @@ async function chooseNames(
       // A comparison is stale after 30 seconds, so each round takes its own.
       const compare = { action: "compare-clocks", browser: null };
       const compared = await prepare(owner, module, compare, { onBox: false });
-      const proposal = { comparisonId: (compared as { id: string }).id };
+      const proposal = {
+        ...(deps.confirmedTime ? { confirmed: true } : {}),
+        comparisonId: (compared as { id: string }).id,
+      };
       const { state, preparation: waiting } = await select(
         owner,
         module,
@@ -265,6 +269,9 @@ export async function prepareLive(
       nameWait: deps.nameWait,
       testClock: deps.testClock,
       timeServiceSynchronised: deps.timeServiceSynchronised,
+      goLiveTime:
+        deps.confirmedTime &&
+        (() => deps.confirmedTime?.() ?? refuseGoLive("time_not_synchronised")),
     });
     const setup = setupDeps(deps, { folder, store, host, moduleConfig }, request);
     const venue = { ...request.venue, admin };

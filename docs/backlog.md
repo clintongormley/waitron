@@ -737,6 +737,10 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 ### The box: backups, upgrades and recovery
 
+- **A2370-TIME. Confirm the time on the Go live page.** The server takes a confirmation for
+  one run. Still to do on the page are comparing the two clocks, choosing this device's time
+  and showing the separate time check when Live starts. Carry the note of a clock change into Live.
+
 The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-backup-read-limits) to reduce bucket requests.
 
 - **A1323. One master key for the venue (owner, 2026-11-04).**

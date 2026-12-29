@@ -5117,7 +5117,8 @@ Built by A798-B slice 9b ([plan](https://github.com/clintongormley/waitron/blob/
 The app's container cannot set the clock, so a small root program on the box's own system, outside
 the container — the **host service** — sets it, switches its time synchronisation back on, or restarts the time service, when the server asks. The box sets its clock
 inside a stop it already has (before 28-10-2024, `clock.unusable`), and, from a till's time or an administrator's own device, while a start waits for its time to be
-confirmed ([below](#every-start-confirms-the-boxs-time-before-it-trades)), from the setup,
+confirmed ([below](#every-start-confirms-the-boxs-time-before-it-trades)), from the Go live
+page in Preparation while the time service is unsynchronised, from the setup,
 restore and handover pages' clock step, and from the done screen or waiting page while a restore's
 start waits for its time. It opens no stop of its own.
 
@@ -5226,6 +5227,9 @@ clients read an empty socket path as the default, `/run/waitron-box/box.sock`.
 **Who may set it** (`apps/server/src/clock-correction.ts`, one correction per server, built in
 `boot.ts`; setup mode builds its own, in the last item):
 
+- an administrator with fresh `node.manage` proof in Preparation, from a different device, sends
+  `POST /api/box/go-live/clock/set` after `POST /api/box/go-live/clock/challenge` when the two
+  clocks disagree and the time service is unsynchronised. See [Go live](#restore-and-promotion-start-a-new-chain-under-a-new-installation-name).
 - a person with `node.manage`, from their own device, while the clock reads before 28-10-2024 or the start
   waits for its time, sends `POST /api/box/clock-set` (`apps/server/src/box-health-api.ts`), after
   `POST /api/box/clock-challenge`;
@@ -5281,7 +5285,7 @@ Inside the turn, each refusal asking nothing further:
 
 1. `pending_step` while an earlier step's row is still waiting to be written;
 2. `stale` (below), then `target_invalid` (the target before 2024-10-28 or from 2100 on);
-3. `not_stopped`: at reason `start` once the start is confirmed by the internet, and at reason
+3. `not_stopped` at reason `start` once the start is confirmed by the internet (except for Go live), and at reason
    `unusable` unless the clock still reads before 28-10-2024; then, for a staff member, the till's
    admission and the window (`not_admitted`, `not_start_up`); until the start is confirmed by the
    internet, a staff member is asked only the till's admission
@@ -7020,9 +7024,29 @@ against the database being written (`packages/fiscal-verifactu/src/allocation.ts
 refuses reuse after the original SIF and every original series are retired").
 
 A Go live names the live restaurant's installation as a first setup does (`chooseNames`,
-`apps/server/src/go-live-build.ts`), with these differences. Only the box's time service confirms
-the time: nobody can confirm it from another machine, and a run is refused while the service is not
-synchronised (`apps/server/src/go-live-refusals.test.ts`, "a time service not synchronised"). Its
+`apps/server/src/go-live-build.ts`), with these differences. The internet time service takes
+precedence. When it cannot confirm the time, an administrator with fresh `node.manage` proof can
+confirm it from another device (owner, 28 December 2026, 18:18). The server accepts an explicit
+answer within five seconds if the two clocks agree within 30 seconds. Only the sign-in that
+confirmed can use it. It expires after 15 minutes if no run has started.
+Reading the details leaves it in place. Starting the run consumes it. Both choices of the
+installation name and the check before writing it use the original confirmation only while the
+boot id still matches and the clock has moved with uptime to within one second. Restarting the
+server loses it. Live checks again on its first start.
+
+When the clocks disagree, the Go live API accepts a separate request to set the box from the
+administrator’s device. This also applies if the time service confirmed Preparation’s start
+but has since lost synchronisation (watcher, 29 December 2026, 05:51). The administrator must
+confirm the time again. Preparation raises its own alert. The server keeps a copy for Live in
+`go-live/setup-clock-step.json` across restarts and copies it into the live build without
+Preparation’s history id. A failed note write is retried at the next set or press. A restart
+before it is written loses the copy. Pressing Cancel during shutdown removes the copy.
+If the clock moves by over a second and the host cannot verify the change, Preparation’s
+start counts as unconfirmed again. Practice sales continue.
+See “takes this device’s time”
+and the “Go live clock” cases in
+`apps/server/src/go-live-api.boot.test.ts` and the refusal without confirmation in
+`apps/server/src/go-live-refusals.test.ts`. The
 wait counts from the start of the run (`apps/server/src/go-live-build.test.ts`, "two boxes for one
 tax number: the second begins just after the first has its name; the names differ"). The names it
 compares with are those in the new live folder, never practice's (read in `prepareLive`; no test
@@ -7430,6 +7454,8 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 
 ### Who may confirm or set the clock
 
+**2026-12-29, A2370:** [Who may set the clock](#the-box-sets-its-own-clock) includes the Go live check in Preparation.
+
 **2026-11-21, os13:** the two refund recovery loops named in the excerpt below now run as one.
 See [the current clock gate](#every-start-confirms-the-boxs-time-before-it-trades).
 
@@ -7480,7 +7506,7 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
   Setup/Go live/restore/promotion/conflict switch use five symbols for the box's UTC minute, after a second
   clock agrees within 30 seconds. The box's internet time service saying it is synchronised carries
   on by itself, and AEAT's time is not read for it (owner, 2026-11-11: "Instead we rely on NTP";
-  2026-11-13: "b", AEAT no longer counts); Go live accepts nothing else; another machine's clock counts only once the person
+  2026-11-13: "b", AEAT no longer counts). Another machine's clock counts only once the person
   proved on that page (the browser's hold on first setup, `X-Waitron-Setup-Owner`, the backup's master key on restore, a
   `node.manage` sign-in on promotion, the venue's current master key on the conflict switch) confirms
   both times or sets the box's clock from that machine (owner, 2026-11-13: "we should never just
@@ -7489,7 +7515,7 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
   09:49 proposal, which the owner agreed to at 09:52: "i agree with the rest", except the conflict
   switch, which it gave as an administrator sign-in and whose page checks the venue's current
   master key: owner, 2026-11-15, "Land with recovery key", and 2026-11-21, "i accept all 5", with the master
-  key in its place); a restore's start uses the restore page's
+  key in its place). For Go live, see [its differences](#restore-and-promotion-start-a-new-chain-under-a-new-installation-name). A restore's start uses the restore page's
   choice while the box's boot id is unchanged and its clock has not been stepped since
   ([detail](#a-restore-names-a-fresh-minute-the-working-time-chain-continues)), and otherwise waits until
   the time service synchronises or the master key confirms again, held by the browser that
