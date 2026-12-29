@@ -1303,6 +1303,17 @@ been given back on this box first. The amounts, and a case with two lost boxes, 
 can still take the same 10.00 off a second bill on this box, as before A2601, so the agency holds 10.00 too little.
 Reopen bill then asks for it; nothing refuses the second use.
 
+**What the two alerts about such a payment leave out (A2601).** Once the old box's records are all back, Alerts says
+that the old box also used a booking payment on this box's bill, or that it refunded one, until Reopen bill has filed
+the money. The first follows Reopen bill's own rule, so it also speaks in the cases above where the agency then ends
+too high. For a 15.00 bill already closed here with a 10.00 booking payment, nobody is told of the 5.00 filed when
+the old box kept the 10.00, as a tip or otherwise. When the old box gave part back and its own bill still uses the
+rest, only the first alert speaks. When it used two payments on two bills, the alert names one of them. An amount that
+falls keeps the larger figure, and a number stays that of the receipt after a full invoice is made from it. The second
+says nothing of a payment refunded for more than it was, whose bill Reopen bill cannot put right
+(`bill.corrected_twice` and `bill.excess_refund` speak); with another refunded payment on that bill it still speaks
+of the other, and closing the reopened bill is refused.
+
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
 (`apps/server/src/refused-correction-job.ts`). A person presses Send when AEAT refuses the new one
