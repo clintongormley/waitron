@@ -1,6 +1,11 @@
 import { heldDishes } from "./day-close-held.js";
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
-import { workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
+import {
+  collectionSchedule,
+  workingOrderLines,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import {
   readBillEditState,
@@ -16,10 +21,16 @@ import {
   type MoveBillResult,
 } from "./move-bill.js";
 import { releaseHeldWorkOf } from "./order-group-release.js";
-import { notAbandonedInFamily, partyFamily, partyRevision } from "./parties.js";
+import {
+  notAbandonedInFamily,
+  partyFamily,
+  partyRevision,
+  readDeferredBillIds,
+} from "./parties.js";
 import { finishTable } from "./party-close.js";
 import type { OriginConfig } from "./trading-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
+import { refusePendingPartPayment, refuseRefundInProgress } from "./working-order-edit-state.js";
 import "./errors.js";
 
 /**
@@ -111,6 +122,35 @@ export const paidPartyChange = {
   allergyAnsweredByCustomer: false,
 };
 
-export async function transferableFood(tx: Transaction, billId: string) {
-  return (await kitchenFoodToCome(tx, billId)) && (await heldDishes(tx, billId)).size === 0;
+export async function checkPaidCounter(tx: Transaction, tabId: string) {
+  await refuseRefundInProgress(tx, [tabId]);
+  await refusePendingPartPayment(tx, [tabId], "any");
+  const [collection] = await tx
+    .select({ id: collectionSchedule.orderId })
+    .from(collectionSchedule)
+    .where(eq(collectionSchedule.orderId, tabId));
+  if (
+    collection ||
+    (await readDeferredBillIds(tx, [tabId])).has(tabId) ||
+    (await closedBillMoney(tx, [tabId])).get(tabId)?.owed !== 0 ||
+    !(await kitchenFoodToCome(tx, tabId)) ||
+    (await heldDishes(tx, tabId)).size > 0
+  )
+    throw new AppError("department_transfer.tab_unavailable", { tabId });
+}
+
+export async function canTransferPaidCounter(tx: Transaction, billId: string) {
+  try {
+    await checkPaidCounter(tx, billId);
+    return true;
+  } catch (error) {
+    if (
+      error instanceof AppError &&
+      (error.code === "department_transfer.tab_unavailable" ||
+        error.code === "bill.refund_in_progress" ||
+        error.code === "order.payment_in_flight")
+    )
+      return false;
+    throw error;
+  }
 }

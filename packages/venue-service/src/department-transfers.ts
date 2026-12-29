@@ -4,7 +4,7 @@ import type {
   DepartmentTransferActor,
   DepartmentTransferReceiver,
 } from "@waitron/module";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import {
   departments,
   departmentTransferDestinations,
@@ -15,6 +15,7 @@ import {
   refunds,
   deviceProfiles,
   diningTables,
+  floorZones,
   parties,
   workingOrders,
   type Transaction,
@@ -144,25 +145,36 @@ export async function setDepartmentTransferSettings(
     );
 }
 
-// A paid bill keeps the sale's department. Its last acceptance tells us who serves it.
+// A table acceptance stops directing pickup when the bill leaves the party. It also
+// supersedes any earlier counter acceptance, so discard it only after ordering the rows.
 export async function paidTransferDestinations(tx: Transaction, ids: readonly string[]) {
   const destinations = new Map<string, { departmentId: string; zoneId: string }>();
   if (!ids.length) return destinations;
   const r = departmentTransferRequests;
   const rows = await tx
-    .select({ id: r.tabId, departmentId: r.destinationDepartmentId, zoneId: r.destinationZoneId })
+    .select({
+      id: r.tabId,
+      departmentId: r.destinationDepartmentId,
+      zoneId: r.destinationZoneId,
+      partyId: workingOrders.partyId,
+      start: floorZones.orderStart,
+    })
     .from(r)
+    .innerJoin(floorZones, eq(floorZones.id, r.destinationZoneId))
     .innerJoin(workingOrders, eq(workingOrders.id, r.tabId))
     .where(
       and(
         inArray(r.tabId, [...ids]),
         eq(r.status, "accepted"),
+        gte(r.resolvedAt, workingOrders.settledAt),
         eq(workingOrders.status, "settled"),
       ),
     )
     .orderBy(sql`${r}.rowid`);
-  for (const { id, departmentId, zoneId } of rows)
-    if (zoneId !== null) destinations.set(id, { departmentId, zoneId });
+  for (const { id, departmentId, zoneId, partyId, start } of rows) {
+    if (partyId === null && start !== "counter") destinations.delete(id);
+    else if (zoneId !== null) destinations.set(id, { departmentId, zoneId });
+  }
   return destinations;
 }
 
@@ -436,13 +448,14 @@ export async function acceptDepartmentTransfer(
   let destinationZoneId = input.zoneId;
   if (tab.status === "settled" && input.tableId === null) {
     const counters = (await listServiceZones(tx)).filter(
-      (z) => z.departmentId === receiver.departmentId && z.serviceMode !== "table_tab",
+      (z) =>
+        z.departmentId === receiver.departmentId &&
+        z.serviceMode !== "table_tab" &&
+        scope.allowedZoneIds?.includes(z.id),
     );
     const counter = counters.find((z) => z.id === input.zoneId) ?? counters[0];
     if (!counter) throw new AppError("department_transfer.table_required", { field: "tableId" });
     destinationZoneId = counter.id;
-    if (!scope.allowedZoneIds.includes(destinationZoneId))
-      throw new AppError("department_transfer.destination_invalid", { field: "zoneId" });
   }
   await assertZoneTakesNewOrders(tx, destinationZoneId, new Date(), input.zoneConfirmation);
   const accepted = await resolveRequest(tx, request.id, receiver, {

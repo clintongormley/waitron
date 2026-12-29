@@ -73,7 +73,7 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
 
 it("explains why a paid transfer needs a table", () => {
   expect(codeMessage("department_transfer.table_required", "en-GB")).toBe(
-    "This department has no counter. A table is required.",
+    "This device has no counter available. A table is required.",
   );
 });
 

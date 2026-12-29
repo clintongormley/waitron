@@ -2,7 +2,6 @@ import { readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
 import { and, asc, eq, gt } from "drizzle-orm";
 import type { Hono } from "hono";
 import {
-  collectionSchedule,
   withTransaction,
   workingOrders,
   workingOrderLines,
@@ -29,33 +28,15 @@ import { requireSession } from "./till-session.js";
 import { checkKitchenOrderZone, checkZones, inScope, readZoneScope } from "./zone-access.js";
 import { readOrderStateCounts, type OrderStateCounts } from "./order-state-counts.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
-import { holderOf, partyRevision, readDeferredBillIds } from "./parties.js";
+import { holderOf, partyRevision } from "./parties.js";
 import { moveBill, previewBillMoveAllergy } from "./move-bill.js";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { sendingCfg } from "./made-here.js";
 import { requestCfg } from "./request-config.js";
 import { refuseTakenOff } from "./floor-today-table.js";
-import { closedBillMoney } from "./closed-bill-money.js";
-import { transferableFood } from "./move-paid-bill.js";
-import { refusePendingPartPayment, refuseRefundInProgress } from "./working-order-edit-state.js";
+import { checkPaidCounter } from "./move-paid-bill.js";
 import "./errors.js";
-
-async function checkPaidCounter(tx: Transaction, tabId: string) {
-  await refuseRefundInProgress(tx, [tabId]);
-  await refusePendingPartPayment(tx, [tabId], "any");
-  const [collection] = await tx
-    .select({ id: collectionSchedule.orderId })
-    .from(collectionSchedule)
-    .where(eq(collectionSchedule.orderId, tabId));
-  if (
-    collection ||
-    (await readDeferredBillIds(tx, [tabId])).has(tabId) ||
-    (await closedBillMoney(tx, [tabId])).get(tabId)?.owed !== 0 ||
-    !(await transferableFood(tx, tabId))
-  )
-    throw new AppError("department_transfer.tab_unavailable", { tabId });
-}
 
 function uuid(value: unknown, field: string): string {
   if (typeof value !== "string" || !isUuid(value))
