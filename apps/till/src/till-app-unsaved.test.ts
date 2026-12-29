@@ -1,3 +1,4 @@
+import { line } from "../test/bill-pay-app.js";
 import { codeMessage } from "./i18n/codes.js";
 import { pushedPaths, settledAt } from "../test/window-back.js";
 import { spanishDiscardQuestion, coffeeName } from "../test/i18n/till-app-text.js";
@@ -777,7 +778,7 @@ describe("W69 held move basket protection", () => {
       expect(currentApi.moveBill).not.toHaveBeenCalled();
     },
   );
-  it("discards a new order locally", async () => {
+  it("cancels a new order locally", async () => {
     const { el } = await mountApp();
     const c = await toCounter(el);
     c.store.addProduct(coffee, "1");
@@ -785,8 +786,16 @@ describe("W69 held move basket protection", () => {
     await expect.poll(() => c.store.lineCount).toBe(0);
     expect(currentApi.abandonWorkingOrder).not.toHaveBeenCalled();
   });
-  it("discards the open parked order from its bill menu", async () => {
-    const { c } = await loaded();
+  it("cancels the open parked order from its bill menu", async () => {
+    const { c } = await loaded({
+      getTabLines: vi
+        .fn()
+        .mockResolvedValue({
+          revision: 0,
+          lines: [line({ sentAt: null, firedAt: null, state: null })],
+        }),
+    });
+    await expect.poll(() => c.storedLines?.orderId).toBe("wo-1");
     await billChoice(c, "discard");
     await expect.poll(() => c.store.lineCount).toBe(0);
     expect(currentApi.abandonWorkingOrder).toHaveBeenCalledWith("wo-1", null);

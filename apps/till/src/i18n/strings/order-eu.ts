@@ -107,11 +107,10 @@ export const basqueOrderEntry = {
   "held.card_unanswered":
     "Txartel-irakurgailuak ez du adierazi ordainketa egin den ala ez. Horregatik ezin da eskaera aldatu.",
   "held.changed_elsewhere": "Eskaera hau beste gailu batean aldatu dute. Berriro kargatu da.",
-  "held.discard": "Baztertu",
   "held.discard_editing": "Beste norbait kontu hau editatzen ari da.",
   "held.discard_holds_money": "Eskaera honetan ordainketa bateko dirua geratzen da oraindik.",
   "held.discard_unsent":
-    "Ezin da eskaera hau baztertu kontuan bidali gabeko platerak dauden bitartean.",
+    "Ezin da eskaera hau bertan behera utzi kontuan bidali gabeko platerak dauden bitartean.",
   "held.extra_blocks_raise":
     "Hemen ezin da elementu honen kantitatea handitu: jada eskaintzen ez den gehigarri bat du.",
   "held.extra_not_offered":
@@ -277,7 +276,7 @@ export const basqueOrderEntry = {
     "Elementu hau hemen prestatzen da, salmenta-puntuko terminalean. Ez dago lekuz aldatzeko tiketik ezein partidatan",
   "move_station.refused.ticket.not_sent": "Elementu hau oraindik ez da bidali",
   "move_station.refused.working_order.already_collected": "Eskaera hau eman da dagoeneko",
-  "move_station.refused.working_order.not_open": "Eskaera hau baztertu da",
+  "move_station.refused.working_order.not_open": "Eskaera hau bertan behera utzi da",
   "move_station.rules": "Arauek dioten lekura",
   "move_station.save": "Gorde",
   "order_counts.held": "{n} zain utzita",

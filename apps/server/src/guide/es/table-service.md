@@ -697,7 +697,7 @@ Si un extra tiene su propia ×, tócala para cancelar solo ese extra.
 
 En **Mostrador**, abre el pedido y elige **Mover a una mesa** en el menú **⋮**.
 Waitron guarda el pedido antes de que elijas la mesa. Si cancelas, el pedido guardado sigue abierto.
-Para descartar un pedido sin enviar, elige **Descartar** en el mismo menú.
+Si aún no has enviado ningún plato, toca **Cancelar el pedido** en el mismo menú para cancelarlo al instante.
 
 Si un pedido sin enviar de
 esa mesa bloquea el traslado, elige **Tomar el pedido** en cada cuenta indicada. Cierra el aviso

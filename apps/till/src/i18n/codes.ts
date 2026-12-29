@@ -1343,11 +1343,11 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esta conta xa está lista para cobrar e non se pode cambiar.",
   },
   "working_order.not_open": {
-    "eu-ES": "Kontu hau ez dago irekita. Aurkeztu, ordaindu edo baztertu egin da.",
-    en: "This bill is no longer open: it has been presented, paid or discarded",
-    es: "Esta cuenta ya no está abierta: se ha presentado, pagado o descartado",
-    "ca-ES": "El compte ja no és obert: s’ha presentat, pagat o descartat",
-    "gl-ES": "A conta xa non está aberta: presentouse, pagouse ou descartouse",
+    "eu-ES": "Kontu hau ez dago irekita. Aurkeztu, ordaindu edo bertan behera utzi egin da.",
+    en: "This bill is no longer open: it has been presented, paid or cancelled",
+    es: "Esta cuenta ya no está abierta: se ha presentado, pagado o cancelado",
+    "ca-ES": "El compte ja no és obert: s’ha presentat, pagat o cancel·lat",
+    "gl-ES": "A conta xa non está aberta: presentouse, pagouse ou cancelouse",
   },
   "working_order.already_collected": {
     "eu-ES": "Eskaera hau jada eman da",

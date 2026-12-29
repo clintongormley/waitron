@@ -38,6 +38,7 @@ import * as bill from "./counter-bill-actions.js";
 import { OrderMenuBrowser } from "../widgets/order-menu-browser.js";
 import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
+import type { StoredLines } from "../widgets/basket.js";
 import { DraftDrag } from "./draft-drag.js";
 import "../widgets/drag-bin.js";
 import { draftGrip, type DraftPortionRow } from "../widgets/draft-row.js";
@@ -54,7 +55,6 @@ import { menuSwitcher } from "../widgets/menu-switcher.js";
 import { MenuCover } from "../widgets/menu-cover.js";
 import "../widgets/custom-item-dialog.js";
 import type { CustomItemDetail } from "../widgets/custom-item-dialog.js";
-import "../widgets/supervisor-override-dialog.js";
 import {
   approverRefusal,
   type ApproverRefusal,
@@ -89,7 +89,6 @@ import {
 import { editRefusal } from "../state/held-refusal.js";
 import { LastOrdersRead } from "../state/last-orders-read.js";
 import { lastOrdersClosed, menusOffered } from "../state/ended-menus.js";
-import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 
@@ -819,6 +818,7 @@ export class TillCounterScreen extends LitElement {
             @counter-move=${() => bill.moveDisplayed(this)}
             @counter-discard=${() => bill.discardDisplayed(this)}
             .counterClose=${this.stage === "collect" && !sent?.cancelled && !balance?.cancelled && !this.store.dirty && !draftItems && !sentUnread && !this.payHeld && !this.weigher ? label : undefined}
+            .counterUnsent=${bill.counterUnsent(this)}
             .counterBack=${back}
             .counterHeading=${heading}
             .paymentUnconfirmed=${this.paymentUnconfirmed}

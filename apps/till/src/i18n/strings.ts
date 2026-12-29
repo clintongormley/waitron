@@ -1000,7 +1000,6 @@ export const en = {
   "override.pin_invalid": "Wrong PIN.",
   "override.pin_throttled": "Too many wrong PINs.",
   // Held (parked) orders
-  "held.discard": "Discard",
   "waiting.hand_over": "Handed over",
   "waiting.hand_over_title": "Hand over {order}",
   "waiting.hand_over_named": "Hand over {order}’s order",
@@ -2227,7 +2226,7 @@ export const en = {
     "Work on this item has already started, so it stays where it is.",
   "move_station.refused.ticket.already_started_named":
     "{name} has already started this item, so it stays where it is.",
-  "move_station.refused.working_order.not_open": "This order has been discarded",
+  "move_station.refused.working_order.not_open": "This order has been cancelled",
   "move_station.refused.working_order.already_collected": "This order has already been handed over",
   "move_station.refused.tab.line_not_found": "This item is no longer on this bill",
   "move_station.refused.ticket.not_sent": "This item has not been sent yet",
@@ -2504,7 +2503,7 @@ export const en = {
   "held.stale": "That order is no longer available.",
   "held.open_failed": "The order could not be opened.",
   "held.discard_editing": "Someone else is editing this bill.",
-  "held.discard_unsent": "This order cannot be discarded while its bill has unsent dishes.",
+  "held.discard_unsent": "This order cannot be cancelled while its bill has unsent dishes.",
   "held.discard_holds_money": "This order still holds money from a payment.",
   "held.reread_failed": "The order could not be read again.",
   "held.changed_elsewhere": "This order was changed on another device. It has been reloaded.",
@@ -4197,7 +4196,6 @@ export const es: Record<StringKey, string> = {
   "override.error": "No se pudo autorizar.",
   "override.pin_invalid": "PIN incorrecto.",
   "override.pin_throttled": "Demasiados PIN incorrectos.",
-  "held.discard": "Descartar",
   "waiting.hand_over": "Entregado",
   "waiting.hand_over_title": "Entregar el pedido {order}",
   "waiting.hand_over_named": "Entregar el pedido de {order}",
@@ -5410,7 +5408,7 @@ export const es: Record<StringKey, string> = {
     "Este artículo ya se ha empezado a preparar, así que se queda donde está.",
   "move_station.refused.ticket.already_started_named":
     "{name} ya ha empezado este artículo, así que se queda donde está.",
-  "move_station.refused.working_order.not_open": "Este pedido se ha descartado",
+  "move_station.refused.working_order.not_open": "Este pedido se ha cancelado",
   "move_station.refused.working_order.already_collected": "Este pedido ya se ha entregado",
   "move_station.refused.tab.line_not_found": "Este artículo ya no está en esta cuenta",
   "move_station.refused.ticket.not_sent": "Este artículo aún no se ha enviado",
@@ -5686,7 +5684,7 @@ export const es: Record<StringKey, string> = {
   "held.open_failed": "No se pudo abrir el pedido.",
   "held.discard_editing": "Otra persona está editando esta cuenta.",
   "held.discard_unsent":
-    "Este pedido no se puede descartar mientras su cuenta tenga platos sin enviar.",
+    "Este pedido no se puede cancelar mientras su cuenta tenga platos sin enviar.",
   "held.discard_holds_money": "Este pedido aún tiene dinero de un pago.",
   "held.reread_failed": "No se pudo volver a cargar el pedido.",
   "held.changed_elsewhere":

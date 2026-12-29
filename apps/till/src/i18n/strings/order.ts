@@ -123,11 +123,10 @@ export const catalanOrderEntry = {
     "El lector no ha confirmat si s’ha fet el pagament. La comanda no es pot modificar.",
   "held.changed_elsewhere":
     "La comanda ha canviat en un altre dispositiu i s’ha tornat a carregar.",
-  "held.discard": "Descarta",
   "held.discard_editing": "Una altra persona està editant aquest compte.",
   "held.discard_holds_money": "La comanda encara reté diners d’un pagament.",
   "held.discard_unsent":
-    "La comanda no es pot descartar mentre el compte tingui plats sense enviar.",
+    "La comanda no es pot cancel·lar mentre el compte tingui plats sense enviar.",
   "held.extra_blocks_raise":
     "No es pot augmentar la quantitat perquè el plat té un extra que ja no està disponible.",
   "held.extra_not_offered":
@@ -294,7 +293,7 @@ export const catalanOrderEntry = {
     "El plat es prepara al punt de venda i no té cap tiquet d’estació per moure",
   "move_station.refused.ticket.not_sent": "El plat encara no s’ha enviat",
   "move_station.refused.working_order.already_collected": "Aquesta comanda ja s’ha lliurat",
-  "move_station.refused.working_order.not_open": "Aquesta comanda s’ha descartat",
+  "move_station.refused.working_order.not_open": "Aquesta comanda s’ha cancel·lat",
   "move_station.rules": "On indiquin les regles",
   "move_station.save": "Desa",
   "order.was_numbers": "(abans {numbers})",
@@ -740,7 +739,7 @@ export const valencianOrderEntry = {
   "form.combobox_search": "Busca",
   "held.discard_editing": "Una altra persona està editant este compte.",
   "held.discard_unsent":
-    "La comanda no es pot descartar mentre el compte tinga plats sense enviar.",
+    "La comanda no es pot cancel·lar mentre el compte tinga plats sense enviar.",
   "held.extra_not_offered":
     "Un extra d’esta comanda ja no està disponible. Continua en la comanda fins que es dese un canvi en la finestra del plat, que el traurà. Mentrestant, no es pot augmentar la quantitat del plat. Si ja no es pot vendre i no s’ha enviat a l’estació, no es pot cobrar mentre continue en la comanda.",
   "held.no_tables": "No hi ha cap taula per a moure-hi la comanda",
@@ -792,7 +791,7 @@ export const valencianOrderEntry = {
   "move_station.refused.ticket.made_here":
     "El plat es prepara en el punt de venda i no té cap tiquet d’estació per a moure",
   "move_station.refused.working_order.already_collected": "Esta comanda ja s’ha lliurat",
-  "move_station.refused.working_order.not_open": "Esta comanda s’ha descartat",
+  "move_station.refused.working_order.not_open": "Esta comanda s’ha cancel·lat",
   "move_station.rules": "On indiquen les regles",
   "move_station.save": "Guarda",
   "set_menu.bill_not_cheapest":

@@ -3733,7 +3733,7 @@ Pass the open action and the action or amount. Pass the ready time in Ready to h
 `preparationTiming`: a late row writes "Late 12 min" in bold amber, a forgotten one "Forgotten 23 min"
 in bold red.
 The row keeps the number, time and amount visible when it shortens the name or dish list.
-A tap on the row opens the order. The separate action handles its own tap. Move to a table and Discard belong in the open order’s bill menu.
+A tap on the row opens the order. The separate action handles its own tap. Move to a table and, on unsent orders, Cancel order belong in the open order’s bill menu.
 Pass a preview only for an order closed with payment deferred. Opening it shows the full list below
 the heading. For a paid order, send `open-paid-order` with its ID. `CounterPaidOrder` uses
 `remainingDishes` with an undefined label to draw read-only sent rows. A string label selects the

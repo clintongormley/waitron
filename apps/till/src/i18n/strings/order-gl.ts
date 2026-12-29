@@ -109,11 +109,9 @@ export const galicianOrderEntry = {
   "held.card_unanswered":
     "O lector de tarxetas aínda non confirmou o pagamento. Non se pode modificar o pedido.",
   "held.changed_elsewhere": "Cambiouse este pedido noutro dispositivo. Volveuse cargar.",
-  "held.discard": "Descarta",
   "held.discard_editing": "Outra persoa está a editar esta conta.",
   "held.discard_holds_money": "Este pedido aínda ten cartos dun pagamento.",
-  "held.discard_unsent":
-    "Este pedido non se pode descartar mentres a conta teña pratos sen enviar.",
+  "held.discard_unsent": "Este pedido non se pode cancelar mentres a conta teña pratos sen enviar.",
   "held.extra_blocks_raise":
     "Non se pode aumentar a cantidade deste prato porque ten un extra que xa non se ofrece.",
   "held.extra_not_offered":
@@ -278,7 +276,7 @@ export const galicianOrderEntry = {
     "Este prato prepárase no punto de venda e non ten un tícket de estación que se poida mover",
   "move_station.refused.ticket.not_sent": "Este prato aínda non se enviou",
   "move_station.refused.working_order.already_collected": "Este pedido xa se entregou",
-  "move_station.refused.working_order.not_open": "Este pedido descartouse",
+  "move_station.refused.working_order.not_open": "Este pedido cancelouse",
   "move_station.rules": "Segundo as regras",
   "move_station.save": "Garda",
   "order_counts.held": "{n} en espera",

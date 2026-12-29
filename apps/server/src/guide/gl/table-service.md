@@ -739,8 +739,8 @@ Se un extra ten o seu propio ×, tócao para cancelar só ese extra.
 ## Mover un pedido aparcado a unha mesa {#move-parked-order}
 
 En **Mostrador**, abre o pedido e escolle **Move a unha mesa** no menú **⋮**. Waitron garda o
-pedido antes de que escollas a mesa. Se cancelas, o pedido gardado queda aberto. Para descartar
-un pedido sen enviar, escolle **Descarta** no mesmo menú.
+pedido antes de que escollas a mesa. Se cancelas, o pedido gardado queda aberto. Se aínda non enviaches
+ningún prato, toca **Cancela o pedido** no mesmo menú para cancelalo ao instante.
 
 Se un pedido sen enviar nesa mesa impide o cambio, escolle **Asume o pedido** para cada conta da
 lista. Pecha a mensaxe e volve escoller a mesa.
