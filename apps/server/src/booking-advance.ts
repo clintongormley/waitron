@@ -26,6 +26,7 @@ import {
 } from "@waitron/fiscal";
 import type {
   BookingAdvanceServices,
+  BookingPayments,
   CustomerBookings,
   BookingDocumentDelivery,
   DescribedAdvance,
@@ -176,7 +177,23 @@ type CapturedBookingAdvance = Omit<
   delivery: BookingDocumentDelivery;
 };
 
-export async function issueBookingAdvance(
+export function issueCapturedBookingAdvance(
+  tx: Transaction,
+  deps: BookingAdvanceDeps,
+  cfg: SaleOriginConfig,
+  seat: BookingPayments,
+  req: CapturedBookingAdvance & {
+    submissionId: string;
+    paymentId: string;
+    purpose: "deposit" | "advance";
+  },
+) {
+  return seat.recordCaptured(tx, { ...req, recordedBy: req.operatorId }, () =>
+    issueBookingAdvance(tx, deps, cfg, req),
+  );
+}
+
+async function issueBookingAdvance(
   tx: Transaction,
   deps: BookingAdvanceDeps,
   cfg: SaleOriginConfig,

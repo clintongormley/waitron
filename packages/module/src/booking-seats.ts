@@ -192,6 +192,18 @@ export interface WaitingBookingPayment {
 }
 
 export interface BookingPayments {
+  /** A confirmed charge survives seating. Replaying it returns the first sale without issuing again. */
+  recordCaptured(
+    tx: Transaction,
+    payment: {
+      bookingId: string;
+      paymentId: string;
+      submissionId: string;
+      recordedBy: string;
+      purpose: "deposit" | "advance";
+    },
+    issue: () => Promise<{ saleId: string }>,
+  ): Promise<{ saleId: string }>;
   /**
    * The payments of bookings dated the venue's day at `now` or the day before that are booked or
    * seated, whether or not a bill has taken them off since.

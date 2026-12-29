@@ -15,6 +15,7 @@ import { tableInService, diningTables, type Transaction } from "@waitron/db";
 import { AppError, bookingPartyName, isValidGuestCount, type Decimal } from "@waitron/shared";
 import type {
   BookingAdvanceServices,
+  BookingPayments,
   BookingDocumentDelivery,
   ConfirmedAdvance,
   CoreServices,
@@ -267,7 +268,48 @@ export async function recordBookingAdvance(
   input: RecordBookingAdvanceInput,
   core: Pick<BookingAdvanceServices, "issueBookingAdvance" | "readBookingPaymentDelivery">,
 ): Promise<{ saleId: string }> {
-  const fingerprint = advanceFingerprint(id, input);
+  return issueOnce(tx, id, input, advanceFingerprint(id, input), async () => {
+    const booking = await getBooking(tx, id);
+    if (booking === undefined) {
+      throw new AppError("booking.not_found", { bookingId: id });
+    }
+    if (booking.status !== "booked") {
+      throw new AppError("booking.invalid_transition", { bookingId: id });
+    }
+    const delivery = input.delivery ?? null;
+    if (delivery === null) await requireWayChosen(tx, input.invoice.kind, booking.tableId, core);
+    return core.issueBookingAdvance(tx, {
+      bookingId: id,
+      tableId: booking.tableId,
+      amount: input.amount,
+      place: input.place,
+      note: input.note,
+      receivedOn: input.receivedOn,
+      bookingDate: booking.bookingDate,
+      partySize: booking.partySize,
+      invoice: input.invoice,
+      delivery,
+      operatorId: input.recordedBy,
+    });
+  });
+}
+
+export const recordCaptured: BookingPayments["recordCaptured"] = (tx, payment, issue) =>
+  issueOnce(
+    tx,
+    payment.bookingId,
+    payment,
+    JSON.stringify([payment.bookingId, payment.paymentId, payment.purpose]),
+    issue,
+  );
+
+async function issueOnce(
+  tx: Transaction,
+  id: string,
+  input: Pick<RecordBookingAdvanceInput, "submissionId" | "recordedBy" | "purpose">,
+  fingerprint: string,
+  issue: () => Promise<{ saleId: string }>,
+): Promise<{ saleId: string }> {
   const [earlier] = await tx
     .select({ saleId: bookingAdvances.advanceSaleId, fingerprint: bookingAdvances.fingerprint })
     .from(bookingAdvances)
@@ -278,28 +320,7 @@ export async function recordBookingAdvance(
     }
     return { saleId: earlier.saleId };
   }
-  const booking = await getBooking(tx, id);
-  if (booking === undefined) {
-    throw new AppError("booking.not_found", { bookingId: id });
-  }
-  if (booking.status !== "booked") {
-    throw new AppError("booking.invalid_transition", { bookingId: id });
-  }
-  const delivery = input.delivery ?? null;
-  if (delivery === null) await requireWayChosen(tx, input.invoice.kind, booking.tableId, core);
-  const { saleId } = await core.issueBookingAdvance(tx, {
-    bookingId: id,
-    tableId: booking.tableId,
-    amount: input.amount,
-    place: input.place,
-    note: input.note,
-    receivedOn: input.receivedOn,
-    bookingDate: booking.bookingDate,
-    partySize: booking.partySize,
-    invoice: input.invoice,
-    delivery,
-    operatorId: input.recordedBy,
-  });
+  const { saleId } = await issue();
   await tx.insert(bookingAdvances).values({
     bookingId: id,
     advanceSaleId: saleId,

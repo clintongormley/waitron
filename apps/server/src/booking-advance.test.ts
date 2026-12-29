@@ -29,11 +29,16 @@ import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import { AppError, decimal } from "@waitron/shared";
 import { createDepartment, createServiceZone } from "@waitron/venue-service";
 import {
-  issueBookingAdvance,
+  issueCapturedBookingAdvance,
   bookingAdvanceServices,
   prepareBookingReaderPayment,
 } from "./booking-advance.js";
-import { ALL_MODULES, enabledCustomerBookings, enabledTableRemovals } from "./modules.js";
+import {
+  ALL_MODULES,
+  enabledBookingPayments,
+  enabledCustomerBookings,
+  enabledTableRemovals,
+} from "./modules.js";
 import { moduleCoreServices } from "./parties.js";
 import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import {
@@ -583,10 +588,18 @@ describe("emailing a booking's receipt made a full invoice", () => {
 });
 
 describe("a confirmed booking card payment", () => {
-  async function issue(moved: string, delivery: BookingDocumentDelivery) {
-    const bookingId = await booking(null);
+  async function issue(
+    moved: string,
+    delivery: BookingDocumentDelivery,
+    saved?: { bookingId: string; submissionId: string; paymentId: string },
+  ) {
+    const attempt = saved ?? {
+      bookingId: await booking(null),
+      submissionId: randomUUID(),
+      paymentId: randomUUID(),
+    };
     return inTx(venue, (tx) =>
-      issueBookingAdvance(
+      issueCapturedBookingAdvance(
         tx,
         {
           admission: testTradingAdmission(),
@@ -595,8 +608,10 @@ describe("a confirmed booking card payment", () => {
           invoiceEmailAvailable: () => Promise.resolve(true),
         },
         venue.cfg,
+        enabledBookingPayments(ALL_MODULES)[0]!,
         {
-          bookingId,
+          ...attempt,
+          purpose: "deposit",
           tableId: null,
           bookingDate: "2026-12-14",
           partySize: 40,
@@ -614,6 +629,28 @@ describe("a confirmed booking card payment", () => {
       ),
     );
   }
+
+  it("links a late capture after seating and replays its receipt only for that charge", async () => {
+    const bookingId = await booking(await tableIn());
+    const attempt = { bookingId, submissionId: randomUUID(), paymentId: randomUUID() };
+    expect((await send("POST", `/management-api/bookings/${bookingId}/seat`)).status).toBe(200);
+    const delivery = { medium: "email", recipient: "ana@example.com" } as const;
+    const first = await issue(RECORDED_AT, delivery, attempt);
+    const after = written();
+    expect(await issue(RECORDED_AT, delivery, attempt)).toEqual(first);
+    await expect(
+      issue(RECORDED_AT, delivery, { ...attempt, paymentId: randomUUID() }),
+    ).rejects.toMatchObject({ code: "submission.id_reused" });
+    expect(written()).toEqual(after);
+    expect(
+      await venue.db
+        .select()
+        .from(bookingAdvances)
+        .where(eq(bookingAdvances.submissionId, attempt.submissionId)),
+    ).toMatchObject([
+      { bookingId, advanceSaleId: first.saleId, purpose: "deposit", recordedBy: venue.adminId },
+    ]);
+  });
 
   it("lists the paid receipt as undelivered when its printer has gone", async () => {
     const { saleId } = await issue(RECORDED_AT, { medium: "print", printerId: randomUUID() });
