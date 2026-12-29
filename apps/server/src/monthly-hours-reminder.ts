@@ -117,8 +117,7 @@ export function monthlyHoursReminderMail(
     claim: readRetry,
     readRetry,
     async compose({ hoursUrl, logo, close, count, language, regionalLocale, venue }, mail) {
-      const cloudLocale = language === "en" ? "en-GB" : "es-ES";
-      const locale = regionalLocale ?? cloudLocale;
+      const locale = regionalLocale ?? (language === "en" ? "en-GB" : "es-ES");
       const { subject, text, label } = monthlyHoursEmail(
         regionalLocale ?? language,
         close.period.start,
@@ -135,7 +134,7 @@ export function monthlyHoursReminderMail(
         staffNotice: {
           class: "monthly_hours_reminder",
           displayName: venue,
-          locale: cloudLocale,
+          locale,
           timeZone: close.clock.timeZone,
           expiresAt:
             mail.notAfter < close.scheduledCloseAt ? mail.notAfter : close.scheduledCloseAt,

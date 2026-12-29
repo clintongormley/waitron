@@ -39,7 +39,9 @@ files:
 
 `invitation`, `password_reset` (including PIN recovery), `email_change`, `email_changed`, `security_change`, `role_membership_changed`, `box_alert` (all codes), `certificate_reminder`, `attendance_question`, `monthly_hours_reminder`, `daily_report`, `invoice` (receipts, corrections and copies), `collection_ready`.
 
-Keep existing inputs (including Ready’s ca and gl). Accept en-GB, es-ES, ca-ES, ca-ES-valencia and gl-ES and use the selected tag for HTML lang. Accept a short plain-text greeting name and escape it when rendering. Accept invitation roles from a closed list. Cloud builds the staff privacy link from the verified address. Have `relay-smtp.ts` compose from revalidated facts, Cloud’s sender and verified links. Preserve PDF checks. Keep D786’s checked logo and issuer on receipts, invoices, corrections and copies. Reject logo input for every other email. Refuse free text, subjects, bodies, HTML and arbitrary links from the box for all emails. Exclude Cloud’s own account mail and the box’s mail-server test.
+Keep existing inputs (including Ready’s ca and gl). Accept en-GB, es-ES, ca-ES, ca-ES-valencia and gl-ES and use the selected tag for HTML lang. Accept a short plain-text greeting name and escape it when rendering. Accept invitation roles from a closed list. Have `relay-smtp.ts` compose from revalidated facts, Cloud’s sender and verified links. Preserve PDF checks. Keep D786’s checked logo and issuer on receipts, invoices, corrections and copies. Reject logo input for every other email. Refuse free text, subjects, bodies, HTML and arbitrary links from the box for all emails. Exclude Cloud’s own account mail and the box’s mail-server test.
+
+**Limits agreed with the watcher on 27 December 2026** (lane E, 13:39, 13:55 and 14:32 CET). Use the plain built-in role name even when a custom role shares it. For password resets accept only the box’s verified Dashboard address, keeping the old wording when an older box sends no address. PIN recovery has no Dashboard link. Cloud code emails omit the venue’s privacy link because Cloud has no verified address for that page. The venue’s own mail keeps it.
 
 For a cancelled collection order, accept one optional value with the invoice email containing the order number and refund amount (watcher, 27 December 2026 at 07:59 CET). Reuse #7464’s title and sentence above the corrective receipt. One Cloud test checks the wording and placement in all five languages.
 
@@ -66,9 +68,15 @@ files:
 
 ## PR 3 — Waitron, preserve the chosen language
 
+**29 December 2026, 16:29 CET.** The watcher lifted the merge hold below. Before the Madrid Cloud takes emails from boxes it must be updated to c38938115 or later, email worker first.
+
+Lane P passed the clock wording at `30f5b6cbda`. The rebase preserved that patch and kept the separate sign-in requirements and hours link from main.
+
+The watcher added clock corrections with no person named on 27 December at 16:43 CET. Keep the till name when known. Cloud takes this wording with the next shared package release. At 18:53 the watcher cleared work on this branch while deployment waits. Keep it unmerged until Cloud runs 0ac849b05 and the new requests have been verified.
+
 Only after the Cloud version that accepts cancellation details is deployed, send the order number and refund amount together with the invoice email. One box test checks that the outgoing request includes the value only for a cancelled collection order.
 
-Release Cloud first. Verify that the deployed version accepts all five languages and the new facts before releasing the box change. Neither side exchanges a list of supported features. Send the greeting name and invitation roles where applicable. Send the local language for each message (including managers’ `localLanguage`). Remove the English/Spanish reductions, including invoices and monthly hours. Preserve Valencian before Ready’s four-language lookup. Test `cloud-email`, invoice, account, alert, report and reminder suites against the actual outgoing requests.
+Release Cloud first. Verify that the deployed version accepts all five languages and the new facts before releasing the box change. Neither side exchanges a list of supported features. Send the greeting name and built-in roles for invitations and the box’s own Dashboard address for password resets. Send the local language for each message (including managers’ `localLanguage`). Remove the English/Spanish reductions, including invoices and monthly hours. Preserve Valencian before Ready’s four-language lookup. Test `cloud-email`, invoice, account, alert, report and reminder suites against the actual outgoing requests.
 
 ```text
 Land-check:
@@ -78,6 +86,14 @@ files:
 - apps/server/src/*mail*
 - apps/server/src/monthly-hours-reminder*
 - apps/server/src/manager-email-recipients*
+- apps/server/src/bill-payments-loop.test.ts
+- apps/server/src/collection-view.test.ts
+- apps/server/src/guide/*/email.md
+- packages/ui-core/src/email/box-alert.ts
+- packages/ui-core/src/email/i18n/box-emails*.ts
+- docs/backlog.md
+- docs/backlog/languages.md
+- docs/superpowers/plans/2026-12-26-d784-cloud-emails.md
 - apps/server/src/i18n/*
 ```
 

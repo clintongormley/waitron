@@ -12,7 +12,7 @@ import { machinePayload, readCloudInstallationView } from "./cloud-installation.
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 
 import type { RelayFailedReason } from "@waitron/contract";
-import { AppError, isUuid } from "@waitron/shared";
+import { AppError, type CollectionCancellation, isUuid } from "@waitron/shared";
 import "./errors.js";
 
 export interface CloudEmailGrant {
@@ -282,10 +282,12 @@ interface CloudEmailDetails {
   expiresAt: string;
 }
 
-export type CloudAccountEmail = CloudEmailDetails & { recipient: string } & (
+export type CloudAccountEmail = CloudEmailDetails & { recipient: string; greetingName?: string } & (
     | {
         class: "invitation" | "password_reset" | "email_change";
         purpose?: "pin_recovery";
+        roles?: BuiltInRoleKey[];
+        dashboardOrigin?: string;
         code?: string;
         codeExpiresAt?: string;
       }
@@ -297,7 +299,12 @@ export type CloudAccountEmail = CloudEmailDetails & { recipient: string } & (
         code: string;
       }
   );
-export const cloudEmailLocale = (locale: string) => (locale.startsWith("es") ? "es-ES" : "en-GB");
+export const cloudEmailLocale = (locale: string) =>
+  locale === "ca-ES" || locale === "ca-ES-valencia" || locale === "gl-ES"
+    ? locale
+    : locale.startsWith("es")
+      ? "es-ES"
+      : "en-GB";
 
 /** Cloud refuses an empty label; pass `empty` as "" where the notice can leave the name out. */
 export function cloudNoticeLabel(value: string, empty = "?", max = 80): string {
@@ -394,6 +401,7 @@ export type CloudStaffNotice = CloudEmailDetails &
         facts: {
           orderUrl?: string;
           invoiceNumber: string;
+          cancellation?: CollectionCancellation;
           invoiceType: string;
           total: string;
           duplicate: boolean;

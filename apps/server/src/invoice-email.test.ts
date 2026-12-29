@@ -343,9 +343,9 @@ it("keeps the Basque receipt link in Basque and escapes the venue name", async (
 });
 
 it.each([
-  ["es-ES", "ca-ES"],
-  ["es-ES", "ca-ES-valencia"],
-  ["es-ES", "gl-ES"],
+  ["ca-ES", "ca-ES"],
+  ["ca-ES-valencia", "ca-ES-valencia"],
+  ["gl-ES", "gl-ES"],
   ["es-ES", "eu-ES"],
   ["es-ES", "es-ES"],
   ["en-GB", "en-GB"],
@@ -370,6 +370,7 @@ it.each([
     },
   });
   if (message.staffNotice?.class !== "invoice") throw new Error("Missing invoice template");
+  expect(message.staffNotice.facts).not.toHaveProperty("cancellation");
   expect(message.staffNotice.pdf.bytes).toBe(message.attachments?.[0]?.content);
   expect(message.staffNotice.pdf.filename).toBe(message.attachments?.[0]?.filename);
 });

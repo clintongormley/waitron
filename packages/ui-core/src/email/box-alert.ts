@@ -171,10 +171,10 @@ function wordsFor(
       { duration: formatDuration(params?.["stepMs"], locale) },
     );
     const name = params?.["person"];
-    const person = typeof name === "string" ? name : "—";
+    const person = typeof name === "string" ? name.trim() : "";
     const source = params?.["source"];
     let subject: string = words.subject;
-    let text: string = words.admin;
+    let text: string = person ? words.admin : words.unnamedAdmin;
     const values: Record<string, string> = { step, person };
     if (params?.["unverified"] === true) {
       subject = words.unverifiedSubject;
@@ -183,17 +183,16 @@ function wordsFor(
       const device = params?.["device"];
       values["till"] =
         typeof device === "string" ? fillTemplate(words.namedTill, { device }) : words.unnamedTill;
-      text = words.staff;
+      text = person ? words.staff : words.unnamedStaff;
     } else if (source === "setup") {
-      values["person"] =
-        typeof name === "string"
-          ? fillTemplate(
-              language === "ca-ES" || language === "ca-ES-valencia"
-                ? catalanTemplate(words.setupPerson, { name })
-                : words.setupPerson,
-              { name },
-            )
-          : "";
+      values["person"] = person
+        ? fillTemplate(
+            language === "ca-ES" || language === "ca-ES-valencia"
+              ? catalanTemplate(words.setupPerson, { name: person })
+              : words.setupPerson,
+            { name: person },
+          )
+        : "";
       text = words.setup;
     }
     return { subject, text, values };
