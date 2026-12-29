@@ -70,13 +70,12 @@ export function upgradeAlertSource(deps: {
   };
 }
 
-/** When the update became available: at the upgrade that installed the running release. Without that
- * record (a console upgrade, or a later upgrade that went back) the end of the tested day stands in,
- * which is earlier. */
+/** When the update became available: at the offered upgrade that brought the running release. Without
+ * that record (a console upgrade, or a later one that went back) the end of the tested day stands
+ * in, which is earlier. */
 function availableSince(tested: string, result: UpgradeStatus["result"], release: BuiltRelease) {
-  const installed =
-    result?.status === "upgraded" && release.bundled && result.toVersion === release.version;
-  return installed ? result.finishedAt : `${addDay(tested, 1)}T00:00:00.000Z`;
+  if (result && release.bundled && result.toVersion === release.version) return result.finishedAt;
+  return `${addDay(tested, 1)}T00:00:00.000Z`;
 }
 
 export function systemUpdateAlertSource({
