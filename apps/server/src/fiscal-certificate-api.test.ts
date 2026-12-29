@@ -4,7 +4,7 @@ import { serve } from "@hono/node-server";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { withTransaction, type Transaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -487,10 +487,12 @@ describe("POST /management-api/fiscal-certificate/validate", () => {
       const sessions = () => suite.db.select().from(dashboardSessions);
       const before = await sessions();
       const seat = validating();
+      const asked = vi.spyOn(seat, "validate");
       const response = await validate(mount(seat, options), venue.manager.cookie);
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ reason: "expired", date: "2026-10-18" });
       expect(seat.bodies).toEqual([{ expectedRevision: "r-1" }]);
+      expect(asked.mock.calls[0]![0].nodeId).toBe("node-1");
       expect(await sessions()).toEqual(before);
     },
   );
