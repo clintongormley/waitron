@@ -104,7 +104,8 @@ export async function clearOldPrintPayloads(
         order by rowid limit ${batchSize}`);
       if (rows.length === 0) return { cursor: end, cleared: 0 };
       const changed = await tx.execute<{ id: string }>(sql`
-        update print_jobs set payload = ${new Uint8Array(0)}, reprint_document = null
+        update print_jobs set payload = ${new Uint8Array(0)}, reprint_document =
+          iif(reprint_document ->> '$.mayHavePrinted', '{"mayHavePrinted":true}', null)
         where ${inArray(
           printJobs.id,
           rows.map((row) => row.id),

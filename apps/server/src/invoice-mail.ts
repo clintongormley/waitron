@@ -30,6 +30,7 @@ import type { KeyRing } from "@waitron/credentials";
 import { createOrderKey, verifyOrderKey } from "./collection-key.js";
 import type { ClaimedMail, MailKindOwner } from "./mail-sender.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
+import { saysCopy } from "./receipt-stands.js";
 
 /** Email refusals the queue does not resend by itself. */
 const RESEND_REFUSALS: ReadonlySet<OutgoingMailFailureCode> = new Set([
@@ -90,9 +91,11 @@ export function invoiceMail(deps: {
       const { document, privacy, timeZone, orderId, logo, receipt, cancellation } =
         await withTransaction(deps.db, async (tx) => {
           const document = await deps.readDocument(tx, delivery);
+          const duplicate =
+            delivery.designation === "duplicate" || (await saysCopy(tx, delivery.saleId));
           const orderId = deps.collection && (await receiptOrderId(tx, delivery));
           return {
-            document,
+            document: { ...document, duplicate },
             cancellation: await collectionCancellation(tx, delivery.saleId, delivery.recipient),
             logo: await readMailLogo(tx, document).catch(() => {
               deps.log?.("warn", "invoice.logo_unavailable");
@@ -118,7 +121,7 @@ export function invoiceMail(deps: {
         }));
       const origin = key && (await deps.collection?.origin().catch(() => undefined));
       return (deps.render ?? composeInvoiceEmail)({
-        document: { ...document, duplicate: delivery.designation === "duplicate" },
+        document,
         ...(cancellation && { cancellation }),
         ...(logo && { logo }),
         ...(key && receipt && { receipt }),

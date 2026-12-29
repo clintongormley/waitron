@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { saleReissues, sales, saleVoids, type Transaction } from "@waitron/db";
+import { originalMayBeOut } from "@waitron/printing";
 import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
 
 const reissuedReplacement = alias(sales, "owed_reissued_replacement");
@@ -64,4 +65,9 @@ export async function documentStands(tx: Transaction, saleId: string): Promise<b
     .from(sales)
     .where(and(eq(sales.id, saleId), listableDocument(tx, sales.id)));
   return found.length > 0;
+}
+
+/** Whether an email or office page made now says it is a copy, though recorded as the original. */
+export async function saysCopy(tx: Transaction, saleId: string): Promise<boolean> {
+  return (await originalMayBeOut(tx, saleId)) || !(await documentStands(tx, saleId));
 }

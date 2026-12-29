@@ -1001,7 +1001,11 @@ async function retriesCloudBounce(intent: "prepare" | "live") {
   );
   const recipient = "bounced-customer@example.test";
   await withTransaction(suite.db, (tx) =>
-    reportInvoiceDelivery(tx, ctx.claim, { status: "failed", failureCode: "transport_failed" }),
+    reportInvoiceDelivery(tx, ctx.claim, {
+      status: "failed",
+      failureCode: "transport_failed",
+      printFailure: "print_job.could_not_connect",
+    }),
   );
   const email = await withTransaction(suite.db, (tx) =>
     reserveInvoiceDelivery(tx, ctx.paper.saleId, {

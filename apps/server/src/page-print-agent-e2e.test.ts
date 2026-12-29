@@ -637,11 +637,11 @@ function row(id: string) {
   return readDeliveryAndClaim(suite.db, eq(invoiceDeliveries.id, id));
 }
 
-async function originalPdf(v: Served, saleId: string): Promise<Buffer> {
+async function originalPdf(v: Served, saleId: string, duplicate = false): Promise<Buffer> {
   const document = await withTransaction(suite.db, (tx) =>
     readInvoiceDocument(v.backend, tx, v.cfg, saleId),
   );
-  return renderInvoicePdf({ ...document, duplicate: false });
+  return renderInvoicePdf({ ...document, duplicate });
 }
 
 /**
@@ -830,7 +830,7 @@ describe("an A4 invoice through the real agent loop and a fake IPP printer", () 
     },
   );
 
-  it("lets a stopped agent's claim lapse into unknown, then an explicit retry prints as original", async () => {
+  it("lets a stopped agent's claim lapse into unknown, then an explicit retry prints DUPLICADO", async () => {
     const v = await venue();
     const { restarted, orderId, saleId, original } = await lapsedOriginal(v);
     expect(await row(original.id)).toMatchObject({
@@ -855,7 +855,7 @@ describe("an A4 invoice through the real agent loop and a fake IPP printer", () 
     expect(await row(original.id)).toMatchObject({ status: "unknown", failureCode: "timeout" });
     const [printed, ...more] = ipp!.printJobs();
     expect(more).toEqual([]);
-    expect(printed!.data.equals(await originalPdf(v, saleId))).toBe(true);
+    expect(printed!.data.equals(await originalPdf(v, saleId, true))).toBe(true);
   });
 
   it("records an old claim's late success after the retry as history only", async () => {

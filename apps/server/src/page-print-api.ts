@@ -38,6 +38,7 @@ import { renderInvoicePdf } from "./invoice-pdf.js";
 import { renderInvoiceRaster } from "./invoice-raster.js";
 import { encodeInvoiceRaster } from "./invoice-raster-encode.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
+import { saysCopy } from "./receipt-stands.js";
 import type { ReceiptQrText } from "@waitron/fiscal";
 import type { PageTestPages } from "./page-test-pages.js";
 import { sampleDocument } from "./sample-receipt.js";
@@ -252,13 +253,13 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
           );
         if (current === undefined) return undefined;
         return {
-          designation: current.designation,
+          duplicate: current.designation === "duplicate" || (await saysCopy(tx, current.saleId)),
           document: await deps.readInvoiceDocument(tx, current.saleId),
         };
       });
       if (read === undefined) throw new AppError("invoice_delivery.claim_lost", {});
       const bytes = await render(
-        { ...read.document, duplicate: read.designation === "duplicate" },
+        { ...read.document, duplicate: read.duplicate },
         record.format,
         record.resolutionDpi,
       );
