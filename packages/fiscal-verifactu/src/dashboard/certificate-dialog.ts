@@ -7,7 +7,7 @@ import {
   detailRow,
   guideLinkStyles,
   FormFeedback,
-  saveActionState,
+  EMPTY_REQUIRED,
   submitOnEnter,
   type DraftScope,
   type LeaveCoordinator,
@@ -50,6 +50,7 @@ import {
 const VAULT_MAY_HAVE_CHANGED = new Set([
   "credentials.missing",
   "fiscal.certificate_changed",
+  "connection.timed_out",
   "connection.failed",
   "server.internal",
 ]);
@@ -60,6 +61,7 @@ export function certificateAccess(
   auth: DashboardPermissionContinuation | undefined,
   revision: string | null,
   draft?: object,
+  edits?: Partial<TaxDetails>,
 ) {
   if (!auth || auth.snapshot().permissions.includes("system.manage")) return true;
   void signInInPlace(
@@ -68,7 +70,7 @@ export function certificateAccess(
     revision === null
       ? "permission_sign_in.install_certificate"
       : "permission_sign_in.replace_certificate",
-    { key: TAX_WINDOW, value: "file", draft },
+    { key: TAX_WINDOW, value: edits ? { step: "file", edits } : "file", draft },
   );
   return false;
 }
@@ -81,7 +83,7 @@ const same = (a: Draft, b: Draft) =>
   a.passphrase === b.passphrase;
 
 const REFUSAL_KEYS: Record<string, AeatCertificateKey> = {
-  unavailable: "aeat_certificate.refused.unavailable",
+  unavailable: "aeat_certificate.refused.check_failed",
   too_large: "aeat_certificate.refused.too_large",
   unreadable: "aeat_certificate.refused.unreadable",
   old_encryption: "aeat_certificate.refused.old_encryption",
@@ -122,8 +124,17 @@ export class AeatCertificateDialog extends LitElement {
         display: grid;
         gap: var(--wt-space-4);
       }
-      p {
+      button.guide-link {
+        font-weight: normal;
+      }
+      .form > wt-button {
+        justify-self: start;
+      }
+      p,
+      .details {
         margin: 0;
+      }
+      .note {
         color: var(--wt-color-text-muted);
       }
     `,
@@ -135,9 +146,14 @@ export class AeatCertificateDialog extends LitElement {
   @property({ attribute: false }) savedCard?: CertificateCardView;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @property({ attribute: false }) taxWindow!: TaxWindow;
+  @property({ attribute: false }) resumedEdits?: Partial<TaxDetails>;
   @property({ attribute: false }) startDetails = false;
   @state() private step: "file" | "details" | "result" = "file";
   #opened?: Extract<CertificateRead, { outcome: "read" }>;
+  #wrongCompany?: Required<
+    Pick<Extract<CertificateRead, { outcome: "read" }>, "holder" | "validUntil">
+  >;
+  #beforeAdoption?: Partial<TaxDetails>;
   #edits: Partial<TaxDetails> = {};
   #answer?: CertificateCheck;
   #detailError?: { field: keyof TaxDetails; message: string };
@@ -151,6 +167,7 @@ export class AeatCertificateDialog extends LitElement {
     this.#operation?.abort();
     this.#detailError = undefined;
     this.#opened = undefined;
+    this.#wrongCompany = this.#beforeAdoption = undefined;
     this.#edits = {};
     this.#answer = undefined;
     this.step = this.startDetails ? "details" : "file";
@@ -188,6 +205,10 @@ export class AeatCertificateDialog extends LitElement {
     this.#scope = scope;
     this.#leave = coordinator;
     scope.commit(this.#draft());
+    if (this.resumedEdits) {
+      this.#edits = { ...this.resumedEdits };
+      scope.changed();
+    }
     let generation = this.permissionContinuation?.snapshot().accountGeneration;
     this.#unsubscribeAccount = this.permissionContinuation?.subscribe((snapshot) => {
       if (snapshot.accountGeneration === generation) return;
@@ -216,12 +237,27 @@ export class AeatCertificateDialog extends LitElement {
   }
 
   #changed(field: CertificateField): void {
+    if (field === "file") {
+      this.#opened = undefined;
+      this.#answer = undefined;
+      this.#edits = this.#beforeAdoption ?? this.#edits;
+      this.#beforeAdoption = undefined;
+    }
     if (this.refusal?.field === field) this.refusal = undefined;
     this.#scope?.changed();
     this.requestUpdate();
   }
 
+  protected override updated(changes: Map<PropertyKey, unknown>) {
+    if (changes.get("step") === undefined && changes.get("help") === undefined) return;
+    const target = this.shadowRoot!.querySelector<HTMLElement>(
+      "wt-input[name=legalName], wt-file-input, [slot=cancel]",
+    );
+    void this.updateComplete.then(() => target?.focus());
+  }
+
   #back() {
+    this.#wrongCompany = undefined;
     this.#operation?.abort();
     this.busy = false;
     this.refusal = undefined;
@@ -240,6 +276,15 @@ export class AeatCertificateDialog extends LitElement {
         return;
       }
     }
+    if (details) {
+      details = { ...details, legalName: details.legalName.trim() };
+      if (!details.legalName) {
+        this.#detailError = { field: "legalName", message: EMPTY_REQUIRED };
+        this.requestUpdate();
+        void this.feedback.focus(this.shadowRoot!);
+        return;
+      }
+    }
     const saving = details && this.#fields.canSave(details, window.saved, this.revision);
     const auth = this.permissionContinuation;
     const ask = (permission: string) =>
@@ -253,7 +298,9 @@ export class AeatCertificateDialog extends LitElement {
             : "permission_sign_in.read_certificate",
         {
           key: TAX_WINDOW,
-          value: details && !this.#opened ? "details" : "file",
+          value: Object.keys(this.#edits).length
+            ? { step: details && !this.#opened ? "details" : "file", edits: { ...this.#edits } }
+            : "file",
           draft: this.#scope?.id,
         },
       );
@@ -278,8 +325,12 @@ export class AeatCertificateDialog extends LitElement {
       if (!details) {
         const read = await this.#fields.read(this.client, signal);
         if (!read || signal.aborted) return;
-        if (read.outcome === "refused") this.refusal = refusalOf(read);
-        else {
+        if (read.outcome === "refused") {
+          if (read.reason === "other_taxpayer" && read.holder && read.validUntil) {
+            this.#wrongCompany = { holder: read.holder, validUntil: read.validUntil };
+            this.step = "details";
+          } else this.refusal = refusalOf(read);
+        } else {
           this.#answer = undefined;
           this.#opened = read;
           this.step = "details";
@@ -287,13 +338,22 @@ export class AeatCertificateDialog extends LitElement {
       } else if (saving) {
         const body = await this.#fields.saveBody(details, window.saved, this.revision, signal);
         if (!body || signal.aborted) return;
-        if (body.certificate) {
-          const { pfxBase64, passphrase } = body.certificate;
-          await window.save(body, signal, async () => {
-            const read = await this.client.readFile({ pfxBase64, passphrase }, signal);
-            return read.outcome === "read" && read.installed;
-          });
-        } else await window.save(body, signal);
+        const refresh = () =>
+          this.dispatchEvent(
+            new CustomEvent("venue-identity-changed", { bubbles: true, composed: true }),
+          );
+        signal.addEventListener("abort", refresh, { once: true });
+        try {
+          if (body.certificate) {
+            const { pfxBase64, passphrase } = body.certificate;
+            await window.save(body, signal, async () => {
+              const read = await this.client.readFile({ pfxBase64, passphrase }, signal);
+              return read.outcome === "read" && read.installed;
+            });
+          } else await window.save(body, signal);
+        } finally {
+          signal.removeEventListener("abort", refresh);
+        }
         if (signal.aborted) return;
         this.#scope?.commit(this.#draft());
         this.dispatchEvent(
@@ -349,12 +409,9 @@ export class AeatCertificateDialog extends LitElement {
       this.refusal = {
         ...(code === "fiscal.certificate_too_large" ? { field: "file" as const } : {}),
         get message() {
-          return [
-            "fiscal.certificate_not_validated",
-            "connection.failed",
-            "connection.timed_out",
-            "server.internal",
-          ].includes(code)
+          if (code === "fiscal.certificate_not_validated")
+            return t("aeat_certificate.dialog.answer_lost");
+          return ["connection.failed", "connection.timed_out", "server.internal"].includes(code)
             ? t("aeat_certificate.refused.check_failed")
             : codeMessage(code);
         },
@@ -365,13 +422,28 @@ export class AeatCertificateDialog extends LitElement {
   }
 
   #taxStep(window: TaxWindow) {
+    if (this.#wrongCompany)
+      return html` ${certificateFacts(this.#wrongCompany, this.savedCard!.timeZone)}
+        <wt-form-actions slot="footer" .error=${t("aeat_certificate.validate.other_taxpayer")}>
+          <wt-button slot="cancel" variant="secondary" @click=${this.#back}
+            >${t("aeat_certificate.dialog.back")}</wt-button
+          >
+        </wt-form-actions>`;
     const read = this.#opened;
     const initial = this.startDetails && !read;
     const installed = this.savedCard?.installed;
     const facts =
       read ??
-      (installed?.holder
-        ? { holder: installed.holder, validUntil: installed.validUntil, nameDiffers: false }
+      (installed
+        ? {
+            holder: installed.holder ?? {
+              kind: installed.organisation ? ("company" as const) : ("person" as const),
+              legalName: installed.organisation,
+              taxId: installed.taxId,
+            },
+            validUntil: installed.validUntil,
+            nameDiffers: false,
+          }
         : undefined);
     const details = read
       ? certificateDetails(window.saved, this.#edits, read)
@@ -399,11 +471,10 @@ export class AeatCertificateDialog extends LitElement {
                   ${detailRow(window.labels.name, details.legalName)}
                   ${detailRow(t("aeat_certificate.tax_id"), details.taxId)}
                 </dl>
-                ${checking ? html`<p><dashboard-status-dot tone="busy"></dashboard-status-dot>${t("aeat_certificate.dialog.busy")}</p>` : null}
-                ${answerView(answer ?? null)}`
+                ${answerView(answer ?? null, checking)}`
             : html` ${facts ? certificateFacts(facts, this.savedCard!.timeZone, initial && installed?.stage === "expired") : null}
               ${
-                initial
+                initial && this.savedCard?.filing
                   ? html`<wt-button
                       data-test="choose-certificate"
                       variant="secondary"
@@ -414,6 +485,7 @@ export class AeatCertificateDialog extends LitElement {
                             this.permissionContinuation,
                             this.revision,
                             this.#scope?.id,
+                            { ...this.#edits },
                           )
                         )
                           this.step = "file";
@@ -433,6 +505,9 @@ export class AeatCertificateDialog extends LitElement {
                   if (this.#detailError && this.#detailError.field in edit)
                     this.#detailError = undefined;
                   if (edit.taxId !== undefined) this.#answer = undefined;
+                  if (edit.taxId !== undefined && edit.legalName !== undefined)
+                    this.#beforeAdoption ??= { ...this.#edits };
+                  else if (this.#beforeAdoption) Object.assign(this.#beforeAdoption, edit);
                   Object.assign(this.#edits, edit);
                   this.#scope?.changed();
                   this.requestUpdate();
@@ -471,11 +546,6 @@ export class AeatCertificateDialog extends LitElement {
       </wt-form-actions>`;
   }
 
-  async #save(): Promise<void> {
-    if (this.busy || saveActionState(this.#scope).unchanged) return;
-    await this.#advance(this.taxWindow);
-  }
-
   get #canCancel() {
     return this.step === "file" || (this.startDetails && !this.#opened && this.step === "details");
   }
@@ -491,7 +561,6 @@ export class AeatCertificateDialog extends LitElement {
   };
 
   override render(): TemplateResult {
-    const action = saveActionState(this.#scope);
     return html`<wt-modal
       size="compact"
       open
@@ -543,26 +612,25 @@ export class AeatCertificateDialog extends LitElement {
                     variant="secondary"
                     data-test="certificate-cancel"
                     @click=${() => {
-                      if (!this.startDetails || this.#opened)
+                      if (!this.startDetails)
                         return void this.shadowRoot!.querySelector("wt-modal")!.requestClose(
                           "cancel",
                         );
                       this.#back();
                       this.#fields.clear();
+                      this.#changed("file");
                       this.step = "details";
                     }}
-                    >${t(this.startDetails && !this.#opened ? "aeat_certificate.dialog.back" : "aeat_certificate.dialog.cancel")}</wt-button
+                    >${t(this.startDetails ? "aeat_certificate.dialog.back" : "aeat_certificate.dialog.cancel")}</wt-button
                   >
                   <wt-button
                     data-test="certificate-save"
-                    variant=${action.variant}
+                    variant="primary"
                     ?loading=${this.busy}
                     ?disabled=${
-                      action.unchanged ||
-                      this.busy ||
-                      (this.feedback.attempted && this.#fields.failsOwnChecks)
+                      this.busy || (this.feedback.attempted && this.#fields.failsOwnChecks)
                     }
-                    @click=${() => void this.#save()}
+                    @click=${() => void this.#advance(this.taxWindow)}
                     >${this.taxWindow.labels.continue}</wt-button
                   >
                 </wt-form-actions>`

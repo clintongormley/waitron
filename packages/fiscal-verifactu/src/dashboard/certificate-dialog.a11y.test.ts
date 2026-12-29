@@ -99,7 +99,7 @@ describe.each(["light", "dark"] as const)("AEAT certificate dialog accessibility
     const dialog = await open(theme);
     expect(
       q<HTMLElementTagNameMap["wt-button"]>(dialog, "[data-test=certificate-save]").disabled,
-    ).toBe(true);
+    ).toBe(false);
     await expectNoA11yViolations(host);
   });
 

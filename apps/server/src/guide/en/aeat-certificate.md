@@ -32,7 +32,7 @@ this attempt**, then **Enter new setup details**; if that is not offered, use **
 If a certificate is refused while finishing an interrupted setup, correct it first. Setup then
 asks you to confirm ownership again before you continue.
 
-If the box could not check the certificate, try **Next** again in setup or **Validate again** again in the certificate window. If the check repeatedly cannot finish, export the certificate again with modern encryption or choose another file.
+If the box could not check the certificate, try **Next** again in setup or **Validate again** in the certificate window. If the check repeatedly cannot finish, export the certificate again with modern encryption or choose another file.
 
 If setup stops during activation, follow [the recovery steps](backup-recovery.md#interrupted-setup).
 
@@ -47,8 +47,7 @@ On a Preparation box you can install it at any time; practice sales are never se
 If the certificate details fail to load after you install it, select **Try again** to read the saved certificate without installing it again.
 
 If AEAT answers with an error, or the check fails unexpectedly, while you replace a certificate, the
-current one stays installed. Choose another file in the certificate window, or select **Validate again** to
-check again. Select **Cancel** to stop without replacing the current certificate.
+current one stays installed. Select **Validate again** to check again, or **Back** to choose another file or to leave with **Cancel**.
 
 If the card says AEAT did not accept the certificate, fiscal records wait. Install a new
 certificate.

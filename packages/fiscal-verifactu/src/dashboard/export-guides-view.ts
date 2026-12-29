@@ -11,6 +11,9 @@ export const exportGuidesStyles = css`
     display: grid;
     gap: var(--wt-space-3);
   }
+  .export-guides a {
+    color: var(--wt-color-primary-text);
+  }
   .export-guides h3 {
     margin: 0;
     font-size: var(--wt-font-size-md);

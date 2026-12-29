@@ -55,9 +55,7 @@ Si després d’instal·lar-lo no es carreguen les dades del certificat, tria **
 llegir el certificat guardat sense haver de tornar a instal·lar-lo.
 
 Si en substituir el certificat l’AEAT respon amb un error o la comprovació falla de manera
-inesperada, el certificat actual continua instal·lat. Tria un altre fitxer a la finestra o prem
-**Torna a validar** per a repetir la comprovació. Prem **Cancel·la** per a eixir sense substituir el certificat
-actual.
+inesperada, el certificat actual continua instal·lat. Prem **Torna a validar** per a repetir la comprovació o **Enrere** per a triar un altre fitxer o eixir amb **Cancel·la**.
 
 Si la fitxa indica que l’AEAT no ha acceptat el certificat, els registres fiscals queden
 pendents. Instal·la un certificat nou.

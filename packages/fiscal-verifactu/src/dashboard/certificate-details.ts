@@ -54,7 +54,8 @@ export function detailFields({
   busy,
 }: DetailFields): TemplateResult {
   const other = read?.holder.taxId && read.holder.taxId !== details.taxId;
-  const locked = mode !== "preparation" || read?.holder.kind === "company";
+  const locked =
+    mode !== "preparation" || (read?.holder.kind === "company" && !!read.holder.taxId && !other);
   const renamed = saved.legalName !== details.legalName;
   const reason =
     mode === "live"
@@ -102,13 +103,13 @@ export function detailFields({
       name="taxId"
       label=${t("aeat_certificate.tax_id")}
       ?required=${!locked}
-      ?readonly=${locked}
-      ?disabled=${busy}
+      ?disabled=${busy || locked}
       .value=${details.taxId}
       ?invalid=${unknownId || refusal?.field === "taxId"}
       .error=${refusal?.field === "taxId" ? refusal.message : unknownId ? pickStaffText(AGENCY_TEST_STRINGS.unknown_id, currentLocale()).replace("{taxId}", () => details.taxId) : ""}
-      .helpText=${[reason, changedId].filter(Boolean).join(" ")}
+      .helpText=${reason}
       @wt-change=${edit("taxId")}
     ></wt-input>
-    ${mode === "live" && renamed ? html`<p>${labels.note}</p>` : null}`;
+    ${changedId ? html`<p>${changedId}</p>` : null}
+    ${mode === "live" && renamed ? html`<p class="note">${labels.note}</p>` : null}`;
 }
