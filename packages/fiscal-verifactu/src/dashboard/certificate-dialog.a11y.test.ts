@@ -116,7 +116,7 @@ describe.each(["light", "dark"] as const)("AEAT certificate dialog accessibility
     const dialog = await open(theme);
     await fill(dialog);
     await save(dialog);
-    await vi.waitFor(() => expect(q(dialog, "dl")).not.toBeNull());
+    await vi.waitFor(() => expect(q(dialog, "[name=validUntil]")).not.toBeNull());
     await save(dialog);
     await vi.waitFor(() => expect(dialog.shadowRoot!.textContent).toContain("Checking with AEAT…"));
     await expectNoA11yViolations(host);

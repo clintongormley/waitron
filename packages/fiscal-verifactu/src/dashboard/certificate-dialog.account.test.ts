@@ -63,7 +63,7 @@ async function fill(dialog: AeatCertificateDialog) {
   await dialog.updateComplete;
   const pass = query<HTMLElementTagNameMap["wt-input"]>(dialog, "wt-input");
   await pass.updateComplete;
-  await userEvent.fill(query(pass, "input"), "PRIVATE_PASSPHRASE");
+  await userEvent.fill(query(pass, "input"), "PRIVATE_PASSWORD");
   await dialog.updateComplete;
 }
 it("a second Continue after a refusal sends the same file, and leaving still asks", async () => {
@@ -76,7 +76,7 @@ it("a second Continue after a refusal sends the same file, and leaving still ask
     ).not.toBe(""),
   );
   expect(query<HTMLElementTagNameMap["wt-input"]>(dialog, "wt-input").value).toBe(
-    "PRIVATE_PASSPHRASE",
+    "PRIVATE_PASSWORD",
   );
   expect(
     query<HTMLElementTagNameMap["wt-file-input"]>(dialog, "wt-file-input").files[0]!.name,
@@ -93,7 +93,7 @@ it("a second Continue after a refusal sends the same file, and leaving still ask
   );
   expect(requests.at(-1)!.body).toEqual({
     pfxBase64: "AQID",
-    passphrase: "PRIVATE_PASSPHRASE",
+    passphrase: "PRIVATE_PASSWORD",
   });
   const proceed = vi.fn();
   const leaving = app.leave.coordinator.request({ scopes: "all", reason: "navigation", proceed });
@@ -183,7 +183,7 @@ it("asks again when Continue loses permission and carries no file or password", 
   expect(attempt.permission).toBe("system.manage");
   expect(attempt.handOver?.value).toBe("file");
   expect(query<HTMLElementTagNameMap["wt-input"]>(dialog, "wt-input").value).toBe(
-    "PRIVATE_PASSPHRASE",
+    "PRIVATE_PASSWORD",
   );
 });
 

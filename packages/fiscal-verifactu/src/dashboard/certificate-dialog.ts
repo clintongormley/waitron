@@ -37,7 +37,7 @@ import type {
 import { t, type AeatCertificateKey } from "./strings.js";
 import { certificateDetails, detailFields } from "./certificate-details.js";
 import { answerStyles, answerView, certificateAnswer } from "./certificate-answer.js";
-import { calendarDay } from "./dates.js";
+import { calendarDay, day } from "./dates.js";
 import { exportGuidesHeading, exportGuidesStyles, exportGuidesView } from "./export-guides-view.js";
 import {
   CertificateFields,
@@ -156,6 +156,7 @@ export class AeatCertificateDialog extends LitElement {
   #answer?: CertificateCheck;
   #detailError?: { field: keyof TaxDetails; message: string };
   #operation?: AbortController;
+  #pressedSave = false;
 
   #draft(): Draft {
     return { ...this.#fields.draft, ...this.taxWindow?.saved, ...this.#edits };
@@ -257,6 +258,11 @@ export class AeatCertificateDialog extends LitElement {
     void this.updateComplete.then(() => target?.focus());
   }
 
+  async #selectPassword() {
+    const field = await this.feedback.focus(this.shadowRoot!);
+    if (field instanceof HTMLInputElement) field.select();
+  }
+
   #back() {
     this.#wrongCompany = undefined;
     this.#operation?.abort();
@@ -264,6 +270,53 @@ export class AeatCertificateDialog extends LitElement {
     this.refusal = undefined;
     this.feedback.reset();
     this.step = this.step === "result" ? "details" : "file";
+  }
+
+  async #save(window: TaxWindow, details: TaxDetails, signal: AbortSignal): Promise<void> {
+    const body = await this.#fields.saveBody(details, window.saved, this.revision, signal);
+    if (!body || signal.aborted) return;
+    const refresh = () =>
+      this.dispatchEvent(
+        new CustomEvent("venue-identity-changed", { bubbles: true, composed: true }),
+      );
+    signal.addEventListener("abort", refresh, { once: true });
+    try {
+      if (body.certificate) {
+        const { pfxBase64, passphrase } = body.certificate;
+        await window.save(body, signal, async () => {
+          const read = await this.client.readFile({ pfxBase64, passphrase }, signal);
+          return read.outcome === "read" && read.installed;
+        });
+      } else await window.save(body, signal);
+    } finally {
+      signal.removeEventListener("abort", refresh);
+    }
+    if (signal.aborted) return;
+    this.#scope?.commit(this.#draft());
+    this.dispatchEvent(
+      new CustomEvent("venue-identity-changed", {
+        detail: { replaced: !!body.certificate },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
+  }
+
+  async #check(window: TaxWindow, details: TaxDetails, signal: AbortSignal): Promise<void> {
+    this.step = "result";
+    this.#answer = undefined;
+    this.requestUpdate();
+    const answer = await this.#fields.check(this.client, details, signal);
+    if (!answer || signal.aborted) return;
+    this.#answer = answer;
+    this.requestUpdate();
+    if (answer.reason === "tax_id_unknown") {
+      this.step = "details";
+      // In the same drawing: the tax ID cannot take the focus while it is disabled.
+      this.busy = false;
+    } else if (!certificateAnswer(answer, window.mode === "preparation"))
+      this.refusal = { message: t("aeat_certificate.refused.check_failed") };
   }
 
   async #advance(window: TaxWindow, details?: TaxDetails) {
@@ -283,7 +336,7 @@ export class AeatCertificateDialog extends LitElement {
       void this.feedback.focus(this.shadowRoot!);
       return;
     }
-    const saving = details && this.#fields.canSave(details, window.saved, this.revision);
+    let saving = details && this.#fields.canSave(details, window.saved, this.revision);
     const auth = this.permissionContinuation;
     const ask = (permission: string) =>
       signInInPlace(
@@ -318,6 +371,7 @@ export class AeatCertificateDialog extends LitElement {
     }
     const operation = (this.#operation = new AbortController());
     const { signal } = operation;
+    this.#pressedSave = !!saving;
     this.busy = true;
     try {
       if (!details) {
@@ -327,54 +381,30 @@ export class AeatCertificateDialog extends LitElement {
           if (read.reason === "other_taxpayer" && read.holder && read.validUntil) {
             this.#wrongCompany = { holder: read.holder, validUntil: read.validUntil };
             this.step = "details";
-          } else this.refusal = refusalOf(read);
+          } else {
+            this.refusal = refusalOf(read);
+            if (read.field === "passphrase") void this.#selectPassword();
+          }
         } else {
           this.#answer = undefined;
           this.#opened = read;
           this.step = "details";
         }
       } else if (saving) {
-        const body = await this.#fields.saveBody(details, window.saved, this.revision, signal);
-        if (!body || signal.aborted) return;
-        const refresh = () =>
-          this.dispatchEvent(
-            new CustomEvent("venue-identity-changed", { bubbles: true, composed: true }),
-          );
-        signal.addEventListener("abort", refresh, { once: true });
         try {
-          if (body.certificate) {
-            const { pfxBase64, passphrase } = body.certificate;
-            await window.save(body, signal, async () => {
-              const read = await this.client.readFile({ pfxBase64, passphrase }, signal);
-              return read.outcome === "read" && read.installed;
-            });
-          } else await window.save(body, signal);
-        } finally {
-          signal.removeEventListener("abort", refresh);
+          await this.#save(window, details, signal);
+        } catch (error) {
+          if (signal.aborted || codeOf(error) !== "fiscal.certificate_not_validated") throw error;
+          this.#fields.invalidate();
+          // Nothing here needs AEAT's answer, so a check would not change the box's.
+          if (this.#fields.canSave(details, window.saved, this.revision)) throw error;
+          saving = false;
+          await this.#check(window, details, signal);
+          saving = true;
+          // Sends nothing unless that check answered Valid for these details.
+          await this.#save(window, details, signal);
         }
-        if (signal.aborted) return;
-        this.#scope?.commit(this.#draft());
-        this.dispatchEvent(
-          new CustomEvent("venue-identity-changed", {
-            detail: { replaced: !!body.certificate },
-            bubbles: true,
-            composed: true,
-          }),
-        );
-        this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
-      } else {
-        this.step = "result";
-        this.#answer = undefined;
-        const answer = await this.#fields.check(this.client, details, signal);
-        if (!answer || signal.aborted) return;
-        this.#answer = answer;
-        if (answer.reason === "tax_id_unknown") {
-          this.step = "details";
-          return;
-        }
-        if (!certificateAnswer(answer, window.mode === "preparation"))
-          this.refusal = { message: t("aeat_certificate.refused.check_failed") };
-      }
+      } else await this.#check(window, details, signal);
     } catch (error) {
       if (signal.aborted) return;
       if (window.wasSignInCancelled?.(error)) {
@@ -402,14 +432,17 @@ export class AeatCertificateDialog extends LitElement {
       }
       if (code === "fiscal.certificate_not_validated") {
         this.#fields.invalidate();
-        this.step = "details";
+        this.#answer = undefined;
       }
       this.refusal = {
         ...(code === "fiscal.certificate_too_large" ? { field: "file" as const } : {}),
         get message() {
-          if (code === "fiscal.certificate_not_validated")
-            return t("aeat_certificate.dialog.answer_lost");
-          return ["connection.failed", "connection.timed_out", "server.internal"].includes(code)
+          return [
+            "connection.failed",
+            "connection.timed_out",
+            "server.internal",
+            "fiscal.certificate_not_validated",
+          ].includes(code)
             ? t("aeat_certificate.refused.check_failed")
             : codeMessage(code);
         },
@@ -446,6 +479,8 @@ export class AeatCertificateDialog extends LitElement {
             nameDiffers: false,
           }
         : undefined);
+    const until = facts && day(facts.validUntil, this.savedCard!.timeZone);
+    const expired = initial && installed?.stage === "expired";
     const draft = facts
       ? certificateDetails(window.saved, this.#edits, facts)
       : { ...window.saved, ...this.#edits };
@@ -457,6 +492,7 @@ export class AeatCertificateDialog extends LitElement {
     const valid = this.#fields.canSave(details, window.saved, this.revision);
     const result = this.step === "result";
     const checking = result && this.busy && !valid;
+    const checkOnly = checking && !this.#pressedSave;
     const answer = this.#answer && certificateAnswer(this.#answer, window.mode === "preparation");
     const otherCompany =
       read?.holder.kind === "company" && read.holder.taxId && read.holder.taxId !== details.taxId;
@@ -473,8 +509,7 @@ export class AeatCertificateDialog extends LitElement {
                 ${detailRow(window.labels.name, details.legalName)}
                 ${detailRow(t("aeat_certificate.tax_id"), details.taxId)}
               </dl>`
-            : html` ${facts ? certificateFacts(facts, this.savedCard!.timeZone, initial && installed?.stage === "expired") : null}
-              ${
+            : html` ${
                 initial && this.savedCard?.filing
                   ? html`<wt-button
                       data-test="choose-certificate"
@@ -498,6 +533,8 @@ export class AeatCertificateDialog extends LitElement {
               ${detailFields({
                 ...window,
                 details: draft,
+                until,
+                expired,
                 unknownCard: !this.savedCard,
                 read: facts,
                 busy: this.busy,
@@ -539,9 +576,9 @@ export class AeatCertificateDialog extends LitElement {
             ? null
             : html`<wt-button
                 data-test="certificate-save"
-                ?loading=${this.busy && !checking}
-                ?disabled=${checking || unchanged}
-                variant=${unchanged || checking || (result && answer?.tone === "danger") ? "secondary" : "primary"}
+                ?loading=${this.busy && !checkOnly}
+                ?disabled=${checkOnly || unchanged}
+                variant=${unchanged || checkOnly || (result && answer?.tone === "danger") ? "secondary" : "primary"}
                 @click=${() => void this.#advance(window, details)}
                 >${t(label)}</wt-button
               >`

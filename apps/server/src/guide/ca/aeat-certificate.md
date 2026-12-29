@@ -73,8 +73,8 @@ Reps una d’aquestes tres respostes:
   acceptat o no permet enviar registres per al teu NIF. Prem **Substitueix el certificat** per
   instal·lar-ne un altre.
 - **No s’ha pogut comprovar**: Waitron no ha pogut llegir el fitxer del certificat, no ha pogut
-  contactar amb l’AEAT o ha rebut un error de l’AEAT. Si l’AEAT no ha respost, pot haver rebutjat el
-  certificat.
+  contactar amb l’AEAT o ha rebut un error de l’AEAT.
+  També pot ser que l’AEAT no respongui.
 
 La finestra indica quin és el motiu. Si hi apareix **Torna a validar**, prem-lo per repetir
 la comprovació.
