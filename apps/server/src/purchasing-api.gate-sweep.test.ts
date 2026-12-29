@@ -5,10 +5,8 @@ import { withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPassword, hashPin, startManagementSession } from "@waitron/identity";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import type { Logger } from "./logger.js";
-import { ALL_MODULES } from "./modules.js";
 import { mountPurchasingApi } from "./purchasing-api.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import "./errors.js";
@@ -18,7 +16,6 @@ import "./errors.js";
  * aimed at an id that really exists, so a 403 cannot be a not-found in disguise.
  * `purchasing-api.test.ts` gates the POST route only.
  */
-const LOCALE = "es-ES";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -37,35 +34,13 @@ interface Venue {
 
 /** Provision a venue as owner and seed the people and sessions this route fixture needs. */
 async function setupVenue(): Promise<Venue> {
-  await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "72000001K",
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: hashPin("1234"),
-          passwordHash: hashPassword("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  await provisionTestVenue(suite.db, {
+    taxId: "72000001K",
+    admin: {
+      pinHash: hashPin("1234"),
+      passwordHash: hashPassword("dashPass123"),
+    },
+  });
 
   const { managerSid, staffSid } = await withTransaction(suite.db, async (tx) => {
     // Through the table definition, not raw SQL: `persons.id` is a `$defaultFn` generator, which a

@@ -6,6 +6,8 @@
 - `rg -l 'applyHistoricalTestVenue as applyVenue' apps/server/src -g '*.test.ts'` found 60 files. Reuse that function from `@waitron/provisioning/testing/allocated-venue`. It seeds an existing fiscal identity. Its sibling `applyAllocatedTestVenue` supplies a signed first allocation.
 - `rg 'Deli Test SL' apps/server/src/testing` found `boot-harness.ts` (plain passwords for HTTP) and `venue-fixtures.ts` (`setupVenue` adds a menu, people and sessions). Leave both intact. Each suite below spends 29 lines on one call. The arguments match once you account for the tax ID, the two hash functions and `es-ES` written directly or as `LOCALE`.
 
+- `createDemoVenueProvisioner` in `apps/server/scripts/demo-seed/testing/provision-venue.ts` generates tax IDs and hashes credentials internally. These suites supply both the tax ID and the hashes.
+
 ## First PR · Share only the restaurant setup
 
 **Goal** — Change the common restaurant details in one place. Keep every test and every assertion in its original file.
@@ -43,4 +45,4 @@ files:
 - docs/superpowers/plans/2026-12-29-test-helper-venue.md
 ```
 
-**Later batches** — Check `break-glass-command`, `chain-height` and `tabs.filing` first. Group other calls by differences such as administrator email. Leave custom module sets, transfers and first setup out. Keep “Test-helper debt” open for the remaining suites and separate fiscal mirror work. Scope about 15 files per PR, one open at a time. Request landing through the watcher. Pause whenever an owner item is ready.
+**Later batches** — Check `break-glass-command` and `tabs.filing` first. Group other calls by differences such as administrator email. Leave custom module sets, transfers and first setup out. Keep “Test-helper debt” open for the remaining suites and separate fiscal mirror work. Scope about 15 files per PR, one open at a time. Request landing through the watcher. Pause whenever an owner item is ready.

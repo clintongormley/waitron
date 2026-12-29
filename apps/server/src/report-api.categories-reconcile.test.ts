@@ -18,8 +18,7 @@ import { departments } from "@waitron/venue-service";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import type { TrustedClock } from "@waitron/fiscal";
 import { hashPassword, hashPin, startManagementSession } from "@waitron/identity";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import {
   computeVatSummaryForPeriod,
   currentBusinessDay,
@@ -34,7 +33,6 @@ import {
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { deploymentEnvironment } from "./config.js";
 import type { Logger } from "./logger.js";
-import { ALL_MODULES } from "./modules.js";
 import { mountReportApi } from "./report-api.js";
 import { takeBillPayment } from "./bill-payments.js";
 import { payFreshCounterInCash, paySavedBillInCash } from "./testing/bill-payment-fixture.js";
@@ -84,35 +82,13 @@ function flatten(tree: CategoryTotal[]): CategoryTotal[] {
 
 describe("the category report reconciles with the till's sales", () => {
   it("has a gross equal to the sales' totals and a net equal to the VAT summary's bases, in both modes", async () => {
-    const venue = await applyVenue(
-      planVenue(
-        {
-          country: "ES",
-          taxId: "71234567W",
-          legalName: "Deli Test SL",
-          name: "Main room",
-          fiscalTerritory: "ES-common",
-          invoiceLocales: [LOCALE],
-          addressLine1: "Calle Mayor 1",
-          addressLine2: null,
-          postalCode: "28013",
-          city: "Madrid",
-          province: "Madrid",
-          timeZone: "Europe/Madrid",
-          dayCutover: "05:00",
-          seriesCode: "A",
-          correctiveSeriesCode: "R",
-          admin: {
-            displayName: "Administrator",
-            pinHash: hashPin("1234"),
-            passwordHash: hashPassword("dashPass123"),
-            email: "owner@example.test",
-          },
-        },
-        ALL_MODULES,
-      ),
-      { db: suite.db, modules: ALL_MODULES },
-    );
+    const venue = await provisionTestVenue(suite.db, {
+      taxId: "71234567W",
+      admin: {
+        pinHash: hashPin("1234"),
+        passwordHash: hashPassword("dashPass123"),
+      },
+    });
     const cfg = await deviceRequestCfg(suite.db, {
       nodeId: brandNodeId(venue.nodeId),
       seriesId: brandSeriesId(venue.seriesIds[0]!),

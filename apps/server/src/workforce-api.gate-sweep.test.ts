@@ -9,10 +9,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { absences, rosterVersions, shiftSwaps, shifts, WorkforceBackend } from "@waitron/workforce";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import type { Logger } from "./logger.js";
-import { ALL_MODULES } from "./modules.js";
 import { mountWorkforceApi } from "./workforce-api.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import "./errors.js";
@@ -22,7 +20,6 @@ import "./errors.js";
  * a staff cookie (the sibling `workforce-api.test.ts` refuses one route per group), plus what a decide
  * writes and a populated planned-vs-actual row, each read back THROUGH the route.
  */
-const LOCALE = "es-ES";
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
@@ -36,35 +33,13 @@ interface Venue {
 }
 
 async function setupVenue(): Promise<Venue> {
-  await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "72000001K",
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  await provisionTestVenue(suite.db, {
+    taxId: "72000001K",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   const seeded = await withTransaction(suite.db, async (tx) => {
     // Through the table definitions, not raw SQL: every `id` and `created_at` here is a JavaScript
     // `$defaultFn` generator on this engine, which a raw insert never reaches.

@@ -21,8 +21,7 @@ import { seedPerson, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { nodeId } from "@waitron/shared";
 import { createDepartment, createServiceZone, addFloorPlanSet } from "@waitron/venue-service";
 import type { SavedLayout, ZonePlanSave } from "./floor-plan.js";
@@ -54,35 +53,13 @@ const customerMenuStatus =
 const noopLog: Logger = () => {};
 
 async function provisionVenue(): Promise<TradingContext> {
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "75000001K",
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: ["es-ES"],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: "75000001K",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   await withTransaction(suite.db, async (tx) => {
     for (const [displayName, email, role] of [
       ["The Manager", MANAGER_EMAIL, "manager"],
