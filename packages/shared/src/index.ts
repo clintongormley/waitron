@@ -841,3 +841,4 @@ export {
   waitingOrderReady,
 } from "./counter-ready.js";
 export { allergyGuestName, onlineLabel } from "./i18n/online-guest.js";
+export { lineSeats, type TableFigures } from "./table-type.js";
