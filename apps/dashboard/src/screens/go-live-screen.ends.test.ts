@@ -216,6 +216,38 @@ describe("a run that failed", () => {
     const asked = { permission: "node.manage", title: "permission_sign_in.go_back" };
     expect(signIn.mock.calls).toEqual([[expect.objectContaining(asked)]]);
   });
+
+  it("keeps the failure behind the sign-in to go back, until the box says otherwise", async () => {
+    let stop!: () => void;
+    const signIn = vi.fn(async () => {
+      // Opening the window starts the page afresh, for somebody whose right is gone.
+      m.box.run = NO_RIGHT;
+      m.el.sessionKey = "the window is open";
+      await new Promise<void>((closed) => (stop = closed));
+      m.el.sessionKey = "the window is closed";
+      return "stopped";
+    });
+    const permissionContinuation = { signIn, takeHandOver: () => undefined };
+    const m = await mount(full, {
+      permissionContinuation: permissionContinuation as unknown as Continuation,
+    });
+    m.api.cancelBoxShutdown.mockRejectedValueOnce(NO_RIGHT);
+    await vi.waitFor(() => expect(m.line()).toBe(FULL));
+    await userEvent.click(m.back_());
+    for (const reads of [2, 3]) {
+      await vi.waitFor(() => expect(m.api.getGoLive).toHaveBeenCalledTimes(reads));
+      await new Promise((done) => setTimeout(done));
+      await m.el.updateComplete;
+      expect(m.line()).toBe(FULL);
+      expect(m.buttons()).toEqual(["secondary Go back to Preparation", "primary Free up space"]);
+      expect(m.find("h1").textContent).toBe("Going live");
+      stop();
+    }
+    m.box.run = goLiveIdle;
+    m.el.sessionKey = "somebody with the right";
+    await vi.waitFor(() => expect(m.find("[data-test=go-live]")).not.toBeNull());
+    expect(m.find("h1").textContent).toBe("Go live");
+  });
 });
 
 describe("a press whose answer is lost", () => {

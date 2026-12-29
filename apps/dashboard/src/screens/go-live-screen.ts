@@ -290,7 +290,8 @@ export class GoLiveScreen extends LitElement {
     this.failedRead = undefined;
     this.refused = undefined;
     this.run = undefined;
-    this.ended = undefined;
+    // While Preparation stays closed, the failure stands until the box says otherwise.
+    if (!(this.ended && "failed" in this.ended && this.ended.stopped)) this.ended = undefined;
     this.checkingLive = undefined;
     this.live = undefined;
     this.fieldRefused = false;
@@ -305,6 +306,7 @@ export class GoLiveScreen extends LitElement {
     try {
       const run = await this.api.getGoLive();
       if (generation !== this.#generation) return;
+      this.ended = undefined;
       if (run.status === "running" || run.status === "saved") return this.#follow(run);
       const stopped = run.shutdown.goLive === true;
       const failed = run.error ?? UNKNOWN;
@@ -333,7 +335,7 @@ export class GoLiveScreen extends LitElement {
       if ("refusal" in page) this.refused = page.refusal;
       else if (!this.form) this.failedRead = { error: page };
     } catch (error) {
-      if (generation !== this.#generation) return;
+      if (generation !== this.#generation || this.ended) return;
       const refused = asRefusal(error);
       if (pressed && !lacksTheRight(refused.code)) {
         this.unreachable = !answeredByBox(error);
