@@ -24,6 +24,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import {
@@ -110,6 +111,12 @@ function receiptIn(answer: Answer) {
   return answer.json.receipt;
 }
 
+async function close(tabId: string, receipt?: object, app = emailing()) {
+  const answer = await pressClose({ db: venue().db, app }, venue().cookie, tabId, { receipt });
+  ok(answer);
+  return answer.json;
+}
+
 function untilTestEnds(set: SQL, undo: SQL) {
   venue().db.run(set);
   onTestFinished(() => void venue().db.run(undo));
@@ -167,7 +174,7 @@ const storedRows = (billId: string) =>
     given: await tx.select().from(adjustments).where(eq(adjustments.workingOrderId, billId)),
   }));
 
-describe("a refund that closes a reopened bill, with a choice for the corrected receipt", () => {
+describe("closing a reopened bill after a refund, with a choice for the corrected receipt", () => {
   it.each([
     { what: "an address, not the known one", receipt: TO_CHOSEN, canEmail: true },
     { what: "Print, though an address is known", receipt: PRINT },
@@ -186,12 +193,14 @@ describe("a refund that closes a reopened bill, with a choice for the corrected 
     const app = canEmail ? emailing() : venue().app;
     const submissionId = randomUUID();
 
-    expect(receiptIn(await refundExtra(bill, receipt, { app, submissionId }))).toEqual(said);
+    expect(receiptIn(await refundExtra(bill, undefined, { app, submissionId }))).toBeUndefined();
+    const closed = await close(bill.tabId, receipt, app);
 
     const { id } = correctivesOf(bill.saleId)[0]!;
     const { customer } = venue().db.get<{ customer: string | null }>(
       sql`select counterparty_tax_id as customer from sales where id = ${id}`,
     )!;
+    expect(closed.correction).toEqual({ ...said, saleId: id, fullInvoice: full });
     expect(customer !== null).toBe(full);
     expect(await emailedTo(id)).toEqual(emailed ? [{ recipient: CHOSEN }] : []);
     expect(printersOf(id)).toEqual(said.way === "printed" ? [{ printerId: v.printer1 }] : []);
@@ -226,7 +235,10 @@ describe("a refund that closes a reopened bill, with a choice for the corrected 
   it("answers the same refund sent again with a corrected address as first done, sending nothing more", async () => {
     const bill = await overpaidCashBill();
     const submissionId = randomUUID();
-    ok(await refundExtra(bill, toEmail("anna@example.test"), { submissionId }));
+    expect(
+      receiptIn(await refundExtra(bill, toEmail("unused@example.test"), { submissionId })),
+    ).toBeUndefined();
+    await close(bill.tabId, toEmail("anna@example.test"));
     const filed = fiscalRecordCount(venue());
 
     const again = await refundExtra(bill, toEmail("ana@example.test"), { submissionId });
@@ -243,7 +255,7 @@ describe("a refund that closes a reopened bill, with a choice for the corrected 
     expect(receiptIn(await refundExtra(bill, PRINT, { submissionId }))).toEqual(receiptIn(again));
   });
 
-  it("files and emails one correction for a refund spread over two payments, at the last", async () => {
+  it("files and emails one correction for a refund spread over two payments, at Close", async () => {
     const { tabId, cardA, cardB, saleId } = await overpaid(await settledTwoCardBill());
     const part = (paymentId: string, amount: string) =>
       refund(tabId, paymentId, amount, { overpaid: true, app: emailing(), receipt: TO_CHOSEN });
@@ -254,7 +266,12 @@ describe("a refund that closes a reopened bill, with a choice for the corrected 
 
     ok(first);
     expect(first.json).not.toHaveProperty("receipt");
-    expect(receiptIn(last)).toEqual({ way: "emailed", recipient: CHOSEN });
+    expect(receiptIn(last)).toBeUndefined();
+    expect(correctivesOf(saleId)).toEqual([]);
+    expect((await close(tabId, TO_CHOSEN)).correction).toMatchObject({
+      way: "emailed",
+      recipient: CHOSEN,
+    });
     const correctives = correctivesOf(saleId);
     expect(correctives).toHaveLength(1);
     expect(await emailedTo(correctives[0]!.id)).toEqual([{ recipient: CHOSEN }]);
@@ -266,6 +283,7 @@ describe("a refund that closes a reopened bill, with a choice for the corrected 
     const submissionId = randomUUID();
     ok(await refundExtra(bill, PRINT, { submissionId }));
 
+    await close(tabId, PRINT);
     const whileClosed = await refund(tabId, paymentId, "1.00", { receipt: PRINT });
     ok(await reopenInPlace(venue(), tabId));
     ok(await discountDish(tabId, "Croquettes", "2.00"));
@@ -326,19 +344,20 @@ describe("a refund that closes a reopened bill, with a choice for the corrected 
     await move(tabId, "Croquettes", other);
     ok(await discountDish(other, "Red wine bottle", ((gross + 950) / 100).toFixed(2)));
 
-    ok(await refundExtra({ tabId: other, paymentId }, toEmail(CHOSEN)));
+    ok(await refundExtra({ tabId: other, paymentId }, undefined));
+    await close(other, TO_CHOSEN);
 
     expect(await emailedTo(correctivesOf(saleId)[0]!.id)).toEqual([{ recipient: KNOWN }]);
     expect(await emailedTo(correctivesOf(otherSale)[0]!.id)).toEqual([{ recipient: CHOSEN }]);
   });
 
-  it("emails it to the address chosen when the card provider answers after the till was told to wait", async () => {
+  it("emails it at Close after the card provider answers late", async () => {
     const { tabId, cardId, saleId } = await overpaid(await settledCardBill());
     const calls = venue().card.refundCalls.length;
     const release = venue().card.holdNextRefund();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     onTestFinished(() => void vi.useRealTimers());
-    const asked = refundExtra({ tabId, paymentId: cardId }, toEmail(CHOSEN));
+    const asked = refundExtra({ tabId, paymentId: cardId }, undefined);
     while (venue().card.refundCalls.length === calls)
       await new Promise<void>((resolve) => setImmediate(resolve));
     await vi.advanceTimersByTimeAsync(10_000);
@@ -349,11 +368,18 @@ describe("a refund that closes a reopened bill, with a choice for the corrected 
 
     release();
 
-    await vi.waitFor(() => expect(correctivesOf(saleId)).toHaveLength(1));
+    await vi.waitFor(() =>
+      expect(
+        venue().db.get(sql`select completed_at from refunds where sale_id = ${saleId}`),
+      ).toMatchObject({ completed_at: expect.any(String) }),
+    );
+    expect(correctivesOf(saleId)).toEqual([]);
+    await close(tabId, TO_CHOSEN);
+    expect(correctivesOf(saleId)).toHaveLength(1);
     expect(await emailedTo(correctivesOf(saleId)[0]!.id)).toEqual([{ recipient: CHOSEN }]);
   });
 
-  it("emails it to the address the box knows when the recovery job finishes the card refund", async () => {
+  it("emails it at Close to the known address after card refund recovery", async () => {
     const { tabId, cardId, saleId } = await overpaid(await settledCardBill());
     venue().card.scriptNextRefund({
       made: "completed",
@@ -375,6 +401,8 @@ describe("a refund that closes a reopened bill, with a choice for the corrected 
       invoiceEmailAvailable,
     });
 
+    expect(correctivesOf(saleId)).toEqual([]);
+    await close(tabId);
     expect(await emailedTo(correctivesOf(saleId)[0]!.id)).toEqual([{ recipient: KNOWN }]);
   });
 });
@@ -409,7 +437,7 @@ describe("the correction due on a reopened bill, in the invoice delivery options
     expect(await correctionDue(tabId)).toEqual({ fullInvoice: false });
   });
 
-  it("is due on a printed bill reopened while part paid, whose refund then files it and emails it as chosen", async () => {
+  it("is due on a printed bill reopened while part paid, whose Close after refund files it and emails it as chosen", async () => {
     const { tabId } = await printed(venue(), await seatedWith(venue(), "Octopus", "Croquettes"));
     const paymentId = await pay(tabId, "cash", "25.00");
     expect(await statusOf(venue(), tabId)).toBe("placed");
@@ -423,7 +451,11 @@ describe("the correction due on a reopened bill, in the invoice delivery options
     });
 
     ok(refunded);
-    expect(refunded.json.receipt).toEqual({ way: "emailed", recipient: CHOSEN });
+    expect(refunded.json.receipt).toBeUndefined();
+    expect((await close(tabId, TO_CHOSEN)).correction).toMatchObject({
+      way: "emailed",
+      recipient: CHOSEN,
+    });
     const correctives = correctivesOf(await ownSale(tabId));
     expect(correctives).toHaveLength(1);
     expect(await emailedTo(correctives[0]!.id)).toEqual([{ recipient: CHOSEN }]);
@@ -480,7 +512,7 @@ describe("the correction due on a reopened bill, in the invoice delivery options
   });
 });
 
-describe("a refund that leaves an open bill exactly paid, issuing its first receipt", () => {
+describe("closing an exactly paid bill after a refund to issue its first receipt", () => {
   /** A €30.00 bill that took €25.00 in cash and then a €9.50 discount: €4.50 overpaid, no receipt
    * yet. */
   async function openOverpaidBill(delivery?: object) {
@@ -503,6 +535,8 @@ describe("a refund that leaves an open bill exactly paid, issuing its first rece
       const bill = await openOverpaidBill();
       setUp();
 
+      expect(receiptIn(await giveBack(bill))).toBeUndefined();
+      await close(bill.tabId);
       expect(receiptIn(await giveBack(bill))).toEqual({ way: "listed" });
 
       const saleId = await ownSale(bill.tabId);
@@ -517,6 +551,8 @@ describe("a refund that leaves an open bill exactly paid, issuing its first rece
   it("says nothing while the till has yet to print it, and that it printed once it has", async () => {
     const bill = await openOverpaidBill();
 
+    expect(receiptIn(await giveBack(bill))).toBeUndefined();
+    await close(bill.tabId);
     expect(receiptIn(await giveBack(bill))).toBeUndefined();
 
     const saleId = await ownSale(bill.tabId);
@@ -541,9 +577,15 @@ describe("a refund that leaves an open bill exactly paid, issuing its first rece
     const paged = await openOverpaidBill(page);
     const switchedOff = await openOverpaidBill(page);
 
+    expect(receiptIn(await giveBack(emailed))).toBeUndefined();
+    await close(emailed.tabId);
     expect(receiptIn(await giveBack(emailed))).toEqual({ way: "emailed", recipient: CHOSEN });
+    expect(receiptIn(await giveBack(paged))).toBeUndefined();
+    await close(paged.tabId);
     expect(receiptIn(await giveBack(paged))).toEqual({ way: "printed" });
     venue().db.run(sql`update printers set active = 0 where id = ${pagePrinterId}`);
+    expect(receiptIn(await giveBack(switchedOff))).toBeUndefined();
+    await close(switchedOff.tabId);
     expect(receiptIn(await giveBack(switchedOff))).toEqual({ way: "listed" });
   });
 });
