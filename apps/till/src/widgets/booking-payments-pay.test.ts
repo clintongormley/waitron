@@ -132,6 +132,33 @@ it.each([
     .toBe(message);
 });
 
+it.each([false, true])(
+  "keeps the refusal under the used payment after refresh, another waiting %s",
+  async (another) => {
+    const refreshed = balanceOf({ bookingPaymentsWaiting: another ? [ruiz] : [] });
+    const el = await mount({
+      balance: balanceOf({ bookingPaymentsWaiting: another ? [acme, ruiz] : [acme] }),
+      takeOff: vi.fn().mockRejectedValueOnce({ code: "advance.not_waiting", status: 409 }),
+      rereadBalance: async () => {
+        el.balance = refreshed;
+        return refreshed;
+      },
+    });
+    await userEvent.click(rows(el)[0]!);
+    await expect.poll(() => el.balance).toBe(refreshed);
+    const used = root(el).querySelector('[data-booking-payment="sale-f3"]');
+    expect(used).toHaveProperty("disabled", true);
+    expect(text(used!.nextElementSibling)).toBe("This booking's payment is no longer waiting.");
+    if (another) {
+      await userEvent.click(rows(el).find((row) => row.dataset.bookingPayment === ruiz.saleId)!);
+      await expect
+        .poll(() => rows(el).map((row) => row.dataset.bookingPayment))
+        .toEqual([ruiz.saleId]);
+      expect(root(el).querySelector("[role=alert]")).toBeNull();
+    }
+  },
+);
+
 it("applies the selected payment only once while waiting for the box", async () => {
   let answer!: () => void;
   const takeOff = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));

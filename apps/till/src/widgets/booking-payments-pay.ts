@@ -4,7 +4,7 @@ import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { formMessage, formMessageStyles } from "@waitron/ui";
 import type { BillBalance, WaitingBookingPayment } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { mayHaveSaved, refusalOf } from "../state/bill-payment.js";
+import { refusalOf } from "../state/bill-payment.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 
 export type TakeOff = (advanceSaleId: string) => Promise<void>;
@@ -38,7 +38,7 @@ export class BookingTakeOff {
     return this.#sending !== null;
   }
 
-  #refusal: PayRefusal | null = null;
+  #refusal: { payment: WaitingBookingPayment; reason: PayRefusal } | null = null;
 
   constructor(
     private readonly host: LitElement & {
@@ -47,7 +47,8 @@ export class BookingTakeOff {
     },
   ) {}
 
-  async #apply(saleId: string) {
+  async #apply(payment: WaitingBookingPayment) {
+    const { saleId } = payment;
     const { takeOff: take, rereadBalance } = this.host;
     if (!take || this.sending) return;
     this.#sending = saleId;
@@ -56,9 +57,9 @@ export class BookingTakeOff {
     try {
       await take(saleId);
     } catch (error) {
-      this.#refusal = refusalOf(error);
-      if (mayHaveSaved(error, false) || this.#refusal.code === "advance.not_waiting")
-        await rereadBalance?.();
+      const reason = refusalOf(error);
+      this.#refusal = { payment, reason };
+      if (reason.code === "advance.not_waiting") await rereadBalance?.();
     } finally {
       this.#sending = null;
       this.host.requestUpdate();
@@ -66,7 +67,10 @@ export class BookingTakeOff {
   }
 
   list(balance: BillBalance | null, busy: boolean): TemplateResult | typeof nothing {
-    const waiting = balance?.bookingPaymentsWaiting ?? [];
+    const refused = this.#refusal;
+    const waiting = [...(balance?.bookingPaymentsWaiting ?? [])];
+    if (refused && !waiting.some((p) => p.saleId === refused.payment.saleId))
+      waiting.unshift(refused.payment);
     if (waiting.length === 0) return nothing;
     return html`<section
       class="booking-payments"
@@ -74,19 +78,20 @@ export class BookingTakeOff {
       aria-labelledby="booking-payments-heading"
     >
       <h3 id="booking-payments-heading">${t("bill_pay.booking_payments")}</h3>
-      ${waiting.map(
-        (payment) =>
-          html`<wt-answer-row
+      ${waiting.map((payment) => {
+        const reason = refused?.payment.saleId === payment.saleId ? refused.reason : null;
+        const disabled = busy || reason?.code === "advance.not_waiting";
+        return html`<wt-answer-row
             data-booking-payment=${payment.saleId}
             .label=${paymentName(payment)}
             .description=${bookingLine(payment)}
             .amount=${money(payment.left)}
             .busy=${this.#sending === payment.saleId}
-            .disabled=${busy}
-            @click=${() => !busy && this.#apply(payment.saleId)}
-          ></wt-answer-row>`,
-      )}
-      ${this.#refusal ? formMessage(refusalText(this.#refusal)) : nothing}
+            .disabled=${disabled}
+            @click=${() => !disabled && this.#apply(payment)}
+          ></wt-answer-row>
+          ${reason ? formMessage(refusalText(reason)) : nothing}`;
+      })}
     </section>`;
   }
 }

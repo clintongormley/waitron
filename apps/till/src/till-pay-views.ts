@@ -1,4 +1,5 @@
 import { payConnectionNotice } from "./widgets/main-server-notice.js";
+import { mayHaveSaved } from "./state/bill-payment.js";
 import { payWholeAfterAnswer } from "./state/payment-allergy.js";
 import { payFullRecipient } from "./state/pay-invoice-printer.js";
 import { tablesTitle } from "./state/floor-today.js";
@@ -308,15 +309,28 @@ export class TillPayViews {
             app.isConnected &&
             session === placement.operatorSession() &&
             bill.billPayingNow(id)?.billId === billId;
-          const taken = await payWholeAfterAnswer(
-            this.options.tableAllergy(),
-            billId,
-            current,
-            () => app.api.takeOffBookingPayment(billId, sent, saleId),
-          );
-          if (!taken) return;
+          let taken: BillBalance | null;
+          let refreshedBalance = false;
+          try {
+            taken = await payWholeAfterAnswer(this.options.tableAllergy(), billId, current, () =>
+              app.api.takeOffBookingPayment(billId, sent, saleId),
+            );
+            if (!taken) return;
+          } catch (error) {
+            if (!mayHaveSaved(error, false) || !current()) throw error;
+            const refreshed = await results.rereadBillPaying(id, billId);
+            if (
+              !refreshed?.payments.some(
+                (p) => p.method === "booking_advance" && p.saleId === saleId,
+              )
+            )
+              throw error;
+            taken = refreshed;
+            refreshedBalance = true;
+          }
           this.#takeOffSent = undefined;
-          await results.showBillPayingBalance(open.id, open.billId, taken, results.nextTick());
+          if (!refreshedBalance)
+            await results.showBillPayingBalance(id, billId, taken, results.nextTick());
           if (current() && compareDecimal(decimal(taken.outstanding), decimal("0")) <= 0) {
             await this.options.paymentChecks().rereadPayingOrder(open, taken);
             if (current()) this.#dismissPay(open);

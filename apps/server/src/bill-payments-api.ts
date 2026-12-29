@@ -72,7 +72,6 @@ import {
   moneyField,
   overridePinAttempts,
   parseClosedZoneConfirmation,
-  parseOutsideNote,
   parseOverrideField,
   requireRevision,
   submissionIdOf,

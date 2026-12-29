@@ -50,6 +50,7 @@ const acme: WaitingBookingPayment = {
 
 const takenOff: BillPaymentView = {
   id: "bp-1",
+  saleId: acme.saleId,
   submissionId: "s-1",
   kind: "contribution",
   shareOf: null,
@@ -175,7 +176,7 @@ it.each([false, true])(
   },
 );
 
-it.each(["Exact", "Overpaid", "Cancel", "save refused", "Pay closed", "staff changed"])(
+it.each(["Exact", "Lost", "Overpaid", "Cancel", "save refused", "Pay closed", "staff changed"])(
   "%s when applying an advance asks about allergies",
   async (mode) => {
     const cancel = mode === "Cancel";
@@ -185,31 +186,32 @@ it.each(["Exact", "Overpaid", "Cancel", "save refused", "Pay closed", "staff cha
     const takeOffBookingPayment = vi
       .fn()
       .mockRejectedValueOnce({ code: "allergy.unanswered", partyId: "v1" })
-      .mockImplementationOnce(
-        async () =>
-          (owed = balanceOf({
-            total,
-            received: "1000.00",
-            status: "open",
-            payments: [takenOff],
-            outstanding: overpaid ? "-200.00" : "0.00",
-            overpaid: overpaid ? "200.00" : undefined,
-            refundDestinations: overpaid
-              ? {
-                  overpaid: [
-                    {
-                      method: "outside_waitron",
-                      paymentId: takenOff.id,
-                      maximum: "200.00",
-                      available: true,
-                      reason: null,
-                    },
-                  ],
-                  keptTip: [],
-                }
-              : undefined,
-          })),
-      );
+      .mockImplementationOnce(async () => {
+        owed = balanceOf({
+          total,
+          received: "1000.00",
+          status: "open",
+          payments: [takenOff],
+          outstanding: overpaid ? "-200.00" : "0.00",
+          overpaid: overpaid ? "200.00" : undefined,
+          refundDestinations: overpaid
+            ? {
+                overpaid: [
+                  {
+                    method: "outside_waitron",
+                    paymentId: takenOff.id,
+                    maximum: "200.00",
+                    available: true,
+                    reason: null,
+                  },
+                ],
+                keptTip: [],
+              }
+            : undefined,
+        });
+        if (mode === "Lost") throw new TypeError("Failed to fetch");
+        return owed;
+      });
     const savePartyAllergy = vi.fn().mockResolvedValue(allergyView("none"));
     if (mode === "save refused")
       savePartyAllergy.mockRejectedValueOnce({ code: "allergy.invalid" });
