@@ -8066,7 +8066,8 @@ write that makes the box live. The next start moves the files, before the server
   between. Unlike Bookings Off and Reset, it is also offered when the last failed start recorded
   a full disk, but not on the page a start serves at once because the disk is full.
 - After the way back the start deletes every disk key file but that of practice's current key, the
-  swap file and `go-live/`; on an encrypted disk live's slot stays until the next Go live removes it.
+  swap file and `go-live/`; on an encrypted disk live's slot stays until the next Go live, or a
+  new master key in practice, removes it.
 - Just before its first listener that takes a sale, a full start as live adds `opened: true` to the
   file (`openGoLiveSwap`); if it cannot, that start fails. From then on no start moves or checks
   anything, so a spare box or a full disk cannot stop a live restaurant that has sold. With no swap
@@ -8083,15 +8084,16 @@ write that makes the box live. The next start moves the files, before the server
   last. A failure is tried again after ten minutes, or, if a wait began
   meanwhile, once the time has again been confirmed for two minutes. If an
   earlier start had already deleted practice, the slots are tried once more and the swap file goes
-  either way. Practice's recovery pack opens the disk until live has a new key, and after that only
-  through a slot left behind.
+  either way. Practice's recovery pack opens the disk until somebody makes a new recovery pack on live,
+  and after that only through a slot left behind.
 - The box restarts as live as soon as `save` is done, without waiting for the page. Test: "restarts as
   live as soon as it is saved, where nobody has saved its pack" in `go-live-api.boot.test.ts`.
 - Live starts under practice's master key and backup key, with a disk slot of its own for that key
   (`apps/server/src/go-live-master-key.ts`), so practice's recovery pack opens live's backups until
   live has its own. A backup made after that opens only with live's pack; an earlier one only with
   practice's. Where practice has no master key, or no backup key made from its current one, live gets a new key that nobody has.
-  Test: `go-live-backup-key.boot.test.ts`, on local backup files and with a simulated disk.
+  Tests: `go-live-backup-key.boot.test.ts`, on local backup files and with a simulated disk, and, for
+  the new key, "live gets a new master key when practice's backup key %s" in `go-live-build.test.ts`.
 - `pending` in the pack record (`RECOVERY_PACK_SETTINGS`) says that nobody has downloaded, printed or
   copied live's own pack. While it is there the Dashboard shows `backup.recovery_pack_not_received`, which a first setup or a restore whose pack nobody
   saved shows too. `POST /api/backup/recovery-pack/used` removes it, but not for the key named by
