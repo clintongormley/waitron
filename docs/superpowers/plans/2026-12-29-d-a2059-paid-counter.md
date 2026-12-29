@@ -13,7 +13,7 @@ Keep the paid bill’s original zone, department and service mode as in `table-a
 
 ### Current design
 
-- [Owner, 15 Dec 11:04](../../backlog/till.md#a-counter-order-sent-to-a-table-becomes-that-tables-bill) — “Transfers; table optional”. [Current drawings](../../../DESIGN.md#current-drawings) approved in December 2026. Counter `c1`, A1988 §§3, 4.2 (9 Dec), handheld §9.8 picker (1 Dec), allergy window steps 1–4 (14 Dec). Only deferred orders expand in `widgets/counter-waiting.ts:138–155`.
+- [Owner, 15 Dec 11:04](https://github.com/clintongormley/waitron/blob/49647d49214a4dbc77314d6d20f6c054a46c0140/docs/backlog/till.md#a-counter-order-sent-to-a-table-becomes-that-tables-bill) — “Transfers; table optional”. [Current drawings](../../../DESIGN.md#current-drawings) approved in December 2026. Counter `c1`, A1988 §§3, 4.2 (9 Dec), handheld §9.8 picker (1 Dec), allergy window steps 1–4 (14 Dec). Only deferred orders expand in `widgets/counter-waiting.ts:138–155`.
 - Order `b1/b2/b6`, A1984 §§2–3, 10 (9 Dec). A2379 frames 1 and 5 (24 Dec) already show Table 7 paid with food outstanding. Lane P needs no new drawing. Tables §9 uses `f1/f3/f4` (10 Dec) and A1974 `a1/a2` (9–12 Dec).
 
 ### Pieces used
@@ -35,8 +35,8 @@ Update all five guides and delete both backlog entries. Full review wave. Includ
 <details><summary>Land-check · estimated additions</summary>
 
 Land-check:
-product: 150-300
-tests: 250-430
+product: 150-360
+tests: 250-720
 files:
 - packages/module/src/module.ts
 - packages/venue-service/src/department-transfers*.ts
