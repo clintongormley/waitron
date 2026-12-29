@@ -36,6 +36,7 @@ interface DetailFields {
   read?: Suggestion;
   mode: "preparation" | "live" | "demo";
   labels: { name: string; live: string; note: string };
+  refusal?: { field: keyof TaxDetails; message: string };
   unknownId?: boolean;
   busy: boolean;
   change(edit: Partial<TaxDetails>): void;
@@ -48,6 +49,7 @@ export function detailFields({
   change,
   mode,
   read,
+  refusal,
   unknownId,
   busy,
 }: DetailFields): TemplateResult {
@@ -91,6 +93,8 @@ export function detailFields({
       ?disabled=${busy}
       label=${labels.name}
       .value=${details.legalName}
+      ?invalid=${refusal?.field === "legalName"}
+      .error=${refusal?.field === "legalName" ? refusal.message : ""}
       .helpText=${renamed && saved.legalName ? t("aeat_certificate.dialog.saved", { value: saved.legalName }) : ""}
       @wt-change=${edit("legalName")}
     ></wt-input>
@@ -101,8 +105,8 @@ export function detailFields({
       ?readonly=${locked}
       ?disabled=${busy}
       .value=${details.taxId}
-      ?invalid=${unknownId}
-      .error=${unknownId ? pickStaffText(AGENCY_TEST_STRINGS.unknown_id, currentLocale()).replace("{taxId}", () => details.taxId) : ""}
+      ?invalid=${unknownId || refusal?.field === "taxId"}
+      .error=${refusal?.field === "taxId" ? refusal.message : unknownId ? pickStaffText(AGENCY_TEST_STRINGS.unknown_id, currentLocale()).replace("{taxId}", () => details.taxId) : ""}
       .helpText=${[reason, changedId].filter(Boolean).join(" ")}
       @wt-change=${edit("taxId")}
     ></wt-input>

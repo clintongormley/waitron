@@ -93,6 +93,8 @@ import "@waitron/ui/src/components/wt-powered-by.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { currentLocale, pickLocale, setLocale, t, fill } from "./i18n/t.js";
+import { taxRefusal } from "./screens/venue-tax-refusal.js";
+import { wasSignInCancelled } from "./api/fresh-sign-in.js";
 import { codeOf, codeMessage } from "./i18n/codes.js";
 import { applyVenueTheme, readVenueTheme, setContentLanguages } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
@@ -1858,6 +1860,8 @@ export class DashboardApp extends LitElement {
                 continue: t("action.continue"),
               };
             },
+            taxRefusal,
+            wasSignInCancelled,
             save: async (body, signal, installed) => {
               const result = await this.api.saveTaxDetails(body, signal, installed);
               this.api.liveData.invalidate([{ type: "taxpayer" }]);

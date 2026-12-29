@@ -207,6 +207,8 @@ export interface CalendarViewEntry {
 
 export type TaxDetails = { legalName: string; taxId: string };
 export interface TaxWindow {
+  taxRefusal?(error: unknown): { field: keyof TaxDetails; message: string } | undefined;
+  wasSignInCancelled?(error: unknown): boolean;
   saved: TaxDetails;
   mode: "preparation" | "live" | "demo";
   labels: { name: string; live: string; note: string; continue: string };

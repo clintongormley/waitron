@@ -1,3 +1,4 @@
+import { taxIdReason } from "./venue-tax-refusal.js";
 import { signInInPlace, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { html, nothing } from "lit";
@@ -31,18 +32,7 @@ export class TaxIdDialog extends fields.TaxpayerFieldDialog {
     return draft.trim() === "" ? { taxId: EMPTY_REQUIRED } : {};
   }
   protected override refusalMessage(code: string, reason: unknown) {
-    const reasons: Record<string, StringKey> = {
-      busy: "venue_details.tax_id_busy",
-      spare: "venue_details.tax_id_spare",
-      live: "venue_details.tax_id_live",
-      head_moved: "venue_details.tax_id_changed",
-    };
-    this.#reason =
-      code === "sif.identity_change_waiting"
-        ? /^(clock_|second_clock_missing)/.test(String(reason))
-          ? "venue_details.tax_id_clock"
-          : reasons[String(reason)]
-        : undefined;
+    this.#reason = taxIdReason(code, reason);
     return this.#reason ? t(this.#reason) : super.refusalMessage(code, reason);
   }
   protected override renderFields(view: fields.TaxpayerFieldsView<string>) {
