@@ -613,3 +613,37 @@ export function isBillMoneyRefusal(error: unknown): boolean {
 export function isPaymentsReceived(error: unknown): boolean {
   return (error as { code?: string } | undefined)?.code === "bill.payments_received";
 }
+
+// Until the first dish, the booking pays for the next order. Only Finish table
+// treats the entire unused payment as money to give back.
+export function finishBalance(balance: BillBalance): BillBalance {
+  if (
+    balance.status !== "open" ||
+    balance.saleId ||
+    balance.cancelled ||
+    balance.total !== "0.00" ||
+    balance.received === "0.00" ||
+    balance.reserved !== "0.00" ||
+    overpaidOf(balance) !== null
+  )
+    return balance;
+  const shares = balance.payments.flatMap((payment) => {
+    if (payment.method !== "booking_advance" || payment.state !== "received") return [];
+    const amount = refundableOf(payment).applied;
+    return amount === "0.00" ? [] : [{ paymentId: payment.id, amount }];
+  });
+  const maximum = shares.reduce((total, part) => moneyPlus(total, part.amount), "0.00");
+  if (maximum !== balance.received) return balance;
+  const offer = { maximum, available: true, reason: null, shares };
+  return {
+    ...balance,
+    overpaid: maximum,
+    refundDestinations: {
+      keptTip: balance.refundDestinations?.keptTip ?? [],
+      overpaid: [
+        { ...offer, method: "cash" },
+        { ...offer, method: "outside_waitron" },
+      ],
+    },
+  };
+}

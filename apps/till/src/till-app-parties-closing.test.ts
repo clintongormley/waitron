@@ -4489,6 +4489,47 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     },
   );
 
+  it("offers the unused booking after the unserved dish decision", async () => {
+    const { el } = await mountFinish({
+      finishTable: vi
+        .fn()
+        .mockRejectedValueOnce(refusal())
+        .mockRejectedValueOnce({ code: "bill.payments_received" }),
+    });
+    await openFinish(el);
+    vi.mocked(api.getPartyBills).mockResolvedValue([
+      { ...tabBill, status: "settled", outstanding: "0.00", hasPayments: true },
+      {
+        ...checkBill,
+        status: "open",
+        total: "0.00",
+        outstanding: "0.00",
+        hasPayments: true,
+        holdsMoney: true,
+      },
+    ]);
+    vi.mocked(api.getBillBalance).mockResolvedValue(
+      balanceOf({
+        workingOrderId: checkBill.workingOrderId,
+        total: "0.00",
+        received: "10.00",
+        outstanding: "-10.00",
+        payments: [
+          paymentOf({
+            method: "booking_advance",
+            hasTicket: true,
+            applied: "10.00",
+            refundable: { applied: "10.00", tip: "0.00" },
+          }),
+        ],
+      }),
+    );
+    await choose(el, true);
+    expect(el.shadowRoot!.querySelector("[data-keep-as-tip]")?.textContent).toContain(
+      "Keep €10.00 as tip",
+    );
+  });
+
   it("rereads a family payment refusal without closing or opening a refund", async () => {
     const { el } = await mountFinish({
       finishTable: vi

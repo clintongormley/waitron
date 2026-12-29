@@ -1,3 +1,4 @@
+import { finishBalance } from "../state/bill-payment.js";
 import { hasRemainingDish } from "../state/sent-panel.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BillComposition } from "../state/bill-windows.js";
@@ -130,7 +131,7 @@ export async function readBalances(api: TillApi, bills: readonly PartyBill[]): P
     return [
       id,
       balance && {
-        ...balance,
+        ...finishBalance(balance),
         ...(delivery && { delivery }),
         ...(emptyAfterPayment && { emptyAfterPayment: true as const }),
       },
@@ -153,6 +154,7 @@ export async function finishOpensOn(
   const waits = (bill: PartyBill) =>
     finishWaitsOn(bill) || (owing(bill) && !bill.leftUnpaid && hasDishes(app, bill));
   const opens =
+    [...balances.values()].some((balance) => overpaidOf(balance ?? null) !== null) ||
     overpaidOf(finishBlocker(others, shownId) ?? null) !== null ||
     (closing.length > 0 && !others.some(waits));
   return { opens, balances };
