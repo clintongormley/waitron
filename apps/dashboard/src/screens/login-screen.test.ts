@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { consumePermissionReturn } from "../permission-continuation.js";
 import type { FetchLike } from "@waitron/dashboard-kit";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
@@ -647,7 +648,31 @@ describe("login-screen", () => {
     });
   });
 
-  it("explains an empty authenticator submission without repeating the password check", async () => {
+  it("explains a missing password above the action when only the code is visible", async () => {
+    const reply = deferred<never>();
+    const login = vi.fn(() => reply.promise);
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+      api: stubApi({ login }),
+    });
+    await openPassword(el);
+    input(el, "password", "correct horse");
+    click(el, "submit");
+    await vi.waitFor(() => expect(login).toHaveBeenCalledOnce());
+    input(el, "password", "");
+    reply.reject({ code: "totp.required" });
+    await flush(el);
+    input(el, "one-time-code", "123456");
+    click(el, "submit-factor");
+    await flush(el);
+    expect(login).toHaveBeenCalledOnce();
+    expect(field(el, "password")).toBeNull();
+    expect(await bottomOf(el)).toBe(t("form.password_required"));
+    click(el, "back-to-password");
+    await flush(el);
+    expect(field(el, "password").value).toBe("");
+  });
+
+  it("marks an empty authenticator submission without repeating the password check", async () => {
     const login = vi.fn().mockRejectedValueOnce({ code: "totp.required" });
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
       api: stubApi({ login }),
@@ -664,7 +689,7 @@ describe("login-screen", () => {
     const factor = el.shadowRoot!.querySelector<import("@waitron/ui").WtInput>(
       "wt-input[name=one-time-code]",
     )!;
-    expect(factor.error).toBe(t("form.factor_required"));
+    expect(factor.error).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe("");
   });
 
@@ -962,7 +987,7 @@ describe("login-screen", () => {
     });
   });
 
-  it("explains a missing or malformed email under the field", async () => {
+  it("marks a missing email and explains a malformed one", async () => {
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
     const field = el.shadowRoot!.querySelector("wt-input") as HTMLElement & { error: string };
     const go = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
@@ -973,7 +998,7 @@ describe("login-screen", () => {
     expect(await bottomOf(el)).toBe("");
     go.click();
     await el.updateComplete;
-    expect(field.error).toBe(t("form.email_required"));
+    expect(field.error).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe("");
 
     field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "not-an-email" } }));
@@ -1107,7 +1132,8 @@ describe("login-screen", () => {
 
     expect(
       el.shadowRoot!.querySelector<import("@waitron/ui").WtInput>("wt-input[name=new-pin]")!.error,
-    ).toBe(t("form.pin_required"));
+    ).toBe(EMPTY_REQUIRED);
+    expect(field(el, "new-password").error).toBe(EMPTY_REQUIRED);
     expect(el.shadowRoot!.querySelector("wt-input[name=confirm-pin]")).toBeNull();
     expect(await bottomOf(el)).toBe("");
   });
@@ -1190,7 +1216,7 @@ describe("login-screen", () => {
       const errors = () => bottomOf(el);
       expect(await errors()).toBe(password ? t("login.failed") : "");
       expect(el.shadowRoot!.querySelector<WtInput>("wt-input:not([readonly])")!.error).toBe(
-        password ? "" : t("form.password_required"),
+        password ? "" : EMPTY_REQUIRED,
       );
 
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=change-account]")!.click();
@@ -2139,7 +2165,7 @@ describe("login-screen: password and second factor", () => {
     await flush(el);
   });
 
-  it("signs in with a recovery code, then asks for an authenticator code before adding a passkey", async () => {
+  it.each([false, true])("adds a passkey after recovery (blank first: %s)", async (blank) => {
     const login = vi
       .fn()
       .mockRejectedValueOnce({ code: "totp.required" })
@@ -2175,7 +2201,14 @@ describe("login-screen: password and second factor", () => {
     expect(el.shadowRoot!.querySelector("[data-test=setup-passkey]")).not.toBeNull();
     expect(field(el, "one-time-code").label).toBe(t("login.authenticator_code"));
     expect(field(el, "one-time-code").value).toBe("");
+    if (blank) {
+      click(el, "setup-passkey");
+      await flush(el);
+      expect(api.confirmFreshSignIn).not.toHaveBeenCalled();
+      expect(field(el, "one-time-code").error).toBe(EMPTY_REQUIRED);
+    }
     input(el, "one-time-code", "654321");
+    await el.updateComplete;
     pressEnter(el, "one-time-code");
     await flush(el);
     expect(api.confirmFreshSignIn).toHaveBeenCalledWith({
@@ -2233,7 +2266,7 @@ describe("login-screen: password reset by email", () => {
     { locale: "ca-ES", words: catalanSignInAndShell },
     { locale: "ca-ES-valencia", words: { ...catalanSignInAndShell, ...valencianSignInAndShell } },
   ])(
-    "labels and explains a missing password confirmation in $locale",
+    "labels and marks an empty password confirmation without a sentence in $locale",
     async ({ locale, words }) => {
       setLocale(locale);
       const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
@@ -2248,7 +2281,7 @@ describe("login-screen: password reset by email", () => {
       input(el, "new-password", "a replacement password");
       click(el, "save-reset-password");
       await flush(el);
-      expect(field(el, "repeat-password").error).toBe(words["form.confirm_password_required"]);
+      expect(field(el, "repeat-password").error).toBe(EMPTY_REQUIRED);
     },
   );
 
@@ -3168,7 +3201,7 @@ describe("login-screen: field errors and request refusals", () => {
       action: "continue",
       bad: "",
       good: "owner@x.com",
-      message: t("form.email_required", "es-ES"),
+      message: EMPTY_REQUIRED,
     },
     {
       name: "password",
@@ -3183,7 +3216,7 @@ describe("login-screen: field errors and request refusals", () => {
       action: "submit",
       bad: "",
       good: "correct horse",
-      message: t("form.password_required", "es-ES"),
+      message: EMPTY_REQUIRED,
     },
     {
       name: "authenticator code",
@@ -3200,7 +3233,7 @@ describe("login-screen: field errors and request refusals", () => {
       action: "submit-factor",
       bad: "",
       good: "123456",
-      message: t("form.factor_required", "es-ES"),
+      message: EMPTY_REQUIRED,
     },
     {
       name: "account setup",
@@ -3239,6 +3272,12 @@ describe("login-screen: field errors and request refusals", () => {
       click(el, form.action);
       await flush(el);
       expect(field(el, form.field).error).toBe(form.message);
+      const root = field(el, form.field).shadowRoot!;
+      expect(root.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+      if (!form.bad) {
+        expect(root.querySelector("input")!.required).toBe(true);
+        expect(root.querySelector("[data-error]")).toBeNull();
+      }
       expect(await bottomOf(el)).toBe("");
       expect(action(el, form.action).disabled).toBe(true);
       expect(field(el, form.field).value).toBe(form.bad);
@@ -3426,7 +3465,7 @@ describe("login-screen: field errors and request refusals", () => {
     });
     input(el, "password", "");
     await el.updateComplete;
-    expect(field(el, "password").error).toBe(t("form.password_required"));
+    expect(field(el, "password").error).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe(codeMessage("server.internal"));
     expect(action(el, "submit").disabled).toBe(true);
   });
@@ -4221,7 +4260,7 @@ describe("login-screen: Google on the first page", () => {
     await el.updateComplete;
     const button = (test: string) =>
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(`[data-test=${test}]`)!;
-    expect(field(el, "email").error).toBe(t("form.email_required"));
+    expect(field(el, "email").error).toBe(EMPTY_REQUIRED);
     expect(button("continue").disabled).toBe(true);
     expect(button("google-login").disabled).toBe(false);
     click(el, "google-login");
@@ -4798,7 +4837,9 @@ it("outside, asks for the code separately and keeps just the password on refusal
   click(el, "submit-factor");
   await flush(el);
   expect(api.login).toHaveBeenCalledOnce();
-  expect(field(el, "one-time-code").error).toBe(t("form.code_required"));
+  expect(field(el, "one-time-code").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "one-time-code").shadowRoot!.querySelector("[data-error]")).toBeNull();
+  expect(await bottomOf(el)).toBe("");
   input(el, "one-time-code", "123456");
   await el.updateComplete;
   click(el, "submit-factor");
