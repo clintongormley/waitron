@@ -38,6 +38,7 @@ interface DetailFields {
   labels: { name: string; live: string; note: string };
   refusal?: { field: keyof TaxDetails; message: string };
   unknownId?: boolean;
+  unknownCard?: boolean;
   busy: boolean;
   change(edit: Partial<TaxDetails>): void;
 }
@@ -51,11 +52,14 @@ export function detailFields({
   read,
   refusal,
   unknownId,
+  unknownCard,
   busy,
 }: DetailFields): TemplateResult {
   const other = read?.holder.taxId && read.holder.taxId !== details.taxId;
   const locked =
-    mode !== "preparation" || (read?.holder.kind === "company" && !!read.holder.taxId && !other);
+    !!unknownCard ||
+    mode !== "preparation" ||
+    (read?.holder.kind === "company" && !!read.holder.taxId && !other);
   const renamed = saved.legalName !== details.legalName;
   const reason =
     mode === "live"

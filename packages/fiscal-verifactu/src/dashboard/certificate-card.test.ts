@@ -389,6 +389,9 @@ describe("dashboard-aeat-certificate-card", () => {
         state === "pending" || state === "failed",
       );
       if (state === "unreadable") {
+        expect(
+          root.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=taxId]")!.disabled,
+        ).toBe(true);
         await userEvent.fill(
           root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
           "New name",
@@ -609,6 +612,7 @@ describe("the certificate card on a Preparation box", () => {
 
   it("says AEAT accepted a certificate this card just installed", async () => {
     const { card } = await mount(async () => practice({}));
+    expect(card.shadowRoot!.querySelector("[data-test=certificate-installed]")).toBeNull();
     button(card)!.click();
     await vi.waitFor(() =>
       expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).not.toBeNull(),
