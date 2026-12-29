@@ -37,6 +37,8 @@ import {
   bills,
   billsShown,
   receipt,
+  line,
+  said,
   foot,
   press,
   back,
@@ -554,8 +556,6 @@ it.each(["light", "dark"] as const)("has no axe violation on a phone in %s", asy
   await expectNoA11yViolations(el);
 });
 
-const line = (el: TillApp) => receipt(el)?.shadowRoot!.querySelector("[data-full-invoice-line]");
-const said = (el: TillApp) => line(el)?.textContent.trim();
 const reopenRow = (el: TillApp) =>
   receipt(el)?.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
     '[data-test="reopen-bill"]',

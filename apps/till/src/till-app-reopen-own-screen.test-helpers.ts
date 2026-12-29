@@ -177,6 +177,10 @@ export const inOwn = (el: TillApp, selector: string) =>
 export const bills = (el: TillApp) => el.shadowRoot!.querySelector("till-find-bill-screen");
 export const billsShown = (el: TillApp) => bills(el) !== null && !bills(el)!.hidden;
 export const receipt = (el: TillApp) => el.shadowRoot!.querySelector("till-ticket-view");
+/** What stands above the receipt. */
+export const line = (el: TillApp) =>
+  receipt(el)?.shadowRoot!.querySelector("[data-full-invoice-line]");
+export const said = (el: TillApp) => line(el)?.textContent.trim();
 export const foot = (el: TillApp) =>
   [...own(el)!.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("[data-foot]")].map(
     (button) => [button.textContent.trim(), button.variant],

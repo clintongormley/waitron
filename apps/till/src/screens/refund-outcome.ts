@@ -30,6 +30,9 @@ import { payoutParts } from "@waitron/ui";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import type { RefundActions, RefundHost } from "./till-bill-refund.js";
 
+/** A saved refund: what it gave back, in words, and its document's kind, if the box has said. */
+export type RefundDid = BillRefundResult & { said: string; fullInvoice: boolean | undefined };
+
 const chosenAddress = ({ receipt: chosen }: BillRefunding) =>
   typeof chosen === "object" && chosen.medium === "email" ? chosen.recipient : undefined;
 
