@@ -802,6 +802,15 @@ it.each([true, false])("closes a Counter bill with a kept tip, empty %s", async 
   });
   await ready(el);
   expect(words(el)).toEqual(empty ? ["Close bill"] : ["Print receipt", "Email receipt"]);
+  const button = counter(el).shadowRoot!.querySelector("[data-view-payments]")!;
+  const pane = button.closest(".basket-cell")!;
+  expect(
+    pane.getBoundingClientRect().right - button.getBoundingClientRect().right,
+  ).toBeGreaterThanOrEqual(8);
+  expect(
+    button.getBoundingClientRect().top -
+      pane.querySelector("till-basket")!.getBoundingClientRect().bottom,
+  ).toBeGreaterThanOrEqual(8);
   press(el, empty ? "close" : "print");
   await expect.poll(() => closes(api).length).toBe(1);
   expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyWithTip).toBe(empty || undefined);
