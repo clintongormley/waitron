@@ -1320,6 +1320,14 @@ it("refuses a Dashboard refund before the bill has ever closed", async () => {
     },
   );
   expect(answer).toMatchObject({ status: 409, json: { code: "working_order.not_settled" } });
+  const check = await send(
+    venue.orders,
+    venue.adminDashboard,
+    "POST",
+    `/management-api/orders/${tabId}/refunds/${randomUUID()}/resolve`,
+    {},
+  );
+  expect(check).toMatchObject({ status: 409, json: { code: "working_order.not_settled" } });
 });
 
 it("checks an uncertain Dashboard card refund on a reopened bill without balanceSeen", async () => {

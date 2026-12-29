@@ -402,6 +402,19 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     },
   );
 
+  it("a booking refunded on the till and in Orders stays open until somebody closes it", async () => {
+    const made = await closedOver();
+    ok(await reopen(made.bill));
+    ok(await tillRefund(made.bill, made.acme, "1.00", { outside: true }));
+    ok(await press(made.bill, "outside_waitron", "7.00"));
+    expect(await moneyOf(made.bill)).toMatchObject({ status: "open", overpaid: "0.00" });
+    await recover();
+    expect(billOf(made.bill).status).toBe("open");
+    ok(await onAdvance.close(made.bill));
+    expect(corrected(made.acme)).toEqual([-800]);
+    expect(await figures(made)).toEqual(settledAt(700, 700, 200));
+  });
+
   it("corrects as the till's refund on the reopened bill does, also two days later", async () => {
     const onTill = await closedOver();
     ok(await reopen(onTill.bill));

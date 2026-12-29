@@ -1164,17 +1164,30 @@ it.each([true, false])(
   },
 );
 
-it("offers no refund for a kept tip alone after reopening", async () => {
-  const { el, root } = await openCardRefund("reader", false, true);
-  const order = await el.api.getOrder("bill-1");
-  vi.spyOn(el.api, "getOrder").mockResolvedValue({
-    ...order,
-    row: { ...order.row, status: "open", saleId: "sale-1" },
-  });
-  el.api.liveData.invalidate([{ type: "working_orders" }]);
-  await expect.poll(() => root.querySelector("[data-send-card]")).toBeNull();
-  expect(root.querySelector("[data-refund-card], [data-keep-tip]")).toBeNull();
-});
+it.each([false, true])(
+  "offers no refund for a kept tip alone after reopening (lost reply: %s)",
+  async (lost) => {
+    const { el, root, refundOrderOverpayment } = await openCardRefund("reader", false, true);
+    if (lost) {
+      refundOrderOverpayment.mockRejectedValueOnce(new Error());
+      root.querySelector<HTMLElement>("[data-send-card]")!.click();
+      await expect
+        .poll(() => root.querySelector("wt-form-actions")?.textContent)
+        .toContain("Check again");
+    }
+    const order = await el.api.getOrder("bill-1");
+    vi.spyOn(el.api, "getOrder").mockResolvedValue({
+      ...order,
+      row: { ...order.row, status: "open", saleId: "sale-1" },
+    });
+    el.api.liveData.invalidate([{ type: "working_orders" }]);
+    await expect.poll(() => root.querySelector("[data-send-card]")).toBeNull();
+    await expect
+      .poll(() => root.querySelector("wt-form-actions")?.textContent)
+      .not.toContain("Check again");
+    expect(root.querySelector("[data-refund-card], [data-keep-tip]")).toBeNull();
+  },
+);
 
 it("reports a withdrawn drawer when checking an unanswered refund", async () => {
   const { root, el, refundOrderOverpayment } = await openCardRefund("cash", false, false, true);

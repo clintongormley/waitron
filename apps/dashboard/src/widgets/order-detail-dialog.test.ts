@@ -1749,7 +1749,7 @@ it("clears a failed balance read when a kept tip arrives without a new order rea
   expect(failure()).toBeNull();
 });
 
-it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "changed"])(
+it.each(["allowed", "advance", "own part", "sign in", "remount", "reopened", "stop", "changed"])(
   "keeps the displayed excess once with payment.take: %s",
   async (mode) => {
     setLocale("en");
@@ -1780,7 +1780,10 @@ it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "change
     });
     const api = {
       liveData: new LiveData(),
-      getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
+      getOrder: async () => ({
+        ...detail,
+        row: { ...detail.row, status: mode === "reopened" && allowed ? "open" : "paid" },
+      }),
       getOrderMoney: async () => (keepOrderOverpayment.mock.calls.length ? settled : balance),
       keepOrderOverpayment,
     } as unknown as DashboardApi;
@@ -1790,7 +1793,7 @@ it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "change
       if (mode === "stop") return "stopped";
       saved = handOver.value;
       allowed = true;
-      if (mode === "remount") el.remove();
+      if (mode === "remount" || mode === "reopened") el.remove();
       return "signed-in";
     });
     const permissionContinuation = {
@@ -1839,6 +1842,13 @@ it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "change
       expect(actions()).toHaveLength(2);
       expect(actions()[1]?.textContent?.trim()).toBe(t("orders.print_document.title_dialog"));
       expect(actions()[0]?.slot).toBe("cancel");
+      return;
+    }
+    if (mode === "reopened") {
+      ({ el } = await open());
+      await expect.poll(() => el.shadowRoot!.querySelector(".payments")).not.toBeNull();
+      expect(saved).toBeUndefined();
+      expect(keepOrderOverpayment).not.toHaveBeenCalled();
       return;
     }
     if (mode === "remount") ({ el } = await open());
