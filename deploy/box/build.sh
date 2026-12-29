@@ -30,6 +30,8 @@ EOF
   )
 fi
 cd "$output"
+# Read before the packages are fetched, so the box never claims a day whose fixes it lacks.
+system_date="$(date -u -d yesterday +%F)"
 timeout -k 10 3600 mkosi --directory="$repo/deploy/box" --sandbox-tree="$output/sandbox" \
   --output-directory="$output" "${packages[@]}" build
 root="$output/recipe-root"
@@ -93,6 +95,14 @@ for module in disk-start disk-key disk-recovery-key preboot disk-state name-tag 
   install -m 0644 "$repo/scripts/box/$module.mjs" "$root/opt/waitron-host/box/"
 done
 install -D -m 0644 "$repo/scripts/box/upgrades/contracts.mjs" "$root/opt/waitron-host/box/upgrades/contracts.mjs"
+# The system update's own set, laid out as deploy/waitron.sh's install_upgrade_driver replaces it.
+system_update="$root/opt/waitron-host/box/.system-update.recipe/set"
+for file in system/update.mjs system/services.mjs system/copy.sh system/start-record.mjs system/checks.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs; do
+  install -D -m 0644 "$repo/scripts/box/$file" "$system_update/$file"
+done
+ln -s .system-update.recipe/set "$root/opt/waitron-host/box/system-update"
+install -m 0644 "$repo/deploy/box/waitron-system-update@.service" "$root/etc/systemd/system/"
+printf '%s\n' "$system_date" > "$root/etc/waitron-system"
 # The USB drive module's own set, laid out as deploy/waitron.sh's install_storage_modules replaces it.
 for module in storage-host.mjs host-protocol.mjs name-tag.mjs upgrades/contracts.mjs wifi-boot-copy.mjs disk-key.mjs wifi-record.mjs; do
   install -D -m 0644 "$repo/scripts/box/$module" "$root/opt/waitron-host/box/.storage.recipe/$module"
@@ -113,12 +123,13 @@ for unit in waitron-box.socket waitron-box@.service waitron-network-change.servi
 done
 chroot "$root" groupadd --system --gid 10001 waitron-box
 systemctl --root="$root" enable waitron-box.socket waitron-network-change.service waitron-network-monitor.service
-for unit in waitron-disk-start waitron-disk-ready; do
+for unit in waitron-disk-start waitron-disk-ready waitron-system-trial waitron-system-settle; do
   install -m 0644 "$repo/deploy/box/$unit.service" "$root/etc/systemd/system/"
 done
 for unit in docker.service docker.socket; do
   install -D -m 0644 "$repo/deploy/box/docker-waitron-disk.conf" "$root/etc/systemd/system/$unit.d/waitron-disk.conf"
 done
+systemctl --root="$root" enable waitron-system-trial.service waitron-system-settle.service
 install -d -m 0755 "$root/usr/lib/dracut/modules.d/95waitron"
 install -m 0755 "$repo/deploy/box/dracut/95waitron/"*.sh "$root/usr/lib/dracut/modules.d/95waitron/"
 install -m 0644 "$repo/deploy/box/dracut/95waitron/decode-master-key.awk" "$root/usr/lib/dracut/modules.d/95waitron/"

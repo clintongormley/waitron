@@ -50,6 +50,8 @@ are relative to this file.
   runs under an outer `timeout` and retries stalls and failures; so does `playwright install --with-deps`,
   and every `curl` in `deploy/Dockerfile` carries `--retry`, `--connect-timeout` and `--max-time`.**
   Guards: `scripts/ci-workflow.test.mjs` and `scripts/deploy-image-env.test.ts`, weaker than their names. `scripts/waitron-sh.test.mjs` runs waitron.sh's retries under stubs.
+  `scripts/box/system/copy.sh` does the same for its downloads; its apt-get steps without internet run
+  once, under a limit. `scripts/box/system/update.test.mjs` counts the three tries of its list download.
 - **`deploy/waitron.sh`'s apt-get takes `</dev/null`**: `timeout` runs it outside the terminal's
   foreground group, where Linux stops it when it resets the terminal after dpkg. Cost: a reset run
   from a terminal sat after its apt-get finished until the 30-minute limit. Guard: the "gives

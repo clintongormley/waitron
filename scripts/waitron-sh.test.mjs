@@ -129,7 +129,7 @@ args="$*"
 case "$args" in
   *'--format {{.Manifest.Digest}}'*) printf 'sha256:%064d\\n' 1; exit 0 ;;
   "buildx imagetools inspect"*) printf '%s\\n' "\${WT_REGISTRY_REVISION:-}"; exit 0 ;;
-  "compose version"*) exit 0 ;;
+  "compose version"*) exit "\${WT_COMPOSE_BROKEN:-0}" ;;
 esac
 case "$1" in
   compose)
@@ -927,6 +927,122 @@ describe("waitron.sh pending manual upgrade", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("another host operation");
     expect(readFileSync(sb.log, "utf8")).not.toContain("host:");
+  });
+});
+
+describe("waitron.sh and a system update", () => {
+  const REFUSAL =
+    "waitron.sh: this box is checking a system update; nothing was refreshed or reset";
+  const record = (sb) => `${sb.boxDir}.system-update.json`;
+  /** An installed box whose recorded system update is `state`. */
+  function updatingBox(state) {
+    const sb = sandbox({ systemd: true });
+    installedBox(sb);
+    writeFileSync(record(sb), JSON.stringify({ state, step: null }));
+    const node = join(sb.root, "host/node/bin");
+    mkdirSync(node, { recursive: true });
+    copyFileSync(HOST_NODE_STUB, join(node, "node"));
+    return sb;
+  }
+  const upgrade = (sb, env) =>
+    run(sb, ["install", "my-branch"], { WAITRON_SH_REFRESHED: "1", ...env });
+
+  it.each([
+    [["install", "my-branch"]],
+    [["--reset", "--yes", "install", "my-branch"]],
+    [["reset", "--yes"]],
+  ])("an upgrade during a trial is refused before it touches anything: %j", (args) => {
+    const sb = updatingBox("trial");
+    writeFileSync(sb.log, "");
+    const saved = readFileSync(record(sb), "utf8");
+    const result = run(sb, args);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe(`${REFUSAL}\n`);
+    expect(readFileSync(sb.log, "utf8")).toBe("");
+    expect(readFileSync(record(sb), "utf8")).toBe(saved);
+  });
+
+  it("puts off the nightly offer during a trial without a failure", () => {
+    const sb = updatingBox("trial");
+    const result = run(sb, ["check-upgrade-offer"], { WT_INSTALLED_RELEASE_REF: "v1.2.2" });
+    expect(result.status).toBe(75);
+    expect(result.stdout).toBe('{"status":"deferred","reason":"system-update-trial"}\n');
+  });
+
+  it("still lets the box start Waitron during a trial", () => {
+    const sb = updatingBox("trial");
+    const result = run({ ...sb, entry: join(HERE, "../deploy/box/upgrade-restart.sh") }, ["run"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(loggedCalls(sb)).toContainEqual("compose up -d --pull never");
+  });
+
+  it("an upgrade deletes a prepared system update before it renews the host scripts, and a refused one keeps it", () => {
+    const sb = updatingBox("ready");
+    expect(upgrade(sb, { WT_UPGRADE_BUSY: "1" }).status).toBe(1);
+    expect(existsSync(record(sb))).toBe(true);
+    expect(upgrade(sb, { WT_INSTALL_FAIL: "/host/box/upgrades/candidate.mjs" }).status).toBe(1);
+    expect(loggedCalls(sb).filter((call) => call.startsWith("install "))).toHaveLength(1);
+    expect(existsSync(record(sb))).toBe(false);
+  });
+
+  it("an upgrade replaces the system-update files as one set, by the new version's own list", () => {
+    const sb = updatingBox("ready");
+    writeFileSync(join(sb.root, "etc/waitron-system"), "2026-12-20\n");
+    const box = join(sb.root, "host/box");
+    mkdirSync(join(box, ".system-update.recipe/set"), { recursive: true });
+    symlinkSync(".system-update.recipe/set", join(box, "system-update"));
+    // The disk check that starts the box is not renewed.
+    writeFileSync(join(box, "disk-start.mjs"), "old\n");
+    const files = ["disk-start.mjs", "system/added.mjs"];
+    const newer = join(sb.root, "newer-waitron.sh");
+    const list = /^BOX_SYSTEM_UPDATE_FILES=.*$/m;
+    const script = readFileSync(SCRIPT, "utf8");
+    writeFileSync(newer, script.replace(list, `BOX_SYSTEM_UPDATE_FILES="${files.join(" ")}"`));
+    const env = { WT_SELF_SCRIPT: newer };
+
+    expect(upgrade(sb, { ...env, WT_DRIVER_MISSING: "/system/added.mjs" }).status).toBe(1);
+    expect(readlinkSync(join(box, "system-update"))).toBe(".system-update.recipe/set");
+
+    const result = upgrade(sb, env);
+    expect(result.status, result.stderr).toBe(0);
+    for (const file of files)
+      expect(readFileSync(join(box, "system-update", file), "utf8")).toMatch(
+        new RegExp(`^source:.*/scripts/box/${file}\n$`),
+      );
+    expect(readFileSync(join(box, "disk-start.mjs"), "utf8")).toBe("old\n");
+    expect(existsSync(join(box, ".system-update.recipe"))).toBe(false);
+  });
+
+  it.each([
+    ["a checked upgrade on a two-system box installs no Debian package on the running system", 1],
+    ["a hand-installed box still gets them", 0],
+  ])("%s", (_name, twoSystems) => {
+    const sb = updatingBox("ready");
+    writeFileSync(join(sb.root, "etc/os-release"), "ID=debian\n");
+    if (twoSystems) writeFileSync(join(sb.root, "etc/waitron-system"), "2026-12-20\n");
+    const noQrencode = join(sb.root, "no-qrencode.sh");
+    writeFileSync(noQrencode, 'command() { [ "$*" != "-v qrencode" ] && builtin command "$@"; }\n');
+    const result = upgrade(sb, {
+      BASH_ENV: noQrencode,
+      WT_LIBATOMIC_MISSING: "1",
+      WT_BLUEZ_MISSING: "1",
+      WT_REALTEK_FIRMWARE_MISSING: "1",
+      WT_FIRMWARE_POLICY: "firmware-realtek:\n  Candidate: 20250410-2",
+    });
+    expect(result.status, result.stderr).toBe(0);
+    const apt = loggedCalls(sb).filter((call) => call.startsWith("apt-get "));
+    const packages = apt.filter((call) => / install /.test(call)).map((c) => c.split(" ").at(-1));
+    if (twoSystems) expect(apt).toEqual([]);
+    else expect(packages).toEqual(["qrencode", "libatomic1", "bluez", "firmware-realtek"]);
+  });
+
+  it("a two-system box whose Docker does not answer is refused before anything is installed", () => {
+    const sb = updatingBox("ready");
+    writeFileSync(join(sb.root, "etc/waitron-system"), "2026-12-20\n");
+    const result = upgrade(sb, { WT_COMPOSE_BROKEN: "1" });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toBe("waitron.sh: Docker or its Compose part does not answer\n");
+    expect(loggedCalls(sb).filter((call) => /^(apt-get|curl) /.test(call))).toEqual([]);
   });
 });
 

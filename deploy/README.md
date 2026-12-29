@@ -62,7 +62,8 @@ sudo bash waitron.sh install
 ```
 
 `install` installs Docker Engine and the compose plugin if they are missing (Debian and Ubuntu only;
-on anything else it says so and exits 2) and enables the daemon at boot. It then fetches `compose.yml`
+on anything else it says so and exits 2), except on a box installed from the USB stick, where it stops
+and installs nothing, and enables the daemon at boot. It then fetches `compose.yml`
 from the ref you are installing, replacing your local copy only after the download succeeds and
 printing a line to say so. It removes an old `.env.example` from the box and keeps `.env`.
 Read `deploy/.env.example` in the repository at the installed ref. The running image
@@ -350,7 +351,8 @@ and confirmation pass, it wipes the box as `reset` does and installs. On a host 
 installs the `libatomic1` package when it is missing, because the host runtime needs it, and, on a
 host that also has systemd, the `bluez` package when it is missing, so the print agent can find
 Bluetooth printers. The current installer also installs missing Realtek firmware on Debian, as
-described above. On a host without apt, install the library that provides `libatomic.so.1` before upgrading, and BlueZ if the
+described above. On a box installed from the USB stick, an upgrade installs no Debian packages.
+On a host without apt, install the library that provides `libatomic.so.1` before upgrading, and BlueZ if the
 box uses Bluetooth printers.
 
 An upgrade, by hand or offered, is refused from a Go live until the live restaurant has opened:
@@ -374,7 +376,10 @@ not open, the command and `status` say "The new version is installed but did not
 cannot be put back." Restore
 and Keep then only try to open the new version again. Install and reset refuse while
 an attempt is held; an install stopped before it recorded anything, such as with Ctrl-C, holds
-nothing, and the next install, reset or offered upgrade goes ahead. On an unfinished setup, Keep continues setup; choose Restore before
+nothing, and the next install, reset or offered upgrade goes ahead. Install and reset also refuse while a box
+installed from the USB stick is trying an updated copy of its Debian system; an offered upgrade then
+waits with the reason `system-update-trial`. A checked upgrade forgets a copy that is prepared but
+not yet tried, so it must be prepared again. On an unfinished setup, Keep continues setup; choose Restore before
 using `--reset install` instead.
 
 The USB recipe installs the script at `/opt/waitron-host/waitron.sh`. Status, Restore and

@@ -171,7 +171,7 @@ Only `WAITRON_DISK_NOT_LOCKED=yes` accepts the reader’s `no-tpm` or `secure-bo
 answer. A failed command or unrecognised answer stops the writer even then.
 It writes EFI and boot partitions, then a marked LUKS2 container holding btrfs with six areas:
 the system (`@rootfs-a`), `/opt`, images, volumes, logs and host state. The kernel, startup image
-and kernel options (`start.cfg`) go in `/boot/a`. The names leave room for a second system, which nothing creates yet. The EFI partition
+and kernel options (`start.cfg`) go in `/boot/a`. A system update makes the second system, `b` (below). The EFI partition
 holds Debian's signed shim (as `BOOTX64.EFI`), GRUB and MokManager, with the start menu, `grub.cfg`,
 beside them. The USB stick starts through the same signed files with a menu of its own. The startup image attempts the chip once and extends register 15 before any empty-password
 bootstrap fallback. With `rd.waitron.not-locked` on the kernel command line it skips the chip attempt, still tries to extend register 15, and carries on if that fails. It does not read the mark in the disk's header. The first-start service accepts bootstrap, completed chip enrolment and an
@@ -285,6 +285,84 @@ Each `upgrade-goes-back` run leaves about 160 MB in the tool container's `/run`,
 no run is going, delete the `/run/waitron-b3-tpm-*` folders there before the next one.
 
 These current-build synthetic checks create no qualified historical release in the index.
+
+## Update a copy of the system and try it
+
+Seven cases in `system-update.mjs` drive the box's own update: its two services
+(`waitron-system-update@prepare` and `@restart`), the trial and the return. They start the services
+directly; the button is not part of them. Six cases start from a copy of one installed disk, which
+the seventh makes.
+
+An update installs something only if the image is older than the day it updates to. So build an image
+with Debian's packages of an earlier day, in a tool container that stays up (its own command
+ends after three hours):
+
+```sh
+docker run -d --name waitron-b3-rehearsal --cpus 4 --memory 8g --memory-swap 8g \
+  --privileged --tmpfs /run:rw,mode=0700,size=512m --tmpfs /tmp:rw,size=2g \
+  waitron-b3-tools:rehearsal sleep infinity
+# Copy in the source and the inputs and install the packages, as in the first section. Then:
+docker exec -w /source waitron-b3-rehearsal sh -c 'printf "%s\n" "[Distribution]" \
+  "LocalMirror=https://snapshot.debian.org/archive/debian/20261101T235959Z" \
+  > deploy/box/mkosi.local.conf'
+docker exec -w /source waitron-b3-rehearsal bash deploy/box/build.sh /inputs /work/output
+```
+
+Never commit `mkosi.local.conf`. Between 1 November and 25 December 2026 Debian released 13.8 and
+new kernels. The recipe still writes yesterday's date on the box, so `B3_SYSTEM_FROM` corrects it.
+
+Make the base disk once. It needs the state archive and release files of `upgrade-goes-back` (above):
+
+```sh
+docker exec -w /source -e B3_INSTALLER_IMAGE=/work/output/waitron-install-dev.img \
+  -e B3_UPGRADE_STATE=/inputs/source-state.tar -e B3_UPGRADE_RELEASE=/inputs/release-0.0.2.tar \
+  -e B3_SYSTEM_FROM=2026-11-01 \
+  waitron-b3-rehearsal node bench/box-installer/run.mjs \
+  --case system-update-base --run-dir /work/system-base
+```
+
+It installs onto a 20 GiB virtual disk, starts the box, loads the archive with its one sale, and
+keeps the disk, the firmware's settings and the emulated chip in `/work/system-base`. Then run any
+case by itself, one at a time, each with a new folder:
+
+```sh
+system_case() {
+  docker exec -w /source -e B3_INSTALLER_IMAGE=/work/output/waitron-install-dev.img \
+    -e B3_SYSTEM_BASE=/work/system-base -e B3_SYSTEM_DATE=2026-12-25 \
+    waitron-b3-rehearsal node bench/box-installer/run.mjs --case "$1" --run-dir "/work/$1"
+}
+system_case system-update-accept
+```
+
+- `system-update-accept`: the update is accepted, and the sale and its fiscal record are unchanged.
+  The case also requires each check by name, the trial's mark and notes that `grub-editenv` reads. Its
+  log gives the free bytes of the system part and the boot part after each step (`A2412_FREE`).
+  Then the box updates once more, from `b` to a new `a`, to the day after `B3_SYSTEM_DATE`, so that
+  day must be over too.
+- `system-update-stopped`: Waitron is kept stopped in the copy. The box must return within the
+  trial's limit, with the reason.
+- `system-update-power-cut`: the power goes while packages are unpacked, once the new disk key's slot
+  is written, and during the trial.
+- `system-update-broken-copy`: a copy with a key for other registers, one with a disk part that does
+  not mount, and one without its kernel. Each time the PC must restart by itself, so a question for
+  the master key fails the case.
+- `system-update-old-system`: after an accepted update, the offered version 0.0.2 is installed and a
+  file in `/usr/local/lib/waitron` changed. The old system, with its older file, must then run 0.0.2.
+  `waitron.sh` does not run: the rehearsal changes that file itself.
+- `system-update-record`: records a start of each system for `scripts/box/system/fixtures/`. Copy
+  everything in the run's `evidence` folder there, except `lost+found`, and update the dates and
+  versions in its README. One case in `start-record.test.mjs` quotes the start of the boot part's id.
+
+The emulated PC gets 4 processors and keeps the box's own time limits. The passes of 29 December 2026
+did not: a patch that is not committed made those limits three times longer, so the trial had thirty
+minutes instead of ten. The return in `system-update-stopped` took about 25 minutes, so a return
+within the real ten minutes has not been shown. These cases, like the upgrade cases, run with QEMU's
+`restrict=off`, which opens the whole network to the emulated PC. The box needs Debian's servers and
+internet time.
+
+Each run prints how long it took, keeps its logs, and deletes its disk, also when it
+fails. The base stays until you delete `/work/system-base`. Allow room for two more copies of its disk
+during `system-update-broken-copy`.
 
 ## Remove the rehearsal resources
 

@@ -97,34 +97,35 @@ Prepare update runs steps 1 to 6, and Update and restart runs step 7, each in a 
 
 | Step | Command | What can go wrong | What the box does |
 | --- | --- | --- | --- |
-| 1. Check | `flock` on `/opt/waitron.upgrade.lock`, held until step 6 ends; no Waitron upgrade waiting; no trial open; the date is later than `/etc/waitron-system`; the chip opened the disk at this start; `df` shows 6 GB free (Assumed enough; the emulator run measures it) | Not enough space, or something else running | Records which, stops |
+| 1. Check | `flock` on `/opt/waitron.upgrade.lock`, held until step 6 ends; no Waitron upgrade waiting; no trial open, by its record or its mark; the date is later than `/etc/waitron-system`; the chip opened the disk at this start; `df` shows 6 GB free (Assumed enough; the emulator run read it only between steps). Then write `usual.env` with the running system, before step 2 removes the other one | Not enough space, or something else running | Records which, stops. Another holder of the lock, or an open trial: stops and records nothing |
 | 2. Copy | Delete the old spare system and its boot folder, then `btrfs subvolume snapshot /@rootfs-a /@rootfs-b` | Power cut | The running system starts, and the next run deletes the half copy |
-| 3. Fetch | In the copy: sources for that date, then `apt-get update` and `apt-get -y --download-only dist-upgrade`, bounded as `apt_get` is: three tries, 5 minutes for the lists, 30 for the packages | No internet, or Debian's store of past versions is down | Records "download", stops |
+| 3. Fetch | In the copy: sources for that date, then `apt-get update` and `apt-get -y --download-only dist-upgrade`, bounded as `apt_get` is: three tries, 5 minutes for the lists, 30 for the packages | No internet, or Debian's store of past versions is down | Records `fetch`, stops |
 | 4. Install | `apt-get -y dist-upgrade` without internet and with `--force-confold`, so a changed settings file never stops on a question; `dpkg --audit`, `apt-get -y autoremove` | A package fails, or hangs (30 minute limit) | The package's name goes to the log. Stops |
-| 5. Start-up files | One `dracut --force --no-hostonly` that names the copy's newest kernel version, as `build.sh` does (without it, dracut builds for the running kernel); if the copy installed no kernel, use the running system's. Then copy the newest kernel and image to `/boot/b`, write `/boot/b/start.cfg` with the copy's own options, and empty the journal; change the system name in the copy's `fstab`; write the date in its `/etc/waitron-system` | Boot part full | Stops |
+| 5. Start-up files | One `dracut --force --no-hostonly` that names the copy's newest kernel version, as `build.sh` does (without it, dracut builds for the running kernel); if the copy installed no kernel, use the running system's. Then copy the newest kernel and image to `/boot/b`, write `/boot/b/start.cfg` with the copy's own options, and empty the journal; change the system name in the copy's `fstab`; write the date in its `/etc/waitron-system`; put the scripts that made the copy in its `/usr/local/lib/waitron/box` | Boot part full | Stops |
 | 6. Disk key | Work out registers 8 and 9 for the copy, add its chip key | This start cannot be reproduced from its own record | Stops. No weaker key is made. After a power cut in a key change, the next start removes a half-done key and keeps a finished one: "The disk key". The copy is not ready either way |
-| 7. Restart | Take the lock again. First what can fail: write `usual.env` with the running system, which repairs a damaged one; copy Wi-Fi and Bluetooth settings again, because days may have passed; note which checks pass now. Then the trial's mark; `once.env` holds `once=b`; `sync`; `systemctl reboot` | A command fails | Clears `once.env`, removes the mark, records the failure |
+| 7. Restart | Take the lock again. Read for up to a minute which checks pass, and refuse with nothing changed unless Waitron's container and its `/health` do. Then what can fail: write `usual.env` with the running system, which repairs a damaged one; copy Wi-Fi and Bluetooth settings again, because days may have passed. Then the trial's mark; `once.env` holds `once=b`; `sync`; `systemctl reboot` | A command fails | Clears `once.env`, records the failure, removes the mark |
 | | | Power cut | Before `once.env`: old system. After it: the trial runs |
 | 8. Trial | `waitron-system-trial.service`, ten minutes | Does not start; or starts, but Waitron does not | Restarts into the old system (below) |
-| 9. Accept | `usual.env` holds `usual=b`, written in place, then remove the trial's mark and close its record | Power cut | Before it: the old system. After it: the new one, even if the record still says "trial". Never neither: the change sits in one disk sector |
+| 9. Accept | `usual.env` holds `usual=b`, written in place, then close the trial's record and remove its mark | Power cut | Before it: the old system. After it: the new one, even if the record still says "trial". Never neither: the change sits in one disk sector |
 
 **The copy's changes happen behind a wall:** `unshare --mount --pid --fork chroot`, with its own `/proc` and `/dev`, no `/sys`, no real `/boot`, `/opt` or sales data, and a `policy-rc.d` that starts no service. It runs under `nice` and `ionice`. `INITRD=No` stops packages building start-up images; step 5 builds one.
 
-**The trial checks** the chip opened the disk, the network has an address, the clock is synchronised, Docker answers, and Waitron's `/health` answers with the same containers as before. It checks only what passed on the old system just before the restart, so an internet fault that was already there does not fail a good update.
+**The trial checks** the chip opened the disk, each kind of network that had an address (cable, Wi-Fi) has one again, the clock is synchronised, Docker answers, and Waitron's `/health` answers with the same containers as before. It checks only what passed on the old system just before the restart, so an internet fault that was already there does not fail a good update. Waitron's container and its `/health` must have passed: otherwise a copy in which Waitron never starts would be accepted.
 
 **Going back:**
 
 - The copy does not start: `panic=30` restarts it after a crash. For a disk the chip will not open, `unlock.sh` compares `rd.waitron.system` with `usual.env` and the trial's mark (above) and, on a trial, restarts instead of asking for the master key. A complete freeze needs the power button, as the approved page says.
 - It starts but a check fails, or a disk part does not mount: `unlock.sh` writes `/run/waitron-trial` when this is a trial, and the service has `ConditionPathExists=/run/waitron-trial`, `DefaultDependencies=no`, `IgnoreOnIsolate=yes`, `WantedBy=sysinit.target`, `TimeoutStartSec=600` and `FailureAction=reboot-force`. **Ran** (reader): an ordinary service never started after a failed mount, and the box stayed in emergency mode; this one restarted it, and without the marker left the box alone.
-- **The trial's script is on the system part,** in `/usr/local/lib/waitron`, and runs with Debian's own `/usr/bin/node`, as the disk check does. It starts before `/opt` is there, so it waits for `/opt` itself, inside its ten minutes.
-- The old system then starts with the trial's mark still on the boot part. A small service, `waitron-system-settle.service`, runs only when that mark is there and this is not the trial: it blanks `once.env`, sees from `usual.env` who won (above), records the result and the reason, and removes the mark.
+- **The trial's script is on the system part,** in `/usr/local/lib/waitron/box`, where the copy step puts it, and runs with Debian's own `/usr/bin/node`, as the disk check does. A Waitron upgrade renews the set in `/opt/waitron-host/box/system-update`; every copy gets that set, so the same version writes and reads the record. It starts before `/opt` is there, so it waits for `/opt` itself, inside its ten minutes.
+- The old system then starts with the trial's mark still on the boot part. A small service, `waitron-system-settle.service`, runs from that set in `/opt` at every start except a trial's. When there is a mark or the record says "trial", it blanks `once.env`, sees from `usual.env` who won (above), records the result and the reason unless the record is already closed, and removes the mark last.
 
 **Left out on purpose.**
 
 - **Going back later, by hand.** No person was found who needs it (lane P). The old system stays on the disk until the next Prepare update. Without this, a system that is weeks old starts only when the menu falls back, because `usual.env` or the usual system's start files are damaged. The approved page asks us to prove that such a system runs today's Waitron, so the rehearsal still proves it (B2.5, case 5), without product code.
 - **A command in `waitron.sh`.** Nobody can reach one.
 - **Docker** stays at its version: its package source is set aside in the copy. See the backlog.
-- **New start-up scripts.** The copy keeps the running system's own (`95waitron`), and no Waitron upgrade renews them either (Read: `deploy/waitron.sh:1158-1194`). The first release that must change them on a box in use adds one copy step here.
+- **New start-up scripts.** The copy keeps the running system's own (`95waitron`), and no Waitron upgrade renews them either (Read: `deploy/waitron.sh:1158-1194`). Nor does one renew the units of the trial and settle services. The first release that must change any of them on a box in use adds one copy step here.
+- **A box that restarts for ever.** If the trial's mark is still there and the usual system's start files no longer load, each start is taken for a trial and never asks for the master key.
 - **A Wi-Fi change made in the ten minutes of a trial that then fails** is lost with the copy.
 - The start program does not change. No watchdog setting: the Lenovo's timer did not restart it. No Debian 14: this stays on 13 until 14 exists and Docker supports it.
 
@@ -150,11 +151,11 @@ The box writes two package sources into the copy: Debian's ordinary servers, and
 | Request to the host service | Who | What it does |
 | --- | --- | --- |
 | `system.read` | person, server | Answers with the running system's date, the state, step, date and reason. "Not supported" without two systems |
-| `system.prepare {date}` | person | Starts `waitron-system-update@prepare.service` with `--no-block` and answers at once, because a request is stopped after 14 seconds (Read: `waitron-box.sh:345-351`). All refusals of step 1 arrive as a state, like a failed download |
-| `system.restart {date}` | person | Refuses if a Waitron upgrade runs or waits, or if the copy is not of that date. Otherwise starts step 7 the same way and answers |
+| `system.prepare {date}` | person | Starts `waitron-system-update@prepare.service` with `--no-block` and answers at once, because a request is stopped after 14 seconds (Read: `waitron-box.sh:345-351`). The refusals of step 1 arrive as a state, like a failed download, except the two that record nothing |
+| `system.restart {date}` | person | Refuses if a Waitron upgrade runs or waits, if Waitron's container or its `/health` does not answer, or if the copy is not of that date. Otherwise starts step 7 the same way and answers |
 
 - **Permission:** `system.manage` (managers and administrators), checked by the server and named in the protocol's table, as for the network requests. The server sends its own tested date; the browser sends none.
-- **State:** `/opt/waitron.system-update.json`, on the shared part. So a reload, another browser, a restart of Waitron and both systems see the same. "Preparing" while its service is not running counts as "available": the box was cut short. A failed step 7 shows as a failed preparation.
+- **State:** `/opt/waitron.system-update.json`, on the shared part. So a reload, another browser, a restart of Waitron and both systems see the same. A failed preparation's reason is `space`, `upgrade_pending`, `date`, `chip`, `check` or the step's own name: `copy`, `fetch`, `install` or `key`. A failed step 7 gives `restart`; a failed trial, the first part of the check's name, or `start`. The service reads the date from `/run/waitron-system-date`, which the request writes first. "Preparing" while its service is not running counts as "available": the box was cut short. A failed step 7 shows as a failed preparation.
 - **Server:** a new `apps/server/src/box-system.ts`, because `boot.ts` is 9 lines under its cap (**Ran**: 4,613 of 4,622). `GET /api/box/health` gains an optional `system` member; `POST /api/box/system/prepare` and `POST /api/box/system/restart` use `askHost`. The server compares the dates and works out the end of "Updated" in venue time. There is no member on a spare or without two systems, so there is no row.
 - **Refusals:** `box_host.*` as today, plus one new code, `box_system.upgrade_pending`, with lane P's sentence. A copy of another date is the general failure, and the page reads again.
 - **After the restart** Waitron starts as after Restart the box: an ordinary stop writes the same mark (Read: `run-server.ts:87-121`). A trial that ends by force may raise today's alert for an unexpected stop.
@@ -233,17 +234,17 @@ After it, nobody can do anything new. A box survives a power cut in the middle o
 
 After it, our emulator can update a whole box and see it return. Nobody at a restaurant can start an update.
 
-- [ ] **B2.1. Make the copy.** New `scripts/box/system/copy.sh`, `update.mjs` and `deploy/box/waitron-system-update@.service`, steps 1 to 6; `apt` in `mkosi.conf`; `build.sh` writes `/etc/waitron-system`. `a package that fails leaves the running system and deletes the copy`; `no internet is reported as a download failure`; `refuses without enough free space`; `refuses while a Waitron upgrade waits`; `refuses a date not newer than the system's`; `refuses when the master key opened the disk`; `a new version of a changed settings file asks nothing`; `the copy's package sources name the end of the date and rank the ordinary servers below it` (emulator case 1 shows the real choice); `an update without a new kernel uses the running system's`; `the start-up image is built for the copy's kernel, not the running one`; `writes the copy's own start.cfg`; `the copy's start.cfg keeps rd.waitron.not-locked on a disk that is not locked`; `the copy's start.cfg on a locked disk never holds rd.waitron.not-locked, even when the running system's file holds it` (A2511: `/boot` is not encrypted, so somebody can add the words there, and a key sealed to a line that holds them would no longer be kept back; decide from the disk's header mark, never from that file).
-- [ ] **B2.2. The notes and the disk.** New `trial.mjs`, step 7, `unlock.sh`, and the boot part's id in `start.cfg` (`install-dev.sh`), because `unlock.sh` has to read the notes before the disk opens and nothing names that part today. `a restart step that fails leaves no trial open`; `a disk that is not locked gets no chip key in the restart step` (A2511); `the restart step repairs a damaged usual.env first`; `changes the start notes in place` (same file, same length: a rename is what GRUB does not see); `refuses to restart into a copy of another date`; `a usual.env that is damaged or names an unknown system is not a trial, so a refused disk asks for the master key`; `a system started because the usual one does not load is not a trial, so a refused disk asks for the master key`; `a refused disk on a trial restarts and never asks for the master key`; and its opposite, `a refused disk on the usual system still asks for the master key`. The boot part's id changes `start.cfg`, so record both starts in `scripts/box/system/fixtures/` again.
-- [ ] **B2.3. The two services.** `deploy/box/waitron-system-trial.service` and `waitron-system-settle.service`, `build.sh`. `a trial with a failing mount returns` (the service's start-up order, run in systemd in a container); `a trial whose /opt is mounted late is not failed`; `accepts only when every check that passed before passes again`; `a check that already failed before does not fail the trial`; `the usual system blanks a once.env that the menu could not`; `the old system reports the trial's reason`.
-- [ ] **B2.4. The upgrade tool.** `deploy/waitron.sh`: carry the new files to a box (a file missing from its lists never reaches one), refuse during a trial, delete a prepared state, install no Debian package. `an upgrade during a trial is refused`; `an upgrade deletes a prepared system update before it renews the host scripts`; `a checked upgrade on a two-system box installs no Debian package on the running system`, and its opposite, `a hand-installed box still gets them`; in `deploy-image-env.test.ts`, `the image and a checked upgrade carry the same system-update files`.
-- [ ] **B2.5. The emulator cases.** `run.mjs` and a new `bench/box-installer/system-update.mjs`, each case on a box holding one sale:
+- [x] **B2.1. Make the copy.** New `scripts/box/system/copy.sh`, `update.mjs` and `deploy/box/waitron-system-update@.service`, steps 1 to 6; `apt` in `mkosi.conf`; `build.sh` writes `/etc/waitron-system`. `a package that fails leaves the running system and deletes the copy`; `no internet is reported as a download failure`; `refuses without enough free space`; `refuses while a Waitron upgrade waits`; `refuses a date not newer than the system's`; `refuses when the master key opened the disk`; `a new version of a changed settings file asks nothing`; `the copy's package sources name the end of the date and rank the ordinary servers below it` (emulator case 1 shows the real choice); `an update without a new kernel uses the running system's`; `the start-up image is built for the copy's kernel, not the running one`; `writes the copy's own start.cfg`; `the copy's start.cfg keeps rd.waitron.not-locked on a disk that is not locked`; `the copy's start.cfg on a locked disk never holds rd.waitron.not-locked, even when the running system's file holds it` (A2511: `/boot` is not encrypted, so somebody can add the words there, and a key sealed to a line that holds them would no longer be kept back; decide from the disk's header mark, never from that file).
+- [x] **B2.2. The notes and the disk.** New `notes.mjs`, step 7 in `update.mjs`, `unlock.sh`, and the boot part's id in `start.cfg` (`install-dev.sh`), because `unlock.sh` has to read the notes before the disk opens and nothing names that part today. `a restart step that fails leaves no trial open`; `a disk that is not locked gets no chip key in the restart step` (A2511); `the restart step repairs a damaged usual.env first`; `changes the start notes in place` (same file, same length: a rename is what GRUB does not see); `refuses to restart into a copy of another date`; `a usual.env that is damaged or names an unknown system is not a trial, so a refused disk asks for the master key`; `a system started because the usual one does not load is not a trial, so a refused disk asks for the master key`; `a refused disk on a trial restarts and never asks for the master key`; and its opposite, `a refused disk on the usual system still asks for the master key`. The boot part's id changes `start.cfg`, so record both starts in `scripts/box/system/fixtures/` again.
+- [x] **B2.3. The two services.** `deploy/box/waitron-system-trial.service` and `waitron-system-settle.service`, `build.sh`. `a trial with a failing mount returns` (the service's start-up order, run in systemd in a container); `a trial whose /opt is mounted late is not failed`; `accepts only when every check that passed before passes again`; `a check that already failed before does not fail the trial`; `the usual system blanks a once.env that the menu could not`; `the old system reports the trial's reason`.
+- [x] **B2.4. The upgrade tool.** `deploy/waitron.sh`: carry the new files to a box (a file missing from its lists never reaches one), refuse during a trial, delete a prepared state, install no Debian package. `an upgrade during a trial is refused`; `an upgrade deletes a prepared system update before it renews the host scripts`; `a checked upgrade on a two-system box installs no Debian package on the running system`, and its opposite, `a hand-installed box still gets them`; in `deploy-image-env.test.ts`, `the image and a checked upgrade carry the same system-update files`.
+- [x] **B2.5. The emulator cases.** `run.mjs` and a new `bench/box-installer/system-update.mjs`, each case on a box holding one sale:
   1. Update to a newer date: accepted, and the sale and its fiscal record are unchanged.
   2. Waitron stopped in the copy: back on the old system within the limit, with the reason.
   3. Power cut during step 4, during the key change of step 6, and while the trial runs: old system each time.
   4. A copy with a wrong key; a copy with a disk part that does not mount; a copy without its kernel: old system each time, no question for the master key.
   5. After an accepted update, upgrade to a newer Waitron that also changes a file in `/usr/local/lib/waitron`; then the rehearsal itself writes the old system into `usual.env`: the old system, with its older file, runs today's Waitron. **This is the proof the approved page asks for.**
-- [ ] **B2.6. Docs.** B3 design §8 and §14, `bench/box-installer/README.md`, `docs/backlog/box.md`, `docs/backlog.md`.
+- [x] **B2.6. Docs.** B3 design §8 and §14, `bench/box-installer/README.md`, `docs/backlog/box.md`, `docs/backlog.md`.
 
 **Guards to run:** `installed-start`, `disk-start`, `upgrade-rehearsal` and `host-entry` in `scripts/box/`; `scripts/waitron-sh.test.mjs`, `scripts/deploy-image-env.test.ts`, `scripts/english-only.test.ts`.
 
@@ -268,7 +269,7 @@ After it, a manager or administrator can prepare and start an update on a box in
 
 ## Rehearsal without a real box
 
-`bench/box-installer` starts a whole installed box in an emulated PC with an emulated security chip and saved firmware settings. It can cut the power, and it already does this for Waitron upgrades (Read: `run.mjs`, `upgrade.mjs`). It lacks the second system and the cases above. It cannot show a real machine's firmware, real speed, or a real restart timer.
+`bench/box-installer` starts a whole installed box in an emulated PC with an emulated security chip and saved firmware settings. It can cut the power, and it already does this for Waitron upgrades (Read: `run.mjs`, `upgrade.mjs`). PR B2 added the second system and the cases above. It cannot show a real machine's firmware, real speed, or a real restart timer.
 
 ## What is proven, and what is not
 
@@ -281,8 +282,10 @@ After it, a manager or administrator can prepare and start an update on a box in
 | **Ran** | 27 December, in an emulated PC: whole Waitron boxes installed and started with the new layout (PR A, "A3, the runs") |
 | **Ran** | The key change and its repair with Debian's real tools, an emulated chip and a file as the disk: stopped after every command of the change and of the repair, then started or changed again. Not tried: power lost inside one `cryptsetup` command |
 | **Read only** | The rest of our own scripts, the host service, the server and the Dashboard. Line numbers are from this branch at `39d3556639`; those in PR A's tasks, from `origin/main` at `598c579f1e` |
-| **Assumed** | The requests, the state file and the settle service: designed here, not tried |
-| **Not proven** | Our own menu and disk layout on a real machine, and a disk that loses its last writes at a real power cut (killing the emulator does not). A whole Waitron box through this update. An old system running a newer Waitron (B2.5, case 5). How long steps 3 to 5 take while a restaurant sells. That 6 GB is enough |
+| **Ran** | 29 December, in an emulated PC: a whole Waitron box updated from `a` to `b`, kept it, then updated again to a new `a`; its sale and fiscal record were unchanged (`system-update-accept`). Free space on the system part, read after each step of the first update, fell by at most 0.44 GB; the most used inside a step was not read. It passed again the same day on the finished code of PR B2 (`ac9b851b91`), with the longer limits of the next row |
+| **Ran** | 29 December, in an emulated PC, on the finished code of PR B2 (`ac9b851b91`): the box returned to its old system each time. The causes: Waitron stopped in the copy (`system-update-stopped`); a wrong key, a disk entry that does not mount, a copy without its kernel (`system-update-broken-copy`); a power cut while installing, while changing the key and during the trial (`system-update-power-cut`). An old system also ran a newer Waitron after an upgrade (`system-update-old-system`). A first run of the power-cut case stopped because the emulated disk no longer answered; the second passed. An emulated PC is slow, so in these runs a patch that is not committed made the box's own time limits three times longer (the trial's ten minutes became thirty) |
+| **Assumed** | The requests: designed here, not tried |
+| **Not proven** | That a box returns within the real ten minutes: with Waitron stopped in the copy, the return took about 25 minutes in the emulated PC. Our own menu and disk layout on a real machine, and a disk that loses its last writes at a real power cut (killing the emulator does not). How long steps 3 to 5 take while a restaurant sells. That 6 GB is enough |
 
 ## What the Lenovo showed
 
@@ -352,18 +355,24 @@ The tests' range was 250-450. The last review added cases for cuts during the re
 
 ### PR B2: The box updates a copy and tries it
 
-The copy, trial and services 340-525 (`network-change.mjs` 421, `storage-host.mjs` 224); the upgrade tool and recipe 50-85 (#4415's `waitron.sh` 69); the rehearsal, which the gate counts as product, 150-220 (`upgrade.mjs` there, 172).
+The copy, trial and services 340-525 (`network-change.mjs` 421, `storage-host.mjs` 224); the upgrade tool and recipe 50-85 (#4415's `waitron.sh` 69); the rehearsal, which the gate counts as product, 150-220 (`upgrade.mjs` there, 172). The build passed those figures, and the watcher raised the limits to 1,000 and 1,260 lines.
 
 ```
 Land-check:
-product: 540-830
-tests: 420-780
+product: 540-1000
+tests: 420-1260
 files:
 - scripts/box/system/*
 - scripts/box/*.test.mjs
+- scripts/box/rig-contract.mjs
+- scripts/box/network-host.mjs
+- scripts/box/network-manager.mjs
 - scripts/waitron-sh.test.mjs
 - scripts/deploy-image-env.test.ts
 - deploy/waitron.sh
+- deploy/README.md
+- .claude/rules/ci.md
+- docs/developers/ci-and-gates.md
 - deploy/box/build.sh
 - deploy/box/install-dev.sh
 - deploy/box/mkosi.conf

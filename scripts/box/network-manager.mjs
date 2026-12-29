@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { isIP } from "node:net";
 import { performance } from "node:perf_hooks";
 
 const NM = "org.freedesktop.NetworkManager";
@@ -57,6 +58,26 @@ export async function networkDevices(bus) {
     devices.push({ path, type, state, name, ip4, ip6, connection });
   }
   return devices;
+}
+
+/** A device's addresses, without those it gives itself when no network answers. */
+export async function networkAddresses(bus, { ip4, ip6 }) {
+  const addresses = [];
+  for (const [path, version] of [
+    [ip4, 4],
+    [ip6, 6],
+  ]) {
+    if (path === "/") continue;
+    const [data] = await bus.get(path, `${NM}.IP${version}Config`, "AddressData");
+    addresses.push(
+      ...data
+        .map((entry) => entry.address.data)
+        .filter(
+          (value) => isIP(value) === version && !/^169\.254\.|^fe[89ab][0-9a-f]:/i.test(value),
+        ),
+    );
+  }
+  return addresses;
 }
 
 export async function networkRadio(bus, devices) {

@@ -148,6 +148,13 @@ describe("parseRigArgs", () => {
       "upgrade-manual",
       "upgrade-power-cut",
       "upgrade-goes-back",
+      "system-update-base",
+      "system-update-accept",
+      "system-update-stopped",
+      "system-update-power-cut",
+      "system-update-broken-copy",
+      "system-update-old-system",
+      "system-update-record",
     ]);
     for (const caseName of RIG_CASES)
       expect(parseRigArgs(["--case", caseName, "--run-dir", "/tmp/r"]).caseName).toBe(caseName);

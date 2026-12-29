@@ -7,7 +7,7 @@ import { URL } from "node:url";
 import { setTimeout, clearTimeout } from "node:timers";
 import { createHash, X509Certificate } from "node:crypto";
 import { appendFileSync, createReadStream } from "node:fs";
-import { mkdir, readFile, writeFile, copyFile, truncate, open, stat } from "node:fs/promises";
+import { mkdir, readFile, writeFile, copyFile, truncate, open, rm, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { DISK_NOT_LOCKED, runDiskCommand } from "../../scripts/box/disk-start.mjs";
@@ -35,10 +35,14 @@ import {
   usbGuestScript,
 } from "../../scripts/box/usb-drive-rig.mjs";
 import { stayedUpCheck } from "./upgrade.mjs";
+import { rehearseSystemUpdate, systemUpdateSettings, takeBase } from "./system-update.mjs";
 
 const { caseName, runDir } = parseRigArgs(process.argv.slice(2));
+const systemCase = caseName.startsWith("system-update-");
+const system = systemCase && systemUpdateSettings(caseName);
 const notLockedCase = caseName === "installed-not-locked";
-const upgradeCase = ["upgrade-manual", "upgrade-power-cut", "upgrade-goes-back"].includes(caseName);
+const upgradeCase =
+  system.making || ["upgrade-manual", "upgrade-power-cut", "upgrade-goes-back"].includes(caseName);
 if (upgradeCase && !process.env.B3_UPGRADE_STATE) throw new Error("B3_UPGRADE_STATE must be set");
 const release = process.env.B3_UPGRADE_RELEASE;
 if (caseName === "upgrade-goes-back" && !release) throw new Error("B3_UPGRADE_RELEASE must be set");
@@ -74,6 +78,7 @@ if (
   caseName === "installed-usb-drive" ||
   caseName === "existing-stick" ||
   caseName === "installer-memory" ||
+  systemCase ||
   upgradeCase
 ) {
   await installedRun();
@@ -363,6 +368,7 @@ async function installedRun() {
   } finally {
     stopTpm();
     process.removeListener("exit", stopTpm);
+    if (systemCase) await rm(tpmRoot, { recursive: true, force: true });
   }
 }
 
@@ -392,7 +398,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
     "-m",
     "4096",
     "-smp",
-    "2",
+    systemCase ? "4" : "2",
     "-nographic",
     "-no-reboot",
     "-smbios",
@@ -404,10 +410,14 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
   }
   common.push("-monitor", "none");
   const target = join(runDir, "target.img");
-  await writeFile(target, "");
-  await truncate(target, 12 * 1024 ** 3);
   const vars = join(runDir, "persistent-vars.fd");
-  await copyFile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", vars);
+  if (systemCase && !system.making) takeBase(system, { target, vars, tpmRoot });
+  else {
+    await writeFile(target, "");
+    // An updated copy needs 6 GB free beside everything the box holds.
+    await truncate(target, (systemCase ? 20 : 12) * 1024 ** 3);
+    await copyFile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", vars);
+  }
   async function retainedKeyProof(target, proof, root, diskUuid) {
     const mounted = join(root, "read-proof");
     const unlocked = join(root, "unlocked");
@@ -598,7 +608,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       "-nic",
       source && !returning
         ? "none"
-        : `user,restrict=${upgradeCase ? "off" : "on"},hostfwd=tcp:127.0.0.1:443-:443`,
+        : `user,restrict=${upgradeCase || systemCase ? "off" : "on"},hostfwd=tcp:127.0.0.1:443-:443`,
     );
     const unitName = source ? "waitron-dev-install" : "waitron-disk-start";
     let observedUnit = await readFile(
@@ -647,7 +657,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       args.push("-drive", `file=${proof},format=raw,if=virtio`);
       args.push(
         "-smbios",
-        `type=11,value=io.systemd.credential.binary:systemd.extra-unit.waitron-dev.service=${Buffer.from(upgradeUnit(upgrade.payload)).toString("base64")}`,
+        `type=11,value=io.systemd.credential.binary:systemd.extra-unit.waitron-dev.service=${Buffer.from(upgradeUnit(upgrade.payload, upgrade.seconds)).toString("base64")}`,
       );
       if (upgrade.stage)
         args.push(
@@ -887,9 +897,10 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
             if (rigLine(serial, marker) !== undefined) done();
           });
         child.once("error", reject);
-        child.once("exit", (code, signal) =>
-          reject(failure ?? new Error(`${name} exited ${code}/${signal} before ${marker}`)),
-        );
+        child.once("exit", (code, signal) => {
+          if (upgrade?.exits && code === 0 && !failure) done();
+          reject(failure ?? new Error(`${name} exited ${code}/${signal} before ${marker}`));
+        });
       });
       return {
         monitor,
@@ -929,7 +940,16 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
       throw error;
     }
   }
-  if (caseName === "installed-refusals") {
+  const rehearseSystem = () =>
+    rehearseSystemUpdate({
+      caseName,
+      settings: system,
+      runDir,
+      paths: { target, vars, tpmRoot, proof },
+      boot,
+    });
+  if (systemCase && !system.making) await rehearseSystem();
+  else if (caseName === "installed-refusals") {
     async function unchanged(name, marker, expected) {
       const before = await diskHash(target);
       let failure;
@@ -1027,9 +1047,13 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
       const { upgradeStage, upgradePayload } = await import("./upgrade.mjs");
       const stage = await boot("upgrade-stage", false, "A950_STAGED", 6300000, undefined, {
         stage: true,
-        payload: upgradeStage({ offered: caseName === "upgrade-goes-back", bucket }),
+        payload: upgradeStage({
+          offered: caseName === "upgrade-goes-back" || system.making,
+          bucket,
+        }),
       });
       await stage.finish();
+      if (systemCase) return rehearseSystem();
       const modes = {
         "upgrade-manual": [
           ["manual", "A950_MANUAL_OK"],

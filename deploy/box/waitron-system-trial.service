@@ -1,0 +1,16 @@
+[Unit]
+Description=Check the updated system on its first start, and return to the old one if it fails
+DefaultDependencies=no
+IgnoreOnIsolate=yes
+ConditionPathExists=/run/waitron-trial
+FailureAction=reboot-force
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/node /usr/local/lib/waitron/box/system/services.mjs trial
+# Without it, each later start of any service would start the ended trial again.
+RemainAfterExit=yes
+TimeoutStartSec=600
+
+[Install]
+WantedBy=sysinit.target

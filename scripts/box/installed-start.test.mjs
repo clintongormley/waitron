@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   mkdtempSync,
   mkdirSync,
   writeFileSync,
@@ -13,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DISK_NOT_LOCKED } from "./disk-start.mjs";
+import { grubNote } from "./system/state.test-support.mjs";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -526,7 +528,7 @@ source() { ran source "$@"; if [[ -f "$BOOT$1" ]]; then . "$BOOT$1"; fi; }
     const steps = (system, panic = 30) => [
       "search --no-floppy --fs-uuid --set=root uuid-of-/dev/vdb2",
       "saved:blank",
-      `linux /${system}/vmlinuz root=UUID=uuid-of-/dev/mapper/waitron-dev-root rootfstype=btrfs rootflags=subvol=@rootfs-${system} rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=installed-luks panic=${panic} rd.waitron.system=${system}`,
+      `linux /${system}/vmlinuz root=UUID=uuid-of-/dev/mapper/waitron-dev-root rootfstype=btrfs rootflags=subvol=@rootfs-${system} rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=installed-luks rd.waitron.boot.uuid=uuid-of-/dev/vdb2 panic=${panic} rd.waitron.system=${system}`,
       `initrd /${system}/initrd.img`,
       "boot",
     ];
@@ -862,9 +864,14 @@ describe("installed startup", () => {
 });
 
 describe("the startup-image unlock", () => {
-  function unlock(env) {
+  function unlock({ boot, ...env }) {
     const folder = mkdtempSync(join(scratch, "unlock-"));
     mkdirSync(join(folder, "devices"));
+    if (boot) {
+      mkdirSync(join(folder, "devices", "test-boot"));
+      for (const [name, text] of Object.entries(boot))
+        if (text !== undefined) writeFileSync(join(folder, "devices", "test-boot", name), text);
+    }
     writeFileSync(join(folder, "devices", "test-luks"), "");
     const marker = join(folder, "waitron-disk-opened");
     const script = join(folder, "unlock.sh");
@@ -879,7 +886,18 @@ describe("the startup-image unlock", () => {
     writeFileSync(join(folder, "console"), "");
     writeFileSync(
       bashEnv,
-      `getarg() { echo "test-luks"; }
+      `getarg() {
+  case "$1" in
+    rd.waitron.luks.uuid=) echo test-luks ;;
+    rd.waitron.boot.uuid=) echo "\${BOOT_ID:-}" ;;
+    rd.waitron.system=) echo "\${SYSTEM:-}" ;;
+  esac
+}
+mount() {
+  echo "mount $*" >> "$WRITES"
+  [ -d "$5" ] && /bin/cp -R "$5/." "$6/"
+}
+umount() { echo "umount $*" >> "$WRITES"; /bin/rm -r "$1"; }
 getargbool() { [ "$*" = "0 rd.waitron.not-locked" ] && [ "\${OPTION:-}" = yes ]; }
 setsid() {
   [ "$1 $2 $3 $4" = "--ctty --wait sh -c" ] || return 1
@@ -901,7 +919,7 @@ setsid() {
       timeout: 5000,
     });
     const calls = readFileSync(writes, "utf8").trim().split("\n");
-    return { result, calls, marker, folder };
+    return { result, calls, marker, folder, trial: existsSync(join(folder, "waitron-trial")) };
   }
 
   it.each([
@@ -971,6 +989,75 @@ setsid() {
     expect(result.status).toBe(1);
     expect(calls).toEqual(["chip", "extend:failed", "reboot"]);
     expect(readFileSync(marker, "utf8")).toBe("failed\n");
+  });
+
+  const onTrial = { "usual.env": grubNote("usual=a\n"), "once.env": grubNote(), trial: "b\n" };
+  const started = { BOOT_ID: "test-boot", SYSTEM: "b", boot: onTrial };
+  const refused = { CHIP_EXIT: "1", OPEN_EXIT: "1" };
+  const asks = (calls) => calls.some((call) => call.startsWith("console "));
+
+  it("a refused disk on a trial restarts and never asks for the master key", () => {
+    const { result, calls, marker, trial } = unlock({ ...started, ...refused });
+    expect(result.status).toBe(1);
+    expect(asks(calls)).toBe(false);
+    expect(calls.at(-1)).toBe("reboot");
+    expect(readFileSync(marker, "utf8")).toBe("failed\n");
+    expect(trial).toBe(true);
+  });
+
+  it.each([
+    ["chip", {}],
+    ["bootstrap", { CHIP_EXIT: "1" }],
+    ["bootstrap", { OPTION: "yes" }],
+  ])("marks a trial whose disk opens by %s, after the chip is closed (%j)", (opening, env) => {
+    const { result, calls, marker, folder, trial } = unlock({ ...started, ...env });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(marker, "utf8")).toBe(`${opening}\n`);
+    expect(trial).toBe(true);
+    const reads = [
+      `mount -t ext4 -o ro,nosuid,nodev,noexec ${folder}/devices/test-boot ${folder}/waitron-boot`,
+      `umount ${folder}/waitron-boot`,
+    ];
+    const closed = calls.findIndex((call) => call.startsWith("extend:"));
+    expect(calls.slice(closed + 1, closed + 3)).toEqual(reads);
+  });
+
+  it("never reads the boot part of a locked disk while the chip can still open it", () => {
+    const { calls, trial } = unlock({ ...started, EXTEND_EXIT: "1" });
+    expect(calls).toEqual(["chip", "extend:chip", "reboot"]);
+    expect(trial).toBe(false);
+  });
+
+  it.each([
+    [
+      "a refused disk on the usual system still asks for the master key",
+      { SYSTEM: "a", boot: onTrial },
+    ],
+    [
+      "a system started because the usual one does not load is not a trial, so a refused disk asks for the master key",
+      { boot: { ...onTrial, trial: undefined } },
+    ],
+    ["a mark that names the other system is not a trial", { boot: { ...onTrial, trial: "a\n" } }],
+    ["a damaged mark is not a trial", { boot: { ...onTrial, trial: "b\nb\n" } }],
+    ["a boot part that does not mount is not a trial", { boot: undefined }],
+    ["a start without the boot part's id is not a trial", { BOOT_ID: "" }],
+    ...[
+      ["missing", undefined],
+      ["damaged", "usual=a\n"],
+      ["empty", grubNote("usual=\n")],
+      ["naming an unknown system", grubNote("usual=c\n")],
+      ["naming two systems", grubNote("usual=b\nusual=a\n")],
+    ].map(([state, usual]) => [
+      `a usual.env that is ${state} is not a trial, so a refused disk asks for the master key`,
+      { boot: { ...onTrial, "usual.env": usual } },
+    ]),
+  ])("%s", (_, change) => {
+    const { result, calls, marker, trial } = unlock({ ...started, ...refused, ...change });
+    expect(result.status, result.stderr).toBe(0);
+    expect(asks(calls)).toBe(true);
+    expect(calls).not.toContain("reboot");
+    expect(readFileSync(marker, "utf8")).toBe("master\n");
+    expect(trial).toBe(false);
   });
 });
 

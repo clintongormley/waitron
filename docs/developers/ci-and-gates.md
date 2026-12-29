@@ -4352,7 +4352,8 @@ In A1509 diagnostic run `43061661754`, flushing alone left lookup timed out; swi
 the runner's resolver let the unchanged HTTP-source acquisition save its set.
 
 Every `apt-get update` and `apt-get install` in a workflow, in `deploy/Dockerfile`, in
-`deploy/waitron.sh` and in the bench's CA probe image (`bench/sqlite-failover/src/probes/linux-binaries.ts`)
+`deploy/waitron.sh` and in the bench's CA probe image (`bench/sqlite-failover/src/probes/linux-binaries.ts`),
+and every apt-get download in `scripts/box/system/copy.sh`,
 runs under an outer `timeout`, and runs again when it stalls or exits non-zero (in the workflow, the
 update and the install run again together), because apt's own read timeout did not end a wait on a
 mirror sending a byte every 5 s. A workflow's `playwright install --with-deps` runs apt itself,
@@ -4415,6 +4416,9 @@ The limits chosen:
   because Docker's packages are large enough that a slow box link can take more than 300 s to fetch.
   The script stops with a message after the third failed attempt, or before the first when neither
   timeout command is installed.
+- In `scripts/box/system/copy.sh`, `download` makes three attempts, each under `timeout`: 300 s for
+  the lists and 1800 s for the packages. The apt-get steps without internet run once, each under a
+  limit.
 
 The same probe with the bound, run 2026-10-08 in the same containers. If the bound did nothing, the
 trickling case would print nothing more after its `Get:1` line until an outside limit killed it, as
