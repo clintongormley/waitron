@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import type { WtToast } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
+import type { AlertView } from "./api/servers-api.js";
 import { DashboardApp } from "./dashboard-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { goLiveAction } from "./screens/go-live-causes.js";
@@ -165,6 +167,119 @@ it("goes to the live Dashboard, as the box now is, and shows what is still to do
   getStillToDo.mockResolvedValue([]);
   reported();
   await vi.waitFor(() => expect(getStillToDo.mock.calls.length).toBeGreaterThan(length));
+});
+
+const packAlert: AlertView = {
+  key: "backup.recovery_pack_not_received",
+  kind: "ongoing",
+  code: "backup.recovery_pack_not_received",
+  params: {},
+  severity: "error",
+  since: null,
+  area: "backup",
+  screen: "backup",
+};
+const refundAlert: AlertView = {
+  key: "incident:1",
+  kind: "event",
+  code: "payment.refund_unresolved",
+  params: { amount: "12.50", paymentRef: "pi_1" },
+  severity: "warning",
+  since: "2026-12-14T12:00:00.000Z",
+  area: "payments",
+};
+const PACK_TEXT = "The recovery pack has not been downloaded, printed or copied.";
+
+/** The restaurant's new pack page, with the missing pack's alert raised since it opened. */
+async function onPackPage() {
+  const { liveData } = stubShellApi(true, "en-GB");
+  let alerts: AlertView[] = [];
+  const listAlerts = vi.fn(async () => ({ visible: true, alerts }));
+  const { find } = await mount(
+    "/go-live",
+    { onboardingIntent: "live" },
+    {
+      liveData,
+      getGoLivePage: async () => ({ live: true }),
+      getBoxHealth: async () => ({ clock: {} }),
+      getStillToDo: async () => ["pack"],
+      listAlerts,
+    },
+  );
+  await vi.waitFor(() => {
+    expect(listAlerts).toHaveBeenCalled();
+    expect(
+      find("dashboard-go-live")?.shadowRoot!.querySelector("dashboard-go-live-pack"),
+    ).toBeTruthy();
+  });
+  await liveData.settled(liveData.interestKeys);
+  /** The alerts change, and the page's own read of them ends. */
+  const read = async (next: AlertView[]) => {
+    alerts = next;
+    const { length } = listAlerts.mock.calls;
+    liveData.invalidate([{ type: "incidents" }]);
+    await vi.waitFor(() => expect(listAlerts.mock.calls.length).toBeGreaterThan(length));
+    await listAlerts.mock.results.at(-1)!.value.catch(() => undefined);
+    await new Promise((done) => setTimeout(done));
+  };
+  await read([packAlert]);
+  const toDashboard = async (detail?: Promise<void>) => {
+    find("dashboard-go-live")!.dispatchEvent(new CustomEvent("go-live-done", { detail }));
+    await vi.waitFor(() => expect(find("dashboard-overview-screen")).not.toBeNull());
+  };
+  /** The message as a person sees it, null while there is none. */
+  const told = async () => {
+    const toast = find("[data-test=alert-toast]") as WtToast;
+    await toast.updateComplete;
+    return toast.shadowRoot!.querySelector(".message")?.textContent ?? null;
+  };
+  const leaveAlerts = (next: AlertView[]) => (alerts = next);
+  return { find, listAlerts, read, toDashboard, told, leaveAlerts };
+}
+
+it("says nothing on the live Dashboard of an alert that ended while Go live was shown", async () => {
+  const { read, toDashboard, told } = await onPackPage();
+  await read([]);
+  await toDashboard();
+  expect(await told()).toBeNull();
+});
+
+it("says nothing from a list read before the pack's use was reported", async () => {
+  const { listAlerts, read, toDashboard, told, leaveAlerts } = await onPackPage();
+  let reported!: () => void;
+  await toDashboard(new Promise<void>((done) => (reported = done)));
+  expect(await told()).toBeNull();
+  await read([packAlert]);
+  expect(await told()).toBeNull();
+  // The first read after the report fails, which says nothing of whether the alert still stands.
+  listAlerts.mockRejectedValueOnce({ code: "server.internal" });
+  const { length } = listAlerts.mock.calls;
+  leaveAlerts([]);
+  reported();
+  await vi.waitFor(() => expect(listAlerts.mock.calls.length).toBeGreaterThan(length));
+  await new Promise((done) => setTimeout(done));
+  expect(await told()).toBeNull();
+  await read([]);
+  expect(await told()).toBeNull();
+  await read([refundAlert]);
+  expect(await told()).toContain("A card refund of €12.50");
+});
+
+it("still tells of a pack nobody saved, and of another new alert, after Go live", async () => {
+  const { read, toDashboard, told } = await onPackPage();
+  await toDashboard();
+  await vi.waitFor(async () => expect(await told()).toContain(PACK_TEXT));
+  await read([packAlert, refundAlert]);
+  await vi.waitFor(async () => expect(await told()).toContain("A card refund of €12.50"));
+});
+
+it("tells only of the alert that is left when the pack's own has ended", async () => {
+  const { read, toDashboard, told, leaveAlerts } = await onPackPage();
+  await read([]);
+  await read([packAlert, refundAlert]);
+  leaveAlerts([refundAlert]);
+  await toDashboard(Promise.resolve());
+  await vi.waitFor(async () => expect(await told()).toContain("A card refund of €12.50"));
 });
 
 it("keeps the address for somebody signed out by the restart", async () => {

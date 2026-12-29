@@ -208,7 +208,7 @@ import { MonthDownloadNotice } from "./widgets/month-download-notice.js";
 import {
   alertToastStyles,
   alertToastView,
-  makeAlertToastNotice,
+  nextAlertToast,
   type AlertToastNotice,
 } from "./widgets/alert-toast.js";
 import type { DashboardApi } from "./api/client.js";
@@ -1552,10 +1552,12 @@ export class DashboardApp extends LitElement {
       this.#alertQueries.release("listAlerts");
       return;
     }
-    const arrived = this.#alertArrivals.next(response.alerts);
-    this.alerts = response.alerts;
-    if (arrived.length === 0) return;
-    this.alertToast = makeAlertToastNotice(arrived, response.alerts, this.#canOpenScreen);
+    const alerts = (this.alerts = response.alerts);
+    const next = nextAlertToast(this.alertToast, this.#alertArrivals, alerts, this.#canOpenScreen);
+    // Another tone draws the pop-up anew, which drops the focus as its closing does.
+    const redrawn = next?.tone !== this.alertToast?.tone;
+    const toast = redrawn ? this.renderRoot.querySelector("[data-test=alert-toast]") : null;
+    this.#closeToast(toast, () => (this.alertToast = next));
   }
 
   #clearAlerts(): void {
@@ -2420,7 +2422,7 @@ export class DashboardApp extends LitElement {
         }
         ${alertToastView({
           notice: this.alertToast,
-          held: this.accountMenuOpen,
+          held: this.accountMenuOpen || this.#alertArrivals.held,
           alerts: this.alerts,
           canOpen: this.#canOpenScreen,
           activate: (event) => this.#onToastActivate(event),
@@ -2500,7 +2502,10 @@ export class DashboardApp extends LitElement {
     if (live) await this.#probeSession();
     if (this.screen !== "go-live") return;
     this.#selectScreen("overview", () => void this.#focusMain());
-    await reported;
+    await this.#alertArrivals.holdUntil(reported, () => {
+      this.#alertQueries.release("listAlerts");
+      this.#watchAlerts();
+    });
     void this.renderRoot.querySelector("dashboard-still-to-do")?.refresh();
   }
 
