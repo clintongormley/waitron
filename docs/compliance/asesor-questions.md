@@ -2416,7 +2416,7 @@ an email of it is still an original. A full invoice, or its corrective, printed 
 **Also on 2026-12-29 (A2011).** For (d), the bill's own Reprint and the dashboard's Orders now print a receipt's
 original once the box has given up on its print and no email of it may have arrived (`reprintsAsOriginal`, `apps/server/src/owed-receipts.ts`).
 While its print waits, for a receipt nothing has yet tried to print or email and that is not listed as not delivered,
-for a bill still unpaid whose print never gave up, and for one left without paying, they print **DUPLICADO**.
+for one that has already printed, even as a **DUPLICADO**, for a bill still unpaid whose print never gave up, and for one left without paying, they print **DUPLICADO**.
 
 > **(a)** En un establecimiento de hostelería que expide **facturas simplificadas**, cuando varios
 > clientes comparten mesa y desean cada uno su propio justificante, ¿es conforme a derecho expedir una

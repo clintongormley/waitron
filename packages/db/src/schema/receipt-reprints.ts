@@ -4,7 +4,8 @@ import { persons } from "./identity/persons.js";
 import { printJobs } from "./print-jobs.js";
 import { sales } from "./sales.js";
 
-/** Who asked for a receipt copy, or for any receipt from Orders, and which document job carries it. */
+/** Who asked for a receipt copy, any receipt from Orders, or a refund slip printed again, and which
+ * document job carries it. */
 export const receiptReprints = table(
   "receipt_reprints",
   {

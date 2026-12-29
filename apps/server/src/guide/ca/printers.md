@@ -230,7 +230,7 @@ Si el tauler ha registrat la devolució en aquest calaix, el recompte ja la incl
 Si has fet un altre moviment d’efectiu a mà, [registra-ho a la caixa](table-service.md#drawer-cash-entry).
 
 Tria **Torna a imprimir** per enviar un tiquet a una altra impressora de tiquets
-activa. Si ja s’ha imprès, o és possible que s’hagi imprès, obtindràs una còpia marcada. Per obtenir una còpia A4
+activa. Si ja s’ha imprès l’original, o és possible que s’hagi imprès, obtindràs una còpia marcada. Per obtenir una còpia A4
 d’una factura enviada a una impressora de tiquets, ves a **Comandes**.
 
 Pots triar paper més estret per als comprovants de pagament, els tiquets de devolució,
