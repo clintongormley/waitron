@@ -127,6 +127,14 @@ done
 for unit in docker.service docker.socket; do
   install -D -m 0644 "$repo/deploy/box/docker-waitron-disk.conf" "$root/etc/systemd/system/$unit.d/waitron-disk.conf"
 done
+# On the system part itself: a trial's checks must run even if /opt is never mounted.
+for module in system/services system/checks system/trial system/notes system/state disk-start disk-key disk-recovery-key disk-state preboot network-manager upgrades/contracts upgrades/copy upgrades/transaction; do
+  install -D -m 0644 "$repo/scripts/box/$module.mjs" "$root/usr/local/lib/waitron/box/$module.mjs"
+done
+for unit in waitron-system-trial waitron-system-settle; do
+  install -m 0644 "$repo/deploy/box/$unit.service" "$root/etc/systemd/system/"
+done
+systemctl --root="$root" enable waitron-system-trial.service waitron-system-settle.service
 install -d -m 0755 "$root/usr/lib/dracut/modules.d/95waitron"
 install -m 0755 "$repo/deploy/box/dracut/95waitron/"*.sh "$root/usr/lib/dracut/modules.d/95waitron/"
 install -m 0644 "$repo/deploy/box/dracut/95waitron/decode-master-key.awk" "$root/usr/lib/dracut/modules.d/95waitron/"

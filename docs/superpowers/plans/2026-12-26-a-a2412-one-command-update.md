@@ -106,7 +106,7 @@ Prepare update runs steps 1 to 6, and Update and restart runs step 7, each in a 
 | 7. Restart | Take the lock again. First what can fail: write `usual.env` with the running system, which repairs a damaged one; copy Wi-Fi and Bluetooth settings again, because days may have passed; note which checks pass now. Then the trial's mark; `once.env` holds `once=b`; `sync`; `systemctl reboot` | A command fails | Clears `once.env`, removes the mark, records the failure |
 | | | Power cut | Before `once.env`: old system. After it: the trial runs |
 | 8. Trial | `waitron-system-trial.service`, ten minutes | Does not start; or starts, but Waitron does not | Restarts into the old system (below) |
-| 9. Accept | `usual.env` holds `usual=b`, written in place, then remove the trial's mark and close its record | Power cut | Before it: the old system. After it: the new one, even if the record still says "trial". Never neither: the change sits in one disk sector |
+| 9. Accept | `usual.env` holds `usual=b`, written in place, then close the trial's record and remove its mark | Power cut | Before it: the old system. After it: the new one, even if the record still says "trial". Never neither: the change sits in one disk sector |
 
 **The copy's changes happen behind a wall:** `unshare --mount --pid --fork chroot`, with its own `/proc` and `/dev`, no `/sys`, no real `/boot`, `/opt` or sales data, and a `policy-rc.d` that starts no service. It runs under `nice` and `ionice`. `INITRD=No` stops packages building start-up images; step 5 builds one.
 
@@ -117,7 +117,7 @@ Prepare update runs steps 1 to 6, and Update and restart runs step 7, each in a 
 - The copy does not start: `panic=30` restarts it after a crash. For a disk the chip will not open, `unlock.sh` compares `rd.waitron.system` with `usual.env` and the trial's mark (above) and, on a trial, restarts instead of asking for the master key. A complete freeze needs the power button, as the approved page says.
 - It starts but a check fails, or a disk part does not mount: `unlock.sh` writes `/run/waitron-trial` when this is a trial, and the service has `ConditionPathExists=/run/waitron-trial`, `DefaultDependencies=no`, `IgnoreOnIsolate=yes`, `WantedBy=sysinit.target`, `TimeoutStartSec=600` and `FailureAction=reboot-force`. **Ran** (reader): an ordinary service never started after a failed mount, and the box stayed in emergency mode; this one restarted it, and without the marker left the box alone.
 - **The trial's script is on the system part,** in `/usr/local/lib/waitron`, and runs with Debian's own `/usr/bin/node`, as the disk check does. It starts before `/opt` is there, so it waits for `/opt` itself, inside its ten minutes.
-- The old system then starts with the trial's mark still on the boot part. A small service, `waitron-system-settle.service`, runs only when that mark is there and this is not the trial: it blanks `once.env`, sees from `usual.env` who won (above), records the result and the reason, and removes the mark.
+- The old system then starts with the trial's mark still on the boot part. A small service, `waitron-system-settle.service`, runs only when that mark is there and this is not the trial: it blanks `once.env`, sees from `usual.env` who won (above), records the result and the reason unless the record is already closed, and removes the mark last.
 
 **Left out on purpose.**
 

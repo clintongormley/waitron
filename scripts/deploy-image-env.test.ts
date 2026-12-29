@@ -1227,6 +1227,31 @@ describe("the host modules a box carries", () => {
     }
   });
 
+  it("the trial's services run from the system part, with exactly the modules they import, and are enabled", () => {
+    const folder = "/usr/local/lib/waitron/box";
+    const modules = only(
+      BUILD,
+      /for module in ([\w/ -]+); do\n\s+install -D -m 0644 "\$repo\/scripts\/box\/\$module\.mjs" "\$root\/usr\/local\/lib\/waitron\/box\/\$module\.mjs"\ndone\n/,
+      "system part's module loop",
+    );
+    expect(
+      modules
+        .split(" ")
+        .map((module) => `${module}.mjs`)
+        .sort(),
+    ).toEqual([...importClosure("system/services.mjs")].sort());
+    for (const name of ["trial", "settle"]) {
+      const unit = `waitron-system-${name}`;
+      expect(read(`deploy/box/${unit}.service`)).toContain(
+        `\nExecStart=/usr/bin/node ${folder}/system/services.mjs ${name}\n`,
+      );
+      expect(BUILD).toMatch(new RegExp(`^for unit in [\\w -]*\\b${unit}\\b[\\w -]*; do$`, "m"));
+      expect(BUILD).toMatch(
+        new RegExp(`^systemctl --root="\\$root" enable .*\\b${unit}\\.service`, "m"),
+      );
+    }
+  });
+
   it("install and a checked upgrade copy storage-host.mjs and exactly what it imports into the folder the image carries them in", () => {
     const listed = only(WAITRON_SH, /^BOX_STORAGE_MODULES="([^"]+)"$/m, "storage module list");
     const modules = listed.split(" ");
