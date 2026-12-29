@@ -1981,6 +1981,8 @@ The owner's answers:
 - **(c)** keeping is the same as for a printed F1: the invoice's database record, from which the invoice can be drawn again. The PDF file sent is not stored;
 - **(d)** to a business customer, before the business regime (Q45) applies, the PDF goes unsigned, with the QR and legend as on paper;
 - **(e)** a retry after a failed or uncertain send is still the original.
+  _2026-12-29 (A2011): no longer so after an uncertain print: once an original may have left paper, every
+  later paper or email says «duplicado» (Q75). An email that may have arrived can still be sent again as the original._
 
 Sources, each found word for word in the BOE or AEAT page fetched 2026-10-07: RD 1619/2012 art. 14.3
 (a duplicate has the original's effect only in art. 14.2's cases, quoted in the design's register);
@@ -2407,6 +2409,12 @@ moves the original there, unmarked, and ends the waiting print. If one of its
 tries, or of the print it was sent again for, failed for a reason other than not connecting, or was never reported, the first paper may be out, so a
 paper staff ask for meanwhile says **DUPLICADO** and the receipt cannot be emailed while that print waits. The dashboard's Print queue can still move it to another printer, unmarked. Once such a print has given up, or its printer was deleted,
 an email of it is still an original. A full invoice, or its corrective, printed again after stopping halfway comes out as an original too.
+
+**Later on 2026-12-29 (A2011).** This replaces the last three sentences above. For (d), once an original may
+have left paper (its print stopped halfway or was never reported, or an office page's outcome is unknown),
+every later paper or email of that sale says **DUPLICADO**: the box's own next try, one moved in Print queue,
+an email, an office page, and a full invoice or its corrective too. A print that never connected
+leaves the next one the original. Q75 asks about a guest left with only a DUPLICADO.
 
 > **(a)** En un establecimiento de hostelería que expide **facturas simplificadas**, cuando varios
 > clientes comparten mesa y desean cada uno su propio justificante, ¿es conforme a derecho expedir una
@@ -4490,6 +4498,20 @@ This records a question; no enquiry has been sent.
 > incorrecto y 0,00 junto al correcto. El total es correcto. ¿Puede quedarse así?
 
 **Proposed interim treatment:** leave the list as it is.
+
+This records a question; no enquiry has been sent.
+
+### Q75. A guest whose only paper says DUPLICADO (added 2026-12-29)
+
+**Why we ask.** When a print stops halfway, the box cannot tell whether paper came out. So that no guest holds two originals, the next paper says DUPLICADO. If the first never came out, that is the guest's only paper. Q19(d) asks a related question.
+
+> Un ticket de 12,00 se queda a medias en la impresora y el sistema no puede saber si el papel salió. Para que el cliente nunca tenga dos originales, el siguiente papel lleva la mención «duplicado» (artículo 14.4 del RD 1619/2012).
+>
+> **(a)** Si el primero no llegó a salir, ¿puede quedarse el cliente solo con un papel que dice «duplicado»? ¿Es válido como entrega de su factura?
+>
+> **(b)** ¿Vale lo mismo para una factura completa y para su rectificativa, y si se envía por correo?
+
+**Proposed interim treatment:** print DUPLICADO whenever an original may be out.
 
 This records a question; no enquiry has been sent.
 

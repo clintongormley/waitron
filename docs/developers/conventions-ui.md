@@ -2729,16 +2729,17 @@ The printer-job action makes a marked copy of a completed original on an active 
 An original that printed or has an active retry blocks another original retry. Exhausted attempts
 without one of those reservations may retry on their retained printer or another active printer,
 unless an email of the sale is on its way, or its original was sent by email or, except for a full
-invoice, may have arrived.
-The retry is laid out again from the sale and still unmarked (`reprintJobOn`,
-`apps/server/src/print-job-reprint.ts`). An original still waiting on a disabled printer, or on a
+invoice, may have arrived, or the receipt was since cancelled or made a full invoice.
+The retry is laid out again from the sale (`reprintJobOn`, `apps/server/src/print-job-reprint.ts`).
+It is still the original, unless one may already have left paper (`originalMayBeOut`,
+`packages/printing/src/outbox.ts`): then it prints as a marked copy, as every later paper or email of the sale does. An original still waiting on a disabled printer, or on a
 USB or Bluetooth printer no agent sees, may be moved to another printer the same way; the move ends it on its own printer
 in the transaction that queues the reprint.
 An email of the original ends such a print too, at a disabled printer or when it was asked for over
 a minute ago and was never handed to an agent or could not connect, unless a try may have printed: it
 failed for a reason other than not connecting, or was never reported (`originalsEmailMayEnd`,
 `apps/server/src/owed-receipts.ts`). `claimPrintJobs` marks the job for an earlier such try, and
-`resendPrintJob` the job it queues. If that email then fails, a receipt's next `/reprint` is the original.
+`insertPrintJob` an original queued after one; `claimInvoicePrintJobs` hands a marked job out as a marked copy. If that email then fails, a receipt's next `/reprint` is the original.
 For a receipt that stands, `/reprint` on another printer moves such a print there, still as the original;
 where a try may have printed, it prints a marked copy.
 

@@ -557,7 +557,8 @@ A1566's layout (#4163), and the same invoice as Apple Raster at 600 dpi.
 On 2026-11-25 (build `c8feeb29c9`) a test page printed. With no paper, the till, the alert and Print Queue said so within
 about 20 seconds and the invoice printed by itself once paper was back. With the power cut mid-print, the
 delivery became `unknown` after two minutes and nothing was sent again; the printer printed nothing when it came back, and Orders printed the
-invoice unmarked, as the original.
+invoice unmarked, as the original. _2026-12-29 (A2011): after an unknown outcome like this one, the next
+page or email now says DUPLICADO, though nothing came out ([limits](fiscal.md#uncertain-receipt-delivery))._
 
 How long the box takes to draw a page (A553, measured 2026-11-20 on the Lenovo M710q, i7-7700T):
 the server's `renderInvoicePage` from main `58508d7fe8`, bundled as the server is and run on the

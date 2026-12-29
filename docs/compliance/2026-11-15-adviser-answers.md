@@ -94,6 +94,10 @@ and line behind each claim are in the [evidence table](#evidence) at the end.
   _2026-12-25 (A2392): the same holds for one whose email failed. If an email of a
   receipt may have arrived, the queue refuses to resend its original, and the next print from **Find
   a bill** is a copy._
+  _2026-12-29 (A2011): when a failed print may have left paper, the next print is a copy, not the
+  original, so a guest whose first paper never came out holds only a «duplicado»
+  ([Q75](asesor-questions.md) asks whether that is enough). After a print that never connected,
+  the next is still the original._
 - **The card payment slip (answer 2.2).** The slip the card machine prints is not an invoice. As we
   have it.
 - **"No tax (0%)" (answer 2.3).** The 0% VAT rate exists only for goods donated to non-profits. An

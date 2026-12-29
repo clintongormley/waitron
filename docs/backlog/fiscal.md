@@ -41,9 +41,8 @@ delivery before; on any other bill's receipt, and on a guest's own with no faile
 till while its print was stuck, it says that the receipt is already waiting. So while its printer stays off, a receipt that stopped
 halfway cannot be emailed. A print that never connects gives up after its
 fifth try, about two minutes after the first, or a full invoice's after its first; from then on it no longer counts as waiting.
-Limit: a print that gave up, or whose printer was deleted, after stopping halfway can still be emailed as an original,
-so a guest whose paper did come out can hold two. **Print on another printer** in Print queue moves one that stopped
-halfway as an original too. A full invoice, or its corrective, printed again after stopping halfway comes out as an original.
+Once an original stopped halfway, every later paper or email of that sale says DUPLICADO, whoever asks for it
+([limits](#uncertain-receipt-delivery)).
 A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
 `apps/server/src/owed-receipts.ts`), except one an old box returns, which is listed as soon as its records are back,
 whatever its age. After a restore, a receipt printed since the backup is listed too, and printing it
@@ -1001,22 +1000,21 @@ stands at._
 
 ## Uncertain receipt delivery
 
-Automatic receipt transport retries and manual retries of exhausted original jobs on their own
-printer retain their payload. If a printer printed before its reply was lost, sending those bytes again can produce
-another unmarked sheet. Moving an original still waiting on a disabled or unseen
-printer ends it there and queues it on another printer, laid out again and still unmarked; a waiting job
-whose earlier attempt failed may have printed before its reply was lost, so the move carries the
-same uncertainty. A991 contains repeated original requests and refuses resending a job recorded as
-completed; it does not establish that an uncertain transport attempt printed nothing.
+Once an original may have left paper, every later paper or email of that sale says **DUPLICADO**
+(`originalMayBeOut`, `packages/printing/src/outbox.ts`; A2011, 29 December 2026). A print that never
+connected leaves the next paper the original. Limits:
 
-The server’s Print action on an unchanged reopened bill (`close-reopened`, A2548) can also
-produce a second unmarked full invoice or correction. The printer may have printed before its
-reply was lost, or the old box may have printed after the last copy before an emergency switch.
-Lane L reproduced both with a full invoice on 28 December 2026.
-
-Next action: design recovery for uncertain physical delivery across automatic retries and explicit
-retry actions, retaining the customer's route to a legible invoice. Do not describe the outbox's
-job count as a physical exactly-once printing guarantee.
+- After staff print a copy, the box still prints one more DUPLICADO by itself. After an email it prints nothing more.
+- A receipt still waiting when it is cancelled or made a full invoice prints as an original: its first.
+- A document whose email may have arrived can be emailed again as an original.
+- A guest may hold only a DUPLICADO, when the first paper never came out
+  ([Q75](../compliance/asesor-questions.md)).
+- The till and Orders still record a marked paper as the original's delivery.
+- Print queue's preview shows such a waiting print without DUPLICADO until it is handed to the printer (read, not run).
+- If staff print on another printer while the first is switched off, two DUPLICADO papers come out once it is on again.
+- The server’s Print action on an unchanged reopened bill (`close-reopened`, A2548) can still give a second unmarked
+  full invoice or correction when the old box printed after the last copy before an emergency switch.
+  Lane L reproduced it with a full invoice on 28 December 2026.
 
 ## A1571. What AEAT's answers to real certificates change
 
