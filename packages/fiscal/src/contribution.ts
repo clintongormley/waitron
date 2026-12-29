@@ -141,9 +141,9 @@ export interface FiscalCertificateSeat {
   ): Promise<FiscalCertificateAnswer>;
   /** Remembers that the authority did not accept a certificate, for the card to say. */
   refusal?: {
-    /** The fingerprint of the newest install that `nodeId` finds, or null. */
+    /** Names the certificate of the newest install that `nodeId` finds, or null; `mark` takes it. */
     installed(tx: Transaction, nodeId: string): Promise<string | null>;
-    mark(tx: Transaction, fingerprint: string, at: Date): Promise<void>;
+    mark(tx: Transaction, certificate: string, at: Date): Promise<void>;
     clear(tx: Transaction): Promise<void>;
   };
   /** AEAT's refusal of, and the ongoing expiry alerts for, the newest certificate install on
