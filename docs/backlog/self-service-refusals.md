@@ -621,16 +621,16 @@ Route: Existing: installer-certificate mode already directs the reader to the in
 
 ### Certificate HTTP refusal
 
-Message: `aeat_certificate.refused.aeat_http`. Fix: [certificate](#certificate).
+Message: `aeat_certificate.refused.aeat_fault`, which since 2026-12-29 also covers an HTTP error (`aeat_http`). Fix: [certificate](#certificate).
 
 | Language | Current words |
 | --- | --- |
-| EN | AEAT answered with HTTP error {status}. The current certificate is unchanged. Try again later. |
-| ES | La AEAT ha respondido con el error HTTP {status}. El certificado actual no cambia. Vuelve a intentarlo más tarde. |
+| EN | AEAT answered with an error. |
+| ES | La AEAT ha respondido con un error. |
 
-Wording: `packages/fiscal-verifactu/src/dashboard/strings.ts:80`, `packages/fiscal-verifactu/src/dashboard/strings.ts:166`.
+Wording: `packages/fiscal-verifactu/src/dashboard/strings.ts`.
 
-State: certificate-check.ts:33 groups every VerifactuTransportError of kind http by status. This branch does not restrict the number to a temporary response. Bug-only: no, the response is external. The specific provider remedy is unverified; do not infer it solely from the number.
+State: `classify` in certificate-check.ts groups every VerifactuTransportError of kind http by status. This branch does not restrict the number to a temporary response. Bug-only: no, the response is external. The specific provider remedy is unverified; do not infer it solely from the number.
 
 Route: Existing: the installed certificate stays unchanged. Missing: distinguish a retryable response from a persistent refusal using verified response evidence, then name the applicable certificate/connection/administrator step.
 
@@ -1128,6 +1128,10 @@ both material sources and compares database snapshots and write counts after
 child exit. Whole-branch review and current-head CI remain pending; persistent
 network/configuration and external-refusal repair remain open. The audit and
 proposal below retain their original publication state._
+
+_2026-12-29 update (A2595): **Validate certificate** replaces the diagnosis panel. It checks only the
+installed certificate and answers Valid, Not valid and why, or Could not be checked and why. Repair of
+persistent network, configuration and external-refusal failures remains open._
 
 The [proposed diagnostic cut](../superpowers/specs/2026-10-28-a1089-aeat-certificate-diagnosis-design.md)
 separates observed failures from unproved causes. It awaits the owner's choice between a partial

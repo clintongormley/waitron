@@ -879,7 +879,7 @@
   "src/guide-backup-recovery.test.ts": 0.3,
   "src/guide-box-word.test.ts": 0.2,
   "src/guide-catalogue.test.ts": 0.1,
-  "src/guide-certificate-diagnosis.test.ts": 0.2,
+  "src/guide-certificate-validate.test.ts": 0.2,
   "src/guide-content.test.ts": 39.5,
   "src/guide-markdown.test.ts": 0.1,
   "src/guide-pages.test.ts": 6.6,
