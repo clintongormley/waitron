@@ -95,6 +95,8 @@ export const catalanSignInAndShell = {
   "fresh_sign_in.authenticator_hint": "Codi de sis dígits de l’aplicació",
   "fresh_sign_in.authenticator_required":
     "Introdueix el codi actual de l’autenticador. Els codis de recuperació no permeten iniciar un traspàs.",
+  "fresh_sign_in.go_live_authenticator_required":
+    "Introdueix el codi actual de l’autenticador. Els codis de recuperació no permeten passar a En servei.",
   "fresh_sign_in.code_hint": "6 dígits o codi de recuperació",
   "fresh_sign_in.code_no_longer_needed":
     "El teu compte ja no fa servir cap autenticador i no cal cap codi.",
@@ -284,6 +286,8 @@ export const valencianSignInAndShell = {
   "form.factor_required": "Introduïx el codi de l’autenticador o un codi de recuperació",
   "fresh_sign_in.authenticator_required":
     "Introduïx el codi actual de l’autenticador. Els codis de recuperació no permeten iniciar un traspàs.",
+  "fresh_sign_in.go_live_authenticator_required":
+    "Introduïx el codi actual de l’autenticador. Els codis de recuperació no permeten passar a En servei.",
   "fresh_sign_in.use_passkey": "Fes servir la teua clau d’accés",
   "fresh_sign_in.heading": "Confirma que eres tu",
   "login.factor_heading": "Confirma la teua identitat",

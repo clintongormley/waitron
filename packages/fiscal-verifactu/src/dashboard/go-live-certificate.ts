@@ -41,6 +41,7 @@ export class GoLiveCertificate extends LitElement implements GoLiveCertificatePa
       }
       dd {
         margin: 0;
+        font-variant-numeric: tabular-nums;
       }
       .name,
       .bad {
@@ -49,14 +50,14 @@ export class GoLiveCertificate extends LitElement implements GoLiveCertificatePa
       .bad {
         color: var(--wt-color-danger);
       }
-      section {
+      .another {
         margin-block-start: var(--wt-space-5);
       }
       h2 {
         margin: 0 0 var(--wt-space-2);
         font-size: var(--wt-font-size-lg);
       }
-      section > p {
+      .another > p {
         margin: 0 0 var(--wt-space-3);
       }
       .fields {
@@ -178,7 +179,7 @@ export class GoLiveCertificate extends LitElement implements GoLiveCertificatePa
     const heading = (held && this.#unusable(held)?.heading) || "aeat_certificate.title";
     return html`${held === undefined ? nothing : this.#held(held)}<slot></slot>${
         this.#asks
-          ? html`<section>
+          ? html`<section class="another">
               <h2>${t(heading)}</h2>
               ${held ? nothing : html`<p>${t("aeat_certificate.go_live.needed", { name: legalName })}</p>`}
               <div class="fields">
