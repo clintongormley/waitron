@@ -1015,7 +1015,7 @@ describe("waitron.sh and a system update", () => {
 
   it.each([
     ["a checked upgrade on a two-system box installs no Debian package on the running system", 1],
-    ["a hand-installed box still gets them", 0],
+    ["a hand-installed box still gets the ones it needs, without qrencode", 0],
   ])("%s", (_name, twoSystems) => {
     const sb = updatingBox("ready");
     writeFileSync(join(sb.root, "etc/os-release"), "ID=debian\n");
@@ -1033,7 +1033,7 @@ describe("waitron.sh and a system update", () => {
     const apt = loggedCalls(sb).filter((call) => call.startsWith("apt-get "));
     const packages = apt.filter((call) => / install /.test(call)).map((c) => c.split(" ").at(-1));
     if (twoSystems) expect(apt).toEqual([]);
-    else expect(packages).toEqual(["qrencode", "libatomic1", "bluez", "firmware-realtek"]);
+    else expect(packages).toEqual(["libatomic1", "bluez", "firmware-realtek"]);
   });
 
   it("a two-system box whose Docker does not answer is refused before anything is installed", () => {
@@ -2860,6 +2860,66 @@ describe("waitron.sh install and a host without BlueZ", () => {
     ).toHaveLength(3);
     expect(r.stderr.split("\n").filter((l) => l.startsWith(warning))).toHaveLength(1);
     expect(loggedCalls(sb)).not.toContain("systemctl enable --now bluetooth");
+    expect(composeCalls(sb)).toContainEqual(expect.stringMatching(/^up -d --remove-orphans\b/));
+  });
+});
+
+describe("waitron.sh install and a host without qrencode", () => {
+  const apts = (sb) => loggedCalls(sb).filter((c) => c.startsWith("apt-get "));
+  const installQrencode = /^apt-get .* install -y --no-install-recommends qrencode$/;
+  const warning = "waitron.sh: carrying on without the QR code: could not install qrencode";
+
+  function hostWithoutQrencode(options) {
+    const sb = sandbox(options);
+    const hide = join(sb.root, "hide-qrencode.sh");
+    writeFileSync(hide, 'command() { [ "$*" != "-v qrencode" ] && builtin command "$@"; }\n');
+    return { sb, env: { BASH_ENV: hide, WT_STATE_VOLUME_ABSENT: "1" } };
+  }
+
+  it("upgrades a started box to a release without asking apt for qrencode", () => {
+    const { sb, env } = hostWithoutQrencode({ systemd: true });
+    installedBox(sb);
+    const r = run(sb, ["install", "v1.2.3"], {
+      ...signedRelease(sb),
+      ...env,
+      WT_STATE_VOLUME_ABSENT: "",
+      WT_INSTALLED_RELEASE_REF: "v1.2.2",
+    });
+    expect(r.status, r.stderr).toBe(0);
+    expect(loggedCalls(sb)).toContainEqual(expect.stringContaining(" __candidate v1.2.3 "));
+    expect(apts(sb)).toEqual([]);
+    expect(r.stdout).toContain("http://waitron.local/setup/trust");
+  });
+
+  it("refreshes apt's lists before installing qrencode on a first install", () => {
+    const { sb, env } = hostWithoutQrencode();
+    const r = run(sb, ["install"], env);
+    expect(r.status, r.stderr).toBe(0);
+    expect(apts(sb)).toEqual([
+      expect.stringMatching(/^apt-get .* update$/),
+      expect.stringMatching(installQrencode),
+    ]);
+    expect(r.stderr).not.toContain(warning);
+  });
+
+  it("leaves apt alone on a first install of a two-system box", () => {
+    const { sb, env } = hostWithoutQrencode();
+    writeFileSync(join(sb.root, "etc/waitron-system"), "2026-12-20\n");
+    const r = run(sb, ["install"], env);
+    expect(r.status, r.stderr).toBe(0);
+    expect(apts(sb)).toEqual([]);
+  });
+
+  it.each([
+    ["update", { WT_APT_FAIL: "3" }, 0],
+    ["install", { WT_APT_INSTALL_FAIL: "qrencode" }, 3],
+  ])("warns once and carries on with a first install when apt's %s fails", (_step, fail, tries) => {
+    const { sb, env } = hostWithoutQrencode();
+    const r = run(sb, ["install"], { ...env, ...fail });
+    expect(r.status, r.stderr).toBe(0);
+    expect(apts(sb).filter((c) => installQrencode.test(c))).toHaveLength(tries);
+    expect(r.stderr.split("\n").filter((l) => l.startsWith(warning))).toHaveLength(1);
+    expect(r.stdout).toContain("http://waitron.local/setup/trust");
     expect(composeCalls(sb)).toContainEqual(expect.stringMatching(/^up -d --remove-orphans\b/));
   });
 });
