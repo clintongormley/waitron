@@ -1,4 +1,4 @@
-import { RestartWait, restartDialog } from "./restart-dialog.js";
+import { RestartWait, safeNotice, safeDialog } from "./restart-dialog.js";
 import {
   capturePhoneLink,
   closePhoneWindow,
@@ -2080,19 +2080,9 @@ export class DashboardApp extends LitElement {
   override render(): TemplateResult {
     // Nothing while the reload runs: a screen would show the refusal the box's own page explains.
     if (this.reloadingForReplacedBox) return html``;
+    const stop = () => (this.safeEnd = "closed");
     return html`${this.leaveConfirmation()} ${this.#permissionDialog()}
-      ${
-        !this.safeMode || this.safeEnd === "idle" || this.safeEnd === "done"
-          ? nothing
-          : restartDialog({
-              open: this.safeEnd !== "closed",
-              busy: this.safeEnd === "busy",
-              error: this.safeError,
-              endSafeMode: true,
-              stop: () => (this.safeEnd = "closed"),
-              confirm: () => void this.#endSafeMode(),
-            })
-      }
+      ${safeDialog(this.safeMode && this.safeEnd, this.safeError, stop, this.#endSafeMode)}
       <dashboard-recovery-pack-dialog
         .api=${this.api}
         @recovery-pack-closed=${async (event: CustomEvent<Promise<void> | undefined>) => {
@@ -2190,6 +2180,7 @@ export class DashboardApp extends LitElement {
       `;
     }
     if (this.screen === "zone-repair") {
+      const stop = () => (this.safeEnd = "closed");
       return html`${this.leaveConfirmation()}
         <div
           class="login-page"
@@ -2414,7 +2405,7 @@ export class DashboardApp extends LitElement {
     }, 2000);
   }
 
-  async #endSafeMode(): Promise<void> {
+  #endSafeMode = async (): Promise<void> => {
     this.safeEnd = "busy";
     try {
       await this.api.endSafeMode();
@@ -2426,25 +2417,12 @@ export class DashboardApp extends LitElement {
       this.safeError = code === "node.read_only" ? t("mode.safe.read_only") : codeMessage(code);
       this.safeEnd = "confirm";
     }
-  }
-
-  #safeNotice(slot?: string): TemplateResult | typeof nothing {
-    if (!this.safeMode) return nothing;
-    const done = this.safeEnd === "done";
-    const failed = done && this.#safeRestart.failed;
-    return html`<wt-banner
-      data-test="safe-mode"
-      tone="warning"
-      slot=${slot ?? nothing}
-      message=${t(failed ? "mode.safe.failed" : done ? "box_status.restart.done" : "mode.safe.message")}
-      action-label=${failed ? t("update.reload") : done ? "" : t("mode.safe.end")}
-      action-href=${failed ? "/" : nothing}
-      @wt-banner-action=${this.#askEndSafeMode}
-    ></wt-banner>`;
-  }
+  };
 
   #notices(slot?: string): TemplateResult {
-    return html`${this.#diskStopScreen(slot)} ${this.#safeNotice(slot)} ${this.#updateBar(slot)}
+    return html`${this.#diskStopScreen(slot)}
+      ${this.safeMode ? safeNotice(this.safeEnd === "done", this.#safeRestart?.failed, this.#askEndSafeMode, slot) : nothing}
+      ${this.#updateBar(slot)}
       <div class="toast-stack" slot=${slot ?? nothing}>
         ${
           this.saveRefusal === null

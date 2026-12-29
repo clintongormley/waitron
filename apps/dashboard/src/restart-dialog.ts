@@ -78,3 +78,33 @@ export function restartDialog({
     </wt-form-actions>
   </wt-dialog>`;
 }
+
+export function safeDialog(
+  state: string | false,
+  error: string,
+  stop: () => void,
+  confirm: () => void,
+) {
+  if (!state || state === "idle" || state === "done") return nothing;
+  return restartDialog({
+    open: state !== "closed",
+    busy: state === "busy",
+    error,
+    endSafeMode: true,
+    stop,
+    confirm,
+  });
+}
+
+export function safeNotice(done: boolean, failed: boolean, ask: () => void, slot?: string) {
+  failed = done && failed;
+  return html`<wt-banner
+    data-test="safe-mode"
+    tone="warning"
+    slot=${slot ?? nothing}
+    message=${t(failed ? "mode.safe.failed" : done ? "box_status.restart.done" : "mode.safe.message")}
+    action-label=${failed ? t("update.reload") : done ? "" : t("mode.safe.end")}
+    action-href=${failed ? "/" : nothing}
+    @wt-banner-action=${ask}
+  ></wt-banner>`;
+}
