@@ -35,7 +35,7 @@ export function waysWithoutDrawer(
   });
 }
 
-/** What a window says while a refund that no answer came back for may have been made. */
+/** What a window says while a refund that no answer came back for may have succeeded. */
 export const maybeRefunded = (sent?: object) => (sent ? t("bill_refund.unconfirmed") : "");
 
 /** The card an unanswered refund was sent back to. */

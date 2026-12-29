@@ -239,7 +239,7 @@ export const catalanCorrections = {
   "bill_refund.terminal_done": "Retornat al datàfon",
   "bill_refund.approvers_failed":
     "No s’ha pogut carregar la llista de persones que ho poden aprovar.",
-  "bill_refund.unconfirmed": "No hi ha hagut resposta i pot ser que la devolució s’hagi fet.",
+  "bill_refund.unconfirmed": "No hi ha hagut resposta i pot ser que la devolució s’hagi completat.",
   "refund_payout.no_drawer": "Aquest dispositiu no té cap calaix assignat.",
   "refund_payout.pin": "Introdueix un PIN amb permís per fer devolucions en efectiu",
   "bill_refund.done_cash": "Retornats {amount} en efectiu.",
@@ -563,7 +563,7 @@ export const valencianCorrections = {
   "bill_refund.terminal_no_pin":
     "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho ací.",
   "bill_refund.terminal_done": "Retornat en el datàfon",
-  "bill_refund.unconfirmed": "No hi ha hagut resposta i pot ser que la devolució s’haja fet.",
+  "bill_refund.unconfirmed": "No hi ha hagut resposta i pot ser que la devolució s’haja completat.",
   "refund_payout.no_drawer": "Este dispositiu no té cap calaix assignat.",
   "refund_payout.pin": "Introduïx un PIN amb permís per a fer devolucions en efectiu",
   "bill_refund.done_terminal": "S’ha registrat la devolució de {amount} feta en el datàfon.",

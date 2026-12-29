@@ -1458,7 +1458,7 @@ describe("till-bill-refund-dialog: the server's refusals", () => {
     expect(actions(el).error).toBe(codeMessage("bill.refund_exceeds_payment"));
   });
 
-  it("says a refund that got no answer may have been made, and who can approve could not be read", async () => {
+  it("says a refund that got no answer may have succeeded, and who can approve could not be read", async () => {
     const el = await mount();
     el.refusal = { code: "network" };
     await el.updateComplete;

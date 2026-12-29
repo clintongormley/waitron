@@ -209,7 +209,7 @@ export function refundIn(
 export const stillUnanswered = (sent: RefundSubmission | null, balance: BillBalance | null) =>
   sent && balance && refundIn(balance, sent.request.submissionId) ? null : sent;
 
-/** The bill after a refused refund. One that may have been made (`lost`) is never read again
+/** The bill after a refused refund. One that may have succeeded (`lost`) is never read again
  * here: a second read could list the refund that the first one missed. */
 export async function rereadAfterRefusal(
   { payId, billId }: BillRefunding,

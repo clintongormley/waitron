@@ -4128,7 +4128,7 @@ it.each([
   const choose = (method: string) =>
     userEvent.click(sheet().querySelector<HTMLElement>(`[data-way="${method}"]`)!);
   const said = () => sheet().querySelector("wt-form-actions")!.error;
-  const unsure = "The refund got no answer, so it may have been made.";
+  const unsure = "The refund got no answer, so it may have succeeded.";
   const press = async (find: () => Element | null) => {
     await vi.waitFor(() => expect(find()).toBeTruthy());
     pastEarlyPress();

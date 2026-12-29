@@ -874,7 +874,7 @@ t’ho demani i acaba-la abans de confirmar-la a la finestra. Si no tens
 PIN que la registris a Waitron.
 
 Si no hi ha resposta a una devolució, comprova els pagaments del compte abans de tornar-ho a provar. Pot ser que la primera sol·licitud
-ja s’hagi fet.
+ja s’hagi completat.
 
 ## Pren la comanda {#service-steps}
 

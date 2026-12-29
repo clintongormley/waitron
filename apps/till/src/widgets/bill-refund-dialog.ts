@@ -269,7 +269,7 @@ export class TillBillRefundDialog extends LitElement {
   /** The refund of this money, sent from any window, without an answer, until
    * the bill lists it or the box refuses it. */
   @property({ attribute: false }) inDoubt?: RefundSubmission;
-  /** The bill lists the refund that got no answer: the window no longer says it may have been made. */
+  /** The bill lists the refund that got no answer: the window no longer says it may have succeeded. */
   @property({ attribute: false }) listed?: boolean;
   readonly #drawer = new RefundDrawer(this, () => {
     if (this.shownRefusal?.code === "waiter_float.refund_at_till") this.shownRefusal = null;

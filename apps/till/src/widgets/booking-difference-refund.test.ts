@@ -270,7 +270,7 @@ describe("Refund the difference", () => {
     });
     await press('[data-way="cash"]');
     await press("[data-take-off-refund]");
-    await vi.waitFor(() => expect(said("[data-take-off-refusal]")).toMatch(/may have been made/));
+    await vi.waitFor(() => expect(said("[data-take-off-refusal]")).toMatch(/may have succeeded/));
     expect(find('[data-way="cash"]')).toMatchObject({ disabled: true, selected: true });
     await press("[data-take-off-refund]");
     await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());

@@ -650,7 +650,7 @@ it.each([
     if (lost) {
       await vi.waitFor(() =>
         expect(text(inDialog(el, "[data-take-off-refusal]"))).toBe(
-          "The refund got no answer, so it may have been made.",
+          "The refund got no answer, so it may have succeeded.",
         ),
       );
       if (outside) expect(inDialog(el, "[name=outside-note]")).toHaveProperty("disabled", true);

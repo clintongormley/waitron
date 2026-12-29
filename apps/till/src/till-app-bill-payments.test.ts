@@ -11701,7 +11701,7 @@ describe("till-app: giving back a bill payment", () => {
   });
 
   it.each([true, false])(
-    "says a refund that never got an answer may have been made, and gives the same id to the same refund again (chosen drawer %s)",
+    "says a refund that never got an answer may have succeeded, and gives the same id to the same refund again (chosen drawer %s)",
     async (chosen) => {
       const refundBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
       const key = "waitron-dashboard-document-printer:drawer";
@@ -11765,7 +11765,7 @@ describe("till-app: giving back a bill payment", () => {
       if (!over) await openDialog(el, "rest");
       const note = () => inRefund(el, "[name=outside-note]");
       const said = () => inRefund(el, "wt-form-actions")!.error;
-      const unsure = "The refund got no answer, so it may have been made.";
+      const unsure = "The refund got no answer, so it may have succeeded.";
       const opened = () => [!!note(), said()];
       const open = async (doubt = false, id = "pay-1") => {
         if (over) order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
@@ -12106,10 +12106,10 @@ describe("till-app: giving back a bill payment", () => {
   );
 
   const refundUnconfirmedWords = (locale: string) =>
-    locale === "es-ES" ? /puede que se haya hecho/ : /may have been made/;
+    locale === "es-ES" ? /puede que se haya completado/ : /may have succeeded/;
 
   it.each(["en-GB", "es-ES"])(
-    "says a refund may have been made when its resend after no answer is refused by a box handing over, in %s",
+    "says a refund may have succeeded when its resend after no answer is refused by a box handing over, in %s",
     async (locale) => {
       const refundBillPayment = vi
         .fn()
@@ -12133,7 +12133,7 @@ describe("till-app: giving back a bill payment", () => {
   );
 
   it.each(["en-GB", "es-ES"])(
-    "says a refund that got no answer may have been made through a wrong PIN and a box handing over, in %s",
+    "says a refund that got no answer may have succeeded through a wrong PIN and a box handing over, in %s",
     async (locale) => {
       const withPin = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
       const el = await askRefund(
@@ -13325,7 +13325,7 @@ describe("a payment refused over another bill its dishes came from", () => {
   });
 });
 
-it("a payment that may have been made is said of the bill being paid, though its resend was refused over another", async () => {
+it("a payment that may have succeeded is said of the bill being paid, though its resend was refused over another", async () => {
   const { el } = await mountApp({
     getPartyBills: vi
       .fn()
