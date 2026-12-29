@@ -8,12 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, URL } from "node:url";
 import { createHash } from "node:crypto";
 import { offerTrustFixture } from "./offers.test-support.mjs";
-import {
-  confirmBackupRisk,
-  recheckOfferedUpgrade,
-  runUpgradeCli,
-  runUpgradeCliMain,
-} from "./cli.mjs";
+import { confirmUpgrade, recheckOfferedUpgrade, runUpgradeCli, runUpgradeCliMain } from "./cli.mjs";
 
 async function fixture() {
   const root = await fs.mkdtemp(join(tmpdir(), "upgrade-cli-"));
@@ -177,7 +172,7 @@ it("holds an interrupted manual candidate on startup without choosing restore or
         throw new Error("pending Apply must run nothing");
       },
     }),
-  ).rejects.toThrow("resolve the upgrade attempt with restore or keep before installing");
+  ).rejects.toThrow("upgrade pending");
   await fs.mkdir(join(f.directory, "check"));
   await fs.writeFile(join(f.directory, "check", "partial"), "disposable");
   const bin = join(f.root, "bin");
@@ -1050,12 +1045,27 @@ it.each([
   let text = "";
   const output = { write: (chunk) => (text += chunk) };
   input.write(expected ? "\n" : "upgrade\n");
-  const choice = confirmBackupRisk("Backup failed.", input, output);
+  const choice = confirmUpgrade("Backup failed.", "upgrade", input, output);
   input.end(answer + "\n");
   if (expected) expect(await choice).toBe(true);
   else await expect(choice).rejects.toThrow(isTTY ? "not confirmed" : "no terminal to confirm at");
   expect(text).toContain("Backup failed.");
   if (isTTY) expect(text).toContain('type "upgrade" within 60 seconds');
+});
+
+it("asks once for an explicit keep after the new version failed its check", async () => {
+  const { PassThrough } = await import("node:stream");
+  const input = new PassThrough();
+  input.isTTY = true;
+  let text = "";
+  input.write("keep\n");
+  const choice = confirmUpgrade("The new version did not pass its check.", "keep", input, {
+    write: (chunk) => (text += chunk),
+  });
+  input.end("keep\n");
+  expect(await choice).toBe(true);
+  expect(text.match(/type "keep"/g)).toHaveLength(1);
+  expect(text).not.toContain("sales");
 });
 
 it("refuses a silent terminal after one minute", async () => {
@@ -1064,7 +1074,7 @@ it("refuses a silent terminal after one minute", async () => {
   input.isTTY = true;
   vi.useFakeTimers();
   onTestFinished(() => vi.useRealTimers());
-  const choice = confirmBackupRisk("Backup failed.", input, new PassThrough());
+  const choice = confirmUpgrade("Backup failed.", "upgrade", input, new PassThrough());
   const refused = expect(choice).rejects.toThrow("not confirmed");
   await vi.advanceTimersByTimeAsync(60_000);
   input.end("upgrade\n");

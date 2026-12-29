@@ -2,7 +2,6 @@ import { Buffer } from "node:buffer";
 
 const node = "/opt/waitron-host/node/bin/node";
 const cli = `${node} /opt/waitron-host/box/upgrades/cli.mjs`;
-const shell = "bash /opt/waitron-host/waitron.sh";
 const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 const run = (text) => `${node} --input-type=module -e ${quote(text)}`;
 export const stayedUpCheck = `import fs from "node:fs";const until=Date.now()+900000;let last="not read";function poll(){try{last=fs.readFileSync("/var/lib/docker/volumes/waitron_state/_data/recovery.json","utf8");const state=JSON.parse(last);if(state.failures===0&&state.level==="normal"){console.log("B3_STAYED_UP:"+JSON.stringify(state));return;}}catch(e){last=e.message;}if(Date.now()>=until)throw Error("startup counter did not clear: "+last);setTimeout(poll,250);}poll();`;
@@ -54,6 +53,10 @@ if [ "$A950_PROBE" = trial ] && [ "$1" = run ]; then
   if [ "$arg" = trial ]; then echo 'injected trial refusal' >&2; exit 1; fi
  done
 fi
+if [[ "$A950_PROBE" = block || "$A950_PROBE" = restore ]] && [[ "$1" = exec && "\${@: -1}" = sale ]]; then
+ echo 'injected sale refusal' >&2
+ exit 1
+fi
 exec /usr/bin/docker "$@"
 `;
 const shim = String.raw`#!/bin/bash
@@ -63,25 +66,13 @@ for last in "$@"; do :; done
 if [ "$A950_PROBE" != restore ] && [[ "$last" != */copies/0 ]]; then exit 0; fi
 case "$*" in
  *copies/0*)
-  if [ "$A950_PROBE" = block ]; then
-    /opt/waitron-host/node/bin/node -e 'require("node:net").createServer().listen(443,"0.0.0.0",()=>require("node:fs").writeFileSync("/run/a950-port-ready","yes"))' >/run/a950-port.log 2>&1 </dev/null &
-    echo $! >/run/a950-port.pid
-    while [ ! -f /run/a950-port-ready ]; do sleep 0.1; done
-  else
+  if [ "$A950_PROBE" = copy ] || { [ "$A950_PROBE" = restore ] && [[ "$last" != */copies/0 ]]; }; then
     if [ "$A950_PROBE" = restore ]; then touch /var/lib/docker/volumes/waitron_state/_data/partial-restore; sync; fi
     echo A950_CUT >/dev/ttyS0
     sleep infinity
   fi ;;
 esac
 `;
-const failed = `
-rm -f /run/a950-port-ready
-A950_PROBE=block PATH=/opt/waitron-host/probe-bin:$PATH ${apply} >/opt/waitron/held.json
-jq -e '.phase=="awaiting-choice" and .copied==true' /opt/waitron/held.json
-test -z "$(docker ps -q --filter label=com.docker.compose.project=waitron)"
-kill "$(cat /run/a950-port.pid)"
-`;
-
 const app =
   "$(docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml ps -q app)";
 const openHours = `hour=$(date -u +%-H)
@@ -258,13 +249,9 @@ cat /opt/waitron/success.log >&2
 grep -q "Online migration trial passed" /opt/waitron/success.log
 jq -e '.phase=="committed" and .target=="candidate" and ([.checks[]|select(.name=="sale" and .ok==true and .details.total=="1.00" and .details.fiscalRecords==2)]|length)==1' /opt/waitron/success.json
 ${compare}
-${failed}
-${shell} restore
-systemctl start waitron-app.service
-${compare}
-${failed}
-${shell} keep
-systemctl start waitron-app.service
+A950_PROBE=block PATH=/opt/waitron-host/probe-bin:$PATH ${apply} >/opt/waitron/rollback.json
+jq -e '.target=="old" and .restored and (.failure|contains("injected sale refusal"))' /opt/waitron/rollback.json
+${opened}
 ${compare}
 echo A950_MANUAL_OK
 `;
@@ -281,20 +268,15 @@ A950_PROBE=copy PATH=/opt/waitron-host/probe-bin:$PATH ${apply}
 `;
   if (mode === "held")
     return `set -euxo pipefail
-if /usr/local/sbin/waitron-dev-start; then exit 1; fi
-${cli} status /opt/waitron >/opt/waitron/status.json
-jq -e '.phase=="awaiting-choice" and .copied==false' /opt/waitron/status.json
-test -z "$(docker ps -q --filter label=com.docker.compose.project=waitron)"
-${shell} restore
-systemctl start waitron-app.service
+${start}
+${noAttempt}
 ${compare}
 echo A950_HELD_OK
 `;
   if (mode === "restore")
     return `set -euxo pipefail
 ${start}
-${failed}
-A950_PROBE=restore PATH=/opt/waitron-host/probe-bin:$PATH ${shell} restore
+A950_PROBE=restore PATH=/opt/waitron-host/probe-bin:$PATH ${apply}
 `;
   if (mode === "restored")
     return `set -euxo pipefail
@@ -304,7 +286,7 @@ test ! -e /var/lib/docker/volumes/waitron_state/_data/partial-restore
 test -z "$(find /opt/waitron.upgrades -mindepth 1 -maxdepth 1 -print -quit)"
 echo A950_RESTORED_OK
 `;
-  if (mode === "goes-back")
+  if (mode === "goes-back" || mode === "manual-back")
     return `${traced}
 ${start}
 ${keepMoments}
@@ -314,7 +296,11 @@ ${bucket ? bucketBefore : ""}${runningImages} >/opt/waitron/a950-old-images.json
 docker events --filter type=container --format '{{json .}}' >/opt/waitron/a950-events.json &
 events=$!
 ${onceListening(bucket ? killOnceCopied : killOnceDeclared)}
-${applyOffered("0.0.2")}
+${
+  mode === "manual-back"
+    ? `flock -n /opt/waitron.upgrade.lock ${cli} apply /opt/waitron --release 0.0.2 --from 0.0.1 /bin/bash /opt/waitron-host/prepare-next.sh | jq -e 'select(.target=="old" and .restored) | {status:"rolled-back",reason:.failure}' | tee /opt/waitron/a950-outcome.json`
+    : applyOffered("0.0.2")
+}
 # "(running)" here would mean a server too slow for the box's wait, not the one killed above.
 if ! jq -e '.status=="rolled-back" and .reason=="the new version did not open (stopped)"' /opt/waitron/a950-outcome.json; then
  set +e

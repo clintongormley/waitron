@@ -367,29 +367,25 @@ An already-stopped app skips the online trial, so you can repair a broken versio
 the same stopped-copy checks and mandatory sale. The trial copy is discarded and is never
 used for Restore. A leftover trial folder from an interrupted attempt is removed on the next attempt.
 
-If a final stopped-copy check fails, the box stays stopped. Read `sudo bash waitron.sh status`, then choose
-`sudo bash waitron.sh restore` to return to the stopped copy, or `sudo bash waitron.sh keep`
-to start the candidate despite the failed checks. Keep refuses an upgrade to a numbered release
-that has a change of software producer to make, and still uses the ordinary boot guards.
-On a box that has been set up, the copy itself must hold `trading.env`, `venue.db` and `node.db`, and
-both databases must open, before the new version is put in place. If it does not, Keep is refused.
-Restore then puts nothing back and starts the old version again. If the old version does not become
-healthy, for example because it shows the recovery page, Restore reports that and the attempt stays
-held.
-Restore puts back the copied data, Compose configuration and old images; the host clock
-service, the host's USB drive module, AppArmor policy and retained upgrade runtime stay updated. An interrupted restore
-starts again from its copy. On a box that has been set up, Restore first checks that the copy still holds
-`trading.env`, `venue.db` and `node.db`. If one is missing, empty or does not open, Restore names it, removes
-nothing and does not start Waitron. If the checks of an upgrade by hand pass but the new version does
-not open, the command and `status` say "The new version is installed but did not open. The old version
-cannot be put back." Restore
-and Keep then only try to open the new version again. Install and reset refuse while
-an attempt is held; an install stopped before it recorded anything, such as with Ctrl-C, holds
-nothing, and the next install, reset or offered upgrade goes ahead. Install and reset also refuse while a box
-installed from the USB stick is trying an updated copy of its Debian system; an offered upgrade then
-waits with the reason `system-update-trial`. A checked upgrade forgets a copy that is prepared but
-not yet tried, so it must be prepared again. On an unfinished setup, Keep continues setup; choose Restore before
-using `--reset install` instead.
+If the final check fails on a box you’ve set up, Waitron restores the old version and its
+copy automatically. This also applies if the check was interrupted or Waitron was already
+stopped. If the check passes but the new version fails to open, Waitron uses the
+[same comparison as an overnight upgrade](#the-overnight-timer). It keeps the new version
+if Waitron was already stopped, a sale or other record changed, or it cannot compare the
+databases. Once the decision is complete, you can install a later version.
+
+Restore puts back the copied data, Compose configuration and old images. The host clock
+service, USB drive module, AppArmor policy and upgrade runtime stay updated. An interrupted
+restore starts again from its copy. On a configured box, Restore first checks the copy for
+`trading.env`, `venue.db` and `node.db`. If a file is missing, empty or unreadable, Restore
+names it and leaves Waitron closed.
+
+Run `sudo bash waitron.sh status` to see an unfinished attempt. During setup, a failed check
+leaves you the choice of `sudo bash waitron.sh restore` or `sudo bash waitron.sh keep`.
+On a configured box you can choose Keep only if the saved copy fails its check before
+restoration starts. Type `keep` when asked to accept the version that failed its check.
+Keep still applies the usual startup checks and refuses a change of software producer.
+Install and reset refuse while an attempt is pending.
 
 The USB recipe installs the script at `/opt/waitron-host/waitron.sh`. Status, Restore and
 Keep use the retained host runtime and make no bootstrap downloads. For upgrades the box installs by
@@ -397,7 +393,7 @@ itself, see [The overnight timer](#the-overnight-timer).
 
 ## Updating and operating
 
-Run `sudo bash waitron.sh status` to see any upgrade that waits for restore or keep, or that did not open
+Run `sudo bash waitron.sh status` to see any unfinished upgrade
 (`upgrade: none waiting` when there is none), then the commit, requested ref, local build time and GitHub
 commit link for each running Waitron image. `install` and its `update` alias print the same lines
 after the box becomes healthy. Status reads the containers' image IDs, so pulling a newer tag
@@ -425,9 +421,10 @@ starts, before opening the group; it does not monitor running containers. It sta
 `waitron-upgrade-interrupted.service` restarts it when an overnight upgrade fails or is cut off once
 Waitron is closing, or about to. An upgrade disables the
 existing containers' restart policies before recording its attempt, and restores the
-Compose-declared policies when it reopens Waitron. After an overnight upgrade, the new server gets its
+Compose-declared policies when it reopens Waitron. During a checked upgrade, the new server gets its
 policy back only once it has opened, or once the box decides to stay on it. `waitron-upgrade-recovery.service` runs
-before Docker after a restart; a held manual attempt keeps the app stopped for your choice.
+before Docker after a restart. If a manual command exits with an unfinished attempt, it asks
+the service to recover it.
 
 After a fresh installation or `--reset install` whose box comes up healthy, `install`
 deletes each image the app, print agent and tunnel companion ran before it that Docker still holds and
@@ -801,7 +798,8 @@ that the box was upgraded. If a copy fails partway, the result is `rolled-back`.
 cannot prepare or complete an attempt, it prints an error. Check **Waitron version** in **Box
 status** for the most recent completed offered upgrade or rollback.
 
-After a rollback, the box defers that version with `version-returned` and waits for a newer one. An
+After a rollback, including a manual upgrade from one numbered release to another,
+the box defers that version with `version-returned` and waits for a newer one. An
 upgrade cut off once Waitron is closing, or about to, also counts as a rollback if its checks had not ended.
 You can still install the version by hand. The box remembers only the latest result, so an older version
 that failed gets one more attempt if you offer it again. It keeps that result in

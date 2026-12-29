@@ -6969,7 +6969,8 @@ bump starts with a grep for the outgoing version number and `grep -rn 'dialect.j
 **2026-11-12 update:** the historical boot/bucket-only statement below now has the A950
 upgrade data checker as a third caller, and a restore about to place its copy (`writeValidated`) is
 another (2026-11-23); see the current ahead-of-image section above.
-The current [manual Restore/Keep path](../../deploy/README.md#checked-manual-upgrades) also
+**2026-12-29 update.** On a configured box a failed final check triggers Restore automatically.
+The [manual upgrade path](../../deploy/README.md#checked-manual-upgrades) also
 supersedes the earlier one-way-door description below.
 
 ### The box's BOOT path and the bucket rebuild carry an ahead-of-image check; no other migrating path does, and `waitron.sh install <ref>` is a one-way door.

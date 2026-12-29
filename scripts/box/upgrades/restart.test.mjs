@@ -75,7 +75,7 @@ function invoke(mode, { held = false, runtime = true, files = {}, locked, ...kno
 it("holds an unresolved manual attempt before starting any container", () => {
   const result = invoke("run", { held: true });
   expect(result.status).toBe(78);
-  expect(result.stderr).toContain("restore or keep");
+  expect(result.stderr).toContain("upgrade pending");
   expect(result.calls).toContain(`cli.mjs recover ${result.box}`);
   expect(result.calls).not.toContain("docker ");
   expect(readFileSync(`${result.box}.upgrades/interrupted/attempt.json`, "utf8")).toBe("retained");

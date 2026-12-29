@@ -204,6 +204,50 @@ it("records completion before reopening the candidate and removes its recovery c
   expect(await fs.readdir(f.directory)).toEqual(["attempt.json"]);
 });
 
+it("automatically restores a configured box after a failed manual check", async () => {
+  const f = await fixture();
+  const images = await f.host.prepareImages();
+  f.host.prepareImages = async () => ({ ...images, hasVenue: true });
+  f.host.checkCandidate = async () => [{ name: "sale", ok: false }];
+  expect(await applyUpgrade({ ...f.input, mode: "manual" })).toMatchObject({
+    target: "old",
+    restored: true,
+    checks: [{ name: "sale", ok: false }],
+  });
+  expect(await fs.readFile(f.config, "utf8")).toBe("old config");
+});
+
+it.each(["recover", "keep", "lost copy"])("interrupted configured upgrade: %s", async (action) => {
+  const f = await fixture();
+  f.host.checkCandidate = async () => [{ name: "sale", ok: false }];
+  const held = await applyUpgrade({ ...f.input, mode: "manual" });
+  await writeFileDurable(join(f.directory, "attempt.json"), {
+    ...held,
+    phase: "candidate",
+    hasVenue: true,
+  });
+  if (action === "lost copy") {
+    await fs.rm(join(f.directory, "copies/1"));
+    await expect(recoverUpgrade(f.input)).rejects.toThrow("copies/1");
+    const input = { ...f.input, choice: "keep" };
+    await expect(recoverUpgrade({ ...input, confirmKeep: () => false })).rejects.toThrow(
+      "not confirmed",
+    );
+    expect(await recoverUpgrade({ ...input, confirmKeep: () => true })).toMatchObject({
+      target: "candidate",
+    });
+  } else {
+    if (action === "keep")
+      await expect(recoverUpgrade({ ...f.input, choice: "keep" })).rejects.toThrow(
+        "can be restored",
+      );
+    expect(await recoverUpgrade(f.input)).toMatchObject({
+      target: "old",
+      failure: "checks interrupted",
+    });
+  }
+});
+
 it("keeps a failed manual candidate held across a new invocation until restore is chosen", async () => {
   const f = await fixture();
   f.host.checkCandidate = async () => [{ name: "sale", ok: false }];

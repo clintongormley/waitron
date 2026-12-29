@@ -1045,16 +1045,18 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
     }
     if (upgradeCase) {
       const { upgradeStage, upgradePayload } = await import("./upgrade.mjs");
+      const manualBack = caseName === "upgrade-manual" && release;
       const stage = await boot("upgrade-stage", false, "A950_STAGED", 6300000, undefined, {
         stage: true,
         payload: upgradeStage({
-          offered: caseName === "upgrade-goes-back" || system.making,
+          offered: caseName === "upgrade-goes-back" || !!manualBack || system.making,
           bucket,
         }),
       });
       await stage.finish();
       if (systemCase) return rehearseSystem();
       const modes = {
+        "manual-back": [["manual-back", "A950_WENT_BACK_OK"]],
         "upgrade-manual": [
           ["manual", "A950_MANUAL_OK"],
           ["reopened", "A950_REOPENED_OK"],
@@ -1075,7 +1077,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
                 ["opened-again", "A950_OPENED_AGAIN_OK"],
               ]),
         ],
-      }[caseName];
+      }[manualBack ? "manual-back" : caseName];
       for (const [mode, marker] of modes) {
         const guest = await boot(`upgrade-${mode}`, false, marker, 6300000, undefined, {
           payload: upgradePayload(mode, { bucket }),

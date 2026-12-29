@@ -239,10 +239,10 @@ After building the recipe above, run `upgrade-manual` or `upgrade-power-cut` wit
 `B3_UPGRADE_STATE=/inputs/source-state.tar`. Use a separate `--run-dir` for each case.
 The manual case first injects a failed online trial and checks that the app’s container and
 start time, issued sales and open order stay unchanged. It then requires a real online capture
-through the read-only Linux mount and a successful disposable-copy sale, then exercises Restore and
-Keep after an owned port blocker refuses readiness, then checks a normal reboot and the
-restored container restart policies. The power-cut case kills QEMU during
-the initial copy and during restore, then checks the held boot and repeated restore.
+through the read-only Linux mount and a successful disposable-copy sale. It forces the next
+test sale to fail, checks automatic rollback and checks the restart policies after reboot.
+The power-cut case kills QEMU during the initial copy and during restore, then checks that
+Waitron recovers by itself both times.
 The guest needs real internet time synchronisation.
 
 `upgrade-goes-back` takes the same inputs and runs the step that applies an offered version at night
@@ -271,6 +271,11 @@ docker exec -w /source -e B3_INSTALLER_IMAGE=/work/output/waitron-install-dev.im
   waitron-b3-rehearsal node bench/box-installer/run.mjs \
   --case upgrade-goes-back --run-dir /work/goes-back
 ```
+
+For the manual rollback check, run the same command with `--case upgrade-manual` and a fresh
+run directory. With `B3_UPGRADE_RELEASE` set, this case runs the host's manual apply command,
+kills the new server and compares the old images, sales, orders and fiscal records.
+Leave that variable unset for the manual trial and sale checks above.
 
 Add `-e B3_UPGRADE_BUCKET=1` to run the first half of `upgrade-goes-back` with a bucket. The state
 archive must then name the bucket `rehearsal` at `http://127.0.0.1:7070`, region `us-east-1`, with

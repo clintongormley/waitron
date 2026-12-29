@@ -23,7 +23,7 @@ Watch each changed test fail, then pass.
   before every upgrade. Save `assertSingleBox`’s `hasVenue` on the attempt, outside `images`. Keep manual mode and check the lock at each opening.
 - **Failed final check** — In `transaction.mjs`, restore automatically on configured
   boxes, even if already stopped. Do likewise at restart after interrupted checks.
-  Only unfinished setup allows `keep`, subject to the existing producer restriction. Invalid copies leave Waitron closed.
+  Keep requires unfinished setup or a copy that fails validation before restore. In the latter case ask once for confirmation. Keep still refuses producer changes.
   Cover both setup states and recovery in `transaction.test.mjs` around line 263.
 - **Passed checks but failed to open** — Stay if already stopped before upgrading.
   A failure page counts as running. For a new failure, restore only when comparisons
@@ -37,10 +37,9 @@ Watch each changed test fail, then pass.
   only when known. A pending attempt says the upgrade is unfinished. Check
   that wording in the shell, CLI and restart tests. Update the listed guidance.
 
-As in lane A’s PR B, service startup resolves interrupted checks. An interrupted
-manual command can leave the server without automatic restarts until then.
-Manual results stay separate from overnight offers, so the timer can try the
-same release again. Both limits need watcher confirmation before building.
+Watcher clearance, 29 December 16:22 in lane H’s questions.md, also covers the Keep exception above.
+Ask the service to recover an interrupted manual attempt. Record a rollback between numbered
+versions so the overnight offer skips that release and still accepts another.
 
 Adapt the manual and power-cut rehearsals without adding tests of the rehearsal itself. Once lane A frees the emulator, repeat
 `upgrade-goes-back` with manual install for run 2. Kill the new server before it becomes
@@ -49,8 +48,8 @@ Two independent Claude reviews cover restart and data protection. The owner land
 
 ```
 Land-check:
-product: 30-65
-tests: 110-160
+product: 30-90
+tests: 110-200
 files:
 - scripts/box/upgrades/host*.mjs
 - scripts/box/upgrades/transaction*.mjs
