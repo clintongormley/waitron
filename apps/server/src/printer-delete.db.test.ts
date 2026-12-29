@@ -92,6 +92,7 @@ async function snapshot(): Promise<Snapshot> {
   return out;
 }
 
+const MAY_BE_OUT = { reprint_document: '{"mayHavePrinted":true}' };
 /**
  * What deleting `printerId` must leave, written from the spec rather than from the writer: the row
  * kept and switched off, its live jobs ended, their receipts ended, its choices cleared and its
@@ -134,6 +135,7 @@ function afterDelete(
               status: "failed",
               attempts: MAX_DELIVERY_ATTEMPTS,
               last_error: PRINTER_DELETED,
+              ...(row.status === "printing" && row.receipt_copy === 0 && MAY_BE_OUT),
             }
           : row,
       ),

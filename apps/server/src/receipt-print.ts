@@ -19,25 +19,18 @@ import {
 } from "@waitron/db";
 import type { StagedInvoiceDelivery, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
-import {
-  MAX_DELIVERY_ATTEMPTS,
-  PRINTER_DELETED,
-  canResendPrintJob,
-  enqueuePrintJob,
-  esc,
-} from "@waitron/printing";
+import { PRINTER_DELETED, canResendPrintJob, enqueuePrintJob, esc } from "@waitron/printing";
 import type { EscSetting } from "@waitron/printing";
 import { profileAllows, readPrinterEquipment, readPrinterRoles } from "@waitron/layouts";
 import type { PrinterEquipment, ProfilePrinterRole } from "@waitron/layouts";
 import {
   queueCollectionNumber,
   hasOriginalReceiptJob,
-  collectionInput,
+  giveUpReceipt,
   withCollectionNumber,
   joinCollectionNumber,
   releaseCollectionNumber,
 } from "./joined-receipt.js";
-import { formatOrderNumberSlip } from "./order-number-slip.js";
 import { readOrderStateCounts } from "./order-state-counts.js";
 import { readReceiptLanguage } from "@waitron/menu";
 import { AppError, deviceOrigin, resolveReceiptTrim, type Origin } from "@waitron/shared";
@@ -809,29 +802,8 @@ export async function refreshWaitingOriginals(
         .where(and(eq(printJobs.id, job.id), waitingOriginal));
       return true;
     });
-    if (laidOut === undefined) {
-      await tx
-        .update(printJobs)
-        .set({
-          status: "failed",
-          attempts: MAX_DELIVERY_ATTEMPTS,
-          lastError: RECEIPT_OUT_OF_DATE,
-          reprintDocument: sql`case when json_extract(${printJobs.reprintDocument}, '$.mayHavePrinted') then '{"mayHavePrinted":true}' end`,
-          nextAttemptAt: null,
-        })
-        .where(and(eq(printJobs.id, job.id), waitingOriginal));
-      const input = collectionInput(job.document);
-      if (input)
-        await optionalDocument(tx, "refreshWaitingOriginal", job.saleId, () =>
-          enqueuePrintJob(
-            tx,
-            job.printerId,
-            formatOrderNumberSlip(input, job),
-            "collection_ticket",
-            { reprintDocument: job.document, whileSwitchedOff: true },
-          ),
-        );
-    }
+    if (laidOut === undefined)
+      await giveUpReceipt(tx, "refreshWaitingOriginal", job, RECEIPT_OUT_OF_DATE, waitingOriginal);
   }
 }
 

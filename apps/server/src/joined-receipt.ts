@@ -1,12 +1,14 @@
 import { readKitchenLanguage } from "./kitchen-language.js";
-import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
-import { printJobs, type Transaction } from "@waitron/db";
+import { and, eq, gt, isNull, lte, sql, type SQL } from "drizzle-orm";
+import { printers, printJobs, receiptRollColumns, type Transaction } from "@waitron/db";
 import {
   enqueuePrintJob,
+  MAX_DELIVERY_ATTEMPTS,
   PRINT_JOB_MOVED,
   PRINT_RETRY_MAX_WAIT_MS,
   type EscSetting,
 } from "@waitron/printing";
+import { optionalDocument, type OptionalDocumentDiagnostic } from "./optional-document.js";
 import { formatOrderNumberSlip, type CollectionBag } from "./order-number-slip.js";
 import type { PrintJobDocument } from "./print-job-document.js";
 
@@ -25,6 +27,40 @@ export function withCollectionNumber(document: unknown, printer: EscSetting, rec
   return input === undefined
     ? receipt
     : Buffer.concat([formatOrderNumberSlip(input, printer, "partial"), receipt]);
+}
+
+/** Gives up a receipt that cannot be laid out. It keeps only its mark, so no resend repeats a pickup
+ * number it carried, which prints alone instead. */
+export async function giveUpReceipt(
+  tx: Transaction,
+  operation: OptionalDocumentDiagnostic["operation"],
+  job: { id: string; saleId: string; printerId: string; document: unknown },
+  lastError?: string,
+  still?: SQL,
+) {
+  await tx
+    .update(printJobs)
+    .set({
+      status: "failed",
+      attempts: MAX_DELIVERY_ATTEMPTS,
+      lastError,
+      reprintDocument: sql`case when json_extract(${printJobs.reprintDocument}, '$.mayHavePrinted') then '{"mayHavePrinted":true}' end`,
+      nextAttemptAt: null,
+    })
+    .where(and(eq(printJobs.id, job.id), still));
+  const input = collectionInput(job.document);
+  if (!input) return;
+  const itsPrinter = eq(printers.id, job.printerId);
+  const [printer] = await tx.select(receiptRollColumns).from(printers).where(itsPrinter);
+  await optionalDocument(tx, operation, job.saleId, () =>
+    enqueuePrintJob(
+      tx,
+      job.printerId,
+      formatOrderNumberSlip(input, printer!),
+      "collection_ticket",
+      { reprintDocument: job.document, whileSwitchedOff: true },
+    ),
+  );
 }
 
 // Until the receipt arrives, the job ID identifies the sale without marking the slip as its original.

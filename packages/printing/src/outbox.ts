@@ -214,10 +214,8 @@ export async function originalMayBeOut(tx: Transaction, saleId: string): Promise
     ne(invoiceDeliveries.medium, "email"),
     or(eq(invoiceDeliveries.status, "unknown"), eq(invoiceDeliveries.failureCode, "timeout")),
   )}`;
-  const [found] = tx.all<{ out: number }>(
-    sql`select exists (${print}) or exists (${paper}) as out`,
-  );
-  return found!.out === 1;
+  const rows = tx.all<{ out: number }>(sql`select exists (${print}) or exists (${paper}) as out`);
+  return rows[0]!.out === 1;
 }
 
 /**

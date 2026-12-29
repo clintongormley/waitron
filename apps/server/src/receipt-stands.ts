@@ -1,8 +1,7 @@
-import { and, eq, notExists, or, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
+import { and, eq, notExists, or, sql, type SQL } from "drizzle-orm";
+import { alias, type SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { saleReissues, sales, saleVoids, type Transaction } from "@waitron/db";
+import type { invoiceDeliveries } from "@waitron/db";
 import { originalMayBeOut } from "@waitron/printing";
 import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
 
@@ -67,7 +66,9 @@ export async function documentStands(tx: Transaction, saleId: string): Promise<b
   return found.length > 0;
 }
 
-/** Whether an email or office page made now says it is a copy, though recorded as the original. */
-export async function saysCopy(tx: Transaction, saleId: string): Promise<boolean> {
-  return (await originalMayBeOut(tx, saleId)) || !(await documentStands(tx, saleId));
+type Made = Pick<typeof invoiceDeliveries.$inferSelect, "designation" | "saleId">;
+/** Whether an email or office page made now says it is a copy, even one recorded as the original. */
+export async function saysCopy(tx: Transaction, { designation, saleId }: Made): Promise<boolean> {
+  if (designation === "duplicate" || (await originalMayBeOut(tx, saleId))) return true;
+  return !(await documentStands(tx, saleId));
 }

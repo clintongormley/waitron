@@ -382,16 +382,10 @@ describe("resendPrintJob", () => {
   const NO_CONNECTION = "print_job.could_not_connect";
   const NUMBERED = { version: 1, builder: "collection_ticket" };
   const MARK = { mayHavePrinted: true };
+  const BOTH = { ...NUMBERED, ...MARK };
   it.each([
     ["an original stopped halfway", false, true, HALFWAY, null, MARK],
-    [
-      "a numbered original stopped halfway",
-      false,
-      true,
-      HALFWAY,
-      NUMBERED,
-      { ...NUMBERED, ...MARK },
-    ],
+    ["a numbered original stopped halfway", false, true, HALFWAY, NUMBERED, BOTH],
     ["an original taken and never reported", false, true, null, null, MARK],
     ["an original that never connected", false, true, NO_CONNECTION, null, null],
     ["an original refused", false, true, "print_job.connection_refused", null, null],
@@ -484,14 +478,9 @@ describe("resendPrintJob", () => {
   });
 
   it.each([
-    [
-      "marks an original after another print stopped halfway",
-      { lastDeliveryFailure: HALFWAY },
-      MARK,
-    ],
+    ["marks an original after a print stopped halfway", { lastDeliveryFailure: HALFWAY }, MARK],
     ["marks an original after a halfway stop and then no power", { reprintDocument: MARK }, MARK],
     ["marks an original while a second try after no power prints", { status: "printing" }, MARK],
-    ["leaves an original unmarked after another print never connected", { status: "failed" }, null],
     ["marks an original after an office page with an unknown outcome", "unknown", MARK],
     ["marks an original after a paper that timed out", "timeout", MARK],
     ["leaves an original unmarked after a refused office page", "printer_refused", null],

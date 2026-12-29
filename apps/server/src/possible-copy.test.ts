@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeEach, expect, it } from "vitest";
 import {
@@ -20,12 +20,13 @@ import { clearOldPrintPayloads } from "./housekeeping.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { invoiceMail } from "./invoice-mail.js";
 import { reportInvoicePrintJob } from "./invoice-print.js";
+import { queueCollectionNumber } from "./joined-receipt.js";
 import { LiveEvents } from "./live-api.js";
 import { startFreshRounds } from "./owed-receipts.js";
 import { createPairingMode } from "./pairing-mode.js";
 import { mountPrintApi } from "./print-api.js";
 import { printersInTrouble } from "./print-job-trouble.js";
-import { saleReceiptLayout, type LayOutSaleReceipt } from "./receipt-print.js";
+import { DEFAULT_PRINTER, saleReceiptLayout, type LayOutSaleReceipt } from "./receipt-print.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "./testing/full-invoice-fixture.js";
@@ -43,10 +44,12 @@ import { BASIC_ACTIONS } from "./testing/session-device.js";
 
 const HALFWAY = "print_job.stopped_answering";
 const NO_POWER = "print_job.could_not_connect";
+const FAILED = "print_job.delivery_failed";
 const SECRET = "s".repeat(43);
 let venue: OrderVenue;
-let agentId: string;
+const agentId = randomUUID();
 let agent: Hono;
+let paper: string;
 const drawn: (boolean | undefined)[] = [];
 const broken = new Set<string>();
 const layOut: LayOutSaleReceipt = (tx, saleId, ...rest) =>
@@ -62,16 +65,12 @@ useVenueDb({
     venue = await provisionOrderVenue(db);
     await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
     await db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
-    await db
-      .update(deviceProfiles)
-      .set({ capabilities: [...new Set([...BASIC_ACTIONS, "take-cash", "print-receipt"])] });
+    const capabilities = [...new Set([...BASIC_ACTIONS, "take-cash", "print-receipt"])];
+    await db.update(deviceProfiles).set({ capabilities });
     await db.update(printers).set({ transport: "network_tcp", host: "192.0.2.9", pollId: null });
     await db.update(devices).set({ invoicePrinterId: venue.printerId });
-    const [row] = await db
-      .insert(printAgents)
-      .values({ name: "Agent", tokenHash: hashDeviceToken(SECRET) })
-      .returning();
-    agentId = row!.id;
+    const tokenHash = hashDeviceToken(SECRET);
+    await db.insert(printAgents).values({ id: agentId, name: "Agent", tokenHash });
     agent = new Hono();
     mountPrintApi(
       agent,
@@ -110,20 +109,21 @@ async function print(error?: string, wait = "") {
   const [job] = ((await res.json()) as { jobs: { id: string; payload: string }[] }).jobs;
   if (job === undefined) return "nothing";
   const { invoiceClaim } = job as { invoiceClaim?: { token: string } };
-  const outcome =
-    error === undefined ? ({ status: "done" } as const) : { status: "failed" as const, error };
-  await inTx(venue, (tx) =>
-    reportInvoicePrintJob(tx, { agentId, jobId: job.id, outcome, invoiceClaim }),
-  );
-  const bytes = Buffer.from(job.payload, "base64");
-  return decodeTicket(bytes).includes("DUPLICADO") ? "DUPLICADO" : "original";
+  const outcome = error ? { status: "failed" as const, error } : { status: "done" as const };
+  const report = { agentId, jobId: job.id, outcome, invoiceClaim };
+  await inTx(venue, (tx) => reportInvoicePrintJob(tx, report));
+  paper = decodeTicket(Buffer.from(job.payload, "base64"));
+  return paper.includes("DUPLICADO") ? "DUPLICADO" : "original";
 }
 
-async function receipt() {
+async function receipt(number?: number) {
   const { tabId } = await seatedWith(venue, "House salad");
   await payPart(venue, tabId, { cash: "12.00" });
+  const saleId = await saleOf(venue, tabId);
+  const printer = { id: venue.printerId, ...DEFAULT_PRINTER };
+  if (number) await inTx(venue, (tx) => queueCollectionNumber(tx, printer, number, saleId));
   await send(venue.app, venue.cookie, "POST", `/api/sales/${tabId}/receipt`, {});
-  return { tabId, saleId: await saleOf(venue, tabId) };
+  return { tabId, saleId };
 }
 
 it.each([
@@ -138,24 +138,29 @@ it.each([
 });
 
 it("fails only the print whose DUPLICADO cannot be laid out, and hands out the next", async () => {
-  const { saleId } = await receipt();
+  const { saleId } = await receipt(4567);
   await print(HALFWAY);
+  const { saleId: second } = await receipt();
+  const marked = { reprintDocument: { mayHavePrinted: true } };
+  await venue.db.update(printJobs).set(marked).where(eq(printJobs.saleId, second));
   await receipt();
-  broken.add(saleId);
-  expect(await print()).toBe("original");
+  for (const id of [saleId, second]) broken.add(id);
+  await venue.db.update(printJobs).set({ nextAttemptAt: null });
+  expect(await print(undefined, "?wait=5")).toBe("original");
   const [failed] = await venue.db.select().from(printJobs).where(eq(printJobs.saleId, saleId));
-  expect(failed).toMatchObject({
-    status: "failed",
-    attempts: 5,
-    lastDeliveryFailure: "print_job.delivery_failed",
-  });
+  expect(failed).toMatchObject({ status: "failed", attempts: 5, lastDeliveryFailure: FAILED });
   const trouble = await inTx(venue, (tx) => printersInTrouble(tx, new Date()));
   expect(JSON.stringify(trouble)).toContain(venue.printerId);
+  expect([await print(), paper]).toEqual(["original", expect.stringMatching(/^ +\w+\n4567\n$/)]);
 
   broken.clear();
   const later = new Date(Date.now() + 11 * 60_000);
   await startFreshRounds(venue.db, layOut, venue.cfg.nodeId, later, () => {});
   expect(await print()).toBe("DUPLICADO");
+  expect(paper).not.toMatch(/^\s*4567$/m);
+  broken.add(second);
+  await receipt();
+  expect([await print(), await print()]).toEqual(["nothing", "original"]);
 });
 
 it("refuses to resend a receipt since replaced by a full invoice", async () => {
@@ -176,7 +181,10 @@ it("repeats the bytes of a print with no sale", async () => {
   await inTx(venue, (tx) => enqueuePrintJob(tx, venue.printerId, bytes, "sample_receipt"));
   await print(HALFWAY);
   expect(await print()).toBe("original");
-  const [job] = await venue.db.select().from(printJobs).where(isNull(printJobs.saleId));
+  const [job] = await venue.db
+    .select()
+    .from(printJobs)
+    .where(eq(printJobs.printoutKind, "sample_receipt"));
   expect(Buffer.from(job!.payload!)).toEqual(bytes);
 });
 
@@ -192,10 +200,8 @@ const original = async (
   saleId: string,
   to: { medium: "email"; recipient: string } | { medium: "a4"; pagePrinterId: string },
 ) => {
-  const sender = { requestKey: randomUUID(), personId: venue.adminId };
-  const delivery = await inTx(venue, (tx) =>
-    reserveInvoiceDelivery(tx, saleId, { ...sender, ...to }),
-  );
+  const request = { requestKey: randomUUID(), personId: venue.adminId, ...to };
+  const delivery = await inTx(venue, (tx) => reserveInvoiceDelivery(tx, saleId, request));
   expect(delivery.designation).toBe("original");
   return delivery;
 };
@@ -206,8 +212,7 @@ async function email(saleId: string) {
   const mail = invoiceMail({
     db: venue.db,
     readDocument: () => Promise.resolve(FULL_INVOICE_DOCUMENT_FIXTURE),
-    render: ({ document }) =>
-      Promise.resolve({ subject: `${drawn.push(document.duplicate)}`, text: "" }),
+    render: async ({ document }) => ({ subject: `${drawn.push(document.duplicate)}`, text: "" }),
   });
   await mail.compose(delivery, { notAfter: new Date() } as never);
   return said();
@@ -250,9 +255,8 @@ it.each([
   ["was refused", { status: "failed", failureCode: "printer_refused" }, "original"],
 ])("marks an office page after one that %s", async (_name, outcome, says) => {
   const { saleId } = await fullInvoice(venue, { cash: "37.00" });
-  const office = await inTx(venue, (tx) =>
-    insertA4Printer(tx, { agentId, host: `${randomUUID()}.test` }),
-  );
+  const host = `${randomUUID()}.test`;
+  const office = await inTx(venue, (tx) => insertA4Printer(tx, { agentId, host }));
   expect(await officePage(saleId, office, outcome)).toBe("original");
   expect(await officePage(saleId, office, { status: "sent" })).toBe(says);
 });
@@ -261,9 +265,8 @@ it("emails a voided full invoice as the original, and a voided receipt as a copy
   const invoice = await fullInvoice(venue, { cash: "37.00" });
   const { saleId } = await receipt();
   const voided = { reason: "x", voidedAt: new Date().toISOString() };
-  await venue.db
-    .insert(saleVoids)
-    .values([invoice, { saleId }].map((s) => ({ ...voided, saleId: s.saleId })));
-  for (const id of [invoice.saleId, saleId]) forgetPrints(venue, id);
+  const ids = [invoice.saleId, saleId];
+  await venue.db.insert(saleVoids).values(ids.map((id) => ({ ...voided, saleId: id })));
+  for (const id of ids) forgetPrints(venue, id);
   expect([await email(invoice.saleId), await email(saleId)]).toEqual(["original", "DUPLICADO"]);
 });

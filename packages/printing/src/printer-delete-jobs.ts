@@ -27,8 +27,8 @@ export async function endDeletedPrinterJobs(tx: Transaction, printerId: string):
   const ended = await tx.execute<{ id: string }>(sql`
     update print_jobs set status = 'failed', attempts = ${MAX_DELIVERY_ATTEMPTS},
       last_error = ${PRINTER_DELETED}, next_attempt_at = null,
-      last_delivery_failure = iif(status = 'printing', null, last_delivery_failure),
-      last_delivery_failure_at = iif(status = 'printing', null, last_delivery_failure_at)
+      reprint_document = iif(status = 'printing' and receipt_copy = 0,
+        json_set(coalesce(reprint_document, '{}'), '$.mayHavePrinted', json('true')), reprint_document)
     where ${printerDeleteJobPredicate(printerId)} returning id`);
   return ended.rows.map((row) => row.id);
 }

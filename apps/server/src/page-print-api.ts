@@ -253,7 +253,7 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
           );
         if (current === undefined) return undefined;
         return {
-          duplicate: current.designation === "duplicate" || (await saysCopy(tx, current.saleId)),
+          duplicate: await saysCopy(tx, current),
           document: await deps.readInvoiceDocument(tx, current.saleId),
         };
       });

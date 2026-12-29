@@ -1,4 +1,4 @@
-import { withCollectionNumber } from "./joined-receipt.js";
+import { giveUpReceipt, withCollectionNumber } from "./joined-receipt.js";
 import "./errors.js";
 import { skipFinished } from "./kitchen-ticket-claim.js";
 import { randomUUID } from "node:crypto";
@@ -16,7 +16,6 @@ import { AppError } from "@waitron/shared";
 import {
   canResendPrintJob,
   claimPrintJobs,
-  MAX_DELIVERY_ATTEMPTS,
   reportPrintJob,
   resendPrintJob,
   type ClaimedJob,
@@ -52,33 +51,30 @@ export function assertPrintPayload(
 
 /**
  * A sale's receipt, original or copy, resent on its own printer: laid out again from the sale with
- * the job's marking, so it lists every payment taken since. Anything else keeps its bytes.
+ * the job's marking, or `asCopy`, so it lists every payment taken since. Anything else keeps its bytes.
  */
 async function laidOutAgain(
   tx: Transaction,
   layOut: LayOutSaleReceipt,
   jobId: string,
+  asCopy = false,
 ): Promise<{ printerId: string; payload: Uint8Array } | undefined> {
   // Read now: an expired invoice claim may have ended the job since the caller read it.
   const job = (await tx.select().from(printJobs).where(eq(printJobs.id, jobId)))[0]!;
-  const { saleId, receiptCopy, printerId } = job;
-  if (saleId === null || receiptCopy === null || !canResendPrintJob(job)) return undefined;
-  return { printerId, payload: await laidOut(tx, layOut, job, saleId, receiptCopy) };
-}
-
-async function laidOut(
-  tx: Transaction,
-  layOut: LayOutSaleReceipt,
-  job: typeof printJobs.$inferSelect,
-  saleId: string,
-  copy: boolean,
-): Promise<Uint8Array> {
+  const { saleId, receiptCopy, printerId, pageLanguage } = job;
+  if (saleId === null || receiptCopy === null || !(asCopy || canResendPrintJob(job))) return;
   const [printer] = await tx
     .select({ ...receiptRollColumns })
     .from(printers)
-    .where(and(isReceiptPrinter(), eq(printers.id, job.printerId)));
-  const receipt = await layOut(tx, saleId, copy, printer!, job.pageLanguage);
-  return withCollectionNumber(job.reprintDocument, printer!, receipt);
+    .where(and(isReceiptPrinter(), eq(printers.id, printerId)));
+  return {
+    printerId,
+    payload: withCollectionNumber(
+      job.reprintDocument,
+      printer!,
+      await layOut(tx, saleId, receiptCopy || asCopy, printer!, pageLanguage),
+    ),
+  };
 }
 
 /** An email of the sale that leaves no receipt original to print: one on its way, or an original
@@ -207,26 +203,31 @@ export async function claimInvoiceReceipt(
   return { token };
 }
 
-/** Marks as a copy an original whose paper may already be out; `false` when it cannot be laid out. */
-async function markedIfMayBeOut(
+/** Hands out as a copy an original whose paper may be out; gives it up when it cannot be laid out,
+ * handing out nothing, so that is committed before the next claim. */
+async function markPossibleCopy(
   tx: Transaction,
   layOut: LayOutSaleReceipt,
   handed: InvoicePrintJob,
-): Promise<boolean> {
-  const marked = sql`json_extract(${printJobs.reprintDocument}, '$.mayHavePrinted') is not null`;
-  const [job] = await tx
-    .select()
-    .from(printJobs)
-    .where(and(eq(printJobs.id, handed.id), eq(printJobs.receiptCopy, false), marked));
-  const saleId = job?.saleId;
-  if (saleId == null) return true;
-  const payload = await optionalDocument(tx, "markPossibleCopy", saleId, () =>
-    laidOut(tx, layOut, job!, saleId, true),
-  );
-  if (payload === undefined) return false;
-  handed.payload = Buffer.from(payload);
-  await tx.update(printJobs).set({ payload }).where(eq(printJobs.id, handed.id));
-  return true;
+  agentId: string,
+  now: Date,
+): Promise<InvoicePrintJob[]> {
+  const { id, invoiceClaim } = handed;
+  const [job] = await tx.select().from(printJobs).where(eq(printJobs.id, id));
+  const { saleId, receiptCopy, printerId, reprintDocument: document } = job!;
+  const marked = (document as { mayHavePrinted?: true } | null)?.mayHavePrinted;
+  if (saleId === null || receiptCopy !== false || !marked) return [handed];
+  const again = () => laidOutAgain(tx, layOut, id, true);
+  const copy = await optionalDocument(tx, "markPossibleCopy", saleId, again);
+  if (copy !== undefined) {
+    await tx.update(printJobs).set({ payload: copy.payload }).where(eq(printJobs.id, id));
+    return [{ ...handed, payload: Buffer.from(copy.payload) }];
+  }
+  const outcome = { status: "failed", error: "print_job.delivery_failed" } as const;
+  await reportInvoicePrintJob(tx, { agentId, jobId: id, outcome, invoiceClaim }, now);
+  // Given up at once: a print waiting for its next try holds back its printer's later ones.
+  await giveUpReceipt(tx, "markPossibleCopy", { id, saleId, printerId, document });
+  return [];
 }
 
 export async function claimInvoicePrintJobs(
@@ -265,15 +266,7 @@ export async function claimInvoicePrintJobs(
     out.push({ ...job, invoiceClaim: claim });
   }
   // `claimPrintJobs` hands out one job at a time.
-  const handed = out[0]!;
-  if (ctx.layOut === undefined || (await markedIfMayBeOut(tx, ctx.layOut, handed))) return out;
-  const { id: jobId, invoiceClaim } = handed;
-  const outcome = { status: "failed", error: "print_job.delivery_failed" } as const;
-  await reportInvoicePrintJob(tx, { agentId, jobId, outcome, invoiceClaim }, now);
-  // Given up at once: a print waiting for its next try holds back its printer's later ones.
-  const givenUp = { attempts: MAX_DELIVERY_ATTEMPTS, nextAttemptAt: null };
-  await tx.update(printJobs).set(givenUp).where(eq(printJobs.id, jobId));
-  return claimInvoicePrintJobs(tx, agentId, ctx, now);
+  return ctx.layOut === undefined ? out : markPossibleCopy(tx, ctx.layOut, out[0]!, agentId, now);
 }
 
 export async function reportInvoicePrintJob(

@@ -91,11 +91,9 @@ export function invoiceMail(deps: {
       const { document, privacy, timeZone, orderId, logo, receipt, cancellation } =
         await withTransaction(deps.db, async (tx) => {
           const document = await deps.readDocument(tx, delivery);
-          const duplicate =
-            delivery.designation === "duplicate" || (await saysCopy(tx, delivery.saleId));
           const orderId = deps.collection && (await receiptOrderId(tx, delivery));
           return {
-            document: { ...document, duplicate },
+            document: { ...document, duplicate: await saysCopy(tx, delivery) },
             cancellation: await collectionCancellation(tx, delivery.saleId, delivery.recipient),
             logo: await readMailLogo(tx, document).catch(() => {
               deps.log?.("warn", "invoice.logo_unavailable");
