@@ -116,13 +116,17 @@ recuperación. Mantén la página abierta mientras el servidor descarga el archi
 
 Para Waitron Cloud, elige **Iniciar la recuperación desde Cloud**, introduce el código que
 muestra la página en tu cuenta de Waitron Cloud (**Abrir Waitron Cloud**) y aprueba allí la
-solicitud. En el servidor, elige **Comprobar la aprobación**. El servidor selecciona la copia
-indicada en la aprobación de Cloud o la copia comprobada más reciente si no se indicó ninguna.
-Si hay más de cinco copias, elige **Mostrar más** para ver copias anteriores. Comprueba la fecha y la hora de la copia seleccionada. Introduce su **Clave maestra** o elige
+solicitud. En el servidor, elige **Comprobar la aprobación**. Si hay copias comprobadas, el servidor selecciona la que se indicó en la aprobación de Cloud o, si no se indicó ninguna, la copia comprobada más reciente.
+Si hay más de cinco copias, elige **Mostrar más** para ver copias anteriores.
+
+Para usar una copia mensual sin comprobar, elige el mes que quieras. Cloud comprueba esa copia.
+Si supera la comprobación, vuelve a elegir esa copia.
+Si no aparece ninguna copia, vuelve a pulsar **Comprobar la aprobación** cuando haya una disponible.
+
+Comprueba la fecha y la hora de la copia seleccionada. Introduce su **Clave maestra** o elige
 su paquete de recuperación. También puedes elegir otra copia después de pulsar **Revisar copia**.
 Si la página muestra «¿Restaurar esta copia de seguridad?», pulsa **Volver** hasta que veas la lista. Selecciona la
-otra copia, introduce su clave maestra y vuelve a pulsar **Revisar copia**. Si todavía no hay copias
-comprobadas, vuelve a pulsar **Comprobar la aprobación** cuando haya una disponible.
+otra copia, introduce su clave maestra y vuelve a pulsar **Revisar copia**.
 
 Elige un servidor con espacio libre suficiente para la base de datos recuperada y las copias
 temporales necesarias para abrir la copia de seguridad.

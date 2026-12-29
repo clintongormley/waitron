@@ -109,12 +109,17 @@ box downloads the file.
 
 For Waitron Cloud, choose **Start Cloud recovery**, enter the code the page shows in your Waitron Cloud account
 (**Open Waitron Cloud**) and approve the request there. Back on the box, choose **Check approval**.
-The box selects the copy named in Cloud approval or the latest checked copy if approval named
-none. If there are more than five backups, choose **Show more** to see older backups. Check the selected copy’s date and time. Enter that copy’s **Master key** or choose its
+If Cloud lists checked backups, the box selects the one named in the approval or, if none was named, the latest checked backup.
+If there are more than five backups, choose **Show more** to see older backups.
+
+To use an unchecked monthly backup, choose the month you want. Cloud checks that copy.
+Once it passes, choose that copy again. If no backups appear, choose **Check approval**
+again when a backup is available.
+
+Check the selected copy’s date and time. Enter that copy’s **Master key** or choose its
 recovery pack. You can still choose a different copy after **Review backup**. If the page shows
 "Restore this backup?", choose **Back** until you see the list. Select the other copy, enter its master key and
-choose **Review backup** again. If Waitron Cloud has no checked copy yet, choose **Check approval**
-again when a checked copy is available.
+choose **Review backup** again.
 
 Choose a box with enough free disk space for the recovered database and the temporary copies
 needed to open the backup.
