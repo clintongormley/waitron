@@ -19,7 +19,7 @@ export function withPapers(tx: Transaction, sales: ReturnRow[]): ReturnRow[] {
         reported_at, created_at) as at,
         case when status = 'sent' then 4
           when status in ('sending', 'unknown') then iif(medium = 'email', 1, 3)
-          when failure_code = 'timeout' then 2 else 0 end as went
+          when medium <> 'email' and failure_code = 'timeout' then 2 else 0 end as went
       from invoice_deliveries where sale_id in ${ids} and designation = 'original'
       union all select s.id, 'receipt', null, null, coalesce(j.delivered_at, j.created_at),
         case j.status when 'done' then 4 when 'printing' then 3 else iif(${mayHaveLeftPaper}, 2, 0) end

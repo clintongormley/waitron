@@ -126,12 +126,8 @@ async function receipt() {
   return { tabId, saleId: await saleOf(venue, tabId) };
 }
 
-it("prints DUPLICADO on the second try of a receipt that stopped halfway", async () => {
-  await receipt();
-  expect([await print(HALFWAY), await print(HALFWAY)]).toEqual(["original", "DUPLICADO"]);
-});
-
 it.each([
+  ["halfway on both tries", [HALFWAY, HALFWAY], [1]],
   ["no power on five tries", [NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER], []],
   ["halfway between two tries without power", [NO_POWER, HALFWAY, NO_POWER, undefined], [2, 3]],
 ])("prints the original until paper may be out: %s", async (_name, tries, copies: number[]) => {

@@ -3124,18 +3124,26 @@ it("a resent batch writes no second link", async () => {
 
 const doubt = { status: "failed", medium: "receipt", failureCode: "timeout" };
 const noDoubt = { status: "failed", failureCode: null };
+const doubtfulEmail = { status: "failed", failureCode: "timeout" };
 const marked = { reprintDocument: { mayHavePrinted: true } };
 const unreported = { lastDeliveryFailure: null, lastDeliveryFailureAt: null };
 it.each([
   ["a print that stopped halfway as failed with its doubt", "stopped_answering", {}, doubt],
-  ["the half print, not the doubtful email after it", "stopped_answering", {}, doubt, "ana"],
+  [
+    "the half print, not the doubtful email after it",
+    "stopped_answering",
+    {},
+    doubt,
+    { status: "unknown" },
+  ],
+  ["the half print, not an email that timed out", "stopped_answering", {}, doubt, doubtfulEmail],
   ["the doubt of a print that later had no power", "could_not_connect", marked, doubt],
   ["the doubt of a print nobody reported", "delivery_failed", unreported, doubt],
   ["a print still printing", "could_not_connect", { status: "printing" }, { status: "unknown" }],
   ["no doubt without power", "could_not_connect", {}, noDoubt],
   ["no doubt when refused", "connection_refused", {}, noDoubt],
   ["no doubt when no agent took it", "delivery_failed", { claimedAt: null }, noDoubt],
-])("returns %s, also a second time", async (_name, failure, print, expected, personId?: string) => {
+])("returns %s, also a second time", async (_name, failure, print, expected, outcome?: object) => {
   const { saleId, ...source } = await original("Source", 1, copyBase);
   const at = "2026-07-20T17:21:00.000Z";
   await suite.db
@@ -3147,11 +3155,11 @@ it.each([
   await suite.db
     .insert(printJobs)
     .values({ ...job, ...failed, lastDeliveryFailure, ...print } as never);
-  if (personId) {
-    await seedPerson(suite.db, { id: personId, displayName: "Ana" });
-    const email = { medium: "email", recipient: "ana@example.test", requestKey: "email" } as const;
-    const sent = { designation: "original", status: "unknown", generation: 1 } as const;
-    await suite.db.insert(invoiceDeliveries).values({ saleId, personId, ...email, ...sent });
+  if (outcome) {
+    const personId = await seedPerson(suite.db, { displayName: "Ana" });
+    const to = { medium: "email", recipient: "ana@example.test", requestKey: "email" };
+    const email = { saleId, personId, designation: "original", generation: 1, ...to, ...outcome };
+    await suite.db.insert(invoiceDeliveries).values(email as never);
   }
   await receiveOwn(source);
   expect(await receiver.db.select().from(invoiceDeliveries)).toMatchObject([expected]);
