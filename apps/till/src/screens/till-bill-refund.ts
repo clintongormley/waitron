@@ -63,6 +63,7 @@ import {
   refundNoticeOf,
   refundOnBill,
   refundApproval,
+  refundDidOf,
   refundParts,
   refundReceiptOf,
   repaidParts,
@@ -911,11 +912,7 @@ export class BillRefunds {
       this.app.refundedOn = { notice: refunded, current };
     }
     if (open.found?.refunded)
-      return void open.found.refunded(unsent(), {
-        ...result,
-        said: refundedText({ ...refunded, emailedTo: undefined }),
-        fullInvoice: open.deliveryOptions?.correctionDue?.fullInvoice,
-      });
+      return void open.found.refunded(unsent(), refundDidOf(open, result, refunded));
     if (open.surface === "counter" && result.balance.status === "settled") {
       if (paying?.paymentsOnly) {
         this.app.navigation.retireCounterPayments();

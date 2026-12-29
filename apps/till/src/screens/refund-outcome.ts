@@ -58,9 +58,6 @@ export function billRefunding(
   };
 }
 
-/** A saved refund: what it gave back, in words, and its document's kind, if the box has said. */
-export type RefundDid = BillRefundResult & { said: string; fullInvoice: boolean | undefined };
-
 const chosenAddress = ({ receipt: chosen }: BillRefunding) =>
   typeof chosen === "object" && chosen.medium === "email" ? chosen.recipient : undefined;
 
@@ -111,6 +108,19 @@ export async function deliverAfterRefund(
   if (settled) void documentDelivery.printOwedReceipt(open.billId, true, { says: !windowSays });
   return did;
 }
+
+/** A saved refund: what it gave back, in words, and its document's kind, if the box has said. */
+export type RefundDid = BillRefundResult & { said: string; fullInvoice: boolean | undefined };
+
+export const refundDidOf = (
+  open: BillRefunding,
+  result: BillRefundResult,
+  refunded: RefundNotice,
+): RefundDid => ({
+  ...result,
+  said: refundedText({ ...refunded, emailedTo: undefined }),
+  fullInvoice: open.deliveryOptions?.correctionDue?.fullInvoice,
+});
 
 export function refundNoticeOf(
   open: BillRefunding,
