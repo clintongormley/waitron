@@ -319,8 +319,8 @@ function showMenu(
               stopped ||
               (pending && payment?.declined))
           ) {
-            const declined = !changed && payment?.declined ? waitingView : undefined;
-            const amount = changed?.owed ?? declined?.total ?? checkout.expectedTotal;
+            const declined = !changed && (payment?.declined || failed) ? waitingView : undefined;
+            const amount = changed?.owed ?? checkout.expectedTotal;
             const total = formatMoney(amount, language);
             const entering = !panel.querySelector(".retry-time");
             const menuButton = html`<wt-button

@@ -1,3 +1,5 @@
+import { createOpenOrder } from "./working-order-open.js";
+import { readOrderHeader } from "./kitchen-ticket-items.js";
 import { readPassRows } from "./working-order-pass.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { enqueueOrderKitchenNoteChange } from "./kitchen-ticket-corrections.js";
@@ -171,12 +173,19 @@ const order = (
   dishes: object[] = [steak()],
   expectedTotal = "25.00",
   requested: string | null = one,
+  departmentId?: string,
 ) => ({
   submissionId: randomUUID() as string,
   menuVersionId,
   expectedTotal,
   dishes,
-  collection: { at: requested, name: "Sam", email: "sam@example.org", language: "ca" },
+  collection: {
+    departmentId,
+    at: requested,
+    name: "Sam",
+    email: "sam@example.org",
+    language: "ca",
+  },
 });
 
 async function place(body: ReturnType<typeof order>) {
@@ -2198,8 +2207,7 @@ it.each([false, true])(
     const version = await publish();
     const deli = await addDeli(db, lunch);
     const buy = async (departmentId: string) => {
-      const body = order(version);
-      const id = await place({ ...body, collection: { ...body.collection, departmentId } });
+      const id = await place(order(version, [steak()], "25.00", one, departmentId));
       await pay(id);
       return id;
     };
@@ -2207,6 +2215,9 @@ it.each([false, true])(
     const second = await buy(deli.departmentId);
     const name = "Main room";
     await withTransaction(db, async (tx) => {
+      const walkIn = randomUUID();
+      await createOpenOrder(tx, venue.cfg, walkIn, [], null, { zoneId: lunch.zoneId });
+      expect((await readOrderHeader(tx, walkIn)).tableLabel).toBeNull();
       await updateDepartment(tx, deli.departmentId, { name: "Bakery" });
       if (disabled) {
         const { revision, doc } = await readSettings(tx, COLLECTION_SETTINGS);

@@ -2810,6 +2810,25 @@ it.each(["retry", "return"])(
   },
 );
 
+it("a failed retry keeps the declined collection details", async () => {
+  const { main } = savedOrder(
+    (url) => {
+      if (url === "/_order/api/order") return { ...waitingOrder, departmentName: "Deli" };
+      if (url === "/_order/api/payments/own")
+        return { version: 1, state: "waiting", declined: true };
+      return Response.json(
+        { error: { code: "invoice_delivery.email_unavailable", params: {} } },
+        { status: 409 },
+      );
+    },
+    { paymentId: "own" },
+  );
+  await page.getByRole("button", { name: /Pay.*6.50/ }).click();
+  await expect.element(page.getByText("Receipt email is unavailable.")).toBeVisible();
+  expect(main.textContent).toContain("Collect from Deli");
+  await checkDeclinedOrder(main);
+});
+
 it("says a returned payment was refunded when this tab has no checkout", async () => {
   sessionStorage.setItem("collection-return", "own");
   sessionStorage.setItem("collection-payment:own", "private");

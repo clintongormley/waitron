@@ -212,7 +212,7 @@ Se hai pratos na cola ou en preparación, **Cociña** indica cantos están **en 
 
 Verás unha ficha por cada grupo de pratos enviado por unha mesa e outra por cada pedido do
 mostrador. Arriba figura o nome curto da mesa ou **Mostrador** e debaixo o número de pedido.
-Se hai varios puntos de recollida, a tarxeta e a comanda impresa indican o departamento de recollida dos pedidos en liña.
+Se hai varios puntos de recollida, a ficha e a comanda impresa indican o departamento de recollida dos pedidos en liña.
 Se hai varias contas, busca cada número a carón da mesa ou da etiqueta. Se a cabeceira e a
 comanda impresa indican **Para levar**, empaqueta o pedido. A ficha aparece na columna do
 prato menos avanzado, **Na cola**, **En preparación** ou **Listo**. A primeira é a que máis
