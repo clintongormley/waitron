@@ -1,5 +1,4 @@
 // The routes that start Go live, on the real server. The tax agency is `testing/go-live-agency.ts`.
-import { loadKeyRing } from "@waitron/credentials";
 import { sealAeatSecret } from "@waitron/fiscal-verifactu";
 import { randomUUID } from "node:crypto";
 import { cpSync, existsSync } from "node:fs";
@@ -728,7 +727,7 @@ it("shows the retained certificate mismatch after a Preparation tax ID change", 
     const card = () => box.read("/management-api/fiscal-certificate", { headers });
     expect(await card()).toMatchObject({ installed: { taxId: venue.taxId, taxIdMatches: true } });
     const url = "/management-api/venue-details/tax-id";
-    expect(await box.read(url, { headers })).toMatchObject({ available: true, connected: false });
+    expect(await box.read(url, { headers })).toEqual({ available: true });
     const body = JSON.stringify({ expected: venue.taxId, taxId: "11111111H" });
     const wall = Date.now;
     const later = vi.spyOn(Date, "now").mockImplementation(() => wall() + 60_000);

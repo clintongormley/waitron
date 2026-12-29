@@ -278,9 +278,7 @@ export class VenueApi extends PaymentsApi {
   ): Promise<{ changed: boolean; model: VenueDetailsModel }> {
     return this.#request("/management-api/venue-details", "PATCH", input);
   }
-  taxIdChangeState(): Promise<
-    { available: false } | { available: true; connected: boolean; activeReader: boolean }
-  > {
+  taxIdChangeState(): Promise<{ available: boolean }> {
     return this.#request(taxIdPath, "GET", undefined, { passive: true });
   }
   async changeTaxId(

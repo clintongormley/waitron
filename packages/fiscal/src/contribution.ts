@@ -216,7 +216,6 @@ export interface PreparationTaxIdChange {
   readClock: () => Promise<boolean>;
   check: (tx: Transaction) => Promise<void>;
   setTaxId: (tx: Transaction, taxId: string) => Promise<void>;
-  clearSettings: (tx: Transaction) => Promise<void>;
 }
 
 /**

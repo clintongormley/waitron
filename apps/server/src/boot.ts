@@ -2491,8 +2491,6 @@ async function bootServer(
         ? {
             taxIdChange: {
               nodeId: tradingContext.nodeId,
-              providers: CARD_PROVIDERS,
-              pool: cardPool,
               readClock: timeServiceSynchronised,
               alone: (tx) => servesAlone(tx, tradingContext.nodeId),
               busy: () =>

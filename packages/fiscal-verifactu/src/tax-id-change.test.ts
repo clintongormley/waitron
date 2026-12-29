@@ -20,7 +20,6 @@ const input = () => ({
   setTaxId: async (tx: Transaction, taxId: string) => {
     await tx.update(taxpayer).set({ taxId });
   },
-  clearSettings: vi.fn(async () => undefined),
 });
 
 it("refuses Live before consulting the host or looking for an installation", async () => {
@@ -32,7 +31,6 @@ it("refuses Live before consulting the host or looking for an installation", asy
   });
   expect(change.readClock).not.toHaveBeenCalled();
   expect(change.check).not.toHaveBeenCalled();
-  expect(change.clearSettings).not.toHaveBeenCalled();
 });
 
 afterEach(() => {
@@ -85,16 +83,14 @@ it("opens the new installation before the first invoice and retires only the old
     { code: "F-00010", retiredAt: expect.any(Date) },
     { code: "F-001D0", retiredAt: null },
   ]);
-  expect(change.clearSettings).toHaveBeenCalledOnce();
 });
 
-it("leaves the old ID and settings alone without checked time", async () => {
+it("leaves the old ID alone without checked time", async () => {
   const change = await preparation();
   change.readClock.mockResolvedValue(false);
   await expect(changes.changePreparationTaxId(suite.db, change)).rejects.toMatchObject({
     params: { reason: "second_clock_missing" },
   });
-  expect(change.clearSettings).not.toHaveBeenCalled();
   expect(await suite.db.select().from(taxpayer)).toMatchObject([{ taxId: change.expected }]);
 });
 
@@ -107,7 +103,6 @@ it("checks again if another session changed the ID while awaiting the clock", as
   await expect(changes.changePreparationTaxId(suite.db, change)).rejects.toMatchObject({
     params: { reason: "head_moved" },
   });
-  expect(change.clearSettings).not.toHaveBeenCalled();
 });
 
 it("rolls the whole change back when the minute's series already exists under a different ID", async () => {
@@ -122,21 +117,6 @@ it("rolls the whole change back when the minute's series already exists under a 
   ).rejects.toMatchObject({ params: { reason: "series_collision" } });
   expect(await suite.db.select().from(taxpayer)).toMatchObject([{ taxId: change.taxId }]);
   expect(await suite.db.select().from(verifactuIdentities)).toHaveLength(2);
-});
-
-it("keeps the previous installation and series if clearing payment settings fails", async () => {
-  const change = await preparation();
-  change.clearSettings.mockRejectedValue(new Error("payment settings unavailable"));
-  await expect(async () => FISCAL_SLOT.changePreparationTaxId!(suite.db, change)).rejects.toThrow(
-    "payment settings unavailable",
-  );
-  expect(await suite.db.select().from(taxpayer)).toMatchObject([{ taxId: change.expected }]);
-  expect(await suite.db.select().from(verifactuIdentities)).toMatchObject([
-    { nif: change.expected, revocadoEn: null },
-  ]);
-  expect(await suite.db.select().from(invoiceSeries)).toMatchObject([
-    { code: "F-00010", retiredAt: null },
-  ]);
 });
 
 it("refuses a clock step inside the write", async () => {

@@ -3358,10 +3358,10 @@ describe("Preparation tax ID", () => {
   const collision = (code: string, reason: string) =>
     jsonResponse({ error: { code, params: { reason } } }, false, 409);
 
-  it("reads what Save would disconnect and retries the same change only after each minute turns", async () => {
+  it("reads availability and retries the same change only after each minute turns", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-29T09:00:57Z"));
-    const state = { available: true, connected: true, activeReader: false };
+    const state = { available: true };
     const answer = { model: venueDetailsFixture() };
     const fetchImpl = vi
       .fn()

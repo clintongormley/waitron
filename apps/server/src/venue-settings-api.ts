@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { eq, sql, isNull } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   checkedContentLanguages,
   contentLanguagesOr,
@@ -11,7 +11,6 @@ import {
 import {
   readVenueSettings,
   readTaxpayer,
-  venueCredentials,
   saveVenueFields,
   taxpayer,
   withTransaction,
@@ -26,7 +25,6 @@ import {
   setPreparationTaxId,
   changeTaxpayerDomicile,
   readPrivacyContact,
-  readBankAccount,
   renameTaxpayer,
   saveBankAccount,
   savePrivacyContact,
@@ -62,9 +60,6 @@ import { registeredAddressRefusal } from "./registered-address-check.js";
 import { privacyContactRequest } from "./venue-privacy.js";
 import type { BackupDeadlines, VenueDefaults, VenueDetailWrite } from "./venue-detail-types.js";
 import { mountAddressLookupApi, type AddressLookupAccess } from "./address-lookup-api.js";
-import { deleteCredential } from "@waitron/credentials";
-import { cardReaders } from "@waitron/payments";
-import type { PaymentsApiDeps } from "./payments-api-deps.js";
 import "./errors.js";
 
 const run = createErrorBoundary(
@@ -86,7 +81,6 @@ const run = createErrorBoundary(
     "venue.detail_invalid": 400,
     "venue.detail_read_only": 400,
     "venue.detail_locked": 409,
-    "payment.provider_in_use": 409,
     "sif.identity_change_waiting": 409,
     "venue.detail_changed": 409,
   },
@@ -233,7 +227,7 @@ export function mountVenueSettingsApi(
   deps: {
     db: Database;
     fiscal: FiscalContribution;
-    taxIdChange?: Pick<PaymentsApiDeps, "providers" | "pool"> & {
+    taxIdChange?: {
       nodeId: NodeId;
       readClock: () => Promise<boolean>;
       busy: () => boolean;
@@ -505,20 +499,11 @@ export function mountVenueSettingsApi(
   const access = deps.taxIdChange;
   const changeId = deps.fiscal.changePreparationTaxId;
   const taxIdPath = "/management-api/venue-details/tax-id";
-  const activeReaders = (tx: Transaction) =>
-    tx.select({ id: cardReaders.id }).from(cardReaders).where(isNull(cardReaders.disabledAt));
   app.get(taxIdPath, (c) =>
     run(c, log, async () => {
-      const result = await gated(requireManagementSession(c), async (tx) => {
-        if (!access || !changeId) return { available: false };
-        const credentials = await tx
-          .select({ purpose: venueCredentials.purpose })
-          .from(venueCredentials);
-        const connected = access.providers.some((p) =>
-          credentials.some(({ purpose }) => purpose === p.credentialPurpose),
-        );
-        return { available: true, connected, activeReader: (await activeReaders(tx)).length > 0 };
-      });
+      const result = await gated(requireManagementSession(c), async () => ({
+        available: !!access && !!changeId,
+      }));
       return c.json(result);
     }),
   );
@@ -542,7 +527,6 @@ export function mountVenueSettingsApi(
       });
       if (!access || !changeId)
         throw new AppError("sif.identity_change_waiting", { reason: "live" });
-      const removed: string[] = [];
       await changeId(deps.db, {
         nodeId: access.nodeId,
         operatorId,
@@ -550,34 +534,17 @@ export function mountVenueSettingsApi(
         expected,
         readClock: access.readClock,
         check: async (tx) => {
-          for (const permission of ["venue.configure", "hardware.manage"] as const)
-            await authorizeManager(tx, { managementSessionId: sessionId, permission });
+          await authorizeManager(tx, {
+            managementSessionId: sessionId,
+            permission: "venue.configure",
+          });
           await requireFreshManagementSignIn(tx, sessionId);
           if (access.busy()) throw new AppError("sif.identity_change_waiting", { reason: "busy" });
           if (!(await access.alone(tx)))
             throw new AppError("sif.identity_change_waiting", { reason: "spare" });
-          const readers = await activeReaders(tx);
-          if (readers.length)
-            throw new AppError("payment.provider_in_use", { activeReaders: readers.length });
         },
         setTaxId: (tx, id) => setPreparationTaxId(tx, id, operatorId),
-        clearSettings: async (tx) => {
-          for (const seat of access.providers) {
-            if (
-              await deleteCredential(tx, { personId: operatorId, purpose: seat.credentialPurpose })
-            )
-              removed.push(seat.providerId);
-          }
-          const account = await readBankAccount(tx);
-          if (account)
-            await writeBankAccount(tx, operatorId, {
-              iban: "",
-              bankName: "",
-              expected: { iban: account.iban, bankName: account.bankName ?? "" },
-            });
-        },
       });
-      for (const id of removed) access.pool.evict(id);
       return c.json({
         model: await gated(sessionId, (tx) =>
           readVenueDetails(tx, (deps.now ?? (() => new Date()))()),
@@ -585,29 +552,26 @@ export function mountVenueSettingsApi(
       });
     }),
   );
-  async function writeBankAccount(tx: Transaction, personId: string, request: BankAccountRequest) {
-    const change = await saveBankAccount(tx, { ...request, personId });
-    if (!change.saved) throw new AppError("venue.detail_changed", { field: "iban" });
-    const now = (deps.now ?? (() => new Date()))();
-    const model = await readVenueDetails(tx, now);
-    await queueBankAccountChangedMail(tx, {
-      editorId: personId,
-      at: now.toISOString(),
-      offsetMinutes: timeZoneOffsetMinutes(model.details.timeZone, now),
-      before: change.before,
-      after: change.after,
-      activityId: change.activityId!,
-      now,
-    });
-    return { model };
-  }
   app.put("/management-api/venue-details/bank-account", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const body = await readJsonBody<unknown>(c);
       const result = await gated(sessionId, async (tx, personId) => {
         await requireFreshManagementSignIn(tx, sessionId);
-        return writeBankAccount(tx, personId, bankAccountRequest(body));
+        const change = await saveBankAccount(tx, { ...bankAccountRequest(body), personId });
+        if (!change.saved) throw new AppError("venue.detail_changed", { field: "iban" });
+        const now = (deps.now ?? (() => new Date()))();
+        const model = await readVenueDetails(tx, now);
+        await queueBankAccountChangedMail(tx, {
+          editorId: personId,
+          at: now.toISOString(),
+          offsetMinutes: timeZoneOffsetMinutes(model.details.timeZone, now),
+          before: change.before,
+          after: change.after,
+          activityId: change.activityId!,
+          now,
+        });
+        return { model };
       });
       return c.json(result);
     }),

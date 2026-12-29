@@ -52,11 +52,6 @@ export const galicianVenueSettings = {
   "venue_details.address": "Enderezo",
   "venue_details.legal_name": "Nome ou razón social",
   "venue_details.change_tax_id": "Cambia o NIF",
-  "venue_details.tax_id_both":
-    "Ao gardar, desconéctase o teu provedor de pagamentos con tarxeta e quítase a conta bancaria.",
-  "venue_details.tax_id_provider":
-    "Ao gardar, desconéctase o teu provedor de pagamentos con tarxeta.",
-  "venue_details.tax_id_bank": "Ao gardar, quítase a conta bancaria.",
   "venue_details.tax_id_invalid": "Este NIF non é válido.",
   "venue_details.tax_id_unchanged": "Este xa é o NIF.",
   "venue_details.tax_id_changed": "O NIF cambiou noutra sesión.",
@@ -65,9 +60,6 @@ export const galicianVenueSettings = {
   "venue_details.tax_id_live": "O NIF non se pode cambiar nun restaurante En servizo.",
   "venue_details.tax_id_busy": "O NIF non se cambiou. O servidor está rematando outro cambio.",
   "venue_details.tax_id_clock": "O NIF non se cambiou. O servidor non puido comprobar a hora.",
-  "venue_details.tax_id_sign_in": "Inicia sesión como responsable para gardar este cambio",
-  "venue_details.tax_id_reader":
-    "O NIF non se pode cambiar mentres haxa un lector de tarxetas configurado.",
   "venue_details.tax_id": "NIF",
   "venue_details.country": "País",
   "venue_details.change_legal_name": "Cambia o nome ou razón social",

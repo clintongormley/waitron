@@ -89,7 +89,7 @@ it("shows the saved issuer and venue values as text without a second page h1", a
   const business = await mount(api, false, "business");
   expect(rows(q(business, "[data-test=issuer]"))).toEqual([
     "Legal name: Issuer SL",
-    "Tax ID: B12345678",
+    "Tax ID: B12345674",
     "Country: Spain",
     "Registered business address: Calle Fiscal 8, 28013 Madrid",
     "Bank account: Not set",
@@ -568,7 +568,7 @@ it("shows the legal name, tax ID and country name as labelled rows outside the f
   const business = await mount(api, false, "business");
   const expected = [
     "Legal name: Issuer SL",
-    "Tax ID: B12345678",
+    "Tax ID: B12345674",
     "Country: Spain",
     "Registered business address: Calle Fiscal 8, 28013 Madrid",
     "Bank account: Not set",
@@ -585,7 +585,7 @@ it("names the country in the screen's language", async () => {
   const el = await mount(rig().api, false, "business");
   expect(rows(q(el, "[data-test=issuer]"))).toEqual([
     "Razón social: Issuer SL",
-    "NIF: B12345678",
+    "NIF: B12345674",
     "País: España",
     "Domicilio fiscal del negocio: Calle Fiscal 8, 28013 Madrid",
     `${t("venue_details.bank_account")}: ${t("venue_details.unset")}`,

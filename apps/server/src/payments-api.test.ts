@@ -131,11 +131,11 @@ interface Venue {
   staffCookie: string;
 }
 
-async function seedVenueWithStaff(): Promise<Venue> {
+async function seedVenueWithStaff(taxId = nextNif()): Promise<Venue> {
   // Through the table definition: `taxpayer.created_at` is a `$defaultFn` generator a raw insert never reaches.
   await suite.db
     .insert(taxpayer)
-    .values({ id: 1, country: "ES", taxId: nextNif(), legalName: "Deli Test SL" });
+    .values({ id: 1, country: "ES", taxId, legalName: "Deli Test SL" });
   await seedVenue(suite.db, {
     name: "Bar",
     timeZone: "Europe/Madrid",
@@ -2456,7 +2456,7 @@ describe("reader delete", () => {
       generatorSha256: "b".repeat(64),
     });
     onTestFinished(() => void spy.mockRestore());
-    const venue = await seedVenueWithStaff();
+    const venue = await seedVenueWithStaff("B12345674");
     const { seat } = unpairingSeat(async () => {
       throw new Error("outage");
     });
@@ -2476,8 +2476,6 @@ describe("reader delete", () => {
     );
     const access = {
       nodeId,
-      providers: [seat],
-      pool,
       readClock: async () => true,
       alone: async () => true,
       busy: () => false,
@@ -2493,10 +2491,7 @@ describe("reader delete", () => {
       save,
       expected,
       expire: () => withTransaction(db, (tx) => setFreshManagementSignIn(tx, cookie, false)),
-      disconnect: () =>
-        send(app, "POST", "/management-api/payments/providers/stripe/disconnect", { cookie }),
-      disable: () => deleteOf(app, venue, id),
-      state: async () => (await send(app, "GET", url, { cookie })).json(),
+      id,
       bank: () =>
         send(app, "PUT", "/management-api/venue-details/bank-account", {
           cookie,
@@ -2510,8 +2505,7 @@ describe("reader delete", () => {
   }
 
   it("refuses a tax ID change with a spare, a busy box or unchecked time", async () => {
-    const { access, save, disable } = await taxIdWindow();
-    await disable();
+    const { access, save } = await taxIdWindow();
     access.alone = async () => false;
     expect(await (await save()).json()).toMatchObject({ error: { params: { reason: "spare" } } });
     access.alone = async () => true;
@@ -2528,12 +2522,11 @@ describe("reader delete", () => {
   it.each([false, true])(
     "rechecks sign-in for a tax ID change, expires during clock read %s",
     async (during) => {
-      const { access, save, disable, expire } = await taxIdWindow();
-      await disable();
+      const { access, save, expire } = await taxIdWindow();
       if (!during) await expire();
       const read = vi.fn(() => expire().then(() => true));
       access.readClock = read;
-      expect(await (await save(during ? undefined : "11111111X")).json()).toMatchObject({
+      expect(await (await save()).json()).toMatchObject({
         error: { code: "management_session.proof_required" },
       });
       expect(read).toHaveBeenCalledTimes(during ? 1 : 0);
@@ -2542,7 +2535,7 @@ describe("reader delete", () => {
 
   it("validates the new tax ID against the venue country", async () => {
     const { save } = await taxIdWindow();
-    expect(await (await save(undefined, "old")).json()).toMatchObject({
+    expect(await (await save(undefined, "B87654323")).json()).toMatchObject({
       error: { code: "venue.detail_changed" },
     });
     expect(await (await save("11111111X")).json()).toMatchObject({
@@ -2550,22 +2543,26 @@ describe("reader delete", () => {
     });
   });
 
-  it("blocks a tax ID change until Delete switches off the reader even if its provider is down", async () => {
+  it("keeps the connected provider, reader and bank account without hardware permission", async () => {
     const window = await taxIdWindow();
     expect((await window.bank()).status).toBe(200);
-    expect(await window.state()).toMatchObject({ connected: true, activeReader: true });
-    expect(await (await window.save()).json()).toMatchObject({
-      error: { code: "payment.provider_in_use" },
-    });
-    expect((await window.disable()).status).toBe(502);
-    expect(await window.state()).toMatchObject({ connected: true, activeReader: false });
+    const provider = await sealedStripe();
+    expect(provider).not.toBeNull();
+    const reader = await readerRow(window.id);
+    expect(reader.active).toBe(true);
+    const bank = await readBankAccount(suite.db);
+    expect(bank?.iban).toBe("ES9121000418450200051332");
+    await withTransaction(suite.db, (tx) =>
+      removeBuiltInPermissionForTest(tx, "manager", "hardware.manage"),
+    );
     const start = evicted.length;
     expect(await (await window.save()).json()).toMatchObject({
-      model: { issuer: { taxId: "11111111H" }, bankAccount: null },
+      model: { issuer: { taxId: "11111111H" }, bankAccount: { iban: bank!.iban } },
     });
-
-    expect(await sealedStripe()).toBeNull();
-    expect(evicted.slice(start)).toEqual(["stripe"]);
+    expect(await sealedStripe()).toEqual(provider);
+    expect(await readerRow(window.id)).toEqual(reader);
+    expect(await readBankAccount(suite.db)).toEqual(bank);
+    expect(evicted.slice(start)).toEqual([]);
     expect(await (await window.save(undefined, "11111111H")).json()).toMatchObject({
       error: { params: { reason: "unchanged" } },
     });
@@ -2575,26 +2572,15 @@ describe("reader delete", () => {
       personId: expect.any(String),
     });
     expect(events.at(-1)!.data).toEqual({});
-    expect(await readBankAccount(suite.db)).toBeNull();
   });
 
-  it.each([
-    ["hardware.manage", true],
-    ["venue.configure", true],
-    ["hardware.manage", false],
-  ] as const)(
-    "requires %s for the tax ID change with provider connected %s",
-    async (permission, connected) => {
-      const window = await taxIdWindow();
-      await window.disable();
-      if (!connected) expect((await window.disconnect()).status).toBe(204);
-      await withTransaction(suite.db, (tx) =>
-        removeBuiltInPermissionForTest(tx, "manager", permission),
-      );
-      expect((await window.save()).status).toBe(403);
-      if (connected) expect(await sealedStripe()).not.toBeNull();
-    },
-  );
+  it("requires venue settings permission for the tax ID change", async () => {
+    const window = await taxIdWindow();
+    await withTransaction(suite.db, (tx) =>
+      removeBuiltInPermissionForTest(tx, "manager", "venue.configure"),
+    );
+    expect((await window.save()).status).toBe(403);
+  });
 
   it("answers reader.unpair_failed when the provider call fails, the switch-off before it committed and the reader not deleted", async () => {
     const venue = await seedVenueWithStaff();

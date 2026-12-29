@@ -307,8 +307,6 @@ after registering the new name with the tax agency.
 
 If you practised with the wrong tax ID, choose **Change** next to **Tax ID** while you’re still
 in Preparation.
-If a card reader is set up, delete it first in [Card readers](card-readers.md#remove).
-Saving disconnects your card provider and removes your bank account details.
 Earlier invoices keep the old tax ID.
 
 Every full invoice prints your business's registered address. If it is wrong or incomplete,

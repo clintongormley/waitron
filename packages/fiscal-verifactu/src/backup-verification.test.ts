@@ -338,7 +338,7 @@ it("requires each stored series to resolve exactly one historical registration",
 });
 it("reports a changed certificate under fiscal history in Preparation", async () => {
   await capture();
-  edit("after", (db) => db.exec("update verifactu_certificates set tax_id='A11111111'"));
+  edit("after", (db) => db.exec("update verifactu_certificates set tax_id='A12345674'"));
   const answer = await verify();
   expect(answer).toMatchObject({ status: "invalid" });
   expectCheck(answer, "history", "invalid");

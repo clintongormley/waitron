@@ -55,11 +55,6 @@ export const basqueVenueSettings = {
   "venue_details.address": "Helbidea",
   "venue_details.legal_name": "Legezko izena",
   "venue_details.change_tax_id": "Aldatu IFZ",
-  "venue_details.tax_id_both":
-    "Gordetzean, txartel bidezko ordainketen hornitzailea deskonektatu eta banku-kontua kentzen da.",
-  "venue_details.tax_id_provider":
-    "Gordetzean, txartel bidezko ordainketen hornitzailea deskonektatzen da.",
-  "venue_details.tax_id_bank": "Gordetzean, banku-kontua kentzen da.",
   "venue_details.tax_id_invalid": "IFZ hau ez da baliozkoa.",
   "venue_details.tax_id_unchanged": "Hori da egungo IFZ.",
   "venue_details.tax_id_changed": "IFZ beste saio batean aldatu da.",
@@ -70,9 +65,6 @@ export const basqueVenueSettings = {
     "IFZ ez da aldatu. Waitron zerbitzaria beste aldaketa bat amaitzen ari da.",
   "venue_details.tax_id_clock":
     "IFZ ez da aldatu. Waitron zerbitzariak ezin izan du ordua egiaztatu.",
-  "venue_details.tax_id_sign_in": "Hasi saioa arduradun gisa aldaketa hau gordetzeko",
-  "venue_details.tax_id_reader":
-    "IFZ ezin da aldatu txartel-irakurgailu bat konfiguratuta dagoen bitartean.",
   "venue_details.tax_id": "IFZ",
   "venue_details.country": "Herrialdea",
   "venue_details.change_legal_name": "Aldatu legezko izena",

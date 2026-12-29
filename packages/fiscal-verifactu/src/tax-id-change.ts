@@ -34,7 +34,7 @@ export async function changePreparationTaxId(
   db: Database,
   change: PreparationTaxIdChange,
 ): Promise<void> {
-  const { nodeId, expected, taxId, operatorId, readClock, check, clearSettings } = change;
+  const { nodeId, expected, taxId, operatorId, readClock, check } = change;
   const environment = "preproduction";
   async function source(tx: Transaction) {
     if ((await readDeploymentEnvironment(tx)) !== environment) refuse("live");
@@ -123,6 +123,5 @@ export async function changePreparationTaxId(
           ),
       );
     });
-    await clearSettings(tx);
   });
 }

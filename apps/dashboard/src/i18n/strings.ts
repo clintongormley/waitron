@@ -1753,10 +1753,6 @@ export const en = {
   "venue_details.address": "Address",
   "venue_details.legal_name": "Legal name",
   "venue_details.change_tax_id": "Change tax ID",
-  "venue_details.tax_id_both":
-    "Saving disconnects your card provider and removes the bank account.",
-  "venue_details.tax_id_provider": "Saving disconnects your card provider.",
-  "venue_details.tax_id_bank": "Saving removes the bank account.",
   "venue_details.tax_id_invalid": "This tax ID is not valid.",
   "venue_details.tax_id_unchanged": "This is already the tax ID.",
   "venue_details.tax_id_changed": "The tax ID changed in another session.",
@@ -1767,8 +1763,6 @@ export const en = {
     "The tax ID has not been changed. The box is finishing another change.",
   "venue_details.tax_id_clock":
     "The tax ID has not been changed. The box could not check its time.",
-  "venue_details.tax_id_sign_in": "Sign in as a manager to save this change",
-  "venue_details.tax_id_reader": "The tax ID cannot be changed while a card reader is set up.",
   "venue_details.tax_id": "Tax ID",
   "venue_details.country": "Country",
   "venue_details.change_legal_name": "Change legal name",
@@ -7330,10 +7324,6 @@ export const es: Record<StringKey, string> = {
   "venue_details.address": "Dirección",
   "venue_details.legal_name": "Razón social",
   "venue_details.change_tax_id": "Cambiar NIF",
-  "venue_details.tax_id_both":
-    "Al guardar, se desconecta tu proveedor de tarjetas y se quita la cuenta bancaria.",
-  "venue_details.tax_id_provider": "Al guardar, se desconecta tu proveedor de tarjetas.",
-  "venue_details.tax_id_bank": "Al guardar, se quita la cuenta bancaria.",
   "venue_details.tax_id_invalid": "Este NIF no es válido.",
   "venue_details.tax_id_unchanged": "Ya es el NIF.",
   "venue_details.tax_id_changed": "El NIF ha cambiado en otra sesión.",
@@ -7343,9 +7333,6 @@ export const es: Record<StringKey, string> = {
   "venue_details.tax_id_busy": "El NIF no se ha cambiado. El servidor está terminando otro cambio.",
   "venue_details.tax_id_clock":
     "El NIF no se ha cambiado. El servidor no ha podido comprobar la hora.",
-  "venue_details.tax_id_sign_in": "Inicia sesión como encargado para guardar este cambio",
-  "venue_details.tax_id_reader":
-    "El NIF no se puede cambiar mientras haya un lector de tarjetas configurado.",
   "venue_details.tax_id": "NIF",
   "venue_details.country": "País",
   "venue_details.change_legal_name": "Cambiar razón social",

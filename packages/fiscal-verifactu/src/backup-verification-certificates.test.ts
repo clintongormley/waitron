@@ -18,7 +18,7 @@ import { verifyBackupFiscalCertificates } from "./backup-verification-certificat
 const authority = makeAuthority();
 const candidate = authority.issue({ passphrase: "private-passphrase-sentinel" });
 const older = authority.issue();
-const foreign = authority.issue({ organizationIdentifier: "VATES-A11111111" });
+const foreign = authority.issue({ organizationIdentifier: "VATES-A12345674" });
 const personal = authority.issue({ organizationIdentifier: null, organisation: null });
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 const key = Buffer.alloc(32, 23).toString("base64");

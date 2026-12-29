@@ -256,16 +256,12 @@ export class VenueDetailsPanel extends LitElement {
     this.onConnectionFailure?.(isUnreachableReadError(failure?.error), () => this.#load());
   }
 
-  async #taxId(open = false) {
+  async #readTaxIdAvailability() {
     const generation = this.#generation;
     try {
       const state = await this.api.taxIdChangeState();
       if (generation !== this.#generation) return;
       this.taxIdAvailable = state.available;
-      if (open && state.available && this.model && !this.readOnly)
-        this.renderRoot
-          .querySelector("dashboard-tax-id-dialog")
-          ?.start(this.model, state, this.permissionContinuation);
     } catch (error) {
       if (generation === this.#generation) this.#setReadError({ error });
     }
@@ -284,8 +280,7 @@ export class VenueDetailsPanel extends LitElement {
         ({ place, model }) => {
           if (generation !== this.#generation) return;
           this.#show(place, model);
-          if (this.section === "business" && !this.readOnly)
-            void this.#taxId(!!this.permissionContinuation?.takeHandOver("taxId"));
+          if (this.section === "business" && !this.readOnly) void this.#readTaxIdAvailability();
           this.#setReadError(null);
         },
         { scope: this.section },
@@ -678,7 +673,6 @@ export class VenueDetailsPanel extends LitElement {
       (field: TaxpayerField) => (event: CustomEvent<VenueIdentityChanged>) => {
         if (generation === this.#generation) {
           this.#showAnswer(field, event.detail.model);
-          if (field === "taxId") this.#showAnswer("bankAccount", event.detail.model);
           this.#readAfterAnswer();
         }
       };
@@ -709,7 +703,11 @@ export class VenueDetailsPanel extends LitElement {
                   ? undefined
                   : {
                       taxId: this.taxIdAvailable
-                        ? changeBusiness(() => void this.#taxId(true))
+                        ? changeBusiness((shown) =>
+                            this.renderRoot
+                              .querySelector("dashboard-tax-id-dialog")
+                              ?.start(shown.issuer.taxId, this.permissionContinuation),
+                          )
                         : undefined,
                       legalName: changeBusiness((shown) =>
                         this.renderRoot
