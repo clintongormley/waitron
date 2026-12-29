@@ -342,7 +342,7 @@ export async function recordBookingAdvance(
     delivery,
     operatorId: input.recordedBy,
   });
-  await tx.insert(bookingAdvances).values({
+  await storeBookingAdvance(tx, {
     bookingId: id,
     advanceSaleId: saleId,
     recordedBy: input.recordedBy,
@@ -624,4 +624,11 @@ export async function linkSeatedBooking(
   if (seated.length === 0) {
     throw new AppError("booking.invalid_transition", { bookingId: id });
   }
+}
+
+export async function storeBookingAdvance(
+  tx: Transaction,
+  advance: typeof bookingAdvances.$inferInsert,
+): Promise<void> {
+  await tx.insert(bookingAdvances).values(advance);
 }
