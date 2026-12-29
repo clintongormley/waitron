@@ -8,6 +8,7 @@ import { FiscalFilingClient } from "./fiscal-filing-client.js";
 import "./certificate-card.js";
 import "./conflict-recovery.js";
 import "./go-live-certificate.js";
+import { goLiveCause } from "./go-live-cause.js";
 import { filingScreenId } from "./filing-case-address.js";
 import "./fiscal-filing-screen.js";
 import type { FiscalFilingScreen } from "./fiscal-filing-screen.js";
@@ -20,6 +21,7 @@ const caseMounts = new WeakMap<
 export const VERIFACTU_DASHBOARD: DashboardContribution = {
   module: "fiscal-verifactu",
   strings: AEAT_CERTIFICATE_STRINGS,
+  goLiveCause,
   moreScreens: [
     {
       screen: {
