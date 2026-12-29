@@ -743,6 +743,7 @@ describe("the days a used tip counts on", () => {
     await refundedInApp(await card(id, "3.00", "6.00"), "3.00");
     await refundedInApp(older, "5.00");
     at("2027-04-02T10:00:00.000Z");
+    await refundedInApp(await card(id, "1.00"), "1.00");
     await press(id, "18.00", "18.00");
     ok(await pressClose(box.venue, box.venue.cookie, id));
     expect(filedOf(box.venue, id)).toMatchObject([{ operationDate: "2027-04-01" }]);
