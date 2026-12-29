@@ -157,3 +157,14 @@ it("the email goes when AEAT refuses the installed certificate, and ends once an
   await install(2);
   expect((await told(2)).email).toBe(false);
 });
+
+it.each([
+  ["pendiente", "1243"],
+  ["rechazado", "1239"],
+])("one record left %s by code %s raises neither the alert nor the email", async (estado, code) => {
+  const { told } = await box();
+  await suite.db.execute(sql`
+    update verifactu_submissions set estado = ${estado}, codigo_error = ${code}
+  `);
+  expect(await told(1)).toEqual({ alerts: [], email: false });
+});
