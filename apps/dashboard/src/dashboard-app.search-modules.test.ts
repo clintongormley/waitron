@@ -1265,9 +1265,13 @@ it("keeps collection out of navigation and direct links before online ordering o
   expect(root.querySelector("dashboard-overview-screen")).toBeTruthy();
 });
 
-it.each([false, true])(
-  "opens collection from its address only with edit rights (edit %s)",
-  async (edit) => {
+it.each([
+  [false, false],
+  [true, false],
+  [true, true],
+])(
+  "opens collection from its address only with edit rights (edit %s, cancel with changes %s)",
+  async (edit, change) => {
     openOnlineOrdering("collection");
     const address = "/venue-operations/department/restaurant/view/collection";
     let view = {
@@ -1325,6 +1329,10 @@ it.each([false, true])(
     expect(location.pathname).toBe(address);
     await expect.poll(() => form.hasUnsavedChanges).toBe(false);
     expect(minutes().value).toBe("25");
+    if (change) {
+      await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "30");
+      expect(form.hasUnsavedChanges).toBe(true);
+    }
     await userEvent.click(
       department.querySelector<HTMLElement>('wt-form-actions [slot="cancel"]')!,
     );
