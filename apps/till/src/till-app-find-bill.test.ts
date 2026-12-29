@@ -1046,6 +1046,33 @@ describe("A737 Find a bill page", () => {
     },
   );
 
+  it("opens a long receipt with Still to pay above the foot", async () => {
+    await pageAt(390, 667);
+    onTestFinished(resetPage);
+    const { el, view } = await open({
+      getTransactionReceipt: vi.fn().mockResolvedValue({
+        ...saleResult,
+        receiptPreview: Array.from({ length: 60 }, () => ({
+          kind: "text",
+          text: "Dish",
+          indent: 0,
+        })),
+      }),
+      ...completedBillRefund({ status: "settled", total: "1.00", outstanding: "1.00" }),
+    });
+    emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: "wo-4" }) });
+    await expect
+      .poll(() => ticket(el)?.shadowRoot?.querySelector("[data-pay-outstanding]"))
+      .toBeTruthy();
+    const root = ticket(el)!.shadowRoot!;
+    const owed = root.querySelector("[data-pay-outstanding]")!;
+    const foot = root.querySelector("wt-foot-button-bar")!;
+    await expect
+      .poll(() => owed.getBoundingClientRect().bottom - foot.getBoundingClientRect().top)
+      .toBeLessThanOrEqual(0);
+    expect(owed.getBoundingClientRect().top).toBeGreaterThan(0);
+  });
+
   it("keeps fully refunded payments outside the closed bill's receipt", async () => {
     const { el, view } = await open({
       getTransactionReceipt: vi.fn().mockResolvedValue({

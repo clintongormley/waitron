@@ -430,6 +430,12 @@ export function closedBillHistory(
   const show = (element?: Element) => {
     if (element) requestAnimationFrame(() => element.scrollIntoView({ block: "center" }));
   };
+  const showDebt = (section?: Element) => {
+    if (section && !paymentId)
+      requestAnimationFrame(() =>
+        section.querySelector("[data-pay-outstanding]")?.scrollIntoView({ block: "nearest" }),
+      );
+  };
   let bill: BillBalance | null | undefined;
   let stage: FirstReadStage | "quiet" = "quiet";
   let retrying = false;
@@ -475,7 +481,7 @@ export function closedBillHistory(
     }
     if (bill === undefined) return fieldLoading(stage);
     if (!bill.payments.length) return html``;
-    return html`<section class="payments closed-history">
+    return html`<section class="payments closed-history" ${ref(showDebt)}>
       ${billPayBalance(bill)}
       <h3>${t("bill_pay.payments")}</h3>
       ${
