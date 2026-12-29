@@ -133,6 +133,7 @@ export class AeatCertificateDialog extends LitElement {
       generation = snapshot.accountGeneration;
       this.#sourceGeneration++;
       this.#fields.clear();
+      this.busy = false;
       this.refusal = undefined;
       this.feedback.reset();
       this.#scope?.commit({ ...this.#fields.draft });
@@ -176,10 +177,7 @@ export class AeatCertificateDialog extends LitElement {
     let answer: InstallAnswerView;
     try {
       const certificate = await this.#fields.value();
-      if (!this.isConnected || generation !== this.#sourceGeneration) {
-        this.busy = false;
-        return;
-      }
+      if (!this.isConnected || generation !== this.#sourceGeneration) return;
       answer = await this.client.install({
         ...certificate!,
         expectedRevision: this.revision,
