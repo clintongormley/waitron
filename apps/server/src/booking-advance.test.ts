@@ -41,6 +41,8 @@ import {
   prepareBookingReaderPayment,
   reserveBookingReaderPayment,
   bookingReaderParams,
+  bookingReaderOutcome,
+  takeBookingReaderPayment,
 } from "./booking-advance.js";
 import {
   ALL_MODULES,
@@ -658,6 +660,61 @@ describe("a confirmed booking card payment", () => {
       ),
     );
   }
+
+  it.each(["live", "lost"])(
+    "issues once for a %s reader reply before the recovery pass",
+    async (reply) => {
+      const client = new FakeStripe();
+      if (reply === "lost") client.throwOnPollNext();
+      const provider = new StripeTerminalProvider({ db: venue.db, client, captureAlerts });
+      const deps = {
+        db: venue.db,
+        admission: testTradingAdmission(),
+        backend: venue.backend,
+        clock: clockAtIso(RECORDED_AT),
+        invoiceEmailAvailable: () => Promise.resolve(true),
+        customerBookings: enabledCustomerBookings(ALL_MODULES),
+        seat: enabledBookingPayments(ALL_MODULES)[0]!,
+      };
+      const attempt = { bookingId: await booking(null), submissionId: randomUUID() };
+      const request = {
+        ...attempt,
+        amount: decimal("10.00"),
+        purpose: "deposit",
+        operatorId: venue.adminId,
+        invoice: { kind: "ticket" },
+        delivery: { medium: "email", recipient: "ana@example.com" },
+        readerRef: "reader_1",
+      } as const;
+      const before = written();
+      const result = await takeBookingReaderPayment(deps, venue.cfg, provider, request);
+      const owners = { nodeId: venue.cfg.nodeId, takenOverFrom: [], unowned: false };
+      const check = () => bookingReaderOutcome(deps, venue.cfg, provider, attempt, owners);
+      if (reply === "lost") {
+        expect(result.state).toBe("attempting");
+        expect(written()).toEqual(before);
+        client.unreachableNext();
+        expect(await check()).toEqual({ state: "attempting", saleId: null });
+        expect(written()).toEqual(before);
+      }
+      const confirmed = reply === "lost" ? await check() : result;
+      const after = {
+        sales: before.sales + 1,
+        advances: before.advances + 1,
+        records: before.records + 1,
+      };
+      expect(written()).toEqual(after);
+      const [charge] = await venue.db
+        .select()
+        .from(payments)
+        .where(eq(payments.bookingId, attempt.bookingId));
+      expect(charge!.saleId).toEqual(expect.any(String));
+      expect(confirmed).toEqual({ state: "captured", saleId: charge!.saleId });
+      expect(await check()).toEqual(confirmed);
+      expect(written()).toEqual(after);
+      expect(client.processedReaders).toEqual(["reader_1"]);
+    },
+  );
 
   it.each(["stripe", "sumup"])("charges once and recovers the %s deposit", async (name) => {
     const stripe = new FakeStripe();

@@ -2,6 +2,8 @@ import "./errors.js";
 import { isDeepStrictEqual } from "node:util";
 import {
   type BookingCollectParams,
+  type CollectionOwners,
+  type PaymentProvider,
   associatePaymentWithSale,
   insertAttempting,
   payments,
@@ -20,6 +22,7 @@ import {
   sales,
   tableExists,
   workingOrders,
+  type Database,
   type Transaction,
 } from "@waitron/db";
 import { correctionTargetsFor, recordSale, withIssuanceTransaction } from "@waitron/core";
@@ -218,6 +221,65 @@ export function bookingReaderParams(
     reserve: (tx, paymentRef, readerDispatchedAt) =>
       reserveBookingReaderPayment(tx, deps, cfg, { ...req, paymentRef, readerDispatchedAt }),
   };
+}
+
+type ReaderDeps = BookingAdvanceDeps & {
+  db: Database;
+  seat: BookingPayments;
+  customerBookings?: CustomerBookings;
+};
+
+export async function takeBookingReaderPayment(
+  deps: ReaderDeps,
+  cfg: DeviceRequestConfig,
+  provider: PaymentProvider & Required<Pick<PaymentProvider, "collectBooking">>,
+  request: Omit<BookingReaderRequest, "provider"> & { readerRef: string },
+  onReaderCheckout?: BookingCollectParams["onReaderCheckout"],
+) {
+  const params = bookingReaderParams(deps, cfg, { ...request, provider: provider.provider });
+  await provider.collectBooking({ ...params, onReaderCheckout });
+  return bookingReaderOutcome(deps, cfg, provider, request);
+}
+
+export async function bookingReaderOutcome(
+  deps: ReaderDeps,
+  cfg: TradingContext,
+  provider: PaymentProvider,
+  { bookingId, submissionId }: Pick<BookingReaderRequest, "bookingId" | "submissionId">,
+  check?: CollectionOwners,
+) {
+  deps.admission.require();
+  const match = and(
+    eq(payments.bookingSubmissionId, submissionId),
+    eq(payments.bookingId, bookingId),
+    eq(payments.provider, provider.provider),
+  );
+  if (check) {
+    const [pending] = await deps.db
+      .select({ ref: payments.paymentRef })
+      .from(payments)
+      .where(and(match, eq(payments.state, "attempting")));
+    if (pending) await provider.checkPayment?.(pending.ref, deps.clock.now().instant, check);
+  }
+  return withIssuanceTransaction(
+    deps.db,
+    async (tx) => {
+      const [row] = await tx
+        .select({ id: payments.id, state: payments.state, saleId: payments.saleId })
+        .from(payments)
+        .where(match);
+      if (!row) throw new AppError("submission.id_reused", { submissionId });
+      if (row.saleId !== null || row.state !== "captured")
+        return { state: row.state, saleId: row.saleId };
+      const sale = await issueCapturedBookingAdvance(tx, deps, cfg, deps.seat, {
+        bookingId,
+        submissionId,
+        paymentId: row.id,
+      });
+      return { state: row.state, saleId: sale.saleId };
+    },
+    deps.log,
+  );
 }
 
 export async function reserveBookingReaderPayment(
