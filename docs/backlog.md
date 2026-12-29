@@ -1072,6 +1072,8 @@ changeover. See the [testing guide](developers/testing-guide.md#a-recent-timesta
 
 - **Test-helper debt:** Move the remaining server suites with matching setup to
   `provisionTestVenue(db, overrides)` in `apps/server/src/testing/provision-test-venue.ts`.
+  Review `move-merge.filing.test.ts` and `transfer-lines.filing.test.ts` together.
+  Check fiscal and configuration transfer suites separately before changing their setup.
   Add a shared `useFiscalMirrorPair()` for the two-clone fiscal suites.
 
 - **What the stream pause test's last-restore fix (A387, #1398) left open:** a local Linux run

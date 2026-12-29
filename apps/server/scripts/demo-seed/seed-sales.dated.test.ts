@@ -1,4 +1,3 @@
-import { provisionTestVenue } from "../../src/testing/provision-test-venue.js";
 /**
  * Each back-dated demo sale files the VAT rate in force on its own day, not today's.
  */
@@ -8,6 +7,7 @@ import { eq } from "drizzle-orm";
 import { products, saleLines, sales } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { provisionTestVenue } from "../../src/testing/provision-test-venue.js";
 import { hashPassword, hashPin } from "@waitron/identity";
 import { localCalendarDate } from "@waitron/menu";
 import { timeZoneOffsetMinutes } from "@waitron/shared";

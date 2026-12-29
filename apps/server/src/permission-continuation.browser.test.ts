@@ -1,4 +1,3 @@
-import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -11,6 +10,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { hashPassword, hashPin, persons, webauthnCredentials } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";

@@ -102,18 +102,18 @@ files:
 - docs/superpowers/plans/2026-12-29-test-helper-venue.md
 ```
 
-## Fourth PR · Remaining matching suites outside transfers and fiscal paths
+## Fourth PR · Demo sales, permission sign-in and recovery
 
-The search for `applyHistoricalTestVenue` in server tests left four direct calls for this batch. Leave configuration import and export, transfers, first setup, custom modules, mocks and fiscal paths alone. Keep the demo date's time zone, the filing suite's locale and the sign-in email explicit. Compare the same cases and record both durations.
+Reuse the same helper in these three suites. Keep the demo date's time zone and the sign-in email explicit. Run the same four files before and after, keeping move-merge.filing unchanged alongside the three edited suites. Leave it and transfer-lines.filing for the watcher to consider together.
 
 ```text
 Land-check:
 product: 0-0
-tests: 34-50
+tests: 30-40
 files:
 - apps/server/scripts/demo-seed/seed-sales.dated.test.ts
-- apps/server/src/move-merge.filing.test.ts
 - apps/server/src/permission-continuation.browser.test.ts
 - apps/server/src/recovery-page-personal-data.test.ts
+- docs/backlog.md
 - docs/superpowers/plans/2026-12-29-test-helper-venue.md
 ```

@@ -1,4 +1,3 @@
-import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { mountRequestId } from "./request-id.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -12,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { loginWithPin, persons, startManagementSession } from "@waitron/identity";
 import "@waitron/payments-sumup";
 import { AppError, nodeId as brandNodeId } from "@waitron/shared";
