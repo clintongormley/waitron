@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { devices, floorZones } from "@waitron/db";
@@ -38,6 +39,7 @@ import { TORTE } from "./testing/venue-dessert.js";
 import { attestTenderRefund } from "./tender-refund-sends.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { systemClock } from "./till-backend.js";
+import { SESSION_COOKIE } from "./till-session.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
@@ -99,19 +101,33 @@ async function closeUnchanged(billId: string) {
   });
 }
 
-async function removeDiscount(billId: string, discountId: string) {
+/** What a till showing the bill now sends with its ×, whenever staff press it. */
+const seenNow = async (billId: string) => ({
+  expectedRevision: await billRevisionOf(venue, billId),
+  expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+});
+
+async function removeDiscount(
+  billId: string,
+  discountId: string,
+  seen?: Awaited<ReturnType<typeof seenNow>>,
+) {
   return send(
     venue.app,
     venue.cookie,
     "DELETE",
     `/api/working-orders/${billId}/discounts/${discountId}`,
-    {
-      submissionId: randomUUID(),
-      expectedRevision: await billRevisionOf(venue, billId),
-      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
-    },
+    { submissionId: randomUUID(), ...(seen ?? (await seenNow(billId))) },
   );
 }
+
+const heldDiscounts = (billId: string) =>
+  venue.db
+    .all<{ id: string }>(
+      sql`select d.id from bill_discounts d left join working_order_lines l on l.id = d.line_id
+        where coalesce(d.working_order_id, l.working_order_id) = ${billId}`,
+    )
+    .map(({ id }) => id);
 
 const refundOverpaid = (billId: string, cardId: string, amount: string) =>
   refund(billId, cardId, amount, { overpaid: true });
@@ -302,6 +318,79 @@ describe("GET /api/working-orders/:id/reopening on a reopened bill", () => {
     ok(await refundOverpaid(bill.tabId, bill.cardId, "2.00"));
 
     expect(ok(await reopening(bill.tabId))).toMatchObject({ reopened: true, removable: [] });
+  });
+});
+
+describe("× pressed on a till that has not read the bill since", () => {
+  /** €10.00 off the bill, which one till shows with ×; then another till refunds €4.00 of it. */
+  async function refundedSince(bill: { tabId: string; cardId: string }) {
+    await reopen(bill.tabId);
+    ok(await billDiscount(bill.tabId, "10.00"));
+    const seen = await seenNow(bill.tabId);
+    const [discount] = heldDiscounts(bill.tabId);
+    ok(await refundOverpaid(bill.tabId, bill.cardId, "4.00"));
+    return removeDiscount(bill.tabId, discount!, seen);
+  }
+
+  it("is refused on a finished table's bill once money was refunded, so the bill does not owe it", async () => {
+    const bill = await finished();
+
+    expect(await refundedSince(bill)).toMatchObject({
+      status: 409,
+      json: { code: "working_order.out_of_date" },
+    });
+
+    const after = ok(await reopening(bill.tabId));
+    expect(after).toMatchObject({
+      bill: { total: "38.00", overpaid: "6.00", stillOwed: "-6.00" },
+      removable: [],
+    });
+    expect(heldDiscounts(bill.tabId)).toHaveLength(1);
+  });
+
+  it("is refused for a discount of the receipt's own on a finished table's bill", async () => {
+    const party = await seatedWith(venue, "Octopus", "Croquettes", TORTE);
+    ok(await discountDish(party.tabId, "Octopus", "5.00"));
+    ok(await serve(venue, party, party.tabId));
+    await pay(party.tabId, "card", "43.00");
+    await finishTable(venue, party);
+    await reopen(party.tabId);
+
+    const [own] = heldDiscounts(party.tabId);
+    expect(await removeDiscount(party.tabId, own!)).toMatchObject({
+      status: 409,
+      json: { code: "working_order.out_of_date" },
+    });
+  });
+
+  it("takes the discount off a bill at its table, where Pay takes what is then owed", async () => {
+    const bill = await paidTable();
+    ok(await refundedSince(bill));
+    expect(ok(await reopening(bill.tabId))).toMatchObject({ bill: { stillOwed: "4.00" } });
+  });
+
+  it("takes the discount off a Counter order, where Pay takes what is then owed", async () => {
+    const tabId = await placedIssuedBill(venue, TORTE);
+    const cardId = await pay(tabId, "card", "18.00");
+    ok(await refundedSince({ tabId, cardId }));
+    expect(heldDiscounts(tabId)).toEqual([]);
+  });
+});
+
+describe("Refund pressed on a till that has not read the bill since", () => {
+  it.each([
+    ["to the card", {}],
+    ["in cash", { cashInstead: true, split: true, drawer: "none" }],
+  ] as const)("%s is refused once the discount was taken off", async (_, way) => {
+    const bill = await finished();
+    await reopen(bill.tabId);
+    ok(await discountDish(bill.tabId, "Octopus", "20.00"));
+    ok(await removeDiscount(bill.tabId, heldDiscounts(bill.tabId)[0]!));
+
+    expect(
+      await refund(bill.tabId, bill.cardId, "20.00", { overpaid: true, ...way }),
+    ).toMatchObject({ status: 409, json: { code: "bill.overpaid_changed" } });
+    expect(ok(await reopening(bill.tabId)).bill).toMatchObject({ stillOwed: "0.00" });
   });
 });
 
@@ -529,6 +618,24 @@ describe("a finished table's reopened bill in the lists", () => {
 });
 
 describe("who may read GET /api/working-orders/:id/reopening", () => {
+  it("is answered while another request holds the venue's write turn", async () => {
+    const bill = await finished();
+    let release!: () => void;
+    let writing!: Promise<void>;
+    await new Promise<void>((held) => {
+      writing = inTx(venue, () => {
+        held();
+        return new Promise<void>((resolve) => (release = resolve));
+      });
+    });
+    const answer = reopening(bill.tabId);
+    const first = await Promise.race([answer.then(({ status }) => status), delay(2_000, "waits")]);
+    release();
+    await writing;
+    expect(first).toBe(200);
+    expect(ok(await answer)).toMatchObject({ mayReopen: true });
+  });
+
   it("is refused, as Reopen is, on a till that neither takes orders nor takes payment", async () => {
     const bill = await finished();
     const profile = sql`select device_profile_id from devices where id = ${venue.deviceId}`;
@@ -545,6 +652,15 @@ describe("who may read GET /api/working-orders/:id/reopening", () => {
     });
     allow(held);
     ok(await reopening(bill.tabId));
+  });
+
+  it("is refused to a request that does not prove the till's device", async () => {
+    const bill = await finished();
+    const session = venue.cookie.split("; ").find((part) => part.startsWith(SESSION_COOKIE))!;
+    expect(session).not.toBe(venue.cookie);
+    expect(
+      await send(venue.app, session, "GET", `/api/working-orders/${bill.tabId}/reopening`),
+    ).toMatchObject({ status: 401, json: { code: "device.unauthorized" } });
   });
 
   it("is refused to a person who may not take payments", async () => {

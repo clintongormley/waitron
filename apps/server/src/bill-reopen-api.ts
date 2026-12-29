@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { readWaitingCustomers, withIssuanceTransaction } from "@waitron/core";
 import { withTransaction, workingOrders, type Transaction } from "@waitron/db";
-import type { PinThrottle } from "@waitron/identity";
+import { authorize, type PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { refuseOtherEditor } from "./bill-editing.js";
@@ -36,7 +36,7 @@ import {
   requireRevision,
   requireUuidId,
 } from "./till-request-fields.js";
-import { assertRequestDevice, requireSession } from "./till-session.js";
+import { assertRequestDevice, requireSession, withSessionRead } from "./till-session.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import { readClosedCounterOrder, readHeldOrder } from "./working-order-held-read.js";
 import { checkZones } from "./zone-access.js";
@@ -54,12 +54,12 @@ export function mountBillReopenApi(
 ): void {
   app.get("/api/working-orders/:id/reopening", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { permission: "payment.take" });
-      await assertRequestDevice(deps, c, session);
-      assertMayReopenPrinted(session.device, { stopsDishes: false });
-      const cfg = requestCfg(deps.cfg, session);
-      const id = requireUuidId(c.req.param("id"), "working_order.not_found").toLowerCase();
-      const answer = await withTransaction(deps.db, async (tx) => {
+      const answer = await withSessionRead(deps, c, async (tx, session) => {
+        await authorize(tx, { sessionId: session.sessionId, permission: "payment.take" });
+        await assertRequestDevice(deps, c, session);
+        assertMayReopenPrinted(session.device, { stopsDishes: false });
+        const cfg = requestCfg(deps.cfg, session);
+        const id = requireUuidId(c.req.param("id"), "working_order.not_found").toLowerCase();
         await checkZones(tx, session, [{ orderId: id }]);
         return readBillReopening(tx, deps, cfg, log, id);
       });

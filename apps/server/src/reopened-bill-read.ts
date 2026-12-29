@@ -84,7 +84,7 @@ export async function readBillReopening(
     ...receipt,
     dishes: (await readCurrentOrdersWithState(tx, partyId, billId)).orders.ungrouped,
     edit: await readBillEditState(tx, billId),
-    removable: await removableDiscounts(tx, billId, reopenedAt),
+    removable: await removableDiscounts(tx, billId),
   };
 }
 
@@ -109,14 +109,15 @@ async function reopenable(tx: Transaction, billId: string): Promise<boolean> {
 }
 
 /** Taking one off after a refund would leave the bill owing what was refunded. */
-async function removableDiscounts(tx: Transaction, billId: string, reopenedAt: string) {
+export async function removableDiscounts(tx: Transaction, billId: string) {
   const paid = sql`(select id from bill_payments where working_order_id = ${billId})`;
   const { rows } = await tx.execute<{ id: string }>(sql`
     select d.id from bill_discounts d left join working_order_lines l on l.id = d.line_id
     where coalesce(d.working_order_id, l.working_order_id) = ${billId}
       and d.reapplies_adjustment_id is null
       and not exists (select 1 from refunds r where r.state <> 'failed'
-        and r.created_at >= ${reopenedAt}
+        and r.created_at >= (select reopened_at from bill_reopenings
+          where working_order_id = ${billId} and closed_at is null)
         and (r.bill_payment_id in ${paid}
           or r.tender_id in (select id from tenders where bill_payment_id in ${paid})))
     order by d.rowid`);

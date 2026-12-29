@@ -27,6 +27,7 @@ import type { Logger } from "./logger.js";
 import { sendingCfg } from "./made-here.js";
 import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
+import { readReopenedAway, removableDiscounts } from "./reopened-bill-read.js";
 import { requestCfg } from "./request-config.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -182,7 +183,9 @@ async function planRemoval(tx: Transaction, ask: RemoveAsk) {
     if (elsewhere !== undefined || revision === expectedRevision) throw invalid("discountId");
     throw new AppError("working_order.out_of_date", { workingOrderId: orderId, revision });
   }
-  if (revision !== expectedRevision) {
+  const away = (await readReopenedAway(tx, [orderId])).has(orderId);
+  const fixed = away && !(await removableDiscounts(tx, orderId)).includes(discountId);
+  if (fixed || revision !== expectedRevision) {
     throw new AppError("working_order.out_of_date", { workingOrderId: orderId, revision });
   }
   await requireOrderBillEditor(tx, orderId, { operatorId: personId, expectedEdit });
