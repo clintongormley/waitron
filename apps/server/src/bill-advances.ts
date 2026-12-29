@@ -1,3 +1,4 @@
+import { guestAdvancesBeforeIssue } from "./guest-advance-refund.js";
 import { refundableOf } from "./bill-balance.js";
 import { advancesTakenOff, readPaymentRows } from "./bill-payment-rows.js";
 import { refundsOfPayments } from "./closed-bill-money.js";
@@ -476,8 +477,10 @@ export async function refuseBelowAdvances(
     }
     if (edit === "adjustment") return;
   }
+  const guests = await guestAdvancesBeforeIssue(tx, billId);
+  const protectedCredits = credits.filter((credit) => !guests.has(credit.saleId));
   const credited = subtractDecimal(
-    sumDecimals(credits.map((credit) => credit.gross)),
+    sumDecimals(protectedCredits.map((credit) => credit.gross)),
     sumDecimals([...advances.payments.values()].map((payment) => payment.waitingTip ?? ZERO)),
   );
   const excess = subtractDecimal(credited, remaining);

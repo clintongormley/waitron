@@ -651,8 +651,9 @@ Si la ventana de devolución ofrece las dos opciones, elige **Imprimir ticket** 
 rellenada. Si el ticket no se imprime ni se envía, aparece en **Avisos** del panel.
 Si este punto de venta no tiene impresora de tickets, pulsa el icono sin contacto de la parte superior de la ventana de devolución y elige una.
 
-Si un cambio dejara la cuenta por debajo del total de los pagos con ticket o factura propios, [devuelve
-la diferencia en esos documentos](table-service.md#give-money-back) antes de volver a intentarlo.
+Si bajas el importe de la cuenta antes de emitirla, puede que un cliente que ya pagó haya pagado de más.
+Elige [Devolver](table-service.md#give-money-back) en la cuenta. Waitron corrige el ticket o la factura
+del cliente cuando devuelves la diferencia.
 
 Si el proveedor de pagos aún no puede hacer la devolución, este intento no ha devuelto dinero.
 Puedes cerrar la ventana e iniciar una nueva devolución más tarde.

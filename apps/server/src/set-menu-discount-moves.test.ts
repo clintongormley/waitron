@@ -386,7 +386,7 @@ it("prices the Sirloin of a 10% Daily paid alone at 19.00, the 10% staying on it
   });
 });
 
-it("works out what the Sirloin of a 10% Daily paid alone leaves as the Soup's 6.00, refusing it below an advance of 7.00", async () => {
+it("works out what the Sirloin of a 10% Daily paid alone leaves as the Soup's 6.00, even with an advance of 7.00", async () => {
   const { bill, sirloin } = await tenPercentDaily();
   await takeBillPayment(
     specDeps(spec),
@@ -405,9 +405,8 @@ it("works out what the Sirloin of a 10% Daily paid alone leaves as the Soup's 6.
     venue.operator,
   );
 
-  await expect(preview(bill, [sirloin])).rejects.toMatchObject({
-    code: "bill.below_advances",
-  });
+  expect(await preview(bill, [sirloin])).toBe("19.00");
+  expect(await shown(bill.tabId)).toBe("17.10");
 });
 
 it("keeps the 10% on its bill, asked about, once a declined card brings back the Sirloin of its Daily paid alone", async () => {

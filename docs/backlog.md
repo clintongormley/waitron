@@ -455,10 +455,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Rebuild the rest on the simpler design (owner, 2
-  December 2026). The server still needs to connect refunds to advance corrections and deliver both
-  receipts. A card should be able to take back the whole tip up to the amount still paid on
+  December 2026). A card should be able to take back the whole tip up to the amount still paid on
   that card.
-  Remove the last-dish and below-advance refusals.
+  Remove the last-dish refusal. Booking payments still limit edits before issue.
   After A2468, recheck Keep as tip and day close when staff chose Not paid and removed a dish after a switch (A2497).
   When staff choose Not paid and the card is on the old box's receipt, the bill's payment list still lets staff refund that card, in cash, to the card or outside Waitron. Decide whether to refuse that (A2497).
   Keep the [Cash from choice](superpowers/plans/2026-12-26-f-a2448-cash-from.md) on unassigned tills when changing refunds (owner, 26 December 2026).

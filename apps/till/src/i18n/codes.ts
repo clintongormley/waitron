@@ -1707,11 +1707,11 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "O pagamento desta reserva xa non está pendente.",
   },
   "advance.exceeds_bill": {
-    "eu-ES": "Erreserbaren ordainketa ({advances}) kontu hau ({mealTotal}) baino handiagoa da.",
-    en: "The booking's payment ({advances}) is more than this bill ({mealTotal}).",
-    es: "El pago de la reserva ({advances}) es mayor que esta cuenta ({mealTotal}).",
-    "ca-ES": "El pagament de la reserva ({advances}) supera l’import del compte ({mealTotal}).",
-    "gl-ES": "O pagamento da reserva ({advances}) supera o importe desta conta ({mealTotal}).",
+    "eu-ES": "Ordainketa ({advances}) kontu hau ({mealTotal}) baino handiagoa da.",
+    en: "The payment ({advances}) is more than this bill ({mealTotal}).",
+    es: "El pago ({advances}) es mayor que esta cuenta ({mealTotal}).",
+    "ca-ES": "El pagament ({advances}) supera l’import del compte ({mealTotal}).",
+    "gl-ES": "O pagamento ({advances}) supera o importe desta conta ({mealTotal}).",
   },
   "advance.keep_changed": {
     "eu-ES": "Erreserbaren ordainketan geratzen dena aldatu da.",

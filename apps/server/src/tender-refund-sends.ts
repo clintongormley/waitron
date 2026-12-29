@@ -41,7 +41,11 @@ import { correctionOfLeg } from "./tender-refund-reservation.js";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { billOfAdvance } from "./bill-advances.js";
 import { closeInvoiceCorrection } from "./invoice-corrections.js";
-import { openCorrectionOf, readCorrectionMoney } from "./invoice-correction-legs.js";
+import {
+  openCorrectionOf,
+  readCorrectionRow,
+  readCorrectionMoney,
+} from "./invoice-correction-legs.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { failedRefundReturned } from "./closed-bill-money.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
@@ -340,7 +344,8 @@ async function recordOutcomeIn(
       const holdsItsBill =
         advance !== undefined &&
         (await readCorrectionMoney(tx, id)).completed === 0 &&
-        ((await isReopenedIn(tx, null, advance.workingOrderId)) ||
+        ((await readCorrectionRow(tx, id)).submissionId === refund.submissionId ||
+          (await isReopenedIn(tx, null, advance.workingOrderId)) ||
           (await advancesTakenOff(tx, [refund.saleId])).has(refund.saleId));
       if (holdsItsBill) {
         await closeInvoiceCorrection(tx, deps, storedActingConfig(deps.cfg, refund), id, {

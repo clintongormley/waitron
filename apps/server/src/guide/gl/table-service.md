@@ -693,9 +693,9 @@ ou **Envía por correo**. Se o último tícket se enviou por correo e non se imp
 aparece escrito. Se o tícket non se imprime nin se envía, aparece en **Avisos** do panel de control.
 Se este punto de venda non ten impresora de tíckets, preme a icona de pagamento sen contacto na parte superior da xanela de devolución e escolle unha.
 
-Se un cambio deixase o total da conta por debaixo da suma dos pagamentos con tícket ou factura
-de seu, [devolve a diferenza neses documentos](table-service.md#give-money-back) antes de volver
-tentar o cambio.
+Se reduces o importe da conta antes de emitila, pode que un cliente que xa pagou pagase de máis.
+Escolle [Devolve](table-service.md#give-money-back) na conta. Waitron corrixe o tícket ou a factura
+do cliente cando devolves a diferenza.
 
 Se o provedor da tarxeta aínda non pode devolver o pagamento, neste intento non se devolveu
 diñeiro. Podes pechar a xanela e iniciar outra devolución máis tarde.

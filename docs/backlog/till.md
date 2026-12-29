@@ -31,14 +31,12 @@ refund windows, including an open correction.
 On a till with no drawer, when it cannot take the cash from another, Cash is offered for money in a waiter's float and then refused. The box knows which cash is in a float
 (`billPayments.waiterFloatId`) and could mark it, so the till greys Cash (A2456).
 Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be
-overpaid. Offer Refund and Keep as tip when cancelling. The server still needs to connect refunds to the
-[advance corrections](../superpowers/plans/2026-12-08-f-overpaid-advance-correction.md)
-and deliver both receipts. Find a bill
+overpaid. Offer Refund and Keep as tip when cancelling. Before first issue, Refund corrects a [guest’s advance](../superpowers/plans/2026-12-29-f-advance-refund-3b.md) and issues the bill when it is paid in full. Find a bill
 keeps one results list with an Overpaid filter (owner, 7 December 2026).
 Owner, 20 December 2026: The Overpaid filter lists kept tips as Tip rows.
 The owner can refund a tip in cash, to the card or outside Waitron from there the next morning. In cash or outside Waitron, a kept tip needs Give cash refunds
 whatever the day. See [§13](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md#13-keep-as-tip-on-every-bill-20-december-2026).
-Remove the last-dish and below-advance refusals. PR 4c
+Remove the last-dish refusal. Booking payments still limit edits before issue. PR 4c
 (#4998) is set aside. The party bills read measures a bill's `overpaid` against its total, even
 on a printed bill a correction has changed since: the till's bill heading and switcher then show
 the wrong "Overpaid" figure, and the cancel prompt's "paid €X" (`paidOn`) leaves the overpayment

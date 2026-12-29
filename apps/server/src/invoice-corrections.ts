@@ -1,3 +1,4 @@
+import { issueAfterGuestCorrection } from "./guest-advance-refund.js";
 import type { ActingConfig } from "./acting-person.js";
 import { isDeviceConfig } from "./trading-context.js";
 import { handleCorrectionAlerts } from "./correction-incidents.js";
@@ -754,6 +755,8 @@ export async function fileCorrectionIn(
       requestedBy: correction.requestedBy,
       authorizedBy: correction.authorizedBy,
     });
+  if (isDeviceConfig(deliveryCfg) && correction.requestedBy !== null)
+    await issueAfterGuestCorrection(tx, deps, deliveryCfg, saleId, correction.requestedBy);
   return correctiveSaleId;
 }
 
@@ -829,7 +832,6 @@ export async function closeInvoiceCorrection(
  * has already moved, so the invoice is issued as that payment's completion would have issued it
  * ({@link issueHeldBill}). A bill copied from the old box that staff have not answered stays held
  * until they answer (`answerCopiedBill`).
- * Filing needs no such step: it raises what the bill owes by the money given back.
  */
 async function issueAdvanceBill(
   tx: Transaction,

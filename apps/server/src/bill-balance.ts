@@ -296,6 +296,7 @@ async function refundDestinations(
   mealExtra: number,
   undecided: Awaited<ReturnType<typeof undecidedPayments>>,
   reopened: boolean,
+  beforeIssue: boolean,
   excesses: readonly AdvanceExcess[],
 ): Promise<BillBalance["refundDestinations"]> {
   if (refunds.some((r) => r.state === "pending")) return undefined;
@@ -317,14 +318,15 @@ async function refundDestinations(
   const short =
     undecided.reduce((sum, { cents }) => sum + cents, mealExtra) -
     [...applied.values()].reduce((sum, cents) => sum + cents, 0);
-  if (reopened && short > 0) {
+  if ((reopened || beforeIssue) && short > 0) {
     let back = excessShares(guests, refunds, centsToDecimal(mealExtra));
     // One payment holds the whole excess; the day close's extra stays with its own payment.
     if (back.length === 1 && back[0]!.cents === mealExtra)
       applied = new Map(undecided.map(({ row, cents }) => [row.id, cents]));
     else back = excessShares(guests, refunds, centsToDecimal(short));
     const left = short - back.reduce((sum, { cents }) => sum + cents, 0);
-    if (left > 0) back = [...back, ...excessShares(booked, refunds, centsToDecimal(left))];
+    if (reopened && left > 0)
+      back = [...back, ...excessShares(booked, refunds, centsToDecimal(left))];
     for (const { row, cents } of back) applied.set(row.id, cents);
     sources = [...sources, ...guests, ...booked];
   } else if (excesses.length) {
@@ -736,6 +738,7 @@ export async function readBillBalance(
     order.status === "abandoned" ? 0 : mealExtra,
     undecided,
     reopened !== undefined,
+    issued === undefined && (order.status === "open" || order.status === "placed"),
     excesses,
   );
   return {

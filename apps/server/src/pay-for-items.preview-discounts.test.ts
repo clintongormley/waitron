@@ -438,26 +438,17 @@ describe("Pay for items' preview leaves each held discount where the move leaves
       expect(await totalOf(bill.tabId)).toBe("20.00");
       const picks = [{ lineId: soup }];
 
-      if (paidAhead === null) {
-        expect(await preview(bill, picks)).toBe("6.00");
-        const newBill = await pay(bill, picks, "6.00");
-        expect(await totalOf(newBill)).toBe("6.00");
-        expect(await totalOf(bill.tabId)).toBe("19.00");
-      } else {
-        await advance(bill, paidAhead);
-        const refused = { code: "bill.below_advances" };
-        expect(await refusalOf(preview(bill, picks))).toMatchObject(refused);
-        expect(await refusalOf(pay(bill, picks, "6.00"))).toMatchObject(refused);
-      }
+      if (paidAhead !== null) await advance(bill, paidAhead);
+      expect(await preview(bill, picks)).toBe("6.00");
+      const newBill = await pay(bill, picks, "6.00");
+      expect(await totalOf(newBill)).toBe("6.00");
+      expect(await totalOf(bill.tabId)).toBe("19.00");
     },
   );
 
-  it.each([
-    ["12.61", true],
-    ["12.60", false],
-  ] as const)(
-    "keeps 10% off a Daily that stays with the Hake on the bill, refusing below 12.60 paid ahead: %s",
-    async (paidAhead, refused) => {
+  it.each([["12.61"], ["12.60"]] as const)(
+    "keeps 10% off a Daily that stays with the Hake on the bill, with 12.60 left and paid ahead: %s",
+    async (paidAhead) => {
       const bill = await billWith([
         [ordinary.Soup, "1"],
         [ordinary.Hake, "1"],
@@ -476,14 +467,8 @@ describe("Pay for items' preview leaves each held discount where the move leaves
         { lineId: await specLineId(spec, bill.tabId, "Water") },
       ];
 
-      if (refused) {
-        const below = { code: "bill.below_advances", params: { excess: "0.01" } };
-        expect(await refusalOf(preview(bill, picks))).toMatchObject(below);
-        expect(await refusalOf(pay(bill, picks, "8.00"))).toMatchObject(below);
-      } else {
-        expect(await preview(bill, picks)).toBe("8.00");
-        expect(await totalOf(await pay(bill, picks, "8.00"))).toBe("8.00");
-      }
+      expect(await preview(bill, picks)).toBe("8.00");
+      expect(await totalOf(await pay(bill, picks, "8.00"))).toBe("8.00");
     },
   );
 
@@ -491,7 +476,7 @@ describe("Pay for items' preview leaves each held discount where the move leaves
     ["10% off", [TORTE, "Flan"], {}, "13.50", ["4.50", "4.51"]],
     ["10.00 off", ["Red wine bottle", TORTE, "Flan"], tenEuros, "12.00", ["28.00", "28.01"]],
   ] as const)(
-    "takes the Torte from a bill holding %s only while what stays covers what was paid ahead",
+    "takes the Torte from a bill holding %s even when what stays is a cent short",
     async (_, items, row, charged, [covered, over]) => {
       for (const paidAhead of [covered, over]) {
         const bill = await billWith(items.map((name) => [venue.item(name), "1"]));
@@ -499,14 +484,8 @@ describe("Pay for items' preview leaves each held discount where the move leaves
         await advance(bill, paidAhead);
         const picks = [{ lineId: await specLineId(spec, bill.tabId, TORTE) }];
 
-        if (paidAhead === over) {
-          const below = { code: "bill.below_advances", params: { excess: "0.01" } };
-          expect(await refusalOf(preview(bill, picks))).toMatchObject(below);
-          expect(await refusalOf(pay(bill, picks, charged))).toMatchObject(below);
-        } else {
-          expect(await preview(bill, picks)).toBe(charged);
-          expect(await totalOf(await pay(bill, picks, charged))).toBe(charged);
-        }
+        expect(await preview(bill, picks)).toBe(charged);
+        expect(await totalOf(await pay(bill, picks, charged))).toBe(charged);
       }
     },
   );
@@ -1050,14 +1029,8 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
       if (paidAhead !== null) await advance(bill, paidAhead);
       const picks = [{ lineId: hake }];
 
-      if (paidAhead === "3.11") {
-        const below = { code: "bill.below_advances", params: { excess: "0.01" } };
-        expect(await refusalOf(preview(bill, picks))).toMatchObject(below);
-        expect(await refusalOf(pay(bill, picks, "14.00"))).toMatchObject(below);
-      } else {
-        expect(await preview(bill, picks)).toBe("14.00");
-        expect(await totalOf(await pay(bill, picks, "14.00"))).toBe("14.00");
-      }
+      expect(await preview(bill, picks)).toBe("14.00");
+      expect(await totalOf(await pay(bill, picks, "14.00"))).toBe("14.00");
       if (paidAhead === null) {
         expect(await totalOf(bill.tabId)).toBe("3.10");
         expect(await inTx(venue, (tx) => readPendingDiscounts(tx, [bill.tabId]))).toEqual(

@@ -37,8 +37,10 @@ import { RECIPIENT } from "./testing/deferred-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
   inTx,
+  partyRevisionOf,
   paymentRows,
   provisionBillVenue,
+  refundAsManager,
   send,
   type Answer,
   type BillVenue,
@@ -296,26 +298,38 @@ describe("money and cards around an advance", () => {
     await correctAdvance(advanceId, "10.00", { base: "9.09", tax: "0.91" });
 
     expect(await removeDish(bill, "Tasting menu")).toMatchObject({ status: 200 });
-    expect(await removeDish(bill, "Starter plate")).toEqual({
-      status: 409,
-      json: {
-        code: "bill.below_advances",
-        params: {
-          workingOrderId: bill.billId,
-          advances: "20.00",
-          excess: "10.00",
-        },
-      },
-    });
+    expect(await removeDish(bill, "Starter plate")).toMatchObject({ status: 200 });
     expect(
       await inTx(venue, (tx) => readBillBalance(tx, bill.billId, { now: new Date() })),
     ).toMatchObject({
       status: "open",
-      total: "21.00",
+      total: "10.00",
       received: "20.00",
-      outstanding: "1.00",
+      overpaid: "10.00",
     });
     expect(await restOf(bill.billId)).toBeUndefined();
+    const added = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/parties/${bill.partyId}/groups`,
+      {
+        expectedEdit: await readBillEditState(venue.db, bill.billId),
+        submissionId: randomUUID(),
+        expectedPartyRevision: await partyRevisionOf(venue, bill.billId),
+        groups: [
+          { release: "fire", lines: [{ menuItemId: offerFor("Side dish"), quantity: "1" }] },
+        ],
+      },
+    );
+    expect(added.status, JSON.stringify(added.json)).toBe(200);
+    expect(
+      await inTx(venue, (tx) => readBillBalance(tx, bill.billId, { now: new Date() })),
+    ).toMatchObject({
+      total: "20.00",
+      received: "20.00",
+      overpaid: "0.00",
+    });
   });
 
   it("card advance, then card payment of the rest: each card is linked to its own invoice", async () => {
@@ -770,4 +784,49 @@ describe("a card for the rest while the advance has a correction open", () => {
     expect((await cash(bill.billId, "10.00")).status).toBe(200);
     await takesOff(bill.billId, advanceId, -2000);
   });
+});
+
+it("blocks a second payout from ordinary cash while a guest advance correction is open", async () => {
+  const bill = await seated("Tasting menu", "Side dish");
+  const id = bill.billId;
+  const advanceId = await advanceOf(id, await cash(id, "20.00", { ownReceipt: true }));
+  const plain = await cash(id, "5.00");
+  const paymentId = (plain.json.payment as { id: string }).id;
+  expect(await removeDish(bill, "Tasting menu")).toMatchObject({ status: 200 });
+  const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+  const correctionId = await openedCorrection(
+    venue,
+    advanceId,
+    {
+      submissionId: randomUUID(),
+      gross: "10.00",
+      reasonId: reason!.id,
+      note: "Paid too much",
+      expectedSplit: [{ rate: "10.00", base: "9.09", tax: "0.91" }],
+      override: supervisor(),
+    },
+    venue.cookie,
+  );
+  const back = () => refundAsManager(venue, id, paymentId, "5.00", { overpaid: true });
+  expect(await back()).toMatchObject({ status: 409, json: { code: "advance.correction_open" } });
+  const filed = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/invoice-corrections/${correctionId}/cash`,
+    { submissionId: randomUUID(), amount: "10.00", override: supervisor() },
+  );
+  expect(filed.json).toMatchObject({ correction: { state: "filed" } });
+  expect(await restOf(id)).toBeUndefined();
+  expect(await back()).toMatchObject({ status: 200 });
+  expect(await restOf(id)).toMatchObject({ total: 0 });
+});
+
+it("issues a zero bill when a manual correction returns exactly the guest's excess", async () => {
+  const bill = await seated("Tasting menu", "Side dish");
+  const id = bill.billId;
+  const advanceId = await advanceOf(id, await cash(id, "20.00", { ownReceipt: true }));
+  expect(await removeDish(bill, "Tasting menu")).toMatchObject({ status: 200 });
+  await correctAdvance(advanceId, "10.00", { base: "9.09", tax: "0.91" });
+  expect(await restOf(id)).toMatchObject({ total: 0 });
 });

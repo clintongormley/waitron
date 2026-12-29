@@ -1,3 +1,4 @@
+import { checkGuestRefund } from "./guest-advance-refund.js";
 import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { type CorrectionRead, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
@@ -463,6 +464,12 @@ export async function refundPayment(
           (await correctionPaymentSales(tx, finalSale)).some(
             (sale) => sale.saleId === advanceSaleId && sale.advance?.standing === false,
           );
+        const guestAdvance =
+          earlier.refund === undefined &&
+          !advanceBalance &&
+          (await checkGuestRefund(tx, workingOrderId, advanceSaleId)) &&
+          advanceExcess &&
+          !dashboard;
         const reopenedAdvance =
           advanceExcess && !backedOutExcess && (await isReopenedIn(tx, null, workingOrderId));
         // Giving back no more than this leaves the closed bill's own receipt right.
@@ -474,6 +481,7 @@ export async function refundPayment(
           advanceSaleId !== null &&
           !req.keptTip &&
           advanceCorrectionId === undefined &&
+          !guestAdvance &&
           !reopenedAdvance &&
           !closedExcess &&
           !backedOutExcess
@@ -619,14 +627,14 @@ export async function refundPayment(
             : await refundParentOf(tx, paymentId, req.keptTip);
         if (parent.kind === "tender") {
           const correction =
-            (reopenedAdvance || closedExcess) && parent.saleId === advanceSaleId
+            (guestAdvance || reopenedAdvance || closedExcess) && parent.saleId === advanceSaleId
               ? await openReopenedAdvanceCorrection(
                   tx,
                   deps,
                   cfg,
                   saleId(parent.saleId),
                   {
-                    submissionId: randomUUID(),
+                    submissionId: guestAdvance ? req.submissionId : randomUUID(),
                     gross: decimal(req.appliedAmount),
                     reason: tenderRefundReason(req, cfg.locale),
                   },
@@ -651,7 +659,7 @@ export async function refundPayment(
             cashInstead || payment.method === "booking_advance",
             correction,
           );
-          const correctionId = closedExcess ? correction?.correction.id : undefined;
+          const correctionId = guestAdvance || closedExcess ? correction?.correction.id : undefined;
           if (refund.state === "completed") {
             if (correctionId !== undefined)
               await fileCorrectionIn(
