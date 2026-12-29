@@ -139,6 +139,8 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.go_live.not_accepted":
     "Zerga Agentziak ez zuen onartu ({date}). Ez zuen arrazoirik eman.",
   "aeat_certificate.go_live.other_taxpayer": "{nif} IFZrena da, ez {taxId} IFZrena",
+  "aeat_certificate.go_live.not_for_tax_id": "Ez du balio {taxId} IFZrako",
+  "aeat_certificate.go_live.unusable": "Ziurtagiri hau ezin da erabili",
   "aeat_certificate.go_live.valid_from": "Balioaldiaren hasiera: {date}",
   "aeat_certificate.go_live.new": "Ziurtagiri berria",
   "aeat_certificate.go_live.another": "Erabili beste ziurtagiri bat",

@@ -143,6 +143,8 @@ const en = {
   "aeat_certificate.go_live.not_accepted":
     "Not accepted by the tax agency on {date}. It gave no reason.",
   "aeat_certificate.go_live.other_taxpayer": "For tax ID {nif}, not {taxId}",
+  "aeat_certificate.go_live.not_for_tax_id": "Cannot be used for tax ID {taxId}",
+  "aeat_certificate.go_live.unusable": "This certificate cannot be used",
   "aeat_certificate.go_live.valid_from": "Valid only from {date}",
   "aeat_certificate.go_live.new": "New certificate",
   "aeat_certificate.go_live.another": "Use another certificate",
@@ -579,6 +581,8 @@ const es: Record<AeatCertificateKey, string> = {
     "Después, las ventas continúan, pero no se envían a Hacienda hasta que se instale uno nuevo.",
   "aeat_certificate.go_live.not_accepted": "Hacienda no lo aceptó el {date}. No dio el motivo.",
   "aeat_certificate.go_live.other_taxpayer": "Es del NIF {nif}, no del {taxId}",
+  "aeat_certificate.go_live.not_for_tax_id": "No sirve para el NIF {taxId}",
+  "aeat_certificate.go_live.unusable": "Este certificado no se puede usar",
   "aeat_certificate.go_live.valid_from": "Válido solo a partir del {date}",
   "aeat_certificate.go_live.new": "Certificado nuevo",
   "aeat_certificate.go_live.another": "Usar otro certificado",

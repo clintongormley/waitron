@@ -67,6 +67,7 @@ export const englishGoLive = {
   "go_live.is_live": "{name} is live",
   "go_live.next_pack": "Next: recovery pack",
   "go_live.to_dashboard": "Go to Dashboard",
+  "go_live.back": "Go back to Preparation",
   "go_live.pack_unsaved":
     "The recovery pack has not been downloaded, printed or copied. You need it to open your backups.",
 };
@@ -138,6 +139,7 @@ export const spanishGoLive = {
   "go_live.is_live": "{name} ya está En vivo",
   "go_live.next_pack": "Siguiente: paquete de recuperación",
   "go_live.to_dashboard": "Ir al Panel",
+  "go_live.back": "Volver a Preparación",
   "go_live.pack_unsaved":
     "El paquete de recuperación no se ha descargado, impreso ni copiado. Lo necesitas para abrir tus copias de seguridad.",
 };
@@ -210,6 +212,7 @@ export const catalanGoLive = {
   "go_live.is_live": "{name} ja està En servei",
   "go_live.next_pack": "Següent: paquet de recuperació",
   "go_live.to_dashboard": "Ves al Tauler",
+  "go_live.back": "Torna a Preparació",
   "go_live.pack_unsaved":
     "El paquet de recuperació no s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
 };

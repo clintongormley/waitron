@@ -91,6 +91,9 @@ const CAUSES = new Map<string, [StringKey, GoLiveAction | ByWhen]>([
   ["cloud.registration_conflict", ["go_live.cloud_refused", "cloud_services"]],
 ]);
 
+/** Whether a refusal with this code is about who asked. */
+export const lacksTheRight = (code: string) => CAUSES.get(code)?.[1] === ADMIN;
+
 const CLOCK_REASONS = ["second_clock_missing", "clock_disagreement", "clock_unconfirmed"];
 
 const CHANGED = new Map<string | null | undefined, StringKey>([
@@ -169,7 +172,10 @@ export function goLiveCause(error: GoLiveError, context: GoLiveContext): GoLiveC
   const key = code === "go_live.refused" ? (params.reason ?? "") : code;
   const found =
     contributed?.(error, when) ?? ownCause(clock ? "time_not_synchronised" : key, params, when);
-  if (found === undefined) return { text: codeMessage("server.internal"), action: AGAIN[when] };
+  // A page opened during the run may not know the tax ID, and the sentence would have a hole.
+  const hole = when === "failed" && !taxId && found?.clause.includes("{taxId}");
+  if (found === undefined || hole)
+    return { text: codeMessage("server.internal"), action: AGAIN[when] };
   const cause = pickWords(found.clause, when, { legalName, taxId, ...found.values });
   return { text: frame(cause), action: found.action };
 }

@@ -141,6 +141,8 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.go_live.not_accepted":
     "A Axencia Tributaria non o aceptou o {date}. Non deu o motivo.",
   "aeat_certificate.go_live.other_taxpayer": "É do NIF {nif}, non do {taxId}",
+  "aeat_certificate.go_live.not_for_tax_id": "Non serve para o NIF {taxId}",
+  "aeat_certificate.go_live.unusable": "Este certificado non se pode usar",
   "aeat_certificate.go_live.valid_from": "Válido só a partir do {date}",
   "aeat_certificate.go_live.new": "Certificado novo",
   "aeat_certificate.go_live.another": "Usa outro certificado",

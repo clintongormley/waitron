@@ -17,6 +17,7 @@ import {
 import type { CertificateCardView } from "./client.js";
 import { day } from "./dates.js";
 import { exportGuidesStyles, exportGuidesView } from "./export-guides-view.js";
+import { certificateFault } from "./go-live-cause.js";
 import { t, type AeatCertificateKey } from "./strings.js";
 
 type Card = Omit<CertificateCardView, "filing">;
@@ -93,29 +94,31 @@ export class GoLiveCertificate extends LitElement implements GoLiveCertificatePa
   }
 
   /** Why the box cannot use the one it holds, and the heading over the fields for another. */
-  #unusable(c: Installed): { line: string; heading: AeatCertificateKey } | undefined {
+  #unusable(c: Installed | null): { line: string; heading: AeatCertificateKey } | undefined {
     const zone = this.#card.timeZone;
-    if (c.stage === "expired")
+    if (c?.stage === "expired")
       return { line: remaining(c, zone), heading: "aeat_certificate.go_live.new" };
     const heading = "aeat_certificate.go_live.another";
-    if (c.notAcceptedAt !== undefined) {
+    if (c?.notAcceptedAt !== undefined) {
       const date = day(c.notAcceptedAt, zone);
       return { line: t("aeat_certificate.go_live.not_accepted", { date }), heading };
     }
-    if (c.taxIdMatches === false) {
+    if (c?.taxIdMatches === false) {
       const ids = { nif: c.taxId!, taxId: this.view.taxId };
       return { line: t("aeat_certificate.go_live.other_taxpayer", ids), heading };
     }
-    if (c.notYetValid) {
+    if (c?.notYetValid) {
       const date = day(c.validFrom, zone);
       return { line: t("aeat_certificate.go_live.valid_from", { date }), heading };
     }
-    return undefined;
+    const { failure, taxId } = this.view;
+    const fault = failure && certificateFault(failure);
+    return fault && { line: t(`aeat_certificate.go_live.${fault}`, { taxId }), heading };
   }
 
   get #asks(): boolean {
     const { revision, installed } = this.#card;
-    return revision === null || (installed !== null && this.#unusable(installed) !== undefined);
+    return revision === null || this.#unusable(installed) !== undefined;
   }
 
   get typed(): boolean {
@@ -158,15 +161,16 @@ export class GoLiveCertificate extends LitElement implements GoLiveCertificatePa
     return html`<dl>
       <dt>${t("aeat_certificate.title")}</dt>
       <dd class="name">${c?.organisation ?? "—"}</dd>
-      ${c === null ? nothing : this.#until(c)}
+      ${this.#until(c)}
     </dl>`;
   }
 
-  #until(c: Installed): TemplateResult {
-    const zone = this.#card.timeZone;
-    const date = day(c.validUntil, zone);
+  #until(c: Installed | null): TemplateResult | typeof nothing {
     const unusable = this.#unusable(c);
     if (unusable) return html`<dd class="bad">${unusable.line}</dd>`;
+    if (c === null) return nothing;
+    const zone = this.#card.timeZone;
+    const date = day(c.validUntil, zone);
     if (c.stage !== "urgent")
       return html`<dd>${t("aeat_certificate.go_live.valid_until", { date })}</dd>`;
     const ends =
@@ -181,7 +185,8 @@ export class GoLiveCertificate extends LitElement implements GoLiveCertificatePa
     const { revision, installed } = this.#card;
     const held = revision === null ? undefined : installed;
     const { busy, pressed, legalName, changed } = this.view;
-    const heading = (held && this.#unusable(held)?.heading) || "aeat_certificate.title";
+    const heading =
+      (held !== undefined && this.#unusable(held)?.heading) || "aeat_certificate.title";
     return html`${held === undefined ? nothing : this.#held(held)}<slot></slot>${
         this.#asks
           ? html`<section class="another">

@@ -66,6 +66,7 @@ export const galicianGoLive = {
   "go_live.is_live": "{name} xa está En servizo",
   "go_live.next_pack": "Seguinte: paquete de recuperación",
   "go_live.to_dashboard": "Vai ao Panel",
+  "go_live.back": "Volve a Preparación",
   "go_live.pack_unsaved":
     "O paquete de recuperación non se descargou, imprimiu nin copiou. Necesítalo para abrir as copias de seguridade.",
 };

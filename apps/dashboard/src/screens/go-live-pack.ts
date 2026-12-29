@@ -10,6 +10,7 @@ import {
 import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import { progressStepsStyles } from "@waitron/ui/src/progress-steps.js";
 import { packWarningStyles } from "@waitron/ui/src/components/wt-master-key-box.js";
 import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
@@ -19,6 +20,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { NewRecoveryPack, packRefusalText } from "../widgets/new-recovery-pack.js";
+import { ALL_STEPS, goLiveSteps } from "./go-live-progress.js";
 
 /** The live restaurant's recovery pack, as a page. Emits `go-live-done` when the person goes to the
  * Dashboard; its detail is the report of the pack's use, if one was sent. */
@@ -28,6 +30,7 @@ export class GoLivePack extends LitElement {
     baseStyles,
     pageTitleStyles,
     packWarningStyles,
+    progressStepsStyles,
     css`
       :host {
         display: block;
@@ -212,7 +215,8 @@ export class GoLivePack extends LitElement {
   #body() {
     if (this.step === "shown") return this.#pack.renderShown(true, this.#used);
     if (this.step === "not-known") return this.#pack.renderNotKnown(this.settled, this.#used);
-    if (this.step === "taken" || this.opened === "live") return nothing;
+    if (this.step === "taken") return nothing;
+    if (this.opened === "live") return goLiveSteps(ALL_STEPS);
     return html`<wt-banner tone="warning"
         ><span slot="message">${t("go_live.pack_unsaved")}</span></wt-banner
       >
