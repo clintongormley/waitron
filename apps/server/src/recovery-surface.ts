@@ -6,11 +6,11 @@ import { mountSetupChoice, setupPasswords, movePath, type SetupChoice } from "./
 import { OPEN_SETUP_WORDS, START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import {
-  bookingsOffered,
-  mountBookingsRecovery,
-  renderBookingsRecovery,
+  safeModeNode,
+  mountSafeModeRecovery,
+  renderSafeModeRecovery,
   type FailedStartDeps,
-} from "./recovery-bookings.js";
+} from "./recovery-safe-mode.js";
 import {
   renderEnvironmentSection,
   type AdministratorView,
@@ -38,6 +38,7 @@ import type { Statfs } from "./free-bytes.js";
 import {
   ENVIRONMENT_RECOVERY_WORDS,
   GO_BACK_WORDS,
+  SAFE_MODE_RECOVERY_WORDS,
   RESTORE_DISCARD_WORDS,
 } from "./i18n/recovery-actions.js";
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
@@ -306,10 +307,10 @@ export function recoveryApp(given: RecoveryDeps) {
           ? unsentOnDisk(deps.environment.roots, deps.log)
           : undefined,
       ),
-      bookings: once(async () => {
+      safeMode: once(async () => {
         if (start === undefined || !causeUnknown(deps.state)) return false;
         if ((await deps.place)?.is === "replaced") return false;
-        return bookingsOffered(start).catch(() => false);
+        return !!(await safeModeNode(start).catch(() => undefined));
       }),
       goBack: once(async () => start !== undefined && goBackOffered(start.roots)),
       reset: once(async () => (start === undefined ? undefined : reset?.())),
@@ -322,8 +323,12 @@ export function recoveryApp(given: RecoveryDeps) {
   const rowsFor = async ({ locale, secure, offers }: View) => {
     const words = START_FAILURE_FRAME_WORDS[locale];
     const rows = [];
-    if (await offers.bookings())
-      rows.push({ query: "bookings", name: words.withoutBookings, detail: words.bookingsKept });
+    if (await offers.safeMode())
+      rows.push({
+        query: "safe",
+        name: SAFE_MODE_RECOVERY_WORDS[locale].move,
+        detail: SAFE_MODE_RECOVERY_WORDS[locale].row,
+      });
     if (await offers.goBack()) {
       const { move: name, detail } = GO_BACK_WORDS[locale];
       rows.push({ query: GO_BACK_QUERY, name, detail });
@@ -399,9 +404,9 @@ export function recoveryApp(given: RecoveryDeps) {
       if ("above" in drawn) return drawFirst(view, drawn.above);
       return { title: name(view.locale), body: drawn.form, style: drawn.style ?? "" };
     };
-  const drawBookings = choicePage(
-    (locale) => START_FAILURE_FRAME_WORDS[locale].withoutBookings,
-    (view) => renderBookingsRecovery(view, view.offers.bookings),
+  const drawSafeMode = choicePage(
+    (locale) => SAFE_MODE_RECOVERY_WORDS[locale].move,
+    (view) => renderSafeModeRecovery(view, view.offers.safeMode),
   );
   const drawGoBack = choicePage(
     (locale) => GO_BACK_WORDS[locale].move,
@@ -460,8 +465,8 @@ export function recoveryApp(given: RecoveryDeps) {
   };
   const pages: Record<string, (view: View) => Promise<BoxMessage>> = {};
   if (failedStart) {
-    Object.assign(pages, { bookings: drawBookings, [GO_BACK_QUERY]: drawGoBack, reset: drawReset });
-    mountBookingsRecovery(app, { ...failedStart, elsewhere }, formAnswer(drawBookings), deps.log);
+    Object.assign(pages, { safe: drawSafeMode, [GO_BACK_QUERY]: drawGoBack, reset: drawReset });
+    mountSafeModeRecovery(app, { ...failedStart, elsewhere }, formAnswer(drawSafeMode), deps.log);
     mountGoBack(app, failedStart, formAnswer(drawGoBack), deps.log);
   }
   if (failedStart && deps.setup) {

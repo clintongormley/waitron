@@ -624,7 +624,7 @@ it.each([
     const shows = body.match(/(?<=<h1>).*?(?=<)|class="row"|(?<=action=").*?(?=[?"])/g);
     expect(shows).toEqual([title, "/recovery-api/retry"]);
     expect((await confirmReset(app)).status).toBe(409);
-    for (const to of ["bookings/off", "go-live/back", "restore/discard", "environment/start-again"])
+    for (const to of ["safe-mode", "go-live/back", "restore/discard", "environment/start-again"])
       expect([to, (await confirmReset(app, typed, true, undefined, to)).status]).toEqual([to, 409]);
   },
 );
@@ -638,17 +638,17 @@ it.each([
 ])("refuses a failed-start override during %s", async (_, arrange) => {
   const roots = await failedBox("preproduction", true, all(withAdmin, arrange));
   const app = await failedApp(roots, UNKNOWN);
-  expect((await reportAndPage(app)).page.body).not.toContain("&amp;bookings=");
-  expect((await confirmReset(app, typed, true, undefined, "bookings/off")).status).toBe(409);
+  expect((await reportAndPage(app)).page.body).not.toContain("&amp;safe=");
+  expect((await confirmReset(app, typed, true, undefined, "safe-mode")).status).toBe(409);
   expect((await readRecoveryState(roots.stateDir)).failures).toBe(3);
 });
 
 it("checks again if the main box handed over after the page opened", async () => {
   const roots = await failedBox("preproduction", true, all(withAdmin, paired));
   const app = await failedApp(roots, UNKNOWN);
-  expect((await reportAndPage(app)).page.body).toContain("&amp;bookings=");
+  expect((await reportAndPage(app)).page.body).toContain("&amp;safe=");
   await writeRelinquishmentMark(roots.stateDir, nodeId);
-  expect((await confirmReset(app, typed, true, undefined, "bookings/off")).status).toBe(409);
+  expect((await confirmReset(app, typed, true, undefined, "safe-mode")).status).toBe(409);
   expect((await readRecoveryState(roots.stateDir)).failures).toBe(3);
 });
 
@@ -713,7 +713,7 @@ it.each([
   expect(new Set(await ways(app!))).toEqual(new Set(["/recovery-api/retry"]));
   expect((await confirmReset(app!)).status).toBe(409);
   const form = new URLSearchParams({ choice: "move", password: "x" });
-  for (const to of ["bookings/off", "go-live/back", "restore/discard"])
+  for (const to of ["safe-mode", "go-live/back", "restore/discard"])
     expect((await confirmReset(app!, form, true, undefined, to)).status).toBe(409);
 });
 

@@ -8,7 +8,7 @@ import { recoveryApp } from "../recovery-surface.js";
 import { attachmentPath } from "../restore-flow.js";
 import { NO_SECRETS } from "./no-secrets.js";
 
-const CHOICES = ["/?bookings", "/?go-back", "/?reset", "/?discard"];
+const CHOICES = ["/?safe", "/?go-back", "/?reset", "/?discard"];
 
 /** The report of a box that did not start, and `both`: the report, the page and what the page's
  * rows open. */

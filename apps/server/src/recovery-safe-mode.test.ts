@@ -26,7 +26,7 @@ import {
   writeRecoveryState,
   type RecoveryState,
 } from "./recovery-state.js";
-import { BOOKINGS_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
+
 import { recoveryFailureExpectedTextEs } from "./i18n/recovery-failure-expected-words.js";
 import * as recoveryState from "./recovery-state.js";
 import { MODULES_SETTINGS } from "./modules.js";
@@ -58,7 +58,7 @@ async function fixture(
   await withTransaction(suite.db, (tx) =>
     saveSettings(tx, MODULES_SETTINGS, { doc: { modules }, expectedRevision: 0, personId: null }),
   );
-  const stateDir = await mkdtemp(join(tmpdir(), "recovery-bookings-"));
+  const stateDir = await mkdtemp(join(tmpdir(), "recovery-safe-mode-"));
   dirs.push(stateDir);
   const venueDir = join(stateDir, "venue");
   await mkdir(venueDir);
@@ -90,7 +90,7 @@ async function fixture(
     body?: string,
     secure = true,
     locale = "en-GB",
-    path = body === undefined ? "/?bookings" : "/recovery-api/bookings/off",
+    path = body === undefined ? "/?safe" : "/recovery-api/safe-mode",
   ) => {
     const socket = secure ? new TLSSocket(new Socket()) : new Socket();
     try {
@@ -110,29 +110,30 @@ async function fixture(
   };
   return { stateDir, venueDir, request, restart, state };
 }
-it("opens Start without bookings from its row, in both languages, with Stop", async () => {
+it("opens Start in safe mode from its row, in both languages, with Cancel", async () => {
   const f = await fixture();
-  for (const [locale, name, action] of [
-    ["en-GB", "Start without bookings", "Switch Bookings off and start again"],
-    ["es-ES", "Arrancar sin reservas", BOOKINGS_RECOVERY_WORDS["es-ES"].move],
+  for (const [locale, name, cancel] of [
+    ["en-GB", "Start in safe mode", "Cancel"],
+    ["es-ES", "Arrancar en modo seguro", "Cancelar"],
   ] as const) {
     const first = await (await f.request(undefined, true, locale, "/")).text();
-    const row = `href="/?box-language=${locale}&amp;bookings="><span><strong>${name}</strong>`;
+    const row = `href="/?box-language=${locale}&amp;safe="><span><strong>${name}</strong>`;
     expect(first.indexOf(row)).toBeGreaterThan(first.indexOf('action="/recovery-api/retry"'));
-    expect(first).not.toContain('action="/recovery-api/bookings/off"');
+    expect(first).not.toContain('action="/recovery-api/safe-mode"');
     expect(first).toContain("&amp;recover=");
     expect(first).toContain("&amp;set-up=");
     expect(first).not.toContain('name="password"');
     const body = await (await f.request(undefined, true, locale)).text();
     expect(body).toContain(`<h1>${name}</h1>`);
-    expect(body).toContain(action);
+    expect(body).toContain(`value="move">${name}</button>`);
+    expect(body).toContain("Waitron Cloud");
     expect(body).not.toMatch(/a line of the log|server\.internal/);
-    expect(body).toContain('action="/recovery-api/bookings/off"');
+    expect(body).toContain('action="/recovery-api/safe-mode"');
     expect(body).not.toContain('action="/recovery-api/retry"');
     expect(body).not.toContain('action="/recovery-api/environment/start-again"');
     const ids = [...body.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(body).toContain('value="keep" formnovalidate');
+    expect(body).toContain(`class="quiet" href="/">${cancel}</a>`);
   }
   expect(
     await (await f.request("choice=move&password=administrator+password", false)).text(),
@@ -141,10 +142,11 @@ it("opens Start without bookings from its row, in both languages, with Stop", as
   const refused = await f.request("choice=move&password=wrong");
   expect(refused.status).toBe(403);
   const refusedPage = await refused.text();
-  expect(refusedPage).toContain("<h1>Start without bookings</h1>");
-  expect(refusedPage).toContain('id="bookings-password-error"');
-  expect(refusedPage).toMatch(/id="bookings-password"[^>]*autofocus/);
-  expect(refusedPage).toContain('value="keep" formnovalidate');
+  expect(refusedPage).toContain("<h1>Start in safe mode</h1>");
+  expect(refusedPage).toContain('id="safe-mode-password-error"');
+  expect(refusedPage).toMatch(/id="safe-mode-password"[^>]*autofocus/);
+  expect(refusedPage).toContain('class="quiet" href="/">Cancel</a>');
+  await expect(stat(join(f.stateDir, "safe-mode.json"))).rejects.toMatchObject({ code: "ENOENT" });
   expect(refusedPage).not.toContain("Some fields are not valid.");
   const environmentRefused = await f.request(
     "choice=move&password=wrong",
@@ -153,20 +155,22 @@ it("opens Start without bookings from its row, in both languages, with Stop", as
     "/recovery-api/environment/start-again",
   );
   expect(environmentRefused.status).toBe(409);
-  expect(await environmentRefused.text()).toContain('bookings="');
+  expect(await environmentRefused.text()).toContain('safe="');
   const stopped = await (await f.request("choice=keep")).text();
   expect(stopped).toContain("<h1>Waitron did not start</h1>");
-  expect(stopped).toContain('bookings="');
+  expect(stopped).toContain('safe="');
   expect(stopped).not.toContain("Nothing was changed");
   expect((await readRecoveryState(f.stateDir)).failures).toBe(3);
 });
 it("draws no row, and no page behind one, over HTTP", async () => {
   const f = await fixture();
-  expect(await (await f.request(undefined, true)).text()).toContain("Use an active administrator");
+  expect(await (await f.request(undefined, true)).text()).toContain(
+    "Orders, kitchen, printing, cash and invoices",
+  );
   const body = await (await f.request(undefined, false)).text();
   expect(body).toContain("<h1>Waitron did not start</h1>");
   expect(body).not.toContain('class="row"');
-  expect(body).not.toContain('id="bookings-password"');
+  expect(body).not.toContain('id="safe-mode-password"');
 });
 
 it.each([
@@ -182,33 +186,30 @@ it.each([
   const f = await fixture({}, { ...FRESH, failures: 3, level: "recovery", lastErrorCode });
   if (mark) await writeFile(join(f.stateDir, mark), "{}");
   const first = await (await f.request(undefined, true, "en-GB", "/")).text();
-  expect(first.includes("<strong>Start without bookings</strong>")).toBe(drawn);
+  expect(first.includes("<strong>Start in safe mode</strong>")).toBe(drawn);
   const asked = await (await f.request()).text();
-  expect(asked.includes('action="/recovery-api/bookings/off')).toBe(drawn);
+  expect(asked.includes('action="/recovery-api/safe-mode')).toBe(drawn);
   if (!drawn) {
     expect((await f.request("choice=move&password=administrator+password")).status).toBe(409);
     expect(f.restart).not.toHaveBeenCalled();
   }
 });
-it.each([false, true])(
-  "does not offer or run recovery with Bookings off=%s or a stopped server",
-  async (off) => {
-    const f = await fixture(off ? { bookings: false } : {}, {
-      ...FRESH,
-      failures: 3,
-      level: "recovery",
-      lastErrorCode: "server.internal",
-      ...(!off ? { refused: true as const } : {}),
-    });
-    expect(await (await f.request()).text()).not.toContain('action="/recovery-api/bookings/off"');
-    expect((await f.request("choice=move&password=administrator+password")).status).toBe(
-      off ? 409 : 404,
-    );
-    expect(f.restart).not.toHaveBeenCalled();
-  },
-);
+it("offers safe mode even when bookings are already off", async () => {
+  const f = await fixture({ bookings: false });
+  expect(await (await f.request()).text()).toContain('action="/recovery-api/safe-mode"');
+  expect((await f.request("choice=move&password=administrator+password")).status).toBe(200);
+});
+it("does not offer or run recovery on a stopped server", async () => {
+  const f = await fixture(
+    {},
+    { ...FRESH, failures: 3, level: "recovery", refused: true, lastErrorCode: "server.internal" },
+  );
+  expect(await (await f.request()).text()).not.toContain('action="/recovery-api/safe-mode"');
+  expect((await f.request("choice=move&password=administrator+password")).status).toBe(404);
+  expect(f.restart).not.toHaveBeenCalled();
+});
 it.each(["sole", "primary"] as const)(
-  "saves only Bookings Off, clears failed starts, and restarts on a %s primary",
+  "records a safe retry without changing settings, and restarts on a %s primary",
   async (role) => {
     const f = await fixture({ "fiscal-none": false, payments: false }, undefined, role);
     const response = await f.request("choice=move&password=administrator+password");
@@ -220,8 +221,8 @@ it.each(["sole", "primary"] as const)(
     const opened = await openVenueDatabase(f.venueDir);
     try {
       expect(await readSettings(opened.venue, MODULES_SETTINGS)).toMatchObject({
-        doc: { modules: { "fiscal-none": false, payments: false, bookings: false } },
-        revision: 2,
+        doc: { modules: { "fiscal-none": false, payments: false } },
+        revision: 1,
       });
       expect(opened.venue.all(sql`select display_name from persons`)).toEqual([
         { display_name: "Administrator" },
@@ -229,7 +230,16 @@ it.each(["sole", "primary"] as const)(
     } finally {
       await opened.close();
     }
-    expect(await readRecoveryState(f.stateDir)).toMatchObject({ level: "normal", failures: 0 });
+    expect(await readRecoveryState(f.stateDir)).toMatchObject({
+      level: "normal",
+      failures: 0,
+      triedAgain: true,
+    });
+    expect(JSON.parse(await readFile(join(f.stateDir, "safe-mode.json"), "utf8"))).toEqual({
+      nodeId: NODE_ID,
+      startedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+    });
+    expect(await (await f.request()).text()).not.toContain('action="/recovery-api/safe-mode"');
     expect(f.restart).toHaveBeenCalledTimes(1);
   },
 );
@@ -237,30 +247,23 @@ it("hides unreadable settings without hiding recovery or altering the database",
   const f = await fixture();
   await writeFile(join(f.venueDir, "venue.db"), "not a database");
   expect(await (await f.request()).text()).toContain("Waitron did not start");
-  expect(await (await f.request()).text()).not.toContain('action="/recovery-api/bookings/off"');
+  expect(await (await f.request()).text()).not.toContain('action="/recovery-api/safe-mode"');
   expect(await readFile(join(f.venueDir, "venue.db"), "utf8")).toBe("not a database");
 });
-it("does not clear failures or restart when the settings save fails", async () => {
+it("does not clear failures or restart when the marker cannot be saved", async () => {
   const f = await fixture();
-  const opened = await openVenueDatabase(f.venueDir);
-  try {
-    await opened.venue.execute(
-      sql`create trigger refuse_settings before update on settings begin select raise(abort, 'save refused'); end`,
-    );
-  } finally {
-    await opened.close();
-  }
+  await mkdir(join(f.stateDir, "safe-mode.json"));
   expect((await f.request("choice=move&password=administrator+password")).status).toBe(409);
   expect((await readRecoveryState(f.stateDir)).failures).toBe(3);
   expect(f.restart).not.toHaveBeenCalled();
 });
 
-it("keeps Bookings recovery unavailable after a full-disk start failure", async () => {
+it("keeps safe mode unavailable after a full-disk start failure", async () => {
   const f = await fixture(
     {},
     { ...FRESH, failures: 3, level: "recovery", lastErrorCode: "storage.disk_full" },
   );
-  expect(await (await f.request()).text()).not.toContain('action="/recovery-api/bookings/off"');
+  expect(await (await f.request()).text()).not.toContain('action="/recovery-api/safe-mode"');
   expect((await f.request("choice=move&password=administrator+password")).status).toBe(409);
   expect((await readRecoveryState(f.stateDir)).failures).toBe(3);
   expect(f.restart).not.toHaveBeenCalled();
@@ -270,7 +273,7 @@ it.each(["mirror", "fenced"] as const)(
   "hides and refuses the recovery write on a %s box",
   async (role) => {
     const f = await fixture({}, undefined, role);
-    expect(await (await f.request()).text()).not.toContain('action="/recovery-api/bookings/off"');
+    expect(await (await f.request()).text()).not.toContain('action="/recovery-api/safe-mode"');
     expect((await f.request("choice=move&password=administrator+password")).status).toBe(409);
     expect((await readRecoveryState(f.stateDir)).failures).toBe(3);
     expect(f.restart).not.toHaveBeenCalled();
@@ -279,7 +282,7 @@ it.each(["mirror", "fenced"] as const)(
 it("does not create a missing node database while checking or refusing recovery", async () => {
   const f = await fixture();
   await rm(join(f.venueDir, "node.db"));
-  expect(await (await f.request()).text()).not.toContain('action="/recovery-api/bookings/off"');
+  expect(await (await f.request()).text()).not.toContain('action="/recovery-api/safe-mode"');
   const response = await f.request("choice=move&password=administrator+password");
   expect(response.status).toBe(409);
   expect(await response.text()).toContain("This recovery action is not available.");
@@ -287,7 +290,7 @@ it("does not create a missing node database while checking or refusing recovery"
   expect(f.restart).not.toHaveBeenCalled();
 });
 
-it("explains an incomplete recovery when Off is saved but the failed-start count cannot clear", async () => {
+it("explains an incomplete recovery when safe mode is saved but the failed-start count cannot clear", async () => {
   const f = await fixture();
   const write = vi
     .spyOn(recoveryState, "writeRecoveryState")
@@ -299,13 +302,16 @@ it("explains an incomplete recovery when Off is saved but the failed-start count
     // The line sits 12 px above Try again only while the button is the form's own child.
     const tryAgain = '<form method="post" action="/recovery-api/retry" class="box-form">\n<button';
     for (const words of [
-      "Bookings recovery did not finish. Waitron has not restarted.",
-      recoveryFailureExpectedTextEs.bookings,
+      "Safe mode could not start. Waitron has not restarted.",
+      recoveryFailureExpectedTextEs.safeMode,
     ])
       expect(html).toContain(`${formLine(words)}${tryAgain}`);
     const opened = await openVenueDatabase(f.venueDir);
     try {
-      expect((await readSettings(opened.venue, MODULES_SETTINGS)).doc.modules.bookings).toBe(false);
+      expect((await readSettings(opened.venue, MODULES_SETTINGS)).doc.modules).toEqual({});
+      expect(JSON.parse(await readFile(join(f.stateDir, "safe-mode.json"), "utf8")).nodeId).toBe(
+        NODE_ID,
+      );
     } finally {
       await opened.close();
     }
@@ -314,4 +320,12 @@ it("explains an incomplete recovery when Off is saved but the failed-start count
   } finally {
     write.mockRestore();
   }
+});
+it("only reads the marker when showing the choice", async () => {
+  const f = await fixture();
+  const file = join(f.stateDir, "safe-mode.json");
+  const marker = JSON.stringify({ nodeId: "another-box" });
+  await writeFile(file, marker);
+  expect(await (await f.request()).text()).toContain('action="/recovery-api/safe-mode"');
+  expect(await readFile(file, "utf8")).toBe(marker);
 });

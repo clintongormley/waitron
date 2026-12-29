@@ -117,7 +117,7 @@ function layoutOf(state: RecoveryState, box?: DeploymentEnvironment): Layout {
   return typeof cause === "function" ? cause(state, box) : cause;
 }
 
-/** Whether the page names no cause, so that a start without bookings may help. */
+/** Whether the page names no cause, so that safe mode may help. */
 export const causeUnknown = (state: RecoveryState) => layoutOf(state) === UNKNOWN;
 
 export function setupAfterFailure(state: RecoveryState): boolean {

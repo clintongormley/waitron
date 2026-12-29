@@ -17,7 +17,7 @@ import type { Logger } from "./logger.js";
 import { changeUnfinished, notServingPrimary, replacedOrHandedOver } from "./other-box-check.js";
 import type { ChoiceDrawn } from "./recovery-administrator.js";
 import { sentFromThisOrigin } from "./own-page.js";
-import { canChangeFailedStart, type FailedStartDeps } from "./recovery-bookings.js";
+import { canChangeFailedStart, type FailedStartDeps } from "./recovery-safe-mode.js";
 import { readRecoveryDatabase } from "./recovery-environment.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import { formBody } from "./recovery-start-again.js";
