@@ -6,9 +6,17 @@ import { billPayments, taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { issueHeldBill } from "./bill-payment-settlement.js";
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { REASONS, type AdjustmentVenue } from "./testing/adjustment-venue.js";
 import { cutDownOn, discountsHeldOn, salesOf, writtenAsItStood } from "./testing/bill-discounts.js";
-import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import {
+  inTx,
+  provisionBillVenue,
+  send,
+  tabWith,
+  takeCashContribution,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
@@ -35,7 +43,7 @@ useVenueDb({
   },
 });
 
-describe("paths nobody is asked on write a discount that no longer holds as it stood", () => {
+describe("closing after money moved writes a discount that no longer holds as it stood", () => {
   it("a bill whose invoice was held back once its money moved", async () => {
     const billId = await tabWith(venue, TORTE, "Steak");
     const discountId = await cutDownOn(venue, giver, billId);
@@ -81,6 +89,24 @@ describe("paths nobody is asked on write a discount that no longer holds as it s
     ]);
   });
 
+  it("keeps the excess as a tip before the first receipt", async () => {
+    const billId = await tabWith(venue, TORTE, "Steak");
+    await takeCashContribution(venue, billId, "30.00");
+    const discountId = await cutDownOn(venue, giver, billId);
+    const kept = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/overpaid/keep-as-tip`,
+      { submissionId: randomUUID(), overpaid: "5.00" },
+    );
+    await expectClosedByButton(venue, venue.cookie, billId, kept);
+    expect(await salesOf(venue, billId)).toEqual([{ total: 2500 }]);
+    expect(await writtenAsItStood(venue, billId)).toMatchObject([
+      { data: { discountId, why: "cut_down", takes: "18.00" } },
+    ]);
+  });
+
   it("a completed refund of a bill payment that leaves the bill paid", async () => {
     const billId = await tabWith(venue, TORTE, "Steak");
     const card = await send(
@@ -118,6 +144,7 @@ describe("paths nobody is asked on write a discount that no longer holds as it s
     );
 
     expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+    await expectClosedByButton(venue, venue.cookie, billId, refunded);
     await vi.waitFor(async () => expect(await salesOf(venue, billId)).toEqual([{ total: 2500 }]));
     expect(discountsHeldOn(venue, billId)).toEqual([]);
     expect(await writtenAsItStood(venue, billId)).toMatchObject([
@@ -175,6 +202,7 @@ describe("paths nobody is asked on write a discount that no longer holds as it s
       );
 
       expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+      await expectClosedByButton(venue, venue.cookie, billId, refunded);
       expect(refunded.json).toMatchObject({ refund: { paymentId, state: "completed" } });
       expect(await salesOf(venue, billId)).toEqual([{ total: 2500 }]);
       expect(discountsHeldOn(venue, billId)).toEqual([]);

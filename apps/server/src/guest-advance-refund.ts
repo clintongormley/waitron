@@ -1,3 +1,4 @@
+import { hasBookingPayment } from "./bill-payment-method.js";
 import type { Transaction } from "@waitron/db";
 import {
   billOfAdvance,
@@ -26,6 +27,6 @@ export async function issueAfterGuestCorrection(
   if (!advance || !(await guestAdvancesBeforeIssue(tx, advance.workingOrderId)).has(saleId)) return;
   const billId = advance.workingOrderId;
   const { rows } = await readPaymentRows(tx, [billId]);
-  if (!rows.some((row) => row.method === "booking_advance" && row.state === "received")) return;
+  if (!hasBookingPayment(rows)) return;
   await issueHeldBill(tx, deps, cfg, billId, operatorId);
 }

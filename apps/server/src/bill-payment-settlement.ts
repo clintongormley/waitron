@@ -1,3 +1,4 @@
+import { hasBookingPayment } from "./bill-payment-method.js";
 import { reconcileOldReceipt } from "./copied-bill-return.js";
 import {
   completePaidGuestOrder,
@@ -184,6 +185,7 @@ type IssueOptions = {
    * also files a product taken off sale. */
   unattended?: true;
   closeZero?: boolean | "pressed";
+  manualClose?: { refused?: AppError };
   keptAt?: string;
   refundCompletedAt?: string;
   /** When a payment on the bill was received, by a caller that has just received it: on a settled
@@ -262,12 +264,7 @@ export async function readyToIssue(
   const { rows, refunds, advanced } = await readPaymentsAndRefunds(tx, workingOrderId);
   const received = rows.filter((row) => row.state === "received");
   const adjusted = options.keptAt !== undefined || options.refundCompletedAt !== undefined;
-  if (
-    adjusted &&
-    !order.cancelled &&
-    !options.closeZero &&
-    !received.some((row) => row.method === "booking_advance")
-  )
+  if (adjusted && !order.cancelled && !options.closeZero && !hasBookingPayment(received))
     return notYet;
   if (order.status === "open" && order.reopened) return { ...notYet, reopened: true };
   // The rest's invoice is settled by the payments that paid no advance; each advance's money is on
@@ -485,6 +482,7 @@ async function issueOrSettleWhenFullyPaid(
   const asked = options.moneyMoved !== true && options.unattended !== true;
   await crystalliseBillDiscounts(tx, cfg, workingOrderId, {
     asked,
+    closing: options.closeZero === "pressed" ? {} : undefined,
     discounts: figures.discounts,
   });
   // A card already captured cannot be undone by refusing its invoice, so a line whose product has

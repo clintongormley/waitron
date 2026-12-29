@@ -1,3 +1,5 @@
+import { readPaymentRows } from "./bill-payment-rows.js";
+import { hasBookingPayment } from "./bill-payment-method.js";
 import { isDeviceConfig } from "./trading-context.js";
 import { openAlert } from "./correction-incidents.js";
 import { and, eq, notExists, sql } from "drizzle-orm";
@@ -197,6 +199,8 @@ export async function fileCorrectionAutomatically(
         !(await isReopenedIn(tx, null, advance.workingOrderId))
       )
         return false;
+      const { rows } = await readPaymentRows(tx, [advance.workingOrderId]);
+      if (!hasBookingPayment(rows)) return false;
       const result = await settleReopenedBill(
         tx,
         deps,

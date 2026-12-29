@@ -24,6 +24,7 @@ import type { Decimal } from "@waitron/shared";
 import { ZERO, money } from "./bill-allocation.js";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { checkGuestRefund } from "./guest-advance-refund.js";
 import { fileCorrectionIn } from "./invoice-corrections.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
@@ -160,6 +161,7 @@ export async function keepOverpaidAsTip(
   if (compareDecimal(excess, ask.overpaid) !== 0)
     throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });
 
+  if (reopened) await refuseGoodwillGivenAway(tx, deps, cfg, workingOrderId);
   const shares = settled
     ? undecided
     : await undecidedPayments(tx, workingOrderId, decimalToCents(excess));

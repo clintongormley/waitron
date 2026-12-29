@@ -1,3 +1,4 @@
+import { reportManualClose } from "./reopened-bill-settle.js";
 import { paymentStaffId } from "./request-config.js";
 import { refuseClosedCharge } from "./missing-reader-charge.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
@@ -117,7 +118,6 @@ function allocationRequestFor(ask: BillPaymentAsk): AllocationRequest {
     : { kind: "share", shareOf: ask.shareOf!, payment };
 }
 
-/** An open bill, else `working_order.not_found` or `working_order.not_open`. */
 export async function requireOpenBill(tx: Transaction, workingOrderId: string): Promise<void> {
   const [order] = await tx
     .select({ status: workingOrders.status })
@@ -131,9 +131,6 @@ export async function requireOpenBill(tx: Transaction, workingOrderId: string): 
   }
 }
 
-/** Refuses `working_order.not_found` or `working_order.not_open` unless the bill is open, or sent
- * or presented with no invoice issued, or, with `closed`, placed or settled whatever it issued;
- * returns which it found. */
 export async function requireRefundableBill(
   tx: Transaction,
   workingOrderId: string,
@@ -326,7 +323,6 @@ async function requireReadyForPayment(
   await refuseRefundInProgress(tx, [workingOrderId]);
 }
 
-/** Close a bill with nothing left to pay, in the issuance transaction a money payment uses. */
 export async function closeZeroBill(
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
@@ -336,6 +332,7 @@ export async function closeZeroBill(
 ): Promise<ZeroClose> {
   const pending = diskFullBeforePayment(deps);
   const preRead = pending !== false && (await pending);
+  const manualClose: { refused?: AppError } = {};
   return withIssuanceTransaction(
     deps.db,
     async (tx) => {
@@ -360,13 +357,17 @@ export async function closeZeroBill(
         operator,
         balance,
         preRead || (deps.disk?.noted() ?? false),
+        manualClose,
       );
     },
     deps.log,
-  );
+  ).catch(async (error: unknown) => {
+    if (manualClose.refused && error === manualClose.refused)
+      await reportManualClose(deps, workingOrderId, manualClose.refused);
+    throw error;
+  });
 }
 
-/** The answer for a bill already closed, or a reopened one just closed again. */
 async function closedBill(
   tx: Transaction,
   deps: BillPaymentDeps,
@@ -389,6 +390,7 @@ async function closeZeroBillIn(
   operator: { personId: string },
   balance: BillBalance,
   diskFull: boolean,
+  manualClose?: { refused?: AppError },
 ): Promise<ZeroClose> {
   if (balance.status === "settled") {
     if (
@@ -419,6 +421,7 @@ async function closeZeroBillIn(
     {
       waitForReceipt: !req.noReceiptRequest,
       closeZero: "pressed",
+      manualClose,
       guestCount: req.guestCount,
       ...(await datedLate(tx, workingOrderId, payable.partyId, reading.instant)),
     },
@@ -593,9 +596,6 @@ export async function checkCoveringPayment(
   if (payable.reopened) await refuseGoodwillGivenAway(tx, deps, cfg, workingOrderId);
 }
 
-/** Refuses `advance.correction_open` for a payment that would pay off a printed bill. Asked by the
- * till's check before any payment, cash included, and before a card reader is started. Money
- * already taken is refused by the bill's settling, or recorded. */
 export async function checkPayingOffPrintedBill(
   tx: Transaction,
   workingOrderId: string,

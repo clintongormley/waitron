@@ -151,7 +151,7 @@ export async function changeSinceLastClose(
   deps: { clock: TrustedClock; backend: FiscalBackend },
   cfg: TradingContext,
   billId: string,
-  options: { dishesOnly?: true; asked?: boolean } = {},
+  options: { dishesOnly?: true; asked?: boolean; closing?: { reopenedAt: string } } = {},
 ): Promise<ReopenedBillChange> {
   const { invoiceId: correctsSaleId, ownId } = await invoiceReopened(tx, billId);
   const returned = await readReturnedCorrections(tx, billId, correctsSaleId);
@@ -160,6 +160,7 @@ export async function changeSinceLastClose(
     : await advancesAtClose(tx, cfg, billId, returned.closedThere);
   const invoice = await priceForIssuance(tx, deps.clock, deps.backend, cfg, billId, {
     asked: options.asked ?? !options.dishesOnly,
+    closing: options.closing,
     offSaleToo: options.dishesOnly,
     advances,
   }).catch((error: unknown) => {
