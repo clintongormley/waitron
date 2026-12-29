@@ -1,6 +1,6 @@
 import { html, nothing } from "lit";
 import type { closedBillHistory } from "./bill-payments-list.js";
-import { refundRow } from "../screens/till-receipt-screen.js";
+import { refundRow, reopenRow } from "../screens/till-receipt-screen.js";
 import "../screens/till-receipt-full-invoice.js";
 import "../screens/till-receipt-customer-change.js";
 import { standsAsFullInvoice } from "../screens/ticket-delivery.js";
@@ -9,12 +9,9 @@ import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { TillReceiptFullInvoice } from "../screens/till-receipt-full-invoice.js";
 import type { CustomerChangeReadApi } from "../screens/till-receipt-customer-change.js";
 
-export interface TicketActions {
+/** The receipt the rows act on; it sends `give-back-open` from the Refund row. */
+export interface TicketActions extends EventTarget {
   result: TransactionReceipt;
-  /** The print actions row, holding Print again unless a printer is chosen. */
-  printActions: unknown;
-  /** Print again on its own row, when a printer is chosen. */
-  printAgain: unknown;
   fullInvoiceApi?: TillReceiptFullInvoice["api"];
   customerChangeApi?: CustomerChangeReadApi;
   saleId: string;
@@ -23,16 +20,19 @@ export interface TicketActions {
   refundableTenders: RefundableTender[];
   /** Draws Pay on a finished bill that owes again. */
   history?: ReturnType<typeof closedBillHistory>;
-  /** Sends `give-back-open` from the Refund row. */
-  host: EventTarget;
+  /** Reopens its bill; undefined while the box would refuse it. */
+  reopen?: (() => void) | undefined;
 }
 
 /** A past receipt's actions, under it in Find a bill. */
-export function ticketActions(a: TicketActions) {
+export function ticketActions(
+  a: TicketActions,
+  { printActions, printAgain }: { printActions: unknown; printAgain: unknown },
+) {
   const r = a.result;
   const giveBack = () =>
-    a.host.dispatchEvent(new CustomEvent("give-back-open", { bubbles: true, composed: true }));
-  return html`${a.printActions} ${a.printAgain}
+    a.dispatchEvent(new CustomEvent("give-back-open", { bubbles: true, composed: true }));
+  return html`${a.reopen ? reopenRow(a.reopen) : nothing} ${printActions} ${printAgain}
   ${
     r.invoiceType === "F2" && r.credits === undefined
       ? html`<till-receipt-full-invoice

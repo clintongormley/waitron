@@ -1,5 +1,6 @@
 import * as bills from "./find-bill-open.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
+import { ReceiptReopen } from "./receipt-reopen.js";
 import * as collection from "./found-bill-refresh.js";
 import { closedBillHistory } from "../widgets/bill-payments-list.js";
 import { rememberFailedCard } from "../state/counter-owed.js";
@@ -50,7 +51,11 @@ export class FoundBillOpening {
   #tenderRefundRead = 0;
   #history?: ReturnType<typeof closedBillHistory>;
 
-  constructor(private readonly host: FoundBillOpeningHost) {}
+  readonly reopen: ReceiptReopen;
+
+  constructor(private readonly host: FoundBillOpeningHost) {
+    this.reopen = new ReceiptReopen(host);
+  }
 
   startRead() {
     this.cancelFindBillRead();
@@ -187,6 +192,7 @@ export class FoundBillOpening {
           workingOrderId: billId,
           returnTo: row.returnTo ?? "find-bill",
           found: row.found,
+          closed: row.closed,
         });
       }
       if (
@@ -271,6 +277,7 @@ export class FoundBillOpening {
     const bill = receipt.workingOrderId ?? this.host.result()?.workingOrderId;
     const pay = collection.payAgainFrom(this.host, this);
     this.#history = closedBillHistory(api, bill, paymentId, pay);
+    this.reopen.read(receipt, bill ?? this.host.result()?.billId);
     const current = () =>
       this.host.isConnected() &&
       this.host.historicalReceipt === receipt &&
@@ -848,8 +855,9 @@ export class FoundBillOpening {
       .customerChangeApi=${h.capabilities().includes("take-orders") ? h.api() : undefined}
       @customer-change-open=${(event: CustomEvent<CustomerChangeOpen>) => h.customerChange().start(event.detail)}
       .saleId=${h.historicalReceipt?.saleId ?? ""}
-      .fullInvoiceLine=${h.fullInvoice().lineFor(h.historicalReceipt) || h.customerChange().lineFor(h.historicalReceipt)}
-      .fullInvoiceLineParts=${h.fullInvoice().lineFor(h.historicalReceipt) ? h.fullInvoice().partsFor(h.historicalReceipt) : h.customerChange().partsFor(h.historicalReceipt)}
+      .fullInvoiceLine=${h.fullInvoice().lineFor(h.historicalReceipt) || h.customerChange().lineFor(h.historicalReceipt) || (h.historicalReceipt?.closed ?? "")}
+      .fullInvoiceLineParts=${this.reopen.parts(h.fullInvoice().lineFor(h.historicalReceipt) ? h.fullInvoice().partsFor(h.historicalReceipt) : h.customerChange().partsFor(h.historicalReceipt))}
+      .reopen=${this.reopen.row()}
       .fullInvoiceMade=${h.fullInvoice().madeFrom(h.historicalReceipt?.saleId)}
       @full-invoice-open=${(event: CustomEvent<FullInvoiceOpen>) => void h.fullInvoice().start(event.detail, h.result()?.invoiceNumber ?? "", h.historicalReceipt?.kind === "invoice" ? h.historicalReceipt.workingOrderId : null)}
       @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.openReplacement(event.detail.saleId)}
