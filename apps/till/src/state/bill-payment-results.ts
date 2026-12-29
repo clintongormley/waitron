@@ -428,6 +428,8 @@ export class BillPaymentResults {
     try {
       const options = { signal: limit.signal, choice };
       const reply = await this.app.api().checkBillReaderPayment(billId, submissionId, options);
+      if (reply?.sourceBalance?.workingOrderId === billId)
+        return { ...reply, balance: reply.sourceBalance };
       return reply ?? { code: "network" };
     } catch (error) {
       const refusal = refusalOf(error);
