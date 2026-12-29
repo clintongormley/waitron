@@ -43,7 +43,7 @@ import {
   fundsOf,
   canChooseReaderPayment,
   isBookingPayment,
-  isReserved,
+  billOutstanding,
   readBillFigures,
   tipsHeld,
 } from "./bill-payment-rows.js";
@@ -669,15 +669,11 @@ export async function readBillBalance(
   const owed = (closed ?? reopened)?.owed;
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
-  let outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
-  if (compareDecimal(outstanding, ZERO) < 0) {
-    // A booking can reserve more than the meal. Only received money can be returned.
-    const waiting = current.filter((p) => isReserved(p) && isBookingPayment(tx, p.row.id));
-    if (waiting.length) {
-      const booked = waiting.reduce((sum, { row }) => sum + row.applied, 0);
-      outstanding = centsToDecimal(Math.min(0, decimalToCents(outstanding) + booked));
-    }
-  }
+  const outstanding = billOutstanding(
+    tx,
+    subtractDecimal(subtractDecimal(funds.total, received), funds.reserved),
+    current,
+  );
   const liveExcess = Math.max(0, -decimalToCents(outstanding) - (issued ? 0 : inReceipts));
   const undecided =
     rows.some((row) => row.held > 0) && (order.status === "settled" || order.status === "open")
