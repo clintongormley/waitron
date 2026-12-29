@@ -28,7 +28,10 @@ import { BAR_PRINTER, devicesWith, noPrinter, roleOf } from "../../test/pay-equi
 import type { RefundReceiptOffer } from "./bill-refund-delivery.js";
 
 afterEach(cleanupWidgets);
-beforeEach(() => setLocale("en"));
+beforeEach(() => {
+  localStorage.clear();
+  setLocale("en");
+});
 afterEach(() => setLocale("en"));
 
 function paymentOf(over: Partial<BillPaymentView> = {}): BillPaymentView {
