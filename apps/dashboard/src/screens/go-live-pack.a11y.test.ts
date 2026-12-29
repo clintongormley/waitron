@@ -15,10 +15,10 @@ afterEach(() => {
 for (const theme of ["light", "dark"] as const)
   it.each([
     ["live", "live", [], []],
-    ["opened again", "again", [], []],
+    ["opened again", "again", [], ["make-pack"]],
     ["saved", "live", [], ["make-pack", "download"]],
     ["not confirmed", "live", ["markRecoveryPackReceived", "getRecoveryPackStatus"], ["make-pack"]],
-    ["not made", "again", ["makeRecoveryPack"], ["make-pack"]],
+    ["not made", "again", ["makeRecoveryPack"], ["make-pack", "make-pack"]],
   ] as const)(
     `has no accessibility violations: %s, in ${theme}`,
     async (_state, opened, failing, presses) => {

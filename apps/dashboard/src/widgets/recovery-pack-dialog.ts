@@ -458,7 +458,7 @@ export class RecoveryPackDialog extends LitElement {
       }
       ${
         this.step === "not-known"
-          ? this.#pack.renderNotKnown(this.settled, (detail) => this.#keyUsed(detail))
+          ? this.#pack.renderNotKnown((detail) => this.#keyUsed(detail))
           : nothing
       }
       ${

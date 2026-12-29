@@ -42,8 +42,10 @@ async function mount(
     typeof page === "function" ? (page as () => Promise<unknown>) : async () => page,
   );
   const press = vi.fn(goLive);
+  // A refusal comes with its status.
+  const send = (body: unknown) => press(body).catch((e) => Promise.reject({ ...e, status: 409 }));
   const { el } = await mountWidget<GoLiveScreen>("dashboard-go-live", {
-    api: goLiveApi({ getGoLivePage: read, goLive: press, getGoLive }),
+    api: goLiveApi({ getGoLivePage: read, goLive: send, getGoLive }),
     ...props,
   });
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -184,7 +186,6 @@ describe("the press", () => {
       cannot("The box cannot use this certificate."),
       undefined,
     ],
-    [refused("running"), GENERAL, undefined],
     [refused("another_box"), cannot("This restaurant has another box."), ["Servers", "/servers"]],
   ])("says above the buttons why a refusal about no field came: %o", async (error, text, way) => {
     const m = await opened(noCertificate, async () => {
@@ -269,9 +270,7 @@ describe("while it runs", () => {
   const waiting = { ...goLiveChecking, step: "waiting" as const, remainingMs: 38_000 };
 
   it("takes the form's place after the press, and the heading says so and has the focus", async () => {
-    const view = { now: goLiveIdle };
-    const press = async () => (view.now = waiting);
-    const m = await opened(undefined, press, {}, async () => view.now);
+    const m = await opened(undefined, async () => waiting);
     await userEvent.click(tick(m));
     await userEvent.click(button(m));
     await vi.waitFor(() => expect(drawn(m)?.textContent).toContain("Getting new invoice numbers"));
@@ -336,12 +335,6 @@ describe("the sign-in the press asks for", () => {
 });
 
 describe("in the form's place", () => {
-  it("the general sentence when live cannot say what is still to do", async () => {
-    const m = await mount({ live: true });
-    await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(GENERAL));
-    expect(button(m)).toBeNull();
-  });
-
   it.each([
     [
       { refusal: { code: "cloud.unavailable", params: {} } },

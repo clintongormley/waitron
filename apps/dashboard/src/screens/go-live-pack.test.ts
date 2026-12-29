@@ -51,19 +51,12 @@ const words = (el: Element) => el.shadowRoot!.textContent!.replace(/\s+/g, " ").
 const heading = (el: Element) => el.shadowRoot!.querySelector("h1")!;
 const refusal = (el: Element) => el.shadowRoot!.querySelector("wt-form-actions")!.error;
 
+const LIVE =
+  "Casa Delgado S.L. is live ✓Done: Certificate checked ✓Done: New invoice numbers ready ✓Done: Live restaurant set up ✓Done: Box restarted Next: recovery pack";
+
 it("says the restaurant is live, with one way on", async () => {
   const { el, api } = await open();
-  expect(heading(el).textContent!.trim()).toBe("Casa Delgado S.L. is live");
-  const steps = [...el.shadowRoot!.querySelectorAll<HTMLElement>("ol.progress li")];
-  expect(
-    steps.map((row) => `${row.dataset.state} ${row.querySelector(".label")!.textContent}`),
-  ).toEqual([
-    "done Certificate checked",
-    "done New invoice numbers ready",
-    "done Live restaurant set up",
-    "done Box restarted",
-  ]);
-  expect(button(el, "make-pack")!.textContent!.trim()).toBe("Next: recovery pack");
+  expect(words(el)).toBe(LIVE);
   expect(el.shadowRoot!.activeElement).toBe(heading(el));
   expect(api.makeRecoveryPack).not.toHaveBeenCalled();
 });
@@ -166,6 +159,9 @@ it.each([
   if (confirm)
     api.markRecoveryPackReceived.mockRejectedValueOnce(confirm).mockRejectedValueOnce(confirm);
   const { el } = await open("again", api);
+  expect(words(el)).toBe(LIVE);
+  await press(el, "make-pack");
+  expect(api.makeRecoveryPack).not.toHaveBeenCalled();
   expect(words(el)).toBe(
     "Recovery pack The recovery pack has not been downloaded, printed or copied. You need it to open your backups. If you have an earlier recovery pack, keep it: it opens your earlier backups. Download a new recovery pack",
   );
@@ -173,8 +169,12 @@ it.each([
   await expect.poll(() => refusal(el)).toBe("Request unsuccessful, please try again.");
   expect(shownKey(el)).toBeUndefined();
   expect(button(el, "to-dashboard")).toMatchObject({ variant: "secondary", slot: "cancel" });
+  expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
   await press(el, "make-pack");
-  await expect.poll(() => shownKey(el)?.textContent).toBe(KEY);
+  await expect.poll(() => button(el, "to-dashboard")?.variant).toBe("primary");
+  expect(shownKey(el)?.textContent).toBe(KEY);
+  expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
+  expect(api.reportSetupPackUse).toHaveBeenCalledExactlyOnceWith(KEY);
 });
 
 it("stays as it was when the sign-in is cancelled", async () => {

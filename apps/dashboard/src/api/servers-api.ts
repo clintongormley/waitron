@@ -493,15 +493,16 @@ export class ServersApi extends PrintingApi {
   getRecoveryStatus(): Promise<unknown> {
     return this.#request("/recovery-api/status", "GET", undefined, FOLLOWED);
   }
-  getGoLivePage(): Promise<GoLivePage> {
-    return this.#request("/api/box/go-live/page", "GET");
+  getGoLivePage(passive = false): Promise<GoLivePage> {
+    const followed = passive ? FOLLOWED : undefined;
+    return this.#request("/api/box/go-live/page", "GET", undefined, followed);
   }
   /** Needs a fresh sign-in. `aeatCert` only where the box has no certificate it can use. */
   goLive(body: {
     shown: { legalName: string; taxId: string };
     aeatCert?: unknown;
   }): Promise<GoLiveView> {
-    return this.#request("/api/box/go-live", "POST", body);
+    return this.#request("/api/box/go-live", "POST", body, { refusals: "envelope" });
   }
   getBoxNetwork(): Promise<BoxNetwork> {
     return this.#request<BoxNetwork>("/api/box/network", "GET");

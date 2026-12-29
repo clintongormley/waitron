@@ -24,6 +24,12 @@ type Step = (typeof STEPS)[number];
 /** Preparation is back and knows of no run: the box restarted before live was saved. */
 export const UNKNOWN: GoLiveError = { code: "server.internal", params: {} };
 
+/** Whether a question failed because the box's start did: its own page at `/` says so. */
+export async function startFailed(api: DashboardApi, error: unknown): Promise<boolean> {
+  if (isUnreachableReadError(error)) return false;
+  return isRecoveryAnswer(await api.getRecoveryStatus().catch(() => undefined));
+}
+
 /** The four steps, the first `reached` of them done. `long`: the one it is on takes longer. */
 export function goLiveSteps(reached: number, long = false) {
   const steps = STEPS.map((name, at) => {
@@ -75,7 +81,7 @@ export class GoLiveProgress extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   /** The box's answer that the page opened with, or the press got. */
-  @property({ attribute: false }) from?: GoLiveView;
+  @property({ attribute: false }) from!: GoLiveView;
   @property({ attribute: false }) page: Pick<Location, "assign"> = location;
   @state() private step: Step = "checking";
   /** The steps that the last change finished. */
@@ -94,26 +100,27 @@ export class GoLiveProgress extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#askIn(0);
+    this.#askIn();
   }
 
   override willUpdate(changed: PropertyValues): void {
-    if (changed.has("from") && this.from) this.#show(this.from);
+    if (changed.has("from")) this.#show(this.from);
   }
 
-  #askIn(delayMs?: number): void {
-    if (!this.#over) this.#asking.schedule(() => void this.#ask(), delayMs);
+  #askIn(): void {
+    if (!this.#over) this.#asking.schedule(() => void this.#ask());
   }
 
   async #ask(): Promise<void> {
+    const asked = performance.now();
     try {
       const run = await this.api.getGoLive();
       if (!this.isConnected) return;
       const stopped = run.shutdown.goLive === true;
       if (run.status === "failed") this.#end({ failed: run.error ?? UNKNOWN, stopped });
-      else if (run.status !== "idle") this.#show(run);
+      else if (run.status !== "idle") this.#show(run, performance.now() - asked);
       else {
-        const page = await this.api.getGoLivePage();
+        const page = await this.api.getGoLivePage(true);
         if (!this.isConnected) return;
         if ("live" in page) this.#end({ live: true });
         else if (!("running" in page)) this.#end({ failed: UNKNOWN, stopped });
@@ -121,12 +128,11 @@ export class GoLiveProgress extends LitElement {
     } catch (error) {
       if (!this.isConnected) return;
       if (lacksTheRight(codeOf(error))) return this.#end({ refused: true });
-      if (this.step === "saving") this.#reach("restarting");
-      const start = isUnreachableReadError(error)
-        ? undefined
-        : await this.api.getRecoveryStatus().catch(() => undefined);
+      // A sleeping phone asks nothing while the box saves.
+      if (this.step === "saving" || this.#left.remainingMs === 0) this.#reach("restarting");
+      const over = await startFailed(this.api, error);
       if (!this.isConnected) return;
-      if (isRecoveryAnswer(start)) {
+      if (over) {
         this.#over = true;
         this.page.assign("/");
       }
@@ -143,14 +149,14 @@ export class GoLiveProgress extends LitElement {
     );
   }
 
-  #show({ status, step = "checking", remainingMs }: GoLiveView): void {
+  /** `tookMs`: how long the box's answer was on its way, at most. */
+  #show({ status, step = "checking", remainingMs }: GoLiveView, tookMs = 0): void {
     this.#reach(status === "saved" ? "restarting" : step);
     if (this.step !== "waiting" || remainingMs === undefined) return;
     this.#longWait ||= remainingMs > SHORT_WAIT_MS;
-    const counted = this.#left.remainingMs;
-    // An answer's own time on the way must not make the figure jump back a second.
-    if (counted === undefined || Math.abs(counted - remainingMs) > 1_000)
-      this.#left.start(remainingMs);
+    const more = remainingMs - (this.#left.remainingMs ?? Infinity);
+    // An answer's own time on the way must not make the figure jump back.
+    if (more < -1_000 || more > 1_000 + tookMs) this.#left.start(remainingMs);
   }
 
   #reach(step: Step): void {
@@ -158,14 +164,12 @@ export class GoLiveProgress extends LitElement {
     this.finished = STEPS.slice(STEPS.indexOf(this.step), STEPS.indexOf(step));
     this.step = step;
     if (step === "restarting") this.#restartingSince = performance.now();
-    if (step !== "waiting") {
-      this.#left.stop();
-      this.#longWait = false;
-    }
+    if (step !== "waiting") this.#left.stop();
   }
 
   #announced(): string {
-    if (this.longRestart) return `${t("go_live.step_working")} ${t("go_live.restart_long")}`;
+    if (this.longRestart)
+      return `${t("go_live.step_working")} ${t("go_live.restart_long")} ${t("go_live.restart_long_keep")}`;
     return this.finished
       .map((step) => `${t("go_live.step_done")} ${t(`go_live.${step}_done`)}`)
       .join(". ");

@@ -42,7 +42,7 @@ async function follow(from: GoLiveView = at("checking")) {
       if ("lost" in box.now) throw box.now.lost;
       return box.now;
     }),
-    getGoLivePage: vi.fn(async () => box.page),
+    getGoLivePage: vi.fn(async (passive: boolean) => (passive ? box.page : goLivePage)),
     getRecoveryStatus: vi.fn(async () => {
       if (box.recovery === undefined) throw bootPage;
       return box.recovery;
@@ -116,6 +116,8 @@ it("draws each step from the box's answers, and reads each step's end once, neve
 it.each([
   [at("checking"), CHECKING],
   [at("waiting", 60_000), WAITING],
+  // The phone slept over the end of the wait.
+  [at("waiting", 3_000), [...RESTARTING, "working Restarting the box"]],
   [at("saving"), [...RESTARTING, "working Restarting the box"]],
   [saved, [...RESTARTING, "working Restarting the box"]],
 ])("asks again after a lost answer: %o", async (from, drawn) => {
@@ -145,6 +147,14 @@ it("counts the time left between the answers, and follows one that says otherwis
   m.box.now = { lost };
   await m.pass(2_000);
   expect(m.timer()).toBe("0:38");
+  let answer!: (view: GoLiveView) => void;
+  m.api.getGoLive.mockImplementationOnce(() => new Promise((done) => (answer = done)));
+  await m.pass(5_200);
+  answer(at("waiting", 36_000));
+  await m.pass(0);
+  expect(m.timer()).toBe("0:33");
+  await m.next(at("waiting", 60_000));
+  expect(m.timer()).toBe("1:00");
 });
 
 it("calls a wait of over five minutes no short one, to its end", async () => {
@@ -163,10 +173,10 @@ it("says after a minute that the restart takes longer, and goes on until the box
   expect(m.text()).toContain("Keep this page open.");
   await m.pass(6_000);
   expect(m.steps()[3]).toBe("working Restarting is taking longer than expected.");
-  expect(m.said()).toBe("In progress: Restarting is taking longer than expected.");
-  expect(m.text()).toContain(
-    "Keep the box on and this page open. When the box is back, the page continues or says that the restart failed.",
-  );
+  const keep =
+    "Keep the box on and this page open. When the box is back, the page continues or says that the restart failed.";
+  expect(m.said()).toBe(`In progress: Restarting is taking longer than expected. ${keep}`);
+  expect(m.el.shadowRoot!.querySelector("[role=status] + p")!.textContent).toBe(keep);
   expect(m.text()).not.toContain("Keep this page open.");
   await m.pass(3_600_000);
   expect(m.ended).not.toHaveBeenCalled();
@@ -211,7 +221,7 @@ it.each([
   await m.next(answer);
   await m.pass(60_000);
   expect(m.ended.mock.calls).toEqual([[detail]]);
-  expect(m.api.getGoLive).toHaveBeenCalledTimes(2);
+  expect(m.api.getGoLive).toHaveBeenCalledTimes(1);
 });
 
 it("ends as failed when Preparation is back with no run, and only once the page says which it is", async () => {

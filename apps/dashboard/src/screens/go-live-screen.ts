@@ -2,10 +2,10 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import {
-  isUnreachableReadError,
   signInInPlace,
   type DashboardPermissionContinuation,
   type GoLiveCertificatePart,
+  type GoLiveCertificateState,
 } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import {
@@ -22,6 +22,7 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import type { OpenTask } from "../api/backup-api.js";
 import type { DashboardApi } from "../api/client.js";
@@ -34,6 +35,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import { answeredByBox } from "../widgets/new-recovery-pack.js";
 import { refusalActionStyles } from "../widgets/refusal-action.js";
 import {
   DETAILS,
@@ -46,7 +48,7 @@ import {
   type GoLiveError,
 } from "./go-live-causes.js";
 import "./go-live-pack.js";
-import { UNKNOWN, type GoLiveEnded } from "./go-live-progress.js";
+import { UNKNOWN, startFailed, type GoLiveEnded } from "./go-live-progress.js";
 import { staffPersonHref } from "./staff-address.js";
 
 const certificatePart = DASHBOARD_MODULES.find(
@@ -57,7 +59,6 @@ const contributed = DASHBOARD_MODULES.find((module) => module.goLiveCause)?.goLi
 /** What a sign-in for the way back hands over: whoever takes it goes back. */
 const GO_BACK = "go-live.back";
 const ASK_AGAIN_MS = 2_000;
-const REPORT_LIMIT_MS = 5_000;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const asRefusal = (error: unknown): GoLiveError => ({
@@ -131,23 +132,23 @@ export class GoLiveScreen extends LitElement {
   @property() personId?: string;
   @property() venueName = "";
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
+  @property({ attribute: false }) page: Pick<Location, "assign"> = location;
   @state() private form?: GoLiveForm;
   /** A failed read, in the form's place. */
   @state() private failedRead?: { error: unknown };
-  /** Why going live cannot start: above the form's buttons, or alone where there is no form. */
+  /** Why going live cannot start: above the form's buttons, or alone where there is no form. After a
+   * run, why the way back did not work. */
   @state() private refused?: GoLiveError;
   @state() private understood = false;
   @state() private busy = false;
+  /** The answer to the press is lost, and the box does not say what became of it. */
+  @state() private unreachable = false;
   /** The certificate's own field says what is wrong. */
   @state() private fieldRefused = false;
-  /** Going live runs. `from` is the box's answer that said so, where that says how far it is. */
-  @state() private run?: { from?: GoLiveView };
-  /** The person may no longer follow `run`, which may go on. */
-  @state() private shutOut = false;
-  /** The run failed. `stopped`: the box still holds Preparation closed. */
-  @state() private ended?: Extract<GoLiveEnded, { failed: unknown }>;
-  /** Why the way back did not work, in place of why the run failed. */
-  @state() private backRefused?: unknown;
+  /** Going live runs: the box's answer that said so. */
+  @state() private run?: GoLiveView;
+  /** The run failed, or the person may no longer follow one that may go on. */
+  @state() private ended?: Exclude<GoLiveEnded, { live: true }>;
   /** The restaurant is live: "live" at the end of the run, "again" when opened later. */
   @state() private live?: "live" | "again";
   /** Cancel and the button beside it do not fit on one line. */
@@ -163,12 +164,10 @@ export class GoLiveScreen extends LitElement {
   readonly #width = new ResizeObserver(() => void this.#fitButtons());
   #scope?: DraftScope<boolean>;
   #generation = 0;
-  /** Outlive the form: the sentences about a failed run name them. */
-  #names?: { legalName: string; taxId: string };
-  /** Why the last run failed, until another begins. */
-  #failure?: GoLiveError;
-  /** The box already spoke of a failed run when the form was read. */
-  #failedBefore = false;
+  /** The last form read, which outlives its drawing: a failed run's sentences name its details. */
+  #known?: GoLiveForm;
+  /** The failed run this page has told of, until it follows another or opens again. */
+  #failure?: GoLiveCertificateState["failure"];
   readonly #watch = (heading?: Element) =>
     heading ? this.#width.observe(heading) : this.#width.disconnect();
 
@@ -195,11 +194,14 @@ export class GoLiveScreen extends LitElement {
     this.#generation++;
     this.#scope?.dispose();
     this.#scope = undefined;
+    this.#failure = undefined;
     super.disconnectedCallback();
   }
 
   override willUpdate(changed: PropertyValues): void {
-    if (changed.has("api") || changed.has("sessionKey")) void this.#load();
+    if (!changed.has("api") && !changed.has("sessionKey")) return;
+    this.#failure = undefined;
+    void this.#load();
   }
 
   override updated(): void {
@@ -241,19 +243,14 @@ export class GoLiveScreen extends LitElement {
   /** `retried` from the failed read's own button, which places the focus itself. */
   async #load(retried = false): Promise<void> {
     const generation = ++this.#generation;
-    this.#empty();
-    this.form = undefined;
+    this.#dropForm();
     this.failedRead = undefined;
     this.refused = undefined;
     this.run = undefined;
-    this.shutOut = false;
     this.ended = undefined;
-    this.backRefused = undefined;
     this.live = undefined;
-    this.busy = false;
     this.fieldRefused = false;
     this.#feedback.reset();
-    this.#scope?.commit(false);
     await this.#read();
     if (!retried && generation === this.#generation) await this.#focusHeading();
   }
@@ -266,25 +263,32 @@ export class GoLiveScreen extends LitElement {
       if (generation !== this.#generation) return;
       if (run.status === "running" || run.status === "saved") return this.#follow(run);
       const stopped = run.shutdown.goLive === true;
-      const failed = run.status === "failed";
-      if (stopped || (pressed && failed && !this.#failedBefore)) {
-        await this.#fail({ failed: run.error ?? UNKNOWN, stopped });
+      const failed = run.error ?? UNKNOWN;
+      const told = JSON.stringify(failed) === JSON.stringify(this.#failure?.error);
+      if (stopped || (run.status === "failed" && !told)) {
+        await this.#fail({ failed, stopped });
         if (stopped && this.permissionContinuation?.takeHandOver(GO_BACK)) await this.#goBack();
         return;
       }
-      this.#failedBefore = failed;
-      const page = await this.api.getGoLivePage();
+      const page = await this.api.getGoLivePage(pressed);
       if (generation !== this.#generation) return;
-      if ("running" in page) return this.#follow();
+      if ("running" in page) return this.#follow({ ...run, status: "running" });
       if ("live" in page) return await this.#opened(pressed);
       this.form = "legalName" in page ? page : undefined;
-      this.#names = this.form ?? this.#names;
+      this.#known = this.form ?? this.#known;
       if ("refusal" in page) this.refused = page.refusal;
       else if (!this.form) this.failedRead = { error: page };
     } catch (error) {
       if (generation !== this.#generation) return;
       const refused = asRefusal(error);
       if (pressed && !lacksTheRight(refused.code)) {
+        this.unreachable = !answeredByBox(error);
+        const over = await startFailed(this.api, error);
+        if (generation !== this.#generation) return;
+        if (over) {
+          this.#generation++;
+          return this.page.assign("/");
+        }
         await pause(ASK_AGAIN_MS);
         return generation === this.#generation ? this.#read(pressed) : undefined;
       }
@@ -300,26 +304,23 @@ export class GoLiveScreen extends LitElement {
     this.#empty();
     this.form = undefined;
     this.busy = false;
+    this.unreachable = false;
     this.#scope?.commit(false);
   }
 
-  #follow(from?: GoLiveView): void {
+  #follow(run: GoLiveView): void {
     this.#dropForm();
     this.#failure = undefined;
-    this.run = { from };
+    this.run = run;
   }
 
   /** The restaurant is live already. */
   async #opened(pressed: boolean): Promise<void> {
     const generation = this.#generation;
-    // Somebody who may not see what is still to do is offered no pack.
-    const unseen = (error: unknown): OpenTask[] => {
-      if (codeOf(error) === "authorization.not_permitted") return [];
-      throw error;
-    };
-    const unsaved = pressed || (await this.api.getStillToDo().catch(unseen)).includes("pack");
+    // The Dashboard's own list offers the pack too, so an answer that fails leads there.
+    const open = pressed || (await this.api.getStillToDo().catch((): OpenTask[] => []));
     if (generation !== this.#generation) return;
-    if (!unsaved) return this.#emit("go-live-done");
+    if (open !== true && !open.includes("pack")) return this.#emit("go-live-done");
     this.#dropForm();
     this.live = pressed ? "live" : "again";
   }
@@ -327,20 +328,20 @@ export class GoLiveScreen extends LitElement {
   async #end(ended: GoLiveEnded): Promise<void> {
     if ("failed" in ended) await this.#fail(ended);
     else if ("live" in ended) this.live = "live";
-    else this.shutOut = true;
+    else this.ended = ended;
     await this.#focusHeading();
   }
 
   async #fail(ended: Extract<GoLiveEnded, { failed: unknown }>): Promise<void> {
     const generation = this.#generation;
     this.#dropForm();
-    this.#failure = ended.failed;
-    if (!ended.stopped && !this.#names) {
-      const page = await this.api.getGoLivePage().catch(() => undefined);
+    this.refused = undefined;
+    if (!ended.stopped) {
+      const page = await this.api.getGoLivePage(true).catch(() => undefined);
       if (generation !== this.#generation) return;
-      if (page && "legalName" in page) this.#names = page;
+      if (page && "legalName" in page) this.#known = page;
     }
-    this.run = undefined;
+    this.#failure = { error: ended.failed, certificate: this.#known?.certificate };
     this.ended = ended;
   }
 
@@ -349,7 +350,7 @@ export class GoLiveScreen extends LitElement {
     if (this.busy) return;
     const generation = this.#generation;
     this.busy = true;
-    this.backRefused = undefined;
+    this.refused = undefined;
     try {
       await this.api.cancelBoxShutdown();
       if (generation === this.#generation) this.#emit("go-live-cancelled");
@@ -358,7 +359,7 @@ export class GoLiveScreen extends LitElement {
       this.busy = false;
       const continuation = this.permissionContinuation;
       if (continuation && lacksTheRight(codeOf(error))) await this.#signInToGoBack(continuation);
-      else this.backRefused = error;
+      else this.refused = asRefusal(error);
     }
   }
 
@@ -370,22 +371,12 @@ export class GoLiveScreen extends LitElement {
     if (continuation.takeHandOver(GO_BACK)) await this.#goBack();
   }
 
-  /** Waits a while for the report that the pack was used, which leaving could cut off. */
-  async #leaveForLive(event: CustomEvent<Promise<unknown> | undefined>): Promise<void> {
-    event.stopPropagation();
-    if (this.busy) return;
-    this.busy = true;
-    const generation = this.#generation;
-    await Promise.race([event.detail?.catch(() => undefined), pause(REPORT_LIMIT_MS)]);
-    if (generation === this.#generation) this.#emit("go-live-done");
-  }
-
   #emit(name: "go-live-cancelled" | "go-live-done"): void {
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
   }
 
   #cause(error: GoLiveError, when: "before" | "failed" = "before"): GoLiveCause {
-    const { legalName = "", taxId = "" } = this.form ?? this.#names ?? {};
+    const { legalName = "", taxId = "" } = this.form ?? this.#known ?? {};
     return goLiveCause(error, { when, legalName, taxId, contributed });
   }
 
@@ -420,18 +411,19 @@ export class GoLiveScreen extends LitElement {
       await this.#focusHeading();
     } catch (error) {
       if (generation !== this.#generation) return;
-      this.busy = false;
-      if (isUnreachableReadError(error)) {
-        this.busy = true;
+      const cancelled = codeOf(error) === "management_session.proof_required";
+      const running = paramsOf(error)?.reason === "running";
+      if (running || (!cancelled && !answeredByBox(error))) {
         await this.#read(true);
         if (generation !== this.#generation) return;
         if (!this.form) return await this.#focusHeading();
-        this.busy = false;
+        this.unreachable = this.busy = false;
         this.refused = asRefusal(error);
         return;
       }
+      this.busy = false;
       // The person closed the sign-in that the press asked for.
-      if (codeOf(error) === "management_session.proof_required") return;
+      if (cancelled) return;
       if (!this.#certificate.value?.refuse(error)) {
         this.refused = asRefusal(error);
         if (paramsOf(error)?.reason === "details_changed") await this.#showNewDetails();
@@ -498,16 +490,15 @@ export class GoLiveScreen extends LitElement {
     >`;
   }
 
-  #failed({ failed, stopped }: Extract<GoLiveEnded, { failed: unknown }>) {
+  #ended(ended: Exclude<GoLiveEnded, { live: true }>) {
+    if ("refused" in ended) return this.#refusal(lostTheRight());
+    const { failed, stopped } = ended;
     const { text, action } = this.#cause(failed, "failed");
     // While the box is stopped no other page can save anything.
     const helps = !stopped || action === "free_space" || action === "see_space";
     const way = helps ? this.#action(action, "primary") : nothing;
-    const { backRefused: refused } = this;
-    const error =
-      refused === undefined
-        ? text
-        : codeMessage(codeOf(refused), currentLocale(), paramsOf(refused));
+    const { refused } = this;
+    const error = refused ? codeMessage(refused.code, currentLocale(), refused.params) : text;
     const back = helps
       ? { slot: "cancel", variant: "secondary" as const }
       : { slot: nothing, variant: "primary" as const };
@@ -531,7 +522,8 @@ export class GoLiveScreen extends LitElement {
     const cause = this.refused && this.#cause(this.refused);
     // Go live itself tries again.
     const way = cause?.action === "try_again" ? nothing : this.#action(cause?.action, "secondary");
-    const text = this.fieldRefused ? t("go_live.not_started") : (cause?.text ?? "");
+    const refusal = this.fieldRefused ? t("go_live.not_started") : (cause?.text ?? "");
+    const text = this.unreachable ? readStateCopy(currentLocale()).unreachable : refusal;
     const link = html`<a href=${DETAILS}>${t("go_live.change")}</a>`;
     return html`<p>${t(certificate === null ? "go_live.lead_no_agency" : "go_live.lead")}</p>
       <p class="business"><strong>${legalName}</strong> ${t("venue_details.tax_id")} ${taxId}</p>
@@ -594,29 +586,26 @@ export class GoLiveScreen extends LitElement {
         .api=${this.api}
         .name=${this.venueName}
         .opened=${this.live}
-        @go-live-done=${(event: CustomEvent<Promise<unknown> | undefined>) => this.#leaveForLive(event)}
       ></dashboard-go-live-pack>`;
     const heading = this.run || this.ended ? "go_live.running_title" : "go_live.title";
     return html`<h1 ${ref(this.#watch)}>${t(heading)}</h1>
       ${this.#firstRead.render()}
       ${
-        this.shutOut
-          ? this.#refusal(lostTheRight())
+        this.ended
+          ? this.#ended(this.ended)
           : this.run
             ? html`<dashboard-go-live-progress
                 .api=${this.api}
-                .from=${this.run.from}
+                .from=${this.run}
                 @go-live-ended=${({ detail }: CustomEvent<GoLiveEnded>) => this.#end(detail)}
               ></dashboard-go-live-progress>`
-            : this.ended
-              ? this.#failed(this.ended)
-              : this.failedRead
-                ? dashboardReadNotice(this.failedRead.error, () => this.#load(true))
-                : this.form
-                  ? this.#form(this.form)
-                  : this.refused
-                    ? this.#refusal(this.#cause(this.refused))
-                    : nothing
+            : this.failedRead
+              ? dashboardReadNotice(this.failedRead.error, () => this.#load(true))
+              : this.form
+                ? this.#form(this.form)
+                : this.refused
+                  ? this.#refusal(this.#cause(this.refused))
+                  : nothing
       }`;
   }
 }
