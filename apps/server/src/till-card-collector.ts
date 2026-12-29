@@ -6,6 +6,7 @@ import {
   assertReaderStartable,
   cardProviderById,
   type PaymentProvider,
+  type RequestReaderStop,
 } from "@waitron/payments";
 import { AppError, deviceOrigin } from "@waitron/shared";
 import { and, eq, isNull } from "drizzle-orm";
@@ -78,4 +79,30 @@ export async function resolveCardCollector(
   // The provider carries no reader: the chosen one travels per collect as `readerRef`, so one
   // cached provider serves every reader on the same vendor.
   return { provider: await deps.pool.get(reader.provider), reader };
+}
+
+type Collector = { sessionId: string; deviceId: string };
+
+export function readerStopRegistry() {
+  const active = new Map<string, Collector & { stop: RequestReaderStop }>();
+  return {
+    track(key: string, { sessionId, deviceId }: Collector) {
+      let own: RequestReaderStop | undefined;
+      return {
+        onReaderCheckout(stop: RequestReaderStop) {
+          own = stop;
+          active.set(key, { sessionId, deviceId, stop });
+        },
+        done() {
+          if (own && active.get(key)?.stop === own) active.delete(key);
+        },
+      };
+    },
+    async stop(key: string, session: Collector) {
+      const current = active.get(key);
+      if (current?.sessionId !== session.sessionId || current.deviceId !== session.deviceId)
+        return "unavailable" as const;
+      return current.stop();
+    },
+  };
 }

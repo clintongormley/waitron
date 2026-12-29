@@ -4,15 +4,24 @@ import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@w
 import type { CustomerBookings } from "@waitron/module";
 import {
   readJsonBody,
+  requireBodyUuid,
   requireNullableBodyUuid,
   requirePeriod,
   requireUuidParam,
 } from "@waitron/server-kit";
-import { MAX_GUEST_COUNT } from "@waitron/shared";
+import { payments } from "@waitron/payments";
+import { and, eq } from "drizzle-orm";
+import { refundProvidersOf } from "./bill-refunds.js";
+import { assertProfileAction, assertTakesTender } from "./device-session.js";
+import { requestCfg } from "./request-config.js";
+import { readerStopRegistry, resolveCardCollector } from "./till-card-collector.js";
+import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import {
   bookingAdvanceServices,
+  bookingReaderOutcome,
+  takeBookingReaderPayment,
   exactBooking,
   pendingBookingReaderPayment,
   refusePendingReaderPayment,
@@ -27,7 +36,7 @@ import type { TillApiDeps } from "./till-api-deps.js";
 import { run, runBodyIds } from "./till-api-errors.js";
 import { recheckFireSession } from "./till-order-commands.js";
 import { overridePinAttempts, parseOverrideField } from "./till-request-fields.js";
-import { requireSession } from "./till-session.js";
+import { assertRequestDevice, requireSession } from "./till-session.js";
 import { checkZones } from "./zone-access.js";
 
 type Body = Record<string, unknown>;
@@ -88,6 +97,18 @@ export function mountTillBookingApi(
     const id = bookingId(c);
     const body = await readJsonBody<Body>(c);
     const change = parse(body);
+    await authorized(session, id, body, change.tableId, (tx, seat) => write(tx, seat, id, change));
+    return c.body(null, 204);
+  }
+
+  type Session = Awaited<ReturnType<typeof requireSession>>;
+  async function authorized(
+    session: Session,
+    id: string,
+    body: Body,
+    tableId?: string | null,
+    write?: (tx: Transaction, seat: CustomerBookings) => Promise<void>,
+  ) {
     const override = parseOverrideField(body.override);
     const authz = { sessionId: session.sessionId, permission: "booking.manage" };
     const attempts = overridePinAttempts(pinThrottle, session.deviceId);
@@ -96,13 +117,113 @@ export function mountTillBookingApi(
       withTransaction(deps.db, async (tx) => {
         const current = await recheckFireSession(tx, session);
         const { seat } = await found(tx, current, id);
-        if (change.tableId) await checkZones(tx, current, [{ tableId: change.tableId }]);
+        if (tableId) await checkZones(tx, current, [{ tableId }]);
         await authorize(tx, { ...authz, override: withCheck(override, checked) }, attempts);
-        await write(tx, seat, id, change);
+        await write?.(tx, seat);
       }),
     );
-    return c.body(null, 204);
   }
+
+  const stops = readerStopRegistry();
+  async function paymentSession(c: Context) {
+    const session = await requireSession(deps, c, { permission: "payment.take" });
+    await assertRequestDevice(deps, c, session);
+    assertTakesTender(session.device, "reader-card");
+    return session;
+  }
+
+  function readerServices() {
+    const seat = deps.bookingPayments?.[0];
+    if (!seat || deps.paymentsEnabled === false || deps.modeUnknown === true)
+      throw new AppError("module.disabled", { module: seat ? "payments" : "bookings" });
+    return { ...deps, seat, log };
+  }
+
+  app.post("/api/bookings/:id/payments", (c) =>
+    run(c, log, async () => {
+      const session = await paymentSession(c);
+      const id = bookingId(c);
+      const body = await readJsonBody<Body>(c);
+      const services = readerServices();
+      const request = services.seat.readReaderRequest(body);
+      if (request.delivery.medium === "print")
+        assertProfileAction(session.device, "print-receipt", "invoice_delivery");
+      const readerId =
+        body.readerId === undefined ? undefined : requireBodyUuid(body.readerId, "readerId");
+      await authorized(session, id, body);
+      const { provider, reader } = await resolveCardCollector(deps, session.deviceId, readerId);
+      if (!reader) throw new AppError("reader.not_found", { id: readerId ?? "" });
+      const stop = stops.track(`${id}/${request.submissionId}`, session);
+      try {
+        return c.json(
+          await takeBookingReaderPayment(
+            services,
+            requestCfg(deps.cfg, session),
+            provider,
+            {
+              ...request,
+              bookingId: id,
+              operatorId: session.personId,
+              readerId: reader.id,
+              readerRef: reader.providerRef,
+              deviceProfileId: session.device.deviceProfileId,
+            },
+            stop.onReaderCheckout,
+          ),
+        );
+      } finally {
+        stop.done();
+      }
+    }),
+  );
+
+  async function paymentTarget(c: Context) {
+    const session = await paymentSession(c);
+    const id = bookingId(c);
+    const submissionId = requireUuidParam(
+      c.req.param("submissionId") ?? "",
+      "SubmissionId",
+    ).toLowerCase();
+    await deps.db.withReadTransaction((tx) => found(tx, session, id));
+    return { session, id, submissionId };
+  }
+
+  app.post("/api/bookings/:id/payments/:submissionId/cancel", (c) =>
+    run(c, log, async () => {
+      const { session, id, submissionId } = await paymentTarget(c);
+      return c.json({ outcome: await stops.stop(`${id}/${submissionId}`, session) });
+    }),
+  );
+
+  app.post("/api/bookings/:id/payments/:submissionId/check", (c) =>
+    run(c, log, async () => {
+      const { id, submissionId } = await paymentTarget(c);
+      const services = readerServices();
+      const [row] = await deps.db
+        .select({ provider: payments.provider })
+        .from(payments)
+        .where(and(eq(payments.bookingId, id), eq(payments.bookingSubmissionId, submissionId)));
+      if (!row) throw new AppError("submission.id_reused", { submissionId });
+      const provider = await refundProvidersOf({ simulator: deps.cardProvider, pool: deps.pool })(
+        row.provider,
+      );
+      if (!provider)
+        throw new AppError("reader.provider_disconnected", { providerId: row.provider });
+      return c.json(
+        await bookingReaderOutcome(
+          services,
+          deps.cfg,
+          provider,
+          { bookingId: id, submissionId },
+          deps.collectionOwners?.() ?? {
+            nodeId: deps.cfg.nodeId,
+            takenOverFrom: [],
+            unowned: false,
+          },
+        ),
+      );
+    }),
+  );
 
   app.get("/api/bookings/:id/also-booked", (c) => {
     c.header("Cache-Control", "no-store");

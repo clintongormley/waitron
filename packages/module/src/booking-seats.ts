@@ -192,6 +192,13 @@ export interface WaitingBookingPayment {
 }
 
 export interface BookingPayments {
+  readReaderRequest(body: Record<string, unknown>): Pick<
+    IssueBookingAdvanceRequest,
+    "amount" | "invoice"
+  > & {
+    submissionId: string;
+    delivery: BookingDocumentDelivery;
+  };
   /** A confirmed charge survives seating. Replaying it returns the first sale without issuing again. */
   recordCaptured(
     tx: Transaction,

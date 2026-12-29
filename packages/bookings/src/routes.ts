@@ -157,6 +157,17 @@ function requireDelivery(v: unknown): BookingDocumentDelivery | null {
   return { medium, recipient: requireEmail(recipient, "delivery.recipient") };
 }
 
+export function readReaderRequest(body: Record<string, unknown>) {
+  const delivery = requireDelivery(body.delivery);
+  if (!delivery) throw new AppError("management.request_invalid", { field: "delivery" });
+  return {
+    amount: requireAmount(body.amount),
+    invoice: requireInvoice(body.invoice),
+    delivery,
+    submissionId: requireBodyUuid(body.submissionId, "submissionId").toLowerCase(),
+  };
+}
+
 function requireEmail(v: unknown, field: string): string {
   if (typeof v !== "string" || !isValidEmail(v)) {
     throw new AppError("management.request_invalid", { field });

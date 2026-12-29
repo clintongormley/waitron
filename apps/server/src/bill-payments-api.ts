@@ -11,7 +11,7 @@ import type { Context, Hono } from "hono";
 import { billPayments, withTransaction } from "@waitron/db";
 import { withIssuanceTransaction } from "@waitron/core";
 import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
-import { findPaymentByBillPayment, type RequestReaderStop } from "@waitron/payments";
+import { findPaymentByBillPayment } from "@waitron/payments";
 import { AppError, decimal } from "@waitron/shared";
 import { profileAllows } from "@waitron/layouts";
 import { readRawJsonBody, requireString, requireUuidParam } from "@waitron/server-kit";
@@ -67,7 +67,7 @@ import { assertTakesRequest, closesOrMayPay, requirePaymentTaker } from "./close
 import { assertProfileAction, assertTakesTender, takesPayments } from "./device-session.js";
 import { readGuestCountChoice } from "./receipt-guests.js";
 import type { Logger } from "./logger.js";
-import { resolveCardCollector } from "./till-card-collector.js";
+import { readerStopRegistry, resolveCardCollector } from "./till-card-collector.js";
 import { resolveHttpOrderZone } from "./till-order-zones.js";
 import {
   moneyField,
@@ -314,10 +314,7 @@ export function mountBillPaymentsApi(
   pinThrottle: PinThrottle,
 ): void {
   mountRestoredCard(app, deps, log, run, pinThrottle);
-  const readerStops = new Map<
-    string,
-    { sessionId: string; deviceId: string; stop: RequestReaderStop }
-  >();
+  const readerStops = readerStopRegistry();
   const runBodyLines = runBodyIds("tab.line_not_found");
   const runPayment = runBodyIds("tab.line_not_found", "course.not_found");
   const fiscal = {
@@ -342,17 +339,14 @@ export function mountBillPaymentsApi(
     stopKey: string,
     readerId: string | undefined,
   ): Promise<{ deps: ReaderBillPaymentDeps; done: () => void }> {
-    const { sessionId, device } = session;
+    const { device } = session;
     const { provider, reader } = await resolveCardCollector(deps, device.deviceId, readerId);
-    let activeStop: RequestReaderStop | undefined;
+    const { onReaderCheckout, done } = readerStops.track(stopKey, session);
     return {
       deps: {
         ...fiscal,
         provider,
-        onReaderCheckout(stop) {
-          activeStop = stop;
-          readerStops.set(stopKey, { sessionId, deviceId: device.deviceId, stop });
-        },
+        onReaderCheckout,
         settleCapturedReplay: async (tx, paymentId, now, guestCount, waitForReceipt) => {
           const settled = await settleFromProviderRow(
             tx,
@@ -369,10 +363,7 @@ export function mountBillPaymentsApi(
         ...(deps.disk === undefined ? {} : { disk: deps.disk }),
         sayCardChargedNotRecorded: true,
       },
-      done: () => {
-        if (activeStop !== undefined && readerStops.get(stopKey)?.stop === activeStop)
-          readerStops.delete(stopKey);
-      },
+      done,
     };
   }
 
@@ -706,13 +697,9 @@ export function mountBillPaymentsApi(
           !canChooseReaderPayment(currentPayment, row, deps.clock.now().instant)
         )
           return c.json({ outcome: "unavailable" });
-        const active = readerStops.get(`${billId}/${submissionId}`);
         const stop =
-          choice === "replace" &&
-          row.state === "attempting" &&
-          active?.sessionId === session.sessionId &&
-          active.deviceId === session.deviceId
-            ? await active.stop()
+          choice === "replace" && row.state === "attempting"
+            ? await readerStops.stop(`${billId}/${submissionId}`, session)
             : "unavailable";
         let checked = false;
         if (row.state === "attempting" && choice !== "count-paid") {
@@ -810,10 +797,7 @@ export function mountBillPaymentsApi(
         return c.json({ outcome: await stopPhonePayment(deps, id, payment.id) });
       }
       assertTakesTender(session.device, "reader-card");
-      const active = readerStops.get(`${id}/${submissionId}`);
-      if (active?.sessionId !== session.sessionId || active.deviceId !== session.deviceId)
-        return c.json({ outcome: "unavailable" });
-      return c.json({ outcome: await active.stop() });
+      return c.json({ outcome: await readerStops.stop(`${id}/${submissionId}`, session) });
     }),
   );
 

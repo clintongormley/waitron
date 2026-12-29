@@ -1,3 +1,6 @@
+import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
+import { StripeTerminalProvider } from "@waitron/payments-stripe";
+import { FakeStripe } from "@waitron/payments-stripe/src/testing/fake-stripe.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -12,7 +15,7 @@ import {
   tillSessions,
 } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { failAttempting, insertAttempting } from "@waitron/payments";
+import { cardReaders, failAttempting, insertAttempting } from "@waitron/payments";
 import { addDay, decimal } from "@waitron/shared";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import * as pinCheck from "./pin-check-ahead.js";
@@ -360,3 +363,85 @@ it.each(["kept", "given_back"] as const)(
     expect((await stored(id)).status).toBe("cancelled");
   },
 );
+
+async function readerBooking() {
+  const client = new FakeStripe();
+  const provider = new StripeTerminalProvider({ db: suite.db, client, captureAlerts });
+  await inTx(venue, (tx) =>
+    tx
+      .update(cardReaders)
+      .set({ provider: provider.provider })
+      .where(eq(cardReaders.heldByDeviceId, venue.deviceId)),
+  );
+  const get = venue.pool.get;
+  venue.pool.get = (name) => (name === provider.provider ? Promise.resolve(provider) : get(name));
+  const id = await book();
+  const submissionId = randomUUID();
+  const url = `/api/bookings/${id}/payments`;
+  const take = (extra: object = approve(), cookie = venue.cookie) =>
+    send(venue.app, cookie, "POST", url, {
+      submissionId,
+      amount: "40.00",
+      invoice: { kind: "ticket" },
+      delivery: { medium: "print", printerId: venue.printerId },
+      ...extra,
+    });
+  const check = (bookingId = id) =>
+    send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/bookings/${bookingId}/payments/${submissionId}/check`,
+    );
+  const stop = (cookie = venue.cookie) =>
+    send(venue.app, cookie, "POST", `${url}/${submissionId}/cancel`);
+  return { client, take, check, stop, id };
+}
+
+it("checks a lost answer on the original provider and issues once for this booking alone", async () => {
+  const { client, take, check, id } = await readerBooking();
+  client.throwOnPollNext();
+  expect(await take()).toEqual({ status: 200, json: { state: "attempting", saleId: null } });
+  expect((await check(await book())).json.code).toBe("submission.id_reused");
+  await inTx(venue, (tx) =>
+    tx
+      .update(cardReaders)
+      .set({ disabledAt: new Date().toISOString() })
+      .where(eq(cardReaders.heldByDeviceId, venue.deviceId)),
+  );
+  const paid = await check();
+  expect(paid).toEqual({ status: 200, json: { state: "captured", saleId: expect.any(String) } });
+  expect(await check()).toEqual(paid);
+  expect((await read(id)).json.booking).toMatchObject({
+    payments: [{ saleId: paid.json.saleId, total: "40.00" }],
+  });
+  expect(client.processedReaders).toEqual(["reader-1"]);
+});
+
+it("requires booking approval, a card profile, the held reader and the booking zone before collection", async () => {
+  const { client, take } = await readerBooking();
+  expect((await take({})).json.code).toBe("authorization.not_permitted");
+  expect((await take(approve(), venue.cookieNoCard)).json.code).toBe("device.forbidden_action");
+  const [other] = await suite.db
+    .select()
+    .from(cardReaders)
+    .where(eq(cardReaders.heldByDeviceId, venue.device2Id));
+  expect((await take({ ...approve(), readerId: other!.id })).json.code).toBe("reader.not_held");
+  expect((await take({ ...approve(), delivery: null })).json.code).toBe(
+    "management.request_invalid",
+  );
+  await onlyCounter(venue);
+  expect((await take()).status).toBe(403);
+  expect(client.lastCreateIntent).toBeUndefined();
+});
+
+it("only the collecting session can stop a waiting booking charge", async () => {
+  const { client, take, stop } = await readerBooking();
+  client.stallNext();
+  const taking = take();
+  await vi.waitFor(() => expect(client.processedReaders).toEqual(["reader-1"]));
+  expect((await stop(venue.cookie2)).json.outcome).toBe("unavailable");
+  expect((await stop()).json.outcome).toBe("requested");
+  expect((await taking).json.state).toBe("failed");
+  expect((await stop()).json.outcome).toBe("unavailable");
+});

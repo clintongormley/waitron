@@ -187,6 +187,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET  /api/tables/:id/seat-booking                       | table                  | refuses a seating booking read outside the profile's zones |
  * | GET and POST /api/tables/:id/move-booking              | source and target      | refuses to read or move a booking outside the profile's zones |
  * | GET /api/bookings/:id/also-booked | booking and chosen table | till-booking-api.test.ts checks each zone separately |
+ * | POST /api/bookings/:id/payments and /:submissionId/check, /:submissionId/cancel | booking table | Take in till-booking-api.test.ts, Check and Stop here |
  * | GET and PATCH /api/bookings/:id, POST /api/bookings/:id/cancel | the booking's table; body table | refuses to read, change or cancel a booking at a table outside the profile's zones; allowed, and one at no table: till-booking-api.test.ts "refuses a table outside the zones, now or chosen" |
  * | POST /api/tables/:id/seat                               | table                  | refuses POST /api/tables/:id/seat                    |
  * | POST /api/tables/:id/seat (withTableIds)                | body tables            | refuses POST /api/tables/:id/seat (other tables)     |
@@ -2016,6 +2017,8 @@ describe("a Restaurant profile on another department's zone", () => {
       ["GET", `/api/bookings/${far!.id}`],
       ["PATCH", `/api/bookings/${far!.id}`, { partySize: 6 }],
       ["PATCH", `/api/bookings/${near!.id}`, { tableId: f.deliTable }],
+      ["POST", `/api/bookings/${far!.id}/payments/${randomUUID()}/check`, {}],
+      ["POST", `/api/bookings/${far!.id}/payments/${randomUUID()}/cancel`, {}],
       ["POST", `/api/bookings/${far!.id}/cancel`, {}],
     ] as const)
       expect(await send(restaurant, method, path, body)).toEqual(notAllowed(f.deliTables));

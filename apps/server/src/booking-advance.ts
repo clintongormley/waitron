@@ -238,10 +238,11 @@ type ReaderDeps = BookingAdvanceDeps & {
 export async function takeBookingReaderPayment(
   deps: ReaderDeps,
   cfg: DeviceRequestConfig,
-  provider: PaymentProvider & Required<Pick<PaymentProvider, "collectBooking">>,
+  provider: PaymentProvider,
   request: Omit<BookingReaderRequest, "provider"> & { readerRef: string },
   onReaderCheckout?: BookingCollectParams["onReaderCheckout"],
 ) {
+  if (!provider.collectBooking) throw new AppError("module.disabled", { module: "payments" });
   const params = bookingReaderParams(deps, cfg, { ...request, provider: provider.provider });
   await provider.collectBooking({ ...params, onReaderCheckout });
   return bookingReaderOutcome(deps, cfg, provider, request);

@@ -1,3 +1,4 @@
+import { ALL_MODULES, enabledBookingPayments } from "./modules.js";
 import { insertTabRound, priceTabRound } from "./working-order-open.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -445,6 +446,33 @@ const ROUTES: readonly Row[] = [
   ordering("GET", `/api/tables/${id}/move-booking`),
   ordering("POST", `/api/tables/${id}/move-booking`),
   ordering("PATCH", `/api/bookings/${id}`),
+  [
+    "POST",
+    `/api/bookings/${id}/payments`,
+    "print-receipt",
+    forbidden("invoice_delivery"),
+    {
+      submissionId: id,
+      amount: "20.00",
+      invoice: { kind: "ticket" },
+      delivery: { medium: "print", printerId: id },
+    },
+  ],
+  ["POST", `/api/bookings/${id}/payments`, "integrated-card-payment", forbidden("pay"), {}],
+  [
+    "POST",
+    `/api/bookings/${id}/payments/${id}/check`,
+    "integrated-card-payment",
+    forbidden("pay"),
+    {},
+  ],
+  [
+    "POST",
+    `/api/bookings/${id}/payments/${id}/cancel`,
+    "integrated-card-payment",
+    forbidden("pay"),
+    {},
+  ],
   ordering("POST", `/api/bookings/${id}/cancel`),
   ordering("POST", `/api/tables/${id}/today/move`),
   ordering("POST", `/api/tables/${id}/today/rotate`),
@@ -516,6 +544,7 @@ function tillApp(clock: PartyVenue["clock"]): Hono {
       cfg: v.cfg,
       secureCookies: false,
       venueLocale: v.cfg.locale,
+      bookingPayments: enabledBookingPayments(ALL_MODULES),
       cardProvider: new SimulatorPaymentProvider(suite.db),
     },
     noopLog,
