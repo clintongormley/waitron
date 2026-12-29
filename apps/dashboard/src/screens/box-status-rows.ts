@@ -98,6 +98,7 @@ export interface PartRow {
   equipment?: "printers" | "readers";
   unread?: boolean;
   backupRead?: boolean;
+  offInSafeMode?: boolean;
   told?: string[];
   target?: "disk" | "clock";
 }
@@ -175,7 +176,7 @@ export function partsOfNotice(code: string): readonly PartId[] {
 
 export function unmarkedRow(row: PartRow, health: BoxHealth, practice: boolean): boolean {
   if (row.state !== "ok") return false;
-  if (row.equipment || row.unread || row.id === "upgrade") return true;
+  if (row.equipment || row.unread || row.offInSafeMode || row.id === "upgrade") return true;
   if (row.id === "clock") return health.clock.sync.source === "unavailable";
   if (row.id === "sales") return health.sales.lastAt === null;
   if (row.id === "tax") return practice || !health.filing || health.sales.lastAt === null;
@@ -256,7 +257,16 @@ export function boxStatusRows(
         state: fault ? "attention" : "ok",
         unread: scheduled === null,
         backupRead: !!summary,
-        line: fault ?? t(scheduled === null ? "backup.status_load_error" : "box_status.bucket.ok"),
+        offInSafeMode: summary?.offInSafeMode ?? false,
+        line:
+          fault ??
+          t(
+            scheduled === null
+              ? "backup.status_load_error"
+              : summary?.offInSafeMode
+                ? "mode.safe.off"
+                : "box_status.bucket.ok",
+          ),
         details: [
           ...(summary?.details ?? []),
           ...(summary?.last

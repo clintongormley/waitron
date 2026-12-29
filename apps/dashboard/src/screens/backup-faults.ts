@@ -532,7 +532,7 @@ export function boxBackupSummary(
   safeMode = false,
 ) {
   const stream: CopyStatus = { status: copy, configured: "stateSince" in copy };
-  const { faults, places, continuous, stopped, streamFaults } = orderedFaults(
+  const { faults, places, continuous, stopped, streamFaults, paused } = orderedFaults(
     status,
     stream,
     alerts.filter(({ code }) => copyOrRun(code)),
@@ -556,7 +556,8 @@ export function boxBackupSummary(
     }),
   );
   if (fault) details.delete(fault);
-  return { last, fault, details: [...details] };
+  const offInSafeMode = paused && places.length === 0 && noContinuousCopy(stream);
+  return { last, fault, details: [...details], offInSafeMode };
 }
 
 function orderedFaults(
@@ -731,7 +732,7 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     fault ? { line: fault.line, tone: fault.tone, button: buttonOf(fault) } : quiet;
 
   const quiet: BlockSays = paused
-    ? { tone: "muted", line: t("backup.page.scheduled"), button: null }
+    ? { tone: "muted", line: t("backup.title"), button: null }
     : quietBackups(places.length === 0);
   return {
     ...says(backupFault, quiet),

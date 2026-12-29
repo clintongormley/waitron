@@ -10649,7 +10649,7 @@ describe("dashboard-app: session signals", () => {
 
 describe("dashboard-app: optional pages", () => {
   const pages =
-    "payments disabled cloud bookings box-status modules backup backup/view/scheduled invalid email smtp";
+    "payments disabled cloud bookings box-status box-status/view/box modules backup backup/view/scheduled invalid email smtp";
   it.each(pages.split(" "))("explains %s in safe mode", async (screen) => {
     const { frontReads, scheduled, place, CLOUD_ENDED } =
       await import("./testing/backup-answers-fixture.js");
@@ -10674,7 +10674,11 @@ describe("dashboard-app: optional pages", () => {
           ...["bookings", "payments"].map((id) => ({ id, ...stopped })),
           { id: "stripe", category: "card-provider", enabled: true },
         ],
-        getBoxHealth: async () => boxHealthSample(),
+        getBoxHealth: async () =>
+          boxHealthSample({
+            readers: [],
+            ...(screen === "box-status/view/box" ? { stream: { state: "off" as const } } : {}),
+          }),
         listReaders: async () => [],
         listPaymentProviders: async () => [],
         getEmailInbox: async () => ({ mode, count: 0, messages: [] }),
@@ -10691,11 +10695,14 @@ describe("dashboard-app: optional pages", () => {
       expect(root.querySelector("dashboard-payments-screen")).not.toBeNull();
       return;
     }
-    if (screen === "box-status") {
+    if (screen.startsWith("box-status")) {
       const box = root.querySelector("dashboard-box-status-screen")!.shadowRoot!;
+      const row = () => box.querySelector("[data-test=row-bucket]");
+      const paused = screen === "box-status/view/box";
       await expect
-        .poll(() => box.querySelector("[data-test=row-bucket]")?.textContent)
-        .toContain("Up to date");
+        .poll(() => row()?.textContent)
+        .toContain(paused ? "Off in safe mode." : "Up to date");
+      expect(!!row()?.querySelector(".dot")).toBe(!paused);
       return;
     }
     const off = page.getByText("Off in safe mode.", { exact: true });
@@ -10710,6 +10717,9 @@ describe("dashboard-app: optional pages", () => {
       expect(page.getByText(t("backup.run_now")).elements()).toHaveLength(0);
       const backup = root.querySelector("dashboard-backup-screen")!.shadowRoot!;
       const front = backup.querySelector("dashboard-backup-front")!.shadowRoot!;
+      expect(front.querySelector("[data-test=backup-first-line]")?.textContent).toContain(
+        "Backups",
+      );
       expect(
         front.querySelector("[data-test=backup-first-line]")!.parentElement!.querySelector(".act"),
       ).toBeNull();
