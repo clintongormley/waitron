@@ -120,15 +120,15 @@ const LIVE = {
 };
 describe("Cloud restore screen", () => {
   it("keeps Back and other copies available while a month is checked or refused", async () => {
-    const { el } = await mountApproved();
     const { point, ...base } = approvedView();
     const month = { ...point, id: "month", capturedAt: "2026-08-01T10:00:00Z" };
-    const root = el.shadowRoot!;
     for (const [status, words] of [
       ["checking", "Checking the copy"],
       ["failed", "This copy could not be checked."],
       ["damaged", "This backup could not be opened."],
     ] as const) {
+      const { el } = await mountApproved();
+      const root = el.shadowRoot!;
       el.view = {
         ...base,
         points: Array.from({ length: 6 }, (_, i) => ({ ...point, id: String(i) })),
@@ -136,6 +136,8 @@ describe("Cloud restore screen", () => {
       };
       await el.updateComplete;
       expect(root.querySelector("li:last-child")?.textContent).toContain(words);
+      expect(root.querySelector("[role=status]")?.textContent).toContain(words);
+      expect(!!root.querySelector("wt-spinner[size=sm][decorative]")).toBe(status === "checking");
       expect(root.querySelector<HTMLInputElement>("li:last-child input")?.disabled).toBe(
         status !== "failed",
       );

@@ -108,6 +108,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.open_cloud": "Abre Waitron Cloud",
   "cloud_restore.check": "Comproba a aprobación",
   "cloud_restore.choose_copy": "Escolle a copia que queres restaurar",
+  "cloud_restore.checked": "Copia comprobada",
   "cloud_restore.no_checked_copies":
     "Waitron Cloud aínda non ten ningunha copia comprobada deste local.",
   "cloud_restore.selection.stale": "A elección da copia está desactualizada.",

@@ -1439,8 +1439,6 @@ export class SetupApp extends LitElement {
     }
     ++this.#cloudRecoveryAttempt;
     this.cloudRecoveryBusy = false;
-    if (this.cloudRecoveryView?.checking)
-      this.cloudRecoveryView = { ...this.cloudRecoveryView, checking: undefined };
     this.venueError = undefined;
     this.venueInvalidField = undefined;
     this.reviewError = undefined;
@@ -2557,7 +2555,6 @@ export class SetupApp extends LitElement {
   async #onCloudRestoreAction(
     event: CustomEvent<CloudRestoreActionDetail>,
     retry?: "status" | CloudRecoveryView,
-    polling = false,
   ): Promise<void> {
     event.stopPropagation();
     if (this.cloudRecoveryBusy || !this.isConnected || this.screen !== "cloud-restore") return;
@@ -2578,8 +2575,7 @@ export class SetupApp extends LitElement {
       this.#retryCloudRead = undefined;
       this.cloudRecoveryError = undefined;
     }
-    owner?.monthPoll.stop();
-    this.cloudRecoveryBusy = !polling;
+    this.cloudRecoveryBusy = true;
     this.cloudInvalidField = undefined;
     if (
       event.detail.action === "restore" &&
@@ -2617,7 +2613,7 @@ export class SetupApp extends LitElement {
           await this.#monthRead.catch(() => undefined);
           if (!current()) return;
         }
-        if (detail.action === "select" && !retry) {
+        if (detail.action === "select") {
           const choice =
             previous?.points?.find(({ id }) => id === detail.pointId) ??
             previous?.monthsToCheck?.find(
@@ -2635,7 +2631,7 @@ export class SetupApp extends LitElement {
                     m.id === view.checking ? { ...m, status: "checking" } : m,
                   ),
               point:
-                view.selectionNotice && view.selectionNotice !== "stale"
+                view.checking || (view.selectionNotice && view.selectionNotice !== "stale")
                   ? previous.point
                   : view.point,
             };
@@ -2652,33 +2648,21 @@ export class SetupApp extends LitElement {
                   : await this.api.cloudRecoveryStatus();
           if (view.version === 2 && view.state === "approved" && current()) {
             reading = view;
-            const request = this.api.cloudRecoveryPoints();
-            if (polling) this.#monthRead = request;
-            const list = await request.finally(() => {
-              if (this.#monthRead === request) this.#monthRead = undefined;
-            });
+            const list = await this.api.cloudRecoveryPoints();
             reading = undefined;
             if (!current()) return;
             const newest = list.points?.[0];
-            const passed =
-              (polling || !retry) && list.points?.find((p) => p.id === previous?.checking);
             if (list.requestId !== view.requestId || list.state !== "approved") view = list;
-            else if (passed) {
-              this.cloudRecoveryView = list;
-              this.cloudRecoveryBusy = true;
-              view = await this.api.selectCloudRecoveryPoint(passed.id, passed.venueId);
-              if (view.state === "approved" && !view.points) view = { ...list, ...view };
-            } else if (
+            else if (
               list.monthsToCheck?.some((m) => m.status === "checking") ||
               previous?.monthsToCheck?.some((m) => m.status === "checking")
             ) {
               view = {
                 ...list,
-                point: list.points?.find((p) => p.id === previous?.point?.id),
+                point: view.selectionNotice
+                  ? undefined
+                  : list.points?.find((p) => p.id === previous?.point?.id),
                 selectionNotice: view.selectionNotice,
-                checking: list.monthsToCheck?.find(
-                  (m) => m.id === previous?.checking && m.status === "checking",
-                )?.id,
               };
             } else if (!newest) view = list;
             else if (view.point)
@@ -2692,12 +2676,7 @@ export class SetupApp extends LitElement {
               view = { ...list, selectionNotice: view.selectionNotice };
             else {
               view = await this.api.selectCloudRecoveryPoint(newest.id, newest.venueId);
-              if (view.state === "approved")
-                view = {
-                  ...view,
-                  points: view.points ?? list.points,
-                  monthsToCheck: list.monthsToCheck,
-                };
+              if (view.state === "approved" && !view.points) view = { ...list, ...view };
             }
           }
         }
@@ -2768,18 +2747,28 @@ export class SetupApp extends LitElement {
       }
     } finally {
       if (ownsBusy()) this.cloudRecoveryBusy = false;
-      const view = this.cloudRecoveryView;
-      if (
-        current() &&
-        phase === "cloud-restore" &&
-        view?.state === "approved" &&
-        !view.selectionNotice &&
-        view.monthsToCheck?.some((m) => m.status === "checking")
-      ) {
-        owner?.monthPoll.schedule(() => {
-          if (current()) void this.#onCloudRestoreAction(event, view, true);
-        });
-      }
+    }
+  }
+
+  async #refreshMonths(view: CloudRecoveryView) {
+    if (this.#monthRead || this.cloudRecoveryBusy || this.cloudRecoveryView !== view) return;
+    const attempt = this.#cloudRecoveryAttempt;
+    try {
+      this.#monthRead = this.api.cloudRecoveryPoints();
+      const list = await this.#monthRead;
+      if (attempt !== this.#cloudRecoveryAttempt || this.cloudRecoveryView !== view) return;
+      this.cloudRecoveryView =
+        list.state === "approved" && list.requestId === view.requestId
+          ? {
+              ...list,
+              point: list.points?.find((p) => p.id === view.point?.id),
+              selectionNotice: view.selectionNotice,
+            }
+          : list;
+    } catch {
+      // A quiet read must not replace a refusal from the person's last action.
+    } finally {
+      this.#monthRead = undefined;
     }
   }
 
@@ -3282,6 +3271,7 @@ export class SetupApp extends LitElement {
           .api=${this.api}
           .boxAddress=${this.boxAddress}
           .view=${this.cloudRecoveryView}
+          .refreshMonths=${(view: CloudRecoveryView) => this.#refreshMonths(view)}
           .retryConfirmation=${this.cloudRetryConfirmation}
           .unreachable=${this.cloudRecoveryError === unreachableWords}
           .retryRead=${this.cloudRecoveryError ? this.#retryCloudRead : undefined}

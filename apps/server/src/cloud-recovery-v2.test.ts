@@ -185,13 +185,14 @@ async function fixture() {
   };
 }
 
+const snapshotIds = Array.from(
+  { length: 50 },
+  (_, i) => olderId.slice(0, -2) + String(i).padStart(2, "0"),
+);
+
 describe("older months awaiting a current check", () => {
-  const month = {
-    id: olderId,
-    venueId: point.venueId,
-    capturedAt: older.capturedAt,
-    status: "unchecked",
-  };
+  const { id, venueId, capturedAt } = older;
+  const month = { id, venueId, capturedAt, status: "unchecked" };
   it("keeps a pending choice separate from the saved backup and refreshes the proof on each read", async () => {
     const f = await fixture();
     const client = createCloudRecoveryClient(f.options);
@@ -218,10 +219,8 @@ describe("older months awaiting a current check", () => {
     clock.mockReturnValue(now + 5000);
     row = { ...month, status: "damaged" };
     expect((await client.points()).monthsToCheck).toEqual([row]);
-    expect(f.calls.filter((c) => c.action === "points").map((c) => c.payload[6])).toEqual([
-      now,
-      now + 5000,
-    ]);
+    const reads = f.calls.filter((c) => c.action === "points");
+    expect(reads.map((c) => c.payload[6])).toEqual([now, now + 5000]);
     const stage = vi.fn();
     await expect(client.restore(stage, olderId)).rejects.toMatchObject({
       code: "setup.operation_conflict",
@@ -237,13 +236,7 @@ describe("older months awaiting a current check", () => {
     ["wrong venue", [{ ...month, venueId: olderId }]],
     ["already verified", [{ ...month, id: point.id }]],
     ["unknown status", [{ ...month, status: "verified" }]],
-    [
-      "too many",
-      Array.from({ length: 50 }, (_, i) => ({
-        ...month,
-        id: olderId.slice(0, -2) + String(i).padStart(2, "0"),
-      })),
-    ],
+    ["too many", snapshotIds.map((id) => ({ ...month, id }))],
   ] as const)("rejects a month list with %s", async (_, rows) => {
     const f = await fixture();
     const client = createCloudRecoveryClient(f.options);
@@ -263,10 +256,7 @@ describe("live Cloud selection", () => {
   it("lists 50 snapshots plus a continuous copy", async () => {
     const f = await fixture();
     const client = createCloudRecoveryClient({ ...f.options, live: true });
-    const points = Array.from({ length: 50 }, (_, i) => {
-      const id = point.id.slice(0, -2) + String(i).padStart(2, "0");
-      return { ...point, id, objectKey: "snapshots/" + id };
-    });
+    const points = snapshotIds.map((id) => ({ ...point, id, objectKey: "snapshots/" + id }));
     f.rewrite = (action, result) =>
       action === "points" ? { ...result, live: source, points, monthsToCheck: [] } : result;
     await client.start();

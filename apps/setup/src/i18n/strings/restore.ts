@@ -108,6 +108,7 @@ export const restoreEn = {
   "cloud_restore.open_cloud": "Open Waitron Cloud",
   "cloud_restore.check": "Check approval",
   "cloud_restore.choose_copy": "Choose the copy to restore",
+  "cloud_restore.checked": "Copy checked",
   "cloud_restore.no_checked_copies": "Waitron Cloud has no checked copy of this venue yet.",
   "cloud_restore.selection.stale": "The copy choice is out of date.",
   "cloud_restore.selection.fixed": "The copy choice is fixed for this recovery request.",
@@ -268,6 +269,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.open_cloud": "Abrir Waitron Cloud",
   "cloud_restore.check": "Comprobar la aprobación",
   "cloud_restore.choose_copy": "Elige la copia que quieres restaurar",
+  "cloud_restore.checked": "Copia comprobada",
   "cloud_restore.no_checked_copies":
     "Waitron Cloud todavía no tiene ninguna copia comprobada de este local.",
   "cloud_restore.selection.stale": "La elección de la copia está desactualizada.",
@@ -431,6 +433,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.open_cloud": "Obre Waitron Cloud",
   "cloud_restore.check": "Comprova l’aprovació",
   "cloud_restore.choose_copy": "Tria la còpia que vols restaurar",
+  "cloud_restore.checked": "Còpia comprovada",
   "cloud_restore.no_checked_copies":
     "Waitron Cloud encara no té cap còpia verificada d’aquest local.",
   "cloud_restore.selection.stale": "La tria de la còpia ha quedat desactualitzada.",
@@ -511,6 +514,7 @@ export const restoreValencia = {
   "cloud_restore.recent": "Pot ser que el servidor anterior encara funcione.",
   "cloud_restore.enter_code": "Introduïx este codi en el compte de Waitron Cloud:",
   "cloud_restore.open_cloud": "Obri Waitron Cloud",
+  "cloud_restore.checked": "Còpia comprovada",
   "cloud_restore.no_checked_copies":
     "Waitron Cloud encara no té cap còpia verificada d’este local.",
   "cloud_restore.selection.fixed":

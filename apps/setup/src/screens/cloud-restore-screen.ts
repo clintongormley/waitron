@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
   TickingClock,
+  visuallyHiddenStyles,
   EMPTY_REQUIRED,
   FormFeedback,
   type MasterKeyChangeDetail,
@@ -14,6 +15,7 @@ import {
   focusFirstInvalid,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
@@ -75,11 +77,16 @@ export class SetupCloudRestoreScreen extends LitElement {
       .backup-choices ul:last-child {
         margin-block-end: 0;
       }
-      .where:not(.error) {
-        color: var(--wt-color-text-muted);
+      [role="status"] {
+        ${visuallyHiddenStyles}
       }
       .where {
         grid-column: 2;
+        color: var(--wt-color-text-muted);
+      }
+      .where.error {
+        margin-top: 0;
+        color: var(--wt-color-danger);
       }
       a {
         display: inline-flex;
@@ -112,7 +119,15 @@ export class SetupCloudRestoreScreen extends LitElement {
   @property({ type: Boolean }) liveUnknown = false;
   /** The send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
-  readonly monthPoll = new TickingClock(this, 5000, undefined, { startOnConnect: false });
+  @property({ attribute: false }) refreshMonths?: (view: CloudRecoveryView) => Promise<void>;
+  #passed = new Set<string>();
+  #result(point: { id: string; status?: string }) {
+    if (point.status === "checking") return t("handover.emergency.step_check");
+    if (point.status === "failed") return t("handover.emergency.copy_unchecked");
+    if (point.status === "damaged") return t("shell.cloud.unopenable");
+    return this.#passed.has(point.id) ? t("cloud_restore.checked") : "";
+  }
+  readonly #monthPoll = new TickingClock(this, 5000, undefined, { startOnConnect: false });
   get #choices() {
     const view = this.view;
     if (view?.state !== "approved" || !view.monthsToCheck?.length) return view?.points;
@@ -169,15 +184,16 @@ export class SetupCloudRestoreScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (
-      changed.has("busy") &&
-      this.busy &&
-      this.shadowRoot?.activeElement?.matches("[name=backup-copy]")
-    )
-      this.#returnChoiceFocus = true;
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
     if (changed.has("invalidField")) this.feedback.newRefusal("field");
     if (changed.has("view")) {
+      const last = changed.get("view");
+      if (last?.requestId !== this.view?.requestId) this.#passed.clear();
+      else
+        for (const m of last?.monthsToCheck ?? []) {
+          if (m.status === "checking" && this.view?.points?.some((p) => p.id === m.id))
+            this.#passed.add(m.id);
+        }
       let selected = -1;
       this.#choices?.forEach((p, index) => {
         if (p.id === this.view?.point?.id || ("status" in p && p.status !== "unchecked"))
@@ -213,11 +229,24 @@ export class SetupCloudRestoreScreen extends LitElement {
     if (changed.has("view") || (changed.has("busy") && !this.busy)) this.#reviewChoice = undefined;
   }
 
-  override firstUpdated(): void {
-    if (this.view?.monthsToCheck?.some((m) => m.status === "checking")) this.#action("status");
-  }
-
   override updated(changed: PropertyValues<this>): void {
+    const view = this.view;
+    if (
+      view?.state === "approved" &&
+      view.selectionNotice !== "fixed" &&
+      view.monthsToCheck?.some((m) => m.status === "checking") &&
+      !this.busy &&
+      !this.#return.reviewing &&
+      !this.#return.preview
+    ) {
+      const refresh = async () => {
+        await this.refreshMonths?.(view);
+        if (this.view === view && this.isConnected) this.requestUpdate();
+      };
+      if (!changed.has("view") || changed.get("view"))
+        this.#monthPoll.schedule(() => void refresh());
+      else void refresh();
+    } else this.#monthPoll.stop();
     if (this.#syncKeyField) {
       this.#syncKeyField = false;
       this.shadowRoot!.querySelector("wt-master-key-input")?.fill(this.masterKey);
@@ -384,6 +413,12 @@ export class SetupCloudRestoreScreen extends LitElement {
         : null;
     const bottom = bottomMessage(refusal, this.#return.reviewRefusal(refusal));
     return html`
+      <span role="status"
+        >${choices
+          ?.map((p) => this.#result(p))
+          .filter(Boolean)
+          .join(" ")}</span
+      >
       <h1>${t("cloud_restore.heading")}</h1>
       ${
         !this.view
@@ -461,14 +496,13 @@ export class SetupCloudRestoreScreen extends LitElement {
                                   >
                                   ${point.kind ? html`<span class="where"> ${point.kind === "continuous" ? t("restore.facts.live_backup") : t(`restore.facts.${point.kind}`)}</span>` : nothing}
                                   ${
-                                    "status" in point && point.status !== "unchecked"
-                                      ? point.status === "checking"
-                                        ? html`<span class="where" role="status"
-                                            >${t("handover.emergency.step_check")}</span
-                                          >`
-                                        : html`<span class="where error"
-                                            >${t(point.status === "damaged" ? "shell.cloud.unopenable" : "handover.emergency.copy_unchecked")}</span
-                                          >`
+                                    this.#result(point)
+                                      ? html`<span
+                                          class=${"status" in point && point.status !== "checking" ? "where error" : "where"}
+                                        >
+                                          ${"status" in point && point.status === "checking" ? html`<wt-spinner decorative size="sm"></wt-spinner>` : nothing}
+                                          ${this.#result(point)}</span
+                                        >`
                                       : nothing
                                   }
                                 </label>
