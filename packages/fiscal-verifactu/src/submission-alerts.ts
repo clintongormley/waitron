@@ -1,11 +1,13 @@
 import type { NodeId } from "@waitron/shared";
+import { currentCertificateRefusedAt } from "./certificate-refusal.js";
 import { automaticCorrections } from "./refused-correction.js";
-import { and, isNotNull, isNull, count, eq, inArray, min } from "drizzle-orm";
+import { and, isNotNull, isNull, count, eq, inArray, min, notInArray } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { openFilingCasesSummary } from "./filing-cases.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
+import { AGENCY_SENDING_FAULT_CODES } from "./sent-again.js";
 import "./errors.js";
 
 // A fiscal record's clock starts when it is generated; the count and the age come from the oldest
@@ -13,9 +15,26 @@ import "./errors.js";
 export const SUBMISSION_DELAYED_WARN_MS = 4 * 60 * 60 * 1000;
 export const SUBMISSION_DELAYED_ERROR_MS = 24 * 60 * 60 * 1000;
 
+/** AEAT's refusal of a whole sending whose records still wait, unless the fault was its own. */
+async function waitingRefusal(tx: Transaction) {
+  const { estado, codigoError, mensajeError } = verifactuSubmissions;
+  const [refusal] = await tx
+    .select({ codigo: codigoError, mensaje: mensajeError })
+    .from(verifactuSubmissions)
+    .where(
+      and(
+        inArray(estado, ["pendiente", "enviando"]),
+        notInArray(codigoError, [...AGENCY_SENDING_FAULT_CODES]),
+      ),
+    )
+    .limit(1);
+  return refusal;
+}
+
 /**
- * Warns when records have waited past {@link SUBMISSION_DELAYED_WARN_MS} to reach AEAT, with a
- * stronger alert past {@link SUBMISSION_DELAYED_ERROR_MS}.
+ * Shows an error at once while {@link waitingRefusal} finds one. Otherwise warns when records have
+ * waited past {@link SUBMISSION_DELAYED_WARN_MS} to reach AEAT, with a stronger alert past
+ * {@link SUBMISSION_DELAYED_ERROR_MS}.
  */
 export const fiscalSubmissionDelayedSource: AlertSource = {
   area: "fiscal",
@@ -34,7 +53,8 @@ export const fiscalSubmissionDelayedSource: AlertSource = {
       .where(inArray(verifactuSubmissions.estado, ["pendiente", "enviando"]));
     if (!waiting?.oldest) return [];
     const ageMs = now.getTime() - new Date(waiting.oldest).getTime();
-    if (ageMs < SUBMISSION_DELAYED_WARN_MS) return [];
+    const refusal = await waitingRefusal(tx);
+    if (refusal === undefined && ageMs < SUBMISSION_DELAYED_WARN_MS) return [];
     return [
       {
         key: "fiscal.submission_delayed",
@@ -42,10 +62,13 @@ export const fiscalSubmissionDelayedSource: AlertSource = {
         params: {
           count: Number(waiting.n),
           hours: Math.floor(ageMs / 3_600_000),
-          ...(waiting.codigo !== null && { faulted: true, codigo: waiting.codigo }),
+          ...(refusal
+            ? { refused: true, ...refusal }
+            : waiting.codigo !== null && { faulted: true, codigo: waiting.codigo }),
         },
-        severity: ageMs >= SUBMISSION_DELAYED_ERROR_MS ? "error" : "warning",
+        severity: refusal || ageMs >= SUBMISSION_DELAYED_ERROR_MS ? "error" : "warning",
         since: new Date(waiting.oldest).toISOString(),
+        ...(refusal && { screen: "box-status" }),
       },
     ];
   },
@@ -77,6 +100,8 @@ export const fiscalSubmissionSource: AlertSource = {
 };
 
 export async function needsAttention(tx: Transaction, nodeId: NodeId): Promise<boolean> {
+  if ((await waitingRefusal(tx)) !== undefined) return true;
+  if ((await currentCertificateRefusedAt(tx, nodeId)) !== null) return true;
   const cases = verifactuSubmissions;
   const refused = await tx
     .select({ id: cases.registroId })

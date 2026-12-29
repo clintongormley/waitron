@@ -880,8 +880,11 @@ case, both `fiscal.anulacion_retenida`, and holds nothing behind it. A record ac
 opens a filing case unless AEAT exempts the code (2004, 2009); a re-sent one AEAT answers as a
 duplicate (3000), and one the reconciliation sweep corrects (`reconcile`, run by the daily
 reconciliation sweep), are judged by the stored copy's own error, read from the duplicate detail or
-AEAT's consulta. What still holds later records: the wait behind an unknown answer. Refusals hold
-none, however many come in a row (owner, 2026-12-28, A2571).
+AEAT's consulta. What still holds later records: the wait behind an unknown answer or a whole sending AEAT
+refused. Refusals of single records hold none, however many come in a row (owner, 2026-12-28, A2571).
+When AEAT refuses a whole sending with a code that is not a technical fault of its own, the manager
+gets the alert at once and the email about a minute later; a refused certificate sends that email too
+(watcher, 2026-12-29, A2571).
 
 **2026-10-13, old-backup authentication:** the owner chose the verifier in the selected
 backup for cold restore; live takeover keeps the live verifier. The key name is now stored

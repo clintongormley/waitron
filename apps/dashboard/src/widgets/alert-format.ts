@@ -164,7 +164,9 @@ export function alertDestination(alert: AlertView, screen: string): AlertDestina
         ? "disk"
         : alert.code.startsWith("clock.") || alert.code === "sif.identity_change_blocked"
           ? "clock"
-          : undefined;
+          : alert.code === "fiscal.submission_delayed"
+            ? "tax"
+            : undefined;
     return { screen, path: boxStatusAddress(row) };
   }
   const { orderId, businessDay: day } = alert.params;

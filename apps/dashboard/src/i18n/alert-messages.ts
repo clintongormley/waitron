@@ -1333,6 +1333,17 @@ export const ALERT_MESSAGES: Readonly<
         "gl-ES":
           "A Axencia Tributaria (AEAT) respondeu ao rexistro fiscal pendente máis antigo cun erro técnico propio (código {codigo}). Leva {hours} horas á espera e o servidor segue enviándoo. Rexistros fiscais pendentes: {count}.",
       },
+      refused: {
+        mode: "replace",
+        en: "The tax agency (AEAT) refused a whole sending of fiscal records: “{mensaje}” (code {codigo}). Sales continue. Fiscal records waiting: {count}.",
+        es: "La AEAT ha rechazado un envío completo de registros fiscales: «{mensaje}» (código {codigo}). Las ventas continúan. Registros fiscales pendientes: {count}.",
+        "ca-ES":
+          "L’Agència Tributària (AEAT) ha rebutjat un enviament complet de registres fiscals: «{mensaje}» (codi {codigo}). Les vendes continuen. Registres fiscals pendents: {count}.",
+        "eu-ES":
+          "Zerga Agentziak (AEAT) zerga-erregistroen bidalketa oso bat baztertu du: «{mensaje}» ({codigo} kodea). Salmentek aurrera jarraitzen dute. Zain dauden zerga-erregistroak: {count}.",
+        "gl-ES":
+          "A Axencia Tributaria (AEAT) rexeitou un envío completo de rexistros fiscais: «{mensaje}» (código {codigo}). As vendas continúan. Rexistros fiscais pendentes: {count}.",
+      },
     },
   },
   "fiscal.filing_cases_open": {

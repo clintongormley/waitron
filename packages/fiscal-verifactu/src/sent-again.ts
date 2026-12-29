@@ -5,6 +5,12 @@ import { altasOfIdentity, identityOf } from "./refused-current-alta.js";
  * never a new one: AEAT may hold it, and would then hold a different one under its number. */
 export const AGENCY_FAULT_CODES: readonly string[] = ["1241", "1243", "1256", "1288"];
 
+/** AEAT's own technical faults that can refuse a whole sending. */
+export const AGENCY_SENDING_FAULT_CODES: readonly string[] = [
+  ...AGENCY_FAULT_CODES,
+  ...["3500", "3501", "4108", "4110", "4111", "4128", "4134"],
+];
+
 /** True when AEAT's last answer to the delivery `envio` was a fault of its own, and it waits to be
  * sent again: `./drain.ts` clears the code once an answer is unknown. */
 export function waitsAfterAgencyFault(envio: string): SQL {

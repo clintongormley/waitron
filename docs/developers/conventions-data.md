@@ -5650,6 +5650,9 @@ A record AEAT answered with a technical fault of its own (`AGENCY_FAULT_CODES`,
 `packages/fiscal-verifactu/src/sent-again.ts`) stays `pendiente` with that code and, until its next try
 is due, holds back no later record. An unknown answer clears the code, and the
 record holds its place again. Guard: `packages/fiscal-verifactu/src/sent-again.test.ts`.
+A waiting record can also carry AEAT's code for refusing its whole sending (`refusedSending`,
+`packages/fiscal-verifactu/src/aeat-transport.ts`). That code holds back later records. A dropped line
+does not clear it; a restart in the middle of a sending does. Guard: `packages/fiscal-verifactu/src/drain.sending-refused.test.ts`.
 
 The due count also includes pending rows the claim leaves out, such as those of a chain the
 environment guard refused, or a cancellation being set aside. Before the sending wait expires, the
