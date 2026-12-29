@@ -997,7 +997,6 @@ describe("department transfer till writes", () => {
       expect(await history()).toEqual(saved);
     },
   );
-
   it("withdraws the pending request when the counter hands over the paid food", async () => {
     const f = await paidCounter();
     const id = await pending(f);
