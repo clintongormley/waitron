@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { handoverPaymentDifferences, isTipUsed } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { startManagementSession } from "@waitron/identity";
+import { createPinThrottle, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { RefundAnswer } from "@waitron/payments";
 import { computeDailyClose } from "@waitron/reporting";
@@ -14,6 +14,7 @@ import { readBillBalance } from "./bill-balance.js";
 import { payWithTip } from "./bill-tip-use.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
+import { withTenderRefundAuthorization } from "./tender-refund-authorization.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, partyRevisionOf, send, strandedPending } from "./testing/bill-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
@@ -22,7 +23,7 @@ import { filedOf, pressClose, sentCounterOrder } from "./testing/exactly-paid-fi
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { markServedAtTable } from "./testing/serve-line.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
-import { counterFixtureOperator } from "./testing/session-device.js";
+import { counterFixtureOperator, openTillSession } from "./testing/session-device.js";
 import { personHolding } from "./testing/session-holding.js";
 import {
   answerNotPaid,
@@ -575,6 +576,52 @@ describe("a bill whose tip was used", () => {
     const [cash, toCard] = (await balance(id)).refundDestinations!.overpaid;
     expect(toCard).toMatchObject({ method: "card", paymentId: paid, maximum: "3.00" });
     expect(cash!.shares).toContainEqual({ paymentId: used, amount: "1.00" });
+  });
+
+  it("needs the right to refund before it is paid out in cash, as the card's tip does", async () => {
+    const { id } = await openOwing();
+    const withoutPin = true;
+    const needsRefund = {
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    };
+    const used = (await press(id, "2.00", "7.90")).payments.at(-1)!;
+    expect(used.refundNeeds).toEqual({ inCash: "sale.refund" });
+    expect(await settled.refund(id, used.id, "1.00", { withoutPin })).toMatchObject(needsRefund);
+    ok(await advances.cash(id, "5.90"));
+    const sale = await advances.restId(id);
+    const tenders = await inTx(box.venue, (tx) => readRefundableTenders(tx, sale));
+    const [cash, tip] = tenders.filter(({ method }) => method === "cash");
+    const needs = async (amount: string) =>
+      (await advances.previewGiveBack(sale, { purpose: "goodwill", amount })).json.needs;
+    const { venue } = box;
+    const { deviceId } = venue;
+    const personId = await personHolding(venue.db, ["payment.take"]);
+    const sessionId = await openTillSession(venue.db, { deviceId, personId });
+    const attempts = { throttle: createPinThrottle(), slot: "counter" };
+    const mayRefund = ({ tenderId }: { tenderId: string }) =>
+      withTenderRefundAuthorization(
+        venue.db,
+        venue.clock,
+        { ...venue.cfg, origin: deviceOrigin(deviceId) },
+        sale,
+        {
+          submissionId: randomUUID(),
+          tenderId,
+          appliedAmount: decimal("1.00"),
+          tipAmount: decimal("0.00"),
+          reason: "Extra",
+        },
+        { personId, sessionId, attempts },
+        (_tx, authorize) => authorize(),
+      );
+    // Money a guest paid in cash today needs no more than the right to take payments.
+    const paid = (await balance(id)).payments.at(-1)!;
+    expect(paid.refundNeeds).toEqual({ inCash: "payment.take" });
+    expect(await needs("5.90")).toEqual(["sale.rectify"]);
+    expect(await needs("6.00")).toEqual(["sale.refund", "sale.rectify"]);
+    await expect(mayRefund(tip!)).rejects.toMatchObject(needsRefund.json);
+    expect(await mayRefund(cash!)).toMatchObject({ viaOverride: false });
   });
 
   it("refunds what no one payment holds to the cards before the tip used", async () => {

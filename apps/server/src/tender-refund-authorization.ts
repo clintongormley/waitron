@@ -37,7 +37,7 @@ import {
 } from "./refund-permission.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { assertStillSignedIn, canonicaliseUuid } from "./till-session.js";
-import { anyReceivedOnEarlierDay } from "./trading-day.js";
+import { anyReceivedOnEarlierDay, anyTipUsed } from "./trading-day.js";
 import { assertSubjectZones } from "./zone-access.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { readCorrectionRow } from "./invoice-correction-legs.js";
@@ -151,7 +151,7 @@ async function tenderRefundOf(
     payout: kind === "cash" ? "cash" : "card",
     paidBy: kind === "cash" ? "cash" : "card",
     manual: kind === "hand-keyed-card",
-    includesTip: moneyCents(tipAmount, "tipAmount") > 0,
+    includesTip: moneyCents(tipAmount, "tipAmount") > 0 || (await anyTipUsed(tx, [id])),
     receivedOnEarlierDay: await anyReceivedOnEarlierDay(tx, [id], now),
   };
 }
