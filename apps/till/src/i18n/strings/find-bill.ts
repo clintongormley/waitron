@@ -122,6 +122,7 @@ export const catalanFindBill = {
   "find_page.found_one": "1 resultat",
   "find_page.coming_up": "Properes",
   "find_page.past": "Anteriors",
+  "found_booking.take_card": "Cobra amb targeta",
   "found_booking.title": "Reserva",
   "found_booking.date": "Data",
   "found_booking.time": "Hora",

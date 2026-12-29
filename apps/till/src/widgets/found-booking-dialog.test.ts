@@ -1,3 +1,4 @@
+import { SECOND_READER, twoReaderEquipment } from "../../test/pay-equipment-fixtures.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -519,4 +520,36 @@ it("keeps Check again available when the refreshed booking cannot be read", asyn
   await vi.waitFor(() => expect(refusal(el)).toBe(codeMessage("server.internal")));
   expect(button(el, "cancel").unavailable).toBe(true);
   expect(el.shadowRoot!.querySelector("wt-menu-row")!.disabled).toBe(false);
+});
+
+it("reviews a booking advance without a meal total and keeps the amount on Back", async () => {
+  const { el, box } = await opened();
+  const root = el.shadowRoot!;
+  const take = () => root.querySelector("wt-menu-row");
+  expect(take()).toBeNull();
+  el.equipment = twoReaderEquipment(SECOND_READER);
+  await el.updateComplete;
+  expect(take()?.label).toBe("Take card payment");
+  take()!.shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  const pay = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-amount-continue]")!;
+  expect(root.querySelector("[data-amount-receipt], [data-amount-remainder]")).toBeNull();
+  expect(pay().disabled).toBe(false);
+  pay().shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  expect(pay().disabled).toBe(true);
+  send(root.querySelector("till-numeric-pad")!, "wt-change", { value: "10" });
+  await el.updateComplete;
+  expect(words(pay())).toBe("Pay €10.00");
+  pay().shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  expect(words(root.querySelector("[data-quiet-pay-amount]"))).toBe("€10.00");
+  send(root.querySelector("wt-top-bar")!, "wt-back");
+  await el.updateComplete;
+  expect(words(pay())).toBe("Pay €10.00");
+  send(root.querySelector("wt-top-bar")!, "wt-back");
+  await el.updateComplete;
+  expect(take()?.label).toBe("Take card payment");
+  expect(box.writes).toEqual([]);
 });

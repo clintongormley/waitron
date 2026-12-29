@@ -1,3 +1,9 @@
+import type { DeviceEquipment } from "../api/device-session-api.js";
+import { payReaderOf } from "../state/pay-equipment.js";
+import { typedMoney } from "../state/bill-payment.js";
+import { amountPay, amountPayStyles } from "./amount-pay.js";
+import { AmountFeedback } from "./till-amount-entry.js";
+import { quietPay, quietPayStyles } from "./quiet-pay.js";
 import {
   addDecimal,
   decimal,
@@ -103,6 +109,8 @@ function waitingText({ payments, pendingReaderPayment }: FoundBooking): string {
 export class TillFoundBookingDialog extends LitElement {
   static override styles = [
     baseStyles,
+    amountPayStyles,
+    quietPayStyles,
     detailListStyles,
     bookingText.paymentLineStyles,
     bookingText.alsoBookedStyles,
@@ -148,6 +156,10 @@ export class TillFoundBookingDialog extends LitElement {
   ];
 
   @property({ attribute: false }) api!: TillApi;
+  @property({ attribute: false }) equipment: DeviceEquipment | null = null;
+  @state() private payStep?: "amount" | "review";
+  @state() private amount = "";
+  readonly #amountFeedback = new AmountFeedback(this);
   @property() bookingId = "";
   @property() timeZone!: string;
 
@@ -351,8 +363,58 @@ export class TillFoundBookingDialog extends LitElement {
               >
                 <wt-icon slot="leading" name="menu-retry" size="lg" aria-hidden="true"></wt-icon>
               </wt-menu-row>`
-          : nothing
+          : !this.closed && payReaderOf(this.equipment).kind === "ready"
+            ? html`<wt-menu-row
+                action
+                .label=${t("found_booking.take_card")}
+                .disabled=${this.busy}
+                @click=${() => {
+                  this.#amountFeedback.attempted = false;
+                  this.payStep = "amount";
+                }}
+              >
+                <wt-icon slot="leading" name="pay-card" size="lg" aria-hidden="true"></wt-icon>
+              </wt-menu-row>`
+            : nothing
       }`;
+  }
+
+  #pay(booking: FoundBooking) {
+    const billName = [
+      booking.contactName,
+      formatWeekdayDate(booking.bookingDate, currentLocale()),
+      countText(booking.partySize, "seat.booking_guests_many", "seat.booking_guests_one"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    if (this.payStep === "review")
+      return quietPay({
+        title: t("action.pay"),
+        subtitle: billName,
+        back: t("bill_pay.amount"),
+        wrapBack: true,
+        close: () => (this.payStep = "amount"),
+        amount: formatMoney(typedMoney(this.amount)!, currentLocale()),
+        actions: html``,
+      });
+    return amountPay(
+      {
+        booking: true,
+        billName,
+        busy: this.busy,
+        shadowRoot: this.shadowRoot,
+      },
+      this.#amountFeedback,
+      {
+        value: this.amount,
+        decline: "",
+        notices: html``,
+        feedback: html``,
+        back: () => (this.payStep = undefined),
+        type: (value) => (this.amount = value),
+        review: () => (this.payStep = "review"),
+      },
+    );
   }
 
   #fields(draft: Draft) {
@@ -496,6 +558,19 @@ export class TillFoundBookingDialog extends LitElement {
   override render() {
     const { approval, draft } = this;
     const booking = this.found?.booking;
+    if (booking && this.payStep)
+      return html`<wt-dialog
+        ${trackDialog()}
+        open
+        .fullScreen=${true}
+        .ariaLabel=${t("action.pay")}
+        @wt-close=${(event: Event) => {
+          event.stopPropagation();
+          this.payStep = undefined;
+        }}
+      >
+        ${this.#pay(booking)}</wt-dialog
+      >`;
     const changing = booking !== undefined && draft !== undefined;
     return html`<wt-dialog
         ${trackDialog()}
