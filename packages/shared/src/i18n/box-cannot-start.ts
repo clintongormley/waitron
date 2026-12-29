@@ -1,6 +1,7 @@
 /** What the page of a box that did not start says; setup's pages share some of it. */
 export const BOX_CANNOT_START = {
   "en-GB": {
+    setupStopped: "Setup stopped before it finished",
     technicalDetails: "Technical details",
     unusable: "This box cannot be used.",
     diskFull: "The box's disk is full",
@@ -22,6 +23,7 @@ export const BOX_CANNOT_START = {
     ifNoOther: "If no other box is set up for this restaurant",
   },
   "es-ES": {
+    setupStopped: "La configuración se detuvo antes de terminar",
     technicalDetails: "Detalles técnicos",
     unusable: "Este servidor no se puede usar.",
     diskFull: "El disco del servidor está lleno",
@@ -44,6 +46,7 @@ export const BOX_CANNOT_START = {
     ifNoOther: "Si no hay ningún otro servidor configurado para este restaurante",
   },
   "ca-ES": {
+    setupStopped: "La configuració s’ha aturat abans d’acabar",
     technicalDetails: "Detalls tècnics",
     unusable: "Aquest servidor no es pot fer servir.",
     diskFull: "El disc del servidor és ple",
@@ -66,6 +69,7 @@ export const BOX_CANNOT_START = {
     ifNoOther: "Si no hi ha cap altre servidor configurat per a aquest restaurant",
   },
   "ca-ES-valencia": {
+    setupStopped: "La configuració s’ha aturat abans d’acabar",
     technicalDetails: "Detalls tècnics",
     unusable: "Este servidor no es pot fer servir.",
     diskFull: "El disc del servidor està ple",
@@ -88,6 +92,7 @@ export const BOX_CANNOT_START = {
     ifNoOther: "Si no hi ha cap altre servidor configurat per a este restaurant",
   },
   "gl-ES": {
+    setupStopped: "A configuración detívose antes de rematar",
     technicalDetails: "Detalles técnicos",
     unusable: "Este servidor non se pode usar.",
     diskFull: "O disco do servidor está cheo",
@@ -110,6 +115,7 @@ export const BOX_CANNOT_START = {
     ifNoOther: "Se non hai ningún outro servidor configurado para este restaurante",
   },
   "eu-ES": {
+    setupStopped: "Konfigurazioa amaitu aurretik gelditu da",
     technicalDetails: "Xehetasun teknikoak",
     unusable: "Ezin da zerbitzari hau erabili.",
     diskFull: "Waitron zerbitzariaren diskoa beteta dago",

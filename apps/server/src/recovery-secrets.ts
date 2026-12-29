@@ -31,7 +31,7 @@ function secretValues(env: Readonly<Record<string, string | undefined>>): string
 export async function boxSecrets(
   baseEnv: NodeJS.ProcessEnv,
   stateDir: string,
-  mayHaveSales?: () => boolean,
+  mayHaveSales?: () => Promise<boolean>,
 ): Promise<() => Promise<readonly string[]>> {
   const known = new Set(secretValues(baseEnv));
   let configured = !isUnset(readVariable(baseEnv, "WAITRON_NODE_ID"));
@@ -55,7 +55,7 @@ export async function boxSecrets(
   }
   return async () => {
     if (unread !== null) throw unread.error;
-    await remember(mayHaveSales?.());
+    await remember(await mayHaveSales?.());
     return [...known];
   };
 }

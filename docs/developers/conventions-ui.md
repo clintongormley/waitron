@@ -1544,13 +1544,16 @@ tries again. A cause that waits for another version has no such five minutes
 in `<meta name="waitron-start">`, and that address names
 the start that answers in `X-Waitron-Recovery`. When the two differ, or the header is missing, the page
 opens `/` in its own language, keeping `&report` if another failed start answers while Technical details
-is open. Without that header it opens `/box-screen` if the box's screen answers, or keeps the restart
+is open. Without that header, or when a new setup start answers (its identifier starts with `setup-`), it opens `/box-screen` if the box's screen answers, or keeps the restart
 page's `recover` address if present. It asks again after a network
 error or an answer of 500 or more that has no `X-Waitron-Waiting`. It stays while a password or the
 reset word is typed, and once a reset is accepted, which has its own wait
 (`apps/setup/src/screens/recovery-reset.ts`).
 
 **Open setup** for damaged data or settings goes straight to setup.
+The failed-start and interrupted setup pages also link to **Technical details** without sign-in.
+**Back** returns to setup in the chosen language. The separate **Report a problem** dialog
+saves browser activity. The box’s own setup screen still shows the code to scan.
 **Try again** and a completed **Move** answer with a page titled
 "The box is restarting" with a spinner, and after a minute "Restarting is taking longer than expected."
 Until the program stops, `/` shows that page too. `POST /recovery-api/retry` answers `{"ok":true}` to a
@@ -1598,7 +1601,7 @@ This start was refused before it began, and was not counted.", and it writes `se
 `server.boot_failed` with its code to `waitron.log`.
 
 The reports of two of the recovery pages `runEntry` serves, the one served at once and the ordinary one, have the
-free space just below the status line; the report of a start refused before it began has none,
+free space just below the status line; the standalone refusal report has none, direct setup reads the free space,
 and the full-disk refusal mentions the disk. If the folders are on separate disks, the page says
 only that the box cannot move the files aside (`apps/server/src/recovery-start-again.test.ts`). The report reads the free space again
 on every download and visit to Technical details, from the lower of the state and
@@ -1740,7 +1743,10 @@ when a box file exists but cannot be read (one unreadable as the page
 is built keeps the log hidden until the next start, since what it held then is unknown), or when a
 set secret is shorter than eight characters, because masking every match of a four-digit PIN would
 show where it is. Once the reader sees a node ID in the environment or settings, it also checks
-the credential keys with `loadKeyRing` at that read and each later read. Nonempty environment
+the credential keys with `loadKeyRing` at that read and each later read. Setup also checks the
+keys when sales may exist, even if the ID is missing. Before the first status read, direct setup
+assumes sales are possible. A counted failure with setup available checks on the first report
+if setup has not yet checked. A refusal outside setup has no such sales check. Nonempty environment
 settings take precedence. If the keys are missing or invalid, both the page and the download hide
 the log and the reason taken from it. The check cannot tell whether an absent optional `backup.env`
 ever existed. With no log file the tail still reads "(no log yet)". A secret outside the inventory (such as the

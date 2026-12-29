@@ -93,13 +93,13 @@ export class SetupRecovery {
   }
 
   static details() {
-    return html`<p class="technical-details">
-      <a
-        data-test="technical-details"
-        href="/?report&amp;from-setup&amp;box-language=${currentLocale()}"
-        >${initialOwnerWords(currentLocale()).technicalDetails}</a
-      >
-    </p>`;
+    return html`<wt-button
+      class="technical-details"
+      variant="ghost"
+      data-test="technical-details"
+      href="/?report&amp;from-setup&amp;box-language=${currentLocale()}"
+      >${initialOwnerWords(currentLocale()).technicalDetails}<wt-icon name="chevron-right"></wt-icon
+    ></wt-button>`;
   }
 
   static styles = [
@@ -109,10 +109,12 @@ export class SetupRecovery {
     oldBoxStyles,
     css`
       .technical-details {
+        --wt-button-padding-inline: var(--wt-space-2);
+        margin-inline-start: calc(-1px - var(--wt-space-2));
         margin-block-start: var(--wt-space-5);
       }
-      .technical-details a {
-        color: var(--wt-color-primary-text);
+      .technical-details wt-icon {
+        color: var(--wt-color-text-muted);
       }
       .recovery-write time {
         white-space: nowrap;
@@ -241,7 +243,7 @@ export class SetupRecovery {
     const waiting = this.phase === "waiting";
     const sending = this.phase === "sending";
     const details =
-      sales && !sending && !waiting && !offline && !this.repair.sending && !this.repair.waiting
+      !sending && !waiting && !offline && !this.repair.sending && !this.repair.waiting
         ? SetupRecovery.details()
         : nothing;
     const readable = status.salesReadable;

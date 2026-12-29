@@ -140,7 +140,7 @@ export interface SpareOption {
   venueDir: string;
   logDir: string;
   statfs?: Statfs;
-  reports?: Pick<StartReports, "keepSending" | "acceptedFor">;
+  reports?: Pick<StartReports, "keepSending" | "acceptedFor" | "detailsFor">;
   mayRecover?: () => Promise<boolean>;
   settingsRestored?: () => Promise<void>;
 }
@@ -409,18 +409,31 @@ export async function resolutionApp(
   const freeSpace = () => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs);
   const logDir = spare?.logDir ?? resolveLogDir(environment, roots.stateDir);
   // A direct download can arrive before setup has checked for sales.
-  let sales = true;
-  const mayHaveSales = () => sales;
+  let sales: boolean | undefined;
+  const mayHaveSales = async () => {
+    if (sales === undefined && spare?.mayRecover) await readStatus();
+    return sales ?? true;
+  };
   let unreadable = false;
-  const state = { ...FRESH, lastFailureAt: new Date().toISOString() };
+  const state = {
+    ...FRESH,
+    level: "recovery" as const,
+    lastFailureAt: settings ? new Date().toISOString() : null,
+  };
   if (settings) state.lastErrorCode = "credentials.missing";
   let recorded = false;
   const record = (error: unknown) => {
     if (recorded || spare?.mayRecover) return;
     recorded = true;
-    const errorCode = (state.lastErrorCode ??=
-      error instanceof AppError ? error.code : (errnoOf(error) ?? null));
-    const page = pageLog(logDir, () => new Date(), log);
+    const at = new Date();
+    const page = pageLog(logDir, () => at, log);
+    const errorCode = error instanceof AppError ? error.code : (errnoOf(error) ?? null);
+    if (settings || sales !== undefined) {
+      page("error", "setup.inspection_failed", { errorCode, detail: failureDetail(error) });
+      return;
+    }
+    state.lastFailureAt = at.toISOString();
+    state.lastErrorCode = errorCode;
     page("info", "server.boot_started");
     page("error", "server.boot_failed", { errorCode, detail: failureDetail(error) });
   };
@@ -477,7 +490,7 @@ export async function resolutionApp(
     ...(requestRestart === undefined ? {} : { requestRestart }),
   });
   if (!spare?.mayRecover) {
-    const id = randomUUID();
+    const id = "setup-" + randomUUID();
     const deps: FailureReportDeps = {
       state,
       refusedAtStart: true,
@@ -485,7 +498,13 @@ export async function resolutionApp(
       knownSecrets: await boxSecrets(environment, roots.stateDir, mayHaveSales),
       logDir,
       freeSpace,
-      ...(settings && spare?.reports && { reports: { acceptedFor: spare.reports.acceptedFor } }),
+      reports:
+        settings && spare?.reports
+          ? spare.reports
+          : {
+              acceptedFor: async () => false,
+              detailsFor: async (code) => ({ code, unsent: true }),
+            },
       log,
     };
     mountFailureReport(app, deps, id);
@@ -494,9 +513,12 @@ export async function resolutionApp(
       const locale = boxMessageLocale(c);
       const back = new URLSearchParams({ recover: "" });
       const first = {
-        title: unreadable
-          ? START_FAILURE_CAUSE_WORDS[locale].dataClosed
-          : RECOVERY_PAGE_WORDS[locale].heading,
+        title:
+          sales === false
+            ? START_FAILURE_CAUSE_WORDS[locale].setupStopped
+            : unreadable
+              ? START_FAILURE_CAUSE_WORDS[locale].dataClosed
+              : RECOVERY_PAGE_WORDS[locale].heading,
         red: settings ? START_FAILURE_CAUSE_WORDS[locale].settingsFault : undefined,
       };
       const report = await reportMessage(locale, back, deps, first, requestProvenFromBox(c));

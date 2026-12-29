@@ -208,7 +208,7 @@ it.each([false, true])(
       sales ? "Sales made after the last backup" : "Setup stopped before it finished",
     );
     expect(!!q(el, "recover-backup")).toBe(sales);
-    expect(!!q(el, "technical-details")).toBe(sales);
+    expect(q(el, "technical-details")).toBeTruthy();
     expect(q(el, "back")).toBeNull();
     if (sales) {
       const rows = [...el.shadowRoot!.querySelectorAll("wt-choice-row")];
@@ -473,6 +473,17 @@ it.each(["full", "inspection"])("shows disk full before a choice (%s)", async (f
   );
   expect(q(el, "start-again")).toBeNull();
 });
+it("hides details while the restarting box cannot be reached", async () => {
+  const { el } = await stopped(true, "lost");
+  vi.spyOn(el.api, "firstSetupStatus").mockRejectedValue(new TypeError("offline"));
+  const now = performance.now();
+  using clock = vi.spyOn(performance, "now");
+  await click(el, "start-again");
+  await expect.poll(() => shown(el)).toContain("restarting");
+  clock.mockReturnValue(now + 65000);
+  await expect.poll(() => q(el, "retry-recovery"), { timeout: 4000 }).not.toBeNull();
+  expect(q(el, "technical-details")).toBeNull();
+});
 it("offers a fresh choice if a lost request never reached the box", async () => {
   const { el, requests } = await stopped(true, "lost");
   const now = performance.now();
@@ -673,6 +684,7 @@ it("offers the secure connection instead of a key field on HTTP", async () => {
   expect(shown(el)).toContain("Restoring them needs a secure connection.");
   expect(q(el, "secure-connection")?.getAttribute("href")).toBe("/setup/connection");
   expect(q(el, "technical-details")?.textContent?.trim()).toBe("Technical details");
+  expect(q(el, "technical-details")!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
 });
 
@@ -814,6 +826,7 @@ it.each([true, false])(
       await expect.poll(() => shown(el)).toContain("could not be restored.");
     }
     expect(headings()).toEqual(["Switch to the spare box"]);
+    expect(q(el, "technical-details")).toBeTruthy();
     expect(shown(el)).toContain("This box cannot be used.");
     expect(shown(el)).toContain("1 invoice record");
     expect(shown(el)).toContain(

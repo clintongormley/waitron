@@ -7,6 +7,11 @@ import {
 } from "@waitron/db/testing/seed.js";
 import { mountRecoveryBackup } from "./recovery-backup.js";
 import { backupRequest } from "./testing/recovery-backup.js";
+import { migratedTemplate } from "../test/migrated-template.js";
+import { TEST_MIGRATIONS } from "@waitron/fiscal-verifactu/test/migrations.js";
+import { copyFile } from "node:fs/promises";
+import { openVenueDatabase, stampDeployment } from "@waitron/db";
+import { startAgainAttempt } from "@waitron/provisioning/testing/start-again-attempt";
 import { randomUUID } from "node:crypto";
 import { EventEmitter, once } from "node:events";
 import { existsSync } from "node:fs";
@@ -41,6 +46,7 @@ import { KEY_ENV } from "./testing/boot-harness.js";
 import { hashPassword } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import {
+  START_AGAIN_MARKER_FILE,
   START_AGAIN_SET_ASIDE_DIR,
   setAsideDestinations,
   startAgainMarkerFor,
@@ -338,6 +344,29 @@ it("ends a password-free hold if the administrator password can be checked befor
   expect(attempt.status).toBe(404);
   expect((await secureRequest(app, setupStatus, cookie)).status).toBe(404);
   expect(await readFile(file)).toEqual(original);
+});
+
+const emptyVenue = migratedTemplate("setup-logs-", TEST_MIGRATIONS);
+
+it("shows a counted failure’s log before opening setup when there are no sales or keys", async () => {
+  const roots = await failedBox("production");
+  await rm(join(roots.stateDir, "trading.env"));
+  roots.venueDir = (await startAgainAttempt(roots.root)).roots.venueDir;
+  await rm(join(roots.venueDir, START_AGAIN_MARKER_FILE));
+  await copyFile(join(await emptyVenue(), "venue.db"), join(roots.venueDir, "venue.db"));
+  const db = await openVenueDatabase(roots.venueDir);
+  try {
+    await stampDeployment(db.venue, "production");
+  } finally {
+    await db.close();
+  }
+  await mkdir(join(roots.stateDir, "logs"), { recursive: true });
+  await writeFile(join(roots.stateDir, "logs", "waitron.log"), "unconfigured-marker\n");
+  const app = await failedApp(roots, "server.config_invalid");
+  const report = await (await app.request("/recovery-api/report")).text();
+  expect((await app.request("/recovery-api/status")).status).toBe(200);
+  expect(report).toContain("Failed 3 times");
+  expect(report).toContain("unconfigured-marker");
 });
 
 it("a readable restaurant without an administrator password has no setup row", async () => {

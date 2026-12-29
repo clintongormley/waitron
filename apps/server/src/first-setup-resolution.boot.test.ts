@@ -1515,6 +1515,7 @@ describe("settings recovery", () => {
     let delivered = false;
     const reports = {
       keepSending: vi.fn(async () => {}),
+      detailsFor: async (code: string | null) => ({ code, unsent: !delivered }),
       acceptedFor: async (code: string | null) => delivered && code === "credentials.missing",
     };
     const entry = await resolveFirstSetupEntry(roots, env, vi.fn(), undefined, {
@@ -1527,9 +1528,10 @@ describe("settings recovery", () => {
     const details = await entry.app.request("/?report&from-setup&box-language=en-GB");
     const html = await details.text();
     const id = html.match(/name="waitron-start" content="([^"]+)"/)?.[1];
-    expect(id).toBeTruthy();
+    expect(id).toMatch(/^setup-/);
     expect(html).toContain("This box&#39;s settings are damaged or missing.");
     expect(html).toContain("recover=");
+    expect(html).toContain("Nothing about this failure has been sent to Waitron.");
     expect((await entry.app.request("/recovery-api/status")).status).toBe(404);
     const sent = () => entry.app.request("/recovery-api/report-sent?box-language=en-GB");
     const pending = await sent();

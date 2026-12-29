@@ -271,6 +271,20 @@ it("stands the lines and Try again as far apart as drawn", async () => {
   expect(gaps).toEqual([15, 12, 16]);
 });
 
+it("returns the box to its QR screen when setup answers after a restart", async () => {
+  const { page, serve } = await open();
+  serve(
+    new Hono()
+      .get("/recovery-api/report-sent", (c) =>
+        c.body(null, 204, { "X-Waitron-Recovery": "setup-new" }),
+      )
+      .get("/box-screen", (c) => c.html("<h1>QR</h1>"))
+      .get("/", (c) => c.html("<h1>Setup</h1>")),
+  );
+  await page.waitForEvent("framenavigated");
+  expect(new URL(page.url()).pathname).toBe("/box-screen");
+});
+
 const waitingForClock = new Hono().all("*", (c) =>
   c.html("<h1>OK</h1>", 503, c.req.header("accept") === "*/*" ? {} : { "X-Waitron-Waiting": "1" }),
 );

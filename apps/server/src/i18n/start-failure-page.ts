@@ -150,7 +150,7 @@ export const START_FAILURE_FRAME_WORDS: Record<
     otherFiles: "Outros ficheiros",
     restaurant: "Datos e fotos deste restaurante",
     backups: "Copias de seguridade neste servidor",
-    report: BOX_CANNOT_START["es-ES"].technicalDetails,
+    report: BOX_CANNOT_START["gl-ES"].technicalDetails,
     code: "Código de erro",
     last: "Último fallo",
     fails: "Arranques fallidos",
