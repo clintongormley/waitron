@@ -366,7 +366,26 @@ it("checks a pending booking charge twice through the bill and shows one advance
   });
   expect((await read(await book())).json.booking).not.toHaveProperty("pendingReaderPayment");
   expect(await cancel(id)).toEqual(refused(409, "booking.payments_changed"));
+  const { tableId, tabId } = await seatedWith(venue, TORTE);
+  await suite.db
+    .update(bookings)
+    .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+    .where(eq(bookings.id, id));
   const url = `/api/working-orders/${order.id}/payments/${submissionId}/check`;
+  expect
+    .soft(
+      await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${tabId}/payments/${submissionId}/check`,
+        {},
+      ),
+    )
+    .toMatchObject({
+      status: 200,
+      json: { outcome: "received", billId: order.id, sourceId: tabId },
+    });
   for (let attempt = 0; attempt < 2; attempt++) {
     expect(await send(venue.app, venue.cookie, "POST", url, {})).toMatchObject({
       status: 200,
@@ -584,11 +603,11 @@ it("flags a card advance confirmed after the meal was paid until it is refunded"
   try {
     await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
     const { tableId, tabId } = await seatedWith(venue, TORTE);
+    expect((await cash(tabId, "18.00")).status).toBe(200);
     await suite.db
       .update(bookings)
       .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
       .where(eq(bookings.id, id));
-    expect((await cash(tabId, "18.00")).status).toBe(200);
     expect(await alerts()).toEqual([]);
   } finally {
     release();
@@ -607,4 +626,43 @@ it("flags a card advance confirmed after the meal was paid until it is refunded"
   const body = await pressBody(saleId, "40.00", await tenderOf(saleId));
   expect((await press(saleId, body)).status).toBe(200);
   expect(await alerts()).toEqual([]);
+});
+
+it("reserves the unanswered booking charge on the seated bill", async () => {
+  const { id, take, submissionId } = await readerBooking();
+  const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const { tableId, tabId } = await seatedWith(venue, TORTE);
+  venue.card.failNextCollect();
+  const release = venue.card.holdNextCollect();
+  const taking = take({ ...approve(), amount: "10.00" });
+  const balance = async () =>
+    (await send(venue.app, venue.cookie, "GET", `/api/working-orders/${tabId}/payments`)).json;
+  try {
+    await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+    await suite.db
+      .update(bookings)
+      .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+      .where(eq(bookings.id, id));
+    expect((await read(id)).json.booking).toHaveProperty("pendingReaderPayment", {
+      billId: submissionId,
+      submissionId,
+      amount: "10.00",
+    });
+    expect.soft(await balance()).toMatchObject({
+      total: "18.00",
+      reserved: "10.00",
+      outstanding: "8.00",
+      payments: [{ submissionId, state: "pending" }],
+    });
+    expect(await cash(tabId, "18.00")).toMatchObject({
+      status: 409,
+      json: { code: "bill.allocation_changed" },
+    });
+  } finally {
+    release();
+    await taking;
+  }
+  expect((await taking).json.outcome).toBe("declined");
+  expect(await balance()).toMatchObject({ reserved: "0.00", outstanding: "18.00", payments: [] });
+  expect((await cash(tabId, "18.00")).status).toBe(200);
 });
