@@ -24,6 +24,7 @@ import type { EntryDeps } from "./node-entry-deps.js";
 import { runEntry } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { createStartReports } from "./start-reports.js";
+import { PLANTED_SECRETS } from "./testing/planted-secrets.js";
 
 const hour = 3_600_000;
 const build = (version: string) => vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version });
@@ -322,7 +323,9 @@ describe("the program that starts Waitron", () => {
     await expect(b.start(serves)).rejects.toThrow();
     expect(b.bodies()).toMatchObject([{ code: "provisioning.database_unreachable", count: 1 }]);
     for (let i = 0; i < 2; i++) await expect(b.start(serves)).rejects.toThrow();
-    const page = await openPage(b);
+    const page = await openPage(b, {
+      baseEnv: { ...b.baseEnv, WAITRON_CREDENTIALS_KEY: PLANTED_SECRETS.credentialsKey },
+    });
     for (const url of ["/?report", "/recovery-api/report"]) {
       const output = await page("en", url);
       expect(output).toContain("provisioning.database_unreachable");
