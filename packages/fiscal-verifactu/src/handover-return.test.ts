@@ -33,7 +33,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { archiveTo, openBackupQuery } from "@waitron/store";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
-import { staticResolver } from "../test/write-path-fixtures.js";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "./drain.js";
 import { cancelOn, openSuccessorInstallation, recordTakeover } from "../test/takeover-fixture.js";
 import { withoutIdentityTriggers } from "../test/sif-fixture.js";
@@ -2312,7 +2311,6 @@ const replacing = (BaseRectificada: string, CuotaRectificada: string) => ({
 });
 const nothing = replacing("0.00", "0.00");
 const restating = { restatedTotal: 12345, restatedVatBreakdown: [] };
-const fromZero = { ...restating, total: 12345 };
 
 type Receipt = Awaited<ReturnType<typeof appendOriginal>>;
 const appendFix = (receipt: Receipt, sale: Receipt["saleId"], number: number, input: object) => {
@@ -2329,7 +2327,7 @@ const answered = (db: typeof suite.db, estado: unknown, code: string, where = sq
     select id, ${estado}, ${code}, ${returnedAt.toISOString()} from verifactu_records where ${where}`);
 const fileOn = (db: typeof suite.db, aeat: ReturnType<typeof createFakeAeat>, at = returnedAt) => {
   const seat = { db, environment: "production" as const, skipRetryMs: DEFAULT_SKIP_RETRY_MS };
-  return drain({ ...seat, resolveClient: staticResolver(aeat.client()) }, at);
+  return drain({ ...seat, resolveClient: async () => aeat.client() }, at);
 };
 const refuseHere = (...invoices: string[]) => {
   const aeat = createFakeAeat({ serverNow: returnedAt });
@@ -2352,7 +2350,7 @@ describe.each([false, true])("a record refused by the old box, or here: %s", (he
     ["receipt", "given another customer", "resolved", restating, nothing],
     ["receipt", "partly refunded", "open", {}, {}],
     ["receipt", "restated over what AEAT holds", "open", restating, replacing("102.02", "21.43")],
-    ["receipt", "restated after standing at zero", "open", fromZero, nothing],
+    ["receipt", "restated after standing at zero", "open", { ...restating, total: 12345 }, nothing],
     ["correction", "issued again", "resolved", { repeats: true }, {}],
     ["correction", "given another customer", "resolved", restating, nothing],
     ["correction", "of a replaced receipt", "open", { replacesOriginal: true }, nothing],
@@ -2390,26 +2388,28 @@ describe.each([false, true])("a record refused by the old box, or here: %s", (he
 it.each([
   ["refused and sent again", "fiscal.huella_divergente", "resolved"],
   ["cancelled", "fiscal.duplicado_anulado", "resolved"],
-  ["refused, sent again and annulled by nobody", "fiscal.duplicado_anulado", "open"],
+  ["refused, sent again and annulled by neither box", "fiscal.duplicado_anulado", "open"],
   ["accepted with an error", "fiscal.aceptado_con_errores", "resolved"],
-])("a receipt %s on the old box, then filed here: %s, %s", async (how, cause, status) => {
+])("the old box's receipt, %s, filed here too: %s, %s", async (how, cause, status) => {
   const { earlier } = await boxesWithAnEarlierOne();
   const receipt = await appendOriginal(earlier, "Earlier", 1);
   await receiveOwn(earlier);
   const refused = how.startsWith("refused");
   const again = { Subsanacion: "S", ...(refused && { RechazoPrevio: "X" }) };
   if (refused) await appendFix(receipt, receipt.saleId, 1, again);
+  const { saleId: other } = await appendOriginal(earlier, "Earlier", 2);
+  await cancelOn(suite.db, earlier, other, "Earlier/2");
   if (how === "cancelled") await cancelOn(suite.db, earlier, receipt.saleId, "Earlier/1");
-  const sent = sql`iif(${refused ? 1 : 0} and corrects_registro_id is null, 'rechazado', 'pendiente')`;
+  const sent = sql`iif(id = ${refused ? receipt.recordId : ""}, 'rechazado', 'pendiente')`;
   await answered(suite.db, sent, "1179");
   const aeat = createFakeAeat({ serverNow: returnedAt });
   await fileOn(suite.db, aeat);
   await fileOn(suite.db, aeat, new Date(returnedAt.getTime() + 60_000));
   const key = `${receipt.issuerTaxId}|Earlier/1|20-07-2026`;
-  if (how.endsWith("nobody")) aeat.annul(key);
+  if (how.endsWith("neither box")) aeat.annul(key);
   if (how.endsWith("error")) aeat.setConsultaState(key, "AceptadoConErrores");
   if (how.endsWith("error")) await appendFix(receipt, receipt.saleId, 1, again);
-  aeat.reject(key, 1179, "The correction, whose own case then stays open");
+  aeat.reject(key, 1179, "The correction");
   await receiveOwn(earlier);
   await fileOn(receiver.db, aeat);
   const found = await shown();

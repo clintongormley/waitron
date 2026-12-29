@@ -70,8 +70,8 @@ export async function closeRefusedCases(
  * annulled, only the sale's cancellation counts. */
 export async function closePutRightCases(tx: Transaction, now: Date, registroId?: string) {
   const rows = await tx.all<{ id: string; remedy: string | null }>(sql`
-    select r.id, case when e.case_cause = 'fiscal.duplicado_anulado' then (select id
-        from verifactu_records where sale_id = r.sale_id and tipo_registro = 'anulacion' limit 1)
+    select r.id, case when e.case_cause = 'fiscal.duplicado_anulado' then (select id from verifactu_records
+        where sale_id = r.sale_id and tipo_registro = 'anulacion' and r.tipo_registro = 'alta' limit 1)
       else coalesce(
       (select id from verifactu_records where corrects_registro_id = r.id),
       (with recursive invoice(id) as (
