@@ -119,11 +119,6 @@ it.each([false, true])(
       body: { status: "accepted" },
     });
     expect(runFiscalTest).toHaveBeenCalledTimes(1);
-    if (owned) {
-      expect((await post(body(authority.issue(personalSubject).pfx))).status).toBe(200);
-      const saved = (await host.store.read())!.frozen.request;
-      expect(saved).toMatchObject({ taxId: request.taxId, legalName: request.legalName });
-    }
   },
 );
 
@@ -297,7 +292,11 @@ it("opens a certificate before reservation, with one local read at a time", asyn
       params: { field: "pfxBase64", reason: "no_private_key" },
     },
   });
+  const adviser = await post(body(authority.issue(personalSubject).pfx));
+  expect(await adviser.json()).toMatchObject({ person: { taxId: "00000000T" } });
   const claim = await host.owner.claimFirstSetup({ environment: "production", request });
+  const saved = (await host.store.read())!.frozen.request;
+  expect(saved).toMatchObject({ taxId: request.taxId, legalName: request.legalName });
   const held = await post(body(good.pfx));
   expect(held.status).toBe(409);
   expect(await held.json()).toEqual({ error: { code: "setup.attempt_conflict", params: {} } });

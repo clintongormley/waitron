@@ -104,17 +104,16 @@ export function certificateVenue(
         },
       };
   }
-  if (identity.person && held?.configurationImport && !held.newTaxpayer) {
-    delete identity.person;
-    return venue;
-  }
   if (previous?.person) {
+    if (
+      identity.person?.taxId === previous.person.taxId &&
+      identity.person.legalName === previous.person.legalName
+    )
+      return venue;
     if (venue.taxId === previous.person.taxId) delete venue.taxId;
     if (venue.legalName === previous.person.legalName) delete venue.legalName;
   }
   if (identity.person) {
-    if (previous?.taxId === venue.taxId) delete venue.taxId;
-    if (previous?.legalName === venue.legalName) delete venue.legalName;
     // Never pair an adviser's number with a name already entered for the business.
     if (!venue.taxId && !venue.legalName) return { ...venue, ...identity.person };
     // Only an applied suggestion may be cleared when the certificate changes.
@@ -122,7 +121,7 @@ export function certificateVenue(
     return venue;
   }
   const sameReplacementTaxId =
-    (replacing || (editing && !previous)) &&
+    (replacing || (editing && !previous) || (held?.configurationImport && !held.newTaxpayer)) &&
     identity.taxId !== null &&
     venue.taxId === identity.taxId;
   const keepEditedName =
