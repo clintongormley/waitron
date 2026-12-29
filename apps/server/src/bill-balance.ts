@@ -1,5 +1,6 @@
 import {
   receivedBeforeTip,
+  tipUsedOf,
   type Transaction,
   billPayments,
   drawerEntries,
@@ -93,12 +94,16 @@ export interface BillRefundView {
   createdAt: string;
   completedAt: string | null;
   returned?: string;
+  /** The tip went to the bill, back to nobody. */
+  forBill?: true;
 }
 
 export interface BillPaymentView extends OutsideCardDetails {
   by?: string;
   /** Cash received into no drawer and no waiter's float, so no count holds it. */
   uncountedCash?: true;
+  /** A tip already on the bill, used to pay it: no cash came in. */
+  fromTip?: true;
   /** A booking's payment: its current document's customer, else the booking's contact, which only a
    * balance read with {@link WaitingSeats.customers} names. */
   payer?: string;
@@ -189,6 +194,8 @@ export interface BillBalance {
   tips: Decimal;
   /** The most of the tip that may pay what the bill owes; absent when none may. */
   tipToUse?: Decimal;
+  /** Each time the tip was used to pay the bill, by its request id, however many tips it took. */
+  tipsUsed?: { id: string; at: string; by: string; amount: Decimal }[];
   refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
   payments: BillPaymentView[];
   /** On an open bill, or a sent Counter order with no receipt: the open bill its chosen items moved
@@ -208,6 +215,10 @@ interface RefundDestination {
   reason: { code: string } | null;
 }
 
+const isTipUsed = (row: { fingerprint: string }) => tipUsedOf(row.fingerprint) !== undefined;
+/** Orders a tip used for the bill after the money guests paid, which goes back first. */
+const tipUsedLast = (a: PaymentRow, b: PaymentRow) => Number(isTipUsed(a)) - Number(isTipUsed(b));
+
 export function excessShares(
   received: PaymentMoney[],
   refunds: PaymentRefund[],
@@ -218,7 +229,9 @@ export function excessShares(
   // received at the same instant first.
   const newestFirst = [...received]
     .reverse()
-    .sort((a, b) => b.row.receivedAt!.localeCompare(a.row.receivedAt!));
+    .sort(
+      (a, b) => tipUsedLast(a.row, b.row) || b.row.receivedAt!.localeCompare(a.row.receivedAt!),
+    );
   let left = decimalToCents(excess);
   if (!left) return [];
   const available = newestFirst.map(({ row }) => {
@@ -236,7 +249,9 @@ export function excessShares(
   if (whole) return [{ row: whole.row, cents: left }];
 
   const moves: { row: PaymentRow; cents: number }[] = [];
-  for (const { row, cents: amount } of available.sort((a, b) => b.cents - a.cents)) {
+  for (const { row, cents: amount } of available.sort(
+    (a, b) => tipUsedLast(a.row, b.row) || b.cents - a.cents,
+  )) {
     if (left === 0) break;
     const cents = Math.min(left, amount);
     if (cents <= 0) continue;
@@ -422,6 +437,7 @@ export function toRefundView(
     state: refund.state,
     createdAt: refund.createdAt,
     completedAt: refund.completedAt,
+    ...(isTipUsed(refund) && { forBill: true as const }),
   };
 }
 function toView(
@@ -469,6 +485,7 @@ function toView(
   return {
     ...(payment.requestedBy !== null && { by: choices.names.get(payment.requestedBy)! }),
     ...(choices.uncounted && { uncountedCash: true as const }),
+    ...(isTipUsed(payment) && { fromTip: true as const }),
     ...(choices.payer !== undefined && { payer: choices.payer }),
     ...(choices.kept && { keptTip: centsToDecimal(choices.kept) }),
     ...(payment.state === "pending" &&
@@ -789,6 +806,13 @@ export async function readBillBalance(
     ),
   );
   const owing = order.status === "abandoned" ? ZERO : money(outstanding);
+  const tipsUsed = rows.flatMap((row) => {
+    const used = tipUsedOf(row.fingerprint);
+    if (!used) return [];
+    const { requestId: id, cents } = used;
+    const by = names.get(row.requestedBy!)!;
+    return [{ id, at: row.receivedAt!, by, amount: centsToDecimal(cents) }];
+  });
   // On an open bill the guest may still be paying, unless some of their money went back.
   const tips =
     order.status === "settled" || reopened !== undefined || payments.some(wasRefunded)
@@ -828,6 +852,7 @@ export async function readBillBalance(
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),
     ...(keeps.size && { keeps: [...keeps.values()] }),
     ...(compareDecimal(tipToUse, ZERO) > 0 && { tipToUse }),
+    ...(tipsUsed.length > 0 && { tipsUsed }),
     payments,
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
   };
@@ -847,7 +872,7 @@ export function refundableOverpaid(balance: BillBalance): Decimal {
 
 async function uncountedCash(tx: Transaction, rows: readonly PaymentRow[]): Promise<Set<string>> {
   const ids = rows
-    .filter((row) => row.method === "cash" && !row.waiterFloatId)
+    .filter((row) => row.method === "cash" && !row.waiterFloatId && !isTipUsed(row))
     .map((row) => row.id);
   if (ids.length === 0) return new Set();
   const counted = await tx

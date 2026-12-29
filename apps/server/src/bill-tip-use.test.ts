@@ -10,6 +10,7 @@ import type { ActingConfig } from "./acting-person.js";
 import { readBillBalance } from "./bill-balance.js";
 import { payWithTip } from "./bill-tip-use.js";
 import { storeFoundRefunds } from "./found-refunds.js";
+import { readRefundableTenders } from "./tender-refund-balance.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, strandedPending } from "./testing/bill-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
@@ -456,6 +457,11 @@ describe("paying with the tip", () => {
       unconfirmed.mockRestore();
     }
     expect(stored(id)).toEqual(NOTHING);
+    const submissionId = randomUUID();
+    await press(id, "2.00", "2.00", { submissionId });
+    await expect(press(id, "2.00", "2.00", { submissionId, admission })).rejects.toMatchObject({
+      code: "venue.time_zone_not_ready",
+    });
   });
 
   it("refuses a bill copied from another box until staff answer for it", async () => {
@@ -464,5 +470,102 @@ describe("paying with the tip", () => {
     await expect(press(id, "2.00", "7.90", { at })).rejects.toMatchObject({
       code: "copied_bill.unanswered",
     });
+  });
+});
+
+describe("a bill whose tip was used", () => {
+  /** A closed bill of three cards, €6.00 of the last given back and paid by all three tips. */
+  async function threeTipsUsed() {
+    const id = await seated();
+    const cards = [
+      await card(id, "5.00", "2.00"),
+      await card(id, "5.00", "2.00"),
+      await card(id, "16.90", "2.00"),
+    ];
+    await refundedInApp(cards[2]!, "6.00");
+    const submissionId = randomUUID();
+    await press(id, "6.00", "6.00", { submissionId });
+    return { id, cards, submissionId };
+  }
+
+  it("shows one press as one row, and marks its payment and refunds", async () => {
+    const { id, submissionId } = await threeTipsUsed();
+    const bill = await balance(id);
+    const [used] = bill.payments.filter((payment) => payment.fromTip);
+    const by = bill.tipsUsed![0]!.by;
+    expect(bill.tipsUsed).toEqual([
+      { id: submissionId, at: used!.receivedAt, by: used!.by, amount: "6.00" },
+    ]);
+    expect(by).toBeTruthy();
+    expect(used).not.toHaveProperty("uncountedCash");
+    expect(bill.payments.map((payment) => payment.fromTip)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      true,
+    ]);
+    expect(
+      bill.payments.map(({ refunds }) => refunds.map((refund) => refund.forBill ?? false)),
+    ).toEqual([[true], [true], [false, true], []]);
+
+    // Money really given back from that payment is an ordinary refund, and the bill owes it.
+    ok(await settled.refund(id, used!.id, "1.00"));
+    const after = await balance(id);
+    expect(after).toMatchObject({ outstanding: "1.00", tipsUsed: bill.tipsUsed });
+    const [back] = after.payments.at(-1)!.refunds;
+    expect(back).toMatchObject({ appliedAmount: "1.00" });
+    expect(back).not.toHaveProperty("forBill");
+  });
+
+  it("shows no tip used where none was", async () => {
+    const id = await seated();
+    ok(await advances.cash(id, "1.00"));
+    const bill = await balance(id);
+    expect(bill).not.toHaveProperty("tipsUsed");
+    expect(bill.payments[0]).not.toHaveProperty("fromTip");
+  });
+
+  it("refunds a later €2.00 to the card", async () => {
+    const { id, paid } = await closedOwing();
+    await press(id, "2.00", "2.00");
+    await onAdvance.reopen(id);
+    await onAdvance.discount(id, "House paella", "2.00");
+    const { overpaid, refundDestinations } = await balance(id);
+    expect(overpaid).toBe("2.00");
+    expect(refundDestinations!.overpaid).toContainEqual(
+      expect.objectContaining({ method: "card", paymentId: paid, maximum: "2.00" }),
+    );
+  });
+
+  it("refunds what no one payment holds to the cards before the tip used", async () => {
+    const { id, cards } = await threeTipsUsed();
+    await onAdvance.reopen(id);
+    await onAdvance.discount(id, "House paella", "14.00");
+    const { refundDestinations } = await balance(id);
+    const toCards = refundDestinations!.overpaid.filter(({ method }) => method === "card");
+    expect(toCards.map(({ maximum }) => maximum).sort()).toEqual(["10.90", "3.10"]);
+    expect(cards).toEqual(expect.arrayContaining(toCards.map(({ paymentId }) => paymentId)));
+  });
+
+  it("corrects an invoice by €2.00 to the card", async () => {
+    const id = await seated();
+    await refundedInApp(await card(id, "5.00", "2.00"), "5.00");
+    await press(id, "2.00", "26.90");
+    const last = await card(id, "24.90");
+    const sale = box.venue.db.get<{ id: string }>(
+      sql`select id from sales where working_order_id = ${id}`,
+    )!.id;
+    const left = await inTx(box.venue, (tx) => readRefundableTenders(tx, sale));
+    expect(left.map(({ method, appliedRemaining }) => [method, appliedRemaining])).toEqual([
+      ["card", "24.90"],
+      ["cash", "2.00"],
+    ]);
+    ok(await advances.giveBack(sale, "2.00", left[0]!.tenderId));
+    const { payments } = await balance(id);
+    expect(payments.find((payment) => payment.id === last)!.refunds).toMatchObject([
+      { appliedAmount: "2.00", state: "completed" },
+    ]);
+    expect(payments.find((payment) => payment.fromTip)!.refunds).toEqual([]);
+    expect(await advances.correctionsOf(sale)).toHaveLength(1);
   });
 });
