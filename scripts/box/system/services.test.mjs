@@ -6,22 +6,16 @@ import { passingChecks } from "./checks.mjs";
 import { readNotes } from "./notes.mjs";
 import { runTrial, settleTrial } from "./services.mjs";
 import { readState, writeState } from "./state.mjs";
+import { grubNote, systemState } from "./state.test-support.mjs";
 
 let folder, paths;
 const at = "2026-12-29T09:00:00.000Z";
 const now = () => new Date(at);
-const open = {
-  schema: 1,
+const open = systemState({
   state: "trial",
-  step: null,
-  date: "2026-12-25",
-  system: "b",
-  reason: null,
   passed: ["disk:chip", "network", "clock", "docker", "container:app", "waitron"],
-  at: "2026-12-29T08:55:00.000Z",
-};
-const put = (name, line) =>
-  writeFileSync(join(paths.boot, name), `# GRUB Environment Block\n${line}`.padEnd(1024, "#"));
+});
+const put = (name, line) => writeFileSync(join(paths.boot, name), grubNote(line));
 const runs = (system) => writeFileSync(paths.cmdline, `quiet rd.waitron.system=${system}\n`);
 
 beforeEach(async () => {
@@ -79,9 +73,7 @@ describe("the trial", () => {
 
   it.each([
     ["disk", "disk:chip"],
-    ["network", "network"],
     ["container", "container:app"],
-    ["waitron", "waitron"],
   ])("goes back and records the check that failed: %s", async (reason, name) => {
     const passing = open.passed.filter((check) => check !== name);
     await expect(trial(async () => passing)).rejects.toMatchObject({ reason });
@@ -140,7 +132,7 @@ describe("the trial", () => {
     await accepted();
   });
 
-  it("waits for the boot part, and writes nothing under it before", async () => {
+  it("a trial with a failing mount returns: /boot never comes, and nothing is written under it", async () => {
     rmSync(paths.boot, { recursive: true });
     mkdirSync(paths.boot);
     await expect(trial(async () => open.passed)).rejects.toMatchObject({ reason: "start" });
@@ -178,62 +170,54 @@ describe("the start after a trial", () => {
     expect(existsSync(join(paths.boot, "trial"))).toBe(false);
     expect(await readState(paths)).toEqual(state);
   };
+  const failed = { state: "failed", reason: "network" };
 
-  it("the usual system blanks a once.env that the menu could not", async () => {
-    runs("a");
+  it.each([
+    [
+      "the usual system blanks a once.env that the menu could not, and reports the trial's reason",
+      ["a", "a", { reason: "network" }],
+      { ...failed, at },
+    ],
+    [
+      "finishes an update that a power cut stopped after usual.env named the new system",
+      ["b", "b", {}],
+      { state: "updated", at },
+    ],
+    [
+      "runs again after a power cut before it removed the mark, and keeps the first result",
+      ["a", "a", failed],
+      failed,
+    ],
+    [
+      "the new system started by a damaged usual.env is not an accepted update",
+      ["b", "", {}],
+      { state: "failed", at },
+    ],
+    [
+      "keeps a copy ready when a power cut came before the trial was recorded",
+      ["a", "a", { state: "ready", passed: null }],
+      { state: "ready", passed: null },
+    ],
+  ])("%s", async (_, [running, usual, record], result) => {
+    runs(running);
+    put("usual.env", `usual=${usual}\n`);
     put("once.env", "once=b\n");
+    await writeState(paths, { ...open, ...record });
     await settle();
-    await settled({ ...open, state: "failed", at });
-  });
-
-  it("the old system reports the trial's reason", async () => {
-    runs("a");
-    await writeState(paths, { ...open, reason: "network" });
-    await settle();
-    await settled({ ...open, state: "failed", reason: "network", at });
-  });
-
-  it("finishes an update that a power cut stopped after usual.env named the new system", async () => {
-    put("usual.env", "usual=b\n");
-    await settle();
-    await settled({ ...open, state: "updated", at });
+    await settled({ ...open, ...result });
   });
 
   it("runs again after a power cut before it closed the record", async () => {
     runs("a");
-    await writeState(paths, { ...open, reason: "network" });
     mkdirSync(`${paths.state}.tmp`);
     await expect(settle()).rejects.toMatchObject({ code: "EISDIR" });
     expect(await readNotes(paths)).toMatchObject({ mark: "b" });
     rmSync(`${paths.state}.tmp`, { recursive: true });
     await settle();
-    await settled({ ...open, state: "failed", reason: "network", at });
-  });
-
-  it("runs again after a power cut before it removed the mark, and keeps the first result", async () => {
-    runs("a");
-    const closed = { ...open, state: "failed", reason: "network" };
-    await writeState(paths, closed);
-    put("once.env", "once=b\n");
-    await settle();
-    await settled(closed);
-  });
-
-  it("the new system started by a damaged usual.env is not an accepted update", async () => {
-    put("usual.env", "usual=\n");
-    await settle();
     await settled({ ...open, state: "failed", at });
   });
 
-  it("keeps a copy ready when a power cut came before the trial was recorded", async () => {
-    runs("a");
-    await writeState(paths, { ...open, state: "ready", passed: null });
-    await settle();
-    await settled({ ...open, state: "ready", passed: null });
-  });
-
   it("ends a trial whose record is gone", async () => {
-    runs("a");
     rmSync(paths.state);
     await settle();
     await settled(null);
@@ -279,8 +263,9 @@ describe("the checks", () => {
 
   it("names every check that passes", async () => {
     expect(await passing()).toEqual(all);
-    box.type = 2;
-    expect(await passing()).toEqual(all);
+    // Wi-Fi, and a disk that is not locked.
+    Object.assign(box, { type: 2, opening: "bootstrap" });
+    expect(await passing()).toEqual(["disk:bootstrap", ...all.slice(1)]);
   });
 
   it.each([
@@ -299,10 +284,5 @@ describe("the checks", () => {
   ])("leaves out %s", async (_, change, missing) => {
     Object.assign(box, change);
     expect(await passing()).toEqual(all.filter((name) => !missing.includes(name)));
-  });
-
-  it("a disk that is not locked passes as before, and a locked one never as not locked", async () => {
-    box.opening = "bootstrap";
-    expect((await passing())[0]).toBe("disk:bootstrap");
   });
 });

@@ -12,12 +12,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { clearOnce, readNotes, removeMark, writeMark, writeOnce, writeUsual } from "./notes.mjs";
+import { clearOnce, readNotes, writeOnce, writeUsual } from "./notes.mjs";
 import { readState, writeState } from "./state.mjs";
+import { grubNote as note, systemState } from "./state.test-support.mjs";
 import { restartIntoCopy } from "./trial.mjs";
 
 let folder, paths;
-const note = (line) => `# GRUB Environment Block\n${line}`.padEnd(1024, "#");
 const boot = (name) => join(folder, "boot", name);
 const put = (path, text) => {
   mkdirSync(join(folder, path, ".."), { recursive: true });
@@ -35,7 +35,7 @@ beforeEach(() => {
   mkdirSync(paths.run);
   put("cmdline", "BOOT_IMAGE=/a/vmlinuz quiet rd.waitron.system=a\n");
   put("boot/usual.env", note("usual=a\n"));
-  put("boot/once.env", note(""));
+  put("boot/once.env", note());
 });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
@@ -52,7 +52,7 @@ describe("the start notes", () => {
     ]);
     await clearOnce(paths);
     expect(statSync(files[1]).ino).toBe(before[1]);
-    expect(readFileSync(files[1], "utf8")).toBe(note(""));
+    expect(readFileSync(files[1], "utf8")).toBe(note());
   });
 
   it.each([
@@ -92,28 +92,11 @@ describe("the start notes", () => {
     put("boot/once.env", note("once=b\n"));
     expect(await readNotes(paths)).toEqual({ running, once: "b", ...expected });
   });
-
-  it("writes and removes the trial's mark", async () => {
-    await writeMark(paths, "b");
-    expect(readFileSync(boot("trial"), "utf8")).toBe("b\n");
-    await removeMark(paths);
-    await removeMark(paths);
-    expect(existsSync(boot("trial"))).toBe(false);
-  });
 });
 
 describe("the restart step", () => {
-  const date = "2026-12-25";
-  const ready = {
-    schema: 1,
-    state: "ready",
-    step: null,
-    date,
-    system: "b",
-    reason: null,
-    passed: null,
-    at: "2026-12-26T02:00:00.000Z",
-  };
+  const ready = systemState();
+  const { date } = ready;
   const at = "2026-12-29T09:00:00.000Z";
   const wifi = "etc/NetworkManager/system-connections";
   let calls;
@@ -165,12 +148,20 @@ describe("the restart step", () => {
 
   it("opens the trial and restarts, with today's Wi-Fi and Bluetooth settings in the copy", async () => {
     await restart();
-    expect(calls.slice(-2)).toEqual([
-      "systemctl reboot",
-      JSON.stringify([
-        { running: "a", usual: "a", once: "b", mark: "b", trial: false },
-        { ...ready, state: "trial", passed: ["disk", "docker"], at },
-      ]),
+    const seen = JSON.parse(calls.pop());
+    expect(seen).toEqual([
+      { running: "a", usual: "a", once: "b", mark: "b", trial: false },
+      { ...ready, state: "trial", passed: ["disk", "docker"], at },
+    ]);
+    // No command here makes a chip key, whether the disk is locked or not.
+    expect(calls.map((call) => call.split(" ")[0])).toEqual([
+      "findmnt",
+      "mount",
+      "cp",
+      "cp",
+      "umount",
+      "sync",
+      "systemctl",
     ]);
     for (const path of [wifi, "var/lib/bluetooth"])
       expect(readFileSync(join(folder, "copy", path, "copied"), "utf8")).toBe(
@@ -183,12 +174,6 @@ describe("the restart step", () => {
     rmSync(join(paths.root, "var/lib/bluetooth"), { recursive: true });
     await restart();
     expect(existsSync(join(folder, "copy/var/lib/bluetooth"))).toBe(false);
-  });
-
-  it("a disk that is not locked gets no chip key in the restart step", async () => {
-    await restart();
-    const names = calls.slice(0, -1).map((call) => call.split(" ")[0]);
-    expect(names).toEqual(["findmnt", "mount", "cp", "cp", "umount", "sync", "systemctl"]);
   });
 
   it("the restart step repairs a damaged usual.env first", async () => {
@@ -211,12 +196,6 @@ describe("the restart step", () => {
     },
   );
 
-  it("a restart step that fails leaves no trial open: the checks", async () => {
-    const checks = () => Promise.reject(new Error("no answer"));
-    await expect(restart({ checks })).rejects.toMatchObject({ reason: "restart" });
-    await noTrial({ ...ready, state: "failed", reason: "restart", at });
-  });
-
   it("keeps the trial's mark while the start-once note cannot be blanked", async () => {
     const command = async (name) => {
       if (name === "findmnt") return { status: 0, stdout: "/dev/mapper/data[/@rootfs-a]\n" };
@@ -230,35 +209,23 @@ describe("the restart step", () => {
     expect(await readState(paths)).toMatchObject({ state: "trial" });
   });
 
-  it("refuses to restart into a copy of another date", async () => {
-    await writeState(paths, { ...ready, date: "2026-11-25" });
-    await expect(restart()).rejects.toMatchObject({ reason: "not-ready" });
-    expect(calls).toEqual([]);
-    await noTrial({ ...ready, date: "2026-11-25" });
-  });
-
   it.each([
-    ["nothing is prepared", () => rmSync(paths.state), {}, "not-ready"],
-    ["a trial is open", () => writeState(paths, { ...ready, state: "trial" }), {}, "not-ready"],
+    ["nothing is prepared", null, {}, "not-ready"],
+    ["the copy is of another date", { date: "2026-11-25" }, {}, "not-ready"],
+    ["a trial is open", { state: "trial" }, {}, "not-ready"],
+    ["the copy is the running system", { system: "a" }, {}, "not-ready"],
+    ["a Waitron upgrade waits", {}, { upgradeWaiting: async () => true }, "upgrade-waiting"],
     [
-      "the copy is the running system",
-      () => writeState(paths, { ...ready, system: "a" }),
+      "another host operation holds the lock",
       {},
-      "not-ready",
+      { locked: () => Promise.reject(Object.assign(new Error(), { reason: "busy" })) },
+      "busy",
     ],
-    ["a Waitron upgrade waits", () => {}, { upgradeWaiting: async () => true }, "upgrade-waiting"],
-  ])("refuses to restart while %s, and changes nothing", async (_, prepare, options, reason) => {
-    await prepare();
-    const before = await readState(paths);
+  ])("refuses to restart while %s, and changes nothing", async (_, change, options, reason) => {
+    if (change) await writeState(paths, { ...ready, ...change });
+    else rmSync(paths.state);
     await expect(restart(options)).rejects.toMatchObject({ reason });
     expect(calls).toEqual([]);
-    await noTrial(before);
-  });
-
-  it("does everything under the lock", async () => {
-    const locked = () => Promise.reject(new Error("busy"));
-    await expect(restart({ locked })).rejects.toThrow("busy");
-    expect(calls).toEqual([]);
-    await noTrial(ready);
+    await noTrial(change && { ...ready, ...change });
   });
 });

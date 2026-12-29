@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { readState, writeState } from "./state.mjs";
+import { systemState } from "./state.test-support.mjs";
 
 let folder, paths;
 beforeEach(() => {
@@ -11,16 +12,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
-const ready = {
-  schema: 1,
-  state: "ready",
-  step: null,
-  date: "2026-12-25",
-  system: "b",
-  reason: null,
-  passed: null,
-  at: "2026-12-26T10:00:00.000Z",
-};
+const ready = systemState();
 
 it("keeps every member of a state, in a file only root reads", async () => {
   expect(await readState(paths)).toBeNull();
