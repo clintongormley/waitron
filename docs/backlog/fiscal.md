@@ -30,9 +30,9 @@ correction after a refund. On a bill with a booking payment, Refund still offers
 it issues (#6981, #7012) and lets staff pick a receipt printer (#7077). Left for part 3e: the same choice on
 Close without paying; and an email choice for a receipt
 (`apps/server/src/give-back-plan.ts` refuses it). The
-first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26), but **Print again** gives a copy
-of a receipt's correction whose first print gave up, and a document that is listed, or a receipt whose original still waits at a stuck printer,
-prints as a copy, marked DUPLICADO, from the bill's own Reprint and the dashboard's Orders. A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
+first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26). So is the next print of a receipt or its correction whose print gave up, from **Print again**,
+the bill's own Reprint or the dashboard's Orders, and the first print of a listed receipt from the last two (A2011, 29 December 2026;
+[limits](#uncertain-receipt-delivery)). A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
 arrive can hold two. Neither an email nor **Print again** at another printer can replace a print being printed, one with a
 try that may have printed, on that print or on one it was sent again for, or, at a printer that is switched on, one queued
 under a minute ago (`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`):
@@ -1021,6 +1021,15 @@ Next action: design recovery for uncertain physical delivery across automatic re
 retry actions, retaining the customer's route to a legible invoice. Do not describe the outbox's
 job count as a physical exactly-once printing guarantee.
 
+Limits of which paper is the original (A2011):
+
+- While a print is still waiting or being tried, **Reprint** and **Orders** give a DUPLICADO and the original can still
+  come out later; **Print again** in Bills moves it once it counts as stuck.
+- For an unpaid bill, **Reprint** and **Orders** print the original only once a print of it gave up, and
+  all three buttons give a DUPLICADO once staff recorded it as left without paying and its print gave up.
+- The receipt routes behind **Print again**, **Reprint** and **Orders** refuse a full invoice whose print gave up;
+  **Retry original**, **Invoice printer** and **Print queue** print its original.
+
 ## A1571. What AEAT's answers to real certificates change
 
 Left open by A888's session with the owner on 2026-11-25 (A795's design
@@ -1951,7 +1960,7 @@ whoever files it, where it can be sent (the CORRECT-FULL-INVOICE line above), an
 receipt keeps the rule above._
 _2026-12-24 (A2011): except a corrective receipt recorded as not delivered: its first print from
 Find a bill or after the refund is its original, unless an email of it has gone or may still arrive,
-and later ones are copies. The bill's own Reprint always prints a copy._
+and later ones are copies. The bill's own Reprint follows the same rule since 29 December 2026._
 _2026-11-29 (CORRECT-FULL-INVOICE PR 5): Find a bill now gives a corrective invoice (R1) the full
 invoice's delivery block and print choices, email included, in place of the Reprint above._
 

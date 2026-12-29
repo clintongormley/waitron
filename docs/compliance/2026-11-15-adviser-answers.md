@@ -94,6 +94,8 @@ and line behind each claim are in the [evidence table](#evidence) at the end.
   _2026-12-25 (A2392): the same holds for one whose email failed. If an email of a
   receipt may have arrived, the queue refuses to resend its original, and the next print from **Find
   a bill** is a copy._
+  _2026-12-29 (A2011): the bill's own **Reprint** and the dashboard's **Orders** follow the same rule once
+  the box has given up on the print: the next paper is the original, unless an email of it may have arrived._
 - **The card payment slip (answer 2.2).** The slip the card machine prints is not an invoice. As we
   have it.
 - **"No tax (0%)" (answer 2.3).** The 0% VAT rate exists only for goods donated to non-profits. An
@@ -196,6 +198,7 @@ address is sufficient", as a product decision, while the legal question stayed o
 A448. A reprint made later from the list of past receipts is always marked «DUPLICADO», even when
 the customer never got an original.
 _2026-12-24 (A2011): not one recorded as not delivered; see answer 2.1 in Part A._
+_2026-12-29 (A2011): nor one whose print gave up without leaving paper; see the same answer._
 
 - *Example: None.* A couple pay €42 by card and the waiter taps None. No paper ticket exists and
   nothing was emailed. By the adviser's answer, the ticket was never delivered.

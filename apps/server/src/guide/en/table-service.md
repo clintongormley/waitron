@@ -436,8 +436,10 @@ for a full invoice. When
 more than one language is offered for a copy, **Language** starts on the receipt's language.
 Press **Print on {printer}**. Your browser's Back button or gesture closes the sheet
 and keeps the receipt open. Your choices apply to that print only: this device's
-printer stays the same. If the original has not printed, it prints; otherwise a copy prints. On a
-bill, the original receipt normally prints only on this device's receipt printer. If, after a minute, no printer has taken a receipt's original or its printer cannot be reached, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
+printer stays the same. For a receipt, the original prints if
+no paper or email of it can have reached the guest; otherwise a copy prints. If the bill is still
+unpaid, a marked copy can print instead. On a bill, a receipt that has not been sent anywhere yet
+normally prints only on this device's receipt printer. If, after a minute, no printer has taken a receipt's original or its printer cannot be reached, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
 
 If a full invoice linked to a bill may have printed, open it in **Bills**
 and check the named office printer first. If it did not print, choose **Print it again**. The
@@ -532,7 +534,10 @@ For a full invoice, choose **Receipt** for receipt paper or **Invoice** for the 
 both keep the recorded invoice and customer. A simplified invoice opens its receipt printers directly.
 Wait for any queued original on A4 or by email to finish before choosing Receipt for a full invoice.
 
-Choose your printer and press **Print on {printer}** or **Print a copy on {printer}**. **A4** marks an
+Choose your printer and press **Print on {printer}** or **Print a copy on {printer}**. For a receipt,
+the original prints if no paper or email of it can have reached the guest; otherwise a marked copy
+prints. If the bill is still unpaid, or the original is still waiting to print, a marked copy can
+print instead. **A4** marks an
 office printer. Before collecting a full invoice, check the notice at the bottom for the destination
 printer. This browser remembers the last accepted printer separately for Receipt and Invoice.
 If that printer is unavailable, choose again. When you open the printer list, a sole available
@@ -1429,7 +1434,7 @@ What happens next depends on the bill:
   dashboard lists it: print it from **Orders** there.
 - **There is still money to pay:** Waitron records the rest as unpaid. When the guest comes back, open the bill in
   [**Bills**](table-service.md#find-a-bill) and take the payment with **Pay**. If the guest wants a
-  receipt and it has already printed, choose **Print again** for a marked copy. You can
+  receipt and it has printed, or may have, choose **Print again** for a marked copy. You can
   reopen a table's bill to change it only if at least one of its dishes was marked as served. You cannot
   reopen a Counter order left unpaid this way.
   If the bill was a mistake, choose **Cancel bill** there. That cancels its receipt too. It works for a table's bill

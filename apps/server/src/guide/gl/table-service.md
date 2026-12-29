@@ -482,9 +482,10 @@ varios idiomas para a copia, en **Idioma** aparece de entrada o do tícket.
 
 Preme **Imprime en {printer}**. Co botón ou xesto de retroceso do navegador pechas a ficha e
 deixas o tícket aberto. O que escollas só vale para esa impresión. A impresora do dispositivo
-segue a ser a mesma. Se aínda non se imprimiu o orixinal, imprímese agora. Se xa se imprimiu,
-sae unha copia. O tícket orixinal dunha conta normalmente só se imprime na impresora de tíckets deste
-dispositivo. Se pasado un minuto ningunha impresora recolleu o orixinal dun
+segue a ser a mesma. No caso dun tícket, imprímese o orixinal se é seguro que ao cliente non
+lle chegou nin en papel nin por correo; se non, sae unha copia. Se a conta segue sen pagar, pode saír
+unha copia marcada. Nunha conta, un tícket que aínda non se enviou a ningures normalmente só se
+imprime na impresora de tíckets deste dispositivo. Se pasado un minuto ningunha impresora recolleu o orixinal dun
 tícket, ou non se pode conectar coa súa, a ficha mostra as demais impresoras de tíckets. O orixinal sae entón pola
 que escollas, e xa non pola primeira. As dúas versións da factura completa conservan os datos rexistrados do cliente.
 
@@ -597,7 +598,10 @@ rexistrados. Se é unha factura simplificada, ves directamente as impresoras de 
 de escoller Tícket para unha factura completa, agarda a que remate a impresión en A4 ou o envío
 por correo do orixinal que estea na cola.
 
-Escolle a impresora e preme **Imprime en {printer}** ou **Imprime unha copia en {printer}**.
+Escolle a impresora e preme **Imprime en {printer}** ou **Imprime unha copia en {printer}**. No caso
+dun tícket, imprímese o orixinal se é seguro que ao cliente non lle chegou nin en papel nin por
+correo; se non, unha copia marcada. Se a conta segue sen pagar, ou o orixinal aínda está pendente de
+imprimir, pode saír unha copia marcada.
 A marca **A4** identifica as impresoras de oficina. Antes de ir recoller unha factura completa,
 mira no aviso de abaixo a que impresora foi. O navegador lembra por separado a última impresora
 aceptada para Tícket e para Factura. Se xa non está dispoñible, escolle outra. Se só hai unha
@@ -1541,7 +1545,7 @@ O que pasa despois depende da conta:
   **Avisos** do panel de control. Imprímeo desde **Pedidos**.
 - **Queda algo por cobrar:** Waitron rexistra o resto como impagado. Cando o cliente volva, abre a conta en
   [**Contas**](table-service.md#find-a-bill) e cobra con **Cobra**. Se quere un tícket e xa se
-  imprimiu, escolle **Imprime de novo** para darlle unha copia marcada. Só podes reabrir a conta dunha
+  imprimiu, ou pode que si, escolle **Imprime de novo** para darlle unha copia marcada. Só podes reabrir a conta dunha
   mesa para cambiala se polo menos un dos seus pratos se marcou como servido. Un pedido de Mostrador que
   quedou así sen pagar non se pode reabrir.
   Se a conta foi un erro, escolle alí **Cancela a conta**. Así cancélase tamén o seu tícket. Serve para a conta dunha
