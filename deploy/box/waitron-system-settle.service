@@ -6,7 +6,7 @@ ConditionPathExists=!/run/waitron-trial
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/node /usr/local/lib/waitron/box/system/services.mjs settle
+ExecStart=/usr/bin/node /opt/waitron-host/box/system-update/system/services.mjs settle
 
 [Install]
 WantedBy=multi-user.target

@@ -55,7 +55,7 @@ const rightKey = run(
   `import {changeOtherChipKey} from "/opt/waitron-host/box/system-update/disk-start.mjs"; import {otherSystemRegisters} from "/opt/waitron-host/box/system-update/system/start-record.mjs"; const {registers}=await otherSystemRegisters(); await changeOtherChipKey({registers});`,
 );
 const chooseOld = run(
-  `import {writeUsual} from "/usr/local/lib/waitron/box/system/notes.mjs"; await writeUsual({boot:"/boot"},"a");`,
+  `import {writeUsual} from "/opt/waitron-host/box/system-update/system/notes.mjs"; await writeUsual({boot:"/boot"},"a");`,
 );
 
 const record = (system) => `out=/run/a2412-record

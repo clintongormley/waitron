@@ -1227,26 +1227,17 @@ describe("the host modules a box carries", () => {
     }
   });
 
-  /** The files one loop in build.sh installs under `folder`, which the shell writes as `target`. */
-  const imageSet = (target: string) =>
-    only(
-      BUILD,
-      new RegExp(
-        `^for file in ([\\w/. -]+); do\\n  install -D -m 0644 "\\$repo/scripts/box/\\$file" "${target}/\\$file"\\ndone$`,
-        "m",
-      ),
-      `file loop for ${target}`,
-    ).split(" ");
-
-  it("the trial's services run from the system part, with exactly the modules they import, and are enabled", () => {
-    const folder = "/usr/local/lib/waitron/box";
-    expect(imageSet(`\\$root${folder}`).sort()).toEqual(
-      [...importClosure("system/services.mjs")].sort(),
-    );
-    for (const name of ["trial", "settle"]) {
+  it("the trial runs from the copy's own system part and its end from /opt, and both are enabled", () => {
+    const services = "system/services.mjs";
+    for (const [name, folder] of [
+      // Its checks must run even if /opt is never mounted; copy.sh puts them there.
+      ["trial", "/usr/local/lib/waitron/box"],
+      // The old system's own files may be older than what recorded the trial.
+      ["settle", "/opt/waitron-host/box/system-update"],
+    ]) {
       const unit = `waitron-system-${name}`;
       expect(read(`deploy/box/${unit}.service`)).toContain(
-        `\nExecStart=/usr/bin/node ${folder}/system/services.mjs ${name}\n`,
+        `\nExecStart=/usr/bin/node ${folder}/${services} ${name}\n`,
       );
       expect(BUILD).toMatch(new RegExp(`^for unit in [\\w -]*\\b${unit}\\b[\\w -]*; do$`, "m"));
       expect(BUILD).toMatch(
@@ -1256,10 +1247,15 @@ describe("the host modules a box carries", () => {
   });
 
   it("the image and a checked upgrade carry the same system-update files", () => {
-    const image = imageSet("\\$system_update");
-    expect([...image].sort()).toEqual(
-      [...importClosure("system/update.mjs"), "system/copy.sh"].sort(),
-    );
+    const image = only(
+      BUILD,
+      /^for file in ([\w/. -]+); do\n {2}install -D -m 0644 "\$repo\/scripts\/box\/\$file" "\$system_update\/\$file"\ndone$/m,
+      "system-update file loop",
+    ).split(" ");
+    const needed = new Set(["system/copy.sh"]);
+    for (const file of ["system/update.mjs", "system/services.mjs"])
+      for (const module of importClosure(file)) needed.add(module);
+    expect([...image].sort()).toEqual([...needed].sort());
     expect(
       only(WAITRON_SH, /^BOX_SYSTEM_UPDATE_FILES="([^"]+)"$/m, "update list").split(" "),
     ).toEqual(image);

@@ -161,6 +161,19 @@ describe("a copy that is made", () => {
     expect(read("boot/a/start.cfg")).toBe(startCfg());
   });
 
+  it("is tried by the scripts that prepared it, not by the running system's older ones", async () => {
+    const box = "usr/local/lib/waitron/box";
+    write(`${RUNNING}/${box}/system/services.mjs`, "old");
+    write(`${RUNNING}/${box}/system/gone.mjs`, "old");
+    await prepare();
+    for (const file of ["system/services.mjs", "upgrades/transaction.mjs"])
+      expect(read(`${COPY}/${box}/${file}`)).toBe(
+        readFileSync(new URL(`../${file}`, import.meta.url), "utf8"),
+      );
+    expect(existsSync(join(root, COPY, box, "system/gone.mjs"))).toBe(false);
+    expect(read(`${RUNNING}/${box}/system/services.mjs`)).toBe("old");
+  });
+
   it("names the running system as the usual one before it removes the other", async () => {
     write("boot/usual.env", grubNote("usual=b\n"));
     write(`${COPY}/left-over`, "");
@@ -399,7 +412,9 @@ describe("the restart step", () => {
     "refuses to restart without %s, and changes nothing",
     async (missing) => {
       const checks = async () => serving.filter((name) => name !== missing);
-      expect((await restart({ checks, waitMs: 20 })).error).toMatchObject({ reason: "not_running" });
+      expect((await restart({ checks, waitMs: 20 })).error).toMatchObject({
+        reason: "not_running",
+      });
       expect(note("usual.env")).toBe("damaged");
       expect(readdirSync(join(root, COPY, wifi))).toEqual(["forgotten.nmconnection"]);
       await noTrial(ready);

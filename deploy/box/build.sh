@@ -97,7 +97,7 @@ done
 install -D -m 0644 "$repo/scripts/box/upgrades/contracts.mjs" "$root/opt/waitron-host/box/upgrades/contracts.mjs"
 # The system update's own set, laid out as deploy/waitron.sh's install_upgrade_driver replaces it.
 system_update="$root/opt/waitron-host/box/.system-update.recipe/set"
-for file in system/update.mjs system/copy.sh system/start-record.mjs system/checks.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs; do
+for file in system/update.mjs system/services.mjs system/copy.sh system/start-record.mjs system/checks.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs; do
   install -D -m 0644 "$repo/scripts/box/$file" "$system_update/$file"
 done
 ln -s .system-update.recipe/set "$root/opt/waitron-host/box/system-update"
@@ -128,10 +128,6 @@ for unit in waitron-disk-start waitron-disk-ready; do
 done
 for unit in docker.service docker.socket; do
   install -D -m 0644 "$repo/deploy/box/docker-waitron-disk.conf" "$root/etc/systemd/system/$unit.d/waitron-disk.conf"
-done
-# On the system part itself: a trial's checks must run even if /opt is never mounted.
-for file in system/services.mjs system/checks.mjs system/notes.mjs system/state.mjs disk-start.mjs disk-key.mjs disk-recovery-key.mjs disk-state.mjs preboot.mjs network-manager.mjs upgrades/contracts.mjs upgrades/copy.mjs upgrades/transaction.mjs; do
-  install -D -m 0644 "$repo/scripts/box/$file" "$root/usr/local/lib/waitron/box/$file"
 done
 for unit in waitron-system-trial waitron-system-settle; do
   install -m 0644 "$repo/deploy/box/$unit.service" "$root/etc/systemd/system/"

@@ -102,6 +102,11 @@ case "$step" in
     rm "$copy/usr/sbin/policy-rc.d"
     ;;
   start-files)
+    # The trial must understand what this release records, so it runs this release's scripts.
+    box="$copy/usr/local/lib/waitron/box"
+    rm -rf "$box"
+    mkdir -p "$box"
+    cp -R "${0%/*}/../." "$box"
     kernel="$(cd "$copy/usr/lib/modules" && printf '%s\n' */kernel | sed 's|/kernel$||' | sort -V | tail -n 1)"
     inside 1800 offline dracut --force --no-hostonly "/boot/initrd.img-$kernel" "$kernel"
     mkdir "$boot/$to"
