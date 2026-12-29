@@ -1227,7 +1227,7 @@ twice, while the cure would keep back receipts guests still wait for and raise a
 
 **What the alerts for two boxes' papers leave out (A2469, lane L's choice, cleared by the watcher, 27 December
 2026).** It replaces A2428's rule, which spoke only of a shared refund. When an old box's records come back after an
-emergency switch, Alerts now says "Receipt A/1 was corrected on more than one box." or "Two boxes issued A/1 and NS/1
+emergency switch, Alerts now says "The sale on receipt A/1 was corrected on more than one box." or "Two boxes issued A/1 and NS/1
 for the same sale." Every box still files at once and nothing is held. The limits, from
 lane L's trials against the stand-in agency and the plan's reader:
 
@@ -1247,8 +1247,10 @@ lane L's trials against the stand-in agency and the plan's reader:
   one; when a 10.00 dish was taken off here only, 30.00 is the lowest the agency reaches, where 20.00 is right.
 - **A correction alert appears where nothing is wrong** when each box gave its own money back or took off a different
   dish, when a third box did nothing while the first two corrected in turn, and when this box only changed the
-  customer while the old one gave money back. The sentence is still true. After the old box’s records return,
-  a correction here with a nonzero total can also raise the alert (A2611).
+  customer while the old one gave money back. The sentence is still true.
+  Since A2611 it also appears when this box changes the amount after the old box's correction. Usually the old
+  box had made the receipt a full invoice, and this box corrects that invoice. In the trial, 23 of the 1,134
+  closed bills with the right total newly showed it.
 - **There is one alert for each receipt, not each bill.** A bill with a deposit can raise two.
 - **With three boxes**, a second doubled refund is silent once the first alert was marked handled.
 - **Silent:** two earlier boxes sold the bill and this box did not (60.00 where 30.00 is right); one box cancels a

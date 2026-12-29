@@ -1867,12 +1867,12 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "bill.corrected_twice": {
-    en: "Invoice {invoice} was corrected on more than one box.",
-    es: "La factura {invoice} se corrigió en más de un servidor.",
-    "eu-ES": "{invoice} faktura Waitron zerbitzari batean baino gehiagotan zuzendu da.",
-    "ca-ES": "La factura {invoice} s’ha corregit en més d’un servidor.",
-    "ca-ES-valencia": "La factura {invoice} s’ha corregit en més d’un servidor.",
-    "gl-ES": "A factura {invoice} corrixiuse en máis dun servidor.",
+    en: "The sale on invoice {invoice} was corrected on more than one box.",
+    es: "La venta de la factura {invoice} se corrigió en más de un servidor.",
+    "eu-ES": "{invoice} fakturaren salmenta Waitron zerbitzari batean baino gehiagotan zuzendu da.",
+    "ca-ES": "La venda de la factura {invoice} s’ha corregit en més d’un servidor.",
+    "ca-ES-valencia": "La venda de la factura {invoice} s’ha corregit en més d’un servidor.",
+    "gl-ES": "A venda da factura {invoice} corrixiuse en máis dun servidor.",
     variants: {
       invoiceReceipt: {
         mode: "replace",
@@ -1950,12 +1950,13 @@ export const ALERT_MESSAGES: Readonly<
       },
       receipt: {
         mode: "replace",
-        en: "Receipt {invoice} was corrected on more than one box.",
-        es: "El ticket {invoice} se corrigió en más de un servidor.",
-        "eu-ES": "{invoice} tiketa Waitron zerbitzari batean baino gehiagotan zuzendu da.",
-        "ca-ES": "El tiquet {invoice} s’ha corregit en més d’un servidor.",
-        "ca-ES-valencia": "El tiquet {invoice} s’ha corregit en més d’un servidor.",
-        "gl-ES": "O tícket {invoice} corrixiuse en máis dun servidor.",
+        en: "The sale on receipt {invoice} was corrected on more than one box.",
+        es: "La venta del ticket {invoice} se corrigió en más de un servidor.",
+        "eu-ES":
+          "{invoice} tiketaren salmenta Waitron zerbitzari batean baino gehiagotan zuzendu da.",
+        "ca-ES": "La venda del tiquet {invoice} s’ha corregit en més d’un servidor.",
+        "ca-ES-valencia": "La venda del tiquet {invoice} s’ha corregit en més d’un servidor.",
+        "gl-ES": "A venda do tícket {invoice} corrixiuse en máis dun servidor.",
       },
     },
   },
