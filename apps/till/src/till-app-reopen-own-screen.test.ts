@@ -736,10 +736,12 @@ describe("Reopen bill on a receipt opened from Bills", () => {
 
   it("opens the table when the bill's table is still open", async () => {
     box.atTable = true;
-    const { el } = await openReceipt();
+    const { el, api } = await openReceipt();
     await pressReopen(el);
     await expect.poll(() => tableOrder(el)?.party?.id).toBe("v1");
     expect(own(el)).toBeNull();
+    // The bill's own screen, which would find the table too, was never opened.
+    expect(api.getBillReopening!).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -755,7 +757,7 @@ describe("Reopen bill on a receipt opened from Bills", () => {
   it("appears once a waiting refund ends, whether staff close its window or the box says so", async () => {
     box.mayReopen = false;
     const stream = liveReadFixture();
-    const { el } = await openReceipt({
+    const { el, api } = await openReceipt({
       readLiveEvents: stream.read,
       getRefundableTenders: vi.fn().mockResolvedValue([cashPaid]),
     });
@@ -766,8 +768,10 @@ describe("Reopen bill on a receipt opened from Bills", () => {
     emit(el.shadowRoot!.querySelector("till-give-back-dialog")!, "give-back-close");
     await expect.poll(() => reopenRow(el)).not.toBeNull();
 
-    box.mayReopen = false;
+    const reads = api.getBillReopening!.mock.calls.length;
     stream.event("ready");
+    await expect.poll(() => api.getBillReopening!.mock.calls.length).toBeGreaterThan(reads);
+    box.mayReopen = false;
     stream.event("change", '[{"type":"refunds"}]');
     await expect.poll(() => reopenRow(el)).toBeNull();
   });
