@@ -33,14 +33,16 @@ export class EquipmentChoice {
   }
 
   render(kind: Kind, unused: boolean) {
+    const label = t(unused ? "box_status.mark_needed" : "box_status.mark_not_needed");
     return html`<wt-button
       size="sm"
       variant="secondary"
       data-test="mark-equipment"
-      ?disabled=${!!this.#saving}
+      aria-label=${`${label}: ${t(`box_status.part.${kind}`)}`}
+      ?disabled=${!!this.#saving && this.#saving !== kind}
       ?loading=${this.#saving === kind}
       @click=${() => void this.#save(kind, !unused)}
-      >${t(unused ? "box_status.mark_needed" : "box_status.mark_not_needed")}</wt-button
+      >${label}</wt-button
     >`;
   }
 

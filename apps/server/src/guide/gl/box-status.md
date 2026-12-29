@@ -61,7 +61,7 @@ As filas sen punto son informativas.
 
 Cada fila amosa os avisos que lle corresponden. En **Copias de seguridade**, **Servidor de reserva**,
 **Impresoras** e **Lectores de tarxetas** tes un botón **Vai a…** para abrir a páxina correspondente
-se tes acceso e a fila está en ámbar ou vermello, por exemplo **Vai a Copias de seguridade**. Se un aviso ten páxina propia, tamén
+se tes acceso e a fila está en ámbar, en vermello ou marcada como **Non necesario**, por exemplo **Vai a Copias de seguridade**. Se un aviso ten páxina propia, tamén
 aparece un botón para abrila. Enriba das lapelas, a carón de **Ve todos os avisos**, ves cantos
 avisos non corresponden a ningunha fila.
 

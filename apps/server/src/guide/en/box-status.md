@@ -60,7 +60,7 @@ A row without a dot gives information only.
 
 A row shows the alerts for that part. The **Backups**, **Spare box**, **Printers** and
 **Card readers** rows have a **Go to …** button, such as **Go to Backups**, that opens their own page
-when the row is amber or red and you can open the page. An alert that has a page of its own adds a button for that page too.
+when you can open the page and the row is amber, red or marked **Not needed**. An alert that has a page of its own adds a button for that page too.
 Alerts that belong to none of the rows are counted above the tabs, beside **See all alerts**.
 
 In **Tax agency**, select **filing case** where it appears in an incident or a summary for one

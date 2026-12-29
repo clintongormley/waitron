@@ -883,7 +883,7 @@ export class BoxStatusScreen extends LitElement {
       <div class="name" tabindex="-1">
         ${t(row.id === "bucket" ? "nav.backup" : (`box_status.part.${row.id}` as StringKey))}
       </div>
-      <div class="words" role=${row.id === "upgrade" ? "status" : nothing}>
+      <div class="words" role=${row.id === "upgrade" || row.equipment ? "status" : nothing}>
         ${row.id === "bucket" && row.unread && row.line === t("backup.status_load_error") ? nothing : renderBoxStatusAlertWords(row, this.canOpen)}
         ${row.id === "bucket" && this.failingReads.has("getBackupStatus") && !this.#outage() && !this.#keptUnderPanel() ? dashboardReadNotice(this.#backups.anyFailure?.error, () => this.#retryReads(["getBackupStatus"]), t("backup.status_load_error")) : nothing}
         ${row.equipment ? this.#equipment.message(row.equipment) : nothing}

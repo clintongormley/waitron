@@ -66,7 +66,7 @@ Las filas sin punto son informativas.
 
 Cada fila muestra los avisos de esa parte. Las filas **Copias de seguridad**, **Servidor de reserva**,
 **Impresoras** y **Lectores de tarjetas** tienen un botón **Ir a …**, como **Ir a Copias de seguridad**,
-que abre su propia página si la fila está en ámbar o rojo y tienes acceso. Un aviso que tiene su propia página añade un botón
+que abre su propia página si tienes acceso y la fila está en ámbar, en rojo o marcada como **No necesario**. Un aviso que tiene su propia página añade un botón
 para esa página. Los avisos que no corresponden a ninguna fila se cuentan encima de las pestañas, junto a
 **Ver todos los avisos**.
 

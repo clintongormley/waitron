@@ -130,9 +130,16 @@ it("marks empty equipment independently and restores the warning on undo", async
   expect(text(mark(printer))).toBe("Mark as needed");
   expect(text(mark(reader))).toBe("Mark as not needed");
   expect(q(el, reader + " .dot")).not.toBeNull();
+  expect
+    .soft(mark(reader).shadowRoot?.querySelector("button")?.ariaLabel)
+    .toBe("Mark as not needed: Card readers");
+  expect.soft(q(el, reader + " .words")?.getAttribute("role")).toBe("status");
   mark(reader).click();
   await flush(el);
   expect(text(q(el, reader + " .line"))).toBe("Not needed");
+  expect
+    .soft(mark(printer).shadowRoot?.querySelector("button")?.ariaLabel)
+    .toBe("Mark as needed: Printers");
   mark(printer).click();
   await flush(el);
   expect(text(q(el, printer + " .line"))).toBe(t("box_status.printers.none"));
@@ -153,13 +160,19 @@ it("keeps the equipment button busy until the saved choice is shown", async () =
     }),
   );
   const button = () => q(el, "[data-test=row-printers] [data-test=mark-equipment]") as HTMLElement;
-  button().click();
+  const control = button().shadowRoot!.querySelector("button")!;
+  control.focus();
+  control.click();
   await flush(el);
+  await new Promise(requestAnimationFrame);
+  expect.soft(control.disabled).toBe(false);
+  expect.soft(button().shadowRoot?.activeElement).toBe(control);
   expect(button().hasAttribute("loading")).toBe(true);
   pending.resolve(health({ printers: [], notNeeded: { printers: true, readers: false } }));
   await flush(el);
   expect(button().hasAttribute("loading")).toBe(false);
   expect(text(button())).toBe("Mark as needed");
+  expect(button().shadowRoot?.activeElement).toBe(control);
 });
 
 it("shows the equipment that made the choice stale without a second refusal", async () => {
