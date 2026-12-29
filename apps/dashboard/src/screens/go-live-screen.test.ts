@@ -389,7 +389,8 @@ describe("stopped when the page opens", () => {
       await vi.waitFor(() => expect(choice(m)).not.toBeNull());
       expect(redLine(m)).toBe(cannot("Only an administrator can go live."));
       await userEvent.click(choice(m));
-      expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "node.manage" }));
+      const asked = { permission: "node.manage", title: "permission_sign_in.go_live" };
+      expect(signIn).toHaveBeenCalledWith(expect.objectContaining(asked));
       if (outcome === "signed-in") {
         await vi.waitFor(() => expect(button(m)).not.toBeNull());
         await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));

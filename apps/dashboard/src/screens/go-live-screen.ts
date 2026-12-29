@@ -254,7 +254,7 @@ export class GoLiveScreen extends LitElement {
 
   async #signIn(continuation: DashboardPermissionContinuation): Promise<void> {
     const generation = this.#generation;
-    const outcome = await signInInPlace(continuation, "node.manage");
+    const outcome = await signInInPlace(continuation, "node.manage", "permission_sign_in.go_live");
     // Another generation has read again already, or is no longer on the page.
     if (outcome === "signed-in" && generation === this.#generation) await this.#load();
   }
