@@ -551,7 +551,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       return {
         ...view(state, "approved", undefined, deadline),
         points: summaries,
-        ...recoveryMonths(result.monthsToCheck, result.venueId, summaries),
+        ...recoveryMonths(result.monthsToCheck, result.venueId, points),
       };
     } catch (error) {
       if (error instanceof ExpiredRequest) return view(state, "expired");

@@ -169,12 +169,20 @@ export class SetupCloudRestoreScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (
+      changed.has("busy") &&
+      this.busy &&
+      this.shadowRoot?.activeElement?.matches("[name=backup-copy]")
+    )
+      this.#returnChoiceFocus = true;
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
     if (changed.has("invalidField")) this.feedback.newRefusal("field");
     if (changed.has("view")) {
-      const selected =
-        this.#choices?.findIndex((p) => p.id === (this.view?.checking ?? this.view?.point?.id)) ??
-        -1;
+      let selected = -1;
+      this.#choices?.forEach((p, index) => {
+        if (p.id === this.view?.point?.id || ("status" in p && p.status !== "unchecked"))
+          selected = index;
+      });
       this.#limit = backupLimit(
         selected,
         changed.get("view")?.requestId === this.view?.requestId ? this.#limit : undefined,
@@ -206,8 +214,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   }
 
   override firstUpdated(): void {
-    if (!this.view?.point && this.view?.monthsToCheck?.some((m) => m.status === "checking"))
-      this.#action("status");
+    if (this.view?.monthsToCheck?.some((m) => m.status === "checking")) this.#action("status");
   }
 
   override updated(changed: PropertyValues<this>): void {

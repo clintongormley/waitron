@@ -1269,74 +1269,121 @@ describe("setup-app", () => {
     expect(selectCloudRecoveryPoint).not.toHaveBeenCalled();
   });
 
-  it.each(["pass", "change", "leave"])("polls only for the chosen month: %s", async (action) => {
-    const base = {
-      version: 2,
-      state: "approved",
-      requestId: "request",
-      code: "12345678",
-      openCloudUrl: "https://cloud.example.test",
-      expiresAt: new Date(Date.now() + 60000).toISOString(),
-    };
-    const day = { id: "day", venueId: "venue", capturedAt: "2026-09-01T10:00:00Z", modules: {} };
-    const month = { ...day, id: "month", capturedAt: "2026-08-01T10:00:00Z" };
-    const list = { ...base, points: [day], monthsToCheck: [{ ...month, status: "unchecked" }] };
-    const poll = deferred<unknown>();
-    const cloudRecoveryPoints = vi
-      .fn()
-      .mockResolvedValueOnce(list)
-      .mockReturnValueOnce(poll.promise)
-      .mockResolvedValue({ ...list, monthsToCheck: [{ ...month, status: "failed" }] });
-    const selectCloudRecoveryPoint = vi
-      .fn()
-      .mockResolvedValueOnce({ ...base, point: day })
-      .mockResolvedValueOnce({ ...base, checking: month.id })
-      .mockResolvedValue({ ...base, point: action === "pass" ? month : day });
-    const el = await mountSetupApp(
-      stubApi({
-        cloudRecoveryStatus: vi.fn().mockResolvedValue(base),
-        cloudRecoveryPoints,
-        selectCloudRecoveryPoint,
-      }),
-    );
-    goto(el, "cloud-restore");
-    await flush(el);
-    cloudRecoveryAction(el, "status");
-    await flush(el);
-    const root = (await screenHost(el, "cloud-restore")).shadowRoot!;
-    const rows = () => root.querySelectorAll<HTMLInputElement>("input[type=radio]");
-    expect(rows()).toHaveLength(2);
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    try {
-      rows()[1]!.click();
+  it.each(["pass", "change", "leave", "fixed", "lost", "fast", "manual", "refused", "return"])(
+    "polls only for the chosen month: %s",
+    async (action) => {
+      const base = {
+        version: 2,
+        state: "approved",
+        requestId: "request",
+        code: "12345678",
+        openCloudUrl: "https://cloud.example.test",
+        expiresAt: new Date(action === "fast" ? 0 : Date.now() + 60000).toISOString(),
+      };
+      const day = { id: "day", venueId: "venue", capturedAt: "2026-09-01T10:00:00Z", modules: {} };
+      const month = { ...day, id: "month", capturedAt: "2026-08-01T10:00:00Z" };
+      const list = (status: string) => ({
+        ...base,
+        points: [day],
+        monthsToCheck: [{ ...month, status }],
+      });
+      const passed = { ...base, points: [day, month] };
+      const poll = deferred<unknown>();
+      const cloudRecoveryPoints = vi
+        .fn()
+        .mockResolvedValueOnce(list("unchecked"))
+        .mockReturnValueOnce(poll.promise)
+        .mockResolvedValue(list("failed"));
+      const selectCloudRecoveryPoint = vi
+        .fn()
+        .mockResolvedValueOnce({ ...base, point: day })
+        .mockResolvedValueOnce({ ...base, checking: month.id })
+        .mockResolvedValue({ ...base, point: month });
+      const cloudRecoveryStatus = vi.fn().mockResolvedValue(base);
+      const el = await mountSetupApp(
+        stubApi({ cloudRecoveryStatus, cloudRecoveryPoints, selectCloudRecoveryPoint }),
+      );
+      goto(el, "cloud-restore");
       await flush(el);
-      expect(root.textContent).toContain("Checking the copy");
-      await vi.advanceTimersByTimeAsync(10000);
-      expect(cloudRecoveryPoints).toHaveBeenCalledTimes(2);
-      if (action === "change") rows()[0]!.click();
-      if (action === "leave") goto(el, "restore");
+      cloudRecoveryAction(el, "status");
       await flush(el);
-      expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(2);
-      poll.resolve({ ...base, points: [day, month] });
-      await flush(el);
-      if (action === "leave") {
-        goto(el, "cloud-restore");
+      const root = (await screenHost(el, "cloud-restore")).shadowRoot!;
+      const rows = () => root.querySelectorAll<HTMLInputElement>("input[type=radio]");
+      expect(rows()).toHaveLength(2);
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      try {
+        rows()[1]!.click();
+        await flush(el);
+        expect(root.textContent).toContain("Checking the copy");
+        await vi.advanceTimersByTimeAsync(10000);
+        expect(cloudRecoveryPoints).toHaveBeenCalledTimes(2);
+        if (action === "change")
+          selectCloudRecoveryPoint.mockResolvedValueOnce({ ...base, point: day });
+        if (action === "fixed")
+          selectCloudRecoveryPoint.mockResolvedValueOnce({ ...base, selectionNotice: "fixed" });
+        if (action === "change" || action === "fixed") rows()[0]!.click();
+        if (action === "manual") {
+          cloudRecoveryPoints.mockResolvedValueOnce(passed);
+          cloudRecoveryAction(el, "status");
+        }
+        if (action === "leave" || action === "return") goto(el, "restore");
+        if (action === "refused") selectCloudRecoveryPoint.mockRejectedValueOnce(new TypeError());
+        const finalChoice = deferred<unknown>();
+        if (action === "pass") {
+          rows()[0]!.focus();
+          selectCloudRecoveryPoint.mockReturnValueOnce(finalChoice.promise);
+        }
         await flush(el);
         expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(2);
-        expect((await screenHost(el, "cloud-restore")).shadowRoot!.textContent).toContain(
-          "This copy could not be checked.",
-        );
-      } else {
-        expect(selectCloudRecoveryPoint).toHaveBeenLastCalledWith(
-          action === "pass" ? month.id : day.id,
-          day.venueId,
-        );
-        expect(rows()[action === "pass" ? 1 : 0]?.checked).toBe(true);
+        if (action === "lost") poll.reject(new TypeError());
+        else poll.resolve(passed);
+        await flush(el);
+        if (action === "leave" || action === "return") {
+          if (action === "return") cloudRecoveryPoints.mockResolvedValueOnce(passed);
+          goto(el, "cloud-restore");
+          await flush(el);
+          expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(2);
+          const reopened = (await screenHost(el, "cloud-restore")).shadowRoot!;
+          expect(reopened.querySelector("input:checked")).toBeNull();
+          if (action === "leave")
+            expect(reopened.textContent).toContain("This copy could not be checked.");
+        } else if (action === "refused") {
+          expect(rows()[1]?.disabled).toBe(false);
+          await vi.advanceTimersByTimeAsync(5000);
+          expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(3);
+        } else if (action === "fixed") {
+          await vi.advanceTimersByTimeAsync(5000);
+          expect(root.querySelector("fieldset")?.disabled).toBe(true);
+        } else if (action === "lost") {
+          await vi.advanceTimersByTimeAsync(5000);
+          expect(root.textContent).toContain("This copy could not be checked.");
+        } else {
+          if (action === "pass") {
+            await new Promise(requestAnimationFrame);
+            finalChoice.resolve({ ...base, point: month });
+            await flush(el);
+            await new Promise(requestAnimationFrame);
+            expect(root.activeElement?.matches("[name=backup-copy]")).toBe(true);
+          }
+          if (action === "change") {
+            cloudRecoveryPoints.mockResolvedValueOnce(list("checking"));
+            cloudRecoveryAction(el, "status");
+            await flush(el);
+            expect(rows()[0]?.checked).toBe(true);
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(root.textContent).toContain("This copy could not be checked.");
+          }
+          expect(selectCloudRecoveryPoint).toHaveBeenLastCalledWith(
+            action === "change" ? day.id : month.id,
+            day.venueId,
+          );
+          expect(rows()[action === "change" ? 0 : 1]?.checked).toBe(true);
+        }
+      } finally {
+        vi.useRealTimers();
       }
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+    },
+  );
 
   it("starts with the earlier copy named by Cloud and shows its capture time", async () => {
     const approved = {

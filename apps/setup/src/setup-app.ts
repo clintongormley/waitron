@@ -2660,23 +2660,27 @@ export class SetupApp extends LitElement {
             reading = undefined;
             if (!current()) return;
             const newest = list.points?.[0];
-            const passed = polling && list.points?.find((p) => p.id === previous?.checking);
+            const passed =
+              (polling || !retry) && list.points?.find((p) => p.id === previous?.checking);
             if (list.requestId !== view.requestId || list.state !== "approved") view = list;
             else if (passed) {
+              this.cloudRecoveryView = list;
               this.cloudRecoveryBusy = true;
               view = await this.api.selectCloudRecoveryPoint(passed.id, passed.venueId);
               if (view.state === "approved" && !view.points) view = { ...list, ...view };
-            } else if (list.monthsToCheck?.some((m) => m.status === "checking")) {
+            } else if (
+              list.monthsToCheck?.some((m) => m.status === "checking") ||
+              previous?.monthsToCheck?.some((m) => m.status === "checking")
+            ) {
               view = {
                 ...list,
-                checking: list.monthsToCheck.some(
+                point: list.points?.find((p) => p.id === previous?.point?.id),
+                selectionNotice: view.selectionNotice,
+                checking: list.monthsToCheck?.find(
                   (m) => m.id === previous?.checking && m.status === "checking",
-                )
-                  ? previous?.checking
-                  : undefined,
+                )?.id,
               };
-            } else if (!newest || previous?.monthsToCheck?.some((m) => m.status === "checking"))
-              view = list;
+            } else if (!newest) view = list;
             else if (view.point)
               view = { ...view, points: list.points, monthsToCheck: list.monthsToCheck };
             else if (
@@ -2700,14 +2704,6 @@ export class SetupApp extends LitElement {
         if (!current()) return;
         this.cloudRecoveryError = undefined;
         this.cloudRecoveryView = view;
-        if (!view.point && view.monthsToCheck?.some((m) => m.status === "checking")) {
-          owner?.monthPoll.schedule(() => {
-            if (!current()) return;
-            if (Date.parse(view.expiresAt) <= Date.now())
-              this.cloudRecoveryView = { ...view, state: "expired" };
-            else void this.#onCloudRestoreAction(event, view, true);
-          });
-        }
         // The server answered the old-server question for the snapshot it was sent, not for another.
         if (view.point?.id !== previous?.point?.id) {
           this.cloudLiveSince = undefined;
@@ -2772,6 +2768,18 @@ export class SetupApp extends LitElement {
       }
     } finally {
       if (ownsBusy()) this.cloudRecoveryBusy = false;
+      const view = this.cloudRecoveryView;
+      if (
+        current() &&
+        phase === "cloud-restore" &&
+        view?.state === "approved" &&
+        !view.selectionNotice &&
+        view.monthsToCheck?.some((m) => m.status === "checking")
+      ) {
+        owner?.monthPoll.schedule(() => {
+          if (current()) void this.#onCloudRestoreAction(event, view, true);
+        });
+      }
     }
   }
 

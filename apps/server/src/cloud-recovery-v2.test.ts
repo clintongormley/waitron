@@ -214,6 +214,7 @@ describe("older months awaiting a current check", () => {
     const pending = await client.select(olderId, point.venueId);
     expect(pending).toMatchObject({ checking: olderId, expiresAt: deadline });
     expect(pending.point).toBeUndefined();
+    await expect(client.select(point.id, point.venueId)).rejects.toMatchObject(cloudUnavailable);
     clock.mockReturnValue(now + 5000);
     row = { ...month, status: "damaged" };
     expect((await client.points()).monthsToCheck).toEqual([row]);
@@ -231,6 +232,8 @@ describe("older months awaiting a current check", () => {
   });
 
   it.each([
+    ["duplicate", [month, month]],
+    ["missing time", [{ ...month, capturedAt: "" }]],
     ["wrong venue", [{ ...month, venueId: olderId }]],
     ["already verified", [{ ...month, id: point.id }]],
     ["unknown status", [{ ...month, status: "verified" }]],
@@ -257,6 +260,19 @@ describe("live Cloud selection", () => {
     sourceDigest: "b".repeat(64),
     recoverableAt: point.capturedAt,
   };
+  it("lists 50 snapshots plus a continuous copy", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient({ ...f.options, live: true });
+    const points = Array.from({ length: 50 }, (_, i) => {
+      const id = point.id.slice(0, -2) + String(i).padStart(2, "0");
+      return { ...point, id, objectKey: "snapshots/" + id };
+    });
+    f.rewrite = (action, result) =>
+      action === "points" ? { ...result, live: source, points, monthsToCheck: [] } : result;
+    await client.start();
+    expect((await client.points()).points).toHaveLength(51);
+  });
+
   it("puts a newer scheduled backup ahead of a stalled continuous copy", async () => {
     const f = await fixture();
     const client = createCloudRecoveryClient({ ...f.options, live: true });

@@ -129,7 +129,11 @@ describe("Cloud restore screen", () => {
       ["failed", "This copy could not be checked."],
       ["damaged", "This backup could not be opened."],
     ] as const) {
-      el.view = { ...base, points: [point], monthsToCheck: [{ ...month, status }] };
+      el.view = {
+        ...base,
+        points: Array.from({ length: 6 }, (_, i) => ({ ...point, id: String(i) })),
+        monthsToCheck: [{ ...month, status }],
+      };
       await el.updateComplete;
       expect(root.querySelector("li:last-child")?.textContent).toContain(words);
       expect(root.querySelector<HTMLInputElement>("li:last-child input")?.disabled).toBe(
