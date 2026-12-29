@@ -1053,15 +1053,6 @@ A802 slice 5b (#3108):
 
 - **Counting an earlier ordinary refund towards a correction:** the design's assignment of earlier
   refunds is not built, so such a refund stays unrelated.
-- **A refund of cancelled dishes files its corrective in the same step.** A758 §3.8 (revised
-  2026-10-19 for the owner's Q43 notes): a dish cancelled on a paid bill with its Refund tick on is
-  refunded through the ordinary refund, with no correction of its own. Owner decision (Q43 e,
-  2026-10-18): a refund of cancelled dishes should file their partial R5 in the same
-  step. §3.8.1 there has a worked example: €5.50 back at 10% is an R5 of −€5.50, base −€5.00, VAT
-  −€0.50. When this lands, the refund suites whose setups refund a named cancel (Task 7 of the
-  goodwill plan) start filing correctives, so their counts of filed records change. This stays open after #3108
-  for receipts. On a full invoice naming a customer, the cancelled dish's money goes on the R1 that
-  Give money back files (CORRECT-FULL-INVOICE PR 2b).
 
 Also open, from before A802:
 
