@@ -252,6 +252,8 @@ export const catalanSignInAndShell = {
   "permission_sign_in.disk": "alliberar espai al disc",
   "permission_sign_in.check_payment": "comprovar aquest pagament",
   "permission_sign_in.record_outcome": "registrar el resultat",
+  "permission_sign_in.go_live": "passar a En servei",
+  "permission_sign_in.go_back": "tornar a Preparació",
   "permission_sign_in.unresolved": "No s’ha confirmat el compte del tauler.",
   "permission_sign_in.read_again": "Torna a comprovar",
   "person.email": "Correu electrònic",
@@ -353,6 +355,8 @@ export const valencianSignInAndShell = {
   "permission_sign_in.disk": "alliberar espai al disc",
   "permission_sign_in.check_payment": "comprovar este pagament",
   "permission_sign_in.record_outcome": "registrar el resultat",
+  "permission_sign_in.go_live": "passar a En servei",
+  "permission_sign_in.go_back": "tornar a Preparació",
   "permission_sign_in.unresolved": "No s’ha confirmat el compte del tauler.",
   "staff.add_passkey": "Afig una clau d’accés",
   "tax_office.notice_restarted":

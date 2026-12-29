@@ -378,7 +378,12 @@ export class GoLiveScreen extends LitElement {
   /** A sign-in can start the page afresh, and then `#read` takes the hand-over. */
   async #signInToGoBack(continuation: DashboardPermissionContinuation): Promise<void> {
     const handOver = { key: GO_BACK, value: true };
-    const outcome = await signInInPlace(continuation, "node.manage", handOver);
+    const outcome = await signInInPlace(
+      continuation,
+      "node.manage",
+      "permission_sign_in.go_back",
+      handOver,
+    );
     if (outcome !== "signed-in" || !this.isConnected) return;
     if (continuation.takeHandOver(GO_BACK)) await this.#goBack();
   }
@@ -394,7 +399,7 @@ export class GoLiveScreen extends LitElement {
 
   async #signIn(continuation: DashboardPermissionContinuation): Promise<void> {
     const generation = this.#generation;
-    const outcome = await signInInPlace(continuation, "node.manage");
+    const outcome = await signInInPlace(continuation, "node.manage", "permission_sign_in.go_live");
     // Another generation has read again already, or is no longer on the page.
     if (outcome === "signed-in" && generation === this.#generation) await this.#load();
   }

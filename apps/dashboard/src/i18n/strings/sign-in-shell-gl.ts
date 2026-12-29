@@ -252,6 +252,8 @@ export const galicianSignInAndShell = {
   "permission_sign_in.disk": "liberar espazo no disco",
   "permission_sign_in.check_payment": "comprobar este pagamento",
   "permission_sign_in.record_outcome": "rexistrar o resultado",
+  "permission_sign_in.go_live": "pasar a En servizo",
+  "permission_sign_in.go_back": "volver a Preparación",
   "permission_sign_in.unresolved": "Non se confirmou a conta do panel.",
   "permission_sign_in.read_again": "Volve comprobar",
   "person.email": "Correo electrónico",
