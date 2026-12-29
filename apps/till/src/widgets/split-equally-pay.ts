@@ -23,6 +23,11 @@ export type PayHistory = Pick<
   | "retirePayChild"
 >;
 
+export type SeparatePayHistory = Pick<
+  PayHistory,
+  "enterPayChild" | "backFromPayChild" | "retirePayChild"
+>;
+
 /** Changes how many are still to pay in the phones' split, `paid` being how many the till showed as
  * paid. Answers how many now are, null with nothing owed, or why it was refused. */
 export type ChangeSplit = (people: number, paid: number) => Promise<number | PayRefusal | null>;
