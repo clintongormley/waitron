@@ -210,11 +210,11 @@ export async function focusEndLine(root: ShadowRoot, control?: string): Promise<
 export function dayCloseNote(receipt: TransactionReceipt) {
   if (!receipt.closedByBox || receipt.issuedOffsetMinutes === undefined) return nothing;
   const local = Date.parse(receipt.issuedAt) + receipt.issuedOffsetMinutes * 60_000;
-  return fullInvoiceLineNote(
-    fill(t("find_bill.closed_by_box"), {
+  return html`<p class="full-invoice-line">
+    ${fill(t("find_bill.closed_by_box"), {
       time: formatClockTime(local, "UTC", currentLocale()),
-    }),
-  );
+    })}
+  </p>`;
 }
 
 /** The end line over a ticket in normal text, then what failed as the form's one red refusal line

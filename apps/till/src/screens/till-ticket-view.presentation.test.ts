@@ -52,7 +52,9 @@ describe("per-answer receipt presentation", () => {
       result: { ...ticket, closedByBox: true },
     });
     const text = () => el.shadowRoot!.textContent!;
-    const note = "Closed by the box at the end of the day, at 00:07.";
+    const note = "Closed by the box at the end of the day, at\u00a000:07.";
+    await el.focusFullInvoice();
+    expect(el.shadowRoot!.activeElement?.localName).toBe("wt-top-bar");
     expect(text()).toContain(note);
     expect(text().indexOf(note)).toBeLessThan(text().indexOf("Filed Legal SL"));
     el.result = ticket;

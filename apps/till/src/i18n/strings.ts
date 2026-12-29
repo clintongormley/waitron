@@ -1050,7 +1050,7 @@ export const en = {
   "order_counts.ready_one": "1 ready",
   // Bills a party left unpaid, still owed
   "find_bill.kind": "Search for",
-  "find_bill.closed_by_box": "Closed by the box at the end of the day, at {time}.",
+  "find_bill.closed_by_box": "Closed by the box at the end of the day, at\u00a0{time}.",
   "find_bill.unpaid": "Unpaid bills",
   "find_bill.invoices": "Full invoices",
   "find_bill.invoice_search": "Invoice number or customer name",
@@ -4272,7 +4272,7 @@ export const es: Record<StringKey, string> = {
   "order_counts.ready": "{n} listos",
   "order_counts.ready_one": "1 listo",
   "find_bill.kind": "Buscar",
-  "find_bill.closed_by_box": "Cerrada por el servidor al cerrar el día, a las {time}.",
+  "find_bill.closed_by_box": "Cerrada por el servidor al cerrar el día, a\u00a0las\u00a0{time}.",
   "find_bill.unpaid": "Cuentas sin pagar",
   "find_bill.invoices": "Facturas completas",
   "find_bill.invoice_search": "Número de factura o nombre del cliente",

@@ -193,7 +193,7 @@ export const basqueRefunds = {
   "tender_refund.pending": "Itzulketa baieztatzeko zain dago.",
   "tender_refund.completed": "Dirua itzuli da. Jatorrizko faktura ez da aldatu.",
   "find_bill.kind": "Zer bilatu",
-  "find_bill.closed_by_box": "Zerbitzariak eguna amaitzean itxi du, {time}(e)tan.",
+  "find_bill.closed_by_box": "Zerbitzariak eguna amaitzean itxi du,\u00a0{time}(e)tan.",
   "find_bill.unpaid": "Ordaindu gabeko kontuak",
   "find_bill.invoices": "Faktura osoak",
   "find_bill.invoice_search": "Faktura-zenbakia edo bezeroaren izena",
