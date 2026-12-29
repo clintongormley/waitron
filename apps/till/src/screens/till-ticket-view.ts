@@ -609,7 +609,6 @@ export class TillTicketView extends LitElement {
     const mayHaveArrived = this.#mayHaveArrived;
     const receipt = !deliversAsFullInvoice(this.result);
     const words = ticketDeliveryWords(this, mayHaveArrived, this.autoRefreshDelivery);
-    const lateAttempt = status?.history.some((attempt) => attempt.lateSuccess) === true;
     const currentStatus = status?.current?.status;
     // A confirmed handover resolves doubt even if the delivery read predates it.
     const doubtAnswered =
@@ -650,7 +649,7 @@ export class TillTicketView extends LitElement {
             </p>`
       }
       ${
-        lateAttempt
+        status?.history.some((attempt) => attempt.lateSuccess)
           ? html`<p role="status" data-test="delivery-late-success">
               ${t("invoice.delivery_late_success")}
             </p>`
