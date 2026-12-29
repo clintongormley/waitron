@@ -561,7 +561,7 @@ export function orderPayments(bill: OrderMoney, language: string, toReturn: stri
   );
   return html`<section class="payments" role="status" lang=${language}>
     ${billPayBalance({ ...balance, overpaid }, language, toReturn)}
-    ${paymentHistory(balance, language, history?.timeZone)}
+    ${paymentHistory(balance, language, history?.timeZone, undefined, false)}
   </section>`;
 }
 

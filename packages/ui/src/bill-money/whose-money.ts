@@ -12,11 +12,13 @@ import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
 import type { PAYMENT_METHODS } from "./history.js";
 import { refundMaximum, type RefundOffer } from "./way-lines.js";
 
-interface Paid {
-  id: string;
+interface Payer {
   method: keyof typeof PAYMENT_METHODS;
   payer?: string;
   state?: string;
+}
+interface Paid extends Payer {
+  id: string;
   uncountedCash?: true;
 }
 
@@ -44,18 +46,18 @@ export function payoutParts<P extends Paid>(
   });
 }
 
-const payerOf = ({ method, payer }: Paid, words: ReturnType<typeof billMoneyWords>) =>
+const payerOf = ({ method, payer }: Payer, words: ReturnType<typeof billMoneyWords>) =>
   method === "booking_advance"
     ? payer || words["bill_pay.method_booking"]
     : words["refund_payout.guests"];
 
-function twoPayers(payments: readonly Paid[], words: ReturnType<typeof billMoneyWords>) {
+function twoPayers(payments: readonly Payer[], words: ReturnType<typeof billMoneyWords>) {
   const paid = payments.filter(({ state = "received" }) => state === "received");
   return new Set(paid.map((payment) => payerOf(payment, words))).size > 1;
 }
 
 /** "Booking payment · Acme SL" for a booking's `payment`, on a bill that holds somebody else's too. */
-export function bookingPayment(payments: readonly Paid[], payment: Paid, locale: string): string {
+export function bookingPayment(payments: readonly Payer[], payment: Payer, locale: string) {
   const words = billMoneyWords(locale);
   if (payment.method !== "booking_advance" || !twoPayers(payments, words)) return "";
   return [words["bill_pay.method_booking"], payment.payer].filter(Boolean).join(" · ");
