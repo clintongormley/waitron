@@ -27,6 +27,12 @@ CREATE TABLE `day_reports` (
 	`written_at` text NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE `returned_rows` (
+	`row_id` text PRIMARY KEY NOT NULL,
+	`returned_at` text NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX `returned_rows_returned_at_idx` ON `returned_rows` (`returned_at`);--> statement-breakpoint
 CREATE TABLE `settings` (
 	`module` text PRIMARY KEY NOT NULL,
 	`version` integer NOT NULL,
