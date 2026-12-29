@@ -449,12 +449,17 @@ disponible. Si cancel·les, canvies de document o impressora o tries **Enrere**,
 Per a una factura completa antiga sense compte, una factura rectificativa o una factura d’anul·lació, obre-la a **Comptes** i tria
 **Torna a imprimir**. Tria una impressora A4 per al format de factura o, si ja s’ha lliurat l’original, una
 impressora de tiquets per a una còpia compacta.
-També pots enviar per correu des d’allà una factura rectificativa, una factura d’anul·lació o una factura completa feta a partir d’un tiquet. Tria
+També pots enviar per correu des d’allà una factura rectificativa, una factura d’anul·lació o una factura completa feta a partir d’un tiquet o emesa amb **Emet la factura nova**. Tria
 **Envia per correu electrònic** o **Torna a enviar el correu** si l’enviament ha fallat, tret que el servidor de correu hagi rebutjat
-l’adreça. També pots enviar a la impressora de tiquets una factura rectificativa, una factura d’anul·lació o una
-factura completa feta a partir d’un tiquet que encara no hagi arribat al client. Mentre encara sigui a la cua de la impressora d’oficina o del
+l’adreça. Si un d’aquests documents encara no ha arribat al client, també el pots enviar a la impressora de tiquets. Mentre encara sigui a la cua de la impressora d’oficina o del
 correu, prem **Imprimeix a {printer}** amb el nom de la impressora de tiquets. Si la impressió
 falla, comprova la destinació que indica **Torna a provar d’imprimir l’original** o tria la impressora de tiquets que hi apareix.
+
+Si el correu està configurat, des de **Comptes** també pots enviar per correu un tiquet o una factura
+completa que no hagi arribat al client, inclosos els propis d’un comensal. També ho pots fer si el document encara
+espera una impressora desactivada o, al cap d’un minut, una que no està connectada. El correu
+cancel·la la impressió pendent, de manera que no sortirà més tard. **Comptes** mostra **No s’ha lliurat.** en un tiquet
+així, tret que n’hagi fallat la impressió.
 
 Si la caixa indica que no hi ha paper a la impressora d’oficina, posa-n’hi i espera la factura. L’avís
 pot quedar a la pantalla d’inici de sessió si la caixa es bloqueja. Si és possible que ja s’hagi imprès la factura, comprova la impressora
@@ -472,7 +477,7 @@ El tiquet o la factura completa del pagament d’una reserva, i la rectificació
 impressora desactivada. Si és el pagament, **Ves a Comandes** l’obre i des d’allà el pots imprimir, tret
 que sigui una factura completa que encara espera la seva impressora. Una factura completa, o la seva
 rectificació, que espera una impressora de tiquets desactivada s’imprimeix quan la tornes a activar. També
-pots triar **Imprimeix en una altra impressora** a la [Cua d’impressió](printers.md#print-queue).
+la pots enviar per correu des de **Comptes** en una caixa o triar **Imprimeix en una altra impressora** a la [Cua d’impressió](printers.md#print-queue).
 Si l’avís és d’un tiquet rectificatiu, un tiquet
 rectificatiu per substitució, un tiquet d’anul·lació o un abonament d’un tiquet, no hi ha cap botó. Obre el document a **Comptes** en una caixa per imprimir-lo o enviar-lo per correu. Cada avís desapareix quan el document s’imprimeix
 o s’envia per correu o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.
@@ -488,7 +493,7 @@ enviï els missatges.
 
 Si fas servir **Dona per pagat** i el tiquet no es pot imprimir ni enviar per correu, també reps un
 avís de lliurament. Si la impressora està desactivada, el tiquet queda a la cua. L’avís desapareix
-quan tornes a activar la impressora.
+quan tornes a activar la impressora o envies el tiquet per correu des de **Comptes** en una caixa.
 
 Per trobar un compte més antic, fes servir el filtre de data **Obertura**. Tria **Qualsevol data** o indica un interval.
 Obre **Filtres** per limitar els resultats per **Estat**, **Només amb abonament**,

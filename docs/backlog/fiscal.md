@@ -18,7 +18,7 @@ their full text.
 
 ## A2011: every receipt or invoice Waitron issues is printed or emailed
 
-Whole-bill Pay offers receipt email before payment on a device without a printer. In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers.
+Whole-bill Pay offers receipt email before payment on a device without a printer. In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it.
 
 The owner lands this fiscal change. Not yet true on every path. A receipt's correction, cancellation
 receipt or credit that a till cannot print (it may not print receipts, has no receipt printer, or the
@@ -31,41 +31,35 @@ the refund issues (#7012); staff can also pick a receipt printer there (#7077). 
 Close without paying; and an email choice for a receipt
 (`apps/server/src/give-back-plan.ts` refuses it). The
 first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26), but **Print again** gives a copy
-of a correction whose first print gave up; a receipt that
-never printed, is not listed and has no failed email still prints as a copy from Find a bill, and a listed document as a copy from the bill's own Reprint and
+of a correction whose first print gave up, and a listed document prints as a copy from the bill's own Reprint and
 the dashboard's Orders. A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
-arrive can hold two. The end-of-day close, and an unpaid departure or a Close without paying recorded on a
-device that cannot print, list their bill as not delivered when neither its department nor the venue has a receipt
-printer (`printOnDepartmentReceiptPrinter`, `apps/server/src/venue-print.ts`). At day close the guest can still owe money on that unprinted receipt.
-A full invoice made by **Change customer** cannot be printed on a till with no printer for full invoices
-(`invoicePrinterOffer`, `apps/server/src/reissue-credit-delivery.ts`). A guest's own receipt listed because its
-print failed or waits at a switched-off printer cannot be emailed from Find a bill (`isUndeliveredAdvance`,
-`apps/server/src/receipt-undelivered.ts`), nor can a guest's own full invoice whose print or email failed.
+arrive can hold two. A print queued under a minute ago at a printer that is switched on cannot yet be replaced by an email
+(`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`).
 A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
 `apps/server/src/owed-receipts.ts`), except one an old box returns, which is listed as soon as its records are back,
 whatever its age. After a restore, a receipt printed since the backup is listed too, and printing it
-gives a second original. A receipt emailed to a wrong address that accepted it can only be printed, as a copy.
+gives a second original; one waiting to print at the backup prints again by itself. A receipt emailed to a wrong address that accepted it can only be printed, as a copy.
 
 **Refund opened again after a lost answer** (left open by #7206). Another person, or the same one after signing out, is
 not told how the refund ended. On a receipt that also has a full invoice, lost cash is found only from the one staff
-had open, and a lost card part only from the receipt. If a refund made on a separate card terminal never reached the
-box, nothing says it is unrecorded.
+had open, and a lost card part only from the receipt. If a refund's whole request never reached the box, nothing says it is
+unrecorded.
 
 **A printer took a job and never answered.** List a receipt or invoice still marked as printing
-after a day at a switched-on printer. Let staff check the paper and choose **Print
+after a day at a switched-on printer; the box hands the job out again every minute. Let staff check the paper and choose **Print
 again** or **Mark handled**. Delivery alerts are ongoing. Only recorded incidents offer **Mark
 handled** (`apps/dashboard/src/widgets/alert-format.ts`, `incidentIdOf`).
 
 A receipt correction or cancellation is listed after its print gives up. The 10-minute retry does
 not print it again (`stillOwed`, `apps/server/src/owed-receipts.ts`).
 Accepted (watcher, 2026-12-22 01:26): while a booking's full invoice waits at a switched-off receipt
-printer it is listed, but Orders and Find a bill refuse to print or email it. **Print on another
+printer it is listed, but Orders and Find a bill refuse to print it. **Print on another
 printer** in Print queue moves it (`reprintJobOn`, `apps/server/src/print-job-reprint.ts`).
 Orders also refuses to print an ordinary full invoice while it waits on a switched-off printer
 (`invoice_delivery.active`). The dashboard's corrective remedy (`corrective-invoice`) is
 switched off and delivers nothing; switching it on must also deliver what it files.
 A reopened bill that closes by itself, by its closing button or by settling an overpayment, when it can neither email nor print, or when its print job cannot be saved,
-lists its correction as not delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reopen-close.ts`).
+lists its correction as not delivered (`apps/server/src/bill-reopen-close.ts`).
 **Change customer** and **Make it a full invoice** no longer close a reopened bill: the new customer waits, and the close
 files and sends that customer's documents too, listing any it cannot send (A2369,
 `apps/server/src/waiting-customer-filing.ts`). The closing button's answer names only the document the customer keeps, so the till does not say that
@@ -73,7 +67,7 @@ the dishes' correction or the credit was listed. After **Cancel dish** in Finish
 the correction when it settles the bill.
 When a reopened bill's refund gives back money from a payment with its own receipt, closing the bill files two
 corrections: the payment's and the bill's. If neither can print, the till offers only the bill's to print or email. The
-payment's, which can be the one whose amount changed, is only in **Alerts**, and the till does not say so (seen on Finish
+payment's, which can be the one whose amount changed, is listed in **Alerts** and says "Not delivered." in **Bills**, where it can be emailed, but the till does not say so as the bill closes (seen on Finish
 table, 24 December 2026, A2353: `deliverPartialCorrective` lists the payment's, `readRefundReceipt` names only the
 bill's). Nor does the Refund window ask how to send a receipt first on such a bill (`correctionDue` was absent).
 Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-without-paying.ts`), Reopen to split
@@ -91,7 +85,7 @@ filing's receipt was for.
 When a document can be neither printed nor emailed and the write of its "not delivered" record also fails, the
 filing stands, only the box's log says so, no alert is raised, and the order lists the document without "Not
 delivered." (run with that write refused, for the correction of a ticket and of a full invoice; `recordReceiptUndelivered`, `sendFiledCorrective`; A2546's review, 29 December 2026).
-Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3b, 3f, 3l and 3m.
+Left open by A2011 parts 1, 2, 3a, 3b, 3f, 3l and 3m.
 
 ## Structured B2B invoices before the applicable 2027 or 2028 date
 

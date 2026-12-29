@@ -506,13 +506,18 @@ impresora A4 para o formato de factura ou, unha vez rematada a impresión do ori
 tíckets para unha copia compacta.
 
 Desde aí tamén podes enviar por correo unha corrección de factura, unha factura de anulación ou
-unha factura completa feita a partir dun tícket. Escolle **Envía por correo electrónico** ou,
+unha factura completa feita a partir dun tícket ou emitida con **Emite a factura nova**. Escolle **Envía por correo electrónico** ou,
 se fallou o envío, **Volve enviar o correo**, agás se o servidor de correo rexeitou o enderezo.
-Se unha corrección de factura, unha factura de anulación ou unha factura completa feita a partir dun
-tícket aínda non chegou ao cliente, tamén podes enviala á impresora de tíckets. Mentres agarda na cola da impresora de oficina ou do correo,
+Se un destes documentos aínda non chegou ao cliente, tamén podes envialo á impresora de tíckets. Mentres agarda na cola da impresora de oficina ou do correo,
 preme **Imprime en {printer}**, onde verás o nome da impresora de tíckets. Se falla a impresión,
 comproba o destino que indica **Volve tentar imprimir o orixinal** ou escolle a impresora de
 tíckets que se indica.
+
+Se o correo está configurado, desde **Contas** tamén podes enviar por correo un tícket ou unha factura
+completa que non chegou ao cliente, incluídos os propios dun comensal. Tamén podes facelo se o documento
+aínda agarda por unha impresora desactivada ou, pasado un minuto, por unha que non está conectada. O
+correo cancela a impresión pendente, así que non sairá máis tarde. **Contas** mostra **Sen entregar.**
+nun tícket así, agás se fallou a súa impresión.
 
 Se o punto de venda avisa de que a impresora de oficina quedou sen papel, ponlle papel e agarda pola
 factura. Se o punto de venda se bloquea, o aviso pode seguir na pantalla de inicio de sesión. Se hai
@@ -535,7 +540,8 @@ O tícket ou a factura completa do pagamento dunha reserva, e a corrección que 
 ou enviar por correo, ou agardan por unha impresora desactivada. Se é o pagamento, **Vai a Pedidos** ábreo e alí podes
 imprimilo, agás que sexa unha factura completa que aínda agarda pola súa impresora. Unha factura
 completa, ou a súa corrección, que agarda por unha impresora de tíckets desactivada imprímese cando
-volves activala. Tamén podes escoller **Imprime noutra impresora** na
+volves activala. Tamén podes enviala por correo desde **Contas** nun
+punto de venda ou escoller **Imprime noutra impresora** na
 [Cola de impresión](printers.md#print-queue).
 
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación
@@ -554,7 +560,7 @@ Os avisos desaparecen en canto configuras o correo, mesmo antes de que Waitron e
 
 Se escolles **Dar por pagado** e non se pode imprimir o tícket nin envialo por correo, tamén
 recibes un aviso de entrega. Se a impresora está desactivada, o tícket queda na cola. O aviso
-desaparece cando volves activala.
+desaparece cando volves activala ou envías o tícket por correo desde **Contas** nun punto de venda.
 
 Para buscar unha conta anterior, escolle **Calquera data** ou un intervalo no selector de data
 **Apertura**. Abre **Filtros** para limitar os resultados por **Estado**, **Só con abono**,

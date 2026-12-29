@@ -453,12 +453,17 @@ available; cancelling, changing the document or printer, and **Back** print noth
 For an older full invoice with no bill, an invoice correction or a cancellation invoice, open it in **Bills** and choose
 **Print again**, then an A4 printer for the invoice layout or, once an original has completed, a
 receipt printer for a compact copy.
-An invoice correction, a cancellation invoice or a full invoice made from a receipt can also go by email from there: choose
-**Send by email**, or **Send the email again** after a failed one, unless the mail server refused the
-address. An invoice correction, a cancellation invoice or a full invoice made from a receipt that has not
-reached its customer can also go to the receipt printer. While it is still queued for the office
+An invoice correction, a cancellation invoice, or a full invoice made from a receipt or issued with
+**Issue new invoice** can also go by email from there: choose **Send by email**, or **Send the email
+again** after a failed one, unless the mail server refused the address. If one of these has not
+reached its customer, it can also go to the receipt printer. While it is still queued for the office
 printer or email, press **Print on {printer} instead**, which names the receipt printer. If printing
 fails, check the destination named by **Retry original** or choose the named receipt printer instead.
+
+If email is set up, you can also email a receipt or full invoice that did not reach its customer, a
+guest's own included, from **Bills**. That covers one still waiting for a printer that is switched off
+or, after a minute, one that is not connected. The email cancels the waiting print, so it does not
+come out later. **Bills** says **Not delivered.** on such a receipt, unless its print failed.
 
 If the till says the office printer is out of paper, add paper and wait for the invoice. The notice
 can stay on the sign-in screen if the till locks. If the invoice may have printed, check the printer
@@ -476,8 +481,8 @@ A booking payment's receipt or full invoice, and the correction that **No-show**
 **Refund…** issues for it, have an alert too when they could not be printed or emailed, or are waiting for a printer that is switched off.
 For the payment, **Go to Orders** opens it, where you can print it, unless it is a full invoice still
 waiting for its printer. A full invoice, or its correction, that is waiting for a switched-off receipt
-printer prints once you switch that printer back on. You can also choose **Print on another printer** in
-[Print queue](printers.md#print-queue).
+printer prints once you switch that printer back on. You can also email it from **Bills** on a till, or choose
+**Print on another printer** in [Print queue](printers.md#print-queue).
 An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Bills** on a till to print or email it. Each alert goes once its document
 is printed or emailed or, if it was waiting for a switched-off printer, once you switch that printer back on or move the
@@ -493,7 +498,7 @@ even before Waitron sends the messages.
 
 If you use **Count as paid** and the receipt cannot print or go by email, you also get a delivery
 alert. If the printer is switched off, the receipt waits in the queue. The alert clears when you
-switch the printer back on.
+switch the printer back on or email the receipt from **Bills** on a till.
 
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
 Open **Filters** to narrow the results by **Status**, **Only credited**,
