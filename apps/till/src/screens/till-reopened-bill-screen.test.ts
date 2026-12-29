@@ -179,9 +179,48 @@ it("a dish opens its sheet, whose Discount names it, and gives the focus back", 
   await expect.poll(() => dish.getAttribute("aria-expanded")).toBe("true");
   expect(find("[data-sent-facts]")!.textContent).not.toBeNull();
   find("[data-sent-line-comp]")!.click();
-  expect(discount).toHaveBeenCalledExactlyOnceWith("wine-1");
+  expect(discount).toHaveBeenCalledExactlyOnceWith({
+    kind: "comp",
+    target: expect.objectContaining({
+      lineId: "wine-1",
+      total: "20.00",
+      unitTotal: null,
+    }) as unknown,
+  });
   await expect.poll(() => dish.getAttribute("aria-expanded")).toBe("false");
   expect(el.shadowRoot!.activeElement).toBe(dish);
+});
+
+it("discounts every portion a row stands for, and offers nothing on a dish already free", async () => {
+  const discount = vi.fn();
+  const beer = { ...wine, id: "beer", lineNo: 3, name: "Beer", unitPriceGross: "0" };
+  const read = bill([wine, { ...wine, id: "wine-2", lineNo: 2 }, beer]);
+  const { find } = await mount({ bill: read, discount });
+  expect(find("[data-sent-line-comp]")).not.toBeNull();
+  find("[data-sent-line-comp]")!.click();
+  expect(discount.mock.lastCall![0]).toMatchObject({
+    target: { lineIds: ["wine-1", "wine-2"], quantity: "2", total: "40.00", unitTotal: "20.00" },
+  });
+
+  const held: PendingDiscountView = {
+    id: "d1",
+    action: "comp",
+    percentBp: null,
+    amount: null,
+    origin: "given",
+    reasonName: "Late",
+    target: { kind: "line", lineId: "wine-1" },
+    lines: [
+      { lineId: "wine-1", takes: "20.00" },
+      { lineId: "wine-2", takes: "20.00" },
+    ],
+    takes: "40.00",
+    holds: "yes",
+  };
+  read.bill = { ...read.bill, discounts: [held] };
+  const { el } = await mount({ bill: { ...read }, discount });
+  expect(el.shadowRoot!.querySelectorAll("[data-sent-facts]")).toHaveLength(2);
+  expect(el.shadowRoot!.querySelector("[data-sent-line-comp]")).toBeNull();
 });
 
 it("the bill's menu holds Discount the bill alone", async () => {
@@ -189,7 +228,10 @@ it("the bill's menu holds Discount the bill alone", async () => {
   const { el, find } = await mount({ bill: bill([wine]), discount });
   expect(el.shadowRoot!.querySelectorAll("[data-table-menu] [data-row-choice]")).toHaveLength(1);
   find("[data-discount-bill]")!.click();
-  expect(discount).toHaveBeenCalledExactlyOnceWith(null);
+  expect(discount).toHaveBeenCalledExactlyOnceWith({
+    kind: "discount",
+    target: { lineId: null, name: "Table 12", quantity: null, total: "20.00", unitTotal: null },
+  });
 });
 
 it("offers what is overpaid in its foot, and no second Refund or Keep as tip above it", async () => {

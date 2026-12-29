@@ -22,6 +22,7 @@ import {
 } from "../test/find-bill-fixtures.js";
 import type { BillRow } from "./api/find-bill-types.js";
 import type { NewestReceipt } from "./api/orders-api.js";
+import type { TabLine } from "./api/kitchen-api.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { BillBalance, BillPaymentView, ZeroCloseResult } from "./api/payments-api.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
@@ -61,7 +62,7 @@ export const balance: BillBalance = {
   received: "60.00",
   payments: [card],
 };
-export const wine = {
+export const wine: TabLine = {
   ...tabLine,
   id: "wine",
   name: "Red wine",
@@ -92,6 +93,8 @@ export let box: {
   unchanged: boolean;
   listed: BillRow;
   receipt: NewestReceipt;
+  lines: TabLine[];
+  removable: string[];
 };
 /** A bill as it was paid, reopened and not changed. */
 export function resetBox() {
@@ -105,6 +108,8 @@ export function resetBox() {
     unchanged: true,
     listed: reopenedRow(),
     receipt: { saleId: "sale-1203", workingOrderId: ID },
+    lines: [wine],
+    removable: [],
   };
 }
 
@@ -122,7 +127,7 @@ export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock>
           paidAt: PAID_AT,
           atTable: box.atTable,
           receipt: box.receipt,
-          dishes: billOrderRows(ID, [wine]),
+          dishes: billOrderRows(ID, box.lines),
           edit: {
             billId: ID,
             editorId: null,
@@ -131,12 +136,12 @@ export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock>
             draftId: null,
             draftRevision: null,
           },
-          removable: [],
+          removable: box.removable,
         }
       : { reopened: false, revision: 7, mayReopen: box.mayReopen, receipt: box.receipt },
   ),
   getTabLines: vi.fn(async () => ({
-    lines: [wine],
+    lines: box.lines,
     revision: 6,
     receiptTradingName: null,
   })),

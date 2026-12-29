@@ -4,10 +4,10 @@ import { drawn } from "./drawn.js";
 /** The app's refusals as a person sees them: the red lines in an order's foot, then what the app
  * draws in red in its own page (the floor or Counter list’s box, a screen's own error). */
 
-/** Every order screen, the table's or the Counter's, in `root`, through the shadow roots of what it
+/** Every order screen, the table's, the Counter's or a reopened bill's own, in `root`, through the shadow roots of what it
  * holds. */
 export const orderScreens = (root: ParentNode): HTMLElement[] =>
-  drawn(root, "till-table-order-screen, till-counter-screen");
+  drawn(root, "till-table-order-screen, till-counter-screen, till-reopened-bill-screen");
 
 const FOOT_LINES =
   "wt-foot-button-bar:is([data-order-foot-bar], [data-selection-foot]) > p.form-message, .menu-sheet-footer wt-foot-button-bar > p.form-message";

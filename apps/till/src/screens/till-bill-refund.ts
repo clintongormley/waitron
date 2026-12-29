@@ -239,7 +239,11 @@ export function renderBillRefunding(view: RefundingView) {
       : undefined;
   const bill = billLabel
     ? fill(
-        t(open.surface === "table" ? "bill_refund.table_bill" : "bill_refund.named_counter_order"),
+        t(
+          open.surface === "table" || open.found?.table
+            ? "bill_refund.table_bill"
+            : "bill_refund.named_counter_order",
+        ),
         {
           bill: billLabel,
         },
@@ -482,14 +486,7 @@ export class BillRefunds {
       perPayment,
       stillCurrent,
       most,
-      refunded,
-    }: {
-      finish?: true;
-      perPayment?: true;
-      stillCurrent?: () => boolean;
-      most?: string;
-      refunded?: NonNullable<BillRefunding["live"]>["refunded"];
-    } = {},
+    }: { finish?: true; perPayment?: true; stillCurrent?: () => boolean; most?: string } = {},
   ): Promise<true | void> {
     const session = this.actions.operatorSession;
     const generation = this.app.loadGeneration;
@@ -526,7 +523,6 @@ export class BillRefunds {
         this.actions.errorKey = direct.error;
         return;
       }
-      direct.live!.refunded = refunded;
       this.app.navigation.openPay(direct.billId, direct.surface, "refund");
       this.app.billRefunding = finish ? { ...direct, fromFinish: true } : direct;
       void this.#loadBillRefundReasons(direct.id);
@@ -889,7 +885,7 @@ export class BillRefunds {
     returned: string,
     split?: true,
   ): Promise<void> {
-    if (open.fromFinish && result.refund.state === "failed") {
+    if ((open.found?.table || open.fromFinish) && result.refund.state === "failed") {
       this.closeRefundApprovers();
       this.app.navigation.retirePayChild("refund-approval");
       const text = refundedText(refundNoticeOf(open, result));
@@ -920,7 +916,7 @@ export class BillRefunds {
       if (paying !== null) this.app.closeBillPaying();
       this.app.refundedOn = { notice: refunded, current };
     }
-    if (open.live?.refunded) return void open.live.refunded(unsent());
+    if (open.found?.refunded) return void open.found.refunded(unsent());
     if (open.surface === "counter" && result.balance.status === "settled") {
       if (paying?.paymentsOnly) {
         this.app.navigation.retireCounterPayments();

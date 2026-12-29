@@ -4,6 +4,8 @@ import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection
 import type { BillReopening, NewestReceipt } from "../api/orders-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
+import type { DiscountRemoval } from "./bill-discounts-controller.js";
+import { expectedEditOf } from "./bill-edit.js";
 import { failedTillRead, watchFirstRead, type FirstReadView } from "./first-read.js";
 import { liveGate } from "./live-gate.js";
 import { withinLimit } from "./write-answer.js";
@@ -61,6 +63,15 @@ export class ReopenedBillSession {
 
   get ended(): boolean {
     return this.#stop.signal.aborted;
+  }
+
+  /** What a discount is given on or taken off, once read. */
+  get change(): DiscountRemoval | undefined {
+    const { api, billId: orderId, bill } = this;
+    if (!bill) return undefined;
+    const { revision } = bill.bill;
+    const [current, reread] = [() => !this.ended, () => this.read()];
+    return { api, orderId, revision, expectedEdit: expectedEditOf(bill.edit), current, reread };
   }
 
   stop(): void {

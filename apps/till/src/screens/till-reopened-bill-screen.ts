@@ -4,9 +4,11 @@ import { decimal, formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import type { CurrentOrderRow } from "../api/kitchen-api.js";
+import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { refundableOverpaid } from "../state/bill-state.js";
+import { billGross } from "../state/adjust-target.js";
+import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
 import { firstReadFailed, type FirstReadView } from "../state/first-read.js";
 import {
   apartInSetMenus,
@@ -30,6 +32,7 @@ import { billOrderTotals } from "./bill-money-notice.js";
 import { dayOrTime } from "./find-bill-row.js";
 import { billActionRow, orderBillSheet, orderBillSheetStyles } from "./order-bill-sheet.js";
 import { orderBack, orderColumn, orderTopBar, placeColumnPanels } from "./order-column.js";
+import type { AdjustDetail } from "./till-table-order-screen.js";
 import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
 
 const nameParts = ({ place, paidAt }: OwnScreenBill, timeZone?: string) => [
@@ -138,8 +141,10 @@ export class TillReopenedBillScreen extends LitElement {
   @property({ attribute: false }) retry!: () => unknown;
   @property({ attribute: false }) back!: () => void;
   @property({ attribute: false }) viewPayments!: () => void;
-  /** Opens the discount of a dish, or of the bill for null; without it neither is offered. */
-  @property({ attribute: false }) discount?: (lineId: string | null) => void;
+  /** Opens the discount of a dish or of the bill; without it neither is offered. */
+  @property({ attribute: false }) discount?: (on: AdjustDetail) => void;
+  /** The discount being taken off. */
+  @property({ attribute: false }) removing: string | null = null;
   /** Opens the refund of what is overpaid; without it the foot offers none. */
   @property({ attribute: false }) refund?: (excess: string) => void;
   @state() private opened: string | null = null;
@@ -155,7 +160,7 @@ export class TillReopenedBillScreen extends LitElement {
     this.renderRoot.querySelector<HTMLElement>(".order-table-title")?.focus();
   }
 
-  #dishes(bill: OwnScreenBill, change: ((lineId: string) => void) | undefined) {
+  #dishes(bill: OwnScreenBill, change: this["discount"]) {
     const lines = bill.tab.lines.map((line) => ({ ...line, nutrition: undefined }));
     const { discounts, setMenus } = bill.bill;
     const inMenu = new Set(setMenus?.dishes.map(({ lineId }) => lineId));
@@ -170,7 +175,11 @@ export class TillReopenedBillScreen extends LitElement {
       const line = lineOf(slice);
       return (line && key(line)) ?? slice.row.lineId;
     };
-    const view = { ...this.#discounts(discounts, lines, null), readOnly: true };
+    const view = {
+      ...this.#discounts(discounts, lines, this.removing),
+      removable: change ? bill.removable : [],
+    };
+    const named = ({ name = "" }: TabLine) => name;
     const rows = portionGroups(slices, portionKey, ({ row }) => row.lineNo).map((portions) => {
       // A dish taken off and still charged reads as an ordinary one too.
       const row = toRow(portions.map((slice) => ({ ...slice, kind: "fired" })));
@@ -180,6 +189,9 @@ export class TillReopenedBillScreen extends LitElement {
         ? coursePriceText({ amount: decimal(row.amount), covered })
         : formatMoney(row.amount, currentLocale());
       const opened = change !== undefined && this.opened === row.id;
+      const on = portions.flatMap((slice) => lineOf(slice) ?? []);
+      const target = discountTarget(on, lines, dish.name, named, named, discounts ?? []);
+      const free = Number(target.total) <= 0 || heldLinesFree(on, lines, discounts ?? []);
       return sentRow({
         row,
         heading: "fired",
@@ -225,7 +237,9 @@ export class TillReopenedBillScreen extends LitElement {
                     served: undefined,
                     allergy: undefined,
                     disabled: false,
-                    choices: [{ action: "comp", act: () => change(dish.lineId) }],
+                    choices: free
+                      ? []
+                      : [{ action: "comp", act: () => change({ kind: "comp", target }) }],
                   })
                 : nothing
             }</wt-row-actions
@@ -241,6 +255,13 @@ export class TillReopenedBillScreen extends LitElement {
         </ul>
       </fieldset>
       ${discountFoot(view, [], drawn)}`;
+  }
+
+  #discountBill(bill: OwnScreenBill): void {
+    const name = reopenedBillName(bill, this.timeZone);
+    const total = billGross(bill.tab.lines);
+    const target = { lineId: null, name, quantity: null, total, unitTotal: null };
+    this.discount!({ kind: "discount", target });
   }
 
   #title(bill: OwnScreenBill): TemplateResult {
@@ -294,7 +315,9 @@ export class TillReopenedBillScreen extends LitElement {
             ? orderBillSheet({
                 heading: reopenedBillName(bill, this.timeZone),
                 items: [
-                  billActionRow("table.discount_bill", () => discount(null), { hook: "discount" }),
+                  billActionRow("table.discount_bill", () => this.#discountBill(bill), {
+                    hook: "discount",
+                  }),
                 ],
                 place: () => placeColumnPanels(this.renderRoot, false),
               })

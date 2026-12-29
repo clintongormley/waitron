@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { banner, emit, flush, saleResult, till } from "../test/party-app-fixture.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
+import type { PendingDiscountView } from "@waitron/shared";
 import type { BillPaymentView, BillRefundResult, BillRefundView } from "./api/payments-api.js";
 import type { TillApp } from "./till-app.js";
 import {
@@ -12,12 +13,19 @@ import {
   box,
   card,
   foot,
+  inOwn,
   openFromBills,
   own,
   press,
   receipt,
+  reopenAfterFinish,
   resetBox,
+  wine,
 } from "./till-app-reopen-own-screen.test-helpers.js";
+import { codeMessage } from "./i18n/codes.js";
+import { t } from "./i18n/t.js";
+import { menuGone, sheet as checkSheet } from "./till-app-discounts.test-helpers.js";
+import { discountSheet, tapDiscountKind } from "./widgets/test-helpers.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 
 usePressClock();
@@ -242,4 +250,313 @@ describe("Refund on a finished table's reopened bill", () => {
     expect(window(el)).toBeNull();
     expect(bills(el)).not.toBeNull();
   });
+});
+
+const complaint = {
+  id: "r-complaint",
+  name: "Complaint",
+  kind: "comp",
+  actions: ["comp", "discount_percent"],
+  noteRequired: false,
+  maxPercentBp: null,
+  maxAmount: null,
+};
+const steak = { ...wine, id: "steak", lineNo: 1, name: "Steak", unitPriceGross: "40.00" };
+const glass = { ...wine, id: "wine", lineNo: 2, unitPriceGross: "20.00" };
+const heldOn = (target: PendingDiscountView["target"], id = "d-1"): PendingDiscountView => ({
+  id,
+  target,
+  lines: [{ lineId: target.kind === "line" ? target.lineId : "wine", takes: "20.00" }],
+  action: "comp",
+  percentBp: null,
+  amount: null,
+  takes: "20.00",
+  holds: "yes",
+  origin: "given",
+  reasonName: "Complaint",
+});
+/** Gives a discount and takes it off as the box does, reading the bill again after each. */
+const discounts = () => ({
+  listAdjustmentReasons: vi.fn().mockResolvedValue([complaint]),
+  previewAdjustment: vi.fn(async () => ({
+    reduction: "20.00",
+    nominalValue: "20.00",
+    needsApproval: null as unknown,
+    billTotal: { before: "60.00", after: "40.00" },
+    lines: [],
+  })),
+  applyAdjustment: vi.fn(async (_: string, { lineId }: { lineId: string | null }) => {
+    overpaid();
+    box.bill = {
+      ...box.bill,
+      revision: 7,
+      discounts: [heldOn(lineId === null ? { kind: "bill" } : { kind: "line", lineId })],
+    };
+    box.removable = ["d-1"];
+    return { party: null };
+  }),
+  removeDiscount: vi.fn(async (): Promise<unknown> => {
+    box.unchanged = true;
+    box.bill = { revision: 8 };
+    box.balance = {};
+    box.removable = [];
+    return { revision: 8, party: null };
+  }),
+});
+const sheet = discountSheet;
+const tapSheet = async (el: TillApp, selector: string) => {
+  const found = () =>
+    sheet(el)?.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(selector);
+  await expect.poll(() => found() && !found()!.disabled).toBe(true);
+  pastEarlyPress();
+  found()!.click();
+  await flush(el);
+};
+/** Asks for Discount, 100%, on the dish `name`, or on the bill from its menu. */
+async function askFree(el: TillApp, name?: string) {
+  if (name === undefined) press(el, "[data-discount-bill]");
+  else {
+    const dish = [...own(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-sent-row]")].find(
+      (each) => each.textContent.includes(name),
+    )!;
+    dish.click();
+    await expect.poll(() => dish.getAttribute("aria-expanded")).toBe("true");
+    dish.closest(".sent-row")!.querySelector<HTMLElement>("[data-sent-line-comp]")!.click();
+  }
+  await expect.poll(() => sheet(el)).not.toBeNull();
+  await tapSheet(el, '[data-reason="r-complaint"]');
+  await tapDiscountKind(el, "free", flush);
+  await tapSheet(el, "[data-discount-confirm]");
+}
+async function giveFree(el: TillApp, name?: string) {
+  await askFree(el, name);
+  await expect.poll(() => sheet(el)).toBeNull();
+}
+const ROSA = { personId: "r1", pin: "2468" };
+const rosa = [{ personId: "r1", displayName: "Rosa" }];
+/** The × of each discount shown, by the discount's id. */
+const removes = (el: TillApp) =>
+  [...own(el)!.shadowRoot!.querySelectorAll("till-bill-discount-row")].flatMap((row) => {
+    const x = row.shadowRoot!.querySelector<HTMLElement>("[data-discount-remove]");
+    return x ? [[row.discount.id, x] as const] : [];
+  });
+const removable = (el: TillApp) => removes(el).map(([id]) => id);
+
+describe("a discount on a finished table's reopened bill", () => {
+  beforeEach(() => (box.lines = [steak, glass]));
+
+  it.each([
+    ["the wine", "Red wine", { lineId: "wine", total: "20.00", name: "Red wine" }],
+    ["the bill", undefined, { lineId: null, total: "60.00", name: "Table 12 · 15 Oct" }],
+  ])("on %s makes Refund the way on, and × puts Close, no changes back", async (_, dish, on) => {
+    const { el, api } = await openFromBills(discounts());
+    expect(foot(el)).toEqual([["Close, no changes", "secondary"]]);
+    await giveFree(el, dish);
+
+    expect(api.applyAdjustment!).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      expect.objectContaining({
+        lineId: on.lineId,
+        expectedRevision: 6,
+        expectedEdit: { billId: ID, editorVersion: 2, draftId: null, draftRevision: null },
+      }),
+      expect.anything(),
+    );
+    expect(api.applyAdjustment!.mock.lastCall![1]).not.toHaveProperty("replacesDiscountId");
+    await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
+    expect(removable(el)).toEqual(["d-1"]);
+
+    removes(el)[0]![1].click();
+    await expect.poll(() => foot(el)).toEqual([["Close, no changes", "secondary"]]);
+    expect(api.removeDiscount!).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      "d-1",
+      expect.objectContaining({
+        expectedRevision: 7,
+        expectedEdit: { billId: ID, editorVersion: 2, draftId: null, draftRevision: null },
+      }),
+      expect.anything(),
+    );
+    expect(removable(el)).toEqual([]);
+    expect(banner(el)).toBeNull();
+  });
+});
+
+describe("a discount on a finished table's reopened bill, step by step", () => {
+  beforeEach(() => (box.lines = [steak, glass]));
+  const given = (left: string, held = [heldOn({ kind: "line", lineId: "wine" })]) => {
+    overpaid(left);
+    box.bill = { ...box.bill, revision: 7, discounts: held };
+    box.removable = ["d-1"];
+  };
+
+  it("is refunded and closed, and its corrected receipt opens", async () => {
+    const { el, api } = await openFromBills({
+      ...discounts(),
+      refundBillPayment: vi.fn(async () => {
+        closedByRefund();
+        return answer(refundOf());
+      }),
+    });
+    await giveFree(el, "Red wine");
+    await openRefund(el);
+    await sendRefund(el);
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    expect(receiptsRead(api)).toEqual(["sale-r"]);
+  });
+
+  it("acts on this bill, not on the table it was reopened from", async () => {
+    const { el, api } = await reopenAfterFinish(discounts());
+    await giveFree(el, "Red wine");
+    expect(api.applyAdjustment!.mock.calls.map(([id]) => id as string)).toEqual([ID]);
+    await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
+    removes(el)[0]![1].click();
+    await expect.poll(() => foot(el)).toEqual([["Close, no changes", "secondary"]]);
+    expect(api.removeDiscount!).toHaveBeenCalledOnce();
+
+    press(el, "[data-discount-bill]");
+    await expect.poll(() => sheet(el)?.target?.name).toBe("Table 12 · 15 Oct");
+  });
+
+  it("has × only while the box says it may be taken off, and while no money moves", async () => {
+    given("20.00", [
+      heldOn({ kind: "line", lineId: "steak" }, "on-the-receipt"),
+      heldOn({ kind: "line", lineId: "wine" }),
+      heldOn({ kind: "bill" }, "on-the-bill"),
+    ]);
+    const stream = liveReadFixture();
+    const { el } = await openFromBills({ readLiveEvents: stream.read });
+    expect(own(el)!.shadowRoot!.querySelectorAll("till-bill-discount-row")).toHaveLength(3);
+    expect(removable(el)).toEqual(["d-1"]);
+
+    box.balance = { ...box.balance, payments: [paidCard([refundOf({ state: "pending" })])] };
+    news(stream);
+    await expect.poll(() => removable(el)).toEqual([]);
+  });
+
+  it("counts what this bill was paid, and says the bill changed when it did meanwhile", async () => {
+    const { el, api } = await openFromBills({
+      ...discounts(),
+      applyAdjustment: vi.fn(async () => {
+        box.bill = { revision: 9 };
+        throw { code: "working_order.out_of_date", status: 409 };
+      }),
+    });
+    press(el, "[data-discount-bill]");
+    await expect.poll(() => sheet(el)?.received).toBe("60.00");
+    emit(sheet(el)!, "adjust-close");
+    await expect.poll(() => sheet(el)).toBeNull();
+
+    await giveFree(el, "Red wine");
+    await expect
+      .poll(() => banner(el)?.textContent)
+      .toContain(t("adjust.changed_bill").replace("{line}", "Red wine"));
+    expect(api.applyAdjustment!).toHaveBeenCalledOnce();
+  });
+
+  it("asks for a PIN where giving it needs one", async () => {
+    const api = discounts();
+    api.previewAdjustment.mockResolvedValue({
+      ...(await api.previewAdjustment()),
+      needsApproval: { by: "served", permission: "adjustment.approve" },
+    });
+    const { el } = await openFromBills({ ...api, listApprovers: vi.fn().mockResolvedValue(rosa) });
+    await askFree(el, "Red wine");
+    await expect.poll(() => sheet(el)!.approval?.authorizers).toEqual(rosa);
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    emit(sheet(el)!, "override-confirm", ROSA);
+    await expect.poll(() => sheet(el)).toBeNull();
+    expect(api.applyAdjustment.mock.lastCall![1]).toMatchObject({ approver: ROSA });
+  });
+
+  it("asks for a PIN where taking it off needs one", async () => {
+    given("20.00");
+    const api = discounts();
+    api.removeDiscount.mockRejectedValueOnce({
+      code: "adjustment.approval_required",
+      status: 403,
+      discounts: [{ discountId: "d-1", reasonId: "r", takes: "20.00", over: "10.00" }],
+    });
+    const { el } = await openFromBills({ ...api, listApprovers: vi.fn().mockResolvedValue(rosa) });
+    removes(el)[0]![1].click();
+    const pin = () =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-supervisor-override-dialog"]>(
+        "[data-discount-approval]",
+      );
+    await expect.poll(pin).not.toBeNull();
+    expect(pin()!.reason).toContain("Complaint");
+    emit(pin()!, "override-confirm", ROSA);
+    await expect.poll(() => foot(el)).toEqual([["Close, no changes", "secondary"]]);
+    expect(api.removeDiscount).toHaveBeenCalledTimes(2);
+    expect(api.removeDiscount.mock.lastCall).toEqual([
+      ID,
+      "d-1",
+      expect.objectContaining({ approver: ROSA }),
+      expect.anything(),
+    ]);
+  });
+
+  it("says why it was not taken off, also while the foot is empty", async () => {
+    given("20.00");
+    box.balance = { total: "40.00", received: "35.00", outstanding: "5.00" };
+    const { el } = await openFromBills({
+      ...discounts(),
+      removeDiscount: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
+    });
+    expect(foot(el)).toEqual([]);
+    removes(el)[0]![1].click();
+    await expect.poll(() => banner(el)?.textContent).toContain(codeMessage("server.internal"));
+  });
+
+  it("opens the receipt alone where another till had closed the bill", async () => {
+    given("20.00");
+    const { el, api } = await openFromBills({
+      ...discounts(),
+      getFiledTicket: vi.fn().mockResolvedValue(saleResult),
+      removeDiscount: vi.fn(async () => {
+        closedByRefund();
+        throw { code: "working_order.not_open", status: 409 };
+      }),
+    });
+    removes(el)[0]![1].click();
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    await flush(el, 6);
+    expect(receiptsRead(api)).toEqual(["sale-r"]);
+    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+    expect(banner(el)).toBeNull();
+  });
+
+  it("offers no other discount in place of one that no longer applies", async () => {
+    given("20.00");
+    const { el } = await openFromBills({
+      ...discounts(),
+      removeDiscount: vi.fn().mockRejectedValue({
+        code: "adjustment.no_longer_applies",
+        status: 409,
+        workingOrderId: ID,
+        discounts: [{ ...menuGone, discountId: "d-1" }],
+      }),
+    });
+    removes(el)[0]![1].click();
+    await expect.poll(() => checkSheet(el)?.view.withoutReplace).toBe(true);
+  });
+
+  it.each(["the dish", "the bill's menu"])(
+    "gives the focus back to %s once the window is closed",
+    async (from) => {
+      const { el } = await openFromBills(discounts());
+      const menu = () => inOwn(el, "[data-table-menu]")!;
+      if (from === "the dish") press(el, "[data-sent-row]");
+      else (menu() as HTMLElementTagNameMap["wt-row-actions"]).show();
+      await flush(el);
+      press(el, from === "the dish" ? "[data-sent-line-comp]" : "[data-discount-bill]");
+      await expect.poll(() => sheet(el)).not.toBeNull();
+      await flush(el);
+      emit(sheet(el)!, "adjust-close");
+      await expect.poll(() => sheet(el)).toBeNull();
+      await flush(el);
+      const opener = from === "the dish" ? inOwn(el, "[data-sent-row]") : menu();
+      expect(own(el)!.shadowRoot!.activeElement).toBe(opener);
+    },
+  );
 });

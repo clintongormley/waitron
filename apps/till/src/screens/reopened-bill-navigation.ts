@@ -7,7 +7,8 @@ import { moneyMoves, overpaidOf } from "../state/bill-state.js";
 import { PaidBillClose, type CloseWay, type PaidBillCloseTill } from "../state/close-paid-bill.js";
 import { shownInvoiceFor } from "../state/pay-invoice-choice.js";
 import { ReopenedBillSession } from "../state/reopened-bill-session.js";
-import { counterZeroTender } from "../state/table-pay-quote.js";
+import { counterZeroTender, type PayingOrder } from "../state/table-pay-quote.js";
+import type { AdjustDetail } from "./till-table-order-screen.js";
 import type { TillApp } from "../till-app.js";
 import { renderCloseEmailDialog } from "../widgets/invoice-email-dialog.js";
 import { viewPayments } from "./find-bill-open.js";
@@ -16,7 +17,8 @@ import { reopenedBillName } from "./till-reopened-bill-screen.js";
 
 /** Opens, reads, closes and leaves the reopened bill of a finished table on its own screen. */
 export class ReopenedBillNavigation {
-  #session?: ReopenedBillSession | undefined;
+  /** The bill on show. */
+  session?: ReopenedBillSession | undefined;
   /** The bill this till reopened to show it here: leaving it unchanged closes it again. */
   #reopenedHere?: string | undefined;
   /** A read found the bill closed, and this is its newest receipt. */
@@ -49,20 +51,20 @@ export class ReopenedBillNavigation {
     const { app } = this;
     const kind = app.drill()?.kind;
     const billId = reopenedBillOf(kind);
-    const session = this.#session;
+    const session = this.session;
     if (session?.billId === billId && session?.api === app.app.api) return;
     if (session) {
       if (kind === "find-bill") this.#closeIfUnchanged(session);
       session.stop();
       this.#close.leave();
-      this.#session = this.#found = undefined;
+      this.session = this.#found = undefined;
     }
     if (billId === undefined) return;
     if (this.#reopenedHere !== billId) this.#reopenedHere = undefined;
     const opened = new ReopenedBillSession(billId, app.app.api, app.box().live, {
       changed: () => app.app.requestUpdate(),
       left: (at) => {
-        if (this.#session !== opened) return;
+        if (this.session !== opened) return;
         if ("receipt" in at) {
           this.#found = at;
           return this.#showFound();
@@ -73,7 +75,7 @@ export class ReopenedBillNavigation {
         void app.opening().openParty(at.partyId, current);
       },
     });
-    this.#session = opened;
+    this.session = opened;
   }
 
   /** Neither its failure nor its receipt is said: the bill then stays Reopened in Bills. */
@@ -110,7 +112,7 @@ export class ReopenedBillNavigation {
   /** The box's news can come before its answer to this till's own close or refund, which says when
    * the corrected document was not delivered. */
   #showFound(): void {
-    const billId = this.#session?.billId;
+    const billId = this.session?.billId;
     if (!this.#found || !billId || this.#close.busy(billId) || this.#refunded) return;
     const refunding = this.app.refunds().app.billRefunding;
     if (refunding?.billId === billId && refunding.busy) return;
@@ -124,28 +126,23 @@ export class ReopenedBillNavigation {
     const refunds = this.app.refunds();
     const label = reopenedBillName(bill!, timeZone);
     const visit = this.app.bill.operatorSession;
-    const found = { expectedEdit: null, label, table: true } as const;
-    void refunds.openRefund(
-      excess,
-      { surface: "counter", billId, visit, found },
-      {
-        stillCurrent: () => this.#session === session,
-        // The read alone opens the receipt, unless its document needs a window of its own.
-        refunded: async (sent) => {
-          this.#refunded = true;
-          const { show, why } = await sent.finally(() => (this.#refunded = false));
-          if (show && this.#session === session) this.#toBills();
-          if (show) return show();
-          if (why) refunds.app.say(why);
-          await session.read();
-        },
-      },
-    );
+    const stillCurrent = () => this.session === session;
+    // The read alone opens the receipt, unless its document needs a window of its own.
+    const refunded: NonNullable<PayingOrder["found"]>["refunded"] = async (sent) => {
+      this.#refunded = true;
+      const { show, why } = await sent.finally(() => (this.#refunded = false));
+      if (show && stillCurrent()) this.#toBills();
+      if (show) return show();
+      if (why) refunds.app.say(why);
+      await session.read();
+    };
+    const found = { expectedEdit: null, label, table: true, refunded } as const;
+    void refunds.openRefund(excess, { surface: "counter", billId, visit, found }, { stillCurrent });
   }
 
   async #showReceipt(receipt: NewestReceipt | undefined): Promise<void> {
-    const bill = this.#session?.bill;
-    const found = bill && reopenedBillName(bill, this.#session?.timeZone);
+    const bill = this.session?.bill;
+    const found = bill && reopenedBillName(bill, this.session?.timeZone);
     this.#toBills();
     if (receipt)
       await this.app.opening().openHistoricalReceipt({ ...receipt, refundId: null, found });
@@ -155,7 +152,7 @@ export class ReopenedBillNavigation {
     const { app } = this;
     const { bill } = app;
     const read = (billId: string) =>
-      this.#session?.billId === billId ? this.#session.bill : undefined;
+      this.session?.billId === billId ? this.session.bill : undefined;
     return {
       ...tablePaidBillTill(app),
       // The box corrects a reopened bill as the kind it was issued as, and delivers it itself.
@@ -176,10 +173,10 @@ export class ReopenedBillNavigation {
         const row = read(billId)?.bill;
         return [row?.revision, row?.total, row?.outstanding, row?.overpaid].join();
       },
-      shows: (billId) => this.#session?.billId === billId,
+      shows: (billId) => this.session?.billId === billId,
       refused: async (billId, cause) => {
         if (bill.copiedBills.refused(cause, billId)) bill.errorKey = undefined;
-        const session = this.#session;
+        const session = this.session;
         if (session?.billId !== billId) return false;
         if (isNetworkFailure(cause)) {
           const balance = await bill.api.getBillBalance(billId).catch(() => undefined);
@@ -189,7 +186,7 @@ export class ReopenedBillNavigation {
         return false;
       },
       closed: (billId, ticket, undelivered) => {
-        const session = this.#session;
+        const session = this.session;
         if (session?.billId !== billId) return;
         const { correction } = ticket;
         if (!undelivered)
@@ -227,7 +224,7 @@ export class ReopenedBillNavigation {
   }
 
   render(): TemplateResult | typeof nothing {
-    const session = this.#session;
+    const session = this.session;
     if (!session) return nothing;
     const { app } = this;
     const navigation = app.navigation();
@@ -241,13 +238,15 @@ export class ReopenedBillNavigation {
         .closes=${this.#foot(session)}
         .moneyMoves=${session.bill !== undefined && moneyMoves(session.bill.balance)}
         .retry=${() => session.read()}
+        .discount=${(detail: AdjustDetail) => void app.tillAdjustments().onAdjust(new CustomEvent("adjust", { detail }))}
+        .removing=${app.placement.billDiscounts.removing}
         .refund=${(excess: string) => this.#refund(session, excess)}
         .viewPayments=${() =>
           viewPayments(
             app.refunds(),
             billId,
             app.bill.operatorSession,
-            () => this.#session === session,
+            () => this.session === session,
           )}
         .back=${() => {
           const bills = () => navigation.pushDrill({ kind: "find-bill" }, true);
