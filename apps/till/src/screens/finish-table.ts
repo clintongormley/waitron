@@ -92,7 +92,6 @@ interface OverpaidFinish {
   balances: Awaited<ReturnType<typeof readBalances>>;
   activity?: "reading" | "settling" | "closing";
   refunding: boolean;
-  /** What the refund just made says, until the next one is asked for. */
   refunded?: string;
   error: string | TemplateResult;
   retry: boolean;
