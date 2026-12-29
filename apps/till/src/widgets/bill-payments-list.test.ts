@@ -97,3 +97,29 @@ it.each<[string, BillPaymentView[], Partial<BillBalance>, [string | null, string
 ])("offers %s, in sight and in the button's name", async (_, payments, bill, offered) => {
   expect(await shown(payments, bill)).toEqual(offered);
 });
+
+it("Refund on a used tip names the payment that can give the money back", async () => {
+  const { el } = await mountWidget<HTMLDivElement>("div", {});
+  const payment = cash("1.00", { fromTip: true, submissionId: "use", id: "transfer" });
+  const balance = balanceOf({
+    payments: [payment],
+    tipsUsed: [{ id: "use", at: payment.createdAt, by: "Alex", amount: "1.00" }],
+  });
+  const events: unknown[] = [];
+  render(
+    paymentsList({
+      balance,
+      busy: false,
+      showHeading: true,
+      refunded: null,
+      emit: (name, detail) => events.push([name, detail]),
+    }),
+    el,
+  );
+  const row = el.querySelector("li")!;
+  expect(row.querySelector<HTMLElement & { label: string }>("[data-history]")?.label).toBe(
+    "€1.00 of the tip used for the bill",
+  );
+  row.querySelector<HTMLElement>("[data-payment-refund]")!.click();
+  expect(events).toEqual([["bill-refund", { paymentId: "transfer" }]]);
+});

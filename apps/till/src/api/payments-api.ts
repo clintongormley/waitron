@@ -394,6 +394,7 @@ export interface AllocationPreview {
 }
 
 export interface BillRefundView {
+  forBill?: true;
   by?: string;
   keptTipAmount?: string;
   /** How it went back, where that is not how the payment was made. */
@@ -412,6 +413,7 @@ export interface BillRefundView {
 }
 
 export interface BillPaymentView extends OutsideCardDetails {
+  fromTip?: true;
   by?: string;
   keptTip?: string;
   canChoose?: true;
@@ -510,6 +512,7 @@ export interface BillBalance {
   split?: GuestSplit;
   alreadyRefunded?: string;
   timeZone?: string;
+  tipsUsed?: { id: string; at: string; by: string; amount: string }[];
   keeps?: { by: string; at: string; amount: string }[];
   refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
   captureWarning?: CaptureWarning;
