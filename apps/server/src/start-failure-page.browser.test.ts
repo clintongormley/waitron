@@ -325,6 +325,26 @@ it("shows the largest disk uses first on full-disk starts and resets only", asyn
     box: { roots: { stateDir, venueDir }, baseEnv: { WAITRON_NODE_ID: nodeId } },
     state: { ...FRESH, level: "recovery" as const, lastErrorCode: "storage.disk_full" },
   };
+  const app = startOf({ ...deps, restore: { roots: deps.box.roots, onFinished } });
+  const responses = await Promise.all(Array.from({ length: 10 }, () => app.request("/")));
+  for (const response of responses) expect(await response.text()).toContain("40 kB");
+  expect.soft(measured).toHaveBeenCalledTimes(1);
+  await writeFile(join(dir, "copy"), Buffer.alloc(15000));
+  expect.soft(await (await app.request("/?box-language=es-ES")).text()).toContain("10 kB");
+  const socket = new TLSSocket(new Socket());
+  const action = await app.request(
+    "https://box.example/recovery-api/restore/discard",
+    {
+      method: "POST",
+      headers: { Origin: "https://box.example" },
+      body: new URLSearchParams({ choice: "keep" }),
+    },
+    { incoming: { socket } },
+  );
+  socket.destroy();
+  expect(action.status).toBe(200);
+  expect(await (await app.request("/")).text()).toContain("15 kB");
+  await writeFile(join(dir, "copy"), Buffer.alloc(10000));
   const { page, serve } = await open("/", deps, { viewport: { width: 390, height: 844 } });
   expect(await page.getByRole("heading", { name: "What is using the space" }).count()).toBe(1);
   expect(await page.locator("dl dt").allTextContents()).toEqual([

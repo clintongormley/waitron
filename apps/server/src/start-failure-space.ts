@@ -3,16 +3,19 @@ import { START_AGAIN_SET_ASIDE_DIR } from "@waitron/provisioning";
 import { formatBytes, readVariable, type SupportedLocale } from "@waitron/shared";
 import { readBackupRoomNote } from "./backup-room-note.js";
 import { loadBoxEnv } from "./box-env.js";
-import { readDiskUsage } from "./disk-usage.js";
+import { createTtlCache } from "./ttl-cache.js";
+import { readDiskUsage, type DiskUsage } from "./disk-usage.js";
 import { localBackupsDir } from "./config.js";
 import { escapeHtml } from "./html-page.js";
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import type { BoxFiles } from "./start-failure-box.js";
 
+export const spaceCache = () => createTtlCache<DiskUsage>({ ttlMs: 60_000, now: () => new Date() });
 export async function spaceUsed(
   { roots, baseEnv }: BoxFiles,
   logDir: string,
   locale: SupportedLocale,
+  cache = spaceCache(),
 ) {
   const env = await loadBoxEnv(baseEnv, roots.stateDir);
   const read = await readBackupRoomNote({
@@ -22,12 +25,13 @@ export async function spaceUsed(
   const backupDirs = "note" in read ? read.note.folders.map((f) => f.dir) : [];
   const mounted = localBackupsDir(env);
   if (mounted) backupDirs.push(mounted);
-  const usage = await readDiskUsage({
+  const folders = {
     venueDir: roots.venueDir,
     logDir,
     backupDirs,
     setAsideDir: join(roots.stateDir, START_AGAIN_SET_ASIDE_DIR),
-  });
+  };
+  const usage = await cache.get(JSON.stringify(backupDirs), () => readDiskUsage(folders));
   if (usage.otherBytes === null) return "";
   const words = START_FAILURE_FRAME_WORDS[locale];
   const sizes: [string, number | null | undefined][] = [

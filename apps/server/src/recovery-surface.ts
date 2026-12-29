@@ -1,4 +1,4 @@
-import { spaceUsed } from "./start-failure-space.js";
+import { spaceCache, spaceUsed } from "./start-failure-space.js";
 import { randomUUID } from "node:crypto";
 import { requestProvenFromBox } from "./request-from-box.js";
 import { mountRecoveryReset, renderRecoveryReset, resetName } from "./recovery-reset.js";
@@ -134,7 +134,10 @@ const lineOf = (line: string) =>
     : `<p class="line">${escapeHtml(line)}</p>\n`;
 
 /** `place`: read once, when the page is built. */
-type PageDeps = RecoveryDeps & { place?: Promise<StartFailureBox> | undefined };
+type PageDeps = RecoveryDeps & {
+  place?: Promise<StartFailureBox> | undefined;
+  sizes?: ReturnType<typeof spaceCache>;
+};
 
 async function renderPage(
   deps: PageDeps,
@@ -156,7 +159,7 @@ ${state.triedAgain ? formLine(START_FAILURE_FRAME_WORDS[locale].triedAgain) : ""
 </form>\n`
     : "";
   const full = state.lastErrorCode === "storage.disk_full" || state.lastErrorCode === "reset.space";
-  const sizes = full && deps.box ? await spaceUsed(deps.box, deps.logDir, locale) : "";
+  const sizes = full && deps.box ? await spaceUsed(deps.box, deps.logDir, locale, deps.sizes) : "";
   return {
     title: text.title,
     body: lines + section + above + retry + rows + otherBoxSections(text.ways) + sizes,
@@ -236,7 +239,7 @@ export function startAgainDraw(
 export function recoveryApp(given: RecoveryDeps) {
   // The files of a box with a part still running may be in use, and its page says nothing of them.
   const place = given.box && !isStuck(given.state) ? readStartFailureBox(given.box) : undefined;
-  const deps: PageDeps = { ...given, place };
+  const deps = { ...given, place, sizes: spaceCache() };
   const app = new Hono();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active = 0;
@@ -276,6 +279,7 @@ export function recoveryApp(given: RecoveryDeps) {
     active++;
     try {
       await next();
+      if (form && c.res.ok) deps.sizes.clear();
     } finally {
       active--;
       arm();
