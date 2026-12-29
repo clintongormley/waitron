@@ -62,3 +62,8 @@ export async function changeTaxpayerDomicile(
     });
   return { changed: updated.length > 0 };
 }
+
+export async function setPreparationTaxId(tx: Transaction, taxId: string, personId: string) {
+  await tx.update(taxpayer).set({ taxId }).where(eq(taxpayer.id, 1));
+  await recordActivity(tx, { kind: "taxpayer.tax_id_changed", subjectId: "1", personId, data: {} });
+}

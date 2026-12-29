@@ -74,7 +74,9 @@ async function check(
   }
   return latest === undefined ||
     ambiguous ||
-    (latest.tax_id !== null && latest.tax_id !== normaliseTaxId(taxpayer.tax_id))
+    (context.source.environment !== "preproduction" &&
+      latest.tax_id !== null &&
+      latest.tax_id !== normaliseTaxId(taxpayer.tax_id))
     ? "invalid"
     : "passed";
 }

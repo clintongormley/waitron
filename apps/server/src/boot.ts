@@ -2426,6 +2426,21 @@ async function bootServer(
     {
       db,
       fiscal: enabledFiscal,
+      ...(config.onboardingIntent === "prepare" &&
+      config.environment === "preproduction" &&
+      !config.devMode
+        ? {
+            taxIdChange: {
+              nodeId: tradingContext.nodeId,
+              readClock: timeServiceSynchronised,
+              alone: (tx) => servesAlone(tx, tradingContext.nodeId),
+              busy: () =>
+                !cloudPrimary() ||
+                shutdown.status().phase !== "idle" ||
+                goLive.view().status === "running",
+            },
+          }
+        : {}),
       venueLocale,
       contentLanguageRules,
       contentLanguageNote,

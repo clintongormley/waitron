@@ -97,7 +97,7 @@ del PIN no necesitan esta confirmación.
 También confirmas antes de cambiar las copias de seguridad o la clave de las copias, descargar una copia de seguridad o archivos de recuperación
 o exportar la configuración o los datos de otro miembro del personal. La misma confirmación cubre conectar o desconectar proveedores de pagos,
 cambiar el servidor de correo o la conexión Cloud, activar el acceso remoto o el panel fuera del restaurante, preparar un servidor
-sustituto, instalar el certificado fiscal, cambiar la razón social, el domicilio fiscal o la cuenta bancaria y quitar un servidor.
+sustituto, instalar el certificado fiscal, cambiar el NIF en Preparación, la razón social, el domicilio fiscal o la cuenta bancaria y quitar un servidor.
 Usa tu contraseña o llave de acceso y, si tienes
 verificación en dos pasos, un código del autenticador o de recuperación. La confirmación cubre
 estas acciones en este navegador durante 15 minutos o hasta que termine tu sesión.

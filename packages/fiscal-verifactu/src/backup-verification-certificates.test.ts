@@ -18,7 +18,7 @@ import { verifyBackupFiscalCertificates } from "./backup-verification-certificat
 const authority = makeAuthority();
 const candidate = authority.issue({ passphrase: "private-passphrase-sentinel" });
 const older = authority.issue();
-const foreign = authority.issue({ organizationIdentifier: "VATES-A11111111" });
+const foreign = authority.issue({ organizationIdentifier: "VATES-A12345674" });
 const personal = authority.issue({ organizationIdentifier: null, organisation: null });
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 const key = Buffer.alloc(32, 23).toString("base64");
@@ -231,9 +231,14 @@ it("does not turn failed reads into certificate corruption", async () => {
   both((db) => db.exec("drop table nodes"));
   await expect(verify()).rejects.toThrow();
 });
-it("binds the recorded certificate taxpayer to the captured taxpayer", async () => {
+it("binds the recorded certificate taxpayer to the captured taxpayer in production", async () => {
   await capture(foreign);
-  expect(await verify()).toBe("invalid");
+  expect(await verify({ environment: "production" })).toBe("invalid");
+});
+it("keeps a saved certificate after a tax ID correction in Preparation", async () => {
+  await capture();
+  both((db) => db.exec("update taxpayer set tax_id='11111111H' where id=1"));
+  expect(await verify({ environment: "preproduction" })).toBe("passed");
 });
 it("accepts a personal certificate without inventing a subject taxpayer", async () => {
   await capture(personal);

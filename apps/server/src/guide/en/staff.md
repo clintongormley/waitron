@@ -94,7 +94,8 @@ this confirmation. You also confirm before you change backups or the backup key,
 configuration or another staff member's data. The same window
 covers connecting or disconnecting payment providers, changing the mail server or Cloud
 connection, turning on remote access or the Dashboard outside the restaurant, preparing a replacement box, installing a tax certificate,
-changing the legal name, registered address or bank account and removing a box. Use your password or passkey, plus an
+changing the tax ID in Preparation, the legal name, the registered address or the bank account
+and removing a box. Use your password or passkey, plus an
 authenticator or recovery code if your account uses one. The
 confirmation covers these actions in this browser for 15 minutes, or until your session ends.
 Signing in to the Dashboard with your password or passkey also counts for 15 minutes. Google

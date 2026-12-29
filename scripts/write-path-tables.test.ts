@@ -54,9 +54,8 @@ const REPO_ROOT = join(import.meta.dirname, "..");
  *   `packages/provisioning/src/venue-apply.ts`   creates taxpayer and node rows for setup, the CLI
  *                                                and the fiscal-readiness runner. It creates
  *                                                invoice series when no module owns them.
- *   `packages/provisioning/src/taxpayer-name.ts` changes the taxpayer's legal name or registered
- *                                                address, from the dashboard's legal-name and
- *                                                registered-address routes.
+ *   `packages/provisioning/src/taxpayer-name.ts` changes the legal name, registered address or
+ *                                                Preparation tax ID from Business details.
  *   `packages/db/src/node-identity.ts`           stamps a node's public key, from the setup-mode
  *                                                provision route.
  *   `packages/db/src/reserved-identity.ts`       writes dormant node rows for spare join and replaces

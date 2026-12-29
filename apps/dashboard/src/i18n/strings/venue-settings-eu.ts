@@ -54,6 +54,17 @@ export const basqueVenueSettings = {
   "venue_details.dayCutover": "Negozio-egunaren hasiera",
   "venue_details.address": "Helbidea",
   "venue_details.legal_name": "Legezko izena",
+  "venue_details.change_tax_id": "Aldatu IFZ",
+  "venue_details.tax_id_invalid": "IFZ hau ez da baliozkoa.",
+  "venue_details.tax_id_unchanged": "Hori da egungo IFZ.",
+  "venue_details.tax_id_changed": "IFZ beste saio batean aldatu da.",
+  "venue_details.tax_id_not_saved": "Ezin izan da IFZren aldaketa berretsi.",
+  "venue_details.tax_id_spare": "IFZ ez da aldatu. Jatetxe honek beste Waitron zerbitzari bat du.",
+  "venue_details.tax_id_live": "IFZ ezin da aldatu jatetxea «Zerbitzuan» moduan dagoenean.",
+  "venue_details.tax_id_busy":
+    "IFZ ez da aldatu. Waitron zerbitzaria beste aldaketa bat amaitzen ari da.",
+  "venue_details.tax_id_clock":
+    "IFZ ez da aldatu. Waitron zerbitzariak ezin izan du ordua egiaztatu.",
   "venue_details.tax_id": "IFZ",
   "venue_details.country": "Herrialdea",
   "venue_details.change_legal_name": "Aldatu legezko izena",

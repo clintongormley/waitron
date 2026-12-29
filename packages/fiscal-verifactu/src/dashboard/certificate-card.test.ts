@@ -17,7 +17,7 @@ type Settle = { resolve(value: CertificateCardView): void; reject(reason: unknow
 const healthy: Installed = {
   kind: "representante",
   organisation: "BAR LUCÍA S.L.",
-  taxId: "B12345678",
+  taxId: "B12345674",
   taxIdMatches: true,
   issuer: "AC Representación (FNMT-RCM)",
   validFrom: "2025-10-03T08:00:00.000Z",
@@ -115,7 +115,7 @@ describe("dashboard-aeat-certificate-card", () => {
     expect(help.guideHref).toBe("/help/en/aeat-certificate#diagnosis");
     expect(rows(card)).toEqual({
       "Issued to": "BAR LUCÍA S.L.",
-      "Tax ID": "B12345678 · matches the business",
+      "Tax ID": "B12345674 · matches the business",
       Type: "Representative (representante)",
       "Issued by": "AC Representación (FNMT-RCM)",
       "Valid from": "3 Oct 2025",
@@ -143,7 +143,7 @@ describe("dashboard-aeat-certificate-card", () => {
     );
     const r = rows(card);
     expect(r.Type).toBe("Company seal (sello)");
-    expect(r["Tax ID"]).toBe("B12345678 · does not match the business");
+    expect(r["Tax ID"]).toBe("B12345674 · does not match the business");
     expect(r.Installed).toBe("14 Nov 2025, 10:12 · Marta Soler");
     expect(r["Last accepted filing"]).toBe("None since it was installed");
   });
@@ -475,7 +475,7 @@ describe("dashboard-aeat-certificate-card", () => {
     expect(text(card, "h2")).toBe("Certificado de la AEAT");
     expect(rows(card)).toEqual({
       "Emitido a": "BAR LUCÍA S.L.",
-      NIF: "B12345678 · coincide con el negocio",
+      NIF: "B12345674 · coincide con el negocio",
       Tipo: "Representante",
       "Emitido por": "AC Representación (FNMT-RCM)",
       "Válido desde": "3 oct 2025",
@@ -492,4 +492,12 @@ it("shows the Galician certificate and remaining validity", async () => {
   const { card } = await mount(async () => view({}));
   expect(text(card, "h2")).toBe("Certificado da AEAT");
   expect(text(card, "dd[data-test=valid-until]")).toContain("quedan 350 días");
+});
+
+it("updates the match when Business details changes the tax ID", async () => {
+  const { card, request } = await mount(async () => view({}));
+  expect(rows(card)["Tax ID"]).toContain("matches the business");
+  request.mockResolvedValue(view({ taxIdMatches: false }));
+  document.dispatchEvent(new Event("venue-identity-changed"));
+  await expect.poll(() => rows(card)["Tax ID"]).toContain("does not match");
 });

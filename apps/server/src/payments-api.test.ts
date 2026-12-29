@@ -6,7 +6,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, onTestFinished } from "vitest";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import {
   departments,
@@ -67,7 +67,11 @@ import {
   nodeId as brandNodeId,
 } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
-import { verifactuRecords } from "@waitron/fiscal-verifactu";
+import { invoiceSeries, stampDeployment } from "@waitron/db";
+import { readBankAccount } from "@waitron/provisioning";
+import { mountVenueSettingsApi } from "./venue-settings-api.js";
+import { seedNamedFixtureSif } from "@waitron/fiscal-verifactu/test/sif-fixture.js";
+import { FISCAL_SLOT, verifactuRecords } from "@waitron/fiscal-verifactu";
 import { DEFAULT_DEVICE_PROFILES } from "@waitron/layouts";
 import { mountPaymentsApi } from "./payments-api.js";
 import { deleteDevice } from "./device-delete.js";
@@ -127,11 +131,11 @@ interface Venue {
   staffCookie: string;
 }
 
-async function seedVenueWithStaff(): Promise<Venue> {
+async function seedVenueWithStaff(taxId = nextNif()): Promise<Venue> {
   // Through the table definition: `taxpayer.created_at` is a `$defaultFn` generator a raw insert never reaches.
   await suite.db
     .insert(taxpayer)
-    .values({ id: 1, country: "ES", taxId: nextNif(), legalName: "Deli Test SL" });
+    .values({ id: 1, country: "ES", taxId, legalName: "Deli Test SL" });
   await seedVenue(suite.db, {
     name: "Bar",
     timeZone: "Europe/Madrid",
@@ -2441,6 +2445,151 @@ describe("reader delete", () => {
     expect(await again.json()).toEqual({ error: { code: "reader.not_found", params: { id } } });
     expect(removed).toEqual([ref]);
   });
+
+  async function taxIdWindow() {
+    const release = await import("@waitron/fiscal-verifactu/src/hour-release.js");
+    const spy = vi.spyOn(release, "readHourRelease").mockReturnValue({
+      instantMs: Date.now() - 60000,
+      committedAt: new Date(Date.now() - 60000).toISOString(),
+      sourceCommit: "a".repeat(40),
+      generator: "scripts/generate-hour-release.mjs:v1",
+      generatorSha256: "b".repeat(64),
+    });
+    onTestFinished(() => void spy.mockRestore());
+    const venue = await seedVenueWithStaff("B12345674");
+    const { seat } = unpairingSeat(async () => {
+      throw new Error("outage");
+    });
+    const app = mountApp(venue, [seat]);
+    const db = suite.db;
+    const nodeId = brandNodeId(venue.nodeId);
+    await stampDeployment(db, "preproduction");
+    const expected = (await db.select().from(taxpayer))[0]!.taxId;
+    await db.insert(invoiceSeries).values({ nodeId, code: "F-00010", purpose: "standard" });
+    await withTransaction(db, (tx) =>
+      seedNamedFixtureSif(tx, {
+        nodeId,
+        taxpayerNif: expected,
+        softwareId: "W1",
+        installationIdentity: "00010",
+      }),
+    );
+    const access = {
+      nodeId,
+      readClock: async () => true,
+      alone: async () => true,
+      busy: () => false,
+    };
+    mountVenueSettingsApi(app, { db, fiscal: FISCAL_SLOT, taxIdChange: access }, noopLog);
+    const { id } = await pairedReader(app, venue);
+    const url = "/management-api/venue-details/tax-id";
+    const cookie = venue.managerCookie;
+    const save = (taxId = "11111111h", shown = expected) =>
+      send(app, "PUT", url, { cookie, body: { expected: shown, taxId } });
+    return {
+      access,
+      save,
+      expected,
+      expire: () => withTransaction(db, (tx) => setFreshManagementSignIn(tx, cookie, false)),
+      id,
+      bank: () =>
+        send(app, "PUT", "/management-api/venue-details/bank-account", {
+          cookie,
+          body: {
+            iban: "ES9121000418450200051332",
+            bankName: "",
+            expected: { iban: "", bankName: "" },
+          },
+        }),
+    };
+  }
+
+  it("refuses a tax ID change with a spare, a busy box or unchecked time", async () => {
+    const { access, save } = await taxIdWindow();
+    access.alone = async () => false;
+    expect(await (await save()).json()).toMatchObject({ error: { params: { reason: "spare" } } });
+    access.alone = async () => true;
+    access.busy = () => true;
+    expect(await (await save()).json()).toMatchObject({ error: { params: { reason: "busy" } } });
+    access.busy = () => false;
+    access.readClock = async () => false;
+    expect(await (await save()).json()).toMatchObject({
+      error: { params: { reason: "second_clock_missing" } },
+    });
+    expect(await sealedStripe()).not.toBeNull();
+  });
+
+  it.each([false, true])(
+    "rechecks sign-in for a tax ID change, expires during clock read %s",
+    async (during) => {
+      const { access, save, expire } = await taxIdWindow();
+      if (!during) await expire();
+      const read = vi.fn(() => expire().then(() => true));
+      access.readClock = read;
+      expect(await (await save(undefined, during ? undefined : "B87654323")).json()).toMatchObject({
+        error: { code: "management_session.proof_required" },
+      });
+      expect(read).toHaveBeenCalledTimes(during ? 1 : 0);
+    },
+  );
+
+  it("validates the new tax ID against the venue country", async () => {
+    const { save } = await taxIdWindow();
+    expect(await (await save(undefined, "B87654323")).json()).toMatchObject({
+      error: { code: "venue.detail_changed" },
+    });
+    expect(await (await save("11111111X")).json()).toMatchObject({
+      error: { code: "venue.detail_invalid", params: { field: "taxId" } },
+    });
+  });
+
+  it("keeps the connected provider, reader and bank account without hardware permission", async () => {
+    const window = await taxIdWindow();
+    expect((await window.bank()).status).toBe(200);
+    const provider = await sealedStripe();
+    expect(provider).not.toBeNull();
+    const reader = await readerRow(window.id);
+    expect(reader.active).toBe(true);
+    const bank = await readBankAccount(suite.db);
+    expect(bank?.iban).toBe("ES9121000418450200051332");
+    await withTransaction(suite.db, (tx) =>
+      removeBuiltInPermissionForTest(tx, "manager", "hardware.manage"),
+    );
+    const start = evicted.length;
+    expect(await (await window.save()).json()).toMatchObject({
+      model: { issuer: { taxId: "11111111H" }, bankAccount: { iban: bank!.iban } },
+    });
+    expect(await sealedStripe()).toEqual(provider);
+    expect(await readerRow(window.id)).toEqual(reader);
+    expect(await readBankAccount(suite.db)).toEqual(bank);
+    expect(evicted.slice(start)).toEqual([]);
+    expect(await (await window.save(undefined, "11111111H")).json()).toMatchObject({
+      error: { params: { reason: "unchanged" } },
+    });
+    const events = await readActivityForSubject(suite.db, { kind: "taxpayer", id: "1" });
+    expect(events.at(-1)).toMatchObject({
+      kind: "taxpayer.tax_id_changed",
+      personId: expect.any(String),
+    });
+    expect(events.at(-1)!.data).toEqual({});
+  });
+
+  it.each([false, true])(
+    "requires venue settings permission, withdrawn during clock read %s",
+    async (during) => {
+      const { access, save, expected } = await taxIdWindow();
+      const revoke = () =>
+        withTransaction(suite.db, (tx) =>
+          removeBuiltInPermissionForTest(tx, "manager", "venue.configure"),
+        );
+      if (!during) await revoke();
+      const read = vi.fn(() => revoke().then(() => true));
+      access.readClock = read;
+      expect((await save()).status).toBe(403);
+      expect(read).toHaveBeenCalledTimes(during ? 1 : 0);
+      expect(await suite.db.select().from(taxpayer)).toMatchObject([{ taxId: expected }]);
+    },
+  );
 
   it("answers reader.unpair_failed when the provider call fails, the switch-off before it committed and the reader not deleted", async () => {
     const venue = await seedVenueWithStaff();

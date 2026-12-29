@@ -26,6 +26,7 @@ export type {
   FiscalCertificateReminder,
   FiscalCertificateSeat,
   FiscalContribution,
+  PreparationTaxIdChange,
   FiscalDeclarationsSeat,
   FiscalDutyDeps,
   FiscalDutyLog,

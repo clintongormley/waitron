@@ -1,5 +1,8 @@
 import { FirstListRead } from "../widgets/first-list-read.js";
-import type { VenueConnectionFailure } from "@waitron/dashboard-kit";
+import type {
+  VenueConnectionFailure,
+  DashboardPermissionContinuation,
+} from "@waitron/dashboard-kit";
 import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
   dashboardReadNotice,
@@ -51,6 +54,7 @@ import {
 } from "./venue-details-form.js";
 import "./bank-account-dialog.js";
 import "./legal-name-dialog.js";
+import "./tax-id-dialog.js";
 import "./registered-address-dialog.js";
 import { businessCard, businessCardStyles } from "./venue-business-card.js";
 import type { TaxpayerField, VenueIdentityChanged } from "./taxpayer-field-dialog.js";
@@ -61,6 +65,8 @@ function withTaxpayerField(
   field: TaxpayerField,
 ): VenueDetailsModel {
   switch (field) {
+    case "taxId":
+      return { ...target, issuer: { ...target.issuer, taxId: source.issuer.taxId } };
     case "legalName":
       return { ...target, issuer: { ...target.issuer, legalName: source.issuer.legalName } };
     case "taxpayerDomicile":
@@ -122,6 +128,7 @@ export class VenueDetailsPanel extends LitElement {
         min-width: 0;
       }
       /* Its dialog opens in the top layer; out of the grid's flow it adds no second gap between cards. */
+      dashboard-tax-id-dialog,
       dashboard-legal-name-dialog,
       dashboard-registered-address-dialog,
       dashboard-bank-account-dialog {
@@ -169,6 +176,7 @@ export class VenueDetailsPanel extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @property({ attribute: false }) section: "business" | "venue" = "venue";
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) lateRefusalFor?: (key: StringKey) => () => void;
@@ -178,6 +186,7 @@ export class VenueDetailsPanel extends LitElement {
   #registeredAddressLoad?: Promise<AddressLookupProvider | undefined>;
   @state() private cloudAddressProvider?: AddressLookupProvider;
   @state() private addressAttribution?: string;
+  @state() private taxIdAvailable = false;
   @state() private model?: VenueDetailsModel;
   @state() private draft?: VenueDetailValues;
   @state() private submitting = false;
@@ -216,6 +225,7 @@ export class VenueDetailsPanel extends LitElement {
   constructor() {
     super();
     this.addEventListener("venue-settings-hidden", () => {
+      this.renderRoot.querySelector("dashboard-tax-id-dialog")?.dismiss();
       this.renderRoot.querySelector("dashboard-legal-name-dialog")?.dismiss();
       this.renderRoot.querySelector("dashboard-registered-address-dialog")?.dismiss();
       this.renderRoot.querySelector("dashboard-bank-account-dialog")?.dismiss();
@@ -246,6 +256,17 @@ export class VenueDetailsPanel extends LitElement {
     this.onConnectionFailure?.(isUnreachableReadError(failure?.error), () => this.#load());
   }
 
+  async #readTaxIdAvailability() {
+    const generation = this.#generation;
+    try {
+      const state = await this.api.taxIdChangeState();
+      if (generation !== this.#generation) return;
+      this.taxIdAvailable = state.available;
+    } catch (error) {
+      if (generation === this.#generation) this.#setReadError({ error });
+    }
+  }
+
   async #load(): Promise<boolean> {
     const generation = this.#generation;
     try {
@@ -259,6 +280,7 @@ export class VenueDetailsPanel extends LitElement {
         ({ place, model }) => {
           if (generation !== this.#generation) return;
           this.#show(place, model);
+          if (this.section === "business" && !this.readOnly) void this.#readTaxIdAvailability();
           this.#setReadError(null);
         },
         { scope: this.section },
@@ -680,6 +702,13 @@ export class VenueDetailsPanel extends LitElement {
                 this.readOnly
                   ? undefined
                   : {
+                      taxId: this.taxIdAvailable
+                        ? changeBusiness((shown) =>
+                            this.renderRoot
+                              .querySelector("dashboard-tax-id-dialog")
+                              ?.start(shown.issuer.taxId, this.permissionContinuation),
+                          )
+                        : undefined,
                       legalName: changeBusiness((shown) =>
                         this.renderRoot
                           .querySelector("dashboard-legal-name-dialog")
@@ -696,6 +725,12 @@ export class VenueDetailsPanel extends LitElement {
                       ),
                     },
               )}
+              <dashboard-tax-id-dialog
+                .api=${this.api}
+                .lateRefusalFor=${this.lateRefusalFor}
+                @venue-identity-changed=${identityChanged("taxId")}
+                @venue-identity-stale=${identityStale}
+              ></dashboard-tax-id-dialog>
               <dashboard-legal-name-dialog
                 .api=${this.api}
                 .lateRefusalFor=${this.lateRefusalFor}

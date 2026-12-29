@@ -16,15 +16,17 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueDetailsModel } from "../api/venue-api.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+
+const waitCancelled = new DOMException("Retry cancelled", "AbortError");
 
 export interface VenueIdentityChanged {
   model: VenueDetailsModel;
 }
 
-export type TaxpayerField = "legalName" | "taxpayerDomicile" | "bankAccount";
+export type TaxpayerField = "taxId" | "legalName" | "taxpayerDomicile" | "bankAccount";
 
 export interface TaxpayerFieldSettings<V = string> {
   /** The field a `venue.detail_invalid` refusal names when it is this dialog's. */
@@ -34,7 +36,7 @@ export interface TaxpayerFieldSettings<V = string> {
   /** Names the dialog's `data-test` hooks: `<dataTest>-dialog`, `save-<dataTest>`, `cancel-<dataTest>`. */
   dataTest: string;
   heading: StringKey;
-  note: StringKey;
+  note?: StringKey;
   changedElsewhere: StringKey;
   /** Reported when a save is refused after its dialog has closed. */
   notSaved: StringKey;
@@ -69,7 +71,7 @@ export function normalizedText(value: string): string {
 
 /** Changes one taxpayer field. On success it sends a bubbling, composed `venue-identity-changed`
  *  carrying the answered model, so the panel and the dashboard banner can show the new value.
- *  A `venue.detail_changed` refusal sends a bubbling, composed `venue-identity-stale`, so both
+ *  A stale value sends a bubbling, composed `venue-identity-stale`, so both
  *  read the stored value again. */
 export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends LitElement {
   protected abstract readonly settings: TaxpayerFieldSettings<V>;
@@ -125,6 +127,9 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
       :host {
         display: contents;
       }
+      wt-dialog::part(dialog) {
+        width: var(--wt-modal-compact-width);
+      }
       .note {
         margin: var(--wt-space-3) 0 0;
         color: var(--wt-color-text-muted);
@@ -141,12 +146,33 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
   @state() private busy = false;
   /** A refusal's sentence by field name, kept until a field changes or Save is pressed again. */
   @state() private refusal: Record<string, string> = {};
-  @state() private bottom = "";
+  @state() protected bottom = "";
+  protected refusalMessage(code: string, _reason: unknown): string {
+    void _reason;
+    return code === "venue.detail_changed" ? t(this.settings.changedElsewhere) : codeMessage(code);
+  }
 
   readonly #feedback = new FormFeedback(this);
   #scope?: DraftScope<Snapshot<Draft, V>>;
   #leave?: LeaveCoordinator;
   #opening = 0;
+  @state() private cancelWait?: () => void;
+  protected readonly wait = (ms: number) =>
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.cancelWait = undefined;
+        resolve();
+      }, ms);
+      this.cancelWait = () => {
+        clearTimeout(timer);
+        this.cancelWait = undefined;
+        reject(waitCancelled);
+      };
+    });
+  protected currentOpening() {
+    const id = this.#opening;
+    return () => this.#opening === id;
+  }
 
   show(stored: V): void {
     if (this.opened !== null) return;
@@ -194,6 +220,7 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
   }
 
   #close(): void {
+    this.cancelWait?.();
     this.#opening += 1;
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -206,6 +233,10 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
     return this.renderRoot.querySelector<WtDialog>("wt-dialog");
   }
 
+  readonly #stopAndClose = (reason: LeaveReason) => {
+    this.cancelWait?.();
+    return this.#beforeClose(reason);
+  };
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
     !this.#leave ||
     !this.#scope ||
@@ -269,15 +300,19 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
       this.#close();
     } catch (error) {
       const code = codeOf(error);
-      if (code === "venue.detail_changed")
+      if (
+        code === "venue.detail_changed" ||
+        (code === "sif.identity_change_waiting" && paramsOf(error)?.reason === "head_moved")
+      )
         this.dispatchEvent(
           new CustomEvent("venue-identity-stale", { bubbles: true, composed: true }),
         );
       if (opening !== this.#opening) {
-        reportLateRefusal?.();
+        if (!(error instanceof DOMException && error.name === "AbortError")) reportLateRefusal?.();
         return;
       }
       this.busy = false;
+      if (error === waitCancelled) return;
       const params =
         typeof error === "object" && error !== null
           ? (error as { params?: Record<string, unknown> }).params
@@ -300,8 +335,7 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
         );
         await this.#focusField(Object.keys(this.refusal)[0]!);
       } else {
-        this.bottom =
-          code === "venue.detail_changed" ? t(this.settings.changedElsewhere) : codeMessage(code);
+        this.bottom = this.refusalMessage(code, params?.reason);
       }
     }
   }
@@ -329,8 +363,8 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
       data-test="${settings.dataTest}-dialog"
       heading=${t(settings.heading)}
       .open=${open}
-      .dismissible=${!this.busy}
-      .beforeClose=${this.#beforeClose}
+      .dismissible=${!this.busy || !!this.cancelWait}
+      .beforeClose=${this.#stopAndClose}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (event.target === event.currentTarget) this.#close();
@@ -339,19 +373,19 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
       ${
         open
           ? html`${this.renderFields({
-                draft: this.draft,
-                errors,
-                busy: this.busy,
-                change: (draft) => this.#change(draft),
-                submitOnEnter: (event) =>
-                  submitOnEnter(
-                    event,
-                    this.renderRoot.querySelector<HTMLElement>(
-                      `[data-test=save-${settings.dataTest}]`,
-                    ),
+              draft: this.draft,
+              errors,
+              busy: this.busy,
+              change: (draft) => this.#change(draft),
+              submitOnEnter: (event) =>
+                submitOnEnter(
+                  event,
+                  this.renderRoot.querySelector<HTMLElement>(
+                    `[data-test=save-${settings.dataTest}]`,
                   ),
-              })}
-              <p class="note">${t(settings.note)}</p>`
+                ),
+            })}
+            ${settings.note ? html`<p class="note">${t(settings.note)}</p>` : nothing}`
           : nothing
       }
       <wt-form-actions slot="footer" .error=${bottom}>
@@ -359,12 +393,13 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
           slot="cancel"
           variant="secondary"
           data-test="cancel-${settings.dataTest}"
-          ?disabled=${this.busy}
+          ?disabled=${this.busy && !this.cancelWait}
           @click=${() => void this.#dialog()?.requestClose("cancel")}
           >${t("action.cancel")}</wt-button
         >
         <wt-button
           data-test="save-${settings.dataTest}"
+          ?loading=${this.busy}
           variant=${action.variant}
           ?disabled=${action.unchanged || this.busy || Object.keys(own).length > 0}
           @click=${() => void this.#save()}

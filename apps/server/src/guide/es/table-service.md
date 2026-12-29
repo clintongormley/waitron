@@ -336,6 +336,10 @@ texto que busca y la sugerencia que elijas, si eliges alguna.
 Abre **Ajustes del local → Negocio**. Para actualizar la razón social, elige **Cambiar** junto a
 **Razón social** después de inscribir la nueva razón social en la Agencia Tributaria.
 
+Si has hecho las pruebas con un NIF incorrecto, elige **Cambiar** junto a **NIF** mientras sigas
+en Preparación.
+Las facturas anteriores conservan el NIF antiguo.
+
 Cada factura completa muestra el domicilio fiscal de tu negocio. Si es incorrecto o está
 incompleto, elige **Cambiar** junto a **Domicilio fiscal del negocio**. Si usas **Igual que la dirección del local**, corrige antes la dirección del
 local. Las facturas que se emitan después

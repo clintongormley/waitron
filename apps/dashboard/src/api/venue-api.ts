@@ -13,8 +13,11 @@ import type {
 } from "@waitron/shared";
 import type { PlanPlacement } from "@waitron/ui";
 import type { DepartmentReceiptModel as DepartmentReceiptSettings } from "./department-receipts.js";
+import { codeOf, paramsOf } from "../i18n/codes.js";
 import { PaymentsApi } from "./payments-api.js";
 import type { PrintJobPreview, PrintPaperWidth } from "./printing-api.js";
+
+const taxIdPath = "/management-api/venue-details/tax-id";
 
 export interface VenueDetailValues {
   name: string;
@@ -274,6 +277,29 @@ export class VenueApi extends PaymentsApi {
     input: VenueDetailWrite,
   ): Promise<{ changed: boolean; model: VenueDetailsModel }> {
     return this.#request("/management-api/venue-details", "PATCH", input);
+  }
+  taxIdChangeState(): Promise<{ available: boolean }> {
+    return this.#request(taxIdPath, "GET", undefined, { passive: true });
+  }
+  async changeTaxId(
+    input: { taxId: string; expected: string },
+    current = () => true,
+    wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  ) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.#request<{ model: VenueDetailsModel }>(taxIdPath, "PUT", input);
+      } catch (error) {
+        const code = codeOf(error);
+        const reason = paramsOf(error)?.reason;
+        const used =
+          (code === "sif.allocation_invalid" && reason === "series_collision") ||
+          (code === "sif.identity_change_waiting" && reason === "minute_in_use");
+        if (!used || attempt >= 2) throw error;
+        if (current()) await wait(60_000 - (Date.now() % 60_000));
+        if (!current()) throw new DOMException("Dialog closed", "AbortError");
+      }
+    }
   }
   renameTaxpayer(input: {
     legalName: string;

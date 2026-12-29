@@ -1,3 +1,4 @@
+import { changePreparationTaxId } from "./tax-id-change.js";
 import { countUnsent } from "./staff-notices.js";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { readActiveConflicts } from "./conflict-evidence.js";
@@ -58,6 +59,7 @@ export function makeVerifactuBackend({
  * take the host's deployment, so a preproduction box never files as production. */
 export const FISCAL_SLOT: FiscalContribution = {
   id: "verifactu",
+  changePreparationTaxId,
   activationReadiness: "accepted-test-submission",
   activationReadinessTarget: (secret) =>
     secret === undefined ? null : aeatEndpointFor("preproduction")(parseAeatCert(secret).certKind),

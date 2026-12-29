@@ -10,6 +10,7 @@ import {
 } from "@waitron/menu";
 import {
   readVenueSettings,
+  readTaxpayer,
   saveVenueFields,
   taxpayer,
   withTransaction,
@@ -21,6 +22,7 @@ import { getCountryPack } from "@waitron/country-packs";
 import type { FiscalContribution } from "@waitron/fiscal";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
 import {
+  setPreparationTaxId,
   changeTaxpayerDomicile,
   readPrivacyContact,
   renameTaxpayer,
@@ -29,6 +31,7 @@ import {
 } from "@waitron/provisioning";
 import {
   AppError,
+  type NodeId,
   FALLBACK_LOCALE,
   hasCode,
   isAppError,
@@ -78,6 +81,7 @@ const run = createErrorBoundary(
     "venue.detail_invalid": 400,
     "venue.detail_read_only": 400,
     "venue.detail_locked": 409,
+    "sif.identity_change_waiting": 409,
     "venue.detail_changed": 409,
   },
   "management.failed",
@@ -161,7 +165,7 @@ interface StoredTaxpayerFields {
 /** The new value of one taxpayer field and the value the page showed, both normalised. */
 function taxpayerFieldRequest(
   body: unknown,
-  field: keyof StoredTaxpayerFields,
+  field: keyof StoredTaxpayerFields | "taxId",
 ): { value: string; expected: string } {
   const invalid = (name: string, reason: string) =>
     new AppError("venue.detail_invalid", { field: name, reason });
@@ -223,6 +227,12 @@ export function mountVenueSettingsApi(
   deps: {
     db: Database;
     fiscal: FiscalContribution;
+    taxIdChange?: {
+      nodeId: NodeId;
+      readClock: () => Promise<boolean>;
+      busy: () => boolean;
+      alone: (tx: Transaction) => Promise<boolean>;
+    };
     addressLookup?: AddressLookupAccess;
     now?: () => Date;
     readBackupDeadlines?: () => BackupDeadlines;
@@ -486,6 +496,62 @@ export function mountVenueSettingsApi(
     write: async (tx, { expected, value, personId }) =>
       (await changeTaxpayerDomicile(tx, { expected, taxpayerDomicile: value, personId })).changed,
   });
+  const access = deps.taxIdChange;
+  const changeId = deps.fiscal.changePreparationTaxId;
+  const taxIdPath = "/management-api/venue-details/tax-id";
+  app.get(taxIdPath, (c) =>
+    run(c, log, async () => {
+      const result = await gated(requireManagementSession(c), async () => ({
+        available: !!access && !!changeId,
+      }));
+      return c.json(result);
+    }),
+  );
+  app.put(taxIdPath, (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const body = await readJsonBody<unknown>(c);
+      const { operatorId, taxId, expected } = await gated(sessionId, async (tx, operatorId) => {
+        await requireFreshManagementSignIn(tx, sessionId);
+        const { value, expected } = taxpayerFieldRequest(body, "taxId");
+        const current = withTaxpayer(await readTaxpayer(tx));
+        if (expected !== current.taxId)
+          throw new AppError("venue.detail_changed", { field: "taxId" });
+        const checked = getCountryPack(current.country)?.taxIdentifier?.validate(value);
+        if (!checked?.valid || checked.normalized === expected)
+          throw new AppError("venue.detail_invalid", {
+            field: "taxId",
+            reason: !value ? "required" : checked?.valid ? "unchanged" : "invalid",
+          });
+        return { operatorId, taxId: checked.normalized, expected };
+      });
+      if (!access || !changeId)
+        throw new AppError("sif.identity_change_waiting", { reason: "live" });
+      await changeId(deps.db, {
+        nodeId: access.nodeId,
+        operatorId,
+        taxId,
+        expected,
+        readClock: access.readClock,
+        check: async (tx) => {
+          await authorizeManager(tx, {
+            managementSessionId: sessionId,
+            permission: "venue.configure",
+          });
+          await requireFreshManagementSignIn(tx, sessionId);
+          if (access.busy()) throw new AppError("sif.identity_change_waiting", { reason: "busy" });
+          if (!(await access.alone(tx)))
+            throw new AppError("sif.identity_change_waiting", { reason: "spare" });
+        },
+        setTaxId: (tx, id) => setPreparationTaxId(tx, id, operatorId),
+      });
+      return c.json({
+        model: await gated(sessionId, (tx) =>
+          readVenueDetails(tx, (deps.now ?? (() => new Date()))()),
+        ),
+      });
+    }),
+  );
   app.put("/management-api/venue-details/bank-account", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);

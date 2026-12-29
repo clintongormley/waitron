@@ -1,4 +1,5 @@
 // The routes that start Go live, on the real server. The tax agency is `testing/go-live-agency.ts`.
+import { sealAeatSecret } from "@waitron/fiscal-verifactu";
 import { randomUUID } from "node:crypto";
 import { cpSync, existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -23,6 +24,7 @@ import {
 } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { resolveManagementSession, startManagementSession } from "@waitron/identity";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { payments } from "@waitron/payments";
 import { readGoLiveSwap } from "@waitron/provisioning";
@@ -35,6 +37,7 @@ import { startServer } from "./boot.js";
 import type { GoLiveKeep } from "./go-live.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
+import { sell } from "./testing/go-live.js";
 import * as box from "./testing/go-live-box.js";
 import { CERTIFICATE } from "./testing/go-live-agency.js";
 import { createHourTestClock } from "./testing/hour-test-clock.js";
@@ -697,4 +700,56 @@ it("sells nothing on live for what a till still holds from practice", LONG, asyn
   const tables = ["sales", "bill_payments", "verifactu_records", "working_orders"];
   expect(tables.map((table) => rowsIn(db, table).length)).toEqual([1, 1, 1, 1]);
   await close();
+});
+
+it("shows the retained certificate mismatch after a Preparation tax ID change", LONG, async () => {
+  const { pfx, passphrase } = makeAuthority().issue({
+    organizationIdentifier: "VATES-" + venue.taxId,
+  });
+  const practice = await box.openBox();
+  let before;
+  try {
+    await sell(practice.venue, "preproduction");
+    before = rowsIn(practice.venue, "verifactu_records");
+    expect(before).toHaveLength(1);
+    expect(filedInvoiceOf(practice.venue, String(before[0]!.sale_id)).issuerTaxId).toBe(
+      venue.taxId,
+    );
+    await sealAeatSecret(
+      { db: practice.venue, ring: loadKeyRing(await box.boxEnv()), nodeId: box.nodeId },
+      { pfxBase64: pfx.toString("base64"), passphrase, certKind: "sello" },
+    );
+  } finally {
+    await practice.close();
+  }
+  await served(async () => {
+    const headers = { cookie: owner, ...JSON_TYPE };
+    const card = () => box.read("/management-api/fiscal-certificate", { headers });
+    expect(await card()).toMatchObject({ installed: { taxId: venue.taxId, taxIdMatches: true } });
+    const url = "/management-api/venue-details/tax-id";
+    expect(await box.read(url, { headers })).toEqual({ available: true });
+    const body = JSON.stringify({ expected: venue.taxId, taxId: "11111111H" });
+    const wall = Date.now;
+    const later = vi.spyOn(Date, "now").mockImplementation(() => wall() + 60_000);
+    try {
+      expect(await box.answer(url, { method: "PUT", headers, body })).toMatchObject({
+        status: 200,
+        body: { model: { issuer: { taxId: "11111111H" } } },
+      });
+    } finally {
+      later.mockRestore();
+    }
+    expect(await card()).toMatchObject({ installed: { taxId: venue.taxId, taxIdMatches: false } });
+  });
+  const changed = await box.openBox();
+  try {
+    expect(rowsIn(changed.venue, "verifactu_records")).toEqual(before);
+    await sell(changed.venue, "preproduction");
+    const after = rowsIn(changed.venue, "verifactu_records");
+    expect(after).toEqual(expect.arrayContaining(before));
+    const sale = after.find((row) => row.id !== before[0]!.id)!;
+    expect(filedInvoiceOf(changed.venue, String(sale.sale_id)).issuerTaxId).toBe("11111111H");
+  } finally {
+    await changed.close();
+  }
 });
