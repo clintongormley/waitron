@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PassThrough } from "node:stream";
 import { afterAll, describe, expect, it, vi } from "vitest";
+import { TESTED_SYSTEM_DATE } from "../box/system/tested-date.mjs";
 import { runDeclarationCommand } from "../../packages/fiscal-verifactu/src/declaration/command.ts";
 import { withReleaseBlocker } from "../../packages/fiscal-verifactu/test/declaration.ts";
 import {
@@ -147,6 +148,7 @@ async function prepare({ answers, answer = "yes", version = "1.0.0", base } = {}
   const prompts = [];
   const ask = async (prompt) => {
     prompts.push(prompt);
+    printed.push("(asked)");
     return answer;
   };
   let error;
@@ -237,6 +239,15 @@ describe("prepareRelease", () => {
     expect(prompts).toHaveLength(1);
     expect(prompts[0]).toMatch(/yes/);
     expect(calls.at(-1).at(-2)).toBe(PR_BODY);
+  });
+
+  it("shows the box system's date before it asks for yes", async () => {
+    const { printed } = await prepare();
+    const [, day] = /^Box system: Debian fixes up to (\d{1,2} [A-Z][a-z]+ \d{4})\n$/.exec(
+      printed.at(-2),
+    );
+    expect(new Date(`${day} UTC`)).toEqual(new Date(TESTED_SYSTEM_DATE));
+    expect(printed.at(-1)).toBe("(asked)");
   });
 
   it("accepts an answer of yes surrounded by spaces", async () => {

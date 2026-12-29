@@ -7,6 +7,7 @@ import {
   isNumberedVersion,
   isStableVersion,
 } from "../box/release-list.mjs";
+import { TESTED_SYSTEM_DATE } from "../box/system/tested-date.mjs";
 import { isMainScript } from "../is-main-script.mjs";
 import { checkMaintenanceRelease, isMaintenanceBranch } from "./release-source.mjs";
 
@@ -94,6 +95,8 @@ export async function prepareRelease({ version, place, base = "main", run, ask, 
 
   const date = madridDate(now);
   print(run("pnpm", declarationArgs("show", version, place, date)));
+  const systemDay = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+  print(`Box system: Debian fixes up to ${systemDay.format(new Date(TESTED_SYSTEM_DATE))}\n`);
   const answer = await ask(`Type yes to sign the declaration for Waitron ${version}: `);
   if (answer.trim() !== "yes")
     throw new Error("the declaration was not signed; nothing was written");
