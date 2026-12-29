@@ -29,6 +29,7 @@ it.each([true, false])(
       nodeId: own ? cfg.nodeId : randomUUID(),
       startedAt: new Date().toISOString(),
     });
+    const restart = vi.fn();
     let file: string;
     await withTradingBootServer(
       {
@@ -39,7 +40,7 @@ it.each([true, false])(
         start: async (env) => {
           file = join(env.WAITRON_STATE_DIR!, "safe-mode.json");
           await writeFile(file, marker);
-          return startServer(env, env);
+          return startServer(env, env, { restart });
         },
       },
       async (base) => {
@@ -60,8 +61,23 @@ it.each([true, false])(
           headers: { cookie: MANAGEMENT_COOKIE + "=" + token },
         });
         expect.soft(bookings.status).toBe(own ? 404 : 200);
-        if (own) expect(await readFile(file, "utf8")).toBe(marker);
-        else await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
+        const end = (session: string) =>
+          fetch(base + "/api/box/end-safe-mode", {
+            method: "POST",
+            headers: { cookie: MANAGEMENT_COOKIE + "=" + session, origin: base },
+          });
+        if (own) {
+          const manager = await openFreshManagementSession(suite.db, "manager");
+          expect((await end(manager.token)).status).toBe(403);
+          expect(await readFile(file, "utf8")).toBe(marker);
+          expect(restart).not.toHaveBeenCalled();
+          expect((await end(token)).status).toBe(202);
+          expect(restart).toHaveBeenCalledExactlyOnceWith("restart");
+        } else {
+          expect((await end(token)).status).toBe(404);
+          expect(restart).not.toHaveBeenCalled();
+        }
+        await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
       },
     );
   },
