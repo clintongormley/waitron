@@ -174,7 +174,7 @@ export class OverviewScreen extends LitElement {
     const overdueOrders =
       hasReadError && this.overdueOrders?.length === 0 ? null : this.overdueOrders;
     return html`
-      <h1>${t("overview.title")}</h1>
+      <h1 tabindex="-1">${t("overview.title")}</h1>
       ${
         this.overview
           ? html`<p class="business-day" data-test="business-day">

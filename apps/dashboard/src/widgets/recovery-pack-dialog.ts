@@ -649,9 +649,11 @@ export class RecoveryPackDialog extends LitElement {
       >
       ${
         this.backupKeyUnchanged
-          ? html`<p class="warning" data-test="backup-key-unchanged" role="alert">
-              ${t("master_key_shown.backup_key_unchanged")}
-            </p>`
+          ? html`<wt-banner tone="warning"
+              ><span slot="message" data-test="backup-key-unchanged" role="alert">
+                ${t("master_key_shown.backup_key_unchanged")}
+              </span></wt-banner
+            >`
           : nothing
       }
       ${this.#keyBox(shown)}`;

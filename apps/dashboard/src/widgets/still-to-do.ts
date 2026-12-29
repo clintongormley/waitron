@@ -107,7 +107,14 @@ export class StillToDo extends LitElement {
       this.removed = dismissed ? task : undefined;
       if (dismissed) {
         this.#read++;
+        const index = this.rows.indexOf(task);
         this.rows = this.rows.filter((r) => r !== task);
+        await this.updateComplete;
+        const next = this.renderRoot.querySelectorAll<HTMLElement>("section wt-button:first-child")[
+          index
+        ];
+        if (next) next.focus();
+        else this.parentElement?.shadowRoot?.querySelector("h1")?.focus();
       } else await this.refresh();
     } catch (error) {
       this.failure = codeMessage(codeOf(error, "server.internal"));
@@ -133,7 +140,7 @@ export class StillToDo extends LitElement {
                         @click=${() => (row === "pack" ? this.downloadPack() : this.navigate(destinations[row]))}
                         >${t(`todo.${row}_action`)}</wt-button
                       >
-                      ${row === "pack" || row === "tills" ? nothing : html`<wt-button variant="ghost" data-test="dismiss" aria-label=${t("servers.join_dismiss") + " " + t(titles[row])} ?disabled=${this.busy} @click=${() => void this.#change(row, true)}>${t("servers.join_dismiss")}</wt-button>`}
+                      ${row === "pack" || row === "tills" ? nothing : html`<wt-button variant="ghost" data-test="dismiss" aria-label=${t("servers.join_dismiss") + ": " + t(titles[row])} ?disabled=${this.busy} @click=${() => void this.#change(row, true)}>${t("servers.join_dismiss")}</wt-button>`}
                     </div>
                   </section>`,
               )}

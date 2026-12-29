@@ -690,9 +690,11 @@ describe("confirming the new master key", () => {
     button(el, "make-pack")!.click();
     await expect.poll(() => inBox(el, "master-key")?.textContent).toBe(KEY);
     expect(seen).toHaveLength(1);
-    expect(words(el.shadowRoot!.querySelector("[data-test=backup-key-unchanged]"))).toBe(
-      "The box took the new master key, but backups still use the old backup key.",
-    );
+    expect(
+      words(
+        el.shadowRoot!.querySelector('wt-banner[tone="warning"] [data-test=backup-key-unchanged]'),
+      ),
+    ).toBe("The box took the new master key, but backups still use the old backup key.");
   });
 
   it("after two failed confirms, a status naming the new key as current but an older backup key shows the key and says the backup key stayed the same", async () => {

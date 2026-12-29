@@ -14367,10 +14367,25 @@ describe("Still to do on live Overview", () => {
     expect(root.querySelector("[data-test=stripe]")?.textContent).toContain("Stripe");
     root.querySelector<HTMLElement>("[data-test=dismiss]")!.click();
     await expect.poll(() => root.querySelector("wt-card")).toBeNull();
+    expect(overview(el)!.shadowRoot!.activeElement).toBe(
+      overview(el)!.shadowRoot!.querySelector("h1"),
+    );
     expect(api.dismissTask).toHaveBeenCalledWith("cards", true);
     root.querySelector<HTMLElement>("button[slot=action]")!.click();
     await expect.poll(() => root.querySelector("[data-test=stripe]")).toBeTruthy();
     expect(api.dismissTask).toHaveBeenLastCalledWith("cards", false);
+  });
+
+  it("names the dismissed task and moves focus to the next action", async () => {
+    const { el } = await enter(["cards", "email"]);
+    const root = tasks(el)!;
+    const dismiss = root.querySelector<HTMLElement>("[data-test=dismiss]")!;
+    expect
+      .soft(dismiss.getAttribute("aria-label"))
+      .toBe(t("servers.join_dismiss") + ": " + t("alerts.area.payments"));
+    dismiss.click();
+    await flush(el);
+    expect(root.activeElement).toBe(root.querySelector("[data-test=email]"));
   });
 
   it("shows actions in server order with no Dismiss for Tills", async () => {
