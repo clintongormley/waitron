@@ -9,6 +9,7 @@ import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   billAdvances,
   receivedBeforeTip,
+  tipUsedOf,
   refunds,
   billPayments,
   saleSettlements,
@@ -231,6 +232,7 @@ export async function readRefundableTenders(
             held: billPayments.held,
             workingOrderId: billPayments.workingOrderId,
             tip: billPayments.tip,
+            fingerprint: billPayments.fingerprint,
           })
           .from(billPayments)
           .where(inArray(billPayments.id, billIds));
@@ -252,6 +254,12 @@ export async function readRefundableTenders(
             )
         ).map((row) => ({ ...row, amount: centsToDecimal(row.amount) }));
 
+  // A tip used for the bill goes back after the money guests paid.
+  const tipsUsed = new Set(
+    originalBills.flatMap(({ id, fingerprint }) => (tipUsedOf(fingerprint) ? [id] : [])),
+  );
+  const isTipUsed = (row: (typeof rows)[number]) => Number(tipsUsed.has(row.billPaymentId ?? ""));
+  rows.sort((a, b) => isTipUsed(a) - isTipUsed(b));
   const used = usedByPayment(tx, originalBills);
   const blocked = emergencyRefundTenders(tx, [saleId]);
   const result: RefundableTender[] = [];
