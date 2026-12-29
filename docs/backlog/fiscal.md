@@ -1558,12 +1558,14 @@ lane L `questions.md`, "WATCHER 2026-11-23 13:47"). When the same ticket also ca
 discount, every line weighs its menu price, so that discount is shared too: the watcher's call
 following the owner's O1 rule ("its the proportions which matter", said about goodwill money back),
 not the owner's own answer (O3, "WATCHER 2026-11-23 16:05"); the owner landed #4166 on 2026-11-23 with it
-listed as the watcher's call. A free item comes back with the
-ticket's paid dishes, never on its own: the owner's words, on a €10 salad returned from a ticket
-with a free €2 water, "they would have to return both, and get the 10€ back" (O4, "WATCHER
-2026-11-23 14:17"). That it goes with the last paid dish, and that Cancel and refund of that dish
-is refused once the free item was served, pointing staff to Correct invoice, are the watcher's
-calls ("WATCHER 2026-11-23 15:17"), listed as such in #4166 when the owner landed it. (2026-11-25: the two buttons became one Give money back, PR 2 of [docs/superpowers/plans/2026-11-24-give-money-back.md](../superpowers/plans/2026-11-24-give-money-back.md).) Question 14 of the
+listed as the watcher's call. A waiting free item comes back with the
+last paid dishes, never on its own. On a €10 salad with a free €2 water the owner said
+"they would have to return both, and get the 10€ back" (O4, "WATCHER 2026-11-23 14:17").
+If staff already served the water, leave it on the bill for free. On the order and at Finish
+table, refund what was paid less the cost of the dishes left. The missing salad still gives
+€10 back. This replaces the served-water refusal in #4166
+([A2377](../superpowers/plans/2026-12-24-h-a2377-free-served.md), #7117 for Finish table,
+watcher 29 December 2026 at 01:49 for the order, A2421). Question 14 of the
 [19 November sheet](../compliance/2026-11-19-adviser-meeting.md) asks the adviser to confirm.
 [Plan](../superpowers/plans/2026-11-19-adviser-goodwill-corrective.md).
 

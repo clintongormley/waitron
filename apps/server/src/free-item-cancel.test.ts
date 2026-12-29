@@ -1,9 +1,10 @@
-import { refundAdjustmentCash } from "./testing/full-invoice-give-back.js";
+import { specTillApp } from "./testing/spec-till-app.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { adjustments } from "@waitron/adjustments";
 import {
+  billPayments,
   lineServiceCancellations,
   parties,
   printJobs,
@@ -16,7 +17,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { kitchenNotices } from "@waitron/venue-service";
-import { cancelRefundShare, decimalToCents, rowCancelRefund } from "@waitron/shared";
+import { readBillBalance } from "./bill-balance.js";
 import { setTakeawayVatRate } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { applyAdjustment } from "./adjustments-apply.js";
@@ -32,9 +33,10 @@ import {
   type AdjustmentVenue,
   type RoundLine,
 } from "./testing/adjustment-venue.js";
-import { cashPayment, send } from "./testing/bill-venue.js";
+import { cashPayment, refundAsManager, send } from "./testing/bill-venue.js";
 import {
-  cancelItemForTest,
+  cancelReasonId,
+  settleCancelledCash,
   cancelItemHttp,
   cancelItemsRequest,
   GIVE_AWAY_REASON,
@@ -55,8 +57,6 @@ import {
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
-// O4 (plan 2026-11-19-adviser-goodwill-corrective §4.3.1): a free item holding a share of the price
-// paid comes back, with Refund, only together with the last paid dish of its bill.
 let venue: AdjustmentVenue;
 
 useVenueDb({
@@ -144,18 +144,29 @@ function dish(t: Ticket, name: string, nth = 0) {
   return t.dishes.filter((row) => row.name === name)[nth]!;
 }
 
-/** Cancel and keep the charge, with the Refund tick unless `refund` is false. */
-function cancel(
+async function cancel(
   t: Ticket,
-  line: { lineNo: number },
+  line: { lineNo: number; id: string },
   options: {
-    refund?: boolean;
-    withFree?: string[];
+    keep?: boolean;
+    together?: string[];
     quantity?: string;
     lineIds?: string[];
     preparationStarted?: boolean;
   } = {},
 ) {
+  if (options.together) {
+    const request = await cancelItemsRequest(
+      venue.db,
+      t.billId,
+      [options.lineIds ?? line.id, ...options.together],
+      {
+        reasonId: venue.reasonId.houseVoid,
+        preparationStarted: options.preparationStarted,
+      },
+    );
+    return send(venue.app, venue.cookie.manager, "POST", request.path, request.body);
+  }
   return cancelItemHttp(
     venue.db,
     venue.app,
@@ -164,10 +175,8 @@ function cancel(
     line.lineNo,
     options.quantity,
     {
-      outcome: "keep_charge",
+      outcome: options.keep ? "keep_charge" : "remove_charge",
       reasonId: venue.reasonId.houseVoid,
-      ...(options.refund === false ? {} : { refundHandoff: true }),
-      ...(options.withFree === undefined ? {} : { withFree: options.withFree }),
       ...(options.lineIds === undefined ? {} : { lineIds: options.lineIds }),
       ...(options.preparationStarted === undefined
         ? {}
@@ -207,7 +216,7 @@ async function written(t: Ticket) {
       await venue.db.select().from(adjustments).where(eq(adjustments.workingOrderId, t.billId))
     )
       .filter((row) => row.action === "cancel")
-      .map((row) => ({ lineId: row.lineId, refundValue: row.refundValue })),
+      .map((row) => ({ lineId: row.lineId, reduction: row.reduction })),
     cancellations: await venue.db
       .select({
         lineId: lineServiceCancellations.lineId,
@@ -233,20 +242,50 @@ async function filedCents(t: Ticket): Promise<number> {
   return rows.reduce((total, row) => total + row.gross!, 0);
 }
 
-const refundedCancels = new Set<string>();
+async function refundPortions(t: Ticket, amount: string) {
+  const [payment] = await venue.db
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.workingOrderId, t.billId));
+  expect((await inTx(venue, (tx) => readBillBalance(tx, t.billId, { now: null }))).overpaid).toBe(
+    amount,
+  );
+  const result = await refundAsManager(
+    { app: venue.app, cookie: venue.cookie.manager, adminId: venue.managerId },
+    t.billId,
+    payment!.id,
+    amount,
+    { overpaid: true, withoutPin: true },
+  );
+  expect(result.json).toMatchObject({ refund: { state: "completed", appliedAmount: amount } });
+}
 
-/** Refund, on the bill's payment, every cancel with Refund ticked not yet refunded, for exactly what
- * the cancels recorded. */
-async function refundNewCancels(t: Ticket) {
-  const fresh = (
-    await venue.db
-      .select({ id: adjustments.id, action: adjustments.action, cents: adjustments.refundValue })
-      .from(adjustments)
-      .where(eq(adjustments.workingOrderId, t.billId))
-  ).filter((row) => row.action === "cancel" && !refundedCancels.has(row.id));
-  const cents = fresh.reduce((total, row) => total + row.cents!, 0);
-  await refundAdjustmentCash(venue, t.saleId, (cents / 100).toFixed(2));
-  for (const row of fresh) refundedCancels.add(row.id);
+async function corrections(t: Ticket) {
+  return venue.db
+    .select({ total: sales.total, vat: sales.vatBreakdown })
+    .from(sales)
+    .where(eq(sales.correctsSaleId, t.saleId))
+    .orderBy(sales.id);
+}
+
+function finishRequest(partyId: string, body: Record<string, unknown>, overpaid: string) {
+  return {
+    path: `/api/parties/${partyId}/finish`,
+    body: {
+      submissionId: body.submissionId,
+      expectedPartyRevision: body.expectedPartyRevision,
+      expectedEdits: [body.expectedEdit],
+      expectedRefunds: [{ billId: (body.expectedEdit as { billId: string }).billId, overpaid }],
+      cancellations: (body.dishes as object[]).map((d) => ({
+        ...d,
+        expectedBillRevision: body.expectedBillRevision,
+        quantity: "1.000",
+        reasonId: body.reasonId,
+        preparationStarted: false,
+        removeCharge: true,
+      })),
+    },
+  };
 }
 
 async function refused(
@@ -309,12 +348,12 @@ describe("a free item holding a share comes back with the last paid dish", () =>
     expect(await consent(t, water)).toMatchObject({ givenFree: true, comesBackWith: [salad.id] });
 
     const jobsBefore = (await written(t)).jobs;
-    const answer = await cancel(t, salad, { withFree: [water.id] });
+    const answer = await cancel(t, salad, { together: [water.id] });
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const after = await written(t);
     expect(after.cancels).toEqual([
-      { lineId: salad.id, refundValue: 833 },
-      { lineId: water.id, refundValue: 167 },
+      { lineId: salad.id, reduction: 1000 },
+      { lineId: water.id, reduction: 200 },
     ]);
     expect(after.cancellations.sort((a, b) => a.lineId.localeCompare(b.lineId))).toEqual(
       [
@@ -323,61 +362,82 @@ describe("a free item holding a share comes back with the last paid dish", () =>
       ].sort((a, b) => a.lineId.localeCompare(b.lineId)),
     );
     expect(after.jobs).toBeGreaterThan(jobsBefore);
-    const rows = await venue.db
-      .select({ id: adjustments.id, lineId: adjustments.lineId, action: adjustments.action })
-      .from(adjustments)
-      .where(eq(adjustments.workingOrderId, t.billId));
-    const idOf = (lineId: string) =>
-      rows.find((row) => row.lineId === lineId && row.action === "cancel")!.id;
-    expect((answer.json as { refundLinks: unknown }).refundLinks).toEqual([
-      { lineId: salad.id, adjustmentId: idOf(salad.id) },
-      { lineId: water.id, adjustmentId: idOf(water.id) },
-    ]);
-
-    await refundAdjustmentCash(venue, t.saleId, "10.00");
+    expect(answer.json).not.toHaveProperty("refundLinks");
+    expect(await settleCancelledCash(venue, t.billId, "10.00")).toEqual([{ total: -1000 }]);
   });
 
-  it("refuses the salad's Cancel and refund that leaves the water out", async () => {
+  it("refuses the salad's removal that leaves the water out", async () => {
     const t = await ticket(SALAD_AND_WATER);
     await refused(t, () => cancel(t, dish(t, "Salad")), "not_listed");
   });
 
-  it("refuses the water's own Cancel and refund, cancels it without Refund, and then the salad goes alone", async () => {
+  it("refuses the water's own removal, keeps its charge, and then the salad goes alone", async () => {
     const t = await ticket(SALAD_AND_WATER);
     const salad = dish(t, "Salad");
     const water = dish(t, "Water");
     await refused(t, () => cancel(t, water), "free_item");
 
-    const plain = await cancel(t, water, { refund: false });
+    const plain = await cancel(t, water, { keep: true });
     expect(plain.status, JSON.stringify(plain.json)).toBe(200);
     expect(plain.json).not.toHaveProperty("refundLinks");
 
     const last = await cancel(t, salad);
     expect(last.status, JSON.stringify(last.json)).toBe(200);
     expect((await written(t)).cancels).toEqual([
-      { lineId: water.id, refundValue: null },
-      { lineId: salad.id, refundValue: 833 },
+      { lineId: water.id, reduction: 0 },
+      { lineId: salad.id, reduction: 1000 },
     ]);
   });
 
-  it("refuses the salad's Cancel and refund once the water was served", async () => {
-    const t = await ticket(SALAD_AND_WATER);
-    const water = dish(t, "Water");
-    await serve(t, water);
-    expect(await consent(t, dish(t, "Salad"))).toMatchObject({
-      withFree: [{ lineId: water.id, refundAmount: "1.67", served: true }],
-    });
-    await refused(t, () => cancel(t, dish(t, "Salad"), { withFree: [water.id] }), "served");
-    await refused(t, () => cancel(t, dish(t, "Salad")), "served");
-  });
+  it.each([
+    ["Salad", false, "10.00", -1000],
+    ["Salad", true, "10.00", -1000],
+    ["Soup", true, "6.00", -600],
+  ] as const)(
+    "refunds the same %s through Finish and the order with water served %s",
+    async (name, served, amount, total) => {
+      const results = [];
+      for (const finish of [false, true]) {
+        await takeawayRates(venue, { Soup: "4.00" });
+        const t = await ticket(name === "Soup" ? [...SALAD_AND_WATER, { name }] : SALAD_AND_WATER);
+        const paid = dish(t, name);
+        const water = dish(t, "Water");
+        if (name === "Soup") await serve(t, dish(t, "Salad"));
+        if (served) await serve(t, water);
+        if (served && name === "Salad")
+          expect(await consent(t, paid)).toMatchObject({
+            withFree: [{ lineId: water.id, refundAmount: "1.67", served: true }],
+          });
+        const ids = served ? [paid.id] : [paid.id, water.id];
+        const request = await cancelItemsRequest(venue.db, t.billId, ids, {
+          reasonId: venue.reasonId.houseVoid,
+          preparationStarted: false,
+        });
+        const { path, body } = finish ? finishRequest(t.partyId, request.body, amount) : request;
+        const answer = await send(venue.app, venue.cookie.manager, "POST", path, body);
+        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+        expect((await written(t)).cancels.map((r) => r.lineId).sort()).toEqual(ids.sort());
+        expect(await settleCancelledCash(venue, t.billId, amount)).toEqual([{ total }]);
+        const rows = await corrections(t);
+        const lines = await venue.db
+          .select({ name: saleLines.name, gross: saleLines.lineGross })
+          .from(saleLines)
+          .innerJoin(sales, eq(sales.id, saleLines.saleId))
+          .where(eq(sales.correctsSaleId, t.saleId))
+          .orderBy(saleLines.lineNo);
+        results.push({ rows, lines });
+      }
+      expect(results[0]).toEqual(results[1]);
+    },
+  );
 
   it("refuses a free item listed with a dish that is not the last paid one", async () => {
     await takeawayRates(venue, { Soup: "4.00" });
     const t = await ticket([{ name: "Salad" }, { name: "Soup" }, { name: "Water" }]);
     await refused(
       t,
-      () => cancel(t, dish(t, "Salad"), { withFree: [dish(t, "Water").id] }),
-      "not_listed",
+      () => cancel(t, dish(t, "Salad"), { together: [dish(t, "Water").id] }),
+      "free_item",
     );
   });
 
@@ -391,15 +451,13 @@ describe("a free item holding a share comes back with the last paid dish", () =>
 
     const first = await cancel(t, salad);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
-    expect(await consent(t, soup)).toMatchObject({
-      withFree: [{ lineId: water.id, refundAmount: "1.78" }],
-    });
-    const last = await cancel(t, soup, { withFree: [water.id] });
+    expect(await consent(t, soup)).toMatchObject({ context: { billStatus: "open" } });
+    const last = await cancel(t, soup, { together: [water.id] });
     expect(last.status, JSON.stringify(last.json)).toBe(200);
     expect((await written(t)).cancels).toEqual([
-      { lineId: salad.id, refundValue: 889 },
-      { lineId: soup.id, refundValue: 533 },
-      { lineId: water.id, refundValue: 178 },
+      { lineId: salad.id, reduction: 1000 },
+      { lineId: soup.id, reduction: 600 },
+      { lineId: water.id, reduction: 200 },
     ]);
   });
 
@@ -411,13 +469,14 @@ describe("a free item holding a share comes back with the last paid dish", () =>
     expect(await consent(t, soup)).not.toHaveProperty("withFree");
     const answer = await cancel(t, soup);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect((await written(t)).cancels).toEqual([{ lineId: soup.id, refundValue: 533 }]);
+    expect((await written(t)).cancels).toEqual([{ lineId: soup.id, reduction: 600 }]);
+    expect(await settleCancelledCash(venue, t.billId, "6.00")).toEqual([{ total: -600 }]);
   });
 
   it("does not offer the water with a paid dish that has nothing left to cancel", async () => {
     const t = await ticket(SALAD_AND_WATER);
     const salad = dish(t, "Salad");
-    const plain = await cancel(t, salad, { refund: false });
+    const plain = await cancel(t, salad, { keep: true });
     expect(plain.status, JSON.stringify(plain.json)).toBe(200);
     expect(await consent(t, salad)).not.toHaveProperty("withFree");
     expect(await consent(t, dish(t, "Water"))).toMatchObject({ comesBackWith: [] });
@@ -430,7 +489,7 @@ describe("a free item holding a share comes back with the last paid dish", () =>
       async (open) => {
         const first = dish(open, "Salad", 0);
         await serve(open, first);
-        const kept = await cancel(open, first, { refund: false, preparationStarted: true });
+        const kept = await cancel(open, first, { keep: true, preparationStarted: true });
         expect(kept.status, JSON.stringify(kept.json)).toBe(200);
       },
     );
@@ -442,7 +501,7 @@ describe("a free item holding a share comes back with the last paid dish", () =>
     const last = await cancel(t, dish(t, "Salad", 1), {
       lineIds: row,
       quantity: "1",
-      withFree: [water.id],
+      together: [water.id],
     });
     expect(last.status, JSON.stringify(last.json)).toBe(200);
   });
@@ -460,16 +519,16 @@ describe("a free item holding a share comes back with the last paid dish", () =>
 
     const one = await cancel(t, first, { lineIds: row, quantity: "1" });
     expect(one.status, JSON.stringify(one.json)).toBe(200);
-    expect((await written(t)).cancels).toEqual([{ lineId: first.id, refundValue: 909 }]);
+    expect((await written(t)).cancels).toEqual([{ lineId: first.id, reduction: 1000 }]);
 
-    const other = await cancel(t, first, { lineIds: row, quantity: "1", withFree: [water.id] });
+    const other = await cancel(t, first, { together: [water.id] });
     expect(other.status, JSON.stringify(other.json)).toBe(200);
     expect((await written(t)).cancels).toEqual([
-      { lineId: first.id, refundValue: 909 },
-      { lineId: first.id, refundValue: 909 },
-      { lineId: water.id, refundValue: 182 },
+      { lineId: first.id, reduction: 1000 },
+      { lineId: first.id, reduction: 1000 },
+      { lineId: water.id, reduction: 200 },
     ]);
-    await refundAdjustmentCash(venue, t.saleId, "20.00");
+    expect(await settleCancelledCash(venue, t.billId, "20.00")).toEqual([{ total: -2000 }]);
   });
 
   it("hands back every filed cent of a salads row that does not split evenly, the water with the last", async () => {
@@ -496,21 +555,13 @@ describe("a free item holding a share comes back with the last paid dish", () =>
       withFree: [{ lineId: water.id, refundAmount: "1.87" }],
     });
 
-    for (const one of [
-      await cancel(t, salads[0]!, { lineIds: row, quantity: "1" }),
-      await cancel(t, salads[0]!, { lineIds: row, quantity: "1" }),
-    ])
-      expect(one.status, JSON.stringify(one.json)).toBe(200);
-    await refused(t, () => cancel(t, salads[0]!, { lineIds: row, quantity: "1" }), "not_listed");
-    const last = await cancel(t, salads[0]!, { lineIds: row, quantity: "1", withFree: [water.id] });
+    const first = await cancel(t, salads[0]!, { lineIds: row, quantity: "1" });
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const second = await cancel(t, salads[0]!, { lineIds: row.slice(0, 2), quantity: "1" });
+    expect(second.status, JSON.stringify(second.json)).toBe(200);
+    const last = await cancel(t, salads[0]!, { together: [water.id] });
     expect(last.status, JSON.stringify(last.json)).toBe(200);
-
-    const cancels = (await written(t)).cancels;
-    // The row gives up its last salad first, and each salad refunds its own value.
-    expect(cancels.map((row) => row.refundValue)).toEqual([937, 938, 938, 187]);
-    expect(cancels.at(-1)).toEqual({ lineId: water.id, refundValue: 187 });
-    expect(cancels.reduce((total, row) => total + row.refundValue!, 0)).toBe(3000);
-    await refundAdjustmentCash(venue, t.saleId, "30.00");
+    expect(await settleCancelledCash(venue, t.billId, "30.00")).toEqual([{ total: -3000 }]);
   });
 
   it.each([3, 4, 7])(
@@ -518,32 +569,18 @@ describe("a free item holding a share comes back with the last paid dish", () =>
     async (count) => {
       const t = await ticket([{ name: "Salad", quantity: String(count) }, { name: "Water" }]);
       const water = dish(t, "Water");
-      let seen = 0;
-      let left = Array.from({ length: count }, (_, nth) => dish(t, "Salad", nth));
+      const left = Array.from({ length: count }, (_, nth) => dish(t, "Salad", nth));
       while (left.length > 0) {
         const row = left.map((salad) => salad.id);
-        const read = (await consent(t, left[0]!, left.length === 1 ? undefined : row)) as {
-          refundValue: { quantity: string; gross: string };
-          rowRefunds?: string[];
-        };
-        const shown =
-          left.length === 1
-            ? cancelRefundShare(read.refundValue, "0", "1")
-            : rowCancelRefund(read.rowRefunds!, "1");
         const one =
           left.length === 1
-            ? await cancel(t, left[0]!, { withFree: [water.id] })
+            ? await cancel(t, left[0]!, { together: [water.id] })
             : await cancel(t, left[0]!, { lineIds: row, quantity: "1" });
         expect(one.status, JSON.stringify(one.json)).toBe(200);
-        const cancels = (await written(t)).cancels;
-        expect(decimalToCents(shown!)).toBe(cancels[seen]!.refundValue);
-        seen = cancels.length;
-        await refundNewCancels(t);
-        const gone = new Set((await written(t)).cancellations.map((row) => row.lineId));
-        left = left.filter((salad) => !gone.has(salad.id));
+        await refundPortions(t, "10.00");
+        left.pop();
       }
-      const recorded = (await written(t)).cancels.map((row) => row.refundValue!);
-      expect(recorded.reduce((total, cents) => total + cents, 0)).toBe(await filedCents(t));
+      expect((await corrections(t)).map((r) => r.total)).toEqual(Array(count).fill(-1000));
       expect(await filedCents(t)).toBe(count * 1000);
     },
   );
@@ -552,22 +589,22 @@ describe("a free item holding a share comes back with the last paid dish", () =>
     const t = await ticket([{ name: "Salad", quantity: "4" }, { name: "Water" }]);
     const salads = [0, 1, 2, 3].map((nth) => dish(t, "Salad", nth));
     const water = dish(t, "Water");
-    for (const attempt of [
+    const attempts = [
       () => cancel(t, salads[1]!, { lineIds: salads.map((salad) => salad.id), quantity: "1" }),
       () => cancel(t, salads[0]!),
       () =>
         cancel(t, salads[1]!, {
           lineIds: [salads[1]!.id, salads[2]!.id],
           quantity: "2",
-          withFree: [water.id],
+          together: [water.id],
         }),
-    ]) {
+    ];
+    for (const [i, attempt] of attempts.entries()) {
       const one = await attempt();
       expect(one.status, JSON.stringify(one.json)).toBe(200);
-      await refundNewCancels(t);
+      await refundPortions(t, i === 2 ? "20.00" : "10.00");
     }
-    const recorded = (await written(t)).cancels.map((row) => row.refundValue!);
-    expect(recorded.reduce((total, cents) => total + cents, 0)).toBe(4000);
+    expect((await corrections(t)).map((r) => r.total)).toEqual([-1000, -1000, -2000]);
   });
 
   it("keeps the water from the soup while a salads row that does not split evenly stays", async () => {
@@ -582,7 +619,7 @@ describe("a free item holding a share comes back with the last paid dish", () =>
     expect([...(answer.comesBackWith as string[])].sort()).toEqual(
       [dish(t, "Salad", 0).id, dish(t, "Salad", 1).id, soup.id].sort(),
     );
-    await refused(t, () => cancel(t, soup, { withFree: [water.id] }), "not_listed");
+    await refused(t, () => cancel(t, soup, { together: [water.id] }), "free_item");
   });
 
   it("brings the water back with a paid dish whose own filed share rounds to nothing", async () => {
@@ -598,12 +635,13 @@ describe("a free item holding a share comes back with the last paid dish", () =>
     expect(await consent(t, water)).toMatchObject({ givenFree: true, comesBackWith: [fish.id] });
     await refused(t, () => cancel(t, water), "free_item");
 
-    const answer = await cancel(t, fish, { quantity: "0.001", withFree: [water.id] });
+    const answer = await cancel(t, fish, { quantity: "0.001", together: [water.id] });
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect((await written(t)).cancels).toEqual([
-      { lineId: fish.id, refundValue: 0 },
-      { lineId: water.id, refundValue: 1 },
+      { lineId: fish.id, reduction: 1 },
+      { lineId: water.id, reduction: 200 },
     ]);
+    expect(await settleCancelledCash(venue, t.billId, "0.01")).toEqual([{ total: -1 }]);
   });
 
   it("keeps the water from the salad while a paid soup whose value cannot be read stays", async () => {
@@ -639,13 +677,13 @@ describe("a free item holding a share comes back with the last paid dish", () =>
     expect(await consent(t, salad)).not.toHaveProperty("withFree");
     const answer = await consent(t, water);
     expect([...(answer.comesBackWith as string[])].sort()).toEqual([salad.id, soup.id].sort());
-    await refused(t, () => cancel(t, salad, { withFree: [water.id] }), "not_listed");
+    await refused(t, () => cancel(t, salad, { together: [water.id] }), "free_item");
   });
 
   it.each([
     ["the kitchen started the salad", "kitchen"],
     ["staff say the fired salad was started", "staff"],
-  ] as const)("records the water as not started when %s", async (_, how) => {
+  ] as const)("records the preparation of each selected dish when %s", async (_, how) => {
     const t = await ticket(SALAD_AND_WATER);
     const salad = dish(t, "Salad");
     const water = dish(t, "Water");
@@ -658,7 +696,7 @@ describe("a free item holding a share comes back with the last paid dish", () =>
     }
 
     const answer = await cancel(t, salad, {
-      withFree: [water.id],
+      together: [water.id],
       ...(how === "staff" ? { preparationStarted: true } : {}),
     });
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -679,11 +717,17 @@ describe("a free item holding a share comes back with the last paid dish", () =>
       .where(eq(kitchenNotices.workingOrderId, t.billId));
     const startedOf = (rows: { lineId: string | null; started: boolean | null }[], id: string) =>
       rows.find((row) => row.lineId === id)!.started;
-    expect([startedOf(records, salad.id), startedOf(records, water.id)]).toEqual([true, false]);
-    expect([startedOf(service, salad.id), startedOf(service, water.id)]).toEqual([true, false]);
+    expect([startedOf(records, salad.id), startedOf(records, water.id)]).toEqual([
+      true,
+      how === "staff",
+    ]);
+    expect([startedOf(service, salad.id), startedOf(service, water.id)]).toEqual([
+      true,
+      how === "staff",
+    ]);
     expect(notices.sort((a, b) => a.lineName.localeCompare(b.lineName))).toEqual([
       { lineName: "GREENS", started: true },
-      { lineName: "STILL", started: false },
+      { lineName: "STILL", started: how === "staff" },
     ]);
   });
 
@@ -694,7 +738,7 @@ describe("a free item holding a share comes back with the last paid dish", () =>
     expect(await consent(t, dish(t, "Water"))).not.toHaveProperty("givenFree");
     const answer = await cancel(t, salad);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect((await written(t)).cancels).toEqual([{ lineId: salad.id, refundValue: 1000 }]);
+    expect((await written(t)).cancels).toEqual([{ lineId: salad.id, reduction: 1000 }]);
   });
 });
 
@@ -758,57 +802,98 @@ describe("a free set menu on a takeaway ticket", () => {
       rows.find(
         (row) => row.parentLineId === null && (specDishOf(spec, row) ?? row.name) === name,
       )!;
-    return { billId: bill.tabId, daily, dish };
+    return { billId: bill.tabId, partyId: bill.partyId, dish };
   }
 
-  function refundCancel(billId: string, lineNo: number, withFree?: string[]) {
-    return partyInTx(spec.venue, (tx) =>
-      cancelItemForTest(tx, spec.venue.cfg, billId, lineNo, undefined, undefined, undefined, {
-        outcome: "keep_charge",
-        refundHandoff: true,
-        ...(withFree === undefined ? {} : { withFree }),
-      }),
-    );
+  async function remove(billId: string, ids: string[], finishParty?: string) {
+    const { app, cookie } = await specTillApp(spec);
+    const request = await cancelItemsRequest(spec.venue.db, billId, ids, {
+      reasonId: await partyInTx(spec.venue, cancelReasonId),
+    });
+    const { path, body } = finishParty ? finishRequest(finishParty, request.body, "2.00") : request;
+    return send(app, cookie, "POST", path, body);
   }
 
-  /** The bill's cancel records, as the line each cancels and the cents it gives back. */
   async function cancelsOn(billId: string) {
     return (
       await spec.venue.db.select().from(adjustments).where(eq(adjustments.workingOrderId, billId))
     )
       .filter((row) => row.action === "cancel")
-      .map((row) => ({ lineId: row.lineId, refundValue: row.refundValue }));
+      .map((row) => ({ lineId: row.lineId, reduction: row.reduction }));
   }
 
-  it("brings the free Daily back with the Water's Cancel and refund, for what its lines filed", async () => {
-    const t = await freeDailyTicket();
-    const water = t.dish("Water");
-    const sirloin = t.dish("Sirloin");
-    const filed = await specSaleLines(spec, t.billId);
-    const filedOf = (name: string) => filed.find((line) => line.name === name)!.lineGross;
-    expect(filed.map(({ name, lineGross }) => [name, lineGross])).toEqual([
-      ["Soup", 0],
-      ["Sirloin", 48],
-      ["Water", 19],
-      ["Daily menu", 133],
-    ]);
+  it.each([false, true])(
+    "reverses only the €2 paid for Water with the free Daily, Finish %s",
+    async (finish) => {
+      const t = await freeDailyTicket();
+      const water = t.dish("Water");
+      const sirloin = t.dish("Sirloin");
+      const filed = await specSaleLines(spec, t.billId);
 
-    const answer = await refundCancel(t.billId, water.lineNo, [t.daily.id, sirloin.id]);
-    expect((answer.refundLinks ?? []).map(({ lineId }) => lineId).sort()).toEqual(
-      [water.id, t.daily.id, sirloin.id].sort(),
-    );
-    expect((await cancelsOn(t.billId)).sort((a, b) => a.lineId!.localeCompare(b.lineId!))).toEqual(
-      [
-        { lineId: water.id, refundValue: filedOf("Water") },
-        { lineId: t.daily.id, refundValue: filedOf("Daily menu") },
-        { lineId: sirloin.id, refundValue: filedOf("Sirloin") },
-      ].sort((a, b) => a.lineId.localeCompare(b.lineId)),
-    );
-  });
+      expect(filed.map(({ name, lineGross }) => [name, lineGross])).toEqual([
+        ["Soup", 0],
+        ["Sirloin", 48],
+        ["Water", 19],
+        ["Daily menu", 133],
+      ]);
 
-  it("still refuses the Sirloin's own Cancel and refund", async () => {
+      const answer = await remove(
+        t.billId,
+        [water.id, t.dish("Soup").id, sirloin.id],
+        finish ? t.partyId : undefined,
+      );
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const { app, cookie, personId } = await specTillApp(spec);
+      const { db } = spec.venue;
+      const [payment] = await db
+        .select()
+        .from(billPayments)
+        .where(eq(billPayments.workingOrderId, t.billId));
+      const refund = await refundAsManager(
+        { app, cookie, adminId: personId },
+        t.billId,
+        payment!.id,
+        "2.00",
+        { overpaid: true, drawer: "none" },
+      );
+      expect(refund.status, JSON.stringify(refund.json)).toBe(200);
+      const [receipt] = await db.select().from(sales).where(eq(sales.workingOrderId, t.billId));
+      const corrections = await db
+        .select()
+        .from(sales)
+        .where(eq(sales.correctsSaleId, receipt!.id));
+      expect(refund.json).toMatchObject({ refund: { state: "completed", appliedAmount: "2.00" } });
+      expect(receipt).toMatchObject({
+        total: 200,
+        vatBreakdown: [
+          { rate: "10.00", base: "1.65", tax: "0.16" },
+          { rate: "21.00", base: "0.16", tax: "0.03" },
+        ],
+      });
+      expect(corrections).toMatchObject([
+        {
+          total: -200,
+          vatBreakdown: [
+            { rate: "10.00", base: "-1.65", tax: "-0.16" },
+            { rate: "21.00", base: "-0.16", tax: "-0.03" },
+          ],
+        },
+      ]);
+      expect(
+        (await specSaleLines(spec, t.billId, corrections[0]!.id)).map((r) => [r.name, r.lineGross]),
+      ).toEqual([
+        ["Sirloin", -48],
+        ["Water", -19],
+        ["Daily menu", -133],
+      ]);
+    },
+  );
+
+  it("still refuses the Sirloin's own removal", async () => {
     const t = await freeDailyTicket();
-    await expect(refundCancel(t.billId, t.dish("Sirloin").lineNo)).rejects.toMatchObject({
+    const reply = await remove(t.billId, [t.dish("Sirloin").id]);
+    expect(reply.status).toBe(409);
+    expect(reply.json).toMatchObject({
       code: "tab.free_item_with_dish",
       params: { reason: "free_item" },
     });
