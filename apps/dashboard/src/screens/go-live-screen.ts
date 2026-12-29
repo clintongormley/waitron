@@ -89,8 +89,7 @@ const asRefusal = (error: unknown): GoLiveError => ({
   params: paramsOf(error) ?? {},
 });
 
-/** Going live on the same box, from the form to the recovery pack. It has no address: nothing opens it
- * yet. Emits `go-live-cancelled` when the person goes back to Preparation, with the form empty, and
+/** Going live on the same box, from the form to the recovery pack. Emits `go-live-cancelled` when the person goes back to Preparation, with the form empty, and
  * `go-live-done` when they go to the live Dashboard. From the pack page its detail is the report of
  * the pack's use, if one was sent; a full page load meanwhile drops the report's second try. */
 @customElement("dashboard-go-live")

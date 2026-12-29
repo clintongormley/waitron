@@ -2863,6 +2863,12 @@ describe("DashboardApi.getDiskStop", () => {
     expect(callsOf(fetchImpl)).toEqual([["/management-api/disk-stop", "GET", undefined]]);
   });
 
+  it("reads whether Go live is under way", async () => {
+    const body = { stopped: false, goingLive: true };
+    const api = new DashboardApi("", vi.fn().mockResolvedValue(jsonResponse(body)));
+    expect(await api.getDiskStop()).toEqual(body);
+  });
+
   it.each([[[]], [{}], [null], [{ stopped: "yes" }]])("treats %j as no stop", async (body) => {
     const api = new DashboardApi("", vi.fn().mockResolvedValue(jsonResponse(body)));
     expect(await api.getDiskStop()).toEqual({ stopped: false });

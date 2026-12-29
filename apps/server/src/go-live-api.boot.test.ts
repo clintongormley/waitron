@@ -186,6 +186,9 @@ const pressed = (cookie: string, details: object = DETAILS): RequestInit => ({
 const read = (cookie: string) => box.answer(PATH, { headers: { cookie } });
 const page = (cookie: string) => box.answer(`${PATH}/page`, { headers: { cookie } });
 const pageSays = (body: object) => ({ status: 200, body });
+/** What every open Dashboard asks for its bar. */
+const bar = async (cookie: string) =>
+  (await box.answer("/management-api/disk-stop", { headers: { cookie } })).body;
 /** Whether the box still takes what a till sends: 404 for this path, and 503 once it has stopped. */
 const taken = () => box.ask("/api/none", { method: "POST" });
 
@@ -295,6 +298,7 @@ it("makes the live restaurant after one press, and answers the press first", LON
   });
   await served(async () => {
     expect(await read(owner)).toEqual(IDLE);
+    expect(await bar(waiter)).toEqual({ stopped: false });
     const issued = await clockPost(owner, "challenge");
     expect(issued.status).toBe(200);
     const { challengeId } = issued.body as { challengeId: string };
@@ -320,7 +324,9 @@ it("makes the live restaurant after one press, and answers the press first", LON
     });
     held.setting = undefined;
     held.offline = false;
-    const pages = [await page(owner)];
+    const pages = [await page(owner), await page(waiter)];
+    const followed = await read(waiter);
+    const bars = [await bar(waiter)];
     const asked = held.asks.slice(length);
     const firstLook = held.asks.slice(0, length);
     release(); // Before the checks: the server cannot close while a run is held.
@@ -338,8 +344,11 @@ it("makes the live restaurant after one press, and answers the press first", LON
     const looksMoved = [firstLook, held.asks.slice(length)];
     expect(looksMoved).toEqual(Array(2).fill(expect.arrayContaining(["move"])));
     expect(await taken()).toBe(503);
-    pages.push(await page(owner));
-    expect(pages).toEqual([pageSays({ running: true }), pageSays({ running: true })]);
+    pages.push(await page(owner), await page(waiter));
+    expect(pages).toEqual(Array(4).fill(pageSays({ running: true })));
+    expect(followed).toMatchObject(pageSays({ status: "running", step: "waiting" }));
+    bars.push(await bar(waiter));
+    expect(bars).toEqual(Array(2).fill({ stopped: false, goingLive: true }));
   });
   const swap = await readGoLiveSwap(box.stateDir);
   expect(swap).toMatchObject({ to: "live" });
@@ -833,7 +842,13 @@ it("sells nothing on live for what a till still holds from practice", LONG, asyn
   const { venue: db, close } = await box.openBox();
   const tables = ["sales", "bill_payments", "verifactu_records", "working_orders"];
   expect(tables.map((table) => rowsIn(db, table).length)).toEqual([1, 1, 1, 1]);
+  const { cookie } = await sessionHolding(db, ["system.manage"]);
   await close();
+  await live(async () => {
+    expect(await page(cookie)).toEqual(pageSays({ live: true }));
+    expect(await read(cookie)).toEqual(IDLE);
+    expect(await bar(cookie)).toEqual({ stopped: false });
+  });
 });
 
 it("shows the retained certificate mismatch after a Preparation tax ID change", LONG, async () => {

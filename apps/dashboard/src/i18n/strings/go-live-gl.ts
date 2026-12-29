@@ -11,6 +11,7 @@ export const galicianGoLive = {
   "go_live.time_needed": "Non se pode pasar a En servizo ata que se confirme a hora.",
   "go_live.confirm_time": "Confirma a hora",
   "go_live.title": "Pasa a En servizo",
+  "go_live.from_phone": "Pasa a En servizo desde o móbil ou o ordenador",
   "go_live.lead":
     "En servizo, todas as vendas son reais e envíanse á Axencia Tributaria a nome de:",
   "go_live.lead_no_agency": "En servizo, todas as vendas son reais, a nome de:",

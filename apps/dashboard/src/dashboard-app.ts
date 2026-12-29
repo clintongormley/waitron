@@ -1,5 +1,4 @@
 import {
-  capturePhoneLink,
   closePhoneWindow,
   openOnPhone,
   registerPhoneActions,
@@ -76,6 +75,7 @@ import {
 } from "@waitron/shared";
 import { navMatches, destinationMatches, type NavSearchDestination } from "./nav-search.js";
 import { accountMenu, accountMenuStyles } from "./account-menu.js";
+import { captureBoxScreenLink, GO_LIVE, goLiveLinks, goLivePage } from "./go-live-way-in.js";
 import { sidebarHeadingStyles } from "./sidebar-heading-styles.js";
 import { dashboardAppStyles } from "./dashboard-app.styles.js";
 import { DRAWER_BREAKPOINT, FOLDED_BY_DEFAULT, readStoredFold, storeFold } from "./sidebar-fold.js";
@@ -269,6 +269,7 @@ const CORE_SCREENS = [
   "check-card-payments",
   "modules",
   "alerts",
+  GO_LIVE,
 ] as const;
 type CoreScreen = (typeof CORE_SCREENS)[number];
 const REPORT_SCREENS = new Set([
@@ -1197,7 +1198,7 @@ export class DashboardApp extends LitElement {
 
   readonly #openBoxLink = (event: Event): void => {
     const guide = captureGuideLink(event);
-    if (!guide) return capturePhoneLink(event, this.#phoneOptions());
+    if (!guide) return captureBoxScreenLink(event, this.#phoneOptions());
     this.#guideOpener = guide.opener;
     this.guideUrl = guide.href;
   };
@@ -1603,6 +1604,10 @@ export class DashboardApp extends LitElement {
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("screen") || changed.has("calendarNavView")) this.#openGroupOf(this.screen);
     if (changed.has("screen")) this.localLogin = false;
+    if (changed.get("screen") === GO_LIVE && this.sessionPersonId !== undefined) {
+      this.#diskStopQueries.release("getDiskStop");
+      this.#watchDiskStop();
+    }
     if (this.stripPanel !== null && (changed.has("screen") || !this.#folded()))
       this.stripPanel = null;
   }
@@ -1644,9 +1649,9 @@ export class DashboardApp extends LitElement {
       .flatMap(({ pages }) => pages)
       .find((entry) => this.#isCurrentNavPage(entry));
     document.title =
-      page === undefined
+      page === undefined && this.screen !== GO_LIVE
         ? t("nav.document_title_none")
-        : fill("nav.document_title", { page: page.label });
+        : fill("nav.document_title", { page: page?.label ?? t("go_live.title") });
     if (
       (changed.has("contentLanguagesReady") || changed.has("contentLanguageError")) &&
       this.sessionPersonId !== undefined
@@ -1714,12 +1719,12 @@ export class DashboardApp extends LitElement {
     this.screen = "login";
     diag.record("info", "nav", { screen: "login" });
     this.#broadcastSessionDeadline(0);
-    const keepReport =
+    const keepAddress =
       next === null &&
       (code === "management_session.required" || code === "management_session.expired") &&
-      this.#requestedSalesReportDay() !== null;
+      (this.#requestedSalesReportDay() !== null || this.#url.read("dashboard") === GO_LIVE);
     const initialExpiry = this.checkingSession && code === "management_session.expired";
-    if (!initialExpiry && !keepReport) this.#url.write({ dashboard: next }, true);
+    if (!initialExpiry && !keepAddress) this.#url.write({ dashboard: next }, true);
     this.#permissionContinuation.notify();
     if (code === "node.reset") this.venueName = "";
     if (this.isConnected) {
@@ -2216,6 +2221,18 @@ export class DashboardApp extends LitElement {
           </main>
         </div>`;
     }
+    if (this.screen === GO_LIVE)
+      return goLivePage({
+        banner: this.#banner(false, false),
+        api: this.api,
+        sessionKey: `${this.myPersonId}:${this.sessionGeneration}`,
+        personId: this.myPersonId,
+        venueName: this.venueName,
+        permissionContinuation: this.#permissionContinuation,
+        localeSelected: (event) => void this.#onLocaleSelected(event),
+        cancelled: () => void this.#leaveGoLive(false),
+        done: (event) => void this.#leaveGoLive(true, event.detail),
+      });
     return html`
       <div
         class="shell"
@@ -2478,9 +2495,21 @@ export class DashboardApp extends LitElement {
     ></wt-banner>`;
   }
 
+  /** Out of Go live, for the live Dashboard once the restaurant is live. */
+  async #leaveGoLive(live: boolean, reported?: Promise<void>): Promise<void> {
+    if (live) await this.#probeSession();
+    if (this.screen !== GO_LIVE) return;
+    this.#selectScreen("overview", () => void this.#focusMain());
+    await reported;
+    void this.renderRoot.querySelector("dashboard-still-to-do")?.refresh();
+  }
+
   #demoBar(authenticated: boolean): TemplateResult | typeof nothing {
     if (this.onboardingIntent !== "demo" && this.onboardingIntent !== "prepare") return nothing;
+    const prepare = authenticated && this.onboardingIntent === "prepare";
+    const running = prepare && this.diskStop?.goingLive === true;
     const links = [
+      ...(prepare ? goLiveLinks(running, this.#sessionPermissions.includes("node.manage")) : []),
       { label: t("demo_bar.dashboard"), href: "/", current: true },
       { label: t("demo_bar.device"), href: "/app/" },
       ...(this.onboardingIntent === "demo" &&
@@ -2493,7 +2522,7 @@ export class DashboardApp extends LitElement {
     ];
     return html`<wt-demo-bar
       data-test="demo-bar"
-      .modeLabel=${t(`mode.${this.onboardingIntent}`)}
+      .modeLabel=${running ? "" : t(`mode.${this.onboardingIntent}`)}
       .navigationLabel=${t("demo_bar.navigation")}
       .links=${links}
     ></wt-demo-bar>`;
@@ -2824,6 +2853,8 @@ export class DashboardApp extends LitElement {
   #permittedScreen(requested: string | null): ScreenId {
     if (this.#confinedToInvoices()) return "invoices";
     if (requested === "my-schedule") return requested;
+    if (requested === GO_LIVE && ["prepare", "live"].includes(this.onboardingIntent ?? ""))
+      return requested;
     if (requested === "my-hours" && this.#enabledModules.includes("workforce")) return requested;
     const item = [...CORE_NAV_ITEMS, ...UNLISTED_SCREENS].find(
       (entry) => entry.screen === requested,

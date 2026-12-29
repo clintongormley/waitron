@@ -3310,7 +3310,6 @@ async function bootServer(
   }
   const alertRegistry = venueAlertRegistry(enabledAtStart, serverAlertSources, config);
   mountAlertsApi(app, { db, registry: alertRegistry, now }, log);
-  mountDiskStopApi(app, { db, disk: diskFull }, log);
 
   // The app shares the host network, so keep the socket on its private filesystem.
   let closeUpgradeBackup: (() => Promise<void>) | undefined;
@@ -3373,6 +3372,8 @@ async function bootServer(
   // The shutdown closes first: a run cut short then leaves the stop as it is.
   undoOnFailure.push(goLive.close, shutdown.close);
   mountGoLiveApi(app, { db, goLive }, log, seams.requestFromBox);
+  const goingLive = () => goLive.known()?.running === true;
+  mountDiskStopApi(app, { db, disk: diskFull, goingLive }, log);
   mountBoxStatusApi(
     app,
     {

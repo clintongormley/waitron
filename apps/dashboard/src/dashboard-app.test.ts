@@ -2925,7 +2925,7 @@ describe("dashboard-app", () => {
     ).toBeNull();
   });
 
-  it.each(["/kitchen", "/statuses", "/receipts", "/receipt", "/location-settings", "/go-live"])(
+  it.each(["/kitchen", "/statuses", "/receipts", "/receipt", "/location-settings"])(
     "treats the address %s as an unknown screen",
     async (path) => {
       history.replaceState(null, "", path);

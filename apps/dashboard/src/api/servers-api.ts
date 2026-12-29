@@ -338,16 +338,13 @@ export interface AlertsResponse {
 
 export interface DiskStopResponse {
   stopped: boolean;
+  /** Go live is under way. */
+  goingLive?: boolean;
 }
 const FOLLOWED = { passive: true, timeLimitMs: 5_000 };
 function diskStopFrom(body: unknown): DiskStopResponse {
-  return {
-    stopped:
-      typeof body === "object" &&
-      body !== null &&
-      !Array.isArray(body) &&
-      (body as Record<string, unknown>)["stopped"] === true,
-  };
+  const { stopped, goingLive } = (body ?? {}) as Record<string, unknown>;
+  return { stopped: stopped === true, ...(goingLive === true && { goingLive }) };
 }
 // ── Card payments (providers + readers) ──────────────────────────────────────────────────────────
 

@@ -12,6 +12,7 @@ export const basqueGoLive = {
   "go_live.time_needed": "Ezin da «Zerbitzuan» modura pasatu ordua berretsi arte.",
   "go_live.confirm_time": "Berretsi ordua",
   "go_live.title": "Pasatu «Zerbitzuan» modura",
+  "go_live.from_phone": "Pasatu «Zerbitzuan» modura telefonotik edo ordenagailutik",
   "go_live.lead":
     "«Zerbitzuan» moduan, salmenta guztiak benetakoak dira, eta izen honekin bidaltzen dira Zerga Agentziara:",
   "go_live.lead_no_agency": "«Zerbitzuan» moduan, salmenta guztiak benetakoak dira, izen honekin:",

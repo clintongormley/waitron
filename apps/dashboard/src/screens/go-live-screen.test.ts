@@ -368,8 +368,8 @@ describe("stopped when the page opens", () => {
 
   it.each([
     [refused("money_open", { kind: "payment", count: 3 }), "/check-card-payments"],
-    [refused("space_low", { freeable: 5e6 }), "/box-status"],
-    [refused("space_low", { freeable: null }), "/box-status"],
+    [refused("space_low", { freeable: 5e6 }), "/box-status/view/box/row/disk"],
+    [refused("space_low", { freeable: null }), "/box-status/view/box/row/disk"],
     [refused("business_day_waiting"), "/venue-settings"],
     [refused("fiscal_test", { rejectionCodes: ["4104"] }), "/venue-settings/view/business"],
     [refused("reader_test"), "/payments"],

@@ -154,7 +154,8 @@ describe("a run that failed", () => {
       expect(m.back_().href || undefined).toBe(closed ? undefined : "/overview");
       if (closed) expect(m.api.getGoLivePage).not.toHaveBeenCalled();
       expect(m.api.cancelBoxShutdown).not.toHaveBeenCalled();
-      if (way !== AGAIN) return expect(m.main().href || undefined).toBe(way && "/box-status");
+      if (way !== AGAIN)
+        return expect(m.main().href || undefined).toBe(way && "/box-status/view/box/row/disk");
       // The box counts what can be freed only after it says that the run failed.
       const counted = refused("space_low", { freeable: 5e6 });
       Object.assign(m.box, { run: failed(error === noRoom ? counted : error), page: then });

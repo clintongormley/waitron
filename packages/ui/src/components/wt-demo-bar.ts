@@ -1,10 +1,11 @@
-import { LitElement, css, html, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 
 export interface DemoBarLink {
   label: string;
-  href: string;
+  /** Left out for plain text. */
+  href?: string;
   current?: boolean;
 }
 
@@ -37,7 +38,7 @@ export class WtDemoBar extends LitElement {
       }
 
       a,
-      [aria-current] {
+      span {
         display: inline-flex;
         align-items: center;
         min-height: var(--wt-tap-min);
@@ -57,10 +58,10 @@ export class WtDemoBar extends LitElement {
 
   override render(): TemplateResult {
     return html`<nav aria-label=${this.navigationLabel}>
-      <strong>${this.modeLabel}</strong>
+      ${this.modeLabel ? html`<strong>${this.modeLabel}</strong>` : nothing}
       ${this.links.map((link) =>
-        link.current
-          ? html`<span aria-current="page">${link.label}</span>`
+        link.current || link.href === undefined
+          ? html`<span aria-current=${link.current ? "page" : nothing}>${link.label}</span>`
           : html`<a href=${link.href}>${link.label}</a>`,
       )}
     </nav>`;

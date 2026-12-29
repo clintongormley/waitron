@@ -7,7 +7,7 @@ import {
   requireFreshManagementSignIn,
   resolveManagementSession,
 } from "@waitron/identity";
-import { isAppError } from "@waitron/shared";
+import { hasCode, isAppError } from "@waitron/shared";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
 import { parseEmailSettings } from "./email-settings-api.js";
 import type { ServerGoLive } from "./go-live-boot.js";
@@ -72,10 +72,30 @@ export function mountGoLiveApi(
     return managementSessionId;
   }
 
+  /** During a run or on live, somebody who may not go live is told `known` and not refused. */
+  async function authorizeRead(c: Context) {
+    try {
+      return { managementSessionId: await authorize(c) };
+    } catch (error) {
+      const lacking = isAppError(error) && hasCode(error, "authorization.not_permitted");
+      const known = lacking ? goLive.known() : undefined;
+      if (!known) throw error;
+      return { known };
+    }
+  }
+
   app.get(GO_LIVE_PATH, (c) =>
     run(c, log, async () => {
-      await authorize(c);
+      await authorizeRead(c);
       return c.json(goLive.view());
+    }),
+  );
+  app.get(`${GO_LIVE_PATH}/page`, (c) =>
+    run(c, log, async () => {
+      const { known, managementSessionId } = await authorizeRead(c);
+      if (known) return c.json(known);
+      const session = await resolveManagementSession(db, managementSessionId, { touch: false });
+      return c.json(await goLive.page(session));
     }),
   );
 
@@ -127,13 +147,6 @@ export function mountGoLiveApi(
       // Stopping practice waits for this request to be answered.
       goLive.start({ personId, sessionId: sessionRowId, ...details });
       return c.json(goLive.view(), 202);
-    }),
-  );
-
-  app.get(`${GO_LIVE_PATH}/page`, (c) =>
-    run(c, log, async () => {
-      const session = await resolveManagementSession(db, await authorize(c), { touch: false });
-      return c.json(await goLive.page(session));
     }),
   );
 }

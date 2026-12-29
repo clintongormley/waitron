@@ -154,6 +154,11 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     const seat = { db: practice.venue, nodeId, authorize: null, nameOf };
     return (await deps.certificate?.read(seat, now())) ?? null;
   };
+  /** What anybody signed in may know. */
+  const known = () => {
+    if (run.status === "running" || run.status === "saved") return { running: true };
+    return config.onboardingIntent === "live" ? { live: true } : undefined;
+  };
   /** Where a run is. `saving` starts when practice begins to stop, and covers the last checks too. */
   const progress = () => {
     if (shutdown.status().goLive) return { step: "saving" };
@@ -161,6 +166,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     return { step: "waiting", remainingMs: Math.max(0, waitEnds - steady()) };
   };
   return {
+    known,
     async setTime(
       personId: string,
       session: string,
@@ -205,8 +211,8 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     },
     /** What the page opens with. `personId` has already been let in. */
     async page({ personId, sessionRowId }: { personId: string; sessionRowId: string }) {
-      if (run.status === "running" || run.status === "saved") return { running: true };
-      if (config.onboardingIntent === "live") return { live: true };
+      const answer = known();
+      if (answer) return answer;
       try {
         await assertMayOpen({ ...deps, cloud, confirmedTime: clock.peek(sessionRowId) }, personId);
         const details = await readDetails(deps);

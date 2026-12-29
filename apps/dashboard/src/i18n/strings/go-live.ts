@@ -16,6 +16,7 @@ export const englishGoLive = {
   "go_live.time_needed": "Going live cannot start until the time is confirmed.",
   "go_live.confirm_time": "Confirm the time",
   "go_live.title": "Go live",
+  "go_live.from_phone": "Go live from your phone or computer",
   "go_live.lead":
     "Once you go live, every sale is real and is sent to the tax agency under this name:",
   "go_live.lead_no_agency": "Once you go live, every sale is real, under this name:",
@@ -91,6 +92,7 @@ export const spanishGoLive = {
   "go_live.time_needed": "No se puede pasar a En vivo hasta que se confirme la hora.",
   "go_live.confirm_time": "Confirmar la hora",
   "go_live.title": "Pasar a En vivo",
+  "go_live.from_phone": "Pasa a En vivo desde tu móvil u ordenador",
   "go_live.lead": "En vivo, todas las ventas son reales y se envían a Hacienda a nombre de:",
   "go_live.lead_no_agency": "En vivo, todas las ventas son reales, a nombre de:",
   "go_live.change": "Cambiar en Ajustes del local",
@@ -169,6 +171,7 @@ export const catalanGoLive = {
   "go_live.time_needed": "No es pot passar a En servei fins que es confirmi l’hora.",
   "go_live.confirm_time": "Confirma l’hora",
   "go_live.title": "Passa a En servei",
+  "go_live.from_phone": "Passa a En servei des del mòbil o l’ordinador",
   "go_live.lead":
     "En servei, totes les vendes són reals i s’envien a l’Agència Tributària a nom de:",
   "go_live.lead_no_agency": "En servei, totes les vendes són reals, a nom de:",

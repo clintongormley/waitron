@@ -7985,8 +7985,10 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
 
 `createGoLive` (`apps/server/src/go-live.ts`) runs the whole of it, started by `POST /api/box/go-live`
 (`go-live-api.ts`). The Dashboard's Go live page (`apps/dashboard/src/screens/go-live-screen.ts`)
-calls it, but nothing opens that page yet. These routes need `node.manage`, and the
-press a proof given after the sign-in, not by it nor by a recovery code. The page and the run also
+calls it, at `/go-live`. These routes need `node.manage`, except that during a run or on live the two
+reads also answer anybody signed in, and `GET /management-api/disk-stop` tells every open Dashboard's
+bar that a run is on (`goingLive`). The
+press also needs a proof given after the sign-in, not by it nor by a recovery code. The page and the run also
 refuse anybody without the built-in Administrator role (`person_not_allowed`). Live is made from
 practice's own business details as they are at the press. The request says which name and tax ID
 the page showed (`shown`), only to be refused `details_changed` when practice's differ; no other
