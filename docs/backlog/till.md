@@ -55,6 +55,26 @@ The day close closes such a bill (A2397), and Refund on the closed bill then cov
 [Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
 [earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 
+## A2604. Use the tip to pay what a bill still owes
+
+The owner said yes on 29 December 2026, with an amount staff can change. Example: a €26.90 bill paid by
+card with a €2.00 tip owes €2.00 after SumUp's own app refunded €2.00. One press uses the €2.00 of tip.
+The box can do it (`payWithTip`, `apps/server/src/bill-tip-use.ts`): it moves no money, opens no drawer
+and never closes the bill. It tells a screen how much may be used, dates the invoice, and counts the day.
+Nobody can press it yet. Still to build:
+
+- the till's request and the Dashboard's, with the Dashboard's address allowed through Cloud;
+- the right `sale.refund` before cash is paid out of a payment made with a tip, as for the card's own tip
+  (today `payment.take` is enough on the day itself);
+- the receipt and its reprint, the Dashboard's order, the guest's phone and the online order page, which
+  would show "cash 2.00" nobody paid;
+- Bills' payments and refunds, the accountant's refunds without a corrective invoice, "Since the last
+  copy", the managers' alert about an old box's money, and the two slips;
+- a tip used from the Dashboard on a bill that is reopened later;
+- the screens on the till and the Dashboard.
+
+[Limits](#a2604-using-the-tip).
+
 ## A1569. Dish information and sold-out wording on the till
 
 On hold until the device screens are reviewed (owner, 2026-11-24). The owner had seen the dish
@@ -410,6 +430,22 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   60 px short of the right edge; "Finish table" on the table-title sheet runs edge to edge.
 
 ## Decisions and deliberate limits
+
+<a id="a2604-using-the-tip"></a>
+
+- **Using the tip to pay a bill (A2604, 29 December 2026).**
+  - On an open or printed bill it is offered only after some money went back. A deposit's own tip is
+    never offered. There is no undo.
+  - It is neither offered nor taken while a card payment or refund is under way, while an invoice
+    correction is open, or on a copied bill staff have not answered for.
+  - A tip that was paid in cash shows a line "cash 0.00, tips −€2.00" on the day it is used.
+  - "Bills closed" counts a closed bill at the moment its tip was used.
+  - A person's own data copy, the customer search by amount and the difference list of a copied bill
+    show it as cash.
+  - After an emergency switch, a card that the old box recorded a refund of, or whose tip it used, before
+    the last copy can give nothing more back on the new box, so its tip is not offered there.
+  - A tip the old box used after the last copy on a bill it then closed counts on the new box as cash:
+    card 24.90 and cash 2.00 in place of card 26.90. The total and the tips are right.
 
 - **A small ordinary refund paid on both boxes (A2576, watcher, 28 December 2026).** If a guest paid
   10.00, the bill was corrected to 9.00 and both boxes refund the 1.00 around an emergency switch, no
