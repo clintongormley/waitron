@@ -3,8 +3,7 @@ import { sealAeatSecret } from "@waitron/fiscal-verifactu";
 import { randomUUID } from "node:crypto";
 import { cpSync, existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import { chmod, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import type { ServerResponse } from "node:http";
+import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
 import { join } from "node:path";
 import { TLSSocket } from "node:tls";
@@ -28,10 +27,8 @@ import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.j
 import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { payments } from "@waitron/payments";
 import { readGoLiveSwap } from "@waitron/provisioning";
-import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { AppError, PERSON_HEADER, VENUE_MODE_HEADER } from "@waitron/shared";
-import { GO_LIVE_DIR, GO_LIVE_PACK_NOTE_FILE } from "@waitron/store";
 import { request as venue } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
 import type { GoLiveKeep } from "./go-live.js";
@@ -53,15 +50,13 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
   readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
 }));
 /** What a test puts in place of the wait for a name and of the save, and what it holds each question
- * about the time service with. `confirming` is the first answer to a page that says it has the
- * pack. `looks` counts the reads of practice's details, and `asks` names each outside service asked
- * and each folder moved to try the disk. `survey` holds the count of what can be freed. */
+ * about the time service with. `looks` counts the reads of practice's details, and `asks` names each
+ * outside service asked and each folder moved to try the disk. `survey` holds the count of what can
+ * be freed. */
 const held = vi.hoisted(() => ({
   wait: undefined as ((ms: number) => Promise<void>) | undefined,
   timeAsked: undefined as (() => Promise<void>) | undefined,
   keep: undefined as GoLiveKeep | undefined,
-  packWaitMs: undefined as number | undefined,
-  confirming: undefined as ServerResponse | undefined,
   looks: 0,
   asks: [] as string[],
   survey: undefined as Promise<void> | undefined,
@@ -91,9 +86,9 @@ vi.mock("./go-live-keep.js", async (original) => {
 });
 vi.mock("./go-live-boot.js", async (original) => {
   const { createServerGoLive: real } = await original<typeof import("./go-live-boot.js")>();
-  const createServerGoLive: typeof real = (deps) => {
-    const made = real({
-      ...{ ...deps, packWaitMs: held.packWaitMs },
+  const createServerGoLive: typeof real = (deps) =>
+    real({
+      ...deps,
       timeServiceSynchronised: () => (held.asks.push("time"), deps.timeServiceSynchronised()),
       moveIo: { ...fs, rename: (from, to) => (held.asks.push("move"), fs.rename(from, to)) },
       leftovers: async () => (await held.survey, deps.leftovers()),
@@ -104,9 +99,6 @@ vi.mock("./go-live-boot.js", async (original) => {
         },
       },
     });
-    const { packReceived: confirm } = made;
-    return { ...made, packReceived: (id, to) => confirm(id, (held.confirming ??= to)) };
-  };
   return { createServerGoLive };
 });
 
@@ -145,15 +137,11 @@ const signIn = (db: Database, personId: string, proof: "password" | "recovery-co
 
 let clock: ReturnType<typeof createHourTestClock>;
 let [personId, owner, byCode, waiter, old, unproved] = ["", "", "", "", "", ""];
-/** At each restart the server asks for: whether the note of a pack nobody received is there, and
- * whether the confirmation was answered. */
-const restarts: { note: boolean; answered: boolean }[] = [];
-const noteThere = () => existsSync(join(box.stateDir, GO_LIVE_PACK_NOTE_FILE));
+const restart = vi.fn();
 beforeEach(async () => {
-  const unset = { timeAsked: undefined, keep: undefined, packWaitMs: undefined };
-  Object.assign(held, { ...unset, confirming: undefined, survey: undefined });
+  Object.assign(held, { timeAsked: undefined, keep: undefined, survey: undefined });
   held.wait = async (ms) => clock.advance(ms);
-  restarts.length = 0;
+  restart.mockClear();
   clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
   await rm(box.stateDir, { recursive: true, force: true });
   cpSync(join(box.root, "practice"), box.stateDir, { recursive: true });
@@ -183,8 +171,7 @@ async function served(
   const server = await startServer(await box.boxEnv(), base, {
     ...{ boxHost: synchronisedBoxHost(), testClock: clock },
     observeApp: (made) => (app = made),
-    restart: () =>
-      restarts.push({ note: noteThere(), answered: held.confirming?.writableFinished === true }),
+    restart,
   });
   try {
     await during(app, server.close);
@@ -253,12 +240,14 @@ it("makes the live restaurant after one press, and answers the press first", LON
     const sessions = await db.select({ id: dashboardSessions.id }).from(dashboardSessions);
     const token = owner.split("=")[1]!;
     const { sessionRowId } = await resolveManagementSession(db, token, { touch: false });
+    const toDo = rowsIn(db, "settings").filter(({ module }) => module === "still_to_do");
     await close();
-    return { lines, sessions, sessionRowId };
+    return { lines, sessions, sessionRowId, toDo };
   };
   const inLive = await started("go-live/live/venue");
   expect(inLive.lines).toMatchObject([{ person_id: personId, subject_id: swap!.liveNodeId }]);
   expect(inLive.sessions).toEqual([{ id: inLive.sessionRowId }]);
+  expect(inLive.toDo).toEqual([]); // Practice had no Stripe.
   expect((await started("venue")).lines).toEqual([]);
 });
 
@@ -553,14 +542,6 @@ it("ends a run when the server closes, and refuses a press meanwhile", LONG, asy
   expect(existsSync(made)).toBe(false);
 });
 
-const PACK = `${PATH}/pack`;
-const noPack = refused(409, "go_live.refused", { reason: "no_pack" });
-const packFor = (cookie: string) => box.answer(PACK, { headers: { cookie } });
-const received = (cookie: string) =>
-  box.answer(`${PACK}/received`, { method: "POST", headers: { cookie } });
-const CONFIRMED = { status: 204, body: null };
-const restarted = () => vi.waitFor(() => expect(restarts).not.toEqual([]), 10_000);
-
 /** Runs `during` on the box started as its restart does, which is live. */
 async function live<T>(during: () => Promise<T>): Promise<T> {
   let given!: T;
@@ -574,75 +555,38 @@ async function live<T>(during: () => Promise<T>): Promise<T> {
   expect(await readGoLiveSwap(box.stateDir)).toMatchObject({ to: "live", opened: true });
   return given;
 }
-const liveAlerts = async () => {
-  const got = await live(() => box.read("/management-api/alerts", { headers: { cookie: owner } }));
-  return (got as { alerts: { code: string }[] }).alerts.map(({ code }) => code);
-};
-const NOT_RECEIVED = "backup.recovery_pack_not_received";
 
-it("gives the pack to who pressed, and restarts as live once they have it", LONG, async () => {
-  const secrets = [EMAIL.password, venue.admin.password, owner.split("=")[1]!];
+it("restarts as live as soon as it is saved, where nobody has saved its pack", LONG, async () => {
+  const value = {
+    ...{ secretKey: "sk_test_SECRET", webhookSecret: "whsec_SECRET" },
+    ...{ successUrl: "https://box.test/ok", cancelUrl: "https://box.test/no" },
+  };
+  const ring = loadKeyRing(await box.boxEnv());
+  const practice = await box.openBox();
+  await withTransaction(practice.venue, (tx) =>
+    putCredential(tx, ring, { purpose: "payments.stripe", value, personId: null }),
+  );
+  await practice.close();
   const written = await served(async () => {
-    expect([await packFor(owner), await received(owner)]).toEqual([noPack, noPack]);
     await press("saved");
-    for (const ask of [packFor, received]) {
-      expect(await ask(byCode)).toEqual(noPack);
-      expect((await ask(waiter)).status).toBe(403);
-    }
-    const got = await box.fetched(PACK, { headers: { cookie: owner } }, async (answer) => ({
-      ...{ status: answer.status, cache: answer.headers.get("cache-control") },
-      body: (await answer.json()) as { masterKey: string; recoveryPackPdf: string },
-    }));
-    expect(got).toMatchObject({ status: 200, cache: "no-store" });
-    const { masterKey, recoveryPackPdf } = got.body;
-    const pdf = Buffer.from(recoveryPackPdf, "base64");
-    expect(await readRecoveryPackPdf(pdf)).toMatchObject({ masterKey });
-    secrets.push(masterKey, recoveryPackPdf);
-    expect(await packFor(owner)).toEqual({ status: 200, body: got.body });
-    expect(await taken()).toBe(503); // Practice stays stopped for all but the confirmation.
-    expect(await box.ask(PACK, { method: "POST", headers: { cookie: owner } })).toBe(503);
-    expect([restarts, noteThere()]).toEqual([[], true]);
-
-    held.confirming = undefined;
-    expect(await Promise.all([received(owner), received(owner)])).toEqual([CONFIRMED, CONFIRMED]);
-    await restarted();
-    expect(await received(owner)).toEqual(CONFIRMED);
+    expect(restart).toHaveBeenCalledOnce();
+    expect(await taken()).toBe(503);
   });
-  expect(restarts).toEqual([{ note: false, answered: true }]);
-  for (const secret of [...secrets, ...Object.values(CERTIFICATE)])
+  const secrets = [EMAIL.password, venue.admin.password, owner.split("=")[1]!];
+  for (const secret of [...secrets, ...Object.values(CERTIFICATE), ...Object.values(value)])
     expect(written.includes(secret), secret.slice(0, 12)).toBe(false);
   expect(written).toContain("go_live.saved");
-  expect(await liveAlerts()).not.toContain(NOT_RECEIVED);
+
+  const headers = { cookie: owner };
+  const [{ alerts }, toDo] = await live(() =>
+    Promise.all([
+      box.read("/management-api/alerts", { headers }) as Promise<{ alerts: { code: string }[] }>,
+      box.read("/management-api/still-to-do", { headers }),
+    ]),
+  );
+  expect(alerts.map(({ code }) => code)).toContain("backup.recovery_pack_not_received");
+  expect(toDo).toEqual(expect.arrayContaining(["pack", "stripe"]));
   expect(await box.sale()).toMatchObject({ fiscalRecords: 1 });
-});
-
-it("restarts when nobody confirms, however often the pack is asked for", LONG, async () => {
-  held.packWaitMs = 2_000;
-  await served(async () => {
-    await press("saved");
-    await vi.waitFor(async () => {
-      expect((await packFor(owner)).status).toBe(200);
-      expect(restarts).not.toEqual([]);
-    }, 10_000);
-  });
-  expect(restarts).toEqual([{ note: true, answered: false }]);
-  expect(await liveAlerts()).toContain(NOT_RECEIVED);
-});
-
-it("restarts when the note cannot be removed, and says so in the log", LONG, async () => {
-  const folder = join(box.stateDir, GO_LIVE_DIR);
-  const written = await served(async () => {
-    await press("saved");
-    await chmod(folder, 0o500);
-    try {
-      expect(await received(owner)).toEqual(CONFIRMED);
-      await restarted();
-    } finally {
-      await chmod(folder, 0o700);
-    }
-  });
-  expect(restarts).toEqual([{ note: true, answered: true }]);
-  expect(written).toMatch(/"errorCode":"EACCES".*"go_live.pack_note_kept"/);
 });
 
 it("sells nothing on live for what a till still holds from practice", LONG, async () => {

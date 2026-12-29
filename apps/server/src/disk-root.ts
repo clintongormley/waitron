@@ -17,11 +17,8 @@ export async function currentDiskKeyId(db: Database | Transaction): Promise<stri
   return current === null ? undefined : masterKeyId(current.publicKey).toString("hex");
 }
 
-export async function diskKeyIdInCopy(
-  databasePath: string,
-  options?: { immutable: boolean },
-): Promise<string | undefined> {
-  const opened = await openBackupQuery(databasePath, options);
+export async function diskKeyIdInCopy(databasePath: string): Promise<string | undefined> {
+  const opened = await openBackupQuery(databasePath);
   try {
     for await (const row of opened.query.rows(
       "select public_key from master_keys order by number desc limit 1",
