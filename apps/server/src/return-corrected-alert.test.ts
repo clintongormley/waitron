@@ -351,7 +351,12 @@ describe("a reopened bill's refund (A2428)", () => {
       spare.db.all(sql`select total, json_array_length(vat_breakdown) as rates from sales
       where node_id = ${spare.cfg.nodeId} and corrects_sale_id is not null`),
     ).toEqual([{ total: 0, rates: 2 }]);
-    expect(await told(spare)).toHaveLength(1);
+    expect(await alerts(spare)).toMatchObject([
+      {
+        code: "bill.corrected_twice",
+        params: { invoice: "A/1", receipt: true, orderId: billId },
+      },
+    ]);
   });
 
   it("names the receipt once when this box corrects the full invoice after the records return", async () => {

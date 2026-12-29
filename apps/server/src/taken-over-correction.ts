@@ -12,8 +12,9 @@ import { listedWithoutOrder } from "./orders-list.js";
 type Corrected = Record<"filed" | "code", string> & Record<"number" | "receipt", number>;
 
 /**
- * Receipts and invoices whose sale two boxes corrected, in either order. A customer change counts
- * only when it was stored before the other box's correction of the amount.
+ * Receipts and invoices whose sale two boxes corrected, in either order, once another box's
+ * correction has come back. A customer change counts only when it was stored before the other
+ * box's change to the amount or VAT split.
  * Said once for each receipt, naming the document both corrected, or the receipt itself where the
  * two corrected different ones. The hint and `is not null` skip the sales that correct nothing.
  */
