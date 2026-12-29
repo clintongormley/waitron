@@ -129,6 +129,7 @@ export const basqueBackups = {
   "backup.fault.only_on_box.first": "Segurtasun-kopiak Waitron zerbitzari honetan bakarrik daude",
   "backup.fault.none_yet.first": "Oraindik ez dago segurtasun-kopiarik",
   "backup.fault.off.first": "Segurtasun-kopiak desaktibatuta daude",
+  "backup.fault.scheduled_off.first": "Programatutako kopiak desaktibatuta daude",
   "backup.fault.not_main_box.first": "Waitron zerbitzari nagusiak egiten ditu segurtasun-kopiak",
   "backup.fault.failed.first": "Huts egin du azken segurtasun-kopia {place} bidaltzeak",
   "backup.fault.overdue.first": "Atzeratuta daude {place} bidaltzeko segurtasun-kopiak",

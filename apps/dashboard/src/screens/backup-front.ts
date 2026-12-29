@@ -254,7 +254,11 @@ export class BackupFrontPage extends LitElement {
   #continuousRow(continuous: ContinuousRow): TemplateResult {
     const row = this.#copyRow(
       "continuous",
-      t(continuous.time === null ? "stream.status.state" : "stream.status.last"),
+      t(
+        continuous.time === null && !continuous.toSpare
+          ? "stream.status.state"
+          : "stream.status.last",
+      ),
       continuous,
       { still: continuous.toSpare },
     );

@@ -53,7 +53,7 @@ describe("each block's first line and its button", () => {
   const GOOD = ["success", "Backups up to date", null] as const;
   it.each<[State, Block, string, string, string | null]>([
     ["all-good", "backups", ...GOOD],
-    ["scheduled-off", "backups", "muted", "Backups off", "turn_on"],
+    ["scheduled-off", "backups", "muted", "Scheduled backups off", "turn_on"],
     ["continuous-starting", "backups", ...GOOD],
     ["cloud-connected", "backups", ...GOOD],
     ["spare-paired", "backups", ...GOOD],
@@ -271,7 +271,7 @@ describe("each block's first line and its button", () => {
       const found = (more = {}) =>
         front({ status: switchedOff(), stream: stream({ ...status, ...more }) });
       expect(line(found().copy!)).toEqual(["warning", "The live backup is starting", null]);
-      expect(line(found())).toEqual(["muted", "Backups off", "turn_on"]);
+      expect(line(found())).toEqual(["muted", "Scheduled backups off", "turn_on"]);
       expect(found({ toSpare: true }).copy?.line).toBe("The copy to the spare box is starting");
       expect(found().continuous?.word).toBe("starting");
     }
@@ -355,7 +355,7 @@ describe("each block's first line and its button", () => {
   it("backups off are grey beside a live backup, and amber with none", () => {
     for (const status of [switchedOff(), notScheduled()]) {
       const beside = front({ status });
-      expect(line(beside)).toEqual(["muted", "Backups off", "turn_on"]);
+      expect(line(beside)).toEqual(["muted", "Scheduled backups off", "turn_on"]);
       expect(filled(beside)).toEqual([]);
     }
     const NONE: [Given, string][] = [
@@ -546,7 +546,7 @@ describe("which fault the first line names", () => {
     expect(lines({ ...unnumbered, status })).toEqual([["danger", NEW_KEY, "open_keys"], OFF]);
     expect(lines({ ...unnumbered, status: switchedOff() })[1]).toEqual([
       "muted",
-      "Backups off",
+      "Scheduled backups off",
       "turn_on",
     ]);
 

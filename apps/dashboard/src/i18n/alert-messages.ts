@@ -558,7 +558,7 @@ export const ALERT_MESSAGES: Readonly<
         "eu-ES":
           "Ez da ordezko Waitron zerbitzariko kopien markatzailea aurkitu. Horregatik, kopia zaharrak ez dira ezabatzen. Kopiak normal funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
         "gl-ES":
-          "Consérvanse as copias antigas no servidor de reserva porque non se atopou o seu marcador. Waitron volve tentalo cada día mentres funcione a copia en directo.",
+          "Consérvanse as copias antigas no servidor de reserva porque non se atopou o seu marcador. Waitron volve tentalo cada día mentres a copia funcione con normalidade.",
         "ca-ES":
           "Es conserven les còpies antigues al servidor de reserva perquè no s’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
       },

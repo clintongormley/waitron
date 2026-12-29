@@ -3034,15 +3034,14 @@ export const CODE_MESSAGES: Readonly<
   },
   "backup.spare_stream_active": {
     "eu-ES":
-      "Lokal honek badu ordezko Waitron zerbitzaria zuzeneko kopiarako. Datuak aldi berean leku bakarrean kopia daitezke.",
-    en: "This venue already has a spare box for its live backup. The venue can copy its data to only one place at a time.",
-    es: "Este local ya tiene un servidor de reserva para su copia en directo. Solo se pueden copiar los datos a un sitio a la vez.",
+      "Lokal honek badu ordezko Waitron zerbitzaria. Datuak aldi berean leku bakarrean kopia daitezke.",
+    en: "This venue already has a spare box. The venue can copy its data to only one place at a time.",
+    es: "Este local ya tiene un servidor de reserva. Solo se pueden copiar los datos a un sitio a la vez.",
     "ca-ES":
-      "Aquest local ja té un servidor de reserva per a la còpia en directe. Només es poden copiar les dades a un lloc alhora.",
+      "Aquest local ja té un servidor de reserva. Només es poden copiar les dades a un lloc alhora.",
     "ca-ES-valencia":
-      "Este local ja té un servidor de reserva per a la còpia en directe. Només es poden copiar les dades en un lloc alhora.",
-    "gl-ES":
-      "O local xa ten un servidor de reserva para a copia en directo. Só se poden copiar os datos nun sitio á vez.",
+      "Este local ja té un servidor de reserva. Només es poden copiar les dades en un lloc alhora.",
+    "gl-ES": "O local xa ten un servidor de reserva. Só se poden copiar os datos nun sitio á vez.",
   },
   "backup.stream_config_unsafe": {
     "eu-ES": "Zuzeneko kopiak ezin du ezarpen hauetako bat dagoen moduan erabili.",

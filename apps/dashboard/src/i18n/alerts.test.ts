@@ -2938,3 +2938,9 @@ it("says what the card provider refunded in Basque", () => {
     "A/12 fakturaren 25,00 € itzuli dira SumUp bidez.",
   );
 });
+
+it("describes the spare copy separately from the live backup in Galician", () => {
+  expect(alertMessage("backup.stream_retention_blocked", { toSpare: true }, "gl-ES")).toContain(
+    "mentres a copia funcione con normalidade",
+  );
+});

@@ -453,11 +453,11 @@ describe("stream-settings-panel: the bucket form", () => {
   it.each([
     [
       "en-GB",
-      "This venue already has a spare box for its live backup. The venue can copy its data to only one place at a time.",
+      "This venue already has a spare box. The venue can copy its data to only one place at a time.",
     ],
     [
       "es-ES",
-      "Este local ya tiene un servidor de reserva para su copia en directo. Solo se pueden copiar los datos a un sitio a la vez.",
+      "Este local ya tiene un servidor de reserva. Solo se pueden copiar los datos a un sitio a la vez.",
     ],
   ] as const)(
     "explains in %s why a paired spare prevents Test and Save, and leaves Save working",

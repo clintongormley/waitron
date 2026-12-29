@@ -139,6 +139,14 @@ it("shows last and next by place and links the confirmed copy's age", async () =
   expect(link(row(el, "continuous")!)?.getAttribute("href")).toBe("/backup/view/continuous");
 });
 
+it("names the last confirmed copy while a paired spare starts", async () => {
+  const { el } = await mount({
+    stream: stream({ ...running({ lastConfirmedUploadAt: null }), toSpare: true }, false),
+  });
+  await vi.waitFor(() => expect(copyFirst(el)).toBe("The copy to the spare box is starting"));
+  expect(says(el, "continuous")).toEqual(["Last confirmed copy", "Starting", ""]);
+});
+
 it("a spare box's row opens nothing", async () => {
   const { el } = await mountState("spare-paired");
   const spare = row(el, "continuous")!;

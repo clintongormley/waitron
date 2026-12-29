@@ -81,7 +81,7 @@ When nothing is wrong, each row says:
 - **Backups** shows the latest time from your scheduled backups and live backup.
   If a backup is overdue, you still see the warning even when another copy is up to date.
   Open [Backups](backups.md) for the details.
-- **Spare box** shows the live backup when it goes to a paired spare.
+- **Spare box** shows the copy on the spare box when one is paired.
   In that case, **Backups** covers scheduled backups only.
   It shows the measured delay in seconds and when the spare last applied an update.
   Keep both boxes on when you see **Receiving the latest changes** or **Rebuilding the copy**.

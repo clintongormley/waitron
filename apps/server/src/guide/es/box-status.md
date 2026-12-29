@@ -88,7 +88,7 @@ Cuando no pasa nada, cada fila dice:
 - **Copias de seguridad** muestra la hora de la copia más reciente entre las programadas y la copia en directo.
   Si una copia se retrasa, verás el aviso aunque otra esté al día.
   Abre [Copias de seguridad](backups.md) para ver los detalles.
-- **Servidor de reserva** muestra la copia en directo cuando se envía al servidor de reserva emparejado.
+- **Servidor de reserva** muestra la copia en el servidor de reserva cuando hay uno emparejado.
   En ese caso, **Copias de seguridad** solo muestra las copias programadas.
   Muestra el retraso medido en segundos y cuándo se recibió la
   última copia. Deja ambos servidores encendidos cuando veas **Recibiendo los últimos cambios** o

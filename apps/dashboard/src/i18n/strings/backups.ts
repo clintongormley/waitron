@@ -105,6 +105,7 @@ export const catalanBackups = {
   "backup.fault.only_on_box.first": "Còpies només en aquest servidor",
   "backup.fault.none_yet.first": "Encara no hi ha còpies",
   "backup.fault.off.first": "Còpies desactivades",
+  "backup.fault.scheduled_off.first": "Còpies programades desactivades",
   "backup.fault.not_main_box.first": "Les còpies les fa el servidor principal",
   "backup.fault.failed.first": "Ha fallat l’última còpia de seguretat {place}",
   "backup.fault.overdue.first": "Les còpies de seguretat {place} van amb retard",

@@ -729,7 +729,7 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
 
 const quietBackups = (off: boolean): BlockSays =>
   off
-    ? { line: first("off"), tone: "muted", button: { action: "turn_on", filled: false } }
+    ? { line: first("scheduled_off"), tone: "muted", button: { action: "turn_on", filled: false } }
     : { line: first("up_to_date"), tone: "success", button: null };
 
 function quietCopy({ status }: StreamSettingsView, { word }: ContinuousRow): BlockSays {

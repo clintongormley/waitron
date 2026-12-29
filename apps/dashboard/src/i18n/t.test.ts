@@ -274,7 +274,7 @@ it.each([
   ["ca-ES-valencia", "Només es poden copiar les dades en un lloc alhora."],
 ] as const)("names the spare box's copy in %s", (locale, limit) => {
   const message = codeMessage("backup.spare_stream_active", locale);
-  expect(message).toContain("un servidor de reserva per a la còpia en directe.");
+  expect(message).toContain("un servidor de reserva.");
   expect(message.endsWith(limit)).toBe(true);
 });
 

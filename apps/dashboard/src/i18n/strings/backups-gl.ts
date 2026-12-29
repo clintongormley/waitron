@@ -123,6 +123,7 @@ export const galicianBackups = {
   "backup.fault.only_on_box.first": "Copias só neste servidor",
   "backup.fault.none_yet.first": "Aínda non hai copias",
   "backup.fault.off.first": "Copias desactivadas",
+  "backup.fault.scheduled_off.first": "Copias programadas desactivadas",
   "backup.fault.not_main_box.first": "As copias fainas o servidor principal",
   "backup.fault.failed.first": "Fallou a última copia de seguridade {place}",
   "backup.fault.overdue.first": "As copias de seguridade {place} van con atraso",

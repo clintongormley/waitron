@@ -83,7 +83,7 @@ Cando todo vai ben, ves o seguinte.
 - **Copias de seguridade** amosa a hora da copia máis recente entre as programadas e a copia en directo.
   Se unha copia leva atraso, verás o aviso aínda que outra estea ao día.
   Abre [Copias de seguridade](backups.md) para ver os detalles.
-- **Servidor de reserva** amosa a copia en directo cando se envía ao servidor de reserva vinculado.
+- **Servidor de reserva** amosa a copia no servidor de reserva cando hai un vinculado.
   Nese caso, **Copias de seguridade** só amosa as copias programadas.
   Ves o atraso medido en segundos e cando aplicou a última actualización.
   Se ves **Recibindo os últimos cambios** ou **Reconstruíndo a copia**, deixa os dous servidores acendidos.

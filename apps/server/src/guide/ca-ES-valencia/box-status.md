@@ -84,7 +84,7 @@ Quan tot va bé, veuràs estes dades.
 - **Còpies de seguretat** mostra l’hora de la còpia més recent entre les programades i la còpia en directe.
   Si una còpia va endarrerida, veuràs l’avís encara que una altra estiga al dia.
   Obre [Còpies de seguretat](backups.md) per a veure els detalls.
-- **Servidor de reserva** mostra la còpia en directe quan s’envia al servidor de reserva aparellat.
+- **Servidor de reserva** mostra la còpia al servidor de reserva quan n’hi ha un d’aparellat.
   En este cas, **Còpies de seguretat** només mostra les còpies programades.
   Veuràs el retard en segons i quan ha aplicat l’última actualització.
   Si hi diu **S’estan rebent els últims canvis** o **S’està reconstruint la còpia**, deixa els dos servidors
