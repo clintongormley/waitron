@@ -811,3 +811,9 @@ it.each([true, false])(
     );
   },
 );
+
+it("lights Bills under a receipt opened from Bills", async () => {
+  const { el } = await openReceipt();
+  const lit = [...shell(el).shadowRoot!.querySelectorAll("[data-floor-bar] [aria-current]")];
+  expect(lit.map((button) => button.hasAttribute("data-bills"))).toEqual([true]);
+});
