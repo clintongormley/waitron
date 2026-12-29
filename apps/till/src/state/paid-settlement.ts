@@ -25,7 +25,8 @@ export function checkedFoundBill(
   payment: BillPaymentView,
   taken: BillPaying["taken"],
 ) {
-  if (taken?.paymentId === payment.id || !open?.found || open.balance !== balance) return null;
+  if (taken?.paymentId === payment.id || open?.balance !== balance) return null;
+  if (!open.found && open.surface !== "table") return null;
   return payment.state === "received" && moneyIn(balance) ? open : null;
 }
 

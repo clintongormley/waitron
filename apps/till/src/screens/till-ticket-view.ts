@@ -22,7 +22,10 @@ import {
   invoicePrintDestination,
   originalEmailEnded,
   receiptEmailUnknown,
+  receiptUndelivered,
   receiptWentOutSince,
+  ticketDeliveryWords,
+  waitingDesignation,
 } from "./ticket-delivery.js";
 import { billBalanceStyles } from "../widgets/bill-pay-dialog-styles.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
@@ -187,7 +190,7 @@ export class TillTicketView extends LitElement {
   protected receiptDesignation(): "original" | "duplicate" | null {
     if (!deliversAsFullInvoice(this.result)) {
       const attempt = this.deliveries?.current?.status;
-      if (attempt === "queued" || attempt === "sending") return null;
+      if (attempt === "queued" || attempt === "sending") return waitingDesignation(this);
       if (this.deliveries?.originalCompleted || receiptEmailUnknown(this)) return "duplicate";
       if (this.historical && !this.historicalDelivery) return "duplicate";
       if (this.originalReceiptReadFailed) return null;
@@ -605,10 +608,7 @@ export class TillTicketView extends LitElement {
     const status = this.deliveries;
     const mayHaveArrived = this.#mayHaveArrived;
     const receipt = !deliversAsFullInvoice(this.result);
-    const words =
-      status?.current && !receiptWentOutSince(this)
-        ? deliveryWords(status.current, mayHaveArrived, this.autoRefreshDelivery, receipt)
-        : undefined;
+    const words = ticketDeliveryWords(this, mayHaveArrived, this.autoRefreshDelivery);
     const lateAttempt = status?.history.some((attempt) => attempt.lateSuccess) === true;
     const currentStatus = status?.current?.status;
     // A confirmed handover resolves doubt even if the delivery read predates it.
@@ -777,6 +777,7 @@ export class TillTicketView extends LitElement {
       !this.#handoverConfirmed &&
       (this.#mayHaveArrived ||
         (failedReceipt && !failedButSuperseded) ||
+        receiptUndelivered(this) ||
         attempt?.status === "failed" ||
         attempt?.status === "unknown" ||
         attempt?.printerHold != null ||
