@@ -62,7 +62,7 @@ export class NewRecoveryPack {
   #diskRefusal: "unavailable" | "retry" | undefined;
   #pendingOnly = false;
   /** Draws a repeated "not-known" anew, so it is announced again. */
-  #confirms = 0;
+  #notKnowns = 0;
   #generation = 0;
   /** The new master key's pack while the box has not confirmed taking it. */
   #unconfirmed: NewKeyPack | null = null;
@@ -140,7 +140,6 @@ export class NewRecoveryPack {
 
   /** Sends the shown key back, which is when the box takes it. */
   async #confirm(api: PackApi, generation: number, made: NewKeyPack): Promise<Confirmed> {
-    this.#confirms++;
     const confirming = new AbortController();
     this.#confirming = confirming;
     this.#changed();
@@ -174,6 +173,7 @@ export class NewRecoveryPack {
     if (generation !== this.#generation) return;
     this.#confirming = null;
     this.#diskRefusal = confirmed ? undefined : diskRefusal;
+    if (!confirmed) this.#notKnowns++;
     const kept =
       !confirmed &&
       after !== null &&
@@ -277,7 +277,7 @@ export class NewRecoveryPack {
 
   renderNotKnown(used: (detail: MasterKeyUsedDetail) => void): TemplateResult {
     return html`${keyed(
-      this.#confirms,
+      this.#notKnowns,
       html`<div data-test="not-known" role="alert" tabindex="-1">
         <wt-banner tone="warning" role="presentation"
           ><span slot="message">

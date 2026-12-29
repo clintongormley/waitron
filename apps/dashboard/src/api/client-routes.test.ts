@@ -2114,9 +2114,7 @@ it("follows a Go live without counting as the person's own activity", async () =
   const fetchImpl = vi.fn(async () => jsonResponse({}));
   const active = vi.fn();
   const api = new DashboardApi("", fetchImpl, undefined, active);
-  await api.getGoLive();
-  await api.getGoLivePage(true);
-  await api.getRecoveryStatus();
+  await Promise.all([api.getGoLive(), api.getGoLivePage(true), api.getRecoveryStatus()]);
   expect(callsOf(fetchImpl)).toEqual([
     ["/api/box/go-live", "GET", undefined],
     ["/api/box/go-live/page", "GET", undefined],

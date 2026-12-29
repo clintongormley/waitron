@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 type Failure = { code: string; params: object };
-async function draw(certificate: unknown, pressed = false, error?: Failure, then = certificate) {
+async function draw(certificate: unknown, pressed = false, error?: Failure, then?: unknown) {
   const ref = createRef<GoLiveCertificatePart>();
   const changed = vi.fn();
   const again = async (nowPressed: boolean) => {
@@ -243,30 +243,24 @@ const refusedTest = (code: string) => ({
 });
 const refusedCertificate = { code: "setup.certificate_refused", params: { reason: "unreadable" } };
 
+const unlike = { taxId: "B99999999", taxIdMatches: false };
+
 it.each([
   [holding(), refusedTest("4112"), "Cannot be used for tax ID B12345674"],
   [holding(), refusedCertificate, "This certificate cannot be used"],
   [{ ...holding(), installed: null }, refusedCertificate, "This certificate cannot be used"],
   // What the box reads in the certificate says more.
-  [
-    holding({ taxId: "B99999999", taxIdMatches: false }),
-    refusedCertificate,
-    "For tax ID B99999999, not B12345674",
-  ],
+  [holding(unlike), refusedCertificate, "For tax ID B99999999, not B12345674"],
+  // About something else, and about a certificate since replaced.
+  [holding(), refusedTest("4104"), undefined],
+  [holding(), refusedTest("4112"), undefined, { ...holding(), revision: "0" }],
 ])(
-  "asks for another once the run failed over the one it holds: %o %o",
-  async (card, failure, line) => {
-    const m = await draw(card, false, failure);
+  "asks for another only once the run failed over the one it holds: %o %o %s",
+  async (card, failure, line, then: unknown = card) => {
+    const m = await draw(card, false, failure, then);
+    if (line === undefined) return expect(m.find(".another")).toBeNull();
     expect(text(m.find(".bad"))).toBe(line);
     expect(text(m.find("h2"))).toBe("Use another certificate");
     expect(m.find("wt-file-input")).not.toBeNull();
   },
 );
-
-it.each([
-  ["about something else", refusedTest("4104"), holding()],
-  ["of a certificate since replaced", refusedTest("4112"), { ...holding(), revision: "0" }],
-])("does not ask for another after a failure %s", async (_which, failure, then) => {
-  const m = await draw(holding(), false, failure, then);
-  expect(m.find(".another")).toBeNull();
-});
