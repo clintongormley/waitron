@@ -9,7 +9,10 @@ type VenueOverrides = Partial<Omit<VenueRequest, "admin">> & {
   admin: Partial<Admin> & Pick<Admin, "pinHash" | "passwordHash">;
 };
 
-/** The caller owns the open database and its reset between tests. */
+/**
+ * Seed an existing fiscal identity in the caller's open database. The caller handles resets.
+ * For a signed first allocation in a venue directory, see scripts/testing/venue.ts.
+ */
 export function provisionTestVenue(
   db: Database,
   { admin, ...overrides }: VenueOverrides,
