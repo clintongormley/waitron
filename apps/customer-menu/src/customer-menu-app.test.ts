@@ -5726,6 +5726,16 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
   if (state === "sent")
     await expect.element(paid.getByText("Sent to the kitchen", { exact: true })).toBeVisible();
   else await expect.element(paid).toHaveTextContent("Paid €7.00");
+  const customer = document.querySelector("customer-menu-page")!;
+  read.mockImplementation(async (url, init) => {
+    if (url !== "/_order/api/table/first") return respond(url, init);
+    const view = await (await respond(url, init)).json();
+    view.bill.paid = "7.00";
+    return Response.json(view);
+  });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => customer.table?.bill?.paid).toBe("7.00");
+  if (state === "sent") expect(paid.element()).toMatchTextContent("Sent to the kitchen");
   await page.getByRole("button", { name: "Back to our order" }).click();
   await expect
     .element(page.getByRole("tab", { name: "Our order" }))
@@ -6435,11 +6445,9 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
             reloaded && outcome !== "withdrawn"
               ? outcome === "first decline"
                 ? "declined"
-                : outcome.startsWith("sent then")
-                  ? "sent"
-                  : rechecks[outcome]
-                    ? "refused"
-                    : outcome
+                : rechecks[outcome]
+                  ? "refused"
+                  : outcome.split(" then ")[0]
               : "waiting",
           submissionId,
           reason: rechecks[outcome]?.[0],

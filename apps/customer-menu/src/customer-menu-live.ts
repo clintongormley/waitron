@@ -116,7 +116,7 @@ export function watchAvailability(
             view?.ordering.state === "open"
           )
             page.orderOutcome = undefined;
-          if (page.orderOutcome === "dish.sent") {
+          if (page.orderOutcome === "dish.sent" && !page.checkout?.active) {
             const bill = JSON.stringify(view?.bill);
             if (acceptedBill !== undefined && acceptedBill !== bill) clearOutcome(page);
             else acceptedBill = bill;
@@ -175,11 +175,7 @@ export function watchAvailability(
       });
     };
   return (reason?: string) => {
-    if (page.orderOutcome === "dish.sent") {
-      // The first read after acceptance includes the dishes just sent.
-      acceptedBill = undefined;
-      table?.orderAccepted();
-    }
+    if (page.orderOutcome === "dish.sent") table?.orderAccepted();
     refusal = reason;
     void refresh();
   };
