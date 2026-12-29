@@ -513,3 +513,16 @@ it("offers retry inside the open plan when the box goes offline", async () => {
   await expect.poll(() => rows(el).length).toBe(0);
   expect(section(el)!.querySelector("[data-first-read-retry]")?.checkVisibility()).toBe(true);
 });
+
+it("shows the first active connection without reopening Cloud services", async () => {
+  let active = false;
+  const { api } = screenApi(
+    () => Response.json(active ? connected() : connected({ installation: { state: "pending" } })),
+    Response.json(answer()),
+  );
+  const { el } = await open(api);
+  const text = () => el.shadowRoot!.textContent;
+  await expect.poll(text).toContain("Waiting for the box");
+  active = true;
+  await expect.poll(text, { timeout: 6000 }).toContain("Connected to Waitron Cloud");
+});

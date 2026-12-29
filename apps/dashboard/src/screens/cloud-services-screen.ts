@@ -610,9 +610,9 @@ export class CloudServicesScreen extends LitElement {
     this.confirmingRemoteOff = false;
     void this.#watchStatus(true);
   }
-  #watchStatus(opening = false): Promise<void> {
+  #watchStatus(opening = false, api = this.api): Promise<void> {
     const generation = this.#generation;
-    const query = dashboardQuery(this.api, "getCloudStatus", []);
+    const query = dashboardQuery(api, "getCloudStatus", []);
     return (
       this.#queries
         .watch(
@@ -637,7 +637,6 @@ export class CloudServicesScreen extends LitElement {
             this.status = status;
           },
         )
-        // Only the opening read takes focus: a background read fails again on every retry.
         .catch(() => (opening ? this.#focusError(generation, true) : undefined))
     );
   }
@@ -683,7 +682,6 @@ export class CloudServicesScreen extends LitElement {
     this.#watchBilling();
   }
   #watchBilling() {
-    // A detached screen's last update must not start a watch nobody releases.
     if (!this.isConnected) return;
     // An unchanged key returns early: `watch` would replace the slot and read again.
     const key = readsBilling(this.status)
@@ -712,7 +710,11 @@ export class CloudServicesScreen extends LitElement {
   protected override updated() {
     clearTimeout(this.#clock);
     if (this.isConnected && this.status?.state === "complete")
-      this.#clock = setTimeout(() => this.requestUpdate(), 1000);
+      this.#clock = setTimeout(async () => {
+        if (!this.busy && this.status?.installation?.state === "pending")
+          await this.#watchStatus(false, this.api.background);
+        this.requestUpdate();
+      }, 1000);
   }
   #showResult(result: CloudConnectionStatus) {
     this.#actionResults++;
@@ -1028,7 +1030,6 @@ export class CloudServicesScreen extends LitElement {
       ${cloudRefusalAction(this.actionFailure, this.canManageMenus, this.permissionContinuation)}`;
   }
   override render() {
-    // One heading for both views, so a successful Try again can still move focus to it.
     return html`<h1>${t("nav.cloud")}</h1>
       ${this.status ? this.#detailNotice() : nothing}
       ${this.status ? this.#renderStatus(this.status) : this.#renderStatusRead()}`;
