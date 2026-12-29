@@ -192,6 +192,8 @@ interface Switched {
   fromDeposit?: true;
   /** They keep it as a tip instead. */
   asTip?: true;
+  /** Nobody presses Close before the old box's records come back. */
+  leftOpen?: true;
 }
 
 /** The box that took over and closed its bill, once the old box's own correction came back. */
@@ -219,7 +221,7 @@ async function bothCorrected(
   else if (given.fromDeposit)
     ok(await onAdvance.refundAdvance(bill.billId, bill.depositIds[0]!, back));
   else ok(await settled.refund(bill.billId, bill.cashId, back, { overpaid: true }));
-  if (isOpen(now, bill.billId)) ok(await onAdvance.close(bill.billId));
+  if (!given.leftOpen && isOpen(now, bill.billId)) ok(await onAdvance.close(bill.billId));
   await then?.(now, bill);
   await comesBack(old, now, daysOn(1));
   return { now, ...bill };
@@ -737,6 +739,44 @@ it.each<[string, Switched]>([
   expect(await correctionsOf(billId)).toEqual(filed);
 });
 
+it.each<[string, Switched, overpaid: string]>([
+  ["the plate off on both", { ...plateOff, back: "5.00" }, "0.00"],
+  [
+    "the plate off on each by itself",
+    { there: [off(PLATE)], here: [off(PLATE)], back: "5.00" },
+    "0.00",
+  ],
+  ["a deposit, the plate off on both", { ...deposit, back: "5.00", fromDeposit: true }, "0.00"],
+  [
+    "the plate off on both, the Wine off there",
+    { ...plateOff, there: [off("Wine")], back: "5.00" },
+    "10.00",
+  ],
+])(
+  "pays nothing back twice on a refunded bill still open when the old records return: %s",
+  async (_, how, overpaid) => {
+    const { now, billId, cashId } = await bothCorrected({ ...how, leftOpen: true });
+    const { settled, onAdvance } = on(now);
+    expect(isOpen(now, billId)).toBe(true);
+    expect.soft((await onAdvance.balance(billId)).overpaid).toBe(overpaid);
+    const before = given(now);
+    const more = (Number(overpaid) + 5).toFixed(2);
+    const refund = await settled.refund(billId, cashId, more, { overpaid: true });
+    expect.soft(refund.status).toBe(409);
+    expect.soft((await keepAsTip(now, billId, more)).status).toBe(409);
+    expect(given(now)).toEqual(before);
+  },
+);
+
+it("closes a refunded bill still open when the old records return, filing nothing twice", async () => {
+  const bill = await bothCorrected({ ...plateOff, back: "5.00", leftOpen: true });
+  const { onAdvance, ok, correctionsOf } = on(bill.now);
+  const filed = await correctionsOf(bill.billId);
+  ok(await onAdvance.close(bill.billId));
+  expect(await correctionsOf(bill.billId)).toEqual(filed);
+  expect(await offered(bill)).toEqual(all("0.00"));
+});
+
 it("does not say a deposit holds the extra of such a bill when it is kept as a tip", async () => {
   const how = { ...plateOff, table: TABLE, back: "5.00", fromDeposit: true } as const;
   const { now, billId } = await bothCorrected(how);
@@ -779,6 +819,7 @@ it("leaves out what this box filed before it took over", async () => {
   await dayClose(old, 1);
   await answerNotPaid(now, bill.billId);
   await giveCash({ now, ...bill }, "4.00");
+  if (isOpen(now, bill.billId)) on(now).ok(await on(now).onAdvance.close(bill.billId));
   await comesBack(old, now, daysOn(1));
   expect(await offered({ now, billId: bill.billId })).toEqual(all("4.00"));
 });
@@ -794,6 +835,7 @@ it("does not take what only the first box took off for a change a third box hold
   const now = await takeOverOnCopy(second, "M");
   await answerNotPaid(now, bill.billId);
   await giveCash({ now, ...bill }, "5.00");
+  if (isOpen(now, bill.billId)) on(now).ok(await on(now).onAdvance.close(bill.billId));
   await comesBack(old, now, daysOn(1));
   expect(await offered({ now, billId: bill.billId })).toEqual(all("10.00"));
 });
@@ -815,6 +857,7 @@ it("counts once what the box before last took off too, on a third box", async ()
   await dayClose(old, 1);
   await answerNotPaid(second, bill.billId);
   await giveCash({ now: second, ...bill }, "5.00");
+  if (isOpen(second, bill.billId)) on(second).ok(await on(second).onAdvance.close(bill.billId));
   const now = await takeOverOnCopy(second, "M");
   await comesBack(old, now, daysOn(1));
   expect(await offered({ now, billId: bill.billId })).toEqual(all("0.00"));
