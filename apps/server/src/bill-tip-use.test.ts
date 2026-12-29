@@ -1,25 +1,35 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { RefundAnswer } from "@waitron/payments";
+import { computeDailyClose } from "@waitron/reporting";
 import { AppError, decimal, deviceOrigin, jobOrigin } from "@waitron/shared";
+import { saveTipChoice } from "@waitron/workforce";
+import { attendanceEntry } from "@waitron/workforce/test/attendance-questions.js";
+import { appendChainEntries } from "@waitron/workforce/test/fixtures.js";
 import type { ActingConfig } from "./acting-person.js";
 import { readBillBalance } from "./bill-balance.js";
 import { payWithTip } from "./bill-tip-use.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, send, strandedPending } from "./testing/bill-venue.js";
+import { inTx, partyRevisionOf, send, strandedPending } from "./testing/bill-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
+import { filedOf, pressClose, sentCounterOrder } from "./testing/exactly-paid-fixture.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
+import { markServedAtTable } from "./testing/serve-line.js";
 import { counterFixtureOperator } from "./testing/session-device.js";
 import { personHolding } from "./testing/session-holding.js";
 import { provisionOldBox, returnedTo, takeOverOnCopy } from "./testing/taken-over-box.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { TORTE } from "./testing/venue-dessert.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { namedTipShares } from "./tip-shares.js";
 
 let box: AdvanceVenue;
 useVenueDb({
@@ -577,5 +587,109 @@ describe("a bill whose tip was used", () => {
     ]);
     expect(payments.find((payment) => payment.fromTip)!.refunds).toEqual([]);
     expect(await advances.correctionsOf(sale)).toHaveLength(1);
+  });
+});
+
+describe("the days a used tip counts on", () => {
+  afterEach(() => void vi.useRealTimers());
+  const at = (iso: string) => vi.setSystemTime(new Date(iso));
+  const input = (businessDay: string) => ({
+    timeZone: "Europe/Madrid",
+    dayCutover: "05:00",
+    cutoverChanges: [],
+    businessDay,
+  });
+
+  /** A Counter order of €18.00. */
+  async function counterOrder() {
+    const { zoneId } = await inTx(box.venue, (tx) =>
+      offerProducts(tx, { zone: "counter", orderStart: "counter" }),
+    );
+    return sentCounterOrder(box.venue, zoneId, [TORTE]);
+  }
+
+  it.each([
+    ["hours", "2027-01-11", "2027-01-12", 150, 50],
+    ["equal", "2027-01-13", "2027-01-14", 100, 100],
+    ["own", "2027-01-15", "2027-01-16", 141, 59],
+  ] as const)(
+    "takes the tip off on the day it was used, shared by %s",
+    async (method, paidOn, usedOn, first, second) => {
+      const { db, cfg } = box.venue;
+      const ana = await seedPerson(db, { displayName: `Ana ${method}` });
+      const marc = await seedPerson(db, { displayName: `Marc ${method}` });
+      for (const [personId, entryKind, hour] of [
+        [ana, "in", "17"],
+        [marc, "in", "19"],
+        [ana, "out", "20"],
+        [marc, "out", "20"],
+      ] as const)
+        await appendChainEntries(db, cfg.nodeId, [
+          {
+            origin: jobOrigin("dashboard"),
+            recordedByPersonId: personId,
+            eventOffsetMinutes: 60,
+            extension: { ...attendanceEntry().extension!, authorKind: "worker" },
+            personId,
+            entryKind,
+            eventAt: `${paidOn}T${hour}:00:00.000Z`,
+          },
+        ]);
+      at(`${paidOn}T19:00:00.000Z`);
+      const choice = { method, from: paidOn, personIds: [ana, marc] };
+      for (const { id } of db.all<{ id: string }>(sql`select id from departments where active = 1`))
+        await inTx(box.venue, (tx) => saveTipChoice(tx, id, paidOn, choice));
+      const id = await seated();
+      db.run(sql`update working_order_lines set credited_to =
+        case when line_total = 1890 then ${ana} else ${marc} end where working_order_id = ${id}`);
+      const paid = await card(id, "26.90", "2.00");
+      at(`${usedOn}T11:00:00.000Z`);
+      await refundedInApp(paid, "2.00");
+      await press(id, "2.00", "2.00");
+      at("2027-02-01T11:00:00.000Z");
+      const shared = async (day: string) => {
+        const shares = await inTx(box.venue, (tx) => namedTipShares(tx, input(day), undefined));
+        if (!shares || shares === "running") return shares;
+        return Object.fromEntries(shares.rows.map(({ personId, cents }) => [personId, cents]));
+      };
+      expect(await shared(paidOn)).toEqual({ [ana]: first, [marc]: second });
+      expect(await shared(usedOn)).toEqual({ [ana]: -first, [marc]: -second });
+      const { cash } = await inTx(box.venue, (tx) => computeDailyClose(tx, input(usedOn)));
+      expect(cash.byOrigin.flatMap(({ byMethod }) => byMethod)).toEqual([
+        { method: "card", amount: "0.00", tip: "-2.00" },
+        { method: "card", amount: "-2.00", tip: "0.00" },
+      ]);
+    },
+  );
+
+  it("stays open at 0.00 until staff close it", async () => {
+    const { id } = await openOwing();
+    await card(id, "5.90");
+    expect(await press(id, "2.00", "2.00")).toMatchObject({ status: "open", outstanding: "0.00" });
+    expect(filedOf(box.venue, id)).toEqual([]);
+    ok(await pressClose(box.venue, box.venue.cookie, id));
+    expect((await balance(id)).status).toBe("settled");
+    expect(filedOf(box.venue, id)).toMatchObject([{ total: 2690 }]);
+  });
+
+  it("lets Finish table take the bill", async () => {
+    const { id } = await closedOwing();
+    markServedAtTable(box.venue, id);
+    const finish = async () =>
+      post(`/api/parties/${steps.partyOf(id)}/finish`, {
+        expectedPartyRevision: await partyRevisionOf(box.venue, id),
+      });
+    expect((await finish()).json).toMatchObject({ code: "party.bill_outstanding" });
+    await press(id, "2.00", "2.00");
+    ok(await finish());
+  });
+
+  it("lets the day close take a Counter order", async () => {
+    const id = await counterOrder();
+    await refundedInApp(await card(id, "17.00", "2.00"), "1.00");
+    await press(id, "2.00", "2.00");
+    const { outcome } = await closeBillOnNextDay(box.venue, id);
+    expect(outcome).toMatchObject({ kind: "issued" });
+    expect(await balance(id)).toMatchObject({ status: "settled", outstanding: "0.00" });
   });
 });
