@@ -52,7 +52,7 @@ export function levelFor(failures: number, refused = false, triedAgain = false):
   return refused || failures >= (triedAgain ? 1 : RECOVERY_AT) ? "recovery" : "normal";
 }
 
-function runningVersion(): string | undefined {
+export function runningVersion(): string | undefined {
   const release = builtRelease();
   return release.bundled ? (release.version ?? undefined) : undefined;
 }

@@ -40,6 +40,7 @@ const state = afterFailure(
 describe("recovery page idle retry", () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   function listening(overrides: Partial<RecoveryDeps> = {}) {
@@ -121,24 +122,23 @@ describe("recovery page idle retry", () => {
     expect(onRetry).not.toHaveBeenCalled();
   });
 
-  it.each(["provisioning.database_ahead", "migrations.incomplete"])(
-    "does not try a version again that cannot work (%s)",
-    (lastErrorCode) => {
-      const { onRetry } = listening({ state: { ...state, version: "1.2.2", lastErrorCode } });
-      vi.advanceTimersByTime(3_600_000);
-      expect(onRetry).not.toHaveBeenCalled();
-    },
-  );
-
   it.each([
-    { version: "1.2.2", lastErrorCode: "migrations.apply_failed" },
-    { version: "1.2.2", lastErrorCode: "module.config_invalid" },
-    { version: "1.2.2", lastErrorCode: "storage.disk_full" },
-    { lastErrorCode: "provisioning.database_ahead" },
-  ])("still tries again after five minutes for %j", (saved) => {
-    const { onRetry } = listening({ state: { ...state, ...saved } });
-    vi.advanceTimersByTime(300_000);
-    expect(onRetry).toHaveBeenCalledOnce();
+    [0, "1.2.2", "provisioning.database_ahead"],
+    [0, "1.2.2", "migrations.incomplete"],
+    [1, "1.2.2", "migrations.apply_failed"],
+    [1, "1.2.2", "module.config_invalid"],
+    [1, "1.2.2", "storage.disk_full"],
+    [1, undefined, "provisioning.database_ahead"],
+    [1, "1.2.1", "provisioning.database_ahead"],
+  ])("tries again %i times on 1.2.2 after a failure of %s: %s", (times, version, lastErrorCode) => {
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.2.2" });
+    const { onRetry } = listening({
+      state: { ...state, ...(version && { version }), lastErrorCode },
+    });
+    for (const wait of [300_000, 3_300_000]) {
+      vi.advanceTimersByTime(wait);
+      expect(onRetry).toHaveBeenCalledTimes(times);
+    }
   });
 });
 

@@ -1,7 +1,7 @@
 import { mkdtempDisposable } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import "./errors.js";
 import { FRESH, type RecoveryState } from "./recovery-state.js";
 import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
@@ -197,21 +197,15 @@ it.each([
   expect((await shown({ lastErrorCode }, { reports })).en.text).toEqual(text);
 });
 
-it("waits for another version only for a cause that a start of the saved one cannot cure", () => {
+it("waits for another version only for a cause that a start of the running one cannot cure", () => {
+  vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.2.2" });
+  onTestFinished(() => void vi.unstubAllGlobals());
   const waiting = (version?: string) =>
     Object.keys(START_FAILURE_CAUSES).filter((lastErrorCode) =>
       waitsForAnotherVersion({ ...FRESH, lastErrorCode, ...(version && { version }) }),
     );
-  expect(waiting("1.2.2").sort()).toEqual([
-    "migrations.incomplete",
-    "migrations.set_missing",
-    "provisioning.database_ahead",
-    "provisioning.schema_mismatch",
-    "server.unreleased_build",
-    "sif.producer_changed",
-    "sif.producer_invalid",
-    "sif.producer_unset",
-    "software_producer.invalid",
-  ]);
-  expect(waiting()).toEqual([]);
+  const versionPage = Object.keys(EXPECTED).filter((code) => EXPECTED[code] === VERSION);
+  expect(versionPage).toHaveLength(8);
+  expect(waiting("1.2.2").sort()).toEqual([...versionPage, "migrations.incomplete"].sort());
+  expect([waiting("1.2.1"), waiting()]).toEqual([[], []]);
 });
