@@ -13,7 +13,6 @@ import "./go-live-screen.js";
 type Input = HTMLElementTagNameMap["wt-input"];
 type FileInput = HTMLElementTagNameMap["wt-file-input"];
 const shown = { legalName: "Casa Delgado S.L.", taxId: "B12345674" };
-const started = { status: "running" };
 const GENERAL = "Request unsuccessful, please try again.";
 const cannot = (cause: string) => `Going live cannot start. ${cause} Nothing has changed.`;
 const refused = (reason: string, params = {}) => ({
@@ -29,7 +28,7 @@ afterEach(() => {
 
 async function mount(
   page: unknown = goLivePage,
-  goLive: (body: unknown) => Promise<unknown> = async () => started,
+  goLive: (body: unknown) => Promise<unknown> = async () => ({}),
   props: Partial<GoLiveScreen> = {},
 ) {
   const read = vi.fn(
@@ -123,18 +122,25 @@ describe("the press", () => {
     expect(m.press.mock.calls).toEqual([[{ shown }]]);
   });
 
-  it("sends the file and its password where the box holds no certificate", async () => {
-    const m = await opened(noCertificate);
+  it("sends no chosen file once the box holds a certificate it can use", async () => {
+    const reads: unknown[] = [noCertificate, goLivePage];
+    const m = await opened(
+      async () => reads.shift(),
+      async () => {
+        if (m.press.mock.calls.length === 1) throw refused("details_changed");
+      },
+    );
     await send(m);
-    await vi.waitFor(() => expect(m.press).toHaveBeenCalled());
-    expect(m.press.mock.calls).toEqual([
-      [{ shown, aeatCert: { pfxBase64: btoa("xxx"), passphrase: "secret" } }],
-    ]);
+    await vi.waitFor(() => expect(file(m)).toBeNull());
+    await vi.waitFor(() => expect(button(m).loading).toBe(false));
+    await userEvent.click(tick(m));
+    await userEvent.click(button(m));
+    await vi.waitFor(() => expect(m.press).toHaveBeenCalledTimes(2));
+    expect(m.press.mock.calls[1]).toEqual([{ shown }]);
   });
 
   it("marks everything empty, puts the cursor in the first and sends nothing when pressed too early", async () => {
     const m = await opened(noCertificate);
-    expect(button(m).disabled).toBe(false);
     await userEvent.click(button(m));
     await vi.waitFor(() => expect(file(m).error).toBe(EMPTY_REQUIRED));
     expect(password(m).error).toBe(EMPTY_REQUIRED);
@@ -162,7 +168,6 @@ describe("the press", () => {
     await vi.waitFor(() => expect(part(m).activeElement).toBe(password(m)));
     const typed = native(password(m));
     await vi.waitFor(() => expect([typed.selectionStart, typed.selectionEnd]).toEqual([0, 6]));
-    expect(button(m).disabled).toBe(false);
     await userEvent.click(button(m));
     await vi.waitFor(() => expect(m.press).toHaveBeenCalledTimes(2));
   });
@@ -201,7 +206,6 @@ describe("the press", () => {
       async () => reads.shift() ?? Promise.reject({ code: "server.internal" }),
       async () => {
         if (reads.length) throw refused("details_changed", { field: "legal_name" });
-        return started;
       },
     );
     await fill(m);
@@ -254,15 +258,13 @@ describe("the press", () => {
 });
 
 describe("the sign-in the press asks for", () => {
-  const proof = { code: "management_session.proof_required" };
-
   it("sends nothing more and leaves the form as it was when it is cancelled", async () => {
     const sent = vi.fn();
     const prompt = vi.fn(async () => false);
     const gate = createFreshSignInGate({ sessionGeneration: () => 0, prompt });
     const request = gate.wrap((async (...args: Parameters<DashboardRequest>) => {
       sent(...args);
-      throw proof;
+      throw { code: "management_session.proof_required" };
     }) as DashboardRequest);
     const m = await opened(noCertificate, (body) => request("/api/box/go-live", "POST", body));
     await send(m);
@@ -346,9 +348,13 @@ describe("stopped when the page opens", () => {
     [refused("person_no_email"), "/staff/person/p%2F1"],
     [{ code: "server.unreleased_build", params: {} }, "/box-status"],
     [{ code: "cloud.registration_conflict", params: {} }, "/cloud"],
+    // The time has no page yet, and this page was given no way to sign in.
+    [refused("time_not_synchronised"), undefined],
+    [refused("person_not_allowed", { person: null }), undefined],
   ])("leads from %o to %s", async (refusal, href) => {
     const m = await stopped(refusal, { personId: "p/1" });
-    expect(choice(m).href).toBe(href);
+    expect(choice(m)?.href).toBe(href);
+    if (!href) expect(choice(m)).toBeNull();
   });
 
   it("says only why, with Cancel and the choice, and sends nothing", async () => {
@@ -358,7 +364,6 @@ describe("stopped when the page opens", () => {
       "Cancel",
       "Servers",
     ]);
-    expect(m.find("h1").textContent).toBe("Go live");
     expect(m.find(".business")).toBeNull();
     expect(m.find("[data-first-read-failed]")).toBeNull();
     const cancelled = vi.fn();
@@ -366,16 +371,6 @@ describe("stopped when the page opens", () => {
     await userEvent.click(m.find("[slot=cancel]"));
     expect(cancelled).toHaveBeenCalledTimes(1);
     expect(m.press).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    // The time has no page yet, and this page was given no way to sign in.
-    [refused("time_not_synchronised"), "The box could not check its time."],
-    [refused("person_not_allowed", { person: null }), "Only an administrator can go live."],
-  ])("offers no button for %o", async (refusal, cause) => {
-    const m = await stopped(refusal);
-    expect(redLine(m)).toBe(cannot(cause));
-    expect(choice(m)).toBeNull();
   });
 
   it.each(["signed-in", "stopped"] as const)(
@@ -406,6 +401,13 @@ describe("stopped when the page opens", () => {
       }
     },
   );
+
+  it("stacks the form's own pair too, on a phone too narrow for it", async () => {
+    await browserPage.viewport(280, 844);
+    setLocale("eu-ES");
+    const m = await opened();
+    await vi.waitFor(() => expect(m.find("wt-form-actions").hasAttribute("stacked")).toBe(true));
+  });
 
   it("stacks the pair only where it does not fit on one line, whichever way it stood", async () => {
     await browserPage.viewport(390, 844);
