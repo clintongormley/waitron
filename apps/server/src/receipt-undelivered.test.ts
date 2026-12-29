@@ -45,6 +45,7 @@ import {
   capturedPendingPayment,
   inTx,
   partyRevisionOf,
+  refundAsManager,
   refundCashAsManager,
   seatedWith,
   send,
@@ -320,21 +321,22 @@ const closings: Record<string, Closing> = {
     first: { cash: "15.00" },
     act: async ({ tabId, paymentId }) => {
       await comp(tabId, 2);
-      await refundCashAsManager(venue, tabId, paymentId!, "3.00");
+      await pressed(tabId, await refundAsManager(venue, tabId, paymentId!, "3.00"));
     },
   },
   "giving card money back": {
     first: { reader: "15.00" },
     act: async ({ tabId, paymentId }) => {
       await comp(tabId, 2);
-      await refundCashAsManager(venue, tabId, paymentId!, "3.00");
+      await pressed(tabId, await refundAsManager(venue, tabId, paymentId!, "3.00"));
     },
   },
   "keeping the excess as a tip": {
     first: { card: "15.00" },
     act: async ({ tabId }) => {
       await comp(tabId, 2);
-      ok(
+      await pressed(
+        tabId,
         await post(`/api/working-orders/${tabId}/overpaid/keep-as-tip`, {
           submissionId: randomUUID(),
           overpaid: "3.00",

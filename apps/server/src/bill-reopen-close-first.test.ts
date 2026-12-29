@@ -140,12 +140,20 @@ async function leavesWaiting(billId: string, change: () => ReturnType<typeof sen
   expect(await reopeningsOf(billId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
 }
 
-const keepAsTip = async (billId: string, overpaid: string, app = venue().app) =>
-  ok(
-    await send(app, venue().cookie, "POST", `/api/working-orders/${billId}/overpaid/keep-as-tip`, {
-      submissionId: randomUUID(),
-      overpaid,
-    }),
+const keepAsTipAndClose = async (billId: string, overpaid: string, app = venue().app) =>
+  changeThenPress({ ...venue(), app }, billId, async () =>
+    ok(
+      await send(
+        app,
+        venue().cookie,
+        "POST",
+        `/api/working-orders/${billId}/overpaid/keep-as-tip`,
+        {
+          submissionId: randomUUID(),
+          overpaid,
+        },
+      ),
+    ),
   );
 
 describe("Make it a full invoice on a receipt reopened in place", () => {
@@ -308,7 +316,7 @@ describe("closing a reopened bill first", () => {
       ok(await preview(saleId));
       expect(filed().length).toBe(before);
       await leavesWaiting(tabId, () => writeFullInvoice(saleId));
-      await keepAsTip(tabId, "9.50");
+      await keepAsTipAndClose(tabId, "9.50");
     });
 
     const { creditSaleId, invoiceSaleId } = reissueOf(saleId);
@@ -344,7 +352,7 @@ describe("closing a reopened bill first", () => {
 
     await printerOff(async () => {
       await leavesWaiting(billId, () => changeCustomer(saleId));
-      await keepAsTip(billId, "5.00");
+      await keepAsTipAndClose(billId, "5.00");
     });
 
     const [reopening] = await reopeningsOf(billId);
@@ -368,7 +376,7 @@ describe("closing a reopened bill first", () => {
     await withoutReceiptPrinting(async () => {
       ok(await preview(saleId, admin, emailingApp()));
       await leavesWaiting(tabId, () => writeFullInvoice(saleId, admin, emailingApp()));
-      await keepAsTip(tabId, "9.50", emailingApp());
+      await keepAsTipAndClose(tabId, "9.50", emailingApp());
     });
 
     const [corrective] = correctivesOf(saleId);

@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { collectionCancellation } from "./partial-corrective.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { returnedCollection } from "./testing/returned-collection.js";
@@ -2689,6 +2690,7 @@ const takeDishOff = async (
   expect(
     await refundAsManager(venue, id, paymentId, "25.00", { overpaid: true, ...how }),
   ).toMatchObject({ status: 200 });
+  expect(await pressClose(venue, venue.cookie, id)).toMatchObject({ status: 200 });
 };
 
 it.each<{

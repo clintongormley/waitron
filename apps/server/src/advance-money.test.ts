@@ -861,15 +861,19 @@ it("blocks a second payout from ordinary cash while a guest advance correction i
   ).toBeUndefined();
   expect(await restOf(id)).toBeUndefined();
   expect(await back()).toMatchObject({ status: 200 });
+  expect(await restOf(id)).toBeUndefined();
+  expect(await pressClose(venue, venue.cookie, id)).toMatchObject({ status: 200 });
   expect(await restOf(id)).toMatchObject({ total: 0 });
 });
 
-it("issues a zero bill when a manual correction returns exactly the guest's excess", async () => {
+it("issues a zero bill on Close after a manual correction returns exactly the guest's excess", async () => {
   const bill = await seated("Tasting menu", "Side dish");
   const id = bill.billId;
   const advanceId = await advanceOf(id, await cash(id, "20.00", { ownReceipt: true }));
   expect(await removeDish(bill, "Tasting menu")).toMatchObject({ status: 200 });
   await correctAdvance(advanceId, "10.00", { base: "9.09", tax: "0.91" });
+  expect(await restOf(id)).toBeUndefined();
+  expect(await pressClose(venue, venue.cookie, id)).toMatchObject({ status: 200 });
   expect(await restOf(id)).toMatchObject({ total: 0 });
 });
 
@@ -893,6 +897,8 @@ it("refuses Keep as tip after part of a guest's open correction has gone back", 
     }),
   ).toMatchObject({ status: 409, json: { code: "advance.correction_open" } });
   expect(await give("6.00")).toMatchObject({ json: { correction: { state: "filed" } } });
+  expect(await restOf(id)).toBeUndefined();
+  expect(await pressClose(venue, venue.cookie, id)).toMatchObject({ status: 200 });
   expect(await restOf(id)).toMatchObject({ total: 0 });
   expect(await inTx(venue, (tx) => readBillBalance(tx, id, { now: null }))).toMatchObject({
     tips: "0.00",
