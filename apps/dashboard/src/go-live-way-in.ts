@@ -6,8 +6,7 @@ import type { DashboardApi } from "./api/client.js";
 import { t } from "./i18n/t.js";
 import "./screens/go-live-screen.js";
 
-export const GO_LIVE = "go-live";
-const ADDRESS = `/${GO_LIVE}`;
+const ADDRESS = "/go-live";
 
 /** Go live's place in the Preparation bar: during a run everybody reads of it. */
 export function goLiveLinks(running: boolean, mayGoLive: boolean): DemoBarLink[] {
