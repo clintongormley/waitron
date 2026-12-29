@@ -1,5 +1,24 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { codeOf } from "./i18n/codes.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { t } from "./i18n/t.js";
+
+export class RestartWait {
+  readonly at = Date.now();
+  outageSeen = false;
+
+  away(error: unknown) {
+    // The failed-start page has no session route.
+    if (!isUnreachableReadError(error) && codeOf(error) !== "server.internal") return false;
+    this.outageSeen = true;
+    return true;
+  }
+
+  // A reply can come from the old process during shutdown. A quick restart can fall between reads.
+  get back() {
+    return this.outageSeen || Date.now() - this.at >= 30_000;
+  }
+}
 
 export function restartDialog({
   open,

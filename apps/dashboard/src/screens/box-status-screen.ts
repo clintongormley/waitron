@@ -1,4 +1,4 @@
-import { restartDialog } from "../restart-dialog.js";
+import { RestartWait, restartDialog } from "../restart-dialog.js";
 import { EquipmentChoice } from "./box-status-equipment.js";
 import { networkRow, networkState } from "./box-status-network.js";
 import { tabMarkStyles } from "@waitron/ui/src/tab-marks.js";
@@ -96,10 +96,6 @@ import { boxStatusStyles } from "./box-status-styles.js";
 /** The least `formatBytes` writes in megabytes. */
 const LEAST_TO_FREE = 500_000;
 
-/** After a restart, a read this long after it was accepted counts as the box being back, even
- * when no read caught the box away: the whole outage can fall between two health reads. */
-const RESTART_AWAY_MS = 30_000;
-
 type ReadName = "getBoxHealth" | "listAlerts" | "getBackupStatus";
 
 @customElement("dashboard-box-status-screen")
@@ -176,7 +172,7 @@ export class BoxStatusScreen extends LitElement {
   @state() private restartAsked = false;
   @state() private restartError = "";
   /** When the box accepted the restart, and whether a health read has failed since. */
-  #restartAccepted: { at: number; outageSeen: boolean } | null = null;
+  #restartAccepted: RestartWait | null = null;
   /** Bumped at every opening, so an answer for a closed check is dropped. */
   #clockCheckRun = 0;
   /** When the health read now shown arrived, on this device's steady clock. */
@@ -1077,13 +1073,8 @@ export class BoxStatusScreen extends LitElement {
     return isUnreachableReadError(error) && this.#outage() !== undefined;
   }
 
-  /** Ends the restarting note at a successful read after one that failed since the box accepted
-   * the restart, or at one `RESTART_AWAY_MS` after it. */
   #restartAnswered(): void {
-    const accepted = this.#restartAccepted;
-    if (accepted === null) return;
-    // Shutdown is bounded by the server's SHUTDOWN_DEADLINE_MS (8 s), well inside this wait.
-    if (!accepted.outageSeen && Date.now() - accepted.at < RESTART_AWAY_MS) return;
+    if (!this.#restartAccepted?.back) return;
     this.#restartAccepted = null;
     this.restartAsked = false;
   }
@@ -1096,7 +1087,7 @@ export class BoxStatusScreen extends LitElement {
       await this.api.restartBox();
       this.restartOpen = false;
       this.restartAsked = true;
-      this.#restartAccepted = { at: Date.now(), outageSeen: false };
+      this.#restartAccepted = new RestartWait();
     } catch (error) {
       const code = codeOf(error);
       this.restartError =

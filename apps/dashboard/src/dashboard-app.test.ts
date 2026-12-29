@@ -10720,6 +10720,13 @@ describe("dashboard-app: safe mode", () => {
       expect(root.querySelector("[data-test=safe-mode]")?.getAttribute("message")).toBe(
         t("box_status.restart.done"),
       );
+      if (safeMode) getMe.mockRejectedValueOnce({ code: "server.internal", status: 404 });
+      else
+        getMe.mockResolvedValueOnce({
+          ...meResponse,
+          permissions: [...meResponse.permissions, "node.manage"],
+          safeMode: true,
+        });
       getMe.mockRejectedValueOnce({ code: "connection.failed" }).mockResolvedValue({
         ...meResponse,
         permissions: [...meResponse.permissions, "node.manage"],
@@ -10727,7 +10734,7 @@ describe("dashboard-app: safe mode", () => {
       });
       await expect
         .poll(() => root.querySelector("[data-test=safe-mode]")?.getAttribute("message"), {
-          timeout: 7000,
+          timeout: 9500,
         })
         .toBe(safeMode ? t("mode.safe.message") : undefined);
       expect(overview(el)).not.toBeNull();
