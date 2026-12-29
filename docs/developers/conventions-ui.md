@@ -2746,12 +2746,12 @@ where a try may have printed, it prints a marked copy.
 For retries, the dashboard combines `canResendPrintJob`, or a waiting job's `stuck`, with a
 sale-wide reservation read in `print-jobs-routes.ts` that skips the job itself. For a completed thermal
 original, Reprint is a copy request. An outstanding full-invoice delivery can refuse it with
-`invoice_delivery.active`. The open physical-delivery limit is in
+`invoice_delivery.active`. The remaining limits are in
 [the fiscal backlog](../backlog/fiscal.md#uncertain-receipt-delivery).
 
 | Source, checked 2026-10-22 | Source words | Applied here |
 | --- | --- | --- |
-| [RD 1619/2012, art. 14.1](https://www.boe.es/buscar/act.php?id=BOE-A-2012-14696#a14) | “Los empresarios y profesionales o sujetos pasivos sólo podrán expedir un original de cada factura.” | An active original blocks a second original. An exhausted print job can be retried. Explicit copies retain their duplicate designation. This job-level rule does not settle uncertain physical delivery. |
+| [RD 1619/2012, art. 14.1](https://www.boe.es/buscar/act.php?id=BOE-A-2012-14696#a14) | “Los empresarios y profesionales o sujetos pasivos sólo podrán expedir un original de cada factura.” | An active original blocks a second original. An exhausted print job can be retried. Explicit copies retain their duplicate designation. An original that may have left paper makes every later one a marked copy (A2011, 29 December 2026). |
 
 Receipt: the receipt-original and completed-ancestor cases in `receipt-print.test.ts`,
 `invoice-print-api.test.ts`, `bill-payments-api.test.ts` and printing’s `outbox.test.ts`

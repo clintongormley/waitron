@@ -1010,7 +1010,9 @@ connected leaves the next paper the original. Limits:
 - A guest may hold only a DUPLICADO, when the first paper never came out
   ([Q75](../compliance/asesor-questions.md)).
 - The till and Orders still record a marked paper as the original's delivery.
-- Print queue's preview shows such a waiting print without DUPLICADO until it is handed to the printer (read, not run).
+- Print queue's preview shows such a waiting print without DUPLICADO until it is handed to the printer,
+  or for good if its DUPLICADO could not be laid out; sent again, it prints DUPLICADO. An office page's preview stays
+  without it, even after a DUPLICADO page has printed (previews read, not run).
 - If staff print on another printer while the first is switched off, two DUPLICADO papers come out once it is on again.
 - A full invoice that an old box returns while it was still printing refuses **Print again**, as today. An invoice printer
   or an email works.
@@ -2346,6 +2348,8 @@ a line with no operation is not refused for that.
   3. Keeping: the same as a printed F1 — the invoice's database record. No copy of the PDF file is stored. The reconciled plan drops the proposed delivered-PDF table and keeps delivery metadata only.
   4. An unsigned PDF is a valid original for a business customer before the [business regime](#when-the-business-e-invoicing-regime-starts) applies, carrying the same QR and legend as paper. Receipts, each found word for word in the source fetched 2026-10-07: RD 1619/2012 art. 8.4, «se presumirá acreditada cuando se haya expedido utilizando un sistema o programa informático en conformidad con los requisitos»; DGT binding ruling V2891-18 (08/11/2018), an emailed PDF «con independencia de que no haya sido firmada digitalmente por el emisor de la misma, tendrá la calificación de factura electrónica»; AEAT's Veri*Factu FAQ, the QR on a PDF «no tendrá especialidades respecto de la que corresponde a la emisión en papel».
   5. A retry after a failed or uncertain send is still the original.
+     _2026-12-29 (A2011): no longer so after an uncertain print: later papers and emails say DUPLICADO
+     ([limits](#uncertain-receipt-delivery)). An email that may have arrived can still be sent again as the original._
 - **Office printers are sent pages Waitron draws itself, rather than through CUPS** (owner, 2026-10-03,
   A231d's decision 10): PDF when the printer lists it, else PWG Raster, else Apple Raster
   (`apps/print-agent/src/ipp-capabilities.ts`). The measurements behind it are in the

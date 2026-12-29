@@ -465,6 +465,8 @@ copies do not carry it. Q13(d), Q49 and Q50, on tips and service charges, were a
   nothing is communicated when a chain stops. And Q44's interim answers on emailed full invoices,
   with the consent request saying how the invoice will arrive and how consent is withdrawn
   (TRLGDCU 63.3).
+  *(2026-12-29, A2011: a retry after a print that may have come out now says «duplicado», R1
+  included; see Q75. Not in the Spanish text, which was already sent.)*
 - **R6.** Modelo 303: where only part of a purchase's VAT is deductible, the full base is declared
   and the percentage applied to the VAT only; the duplicate check on a supplier's invoice number
   applies within a calendar year.
@@ -2030,6 +2032,9 @@ reading of art. 21.1: we read "the format sent" as the PDF itself, and the desig
 > antes de imprimir, o si no podemos saber si el correo o la impresión llegaron a salir, tratamos el
 > siguiente intento como el original, no como un duplicado. ¿Es correcto? ¿Y si el servidor de correo
 > aceptó el envío pero el cliente dice que no lo ha recibido?
+>
+> _29-12-2026: ya no es así con el papel: si el original pudo llegar a salir, el siguiente lleva la
+> mención «duplicado» (Q75). Un correo que pudo llegar sí puede volver a enviarse como original._
 
 ### Q45. When does structured business invoicing reach a restaurant's full invoices? (added 2026-10-07)
 
@@ -4500,6 +4505,8 @@ This records a question; no enquiry has been sent.
 **Proposed interim treatment:** leave the list as it is.
 
 This records a question; no enquiry has been sent.
+
+---
 
 ### Q75. A guest whose only paper says DUPLICADO (added 2026-12-29)
 

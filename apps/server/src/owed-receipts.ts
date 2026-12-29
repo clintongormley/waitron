@@ -227,7 +227,7 @@ export async function movablePrintsOf(tx: Transaction, saleId: string): Promise<
 const STUCK_AFTER_MS = 60_000;
 
 /** No try of the receipt job, or of the print it resends, may have left paper: `claimPrintJobs` and
- * `resendPrintJob` mark an earlier one. */
+ * `insertPrintJob` mark an earlier one. */
 const noPaperOut = (jobs: typeof waitingPrint): SQL =>
   and(
     or(isNull(jobs.lastDeliveryFailure), inArray(jobs.lastDeliveryFailure, NEVER_CONNECTED)),
@@ -291,7 +291,7 @@ const MISSED_LOOK_BACK_MS = 31 * 24 * 60 * 60_000;
 const ROUND_EVERY_MS = 60_000;
 const LOOK_AGAIN_MS = 60 * 60_000;
 // Delete can end a job that already reached the printer. A fresh round for a deleted or moved job
-// could print a second original.
+// could print its paper twice.
 const ENDED_NOT_FAILED = [PRINTER_DELETED, PRINT_JOB_MOVED];
 
 const originalSent = alias(invoiceDeliveries, "undelivered_original_sent");

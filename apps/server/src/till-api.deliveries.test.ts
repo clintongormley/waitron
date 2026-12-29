@@ -1046,7 +1046,7 @@ describe("POST /api/sales/:id/deliveries (print on A4)", () => {
     expect((await deliveryRows(saleId)).map((row) => row.status)).toEqual(["failed", "queued"]);
   });
 
-  it("ends a lapsed A4 claim first, then prints an original again after the uncertain attempt", async () => {
+  it("ends a lapsed A4 claim first, then records an original again after the uncertain attempt", async () => {
     const v = await venue();
     const { orderId, saleId } = await invoice(v);
     await printInvoice(v, orderId);

@@ -31,7 +31,8 @@ export const invoiceDeliveryStatus = enumType(["queued", "sending", "sent", "fai
  * the mail job takes it. `printer_refused` and `printer_unreachable`: it
  * did not print (failed). `printer_aborted` (stopped after the printer accepted it) and `timeout`:
  * it may have printed (uncertain). `document_unavailable`: the agent could not get the invoice's pages, so
- * nothing was sent to the printer (failed).
+ * nothing was sent to the printer (failed). A receipt an old box returned as failed carries `timeout`
+ * when its paper may have come out.
  */
 export const a4FailureCodes = [
   "printer_disabled",

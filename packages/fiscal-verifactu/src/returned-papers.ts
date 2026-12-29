@@ -4,7 +4,8 @@ import type { ReturnRow } from "./handover-return.js";
 
 /** Adds how each sale's paper or email went. `failed` includes a job still waiting and, whatever its
  * age, a sale nobody tried to send that a device made for a bill or an advance (as `missedReceipts` in
- * apps/server). `max(went)` makes SQLite take the other columns from the row that went furthest. */
+ * apps/server). A failed paper that may have come out carries the reason `timeout`. `max(went)` makes
+ * SQLite take the other columns from the row that went furthest. */
 export function withPapers(tx: Transaction, sales: ReturnRow[]): ReturnRow[] {
   const ids = sql`(select value from json_each(${JSON.stringify(sales.map((sale) => sale.id))}))`;
   const mayHaveLeftPaper = sql`(j.reprint_document ->> '$.mayHavePrinted' is not null
