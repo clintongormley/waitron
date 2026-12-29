@@ -295,6 +295,8 @@ it("forwards only listed management paths with their Dashboard methods", async (
     ["HEAD", "me/attendance/inbox", 200],
     ["POST", "me/schedule/swaps/one/accept", 200],
     ["GET", "session/me", 200],
+    ["GET", "demo-printer/jobs", 200],
+    ["POST", "demo-printer/jobs", 404],
   ] as const) {
     const reply = await staff.request(origin + "/management-api/" + operation, { method });
     expect.soft(reply.status, method + " " + operation).toBe(expected);

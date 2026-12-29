@@ -18,7 +18,7 @@ attendance/lookups attendance/queue bookings bookings/:id bookings/:id/payment-d
 categories/:id cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
 cloud/outside-dashboard/mail cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
 content-translations content-translations/cells courses courses/:id/delete-impact
-device-profile-kitchen-screens device-profiles device-profiles/:id devices
+demo-printer/jobs device-profile-kitchen-screens device-profiles device-profiles/:id devices
 devices/:id/delete-impact diagnostics/recent diagnostics/verbosity disk-stop email email/failures
 email/message/:id email/settings email/settings/daily-report email/settings/guest events
 fiscal-certificate fiscal-filing floor-plan-sets/:setId/zones/:zoneId/floor-plan folders/summary
