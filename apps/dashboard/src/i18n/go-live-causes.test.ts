@@ -77,10 +77,10 @@ setup.certificate_refused {"field":"pfxBase64","reason":"expired"} | the certifi
 setup.certificate_refused {"field":"pfxBase64","reason":"other_taxpayer","certificateTaxId":"A87654321","taxId":"B12345678"} | the certificate is for tax ID A87654321, not B12345678. | el certificado es del NIF A87654321, no del B12345678. | - start_again
 setup.certificate_refused {"field":"body","reason":"setup_stopped"} | the box cannot use this certificate. | el servidor no puede usar este certificado. | - start_again
 go_live.refused {"reason":"cancelled"} | it was cancelled. | se ha cancelado. | * start_again
-go_live.refused {"reason":"details_changed","field":"address"} | somebody changed the restaurant's address. | alguien ha cambiado la dirección del restaurante. | * start_again
+go_live.refused {"reason":"details_changed","field":"address"} | somebody changed the restaurant’s address. | alguien ha cambiado la dirección del restaurante. | * start_again
 go_live.refused {"reason":"details_changed","field":"legal_name"} | somebody changed the legal name. | alguien ha cambiado la razón social. | * start_again
 go_live.refused {"reason":"details_changed","field":"tax_id"} | somebody changed the tax ID. | alguien ha cambiado el NIF. | * start_again
-go_live.refused {"reason":"details_changed","field":null} | somebody changed the restaurant's details. | alguien ha cambiado los datos del restaurante. | * start_again
+go_live.refused {"reason":"details_changed","field":null} | somebody changed the restaurant’s details. | alguien ha cambiado los datos del restaurante. | * start_again
 go_live.refused {"reason":"person_not_allowed","person":"Ana Ruiz"} | only an administrator can go live. | solo un administrador puede pasar a En vivo. | sign_in_administrator -
 authorization.not_permitted | only an administrator can go live. | solo un administrador puede pasar a En vivo. | sign_in_administrator -
 person.suspended | only an administrator can go live. | solo un administrador puede pasar a En vivo. | sign_in_administrator -
@@ -236,7 +236,7 @@ servers | Servers | Servidores
 users | Users | Usuarios
 open_box_status | Open Box status | Abrir Estado del servidor
 cloud_services | Cloud services | Servicios Cloud
-sign_in_administrator | Sign in as an administrator to go live | Inicia sesión como administrador para pasar a En vivo
+sign_in_administrator | Sign in as an administrator to go live | Inicia sesión como administrador para pasar a En\u00a0vivo
 `;
 
 it.each(rows(LABELS))("names the action $name", ({ name: read, en, es }) => {
@@ -245,4 +245,13 @@ it.each(rows(LABELS))("names the action $name", ({ name: read, en, es }) => {
   expect(goLiveAction(name).label).toBe(en);
   setLocale("es-ES");
   expect(goLiveAction(name).label).toBe(es);
+});
+
+it.each([
+  ["ca-ES", "Inicia la sessió com a administrador per passar a En\u00a0servei"],
+  ["ca-ES-valencia", "Inicia la sessió com a administrador per a passar a En\u00a0servei"],
+  ["gl-ES", "Inicia sesión como administrador para pasar a En\u00a0servizo"],
+])("keeps the mode's name on one line in the sign-in button in %s", (locale, label) => {
+  setLocale(locale);
+  expect(goLiveAction("sign_in_administrator").label).toBe(label);
 });

@@ -33,10 +33,10 @@ export const englishGoLive = {
   "go_live.details_changed":
     "Going live did not start. The restaurant's details changed in the meantime.",
   "go_live.cancelled": "it was cancelled.",
-  "go_live.changed_address": "somebody changed the restaurant's address.",
+  "go_live.changed_address": "somebody changed the restaurant’s address.",
   "go_live.changed_legal_name": "somebody changed the legal name.",
   "go_live.changed_tax_id": "somebody changed the tax ID.",
-  "go_live.changed_details": "somebody changed the restaurant's details.",
+  "go_live.changed_details": "somebody changed the restaurant’s details.",
   "go_live.payment_open": "the card payment of {amount} {place} has not finished.",
   "go_live.refund_open": "the refund of {amount} {place} has not finished.",
   "go_live.payments_open": "{count} card payments have not finished.",
@@ -133,7 +133,7 @@ export const spanishGoLive = {
   "go_live.free_space": "Liberar espacio",
   "go_live.see_space": "Ver qué ocupa espacio",
   "go_live.open_venue_settings": "Abrir Ajustes del local",
-  "go_live.sign_in_administrator": "Inicia sesión como administrador para pasar a En vivo",
+  "go_live.sign_in_administrator": "Inicia sesión como administrador para pasar a En\u00a0vivo",
   "go_live.running_title": "Pasando a En vivo",
   "go_live.checking": "Comprobando tu certificado con Hacienda",
   "go_live.checking_done": "Certificado comprobado",
@@ -213,7 +213,8 @@ export const catalanGoLive = {
   "go_live.free_space": "Allibera espai",
   "go_live.see_space": "Mostra què ocupa espai",
   "go_live.open_venue_settings": "Obre Ajustos del local",
-  "go_live.sign_in_administrator": "Inicia la sessió com a administrador per passar a En servei",
+  "go_live.sign_in_administrator":
+    "Inicia la sessió com a administrador per passar a En\u00a0servei",
   "go_live.running_title": "Passant a En servei",
   "go_live.checking": "S’està comprovant el teu certificat amb l’Agència Tributària",
   "go_live.checking_done": "Certificat comprovat",
@@ -251,7 +252,8 @@ export const valencianGoLive = {
   "go_live.another_box": "este restaurant té un altre servidor.",
   "go_live.test_version": "este servidor usa una versió de prova de Waitron.",
   "go_live.open_venue_settings": "Obri Ajustos del local",
-  "go_live.sign_in_administrator": "Inicia la sessió com a administrador per a passar a En servei",
+  "go_live.sign_in_administrator":
+    "Inicia la sessió com a administrador per a passar a En\u00a0servei",
   "go_live.restart_long": "El reinici tarda més del previst.",
   "go_live.restart_long_keep":
     "Deixa el servidor encés i esta pàgina oberta. Quan torne el servidor, la pàgina continua sola o avisa que el reinici ha fallat.",

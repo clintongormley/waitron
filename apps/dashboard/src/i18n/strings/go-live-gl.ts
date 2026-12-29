@@ -53,7 +53,7 @@ export const galicianGoLive = {
   "go_live.free_space": "Libera espazo",
   "go_live.see_space": "Mira que ocupa espazo",
   "go_live.open_venue_settings": "Abre Axustes do local",
-  "go_live.sign_in_administrator": "Inicia sesión como administrador para pasar a En servizo",
+  "go_live.sign_in_administrator": "Inicia sesión como administrador para pasar a En\u00a0servizo",
   "go_live.running_title": "Pasando a En servizo",
   "go_live.checking": "Comprobando o teu certificado coa Axencia Tributaria",
   "go_live.checking_done": "Certificado comprobado",

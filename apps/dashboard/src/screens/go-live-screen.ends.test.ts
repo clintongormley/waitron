@@ -106,7 +106,7 @@ async function mount(run: Box["run"], props: Props = {}, page: object = goLivePa
 
 describe("a run that failed", () => {
   const address = refused("details_changed", { field: "address" });
-  const changed = "Going live failed because somebody changed the restaurant's address.";
+  const changed = "Going live failed because somebody changed the restaurant’s address.";
   const noRoom = refused("space_low", { freeable: null });
   const counted = { refusal: refused("space_low", { freeable: 5e6 }) };
   const ADMIN = "Going live failed because only an administrator can go live.";
