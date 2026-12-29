@@ -1664,10 +1664,11 @@ arrow the same way opens the page after the one being opened. The till calls `sl
 shown as a list, and `slideIn` on every other page that opens a map; a page to a counter's list calls neither, calls `slideBack` on a `slideAway` under way, and the room goes back to rest. All zones and a list do not slide
 themselves: the name on a blank plan does, and on the way in the page replaces that once it is in.
 
-`navigationBar(shell, order, more, emit, bills)` in `apps/till/src/widgets/floor-bar.ts` draws the till bar.
-Pass the More template and set `order` for Menu. Set `bills` to true for Bills, false for Tables or
-leave it unset on an order. Tables and Bills emit `screen-select` with `screen: "floor"` and the
-chosen `bills` flag. Menu calls `shell.openOrderMenu()`.
+`navigationBar(shell, order, more, emit, tables)` in `apps/till/src/widgets/floor-bar.ts` draws the till bar.
+Pass the More template, and set `order` for Menu and `tables` for Tables. Bills lights by itself on the
+Bills page, on a reopened bill's own screen, on the refund acknowledgment and on a receipt whose Back says
+**Bills**. Tables emits `screen-select` with `screen: "floor"`, Bills emits `find-bill`, and Menu calls
+`shell.openOrderMenu()`.
 From 800 px wide, the buttons line up with the order column at the right, 420 px across in landscape
 and 400 px in portrait. On smaller screens they
 share the whole bar. The strip spans the floor, Counter list and Bills at both sizes.
