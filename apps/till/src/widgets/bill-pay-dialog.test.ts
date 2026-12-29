@@ -2900,7 +2900,7 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
       }),
     });
     expect(text(root(el).querySelector("[data-pay-balance]"))).toMatch(
-      /^Total €20\.00 Discount −\u2060?€10\.00 Paid €20\.00 Overpaid €10\.00$/,
+      /^Total €20\.00 Discount −\u2060?€10\.00 Paid €30\.00 Refunded −\u2060?€10\.00 Overpaid €10\.00$/,
     );
   });
 
@@ -2973,7 +2973,8 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
         .querySelector('[data-payment-refund="pay-2"]')!
         .getAttribute("aria-label"),
     ).toBe(t("bill_pay.refund_label").replace("{n}", "2").replace("{amount}", money("35.00")));
-    expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("81.00"));
+    expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("85.00"));
+    expect(text(root(el).querySelector("[data-pay-refund-total]"))).toContain(money("-4.00"));
   });
 
   it("keeps Tip at zero after a full tip refund and identifies only the card destination", async () => {
@@ -2998,10 +2999,11 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     expect.soft(returns[0]!.label).toBe("Refunded to card 3721");
     expect(returns[1]!.label).toBe(t("find_page.history_cash"));
     expect(text(root(el).querySelector("[data-pay-tip-total]"))).toContain(money("0.00"));
-    expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("28.00"));
+    expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("35.00"));
+    expect(text(root(el).querySelector("[data-pay-refund-total]"))).toContain(money("-7.00"));
   });
 
-  it("adds received money including held money and tips, less completed refunds only", async () => {
+  it("separates received money including held money and tips from completed and waiting refunds", async () => {
     const el = await mount({
       balance: balanceOf({
         received: "76.00",
@@ -3022,7 +3024,8 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
         ],
       }),
     });
-    expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("83.00"));
+    expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("85.00"));
+    expect(text(root(el).querySelector("[data-pay-refund-total]"))).toContain(money("-2.00"));
     expect(text(root(el).querySelector("[data-pay-balance]"))).toMatch(/Total.*Tip.*Paid/s);
     expect(text(root(el).querySelector("[data-pay-tip-total]"))).toContain(money("5.00"));
   });
