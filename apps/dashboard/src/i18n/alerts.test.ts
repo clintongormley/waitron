@@ -327,6 +327,7 @@ const UNMARKED_SLOTS: readonly string[] = [
   "numbers",
   "numSerieFactura",
   "orderNumber",
+  "other",
   "paymentRef",
   "person",
   "printer",
@@ -2584,6 +2585,21 @@ it("names both papers two boxes issued for one sale", () => {
   const words = (locale: string) => alertMessage("bill.corrected_twice", params, locale);
   expect(words("en")).toBe("Two boxes issued A/1 and NS/1 for the same sale.");
   expect(words("es")).toBe("Dos servidores emitieron A/1 y NS/1 para la misma venta.");
+});
+
+it("names both bills that took off one booking payment", () => {
+  const params = { amount: "10.00", invoice: "N/3", other: "A/2" };
+  const words = (locale: string) => alertMessage("bill.advance_used_twice", params, locale);
+  expect(words("en")).toBe(
+    "The €10.00 booking payment on N/3 was also used on the old box, on A/2.",
+  );
+  expect(words("es").replace(/\s/g, " ")).toBe(
+    "El pago de la reserva de 10,00 € en N/3 también se usó en el servidor anterior, en A/2.",
+  );
+  for (const locale of ["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]) {
+    expect(words(locale)).not.toBe(words("en"));
+    for (const part of ["10,00", "N/3", "A/2"]) expect(words(locale)).toContain(part);
+  }
 });
 
 it("names a station with no output", () => {

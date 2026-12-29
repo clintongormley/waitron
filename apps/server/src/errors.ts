@@ -930,6 +930,14 @@ declare module "@waitron/shared" {
     "bill.corrected_twice":
       | { orderId?: string; original: string; returned: string; standing: string }
       | { invoice: string; receipt: boolean; orderId?: string };
+    /** An incident: `amount` of booking payments came off the bill `orderId`, and another bill, on
+     * another box, took the same payments off. `other` names that bill's receipt or invoice. */
+    "bill.advance_used_twice": {
+      orderId: string;
+      amount: string;
+      invoice: string;
+      other: string;
+    };
     /** An incident: `amount` too much was refunded on `paymentId`, a bill payment or lone tender:
      * beyond the payment, or beyond its tip. */
     "bill.excess_refund": {
