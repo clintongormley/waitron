@@ -35,6 +35,8 @@ fitxer es descarregarà automàticament quan estigui a punt. Mentrestant pots fe
 pàgines del tauler, però deixa’l obert. Si la descàrrega no comença, un avís te l’ofereix.
 Aleshores el fitxer es queda al servidor durant una hora.
 
+Si el servidor no pot preparar el fitxer, veuràs el motiu sota l’enllaç a la guia de Factures.
+
 ## Dona a l’inspector un compte propi {#inspector-sign-in}
 
 Si has configurat el [correu electrònic](email.md#set-up) del servidor, l’inspector pot tenir un

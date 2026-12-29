@@ -664,6 +664,10 @@ export class DashboardApp extends LitElement {
         --wt-floating-refusal-position: relative;
         max-width: 100%;
       }
+      .toast-stack [slot="message"] > wt-button {
+        margin-block-start: var(--wt-space-3);
+      }
+      .toast-stack > :is(wt-banner, wt-toast[open]:not([held])) ~ wt-banner,
       .toast-stack > wt-banner ~ wt-toast[open],
       .toast-stack > wt-toast[open]:not([held]) ~ wt-toast[open] {
         margin-block-start: var(--wt-space-2);
@@ -962,7 +966,7 @@ export class DashboardApp extends LitElement {
   );
   readonly #monthNotice = new MonthDownloadNotice(
     this,
-    (toast, close) => this.#closeToast(toast, close),
+    (toast, close, options) => this.#closeToast(toast, close, options),
     (close) => this.#spaceStep(close),
   );
   readonly #venueThemeQueries = new DashboardQueries(
@@ -1467,11 +1471,11 @@ export class DashboardApp extends LitElement {
   }
 
   /** Runs `close`; focus that was inside `toast` goes back to where it was before the toast. */
-  #closeToast(toast: Element | null, close: () => void): void {
+  #closeToast(toast: Element | null, close: () => void, options?: FocusOptions): void {
     const hadFocus = toast?.matches(":focus-within") === true;
     close();
     const previous = this.#focusBeforeToast;
-    if (hadFocus && previous?.isConnected) previous.focus();
+    if (hadFocus && previous?.isConnected) previous.focus(options);
   }
 
   #watchDiskStop(): void {
@@ -1621,7 +1625,8 @@ export class DashboardApp extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
-    if (this.saveRefusal || this.#saveLayout) this.#watchSavePlacement();
+    if (this.#saveLayout || this.renderRoot.querySelector(".toast-stack > wt-banner"))
+      this.#watchSavePlacement();
     if (changed.has("stripPanel")) {
       this.#stopWatchingStripAnchor?.();
       const parts = this.#stripPanelParts();
@@ -1659,7 +1664,7 @@ export class DashboardApp extends LitElement {
   }
 
   #onShellFocusIn(event: FocusEvent): void {
-    if ((event.target as Element).closest(".toast-stack > wt-toast")) return;
+    if ((event.target as Element).closest(".toast-stack > :is(wt-toast, wt-banner)")) return;
     const deepest = event.composedPath()[0];
     if (deepest instanceof HTMLElement) this.#focusBeforeToast = deepest;
   }
@@ -2303,23 +2308,21 @@ export class DashboardApp extends LitElement {
     const stack = this.renderRoot.querySelector<HTMLElement>(".toast-stack");
     const main = this.renderRoot.querySelector("main");
     const screen = main?.querySelector(".body > *");
-    if (
-      this.saveRefusal &&
-      this.#saveLayout?.screen === screen &&
-      this.#saveLayout?.stack === stack
-    )
+    const floating = stack?.querySelector("wt-banner");
+    if (floating && this.#saveLayout?.screen === screen && this.#saveLayout?.stack === stack)
       return;
     this.#saveLayout?.disconnect();
     this.#saveLayout = undefined;
     if (!stack) return;
-    if (!this.saveRefusal) {
+    if (!floating) {
       stack.style.removeProperty("margin-block-start");
       return;
     }
     if (!main || !screen) return;
     const place = () => {
       const root = screen.shadowRoot;
-      const title = root?.querySelector("h1");
+      const backup = root?.querySelector("dashboard-backup-front")?.shadowRoot;
+      const title = root?.querySelector("h1") ?? backup?.querySelector("h1");
       const heading = title?.closest("header, .heading, .page-heading") ?? title;
       const tabs = root?.querySelector("wt-tabs")?.shadowRoot?.querySelector('[part="tab-row"]');
       const list = root?.querySelector("dashboard-staff-list")?.shadowRoot ?? root;
@@ -2339,6 +2342,7 @@ export class DashboardApp extends LitElement {
       }
       const controls = [
         heading,
+        (backup ?? root)?.querySelector("[data-test=backup-admin-sign-in]"),
         tabs,
         panel?.shadowRoot?.querySelector(".foot"),
         ...(screen.matches("dashboard-overview-screen")
@@ -3685,11 +3689,15 @@ export class DashboardApp extends LitElement {
         return html`<dashboard-tax-office-screen
           .api=${this.api}
           .startDownload=${this.startDownload}
+          .refusalLine=${this.#monthNotice.watchLine}
           .monthFile=${this.#monthNotice.monthFile}
           .settledFile=${this.#monthNotice.settled}
           .canOpenBackups=${this.#canOpenScreen("backup")}
           @admin-sign-in=${() => void this.#onLogout("backup")}
-          @wt-alert-go-to=${this.#onAlertGoTo}
+          @wt-alert-go-to=${(event: CustomEvent<AlertDestination>) => {
+            this.#monthNotice.dismissRefusal();
+            this.#onAlertGoTo(event);
+          }}
         ></dashboard-tax-office-screen>`;
       case "orders":
         return html`<dashboard-orders-screen

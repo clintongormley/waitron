@@ -25,6 +25,29 @@ export class MonthDownloadNotice extends DownloadNotice<MonthDownloadDto> {
   /** The ready file Invoices offers too, also once the notice is closed. */
   #offered: string | null = null;
 
+  #observer?: IntersectionObserver;
+
+  readonly watchLine = (line?: Element): void => {
+    this.#observer?.disconnect();
+    this.#observer = undefined;
+    this.lineVisible = !!line;
+    if (line) {
+      this.#observer = new IntersectionObserver(([entry], observer) => {
+        if (observer !== this.#observer) return;
+        this.lineVisible = entry!.isIntersecting;
+        if (this.lineVisible && this.notice?.kind === "refused")
+          this.replace(this.notice, { preventScroll: true });
+        else this.shell.requestUpdate();
+      });
+      this.#observer.observe(line);
+    }
+    this.shell.requestUpdate();
+  };
+
+  dismissRefusal(): void {
+    if (this.notice?.kind === "refused") this.replace(null);
+  }
+
   get monthFile(): MonthDownloadDto {
     return this.file ?? { status: "none" };
   }

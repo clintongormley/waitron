@@ -132,8 +132,12 @@ async function flush(el: DashboardApp): Promise<void> {
 
 const toast = (el: DashboardApp) =>
   el.shadowRoot!.querySelector<WtToast>("wt-toast[data-test=tax-office-toast]")!;
+const refusal = (el: DashboardApp) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+    "wt-banner[data-test=tax-office-toast]",
+  );
 const saveButton = (el: DashboardApp) =>
-  toast(el).querySelector<HTMLElement>("[data-test=tax-office-save]");
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=tax-office-save]");
 const changed = (liveData: LiveData) =>
   liveData.invalidate([{ type: "tax_office_download", id: "x" }]);
 const closeButton = (el: DashboardApp) =>
@@ -333,17 +337,60 @@ describe("the shell's notice for the tax office's month file", () => {
     expect(toast(el).message).toBe(READY_EN);
   });
 
+  it("shows a failed month once, floating only when the line scrolls away", async () => {
+    history.replaceState(null, "", "/invoices");
+    const background = vi
+      .fn()
+      .mockResolvedValueOnce(building())
+      .mockResolvedValue(failed("b1", "2026-03", ranOut));
+    const { api, liveData } = shellApi(background);
+    const { el } = await mount(api);
+    await expect.poll(() => monthButton(el)).not.toBeNull();
+    changed(liveData);
+    await expect
+      .poll(() => monthLine(el)?.querySelector(".form-message")?.textContent?.trim())
+      .toBe(RAN_OUT_EN);
+    const line = monthLine(el)!;
+    await expect.poll(() => !toast(el)?.open && !refusal(el)).toBe(true);
+    const reason = line.querySelector(".form-message")!;
+    const signIn = line.querySelector("[data-test=space-admin-sign-in]")!;
+    expect(signIn.getBoundingClientRect().top - reason.getBoundingClientRect().bottom).toBeCloseTo(
+      12,
+    );
+    line.style.marginBottom = "200vh";
+    line.nextElementSibling!.scrollIntoView();
+    await expect.poll(() => refusal(el)?.variant).toBe("floating-dismissible");
+    expect(refusal(el)?.message).toBe(RAN_OUT_EN);
+    expect(refusal(el)?.querySelector("[data-test=toast-admin-sign-in]")).toBeTruthy();
+    const account = el.shadowRoot!.querySelector<HTMLElement>("[data-test=account-menu]")!;
+    account.focus();
+    refusal(el)!.querySelector<HTMLElement>("[data-test=toast-admin-sign-in]")!.focus();
+    expect(refusal(el)!.matches(":focus-within")).toBe(true);
+    line.scrollIntoView({ block: "center" });
+    await expect.poll(() => refusal(el)).toBeNull();
+    expect(el.shadowRoot!.activeElement).toBe(account);
+    const below = line.nextElementSibling as HTMLElement;
+    below.tabIndex = 0;
+    below.focus();
+    await expect.poll(() => refusal(el)).not.toBeNull();
+    refusal(el)!.querySelector<HTMLElement>("[data-test=toast-admin-sign-in]")!.focus();
+    line.scrollIntoView({ block: "center" });
+    await expect.poll(() => below.matches(":focus")).toBe(true);
+    expect(reason.getBoundingClientRect().bottom).toBeGreaterThan(0);
+  });
+
   it("tells the person when the file could not be prepared", async () => {
     const background = vi.fn().mockResolvedValueOnce(building()).mockResolvedValue(failed());
-    const { api, liveData } = shellApi(background);
+    history.replaceState(null, "", "/alerts");
+    const { api, liveData } = shellApi(background, ["venue.view", "invoice.inspect"]);
     const { el } = await mount(api);
     await expect.poll(() => background.mock.calls.length).toBe(1);
     changed(liveData);
-    await expect.poll(() => toast(el).open).toBe(true);
-    expect(toast(el).message).toBe(FAILED_EN);
-    expect(toast(el).tone).toBe("error");
-    expect(toast(el).duration).toBe(0);
-    expect(saveButton(el)).toBeNull();
+    await expect.poll(() => refusal(el)?.variant).toBe("floating-dismissible");
+    expect(refusal(el)?.message).toBe(FAILED_EN);
+    expect(refusal(el)?.tone).toBe("error");
+    expect(refusal(el)?.closeLabel).toBe("Close");
+    expect(refusal(el)!.querySelector("[data-test=tax-office-save]")).toBeNull();
   });
 
   it("tells the tab that pressed that the box restarted when a build gives way to nothing, past a refused read", async () => {
@@ -361,9 +408,9 @@ describe("the shell's notice for the tax office's month file", () => {
     await flush(el);
     expect(toast(el).open).toBe(false);
     changed(liveData);
-    await expect.poll(() => toast(el).open).toBe(true);
-    expect(toast(el).message).toBe(RESTARTED_EN);
-    expect(toast(el).tone).toBe("error");
+    await expect.poll(() => refusal(el)?.variant).toBe("floating-dismissible");
+    expect(refusal(el)?.message).toBe(RESTARTED_EN);
+    expect(refusal(el)?.tone).toBe("error");
   });
 
   it("shows the missing-file words, and starts no download, when the file is gone by Download", async () => {
@@ -371,12 +418,17 @@ describe("the shell's notice for the tax office's month file", () => {
     const { el, startDownload, api } = await openReadyNotice(background);
     const foreground = (api.getTaxOfficeMonthDownload as Mock).mockResolvedValue(none);
     saveButton(el)!.click();
-    await expect.poll(() => toast(el).message).toBe(MISSING_EN);
+    await expect.poll(() => refusal(el)?.message).toBe(MISSING_EN);
     expect(foreground).toHaveBeenCalledOnce();
-    expect(toast(el).open).toBe(true);
-    expect(toast(el).tone).toBe("error");
-    expect(saveButton(el)).toBeNull();
+    expect(refusal(el)?.variant).toBe("floating-dismissible");
+    expect(refusal(el)?.tone).toBe("error");
+    expect(refusal(el)!.querySelector("[data-test=tax-office-save]")).toBeNull();
     expect(startDownload).not.toHaveBeenCalled();
+    await expect
+      .poll(() => refusal(el)!.getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(monthButton(el)!.getBoundingClientRect().bottom);
+    refusal(el)!.shadowRoot!.querySelector("wt-icon-button")!.click();
+    await expect.poll(() => refusal(el)).toBeNull();
   });
 
   it("sends every read through the background client, the first included", async () => {
@@ -509,15 +561,21 @@ describe("the shell's notice for the tax office's month file", () => {
       .fn()
       .mockResolvedValueOnce(building())
       .mockResolvedValue(failed("b1", "2026-03", ranOut));
+    history.replaceState(null, "", "/invoices");
     const { api, liveData } = shellApi(background);
     const { el } = await mount(api);
-    await expect.poll(() => background.mock.calls.length).toBe(1);
+    await expect.poll(() => monthButton(el)).not.toBeNull();
     changed(liveData);
-    await expect.poll(() => toast(el).open).toBe(true);
-    expect(toast(el).message).toBe(RAN_OUT_EN);
-    expect(toast(el).tone).toBe("error");
-    expect(toast(el).querySelector("[data-test=toast-go-to-backups]")).toBeNull();
-    const signInButton = toast(el).querySelector<HTMLElement>("[data-test=toast-admin-sign-in]")!;
+    await expect.poll(() => monthLine(el)?.querySelector(".form-message")).toBeTruthy();
+    monthLine(el)!.style.marginBottom = "200vh";
+    monthLine(el)!.nextElementSibling!.scrollIntoView();
+    await expect.poll(() => refusal(el)?.variant).toBe("floating-dismissible");
+    expect(refusal(el)?.message).toBe(RAN_OUT_EN);
+    expect(refusal(el)?.tone).toBe("error");
+    expect(refusal(el)!.querySelector("[data-test=toast-go-to-backups]")).toBeNull();
+    const signInButton = refusal(el)!.querySelector<HTMLElement>(
+      "[data-test=toast-admin-sign-in]",
+    )!;
     expect(signInButton.textContent!.trim()).toBe("Sign in as an administrator");
     signInButton.click();
     await expect.poll(() => login(el)).not.toBeNull();
@@ -525,7 +583,7 @@ describe("the shell's notice for the tax office's month file", () => {
     expect(location.pathname).toBe("/backup");
   });
 
-  it("offers Backups itself on the low-disk notice to a session that can open it", async () => {
+  async function mountWithBackupAccess(overrides = {}) {
     const background = vi
       .fn()
       .mockResolvedValueOnce(building())
@@ -554,21 +612,71 @@ describe("the shell's notice for the tax office's month file", () => {
           recoveryKeySet: true,
           keyFingerprint: null,
         }),
+        ...overrides,
       },
     );
     const { el } = await mount(api);
     await expect.poll(() => background.mock.calls.length).toBe(1);
+    return { el, api, liveData };
+  }
+
+  it("keeps the backup sign-in above the month refusal on Scheduled backup", async () => {
+    history.replaceState(null, "", "/backup/view/scheduled");
+    const { el, liveData } = await mountWithBackupAccess({
+      getBackupStatus: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
+    });
     changed(liveData);
-    await expect.poll(() => toast(el).open).toBe(true);
-    expect(toast(el).querySelector("[data-test=toast-admin-sign-in]")).toBeNull();
+    const button = () =>
+      el
+        .shadowRoot!.querySelector("dashboard-backup-screen")
+        ?.shadowRoot?.querySelector("[data-test=backup-admin-sign-in]");
+    await expect.poll(button).toBeTruthy();
+    await expect
+      .poll(() => refusal(el)?.getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(button()!.getBoundingClientRect().bottom);
+  });
+
+  it("dismisses the month refusal when its page button opens Backups", async () => {
+    history.replaceState(null, "", "/invoices");
+    const { el, liveData } = await mountWithBackupAccess();
+    changed(liveData);
+    const action = () =>
+      monthLine(el)?.querySelector<HTMLElement>("[data-test=space-go-to-backups]");
+    await expect.poll(action).toBeTruthy();
+    action()!.click();
+    await expect.poll(() => el.shadowRoot!.querySelector("dashboard-backup-screen")).toBeTruthy();
+    await flush(el);
+    expect(refusal(el)).toBeNull();
+  });
+
+  it("offers Backups itself on the low-disk notice to a session that can open it", async () => {
+    const { el, api, liveData } = await mountWithBackupAccess();
+    changed(liveData);
+    await expect.poll(() => refusal(el)?.variant).toBe("floating-dismissible");
+    expect(refusal(el)!.querySelector("[data-test=toast-admin-sign-in]")).toBeNull();
     const goToBackups = () =>
-      toast(el).querySelector<HTMLElement>("[data-test=toast-go-to-backups]");
+      refusal(el)!.querySelector<HTMLElement>("[data-test=toast-go-to-backups]");
     const start = location.pathname;
     for (const path of ["/backup", start]) {
       history.replaceState(null, "", path);
       dispatchEvent(new PopStateEvent("popstate"));
       await expect.poll(() => goToBackups() !== null).toBe(path === start);
-      expect(toast(el).message).toBe(RAN_OUT_EN);
+      expect(refusal(el)?.message).toBe(RAN_OUT_EN);
+      if (path === "/backup") {
+        const front = () =>
+          el
+            .shadowRoot!.querySelector("dashboard-backup-screen")
+            ?.shadowRoot?.querySelector("dashboard-backup-front")?.shadowRoot;
+        await expect
+          .poll(() => front()?.querySelector("[data-test=backup-admin-sign-in]"))
+          .toBeTruthy();
+        for (const control of ["h1", "[data-test=backup-admin-sign-in]"])
+          await expect
+            .poll(() => refusal(el)!.getBoundingClientRect().top)
+            .toBeGreaterThanOrEqual(
+              front()!.querySelector(control)!.getBoundingClientRect().bottom,
+            );
+      }
     }
     const goTo = goToBackups()!;
     expect(goTo?.textContent?.trim()).toBe(goToLabel("backup"));
