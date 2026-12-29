@@ -1,3 +1,4 @@
+import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { applyMenuAppearance } from "./customer-menu-live.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
@@ -20,7 +21,7 @@ type CollectionRow = Timing & {
   readyAt?: string;
   firstTime?: string;
   departmentName: string;
-  departmentAddress: string;
+  departmentAddress?: string;
 };
 export type MenuFront = Pick<CustomerMenuSnapshot, "appearance" | "fontUrls"> &
   (Timing | { ordering?: never }) & {
@@ -106,7 +107,7 @@ export function showFront(main: HTMLElement, front: MenuFront) {
           : (collectionOpening(item, words) ??
             (item.ordering.state === "paused"
               ? text.ordersPaused
-              : item.ordering.state === "closed"
+              : item.ordering.state === "closed" || item.ordering.state === "off"
                 ? text.ordersClosed
                 : undefined));
   const row = (path: string, label: string, lang: string, hint?: string, disabled = false) =>
@@ -133,9 +134,12 @@ export function showFront(main: HTMLElement, front: MenuFront) {
               </h2>
               ${
                 departments
-                  ? [...departments]
-                      .sort((a, b) => a.departmentName.localeCompare(b.departmentName, language))
-                      .map((item) =>
+                  ? repeat(
+                      [...departments].sort((a, b) =>
+                        a.departmentName.localeCompare(b.departmentName, language),
+                      ),
+                      (item) => item.departmentAddress,
+                      (item) =>
                         row(
                           customerOrderPath(defaultLanguage, language, item.departmentAddress),
                           item.departmentName,
@@ -143,7 +147,7 @@ export function showFront(main: HTMLElement, front: MenuFront) {
                           timing(item),
                           item.ordering.state !== "open",
                         ),
-                      )
+                    )
                   : row(
                       customerOrderPath(defaultLanguage, language),
                       text.orderToCollect!,
@@ -165,28 +169,37 @@ export function showFront(main: HTMLElement, front: MenuFront) {
   render(view(), main);
   if (!front.departments) return;
   const list = main.querySelector(".menu-front")!;
-  const timer = window.setInterval(() => void refresh(), 10_000);
+  const poll = () => void refresh();
+  const timer = window.setInterval(poll, 10_000);
+  doc.addEventListener("visibilitychange", poll);
+  let request: AbortController | undefined;
   async function refresh() {
-    if (!list.isConnected) return window.clearInterval(timer);
+    request?.abort();
+    if (!list.isConnected) {
+      window.clearInterval(timer);
+      doc.removeEventListener("visibilitychange", poll);
+      return;
+    }
     if (doc.hidden) return;
+    request = new AbortController();
+    const { signal } = request;
     try {
       const response = await fetch("/_order/api/live/collect", {
         cache: "no-store",
-        signal: AbortSignal.timeout(10_000),
+        signal,
       });
       if (!response.ok) return;
-      type Choice = CollectionRow & CollectionAvailability;
+      type Choice = CollectionAvailability & { departmentAddress?: string };
       const live = (await response.json()) as Choice | Choice[];
-      if (!list.isConnected) return;
+      if (signal.aborted || !list.isConnected) return;
       render(
         view(
-          (Array.isArray(live) ? live : [live])
-            .filter((item) => item.departmentAddress)
-            .map((item) => ({
-              ...item,
-              readyAt: item.now?.readyAt,
-              firstTime: item.times[0]?.at,
-            })),
+          (Array.isArray(live) ? live : [live]).map((item) => ({
+            ...item,
+            departmentName: item.departmentName ?? text.orderToCollect!,
+            readyAt: item.now?.readyAt,
+            firstTime: item.times[0]?.at,
+          })),
         ),
         main,
       );

@@ -9289,35 +9289,40 @@ it("keeps English ordering, menus named en and comida, and the language root dis
   expect.soft(closed.querySelector('[part="chevron"]')).toBeNull();
   await expect.element(link(/Restaurant.*13:20/)).toHaveAttribute("href", "/en/order/dining");
   expect(main.querySelector('a[hreflang="es"]')?.getAttribute("href")).toBe("/es/pedir");
-  const refresh = vi.spyOn(window, "fetch").mockImplementation(async () =>
-    Response.json(
-      departments.map((item) => ({
-        ...item,
-        ordering: { state: "closed" },
-        now: null,
-        times: [],
-      })),
-    ),
-  );
-  await vi.advanceTimersByTimeAsync(10_000);
+  const restaurant = { ...departments[1], now: { readyAt: "2026-12-27T12:30:00Z" }, times: [] };
+  const paused = { ...departments[0], ordering: { state: "paused" }, now: null, times: [] };
+  const refresh = vi.spyOn(window, "fetch");
+  onTestFinished(() => {
+    refresh.mockRestore();
+    vi.useRealTimers();
+  });
+  const update = async (answer: unknown) => {
+    refresh.mockResolvedValueOnce(Response.json(answer));
+    await vi.advanceTimersByTimeAsync(10_000);
+  };
+  await update([paused, { ...restaurant, ordering: { state: "closed" }, now: null }]);
   await expect.poll(() => main.querySelectorAll("wt-menu-row[disabled]").length).toBe(2);
-  refresh.mockImplementation(async () =>
-    Response.json([
-      {
-        ...departments[0],
-        ordering: { state: "open" },
-        now: null,
-        times: [{ at: "2026-12-27T14:00:00Z" }],
-      },
-      { ...departments[1], now: { readyAt: front.readyAt }, times: [] },
-    ]),
-  );
-  await vi.advanceTimersByTimeAsync(10_000);
+  await update([
+    { ...paused, ordering: { state: "open" }, times: [{ at: "2026-12-27T14:00:00Z" }] },
+    restaurant,
+  ]);
+  await expect.element(link(/Deli.*15:00/)).toHaveAttribute("href", "/en/order/deli");
+  const dining = link(/Restaurant.*13:30/).element() as HTMLElement;
+  dining.focus();
+  await update([restaurant]);
+  await expect.poll(() => main.querySelectorAll("wt-menu-row").length).toBe(1);
+  expect.soft(dining.matches(":focus")).toBe(true);
+  refresh.mockResolvedValueOnce(Response.json({ ordering: { state: "off" }, times: [] }));
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect
+    .element(link(/Online orders are closed/), { timeout: 1000 })
+    .toHaveAttribute("aria-disabled", "true");
+  await update({ ...restaurant, departmentAddress: undefined });
+  await expect
+    .element(link(/Restaurant.*13:30/), { timeout: 1000 })
+    .toHaveAttribute("href", "/en/order");
   vi.useRealTimers();
   refresh.mockRestore();
-  await expect
-    .element(link(/Deli.*15:00/), { timeout: 1000 })
-    .toHaveAttribute("href", "/en/order/deli");
   data.textContent = JSON.stringify({ front: { ...front, departments } });
   mountCustomerMenu(document);
   expect(main.querySelector("h2")?.textContent?.trim()).toBe("Order for collection");
