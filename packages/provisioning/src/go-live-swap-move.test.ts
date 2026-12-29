@@ -218,7 +218,7 @@ it("moves every entry of the state folder but those that stay", async () => {
     ...["checked-addresses.json", "fiscal-readiness-db-1", "fiscal-readiness-db-2", "flows"],
     ...["handover", "identity-change.json", "pair-copy", "pair-store", "pending-adoption.json"],
     ...["problem-reports", "replaced.json", "reset-request.json", "setup-box-name", "stream"],
-    ...["setup-clock-step.json", "trading.env.replaced", "upgrade-stop.json"],
+    ...["safe-mode.json", "setup-clock-step.json", "trading.env.replaced", "upgrade-stop.json"],
   ];
   const out = await fs.readdir(join(stateDir, "go-live/practice"));
   expect(out.sort()).toEqual([...cameIn, ...wentOut, "venue"].sort());

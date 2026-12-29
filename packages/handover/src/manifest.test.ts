@@ -59,6 +59,7 @@ describe("the node-local manifest", () => {
       "setup-box-name|state|destination-owned",
       "checked-addresses.json|state|destination-owned",
       "recovery.json|state|destination-owned",
+      "safe-mode.json|state|destination-owned",
       "start-reports.json|state|destination-owned",
       "module-records/|state|source-only",
       "stream/|state|rebuildable",
