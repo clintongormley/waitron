@@ -316,6 +316,23 @@ describe("invoiceDeliveryAlertSource", () => {
     ]);
   });
 
+  it("links a booking advance delivery failure to the sale in Orders", async () => {
+    const v = await venue();
+    const { id } = await seedWorkingOrder(suite.db, {
+      advanceBookingId: crypto.randomUUID(),
+      advanceBookingDate: "2026-12-29",
+      advancePartySize: 2,
+    });
+    const sale = await recordSyntheticInvoice(suite.db, v.nodeId, {
+      orderId: id,
+      operationDescription: "Booking advance",
+    });
+    await attempt(v, sale.saleId, "a4", "unknown");
+    expect(await alerts()).toMatchObject([
+      { screen: "orders", params: { invoice: sale.number, orderId: sale.saleId } },
+    ]);
+  });
+
   it("links the alert to the bill containing the full invoice", async () => {
     const v = await venue();
     const { id } = await seedWorkingOrder(suite.db);
