@@ -1,6 +1,6 @@
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { applyTokens } from "@waitron/ui";
-import { chooseRoom, navigate } from "../test/floor-navigation.js";
+import { allZones, chooseRoom, navigate } from "../test/floor-navigation.js";
 import { deferred } from "../test/clock-app.js";
 import { html } from "lit";
 import { bill as menuBill } from "../test/set-menu-widgets.js";
@@ -246,6 +246,60 @@ describe("A737 Find a bill page", () => {
     },
   );
 
+  async function openWithNotices(width: number, update: boolean) {
+    const root = document.documentElement;
+    const themed = root.hasAttribute("data-wt-theme-root");
+    applyTokens(root);
+    if (!themed) onTestFinished(() => root.removeAttribute("data-wt-theme-root"));
+    await pageAt(width, width === 844 ? 390 : 844);
+
+    const printerWarning = {
+      owner: "box",
+      key: "printer.ticket_failed:p1",
+      code: "printer.ticket_failed",
+      severity: "warning",
+      params: { printer: "Kitchen", printerId: "p1" },
+    };
+    const result = await open(
+      {
+        getTablesState: vi.fn().mockResolvedValue([openTable]),
+        listZones: vi.fn().mockResolvedValue([floorZone]),
+        getDeviceEquipment: vi.fn().mockResolvedValue({
+          ...receiptPrinterEquipment(),
+          notices: update ? [] : [printerWarning],
+        }),
+      },
+      false,
+    );
+    result.el.parentElement!.style.blockSize = "100%";
+    return result;
+  }
+
+  it.each([390, 1280, 844])("keeps the warning above the zone cards at %i px", async (width) => {
+    onTestFinished(resetPage);
+    const { el } = await openWithNotices(width, false);
+    const overview = await allZones(el);
+    const card = overview.querySelector<HTMLElement>('[data-floor-overview-zone="z1"]')!;
+    const warning = () =>
+      el.shadowRoot!.querySelector("till-notice-strip")!.getBoundingClientRect();
+    const box = warning();
+    expect(box.height).toBeGreaterThan(0);
+    expect([box.left, box.top, box.right]).toEqual([0, 0, width]);
+    expect(overview.firstElementChild!.getBoundingClientRect().top - box.bottom).toBe(
+      width === 390 ? 16 : 24,
+    );
+    if (width === 844) {
+      await userEvent.click(card);
+      await flush(el);
+      expect(floor(el)!.shadowRoot!.querySelector("h1")).not.toBeNull();
+      expect(warning().top).toBe(0);
+    }
+    window.dispatchEvent(new Event(BUILD_CHANGED_EVENT));
+    await flush(el);
+    const update = el.shadowRoot!.querySelector("[data-test=update-bar]")!.getBoundingClientRect();
+    expect(warning().top).toBeGreaterThanOrEqual(update.bottom);
+  });
+
   it.each([
     [390, false],
     [1280, false],
@@ -254,31 +308,8 @@ describe("A737 Find a bill page", () => {
   ] as const)(
     "keeps Bills selected on a second tap and both headings below notices at %i px, update %s",
     async (width, update) => {
-      const root = document.documentElement;
-      const themed = root.hasAttribute("data-wt-theme-root");
-      applyTokens(root);
-      if (!themed) onTestFinished(() => root.removeAttribute("data-wt-theme-root"));
-      await pageAt(width, 844);
       try {
-        const printerWarning = {
-          owner: "box",
-          key: "printer.ticket_failed:p1",
-          code: "printer.ticket_failed",
-          severity: "warning",
-          params: { printer: "Kitchen", printerId: "p1" },
-        };
-        const { el, view } = await open(
-          {
-            getTablesState: vi.fn().mockResolvedValue([openTable]),
-            listZones: vi.fn().mockResolvedValue([floorZone]),
-            getDeviceEquipment: vi.fn().mockResolvedValue({
-              ...receiptPrinterEquipment(),
-              notices: update ? [] : [printerWarning],
-            }),
-          },
-          false,
-        );
-        el.parentElement!.style.blockSize = "100%";
+        const { el, view } = await openWithNotices(width, update);
         if (update) {
           window.dispatchEvent(new Event(BUILD_CHANGED_EVENT));
           await flush(el);
@@ -291,7 +322,7 @@ describe("A737 Find a bill page", () => {
         expect(title.shadowRoot!.querySelector("[part=back] wt-button")).toBeNull();
         const expectBelowNotice = (heading: Element) => {
           const notice = warning.getBoundingClientRect();
-          if (!update) expect([notice.left, notice.right]).toEqual([0, width]);
+          if (!update) expect([notice.left, notice.top, notice.right]).toEqual([0, 0, width]);
           expect(notice.height).toBeGreaterThan(0);
           expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(notice.bottom);
         };

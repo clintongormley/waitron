@@ -236,6 +236,7 @@ export function floorControls(
   return html`<div
     class="floor-controls"
     ?data-counter-controls=${floor === undefined}
+    ?data-tables-controls=${floor !== undefined}
     ?data-room-title=${!!floor?.shadowRoot?.querySelector(".screen > h1")}
     ?data-wide-floor-controls=${floor?.wideFloor === true}
   >

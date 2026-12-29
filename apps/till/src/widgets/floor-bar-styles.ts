@@ -171,7 +171,14 @@ export const floorBarStyles = css`
       margin-inline: calc(-1 * var(--wt-page-padding, 0px));
     }
   }
+  .shell:has(> [data-tables-controls]) > slot[name="notices"]::slotted(till-notice-strip) {
+    --strip-rise: var(--room-title-rise, var(--wt-page-padding, 0px));
+    margin-block: calc(-1 * var(--strip-rise)) var(--strip-rise);
+  }
   @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .shell:has(> [data-room-title]) > slot[name="notices"]::slotted(till-notice-strip) {
+      --strip-rise: 0px;
+    }
     .shell:has(> [data-room-title]) {
       margin-block-start: calc(-1 * var(--room-title-rise, var(--wt-page-padding, 0px)));
     }
