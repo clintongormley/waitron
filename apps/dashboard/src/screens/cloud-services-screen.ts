@@ -55,6 +55,7 @@ import { backupFrontStyles } from "./backup-front-styles.js";
 import { cloudStopQuestion, remoteOffQuestion, focusCancel } from "./cloud-stop-question.js";
 import * as pairing from "./cloud-venue-refused.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import { refusalActionStyles } from "../widgets/refusal-action.js";
 import {
   dashboardReadError,
   dashboardReadNotice,
@@ -81,6 +82,7 @@ export class CloudServicesScreen extends LitElement {
     dashboardReadNoticeStyles,
     emptyReadMessageStyles,
     pageTitleStyles,
+    refusalActionStyles,
     cloudEndingMenusStyles,
     backupFrontStyles,
     copyRowStyles,
@@ -95,11 +97,6 @@ export class CloudServicesScreen extends LitElement {
       /* Only script focuses this, and it is not a control, so it draws no ring. */
       [data-test="cloud-error"]:focus-visible {
         outline: none;
-      }
-      /* The line leaves 12px below itself; its own button stands 8px below. */
-      .refusal-action {
-        display: flex;
-        margin-block: calc(-1 * var(--wt-space-1)) var(--wt-space-3);
       }
       .refusal-action + wt-form-actions,
       :is([data-test="cloud-error"], [data-test="cloud-refusal"]) + wt-form-actions {
