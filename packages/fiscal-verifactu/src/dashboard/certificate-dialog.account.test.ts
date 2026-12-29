@@ -5,6 +5,7 @@ import { LeaveController, applyTokens } from "@waitron/ui";
 import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { VERIFACTU_DASHBOARD } from "./index.js";
 import { held, permission, savedCard } from "../../test/certificate-window-fixtures.js";
+import { AeatCertificateClient } from "./client.js";
 import type { AeatCertificateDialog } from "./certificate-dialog.js";
 const auth = permission();
 const requests: { path: string; body: unknown }[] = [];
@@ -147,3 +148,22 @@ it.each(["account", "detach"] as const)(
     ).toHaveLength(0);
   },
 );
+
+it("a new account can choose its own file while the previous account's request is pending", async () => {
+  const dialog = await editor();
+  await fill(dialog);
+  const reply = held<never>();
+  const request = vi.fn(() => reply.promise);
+  dialog.client = new AeatCertificateClient(request);
+  await userEvent.click(query(dialog, "[data-test=certificate-save]"));
+  await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+  auth.change();
+  await dialog.updateComplete;
+  const file = query<HTMLElementTagNameMap["wt-file-input"]>(dialog, "wt-file-input");
+  expect.soft(file.disabled).toBe(false);
+  reply.reject(new Error("previous account"));
+  await reply.promise.catch(() => undefined);
+  await dialog.updateComplete;
+  expect(file.disabled).toBe(false);
+  expect(query<HTMLElementTagNameMap["wt-form-actions"]>(dialog, "wt-form-actions").error).toBe("");
+});
