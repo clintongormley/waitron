@@ -134,7 +134,28 @@ cd ~/workspace/worktrees/waitron-release-0.1.0
   emulator has updated a box
   ([how to run it](../../bench/box-installer/README.md#update-a-copy-of-the-system-and-try-it)).
   Boxes with this release offer Debian's fixes up to that day. Move it on in a pull request of its
-  own, about once a month, to a day that is over.
+  own, about once a month, to a day that is over. If that pull request also changes the box's
+  Docker, follow the steps below.
+
+### Change the box's Docker
+
+[`docker-packages.txt`](../../scripts/box/system/docker-packages.txt) names the five Docker packages
+that the USB stick and the box's system update install, each with one exact version. Change it only
+when a Docker fix matters to a box, or before a minor version of containerd would be skipped:
+containerd supports going from 2.4 to 2.5, not from 2.4 to 2.6. In one pull request:
+
+1. Change the versions in the list.
+2. Give `deploy/box/docker-notices.json` the same versions, with their addresses and checksums. Take
+   a package's checksum from the `SHA256` field of
+   [Docker's package list](https://download.docker.com/linux/debian/dists/trixie/stable/binary-amd64/Packages).
+   For a source archive without a published checksum, download it and hash it. Then collect the
+   notices as [below](#keep-the-sources-for-a-box-release).
+3. Move the day in `tested-date.mjs`, because a box offers nothing without a later day.
+4. Run `system-update-old-system` and `system-update-power-cut` in the emulator, from the oldest
+   Docker still in use on a box
+   ([how to run them](../../bench/box-installer/README.md#update-a-copy-of-the-system-and-try-it)).
+   Both must pass. They check that the old Docker still runs Waitron after the new one has used the
+   same data, which Docker's makers do not promise. If it cannot, do not release that version.
 
 ### Keep the sources for a box release
 
@@ -155,7 +176,7 @@ works offline. Discard its output on any failure.
 Keep each folder's `packages.tsv`, `sources.txt`, notices and written offer together.
 Put all five folders under `WAITRON/licencias` on the stick. On the disk, put the
 disk, app, print agent and tunnel folders together before compression. Check both
-images before release. The staging command doesn’t pack them. When you change a Docker package in `deploy/box/build.sh`,
+images before release. The staging command doesn’t pack them. When you change a Docker package in `scripts/box/system/docker-packages.txt`,
 check the bundled programs and versions against `programs` in the script and
 update that list and `deploy/box/docker-notices.json` together.
 
@@ -211,9 +232,9 @@ It stops at the first thing that is wrong, and changes nothing until you sign. I
    `origin/main`'s latest commit;
 2. refuses a version that is already released, or that is not above the highest released one;
 3. prints the whole declaration with your three settings filled in and today's date in Madrid, then
-   the day of the box's system, such as `Box system: Debian fixes up to 25 December 2026`;
-4. asks you to type `yes`. Typing it is the producer signing, and approves that day for the boxes'
-   system updates; anything else stops with nothing written;
+   the box's system, such as `Box system: Debian fixes up to 25 December 2026, Docker 29.10.2`;
+4. asks you to type `yes`. Typing it is the producer signing, and approves that day and that Docker
+   for the boxes' system updates; anything else stops with nothing written;
 5. writes `declarations/v0.1.0.md`, commits it as "Release 0.1.0", pushes the branch and opens the
    pull request.
 

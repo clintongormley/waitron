@@ -93,8 +93,11 @@ installation to keep up with security updates."
   limits and the plug pulled twice, is needed before the first restaurant (on the list for the
   [next session at the real box](printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)),
   which also needs the installer for real machines (B3-REAL).
-- **Update Docker itself**, before the first restaurant. The update above leaves Docker at the
-  version the box was installed with.
+- **When the box's Docker versions change.** The update above also installs the five exact versions in
+  `scripts/box/system/docker-packages.txt`. That list changes only when a Docker fix matters to a box,
+  or before a minor version of containerd would be skipped
+  ([how](../operations/release.md#change-the-boxs-docker)). The emulator has not yet run an update
+  from one Docker version to another.
 - **Update a spare box's system too**, before the first restaurant with two boxes. Only the main box
   offers an update.
 - **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
