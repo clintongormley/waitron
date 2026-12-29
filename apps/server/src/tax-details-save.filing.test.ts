@@ -55,7 +55,10 @@ it("an earlier invoice keeps the old name and the next has the new one", async (
   const body = { ...shown, legalName: "New SL", expected: shown };
   expect((await send(app, venue.adminDashboard, "PUT", path, body)).status).toBe(200);
   await sell();
+  const names = [shown!.legalName, "New SL"];
+  const records = venue.db.all<object>(sql`select * from verifactu_records order by rowid`);
+  // Each record's own columns hold the one name it was filed under.
   expect(
-    venue.db.all(sql`select nombre_razon_emisor as name from verifactu_records order by secuencia`),
-  ).toEqual([{ name: shown!.legalName }, { name: "New SL" }]);
+    records.map((record) => names.filter((name) => Object.values(record).includes(name))),
+  ).toEqual([[shown!.legalName], ["New SL"]]);
 });

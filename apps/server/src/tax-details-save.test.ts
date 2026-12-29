@@ -105,7 +105,7 @@ const stored = async () => ({
   taxpayer: await readTaxpayer(suite.db),
   certificates: suite.db.all(sql`select fingerprint, tax_id from verifactu_certificates`),
   vault: suite.db.all(sql`select * from venue_credentials where purpose = 'fiscal.aeat'`),
-  installations: suite.db.all(sql`select * from verifactu_identities order by numero_instalacion`),
+  installations: suite.db.all(sql`select * from verifactu_identities order by id`),
   series: suite.db.all(sql`select * from invoice_series order by code`),
   activity: await readActivityForSubject(suite.db, { kind: "taxpayer", id: "1" }),
 });
