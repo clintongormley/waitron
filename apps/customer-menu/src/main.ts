@@ -41,6 +41,7 @@ import { customerMenuPath, formatMoney, guestMenuWords } from "@waitron/shared";
 import { tableRefusal } from "./customer-menu-page-basket.js";
 import {
   orderAnnouncement,
+  orderRetryLabel,
   pendingTableOrder,
   sendTableOrder,
   tableDecision,
@@ -785,13 +786,7 @@ function showMenu(
           dishes?: string[];
           total?: string;
         };
-        const retryLabel = !pending
-          ? text.tryAgain
-          : pending.summary?.needsWaiter === undefined
-            ? text.sendKitchen
-            : pending.summary.needsWaiter
-              ? text.sendOrder
-              : text.payTotal!.replace("{price}", formatMoney(pending.summary.total, language));
+        const retryLabel = orderRetryLabel(pending, text, language);
         const show = (sending: boolean) =>
           render(
             html`${pending ? "" : orderSummary(language, text, saved, saved.total)}
@@ -863,7 +858,7 @@ function showMenu(
             page.withdrawAction = html`${failed ? formMessage(text.checkFailed!, "message") : ""}
               <wt-button variant="secondary" ?loading=${withdrawing} @click=${withdraw}
                 >${text.changeOrder}</wt-button
-              >${page.awaitingPayment && summary ? html`<wt-button variant="primary" @click=${pay}>${text.payTotal!.replace("{price}", formatMoney(summary.total, language))}</wt-button>` : ""}`;
+              >${page.awaitingPayment && summary ? html`<wt-button variant="primary" @click=${pay}>${text.payTotal!.replace("{price}", formatMoney(summary.owed ?? summary.total, language))}</wt-button>` : ""}`;
           };
           page.resolveOrder = (message, reason) => {
             ended = true;

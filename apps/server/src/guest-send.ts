@@ -1,10 +1,14 @@
 import { releasePaidTableRound } from "./till-sale.js";
-import { readBillBalance } from "./bill-balance.js";
 import { phonePaymentAvailable } from "./table-payment.js";
 import { checkoutChanges } from "./guest-pay-first-settlement.js";
 import { survivingParty } from "./party-allergy.js";
 import { ensureToday } from "./floor-today-store.js";
-import { firstRoundSeat, abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
+import {
+  prepaidRound,
+  firstRoundSeat,
+  abandonUnusedSeat,
+  awaitingReview,
+} from "./guest-reservations.js";
 import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-approval.js";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
@@ -18,7 +22,6 @@ import {
   departments,
   floorZones,
   guestTableOrders,
-  billPayments,
   workingOrders,
   parties,
   withTransaction,
@@ -365,25 +368,7 @@ function tableAnswer<T>(work: () => Promise<T>) {
 
 async function roundBalance(...args: Parameters<typeof prepaidRound>) {
   const round = await prepaidRound(...args);
-  return round ? { owed: round.owed } : {};
-}
-
-async function prepaidRound(
-  tx: Transaction,
-  partyId: string | null | undefined,
-  total: string,
-  pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
-) {
-  if (!partyId) return;
-  const seat = await tx
-    .select({ id: workingOrders.id })
-    .from(workingOrders)
-    .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
-    .where(firstRoundSeat(tx, partyId, pending))
-    .get();
-  if (!seat) return;
-  const { outstanding } = await readBillBalance(tx, seat.id, { total: decimal(total), now: null });
-  return { billId: seat.id, owed: decimalToCents(outstanding) > 0 ? outstanding : "0.00" };
+  return round ? { owed: round.owed, paid: round.paid } : {};
 }
 
 export function checkTableOrder(deps: TableDeps, pass: string, value: unknown) {
