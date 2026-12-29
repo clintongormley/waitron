@@ -78,7 +78,9 @@ export function refundLines(
         amount: formatMoney(moneyPlus(refund.appliedAmount, refund.tipAmount), locale),
         card: payment.cardLast4 ?? "",
       });
-      return what + " · " + formatRecentMinute(at, locale, { timeZone }).replaceAll(" ", "\u00a0");
+      return (
+        what + "\u00a0· " + formatRecentMinute(at, locale, { timeZone }).replaceAll(" ", "\u00a0")
+      );
     });
 }
 

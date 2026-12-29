@@ -186,14 +186,26 @@ export class DialogKeysFit implements ReactiveController {
     const ways = this.#dialog?.querySelector<HTMLElement>(
       ":is([data-how],p[data-way]):has([data-refunded])",
     );
-    if (ways && overflow > 0) {
-      // Reserve a tap target even on a sideways phone.
-      ways.toggleAttribute("data-scroll-refunds", true);
-      ways.style.setProperty(
-        "--refund-room",
-        `max(var(--wt-tap-min), ${ways.offsetHeight - overflow}px)`,
-      );
-      overflow = scroller.scrollHeight - scroller.clientHeight;
+    if (ways && overflow > spare) {
+      // Share the spare padding with the keys. A strip showing only one choice hides the others.
+      const room = ways.offsetHeight - overflow + Math.floor(spare * 0.75);
+      const tap = parseFloat(getComputedStyle(ways).getPropertyValue("--wt-tap-min"));
+      if (room >= 1.5 * tap) {
+        const opening = !ways.hasAttribute("data-scroll-refunds");
+        ways.toggleAttribute("data-scroll-refunds", true);
+        ways.style.setProperty("--refund-room", room + "px");
+        if (opening) {
+          const selected = [...ways.querySelectorAll("wt-choice-tile")].find(
+            (tile) => tile.selected,
+          );
+          if (selected)
+            ways.scrollTop = Math.max(
+              0,
+              selected.getBoundingClientRect().bottom - ways.getBoundingClientRect().bottom,
+            );
+        }
+        overflow = scroller.scrollHeight - scroller.clientHeight;
+      }
     }
     if (
       overflow > padding[0]! + padding[1]! &&

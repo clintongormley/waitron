@@ -223,6 +223,7 @@ it("puts completed refunds under the original choice once, including a card no l
         line.textContent!.replaceAll("\u00a0", " "),
       );
     draw("en-GB", 0);
+    expect(root.querySelector("[data-refunded]")!.textContent).toContain("\u00a0·");
     expect(lines("a")).toEqual([
       "€2.50 refunded in cash · Yesterday 13:00",
       "€1.25 refunded · Today 01:14",

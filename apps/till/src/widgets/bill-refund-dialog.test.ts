@@ -1891,12 +1891,48 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       expect(ways.scrollTop).toBeGreaterThan(0);
     }
   });
+  it.each([
+    [390, 844],
+    [1280, 800],
+    [390, 640],
+  ])("shows whole choices at %i × %i", async (width, height) => {
+    await pageAt(width, height);
+    setLocale("es-ES");
+    const payment = paymentOf({ ...(height === 640 ? cash : digits), refunds: [returned] });
+    const el = await mount({ payment, takesCash: true });
+    sizeActionsAsTheTill(el);
+    await settled(el);
+    const ways = button(el, "[data-how]");
+    expect(ways.scrollHeight).toBe(ways.clientHeight);
+  });
+  it("opens on the selected booking method in a scrolling list", async () => {
+    await pageAt(390, 640);
+    const refunds = Array.from({ length: 8 }, (_, i) => ({ ...returned, id: String(i) }));
+    const payments = [acme, { ...digits, refunds }];
+    const destinations = [from("cash", acme.id), ...named.destinations.slice(1)];
+    const el = await mount({
+      payment: acme,
+      takesCash: true,
+      suggested: "8.00",
+      overpaid: { ...named, payments, destinations },
+    });
+    await slidIn(slideOf(root(el).querySelector("wt-step-sheet")!).sheet);
+    await settled(el);
+    const ways = button(el, "[data-how]");
+    const outside = button(el, '[data-way="outside_waitron"]');
+    expect(ways.scrollTop).toBeGreaterThan(0);
+    expect(outside.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      ways.getBoundingClientRect().bottom + 1,
+    );
+  });
   it("keeps a refund choice reachable above the keys sideways", async () => {
     await pageAt(844, 390);
     const el = await mount({ payment: paymentOf({ refunds: [returned] }) });
     await settled(el);
     const ways = root(el).querySelector("[data-how]")!.getBoundingClientRect();
     expect(ways.height).toBeGreaterThanOrEqual(44);
+    const list = button(el, "[data-how]");
+    expect(list.scrollHeight).toBe(list.clientHeight);
   });
   it("keeps earlier refunds under their own payment in the older picker", async () => {
     const payment = digits;
