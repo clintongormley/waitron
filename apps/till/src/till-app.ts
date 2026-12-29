@@ -3132,7 +3132,9 @@ export class TillApp extends TillStartup {
   readonly #opening = this.#createOpening(this);
   #createOpening(app: TillApp) {
     return new FoundBillOpening({
-      openReopenedBill: (billId) => app.#bodies.reopenedBill.open(billId),
+      openReopenedBill: (...args) => app.#bodies.reopenedBill.open(...args),
+      live: () => app.#box.live,
+      update: () => app.requestUpdate(),
       opening: app.#openingHost,
       placement: app.#placementOptions,
       unansweredWholePayments: app.#unansweredWholePayments,
@@ -6466,7 +6468,7 @@ export class TillApp extends TillStartup {
             ? nothing
             : this.#opening.renderGiveBack(this.#refundReceiptBill, this.receiptRefundStatus)
         }
-        ${this.#cancelCredit.render()}
+        ${this.#cancelCredit.render()} ${this.#opening.reopen.render()}
         ${this.#counterPaid.view() === undefined ? this.#payViews.renderSettlementDocument() : nothing}
         ${leavingSheet(this.#stationChoices.renderMoveStation())}
         ${this.#stationChoices.renderMakeAt()} ${this.#stationChoices.renderEditDeadEnds()}

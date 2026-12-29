@@ -13,6 +13,7 @@ import {
   tabLine,
   table7,
   tableOrder,
+  till,
   toFloor,
 } from "../test/party-app-fixture.js";
 import {
@@ -21,6 +22,7 @@ import {
   billRow,
   openPage,
   settled,
+  transactionRow,
 } from "../test/find-bill-fixtures.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import type { BillRow } from "./api/find-bill-types.js";
@@ -33,6 +35,11 @@ import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.te
 import { saleResult } from "../test/party-app-fixture.js";
 import type { TillApp } from "./till-app.js";
 import { expectNoA11yViolations } from "./widgets/test-helpers.js";
+import {
+  chooseApprover,
+  shownRefusal,
+  typeApproverPin,
+} from "./widgets/approval-step.test-helpers.js";
 
 const ID = "wo-check";
 const PAID_AT = "2026-10-15T20:41:00.000Z";
@@ -88,6 +95,7 @@ let box: {
   balance: Partial<BillBalance>;
   reopened: boolean;
   atTable: boolean;
+  mayReopen: boolean;
   unchanged: boolean;
   listed: BillRow;
   receipt: NewestReceipt;
@@ -99,6 +107,7 @@ beforeEach(() => {
     balance: {},
     reopened: true,
     atTable: false,
+    mayReopen: true,
     unchanged: true,
     listed: reopenedRow(),
     receipt: { saleId: "sale-1203", workingOrderId: ID },
@@ -130,7 +139,7 @@ const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock> => ({
           },
           removable: [],
         }
-      : { reopened: false, revision: 7, mayReopen: true, receipt: box.receipt },
+      : { reopened: false, revision: 7, mayReopen: box.mayReopen, receipt: box.receipt },
   ),
   getTabLines: vi.fn(async () => ({
     lines: [wine],
@@ -644,4 +653,271 @@ it.each(["light", "dark"] as const)("has no axe violation on a phone in %s", asy
   expect(ground() === light).toBe(theme === "light");
   expect(own(el)!.scrollWidth).toBeLessThanOrEqual(390);
   await expectNoA11yViolations(el);
+});
+
+const line = (el: TillApp) => receipt(el)?.shadowRoot!.querySelector("[data-full-invoice-line]");
+const said = (el: TillApp) => line(el)?.textContent.trim();
+const reopenRow = (el: TillApp) =>
+  receipt(el)?.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+    '[data-test="reopen-bill"]',
+  ) ?? null;
+const cashPaid = {
+  tenderId: "11111111-1111-4111-8111-111111111111",
+  method: "cash",
+  last4: null,
+  appliedRemaining: "60.00",
+  tipRemaining: "0.00",
+  pendingRefundId: null,
+  manual: false,
+};
+const refused = (code: string, extra = {}) => ({ code, status: 409, ...extra });
+
+/** The closed bill's receipt, opened from its row in Bills. */
+async function openReceipt(over: Record<string, unknown> = {}, workingOrderId: string | null = ID) {
+  box.reopened = false;
+  const api = boxApi({
+    getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["print-receipt", "take-cash"] }),
+    reopenBill: vi.fn(async () => {
+      box.reopened = true;
+      return { ...row, partyId: "v1", ...(!box.atTable && { atTable: false }) };
+    }),
+    ...over,
+  });
+  const { el } = await mountApp(api);
+  await openBills(el);
+  emit(bills(el)!, "find-transaction-open", {
+    row: transactionRow({ saleId: "sale-1203", workingOrderId }),
+  });
+  await expect.poll(() => receipt(el)).not.toBeNull();
+  await expect.poll(() => api.getBillReopening!).toHaveBeenCalled();
+  await flush(el, 6);
+  return { el, api };
+}
+async function pressReopen(el: TillApp) {
+  reopenRow(el)!.focus();
+  reopenRow(el)!.click();
+  await flush(el, 8);
+}
+
+describe("Reopen bill on a receipt opened from Bills", () => {
+  it("is the first action, above Refund, and opens the bill on its own screen", async () => {
+    const { el, api } = await openReceipt({
+      getRefundableTenders: vi.fn().mockResolvedValue([cashPaid]),
+    });
+    const rows = [...reopenRow(el)!.parentElement!.querySelectorAll("wt-choice-tile, wt-button")];
+    expect(rows[0]).toBe(reopenRow(el));
+    expect(rows.at(-1)!.matches("[data-give-back]")).toBe(true);
+    expect(reopenRow(el)!.label).toBe("Reopen bill");
+    await pressReopen(el);
+
+    await expect.poll(() => own(el) && inOwn(el, "[data-title-reopened]")).toBeTruthy();
+    expect(api.reopenBill!).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      { expectedRevision: 7 },
+      expect.anything(),
+    );
+    expect(tableOrder(el)).toBeNull();
+    expect(banner(el)).toBeNull();
+    await expect.poll(() => foot(el)).toHaveLength(1);
+    history.back();
+    await expect.poll(() => billsShown(el)).toBe(true);
+    await expect.poll(() => api.closeReopenedUnchanged!).toHaveBeenCalledOnce();
+    expect(receipt(el)).toBeNull();
+  });
+
+  it("asks about a correction by the bill it names", async () => {
+    const { el, api } = await openReceipt(
+      { getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, billId: ID }) },
+      null,
+    );
+    expect(api.getBillReopening!).toHaveBeenCalledWith(ID, expect.anything());
+    expect(reopenRow(el)).not.toBeNull();
+  });
+
+  it("opens the table when the bill's table is still open", async () => {
+    box.atTable = true;
+    const { el } = await openReceipt();
+    await pressReopen(el);
+    await expect.poll(() => tableOrder(el)?.party?.id).toBe("v1");
+    expect(own(el)).toBeNull();
+  });
+
+  it.each([
+    ["the box would refuse it", {}],
+    ["the box does not say", { getBillReopening: vi.fn().mockRejectedValue(new TypeError()) }],
+  ])("is not there when %s", async (_, over) => {
+    box.mayReopen = false;
+    const { el } = await openReceipt(over);
+    expect(reopenRow(el)).toBeNull();
+    expect(line(el)).toBeNull();
+  });
+
+  it("appears once a waiting refund ends, whether staff close its window or the box says so", async () => {
+    box.mayReopen = false;
+    const stream = liveReadFixture();
+    const { el } = await openReceipt({
+      readLiveEvents: stream.read,
+      getRefundableTenders: vi.fn().mockResolvedValue([cashPaid]),
+    });
+    expect(reopenRow(el)).toBeNull();
+    receipt(el)!.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
+    await flush(el);
+    box.mayReopen = true;
+    emit(el.shadowRoot!.querySelector("till-give-back-dialog")!, "give-back-close");
+    await expect.poll(() => reopenRow(el)).not.toBeNull();
+
+    box.mayReopen = false;
+    stream.event("ready");
+    stream.event("change", '[{"type":"refunds"}]');
+    await expect.poll(() => reopenRow(el)).toBeNull();
+  });
+
+  it("asks for a PIN on an earlier day, and keeps asking after a wrong one", async () => {
+    const lacking = refused("authorization.not_permitted", { permission: "sale.rectify" });
+    const { el, api } = await openReceipt({
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "r1", displayName: "Rosa" }]),
+    });
+    api.reopenBill!.mockRejectedValueOnce(lacking).mockRejectedValueOnce(refused("pin.invalid"));
+    const pin = () => el.shadowRoot!.querySelector("till-supervisor-override-dialog");
+    const authorise = async (digits: string) => {
+      await typeApproverPin(pin()!, digits);
+      pin()!.shadowRoot!.querySelector<HTMLElement>(".authorize")!.click();
+      await flush(el, 8);
+    };
+    await pressReopen(el);
+    expect(pin()!.reason).toBe("Reopen bill");
+    await chooseApprover(pin()!, "r1");
+    await authorise("1111");
+    expect(shownRefusal(pin()!)).toBe(t("override.pin_invalid"));
+    await authorise("2468");
+
+    await expect.poll(() => own(el)).not.toBeNull();
+    expect(pin()).toBeNull();
+    expect(api.reopenBill!.mock.lastCall![1]).toEqual({
+      expectedRevision: 7,
+      approver: { personId: "r1", pin: "2468" },
+    });
+  });
+
+  it.each([
+    ["order.payment_in_flight", "Not reopened. A card payment has no answer yet."],
+    ["bill.closed_at_zero", "Not reopened. This bill was corrected to zero."],
+    ["bill.refund_in_progress", `Not reopened. ${codeMessage("bill.refund_in_progress")}`],
+    ["server.internal", `Not reopened. ${codeMessage("server.internal")}`],
+  ])("says why above the receipt when the box refuses with %s", async (code, words) => {
+    const { el } = await openReceipt({ reopenBill: vi.fn().mockRejectedValue(refused(code)) });
+    await pressReopen(el);
+
+    expect(said(el)).toBe(words);
+    expect(line(el)!.querySelector('[role="alert"]')).not.toBeNull();
+    expect(receipt(el)!.shadowRoot!.activeElement).toBe(reopenRow(el));
+    expect(banner(el)).toBeNull();
+  });
+
+  it.each(["bill.not_closed", "working_order.out_of_date"])(
+    "reads the bill again and says nothing on %s",
+    async (code) => {
+      const { el } = await openReceipt({
+        reopenBill: vi.fn(async () => {
+          box.mayReopen = false;
+          throw refused(code);
+        }),
+      });
+      await pressReopen(el);
+      await expect.poll(() => reopenRow(el)).toBeNull();
+      expect(line(el)).toBeNull();
+      expect(banner(el)).toBeNull();
+    },
+  );
+
+  it.each([
+    ["somebody else reopened it first", refused("bill.reopened")],
+    ["the answer was lost", new TypeError("Failed to fetch")],
+  ])("opens the bill and says nothing when %s, and Back leaves it open", async (_, answer) => {
+    const { el, api } = await openReceipt({
+      reopenBill: vi.fn(async () => {
+        box.reopened = true;
+        throw answer;
+      }),
+    });
+    await pressReopen(el);
+    await expect.poll(() => own(el) && foot(el).length).toBe(1);
+    expect(banner(el)).toBeNull();
+    back(el);
+    await expect.poll(() => billsShown(el)).toBe(true);
+    expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
+  });
+
+  it("claims the bill was not reopened only once the box has said so", async () => {
+    const { el, api } = await openReceipt({
+      reopenBill: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    });
+    await pressReopen(el);
+    expect(said(el)).toBe("Not reopened. The box did not answer.");
+    api.getBillReopening!.mockRejectedValue(new TypeError("Failed to fetch"));
+    await pressReopen(el);
+    expect(said(el)).toBe("The box did not answer.");
+  });
+});
+
+describe("the line above the receipt after this till closed the bill", () => {
+  const correction = { saleId: "sale-r", fullInvoice: false };
+  it.each<[string, Partial<NonNullable<ZeroCloseResult["correction"]>> | null, string]>([
+    ["unchanged", null, "Bill closed. Nothing changed."],
+    ["printed", { way: "printed" }, "Bill closed. The corrected receipt is printing."],
+    [
+      "emailed",
+      { way: "emailed", recipient: "a@acme.com" },
+      "Bill closed. The corrected receipt is being emailed to a@acme.com.",
+    ],
+    [
+      "printed as an invoice",
+      { way: "printed", fullInvoice: true },
+      "Bill closed. The corrected invoice is printing.",
+    ],
+    [
+      "emailed as an invoice",
+      { way: "emailed", recipient: "a@acme.com", fullInvoice: true },
+      "Bill closed. The corrected invoice is being emailed to a@acme.com.",
+    ],
+  ])("says how it closed, and has the focus: %s", async (_, went, words) => {
+    box.unchanged = went === null;
+    const stream = liveReadFixture();
+    // The box's news reaches the till before its answer.
+    const news = async () => {
+      box.reopened = false;
+      stream.event("ready");
+      stream.event("change", '[{"type":"working_orders"}]');
+      await new Promise((done) => setTimeout(done, 50));
+    };
+    const { el } = await openFromBills({
+      readLiveEvents: stream.read,
+      closeReopenedUnchanged: vi.fn(news),
+      closeZeroBill: vi.fn(async () => {
+        await news();
+        return { ...saleResult, correction: { ...correction, ...went } };
+      }),
+    });
+    await expect.poll(() => foot(el).length).toBeGreaterThan(0);
+    press(el, went ? `[data-foot="close-${went.recipient ? "email" : "print"}"]` : "[data-foot]");
+    if (went?.recipient) {
+      await flush(el);
+      void el.shadowRoot!.querySelector("wt-invoice-email-dialog")!.send!(went.recipient);
+    }
+
+    await expect.poll(() => said(el)).toBe(words);
+    await expect.poll(() => receipt(el)!.shadowRoot!.activeElement).toBe(line(el));
+    expect(line(el)!.getAttribute("role")).toBe("status");
+  });
+
+  it("is not there when the bill was closed elsewhere", async () => {
+    const stream = liveReadFixture();
+    const { el } = await openFromBills({ readLiveEvents: stream.read });
+    box.reopened = false;
+    stream.event("ready");
+    stream.event("change", '[{"type":"working_orders"}]');
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    await flush(el);
+    expect(line(el)).toBeNull();
+  });
 });

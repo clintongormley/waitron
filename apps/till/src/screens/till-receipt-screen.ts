@@ -95,6 +95,9 @@ function actionRow(test: string, icon: string, label: string, hint: string, pres
   ></wt-choice-tile>`;
 }
 
+export const reopenRow = (press: () => void) =>
+  actionRow("reopen-bill", "undo", t("split.action"), "", press);
+
 export function refundRow(tenders: readonly RefundableTender[], press: () => void) {
   const left = refundLeft(tenders);
   return actionRow(
