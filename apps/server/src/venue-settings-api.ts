@@ -504,29 +504,19 @@ export function mountVenueSettingsApi(
   const access = deps.taxIdChange;
   const changeId = deps.fiscal.changePreparationTaxId;
   const taxIdPath = "/management-api/venue-details/tax-id";
-  async function paymentState(tx: Transaction) {
-    const purposes = new Set(
-      (await tx.select({ purpose: venueCredentials.purpose }).from(venueCredentials)).map(
-        (row) => row.purpose,
-      ),
-    );
-    const connected = access?.providers.filter((p) => purposes.has(p.credentialPurpose)) ?? [];
-    const readers = await tx
-      .select({ id: cardReaders.id })
-      .from(cardReaders)
-      .where(isNull(cardReaders.disabledAt));
-    return { connected, readers };
-  }
+  const activeReaders = (tx: Transaction) =>
+    tx.select({ id: cardReaders.id }).from(cardReaders).where(isNull(cardReaders.disabledAt));
   app.get(taxIdPath, (c) =>
     run(c, log, async () => {
       const result = await gated(requireManagementSession(c), async (tx) => {
         if (!access || !changeId) return { available: false };
-        const { connected, readers } = await paymentState(tx);
-        return {
-          available: true,
-          connected: connected.length > 0,
-          activeReader: readers.length > 0,
-        };
+        const credentials = await tx
+          .select({ purpose: venueCredentials.purpose })
+          .from(venueCredentials);
+        const connected = access.providers.some((p) =>
+          credentials.some(({ purpose }) => purpose === p.credentialPurpose),
+        );
+        return { available: true, connected, activeReader: (await activeReaders(tx)).length > 0 };
       });
       return c.json(result);
     }),
@@ -559,22 +549,15 @@ export function mountVenueSettingsApi(
         expected,
         readClock: access.readClock,
         check: async (tx) => {
-          await authorizeManager(tx, {
-            managementSessionId: sessionId,
-            permission: "venue.configure",
-          });
+          for (const permission of ["venue.configure", "hardware.manage"] as const)
+            await authorizeManager(tx, { managementSessionId: sessionId, permission });
           await requireFreshManagementSignIn(tx, sessionId);
           if (access.busy()) throw new AppError("sif.identity_change_waiting", { reason: "busy" });
           if (!(await access.alone(tx)))
             throw new AppError("sif.identity_change_waiting", { reason: "spare" });
-          const { connected, readers } = await paymentState(tx);
+          const readers = await activeReaders(tx);
           if (readers.length)
             throw new AppError("payment.provider_in_use", { activeReaders: readers.length });
-          if (connected.length)
-            await authorizeManager(tx, {
-              managementSessionId: sessionId,
-              permission: "hardware.manage",
-            });
         },
         clearSettings: async (tx) => {
           for (const seat of access.providers) {

@@ -493,3 +493,11 @@ it("shows the Galician certificate and remaining validity", async () => {
   expect(text(card, "h2")).toBe("Certificado da AEAT");
   expect(text(card, "dd[data-test=valid-until]")).toContain("quedan 350 días");
 });
+
+it("updates the match when Business details changes the tax ID", async () => {
+  const { card, request } = await mount(async () => view({}));
+  expect(rows(card)["Tax ID"]).toContain("matches the business");
+  request.mockResolvedValue(view({ taxIdMatches: false }));
+  document.dispatchEvent(new Event("venue-identity-changed"));
+  await expect.poll(() => rows(card)["Tax ID"]).toContain("does not match");
+});

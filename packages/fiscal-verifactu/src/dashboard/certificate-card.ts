@@ -198,8 +198,10 @@ export class AeatCertificateCard extends LitElement {
   #generation = 0;
   #unsubscribeLocale?: () => void;
 
+  readonly #refresh = () => void this.#load();
   override connectedCallback(): void {
     super.connectedCallback();
+    document.addEventListener("venue-identity-changed", this.#refresh);
     this.#unsubscribeLocale = subscribeLocale(() => this.requestUpdate());
     if (this.permissionContinuation) {
       const source = consumeDiagnosisReturn(this.permissionContinuation);
@@ -213,6 +215,7 @@ export class AeatCertificateCard extends LitElement {
 
   override disconnectedCallback(): void {
     this.#generation += 1;
+    document.removeEventListener("venue-identity-changed", this.#refresh);
     this.#unsubscribeLocale?.();
     this.onConnectionFailure?.(false, () => this.#load());
     super.disconnectedCallback();

@@ -1,3 +1,4 @@
+import { signInInPlace, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
@@ -25,15 +26,23 @@ export class TaxIdDialog extends TaxpayerFieldDialog {
     send: (api, taxId, expected) => api.changeTaxId({ taxId, expected }),
   };
   #locked = false;
+  #login?: DashboardPermissionContinuation;
   #reason?: StringKey;
 
   start(
     model: VenueDetailsModel,
     { activeReader, connected }: { activeReader: boolean; connected: boolean },
+    continuation?: DashboardPermissionContinuation,
   ) {
-    this.#locked = activeReader;
+    this.#login =
+      !activeReader &&
+      continuation &&
+      !continuation.snapshot().permissions.includes("hardware.manage")
+        ? continuation
+        : undefined;
+    this.#locked = activeReader || !!this.#login;
     const bank = model.bankAccount !== null;
-    if (activeReader) this.settings.note = undefined;
+    if (this.#locked) this.settings.note = undefined;
     else if (connected)
       this.settings.note = bank ? "venue_details.tax_id_both" : "venue_details.tax_id_provider";
     else this.settings.note = bank ? "venue_details.tax_id_bank" : undefined;
@@ -76,15 +85,25 @@ export class TaxIdDialog extends TaxpayerFieldDialog {
           if (!this.#locked) view.change(event.detail.value);
         }}
       ></wt-input>
-      ${this.#locked ? html`<p class="note">${t("venue_details.tax_id_reader")}</p>` : nothing}
       ${
-        this.#locked || reason === "venue_details.tax_id_reader"
-          ? link("/payments", "nav.payments")
-          : reason === "venue_details.tax_id_spare"
-            ? link("/servers", "nav.servers")
-            : reason === "venue_details.tax_id_clock" || reason === "venue_details.tax_id_busy"
-              ? link("/box-status", "nav.box_status")
-              : nothing
+        this.#login
+          ? html`<wt-button
+              variant="secondary"
+              data-test="tax-id-sign-in"
+              @click=${() => signInInPlace(this.#login!, "hardware.manage", { key: "taxId", value: true })}
+              >${t("disk_stop.sign_in_as_manager")}</wt-button
+            >`
+          : html` ${this.#locked ? html`<p class="note">${t("venue_details.tax_id_reader")}</p>` : nothing}
+            ${
+              this.#locked || reason === "venue_details.tax_id_reader"
+                ? link("/payments", "nav.payments")
+                : reason === "venue_details.tax_id_spare"
+                  ? link("/servers", "nav.servers")
+                  : reason === "venue_details.tax_id_clock" ||
+                      reason === "venue_details.tax_id_busy"
+                    ? link("/box-status", "nav.box_status")
+                    : nothing
+            }`
       }`;
   }
 }

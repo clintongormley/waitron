@@ -3369,20 +3369,15 @@ describe("Preparation tax ID", () => {
         .mockResolvedValueOnce(jsonResponse(answer));
       const api = new DashboardApi("", fetchImpl);
       expect(await api.taxIdChangeState()).toEqual(state);
+      const put = [url, "PUT", input];
       const saved = api.changeTaxId(input);
       await vi.advanceTimersByTimeAsync(2999);
-      expect(callsOf(fetchImpl)).toEqual([
-        [url, "GET", undefined],
-        [url, "PUT", input],
-      ]);
+      expect(callsOf(fetchImpl)).toEqual([[url, "GET", undefined], put]);
       await vi.advanceTimersByTimeAsync(2001);
-      expect(callsOf(fetchImpl).slice(1)).toEqual([
-        [url, "PUT", input],
-        [url, "PUT", input],
-      ]);
+      expect(callsOf(fetchImpl).slice(1)).toEqual([put, put]);
       await vi.advanceTimersByTimeAsync(60_000);
       expect(await saved).toEqual(answer);
-      expect(callsOf(fetchImpl).slice(3)).toEqual([[url, "PUT", input]]);
+      expect(callsOf(fetchImpl).slice(3)).toEqual([put]);
     } finally {
       vi.useRealTimers();
     }

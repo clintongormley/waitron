@@ -343,6 +343,11 @@ na lapela **Tíckets** do departamento.
 Abre **Axustes do local → Negocio**. Para actualizar o nome ou razón social, rexistra primeiro
 o novo nome na Axencia Tributaria. Logo escolle **Cambia** xunto a **Nome ou razón social**.
 
+Se fixeches as probas cun NIF incorrecto, escolle **Cambia** xunto a **NIF** mentres sigas en
+Preparación. Ao gardar, desconéctase o teu provedor de pagamentos con tarxeta e bórranse os
+datos da conta bancaria. As facturas anteriores conservan o NIF antigo. Comproba que o
+certificado corresponde ao novo NIF.
+
 Todas as facturas completas levan impreso o domicilio fiscal da empresa. Se é incorrecto ou está
 incompleto, escolle **Cambia** xunto a **Domicilio fiscal**. Se marcaches **Usa o enderezo do
 local**, corrixe primeiro o enderezo do local. As facturas que emitas a partir dese momento

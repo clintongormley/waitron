@@ -2491,6 +2491,8 @@ describe("reader delete", () => {
       access,
       save,
       expected,
+      disconnect: () =>
+        send(app, "POST", "/management-api/payments/providers/stripe/disconnect", { cookie }),
       disable: () => deleteOf(app, venue, id),
       state: async () => (await send(app, "GET", url, { cookie })).json(),
       bank: () =>
@@ -2547,16 +2549,21 @@ describe("reader delete", () => {
     expect(await readBankAccount(suite.db)).toBeNull();
   });
 
-  it.each(["hardware.manage", "venue.configure"] as const)(
-    "requires %s for the tax ID change that disconnects Stripe",
-    async (permission) => {
+  it.each([
+    ["hardware.manage", true],
+    ["venue.configure", true],
+    ["hardware.manage", false],
+  ] as const)(
+    "requires %s for the tax ID change with provider connected %s",
+    async (permission, connected) => {
       const window = await taxIdWindow();
       await window.disable();
+      if (!connected) expect((await window.disconnect()).status).toBe(204);
       await withTransaction(suite.db, (tx) =>
         removeBuiltInPermissionForTest(tx, "manager", permission),
       );
       expect((await window.save()).status).toBe(403);
-      expect(await sealedStripe()).not.toBeNull();
+      if (connected) expect(await sealedStripe()).not.toBeNull();
     },
   );
 

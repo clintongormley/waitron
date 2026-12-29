@@ -305,6 +305,11 @@ a **Departaments**, al tauler.
 Obre **Ajustos del local → Negoci**. Per actualitzar el nom fiscal, tria **Canvia** al costat de **Nom o raó social**
 després de registrar el nom nou a Hisenda.
 
+Si has fet les proves amb un NIF incorrecte, tria **Canvia** al costat de **NIF** mentre encara
+siguis a Preparació. En desar, es desconnecta el proveïdor de pagaments amb targeta i s’esborren
+les dades del compte bancari. Les factures anteriors conserven el NIF antic. Comprova que el
+certificat correspon al NIF nou.
+
 Totes les factures completes porten l’adreça fiscal de l’empresa. Si és incorrecta o incompleta,
 tria **Canvia** al costat d’**Domicili fiscal**. Si fas servir **Fes servir l’adreça del local**, corregeix l’adreça del local
 primer. Les factures que emetis a partir d’aquell moment portaran l’adreça nova. Les factures

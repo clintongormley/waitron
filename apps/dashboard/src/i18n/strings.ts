@@ -1767,6 +1767,7 @@ export const en = {
     "The tax ID has not been changed. The box is finishing another change.",
   "venue_details.tax_id_clock":
     "The tax ID has not been changed. The box could not check its time.",
+  "venue_details.tax_id_sign_in": "Sign in as a manager to save this change",
   "venue_details.tax_id_reader": "The tax ID cannot be changed while a card reader is set up.",
   "venue_details.tax_id": "Tax ID",
   "venue_details.country": "Country",
@@ -7342,6 +7343,7 @@ export const es: Record<StringKey, string> = {
   "venue_details.tax_id_busy": "El NIF no se ha cambiado. El servidor está terminando otro cambio.",
   "venue_details.tax_id_clock":
     "El NIF no se ha cambiado. El servidor no ha podido comprobar la hora.",
+  "venue_details.tax_id_sign_in": "Inicia sesión como encargado para guardar este cambio",
   "venue_details.tax_id_reader":
     "El NIF no se puede cambiar mientras haya un lector de tarjetas configurado.",
   "venue_details.tax_id": "NIF",

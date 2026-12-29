@@ -1,7 +1,10 @@
 import { html, type TemplateResult } from "lit";
 import type { DashboardApi } from "../api/client.js";
 import type { StringKey } from "../i18n/strings.js";
-import type { VenueConnectionFailure } from "@waitron/dashboard-kit";
+import type {
+  DashboardPermissionContinuation,
+  VenueConnectionFailure,
+} from "@waitron/dashboard-kit";
 import type { VenueSettingsTab } from "./venue-settings-screen.js";
 import "./venue-details-panel.js";
 import "./venue-defaults-panel.js";
@@ -19,6 +22,7 @@ interface CoreSettingsPanel {
     lateRefusalFor: (key: StringKey) => () => void,
     canTranslate: boolean,
     onConnectionFailure?: VenueConnectionFailure,
+    continuation?: DashboardPermissionContinuation,
   ): TemplateResult;
 }
 
@@ -27,9 +31,10 @@ export const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
     key: section,
     tab: section,
     requiresPermission: "venue.view",
-    render: (api, canConfigure, lateRefusalFor, _canTranslate, onConnectionFailure) =>
+    render: (api, canConfigure, lateRefusalFor, _canTranslate, onConnectionFailure, continuation) =>
       html`<dashboard-venue-details-panel
         .section=${section}
+        .permissionContinuation=${continuation}
         .api=${api}
         .lateRefusalFor=${lateRefusalFor}
         .readOnly=${!canConfigure}

@@ -1,5 +1,8 @@
 import { FirstListRead } from "../widgets/first-list-read.js";
-import type { VenueConnectionFailure } from "@waitron/dashboard-kit";
+import type {
+  DashboardPermissionContinuation,
+  VenueConnectionFailure,
+} from "@waitron/dashboard-kit";
 import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
   dashboardReadNotice,
@@ -172,6 +175,7 @@ export class VenueDetailsPanel extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @property({ attribute: false }) section: "business" | "venue" = "venue";
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) lateRefusalFor?: (key: StringKey) => () => void;
@@ -232,7 +236,6 @@ export class VenueDetailsPanel extends LitElement {
     this.#generation += 1;
     this.#retries = new AbortController();
     this.#registerDraft();
-    if (this.section === "business" && !this.readOnly) void this.#taxId();
     void this.#load();
   }
   override disconnectedCallback(): void {
@@ -259,7 +262,9 @@ export class VenueDetailsPanel extends LitElement {
       if (generation !== this.#generation) return;
       this.taxIdAvailable = state.available;
       if (open && state.available && this.model && !this.readOnly)
-        this.renderRoot.querySelector("dashboard-tax-id-dialog")?.start(this.model, state);
+        this.renderRoot
+          .querySelector("dashboard-tax-id-dialog")
+          ?.start(this.model, state, this.permissionContinuation);
     } catch (error) {
       if (generation === this.#generation) this.#setReadError({ error });
     }
@@ -278,6 +283,8 @@ export class VenueDetailsPanel extends LitElement {
         ({ place, model }) => {
           if (generation !== this.#generation) return;
           this.#show(place, model);
+          if (this.section === "business" && !this.readOnly)
+            void this.#taxId(!!this.permissionContinuation?.takeHandOver("taxId"));
           this.#setReadError(null);
         },
         { scope: this.section },

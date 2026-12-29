@@ -70,6 +70,7 @@ export const basqueVenueSettings = {
     "IFZ ez da aldatu. Waitron zerbitzaria beste aldaketa bat amaitzen ari da.",
   "venue_details.tax_id_clock":
     "IFZ ez da aldatu. Waitron zerbitzariak ezin izan du ordua egiaztatu.",
+  "venue_details.tax_id_sign_in": "Hasi saioa arduradun gisa aldaketa hau gordetzeko",
   "venue_details.tax_id_reader":
     "IFZ ezin da aldatu txartel-irakurgailu bat konfiguratuta dagoen bitartean.",
   "venue_details.tax_id": "IFZ",

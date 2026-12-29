@@ -4,13 +4,19 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
 import { setLocale } from "../i18n/t.js";
 import "./venue-details-panel.js";
+import { lostRight } from "./table-codes-page.test-helpers.js";
 
 afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");
 });
 
-async function business(activeReader = false, connected = true, available = true) {
+async function business(
+  activeReader = false,
+  connected = true,
+  available = true,
+  permissionContinuation?: ReturnType<typeof lostRight>["continuation"],
+) {
   setLocale("en-GB");
   const model = venueDetailsFixture();
   model.bankAccount = { iban: "ES1234", bankName: null };
@@ -27,7 +33,11 @@ async function business(activeReader = false, connected = true, available = true
   };
   const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-venue-details-panel"]>(
     "dashboard-venue-details-panel",
-    { section: "business", api: api as unknown as import("../api/client.js").DashboardApi },
+    {
+      section: "business",
+      permissionContinuation,
+      api: api as unknown as import("../api/client.js").DashboardApi,
+    },
   );
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("[data-test=issuer]")).toBeTruthy();
@@ -69,7 +79,7 @@ it("shows what saving removes and updates the ID and account together", async ()
   await expect
     .poll(() => root.querySelector("[data-test=saved-taxId]")?.textContent)
     .toBe("B87654321");
-  expect(root.querySelector("#business-card")?.textContent).not.toContain("ES1234");
+  expect(root.querySelector("[data-test=saved-bankAccount]")?.textContent?.trim()).toBe("Not set");
 });
 
 it("locks the field and links to Card readers before typing", async () => {
@@ -106,4 +116,23 @@ it.each([
     .poll(() => input.error || dialog.querySelector("wt-form-actions")?.error)
     .toContain(words);
   if (href) expect(dialog.querySelector(`[href="${href}"]`)).toBeTruthy();
+});
+
+it("locks before typing and reopens for a manager with both rights", async () => {
+  const right = lostRight(true);
+  right.let();
+  const mount = () => business(false, false, true, right.continuation);
+  const { dialog, input, save } = await (await mount()).open();
+  expect(input.disabled).toBe(true);
+  expect(save.disabled).toBe(true);
+  dialog.querySelector<HTMLElement>("[data-test=tax-id-sign-in]")!.click();
+  expect(right.signIn.mock.calls[0]?.[0].permission).toBe("hardware.manage");
+  right.continuation.snapshot = () => ({
+    accountGeneration: 2,
+    authenticated: true,
+    permissions: ["hardware.manage", "venue.configure"],
+  });
+  const { root } = await mount();
+  const host = root.querySelector("dashboard-tax-id-dialog")!;
+  await expect.poll(() => host.shadowRoot?.querySelector("wt-input")?.disabled).toBe(false);
 });

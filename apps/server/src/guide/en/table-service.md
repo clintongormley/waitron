@@ -305,6 +305,10 @@ in **Departments**, in the dashboard.
 Open **Venue settings → Business**. To update your legal name, choose **Change** next to **Legal name**
 after registering the new name with the tax agency.
 
+If you practised with the wrong tax ID, choose **Change** next to **Tax ID** while you’re still
+in Preparation. Saving disconnects your card provider and removes your bank account details.
+Earlier invoices keep the old tax ID. Check that your certificate matches the new one.
+
 Every full invoice prints your business's registered address. If it is wrong or incomplete,
 choose **Change** next to **Registered business address**. If you use **Same as the venue's address**, correct the venue's address
 first. Invoices issued afterwards print the new address; invoices

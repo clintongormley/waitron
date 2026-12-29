@@ -65,6 +65,7 @@ export const catalanVenueSettings = {
   "venue_details.tax_id_live": "El NIF no es pot canviar en un restaurant En servei.",
   "venue_details.tax_id_busy": "El NIF no s’ha canviat. El servidor està acabant un altre canvi.",
   "venue_details.tax_id_clock": "El NIF no s’ha canviat. El servidor no ha pogut comprovar l’hora.",
+  "venue_details.tax_id_sign_in": "Inicia la sessió com a responsable per desar aquest canvi",
   "venue_details.tax_id_reader":
     "El NIF no es pot canviar mentre hi hagi un lector de targetes configurat.",
   "venue_details.tax_id": "NIF",
@@ -185,6 +186,7 @@ export const valencianVenueSettings = {
   "venue_details.tax_id_invalid": "Este NIF no és vàlid.",
   "venue_details.tax_id_unchanged": "El NIF ja és este.",
   "venue_details.tax_id_spare": "El NIF no s’ha canviat. Este restaurant té un altre servidor.",
+  "venue_details.tax_id_sign_in": "Inicia la sessió com a responsable per a guardar este canvi",
   "venue_details.tax_id_reader":
     "El NIF no es pot canviar mentre hi haja un lector de targetes configurat.",
   "venue_settings.tip_future": "La data no pot ser posterior a hui.",

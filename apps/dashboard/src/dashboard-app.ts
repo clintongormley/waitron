@@ -2806,6 +2806,7 @@ export class DashboardApp extends LitElement {
           this.#lateRefusalFor,
           this.#sessionPermissions.includes("menu.manage"),
           onConnectionFailure,
+          this.#permissionContinuation,
         ),
     }));
     const modules = this.#activePanels
