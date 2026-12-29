@@ -535,7 +535,12 @@ function toView(
     receivedOnEarlierDay !== undefined
       ? {
           refundNeeds: {
-            ...refundNeedsOf(payment.method, manual !== undefined, receivedOnEarlierDay),
+            ...refundNeedsOf(
+              payment.method,
+              manual !== undefined,
+              receivedOnEarlierDay,
+              isTipUsed(payment),
+            ),
             ...(payment.method === "cash" && compareDecimal(refundable.tip, ZERO) > 0
               ? { tipInCash: refundNeedsOf("cash", false, receivedOnEarlierDay, true).inCash }
               : {}),

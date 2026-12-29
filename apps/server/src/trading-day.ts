@@ -1,5 +1,5 @@
-import { eq, inArray } from "drizzle-orm";
-import { billPayments, readVenueClock, tenders, type Transaction } from "@waitron/db";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { billPayments, readVenueClock, tenders, tipUsedSql, type Transaction } from "@waitron/db";
 import { beforeCurrentBusinessDay, earlierBusinessDayCheck } from "@waitron/shared";
 
 export async function receivedOnEarlierDay(
@@ -25,4 +25,14 @@ export async function anyReceivedOnEarlierDay(
     .where(inArray(tenders.id, [...tenderIds]));
   const earlier = earlierBusinessDayCheck(await readVenueClock(tx), now);
   return rows.some((row) => earlier(row.receivedAt ?? row.settledAt));
+}
+
+/** Whether any of `tenderIds` was paid with a tip: cash back from it needs what the tip's would. */
+export async function anyTipUsed(tx: Transaction, tenderIds: readonly string[]): Promise<boolean> {
+  const rows = await tx
+    .select({ id: tenders.id })
+    .from(tenders)
+    .innerJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
+    .where(and(inArray(tenders.id, [...tenderIds]), tipUsedSql(sql`${billPayments}`)));
+  return rows.length > 0;
 }
