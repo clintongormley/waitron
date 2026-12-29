@@ -15,6 +15,9 @@ import {
   recordHandoverRestrictionTx,
   type HandoverOperationState,
 } from "@waitron/node-db";
+import { loadKeyRing } from "@waitron/credentials";
+import { establishNodeIdentity } from "./node-identity.js";
+import { KEY_ENV } from "./testing/boot-harness.js";
 import { hashPassword } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import {
@@ -78,6 +81,8 @@ const move = (from: string, to: string, state: HandoverOperationState = "prepare
       ...{ binding: {}, fingerprint: "f", state, waitingReason: null },
     }),
   );
+const withIdentity: Arrange = ({ db, node }) =>
+  establishNodeIdentity({ ownerDb: db, node, ring: loadKeyRing(KEY_ENV) }, nodeId);
 const withAdmin: Arrange = ({ db }) =>
   seedPersons(db, {
     ...{ displayName: "Robin", role: "admin", status: "active" },
@@ -229,7 +234,7 @@ it("only the browser that last opened setup can use it, until Back", async () =>
 });
 
 it("asks again when administrators become readable after the form opens", async () => {
-  const roots = await failedBox("production", true, withAdmin);
+  const roots = await failedBox("production", true, all(withAdmin, withIdentity));
   const file = join(roots.venueDir, "venue.db");
   const original = await readFile(file);
   await garbage(file);
@@ -246,7 +251,7 @@ it("asks again when administrators become readable after the form opens", async 
 });
 
 it("ends a password-free hold if the administrator password can be checked before the move", async () => {
-  const roots = await failedBox("production", true, withAdmin);
+  const roots = await failedBox("production", true, all(withAdmin, withIdentity));
   const file = join(roots.venueDir, "venue.db");
   const original = await readFile(file);
   await garbage(file);
@@ -644,7 +649,7 @@ it.each([
 
 it.each([
   ["node.db", spare],
-  ["venue.db", chart],
+  ["venue.db", all(chart, withIdentity)],
 ])("asks about any other box, and changes nothing, when %s cannot be read", async (file, given) => {
   const roots = await failedBox("production", true, given);
   await writeFile(join(roots.venueDir, file), "x".repeat(4096));
