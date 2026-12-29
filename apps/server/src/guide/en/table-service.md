@@ -1523,8 +1523,8 @@ takes no new dishes.
 While a reopened bill still has money to pay, or is overpaid, **⋮** offers **Print the bill** and
 **Email**. Either one closes the bill again. If something has changed, the guests get a corrected receipt or
 invoice with all the dishes, what has been paid and what is still owed. If nothing has changed, they
-get a copy. On a reopened bill, **Print the bill** always prints on this device's receipt printer and does
-not list dishes not yet served. You can also take the payment without printing first. If you
+get a copy. On a reopened bill, **Print the bill** prints on this device's receipt printer, unless you chose
+another printer for a new customer, and does not list dishes not yet served. You can also take the payment without printing first. If you
 reopened a bill by mistake, choose **Close, no changes** in **⋮**: nothing is issued or printed. When the
 bill has [nothing left to pay](table-service.md#close-paid-bill), that button is in place of **Pay**.
 
@@ -2199,7 +2199,7 @@ bill switcher.
 While their card is still out, the till that
 took it shows **Being paid on** and the number of their bill; do not charge those dishes again.
 On a printed bill, choose **Whole bill** to collect the amount as printed. For **Split equally**
-or **An amount**, confirm **Reopen bill** first. When you pay with **Items**, the bill reopens as you
+or **An amount**, confirm **Reopen bill** first, unless the bill is still open after **Reopen bill**. When you pay with **Items**, the bill reopens as you
 collect for the selected dishes. Confirming **Reopen bill** here cancels the old receipt or invoice; paying with
 **Items** corrects it. To make the printed
 receipt a full invoice, choose **Full invoice instead**.

@@ -1588,7 +1588,8 @@ Mientras a una cuenta reabierta le quede algo por pagar, o tenga dinero pagado d
 **Imprimir la cuenta** y **Enviar por correo**. Cualquiera de los dos vuelve a cerrar la cuenta. Si algo ha
 cambiado, los clientes reciben un ticket o una factura corregidos con todos los platos, lo pagado y lo
 que queda por pagar. Si no ha cambiado nada, reciben una copia. En una cuenta reabierta, **Imprimir la
-cuenta** imprime siempre en la impresora de tickets de este dispositivo y no muestra los platos sin
+cuenta** imprime en la impresora de tickets de este dispositivo, salvo que hayas elegido otra impresora para un
+cliente nuevo, y no muestra los platos sin
 servir. También puedes cobrar sin imprimir antes. Si has reabierto una cuenta por error, elige
 **Cerrar sin cambios** en **⋮**: no se emite ni se imprime nada. Cuando a la cuenta [no le queda nada por
 pagar](table-service.md#close-paid-bill), ese botón aparece en lugar de **Cobrar**.
@@ -2305,7 +2306,8 @@ tarjeta sigue en curso, la caja que la cobró muestra **Se está cobrando en la*
 y el número de su cuenta; no vuelvas a cobrar esos platos.
 
 En una cuenta impresa, elige **Toda la cuenta** para cobrar el importe tal como se imprimió. Para
-**Dividir a partes iguales** o **Una cantidad**, confirma primero **Reabrir cuenta**. Con **Artículos**,
+**Dividir a partes iguales** o **Una cantidad**, confirma primero **Reabrir cuenta**, salvo que la cuenta siga
+abierta después de **Reabrir cuenta**. Con **Artículos**,
 la cuenta se reabre al cobrar los platos elegidos. Al confirmar aquí **Reabrir cuenta** se anula el ticket o la
 factura anterior; con **Artículos**, se corrige. Para convertir el ticket impreso en una factura
 completa, elige **Factura completa en su lugar**.

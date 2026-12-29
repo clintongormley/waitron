@@ -1526,7 +1526,8 @@ Mentre un compte reobert encara tingui diners per pagar, o s’hagi pagat de mé
 el compte** i **Envia per correu**. Qualsevol de les dues opcions torna a tancar el compte. Si ha canviat
 alguna cosa, els clients reben un tiquet o una factura corregits amb tots els plats, el que s’ha pagat i
 el que queda per pagar. Si no ha canviat res, reben una còpia. En un compte reobert, **Imprimeix el
-compte** imprimeix sempre a la impressora de tiquets d’aquest dispositiu i no llista els plats que encara
+compte** imprimeix a la impressora de tiquets d’aquest dispositiu, tret que hagis triat una altra impressora
+per a un client nou, i no llista els plats que encara
 no s’han servit. També pots cobrar sense imprimir abans. Si has tornat a obrir un compte per error, tria
 **Tanca sense canvis** a **⋮**: no s’emet ni s’imprimeix res. Quan al compte [no li queda res per
 pagar](table-service.md#close-paid-bill), aquest botó surt en lloc de **Cobra**.
@@ -2203,7 +2204,8 @@ selector de comptes de la taula.
 Mentre el pagament amb targeta encara estigui pendent, la caixa que l’ha
 iniciat mostra **S’està pagant a** i el número del compte. No tornis a cobrar aquells plats.
 En un compte imprès, tria **Tot el compte** per cobrar l’import tal com està imprès. Per a **Divideix a parts iguals**
-o **Un import**, confirma primer **Reobre el compte**. Si cobres amb **Plats**, el compte es reobre quan
+o **Un import**, confirma primer **Reobre el compte**, tret que el compte continuï obert després de
+**Reobre el compte**. Si cobres amb **Plats**, el compte es reobre quan
 cobres els plats seleccionats. Confirmar aquí **Reobre el compte** anul·la l’antic tiquet o factura; si cobres amb
 **Plats**, es corregeix. Per convertir el tiquet imprès
 en una factura completa, tria **Fes una factura completa**.

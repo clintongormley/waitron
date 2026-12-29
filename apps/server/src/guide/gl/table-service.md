@@ -1638,8 +1638,8 @@ e a conta non admite pratos novos.
 Mentres quede algo por pagar nunha conta reaberta, ou se pagase de máis, **⋮** ofrece **Imprime a conta**
 e **Envía por correo**. Calquera das dúas opcións volve pechar a conta. Se cambiou algo, os clientes
 reciben un tícket ou unha factura corrixidos con todos os pratos, o que se pagou e o que queda por pagar.
-Se non cambiou nada, reciben unha copia. Nunha conta reaberta, **Imprime a conta** imprime sempre na
-impresora de tíckets deste dispositivo e non amosa os pratos sen servir. Tamén podes cobrar sen imprimir
+Se non cambiou nada, reciben unha copia. Nunha conta reaberta, **Imprime a conta** imprime na
+impresora de tíckets deste dispositivo, agás que escolleses outra impresora para un cliente novo, e non amosa os pratos sen servir. Tamén podes cobrar sen imprimir
 antes. Se reabriches unha conta por erro, escolle **Pecha sen cambios** en **⋮**: non se emite nin se
 imprime nada. Cando á conta [non lle queda nada por pagar](table-service.md#close-paid-bill), ese botón
 aparece no lugar de **Cobra**.
@@ -2370,7 +2370,8 @@ punto de venda que o iniciou amosa **Está a cobrarse en** e o número da conta.
 eses pratos.
 
 Nunha conta impresa, escolle **Conta enteira** para cobrar o importe impreso. Para **Divide en
-partes iguais** ou **Un importe**, confirma primeiro **Reabre a conta**. Con **Pratos**, a conta
+partes iguais** ou **Un importe**, confirma primeiro **Reabre a conta**, agás que a conta siga aberta despois de
+**Reabre a conta**. Con **Pratos**, a conta
 reábrese cando cobras os pratos escollidos. Ao confirmar aquí **Reabre a conta** anúlase o tícket ou a factura
 anterior; con **Pratos**, corríxese. Para converter o tícket impreso en factura completa, escolle **Usa unha factura completa**.
 

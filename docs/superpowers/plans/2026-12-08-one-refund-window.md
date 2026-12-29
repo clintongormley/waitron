@@ -579,7 +579,8 @@ before building more._
 
 _2026-12-29 (A1950, Task 3.8's first slice): **Reopen bill** in the ⋮ menu of a printed, unpaid bill at
 its table now uses `reopenBill` too: the same bill opens at one press and no receipt is cancelled. While
-a reopened bill owes money or is overpaid, its ⋮ menu has **Print the bill** and **Email**, which close it.
+a reopened bill owes money or is overpaid, its ⋮ menu has **Print the bill**, **Email** and, while nothing on it
+has changed, **Close, no changes**; each closes it.
 Still on the old way, which cancels the receipt and copies the dishes to a new bill: a bill recorded as
 left unpaid, at its table or from Bills; **Split equally** and **An amount** in Pay on a printed bill
 that is not open again, kept so that each guest can have a receipt of their own (watcher, 29 December
