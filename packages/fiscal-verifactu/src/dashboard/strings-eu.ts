@@ -78,6 +78,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.passphrase_shown": "Pasahitza ikusgai",
   "aeat_certificate.dialog.passphrase_hidden": "Pasahitza ezkutatuta",
   "aeat_certificate.dialog.cancel": "Utzi",
+  "aeat_certificate.dialog.back": "Atzera",
   "aeat_certificate.dialog.save": "Gorde",
   "aeat_certificate.dialog.busy": "AEATrekin egiaztatzen…",
   "aeat_certificate.refused.too_large": "Fitxategi hau handiegia da ziurtagiria izateko.",

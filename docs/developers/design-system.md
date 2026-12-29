@@ -1332,6 +1332,7 @@ What each element sends, and what its code does not show at a glance:
   button is too narrow for both. Its window is `wt-modal class="pairing-dialog" size="standard"`.
   While it is open, give the window behind it `class="pairing-underlay"`, which hides it and its
   scrim.
+- Add `guideLinkStyles` to the host styles. Give the link or button the class `guide-link` and put `<wt-icon name="help" aria-hidden="true"></wt-icon>` before its text.
 - `answerView(answer)`: pass the result of `certificateAnswer(answer, practice)`, or `null` before
   there is an answer, and keep it on the page so that screen readers announce the change. Add
   `answerStyles` to the window.

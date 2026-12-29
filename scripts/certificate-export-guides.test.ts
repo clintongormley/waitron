@@ -1,13 +1,12 @@
 /**
  * The dashboard's certificate dialog carries its own copy of the setup wizard's export guides,
  * because a module cannot import from `apps/setup`. This pins the copy to setup's text and each
- * guide's id, title key, link and steps, reading setup's guide list as TEXT. The dashboard shows
- * the guides under the file field, so each step-3 sentence there says "above" where setup's says
- * "below".
+ * guide's id, title key, link and steps, reading setup's guide list as TEXT.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { venueEu } from "../apps/setup/src/i18n/strings/venue-eu.js";
 import { venueGl } from "../apps/setup/src/i18n/strings/venue-gl.js";
 import { venueCa, venueEn, venueEs, venueValencia } from "../apps/setup/src/i18n/strings/venue.js";
 import {
@@ -54,8 +53,8 @@ const STEP3 = new Set([
 function expected(key: string, setup: Entry): Entry {
   if (!STEP3.has(key)) return setup;
   return {
-    en: setup.en.replace(" below ", " above "),
-    es: setup.es.replace(" abajo ", " arriba "),
+    en: setup.en.replace(" below ", " "),
+    es: setup.es.replace(" abajo ", " "),
   };
 }
 
@@ -89,24 +88,30 @@ describe("the dashboard's certificate export guides", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("match setup's cert_help strings, with each step 3 pointing above instead of below", () => {
+  it("match setup's cert_help strings, with each step 3 omitting the file location", () => {
     expect(differences(venueEn, venueEs, copy)).toEqual([]);
   });
 
-  it("matches Setup’s Galician instructions with the file field above", () => {
-    for (const [key, row] of Object.entries(EXPORT_GUIDE_STRINGS)) {
-      const text = venueGl[key as keyof typeof venueGl];
-      const want = STEP3.has(key) ? text.replace(" abaixo ", " arriba ") : text;
-      if (STEP3.has(key)) expect(want, key).not.toBe(text);
-      expect(row["gl-ES"], key).toBe(want);
-    }
-  });
+  it.each([
+    ["gl-ES", venueGl, " abaixo "],
+    ["eu-ES", venueEu, " behean "],
+  ] as const)(
+    "matches Setup’s %s instructions without a file location",
+    (locale, setup, direction) => {
+      for (const [key, row] of Object.entries(EXPORT_GUIDE_STRINGS)) {
+        const text = setup[key as keyof typeof venueEn];
+        const want = STEP3.has(key) ? text.replace(direction, " ") : text;
+        if (STEP3.has(key)) expect(want, key).not.toBe(text);
+        expect(row[locale], key).toBe(want);
+      }
+    },
+  );
 
   it.each(["ca-ES", "ca-ES-valencia"] as const)("matches Setup's %s instructions", (locale) => {
     const setup = locale === "ca-ES" ? venueCa : { ...venueCa, ...venueValencia };
     for (const [key, row] of Object.entries(EXPORT_GUIDE_STRINGS)) {
       const text = setup[key as keyof typeof venueCa];
-      const want = STEP3.has(key) ? text.replace(" avall ", " amunt ") : text;
+      const want = STEP3.has(key) ? text.replace(" més avall ", " ") : text;
       if (STEP3.has(key)) expect(want, key).not.toBe(text);
       const actual =
         locale === "ca-ES-valencia" && "ca-ES-valencia" in row

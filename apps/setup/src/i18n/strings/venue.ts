@@ -221,7 +221,7 @@ export const venueEn = {
   "cert.next": "Next",
 
   "cert_help.aria_label": "Export your signing certificate",
-  "cert_help.heading": "Get your certificate file",
+  "cert_help.heading": "Where to find your certificate",
   "cert_help.intro": "Export the signing certificate on the computer where it is installed.",
   "cert_help.choose": "Choose the instructions for that computer or browser below.",
   "cert_help.transfer":
@@ -474,7 +474,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "cert.next": "Siguiente",
 
   "cert_help.aria_label": "Exporta tu certificado de firma",
-  "cert_help.heading": "Consigue el archivo de tu certificado",
+  "cert_help.heading": "Dónde encontrar tu certificado",
   "cert_help.intro": "Exporta el certificado de firma en el ordenador donde está instalado.",
   "cert_help.choose": "Elige abajo las instrucciones para ese ordenador o navegador.",
   "cert_help.transfer":
@@ -730,7 +730,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "cert.next": "Següent",
 
   "cert_help.aria_label": "Exporta el certificat de signatura",
-  "cert_help.heading": "Obtén el fitxer del certificat",
+  "cert_help.heading": "On trobar el teu certificat",
   "cert_help.intro": "Exporta el certificat de signatura a l’ordinador on està instal·lat.",
   "cert_help.choose": "Tria les instruccions que corresponen a l’ordinador o al navegador.",
   "cert_help.transfer":
@@ -786,7 +786,7 @@ export const venueValencia = {
   "cert.refusal.too_large": "El fitxer és massa gran per a ser un certificat.",
   "cert.refusal.setup_stopped": "La configuració s’ha parat. No s’ha emés cap factura.",
   "cert.refusal.expired": "El certificat ha caducat.",
-  "cert_help.heading": "Obtín el fitxer del certificat",
+  "cert_help.heading": "On trobar el teu certificat",
   "cert_help.windows.step1":
     "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obri «Gestiona els certificats importats de Windows».",
   "cert_help.mac.step1":

@@ -214,7 +214,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "cert.back": "Volve",
   "cert.next": "Seguinte",
   "cert_help.aria_label": "Exporta o teu certificado de sinatura",
-  "cert_help.heading": "Obtén o ficheiro do teu certificado",
+  "cert_help.heading": "Onde atopar o teu certificado",
   "cert_help.intro": "Exporta o certificado de sinatura no ordenador onde está instalado.",
   "cert_help.choose": "Escolle abaixo as instrucións para ese ordenador ou navegador.",
   "cert_help.transfer":
