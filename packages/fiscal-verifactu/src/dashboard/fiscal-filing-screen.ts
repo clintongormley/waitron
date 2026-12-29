@@ -241,7 +241,7 @@ function notIssuedLine(found: NotIssuedHereView): TemplateResult {
     <span
       >${t("fiscal_filing.history.not_issued.line", {
         number: found.invoice.NumSerieFactura,
-        date: storedDate(found.invoice.FechaExpedicionFactura),
+        date: calendarDay(storedDate(found.invoice.FechaExpedicionFactura)),
       })}</span
     >
     <span class="muted"
@@ -279,7 +279,7 @@ function identityChangeLine(change: IdentityChangeView): TemplateResult {
               ...names,
               number: t("fiscal_filing.history.identity.invoice", {
                 number: held.numSerieFactura,
-                date: held.fechaExpedicionFactura,
+                date: calendarDay(held.fechaExpedicionFactura),
               }),
             })
       }</span
@@ -335,7 +335,7 @@ function sentRecord(record: WarnedRecordView, practice = false): TemplateResult 
   const state = record.estado === null ? null : recordState({ estado: record.estado }, practice);
   const kind = recordKind({ tipoRegistro: record.tipoRegistro, tipoFactura: null });
   return html`<li>
-    ${[record.numSerieFactura, record.fechaExpedicionFactura, state, kind]
+    ${[record.numSerieFactura, calendarDay(record.fechaExpedicionFactura), state, kind]
       .filter((part) => part !== null)
       .join(" · ")}
   </li>`;
@@ -348,7 +348,7 @@ function replyLine(line: ReplyMismatchView["lines"][number]): TemplateResult {
   const message = aeatWords(line.mensaje);
   return html`<li>
     ${line.numSerieFactura} ·
-    ${storedDate(line.fechaExpedicionFactura)}${
+    ${calendarDay(storedDate(line.fechaExpedicionFactura))}${
       said === "" ? nothing : html` · ${aeatWords(said)}`
     }${message === null ? nothing : html` · ${message}`}
   </li>`;
@@ -396,7 +396,7 @@ function recordWarningLine(warning: RecordWarningView, practice = false): Templa
         })
       : t(`fiscal_filing.warnings.record.${warning.kind}`, {
           number: record.numSerieFactura,
-          date: record.fechaExpedicionFactura,
+          date: calendarDay(record.fechaExpedicionFactura),
         });
   const state =
     record === null || record.estado === null
