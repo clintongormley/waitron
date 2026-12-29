@@ -40,6 +40,7 @@ import { eq, and, inArray, isNull, type SQL, exists, or, ne } from "drizzle-orm"
 import { type OrderEditAuthority, readBillEditState } from "./bill-editing.js";
 import { outstandingOf } from "./bill-payment-money.js";
 import { readPaymentsByBill } from "./bill-payment-rows.js";
+import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { readFormerNumbers } from "./former-numbers.js";
 import { keptCancelledDishIds } from "./kept-cancelled-dishes.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -253,6 +254,11 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
     const ids = rows.map((row) => row.id);
     const places = await readOrderPlaces(tx, ids);
     const { received, holding } = await readPaymentsByBill(tx, ids);
+    const reopened = await reopenedBillMoney(
+      tx,
+      ids,
+      new Map(rows.map((row) => [row.id, rawCentsToDecimal(row.total)])),
+    );
     const { signals, preparation } = await readBillKitchen(
       tx,
       ids,
@@ -294,7 +300,9 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         ...(place.counter ? { counter: true as const } : {}),
         items: items.get(row.id)!,
         total,
-        outstanding: outstandingOf(total, received.get(row.id)),
+        outstanding: reopened.has(row.id)
+          ? centsToDecimal(reopened.get(row.id)!.owed)
+          : outstandingOf(total, received.get(row.id)),
         hasPayments: holding.has(row.id),
         signals: signals.get(row.id)!,
         ...optional("preparationTiming", preparation.get(row.id)),

@@ -489,6 +489,32 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     },
   );
 
+  it.each([
+    ["booking", "4.00"],
+    ["booking", "6.00"],
+    ["cash", "4.00"],
+  ])(
+    "shows the new dish's full price due on a reopened %s bill after refunding %s",
+    async (source, back) => {
+      const { bill, acme } =
+        source === "booking"
+          ? await paidBooking({ guest: "none" })
+          : { bill: await advances.seated("Small plate", "Small plate"), acme: null };
+      if (acme === null) await settled.pay(bill, "cash", "10.00");
+      ok(await reopen(bill));
+      ok(await settled.billDiscount(bill, back));
+      const party = partyOf(bill);
+      const dish = await receipts.draft(party, bill, advanceVenue.offerFor("Small plate"));
+      ok(await tillRefund(bill, acme, back, acme === null ? {} : { outside: true }));
+
+      ok(await receipts.submit(party, bill, dish));
+      const held = await listHeldOrders({ db: venue().db });
+      expect.soft(held.find((row) => row.id === bill)?.outstanding).toBe("5.00");
+      const floor = await inTx(venue(), (tx) => listTablesWithState(tx));
+      expect.soft(floor.find((row) => row.party?.id === party)?.party?.outstanding).toBe("5.00");
+    },
+  );
+
   it("accepts a new dish costing less than the tip kept on a reopened booking", async () => {
     const { bill, acme } = await paidBooking({ guest: "none" });
     ok(await reopen(bill));

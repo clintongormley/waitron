@@ -1,5 +1,7 @@
 import { approvalOfRefunds } from "./advance-reopening.js";
 import { readCorrectionRow } from "./invoice-correction-legs.js";
+import { listHeldOrders } from "./working-order-held-read.js";
+import { listTablesWithState } from "./working-order-table-state.js";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -586,6 +588,31 @@ describe("a card for the rest while the advance has a correction open", () => {
       venue.cookie,
     );
   }
+
+  it("keeps the advance in full until its correction is filed on a never-closed bill", async () => {
+    const bill = await seated("Tasting menu", "Side dish", "Starter plate");
+    const sale = await advanceOf(
+      bill.billId,
+      await cash(bill.billId, "30.00", { ownReceipt: true }),
+    );
+    const correction = await openWhole(sale);
+    const back = await endCorrection(correction, "cash", {
+      submissionId: randomUUID(),
+      amount: "10.00",
+    });
+    expect(back.status, JSON.stringify(back.json)).toBe(200);
+
+    const held = await listHeldOrders({ db: venue.db });
+    expect.soft(held.find((row) => row.id === bill.billId)?.outstanding).toBe("111.00");
+    const floor = await inTx(venue, (tx) => listTablesWithState(tx));
+    expect
+      .soft(floor.find((row) => row.party?.id === bill.partyId)?.party?.outstanding)
+      .toBe("111.00");
+    expect(await removeDish(bill, "Tasting menu")).toMatchObject({
+      status: 409,
+      json: { code: "bill.below_advances" },
+    });
+  });
 
   it("is refused before the reader when it would pay the bill off", async () => {
     const bill = await seated("Tasting menu");

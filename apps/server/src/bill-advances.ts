@@ -2,7 +2,7 @@ import { hasInvoice } from "./sent-order-open.js";
 import { refundableOf } from "./bill-balance.js";
 import { advancesTakenOff, readPaymentRows } from "./bill-payment-rows.js";
 import { refundsOfPayments } from "./closed-bill-money.js";
-import { reopenedMoneyAt } from "./reopened-bill-money.js";
+import { reopenedMoneyAt, waitingAdvanceRefundSql } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { deliverCustomerReceipt, type CustomerPaymentConfig } from "./bill-payment-customer.js";
 import type { BillPaymentMethod } from "./bill-payment-method.js";
@@ -437,9 +437,7 @@ export function tookLessThanPaid(advance: {
   return advance.method === "booking_advance" && advance.applied + advance.kept < advance.total;
 }
 
-/** Refuses an edit leaving a reopened bill overpaid by more than its payments, but a booking's that
- * kept the difference, can still give back. Any edit but a cancellation or discount of a reopened
- * bill must also leave the original bill enough to cover its advances. */
+/** Only a reopened bill counts a refund before its correction is filed. */
 export async function refuseBelowAdvances(
   tx: Transaction,
   billId: string,
@@ -450,6 +448,9 @@ export async function refuseBelowAdvances(
   const credits = advances.credits.get(billId);
   if (credits === undefined) return;
   const remaining = await left();
+  let waiting = sumDecimals(
+    [...advances.payments.values()].map((payment) => payment.waitingTip ?? ZERO),
+  );
   if (await isReopenedIn(tx, null, billId)) {
     const { rows } = await readPaymentRows(tx, [billId]);
     const isKept = (row: { id: string }) => advances.payments.get(row.id)?.keptPart === true;
@@ -476,6 +477,10 @@ export async function refuseBelowAdvances(
         });
     }
     if (edit === "adjustment") return;
+    const row = await tx.get<{ cents: number }>(
+      sql`select ${waitingAdvanceRefundSql(sql`${billId}`)} as cents`,
+    );
+    waiting = centsToDecimal(row.cents);
   }
   const guests = await guestAdvancesBeforeIssue(tx, billId);
   const protectedCredits =
@@ -484,7 +489,7 @@ export async function refuseBelowAdvances(
       : credits.filter((credit) => !guests.has(credit.saleId));
   const credited = subtractDecimal(
     sumDecimals(protectedCredits.map((credit) => credit.gross)),
-    sumDecimals([...advances.payments.values()].map((payment) => payment.waitingTip ?? ZERO)),
+    waiting,
   );
   const excess = subtractDecimal(credited, remaining);
   if (compareDecimal(excess, ZERO) <= 0) return;
