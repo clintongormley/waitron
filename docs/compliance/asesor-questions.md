@@ -1983,8 +1983,9 @@ The owner's answers:
 - **(c)** keeping is the same as for a printed F1: the invoice's database record, from which the invoice can be drawn again. The PDF file sent is not stored;
 - **(d)** to a business customer, before the business regime (Q45) applies, the PDF goes unsigned, with the QR and legend as on paper;
 - **(e)** a retry after a failed or uncertain send is still the original.
-  _2026-12-29 (A2011): no longer so after an uncertain print: once an original may have left paper, every
-  later paper or email says «duplicado» (Q75). An email that may have arrived can still be sent again as the original._
+  _2026-12-29: the A2011 build, not the owner, reverses this answer for paper; the owner decides when landing it.
+  Once an original may have left paper, every later paper or email says «duplicado» (Q75). An email that may
+  have arrived can still be sent again as the original._
 
 Sources, each found word for word in the BOE or AEAT page fetched 2026-10-07: RD 1619/2012 art. 14.3
 (a duplicate has the original's effect only in art. 14.2's cases, quoted in the design's register);
