@@ -52,6 +52,16 @@ export class CertificateFields {
     );
   }
 
+  invalidate(): void {
+    this.#valid = undefined;
+  }
+
+  canSave(details: TaxDetails, expected: TaxDetails, revision: string | null): boolean {
+    const replacement = this.draft.file && !this.#opened?.installed;
+    const changedId = revision !== null && details.taxId !== expected.taxId;
+    return (!replacement && !changedId) || this.validFor(details);
+  }
+
   async saveBody(
     details: TaxDetails,
     expected: TaxDetails,
@@ -59,11 +69,9 @@ export class CertificateFields {
     signal: AbortSignal,
   ): Promise<TaxDetailsSave | undefined> {
     const draft = this.draft;
-    const replacement = draft.file && !this.#opened?.installed;
-    const changedId = expectedRevision !== null && details.taxId !== expected.taxId;
-    if (signal.aborted || ((replacement || changedId) && !this.validFor(details))) return;
+    if (signal.aborted || !this.canSave(details, expected, expectedRevision)) return;
     const body = { ...details, expected };
-    if (!replacement) return body;
+    if (!draft.file || this.#opened?.installed) return body;
     const file = await this.value();
     if (!file || signal.aborted || draft !== this.draft) return;
     return { ...body, certificate: { ...file, expectedRevision } };

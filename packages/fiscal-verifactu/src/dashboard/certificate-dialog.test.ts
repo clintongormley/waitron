@@ -175,6 +175,82 @@ describe("dashboard-aeat-certificate-dialog", () => {
     return { dialog, request, saved, persist, opened };
   }
 
+  it("an installed file offers only Back until a name edit, then saves without checking or uploading", async () => {
+    const { dialog, request, saved, persist, opened } = await staged();
+    request.mockResolvedValueOnce({ ...opened, installed: true, nameDiffers: false });
+    await filled(dialog);
+    await press(dialog);
+    await vi.waitFor(() => expect(fileField(dialog)).toBeNull());
+    expect(actions(dialog).error).toBe("This certificate is already installed.");
+    expect(save(dialog)).toBeNull();
+    await type(dialog, "Bar Limited");
+    expect(actions(dialog).error).toBe("");
+    expect(text(save(dialog))).toBe("Save");
+    const done = closed(dialog);
+    await press(dialog);
+    await done;
+    expect(persist).toHaveBeenCalledWith(
+      { ...saved, legalName: "Bar Limited", expected: saved },
+      expect.any(AbortSignal),
+    );
+    expect(request.mock.calls.filter(([, method]) => method === "POST")).toHaveLength(1);
+  });
+
+  it("an expired validation sends Save back to Details and requires another check", async () => {
+    const { dialog, request, persist, opened } = await staged();
+    request
+      .mockResolvedValueOnce(opened)
+      .mockResolvedValueOnce({ reason: "valid" })
+      .mockResolvedValueOnce({ reason: "closed" });
+    persist.mockRejectedValueOnce({ code: "fiscal.certificate_not_validated" });
+    await filled(dialog);
+    await press(dialog);
+    await vi.waitFor(() => expect(text(save(dialog))).toBe("Validate certificate"));
+    await press(dialog);
+    await vi.waitFor(() => expect(text(save(dialog))).toBe("Save"));
+    await press(dialog);
+    await vi.waitFor(() => expect(text(save(dialog))).toBe("Validate certificate"));
+    expect(passField(dialog).value).toBe("Bar Ltd");
+    expect(actions(dialog).error).toBe("Request unsuccessful, please try again.");
+    setLocale("es");
+    await dialog.updateComplete;
+    expect(actions(dialog).error).toBe(t("aeat_certificate.refused.check_failed"));
+    setLocale("en");
+    await dialog.updateComplete;
+    await press(dialog);
+    await vi.waitFor(() => expect(text(save(dialog))).toBe("Validate again"));
+    expect(persist).toHaveBeenCalledTimes(1);
+  });
+
+  it("an unknown tax ID returns to Details and marks just the submitted ID until corrected", async () => {
+    const { dialog, request, opened } = await staged();
+    request
+      .mockResolvedValueOnce({
+        ...opened,
+        holder: { kind: "person", legalName: null, taxId: null },
+      })
+      .mockResolvedValueOnce({ reason: "tax_id_unknown", field: "taxId" });
+    await filled(dialog);
+    await press(dialog);
+    const id = () => q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]");
+    await vi.waitFor(() => expect(id()).not.toBeNull());
+    const edit = (value: string) =>
+      id().dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    edit("12345678Z");
+    await dialog.updateComplete;
+    await press(dialog);
+    await vi.waitFor(() =>
+      expect(id()?.error).toBe("AEAT does not recognise the tax ID 12345678Z."),
+    );
+    expect(id().invalid).toBe(true);
+    await type(dialog, "Bar Limited");
+    expect(passField(dialog).invalid).toBe(false);
+    expect(id().invalid).toBe(true);
+    edit("00000000T");
+    await dialog.updateComplete;
+    expect(id().invalid).toBe(false);
+  });
+
   it("Back cancels a check and a late Valid cannot enable Save", async () => {
     const { dialog, request, opened } = await staged();
     let resolve!: (value: { reason: string }) => void;

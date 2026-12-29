@@ -219,10 +219,11 @@ export class AeatCertificateDialog extends LitElement {
         if (!read || signal.aborted) return;
         if (read.outcome === "refused") this.refusal = refusalOf(read);
         else {
+          this.#answer = undefined;
           this.#opened = read;
           this.step = "details";
         }
-      } else if (this.#fields.validFor(details)) {
+      } else if (this.#fields.canSave(details, window.saved, this.revision)) {
         const body = await this.#fields.saveBody(details, window.saved, this.revision, signal);
         if (!body || signal.aborted) return;
         await window.save(body, signal);
@@ -238,11 +239,27 @@ export class AeatCertificateDialog extends LitElement {
         const answer = await this.#fields.check(this.client, details, signal);
         if (!answer || signal.aborted) return;
         this.#answer = answer;
+        if (answer.reason === "tax_id_unknown") {
+          this.step = "details";
+          return;
+        }
         if (!certificateAnswer(answer, window.mode === "preparation"))
           this.refusal = { message: t("aeat_certificate.refused.check_failed") };
       }
     } catch (error) {
-      if (!signal.aborted) this.refusal = { message: codeMessage(codeOf(error)) };
+      if (signal.aborted) return;
+      const code = codeOf(error);
+      if (code === "fiscal.certificate_not_validated") {
+        this.#fields.invalidate();
+        this.step = "details";
+      }
+      this.refusal = {
+        get message() {
+          return code === "fiscal.certificate_not_validated"
+            ? t("aeat_certificate.refused.check_failed")
+            : codeMessage(code);
+        },
+      };
     } finally {
       if (!signal.aborted) this.busy = false;
     }
@@ -251,7 +268,11 @@ export class AeatCertificateDialog extends LitElement {
   #taxStep(window: TaxWindow) {
     const read = this.#opened!;
     const details = certificateDetails(window.saved, this.#edits, read);
-    const valid = this.#fields.validFor(details);
+    const unchanged =
+      read.installed &&
+      details.taxId === window.saved.taxId &&
+      details.legalName === window.saved.legalName;
+    const valid = this.#fields.canSave(details, window.saved, this.revision);
     const result = this.step === "result";
     const checking = result && this.busy && !valid;
     const answer = this.#answer && certificateAnswer(this.#answer, window.mode === "preparation");
@@ -278,19 +299,24 @@ export class AeatCertificateDialog extends LitElement {
                 details,
                 read,
                 busy: this.busy,
+                unknownId: this.#answer?.reason === "tax_id_unknown",
                 change: (edit) => {
+                  if (edit.taxId !== undefined) this.#answer = undefined;
                   Object.assign(this.#edits, edit);
                   this.requestUpdate();
                 },
               })}`
         }
       </div>
-      <wt-form-actions slot="footer" .error=${this.#bottom()}>
+      <wt-form-actions
+        slot="footer"
+        .error=${unchanged ? t("aeat_certificate.refused.same") : this.#bottom()}
+      >
         <wt-button slot="cancel" variant="secondary" @click=${this.#back}
           >${t("aeat_certificate.dialog.back")}</wt-button
         >
         ${
-          otherCompany
+          otherCompany || unchanged
             ? null
             : html`<wt-button
                 data-test="certificate-save"
