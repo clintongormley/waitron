@@ -276,6 +276,7 @@ export const orderSummary = (
   total?: string,
   menuButton?: TemplateResult,
   view?: OrderView,
+  amount?: string,
 ) =>
   html`<style>
       ${formMessageStyles.cssText}
@@ -284,9 +285,10 @@ export const orderSummary = (
     <h2 tabindex="-1">${text.yourOrder}</h2>
     <strong class="retry-time">${saved.summary}</strong>
     ${
-      view
+      view && view.total === amount
         ? declinedOrder(view, language, text)
-        : html`${saved.dishes?.map((dish) => html`<div>${dish}</div>`)}
+        : html`${view ? departmentLabel(view, text.orderAtDepartment!) : nothing}
+            ${saved.dishes?.map((dish) => html`<div>${dish}</div>`)}
             <div>${text.orderTotal}<span>${total}</span></div>`
     }
     <wt-input readonly label=${text.collectionName!} .value=${saved.name}></wt-input>

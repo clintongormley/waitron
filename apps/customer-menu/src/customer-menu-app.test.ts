@@ -2858,7 +2858,8 @@ it("shows the saved total and labels Pay with the amount sent when prices differ
   let sent: string | undefined;
   const { main } = savedOrder(
     (url, init) => {
-      if (url === "/_order/api/order") return { ...waitingOrder, total: "8.75" };
+      if (url === "/_order/api/order")
+        return { ...waitingOrder, departmentName: "Deli", total: "8.75" };
       if (url === "/_order/api/payments/own")
         return { version: 1, state: "waiting", declined: true };
       sent = JSON.parse(String(init?.body)).collection.expectedTotal;
@@ -2869,6 +2870,7 @@ it("shows the saved total and labels Pay with the amount sent when prices differ
   await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
   expect(main.querySelector(".collection-status div > span")?.textContent).toBe("€6.50");
   expect(main.textContent).toContain("Roast pepper");
+  expect(main.textContent).toContain("Order from Deli");
   expect(main.querySelector("collection-details")).toBeNull();
   await page.getByRole("button", { name: /Pay.*6.50/ }).click();
   await expect.poll(() => sent).toBe("6.50");

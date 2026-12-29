@@ -333,7 +333,7 @@ function showMenu(
               >${text.menu}</wt-button
             >`;
             render(
-              html`${orderSummary(language, text, checkout, total, menuButton, declinedView?.total === amount ? declinedView : undefined)}
+              html`${orderSummary(language, text, checkout, total, menuButton, declinedView, amount)}
                 <wt-foot-button-bar>
                   ${failed ? (refused ?? [text.checkFailed!]).map((line) => formMessage(line, "message")) : opening || (stopped && !changed) ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
                   ${
