@@ -122,6 +122,18 @@ describe("preparing", () => {
     );
   });
 
+  it("reads as preparing before its service has recorded anything, whatever was recorded before", async () => {
+    await writeState(paths, systemState({ state: "failed", reason: "fetch", date: "2026-12-20" }));
+    await ask("system.prepare");
+    units[PREPARE] = "ActiveState=inactive\nJob=812\n";
+    expect(await ask("system.read")).toMatchObject({
+      state: "preparing",
+      step: "copy",
+      target: "2026-12-25",
+      reason: null,
+    });
+  });
+
   it.each([
     ["the preparation runs", () => (units[PREPARE] = "ActiveState=activating\nJob=\n")],
     ["the preparation is about to run", () => (units[PREPARE] = "Job=812\nActiveState=inactive\n")],
