@@ -2234,7 +2234,7 @@ it.each([
       });
     });
     const main = openMenu("none", {}, { ...menu, language: "es", ordering }, undefined, undefined, {
-      order: { place: "collect", label: "Collection" },
+      order: { place: "collect", label: "Collection", venueName: "Terrace" },
       defaultLanguage: "es",
     });
     await page
@@ -2243,6 +2243,13 @@ it.each([
     await expect
       .poll(() => main.querySelector("customer-menu-page")?.menu?.language, { timeout: 1500 })
       .toBe(language);
+    expect(document.title).toBe("Terrace");
+    expect(
+      main
+        .querySelector("customer-menu-page")!
+        .shadowRoot!.querySelector("header .menu-title")
+        ?.textContent?.trim(),
+    ).toBe("Terrace");
   },
 );
 

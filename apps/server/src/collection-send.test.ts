@@ -12,6 +12,7 @@ import {
   openVenueDatabase,
   invoiceDeliveries,
   outgoingMail,
+  readSettings,
   saveSettings,
   serviceCommands,
   withTransaction,
@@ -1002,6 +1003,20 @@ it("identifies the collection department and its saved address before and after 
     await withTransaction(suite.db, (tx) =>
       updateDepartment(tx, deli.departmentId, { name: "Bakery" }),
     );
+    expect(await view.ordering!.collection!.order(placedDeli.orderKey)).toMatchObject({
+      order: { departmentName: "Deli" },
+    });
+    await withTransaction(suite.db, async (tx) => {
+      const current = await readSettings(tx, COLLECTION_SETTINGS);
+      await saveSettings(tx, COLLECTION_SETTINGS, {
+        expectedRevision: current.revision,
+        personId: null,
+        doc: {
+          ...current.doc,
+          [deli.departmentId]: { ...current.doc[deli.departmentId]!, enabled: false },
+        },
+      });
+    });
     expect(await view.ordering!.collection!.order(placedDeli.orderKey)).toMatchObject({
       order: { departmentName: "Deli" },
     });

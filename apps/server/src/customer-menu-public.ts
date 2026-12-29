@@ -518,7 +518,7 @@ export function createCustomerMenuApp(
       if (!(await allowed(c.req.raw))) return c.notFound();
       if (!serving()) return unavailable();
       signal = !!front || !!page?.ordering || pathname === "/_order/collect";
-      if (signal && collection) {
+      if ((signal || orderLink) && collection) {
         const live = (await collection.live()) as typeof availability | landing.CollectionLive[];
         if (!serving()) return unavailable();
         if (Array.isArray(live)) {
@@ -768,7 +768,9 @@ export function createCustomerMenuApp(
           );
         }
         if ((collect && (!page?.ordering || selected)) || table) {
-          const id = (departments.length ? selected : availability)?.departmentId ?? undefined;
+          const id = orderLink
+            ? undefined
+            : ((departments.length ? selected : availability)?.departmentId ?? undefined);
           const snapshot = await view.ordering!.menu?.(undefined, page?.language, collect, id);
           if (!snapshot) return c.notFound();
           const environment = await view.ordering!.environment?.();

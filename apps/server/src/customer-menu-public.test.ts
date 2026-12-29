@@ -2708,6 +2708,11 @@ it("keeps a named collection link on its department even when only another remai
   const restaurant = counter("restaurant");
   let live: object = [restaurant, deli];
   const app = await make({ ...collection, live: async () => live });
+  const emailed = await ask(app, "/_order/o/" + "a".repeat(22) + "." + "b".repeat(43));
+  expect(emailed.headers.has("X-Waitron-Collection")).toBe(false);
+  const html = await emailed.text();
+  expect(html).toContain("<title>Terrace</title>");
+  expect(html).toContain('"venueName":"Terrace"');
   const page = await ask(app, "/pedir/deli");
   expect(page.status).toBe(200);
   const body = await page.text();

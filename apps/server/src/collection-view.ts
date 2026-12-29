@@ -136,7 +136,10 @@ export async function collectionOrderView<Payment>(
     );
   const counters = await collectionDepartments(tx);
   let departmentName;
-  if (counters.length > 1 && order.departmentId) {
+  if (
+    order.departmentId &&
+    counters.some((counter) => counter.departmentId !== order.departmentId)
+  ) {
     const [saved] = await tx
       .select({ name: workingOrderLines.departmentName })
       .from(workingOrderLines)
