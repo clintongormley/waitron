@@ -38,6 +38,8 @@ export function alertMessage(
   params: Readonly<Record<string, unknown>>,
   locale?: string,
 ) {
+  if (code === "invoice_correction.filing_refused" && params.moneyBack === "0.00")
+    return registeredMessage(code, { ...params, tipOnly: true }, locale);
   if (code === "upgrade.waiting" && params.reason === "backup")
     return registeredMessage(code, { ...params, backup: true }, locale);
   if (code === "backup.run_stopped" && params.spaceLow === true) {

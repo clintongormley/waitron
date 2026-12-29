@@ -8,13 +8,14 @@ import {
   refundSubmissions,
   refundText,
 } from "../widgets/refund-payout.js";
-import { excessCanBeTip, overpaidActions } from "./bill-money-notice.js";
+import { overpaidActions } from "./bill-money-notice.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
   EMPTY_REQUIRED,
   formMessage,
   payerAmounts,
   payoutParts,
+  keepableOverpaid,
   refundableOverpaid,
   refundFooter,
   refundWayStyles,
@@ -72,7 +73,7 @@ import {
 } from "../widgets/give-back-steps.js";
 import { refusalOf, unansweredAfter, type RefundSubmission } from "../state/bill-payment.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
-import { overpaidOf, refundNeed, refusedRight, type RefundRight } from "../state/bill-state.js";
+import { refundNeed, refusedRight, type RefundRight } from "../state/bill-state.js";
 import { readRefundAuthorizers } from "./refund-outcome.js";
 import {
   approverRefusal,
@@ -557,7 +558,7 @@ export function tipSheet(
       ),
     ) ?? [];
   const offers = noDrawer ? waysWithoutDrawer(allowed, payments) : allowed;
-  const own = overpaidOf(balance ?? null);
+  const tip = keepableOverpaid(balance ?? null);
   const total = undecided ? refundableOverpaid(balance ?? null) : remainingTip(row);
   const chosen = refund?.choice;
   // A refund under way, or waiting for a PIN, keeps the way it was pressed with.
@@ -702,8 +703,8 @@ export function tipSheet(
           : html`<div class="tip-actions">
               ${action}
               ${
-                refund?.canKeep && !blocked && balance && own && excessCanBeTip(balance, own)
-                  ? overpaidActions(own, {
+                refund?.canKeep && !blocked && tip
+                  ? overpaidActions(tip, {
                       busy: !!busy,
                       keeping: refund.keeping,
                       onKeepAsTip: (amount) => void refund?.keep(amount),

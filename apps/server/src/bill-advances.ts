@@ -261,6 +261,8 @@ export interface AdvancePaymentMoney {
   /** What is left of its advance: the advance's total plus its correctives; once they bring it to
    * zero, what its payment took less the refunds filed corrections gave back from it. */
   left: Decimal;
+  /** Still part of the issued advance until the correction is filed. */
+  waitingTip?: Decimal;
   /** The tips, in cents, of the completed `refunds` against its tender on the advance. */
   tipGivenBack: number;
   /** The applied amounts, in cents, of those refunds that are no leg of a Correct invoice: what
@@ -292,6 +294,10 @@ export async function readBillAdvances(
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billAdvances.billPaymentId,
       applied: billPayments.applied,
+      kept: keptOfPaymentSql,
+      waitingTip: sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k
+        join invoice_corrections c on c.id = k.invoice_correction_id
+        where k.bill_payment_id = ${billPayments}.id and c.state = 'open')`.mapWith(Number),
       method: billPayments.method,
       saleId: sales.id,
       code: invoiceSeries.code,
@@ -379,6 +385,7 @@ export async function readBillAdvances(
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       keptPart: tookLessThanPaid(advance),
+      ...(advance.waitingTip > 0 && { waitingTip: centsToDecimal(advance.waitingTip) }),
       ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
       ticket: {
         invoiceNumber,
@@ -400,25 +407,33 @@ export async function readBillAdvances(
   return { credits, payments };
 }
 
-/** A booking payment taken off under Keep the difference credits only its payment's `applied`, at
- * its one rate; every other advance credits its own figures. */
+// A tip reduces applied immediately. Its correction reduces the receipt on filing.
+// Only Keep the difference caps the credit below the receipt’s remaining amount.
 function keptCredit(
-  advance: { method: string; applied: number },
+  advance: { method: string; applied: number; kept: number },
   own: { groups: AdvanceGroup[]; gross: Decimal },
 ): { groups: AdvanceGroup[]; gross: Decimal } {
-  const applied = centsToDecimal(advance.applied);
+  const applied = centsToDecimal(advance.applied + advance.kept);
   if (advance.method !== "booking_advance" || compareDecimal(applied, own.gross) >= 0) return own;
   const rate = own.groups[0]!.rate;
   return { groups: [{ rate, ...splitGross(applied, rate) }], gross: applied };
 }
 
+/** The tips staff kept from the payment of the query, in cents: a bill took them off with the rest. */
+export const keptOfPaymentSql =
+  sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k where k.bill_payment_id = ${billPayments}.id)`.mapWith(
+    Number,
+  );
+
 /** Whether Keep the difference took a booking's payment off its bill for less than it paid. */
 export function tookLessThanPaid(advance: {
   method: BillPaymentMethod;
   applied: number;
+  /** {@link keptOfPaymentSql}. */
+  kept: number;
   total: number;
 }): boolean {
-  return advance.method === "booking_advance" && advance.applied < advance.total;
+  return advance.method === "booking_advance" && advance.applied + advance.kept < advance.total;
 }
 
 /** Refuses an edit leaving a reopened bill overpaid by more than its payments, but a booking's that
@@ -461,7 +476,10 @@ export async function refuseBelowAdvances(
     }
     if (edit === "adjustment") return;
   }
-  const credited = sumDecimals(credits.map((credit) => credit.gross));
+  const credited = subtractDecimal(
+    sumDecimals(credits.map((credit) => credit.gross)),
+    sumDecimals([...advances.payments.values()].map((payment) => payment.waitingTip ?? ZERO)),
+  );
   const excess = subtractDecimal(credited, remaining);
   if (compareDecimal(excess, ZERO) <= 0) return;
   throw new AppError("bill.below_advances", {

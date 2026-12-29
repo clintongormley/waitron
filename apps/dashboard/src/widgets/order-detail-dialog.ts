@@ -35,7 +35,7 @@ import {
   detailListStyles,
   baseStyles,
   TickingClock,
-  overpaidOf,
+  keepableOverpaid,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -570,7 +570,7 @@ export class OrderDetailDialog extends LitElement {
         void this.#settle({
           id: this.orderId!,
           submissionId: crypto.randomUUID(),
-          overpaid: overpaidOf(balance)!,
+          overpaid: keepableOverpaid(balance)!,
         }),
     );
   }

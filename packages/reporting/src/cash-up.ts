@@ -146,9 +146,16 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
         and (${window(sql`bp.received_at`)} and ${window(sql`bp.created_at`)} or ${window(COUNTED_AT)})
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select bp.source, bp.device_id, bp.method, 0, k.amount, null, bp.working_order_id, 0, bp.id, null, k.kept_at, bp.requested_by, k.kept_at
+      select bp.source, bp.device_id,
+        case when bp.method <> 'booking_advance' then bp.method
+          when place.advance_sale_id is null then taken.method
+          when place.printer_id is null then 'outside_waitron' else 'cash' end,
+        0, k.amount, null, bp.working_order_id, 0, bp.id, null, k.kept_at, bp.requested_by, k.kept_at
       from bill_kept_tips k
       join bill_payments bp on bp.id = k.bill_payment_id
+      left join bill_advances booked on booked.bill_payment_id = bp.id and bp.method = 'booking_advance'
+      left join tenders taken on taken.sale_id = booked.advance_sale_id
+      left join advance_places place on place.advance_sale_id = booked.advance_sale_id
       join working_orders wo on wo.id = bp.working_order_id
       where bp.state = 'received'
         and ${window(sql`k.kept_at`)}
@@ -163,12 +170,14 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
         and ${window(sql`r.completed_at`)}
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, r.sale_id, bp.working_order_id,
+      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount,
+        case when bp.method = 'booking_advance' then null else r.sale_id end, bp.working_order_id,
         case when r.method = 'cash' and t.method = 'card' then r.applied_amount + r.tip_amount else 0 end,
         coalesce(bp.id, t.id), r.id, coalesce(${COUNTED_AT}, t.settled_at), coalesce(bp.requested_by, original.operator_id), r.completed_at
       from refunds r
       left join tenders t on t.id = r.tender_id
-      left join bill_payments bp on bp.id = t.bill_payment_id
+      left join bill_payments bp on bp.id = coalesce(t.bill_payment_id, case when r.kept_tip_amount > 0 then
+        (select a.bill_payment_id from bill_advances a where a.advance_sale_id = r.sale_id) end)
       left join sales original on original.id = r.sale_id
       where r.sale_id is not null and r.state = 'completed'
         and ${window(sql`r.completed_at`)}

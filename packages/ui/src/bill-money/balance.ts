@@ -30,6 +30,7 @@ export interface BillMoneyBalance {
   overpaid?: string;
   /** The part of `overpaid` its advances hold, neither given back nor kept as a tip. */
   overpaidInAdvances?: string;
+  keepAsTip?: string;
   refundDestinations?: { overpaid?: readonly RefundOffer[] };
   alreadyRefunded?: string;
   cancelled?: boolean;
@@ -68,6 +69,13 @@ export function overpaidOf(balance: { overpaid?: string; overpaidInAdvances?: st
     ? subtractDecimal(decimal(balance.overpaid!), decimal(balance.overpaidInAdvances))
     : balance?.overpaid;
   return over === undefined || compareDecimal(decimal(over), decimal("0")) <= 0 ? null : over;
+}
+
+/** An advance may be available for Keep even when the box cannot refund it. */
+export function keepableOverpaid(balance: Partial<BillMoneyBalance> | null) {
+  return balance?.keepAsTip === undefined
+    ? overpaidOf(balance)
+    : overpaidOf({ overpaid: balance.keepAsTip });
 }
 
 /** What Refund can give back of a bill's extra, or null when there is nothing. Once its advances hold

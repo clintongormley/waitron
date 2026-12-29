@@ -413,7 +413,7 @@ it("keeps listing the whole extra while its card refund is still waiting", async
   expect(await shown(billId)).toEqual(everywhere("9.00"));
 });
 
-it("lists an extra that lies only in an advance until it is refunded, and refuses to keep it", async () => {
+it("lists an extra that lies only in an advance until it is refunded, and refuses a stale amount", async () => {
   const party = await seatedWith(venue, "Soup", "Hake");
   const billId = party.tabId;
   const advance = await takeContribution(venue, billId, "15.00", { ownReceipt: true });
@@ -423,9 +423,9 @@ it("lists an extra that lies only in an advance until it is refunded, and refuse
   nextDay();
   expect(await shown(billId)).toEqual(everywhere("9.00"));
 
-  expect(await keepAsTip(billId, "9.00")).toMatchObject({
+  expect(await keepAsTip(billId, "9.01")).toMatchObject({
     status: 409,
-    json: { code: "bill.below_advances" },
+    json: { code: "bill.overpaid_changed" },
   });
   expect(await shown(billId)).toEqual(everywhere("9.00"));
   expectOk(await refund(billId, advance, "9.00"));
@@ -444,9 +444,9 @@ it.each(["refunded", "kept as a tip"])(
     nextDay();
     expect(await shown(billId)).toEqual(everywhere("20.00"));
 
-    expect(await keepAsTip(billId, "20.00")).toMatchObject({
+    expect(await keepAsTip(billId, "20.01")).toMatchObject({
       status: 409,
-      json: { code: "bill.below_advances" },
+      json: { code: "bill.overpaid_changed" },
     });
     expectOk(await refund(billId, advance, "10.00"));
     expect(await shown(billId)).toEqual(everywhere("10.00"));

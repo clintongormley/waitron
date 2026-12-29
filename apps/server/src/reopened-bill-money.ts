@@ -44,14 +44,18 @@ type SaleMoney = {
 };
 
 export function waitingAdvanceRefundSql(bill: SQL): SQL {
-  return sql`(select coalesce(sum(r.applied_amount), 0)
+  return sql`((select coalesce(sum(r.applied_amount), 0)
           from bill_payments p
           join bill_advances a on a.bill_payment_id = p.id
           join invoice_corrections c on c.original_sale_id = a.advance_sale_id
           join invoice_correction_refunds l on l.invoice_correction_id = c.id
           join refunds r on r.id = l.tender_refund_id
           where p.working_order_id = ${bill} and c.state = 'open'
-            and +r.state = 'completed')`;
+            and +r.state = 'completed')
+      + (select coalesce(sum(k.amount), 0) from bill_payments kp
+          join bill_kept_tips k on k.bill_payment_id = kp.id
+          join invoice_corrections kc on kc.id = k.invoice_correction_id and kc.state = 'open'
+          where kp.working_order_id = ${bill}))`;
 }
 
 /** What each of these bills that has issued a sale has kept on it, and given back off it, in

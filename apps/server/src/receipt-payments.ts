@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   receivedBeforeTip,
+  billAdvances,
   billKeptTips,
   billPayments,
   billReopenings,
@@ -159,8 +160,8 @@ export async function refundsListedAgain(
  * they were reported. The tip is the payment's: one kept after the sale settled is not on its tender.
  * Each `givenBack` refund is listed on its tender's payment, and taken off its amount; a payment
  * they give back whole is left off, as settling leaves off a bill payment given back whole
- * (`receivedHoldsMoney`). On a receipt the bill has closed again since, `due` is the meal money, in
- * cents, the receipt needs from these payments: where they hold less, their kept tips make it up as
+ * (`receivedHoldsMoney`). On an advance receipt or a receipt the bill has closed again since, `due` is the
+ * meal money in cents. Where the payments hold less, their kept tips make it up as
  * meal money, last kept first. A returned kept tip comes off the part still printed as tip first,
  * and only that part is listed. */
 export async function readBillTenderLines(
@@ -212,11 +213,14 @@ export async function readBillTenderLines(
       .where(
         and(
           inArray(billKeptTips.billPaymentId, paymentIds),
-          sql`exists (select 1 from ${billPayments} b
+          sql`(exists (select 1 from ${billAdvances} a
+            where a.bill_payment_id = ${billKeptTips.billPaymentId}
+              and a.advance_sale_id in ${ids})
+            or exists (select 1 from ${billPayments} b
             join ${billReopenings} r on r.working_order_id = b.working_order_id
             join ${sales} s on s.id = r.corrective_sale_id
             where b.id = ${billKeptTips.billPaymentId}
-              and s.rowid > (select p.rowid from ${sales} p where p.id = ${printed!.id}))`,
+              and s.rowid > (select p.rowid from ${sales} p where p.id = ${printed!.id})))`,
         ),
       )
       .orderBy(sql`${billKeptTips}.rowid desc`);
@@ -342,7 +346,7 @@ export async function readReceiptPayments(
       id: printed.id,
       due,
     });
-  if (workingOrderId === null) return listed(await tenderLines());
+  if (workingOrderId === null) return listed(await tenderLines(printed.total));
   if (settled) {
     const owed = (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed ?? 0;
     const { lines } = await readReceivedPayments(tx, workingOrderId, true);

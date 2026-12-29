@@ -2,7 +2,10 @@ import { seedRefundableSale, seedTenderRefund } from "../test/tender-refund-fixt
 import { expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import {
+  advancePlaces,
+  billAdvances,
   billKeptTips,
+  departments,
   CORE_MIGRATIONS,
   workingOrderLines,
   workingOrders,
@@ -216,6 +219,80 @@ it("counts a waiter on an untipped bill once, but not a waiter from another day"
       ),
     ]).toEqual([[ana, 200]]);
   });
+});
+
+it("charges a returned booking tip to the department that served the meal", async () => {
+  const { db } = suite;
+  const venue = await seedVenueWithSeries(db);
+  const { orderId } = await seedOpenOrder(db, venue, 1);
+  const [bar, dining] = await db
+    .insert(departments)
+    .values([
+      { name: "Bar", tradingName: "Bar" },
+      { name: "Dining", tradingName: "Dining" },
+    ])
+    .returning();
+  const at = "2026-08-05T12:00:00.000Z";
+  const advance = await seedRefundableSale(db, venue, {
+    method: "other",
+    applied: "10.00",
+    tip: "0.00",
+    at,
+    invoiceNumber: 1,
+    receipt: {
+      receiptDepartmentId: bar!.id,
+      receiptTradingName: "Bar",
+      receiptPrintsTradingName: true,
+    },
+  });
+  await db.insert(advancePlaces).values({ advanceSaleId: advance.saleId, printerId: null });
+  const billPaymentId = await seedBillPayment(
+    db,
+    { workingOrderId: orderId, deviceId: venue.deviceId },
+    { method: "booking_advance", applied: "7.00", tip: "3.00", state: "received", at },
+  );
+  await db
+    .insert(billAdvances)
+    .values({ workingOrderId: orderId, advanceSaleId: advance.saleId, billPaymentId });
+  const keptBy = await seedPerson(db, { displayName: "Ana" });
+  await db.insert(billKeptTips).values({ billPaymentId, keptBy, keptAt: at, amount: 300 });
+  await seedSale(db, venue, {
+    invoiceNumber: 2,
+    workingOrderId: orderId,
+    issuedAt: at,
+    total: "7.00",
+    lines: [{ vatRate: "0.00", lineTotal: "7.00" }],
+    receipt: {
+      receiptDepartmentId: dining!.id,
+      receiptTradingName: "Dining",
+      receiptPrintsTradingName: true,
+    },
+  });
+  const back = "2026-08-06T12:00:00.000Z";
+  await seedTenderRefund(db, advance, {
+    applied: "0.00",
+    tip: "3.00",
+    keptTip: "3.00",
+    state: "completed",
+    createdAt: back,
+    at: back,
+  });
+  const rows = await withTransaction(db, (tx) =>
+    tipMovements(
+      tx,
+      {
+        businessDay: "2026-08-05",
+        timeZone: "Europe/Madrid",
+        dayCutover: "05:00",
+        cutoverChanges: [],
+      },
+      "2026-08-06",
+    ),
+  );
+  expect(rows.sort((a, b) => b.tip - a.tip)).toMatchObject([
+    { departmentId: dining!.id, tip: 300 },
+    { departmentId: dining!.id, tip: -300 },
+  ]);
 });
 
 it("traces a refund after invoicing to the bill payment before cutover", async () => {

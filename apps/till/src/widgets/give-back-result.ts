@@ -23,6 +23,22 @@ export const money = (value: string) => formatMoney(value, currentLocale());
 export const sumOf = (amounts: readonly string[]) =>
   sumDecimals(amounts.map((amount) => decimal(amount)));
 
+/** On a reopened bill gross includes the tip, but moneyBack counts only refunds. */
+export function waitingAmounts(correction: InvoiceCorrectionView, earlier: EarlierPress | null) {
+  const { gross, moneyBack, pending, left } = correction;
+  const refund =
+    correction.reopenedBill || correction.state === "filed"
+      ? sumOf([moneyBack, pending, left])
+      : gross;
+  const kept = subtractDecimal(decimal(gross), decimal(refund));
+  const tipOnly = positive(kept) && !positive(refund) && !earlier?.given.length;
+  return { refund, kept, tipOnly };
+}
+
+export function withEarlier(amount: string, earlier: EarlierPress | null) {
+  return money(sumOf([amount, ...(earlier?.given ?? []).map((part) => part.amount)]));
+}
+
 /** Money one step gave back, and how; `way` is null when the box's answer does not say. */
 export interface GivenBack {
   amount: string;
@@ -179,6 +195,15 @@ export function correctionEnding(
   details: RefundEnding["details"],
 ): RefundEnding {
   const { moneyBack, left, state } = correction;
+  const { kept, tipOnly } = waitingAmounts(correction, earlier);
+  if (state === "filed" && tipOnly)
+    return {
+      title: "bill_pay.tip",
+      mark: false,
+      heading: fill(t("table.kept_as_tip"), { amount: money(kept) }),
+      now: [],
+      details,
+    };
   const cancelled = state === "discarded";
   const last = cash.last ?? "0.00";
   const here: GivenBack[] = [

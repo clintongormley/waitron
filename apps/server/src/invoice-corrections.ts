@@ -125,7 +125,7 @@ export interface InvoiceCorrectionView {
   gross: string;
   moneyBack: string;
   pending: string;
-  /** gross − moneyBack − pending. */
+  /** gross less money returned, kept as a tip or pending. */
   left: string;
   /** What the provider showed returned by a refund this box has no record of, when that covers `left`. */
   returned?: string;
@@ -554,7 +554,7 @@ function summaryFrom(row: InvoiceCorrectionRow, { refunds, money }: CorrectionLe
     state: row.state,
     // A reopened bill's advance can have given back more than its first refund asked.
     gross: centsToDecimal(Math.max(row.gross, back + pending)),
-    moneyBack: centsToDecimal(back),
+    moneyBack: centsToDecimal(back - money.kept),
     pending: centsToDecimal(pending),
     left: centsToDecimal(correctionLeft(row, money)),
     reason: row.reason,
@@ -680,7 +680,7 @@ export async function fileCorrectionIn(
     const advance = await billOfAdvance(tx, correction.originalSaleId);
     if (advance) await refuseReopenedBills(tx, [advance.workingOrderId]);
   }
-  const { completed, legs } = await readSettledMoney(tx, correction);
+  const { completed, kept, legs } = await readSettledMoney(tx, correction);
   if (completed === 0) throw new AppError("invoice_correction.nothing_back", { correctionId });
   const saleId = correction.originalSaleId as SaleId;
   const paying = await correctionPaymentSales(tx, saleId);
@@ -732,10 +732,10 @@ export async function fileCorrectionIn(
   if (filed.length !== 1)
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
   await handleCorrectionAlerts(tx, correction, clock.now().instant);
-  if (correction.requestedBy !== null)
+  if (correction.requestedBy !== null && completed > kept)
     await recordGivenBackOnBill(tx, saleId, {
       correctiveSaleId,
-      amount: completed,
+      amount: completed - kept,
       recordedBy: correction.requestedBy,
     });
   const deliveryCfg = askedAt === null ? cfg : { ...cfg, origin: askedAt };

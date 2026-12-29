@@ -184,6 +184,8 @@ export interface BillBalance {
   overpaid: Decimal;
   /** The part of `overpaid` a closed bill's advances hold, neither given back nor kept as a tip. */
   overpaidInAdvances?: Decimal;
+  /** When advances hold part of the excess, Keep can differ from both Refund and the total. */
+  keepAsTip?: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;
   refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
@@ -243,6 +245,22 @@ export function excessShares(
   return moves;
 }
 
+export function advancesForTip(
+  excesses: readonly AdvanceExcess[],
+  payments: ReadonlyMap<string, AdvancePaymentMoney>,
+) {
+  return excesses.filter(
+    ({ paymentId, held }) => held > 0 && payments.get(paymentId)?.keptPart === false,
+  );
+}
+
+export function byBooking(advances: PaymentMoney[]) {
+  return {
+    booked: advances.filter(({ row }) => row.method === "booking_advance"),
+    guests: advances.filter(({ row }) => row.method !== "booking_advance"),
+  };
+}
+
 export function overpaidShares(
   sources: PaymentMoney[],
   refunds: PaymentRefund[],
@@ -287,11 +305,10 @@ async function refundDestinations(
     ({ row }) => row.state === "received" && !(advanced.has(row.id) && elsewhere(row.id)),
   );
   const advances = payable.filter(({ row }) => advanced.has(row.id));
-  const booked = advances.filter(({ row }) => row.method === "booking_advance");
-  const guests = advances.filter(({ row }) => row.method !== "booking_advance");
+  const { booked, guests } = byBooking(advances);
   let sources = payable.filter(({ row }) => !advanced.has(row.id));
   const kept = new Map<string, number>();
-  if (sources.some(({ row }) => row.tip > 0)) {
+  if (payable.some(({ row }) => row.tip > 0)) {
     for (const { paymentId, remaining } of await keptTipShares(tx, [workingOrderId]))
       kept.set(paymentId, (kept.get(paymentId) ?? 0) + remaining);
   }
@@ -314,6 +331,9 @@ async function refundDestinations(
     for (const { paymentId, held } of excesses) applied.set(paymentId, held);
     // Money with no receipt of its own goes back first, so fewer receipts are corrected.
     sources = [...sources, ...guests, ...booked];
+  }
+  for (const payment of advances) {
+    if (kept.has(payment.row.id) && !sources.includes(payment)) sources.push(payment);
   }
   for (const { row } of sources) {
     const card = cards.get(row.id);
@@ -738,7 +758,13 @@ export async function readBillBalance(
     reserved: money(funds.reserved),
     outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
     overpaid: addDecimal(overpaid, inAdvance),
-    ...(inAdvances && { overpaidInAdvances: inAdvance }),
+    ...(inAdvances && {
+      overpaidInAdvances: inAdvance,
+      keepAsTip: addDecimal(
+        overpaid,
+        centsToDecimal(heldInAdvances(advancesForTip(excesses, advances.payments))),
+      ),
+    }),
     tips: money(sumDecimals(tipsHeld(current))),
     ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),

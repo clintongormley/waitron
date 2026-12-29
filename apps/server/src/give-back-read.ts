@@ -631,6 +631,9 @@ export async function readFacts(
 ): Promise<GiveBackFacts> {
   await refuseCreditCorrection(tx, saleId);
   const correctable = await readCorrectableNow(tx, deps.backend, cfg, reading, saleId, () => false);
+  // A booking tip goes back through the bill's Refund, never through its advance invoice.
+  for (const tender of correctable.tenders)
+    if (tender.method === "other") tender.tipRemaining = ZERO;
   const openCorrectionId = await openCorrectionOf(tx, saleId);
   let unchecked: Promise<boolean> | undefined;
   const recordsUnchecked = () => (unchecked ??= recordsNeedChecking(tx, deps.backend, cfg.nodeId));

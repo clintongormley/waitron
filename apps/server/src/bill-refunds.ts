@@ -82,7 +82,7 @@ import { deviceDrawer, enqueueRefundDrawer } from "./receipt-print.js";
 import type { TenderKind } from "./device-session.js";
 import { isDeviceConfig, type TradingContext } from "./trading-context.js";
 import { fingerprint } from "./parties.js";
-import { tookLessThanPaid } from "./bill-advances.js";
+import { keptOfPaymentSql, tookLessThanPaid } from "./bill-advances.js";
 import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { OVERPAID_REFUND_REASON, overpaidRefundReason } from "./i18n/bill-refund.js";
 import {
@@ -242,6 +242,7 @@ export async function readRefundPayment(
       payment: billPayments,
       advanceSaleId: billAdvances.advanceSaleId,
       advanceTotal: sales.total,
+      kept: keptOfPaymentSql,
     })
     .from(billPayments)
     .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
@@ -259,6 +260,7 @@ export interface RefundPayment {
         advanceSaleId: string | null;
         /** What the advance it paid was issued for, in cents. */
         advanceTotal: number | null;
+        kept: number;
       }
     | undefined;
   provided: Awaited<ReturnType<typeof findPaymentByBillPayment>> | undefined;
@@ -426,7 +428,7 @@ export async function refundPayment(
           await readRefundSubject(tx, workingOrderId, paymentId, req, reading.instant, cfg.locale);
         if (found === undefined || permission === undefined)
           throw new AppError("bill.payment_not_found", { paymentId });
-        const { payment, advanceSaleId, advanceTotal } = found;
+        const { payment, advanceSaleId, advanceTotal, kept } = found;
         if (dashboard) {
           requireDashboardPermission(dashboard, permission);
           const allowed = req.keptTip ? !req.overpaid && applied === 0 : req.overpaid && tip === 0;
@@ -447,7 +449,7 @@ export async function refundPayment(
                 { sessionId: operator.sessionId, permission, override },
                 operator.attempts,
               );
-        if (advanceTotal !== null && tookLessThanPaid({ ...payment, total: advanceTotal }))
+        if (advanceTotal !== null && tookLessThanPaid({ ...payment, kept, total: advanceTotal }))
           return refuseAdvanceRefund(tx, advanceSaleId!, "bill.refund_of_advance", { paymentId });
         const advanceExcess = advanceSaleId !== null && req.overpaid && !req.keptTip && tip === 0;
         const advanceBalance =
@@ -470,6 +472,7 @@ export async function refundPayment(
             : 0;
         if (
           advanceSaleId !== null &&
+          !req.keptTip &&
           advanceCorrectionId === undefined &&
           !reopenedAdvance &&
           !closedExcess &&

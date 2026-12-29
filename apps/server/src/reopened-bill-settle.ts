@@ -145,9 +145,9 @@ async function reportRefusedClose(
 ): Promise<void> {
   for (const { advanceCorrectionId: id } of await waitingAdvanceCorrections(tx, billId)) {
     const row = await readCorrectionRow(tx, id);
-    const { completed, pendingRefundId } = await readCorrectionMoney(tx, id);
+    const { completed, kept, pendingRefundId } = await readCorrectionMoney(tx, id);
     if (pendingRefundId === null && completed >= row.gross)
-      await recordFilingRefusal(tx, row, completed, refused, deps.clock.now().instant);
+      await recordFilingRefusal(tx, row, completed - kept, refused, deps.clock.now().instant);
   }
   if (refused instanceof IssuanceRefusal)
     await recordIncidentOnce(tx, {
