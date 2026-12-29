@@ -695,12 +695,9 @@ When a table has paid for a dish that is not coming, cancel it so the station st
 the guest can have a refund. Among the table's sent dishes, tap the dish and choose **Cancel dish**.
 On a paid bill, it is offered only for what has not been served yet.
 
-The **Cancel** sheet works as for [an unpaid dish](table-service.md#cancel-sent-dish), with its
-own answers. **How many** goes up to the number not yet served. If the dish has gone to the station
-but nobody has marked it started, answer **Has the kitchen started it?** first. Then tap **Cancel,
-still charge**, which keeps the charge on the bill, or **Cancel and refund** with the amount. Both
-ask **Why? (optional)**: tap a reason, or **No reason**. If you
-do not have **Give cash refunds**, someone who has it enters their PIN.
+If the dish went to the kitchen and nobody has marked it started, choose the same answer as for
+[an unpaid dish](table-service.md#cancel-sent-dish). **How many** only counts unserved portions.
+Taking the charge off leaves the bill open so you can adjust discounts before you refund the difference.
 
 A dish given free can come back with the last paid dish on the bill: that dish's **Cancel and
 refund** answer then lists it under **Comes back with it, given free**, and the amount includes it.

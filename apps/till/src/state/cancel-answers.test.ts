@@ -423,16 +423,15 @@ describe("cancelAnswers", () => {
       withFree: ["water-1"],
     });
   });
-  it("paid, fired and not started: the started question first, then the paid answers", () => {
-    const over = { consent: fired(read("settled")), refundAvailable: true };
-    expect(summary(over)).toEqual({ asksStarted: true, answers: [] });
-    expect(summary(over, "3", false)).toEqual({
-      asksStarted: false,
-      answers: [
-        ["cancel.paid_still_charge", undefined, "optional", "keep_charge", false],
-        ["cancel_item.refund", "€10.00", "optional", "refund", false],
-      ],
-    });
+  it("uses the same kitchen answers on a fired paid dish, even without payout rights", () => {
+    for (const refundAvailable of [true, false]) {
+      const paid = { consent: fired(read("settled")), refundAvailable };
+      const open = { consent: fired(read()) };
+      expect(summary(paid)).toEqual(summary(open));
+      expect(summary({ ...paid, preparationStarted: true })).toEqual(
+        summary({ ...open, preparationStarted: true }),
+      );
+    }
   });
   it("offers no answers for a dish with nothing left", () => {
     const consent = read();

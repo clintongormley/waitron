@@ -287,9 +287,6 @@ export interface CancelAnswer {
 }
 
 export interface CancelAnswers {
-  /** "Has the kitchen started it?" applies: some of the dish has fired, the box says it has not
-   * started and staff have not said. On an unpaid bill the answers carry it; on a paid one it is
-   * asked first and `answers` stays empty until it is answered. */
   asksStarted: boolean;
   answers: CancelAnswer[];
   /** `cancelRemaining` of the facts. */
@@ -314,8 +311,7 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
     consent: facts.consent!,
     ...(asks && started !== null ? { preparationStarted: started } : {}),
   });
-  if (facts.consent!.context.billStatus === "settled") {
-    if (asksStarted) return { asksStarted, answers: [], ...known };
+  if (!asks && facts.consent!.context.billStatus === "settled") {
     const answers: CancelAnswer[] = [
       {
         words: "cancel.paid_still_charge",
@@ -342,7 +338,7 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
     }
     return { asksStarted, answers, ...known };
   }
-  return unpaidAnswers(
+  return kitchenAnswers(
     choice,
     known,
     asksStarted,
@@ -356,7 +352,7 @@ export function selectedAnswers(rows: CancelAnswerFacts[]): CancelAnswers {
   const started = rows.some((row) => row.consent!.context.stage === "started");
   const fired = rows.map((row) => row.consent!.context.components.some((c) => c.firedAt !== null));
   const any = fired.some(Boolean);
-  const result = unpaidAnswers(
+  const result = kitchenAnswers(
     (outcome, preparationStarted) => ({
       lineId: first.lineId,
       quantity: cancelRemaining(first),
@@ -374,7 +370,7 @@ export function selectedAnswers(rows: CancelAnswerFacts[]): CancelAnswers {
   return result;
 }
 
-function unpaidAnswers(
+function kitchenAnswers(
   choice: (outcome: CancelOutcome, started: boolean | null) => CancelAnswer["choice"],
   known: Pick<CancelAnswers, "remaining" | "freeServed">,
   asksStarted: boolean,

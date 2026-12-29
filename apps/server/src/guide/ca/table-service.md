@@ -693,12 +693,10 @@ Si la taula ha pagat un plat que no se servirà, cancel·la’l perquè el punt 
 el client pugui recuperar els diners. Entre els plats enviats de la taula, toca el plat i tria **Cancel·la el plat**.
 En un compte pagat, l’opció només apareix per als plats que encara no s’han servit.
 
-La finestra **Cancel·la** funciona com per a [un plat no pagat](table-service.md#cancel-sent-dish), amb
-opcions pròpies. **Quants** arriba fins a les racions que encara no s’han servit. Si el plat s’ha enviat al punt de preparació
-però ningú no ha indicat que l’hagi començat, respon primer **La cuina ja l’ha començat a preparar?**. Després toca **Cancel·la,
-es cobra**, que manté el cobrament al compte, o **Cancel·la i retorna** amb l’import. Totes dues opcions
-pregunten **Per què? (opcional)**. Toca un motiu o **Sense motiu**. Si no
-tens el permís **Fes devolucions en efectiu**, demana a algú que el tingui que introdueixi el seu PIN.
+Si el plat s’ha enviat a la cuina i ningú no l’ha marcat com a començat, tria la mateixa resposta
+que per a [un plat no pagat](table-service.md#cancel-sent-dish). **Quants** només compta les racions
+sense servir. Quan en treus l’import, el compte queda obert perquè puguis ajustar els descomptes abans
+de tornar la diferència.
 
 Un plat de franc es pot retornar juntament amb l’últim plat pagat del compte. Aleshores, l’opció **Cancel·la i
 retorna** d’aquell plat l’inclou a **També es retiren els plats de franc**, i l’import el té en compte.

@@ -724,13 +724,10 @@ Cuando una mesa ha pagado un plato que no va a llegar, cancélalo para que la es
 prepararlo y el cliente pueda recuperar el dinero. Entre los platos enviados de la mesa, toca el plato
 y elige **Cancelar plato**. En una cuenta pagada solo se ofrece para lo que aún no se ha servido.
 
-La hoja **Cancelar** funciona como en [un plato sin pagar](table-service.md#cancel-sent-dish), con
-sus propias respuestas. **Cuántos** llega hasta los que aún no se han servido. Si el plato ha pasado
-a la estación pero nadie lo ha marcado como empezado, responde primero a **¿La cocina ya lo ha
-empezado?**. Después toca **Cancelar, se cobra**, que mantiene el cobro en la cuenta, o **Cancelar y
-devolver** con el importe. Las dos preguntan **¿Por qué? (opcional)**: toca un motivo, o **Sin
-motivo**. Si no tienes **Dar devoluciones en efectivo**,
-alguien que lo tenga introduce su PIN.
+Si el plato se ha enviado a cocina y nadie lo ha marcado como empezado, elige la misma respuesta
+que para [un plato sin pagar](table-service.md#cancel-sent-dish). **Cuántos** solo cuenta las raciones
+sin servir. Al quitar el importe, la cuenta queda abierta para que puedas ajustar los descuentos antes
+de devolver la diferencia.
 
 Un plato por invitación puede volver con el último plato pagado de la cuenta: la respuesta
 **Cancelar y devolver** de ese plato lo muestra entonces en **Vuelve con él, por invitación** y el

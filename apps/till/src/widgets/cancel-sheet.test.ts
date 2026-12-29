@@ -146,7 +146,7 @@ it("Not started yet waits for an optional reason before sending", async () => {
   ]);
 });
 
-it("focuses the first answer on opening, not How many, on the started question too", async () => {
+it("focuses the first answer on opening, not How many, on paid dishes too", async () => {
   const { el } = await mount();
   await settle(el);
   expect(root(el).activeElement).toBe(root(el).querySelector(answer("table.sent_not_started")));
@@ -156,7 +156,9 @@ it("focuses the first answer on opening, not How many, on the started question t
   const asked = await mount({ consent: read });
   await settle(asked.el);
   expect(root(asked.el).querySelector("wt-count-row")).not.toBeNull();
-  expect(root(asked.el).activeElement).toBe(root(asked.el).querySelector('[data-started="no"]'));
+  expect(root(asked.el).activeElement).toBe(
+    root(asked.el).querySelector(answer("table.sent_not_started")),
+  );
 });
 
 it("draws a chevron on each answer that steps to Why?, and on none that finishes on the tap", async () => {
@@ -417,24 +419,25 @@ it("a weighed dish shows its quantity as a line, not a count, and cancels all of
   expect(calls).toMatchObject([{ quantity: "0.450" }]);
 });
 
-it("a paid dish fired and not started is asked first, keeping the answer through the refund", async () => {
+it("carries Not started yet and the chosen reason through paid removal", async () => {
   const read = consent();
   read.context.billStatus = "settled";
   read.saleId = "sale";
   read.refundValue = { quantity: "3.000", gross: "10.00" };
   const { el, calls } = await mount({ consent: read, refundAvailable: true });
-  expect(root(el).querySelector("[data-sheet-question]")!.textContent!.trim()).toBe(
-    t("table.change_ask"),
-  );
-  expect(labels(el)).toEqual([t("table.sent_not_started"), t("table.sent_started")]);
-  await tap(el, '[data-started="no"]');
-  await tap(el, answer("cancel_item.refund"));
+  expect(root(el).querySelector("[data-sheet-question]")).toBeNull();
+  expect(labels(el)).toEqual([
+    t("table.sent_not_started"),
+    t("cancel.started_charge"),
+    t("cancel.started_no_charge"),
+  ]);
+  await tap(el, answer("table.sent_not_started"));
   await tap(el, '[data-reason="house"]');
   expect(calls).toEqual([
     {
       lineId: "dish",
       quantity: "1",
-      outcome: "refund",
+      outcome: "remove_charge",
       reasonId: "house",
       preparationStarted: false,
       consent: read,
@@ -628,21 +631,14 @@ it("leaves the sheet's gap between the last answer's line and the refund stateme
   expect(gap).toBeGreaterThanOrEqual(space);
 });
 
-it("leaves the sheet's gap between the started question's last answer and the refund statement", async () => {
-  const read = consent();
-  read.context.billStatus = "settled";
-  read.saleId = "sale";
-  read.refundValue = { quantity: "3.000", gross: "10.00" };
-  const { el } = await mount({ consent: read, refundAtTill: true });
-  const rows = root(el).querySelectorAll("wt-answer-row[data-started]");
-  expect(rows).toHaveLength(2);
-  const line = rows[rows.length - 1]!.getBoundingClientRect().bottom;
-  const text = document.createRange();
-  text.selectNodeContents(root(el).querySelector("[data-refund-at-till]")!);
-  const gap = text.getBoundingClientRect().top - line;
-  const space = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3"));
-  expect(space).toBeGreaterThan(0);
-  expect(gap).toBeGreaterThanOrEqual(space);
+it("omits payout instructions when staff already said the kitchen started the paid dish", async () => {
+  const { el } = await mount({
+    consent: consent("settled"),
+    preparationStarted: true,
+    refundAtTill: true,
+  });
+  expect(labels(el)).toEqual([t("cancel.started_charge"), t("cancel.started_no_charge")]);
+  expect(root(el).querySelector("[data-refund-at-till]")).toBeNull();
 });
 
 it("says when the dish cannot be cancelled here", async () => {

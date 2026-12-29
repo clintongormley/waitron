@@ -17,6 +17,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
 import {
   cancelAnswers,
+  cancelAsksPreparation,
   cancelCanRefund,
   cancelQuantityValue,
   cancelRemaining,
@@ -42,7 +43,6 @@ import {
   reasonStep,
   reasonStepHeading,
 } from "./reason-steps.js";
-import { sentChangeQuestion } from "./sent-change-step.js";
 
 type Step =
   | { kind: "answers" }
@@ -128,7 +128,6 @@ export class TillCancelSheet extends LitElement {
   @state() private step: Step = { kind: "answers" };
   @state() private paymentBlocked = false;
   @state() private quantity = "";
-  @state() private started: boolean | null = null;
   @state() private note = "";
   @state() private noteAttempted = false;
   @state() private sending = false;
@@ -158,7 +157,7 @@ export class TillCancelSheet extends LitElement {
       this.selected?.answers ??
       cancelAnswers(this.#facts(), {
         quantity: this.quantity,
-        preparationStarted: this.started,
+        preparationStarted: null,
       })
     );
   }
@@ -207,7 +206,6 @@ export class TillCancelSheet extends LitElement {
         : Number(remaining) >= 1
           ? "1"
           : trimQuantity(remaining);
-      this.started = this.preparationStarted ? true : null;
       this.step = { kind: "answers" };
       this.note = "";
       this.noteAttempted = false;
@@ -339,53 +337,36 @@ export class TillCancelSheet extends LitElement {
         choice: { ...removal.choice, outcome: "keep_charge" },
       });
     }
-    const paid = this.#paid();
-    const question = asksStarted && paid;
+    const payout = this.#paid() && !cancelAsksPreparation(this.#facts());
     return html`${this.selected ? html`<p data-sheet-message>${this.selected.summary}</p>` : this.#quantityLine(remaining)}${
-      question
-        ? sentChangeQuestion(
-            null,
-            t("table.change_ask"),
-            html`${([false, true] as const).map(
-              (started) =>
-                html`<wt-answer-row
-                  data-started=${started ? "yes" : "no"}
-                  ?data-sheet-start=${!started}
-                  label=${t(started ? "table.sent_started" : "table.sent_not_started")}
-                  @click=${() => {
-                    if (!this.#busy()) this.started = started;
-                  }}
-                ></wt-answer-row>`,
-            )}`,
-          )
-        : answers.length === 0
-          ? html`<p data-sheet-message data-unavailable>${t("cancel_item.unavailable")}</p>`
-          : answers.map((answer, index) => {
-              const free = answer.free ?? [];
-              return html`<wt-answer-row
-                data-answer=${answer.words}
-                .disabled=${this.paymentBlocked && answer.choice.outcome === "remove_charge"}
-                ?data-sheet-start=${index === 0}
-                label=${this.#answerLabel(answer)}
-                description=${
-                  free.length > 0
-                    ? t("cancel_item.with_free").replace("{dishes}", () =>
-                        free
-                          .map((item) => dishQuantityText(item.name, item.quantity, item))
-                          .join(", "),
-                      )
-                    : ""
-                }
-                chevron
-                @click=${() => this.#pickAnswer(answer)}
-              ></wt-answer-row>`;
-            })
+      answers.length === 0
+        ? html`<p data-sheet-message data-unavailable>${t("cancel_item.unavailable")}</p>`
+        : answers.map((answer, index) => {
+            const free = answer.free ?? [];
+            return html`<wt-answer-row
+              data-answer=${answer.words}
+              .disabled=${this.paymentBlocked && answer.choice.outcome === "remove_charge"}
+              ?data-sheet-start=${index === 0}
+              label=${this.#answerLabel(answer)}
+              description=${
+                free.length > 0
+                  ? t("cancel_item.with_free").replace("{dishes}", () =>
+                      free
+                        .map((item) => dishQuantityText(item.name, item.quantity, item))
+                        .join(", "),
+                    )
+                  : ""
+              }
+              chevron
+              @click=${() => this.#pickAnswer(answer)}
+            ></wt-answer-row>`;
+          })
     }${
-      paid && !question && cancelCanRefund(this.#facts()) && freeServed
+      payout && cancelCanRefund(this.#facts()) && freeServed
         ? html`<p data-sheet-message data-free-served>${t("cancel_item.free_served")}</p>`
         : nothing
     }${
-      paid && this.refundAtTill
+      payout && this.refundAtTill
         ? html`<p data-sheet-message data-refund-at-till>${t("cancel_item.refund_at_till")}</p>`
         : nothing
     }`;

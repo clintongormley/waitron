@@ -5026,7 +5026,7 @@ describe("till-app: service cancellation consent", () => {
       expect(giving(el)).toBeNull();
     });
 
-    it("rereads raced paid kitchen consent and requires another choice before navigating to a refund", async () => {
+    it("rereads raced paid kitchen consent and requires another choice before removing the charge", async () => {
       const fresh = { ...consent("settled", "not_started"), saleId: "own-sale" };
       const methods = paidMethods({
         getCancellation: vi
@@ -5042,19 +5042,19 @@ describe("till-app: service cancellation consent", () => {
       await openTable4(el);
       await chooseRefund(el);
       expect(cancelDialog(el)?.consent).toEqual(fresh);
-      expect(cancelDialog(el)!.shadowRoot!.querySelectorAll("[data-started]")).toHaveLength(2);
-      expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-answer]")).toBeNull();
-      await clickChoice(el, '[data-started="no"]');
-      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-      await clickChoice(el, '[data-answer="cancel_item.refund"]');
-      await chooseChargedReason(el);
-      await clickChoice(el, "[data-few-words-confirm]");
-      await expect.poll(() => giving(el)).not.toBeNull();
+      expect(cancelDialog(el)!.shadowRoot!.querySelectorAll("[data-answer]")).toHaveLength(3);
+      expect(methods.cancelItem).toHaveBeenCalledOnce();
+      await clickChoice(el, '[data-answer="table.sent_not_started"]');
+      await clickChoice(el, "[data-no-reason]");
+      await expect.poll(() => cancelDialog(el)).toBeNull();
       expect(methods.cancelItem.mock.calls[1]![2]).toMatchObject({
         expectedContext: fresh.context,
-        outcome: "keep_charge",
+        outcome: "remove_charge",
+        preparationStarted: false,
       });
+      expect(methods.cancelItem.mock.calls[1]![2]).not.toHaveProperty("refundHandoff");
+      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
+      expect(api.refundTransaction).not.toHaveBeenCalled();
     });
 
     it("replays the same uncertain kitchen command before entering the separate refund flow", async () => {

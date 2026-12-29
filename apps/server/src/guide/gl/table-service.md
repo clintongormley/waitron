@@ -770,13 +770,10 @@ Se nunha mesa pagaron un prato que non vai chegar, cancélao para que a estació
 preparalo e o cliente poida recuperar o diñeiro. Entre os pratos enviados da mesa, toca o prato
 e escolle **Cancela o prato**. Nunha conta pagada só podes facelo co que aínda non se serviu.
 
-A ficha **Cancela** funciona como para [un prato sen pagar](table-service.md#cancel-sent-dish),
-con respostas propias. En **Cantos** podes escoller ata o número de pratos que quedan por servir.
-Se o prato chegou á estación pero ninguén marcou o comezo da preparación, responde primeiro a
-**A cociña xa empezou a preparalo?**. Logo toca **Cancela e mantén o cobramento** para deixar o
-importe na conta ou **Cancela e devolve** co importe. En ambos os casos verás **Por que?
-(opcional)**. Toca un motivo ou **Sen motivo**. Se non tes o permiso **Fai devolucións en
-efectivo**, unha persoa que o teña introduce o seu PIN.
+Se o prato chegou á cociña e ninguén marcou o comezo da preparación, escolle a mesma resposta ca
+para [un prato sen pagar](table-service.md#cancel-sent-dish). **Cantos** só conta as racións sen servir.
+Ao quitar o importe, a conta queda aberta para que poidas axustar os descontos antes de devolver
+a diferenza.
 
 Un prato de balde pode devolverse co último prato de pago da conta. Nese caso, en **Cancela e
 devolve** dese último prato verás o de balde en **Tamén se retiran os pratos de balde** e o importe inclúeo.
