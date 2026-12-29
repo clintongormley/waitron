@@ -17,7 +17,7 @@ interface Step {
 }
 
 // With no connection a pass runs again and again, and the whole box waits while each query runs.
-it("reads only the waiting records, and each chain's order once, in a pass with no connection", async () => {
+it("scans neither big table, and finds what holds later records back once, in a pass with no connection", async () => {
   await seedPendingEnvios(suite.db, { count: 2 });
   const execute = vi.spyOn(suite.db, "execute");
   const offline = { submit: () => Promise.reject(new Error("offline")) };
@@ -35,9 +35,8 @@ it("reads only the waiting records, and each chain's order once, in a pass with 
 
   const plans = sent.map((query) => suite.db.all<Step>(sql`explain query plan ${query}`));
   const steps = plans.flat().map((step) => step.detail);
-  expect(
-    steps.filter((step) => /^SCAN (r|e|verifactu_(records|submissions))\b/.test(step)),
-  ).toEqual([]);
+  const scans = /^SCAN (r|e|earlier|prior|verifactu_(records|submissions))\b/;
+  expect(steps.filter((step) => scans.test(step))).toEqual([]);
 
   const claims = plans.filter((plan) =>
     plan.some((step) => step.detail === "MATERIALIZE candidate"),

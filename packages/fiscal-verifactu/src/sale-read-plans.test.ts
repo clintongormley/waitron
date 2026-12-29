@@ -225,7 +225,7 @@ describe("reads of a sale's filed alta", () => {
     },
   );
 
-  // The filing queue's claim asks this of every waiting cancellation, and of each earlier one.
+  // The filing queue's claim asks this of waiting cancellations, under both names.
   it.each([
     ["r", "original"],
     ["prior", "prior_original"],
