@@ -121,7 +121,7 @@ export function showFront(main: HTMLElement, front: MenuFront) {
     ></wt-menu-row>`;
   const chooser =
     languages.length > 1 ? menuLanguages(doc, front, defaultLanguage, languagePath) : nothing;
-  const view = (departments = front.departments) =>
+  const view = (departments = front.departments, single: MenuFront | CollectionRow = front) =>
     html` <article class="menu-front" style=${styleMap(appearance?.tokens ?? {})}>
       <header>
         <h1>${name}</h1>
@@ -152,7 +152,8 @@ export function showFront(main: HTMLElement, front: MenuFront) {
                       customerOrderPath(defaultLanguage, language),
                       text.orderToCollect!,
                       words.language,
-                      timing(front),
+                      timing(single),
+                      single.ordering?.state !== "open",
                     )
               }`
           : nothing
@@ -167,7 +168,7 @@ export function showFront(main: HTMLElement, front: MenuFront) {
       ${report ? html`<a lang=${words.language} target="_top" href=${report}>${text.reportContent}</a>` : nothing}
     </article>`;
   render(view(), main);
-  if (!front.departments) return;
+  if (!front.ordering) return;
   const list = main.querySelector(".menu-front")!;
   const poll = () => void refresh();
   const timer = window.setInterval(poll, 10_000);
@@ -192,15 +193,14 @@ export function showFront(main: HTMLElement, front: MenuFront) {
       type Choice = CollectionAvailability & { departmentAddress?: string };
       const live = (await response.json()) as Choice | Choice[];
       if (signal.aborted || !list.isConnected) return;
+      const choices = (Array.isArray(live) ? live : [live]).map((item) => ({
+        ...item,
+        departmentName: item.departmentName ?? text.orderToCollect!,
+        readyAt: item.now?.readyAt,
+        firstTime: item.times[0]?.at,
+      }));
       render(
-        view(
-          (Array.isArray(live) ? live : [live]).map((item) => ({
-            ...item,
-            departmentName: item.departmentName ?? text.orderToCollect!,
-            readyAt: item.now?.readyAt,
-            firstTime: item.times[0]?.at,
-          })),
-        ),
+        !front.departments && choices.length === 1 ? view(undefined, choices[0]) : view(choices),
         main,
       );
     } catch {

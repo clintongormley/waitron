@@ -9210,7 +9210,7 @@ it("keeps English ordering, menus named en and comida, and the language root dis
   const data = document.createElement("script");
   data.type = "application/json";
   data.id = "customer-menu-data";
-  const main = document.createElement("main");
+  let main = document.createElement("main");
   main.id = "customer-menu";
   document.body.append(data, main);
   const front = {
@@ -9249,6 +9249,16 @@ it("keeps English ordering, menus named en and comida, and the language root dis
   await expect
     .element(link(/Order to collect.*Ready at 15:00/))
     .toHaveAttribute("href", "/en/order");
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const refresh = vi.spyOn(window, "fetch");
+  onTestFinished(() => {
+    refresh.mockRestore();
+    vi.useRealTimers();
+  });
+  const update = async (answer: unknown) => {
+    refresh.mockResolvedValueOnce(Response.json(answer));
+    await vi.advanceTimersByTimeAsync(10_000);
+  };
   data.textContent = JSON.stringify({
     front: {
       ...front,
@@ -9259,9 +9269,23 @@ it("keeps English ordering, menus named en and comida, and the language root dis
     },
   });
   mountCustomerMenu(document);
-  await expect.element(link(/09:00/)).toHaveAttribute("href", "/es/pedir");
+  await expect.element(link(/09:00/)).toHaveAttribute("aria-disabled", "true");
+  const single = link(/09:00/).element();
+  expect(single.hasAttribute("href")).toBe(false);
+  expect(single.querySelector('[part="chevron"]')).toBeNull();
+  await update({
+    ...front,
+    departmentName: "Deli",
+    departmentAddress: "deli",
+    now: null,
+    times: [{ at: "2026-12-27T14:00:00Z" }],
+  });
+  await expect.element(link(/Pedir para recoger.*15:00/)).toHaveAttribute("href", "/es/pedir");
   expect(main.querySelectorAll("h2")).toHaveLength(1);
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  main.remove();
+  main = document.createElement("main");
+  main.id = "customer-menu";
+  document.body.append(main);
   const departments = [
     {
       ...front,
@@ -9291,15 +9315,6 @@ it("keeps English ordering, menus named en and comida, and the language root dis
   expect(main.querySelector('a[hreflang="es"]')?.getAttribute("href")).toBe("/es/pedir");
   const restaurant = { ...departments[1], now: { readyAt: "2026-12-27T12:30:00Z" }, times: [] };
   const paused = { ...departments[0], ordering: { state: "paused" }, now: null, times: [] };
-  const refresh = vi.spyOn(window, "fetch");
-  onTestFinished(() => {
-    refresh.mockRestore();
-    vi.useRealTimers();
-  });
-  const update = async (answer: unknown) => {
-    refresh.mockResolvedValueOnce(Response.json(answer));
-    await vi.advanceTimersByTimeAsync(10_000);
-  };
   await update([paused, { ...restaurant, ordering: { state: "closed" }, now: null }]);
   await expect.poll(() => main.querySelectorAll("wt-menu-row[disabled]").length).toBe(2);
   await update([
