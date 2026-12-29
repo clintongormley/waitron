@@ -1643,6 +1643,22 @@ A mesma conta ábrese de novo ao momento e conserva o tícket ou a factura e os 
 facturas rectificativas** ou o PIN de quen teña ese permiso.
 Para [pechala](table-service.md#close-paid-bill) sen cambiar nada, escolle **Pecha sen cambios**.
 
+Cando a mesa xa rematou, busca a conta en [**Contas**](table-service.md#find-a-bill), abre o seu tícket e escolle
+aí **Reabre a conta**. Precisas os mesmos permisos. A conta ábrese nunha pantalla propia, porque a súa mesa xa non
+está aberta.
+
+- **Para descontar cartos,** toca un prato e escolle **Aplica un desconto…**, ou abre **⋮** e escolle **Desconto
+  na conta**. O **×** ao lado dun desconto aplicado despois de reabrir a conta retírao, ata que se devolvan
+  cartos.
+- **Se os comensais pagaron de máis,** o botón de abaixo di **Devolve** e o importe. Cando se devolveu todo ese
+  importe, a conta péchase soa e emítese o tícket ou a factura corrixidos.
+- **Se non cambiaches nada,** escolle **Pecha sen cambios**. Volver a **Contas** tamén pecha unha conta que acabas
+  de reabrir desde o seu tícket.
+
+Mentres hai un pagamento con tarxeta ou unha devolución en curso, non podes cambiar nin pechar a conta. Ata que se
+pecha, a conta di **Reaberta** na lista **Abertas** de **Contas**: tócaa para continuar. O tícket dun pedido de
+mostrador non ofrece **Reabre a conta**.
+
 ## Responder a «Pagou esta mesa?» {#copied-bill}
 
 Tras un cambio de emerxencia ou unha restauración, este servidor arranca cunha copia dos datos
@@ -2552,7 +2568,7 @@ Se este dispositivo non ten ningunha impresora asignada para o documento, o bot�
 despois abre **Documento para o cliente**. Escolle aí outra impresora, ou
 **Envía por correo electrónico** cando se ofreza.
 
-Nunha mesa, se unha conta volve estar aberta e o seu tícket ou a súa factura segue en vigor, os botóns son
+Se a conta dunha mesa volve estar aberta e o seu tícket ou a súa factura segue en vigor, os botóns son
 **Imprime o tícket corrixido** e **Envía o tícket corrixido**, ou **Imprime a factura corrixida** e
 **Envía a factura corrixida**. Fai antes todos os cambios: un só documento corrixido recolle todos os
 cambios de pratos e descontos.

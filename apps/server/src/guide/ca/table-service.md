@@ -1527,6 +1527,22 @@ El mateix compte es torna a obrir a l’instant i conserva el tiquet o la factur
 rectificatius** o el PIN d’algú que tingui aquest permís.
 Per [tancar-lo](table-service.md#close-paid-bill) sense haver canviat res, tria **Tanca sense canvis**.
 
+Quan la taula ja ha acabat, busca el compte a [**Comptes**](table-service.md#find-a-bill), obre’n el tiquet i
+tria-hi **Reobre el compte**. Et calen els mateixos permisos. El compte s’obre en una pantalla pròpia, perquè la
+seva taula ja no està oberta.
+
+- **Per descomptar diners,** toca un plat i tria **Aplica un descompte…**, o obre **⋮** i tria **Aplica un
+  descompte al compte**. La **×** del costat d’un descompte aplicat després de reobrir el compte el treu, fins que
+  es retornin diners.
+- **Si els clients han pagat de més,** el botó de baix diu **Retorna** i l’import. Quan s’ha retornat tot aquest
+  import, el compte es tanca sol i s’emet el tiquet o la factura corregits.
+- **Si no has canviat res,** tria **Tanca sense canvis**. Tornar a **Comptes** també tanca un compte que acabes de
+  reobrir des del tiquet.
+
+Mentre hi ha un pagament amb targeta o una devolució en curs, no pots canviar ni tancar el compte. Fins que no es
+tanca, el compte diu **Reobert** a la llista **Oberts** de **Comptes**: toca’l per continuar. El tiquet d’una
+comanda de taulell no ofereix **Reobre el compte**.
+
 ## Respon «Aquesta taula ha pagat?» {#copied-bill}
 
 Després d’un canvi d’emergència o d’una restauració, aquest servidor comença a partir d’una còpia de les dades de l’antic servidor. Un compte
@@ -2361,7 +2377,7 @@ Si aquest dispositiu no té cap impressora assignada per al document, el botó d
 després obre **Document per al client**. Tria-hi una altra impressora, o **Envia per correu electrònic**
 quan aparegui.
 
-En una taula, si un compte torna a estar obert i el seu tiquet o la seva factura continua vigent, els botons són
+Si el compte d’una taula torna a estar obert i el seu tiquet o la seva factura continua vigent, els botons són
 **Imprimeix el tiquet corregit** i **Envia el tiquet corregit**, o **Imprimeix la factura corregida** i
 **Envia la factura corregida**. Fes abans tots els canvis: un sol document corregit recull tots els
 canvis de plats i descomptes.

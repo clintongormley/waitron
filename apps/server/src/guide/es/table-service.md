@@ -1590,6 +1590,22 @@ La misma cuenta se abre otra vez al momento y conserva su ticket o factura y sus
 facturas rectificativos**, o el PIN de alguien que tenga ese permiso.
 Para [cerrarla](table-service.md#close-paid-bill) sin haber cambiado nada, elige **Cerrar sin cambios**.
 
+Cuando la mesa ya ha terminado, busca la cuenta en [**Cuentas**](table-service.md#find-a-bill), abre su ticket y
+elige ahí **Reabrir cuenta**. Necesitas los mismos permisos. La cuenta se abre en una pantalla propia, porque su
+mesa ya no está abierta.
+
+- **Para descontar dinero,** toca un plato y elige **Descuento…**, o abre **⋮** y elige **Descuento en la
+  cuenta**. La **×** junto a un descuento aplicado después de reabrir la cuenta lo quita, hasta que se devuelva
+  algo de dinero.
+- **Si los clientes han pagado de más,** el botón de abajo dice **Devolver** y el importe. Cuando se ha devuelto
+  todo ese importe, la cuenta se cierra sola y se emite el ticket o la factura corregidos.
+- **Si no has cambiado nada,** elige **Cerrar sin cambios**. Volver a **Cuentas** también cierra una cuenta que
+  acabas de reabrir desde su ticket.
+
+Mientras hay un pago con tarjeta o una devolución en curso, no puedes cambiar ni cerrar la cuenta. Hasta que se
+cierra, la cuenta dice **Reabierta** en la lista **Abiertas** de **Cuentas**: tócala para continuar. El ticket de
+un pedido de mostrador no ofrece **Reabrir cuenta**.
+
 ## Responder «¿Ha pagado esta mesa?» {#copied-bill}
 
 Tras un traspaso de emergencia o una restauración, este servidor arranca con una copia de los datos
@@ -2477,7 +2493,7 @@ Si este dispositivo no tiene ninguna impresora asignada para el documento, el bo
 cuenta y después abre **Documento para el cliente**. Elige ahí otra impresora, o
 **Enviar por correo electrónico** cuando se ofrezca.
 
-En una mesa, si una cuenta vuelve a estar abierta y su ticket o factura sigue en vigor, los botones son
+Si la cuenta de una mesa vuelve a estar abierta y su ticket o factura sigue en vigor, los botones son
 **Imprimir ticket corregido** y **Enviar ticket corregido**, o **Imprimir factura corregida** y
 **Enviar factura corregida**. Haz antes todos los cambios: un solo documento corregido recoge todos los
 cambios de platos y descuentos.
