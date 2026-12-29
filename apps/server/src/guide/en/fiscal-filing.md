@@ -81,8 +81,9 @@ invoice again. Use **Change customer** on the till instead.
 When AEAT answers with a technical error of its own, no case opens and there is nothing to do: the box
 sends the record again by itself.
 
-When AEAT refuses everything the box sends for any other reason, **Alerts** shows AEAT's code and
-words. Sales go on, and the box tries again at least every hour. What clears it depends on the cause:
+When AEAT refuses everything the box sends for any other reason, **Alerts** usually shows AEAT's
+code and words. Sales go on, and the box tries again at least every hour. What clears it depends on
+the cause:
 
 - **AEAT does not recognise the tax number (4104 or 4107):** check **Legal name** in **Venue
   settings → Business**. If it is not the name AEAT has, choose **Change** next to it and correct

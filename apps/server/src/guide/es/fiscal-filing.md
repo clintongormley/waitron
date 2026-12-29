@@ -92,7 +92,7 @@ Usa **Cambiar cliente** en la caja.
 Si la AEAT responde con un error técnico propio, no se abre ningún caso y no hay que hacer nada: el
 servidor vuelve a enviar el registro por sí solo.
 
-Cuando la AEAT rechaza todo lo que envía el servidor por cualquier otro motivo, **Avisos** muestra el
+Cuando la AEAT rechaza todo lo que envía el servidor por cualquier otro motivo, **Avisos** suele mostrar el
 código y el mensaje de la AEAT. Las ventas continúan y el servidor lo vuelve a intentar al menos cada
 hora. La solución depende de la causa:
 

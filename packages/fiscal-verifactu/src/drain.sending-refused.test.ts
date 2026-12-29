@@ -9,7 +9,6 @@ import { createFakeAeat } from "@waitron/verifactu/testing";
 import { makeAuthority } from "../test/certificate-fixtures.js";
 import { appendPendingAlta, seedPendingEnvios } from "../test/drain-fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
-import { staticResolver } from "../test/write-path-fixtures.js";
 import { currentCertificateRefusedAt } from "./certificate-refusal.js";
 import { latestInstall } from "./certificate-record.js";
 import { drain, DEFAULT_SKIP_RETRY_MS } from "./drain.js";
@@ -48,7 +47,7 @@ async function box() {
     drain(
       {
         db: suite.db,
-        resolveClient: staticResolver({
+        resolveClient: async () => ({
           ...client,
           certificateFingerprint: () => state.fingerprint ?? null,
         }),

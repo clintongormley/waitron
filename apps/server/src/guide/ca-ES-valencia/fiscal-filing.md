@@ -90,8 +90,8 @@ en la caixa.
 Si l’AEAT respon amb un error tècnic propi, no s’obri cap cas i no cal fer res: el servidor torna a
 enviar el registre per si sol.
 
-Quan l’AEAT rebutja tot el que envia el servidor per qualsevol altre motiu, a **Avisos** veuràs el
-codi i el missatge de l’AEAT. Les vendes continuen i el servidor ho torna a provar com a mínim cada
+Quan l’AEAT rebutja tot el que envia el servidor per qualsevol altre motiu, a **Avisos** normalment
+veuràs el codi i el missatge de l’AEAT. Les vendes continuen i el servidor ho torna a provar com a mínim cada
 hora. La solució depèn de la causa:
 
 - **L’AEAT no reconeix el NIF (4104 o 4107):** comprova **Nom o raó social** a **Ajustos del local →

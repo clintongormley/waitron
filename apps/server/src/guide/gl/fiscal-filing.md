@@ -89,8 +89,8 @@ de venda.
 Se a AEAT responde cun erro técnico propio, non se abre ningún caso e non hai que facer nada: o
 servidor volve enviar o rexistro por si só.
 
-Cando a AEAT rexeita todo o que envía o servidor por calquera outro motivo, en **Avisos** verás o
-código e a mensaxe da AEAT. As vendas continúan e o servidor volve tentalo polo menos cada hora. A
+Cando a AEAT rexeita todo o que envía o servidor por calquera outro motivo, en **Avisos** normalmente
+verás o código e a mensaxe da AEAT. As vendas continúan e o servidor volve tentalo polo menos cada hora. A
 solución depende da causa:
 
 - **A AEAT non recoñece o NIF (4104 ou 4107):** comproba **Nome ou razón social** en **Axustes do

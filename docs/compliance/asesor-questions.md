@@ -3876,9 +3876,9 @@ admissible). Only a remedy that is switched off sets `SinRegistroPrevio` (Q40(c)
 > de esa cadena en dos casos. El primero, mientras se desconoce la respuesta de la AEAT a un
 > registro anterior y está pendiente su reenvío: se remiten junto con ese reenvío o tras su
 > respuesta. El segundo, mientras la AEAT rechaza el envío completo, por ejemplo porque no identifica
-> el NIF del obligado (4107) o porque el titular del certificado no está facultado (4112): se
-> vuelven a enviar al menos cada hora, junto con los posteriores, hasta que la AEAT acepte el envío,
-> lo que puede durar días.
+> el NIF del obligado (4107) o porque el titular del certificado no está facultado (4112): los
+> registros rechazados se vuelven a enviar al menos cada hora, junto con los posteriores, hasta que la
+> AEAT acepte el envío, lo que puede durar días.
 >
 > Cuando la AEAT rechaza registros sueltos, uno o varios seguidos, seguimos remitiendo los
 > posteriores, también tras un rechazo por duplicado (error 3000) cuando la AEAT conserva con ese
@@ -3909,8 +3909,8 @@ admissible). Only a remedy that is switched off sets `SinRegistroPrevio` (Q40(c)
 **Proposed interim treatment (owner, 2026-10-06; revised 2026-10-12):** keep the wait behind an
 unknown answer; keep sending after a duplicate conflict and after a cancellation of a refused
 invoice, which is set aside with its own case. Each held record stays unchanged. A technical error
-of AEAT's own holds nothing (2026-12-28, A2571). The wait while AEAT refuses the whole sending is newer
-and not part of this treatment (2026-12-29, A2571).
+of AEAT's own holds nothing (2026-12-28, A2571). The wait while AEAT refuses the whole sending already
+existed, but this treatment did not name it (2026-12-29, A2571).
 
 **Observed in AEAT's preproduction environment (W41s-1, 2026-10-05; W41s-1c, 2026-10-12).** Records
 chained to a record refused with 1161 were `Correcto` in the same envío, in a later envío and as
