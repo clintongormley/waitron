@@ -150,7 +150,9 @@ containerd supports going from 2.4 to 2.5, not from 2.4 to 2.6. In one pull requ
    [Docker's package list](https://download.docker.com/linux/debian/dists/trixie/stable/binary-amd64/Packages).
    For a source archive without a published checksum, download it and hash it. Then collect the
    notices as [below](#keep-the-sources-for-a-box-release).
-3. Move the day in `tested-date.mjs`, because a box offers nothing without a later day.
+3. Move the day in `tested-date.mjs`. A box offers an update only for a later day than its own, and a
+   USB stick gives a box the day before the stick was built. So choose a day on or after the build day
+   of the newest stick that has the old Docker; otherwise a box from it keeps the old Docker.
 4. Run `system-update-old-system` and `system-update-power-cut` in the emulator, from the oldest
    Docker still in use on a box
    ([how to run them](../../bench/box-installer/README.md#update-a-copy-of-the-system-and-try-it)).
@@ -176,9 +178,8 @@ works offline. Discard its output on any failure.
 Keep each folder's `packages.tsv`, `sources.txt`, notices and written offer together.
 Put all five folders under `WAITRON/licencias` on the stick. On the disk, put the
 disk, app, print agent and tunnel folders together before compression. Check both
-images before release. The staging command doesn’t pack them. When you change a Docker package in `scripts/box/system/docker-packages.txt`,
-check the bundled programs and versions against `programs` in the script and
-update that list and `deploy/box/docker-notices.json` together.
+images before release. The staging command doesn’t pack them. When a new Docker package holds
+other programs, update `programs` in `scripts/release/box-sources.mjs` too.
 
 On the connected Debian release machine, enable signed source indexes (`deb-src` entries) for the Debian
 suites in each root, including updates and security. Run `apt-get update`. If a version
@@ -232,7 +233,7 @@ It stops at the first thing that is wrong, and changes nothing until you sign. I
    `origin/main`'s latest commit;
 2. refuses a version that is already released, or that is not above the highest released one;
 3. prints the whole declaration with your three settings filled in and today's date in Madrid, then
-   the box's system, such as `Box system: Debian fixes up to 25 December 2026, Docker 29.10.2`;
+   the box's system, such as `Box system: Debian fixes up to 28 December 2026, Docker 29.10.2`;
 4. asks you to type `yes`. Typing it is the producer signing, and approves that day and that Docker
    for the boxes' system updates; anything else stops with nothing written;
 5. writes `declarations/v0.1.0.md`, commits it as "Release 0.1.0", pushes the branch and opens the

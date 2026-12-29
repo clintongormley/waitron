@@ -449,6 +449,6 @@ The sizes are the watcher's of 29 December: 1,150 product lines (13:31) and 1,32
 
 4. **May B2 and C wait only for K1 and then pieces 2 and 3 of B3-REAL,** which change the same installer, and not for all of B3-REAL? Yes (watcher, 26 December 22:27). A restaurant still needs all of it.
 5. **How does a new release reach a box from the stick?** By automatic installation, now on main (#7431); it must work before the first restaurant.
-6. **Who updates Docker itself?** A backlog line, "before the first restaurant" (`docs/backlog/box.md`, A2412).
+6. **Who updates Docker itself?** A backlog line, "before the first restaurant" (`docs/backlog/box.md`, A2412). **2026-12-29:** now [this plan](2026-12-29-a-a2412-docker.md).
 
 A spare box is already a backlog line, "before the first restaurant with two boxes" (`docs/backlog/box.md`, A2412).

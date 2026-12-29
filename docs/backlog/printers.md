@@ -232,6 +232,7 @@ around A4 printing).
 - **One update of the box's own system (A2412),** started on Box status, with the plug pulled twice. Look at how long
   the box takes to return to its old system when Waitron does not start in the new one: it must come back within its
   real ten minutes. In the emulator the return took about 25 minutes, with the limits made three times longer.
+  Start from an older Docker than the update installs, and note how long the tills are stopped.
 - Verify live Google address completion during Cloud-connected Prepare setup on the owner's real box with Google lookup configured.
 - **A739, two looks at paper.** The payment slip's new lines (#4337) after the box's next update, and, for a new
   reader payment whose first receipt has no card details, a receipt copy after the background lookup

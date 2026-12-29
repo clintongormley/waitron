@@ -334,13 +334,14 @@ docker exec -w /source -e B3_INSTALLER_IMAGE=/work/output/waitron-install-dev.im
 
 It installs onto a 20 GiB virtual disk, starts the box, loads the archive with its one sale, and
 keeps the disk, the firmware's settings and the emulated chip in `/work/system-base`. Then run any
-case by itself, one at a time, each with a new folder. All but `system-update-asked` first give the
+case by itself, one at a time, each with a new folder. `B3_SYSTEM_DATE` is the day in
+`scripts/box/system/tested-date.mjs`. All but `system-update-asked` first give the
 box this checkout's Docker versions, as a Waitron upgrade would:
 
 ```sh
 system_case() {
   docker exec -w /source -e B3_INSTALLER_IMAGE=/work/output/waitron-install-dev.img \
-    -e B3_SYSTEM_BASE=/work/system-base -e B3_SYSTEM_DATE=2026-12-25 \
+    -e B3_SYSTEM_BASE=/work/system-base -e B3_SYSTEM_DATE=2026-12-28 \
     waitron-b3-rehearsal node bench/box-installer/run.mjs --case "$1" --run-dir "/work/$1"
 }
 system_case system-update-accept
@@ -373,8 +374,7 @@ system_case system-update-accept
   versions in its README. One case in `start-record.test.mjs` quotes the start of the boot part's id.
 
 `system-update-old-system` and `system-update-power-cut` fail if the image already holds this
-checkout's Docker versions. No case has yet run between two Docker versions: the passes of 29 December
-2026 had one Docker on both systems.
+checkout's Docker versions. The passes of 29 December 2026 had one Docker on both systems.
 
 The emulated PC gets 4 processors and keeps the box's own time limits. The passes of 29 December 2026
 did not: a patch that is not committed made those limits three times longer, so the trial had thirty

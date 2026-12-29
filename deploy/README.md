@@ -869,17 +869,17 @@ restart. So restart the box once a month while the venue is closed, with `sudo s
 They do not update the Docker that `waitron.sh` installs, because it comes from Docker's own
 repository. Running `waitron.sh install` again does not update it either.
 
-To put Docker's newest version on the box, run this while the venue is closed. Docker and Waitron
-stop while it installs:
+To put Docker's newest version on the box, first copy a backup off the box and have its master key
+ready: the box cannot go back by itself, and we may not have tested that version. Do not leave it for
+many months: containerd, one of these packages, does not support skipping a minor version, such as
+going from 2.4 to 2.6. Run this while the venue is closed. Docker and Waitron stop while it installs:
 
 ```bash
 sudo apt-get update && sudo apt-get install -y --only-upgrade \
   docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 ```
 
-Then check that Waitron opens on a till. **There is no way back:** if Waitron does not start on the
-new Docker, you reinstall the box and restore its backup. So first copy a backup off the box and
-have its master key ready.
+Then check that Waitron opens on a till. If it does not, reinstall the box and restore its backup.
 
 To move to Debian 14, you reinstall the box, which erases its disk. First copy a backup off the box
 and have its master key ready. Then reinstall the box and

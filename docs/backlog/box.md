@@ -93,11 +93,6 @@ installation to keep up with security updates."
   limits and the plug pulled twice, is needed before the first restaurant (on the list for the
   [next session at the real box](printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)),
   which also needs the installer for real machines (B3-REAL).
-- **When the box's Docker versions change.** The update above also installs the five exact versions in
-  `scripts/box/system/docker-packages.txt`. That list changes only when a Docker fix matters to a box,
-  or before a minor version of containerd would be skipped
-  ([how](../operations/release.md#change-the-boxs-docker)). The emulator has not yet run an update
-  from one Docker version to another.
 - **Update a spare box's system too**, before the first restaurant with two boxes. Only the main box
   offers an update.
 - **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
@@ -1309,6 +1304,9 @@ client. No screen calls them yet.
 
 ## Decisions and deliberate limits
 
+- **The box's Docker versions change only when a Docker fix matters to a box, or before a minor version
+  of containerd would be skipped** (watcher, 2026-12-29, A2412).
+  [How](../operations/release.md#change-the-boxs-docker).
 - **A live restaurant that opened after a Go live, and then fails at every start before the box
   has deleted `go-live/swap.json`, cannot be restored from a backup on that box (A2370; watcher,
   2026-12-27).** Practice is
