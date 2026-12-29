@@ -104,25 +104,30 @@ export function certificateVenue(
         },
       };
   }
+  if (identity.person && held?.configurationImport && !held.newTaxpayer) return venue;
   if (previous?.person) {
     if (venue.taxId === previous.person.taxId) delete venue.taxId;
     if (venue.legalName === previous.person.legalName) delete venue.legalName;
   }
+  if (identity.person) {
+    if (!venue.taxId || venue.taxId === previous?.taxId) venue.taxId = identity.person.taxId;
+    if (!venue.legalName || venue.legalName === previous?.legalName)
+      venue.legalName = identity.person.legalName;
+    return venue;
+  }
   const sameReplacementTaxId =
-    (replacing || previous?.person || (editing && !previous)) &&
+    (replacing || (editing && !previous)) &&
     identity.taxId !== null &&
     venue.taxId === identity.taxId;
+  const keepEditedName =
+    previous?.person && venue.legalName && (!venue.taxId || venue.taxId === identity.taxId);
   const sameIdentity =
     previous?.taxId === identity.taxId && previous.legalName === identity.legalName;
   if (identity.taxId !== null) venue.taxId = identity.taxId;
   else if (previous?.taxId) delete venue.taxId;
-  if (!sameIdentity && !sameReplacementTaxId) {
+  if (!sameIdentity && !keepEditedName && !(sameReplacementTaxId && venue.legalName)) {
     if (identity.legalName) venue.legalName = identity.legalName;
     else if (previous?.legalName || (replacing && identity.taxId !== null)) delete venue.legalName;
-  }
-  if (identity.person) {
-    if (!venue.taxId) venue.taxId = identity.person.taxId;
-    if (!venue.legalName) venue.legalName = identity.person.legalName;
   }
   return venue;
 }
