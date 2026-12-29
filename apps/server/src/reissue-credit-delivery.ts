@@ -24,19 +24,31 @@ async function creditOf(tx: Transaction, invoiceSaleId: string): Promise<SaleId 
   return credit && brandSaleId(credit.id);
 }
 
+/** Whether `saleId` is the full invoice Make a full invoice or Change customer filed. */
+export async function isReissue(tx: Transaction, saleId: string): Promise<boolean> {
+  const [reissue] = await tx
+    .select({ id: saleReissues.id })
+    .from(saleReissues)
+    .where(eq(saleReissues.invoiceSaleId, saleId));
+  return reissue !== undefined;
+}
+
 /** Whether `saleId` is a full invoice made from a receipt whose original has not gone out. */
 export async function owesInvoiceMadeFromReceipt(
   tx: Transaction,
   saleId: string,
 ): Promise<boolean> {
-  if ((await creditOf(tx, saleId)) === undefined) return false;
+  return (await creditOf(tx, saleId)) !== undefined && (await originalOwed(tx, saleId));
+}
+
+async function originalOwed(tx: Transaction, saleId: string): Promise<boolean> {
   const status = await readReceiptEmailDeliveries(tx, saleId, { emailAvailable: false });
   return !status.originalCompleted;
 }
 
 /**
  * The printer `cfg`'s device prints full invoices on; when it has none, its receipt printer for a
- * full invoice made from a receipt, while that invoice's original has not gone out.
+ * full invoice {@link isReissue} names, while that invoice's original has not gone out.
  */
 export function invoicePrinterOffer(
   tx: Transaction,
@@ -45,7 +57,7 @@ export function invoicePrinterOffer(
   return async ({ id }) => {
     const printer = await resolveInvoicePrinter(tx, cfg.origin);
     if (printer !== undefined) return [printer];
-    if (!(await owesInvoiceMadeFromReceipt(tx, id))) return [];
+    if (!(await isReissue(tx, id)) || !(await originalOwed(tx, id))) return [];
     return (await readInvoicePrinterChoices(tx, cfg.origin))
       .filter(({ own }) => own === "receipt")
       .map(({ id, name, kind }) => ({ id, name, kind }));

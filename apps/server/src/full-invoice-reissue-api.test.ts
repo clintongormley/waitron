@@ -1655,24 +1655,35 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
           expect(jobsFor(documents.invoice)).toHaveLength(2);
         });
 
-        it("changes nothing for the full invoice Change customer files, made from no receipt", async () => {
+        it("prints the full invoice Change customer files there once, but not the old invoice's corrective", async () => {
           const till = receiptPrinterId();
           tillPrintsOn(null);
           const sold = await fixture.fullInvoice(venue, { cash: "37.00" });
           const moved = await moveTo({ venue }, sold.saleId);
           tillPrintsOn(till);
           noInvoicePrinter();
+          const [link] = venue.db.all<{ corrective: string }>(
+            sql`select credit_sale_id as corrective from sale_reissues where invoice_sale_id = ${moved}`,
+          );
+          const refused = { status: 409, json: { code: "invoice_delivery.printer_invalid" } };
 
-          expect(await read(moved)).toMatchObject({ actions: { print: null } });
-          expect(await print(moved, till)).toMatchObject({
-            status: 409,
-            json: { code: "invoice_delivery.printer_invalid" },
+          expect(await read(link!.corrective)).toMatchObject({ actions: { print: null } });
+          expect(await print(link!.corrective, till)).toMatchObject(refused);
+          expect(await read(moved)).toMatchObject({
+            actions: { print: { printers: [{ id: till }], designation: "original" } },
           });
           expect(await reprint(moved)).toMatchObject({
             status: 409,
             json: { code: "invoice_delivery.receipt_invalid" },
           });
           expect(jobsFor(moved)).toEqual([]);
+          ok(await print(moved, till));
+          printed(moved);
+
+          expect(jobsFor(moved, link!.corrective)).toEqual([{ saleId: moved, printerId: till }]);
+          expect(markings(moved)).toEqual(["original"]);
+          expect(await read(moved)).toMatchObject({ actions: { print: null } });
+          expect(await print(moved, till)).toMatchObject(refused);
         });
       });
 
