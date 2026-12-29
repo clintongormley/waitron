@@ -102,6 +102,7 @@ interface ItemCancellationHost {
   counterListing(): StoredLines | null;
   returnCounterFocus(open: CancellingItem): Promise<void>;
   rereadAmounts(billId: string, visit: number): Promise<void>;
+  showChangedBill(bill: BillComposition, id: string): Promise<void>;
   releaseCounterOrder(billId: string): void;
   refreshHeldAfterSale(): Promise<void>;
   printOwedReceipt(billId: string): Promise<unknown> | undefined;
@@ -539,6 +540,8 @@ export class ItemCancellation {
       if (open.counter === undefined) await this.host.rereadAmounts(open.billId, open.visit);
       else await this.#refreshCounterOrder(open.billId, open.session, answer.invoice !== undefined);
       if (open.counter !== undefined) void this.host.returnCounterFocus(open);
+      if (choice.outcome === "remove_charge" && open.bill && this.cancellationCurrent(open))
+        await this.host.showChangedBill(open.bill, open.billId);
       if (choice.outcome === "refund" && this.cancellationCurrent(open)) {
         await this.host.updateComplete;
         const fill = cancelRefundFill(open, choice, answer.refundLinks ?? []);

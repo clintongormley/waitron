@@ -5133,6 +5133,7 @@ export class TillApp extends TillStartup {
       counterExpectedEdit: (billId) => app.#counterExpectedEdit(billId),
       counterListing: () => app.#counterListing(true),
       returnCounterFocus: (open) => app.#returnCounterFocus(open),
+      showChangedBill: (bill, id) => app.#finishTable.showChanged(bill, [id]),
       rereadAmounts: (billId, visit) => app.#tableReads.rereadAmounts(billId, visit),
       releaseCounterOrder: (billId) => app.#releaseCounterOrder(billId),
       refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),
