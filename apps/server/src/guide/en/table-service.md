@@ -2369,7 +2369,7 @@ table into another, or move its guests to another zone.
 
 You do not see these buttons while the bill has unsent dishes, except at a Counter that takes payment
 before sending, where they also send the dishes. Nor do you see them while a card payment or refund is
-under way, or on a €0.00 bill that holds only a tip.
+under way. If the bill has no dishes and only a tip, **Close bill** closes it without a receipt.
 
 After a refund or **Keep as tip**, close the bill yourself if nothing is left to pay. Choose how to
 send the receipt or invoice when you close. If you took a booking’s payment off the bill, the bill
