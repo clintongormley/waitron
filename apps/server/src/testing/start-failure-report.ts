@@ -21,9 +21,10 @@ export async function reportAndPage(app: Pick<Hono, "request">, language = "en-G
     return { status: answer.status, body: await answer.text() };
   };
   const [page, report] = [await read("/"), await read("/recovery-api/report")];
-  let both = page.body + report.body;
+  const details = (await read("/?report")).body;
+  let both = page.body + report.body + details;
   for (const path of CHOICES) both += (await read(path)).body;
-  return { page, report: report.body, both };
+  return { page, report: report.body, details, both };
 }
 
 /** Leaves a recovery waiting in `stateDir`, so that Discard's page opens. */

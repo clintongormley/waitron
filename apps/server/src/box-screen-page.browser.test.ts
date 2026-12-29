@@ -234,8 +234,12 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
     const retry = page.locator('form[action^="/recovery-api/retry"]');
     await retry.waitFor();
     expect(await page.getByRole("link", { name: "Report a problem" }).count()).toBe(0);
-    const [home, report] = ["/", "/?report"].map((path) => recovery.request(path, {}, local));
-    expect(await (await report!).text()).toBe(await (await home!).text());
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.getByRole("link", { name: "Technical details" }).click();
+    expect(await page.getByRole("link", { name: "Download details" }).count()).toBe(0);
+    expect(await page.locator("h2").last().innerText()).toBe("Log");
+    expect((await page.locator("h2").last().boundingBox())!.x).toBeGreaterThan(700);
+    await page.getByRole("link", { name: "Back" }).click();
     const poll = await page.waitForResponse("**/report-sent*");
     expect(poll.status()).toBe(204);
     const form = { method: "POST", body: new URLSearchParams({ choice: "keep" }) };

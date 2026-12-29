@@ -1,5 +1,5 @@
 import { existsSync, mkdtempSync, realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Hono } from "hono";
@@ -197,12 +197,22 @@ describe("a start below the free-space floor", () => {
       WAITRON_TLS_CERT_FILE: "/operator/cert.pem",
     };
     await writeSecretLog(logDir);
+    await appendFile(
+      join(logDir, "waitron.log"),
+      JSON.stringify({
+        event: "server.boot_failed",
+        at: "2025-01-03T08:00:00Z",
+        detail: "earlier failure",
+      }),
+    );
     const d = deps(
       { baseEnv, stateDir, logDir, withRecoveryLock: rejectingLock(diskFull()) },
       () => 10,
     );
     await runEntry(d);
-    const { page, report, both } = await reportAndPage(servedApp(d));
+    const { page, report, both, details } = await reportAndPage(servedApp(d));
+    expect(details).toMatch(/Why the last start failed \(.*2025/);
+    expect(details).not.toContain("Failed starts");
     expect(page.body).toContain(TITLE);
     for (const spelling of plantedSpellings()) expect(both).not.toContain(spelling);
     for (const words of MASKED_NOTES) expect(report).toContain(words);

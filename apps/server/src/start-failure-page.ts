@@ -1,4 +1,7 @@
-import type { SupportedLocale } from "@waitron/shared";
+import { startFailureDetails } from "./start-failure-report.js";
+import type { RecoveryDeps } from "./recovery-surface.js";
+import { BOOT_INCOMPLETE } from "./i18n/recovery-page.js";
+import { formatAbsoluteTime, formatBytes, type SupportedLocale } from "@waitron/shared";
 import {
   BOX_FORM_STYLE,
   BOX_LANGUAGE,
@@ -140,7 +143,6 @@ h2 + .line { margin-block-start: 0; }
 .foot .quiet { margin-inline-end: auto; }
 @media (max-width: 640px) {
 .logo { flex-grow: 0; }
-.report { order: 1; flex-basis: 100%; }
 .name { display: none; }
 .code { display: inline; }
 }
@@ -155,6 +157,40 @@ const hideWithoutScripts = (part: string) =>
 export const REPORT_ASK_MS = 3000;
 /** Names the start that answers, as the page's own `waitron-start` names the one that drew it. */
 export const START_HEADER = "X-Waitron-Recovery";
+
+const DETAILS_STYLE = `:root { --wt-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.sent { color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
+.more { margin-block-start: var(--wt-space-5); }
+:is(.more, .details .foot) .quiet { padding-inline: var(--wt-space-2); margin-inline-start: calc(-1 * var(--wt-space-2) - 1px); }
+.more .icon { inline-size: 16px; block-size: 16px; color: var(--wt-color-text-muted); --icon: ${ARROW_ICON}; }
+.said + .line { margin-block-start: 0; }
+.said { margin: 0 0 var(--wt-space-2); font-weight: var(--wt-font-weight-bold); }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--wt-space-2) var(--wt-space-4); margin: var(--wt-space-4) 0 0; }
+.facts div { display: contents; }
+.facts dt { color: var(--wt-color-text-muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; font-weight: var(--wt-font-weight-bold); }
+.facts code { padding: 0; border: 0; background: none; font-family: var(--wt-font-family-mono); font-size: var(--wt-font-size-sm); font-weight: var(--wt-font-weight-bold); }
+.why { margin: 0; text-wrap: wrap; white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--wt-space-3); border-radius: var(--wt-radius-md); background: var(--wt-color-surface-sunken); font-family: var(--wt-font-family-mono); font-size: var(--wt-font-size-sm); }
+.log { list-style: none; margin: var(--wt-space-3) 0 0; padding: var(--wt-space-2); background: var(--wt-color-surface); border: 1px solid var(--wt-color-border); border-radius: var(--wt-radius-md); font-family: var(--wt-font-family-mono); font-size: var(--wt-font-size-sm); }
+.log li { padding-block: var(--wt-space-1); overflow-wrap: anywhere; white-space: pre-wrap; }
+.log li + li { border-block-start: 1px solid var(--wt-color-border); }
+.log .none { display: block; text-align: center; color: var(--wt-color-text-muted); font-family: var(--wt-font-family); font-size: var(--wt-font-size-md); }
+.log time, .log .level { white-space: nowrap; }
+.log b { font-weight: var(--wt-font-weight-bold); }
+.log :is(.debug, .trace) { color: var(--wt-color-text-muted); }
+.log :is(.error, .fatal) { color: var(--wt-color-danger); }
+.log .warn { color: var(--wt-color-primary-text); }
+@media (min-width: 1200px) {
+main:has(.halves) { width: calc(100% - 2 * var(--wt-space-5)); }
+.halves { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--wt-space-6, 32px); font-size: var(--wt-font-size-lg); }
+.halves :is(.why, .log, code, .sent) { font-size: var(--wt-font-size-md); }
+main:has(.halves) h1 { font-size: calc(var(--wt-font-size-xl) * 1.35); }
+.halves h2 { font-size: var(--wt-font-size-xl); }
+.halves > div:last-child > h2 { margin-block-start: 0; }
+}
+.details .foot { display: block; position: sticky; bottom: 0; container-type: scroll-state; margin-block: var(--wt-space-4) calc(-1 * var(--wt-space-5)); margin-inline: calc(-1 * clamp(var(--wt-space-3), 3vw, var(--wt-space-5))); }
+.details .foot .bar { display: flex; justify-content: space-between; align-items: center; padding: var(--wt-space-3) clamp(var(--wt-space-3), 3vw, var(--wt-space-5)); border-block-start: 1px solid transparent; border-end-start-radius: var(--wt-radius-lg); border-end-end-radius: var(--wt-radius-lg); background: var(--wt-color-surface-raised); }
+@container scroll-state(stuck: bottom) { .details .foot .bar { border-block-start-color: var(--wt-color-border); } }`;
 
 // Changing the language of a form's answer stays in this document: asking for it again would send
 // the form again.
@@ -184,7 +220,7 @@ const chooseLanguage = lang => {
   const answer = lang => document.getElementById("answer-" + lang).content;
   const previous = document.querySelector('.box-languages [aria-pressed="true"]').lang;
   if (lang === previous) return;
-  for (const part of [".report", ".controls", "#box-answer"]) {
+  for (const part of [".controls", "#box-answer"]) {
     const shown = document.querySelector(part);
     shown.replaceWith(answer(lang).querySelector(part));
     answer(previous).append(shown);
@@ -208,6 +244,14 @@ document.addEventListener("keydown", ({ key }) => {
   if (menu) close(menu);
 });
 mark();
+const details = document.querySelector(".details");
+for (const el of document.querySelectorAll("time[datetime]")) {
+  const at = new Date(el.dateTime);
+  const log = el.closest(".log");
+  const day = log && at.toDateString() === new Date().toDateString() ? "" :
+    at.toLocaleDateString(root.lang, {day:"numeric",month:"short",year:"numeric"}) + " ";
+  el.textContent = day + at.toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit", ...(log && {second:"2-digit"})});
+}
 const slow = document.querySelector("[data-slow]");
 if (slow) setTimeout(() => slow.append(slow.dataset.slow), 60000);
 const start = document.querySelector('meta[name="waitron-start"]').content;
@@ -227,13 +271,13 @@ const look = async () => {
       const sentence = answer.status === 200 && line && (await answer.text());
       if (sentence) {
         delete line.dataset.report;
-        line.textContent = (line.textContent + " " + sentence).trim();
+        line.textContent = line.dataset.received || (line.textContent + " " + sentence).trim();
       }
     } else if (answer.status < 500 || answer.headers.has("${WAITING_HEADER}")) {
       // Only the box's own browser finds its screen; the accept keeps setup from sending others on.
       const screen = !answering && (await ask("/box-screen", "*/*")).ok;
       const recover = slow && !answering && new URLSearchParams(location.search).has("recover");
-      if (!held()) return location.replace(screen ? "/box-screen" : recover ? location.href : "/" + language);
+      if (!held()) return location.replace(screen ? "/box-screen" : recover ? location.href : "/" + language + (details && answering ? "&report" : ""));
     }
   } catch {}
   setTimeout(look, ${REPORT_ASK_MS});
@@ -270,12 +314,15 @@ ${line ? `<p class="line">${escapeHtml(line)}</p>\n` : ""}<ol class="steps">${st
     .join("");
 
 /** The language is in each form's address, so that its answer keeps it without scripts. */
-const bodyIn = (locale: SupportedLocale, message: BoxMessage) =>
+const bodyIn = (locale: SupportedLocale, message: BoxMessage, links?: URLSearchParams) =>
   messageBody(message).replace(
     /(<form method="post" action="[^"?]+)(\?)?/g,
     (_, action: string, query: string | undefined) =>
       `${action}?${BOX_LANGUAGE}=${locale}${query ? "&amp;" : ""}`,
-  );
+  ) +
+  ("red" in message
+    ? `<div class="more"><a class="quiet" href="${address(locale, links, { [REPORT_QUERY]: "" })}">${START_FAILURE_FRAME_WORDS[locale].report}<span class="icon"></span></a></div>`
+    : "");
 
 /** `links`: the open address, when it can be asked for again in another language. */
 function controls(locale: SupportedLocale, links?: URLSearchParams): string {
@@ -286,8 +333,7 @@ function controls(locale: SupportedLocale, links?: URLSearchParams): string {
     (choice) =>
       `<button type="button" data-theme-choice="${choice}"><span class="icon"></span>${escapeHtml(words[choice])}</button>`,
   );
-  return `<div class="report"><a class="quiet" href="${address(locale, links, { [REPORT_QUERY]: "" })}">${escapeHtml(words.report)}</a></div>
-<div class="controls"><a class="quiet" href="/legal/declaration" aria-label="${escapeHtml(words.about)}"><span aria-hidden="true">ⓘ</span></a>
+  return `<div class="controls"><a class="quiet" href="/legal/declaration" aria-label="${escapeHtml(words.about)}"><span aria-hidden="true">ⓘ</span></a>
 <details class="menu theme-menu"><summary data-name="${escapeHtml(words.theme)}"><span class="icon"></span></summary><div>${themes.join("")}</div></details>
 <nav class="box-languages" aria-label="${languageLabel(locale)}"><details class="menu"><summary aria-label="${code} ${name}"><span class="name">${name}</span><span class="code">${code}</span><span class="icon chevron"></span></summary><div>${boxLanguageChoices(locale, links)}</div></details></nav></div>`;
 }
@@ -299,7 +345,7 @@ function renderFrame(
   links?: URLSearchParams,
   head = "",
 ): string {
-  return renderBoxPage(locale, title, body, BOX_FORM_STYLE + FRAME_STYLE + style, {
+  return renderBoxPage(locale, title, body, BOX_FORM_STYLE + FRAME_STYLE + DETAILS_STYLE + style, {
     head: hideWithoutScripts(".theme-menu") + head,
     documentTitle: title,
     header: controls(locale, links),
@@ -313,16 +359,87 @@ export function renderStartFailurePage(
   message: BoxMessage,
   links: URLSearchParams,
 ): string {
-  return renderFrame(locale, message, bodyIn(locale, message), links);
+  return renderFrame(locale, message, bodyIn(locale, message, links), links);
 }
 
-/** The page the header's Report a problem opens; Back returns to the page `links` names. */
-export function reportMessage(locale: SupportedLocale, links: URLSearchParams): BoxMessage {
-  const words = START_FAILURE_FRAME_WORDS[locale];
+export async function reportMessage(
+  locale: SupportedLocale,
+  links: URLSearchParams,
+  deps: RecoveryDeps,
+  first: { title: string; red?: string | undefined },
+  onBox: boolean,
+): Promise<BoxMessage> {
+  const w = START_FAILURE_FRAME_WORDS[locale];
+  const { log, freeBytes, code, lastFailureAt, missing, altered, holder, version, unsent, sent } =
+    await startFailureDetails(deps);
+  const time = (at: string, seconds = false) =>
+    Number.isFinite(Date.parse(at))
+      ? `<time datetime="${escapeHtml(at)}">${formatAbsoluteTime(at, locale, { timeZone: "UTC", seconds })} UTC</time>`
+      : escapeHtml(at);
+  const fact = (key: string, value: string | null | undefined) =>
+    value ? `<div><dt>${key}</dt><dd>${value}</dd></div>` : "";
+  const facts = [
+    fact(w.code, code && `<code>${escapeHtml(code)}</code>`),
+    fact(w.last, lastFailureAt && time(lastFailureAt)),
+    fact(
+      w.fails,
+      deps.state.refused || deps.refusedAtStart || deps.uncounted
+        ? ""
+        : String(deps.state.failures),
+    ),
+    fact(w.free, freeBytes == null ? "" : formatBytes(freeBytes, locale)),
+    fact(w.version, version && escapeHtml(version)),
+    fact(w.missing, escapeHtml(missing)),
+    fact(w.altered, escapeHtml(altered)),
+    fact(w.holder, holder && escapeHtml(holder)),
+  ].join("");
+  const why = log.lastFailure;
+  let repeated = false;
+  const line = (raw: string) => {
+    const [record, ...more] = raw.split("\n");
+    const plain = `<li>${escapeHtml(raw)}</li>`;
+    let entry: Record<string, unknown>;
+    try {
+      entry = JSON.parse(record!);
+    } catch {
+      return plain;
+    }
+    if (!entry || typeof entry.event !== "string") return plain;
+    const { at, level, event, ...fields } = entry;
+    const show = (v: string) => escapeHtml(log.shown(v));
+    const tag = typeof level === "string" ? show(level) : "";
+    const extra = Object.entries(fields)
+      .map(
+        ([k, v]) =>
+          " · " +
+          show(
+            k === "requestId"
+              ? `${w.request} ${String(v)}`
+              : `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`,
+          ),
+      )
+      .join("");
+    const detail = more.join("\n");
+    const skip = !repeated && detail === why?.detail;
+    if (skip) repeated = true;
+    return `<li class="${tag}">${typeof at === "string" ? time(log.shown(at), true) : ""} <span class="level">${tag}</span> <b>${show(event)}</b>${extra}${detail && !skip ? "\n" + escapeHtml(detail) : ""}</li>`;
+  };
+  const reason = why
+    ? `<h2>${w.why}${deps.olderLog ? ` (${time(why.at)})` : ""}</h2><pre class="why">${escapeHtml(why.detail)}</pre>`
+    : !log.hidden && code === BOOT_INCOMPLETE
+      ? `<h2>${w.why}</h2><p class="line">${w.noWhy}</p>`
+      : "";
+  const tail = log.hidden
+    ? `<p class="line">${onBox ? w.boxHidden : w.hidden}</p>`
+    : log.tail.length
+      ? `<p class="line">${w.order}</p><ol class="log" role="list">${log.tail.reverse().map(line).join("")}</ol>`
+      : `<p class="log"><span class="none">${w.empty}</span></p>`;
   return {
-    title: words.report,
-    body: `<p class="line">${escapeHtml(words.reportSaved)}</p>
-<div class="foot"><a class="quiet" href="${address(locale, links)}">${escapeHtml(words.back)}</a><a class="box-button" href="/recovery-api/report">${escapeHtml(words.download)}</a></div>`,
+    title: w.report,
+    body: `<div class="details"><div class="${onBox ? "halves" : ""}"><div><p class="said">${escapeHtml(first.title)}</p>${first.red ? `<p class="line">${escapeHtml(first.red)}</p>` : ""}
+<dl class="facts">${facts}</dl><p class="line sent" role="status" ${sent ? "" : "data-report"} data-received="${escapeHtml(w.sent)}">${sent ? w.sent : unsent ? w.notSent : ""}</p>${reason}
+</div><div><h2>${w.log}</h2>${tail}</div></div>
+<div class="foot"><div class="bar"><a class="quiet" href="${address(locale, links)}">${w.back}</a>${onBox ? "" : `<a class="box-button" href="/recovery-api/report">${w.download}</a>`}</div></div></div>`,
   };
 }
 
@@ -348,7 +465,7 @@ export function restartingPage(locale: SupportedLocale, recover = false): string
   const ownAddress = `<script>history.replaceState(null, "", "${home}")</script>`;
   const { restartTitle: title, restartSlow } = START_FAILURE_CAUSE_WORDS[locale];
   const body = `<p class="line" role="status" data-slow="${escapeHtml(restartSlow)}"><span class="spinner"></span></p>`;
-  const style = ".report, .controls > a, nav.box-languages { display: none; }";
+  const style = ".controls > a, nav.box-languages { display: none; }";
   const message = { title, body, style };
   return renderFrame(locale, message, messageBody(message), undefined, ownAddress);
 }

@@ -78,8 +78,6 @@ import {
 
 export { BOOT_INCOMPLETE, HOLDER_STALLED } from "./i18n/recovery-page.js";
 
-const HIDE_REPORT = "<style>.report { display: none; }</style>";
-
 export interface RecoveryDeps {
   state: RecoveryState;
   logDir: string;
@@ -93,7 +91,8 @@ export interface RecoveryDeps {
   /** This start was refused before it began, so `failures` does not count it. */
   refusedAtStart?: true;
   log?: Logger;
-  reports?: Pick<StartReports, "acceptedFor">;
+  olderLog?: true;
+  reports?: Pick<StartReports, "acceptedFor"> & Partial<Pick<StartReports, "detailsFor">>;
   /** The files that say which of the restaurant's boxes this one is. */
   box?: BoxFiles;
   environment?: EnvironmentRecoveryDeps;
@@ -132,6 +131,7 @@ const lineOf = (line: string) =>
     ? `<p class="line" role="status" data-report>${escapeHtml(line.slice(0, -REPORT_TO_COME.length).trim())}</p>\n`
     : `<p class="line">${escapeHtml(line)}</p>\n`;
 
+type FailurePage = BoxMessage & { red?: string | undefined };
 /** `place`: read once, when the page is built. */
 type PageDeps = RecoveryDeps & { place?: Promise<StartFailureBox> | undefined };
 
@@ -139,7 +139,7 @@ async function renderPage(
   deps: PageDeps,
   locale: SupportedLocale,
   parts: PageParts = {},
-): Promise<BoxMessage> {
+): Promise<FailurePage> {
   const { state = deps.state, section = "", above = "", rows = "" } = parts;
   const page = RECOVERY_PAGE_WORDS[locale];
   // A page over a cause of its own has no report: Waitron was told of the start's failure only.
@@ -156,6 +156,7 @@ ${state.triedAgain ? formLine(START_FAILURE_FRAME_WORDS[locale].triedAgain) : ""
     : "";
   return {
     title: text.title,
+    red: text.red,
     body: lines + section + above + retry + rows + otherBoxSections(text.ways),
   };
 }
@@ -179,7 +180,7 @@ export function startAgainDraw(
 ): (
   view: Omit<StartAgainView, "code"> & { code?: StartAgainView["code"] },
   around?: PageParts,
-) => Promise<BoxMessage> {
+) => Promise<FailurePage> {
   const { startAgain } = deps;
   // A recorded Move has changed the files the survey listed, so its form must not come back.
   let moveUnfinished = false;
@@ -278,9 +279,7 @@ export function recoveryApp(given: RecoveryDeps) {
       arm();
     }
     if (c.res.headers.get("Content-Type")?.startsWith("text/html")) {
-      // The box's own browser cannot save a file.
-      const hidden = requestProvenFromBox(c) ? HIDE_REPORT : "";
-      const mark = `<meta name="waitron-start" content="${id}">${hidden}</head>`;
+      const mark = `<meta name="waitron-start" content="${id}"></head>`;
       c.res = new Response((await c.res.text()).replace("</head>", mark), c.res);
     }
   });
@@ -519,8 +518,9 @@ export function recoveryApp(given: RecoveryDeps) {
     const onBox = requestProvenFromBox(c);
     const asked = Object.keys(pages).find((query) => c.req.query(query) !== undefined);
     const links = new URLSearchParams(asked === undefined ? {} : { [asked]: "" });
-    if (!onBox && c.req.query(REPORT_QUERY) !== undefined) {
-      const report = reportMessage(locale, links);
+    if (c.req.query(REPORT_QUERY) !== undefined) {
+      const first = await drawFirst({ locale, secure, offers: offersFor(secure) });
+      const report = await reportMessage(locale, links, deps, first, onBox);
       links.set(REPORT_QUERY, "");
       return c.html(renderStartFailurePage(locale, report, links));
     }

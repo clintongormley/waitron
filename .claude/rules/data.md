@@ -81,9 +81,10 @@ are relative to this file.
   from one table (`apps/server/src/start-failure-cause.ts`), with the way to a spare or another box
   where the box's own closed files allow it (`apps/server/src/start-failure-box.ts`); after a Start again
   Move, the restart page takes their place. The report names the set-aside folder until the process
-  stops. Each way out opens a page of its own. The page shows no error code, failure time, free space,
-  trigger name or log line. Those are in the English text file its **Report a problem** saves without
-  sign-in (`apps/server/src/start-failure-report.ts`), whose log
+  stops. Each way out opens a page of its own. **Technical details** opens the code, failure time, free space,
+  trigger names and masked log without sign-in, including on the box's own screen. Other devices
+  also offer **Download details** (owner, 2026-12-29, A2594). The shared report's
+  (`apps/server/src/start-failure-report.ts`) log
   tail is written through `redactSecrets` and the personal-data mask (except the frozen-process
   watchdog's own line, which goes through neither)** (owner decision 2026-09-26;
   the partial personal-data mask, 2026-10-26). `redactSecrets` masks only a

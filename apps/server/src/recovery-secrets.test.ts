@@ -31,19 +31,20 @@ async function page(
   logDir: string,
   knownSecrets: RecoveryDeps["knownSecrets"],
   acceptLanguage = "en-GB",
-): Promise<{ status: number; body: string; both: string }> {
+): Promise<{ status: number; body: string; details: string; both: string }> {
   const restore = await waitingRecovery(await tempDir("wt-secrets-recovery-"));
   const app = recoveryApp({ state, logDir, onRetry: vi.fn(), knownSecrets, restore });
-  const { page, report, both } = await reportAndPage(app, acceptLanguage);
+  const { page, report, details, both } = await reportAndPage(app, acceptLanguage);
   expect(both).toContain('action="/recovery-api/restore/discard?');
-  return { status: page.status, body: report, both };
+  return { status: page.status, body: report, details, both };
 }
 
 /** The page rendered, with its fixed heading, and the report says the log is hidden in its place. */
-function expectLogHidden({ status, body, both }: Awaited<ReturnType<typeof page>>) {
+function expectLogHidden({ status, body, details, both }: Awaited<ReturnType<typeof page>>) {
   expect(status).toBe(200);
   expect(both).toContain("Waitron did not start");
   expect(body).toContain(LOG_HIDDEN);
+  expect(details).toContain("The log is not shown");
   expect(both).not.toContain(NO_LOG);
   expect(both).not.toContain("Why the last start failed");
   expect(both).not.toContain(VISIBLE_NODE_ID);
@@ -78,13 +79,17 @@ describe("neither the page nor the report ever shows a value the box knows is se
       log("warn", "probe.secret", { note: `${name} ${value} end` });
     log("info", "probe.node", { note: `node ${VISIBLE_NODE_ID} end` });
 
-    const { body, both } = await page(logDir, await boxSecrets(env, stateDir));
-
-    for (const spelling of plantedSpellings()) expect(both).not.toContain(spelling);
-    // The control, in the other direction: each line IS in the report, masked.
-    for (const words of MASKED_NOTES) expect(body).toContain(words);
-    // Not wrongly refused: a variable the inventory does not mark secret stays readable.
-    expect(body).toContain(`node ${VISIBLE_NODE_ID} end`);
+    log("error", "server.boot_failed", {
+      detail: "alice@example.com " + PLANTED_SECRETS.adminPassword,
+    });
+    const { body, details, both } = await page(logDir, await boxSecrets(env, stateDir));
+    for (const spelling of [...plantedSpellings(), "alice@example.com"])
+      expect(both).not.toContain(spelling);
+    for (const output of [body, details]) {
+      for (const words of MASKED_NOTES) expect(output).toContain(words);
+      expect(output).toContain("a***e@e***e.com ***");
+      expect(output).toContain(`node ${VISIBLE_NODE_ID} end`);
+    }
   });
 
   it("hides the log, rather than showing it unmasked, when the secrets cannot be read", async () => {

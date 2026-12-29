@@ -393,6 +393,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
         state: reset
           ? { ...withFailureCode(current, reason, now()), level: "recovery" }
           : fullDiskAtStart(current, now()),
+        olderLog: true,
         ...(reset ? { refusedAtStart: true } : { uncounted: true }),
         logDir: deps.logDir ?? join(rooted.stateDir, LOGS_DIR),
         knownSecrets: await boxSecrets(deps.baseEnv, rooted.stateDir),

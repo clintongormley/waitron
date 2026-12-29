@@ -1548,9 +1548,9 @@ reset word is typed, and once a reset is accepted, which has its own wait
 **Try again** and a completed **Move** answer with a page titled
 "The box is restarting" with a spinner, and after a minute "Restarting is taking longer than expected."
 Until the program stops, `/` shows that page too. `POST /recovery-api/retry` answers `{"ok":true}` to a
-request that does not accept `text/html`, such as `curl`'s. The page shows no error code,
-failure time, free space, trigger name or log line: **Report a problem** in its header (hidden on the box's own screen) opens `/?report`, where
-**Download report** saves `waitron-report.txt` (`GET /recovery-api/report`,
+request that does not accept `text/html`, such as `curl`'s. Choose **Technical details** at the bottom to see the error code,
+failure time, free space, trigger names and up to 200 log lines, newest first. On another device
+**Download details** saves `waitron-report.txt` (`GET /recovery-api/report`,
 `apps/server/src/start-failure-report.ts`), in English only, with those, the version, why the last
 start failed and the tail of `waitron.log`. Owner decision 2026-09-26: a box that failed during a migration showed `unknown` above
 a tail from the previous, successful run, and the reason was only in `docker logs`, which the
@@ -3024,6 +3024,11 @@ rule's current wording is in `.claude/rules/data.md`.
 2026-12-28 (A2555): the code, times, free space, trigger names, last failure and log tail are now in
 the text file the page's **Report a problem** saves, not on the page, and are not HTML-escaped there;
 the masks above apply to that file.
+
+2026-12-29 (A2594, owner 07:53) replaces the download-only decision for recovery. The box's own
+screen also opens `/?report`. The page escapes masked log text as HTML. The separate automatic
+start report includes the error code, version, time and count. The log stays on the box unless
+you download it.
 
 ### Which drawer opens, and who may open it
 

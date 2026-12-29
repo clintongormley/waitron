@@ -542,6 +542,35 @@ async function logWith(lines: readonly string[]): Promise<string> {
 const bodyFor = async (logDir: string, acceptLanguage?: string, shown: RecoveryState = state) =>
   (await reportAndPageOf(shown, logDir, acceptLanguage)).report;
 
+it("shows only the last 200 lines, newest first, with literal markup and each failure once", async () => {
+  const logDir = await logWith([
+    "cut here",
+    ...Array.from({ length: 196 }, (_, i) => line("probe", { i })),
+    line("server.boot_failed", { detail: "<same>" }),
+    "<raw>",
+    line("server.boot_failed", { detail: "<same>" }),
+    line("<event>", { requestId: "<id>", note: "<script>bad" }),
+  ]);
+  const { details, report } = await reportAndPageOf(state, logDir);
+  for (const output of [details, report]) expect(output).not.toContain("cut here");
+  expect(details.match(/&lt;same&gt;/g)).toHaveLength(2);
+  expect(details).toContain("Request &lt;id&gt;");
+  expect(details).toContain("note=&lt;script&gt;bad");
+  expect(details).not.toContain("<event>");
+  expect(details).toContain("&lt;event&gt;");
+  expect(details).toContain("i=0");
+  expect(details).toContain("i=195");
+  expect(details.indexOf("&lt;event&gt;")).toBeLessThan(details.indexOf("&lt;raw&gt;"));
+  expect(report.indexOf("<event>")).toBeGreaterThan(report.indexOf("<raw>"));
+});
+it("explains an incomplete start even without log lines", async () => {
+  const { details } = await reportAndPageOf(
+    { ...state, lastErrorCode: "server.boot_incomplete" },
+    "/nonexistent",
+  );
+  expect(details).toContain("The start stopped before the box could write why.");
+  expect(details).toContain("No log lines yet.");
+});
 const DETAIL = [
   "DrizzleError: Failed to run the query 'ALTER TABLE `devices` DROP COLUMN `has_cash_drawer`;'",
   "    at runMigrations (file:///app/server.js:1:1)",
@@ -1111,7 +1140,7 @@ describe("recoveryApp's Start again choice", () => {
     expect(await language.innerText()).toBe("English");
     expect(await language.evaluate((el) => el === document.activeElement)).toBe(true);
     expect(await theme.getAttribute("aria-label")).toBe("Theme: Dark");
-    expect(await page.getByRole("link", { name: "Report a problem" }).count()).toBe(1);
+    expect(await page.getByRole("link", { name: "Technical details" }).count()).toBe(0);
     expect(
       await page.getByText(ENVIRONMENT_RECOVERY_WORDS["en-GB"].wrong, { exact: true }).isVisible(),
     ).toBe(true);
@@ -1222,6 +1251,8 @@ describe("recoveryApp's Start again choice", () => {
     const { app: surface, onFinished } = app();
     const answer = await choose(surface, "keep");
     expect(answer.status).toBe(200);
+    const details = await (await surface.request("/?report", {}, tls())).text();
+    expect(details).toContain(escapeHtml(KEPT.title));
     for (const page of [
       await answer.text(),
       await (await surface.request("/", {}, tls())).text(),
