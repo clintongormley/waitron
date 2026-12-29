@@ -176,9 +176,10 @@ export const FISCAL_SLOT: FiscalContribution = {
   },
   certificate: {
     diagnose: async (deps, body, now) => {
-      const result = await diagnoseCertificate(deps, body, now);
+      const { details, ...result } = await diagnoseCertificate(deps, body, now);
       return {
         ...result,
+        ...(details === undefined ? {} : { details: { ...details } }),
         binding: { ...result.binding },
         saved: result.saved === null ? null : { ...result.saved },
       };

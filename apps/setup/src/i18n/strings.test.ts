@@ -215,3 +215,34 @@ it.each([
 ])("names the live backup in %s", (locale, name) => {
   expect(t("restore.facts.live_backup", locale)).toBe(name);
 });
+
+it.each([
+  [
+    "en-GB",
+    "Practice sales are never sent to the tax agency.",
+    "Nothing is sent to the tax agency",
+  ],
+  ["es-ES", "Las ventas de práctica nunca se envían a la AEAT.", "No se envía nada a la AEAT"],
+  [
+    "ca-ES",
+    "Les vendes de pràctica no s’envien mai a l’Agència Tributària.",
+    "No s’envia res a l’Agència Tributària",
+  ],
+  [
+    "ca-ES-valencia",
+    "Les vendes de pràctica no s’envien mai a l’Agència Tributària.",
+    "No s’envia res a l’Agència Tributària",
+  ],
+  ["gl-ES", "As vendas de práctica nunca se envían á AEAT.", "Non se envía nada á AEAT"],
+  [
+    "eu-ES",
+    "Praktikako salmentak ez zaizkio inoiz bidaltzen Zerga Agentziari.",
+    "Ez zaio ezer bidaltzen Zerga Agentziari",
+  ],
+])(
+  "says in %s that practice sales are never sent, and in Demo that nothing is",
+  (locale, practice, nothing) => {
+    expect(t("mode.prepare.copy", locale).endsWith(` ${practice}`)).toBe(true);
+    expect(t("mode.demo.copy", locale)).toContain(nothing);
+  },
+);

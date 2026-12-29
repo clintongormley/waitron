@@ -66,6 +66,8 @@ export interface CertificateDiagnosisResult {
   category: (typeof CATEGORIES)[number];
   httpStatus: number | null;
   localFinding: (typeof FINDINGS)[number] | null;
+  /** The venue's calendar day an expired file ended, or a file not valid yet starts. */
+  details?: { date: string };
   cause: "not-established";
 }
 
@@ -159,6 +161,16 @@ function utc(value: unknown): value is string {
   );
 }
 
+function dated(finding: unknown, value: unknown): value is { date: string } {
+  return (
+    (finding === "expired" || finding === "not_yet_valid") &&
+    object(value) &&
+    keys(value, ["date"]) &&
+    typeof value.date === "string" &&
+    utc(`${value.date}T00:00:00Z`)
+  );
+}
+
 const RESULT_FIELDS = [
   "schemaVersion",
   "attemptLabel",
@@ -181,7 +193,10 @@ const RESULT_FIELDS = [
 ];
 
 export function parseCertificateDiagnosisResult(raw: unknown): CertificateDiagnosisResult {
-  if (!object(raw) || !keys(raw, RESULT_FIELDS)) invalidResult();
+  if (!object(raw)) invalidResult();
+  const { details, ...required } = raw;
+  if (!keys(required, RESULT_FIELDS)) invalidResult();
+  if (details !== undefined && !dated(raw.localFinding, details)) invalidResult();
   if (
     raw.schemaVersion !== 1 ||
     typeof raw.attemptLabel !== "string" ||
@@ -265,6 +280,7 @@ export function parseCertificateDiagnosisResult(raw: unknown): CertificateDiagno
     category: knownFinding && member(raw.category, CATEGORIES) ? raw.category : "unknown",
     httpStatus: raw.httpStatus,
     localFinding: member(raw.localFinding, FINDINGS) ? raw.localFinding : null,
+    ...(details === undefined ? {} : { details: { date: details.date } }),
     cause: "not-established",
   };
 }

@@ -112,6 +112,7 @@ describe("real certificate diagnosis through HTTP and the isolated module child"
           nodeId: f.deps.nodeId,
           environment: "preproduction",
           filing: () => true,
+          practice: () => false,
           now: () => clock,
           diagnosisRunner: {
             stop: runner.stop,

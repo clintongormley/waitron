@@ -342,6 +342,7 @@ import { type SetupClockSet, raiseSetupClockSteps } from "./setup-clock-set.js";
 import {
   certificateDutiesEnabled,
   fiscalDrainEnabled,
+  isPreparationBox,
   runFiscalDrain,
 } from "./onboarding-policy.js";
 import { certificateReminderJob } from "./certificate-reminder-worker.js";
@@ -2548,6 +2549,7 @@ async function bootServer(
         nodeId: tradingContext.nodeId,
         environment: config.environment,
         filing: filesRecords,
+        practice: () => isPreparationBox(config) && holders.singletonRole.current === "primary",
         now,
       },
       log,

@@ -98,7 +98,7 @@ describe("setup-mode-screen", () => {
     ]);
     expect(rows.map((row) => text(row))).toEqual([
       "A practice box. Nothing is sent to the tax agency, so it is safe to explore and throw away.",
-      "Enter your real menus, staff and layouts, then practise with test payments. Nothing is sent to the tax agency.",
+      "Enter your real menus, staff and layouts, then practise with test payments. Practice sales are never sent to the tax agency.",
       "Every sale is sent to the tax agency (AEAT). You can't change this later.",
       "",
     ]);

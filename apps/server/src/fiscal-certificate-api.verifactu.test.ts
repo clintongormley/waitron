@@ -113,6 +113,7 @@ describe("the certificate routes with the real Veri*Factu seat", () => {
         nodeId: result.nodeId,
         environment: "preproduction",
         filing: () => true,
+        practice: () => false,
         now: () => new Date("2026-10-18T10:00:00Z"),
       },
       log,

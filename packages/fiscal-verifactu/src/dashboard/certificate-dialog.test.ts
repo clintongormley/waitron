@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { render } from "lit";
 import { EMPTY_REQUIRED, applyTokens } from "@waitron/ui";
 import {
@@ -152,7 +152,7 @@ function closed(dialog: AeatCertificateDialog): Promise<Event> {
 describe("dashboard-aeat-certificate-dialog", () => {
   it("opens from the card with the two required fields and the guides under them", async () => {
     const { dialog } = await open({});
-    const wtDialog = q(dialog, "wt-dialog");
+    const wtDialog = q(dialog, "wt-modal");
     expect(wtDialog.getAttribute("heading")).toBe("Replace AEAT certificate");
     expect(text(dialog.shadowRoot!.querySelector("[data-test=certificate-intro]"))).toBe(
       "Waitron checks the new certificate with AEAT before it replaces the current one. Sales are not affected.",
@@ -169,6 +169,92 @@ describe("dashboard-aeat-certificate-dialog", () => {
     const guides = dialog.shadowRoot!.querySelector("wt-disclosure")!;
     expect(guides.querySelectorAll("[data-test=export-guide]")).toHaveLength(3);
     expect(pass.compareDocumentPosition(guides) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([
+    ["live", {}],
+    ["Preparation", { practice: true as const }],
+  ])(
+    "titles a first certificate Install certificate and says nothing more (%s)",
+    async (_, box) => {
+      const { dialog } = await open({
+        reads: [async () => view({ revision: null, installed: null, ...box })],
+      });
+      expect(q(dialog, "wt-modal").getAttribute("heading")).toBe("Install certificate");
+      expect(q(dialog, "[data-test=certificate-intro]")).toBeNull();
+    },
+  );
+
+  it("keeps the title and drops the first line for a replacement in Preparation", async () => {
+    const { dialog } = await open({ reads: [async () => view({ practice: true })] });
+    expect(q(dialog, "wt-modal").getAttribute("heading")).toBe("Replace AEAT certificate");
+    expect(q(dialog, "[data-test=certificate-intro]")).toBeNull();
+  });
+
+  describe.each([
+    [1280, 448],
+    [390, 382],
+  ])("in a %i px wide browser", (width, expected) => {
+    const original = [innerWidth, innerHeight] as const;
+    beforeEach(() => page.viewport(width, 900));
+    afterEach(() => page.viewport(...original));
+
+    it.each(["en", "es"])(
+      "keeps one width through a chosen file and refusals: %s",
+      async (language) => {
+        setLocale(language);
+        const answers: InstallAnswerView[] = [
+          { outcome: "refused", reason: "passphrase_wrong", field: "passphrase" },
+          { outcome: "refused", reason: "check_failed" },
+        ];
+        const { dialog } = await open({
+          reads: [async () => view({ revision: null, installed: null, practice: true })],
+          install: async () => answers.shift()!,
+        });
+        const root = q(dialog, "wt-modal").shadowRoot!;
+        const shape = () => {
+          const body = root.querySelector<HTMLElement>(".body")!;
+          return {
+            width: root.querySelector("dialog")!.offsetWidth,
+            sideways: body.scrollWidth > body.clientWidth,
+          };
+        };
+        const steady = { width: expected, sideways: false };
+        const seen = { empty: shape() } as Record<string, ReturnType<typeof shape>>;
+
+        await choose(dialog, new File([BYTES], "a.p12"));
+        await fileField(dialog).updateComplete;
+        seen.chosen = shape();
+
+        await type(dialog, "x");
+        await press(dialog);
+        await vi.waitFor(() => expect(passField(dialog).error).not.toBe(""));
+        await passField(dialog).updateComplete;
+        seen.refusedField = shape();
+
+        await type(dialog, "y");
+        await press(dialog);
+        await vi.waitFor(() => expect(actions(dialog).error).not.toBe(""));
+        await actions(dialog).updateComplete;
+        seen.refusedBottom = shape();
+
+        expect(seen).toEqual({
+          empty: steady,
+          chosen: steady,
+          refusedField: steady,
+          refusedBottom: steady,
+        });
+      },
+    );
+  });
+
+  it("opens with focus on its body, and Tab moves to the file", async () => {
+    const { dialog } = await open({});
+    const shown = q(dialog, "wt-modal").shadowRoot!;
+    expect(dialog.shadowRoot!.activeElement?.localName).toBe("wt-modal");
+    expect(shown.activeElement).toBe(shown.querySelector(".body"));
+    await userEvent.keyboard("{Tab}");
+    expect(dialog.shadowRoot!.activeElement).toBe(fileField(dialog));
   });
 
   it("asks for no certificate type: the server reads it from the file", async () => {
@@ -286,8 +372,13 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await press(dialog);
     await vi.waitFor(() => expect(text(save(dialog))).toBe("Checking with AEAT…"));
     expect(save(dialog).disabled).toBe(true);
-    expect(q<HTMLElementTagNameMap["wt-dialog"]>(dialog, "wt-dialog").dismissible).toBe(false);
+    expect(q<HTMLElementTagNameMap["wt-modal"]>(dialog, "wt-modal").dismissible).toBe(false);
     await vi.waitFor(() => expect(install).toHaveBeenCalledTimes(1));
+    const close = vi.fn();
+    dialog.addEventListener("wt-close", close);
+    await userEvent.keyboard("{Escape}");
+    expect(q<HTMLElementTagNameMap["wt-modal"]>(dialog, "wt-modal").open).toBe(true);
+    expect(close).not.toHaveBeenCalled();
     settle({ outcome: "refused", reason: "same", field: "file" });
     await vi.waitFor(() => expect(text(save(dialog))).toBe("Save"));
     expect(save(dialog).disabled).toBe(false);
@@ -369,19 +460,19 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "unreachable",
       { outcome: "refused", reason: "unreachable" },
       "bottom",
-      "Waitron could not reach AEAT. The current certificate is unchanged.",
+      "Waitron could not reach AEAT.",
     ],
     [
       "E5 closed",
       { outcome: "refused", reason: "closed" },
       "bottom",
-      "AEAT closed the connection, so it may have refused this certificate. The current certificate is unchanged.",
+      "AEAT closed the connection, so it may have refused this certificate.",
     ],
     [
       "AEAT's refusal page",
       { outcome: "refused", reason: "not_accepted" },
       "bottom",
-      "AEAT did not accept this certificate. The current certificate is unchanged.",
+      "AEAT did not accept this certificate.",
     ],
     [
       "AEAT's numbered refusal",
@@ -391,7 +482,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
         details: { codigo: "4112", taxpayerNif: "B12345678" },
       },
       "bottom",
-      "AEAT refused this certificate for B12345678 (4112). The current certificate is unchanged.",
+      "AEAT refused this certificate for B12345678 (4112).",
     ],
     [
       "a SOAP fault",
@@ -401,13 +492,23 @@ describe("dashboard-aeat-certificate-dialog", () => {
         details: { faultCode: "env:Client", faultReason: "Codigo[4102]." },
       },
       "bottom",
-      "AEAT answered with an error: env:Client Codigo[4102].. The current certificate is unchanged.",
+      "AEAT answered with an error: env:Client Codigo[4102].",
+    ],
+    [
+      "a SOAP fault whose reason has no full stop",
+      {
+        outcome: "refused",
+        reason: "aeat_fault",
+        details: { faultCode: "env:Client", faultReason: "Codigo[4102]" },
+      },
+      "bottom",
+      "AEAT answered with an error: env:Client Codigo[4102].",
     ],
     [
       "an HTTP error",
       { outcome: "refused", reason: "aeat_http", details: { status: 503 } },
       "bottom",
-      "AEAT answered with HTTP error 503. The current certificate is unchanged.",
+      "AEAT answered with HTTP error 503.",
     ],
     [
       "anything else",
@@ -614,17 +715,14 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it.each([
-    [
-      { outcome: "refused", reason: "not_accepted" },
-      "La AEAT no ha aceptado este certificado. El certificado actual no cambia.",
-    ],
+    [{ outcome: "refused", reason: "not_accepted" }, "La AEAT no ha aceptado este certificado."],
     [
       {
         outcome: "refused",
         reason: "aeat_refused",
         details: { codigo: "4112", taxpayerNif: "B12345678" },
       },
-      "La AEAT ha rechazado este certificado para el NIF B12345678 (4112). El certificado actual no cambia.",
+      "La AEAT ha rechazado este certificado para el NIF B12345678 (4112).",
     ],
   ] satisfies Array<[InstallAnswerView, string]>)(
     "says AEAT's refusal in Spanish (%o)",
@@ -795,7 +893,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await dialog.updateComplete;
     await fileField(dialog).updateComplete;
     expect(fileField(dialog).shadowRoot!.querySelector(".size")!.textContent).toBe("2 kB");
-    expect(q(dialog, "wt-dialog").getAttribute("heading")).toBe(
+    expect(q(dialog, "wt-modal").getAttribute("heading")).toBe(
       "Sustituir el certificado de la AEAT",
     );
     expect(passField(dialog).label).toBe("Contraseña del certificado");
@@ -845,8 +943,8 @@ describe("certificate check self-service choices", () => {
         const sentence =
           refusal.reason === "aeat_http"
             ? language === "en"
-              ? "AEAT answered with HTTP error 403. The current certificate is unchanged."
-              : "La AEAT ha respondido con el error HTTP 403. El certificado actual no cambia."
+              ? "AEAT answered with HTTP error 403."
+              : "La AEAT ha respondido con el error HTTP 403."
             : fallback;
         await vi.waitFor(() => expect(actions(dialog).error).toBe(sentence));
         expect(text(save(dialog))).toBe(t("aeat_certificate.dialog.save"));

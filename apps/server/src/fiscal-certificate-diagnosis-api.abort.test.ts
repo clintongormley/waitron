@@ -68,6 +68,7 @@ describe("diagnosis HTTP disconnect and admission", () => {
           environment: "preproduction",
           now: () => NOW,
           filing: () => true,
+          practice: () => false,
           diagnosisRunner: {
             stop: runner.stop,
             attempt: (work, signal) =>

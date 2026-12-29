@@ -113,6 +113,7 @@ it.each(["installed", "candidate"] as const)(
         nodeId: f.deps.nodeId,
         environment: "preproduction",
         filing: () => true,
+        practice: () => false,
         now: () => NOW,
         diagnosisRunner: {
           stop: runner.stop,

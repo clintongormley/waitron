@@ -10,7 +10,7 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
 } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import {
@@ -67,6 +67,8 @@ const REFUSAL_KEYS: Record<string, AeatCertificateKey> = {
 function refusalOf(answer: InstallAnswerView): CertificateRefusal {
   const details = { ...answer.details };
   if (typeof details.date === "string") details.date = calendarDay(details.date);
+  if (typeof details.faultReason === "string")
+    details.faultReason = details.faultReason.replace(/[.\s]+$/, "");
   const key = Object.hasOwn(REFUSAL_KEYS, answer.reason)
     ? REFUSAL_KEYS[answer.reason]!
     : "aeat_certificate.refused.check_failed";
@@ -222,7 +224,7 @@ export class AeatCertificateDialog extends LitElement {
         composed: true,
       }),
     );
-    this.shadowRoot!.querySelector("wt-dialog")!.closeAfter("saved");
+    this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
   }
 
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
@@ -233,9 +235,11 @@ export class AeatCertificateDialog extends LitElement {
 
   override render(): TemplateResult {
     const action = saveActionState(this.#scope);
-    return html`<wt-dialog
+    const first = this.revision === null;
+    return html`<wt-modal
+      size="compact"
       open
-      heading=${t("aeat_certificate.dialog.title")}
+      heading=${t(first ? "aeat_certificate.install" : "aeat_certificate.dialog.title")}
       .dismissible=${!this.busy}
       .beforeClose=${this.#beforeClose}
       @keydown=${(event: KeyboardEvent) => {
@@ -244,7 +248,11 @@ export class AeatCertificateDialog extends LitElement {
       }}
     >
       <div class="form">
-        <p data-test="certificate-intro">${t("aeat_certificate.dialog.intro")}</p>
+        ${
+          first || this.savedCard?.practice
+            ? nothing
+            : html`<p data-test="certificate-intro">${t("aeat_certificate.dialog.intro")}</p>`
+        }
         ${this.#fields.render({
           busy: this.busy || this.diagnosing,
           pressed: this.feedback.attempted,
@@ -273,7 +281,7 @@ export class AeatCertificateDialog extends LitElement {
           variant="secondary"
           data-test="certificate-cancel"
           ?disabled=${this.busy || this.diagnosing}
-          @click=${() => void this.shadowRoot!.querySelector("wt-dialog")!.requestClose("cancel")}
+          @click=${() => void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel")}
           >${t("aeat_certificate.dialog.cancel")}</wt-button
         >
         <wt-button
@@ -299,6 +307,7 @@ export class AeatCertificateDialog extends LitElement {
               .permissionContinuation=${this.permissionContinuation}
               .candidate=${this.#diagnosisCandidate}
               source="candidate"
+              .fromEditor=${true}
               @diagnosis-edit=${(event: Event) => event.stopPropagation()}
               @wt-close=${(event: Event) => {
                 event.stopPropagation();
@@ -313,7 +322,7 @@ export class AeatCertificateDialog extends LitElement {
             ></dashboard-aeat-certificate-diagnosis>`
           : nothing
       }
-    </wt-dialog>`;
+    </wt-modal>`;
   }
 }
 
