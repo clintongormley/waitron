@@ -523,10 +523,7 @@ export class RecoveryPackDialog extends LitElement {
   }
 
   #keyUsed(event: CustomEvent<MasterKeyUsedDetail>): void {
-    if (this.shown) {
-      const reported = this.#reportUse(this.shown.key);
-      if (this.#overview) this.#pendingUse = reported;
-    }
+    if (this.shown) this.#pendingUse = this.#reportUse(this.shown.key);
     if (!this.#overview && event.detail.action === "copy") return;
     this.used = true;
     this.#scope?.changed();
@@ -649,9 +646,8 @@ export class RecoveryPackDialog extends LitElement {
   }
 
   #shown(shown: { key: string; name: string; url: string; fileName: string }): TemplateResult {
-    const lead = t("master_key_shown.lead");
     return html`<p>
-        <span data-test="shown-lead">${lead}</span
+        <span data-test="shown-lead">${t("master_key_shown.lead")}</span
         >${this.#overview ? " " + t("master_key_shown.earlier") : nothing}
       </p>
       <wt-banner tone="warning"

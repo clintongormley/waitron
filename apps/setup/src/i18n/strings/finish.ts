@@ -482,7 +482,6 @@ export const finishValencia = {
     "L’agent d’impressió d’este servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor en la pàgina de l’agent, en el port 9110 d’aquell ordinador.",
   "done.pack.lead": SETUP_PACK_LEAD["ca-ES-valencia"],
   "done.pack.warning": PACK_WARNING["ca-ES-valencia"],
-  "done.pack.downloaded": PACK_DOWNLOADED["ca-ES-valencia"],
   "done.pack.print": "Imprimix",
   "done.pack.copy_failed": "No s’ha pogut copiar la clau.",
   "done.joining.copy_waiting":

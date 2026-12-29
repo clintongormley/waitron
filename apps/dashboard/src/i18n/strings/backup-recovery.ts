@@ -172,22 +172,12 @@ export const catalanBackupRecovery = {
 
 export const valencianBackupRecovery = {
   "action.decrease": "Reduïx {label}",
-  "todo.dismissed": "Recordatori descartat: {name}",
-  "todo.title": "Pendent de fer",
-  "todo.tills_title": "Caixes",
   "todo.pack":
     "No s’ha descarregat, imprés ni copiat. El necessites per a obrir les còpies de seguretat.",
-  "todo.pack_action": "Descarrega un paquet de recuperació nou",
-  "todo.tills": "Encara no s’ha afegit cap caixa.",
   "todo.tills_action": "Afig una caixa",
   "todo.cards": "Encara no es pot usar cap lector de targetes.",
-  "todo.cards_action": "Connecta un proveïdor",
   "todo.stripe": "Els lectors de targetes no funcionen fins que connectes Stripe.",
-  "todo.stripe_action": "Connecta Stripe",
-  "todo.email": "El servidor no pot enviar tiquets per correu.",
-  "todo.email_action": "Configura el correu",
   "todo.backups": "No hi ha còpies de seguretat fora d’este servidor.",
-  "todo.backups_action": "Configura les còpies",
   "master_key_dialog.taken": "Algú ja ha descarregat, imprés o copiat un paquet de recuperació.",
   "master_key_dialog.text":
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tindre l’ha pogut vore. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
