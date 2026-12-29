@@ -175,7 +175,7 @@ it("account change clears native candidate controls and old copy/evidence", asyn
   const native = passphrase.shadowRoot!.querySelector("input")!;
   expect(native.type).toBe("password");
   const reveal = passphrase.shadowRoot!.querySelector<HTMLElement>(
-    'wt-button[aria-label="Show certificate passphrase"]',
+    'wt-button[aria-label="Show certificate password"]',
   );
   expect(reveal).not.toBeNull();
   reveal!.click();

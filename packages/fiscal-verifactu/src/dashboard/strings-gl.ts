@@ -134,6 +134,20 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.unreadable": "Waitron non pode ler este ficheiro de certificado.",
   "aeat_certificate.refused.old_encryption": "Este ficheiro usa un cifrado antigo.",
   "aeat_certificate.refused.no_private_key": "Este ficheiro non ten chave privada.",
+  "aeat_certificate.go_live.valid_until": "Válido ata o {date}",
+  "aeat_certificate.go_live.expires_on": "Caduca o {date} · quedan {days} días",
+  "aeat_certificate.go_live.after_expiry":
+    "Despois, as vendas continúan, pero non se envían á Axencia Tributaria ata que se instale un novo.",
+  "aeat_certificate.go_live.not_accepted":
+    "A Axencia Tributaria non o aceptou o {date}. Non deu o motivo.",
+  "aeat_certificate.go_live.other_taxpayer": "É do NIF {nif}, non do {taxId}",
+  "aeat_certificate.go_live.valid_from": "Válido só a partir do {date}",
+  "aeat_certificate.go_live.new": "Certificado novo",
+  "aeat_certificate.go_live.another": "Usa outro certificado",
+  "aeat_certificate.go_live.needed":
+    "O servidor necesita o certificado de {name} para enviar as túas vendas á Axencia Tributaria.",
+  "aeat_certificate.go_live.refused_expired": "Este certificado caducou.",
+  "aeat_certificate.go_live.refused_not_yet_valid": "Este certificado aínda non é válido.",
   "aeat_certificate.refused.passphrase_wrong": "Este contrasinal non abre o ficheiro.",
   "aeat_certificate.refused.expired": "Este certificado caducou o {date}.",
   "aeat_certificate.refused.not_yet_valid": "Este certificado só é válido a partir do {date}.",

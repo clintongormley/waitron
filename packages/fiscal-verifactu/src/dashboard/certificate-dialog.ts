@@ -64,13 +64,17 @@ const REFUSAL_KEYS: Record<string, AeatCertificateKey> = {
   check_failed: "aeat_certificate.refused.check_failed",
 };
 
+export function refusalText(reason: string, details: Record<string, string | number>): string {
+  const key = Object.hasOwn(REFUSAL_KEYS, reason)
+    ? REFUSAL_KEYS[reason]!
+    : "aeat_certificate.refused.check_failed";
+  return t(key, details);
+}
+
 function refusalOf(answer: InstallAnswerView): CertificateRefusal {
   const details = { ...answer.details };
   if (typeof details.date === "string") details.date = calendarDay(details.date);
-  const key = Object.hasOwn(REFUSAL_KEYS, answer.reason)
-    ? REFUSAL_KEYS[answer.reason]!
-    : "aeat_certificate.refused.check_failed";
-  return { field: answer.field, message: t(key, details) };
+  return { field: answer.field, message: refusalText(answer.reason, details) };
 }
 
 /**
