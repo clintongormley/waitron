@@ -1514,8 +1514,8 @@ in A129; the receipts are in the profile's header.
 
 The title, the lines under it and whether **Try again** stands there are fixed, chosen by the error
 code from one table (`START_FAILURE_CAUSES`, `apps/server/src/start-failure-cause.ts`), in the
-page's language. The rows and forms for **Recover from backup**, **Set up again**, **Discard this recovery**,
-**Reset this box** and **Go back to Preparation** warn about possible loss. A code the table does not hold gives "Waitron did not start".
+page's language. The rows and forms for **Recover from backup**, **Set up again**, **Discard this recovery**
+and **Reset this box** warn about possible loss. A code the table does not hold gives "Waitron did not start".
 
 Each way out the box allows is a row that opens a page of its own (`/?bookings`, `/?go-back`,
 `/?reset`, `/?discard`, `/?recover`, `/?set-up`, `/?setup`), over HTTPS only. For damaged data or settings, **Open setup**
