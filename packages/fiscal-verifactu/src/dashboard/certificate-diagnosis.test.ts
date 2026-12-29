@@ -458,6 +458,11 @@ it.each([
   expect(JSON.stringify(body)).not.toContain("PRIVATE_FILENAME_719");
 });
 
+const observedLines = (panel: AeatCertificateDiagnosis) =>
+  [...panel.shadowRoot!.querySelectorAll("section[aria-labelledby=diagnosis-observed] p")].map(
+    (line) => line.textContent?.trim(),
+  );
+
 it("missing installed material offers the actual replacement editor and no network check", async () => {
   const { panel } = await mountDiagnosis({}, async (body) =>
     evidence(body, {
@@ -472,6 +477,29 @@ it("missing installed material offers the actual replacement editor and no netwo
   await vi.waitFor(() => expect(q(panel, "diagnosis-copy")).not.toBeNull());
   expect(q(panel, "diagnosis-check").disabled).toBe(true);
   expect(q(panel, "diagnosis-edit").textContent).toContain("Replace certificate");
+  expect(observedLines(panel)).toEqual([
+    "The local checks found a problem with the chosen certificate file.",
+    "No certificate installed.",
+  ]);
+});
+it("says an installed certificate that cannot be used cannot be read, and leaves out Cause", async () => {
+  const { panel, request } = await mountDiagnosis({}, async (body) =>
+    evidence(body, {
+      category: "local-finding",
+      localFinding: "unusable",
+      kind: null,
+      endpointLabel: null,
+    }),
+  );
+  await click(panel, "diagnosis-confirm");
+  await click(panel, "diagnosis-inspect");
+  await vi.waitFor(() => expect(q(panel, "diagnosis-copy")).not.toBeNull());
+  expect(request.mock.calls[0]![2]).toMatchObject({ source: "installed" });
+  expect(observedLines(panel)).toEqual([
+    "The local checks found a problem with the chosen certificate file.",
+    "Waitron cannot read this certificate file.",
+  ]);
+  expect(panel.shadowRoot!.querySelector("#diagnosis-cause")).toBeNull();
 });
 it("native source/file/passphrase edits invalidate evidence without substituting installed material", async () => {
   const { panel, request } = await mountDiagnosis();

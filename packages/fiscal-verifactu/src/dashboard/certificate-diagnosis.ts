@@ -425,8 +425,8 @@ export class AeatCertificateDiagnosis extends LitElement {
       return details
         ? t(`aeat_certificate.refused.${finding}`, { date: calendarDay(details.date) })
         : null;
-    if (finding === "missing" || finding === "unusable")
-      return t("aeat_certificate.diagnosis.no_candidate");
+    if (finding === "missing") return t("aeat_certificate.practice.none_installed");
+    if (finding === "unusable") return t("aeat_certificate.refused.unreadable");
     return t(`aeat_certificate.refused.${finding}` as AeatCertificateKey);
   }
 }
