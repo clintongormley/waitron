@@ -742,7 +742,7 @@ export class RecoveryPackDialog extends LitElement {
           variant="primary"
           ?disabled=${this.busy}
           @click=${() => this.#confirmAgain()}
-          >${t(this.#overview ? "todo.pack_action" : "recovery_pack_dialog.try_again")}</wt-button
+          >${t("recovery_pack_dialog.try_again")}</wt-button
         >
       </wt-form-actions>`;
     if (this.step === "lost" || this.step === "not-kept")

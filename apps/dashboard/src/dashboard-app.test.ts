@@ -14724,9 +14724,22 @@ describe("Still to do on live Overview", () => {
       expect.soft(end).toBeCloseTo(row.getBoundingClientRect().right, 0);
       await page.viewport(390, 900);
       expect(getComputedStyle(row).rowGap).toBe("4px");
+      const bottom = row.querySelector("p")!.getBoundingClientRect().bottom;
+      expect(row.querySelector(".actions")!.getBoundingClientRect().top - bottom).toBe(8);
     } finally {
       await page.viewport(...before);
     }
+  });
+  it("offers Try again when Overview cannot confirm the same pack", async () => {
+    const { api, el, dialog } = await enter(true);
+    vi.mocked(api.markRecoveryPackReceived).mockRejectedValue({ code: "connection.failed" });
+    api.getRecoveryPackStatus = vi.fn().mockRejectedValue(new Error("offline"));
+    pressPack(el);
+    await expect
+      .poll(() =>
+        dialog()?.shadowRoot?.querySelector("[data-test=retry-pack]")?.textContent?.trim(),
+      )
+      .toBe(t("recovery_pack_dialog.try_again"));
   });
   it("reports Copy with the confirmed key and allows Close", async () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);

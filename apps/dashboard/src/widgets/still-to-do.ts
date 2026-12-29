@@ -71,6 +71,11 @@ export class StillToDo extends LitElement {
       p {
         margin: 0;
       }
+      @container (width < 46rem) {
+        .actions {
+          margin-block-start: var(--wt-space-1);
+        }
+      }
       @container (min-width: 46rem) {
         .rows {
           display: grid;
