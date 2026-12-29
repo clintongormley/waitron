@@ -515,7 +515,6 @@ it("identifies a held booking charge without a bill", async () => {
         bookingDate: "2026-12-30",
         tableId: null,
         invoice: { kind: "ticket" },
-        purpose: "deposit",
         delivery: { medium: "email", recipient: "ana@example.com" },
       } as const,
       submissionId: crypto.randomUUID(),

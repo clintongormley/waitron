@@ -200,7 +200,6 @@ export interface BookingPayments {
       paymentId: string;
       submissionId: string;
       recordedBy: string;
-      purpose: "deposit" | "advance";
     },
     issue: () => Promise<{ saleId: string }>,
   ): Promise<{ saleId: string }>;

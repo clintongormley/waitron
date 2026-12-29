@@ -599,6 +599,7 @@ describe("emailing a booking's receipt made a full invoice", () => {
 });
 
 describe("a confirmed booking card payment", () => {
+  useVenueDb(bookingVenue);
   async function charged(
     bookingId: string,
     moved: string,
@@ -613,7 +614,6 @@ describe("a confirmed booking card payment", () => {
       bookingId,
       bookingSubmissionId: submissionId,
       bookingDocument: {
-        purpose: "deposit",
         tableId: null,
         bookingDate: "2026-12-14",
         partySize: 40,
@@ -680,7 +680,6 @@ describe("a confirmed booking card payment", () => {
       const request = {
         ...attempt,
         amount: decimal("10.00"),
-        purpose: "deposit",
         operatorId: venue.adminId,
         invoice: { kind: "ticket" },
         delivery: { medium: "email", recipient: "ana@example.com" },
@@ -754,7 +753,6 @@ describe("a confirmed booking card payment", () => {
             bookingId,
             submissionId,
             amount,
-            purpose: "deposit",
             operatorId: venue.adminId,
             invoice: { kind: "ticket" },
             delivery: { medium: "email", recipient: "ana@example.com" },
@@ -776,6 +774,7 @@ describe("a confirmed booking card payment", () => {
     expect(rows).toMatchObject([
       { workingOrderId: null, paymentRef: paid.paymentRef, state: "captured" },
     ]);
+    expect(rows[0]!.bookingDocument).not.toHaveProperty("purpose");
     if (name === "sumup") expect(rows[0]!.readerDispatchedAt).toEqual(expect.any(String));
     else expect(stripe.lastCreateIntent?.idempotencyKey).toBe(`booking_${submissionId}`);
 
@@ -842,7 +841,6 @@ describe("a confirmed booking card payment", () => {
             bookingId,
             submissionId: key,
             amount: decimal(amount),
-            purpose: "advance",
             operatorId: venue.adminId,
             invoice: { kind: "full", recipient: ACME },
             delivery: { ...delivery, recipient },
@@ -938,9 +936,7 @@ describe("a confirmed booking card payment", () => {
         .select()
         .from(bookingAdvances)
         .where(eq(bookingAdvances.submissionId, attempt.submissionId)),
-    ).toMatchObject([
-      { bookingId, advanceSaleId: first.saleId, purpose: "deposit", recordedBy: venue.adminId },
-    ]);
+    ).toMatchObject([{ bookingId, advanceSaleId: first.saleId, recordedBy: venue.adminId }]);
   });
 
   it("lists the paid receipt as undelivered when its printer has gone", async () => {
@@ -970,6 +966,7 @@ describe("a confirmed booking card payment", () => {
 });
 
 describe("before a booking reader charge", () => {
+  useVenueDb(bookingVenue);
   function prepare(bookingId: string, { full = true, available = true, amount = "3500.00" } = {}) {
     return inTx(venue, (tx) =>
       prepareBookingReaderPayment(

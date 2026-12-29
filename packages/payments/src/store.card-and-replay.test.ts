@@ -350,7 +350,6 @@ describe("booking reader attempts", () => {
         bookingDate: "2026-12-30",
         tableId: null,
         invoice: { kind: "ticket" },
-        purpose: "deposit",
         delivery: { medium: "email", recipient: "ana@example.com" },
       } as const,
       submissionId: crypto.randomUUID(),

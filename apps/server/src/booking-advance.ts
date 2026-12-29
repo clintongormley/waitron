@@ -201,7 +201,6 @@ type BookingReaderRequest = Pick<
 > & {
   submissionId: string;
   delivery: BookingDocumentDelivery;
-  purpose: "advance" | "deposit";
   provider: string;
   readerId?: string;
   deviceProfileId?: string;
@@ -288,7 +287,7 @@ export async function reserveBookingReaderPayment(
   cfg: DeviceRequestConfig,
   req: BookingReaderRequest & { paymentRef: string; readerDispatchedAt?: Date },
 ) {
-  const { submissionId, bookingId, invoice, delivery, purpose, operatorId, ...reader } = req;
+  const { submissionId, bookingId, invoice, delivery, operatorId, ...reader } = req;
   const [saved] = await tx
     .select()
     .from(payments)
@@ -302,7 +301,7 @@ export async function reserveBookingReaderPayment(
       saved.deviceId !== cfg.origin.deviceId ||
       saved.requestedBy !== operatorId ||
       (saved.requestedAmount ?? saved.amount) !== decimalToCents(reader.amount) ||
-      doc?.purpose !== purpose ||
+      doc === null ||
       !isDeepStrictEqual(doc.invoice, invoice) ||
       !isDeepStrictEqual(doc.delivery, delivery)
     )
@@ -318,7 +317,7 @@ export async function reserveBookingReaderPayment(
     bookingId,
     submissionId,
     requestedBy: operatorId,
-    bookingDocument: { ...facts, invoice, delivery, purpose },
+    bookingDocument: { ...facts, invoice, delivery },
   });
   return { replay: false, paymentRef: reader.paymentRef };
 }
@@ -348,35 +347,31 @@ export async function issueCapturedBookingAdvance(
   )
     throw new AppError("submission.id_reused", { submissionId: req.submissionId });
   const { bookingDocument, requestedBy, deviceId } = payment;
-  return seat.recordCaptured(
-    tx,
-    { ...req, purpose: bookingDocument.purpose, recordedBy: requestedBy },
-    async () => {
-      if (payment.state !== "captured" || payment.settledAt === null)
-        throw new AppError("payment.outcome_unknown", {
-          paymentId: req.paymentId,
-          reason: "ambiguous",
-        });
-      const sale = await issueBookingAdvance(
-        tx,
-        deps,
-        { ...cfg, origin: deviceOrigin(deviceId) },
-        {
-          ...bookingDocument,
-          bookingId: req.bookingId,
-          operatorId: requestedBy,
-          amount: centsToDecimal(payment.amount),
-          card: { ...payment, settledAt: payment.settledAt },
-        },
-      );
-      await associatePaymentWithSale(tx, {
-        provider: payment.provider,
-        paymentRef: payment.paymentRef,
-        saleId: sale.saleId,
+  return seat.recordCaptured(tx, { ...req, recordedBy: requestedBy }, async () => {
+    if (payment.state !== "captured" || payment.settledAt === null)
+      throw new AppError("payment.outcome_unknown", {
+        paymentId: req.paymentId,
+        reason: "ambiguous",
       });
-      return sale;
-    },
-  );
+    const sale = await issueBookingAdvance(
+      tx,
+      deps,
+      { ...cfg, origin: deviceOrigin(deviceId) },
+      {
+        ...bookingDocument,
+        bookingId: req.bookingId,
+        operatorId: requestedBy,
+        amount: centsToDecimal(payment.amount),
+        card: { ...payment, settledAt: payment.settledAt },
+      },
+    );
+    await associatePaymentWithSale(tx, {
+      provider: payment.provider,
+      paymentRef: payment.paymentRef,
+      saleId: sale.saleId,
+    });
+    return sale;
+  });
 }
 
 async function issueBookingAdvance(

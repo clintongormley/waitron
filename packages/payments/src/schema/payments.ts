@@ -58,7 +58,6 @@ export const payments = table(
     bookingSubmissionId: id("booking_submission_id"),
     bookingDocument: json<
       Pick<IssueBookingAdvanceRequest, "bookingDate" | "partySize" | "tableId" | "invoice"> & {
-        purpose: "deposit" | "advance";
         delivery: BookingDocumentDelivery;
       }
     >("booking_document"),

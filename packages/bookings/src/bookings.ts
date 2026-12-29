@@ -299,14 +299,14 @@ export const recordCaptured: BookingPayments["recordCaptured"] = (tx, payment, i
     tx,
     payment.bookingId,
     payment,
-    JSON.stringify([payment.bookingId, payment.paymentId, payment.purpose]),
+    JSON.stringify([payment.bookingId, payment.paymentId]),
     issue,
   );
 
 async function issueOnce(
   tx: Transaction,
   id: string,
-  input: Pick<RecordBookingAdvanceInput, "submissionId" | "recordedBy" | "purpose">,
+  input: Pick<RecordBookingAdvanceInput, "submissionId" | "recordedBy">,
   fingerprint: string,
   issue: () => Promise<{ saleId: string }>,
 ): Promise<{ saleId: string }> {
