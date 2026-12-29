@@ -992,6 +992,54 @@ describe("runEntry", () => {
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
   });
 
+  it.each(["button", "timer"] as const)(
+    "returns after one failed start only after a press (%s)",
+    async (source) => {
+      const stateDir = await mkdtemp(join(tmpdir(), "wt-retry-"));
+      onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+      await writeRecoveryState(stateDir, { ...FRESH, failures: 3, level: "recovery" });
+      let page: ReturnType<typeof recoveryApp>;
+      const exit = vi.fn();
+      const d = deps({
+        stateDir,
+        readRecoveryState,
+        writeRecoveryState,
+        exit,
+        serveRecovery: async (app) => {
+          page = app as ReturnType<typeof recoveryApp>;
+        },
+        startServer: async () => {
+          throw new Error("failed start");
+        },
+      });
+      await runEntry(d);
+      if (source === "button") {
+        await page!.request("/recovery-api/retry", { method: "POST" });
+      } else {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const stop = page!.startRetry();
+        try {
+          await vi.advanceTimersByTimeAsync(300_000);
+        } finally {
+          stop();
+          vi.useRealTimers();
+        }
+      }
+      await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
+      await expect(runEntry(d)).rejects.toThrow("failed start");
+      expect(await readRecoveryState(stateDir)).toMatchObject({
+        failures: 1,
+        level: source === "button" ? "recovery" : "normal",
+      });
+      if (source === "button") {
+        await runEntry(d);
+        expect(await (await page!.request("/?box-language=en-GB")).text()).toContain(
+          "Waitron tried again and did not start.",
+        );
+      }
+    },
+  );
+
   it("the recovery page's retry clears the counter and exits, leaving the restart to Docker", async () => {
     let served: Hono | undefined;
     const exit = vi.fn();
@@ -1011,7 +1059,11 @@ describe("runEntry", () => {
     // `await`ed through `waitFor`: with no Node response to hang the exit on (`app.request()` has
     // none), the route fires `onRetry` without awaiting it.
     await vi.waitFor(() => {
-      expect(d.writeRecoveryState).toHaveBeenCalledWith("/state", { ...FRESH, clears: 1 });
+      expect(d.writeRecoveryState).toHaveBeenCalledWith("/state", {
+        ...FRESH,
+        clears: 1,
+        triedAgain: true,
+      });
       expect(exit).toHaveBeenCalledWith(0);
     });
   });
@@ -1854,7 +1906,7 @@ describe("every change to recovery.json happens inside the recovery lock", () =>
     );
     await served!.request("/recovery-api/retry", { method: "POST" });
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
-    expect(volume.current()).toStrictEqual({ ...FRESH, clears: 1 });
+    expect(volume.current()).toStrictEqual({ ...FRESH, clears: 1, triedAgain: true });
     expect(volume.outside).toEqual([]);
   });
 });

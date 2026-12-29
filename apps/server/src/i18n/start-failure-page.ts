@@ -2,6 +2,7 @@ import { BOX_CANNOT_START } from "@waitron/shared";
 import type { WaitingUiLocale } from "./waiting-page.js";
 
 const catalan = {
+  triedAgain: "Waitron ho ha tornat a intentar i no ha arrencat.",
   report: "Informa d’un problema",
   reportSaved:
     "Aquest informe explica amb detall què ha fallat en aquest servidor. Es desa en aquest dispositiu i no s’envia.",
@@ -21,6 +22,7 @@ const catalan = {
 /** The words around the page `../start-failure-page.ts` draws. */
 export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> = {
   "en-GB": {
+    triedAgain: "Waitron tried again and did not start.",
     report: "Report a problem",
     reportSaved:
       "This report says in detail what went wrong on this box. It is saved on this device and is not sent.",
@@ -37,6 +39,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     dataKept: "This box keeps the data it had before the recovery.",
   },
   "es-ES": {
+    triedAgain: "Waitron lo ha intentado de nuevo y no ha arrancado.",
     report: "Informar de un problema",
     reportSaved:
       "Este informe explica en detalle qué ha fallado en este servidor. Se guarda en este dispositivo y no se envía.",
@@ -64,6 +67,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     dataKept: "Este servidor conserva les dades que tenia abans de la recuperació.",
   },
   "gl-ES": {
+    triedAgain: "Waitron volveuno intentar e non arrancou.",
     report: "Informa dun problema",
     reportSaved:
       "Este informe explica en detalle o que fallou neste servidor. Gárdase neste dispositivo e non se envía.",
@@ -80,6 +84,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     dataKept: "Este servidor conserva os datos que tiña antes da recuperación.",
   },
   "eu-ES": {
+    triedAgain: "Waitron berriro saiatu da eta ez da abiarazi.",
     report: "Jakinarazi arazo bat",
     reportSaved:
       "Txosten honek xehetasunez azaltzen du zerk huts egin duen Waitron zerbitzari honetan. Gailu honetan gordetzen da eta ez da bidaltzen.",

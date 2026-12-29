@@ -86,7 +86,7 @@ describe("recovery page idle retry", () => {
     await app.request("/api/node/enrol-self", { method: "POST" });
     expect(onRetry).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
-    expect(onRetry).toHaveBeenCalledWith("normal");
+    expect(onRetry).toHaveBeenCalledWith("automatic");
     await app.request("/recovery-api/retry", { method: "POST" });
     vi.advanceTimersByTime(300_000);
     expect(onRetry).toHaveBeenCalledOnce();
@@ -165,7 +165,7 @@ describe("recoveryApp", () => {
     });
     const answer = await app.request("/recovery-api/retry", { method: "POST" });
     expect(await answer.json()).toEqual({ ok: true });
-    expect(onRetry).toHaveBeenCalledWith("normal");
+    expect(onRetry).toHaveBeenCalledWith("pressed");
   });
 
   it.each([

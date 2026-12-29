@@ -50,6 +50,7 @@ import {
   afterFailure,
   cleared,
   fullDiskAtStart,
+  retryStart,
   readRecoveryState,
   refusedAtStart,
   stayedUpClear,
@@ -394,8 +395,8 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
         ...(reset ? { refusedAtStart: true } : { uncounted: true }),
         logDir: deps.logDir ?? join(rooted.stateDir, LOGS_DIR),
         knownSecrets: await boxSecrets(deps.baseEnv, rooted.stateDir),
-        onRetry: async () => {
-          await persistState(rooted, cleared);
+        onRetry: async (source) => {
+          await persistState(rooted, retryStart(source));
           exit(0);
         },
         freeSpace: () => lowestFreeBytes(dirs, deps.statfs),
@@ -597,8 +598,8 @@ async function runAdmittedEntry(
         logDir,
         knownSecrets: await boxSecrets(deps.baseEnv, deps.stateDir),
         // The exit is the whole retry: Docker's restart policy performs the restart.
-        onRetry: async () => {
-          await persistState(deps, cleared);
+        onRetry: async (source) => {
+          await persistState(deps, retryStart(source));
           exit(0);
         },
         freeSpace: () => lowestFreeBytes([deps.stateDir, deps.venueDir], deps.statfs),

@@ -51,7 +51,7 @@ import {
 } from "./start-failure-page.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { renderStartFailureReport } from "./start-failure-report.js";
-import type { RecoveryLevel, RecoveryState } from "./recovery-state.js";
+import type { RecoveryState } from "./recovery-state.js";
 import {
   readStartFailureBox,
   sellsElsewhere,
@@ -80,7 +80,7 @@ export interface RecoveryDeps {
   logDir: string;
   /** The values masked out of the log tail and the last failure's detail; a rejection hides the log. */
   knownSecrets: () => Promise<readonly string[]>;
-  onRetry: (level: RecoveryLevel) => Promise<void>;
+  onRetry: (source: "pressed" | "automatic") => Promise<void>;
   /** Bytes free on the box's disk, read for each report; null when it cannot be read. */
   freeSpace?: () => Promise<number | null>;
   /** This start could not record its failure, so `failures` does not count it. */
@@ -148,7 +148,7 @@ async function renderPage(
   const lines = (text.red ? formLine(text.red) : "") + text.lines.map(lineOf).join("");
   const retry = text.retry
     ? `<form method="post" action="/recovery-api/retry" class="box-form">
-<button type="submit">${escapeHtml(page.retry)}</button>
+${state.triedAgain ? formLine(START_FAILURE_FRAME_WORDS[locale].triedAgain) : ""}<button type="submit">${escapeHtml(page.retry)}</button>
 </form>\n`
     : "";
   return {
@@ -216,15 +216,18 @@ export function recoveryApp(given: RecoveryDeps) {
   // Names this start, so that an open page can tell a later start's answers from its own.
   const id = randomUUID();
   let restarting = false;
-  const retry = () => {
+  const retry = (source: "pressed" | "automatic") => {
     if (requested) return;
     requested = true;
     clearTimeout(timer);
-    return deps.onRetry("normal");
+    return deps.onRetry(source);
   };
   const arm = () => {
     if (enabled && !requested && !active)
-      timer = setTimeout(() => restartAfterResponse(undefined, retry, deps.log), 300_000);
+      timer = setTimeout(
+        () => restartAfterResponse(undefined, () => retry("automatic"), deps.log),
+        300_000,
+      );
   };
   const startRetry = () => {
     enabled = !deps.refusedAtStart && !deps.state.refused;
@@ -489,7 +492,7 @@ export function recoveryApp(given: RecoveryDeps) {
 
   app.post("/recovery-api/retry", (c) => {
     restarting = true;
-    restartAfterResponse(outgoingOf(c), retry, deps.log);
+    restartAfterResponse(outgoingOf(c), () => retry("pressed"), deps.log);
     if (!c.req.header("Accept")?.includes("text/html")) return c.json({ ok: true });
     c.header("Cache-Control", "no-store");
     return c.html(restartingPage(boxMessageLocale(c)));
