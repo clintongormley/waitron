@@ -90,6 +90,18 @@ from its row ([read more](servers.md#old-box-returns)).
 
 If the list fails to reload after **Remove from venue** or **Clear from list**, choose **Try again** to see the current list before you make another change.
 
+## Start in safe mode {#safe-mode}
+
+If the main box keeps failing to start, open its secure address. If you see **Start in safe mode**,
+choose it, enter an administrator’s password and confirm.
+
+You can still take orders, send them to the kitchen, print and take cash. To take cards, use a
+separate card machine. Bookings stay saved but hidden. Online orders and Waitron Cloud services,
+including Cloud backups and emails, are off.
+
+Safe mode stays on across restarts. When you can pause service, choose **End safe mode** in the
+Dashboard as an administrator and confirm. The box tries to start normally.
+
 ## Reset a Demo or Preparation box {#reset-this-box}
 
 Open the **Servers** page at the box’s own address and choose **Reset this box** from the menu on the **This box** row. You need **Manage boxes**. If a spare is still part of the venue, follow [Remove a spare box](servers.md#remove-a-spare).

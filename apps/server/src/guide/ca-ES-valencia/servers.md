@@ -100,6 +100,21 @@ i afig-lo com a reserva nova. Si és el principal anterior, esborra’l des de l
 Si la llista no es torna a carregar després de **Trau del local** o **Trau de la llista**,
 tria **Torna-ho a provar** per veure-la actualitzada abans de fer cap altre canvi.
 
+## Inicia en mode segur {#safe-mode}
+
+Si el servidor principal falla diverses vegades en arrencar, obri l’adreça segura del servidor.
+Si hi apareix **Inicia en mode segur**, tria esta opció, introduïx la contrasenya
+d’un administrador i confirma.
+
+Pots continuar prenent comandes, enviar-les a la cuina, imprimir i cobrar en efectiu. Per cobrar
+amb targeta, usa un datàfon independent. Les reserves es conserven, però no es veuen.
+Es desactiven les comandes en línia i els serveis de Waitron Cloud, incloses les còpies de
+seguretat i els correus.
+
+El mode segur continua actiu encara que reinicies el servidor. Quan pugues interrompre el servei,
+tria **Acaba el mode segur** al Tauler com a administrador i confirma. El servidor intenta
+arrencar amb normalitat.
+
 ## Restablix un servidor de demostració o de preparació {#reset-this-box}
 
 Obri **Servidors** a l’adreça pròpia del servidor. Al menú de la fila **Este servidor**,

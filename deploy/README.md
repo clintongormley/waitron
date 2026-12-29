@@ -837,9 +837,11 @@ and choose **Restart the box** separately when service can pause. **Waiting for 
 has not taken effect yet. Tills reconnect; check and resend any kitchen send interrupted by the restart.
 Bookings stay saved while the module is off. The other optional module switches remain unavailable.
 
-After repeated failed starts with no known cause, the main box’s recovery page offers **Start without bookings**
-when Bookings is on. Use the secure address and an active administrator's password, then choose
-**Switch Bookings off and start again**, or **Stop** to leave it unchanged. An administrator without a password cannot use this recovery action.
+After repeated failed starts with no known cause, open the main box’s secure address.
+If it offers **Start in safe mode**, choose it, enter an administrator’s password and confirm.
+You can take cash, but connected card readers, bookings, online orders and Waitron Cloud services
+are off. Restarting keeps the box in safe mode. To try a normal start, choose **End safe mode**
+in the Dashboard as an administrator and confirm.
 
 ## Resetting a box
 
