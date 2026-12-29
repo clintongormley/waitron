@@ -30,7 +30,7 @@ import {
 } from "@waitron/payments";
 import type { PaymentRow } from "@waitron/payments";
 import { FakeStripe } from "./testing/fake-stripe.js";
-import { StripeTerminalProvider } from "./provider.js";
+import { StripeTerminalProvider, readerIntentKey } from "./provider.js";
 import { reverseViaStripe } from "./reverse.js";
 import { stripeClient } from "./stripe-client.js";
 import type { StripeClient } from "./client.js";
@@ -1255,6 +1255,21 @@ describe("StripeTerminalProvider.collect with Waitron's reader id", () => {
 
     expect(result.state).toBe("captured");
     expect(await readerOfRow(suite.db, result.paymentRef)).toBe(readerId);
+  });
+});
+
+it("reuses a booking submission’s Stripe key only for retries of that deposit", async () => {
+  const bookingId = randomUUID();
+  const submissionId = randomUUID();
+  await withTransaction(suite.db, async (tx) => {
+    const first = await readerIntentKey(tx, { bookingId, submissionId });
+    expect(first).toBeTruthy();
+    expect(await readerIntentKey(tx, { bookingId, submissionId })).toBe(first);
+    expect(await readerIntentKey(tx, { bookingId, submissionId: randomUUID() })).not.toBe(first);
+    expect(
+      await readerIntentKey(tx, { workingOrderId: bookingId, billPaymentId: submissionId }),
+    ).not.toBe(first);
+    expect(await readerIntentKey(tx, { workingOrderId: submissionId })).not.toBe(first);
   });
 });
 

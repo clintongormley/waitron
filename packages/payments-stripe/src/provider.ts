@@ -57,6 +57,23 @@ function activityOf(db: Database): Activity {
 }
 
 const PROVIDER = "stripe";
+
+export async function readerIntentKey(
+  tx: Transaction,
+  payment:
+    | { workingOrderId: string; billPaymentId?: string }
+    | { bookingId: string; submissionId: string },
+): Promise<string> {
+  if ("bookingId" in payment) return `booking_${payment.submissionId}`;
+  if (payment.billPaymentId !== undefined) return billPaymentIdempotencyKey(payment.billPaymentId);
+  const { workingOrderId } = payment;
+  const cancelled = await countProviderCancelledResolutions(tx, {
+    provider: PROVIDER,
+    workingOrderId,
+  });
+  return workingOrderIdempotencyKey(workingOrderId, cancelled);
+}
+
 const CURRENCY = "eur";
 /** Stripe (stripe@23.0.0, `resources/PaymentIntents.d.ts`): "You can cancel a PaymentIntent object when it's
  * in one of these statuses: requires_payment_method, requires_capture, requires_confirmation,
@@ -169,14 +186,7 @@ export class StripeTerminalProvider implements PaymentProvider {
         deviceProfileId: params.deviceProfileId,
         readerId: params.readerId,
       });
-      if (params.billPaymentId !== undefined) {
-        return billPaymentIdempotencyKey(params.billPaymentId);
-      }
-      const cancelled = await countProviderCancelledResolutions(tx, {
-        provider: PROVIDER,
-        workingOrderId: params.workingOrderId,
-      });
-      return workingOrderIdempotencyKey(params.workingOrderId, cancelled);
+      return readerIntentKey(tx, params);
     });
 
     const outcome = await this.drive(
