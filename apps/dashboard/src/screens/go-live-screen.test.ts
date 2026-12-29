@@ -348,13 +348,94 @@ describe("stopped when the page opens", () => {
     [refused("person_no_email"), "/staff/person/p%2F1"],
     [{ code: "server.unreleased_build", params: {} }, "/box-status"],
     [{ code: "cloud.registration_conflict", params: {} }, "/cloud"],
-    // The time has no page yet, and this page was given no way to sign in.
-    [refused("time_not_synchronised"), undefined],
+
     [refused("person_not_allowed", { person: null }), undefined],
   ])("leads from %o to %s", async (refusal, href) => {
     const m = await stopped(refusal, { personId: "p/1" });
     expect(choice(m)?.href).toBe(href);
     if (!href) expect(choice(m)).toBeNull();
+  });
+
+  it("asks again on confirmation and returns to the details without starting Go live", async () => {
+    const getGoLivePage = vi
+      .fn()
+      .mockResolvedValueOnce({
+        refusal: refused("time_not_synchronised"),
+      })
+      .mockResolvedValue(goLivePage);
+    const goLiveClockChallenge = vi.fn(async () => ({
+      challengeId: crypto.randomUUID(),
+      boxAt: Date.now(),
+    }));
+    const confirmGoLiveClock = vi.fn(async () => ({ result: "confirmed" }));
+    const goLive = vi.fn();
+    const m = await mount(undefined, undefined, {
+      api: {
+        getGoLivePage,
+        goLiveClockChallenge,
+        confirmGoLiveClock,
+        goLive,
+      } as unknown as DashboardApi,
+    });
+    await vi.waitFor(() => expect(choice(m)?.textContent?.trim()).toBe("Check the time"));
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(choice(m)?.textContent?.trim()).toBe("Confirm the time"));
+    expect(m.el.shadowRoot!.textContent).toContain("Time on the box");
+    expect(m.el.shadowRoot!.textContent).toContain("Time on this device");
+    expect(confirmGoLiveClock).not.toHaveBeenCalled();
+    const earliest = Date.now();
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(button(m)).not.toBeNull());
+    expect(goLiveClockChallenge).toHaveBeenCalledTimes(2);
+    const fresh = await goLiveClockChallenge.mock.results[1]!.value;
+    expect(confirmGoLiveClock).toHaveBeenCalledWith(fresh.challengeId, expect.any(Number));
+    expect(vi.mocked(m.el.api.confirmGoLiveClock).mock.calls[0]![1]).toBeGreaterThanOrEqual(
+      earliest,
+    );
+    expect(tick(m).checked).toBe(false);
+    expect(goLive).not.toHaveBeenCalled();
+  });
+
+  async function checkClock(offset: number, result = "confirmed") {
+    const confirmGoLiveClock = vi.fn(async () => ({ result }));
+    const m = await stopped(refused("time_not_synchronised"), {
+      api: {
+        getGoLivePage: async () => ({ refusal: refused("time_not_synchronised") }),
+        goLiveClockChallenge: async () => ({ boxAt: Date.now() - offset, challengeId: "fresh" }),
+        confirmGoLiveClock,
+      } as unknown as DashboardApi,
+    });
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain("Time on the box"));
+    return { m, confirmGoLiveClock };
+  }
+
+  it("does not offer confirmation when the clocks are 31 seconds apart", async () => {
+    const { m } = await checkClock(31_000);
+    expect(choice(m).textContent!.trim()).toBe("Check again");
+    expect(m.el.shadowRoot!.textContent).toContain("The box's time is wrong.");
+  });
+
+  it("withdraws confirmation when both times are wrong", async () => {
+    const { m, confirmGoLiveClock } = await checkClock(0);
+    await userEvent.click(m.find("button.wrong"));
+    expect(m.el.shadowRoot!.textContent).toContain("Please correct the time on this device");
+    expect(choice(m).textContent!.trim()).toBe("Check again");
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(choice(m).textContent!.trim()).toBe("Confirm the time"));
+    expect(confirmGoLiveClock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["same_machine", "This screen is the box itself"],
+    ["boot_unavailable", GENERAL],
+    ["differs", "The box's time is wrong."],
+  ])("keeps the form closed after %s", async (result, message) => {
+    const { m } = await checkClock(0, result);
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(message));
+    expect(button(m)).toBeNull();
+    expect(choice(m).textContent!.trim()).toBe("Check again");
   });
 
   it("says only why, with Cancel and the choice, and sends nothing", async () => {

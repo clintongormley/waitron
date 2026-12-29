@@ -8,7 +8,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { LEAST_TO_FREE } from "../least-to-free.js";
 
 export const DETAILS = "/venue-settings/view/business";
-/** Each action's words, and its own page where it has one. `check_time` has none yet. */
+/** Each action's words, and its own page where it has one. */
 const ACTIONS = {
   try_again: ["cloud.try_again"],
   start_again: ["cloud.restart"],

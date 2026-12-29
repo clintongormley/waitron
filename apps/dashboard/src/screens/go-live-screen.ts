@@ -24,8 +24,10 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import type { DashboardApi } from "../api/client.js";
 import type { GoLiveForm } from "../api/servers-api.js";
-import { codeOf, paramsOf } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
+import { boxTimeWord } from "@waitron/ui/src/i18n/box-time.js";
+import { boxStatusAbsoluteTime } from "./box-status-rows.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
   dashboardReadNotice,
@@ -89,6 +91,15 @@ export class GoLiveScreen extends LitElement {
         display: block;
         font-size: var(--wt-font-size-lg);
       }
+      .wrong {
+        background: none;
+        border: none;
+        padding: 0;
+        text-decoration: underline;
+        cursor: pointer;
+        font: inherit;
+      }
+      .wrong,
       a {
         display: inline-flex;
         align-items: center;
@@ -122,6 +133,8 @@ export class GoLiveScreen extends LitElement {
   @state() private failedRead?: { error: unknown };
   /** Why going live cannot start: above the form's buttons, or alone where there is no form. */
   @state() private refused?: GoLiveError;
+  @state() private clocks?: { box: number; device: number };
+  @state() private clockError = "";
   @state() private understood = false;
   @state() private busy = false;
   /** The certificate's own field says what is wrong. */
@@ -218,6 +231,8 @@ export class GoLiveScreen extends LitElement {
   async #load(retried = false): Promise<void> {
     const generation = ++this.#generation;
     this.#empty();
+    this.clocks = undefined;
+    this.clockError = "";
     this.form = undefined;
     this.failedRead = undefined;
     this.refused = undefined;
@@ -327,12 +342,76 @@ export class GoLiveScreen extends LitElement {
     const { label, page: address } = goLiveAction(action);
     const button = (press: () => unknown) =>
       html`<wt-button variant=${variant} @click=${press}>${label}</wt-button>`;
+    if (action === "check_time") return button(() => this.#checkTime());
     if (action === "try_again" || action === "start_again") return button(() => this.#load());
     const continuation = this.permissionContinuation;
     if (action === "sign_in_administrator")
       return continuation ? button(() => this.#signIn(continuation)) : nothing;
     const page = action === "users" && this.personId ? staffPersonHref(this.personId) : address;
     return page ? html`<wt-button variant=${variant} href=${page}>${label}</wt-button>` : nothing;
+  }
+
+  async #checkTime(confirm = false): Promise<void> {
+    if (this.busy) return;
+    const generation = this.#generation;
+    this.busy = true;
+    this.clockError = "";
+    try {
+      const { challengeId, boxAt } = await this.api.goLiveClockChallenge();
+      if (generation !== this.#generation) return;
+      const device = Date.now();
+      this.clocks = { box: boxAt, device };
+      // Go live uses the same 30 seconds as setup, not the minute allowed on Box status.
+      if (Math.abs(boxAt - device) > 30_000) {
+        this.clockError = t("go_live.time_wrong");
+        return;
+      }
+      if (!confirm) {
+        await this.#focusHeading();
+        return;
+      }
+      const { result } = await this.api.confirmGoLiveClock(challengeId, device);
+      if (generation !== this.#generation) return;
+      if (result === "confirmed") return await this.#load();
+      this.clockError =
+        result === "same_machine"
+          ? t("box_status.clock.admin.set.refused.same_machine")
+          : result === "differs"
+            ? t("go_live.time_wrong")
+            : codeMessage("server.internal");
+    } catch (error) {
+      if (generation !== this.#generation || codeOf(error) === "management_session.proof_required")
+        return;
+      this.clockError = this.#cause(asRefusal(error)).text;
+    } finally {
+      if (generation === this.#generation) this.busy = false;
+    }
+  }
+
+  #times({ box, device }: { box: number; device: number }) {
+    const confirm = !this.clockError;
+    const words = (
+      key: "box_time.check_again" | "box_time.both_wrong" | "box_time.correct_device",
+    ) => boxTimeWord(currentLocale(), key);
+    return html`<p>${t("go_live.time_intro")}</p>
+      <p>${t("go_live.box_time")}<br /><strong>${boxStatusAbsoluteTime(box)}</strong></p>
+      <p>${t("go_live.device_time")}<br /><strong>${boxStatusAbsoluteTime(device)}</strong></p>
+      ${formMessage(this.clockError || t("go_live.time_needed"))}
+      <button
+        class="wrong"
+        ?disabled=${this.busy}
+        @click=${() => {
+          this.clockError = words("box_time.correct_device");
+        }}
+      >
+        ${words("box_time.both_wrong")}
+      </button>
+      <wt-form-actions .stacked=${this.stacked}>
+        ${this.#cancelButton()}
+        <wt-button variant="primary" ?loading=${this.busy} @click=${() => this.#checkTime(confirm)}
+          >${confirm ? t("go_live.confirm_time") : words("box_time.check_again")}</wt-button
+        >
+      </wt-form-actions>`;
   }
 
   #cancelButton() {
@@ -347,7 +426,7 @@ export class GoLiveScreen extends LitElement {
 
   #refusal(error: GoLiveError) {
     const { text, action } = this.#cause(error);
-    return html`<wt-form-actions .error=${text} .stacked=${this.stacked}
+    return html`<wt-form-actions .error=${this.clockError || text} .stacked=${this.stacked}
       >${this.#cancelButton()}${this.#action(action, "primary")}</wt-form-actions
     >`;
   }
@@ -359,7 +438,8 @@ export class GoLiveScreen extends LitElement {
     const cause = this.refused && this.#cause(this.refused);
     // Go live itself tries again.
     const way = cause?.action === "try_again" ? nothing : this.#action(cause?.action, "secondary");
-    const text = this.fieldRefused ? t("go_live.not_started") : (cause?.text ?? "");
+    const text =
+      this.clockError || (this.fieldRefused ? t("go_live.not_started") : (cause?.text ?? ""));
     const link = html`<a href=${DETAILS}>${t("go_live.change")}</a>`;
     return html`<p>${t(certificate === null ? "go_live.lead_no_agency" : "go_live.lead")}</p>
       <p class="business"><strong>${legalName}</strong> ${t("venue_details.tax_id")} ${taxId}</p>
@@ -420,13 +500,15 @@ export class GoLiveScreen extends LitElement {
     return html`<h1>${t("go_live.title")}</h1>
       ${this.#firstRead.render()}
       ${
-        this.failedRead
-          ? dashboardReadNotice(this.failedRead.error, () => this.#load(true))
-          : this.form
-            ? this.#form(this.form)
-            : this.refused
-              ? this.#refusal(this.refused)
-              : nothing
+        this.clocks
+          ? this.#times(this.clocks)
+          : this.failedRead
+            ? dashboardReadNotice(this.failedRead.error, () => this.#load(true))
+            : this.form
+              ? this.#form(this.form)
+              : this.refused
+                ? this.#refusal(this.refused)
+                : nothing
       }`;
   }
 }

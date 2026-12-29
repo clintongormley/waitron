@@ -1,8 +1,8 @@
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 
 /** Routes the server checks with `allowRecoveryCode: false`. */
-const NO_RECOVERY_CODE =
-  /^\/(api\/box\/go-live|management-api\/(handover|box-joins\/[^/]+\/(check|approve)))$/;
+const GO_LIVE = /^\/api\/box\/go-live(?:\/clock\/(?:challenge|confirm))?$/;
+const NO_RECOVERY_CODE = /^\/management-api\/(handover|box-joins\/[^/]+\/(check|approve))$/;
 
 export type FreshSignInContext = { allowRecoveryCode: boolean; passwordOnly?: true; goLive?: true };
 
@@ -60,10 +60,9 @@ export function createFreshSignInGate(options: {
         const context: FreshSignInContext =
           path === "/api/box/shutdown" && method === "POST"
             ? { allowRecoveryCode: false, passwordOnly: true }
-            : {
-                allowRecoveryCode: !NO_RECOVERY_CODE.test(path),
-                ...(path === "/api/box/go-live" ? { goLive: true } : {}),
-              };
+            : GO_LIVE.test(path)
+              ? { allowRecoveryCode: false, goLive: true }
+              : { allowRecoveryCode: !NO_RECOVERY_CODE.test(path) };
         const needed = strictness(context);
         const proofAtStart = proofs[needed];
         const original = body instanceof FormData ? new FormData() : structuredClone(body);
