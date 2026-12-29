@@ -43,7 +43,7 @@ const buttons = (el: TillTableOrderScreen) =>
   window(el).shadowRoot!.querySelectorAll("wt-button, button").length;
 const menuHasFocus = (el: TillTableOrderScreen) => () =>
   el.shadowRoot!.activeElement?.matches("[data-table-menu]") ?? false;
-it("offers Show QR code after Receipt and before New bill", async () => {
+it("offers Show QR code after Print the receipt and before New bill", async () => {
   const receipt = { status: "placed" as const, receiptAvailable: true, hasPayments: true };
   const [first, second] = twoBills();
   const el = await billScreen({ bills: [first!, { ...second!, ...receipt }] });
@@ -51,7 +51,7 @@ it("offers Show QR code after Receipt and before New bill", async () => {
   const rows = [...el.shadowRoot!.querySelectorAll("[data-table-menu-bill] wt-menu-row")];
   const names = rows.map((row) => row.getAttribute("label"));
   const at = names.indexOf("Show QR code");
-  expect(names.slice(at - 1, at + 2)).toEqual(["Receipt copy", "Show QR code", "New bill"]);
+  expect(names.slice(at - 1, at + 2)).toEqual(["Print the receipt", "Show QR code", "New bill"]);
   expect(rows[at]!.hasAttribute("chevron")).toBe(true);
   expect(rows[at]!.querySelector("wt-icon")!.getAttribute("name")).toBe("menu-qr");
 });

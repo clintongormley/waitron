@@ -28,6 +28,17 @@ it.each([
 });
 
 it.each([
+  ["en-GB", "Print the receipt"],
+  ["es-ES", "Imprimir el ticket"],
+  ["ca-ES", "Imprimeix el tiquet"],
+  ["ca-ES-valencia", "Imprimix el tiquet"],
+  ["gl-ES", "Imprime o tícket"],
+  ["eu-ES", "Inprimatu tiketa"],
+])("names the bill's receipt button without calling it a copy in %s", (locale, words) => {
+  expect(t("table.bill_receipt", locale)).toBe(words);
+});
+
+it.each([
   ["en-GB", "Refunded {amount} in cash.", "Refunded {amount} to the card."],
   ["es-ES", "Devueltos {amount} en efectivo.", "Devueltos {amount} a la tarjeta."],
   ["ca-ES", "Retornats {amount} en efectiu.", "Retornats {amount} a la targeta."],
