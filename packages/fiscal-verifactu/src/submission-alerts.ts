@@ -68,6 +68,7 @@ export const fiscalSubmissionDelayedSource: AlertSource = {
         },
         severity: refusal || ageMs >= SUBMISSION_DELAYED_ERROR_MS ? "error" : "warning",
         since: new Date(waiting.oldest).toISOString(),
+        ...(refusal && { screen: "box-status" }),
       },
     ];
   },

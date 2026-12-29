@@ -101,6 +101,7 @@ hora. La solució depèn de la causa:
   del local → Negoci** o registra a l’AEAT l’apoderament del titular.
 - **L’AEAT ha suspès l’accés del negoci (4141):** només l’AEAT ho pot resoldre.
 - **Qualsevol altre codi:** normalment ningú del local no ho pot resoldre. Ho ha de corregir Waitron.
+  Fes servir **Informa d’un problema** per avisar Waitron.
 
 Després, els registres surten en l’intent següent, o abans amb **Torna-ho a provar ara** a
 [Estat del servidor](box-status.md#retry-now).

@@ -92,6 +92,7 @@ the cause:
   Business**, or have its holder registered at AEAT with power to act for the business.
 - **AEAT has suspended the business's access (4141):** only AEAT can clear it.
 - **Any other code:** usually nobody at the venue can clear it. Waitron must correct it.
+  Use **Report a problem** to tell Waitron.
 
 The records then go at the next try, or sooner with **Retry now** on
 [Box status](box-status.md#retry-now).

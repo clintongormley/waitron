@@ -103,7 +103,7 @@ hora. La solución depende de la causa:
   del local → Negocio** o registra en la AEAT el apoderamiento de su titular.
 - **La AEAT ha suspendido el acceso del negocio (4141):** solo la AEAT puede resolverlo.
 - **Cualquier otro código:** normalmente nadie del local puede resolverlo. Lo tiene que corregir
-  Waitron.
+  Waitron. Usa **Informar de un problema** para avisar a Waitron.
 
 Después, los registros salen en el siguiente intento, o antes con **Reintentar ahora** en
 [Estado del servidor](box-status.md#retry-now).
