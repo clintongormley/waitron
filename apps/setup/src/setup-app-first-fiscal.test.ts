@@ -1,3 +1,4 @@
+import { certificateVenue } from "./screens/cert-screen.js";
 import replies from "../../../packages/fiscal-verifactu/src/testing/aeat-replies.json";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { es as setupEs } from "./i18n/strings.js";
@@ -2366,7 +2367,7 @@ it.each([
   await screen(app, "admin");
 });
 
-it("keeps the name the owner typed when switching to Preparation", async () => {
+it.each([true, false])("Preparation keeps only edits (personal %s)", async (personal) => {
   const { app } = await mount({
     intercept(path) {
       if (path === "/setup-api/status")
@@ -2375,22 +2376,21 @@ it("keeps the name the owner typed when switching to Preparation", async () => {
           environment: "preproduction",
           needs: ["venue"],
         });
-      if (path.endsWith("/certificate/inspect"))
-        return Response.json({ taxId: venue.taxId, legalName: "Certificate Company" });
+      if (path.endsWith("/certificate/inspect")) return Response.json(personal ? adviser : company);
     },
   });
   const cert = await certificateFirst(app);
   await selectCertificate(cert, "live");
   clickStep(cert, "next");
   await screen(app, "venue");
-  emit(app, "setup-patch", { patch: { venue: { legalName: "Corrected Company" } } });
+  if (!personal) emit(app, "setup-patch", { patch: { venue: { legalName: "Corrected Company" } } });
   emit(app, "setup-goto", { screen: "mode" });
   clickStep(await screen(app, "mode"), "choose-prepare");
   clickStep(await screen(app, "admin"), "next");
   const preparation = await screen(app, "venue");
   expect(nativeInput(preparation, "taxId").value).toBe("");
   expect(nativeInput(preparation, "taxId").readOnly).toBe(false);
-  expect(nativeInput(preparation, "legalName").value).toBe("Corrected Company");
+  expect(nativeInput(preparation, "legalName").value).toBe(personal ? "" : "Corrected Company");
 });
 
 it.each(["reload", "reconnect", "start empty", "unchanged email", "offline recipient"])(
@@ -2749,5 +2749,85 @@ it.each([
     expect(cutover).toHaveProperty("value", venue.dayCutover);
   } finally {
     setLocale("en-GB");
+  }
+});
+
+const company = { taxId: "B12345674", legalName: "Certificate Company" };
+const bare = { taxId: null, legalName: null };
+const adviser = {
+  ...bare,
+  person: { taxId: "00000000T", legalName: "TEST SAMPLE FIXTURE" },
+};
+
+it("suggests the adviser but claims the company typed over both fields", async () => {
+  const { app, requests } = await mountLive({
+    intercept(path) {
+      if (path.endsWith("/certificate/inspect")) return Response.json(adviser);
+    },
+  });
+  const cert = await certificateFirst(app);
+  await selectCertificate(cert, "adviser");
+  clickStep(cert, "next");
+  const details = await screen(app, "venue");
+  for (const key of ["taxId", "legalName"] as const) {
+    const input = nativeInput(details, key);
+    expect(input.value).toBe(adviser.person[key]);
+    expect(input.readOnly).toBe(false);
+    await userEvent.fill(input, venue[key]);
+  }
+  clickStep(details, "next");
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
+  const saved = { taxId: "B12345674", legalName: "Olive SL" };
+  await expect.poll(() => claims(requests)[0]?.body).toMatchObject({ venue: saved });
+});
+
+it("replaces only the personal suggestions and leaves imported details intact", () => {
+  const session = { ...initial, status: "claimed", environment: "production" } as const;
+  const imported = { ...session, configurationImport: true } as const;
+  const own = { ...adviser, person: { taxId: "X0000000T", legalName: "OWNER TEST" } };
+  const switchToPerson = (draft: typeof company) =>
+    certificateVenue(draft, { ...own }, company, undefined, false, false);
+  expect.soft(switchToPerson(company)).toEqual(own.person);
+  expect(switchToPerson({ ...company, legalName: venue.legalName })).toEqual({
+    legalName: venue.legalName,
+  });
+  for (const id of [own.person, { taxId: "Q0000000J", legalName: "Saved Company" }]) {
+    const saved = { ...session, venue: { ...session.venue, ...id } };
+    const wrong = certificateVenue(saved.venue, company, undefined, saved, false, true);
+    expect(wrong).toMatchObject(company);
+    const next = { ...adviser };
+    const back = certificateVenue(wrong, next, company, saved, false, true);
+    expect.soft(back).toMatchObject(id);
+    expect.soft(certificateVenue(back, { ...adviser }, next, saved, false, true)).toMatchObject(id);
+    if (id === own.person)
+      expect(certificateVenue(wrong, { ...own }, company, saved, false, true)).toMatchObject(id);
+  }
+  const held = certificateVenue(own.person, own, undefined, undefined, false, false);
+  expect(certificateVenue(held, { ...adviser }, own, undefined, false, false)).toEqual(held);
+  const suggested = certificateVenue({}, adviser, undefined, undefined, false, false);
+  expect(suggested).toEqual(adviser.person);
+  expect(certificateVenue(suggested, bare, adviser, undefined, false, false)).toEqual({});
+  for (const typed of [{ legalName: venue.legalName }, { taxId: venue.taxId }]) {
+    const kept = certificateVenue(typed, { ...adviser }, undefined, undefined, false, false);
+    expect(kept).toEqual(typed);
+  }
+  const edited = { ...adviser.person, legalName: "Fixture Test Sample" };
+  const same = certificateVenue(edited, { ...adviser }, adviser, undefined, false, false);
+  expect(same).toEqual(edited);
+  const replace = (draft: typeof company, legalName: string | null = company.legalName) =>
+    certificateVenue(draft, { ...company, legalName }, adviser, undefined, false, false);
+  expect(replace(adviser.person)).toEqual(company);
+  expect(replace(venue)).toEqual(venue);
+  expect(replace({ ...adviser.person, taxId: company.taxId })).toEqual(company);
+  expect.soft(replace({ ...adviser.person, legalName: venue.legalName })).toEqual(company);
+  expect.soft(replace(edited)).toEqual(company);
+  expect(replace(edited, null)).toEqual({ taxId: company.taxId });
+  const first = { ...adviser };
+  expect(certificateVenue(venue, first, undefined, imported, false, true)).toEqual(venue);
+  expect(certificateVenue(venue, company, first, imported, false, true)).toEqual(venue);
+  for (const state of [imported, session]) {
+    expect(certificateVenue(company, { ...adviser }, company, state, false, true)).toEqual(company);
   }
 });

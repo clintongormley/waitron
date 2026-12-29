@@ -5,13 +5,12 @@ you used when exporting it. Demo and Preparation do not ask for this certificate
 
 ## Check your venue details {#venue-details}
 
-When you start an empty live Spanish setup, choose the certificate before entering the venue
-details. Check the tax ID shown from the certificate and correct the legal name if needed. That
-name appears on receipts. To change the certificate's tax ID, go back and choose a certificate
-for the business you are setting up.
+When you start an empty live setup in Spain, choose the certificate before entering the venue
+details. Check the legal name because it appears on receipts. Fill in any missing details.
 
-Type any missing details. If you are self-employed and use a personal certificate, enter your
-legal name. The certificate has no company field.
+With a personal certificate, check both the suggested name and tax ID. If they belong to your
+adviser, replace both with your business’s details. With a company certificate, you can correct
+the name. To change a read-only tax ID, go back and choose the right certificate.
 
 ## Correct a refused file {#refusals}
 

@@ -5,7 +5,19 @@ import type { TLSSocket } from "node:tls";
 import type { MtlsMaterial } from "@waitron/server-kit/testing/mtls.js";
 import forge from "node-forge";
 
+export const personalSubject = {
+  organisation: null,
+  organizationIdentifier: null,
+  commonName: "IGNORE",
+  surname: "TEST SAMPLE",
+  givenName: "FIXTURE",
+  subjectSerial: "IDCES-00000000T",
+};
+
 export interface CandidateOptions {
+  surname?: string | string[];
+  givenName?: string;
+  subjectSerial?: string;
   /** `null` leaves the subject's O out; an array repeats it. */
   organisation?: string | string[] | null;
   /** `null` leaves the subject's organizationIdentifier (2.5.4.97) out; an array repeats it. */
@@ -214,7 +226,9 @@ export function makeAuthority(name: AuthorityName = {}): FixtureAuthority {
         subject.push({ name: "organizationName", value });
       }
       subject.push({ name: "commonName", value: commonName });
-      subject.push({ name: "serialNumber", value: "IDCES-12345678Z" });
+      for (const value of [options.surname ?? []].flat()) subject.push({ type: "2.5.4.4", value });
+      if (options.givenName) subject.push({ type: "2.5.4.42", value: options.givenName });
+      subject.push({ name: "serialNumber", value: options.subjectSerial ?? "IDCES-12345678Z" });
       const signer = options.signedBy === "stranger" ? stranger : authority;
       const cert = sign(
         subject,

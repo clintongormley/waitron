@@ -7,12 +7,11 @@ non se pide este certificado.
 ## Comproba os datos do local {#venue-details}
 
 Se configuras desde cero un local con vendas reais en España, escolle o certificado antes de
-introducir os datos do local. Comproba o NIF que figura no certificado e corrixe o nome legal
-se é preciso. Ese nome aparece nos tíckets. Para cambiar o NIF, volve atrás e escolle un
-certificado do negocio que estás a configurar.
+introducir os datos do local. Revisa o nome legal porque aparece nos tíckets. Completa os datos que falten.
 
-Completa os datos que falten. Se traballas por conta propia e usas un certificado persoal,
-introduce o teu nome legal. O certificado non inclúe un campo para a empresa.
+Cun certificado persoal, revisa o nome e o NIF suxeridos. Se son os do teu asesor,
+substitúeos polos do teu negocio. Cun certificado de empresa, podes corrixir o nome.
+Para cambiar un NIF de só lectura, volve atrás e escolle o certificado correcto.
 
 ## Corrixe un rexeitamento do ficheiro {#refusals}
 

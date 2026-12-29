@@ -104,17 +104,37 @@ export function certificateVenue(
         },
       };
   }
+  const person = identity.person;
+  const otherCompany = person && held?.venue.taxId !== previous?.taxId;
+  const suggested = previous?.person ?? (otherCompany ? previous : undefined);
+  if (suggested) {
+    if (person?.taxId === suggested.taxId && person.legalName === suggested.legalName) return venue;
+    if (venue.taxId === suggested.taxId) delete venue.taxId;
+    if (venue.legalName === suggested.legalName) delete venue.legalName;
+  }
+  if (person) {
+    const empty = !venue.taxId && !venue.legalName;
+    if (empty && !held) return { ...venue, ...person };
+    // Only an applied suggestion may be cleared when the certificate changes.
+    delete identity.person;
+    if (!empty) return venue;
+    return { ...venue, taxId: held!.venue.taxId, legalName: held!.venue.legalName };
+  }
   const sameReplacementTaxId =
-    (replacing || (editing && !previous)) &&
+    (previous?.person ||
+      replacing ||
+      (editing && !previous) ||
+      (held?.configurationImport && !held.newTaxpayer)) &&
     identity.taxId !== null &&
     venue.taxId === identity.taxId;
   const sameIdentity =
     previous?.taxId === identity.taxId && previous.legalName === identity.legalName;
   if (identity.taxId !== null) venue.taxId = identity.taxId;
   else if (previous?.taxId) delete venue.taxId;
-  if (!sameIdentity && !sameReplacementTaxId) {
+  if (!sameIdentity && !(sameReplacementTaxId && venue.legalName)) {
     if (identity.legalName) venue.legalName = identity.legalName;
-    else if (previous?.legalName || (replacing && identity.taxId !== null)) delete venue.legalName;
+    else if (previous?.legalName || ((previous?.person || replacing) && identity.taxId !== null))
+      delete venue.legalName;
   }
   return venue;
 }

@@ -936,7 +936,8 @@ export class SetupApp extends LitElement {
     const previous = this.#certificateIdentity;
     this.#certificateIdentity = undefined;
     const venue = { ...this.draft.venue };
-    if (previous?.taxId) delete venue.taxId;
+    if (previous?.taxId || venue.taxId === previous?.person?.taxId) delete venue.taxId;
+    if (venue.legalName === previous?.person?.legalName) delete venue.legalName;
     if (previous?.legalName && venue.legalName === previous.legalName) delete venue.legalName;
     const draft = { ...this.draft, venue };
     delete draft.aeatCert;

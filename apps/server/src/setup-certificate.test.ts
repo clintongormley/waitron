@@ -7,7 +7,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { ALL_MODULES } from "@waitron/composition";
 import { assertOtherFirstSetupAllowed, START_AGAIN_MARKER_FILE } from "@waitron/provisioning";
-import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
+import {
+  makeAuthority,
+  personalSubject,
+} from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { RC4_CANDIDATE } from "@waitron/fiscal-verifactu/test/openssl-certificates.js";
 import { mountSetup } from "./setup-api.js";
 import { createFirstSetupModuleHost } from "./module-operation-host.js";
@@ -289,7 +292,11 @@ it("opens a certificate before reservation, with one local read at a time", asyn
       params: { field: "pfxBase64", reason: "no_private_key" },
     },
   });
+  const adviser = await post(body(authority.issue(personalSubject).pfx));
+  expect(await adviser.json()).toMatchObject({ person: { taxId: "00000000T" } });
   const claim = await host.owner.claimFirstSetup({ environment: "production", request });
+  const saved = (await host.store.read())!.frozen.request;
+  expect(saved).toMatchObject({ taxId: request.taxId, legalName: request.legalName });
   const held = await post(body(good.pfx));
   expect(held.status).toBe(409);
   expect(await held.json()).toEqual({ error: { code: "setup.attempt_conflict", params: {} } });

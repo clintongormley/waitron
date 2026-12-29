@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { makeAuthority } from "../test/certificate-fixtures.js";
+import { makeAuthority, personalSubject } from "../test/certificate-fixtures.js";
 import {
   KEY_ONLY_CANDIDATE,
   MAC_ACCENTED_CANDIDATE,
@@ -130,6 +130,7 @@ it("maps an unavailable setup check to the whole request", async () => {
 describe("setup certificate identity inspection", () => {
   it("returns only the subject's organisation name and tax number", async () => {
     const certificate = authority.issue({
+      ...personalSubject,
       organisation: "Certificate Company",
       organizationIdentifier: "VATES-B12345674",
     });
@@ -139,7 +140,7 @@ describe("setup certificate identity inspection", () => {
     });
   });
 
-  it("leaves missing organisation fields blank even when the subject names a person", async () => {
+  it("leaves missing organisation fields blank with just a common name and serial", async () => {
     const personal = authority.issue({ organisation: null, organizationIdentifier: null });
     await expect(secret.inspect!(body(personal.pfx))).resolves.toEqual({
       taxId: null,
@@ -156,4 +157,25 @@ describe("setup certificate identity inspection", () => {
       params: { field: "pfxBase64", reason },
     });
   });
+});
+
+it.each(["00000000T", "X0000000T"])(
+  "suggests %s without binding the venue to the adviser",
+  async (taxId) => {
+    const cert = body(authority.issue({ ...personalSubject, subjectSerial: "IDCES-" + taxId }).pfx);
+    await expect(secret.inspect!(cert)).resolves.toEqual({
+      taxId: null,
+      legalName: null,
+      person: { taxId, legalName: "TEST SAMPLE FIXTURE" },
+    });
+    await expect(secret.validate(cert, { taxId: "B12345674" })).resolves.toEqual({
+      ...cert,
+      certKind: "representante",
+    });
+  },
+);
+
+it.each(["00000000R", "B12345674"])("ignores an invalid personal number %s", async (taxId) => {
+  const cert = body(authority.issue({ ...personalSubject, subjectSerial: "IDCES-" + taxId }).pfx);
+  await expect(secret.inspect!(cert)).resolves.toEqual({ taxId: null, legalName: null });
 });

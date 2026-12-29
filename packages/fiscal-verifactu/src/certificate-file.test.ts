@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import forge from "node-forge";
-import { makeAuthority } from "../test/certificate-fixtures.js";
+import { makeAuthority, personalSubject } from "../test/certificate-fixtures.js";
 import { KEY_ONLY_CANDIDATE, RC2_CANDIDATE } from "../test/openssl-certificates.js";
 import { normaliseTaxId, openCertificateFile } from "./certificate-file.js";
 
@@ -182,4 +182,17 @@ describe("openCertificateFile", () => {
     expect(text).not.toContain("ANA GARCIA");
     expect(text).not.toContain("12345678Z");
   });
+});
+
+it.each([
+  { organisation: "ENTITY" },
+  { organizationIdentifier: "VATES-Q0000000J" },
+  { surname: ["TEST", "SAMPLE"] },
+  { givenName: " " },
+  { subjectSerial: "OTHER-00000000T" },
+])("omits a personal suggestion for %j", (change) => {
+  const file = authority.issue({ ...personalSubject, ...change });
+  const result = openCertificateFile(file.pfx, file.passphrase);
+  expect(result.ok).toBe(true);
+  expect(result).not.toHaveProperty("details.person");
 });
