@@ -6,7 +6,7 @@ import type { GoLiveView } from "../api/servers-api.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { LOST, packApi } from "./go-live-pack.test-support.js";
-import type { GoLiveEnded } from "./go-live-progress.js";
+import { UNKNOWN, type GoLiveEnded } from "./go-live-progress.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
 import {
   goLiveApi,
@@ -66,8 +66,7 @@ async function mount(run: Box["run"], props: Props = {}, page: object = goLivePa
     cancelBoxShutdown: vi.fn(async () => ({ phase: "idle" })),
     getStillToDo: vi.fn(() => answer(box.todo)),
   };
-  const back = vi.fn();
-  const done = vi.fn();
+  const [back, done] = [vi.fn(), vi.fn()];
   const { el, host } = await mountWidget<GoLiveScreen>("dashboard-go-live", {
     api: goLiveApi(api),
     venueName: "Casa Delgado",
@@ -108,9 +107,9 @@ describe("a run that failed", () => {
   const address = refused("details_changed", { field: "address" });
   const changed = "Going live failed because somebody changed the restaurant's address.";
   const noRoom = refused("space_low", { freeable: null });
-  const unknown = { code: "server.internal", params: {} };
-  const AGAIN = "Start again";
-  const SEE = "See what takes up space";
+  const counted = { refusal: refused("space_low", { freeable: 5e6 }) };
+  const ADMIN = "Going live failed because only an administrator can go live.";
+  const [AGAIN, SEE] = ["Start again", "See what takes up space"];
   const BAD = "Cannot be used for tax ID B12345674";
   const TAX_ID = "Going live failed because this certificate cannot be used for tax ID B12345674.";
   const renewed = { ...goLivePage, certificate: { ...goLivePage.certificate, revision: "2" } };
@@ -123,13 +122,14 @@ describe("a run that failed", () => {
     // No empty tax ID when the page cannot say which it is.
     ["ended", agency, LOST, GENERAL, AGAIN, BAD],
     ["ended", noRoom, goLivePage, FULL, SEE],
-    ["opened again", noRoom, { refusal: noRoom }, FULL, SEE],
+    ["opened again", noRoom, counted, FULL, "Free up space"],
+    ["opened again", refused("person_not_allowed"), goLivePage, ADMIN, AGAIN],
     ["opened again", noRoom, LOST, FULL, SEE],
     ["opened again", noRoom, goLivePage, FULL, AGAIN],
     ["opened again", noRoom, { refusal: refused("another_box") }, FULL, AGAIN],
     ["ended closed", full.error!, goLivePage, FULL, "Free up space"],
     ["opened again closed", full.error!, goLivePage, FULL, "Free up space"],
-    ["opened again closed", unknown, goLivePage, GENERAL, undefined],
+    ["opened again closed", UNKNOWN, goLivePage, GENERAL, undefined],
   ])(
     "says why, and leads back and to what stops it, or to the form: %s, %o, %o",
     async (how, error, page, line, way, bad?: string, then: object = goLivePage) => {
