@@ -42,13 +42,13 @@ export const correctedByBothBoxes = (tx: Transaction) =>
         where a.code = 'bill.corrected_twice' and ${correctivesOf(sql`x`, sql`s.id`)})
     group by s.id`);
 
-type AdvanceElsewhere = Record<"filed" | "orderId" | "code" | "otherCode", string> &
-  Record<"amount" | "number" | "otherNumber", number>;
+type AdvanceElsewhere = Record<"filed" | "orderId" | "code", string> &
+  Record<"amount" | "number", number> & { otherCode: string | null; otherNumber: number | null };
 const standing = (id: SQL) => sql`coalesce(${standingDocumentId(id, "invoice")}, ${id})`;
 
-/** Each bill here whose receipt takes off a booking payment that has the document `other` too: `code`
- * and `number` name this bill's document, `otherCode` and `otherNumber` that one. */
-const advancesElsewhere = (tx: Transaction, other: SQL, amount: SQL) =>
+/** Each bill here whose receipt takes off booking payments with an `amount`, below 0, on another box:
+ * `code` and `number` name this bill's document, `otherCode` and `otherNumber` the document `other`. */
+const advancesElsewhere = (tx: Transaction, amount: SQL, other: SQL) =>
   tx.all<AdvanceElsewhere>(sql`
     select own.id as filed, own.working_order_id as orderId, -sum(${amount}) as amount,
       mi.code as code, mine.invoice_number as number,
@@ -57,28 +57,34 @@ const advancesElsewhere = (tx: Transaction, other: SQL, amount: SQL) =>
     join sales own on own.working_order_id = p.working_order_id
     join sales mine on mine.id = ${standing(sql`own.id`)}
     join invoice_series mi on mi.id = mine.series_id
-    join sales theirs on theirs.id = ${other}
-    join invoice_series ti on ti.id = theirs.series_id
-    where ${standingDeduction(sql`own.id`, sql`a.advance_sale_id`)} < 0
+    left join sales theirs on theirs.id = ${other}
+    left join invoice_series ti on ti.id = theirs.series_id
+    where ${amount} < 0
     group by own.id`);
+
+const USED_ELSEWHERE = advanceUsedElsewhereSql(sql`a.advance_sale_id`, sql`p.working_order_id`);
 
 /** Each bill here whose booking payment another bill's receipt takes off too. */
 export const advancesUsedTwice = (tx: Transaction) =>
   advancesElsewhere(
     tx,
-    standing(advanceUsedElsewhereSql(sql`a.advance_sale_id`, sql`p.working_order_id`)),
-    standingDeduction(sql`own.id`, sql`a.advance_sale_id`),
+    sql`iif(theirs.id is null, 0, ${standingDeduction(sql`own.id`, sql`a.advance_sale_id`)})`,
+    standing(USED_ELSEWHERE),
   );
 
-/** Each bill here whose booking payment was given back before any bill took it off there. That refund's
- * request is the correction it was filed with (`creditBookingAdvances`); a payment kept has no refund. */
-export const advancesGivenBack = (tx: Transaction) =>
-  advancesElsewhere(
-    tx,
-    sql`(select back.id from refunds r join sales back on back.id = r.submission_id
-      where r.sale_id = a.advance_sale_id)`,
-    sql`theirs.total`,
-  );
+/** Each bill here that takes more off for a booking payment than its receipt still stands at, by money
+ * another box gave back, and no bill there uses it. A tip kept has no refund. A box taken over only
+ * after the bill was sold held that sale, and gave back on that same bill. */
+export function advancesGivenBack(tx: Transaction) {
+  const advance = sql`a.advance_sale_id`;
+  const amount = sql`iif(p.method = 'booking_advance' and ${USED_ELSEWHERE} is null, max(
+    ${standingDeduction(sql`own.id`, advance)} + (select sum(st.total) from sales st
+      where st.id = ${advance} or ${correctivesOf(sql`st`, advance)}),
+    (select -sum(r.applied_amount) from refunds r
+      join handover_activations h on h.source_node_id = r.node_id
+      where r.sale_id = ${advance} and h.activated_at <= own.issued_at)), 0)`;
+  return advancesElsewhere(tx, amount, sql`null`);
+}
 
 /** Two boxes' sales of one bill: `back` came back from another box, `own` is the one the bill holds.
  * A correction that came back is no sale. */
