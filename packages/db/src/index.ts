@@ -227,6 +227,9 @@ export type {
 export {
   billKeptTips,
   receivedBeforeTip,
+  tipUsedOf,
+  tipUsedPrint,
+  tipUsedSql,
   billPaymentKind,
   billPaymentMethod,
   billPayments,
