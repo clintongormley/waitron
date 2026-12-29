@@ -2,13 +2,14 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { TickingClock, baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { progressWord } from "@waitron/ui/src/i18n/progress-words.js";
 import { progressSteps, progressStepsStyles } from "@waitron/ui/src/progress-steps.js";
 import { isRecoveryAnswer } from "@waitron/ui/src/recovery-answer.js";
 import { createWaitCountdown, formatRemaining } from "@waitron/ui/src/wait-countdown.js";
 import type { DashboardApi } from "../api/client.js";
 import type { GoLiveView } from "../api/servers-api.js";
 import { codeOf } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { lacksTheRight, type GoLiveError } from "./go-live-causes.js";
 
@@ -42,11 +43,7 @@ export function goLiveSteps(reached: number, long = false) {
           : (`go_live.${name}` as const);
     return { name, label: t(label), state } as const;
   });
-  return progressSteps(steps, {
-    done: t("go_live.step_done"),
-    working: t("go_live.step_working"),
-    waiting: t("go_live.step_waiting"),
-  });
+  return progressSteps(steps, currentLocale());
 }
 export const ALL_STEPS = STEPS.length;
 
@@ -169,9 +166,9 @@ export class GoLiveProgress extends LitElement {
 
   #announced(): string {
     if (this.longRestart)
-      return `${t("go_live.step_working")} ${t("go_live.restart_long")} ${t("go_live.restart_long_keep")}`;
+      return `${progressWord(currentLocale(), "working")} ${t("go_live.restart_long")} ${t("go_live.restart_long_keep")}`;
     return this.finished
-      .map((step) => `${t("go_live.step_done")} ${t(`go_live.${step}_done`)}`)
+      .map((step) => `${progressWord(currentLocale(), "done")} ${t(`go_live.${step}_done`)}`)
       .join(". ");
   }
 

@@ -38,11 +38,8 @@ import {
   TickingClock,
   type MasterKeyChangeDetail,
 } from "@waitron/ui";
-import {
-  progressSteps,
-  progressStepsStyles,
-  type ProgressState,
-} from "@waitron/ui/src/progress-steps.js";
+import type { ProgressState } from "@waitron/ui/src/i18n/progress-words.js";
+import { progressSteps, progressStepsStyles } from "@waitron/ui/src/progress-steps.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
 import {
@@ -1677,11 +1674,7 @@ export class SetupHandoverScreen extends LitElement {
         steps.flatMap((step) =>
           step ? [{ name: step[0], label: t(step[1]), state: step[2] }] : [],
         ),
-        {
-          done: t("handover.emergency.step_done"),
-          working: t("handover.emergency.step_working"),
-          waiting: t("handover.emergency.step_waiting"),
-        },
+        currentLocale(),
       )}
     </div>`;
   }

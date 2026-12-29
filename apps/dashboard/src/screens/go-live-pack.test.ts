@@ -71,11 +71,7 @@ it("makes one pack when Next is pressed twice, and shows it", async () => {
     [{ locale: "en", newMasterKey: true, pendingOnly: true }],
   ]);
   await expect.poll(() => shownKey(el)?.textContent).toBe(KEY);
-  expect(api.markRecoveryPackReceived).toHaveBeenCalledExactlyOnceWith(
-    4,
-    KEY,
-    expect.any(AbortSignal),
-  );
+  expect(api.markRecoveryPackReceived.mock.calls).toEqual([[4, KEY, expect.any(AbortSignal)]]);
   expect(words(el)).toBe(
     "Recovery pack You need this recovery pack to open your backups. Keep it somewhere safe, away from the box. If you have an earlier recovery pack, keep it: it opens your earlier backups. This recovery pack is shown only once.",
   );
