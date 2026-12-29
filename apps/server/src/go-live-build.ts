@@ -77,7 +77,6 @@ export interface GoLiveRequest {
   personId: string;
   sessionId: string;
   venue: Omit<VenueRequest, "admin">;
-  aeatCert?: unknown;
   email?: unknown;
 }
 
@@ -290,7 +289,7 @@ export async function prepareLive(
       mode: "live",
       ...(await carriedSettings(tx, deps.ring, asked)),
     });
-    const refusal = request.aeatCert === undefined ? deps.certificate?.refusal : undefined;
+    const refusal = deps.certificate?.refusal;
     // One read, so the certificate marked below can only be the one the test is made with.
     const { saved, tested } = await practice.venue.withReadTransaction(async (tx) => ({
       saved: await settings(tx),

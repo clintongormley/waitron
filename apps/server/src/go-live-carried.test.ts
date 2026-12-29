@@ -25,7 +25,7 @@ const carried = (typed: Partial<GoLiveRequest> = {}) => {
 const saveMail = (saved: { url: string; from: string }) =>
   withTransaction(source.db, (tx) => saveSmtpSettings(tx, ring, saved, null));
 
-it("a typed certificate and mail login win over the saved ones", async () => {
+it("a typed mail login wins over the saved one, and a certificate passed beside it does not", async () => {
   await practiceVenue(source);
   await saveMail(parseEmailSettings(mail));
   const value = { pfxBase64: "c2F2ZWQ=", passphrase: "saved", certKind: "sello" };
@@ -34,7 +34,7 @@ it("a typed certificate and mail login win over the saved ones", async () => {
   expect(await carried()).toEqual({ aeatCert: value, email: mail });
   const aeatCert = { pfxBase64: "dHlwZWQ=", passphrase: "typed" };
   const typed = { aeatCert, email: { ...mail, password: "typed" } };
-  expect(await carried(typed)).toEqual(typed);
+  expect(await carried(typed)).toEqual({ aeatCert: value, email: typed.email });
 });
 
 it.each([

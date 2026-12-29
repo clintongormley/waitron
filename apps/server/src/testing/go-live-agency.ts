@@ -1,4 +1,5 @@
-import type { Database } from "@waitron/db";
+import { putCredential, type KeyRing } from "@waitron/credentials";
+import { withTransaction, type Database } from "@waitron/db";
 import { emptyDrainResult, type FiscalContribution } from "@waitron/fiscal";
 import { rowsIn } from "./missing-ids.js";
 
@@ -11,6 +12,14 @@ export const agency = {
 };
 /** The one certificate that needs no real file. */
 export const CERTIFICATE = { pfxBase64: "c3ludGhldGlj", passphrase: "synthetic" };
+/** Saves it, or `value` in its place, where practice holds its certificate. */
+export const saveCertificate = (db: Database, ring: KeyRing, value = CERTIFICATE) =>
+  withTransaction(db, (tx) =>
+    putCredential(tx, ring, {
+      ...{ purpose: "fiscal.aeat", personId: null },
+      value: { ...value, certKind: "sello" },
+    }),
+  );
 
 /** `@waitron/composition` with `agency` in the tax agency's place, for a suite's `vi.mock`. */
 export function withAgency(actual: typeof import("@waitron/composition")) {

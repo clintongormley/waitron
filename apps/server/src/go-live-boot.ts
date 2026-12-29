@@ -143,8 +143,8 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
   };
   let setting = false;
   let run: Run = { status: "idle" };
-  /** When the last run failed; undefined where it was given another certificate than practice's. */
-  let failedWithOwn: string | undefined;
+  /** When the last run failed. */
+  let failedAt = "";
   let closing = false;
   const refuseWhileRunning = () => {
     if (closing) throw new AppError("box.shutdown_in_progress", {});
@@ -171,12 +171,12 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     },
     /** Kept in this process only. */
     certificateRefusal(): GoLiveCertificateRefusal | undefined {
-      if (run.status !== "failed" || failedWithOwn === undefined) return undefined;
+      if (run.status !== "failed") return undefined;
       const { taxId, certificateRevision } = run.pressed;
       const params = run.error.params as Partial<GoLiveRefused>;
       if (params.reason !== "fiscal_test") return undefined;
       const { rejectionCodes = [] } = params;
-      return { certificateRevision, taxId, at: failedWithOwn, rejectionCodes };
+      return { certificateRevision, taxId, at: failedAt, rejectionCodes };
     },
     async setTime(
       personId: string,
@@ -280,7 +280,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
             ? cause
             : { code: "server.internal", params: {} };
           const ended = { code, params };
-          failedWithOwn = request.aeatCert === undefined ? deps.now().toISOString() : undefined;
+          failedAt = deps.now().toISOString();
           run = { status: "failed", error: ended, pressed };
           log("warn", "go_live.failed", {
             errorCode: errnoOf(error) ?? codeOf(error),

@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -11,6 +12,7 @@ import {
   persons,
   readVenue,
   saveVenueFields,
+  taxpayer,
   venueCredentials,
   withTransaction,
   type Database,
@@ -33,7 +35,7 @@ import { createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
 import { createJobRunner } from "./job-runner.js";
 import { copyMigrationsRoot } from "./testing/boot-harness.js";
 import { fullPractice, ring, SESSIONS } from "./testing/full-practice.js";
-import { agency, CERTIFICATE } from "./testing/go-live-agency.js";
+import { agency, CERTIFICATE, saveCertificate } from "./testing/go-live-agency.js";
 import { confirmMasterKey, diskHost, nightHours, sell } from "./testing/go-live.js";
 import { createHourTestClock } from "./testing/hour-test-clock.js";
 import { rowsIn } from "./testing/missing-ids.js";
@@ -71,6 +73,7 @@ async function practiceBox() {
   await writeFile(join(venueDir, VENUE_FILE), "practice");
   const folder = join(stateDir, "scratch/go-live");
   const { administrator } = await fullPractice(source);
+  await saveCertificate(source.db, ring);
   const [{ id: nodeId }] = (await source.db.select({ id: nodes.id }).from(nodes)) as [
     { id: string },
   ];
@@ -145,7 +148,7 @@ async function practiceBox() {
   const request: GoLiveRun = {
     ...{ personId: administrator, sessionId: SESSIONS.ann },
     before: await readDetails(deps),
-    ...{ aeatCert: CERTIFICATE, email: EMAIL },
+    email: EMAIL,
   };
   const saved: BuiltLive[] = [];
   /** Whether the folder was still there at each `clear`. */
@@ -214,7 +217,7 @@ const duringWait = (change: () => Promise<unknown>) => (box: Box) => {
   box.at.wait = async () => void (await change());
 };
 /** The step, what ended the run, whether practice had been asked to stop, and what goes wrong. */
-const steps: [string, string, boolean, (box: Box) => void][] = [
+const steps: [string, string, boolean, (box: Box) => unknown][] = [
   [
     "the claim",
     "fiscal.regime_not_implemented",
@@ -225,7 +228,7 @@ const steps: [string, string, boolean, (box: Box) => void][] = [
     "the certificate",
     "setup.certificate_refused",
     false,
-    ({ request }) => (request.aeatCert = { ...CERTIFICATE, passphrase: "wrong" }),
+    () => saveCertificate(source.db, ring, { ...CERTIFICATE, passphrase: "wrong" }),
   ],
   ["the tax test", "fiscal_test", false, () => (agency.accepts = false)],
   ["the wait", failure.code, false, duringWait(fails)],
@@ -237,6 +240,14 @@ const steps: [string, string, boolean, (box: Box) => void][] = [
   ],
   ["the second look, a payment opened", "money_open", true, duringWait(openPayment)],
   ["the second look, the address corrected", "details_changed", true, duringWait(correctAddress)],
+  ...[{ taxId: "89890001K" }, { legalName: "Another SL" }].map(
+    (change): [string, string, boolean, (box: Box) => unknown] => [
+      `the second look, ${Object.keys(change)[0]} changed`,
+      "details_changed",
+      true,
+      duringWait(async () => source.db.update(taxpayer).set(change)),
+    ],
+  ),
   [
     "the copy",
     "setup.import_hours",
@@ -265,7 +276,7 @@ it.each(steps)(
   "a failure at %s leaves practice selling and nothing behind (%s)",
   async (_step, code, stopped, arrange) => {
     const box = await practiceBox();
-    arrange(box);
+    await arrange(box);
     expect(await box.ending()).toBe(code);
     await box.sellsAgain();
     expect(existsSync(box.folder)).toBe(false);
@@ -316,7 +327,7 @@ it("Cancel on the shutdown page during the wait changes nothing, and the run goe
 it("a failed Go live, refused because Shut down is under way, leaves that Shut down alone", async () => {
   const box = await practiceBox();
   // The fixture's saved logins are not real ones, and Shut down reads the backup's.
-  await source.db.delete(venueCredentials);
+  await source.db.delete(venueCredentials).where(ne(venueCredentials.purpose, "fiscal.aeat"));
   let finish!: () => void;
   box.backup.mockImplementationOnce(
     (signal) =>
@@ -403,7 +414,7 @@ it("live has practice's name and tax ID, whatever others are passed beside them"
 it("another tax ID passed as practice's own makes no live restaurant", async () => {
   const box = await practiceBox();
   Object.assign(box.request.before.venue, OTHER);
-  expect(await box.ending()).toBe("details_changed");
+  expect(await box.ending()).toBe("setup.provisioning_secret_required");
   expect(box.saved).toEqual([]);
   expect(existsSync(box.folder)).toBe(false);
 });

@@ -72,7 +72,7 @@ import { saveSmtpSettings } from "./mail-settings.js";
 import { copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
 import { freePorts } from "./testing/free-ports.js";
 import { fullPractice, ring, SESSIONS, TILLS } from "./testing/full-practice.js";
-import { agency, CERTIFICATE } from "./testing/go-live-agency.js";
+import { agency, saveCertificate as saveSynthetic } from "./testing/go-live-agency.js";
 import { confirmMasterKey, diskHost, nightHours, sell } from "./testing/go-live.js";
 import { createHourTestClock, type HourTestClock } from "./testing/hour-test-clock.js";
 import { mintMasterKey } from "./testing/master-key.js";
@@ -145,7 +145,7 @@ async function liveDeps(
 }
 const asked = (personId: string, over: Partial<GoLiveRequest> = {}): GoLiveRequest => ({
   ...{ personId, sessionId: SESSIONS.ann, venue: pageVenue(practiceRequest()) },
-  ...{ aeatCert: CERTIFICATE, email: EMAIL, ...over },
+  ...{ email: EMAIL, ...over },
 });
 const { signal } = new AbortController();
 
@@ -181,13 +181,15 @@ it("a practice box in use builds a live restaurant beside itself, and after a ha
     await server.close();
     server = undefined;
     const practice = await openVenueDatabase(venueDir);
+    const boxRing = loadKeyRing(await loadBoxEnv({}, stateDir));
+    await saveSynthetic(practice.venue, boxRing);
     await sell(practice.venue, "preproduction");
     const [person] = await practice.venue.select({ id: persons.id }).from(persons);
     server = await start();
 
     const during: number[] = [];
     const deps = await liveDeps(practice, stateDir, {
-      ring: loadKeyRing(await loadBoxEnv({}, stateDir)),
+      ring: boxRing,
       environment: await loadBoxEnv(env, stateDir),
       wait: async (ms) => {
         during.push(await health());
@@ -238,6 +240,7 @@ const LEFT = ["sales", "verifactu_records", "payments", "refunds"];
 /** `fullPractice`, and a refund. No server runs, so a test may write to it. */
 async function practiceInUse(over: Partial<LiveBuildDeps> = {}) {
   const practice = await fullPractice(source);
+  await saveSynthetic(source.db, ring);
   const [sale] = await source.db.select({ id: sales.id }).from(sales);
   const cash = { saleId: sale!.id, method: "cash", amount: 1000, settledAt: "2026-12-20" } as const;
   const [tender] = await source.db.insert(tenders).values(cash).returning({ id: tenders.id });
@@ -486,7 +489,7 @@ it("a person who is not there is refused", async () => {
   );
 });
 
-const UNTYPED = { aeatCert: undefined, email: undefined };
+const UNTYPED = { email: undefined };
 const ofVenue = (over: Partial<GoLiveRequest["venue"]>) => ({
   venue: { ...pageVenue(practiceRequest()), ...over },
 });
@@ -558,6 +561,21 @@ it("an expired certificate in practice is refused as setup refuses it", async ()
   expect(waits).toEqual([]);
 });
 
+it("a certificate in practice that is not valid yet is refused before any wait", async () => {
+  const practice = await practiceInUse();
+  const { pfx, passphrase } = makeAuthority().issue({
+    organizationIdentifier: "VATES-B12345674",
+    notBefore: new Date("2099-01-01T00:00:00Z"),
+    notAfter: new Date("2100-01-01T00:00:00Z"),
+  });
+  await saveSynthetic(source.db, ring, { pfxBase64: pfx.toString("base64"), passphrase });
+  await expect(practice.prepare()).rejects.toMatchObject({
+    code: "setup.certificate_refused",
+    params: { reason: "not_yet_valid" },
+  });
+  expect(waits).toEqual([]);
+});
+
 const NOT_ACCEPTED = "fiscal.certificate_not_accepted";
 /** Practice with an installed certificate, which the tax agency's test answers with `code`. */
 async function certificateTested(code: string) {
@@ -584,33 +602,31 @@ async function certificateTested(code: string) {
 
 it("the tax agency does not accept practice's certificate: its card says since when", async () => {
   const practice = await certificateTested(NOT_ACCEPTED);
-  await expect(practice.prepare({ aeatCert: undefined })).rejects.toMatchObject({
+  await expect(practice.prepare()).rejects.toMatchObject({
     params: { reason: "fiscal_test", rejectionCodes: [NOT_ACCEPTED] },
   });
   const notAcceptedAt = new Date(clock.wall()).toISOString();
   expect(await practice.card()).toMatchObject({ notAcceptedAt });
   agency.code = "1161";
-  await expect(practice.prepare({ aeatCert: undefined })).rejects.toThrow();
+  await expect(practice.prepare()).rejects.toThrow();
   expect(await practice.card()).not.toHaveProperty("notAcceptedAt");
   agency.code = NOT_ACCEPTED;
-  await expect(practice.prepare({ aeatCert: undefined })).rejects.toThrow();
-  agency.accepts = true;
-  await (await practice.prepare({ aeatCert: CERTIFICATE })).close();
+  await expect(practice.prepare()).rejects.toThrow();
   expect(await practice.card()).toMatchObject({ notAcceptedAt });
-  await (await practice.prepare({ aeatCert: undefined })).close();
+  agency.accepts = true;
+  await (await practice.prepare()).close();
   expect(await practice.card()).not.toHaveProperty("notAcceptedAt");
 });
 
-it.each<[string, string, unknown, ((install: () => Promise<string>) => Promise<unknown>)?]>([
-  ["a file sent with the press is the one not accepted", NOT_ACCEPTED, CERTIFICATE],
-  ["the answer is another code", "4112", undefined],
-  ["the tax agency does not answer", NOT_ACCEPTED, undefined, () => Promise.reject(new Error())],
-  ["another is installed during the test", NOT_ACCEPTED, undefined, (install) => install()],
-])("the installed certificate is not marked when %s", async (_when, code, aeatCert, during) => {
+it.each<[string, string, ((install: () => Promise<string>) => Promise<unknown>)?]>([
+  ["the answer is another code", "4112"],
+  ["the tax agency does not answer", NOT_ACCEPTED, () => Promise.reject(new Error())],
+  ["another is installed during the test", NOT_ACCEPTED, (install) => install()],
+])("the installed certificate is not marked when %s", async (_when, code, during) => {
   const practice = await certificateTested(code);
   let replaced: string | undefined;
   agency.during = async () => (replaced = (await during?.(practice.install)) as string);
-  await expect(practice.prepare({ aeatCert })).rejects.toMatchObject({
+  await expect(practice.prepare()).rejects.toMatchObject({
     params: { reason: "fiscal_test" },
   });
   const [newest] = rowsIn(source.db, "verifactu_certificates").slice(-1);
@@ -647,7 +663,7 @@ it("refuses partial mail settings before waiting even with a saved login", async
 it("a tax agency test that does not apply does not end the run", async () => {
   const practice = await practiceInUse();
   const london = { country: "GB", fiscalTerritory: "GB-vat", timeZone: "Europe/London" };
-  const prepared = await practice.prepare({ ...ofVenue(london), aeatCert: undefined });
+  const prepared = await practice.prepare(ofVenue(london));
   await prepared.close();
   expect(prepared.nodeId).toMatch(/^[0-9a-f-]{36}$/);
 });

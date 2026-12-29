@@ -8043,8 +8043,8 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
 - It is made in `scratch/go-live`, which each try empties first. A start empties `scratch/` too,
   clearing a run cut short, unless `scratch` is a link or a delete fails (`scratch.ts`). Test: "the
   folder starts empty and is readable by its owner only".
-- A run only reads practice's database (no test checks all of it), but for one mark: when no
-  certificate was sent and the tax agency's test ends in `fiscal.certificate_not_accepted`, the
+- A run only reads practice's database (no test checks all of it), but for one mark: when
+  the tax agency's test ends in `fiscal.certificate_not_accepted`, the
   installed certificate that was tested is marked with the date, which the page's address gives as
   `certificate.installed.notAcceptedAt`. The Dashboard's certificate card does not show it in
   Preparation. A later test with the installed certificate that the agency answers in any other way removes the mark. The agency's
@@ -8066,8 +8066,9 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   opened just after the first has its name; the names differ".
 - Each try's tax agency test files under a random series code, so tries within one minute do not
   repeat an invoice number. Test: "a failed run is tried again %s, under another test invoice number".
-- The mail login comes from practice unless typed, and so does the certificate if country and tax ID
-  match. A press always uses practice's country and tax ID; only a direct call to `prepareLive`
+- The mail login comes from practice unless typed. The certificate is always the one practice has
+  saved, and only if country and tax ID match; one sent with the press is ignored. Test: "a press that
+  carries another certificate uses the one practice has saved" in `go-live-api.boot.test.ts`. A press always uses practice's country and tax ID; only a direct call to `prepareLive`
   can differ. `finish()` reads both again, since the wait takes minutes: a new mail login goes into live, a
   new certificate is refused, because the tax agency's test was made with the other. Test: "a
   certificate replaced in practice during the wait is refused: the test was made with the other".

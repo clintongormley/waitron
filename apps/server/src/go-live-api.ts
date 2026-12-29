@@ -16,7 +16,7 @@ import type { GoLiveRun } from "./go-live.js";
 import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
 import { readFirstFiscalBody } from "./setup-first-fiscal-api.js";
-import { asObject, asString, invalidRequest } from "./setup-request-fields.js";
+import { asObject, asString } from "./setup-request-fields.js";
 
 const GO_LIVE_PATH = "/api/box/go-live";
 
@@ -35,26 +35,21 @@ const run = createErrorBoundary(
   "go_live.failed",
 );
 
-/** `shown` is the name and tax ID the page showed; practice's own are the ones used. A certificate or
- * a mail server left out are the ones practice has saved. */
+/** `shown` is the name and tax ID the page showed; practice's own are the ones used, with
+ * its saved certificate, and its saved mail server where none is sent. */
 async function parseDetails(
   raw: unknown,
   look: ServerGoLive["look"],
 ): Promise<Omit<GoLiveRun, "personId" | "sessionId">> {
-  const { aeatCert, email, shown } = asObject(raw, "body");
+  const { email, shown } = asObject(raw, "body");
   const before = await look();
   const page = asObject(shown, "shown");
   const legalName = asString(page.legalName, "legalName");
   const taxId = asString(page.taxId, "taxId");
   refuseChanged(before, { ...before, venue: { ...before.venue, legalName, taxId } });
-  const { venue, contribution } = checkedForLive(before);
-  const { provisioningSecret } = contribution;
-  if (aeatCert !== undefined) {
-    if (!provisioningSecret?.required("production")) invalidRequest("aeatCert");
-    await provisioningSecret.validate(aeatCert, { taxId: venue.taxId });
-  }
+  checkedForLive(before);
   if (email !== undefined) parseEmailSettings(asObject(email, "email"));
-  return { before, aeatCert, email };
+  return { before, email };
 }
 
 export function mountGoLiveApi(
@@ -152,7 +147,7 @@ export function mountGoLiveApi(
   app.post(GO_LIVE_PATH, (c) =>
     run(c, log, async () => {
       const { personId, sessionRowId } = await proven(c);
-      // Room for the largest certificate, in base64.
+      // Room for a page opened before an upgrade, which still sends its certificate.
       const details = await parseDetails(await readFirstFiscalBody(c, 256 * 1024), goLive.look);
       // Stopping practice waits for this request to be answered.
       goLive.start({ personId, sessionId: sessionRowId, ...details });

@@ -32,7 +32,7 @@ import { readRecoveryState, writeRecoveryState } from "../recovery-state.js";
 import { checkUpgradeSale } from "../upgrade-sale.js";
 import { copyMigrationsRoot, httpsVia } from "./boot-harness.js";
 import { freePorts } from "./free-ports.js";
-import { CERTIFICATE } from "./go-live-agency.js";
+import { saveCertificate } from "./go-live-agency.js";
 import { diskHost, sell } from "./go-live.js";
 import { createHourTestClock } from "./hour-test-clock.js";
 import { clockServiceAnswer, synchronisedBoxHost } from "./synchronised-box-host.js";
@@ -124,6 +124,7 @@ beforeAll(async () => {
   personId = (await practice.venue.select().from(persons))[0]!.id;
   const keyId = (await currentDiskKeyId(practice.venue))!;
   slot = `${nodeId}/${keyId}`;
+  await saveCertificate(practice.venue, loadKeyRing(await boxEnv()));
   await practice.close();
   // Setup writes it only where the disk is encrypted.
   await writeDiskRoot(stateDir, keyId, Buffer.alloc(32, 7));
@@ -180,7 +181,7 @@ export async function goLive(
   };
   const before = await readDetails(deps);
   const run = createGoLive(deps).run(
-    { before, personId, sessionId: randomUUID(), aeatCert: CERTIFICATE },
+    { before, personId, sessionId: randomUUID() },
     { ...keep, save: async (built) => (at("after the check"), save(keep, built, practice)) },
   );
   const live = await run

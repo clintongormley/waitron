@@ -31,14 +31,14 @@ async function savedMailLogin(tx: Transaction, ring: KeyRing) {
   }
 }
 
-/** What was typed, and what practice has saved where nothing was. */
+/** Practice's saved certificate, and the mail login typed or, where none was, saved. */
 export async function carriedSettings(
   tx: Transaction,
   ring: KeyRing,
-  { venue, aeatCert, email }: GoLiveRequest,
+  { venue, email }: GoLiveRequest,
 ): Promise<{ aeatCert: unknown; email: unknown }> {
   return {
-    aeatCert: aeatCert === undefined ? await savedCertificate(tx, ring, venue) : aeatCert,
+    aeatCert: await savedCertificate(tx, ring, venue),
     email: email === undefined ? await savedMailLogin(tx, ring) : email,
   };
 }
