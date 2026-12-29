@@ -93,11 +93,14 @@ export class RfcommTransport implements Transport {
             this.channels.set(address, channel);
             return resolve();
           }
-          // Only a failure to start the interpreter names the system call.
-          if (error.syscall !== undefined) {
+          // A failure to kill a running helper names its system call too, and bytes may have left.
+          if (error.syscall?.startsWith("spawn")) {
             return reject(
-              new Error(
-                `bluetooth printer ${printer.id}: could not run ${this.python}: ${error.message}`,
+              new PrintSendError(
+                "print_job.could_not_connect",
+                new Error(
+                  `bluetooth printer ${printer.id}: could not run ${this.python}: ${error.message}`,
+                ),
               ),
             );
           }

@@ -123,11 +123,8 @@ async function writeToDevicePath(
   }
   // Never create a regular file in place of a disconnected printer.
   const device = await open(printer.devicePath, constants.O_WRONLY | constants.O_TRUNC).catch(
-    (error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT" || error.code === "ENODEV" || error.code === "ENXIO") {
-        throw new PrintSendError("print_job.could_not_connect", error);
-      }
-      throw error;
+    (error: Error) => {
+      throw new PrintSendError("print_job.could_not_connect", error);
     },
   );
   try {

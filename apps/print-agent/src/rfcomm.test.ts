@@ -1,9 +1,10 @@
+import { ChildProcess } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type PrinterTarget, PrintSendError, printSendFailureCode } from "@waitron/print-agent";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RfcommTransport } from "./rfcomm.js";
 
 const ADDRESS = "5A:4A:45:D4:FB:BB";
@@ -317,6 +318,26 @@ describe("RfcommTransport", () => {
     const sent = new RfcommTransport({ python: missing }).send(target(), new Uint8Array([0x41]));
     await expect(sent).rejects.toThrow(`bluetooth printer p1: could not run ${missing}`);
     await expect(sent).rejects.toThrow(/ENOENT/);
+    expect(await sent.catch(printSendFailureCode)).toBe("print_job.could_not_connect");
+  });
+
+  it("stays uncertain when a helper that has the bytes cannot be killed", async () => {
+    process.env.WT_RFCOMM_HANG = "1";
+    const kill = vi.spyOn(ChildProcess.prototype, "kill").mockImplementation(function (
+      this: ChildProcess,
+    ) {
+      this.emit(
+        "error",
+        Object.assign(new Error("kill EPERM"), { code: "EPERM", syscall: "kill" }),
+      );
+      return false;
+    });
+    const sent = new RfcommTransport({ python: stub, timeoutMs: 200, graceMs: 200 });
+    const code = await sent.send(target(), new Uint8Array([65])).catch(printSendFailureCode);
+    kill.mockRestore();
+    process.kill(Number(await readFile(join(out, "pid"), "utf8")), "SIGKILL");
+    expect(await readFile(join(out, "stdin"), "utf8")).toBe("A");
+    expect(code).toBe("print_job.delivery_failed");
   });
 
   it("kills a helper past twice the timeout plus the grace period and forgets its channel", async () => {

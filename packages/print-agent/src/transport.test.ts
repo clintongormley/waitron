@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -214,6 +214,27 @@ describe("UsbTransport", () => {
       await new UsbTransport().send(printer, new Uint8Array([1])).catch(printSendFailureCode),
     ).toBe("print_job.could_not_connect");
   });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "could not connect when the USB device refuses to be opened, but not once writing began",
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), "waitron-usb-"));
+      cleanups.push(() => rm(dir, { recursive: true, force: true }));
+      const printer = target({ transport: "usb", devicePath: join(dir, "lp0") });
+      const send = () =>
+        new UsbTransport().send(printer, new Uint8Array([1])).catch(printSendFailureCode);
+      const handle = await open(printer.devicePath!, "w");
+      await handle.close();
+      const write = vi
+        .spyOn(Object.getPrototypeOf(handle) as typeof handle, "writeFile")
+        .mockRejectedValue(Object.assign(new Error("unplugged"), { code: "ENODEV" }));
+      cleanups.push(() => Promise.resolve(write.mockRestore()));
+      expect(await send()).toBe("print_job.delivery_failed");
+      await chmod(printer.devicePath!, 0o444);
+      expect(await send()).toBe("print_job.could_not_connect");
+      expect(write).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("rejects a usb printer with no device path", async () => {
     await expect(
