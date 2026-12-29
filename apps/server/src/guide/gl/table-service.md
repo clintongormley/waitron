@@ -398,6 +398,8 @@ Toca **Abertas** e escolle **Pagadas** para buscar contas cobradas ou **Listas p
 Para buscar un pagamento, toca **Contas** a carón do estado e escolle **Pagamentos**. Toca **Estado**
 para ver só as **Devolucións** ou consultar un pagamento co estado **Fallou** ou **Rexeitado**.
 
+Se devolves todo ou parte do importe dun pedido de mostrador xa cobrado antes de entregalo e non queda nada por cobrar, **Abertas** mostra o prezo reducido. **Devolución** indica canto devolviches, incluída a propina que devolviches co pedido.
+
 Busca o importe que figura no extracto do cliente, coa propina incluída. Se só sabes a hora,
 escribe 21:15 para ver os pagamentos das 21:05 ás 21:25. Toca un pagamento para abrir a conta ou o tícket.
 Se un pedido cancelado non ten conta nin tícket, o pagamento segue na lista pero non se pode abrir.

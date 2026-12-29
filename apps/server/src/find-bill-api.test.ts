@@ -1,3 +1,8 @@
+import { advanceBills } from "./testing/advance-bills.js";
+import { saleOf } from "./testing/full-invoice-give-back.js";
+import { listCounterWaiting } from "./working-order-counter.js";
+import { openedCorrection } from "./testing/invoice-correction.js";
+import { listAdjustmentReasons } from "@waitron/adjustments";
 import { printed, payInCash, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { sql } from "drizzle-orm";
@@ -19,7 +24,14 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { persons, tillSessions, setProfileAdmission } from "@waitron/identity";
 import { createDepartment, setProfileServiceAccess } from "@waitron/venue-service";
 import { endSessionsNotAdmitted } from "./device.js";
-import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import {
+  inTx,
+  seatedWith,
+  send,
+  placedCounterBillMovedTo,
+  takeContribution,
+  refundAsManager,
+} from "./testing/bill-venue.js";
 import {
   collect,
   contribute,
@@ -316,6 +328,91 @@ describe("Find a bill list routes", () => {
       },
     });
   });
+  const { giveBack } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const openRows = async () =>
+    (await get("/api/transactions?type=open")).json.rows as { bill?: unknown }[];
+
+  it("Open follows a cash refund before handover", async () => {
+    const id = await placedIssuedBill(venue, "Small beer");
+    expect((await collect(venue, id, "3.00")).status).toBe(200);
+    const sale = await saleOf(venue, id);
+    for (const [amount, priceAfterRefunds, refunded] of [
+      ["1.00", "2.00", "-1.00"],
+      ["2.00", "0.00", "-3.00"],
+    ] as const) {
+      await giveBack(sale, amount);
+      expect(await listCounterWaiting({ db: venue.db })).toMatchObject([
+        { id, total: priceAfterRefunds },
+      ]);
+      expect((await get("/api/transactions?type=refund&preset=any")).json.rows).toContainEqual(
+        expect.objectContaining({ amount: "-" + amount }),
+      );
+      expect
+        .soft(await openRows())
+        .toMatchObject([
+          { bill: { workingOrderId: id, total: "3.00", priceAfterRefunds, refunded } },
+        ]);
+    }
+  });
+
+  it("Open keeps the full price when a returned contribution was replaced before settlement", async () => {
+    const id = await placedIssuedBill(venue, TORTE);
+    const payment = await takeContribution(venue, id, "5.00");
+    expect((await refundAsManager(venue, id, payment, "5.00")).status).toBe(200);
+    expect((await collect(venue, id, "18.00")).status).toBe(200);
+    const rows = await openRows();
+    expect(rows).toMatchObject([
+      { bill: { workingOrderId: id, total: "18.00", stillOwed: "0.00" } },
+    ]);
+    expect(rows[0]!.bill).not.toHaveProperty("refunded");
+  });
+
+  it("Open keeps an unfinished correction separate from the paid order", async () => {
+    const id = await placedIssuedBill(venue, TORTE);
+    expect((await collect(venue, id, "18.00")).status).toBe(200);
+    const sale = await saleOf(venue, id);
+    const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+    const override = { personId: venue.adminId, pin: "1234" };
+    const correction = await openedCorrection(
+      venue,
+      sale,
+      {
+        submissionId: randomUUID(),
+        gross: "5.50",
+        reasonId: reason!.id,
+        note: "Overcharged",
+        expectedSplit: [{ rate: "10.00", base: "5.00", tax: "0.50" }],
+        override,
+      },
+      venue.cookie,
+    );
+    const paid = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/invoice-corrections/${correction}/cash`,
+      { submissionId: randomUUID(), amount: "3.00", override },
+    );
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const rows = await openRows();
+    expect(rows).toContainEqual(
+      expect.objectContaining({ correction: expect.objectContaining({ left: "2.50" }) }),
+    );
+    const bill = rows.find((row) => row.bill)!.bill;
+    expect(bill).toMatchObject({ total: "18.00", stillOwed: "0.00" });
+    expect(bill).not.toHaveProperty("refunded");
+  });
+
+  it("Open leaves the other bill at a table alone after a refund", async () => {
+    const party = await seatedWith(venue, "Small beer");
+    const other = await placedCounterBillMovedTo(venue, venue.counterZone, party);
+    await takeContribution(venue, party.tabId, "3.00");
+    const before = await openRows();
+    expect(before).toMatchObject([{ bill: { workingOrderId: other, total: "18.00" } }]);
+    await giveBack(await saleOf(venue, party.tabId), "3.00");
+    expect(await openRows()).toEqual(before);
+  });
+
   it("Any kind finds open amounts alongside receipts and counts a paid order awaiting handover once", async () => {
     const id = await placedIssuedBill(venue, TORTE);
     expect((await collect(venue, id, "18.00")).status).toBe(200);

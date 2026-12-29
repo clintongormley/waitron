@@ -1,3 +1,5 @@
+import { readIssuedSales } from "./sale-due.js";
+import { readPriceAfterRefunds } from "./working-order-counter-total.js";
 import { visibleAtPlace } from "./find-bill-places.js";
 import { sql } from "drizzle-orm";
 import { paymentRows } from "./find-bill-payments.js";
@@ -17,6 +19,7 @@ import { resolveFindBillDates } from "./find-bill-dates.js";
 import { openCandidates } from "./find-bill-bills.js";
 import { openRefunds } from "./find-bill-refunds.js";
 import {
+  findTransactionsRelation,
   idSet,
   amountSearchCents,
   readMixedTransactions,
@@ -78,6 +81,30 @@ export async function readOpenPage(
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
       unpriced.add(bill.workingOrderId);
+    }
+  }
+  const settled = bills.filter(
+    (b) => b.awaitingHandover && b.state === "paid-not-handed-over" && !b.deferred && b.saleId,
+  );
+  const returned = new Map<string, { priceAfterRefunds: string; refunded: string }>();
+  if (settled.length) {
+    const relation = findTransactionsRelation(inZones, {
+      saleIds: idSet(settled.map((b) => b.saleId)),
+      columns: ["kind", "working_order_id", "sale_id", "issued_at", "amount_cents"],
+      refunds: sql`r.applied_amount > 0 and not exists (
+        select 1 from invoice_correction_refunds cr join invoice_corrections c on c.id = cr.invoice_correction_id
+        where cr.tender_refund_id = r.id and c.state = 'open')`,
+    });
+    const { rows } = await tx.execute<{ id: string; amount: number }>(sql`${relation}
+      select t.working_order_id as id, sum(t.amount_cents) as amount from transactions t
+      join sale_settlements ss on ss.sale_id = t.sale_id
+      where t.kind = 'refund' and t.issued_at >= ss.settled_at group by t.working_order_id`);
+    const ids = rows.map((r) => r.id);
+    const prices = await readPriceAfterRefunds(tx, ids, await readIssuedSales(tx, ids));
+    for (const { id, amount } of rows) {
+      const priceAfterRefunds = prices.get(id);
+      if (priceAfterRefunds)
+        returned.set(id, { priceAfterRefunds, refunded: centsToDecimal(Number(amount)) });
     }
   }
   const byId = new Map(
@@ -149,7 +176,10 @@ export async function readOpenPage(
       )
     )
       return [];
+    const refund = returned.get(newest.workingOrderId);
+    const price = refund?.priceAfterRefunds;
     const bill = {
+      ...(price && stringToCents(price) < stringToCents(newest.total) && refund),
       ...newest,
       workingOrderId: restored
         ? newest.workingOrderId

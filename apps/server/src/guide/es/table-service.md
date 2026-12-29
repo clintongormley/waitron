@@ -373,6 +373,8 @@ Pulsa **Abiertas** y elige **Pagadas** para buscar cuentas cobradas o **Listas p
 Para buscar un pago, pulsa **Cuentas** junto al estado y elige **Pagos**. Pulsa **Estado**
 para ver solo las **Devoluciones** o consultar un pago fallido o rechazado.
 
+Si devuelves todo o parte del importe de un pedido de mostrador ya cobrado antes de entregarlo y no queda nada por cobrar, **Abiertas** muestra el precio reducido. **Devolución** indica cuánto has devuelto, incluida la propina que hayas devuelto con el pedido.
+
 Busca el importe que aparece en el extracto del cliente, incluida la propina. Si solo sabes la hora,
 escribe 21:15 para ver los pagos de 21:05 a 21:25. Toca un pago para abrir la cuenta o el ticket.
 Si un pedido cancelado no tiene cuenta ni ticket, el pago sigue en la lista pero no se puede abrir.
