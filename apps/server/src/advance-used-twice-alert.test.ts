@@ -3,11 +3,13 @@ import { sql } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
-import { invoiceSeries, type SQL, type Transaction } from "@waitron/db";
-import { listOpenIncidents, markIncidentHandled } from "@waitron/core";
+import { invoiceSeries, refunds, type SQL, type Transaction } from "@waitron/db";
+import { listOpenIncidents, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { AppError, jobOrigin, saleId } from "@waitron/shared";
+import { raiseAdvancesElsewhere } from "./bill-refund-alerts.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { advancesGivenBack } from "./taken-over-correction.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -211,8 +213,9 @@ it("says nothing when the old box took every dish off its bill and kept the mone
 });
 
 /** Each box takes the 10.00 off its bill of two dishes, with no other payment. */
-async function usedTwiceAlone() {
+async function usedTwiceAlone(before?: typeof refundFailed) {
   const at = await twoTables(2);
+  await before?.(at.old, at.payments[0]!);
   const now = await takeOverOnCopy(at.old);
   await take(at.old, at.other, at.payments);
   await answerNotPaid(now, at.billId);
@@ -655,4 +658,197 @@ it("tells of both when the old box gave one booking payment back and used the ot
     "bill.advance_given_back 5.00 NS/1",
     "bill.advance_used_twice 4.00 NS/1 A/3",
   ]);
+});
+
+/** The old box tried to refund the whole of `payment` on a card, and could not. */
+async function refundFailed({ venue: { db, cfg, adminId } }: AdvanceVenue, payment: string) {
+  const [tender] = db.all<{ id: string }>(sql`select id from tenders where sale_id = ${payment}`);
+  await db.insert(refunds).values({
+    saleId: payment,
+    tenderId: tender!.id,
+    nodeId: cfg.nodeId,
+    submissionId: randomUUID(),
+    fingerprint: "card refund",
+    appliedAmount: 1000,
+    reason: "Dishes sent back",
+    authorizedBy: adminId,
+    requestedBy: adminId,
+    source: "operator_script",
+    method: "card",
+    provider: "stub",
+    providerPaymentRef: "declined",
+    state: "failed",
+    failedAt: new Date().toISOString(),
+  });
+}
+
+it("says nothing when the old box's refund failed and it then kept the payment as a tip", async () => {
+  const { old, now, other } = await usedTwiceAlone(refundFailed);
+  await dishesOff(old, other, 2);
+  on(old).ok(await keepTip(old, other, "10.00"));
+  await returnedTo(now, old);
+  expect(await now.venue.db.$count(refunds)).toBe(1);
+  expect(await said(now)).toEqual([]);
+});
+
+it("still tells of money given back after a later planned switch to the old box", async () => {
+  const { old, now } = await settledOnOldBox("given_back");
+  await returnedTo(now, old);
+  expect(await said(now)).toEqual([GIVEN_BACK]);
+  const { db, cfg, adminId } = now.venue;
+  db.run(sql`insert into handover_activations (operation_id, scenario, source_node_id,
+    destination_node_id, evidence, person_id, activated_at) values (${randomUUID()}, 'controlled',
+    ${cfg.nodeId}, ${old.venue.cfg.nodeId}, '{}', ${adminId}, ${new Date().toISOString()})`);
+  expect(await said(now)).toEqual([GIVEN_BACK]);
+});
+
+it("leaves a payment refunded for more than it was to the alerts that say so", async () => {
+  const { old, billId, payments } = await twoTables(1);
+  const now = await takeOverOnCopy(old);
+  await answerNotPaid(now, billId);
+  const override = { personId: now.venue.adminId, pin: "1234" };
+  const difference = { refundDifference: "outside_waitron", expectedKept: "5.00", override };
+  await take(now, billId, payments, difference);
+  await creditOnOldBox(old, payments, "given_back");
+  await returnedTo(now, old);
+  expect(on(now).onAdvance.correctionsAgainst(payments[0]!)).toMatchObject([
+    { change: -500 },
+    { change: -1000 },
+  ]);
+  expect((await said(now)).sort()).toEqual([
+    "bill.corrected_twice A/1",
+    "bill.excess_refund 5.00 A/1",
+  ]);
+});
+
+it("waits for all the records of a box that gave part back and may still use the rest", async () => {
+  const { old, now, other, payments } = await usedTwiceAlone();
+  await dishesOff(old, other, 1);
+  await refundAdvance(old, other, payments[0]!, "5.00");
+  await returnedTo(now, old);
+  const { db } = now.venue;
+  db.run(sql`update handover_return_batches set batch_count = 2`);
+  expect(await said(now)).toEqual([]);
+  db.run(sql`insert into handover_return_batches
+    select operation_id, inventory, 1, 2, batch_digest from handover_return_batches`);
+  expect(await said(now)).toEqual([ALERT]);
+});
+
+/** One bill with a payment the old box gave back and one it used too. */
+async function bothFaults() {
+  const options = { paid: ["5.00", "4.00"], settled: 1, rest: "6.00" };
+  const { old, now, other, payments } = await settledOnOldBox("given_back", options);
+  await paidWith(old, other, payments.slice(1), "11.00");
+  await returnedTo(now, old);
+  return now;
+}
+
+it.each([
+  ["bill.advance_used_twice", "bill.advance_given_back 5.00 NS/1"],
+  ["bill.advance_given_back", "bill.advance_used_twice 4.00 NS/1 A/3"],
+])("still raises the other alert when %s cannot be saved", async (refused, raised) => {
+  const now = await bothFaults();
+  now.venue.db.run(
+    sql.raw(`create trigger refuse_alert before insert on incidents
+    when new.code = '${refused}' begin select raise(abort, 'refused'); end`),
+  );
+  await expect(alertsOn(now)).rejects.toThrow("Card refund recovery failed");
+  now.venue.db.run(sql`drop trigger refuse_alert`);
+  const open = await inTx(now.venue, listOpenIncidents);
+  expect(
+    open.map(({ code, params }) =>
+      [code, params.amount, params.invoice, params.other].filter(Boolean).join(" "),
+    ),
+  ).toEqual([raised]);
+});
+
+const CODES = ["bill.advance_used_twice", "bill.advance_given_back"] as const;
+
+it("takes no write lock while there is nothing to raise or end", async () => {
+  const now = await bothFaults();
+  const { db } = now.venue;
+  const locks = vi.spyOn(db, "withWriteLock");
+  onTestFinished(() => locks.mockRestore());
+  const taken = async () => {
+    locks.mockClear();
+    for (const code of CODES) await raiseAdvancesElsewhere(db, new Date(), code);
+    return locks.mock.calls.length;
+  };
+  expect(await taken()).toBe(2);
+  expect(await taken()).toBe(0);
+  for (const { id } of await inTx(now.venue, listOpenIncidents)) {
+    const handled = { id, personId: now.venue.adminId, handledAt: new Date() };
+    await inTx(now.venue, (tx) => markIncidentHandled(tx, handled));
+  }
+  expect(await taken()).toBe(0);
+  const [bill] = advancesGivenBack(db);
+  await on(now).reopen(bill!.orderId);
+  await on(now).settled.pay(bill!.orderId, "cash", "9.00");
+  expect(advancesGivenBack(db)).toEqual([]);
+  expect(await taken()).toBe(0);
+});
+
+it("does not raise again what was raised and handled while it waited to write", async () => {
+  const { old, now } = await settledOnOldBox("given_back");
+  await returnedTo(now, old);
+  const { venue } = now;
+  const [bill] = advancesGivenBack(venue.db);
+  const params = { orderId: bill!.orderId, amount: "10.00", invoice: "NS/1" };
+  let go = () => {};
+  const waited = new Promise<void>((resolve) => (go = resolve));
+  const other = inTx(venue, async (tx) => {
+    await waited;
+    await recordIncidentOnce(tx, {
+      origin: jobOrigin("payment_check"),
+      saleId: saleId(bill!.filed),
+      error: new AppError("bill.advance_given_back", params),
+      severity: "error",
+      detectedAt: new Date(),
+    });
+    const [raised] = await listOpenIncidents(tx);
+    const handled = { id: raised!.id, personId: venue.adminId, handledAt: new Date() };
+    await markIncidentHandled(tx, handled);
+  });
+  const check = raiseAdvancesElsewhere(venue.db, new Date(), "bill.advance_given_back");
+  go();
+  await Promise.all([other, check]);
+  expect(await inTx(venue, listOpenIncidents)).toEqual([]);
+});
+
+it("keeps the alerts of two bills apart, and the name of the person who marked one handled", async () => {
+  const at = await twoTables();
+  const { old } = at;
+  const party = { dishes: at.dishes, amount: "10.00", invoice: "ticket" } as const;
+  const second = await bookedParty(old, "Set dinner", party);
+  const paid = [second.advanceSaleId];
+  const elsewhere = await on(old).advances.seated(...at.dishes);
+  const now = await takeOverOnCopy(old);
+  await paidWith(old, at.other, at.payments);
+  await paidWith(old, elsewhere, paid);
+  await returnedTo(now, old);
+  await answerNotPaid(now, at.billId);
+  await paidWith(now, at.billId, at.payments);
+  expect(await said(now)).toEqual(["bill.advance_used_twice 10.00 NS/1 A/3"]);
+  await answerNotPaid(now, second.billId);
+  await paidWith(now, second.billId, paid);
+  papersGone(now);
+  expect((await said(now)).sort()).toEqual([
+    "bill.advance_used_twice 10.00 NS/1 A/3",
+    "bill.advance_used_twice 10.00 NS/2 A/4",
+  ]);
+
+  await on(now).reopen(at.billId);
+  await on(now).settled.pay(at.billId, "cash", "10.00");
+  expect(await said(now)).toEqual(["bill.advance_used_twice 10.00 NS/2 A/4"]);
+
+  const [alert] = await alertsOn(now);
+  const { adminId, db } = now.venue;
+  const handled = { id: alert!.id, personId: adminId, handledAt: new Date() };
+  expect(await inTx(now.venue, (tx) => markIncidentHandled(tx, handled))).toBe(true);
+  await on(now).reopen(second.billId);
+  await on(now).settled.pay(second.billId, "cash", "10.00");
+  expect(await said(now)).toEqual([]);
+  expect(
+    db.all(sql`select acknowledged_by as person from incidents where id = ${alert!.id}`),
+  ).toEqual([{ person: adminId }]);
 });

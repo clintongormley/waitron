@@ -7,6 +7,7 @@ import {
   movedOn,
   newestVersionFirst,
   refundedByReplacedBoxSql,
+  returnWholeSql,
   standingDeduction,
   standingDocumentId,
   type Transaction,
@@ -65,7 +66,7 @@ const advancesElsewhere = (tx: Transaction, amount: SQL, other: SQL) =>
 
 const USED_ELSEWHERE = advanceUsedElsewhereSql(sql`a.advance_sale_id`, sql`p.working_order_id`);
 
-/** Each bill here whose booking payment another bill's receipt takes off too. */
+/** Each bill here whose booking payment {@link advanceUsedElsewhereSql} finds on another bill's receipt. */
 export const advancesUsedTwice = (tx: Transaction) =>
   advancesElsewhere(
     tx,
@@ -74,15 +75,19 @@ export const advancesUsedTwice = (tx: Transaction) =>
   );
 
 /** Each bill here that takes more off for a booking payment than its receipt still stands at, by money
- * a box replaced before the bill was sold gave back, where no other bill uses the payment. A tip kept
- * has no refund. The refund is looked up first, as few payments have one. */
+ * a box replaced before the bill was sold gave back, where {@link advanceUsedElsewhereSql} finds no
+ * other bill. The refund is looked up first, as few payments have one. None while a box that refunded
+ * the payment may still send a receipt using it, nor for one corrected below zero, whose bill Reopen
+ * bill cannot put right. */
 export function advancesGivenBack(tx: Transaction) {
   const advance = sql`a.advance_sale_id`;
   const refunded = refundedByReplacedBoxSql(advance, sql`own.issued_at`);
-  const amount = sql`iif(p.method = 'booking_advance' and ${refunded} > 0 and ${USED_ELSEWHERE} is null,
-    max(${standingDeduction(sql`own.id`, advance)} + (select total from sales where id = ${advance})
-      + (select coalesce(sum(st.total), 0) from sales st where ${correctivesOf(sql`st`, advance)}),
-      -${refunded}), 0)`;
+  const left = sql`((select total from sales where id = ${advance})
+    + (select coalesce(sum(st.total), 0) from sales st where ${correctivesOf(sql`st`, advance)}))`;
+  const amount = sql`iif(p.method = 'booking_advance' and ${refunded} > 0 and ${USED_ELSEWHERE} is null
+    and not exists (select 1 from refunds rw where rw.sale_id = ${advance}
+      and not ${returnWholeSql(sql`rw.node_id`)}) and ${left} >= 0,
+    max(${standingDeduction(sql`own.id`, advance)} + ${left}, -${refunded}), 0)`;
   return advancesElsewhere(tx, amount, sql`null`);
 }
 

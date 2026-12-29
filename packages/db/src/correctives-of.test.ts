@@ -22,6 +22,7 @@ import { captureError } from "./testing/errors.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
 import { billReopenings } from "./schema/bill-reopenings.js";
 import { handoverActivations, handoverReturnBatches } from "./schema/handover/index.js";
+import { refunds } from "./schema/refunds.js";
 import { returnedSaleBills } from "./schema/returned-sale-bills.js";
 import { saleLines, saleSettlements, sales, tenders } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
@@ -764,7 +765,7 @@ describe("advanceGivenUp", () => {
 });
 
 describe("refundedByReplacedBoxSql", () => {
-  it("counts each refund once, of a box replaced by then and not switched back to since", async () => {
+  async function twoBoxes() {
     await seedVenue(suite.db, { name: "Fixture Venue" });
     const { saleId, tenderId, nodeId: old } = await seedCashSale(suite.db);
     const spare = await seedNode(suite.db);
@@ -780,6 +781,11 @@ describe("refundedByReplacedBoxSql", () => {
         sql`select ${refundedByReplacedBoxSql(sql`${saleId}`, before)} as sum`,
       )!.sum;
     };
+    return { saleId, tenderId, personId, old, spare, refund, switched, refunded };
+  }
+
+  it("counts each refund once, of a box replaced by then and not switched back to by then", async () => {
+    const { old, spare, refund, switched, refunded } = await twoBoxes();
     await refund(old, 400);
     await refund(spare, 50);
     expect(refunded(9)).toBe(0);
@@ -788,6 +794,44 @@ describe("refundedByReplacedBoxSql", () => {
     switched(spare, old, 3);
     expect(refunded(9)).toBe(50);
     switched(old, spare, 4);
-    expect([refunded(3), refunded(4)]).toEqual([0, 400]);
+    expect([refunded(3), refunded(4)]).toEqual([50, 400]);
+  });
+
+  it("leaves out a refund that failed or is still waiting", async () => {
+    const { saleId, tenderId, personId, old, spare, refund, switched, refunded } = await twoBoxes();
+    await refund(old, 400);
+    switched(old, spare, 2);
+    const other = { saleId, tenderId, nodeId: old, authorizedBy: personId, requestedBy: personId };
+    const cash = { source: "operator_script", method: "cash", reason: "Goodwill" } as const;
+    for (const [appliedAmount, outcome] of [
+      [30, { state: "pending" }],
+      [7, { state: "failed", failedAt: "2026-11-01T10:00:00.000Z" }],
+    ] as const)
+      await suite.db.insert(refunds).values({
+        ...other,
+        ...cash,
+        ...outcome,
+        appliedAmount,
+        submissionId: randomUUID(),
+        fingerprint: "cash refund",
+      });
+    expect(refunded(9)).toBe(400);
+  });
+
+  it("goes on counting a refund when that box is switched back to after the moment", async () => {
+    const { old, spare, refund, switched, refunded } = await twoBoxes();
+    await refund(old, 400);
+    switched(old, spare, 2);
+    switched(spare, old, 4);
+    expect([refunded(3), refunded(4)]).toEqual([400, 0]);
+  });
+
+  it("counts a refund when another box than that one was switched to since", async () => {
+    const { old, spare, refund, switched, refunded } = await twoBoxes();
+    const third = await seedNode(suite.db);
+    await refund(old, 400);
+    switched(old, spare, 2);
+    switched(spare, third, 3);
+    expect(refunded(9)).toBe(400);
   });
 });

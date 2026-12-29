@@ -43,6 +43,7 @@ export {
   movedOn,
   ownCorrectivesOf,
   refundedByReplacedBoxSql,
+  returnWholeSql,
   standingDeduction,
 } from "./correctives-of.js";
 export { newestVersionFirst, standingDocumentId } from "./standing-document.js";

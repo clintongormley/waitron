@@ -10,14 +10,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { formatInvoiceNumber, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
-import {
-  AppError,
-  centsToDecimal,
-  decimalToCents,
-  jobOrigin,
-  readOrigin,
-  saleId,
-} from "@waitron/shared";
+import { AppError, centsToDecimal, jobOrigin, readOrigin, saleId } from "@waitron/shared";
 import type { Decimal, Origin } from "@waitron/shared";
 import { collectionRefundsOwed, excessRefunds, readRefundCoverage } from "./closed-bill-money.js";
 import { openAlert } from "./correction-incidents.js";
@@ -283,34 +276,35 @@ export async function raiseExcessRefunds(db: Database, now: Date): Promise<void>
     });
 }
 
-/** Tells of booking payments that the old box used or gave back and a bill here took off. */
-export async function raiseAdvancesElsewhere(db: Database, now: Date): Promise<void> {
-  if (!db.get(sql`select 1 from handover_activations limit 1`)) return;
-  await raiseOnBills(db, now, "bill.advance_used_twice", advancesUsedTwice);
-  await raiseOnBills(db, now, "bill.advance_given_back", advancesGivenBack);
-}
-
-/** Ends once `read` no longer finds the bill, as after Reopen bill. Said once for an amount, also after a
- * person marked it handled; a larger one ends the open alert and is raised again. */
-async function raiseOnBills(
+/** Ends once `read` no longer finds the bill, as when a reopened bill has closed again. Said once for an
+ * amount, also after a person marked it handled; a larger one ends the open alert and is raised again. */
+export async function raiseAdvancesElsewhere(
   db: Database,
   now: Date,
   code: "bill.advance_used_twice" | "bill.advance_given_back",
-  read: typeof advancesUsedTwice,
 ): Promise<void> {
+  if (!db.get(sql`select 1 from handover_activations limit 1`)) return;
+  const read = (tx: Transaction) => {
+    const found = (code === "bill.advance_given_back" ? advancesGivenBack : advancesUsedTwice)(tx);
+    const told = tx.all<{ id: string; sale: string; open: number; amount: number }>(sql`
+      select id, sale_id as sale, acknowledged_at is null as open,
+        round(params ->> 'amount' * 100) as amount from incidents where code = ${code}`);
+    const over = told.filter(
+      ({ sale, open, amount }) =>
+        open && !found.some((row) => row.filed === sale && row.amount <= amount),
+    );
+    const untold = found.filter(
+      (row) => !told.some(({ sale, amount }) => sale === row.filed && amount >= row.amount),
+    );
+    return { over, untold };
+  };
+  const { over, untold } = read(db);
+  if (over.length + untold.length === 0) return;
   await withTransaction(db, async (tx) => {
-    const found = read(tx);
-    const told = tx.all<{ id: string; sale: string; open: number; amount: Decimal }>(sql`
-      select id, sale_id as sale, acknowledged_at is null as open, params ->> 'amount' as amount
-      from incidents where code = ${code}`);
-    for (const { id, sale, open, amount } of told) {
-      const row = found.find(({ filed }) => filed === sale);
-      if (open && (!row || row.amount > decimalToCents(amount)))
-        await markIncidentHandled(tx, { id, personId: null, handledAt: now });
-    }
-    for (const row of found) {
-      if (told.some((t) => t.sale === row.filed && decimalToCents(t.amount) >= row.amount))
-        continue;
+    const { over, untold } = read(tx);
+    for (const { id } of over)
+      await markIncidentHandled(tx, { id, personId: null, handledAt: now });
+    for (const row of untold) {
       const { orderId, otherCode, otherNumber } = row;
       const invoice = formatInvoiceNumber(row.code, row.number);
       const bill = { orderId, amount: centsToDecimal(row.amount), invoice };
