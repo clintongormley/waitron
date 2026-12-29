@@ -8,7 +8,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
-import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
+import { formatElapsedAgo, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { WtButton, WtMenuRow } from "@waitron/ui";
@@ -41,7 +41,14 @@ import {
   type CopyRow,
   type ScheduledRow,
 } from "./backup-faults.js";
-import { copyFault, copyRowStyles, copyValue, faultLine, placeName } from "./backup-copy-rows.js";
+import {
+  copyFault,
+  copyRowStyles,
+  copyValue,
+  faultLine,
+  nextBackup,
+  placeName,
+} from "./backup-copy-rows.js";
 import { backupFrontStyles } from "./backup-front-styles.js";
 import { backupPage, type BackupPage } from "./backup-pages.js";
 
@@ -229,7 +236,11 @@ export class BackupFrontPage extends LitElement {
 
   #copyRow(page: "continuous" | "scheduled", label: string, line: CopyRow, more = {}) {
     const fault = copyFault(line);
-    return this.#row(page, label, copyValue(line), {
+    const value =
+      page === "continuous" && line.time
+        ? formatElapsedAgo(Date.parse(line.time), Date.now(), currentLocale())
+        : copyValue(line);
+    return this.#row(page, label, value, {
       look: line.time === null ? "quiet" : "",
       below: fault,
       ...more,
@@ -265,10 +276,10 @@ export class BackupFrontPage extends LitElement {
               look: "strong",
               below: html`${copyFault(scheduled)}${places.map(
                 (place) =>
-                  html`<span>${placeName(place.id)}</span
+                  html`<span>${placeName(place.id, place.weekly)}</span
                     ><span class="value ${place.time === null ? "quiet" : ""}"
                       >${copyValue(place)}</span
-                    >${copyFault(place)}${faultLine(null, place.oldBackups)}`,
+                    >${copyFault(place)}${nextBackup(place.dueAt)}${faultLine(null, place.oldBackups)}`,
               )}`,
             },
       )}

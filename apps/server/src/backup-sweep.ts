@@ -865,6 +865,10 @@ function reportCloud(deps: BackupRunDeps, stamp: Date, result: CloudArchiveOutco
   });
 }
 
+export function needsNightlyCloud(live: boolean, failed?: BackupOutcomeHolder["failed"]) {
+  return !live || failed?.has("stream") || failed?.has("spare");
+}
+
 async function weeklyUploadDue(
   deps: Omit<BackupSweepDeps, "sleep">,
   cloud: NonNullable<BackupSweepDeps["cloud"]>,
@@ -896,9 +900,7 @@ async function weeklyUploadDue(
     const { schedule, jitterSeed } = deps;
     const { storedAt, weeklyVenueId } = saved;
     return (
-      !cloud.liveCopy?.() ||
-      failed?.has("stream") ||
-      failed?.has("spare") ||
+      needsNightlyCloud(cloud.liveCopy?.() ?? false, failed) ||
       storedAt > at ||
       at >= weeklyCloudDueMs(schedule, clock, new Date(storedAt), weeklyVenueId, jitterSeed)
     );

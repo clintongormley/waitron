@@ -3,9 +3,8 @@ import { turnOffActions, turnOffStyles } from "./backup-turn-off.js";
 import { BUCKET_FIELDS, missingBucketField, renderBucketField } from "./backup-bucket-fields.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { subscribeLocalDay, isPlainWebAddress, formatRecentMinute } from "@waitron/shared";
+import { isPlainWebAddress } from "@waitron/shared";
 import {
-  ChangeObserver,
   baseStyles,
   cardFrameStyles,
   visuallyHiddenStyles,
@@ -29,7 +28,8 @@ import type { BackupStatusView, StreamBucketBody, StreamSettingsView } from "../
 import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { relativeTime } from "../widgets/relative-time.js";
+import { t } from "../i18n/t.js";
 import { copyRowStyles, faultLine } from "./backup-copy-rows.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { continuousDetail } from "./backup-faults.js";
@@ -108,11 +108,6 @@ function failureOf(error: unknown): Failure {
 /** The bucket copy on the Backups screen: the bucket settings, Test, and how current the copy is. */
 @customElement("dashboard-stream-settings")
 export class StreamSettingsPanel extends LitElement {
-  constructor() {
-    super();
-    new ChangeObserver(this, subscribeLocalDay);
-  }
-
   static override styles = [
     baseStyles,
     FirstListRead.styles,
@@ -693,8 +688,7 @@ export class StreamSettingsPanel extends LitElement {
                                 <wt-menu-row
                                   data-test="stream-last"
                                   .label=${t("stream.status.last")}
-                                  .value=${formatRecentMinute(last, currentLocale())}
-                                  >${fault ? html`<div slot="below" class="under">${warning}</div>` : nothing}</wt-menu-row
+                                  >${relativeTime("{time}", last)}${fault ? html`<div slot="below" class="under">${warning}</div>` : nothing}</wt-menu-row
                                 >
                               </div>`
                             : nothing

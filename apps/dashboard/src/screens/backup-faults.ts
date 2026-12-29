@@ -57,6 +57,8 @@ export interface ContinuousRow extends CopyRow {
   toSpare: boolean;
 }
 export interface PlaceRow extends CopyRow {
+  weekly?: boolean;
+  dueAt?: string;
   id: string;
   /** That old backups there were not deleted, and why. */
   oldBackups: string | null;
@@ -300,7 +302,22 @@ function placesOf({ backupStatus }: BackupStatusView): BackupDestinationStatus[]
     (a, b) => PLACE_ORDER.indexOf(a.id) - PLACE_ORDER.indexOf(b.id),
   );
 }
-export const placeRows = (status: BackupStatusView): PlaceRow[] => placesOf(status).map(placeRow);
+function splitSchedule(status: BackupStatusView) {
+  return status.enabled && status.cloud && status.cloudWeekly;
+}
+
+export function placeRows(status: BackupStatusView, places = placesOf(status)): PlaceRow[] {
+  const mode = splitSchedule(status);
+  return places.map((place) => {
+    const row = placeRow(place);
+    if (!mode) return row;
+    if (place.id === "cloud" && mode === "now") row.weekly = true;
+    const { dueAt } = place;
+    if (!status.activeRun && !row.badge && row.time && dueAt && Date.parse(dueAt) > Date.now())
+      row.dueAt = dueAt;
+    return row;
+  });
+}
 
 function placeRow(place: BackupDestinationStatus): PlaceRow {
   const row = {
@@ -404,11 +421,16 @@ function scheduledRow(
       word: status.storedDisabled || status.loadErrorCode !== null ? "off" : "not_configured",
       places: [],
     };
-  const rows = places.map(placeRow);
+  const rows = placeRows(status, places);
   if (onlyOnBox) rows.unshift({ ...NO_OFF_BOX });
   const quiet = rows.every((row) => row.badge === null && row.oldBackups === null);
   const times = rows.flatMap(({ time }) => (time === null ? [] : [time]));
-  if (quiet && !onlyOnBox && (times.length === 0 || times.length === rows.length)) {
+  if (
+    quiet &&
+    !splitSchedule(status) &&
+    !onlyOnBox &&
+    (times.length === 0 || times.length === rows.length)
+  ) {
     const oldest = times.sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
     return { ...stopped, time: oldest, word: oldest === null ? "not_yet" : null, places: [] };
   }

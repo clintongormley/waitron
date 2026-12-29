@@ -33,7 +33,14 @@ import {
 import { dashboardPath } from "../navigation.js";
 import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import { backupScreenStyles } from "./backup-screen-styles.js";
-import { copyFault, copyRowStyles, copyValue, faultLine, placeName } from "./backup-copy-rows.js";
+import {
+  copyFault,
+  copyRowStyles,
+  copyValue,
+  faultLine,
+  nextBackup,
+  placeName,
+} from "./backup-copy-rows.js";
 import { notMade, placeRows, whyNotLoaded } from "./backup-faults.js";
 import { BACKUP_PAGE_TITLES, backupPage, type BackupPage } from "./backup-pages.js";
 import { sameValue } from "../widgets/product-editor-model.js";
@@ -983,14 +990,16 @@ export class BackupScreen extends LitElement {
       <div class="rows">
         ${stopped ? html`<div class="entry stopped">${copyFault(stopped)}</div>` : nothing}
         ${places.map((place) => {
-          const faults = [copyFault(place), faultLine(null, place.oldBackups)].filter(
-            (fault) => fault !== nothing,
-          );
+          const faults = [
+            copyFault(place),
+            nextBackup(place.dueAt),
+            faultLine(null, place.oldBackups),
+          ].filter((fault) => fault !== nothing);
           return html`<div class="entry">
             <wt-menu-row
               class=${place.time === null ? "quiet" : ""}
               data-test="place-${place.id}"
-              .label=${placeName(place.id)}
+              .label=${placeName(place.id, place.weekly)}
               .value=${copyValue(place)}
               >${
                 faults.length === 0
@@ -1069,7 +1078,7 @@ export class BackupScreen extends LitElement {
               <wt-switch
                 data-test="archive-cloud"
                 name="backup-cloud"
-                label=${t("backup.destination.choice_cloud")}
+                label=${placeName("cloud", this.status?.cloudWeekly === "now")}
                 .invalid=${missingDestination}
                 .checked=${this.cloudOn}
                 .description=${cloudMessage}

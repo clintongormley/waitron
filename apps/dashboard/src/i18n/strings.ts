@@ -3214,6 +3214,8 @@ export const en = {
   "backup.destination.choice_local": "A folder on this box",
   "backup.destination.remove_cloud": "Remove Waitron Cloud",
   "backup.destination.stop_cloud_copy": "Saving also stops the continuous copy to Waitron Cloud.",
+  "backup.front.next_backup": "Next backup",
+  "backup.destination.weekly": "weekly",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "S3-compatible storage",
   "backup.destination.secret_keep": "Leave empty to keep it.",
@@ -8866,6 +8868,8 @@ export const es: Record<StringKey, string> = {
   "backup.destination.remove_cloud": "Quitar Waitron Cloud",
   "backup.destination.stop_cloud_copy":
     "Al guardar, también se detiene la copia continua en Waitron Cloud.",
+  "backup.front.next_backup": "Próxima copia",
+  "backup.destination.weekly": "semanal",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamiento compatible con S3",
   "backup.destination.secret_keep": "Déjala vacía para no cambiarla.",

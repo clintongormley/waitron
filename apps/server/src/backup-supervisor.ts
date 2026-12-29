@@ -37,6 +37,8 @@ import {
   readDestinationStatus,
   unreadDestination,
   type DestinationStatus,
+  type SupervisedBackupStatus,
+  type SupervisedDestinationStatus,
   type PlannedAfter,
 } from "./backup-status.js";
 import { StatusClients } from "./backup-status-clients.js";
@@ -45,6 +47,7 @@ import { backupKeyFrameInput } from "./backup-key-record.js";
 import {
   captureBackupDownload,
   createBackupSchedule,
+  needsNightlyCloud,
   type ActiveBackupRun,
   type BackupSchedulePass,
   type DestinationResult,
@@ -120,17 +123,7 @@ export interface BackupRuntimeStatus {
   recoveryKey: string | undefined;
 }
 
-/** A destination's freshness plus what the sweep under the reported settings did there:
- * `storedUnderCurrentKey` once it stored, and the latest upload and pruning codes. */
-export type SupervisedDestinationStatus = DestinationStatus & {
-  storedUnderCurrentKey: boolean;
-  uploadErrorCode: string | null;
-  pruneErrorCode: string | null;
-};
-
-export type SupervisedBackupStatus =
-  | { configured: false; loadErrorCode?: string }
-  | { configured: true; destinations: SupervisedDestinationStatus[] };
+export type { SupervisedDestinationStatus, SupervisedBackupStatus } from "./backup-status.js";
 
 type SweepRecord = Omit<SupervisedDestinationStatus, keyof DestinationStatus>;
 
@@ -161,8 +154,6 @@ export interface BackupSupervisorDeps {
   buildConfig: () => Promise<BackupConfig | BackupConfigUnusable | undefined>;
   /** The live singleton role, read fresh each reload/status so a promotion is followed. */
   readSingletonRole: () => SingletonRole;
-  /** `config.venueDir`. The supervisor opens it ITSELF rather than taking boot's handle — see this
-   * file's header. */
   venueDir: string;
   modules: readonly WaitronModule[];
   environment: DeploymentEnvironment;
@@ -170,9 +161,6 @@ export interface BackupSupervisorDeps {
   nodeId: string;
   jitterSeed: string;
   readClock: () => Promise<ScheduleClock>;
-  /** In-memory outcome holder: each destination's last result, and a run that stopped before any
-   * destination. Passed straight to the sweep; optional so tests that
-   * ignore alerts omit it. */
   outcomes?: BackupOutcomeHolder;
   log: Logger;
   openVenue?: (directory: string) => Promise<VenueDatabase>;
@@ -759,16 +747,26 @@ export class BackupSupervisor {
     );
   }
 
-  async status(): Promise<
+  async status(weekly = false): Promise<
     BackupRuntimeStatus & {
+      cloudWeekly?: "now" | "paused";
       backupStatus: SupervisedBackupStatus;
       archiveUnderCurrentKey: boolean;
       activeRun?: ActiveBackupRun;
       runStoppedCode?: string;
     }
   > {
-    const base = this.current();
     const cfg = this.#config;
+    // An unknown startup state alone does not mean the live copy has failed.
+    const paused =
+      weekly &&
+      cfg?.enabled &&
+      cfg.cloud &&
+      needsNightlyCloud(this.#deps.liveCopy?.() ?? true, this.#deps.outcomes?.failed);
+    const base = {
+      ...this.current(),
+      ...(weekly && { cloudWeekly: paused ? ("paused" as const) : ("now" as const) }),
+    };
     // Taken with the settings: a reload during the read replaces `#sweep`, not this one.
     const sweep = this.#sweep;
     const dueAt = this.#dueAt;
@@ -811,7 +809,7 @@ export class BackupSupervisor {
     );
     if (cfg.cloud) {
       destinations.push(
-        await supervised(await this.#readCloudDestination(cfg.staleAfterMs, now, dueAt)),
+        await supervised(await this.#readCloudDestination(cfg.staleAfterMs, now, dueAt, paused)),
       );
     }
     return {
@@ -848,6 +846,7 @@ export class BackupSupervisor {
     staleAfterMs: number,
     now: Date,
     dueAt?: string,
+    paused = false,
   ): Promise<DestinationStatus> {
     try {
       const status = await this.#deps.readCloudStatus?.();
@@ -871,7 +870,7 @@ export class BackupSupervisor {
         if (available) throw error;
       });
       const weekly =
-        timing?.due === undefined ? {} : { weeklyDueAt: new Date(timing.due).toISOString() };
+        timing?.due === undefined || paused ? {} : { dueAt: new Date(timing.due).toISOString() };
       if (!available) return { ...unreadDestination("cloud", "cloud.unavailable"), ...weekly };
       if (!timing) return unreadDestination("cloud", null);
       const { storedAt } = timing;
@@ -882,7 +881,7 @@ export class BackupSupervisor {
         timing.due === undefined ? ageMs > staleAfterMs : now.getTime() - timing.due > 86400000;
       return {
         id: "cloud",
-        ...(timing.due === undefined ? dueAt && { dueAt } : weekly),
+        ...(timing.due === undefined || paused ? dueAt && { dueAt } : weekly),
         lastBackupAt: last,
         // The cloud records the capture's `capturedAt`, the run's start, as its stored time.
         lastBackupStartedAt: last,

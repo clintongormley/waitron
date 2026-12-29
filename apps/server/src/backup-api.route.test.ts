@@ -2219,6 +2219,14 @@ describe("backup admin routes", () => {
       },
     );
 
+    it("reports weekly before selection", async () => {
+      const cloud = cloudStatus();
+      const { status } = await primaryApp({ readCloudStatus: async () => cloud });
+      expect(await status()).not.toHaveProperty("cloudWeekly");
+      cloud.installation!.weekly = true;
+      expect(await status()).toMatchObject({ cloudWeekly: "now" });
+    });
+
     it("reports Cloud unavailable when its state cannot be read, including after a local save", async () => {
       const { post } = await primaryApp({
         readCloudStatus: async () => {

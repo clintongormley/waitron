@@ -3379,7 +3379,6 @@ describe("BackupSupervisor says why a place holds no backup it can show", () => 
         const found = await place();
         expect(found).toMatchObject({ ...expected, stale: true, lastBackupAt: null });
         expect(found).not.toHaveProperty("cloudElsewhere");
-        expect(found).not.toHaveProperty("weeklyDueAt");
         expect(found).not.toHaveProperty("dueAt");
       } finally {
         vi.useRealTimers();
@@ -3462,66 +3461,79 @@ describe("BackupSupervisor says why a place holds no backup it can show", () => 
     }
   });
 
-  it.each([true, false])(
-    "reports the weekly deadline separately with a local folder: %s",
-    async (local) => {
-      const cloud = await installationFixture(undefined, { snapshots: () => "ready" });
-      let saved = true;
-      const { sup, clock } = await prepared(
-        { cloud: true, ...(local ? {} : { destinations: [] }) },
-        {
-          liveCopy: () => true,
-          readCloudStatus: cloud.client.status,
-          cloudTarget: {
-            id: "cloud",
-            readCaptureState: async () =>
-              saved
-                ? {
-                    storedAt: Date.parse("2026-11-16T23:00Z"),
-                    pending: false,
-                    weeklyVenueId: "venue",
-                  }
-                : undefined,
-            roomNeeded: async () => 0,
-            store: async () => ({ stored: true, errorCode: null }),
-          },
-        },
-      );
-      const dates = async () => {
-        const { backupStatus } = await sup.status();
-        if (!backupStatus.configured) throw new Error("backups are not set up");
-        return backupStatus.destinations.map(({ id, dueAt, weeklyDueAt, readErrorCode }) => ({
-          readErrorCode,
-          id,
-          dueAt,
-          weeklyDueAt,
-        }));
-      };
-      try {
-        await cloud.client.refresh();
-        await sup.reload();
-        await sup.pass(clock.now, new AbortController().signal);
-        const weekly = {
+  it.each([true, false])("reports the weekly deadline with a local folder: %s", async (local) => {
+    const cloud = await installationFixture(undefined, { snapshots: () => "ready" });
+    let saved = true;
+    let live: boolean | undefined;
+    const outcomes: BackupOutcomeHolder = { failed: new Map() };
+    const { sup, clock } = await prepared(
+      { cloud: true, ...(local ? {} : { destinations: [] }) },
+      {
+        outcomes,
+        liveCopy: () => live,
+        readCloudStatus: cloud.client.status,
+        cloudTarget: {
           id: "cloud",
-          readErrorCode: null,
-          weeklyDueAt: "2026-11-23T23:00:00.000Z",
-        };
-        const folder = { id: "primary", readErrorCode: null, dueAt: "2026-11-17T23:00:00.000Z" };
-        expect(await dates()).toEqual(local ? [folder, weekly] : [weekly]);
-        saved = false;
-        expect((await dates()).at(-1)).toEqual({ id: "cloud", readErrorCode: null });
-        saved = true;
-        cloud.offline();
-        await cloud.client.refresh().catch(() => undefined);
-        expect((await dates()).at(-1)).toEqual({ ...weekly, readErrorCode: "cloud.unavailable" });
-        await sup.reload();
-        if (local) expect((await dates())[0]).toEqual({ id: "primary", readErrorCode: null });
-      } finally {
-        await sup.stop();
-        await cloud.close();
+          readCaptureState: async () =>
+            saved
+              ? {
+                  storedAt: Date.parse("2026-11-16T23:00Z"),
+                  pending: false,
+                  weeklyVenueId: "venue",
+                }
+              : undefined,
+          roomNeeded: async () => 0,
+          store: async () => ({ stored: true, errorCode: null }),
+        },
+      },
+    );
+    const dates = async () => {
+      const { backupStatus } = await sup.status(true);
+      if (!backupStatus.configured) throw new Error("backups are not set up");
+      return backupStatus.destinations.map(({ id, dueAt, readErrorCode }) => ({
+        readErrorCode,
+        id,
+        dueAt,
+      }));
+    };
+    try {
+      await cloud.client.refresh();
+      await sup.reload();
+      expect((await sup.status(true)).cloudWeekly).toBe("now");
+      live = true;
+      await sup.pass(clock.now, new AbortController().signal);
+      const weekly = {
+        id: "cloud",
+        readErrorCode: null,
+        dueAt: "2026-11-23T23:00:00.000Z",
+      };
+      const folder = { id: "primary", readErrorCode: null, dueAt: "2026-11-17T23:00:00.000Z" };
+      expect(await dates()).toEqual(local ? [folder, weekly] : [weekly]);
+      live = false;
+      expect((await sup.status(true)).cloudWeekly).toBe("paused");
+      expect((await dates()).at(-1)?.dueAt).toBe(folder.dueAt);
+      live = true;
+      for (const id of ["stream", "spare"]) {
+        outcomes.failed.set(id, { at: clock.now.toISOString() });
+        expect((await sup.status(true)).cloudWeekly).toBe("paused");
+        expect((await dates()).at(-1)?.dueAt).toBe(folder.dueAt);
+        outcomes.failed.clear();
       }
-    },
-  );
+      expect((await sup.status(true)).cloudWeekly).toBe("now");
+      expect((await dates()).at(-1)).toEqual(weekly);
+      saved = false;
+      expect((await dates()).at(-1)).toEqual({ id: "cloud", readErrorCode: null });
+      saved = true;
+      cloud.offline();
+      await cloud.client.refresh().catch(() => undefined);
+      expect((await dates()).at(-1)).toEqual({ ...weekly, readErrorCode: "cloud.unavailable" });
+      await sup.reload();
+      if (local) expect((await dates())[0]).toEqual({ id: "primary", readErrorCode: null });
+    } finally {
+      await sup.stop();
+      await cloud.close();
+    }
+  });
 
   it("judges weekly Cloud by the missed Monday or the first loss, even without a live copy", async () => {
     const cloud = await installationFixture(undefined, { snapshots: () => "ready" });
@@ -3558,7 +3570,7 @@ describe("BackupSupervisor says why a place holds no backup it can show", () => 
       replacementDueAt = Date.parse("2026-11-17T12:00Z");
       clock.now = new Date("2026-11-18T12:00Z");
       expect(await place()).toMatchObject({
-        weeklyDueAt: SAVED_AT,
+        dueAt: SAVED_AT,
         stale: false,
         lastBackupAt: null,
         lastBackupStartedAt: null,
@@ -3566,7 +3578,7 @@ describe("BackupSupervisor says why a place holds no backup it can show", () => 
       confirmedAt = Date.parse("2026-11-09T23:00Z");
       clock.now = new Date(clock.now.getTime() + 1);
       expect(await place()).toMatchObject({
-        weeklyDueAt: SAVED_AT,
+        dueAt: SAVED_AT,
         stale: true,
         lastBackupAt: "2026-11-09T23:00:00.000Z",
       });

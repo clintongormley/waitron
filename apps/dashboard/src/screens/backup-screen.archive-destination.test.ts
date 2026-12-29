@@ -153,6 +153,23 @@ describe("each place's row", () => {
     onTestFinished(() => void vi.useRealTimers());
   });
 
+  it.each(["now", "paused"] as const)("weekly switch and rows when %s", async (cloudWeekly) => {
+    const { el } = await mount({
+      ...TWO,
+      cloud: true,
+      cloudWeekly,
+      cloudBackups: "available",
+      backupStatus: {
+        configured: true,
+        destinations: [{ ...quiet, ...good, id: "cloud", dueAt: "2026-10-12T23:00Z" }],
+      },
+    });
+    const label = cloudWeekly === "now" ? "Waitron Cloud · weekly" : "Waitron Cloud";
+    expect(q(el, "[data-test=archive-cloud]")?.getAttribute("label")).toBe(label);
+    expect(placeRows(el)).toEqual([[label, "Today 02:00"]]);
+    expect(words(q(el, "[data-test=place-cloud] [slot=below]"))).toContain("Today 23:00");
+  });
+
   it("names the places in the order of the form, each with its own time", async () => {
     const { el } = await mount({
       ...TWO,

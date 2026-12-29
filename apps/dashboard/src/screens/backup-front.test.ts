@@ -113,15 +113,32 @@ it("says backups are up to date, with each copy's time, and offers no button to 
   expect(dots.map((dot) => dot.getAttribute("tone"))).toEqual(["success", "success"]);
   expect(buttons(el)).toEqual(["Back up now", "Download"]);
   expect(["continuous", "scheduled", "pack"].map((name) => says(el, name))).toEqual([
-    ["Last confirmed copy", "Today 12:30", ""],
+    ["Last confirmed copy", "0 min ago", ""],
     ["Last backup", "Today 01:52", ""],
     ["Recovery pack", "Made 20 Dec 2026", ""],
   ]);
 });
 
+it("shows last and next by place and links the confirmed copy's age", async () => {
+  const status = scheduled([place("cloud", { dueAt: "2026-12-27T02:50Z" })], {
+    cloud: true,
+    cloudWeekly: "now",
+  });
+  const { el } = await mount({
+    status,
+    stream: stream(running({ lastConfirmedUploadAt: "2026-12-24T12:29Z" })),
+  });
+  await vi.waitFor(() => expect(first(el)).not.toBe(""));
+  expect(says(el, "scheduled")[2]).toBe(
+    "Waitron Cloud · weekly Today 01:52 Next backup Sun 27 Dec 02:50",
+  );
+  expect(says(el, "continuous")[1]).toBe("2 min ago");
+  expect(link(row(el, "continuous")!)?.getAttribute("href")).toBe("/backup/view/continuous");
+});
+
 it("a spare box's row opens nothing", async () => {
   const { el } = await mountState("spare-paired");
-  expect(says(el, "continuous").slice(0, 2)).toEqual(["Last confirmed copy", "Today 12:30"]);
+  expect(says(el, "continuous").slice(0, 2)).toEqual(["Last confirmed copy", "0 min ago"]);
   expect(copyFirst(el)).toBe("Copy on the spare box up to date");
   expect(link(row(el, "continuous")!)).toBeNull();
   expect(block(el, "copy")!.querySelector("nav")).toBeNull();
@@ -133,7 +150,7 @@ it("a spare box's row opens nothing", async () => {
 const SLOW = "The storage did not answer in time.";
 const STOPPED = "New changes are not reaching it. The box could not start the copy.";
 it.each<[State, string, string, string]>([
-  ["continuous-stopped", "continuous", "Yesterday 01:52", STOPPED],
+  ["continuous-stopped", "continuous", "1 day ago", STOPPED],
   ["continuous-starting", "continuous", "Starting", ""],
   ["copy-off", "continuous", "Off", ""],
   [

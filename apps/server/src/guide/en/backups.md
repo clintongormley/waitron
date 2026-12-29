@@ -44,7 +44,9 @@ Choose the days and time, then set how many backups to keep and how old they may
 
 If the message above the buttons says the box could not load the new settings and **Turn on backups** is available, select it again to retry.
 
-If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Waitron Cloud can read the sales, staff and customer details, bookings and allergy notes in these copies, because it keeps the key to their database. Select **Every day** so Cloud can receive backups on your venue's schedule. Waitron Cloud decides when its old copies expire.
+If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Waitron Cloud can read the sales, staff and customer details, bookings and allergy notes in these copies, because it keeps the key to their database. Select **Every day** for the box. Waitron Cloud decides when its old copies expire.
+
+If you see **Waitron Cloud · weekly**, Waitron chooses the day for Cloud. Check each place separately. The first time tells you when it last received a backup. **Next backup** tells you when the next one is due. If you lose both boxes and have to restore from the weekly backup, you could lose a week’s sales, or more if uploads failed.
 
 Once backups are on, change what you need on the **Scheduled backup** page and choose **Save changes**, or choose **Cancel** to go back to the saved settings. The top of the page shows when each place last received a backup, with any failure and its reason underneath. On **Backups**, check the first line of each part and the time in each row, and act on any failure shown there.
 
@@ -72,7 +74,7 @@ Keep older keys and packs for the backups you still hold. See [Prove access to t
 
 Demo does not offer this copy.
 
-In **Backups**, choose **Set up** under **Continuous copy not configured** and enter your backup location's connection details. Choose **Test**, then **Save and turn on**. Check **Last confirmed copy** and **Changes still to copy** to see how recent your copy is. If you lose the box, you lose any sales made after the time shown under **Last confirmed copy**.
+In **Backups**, choose **Set up** under **Continuous copy not configured** and enter your backup location's connection details. Choose **Test**, then **Save and turn on**. Check **Last confirmed copy** and **Changes still to copy** to see how recent your copy is. If you lose the box, you lose any sales made since that copy. **Last confirmed copy** tells you how long ago it was made.
 
 Use **Change location** to update the connection. If you need to restore the copy on another box, follow [Choose your copy](backup-recovery.md#source).
 

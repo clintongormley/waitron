@@ -58,6 +58,8 @@ export const catalanBackups = {
   "backup.destination.remove_cloud": "Treu Waitron Cloud",
   "backup.destination.stop_cloud_copy":
     "En desar, també s’atura la còpia contínua a Waitron Cloud.",
+  "backup.front.next_backup": "Pròxima còpia",
+  "backup.destination.weekly": "setmanal",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Emmagatzematge compatible amb S3",
   "backup.destination.secret_keep": "Deixa-la buida per no canviar-la.",

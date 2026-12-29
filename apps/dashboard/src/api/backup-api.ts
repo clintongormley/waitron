@@ -23,7 +23,6 @@ export type BackupSchedule =
 export type BackupDestinationStatus = {
   id: string;
   dueAt?: string;
-  weeklyDueAt?: string;
   lastBackupAt: string | null;
   ageSeconds: number | null;
   stale: boolean;
@@ -74,6 +73,7 @@ export interface BackupStatusView {
   loadErrorCode: string | null;
   destinations: BackupDestinationView[];
   cloud?: boolean;
+  cloudWeekly?: "now" | "paused";
   cloudBackups?: "available" | "unavailable";
   schedule?: BackupSchedule;
   retention?: { count: number; days: number };
