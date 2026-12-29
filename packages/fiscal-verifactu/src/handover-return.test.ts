@@ -2323,14 +2323,18 @@ const appendFix = (receipt: Receipt, sale: Receipt["saleId"], number: number, in
   if (sale === receipt.saleId) fix.correctsRegistroId = recordId;
   return withTransaction(suite.db, (tx) => appendToChain(tx, receipt.nodeId, fix));
 };
-const answered = (db: typeof suite.db, estado: string, code: string, where = sql`true`) =>
+const answered = (db: typeof suite.db, estado: unknown, code: string, where = sql`true`) =>
   db.execute(sql`insert into verifactu_submissions
     (registro_id, estado, codigo_error, proximo_intento_en)
     select id, ${estado}, ${code}, ${returnedAt.toISOString()} from verifactu_records where ${where}`);
 const fileOn = (db: typeof suite.db, aeat: ReturnType<typeof createFakeAeat>, at = returnedAt) => {
-  const resolveClient = staticResolver(aeat.client());
-  const seat = { db, environment: "production" as const, resolveClient };
-  return drain({ ...seat, skipRetryMs: DEFAULT_SKIP_RETRY_MS }, at);
+  const seat = { db, environment: "production" as const, skipRetryMs: DEFAULT_SKIP_RETRY_MS };
+  return drain({ ...seat, resolveClient: staticResolver(aeat.client()) }, at);
+};
+const refuseHere = (...invoices: string[]) => {
+  const aeat = createFakeAeat({ serverNow: returnedAt });
+  for (const invoice of invoices) aeat.reject(`${invoice}|20-07-2026`, 1179, "");
+  return fileOn(receiver.db, aeat);
 };
 const shown = async () => {
   const cases = await withTransaction(receiver.db, listFilingCases);
@@ -2366,21 +2370,16 @@ describe.each([false, true])("a record refused by the old box, or here: %s", (he
     const undecided = await appendOriginal(earlier, "Earlier", 3);
     if (here) await receiveOwn(earlier);
     const { repeats, ...own } = { repeats: false, ...columns };
-    const number = columns === null ? 1 : 4;
     const restatesSaleId = restates ? target.saleId : null;
     const links = { ...corrects, restatesSaleId, repeatsSaleId: repeats ? target.saleId : null };
     let sale = receipt.saleId;
-    if (columns !== null) sale = await seedSale(suite.db, earlier, number, { ...links, ...own });
-    const { id: remedyId } = await appendFix(receipt, sale, number, input);
+    if (columns !== null) sale = await seedSale(suite.db, earlier, 4, { ...links, ...own });
+    const { id: remedyId } = await appendFix(receipt, sale, columns === null ? 1 : 4, input);
     // AEAT refused the remedy too, so its own case is left for a person.
     await answered(suite.db, "rechazado", "1179");
     await receiveOwn(earlier);
-    if (here) {
-      const aeat = createFakeAeat({ serverNow: returnedAt });
-      for (const refused of [1, 2, 3])
-        aeat.reject(`${receipt.issuerTaxId}|Earlier/${refused}|20-07-2026`, 1179, "");
-      await fileOn(receiver.db, aeat);
-    }
+    const invoices = [1, 2, 3].map((number) => `${receipt.issuerTaxId}|Earlier/${number}`);
+    if (here) await refuseHere(...invoices);
     const { status: cases, alerts } = await shown();
     const ids = [target.recordId, undecided.recordId, remedyId];
     expect(ids.map((id) => cases[id])).toEqual([status, "open", "open"]);
@@ -2389,33 +2388,42 @@ describe.each([false, true])("a record refused by the old box, or here: %s", (he
 });
 
 it.each([
-  ["which it holds", "fiscal.huella_divergente", "resolved"],
-  ["which the old box cancelled", "fiscal.duplicado_anulado", "resolved"],
-  ["annulled there only", "fiscal.duplicado_anulado", "open"],
-])("AEAT's duplicate of the old box's new record, %s: %s, %s", async (how, cause, status) => {
+  ["refused and sent again", "fiscal.huella_divergente", "resolved"],
+  ["cancelled", "fiscal.duplicado_anulado", "resolved"],
+  ["refused, sent again and annulled by nobody", "fiscal.duplicado_anulado", "open"],
+  ["accepted with an error", "fiscal.aceptado_con_errores", "resolved"],
+])("a receipt %s on the old box, then filed here: %s, %s", async (how, cause, status) => {
   const { earlier } = await boxesWithAnEarlierOne();
   const receipt = await appendOriginal(earlier, "Earlier", 1);
   await receiveOwn(earlier);
-  await appendFix(receipt, receipt.saleId, 1, { Subsanacion: "S", RechazoPrevio: "X" });
-  if (how.includes("cancelled")) await cancelOn(suite.db, earlier, receipt.saleId, "Earlier/1");
-  await answered(suite.db, "rechazado", "1179", sql`id = ${receipt.recordId}`);
-  await answered(suite.db, "pendiente", "", sql`id <> ${receipt.recordId}`);
+  const refused = how.startsWith("refused");
+  const again = { Subsanacion: "S", ...(refused && { RechazoPrevio: "X" }) };
+  if (refused) await appendFix(receipt, receipt.saleId, 1, again);
+  if (how === "cancelled") await cancelOn(suite.db, earlier, receipt.saleId, "Earlier/1");
+  const sent = sql`iif(${refused ? 1 : 0} and corrects_registro_id is null, 'rechazado', 'pendiente')`;
+  await answered(suite.db, sent, "1179");
   const aeat = createFakeAeat({ serverNow: returnedAt });
   await fileOn(suite.db, aeat);
   await fileOn(suite.db, aeat, new Date(returnedAt.getTime() + 60_000));
-  if (how.includes("only")) aeat.annul(`${receipt.issuerTaxId}|Earlier/1|20-07-2026`);
+  const key = `${receipt.issuerTaxId}|Earlier/1|20-07-2026`;
+  if (how.endsWith("nobody")) aeat.annul(key);
+  if (how.endsWith("error")) aeat.setConsultaState(key, "AceptadoConErrores");
+  if (how.endsWith("error")) await appendFix(receipt, receipt.saleId, 1, again);
+  aeat.reject(key, 1179, "The correction, whose own case then stays open");
   await receiveOwn(earlier);
   await fileOn(receiver.db, aeat);
-  const alerts = status === "open" ? [receipt.recordId] : [];
-  expect(await shown()).toEqual({ status: { [receipt.recordId]: status }, cause, alerts });
+  const found = await shown();
+  expect(found).toMatchObject({ status: { [receipt.recordId]: status }, cause });
+  expect(found.alerts.includes(receipt.recordId)).toBe(status === "open");
 });
 
 it.each(["rechazado 1179", "rechazado 3000", "aceptado_con_errores 1179"])(
-  "a new customer on a full invoice made from a receipt puts right what was refused before it, not after: %s",
+  "a new customer on a full invoice made from a receipt puts right only what was plainly refused before it: %s",
   async (answer) => {
     const { main, earlier } = await boxesWithAnEarlierOne();
     const receipt = await appendOriginal(earlier, "Earlier", 1);
     const { invoiceId } = await reissue(receipt.saleId, earlier, 2);
+    await cancelOn(suite.db, earlier, saleId(invoiceId), `${earlier.nodeId}/3`);
     const links = { correctsSaleId: saleId(invoiceId), ...restating };
     let restatesSaleId = saleId(invoiceId);
     for (const [number, input] of [nothing, replacing("102.02", "21.43")].entries()) {
@@ -2426,16 +2434,13 @@ it.each(["rechazado 1179", "rechazado 3000", "aceptado_con_errores 1179"])(
     await receiveOwn(earlier);
     const cases = Object.values((await shown()).status);
     const before = answer === "rechazado 1179" ? "resolved" : "open";
-    expect(cases).toEqual([before, before, before, "open", "open"]);
-
+    expect(cases).toEqual([before, before, before, "open", "open", "open"]);
     // This box's own later correction, first on its own chain.
     const later = await seedSale(receiver.db, main, 1, { ...links, restatesSaleId });
     const own = altaFor(main, later, 1, 1);
     const { id } = await withTransaction(receiver.db, (tx) => appendToChain(tx, main.nodeId, own));
     await answered(receiver.db, "pendiente", "", sql`id = ${id}`);
-    const aeat = createFakeAeat({ serverNow: returnedAt });
-    aeat.reject(`${own.input.IDEmisorFactura}|A/1|20-07-2026`, 1179, "");
-    await fileOn(receiver.db, aeat);
+    await refuseHere(`${own.input.IDEmisorFactura}|A/1`);
     expect((await shown()).status[id]).toBe("open");
   },
 );

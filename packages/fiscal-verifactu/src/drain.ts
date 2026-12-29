@@ -1243,6 +1243,7 @@ async function settleAcceptedWithErrors(
     result,
   );
   await openAcceptedWithErrorsCase(tx, { registroId: row.id, ...original, csv, now });
+  await closePutRightCases(tx, now, row.id);
   result.recordsAccepted += 1;
 }
 
