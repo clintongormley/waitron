@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, host } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
@@ -66,6 +66,18 @@ describe.each(["light", "dark"] as const)("wt-help-tooltip a11y (%s theme)", (th
     await badge.updateComplete;
     expect(badge.shadowRoot!.querySelector("a[part=guide]")).not.toBeNull();
     await expectNoA11yViolations(host, { enable: ["target-size"] });
+  });
+
+  test("box open with a guide link and no text", async () => {
+    const badge = (await mountThemed(
+      '<wt-help-tooltip aria-label="Help: AEAT certificate" guide-href="/guide/aeat" guide-label="AEAT certificate guide">\n</wt-help-tooltip>',
+      theme,
+    )) as WtHelpTooltip;
+    const button = badge.shadowRoot!.querySelector("button")!;
+    button.click();
+    await vi.waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("true"));
+    expect(badge.shadowRoot!.querySelector("a[part=guide]")).not.toBeNull();
+    await expectNoA11yViolations(host);
   });
 });
 

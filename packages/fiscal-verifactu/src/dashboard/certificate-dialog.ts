@@ -60,15 +60,13 @@ const REFUSAL_KEYS: Record<string, AeatCertificateKey> = {
   not_accepted: "aeat_certificate.refused.not_accepted",
   aeat_refused: "aeat_certificate.refused.aeat_refused",
   aeat_fault: "aeat_certificate.refused.aeat_fault",
-  aeat_http: "aeat_certificate.refused.aeat_http",
+  aeat_http: "aeat_certificate.refused.aeat_fault",
   check_failed: "aeat_certificate.refused.check_failed",
 };
 
 function refusalOf(answer: InstallAnswerView): CertificateRefusal {
   const details = { ...answer.details };
   if (typeof details.date === "string") details.date = calendarDay(details.date);
-  if (typeof details.faultReason === "string")
-    details.faultReason = details.faultReason.replace(/[.\s]+$/, "");
   const key = Object.hasOwn(REFUSAL_KEYS, answer.reason)
     ? REFUSAL_KEYS[answer.reason]!
     : "aeat_certificate.refused.check_failed";

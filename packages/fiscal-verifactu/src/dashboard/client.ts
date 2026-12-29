@@ -48,6 +48,24 @@ export interface InstallAnswerView {
   details?: Record<string, string | number>;
 }
 
+export interface CertificateValidateView {
+  reason:
+    | "valid"
+    | "expired"
+    | "not_yet_valid"
+    | "other_taxpayer"
+    | "not_accepted"
+    | "aeat_refused"
+    | "unreadable"
+    | "unreachable"
+    | "closed"
+    | "aeat_fault"
+    | "aeat_http"
+    | "check_failed";
+  /** `YYYY-MM-DD`, with `expired` and `not_yet_valid` only. */
+  date?: string;
+}
+
 const PATH = "/management-api/fiscal-certificate";
 
 export class AeatCertificateClient {

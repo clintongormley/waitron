@@ -69,6 +69,22 @@ const en = {
   "aeat_certificate.diagnosis.cancelled": "The check was cancelled.",
   "aeat_certificate.diagnosis.unknown": "The check did not establish an observation.",
 
+  "aeat_certificate.validate.title": "Validate certificate",
+  "aeat_certificate.validate.run": "Validate",
+  "aeat_certificate.validate.again": "Validate again",
+  "aeat_certificate.validate.valid": "Valid",
+  "aeat_certificate.validate.not_valid": "Not valid",
+  "aeat_certificate.validate.not_checked": "Could not be checked",
+  "aeat_certificate.validate.test_unreachable": "Waitron could not reach AEAT's test service.",
+  "aeat_certificate.validate.cannot_submit":
+    "This certificate cannot submit records for your tax ID.",
+  "aeat_certificate.validate.other_taxpayer": "This certificate is for another tax ID.",
+  "aeat_certificate.validate.revision_changed": "The installed certificate changed.",
+  "aeat_certificate.validate.sign_in": "Sign in with permission to manage the system",
+  "aeat_certificate.validate.authority":
+    "Sign in to inspect this certificate. Sign-in can change the dashboard account.",
+  "aeat_certificate.validate.missing_authority": "This account cannot inspect certificates.",
+
   "aeat_certificate.title": "AEAT certificate",
   "aeat_certificate.load_error": "The AEAT certificate could not be loaded.",
   "aeat_certificate.help_label": "Help: AEAT certificate",
@@ -147,12 +163,11 @@ const en = {
     "This certificate is for tax ID {nif}, not {taxpayerNif}.",
   "aeat_certificate.refused.unreachable": "Waitron could not reach AEAT.",
   "aeat_certificate.refused.closed":
-    "AEAT closed the connection, so it may have refused this certificate.",
+    "AEAT did not answer, so it may have refused this certificate.",
   "aeat_certificate.refused.not_accepted": "AEAT did not accept this certificate.",
   "aeat_certificate.refused.aeat_refused":
     "AEAT refused this certificate for {taxpayerNif} ({codigo}).",
-  "aeat_certificate.refused.aeat_fault": "AEAT answered with an error: {faultCode} {faultReason}.",
-  "aeat_certificate.refused.aeat_http": "AEAT answered with HTTP error {status}.",
+  "aeat_certificate.refused.aeat_fault": "AEAT answered with an error.",
   "aeat_certificate.refused.check_failed": "Request unsuccessful, please try again.",
   "nav.fiscal_filing": "Fiscal filing",
   "fiscal_filing.title": "Fiscal filing",
@@ -510,6 +525,23 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.cancelled": "Se ha cancelado la comprobación.",
   "aeat_certificate.diagnosis.unknown": "La comprobación no ha establecido ninguna observación.",
 
+  "aeat_certificate.validate.title": "Validar certificado",
+  "aeat_certificate.validate.run": "Validar",
+  "aeat_certificate.validate.again": "Validar de nuevo",
+  "aeat_certificate.validate.valid": "Válido",
+  "aeat_certificate.validate.not_valid": "No válido",
+  "aeat_certificate.validate.not_checked": "No se ha podido comprobar",
+  "aeat_certificate.validate.test_unreachable":
+    "Waitron no ha podido contactar con el servicio de pruebas de la AEAT.",
+  "aeat_certificate.validate.cannot_submit":
+    "Este certificado no permite enviar registros para tu NIF.",
+  "aeat_certificate.validate.other_taxpayer": "Este certificado es de otro NIF.",
+  "aeat_certificate.validate.revision_changed": "El certificado instalado ha cambiado.",
+  "aeat_certificate.validate.sign_in": "Iniciar sesión con permiso para gestionar el sistema",
+  "aeat_certificate.validate.authority":
+    "Inicia sesión para inspeccionar este certificado. Esto puede cambiar la cuenta del panel.",
+  "aeat_certificate.validate.missing_authority": "Esta cuenta no puede inspeccionar certificados.",
+
   "aeat_certificate.title": "Certificado de la AEAT",
   "aeat_certificate.load_error": "No se pudo cargar el certificado de la AEAT.",
   "aeat_certificate.help_label": "Ayuda: Certificado de la AEAT",
@@ -589,13 +621,11 @@ const es: Record<AeatCertificateKey, string> = {
     "Este certificado es del NIF {nif}, no del {taxpayerNif}.",
   "aeat_certificate.refused.unreachable": "Waitron no ha podido contactar con la AEAT.",
   "aeat_certificate.refused.closed":
-    "La AEAT ha cerrado la conexión, así que puede haber rechazado este certificado.",
+    "La AEAT no ha respondido y puede haber rechazado este certificado.",
   "aeat_certificate.refused.not_accepted": "La AEAT no ha aceptado este certificado.",
   "aeat_certificate.refused.aeat_refused":
     "La AEAT ha rechazado este certificado para el NIF {taxpayerNif} ({codigo}).",
-  "aeat_certificate.refused.aeat_fault":
-    "La AEAT ha respondido con un error: {faultCode} {faultReason}.",
-  "aeat_certificate.refused.aeat_http": "La AEAT ha respondido con el error HTTP {status}.",
+  "aeat_certificate.refused.aeat_fault": "La AEAT ha respondido con un error.",
   "aeat_certificate.refused.check_failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "nav.fiscal_filing": "Remisión a la AEAT",
   "fiscal_filing.title": "Remisión a la AEAT",

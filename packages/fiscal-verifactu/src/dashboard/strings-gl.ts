@@ -67,6 +67,24 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.reply-too-large": "A resposta superou o tamaño máximo.",
   "aeat_certificate.diagnosis.cancelled": "Cancelouse a comprobación.",
   "aeat_certificate.diagnosis.unknown": "A comprobación non deu un resultado concluínte.",
+  "aeat_certificate.validate.title": "Valida o certificado",
+  "aeat_certificate.validate.run": "Valida",
+  "aeat_certificate.validate.again": "Valida de novo",
+  "aeat_certificate.validate.valid": "Válido",
+  "aeat_certificate.validate.not_valid": "Non válido",
+  "aeat_certificate.validate.not_checked": "Non se puido comprobar",
+  "aeat_certificate.validate.test_unreachable":
+    "Waitron non puido contactar co servizo de probas da AEAT.",
+  "aeat_certificate.validate.cannot_submit":
+    "Este certificado non permite enviar rexistros para o teu NIF.",
+  "aeat_certificate.validate.other_taxpayer": "Este certificado corresponde a outro NIF.",
+  "aeat_certificate.validate.revision_changed": "O certificado instalado cambiou.",
+  "aeat_certificate.validate.sign_in": "Inicia sesión con permiso para xestionar o sistema",
+  "aeat_certificate.validate.authority":
+    "Inicia sesión para comprobar este certificado. Pode cambiar a conta do panel.",
+  "aeat_certificate.validate.missing_authority":
+    "Esta conta non ten permiso para comprobar certificados.",
+
   "aeat_certificate.title": "Certificado da AEAT",
   "aeat_certificate.load_error": "Non se puido cargar o certificado da AEAT.",
   "aeat_certificate.help_label": "Axuda sobre o certificado da AEAT",
@@ -146,12 +164,11 @@ export const gl: Record<AeatCertificateKey, string> = {
     "Este certificado corresponde ao NIF {nif} e non ao {taxpayerNif}.",
   "aeat_certificate.refused.unreachable": "Waitron non puido contactar coa AEAT.",
   "aeat_certificate.refused.closed":
-    "A AEAT pechou a conexión. É posible que rexeitase este certificado.",
+    "A AEAT non respondeu. É posible que rexeitase este certificado.",
   "aeat_certificate.refused.not_accepted": "A AEAT non aceptou este certificado.",
   "aeat_certificate.refused.aeat_refused":
     "A AEAT rexeitou este certificado para o NIF {taxpayerNif} ({codigo}).",
-  "aeat_certificate.refused.aeat_fault": "A AEAT respondeu cun erro {faultCode} {faultReason}.",
-  "aeat_certificate.refused.aeat_http": "A AEAT respondeu co erro HTTP {status}.",
+  "aeat_certificate.refused.aeat_fault": "A AEAT respondeu cun erro.",
   "aeat_certificate.refused.check_failed": "Non se puido completar a solicitude. Téntao de novo.",
   "nav.fiscal_filing": "Envío á AEAT",
   "fiscal_filing.title": "Envío á AEAT",

@@ -466,7 +466,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "E5 closed",
       { outcome: "refused", reason: "closed" },
       "bottom",
-      "AEAT closed the connection, so it may have refused this certificate.",
+      "AEAT did not answer, so it may have refused this certificate.",
     ],
     [
       "AEAT's refusal page",
@@ -492,7 +492,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
         details: { faultCode: "env:Client", faultReason: "Codigo[4102]." },
       },
       "bottom",
-      "AEAT answered with an error: env:Client Codigo[4102].",
+      "AEAT answered with an error.",
     ],
     [
       "a SOAP fault whose reason has no full stop",
@@ -502,13 +502,13 @@ describe("dashboard-aeat-certificate-dialog", () => {
         details: { faultCode: "env:Client", faultReason: "Codigo[4102]" },
       },
       "bottom",
-      "AEAT answered with an error: env:Client Codigo[4102].",
+      "AEAT answered with an error.",
     ],
     [
       "an HTTP error",
       { outcome: "refused", reason: "aeat_http", details: { status: 503 } },
       "bottom",
-      "AEAT answered with HTTP error 503.",
+      "AEAT answered with an error.",
     ],
     [
       "anything else",
@@ -565,9 +565,15 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(passField(dialog).error).toBe("");
     expect(actions(dialog).error).toBe("");
     await press(dialog);
-    await vi.waitFor(() => expect(actions(dialog).error).toContain("AEAT closed the connection"));
+    await vi.waitFor(() =>
+      expect(actions(dialog).error).toBe(
+        "AEAT did not answer, so it may have refused this certificate.",
+      ),
+    );
     await type(dialog, "cert pass 10");
-    expect(actions(dialog).error).toContain("AEAT closed the connection");
+    expect(actions(dialog).error).toBe(
+      "AEAT did not answer, so it may have refused this certificate.",
+    );
     await press(dialog);
     await vi.waitFor(() =>
       expect(fileField(dialog).error).toBe("This certificate is already installed."),
@@ -943,8 +949,8 @@ describe("certificate check self-service choices", () => {
         const sentence =
           refusal.reason === "aeat_http"
             ? language === "en"
-              ? "AEAT answered with HTTP error 403."
-              : "La AEAT ha respondido con el error HTTP 403."
+              ? "AEAT answered with an error."
+              : "La AEAT ha respondido con un error."
             : fallback;
         await vi.waitFor(() => expect(actions(dialog).error).toBe(sentence));
         expect(text(save(dialog))).toBe(t("aeat_certificate.dialog.save"));

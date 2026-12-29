@@ -152,6 +152,21 @@ describe.each(["always", "help-mode"] as const)("a %s badge", (mode) => {
   });
 });
 
+test("with a link and no text, the box is the link alone, until text arrives", async () => {
+  const badge = await mountBadge("always", WITH_GUIDE);
+  const words = badge.firstChild as Text;
+  words.data = " ";
+  await vi.waitFor(() => expect(badge.shadowRoot!.querySelector("[role=tooltip]")).toBeNull());
+  const { button, popup, link } = await open(badge);
+  expect(popup.contains(link)).toBe(true);
+  expect(button.hasAttribute("aria-describedby")).toBe(false);
+  words.data = TEXT;
+  await vi.waitFor(() =>
+    expect(popup.querySelector("[role=tooltip]")?.id).toBe(button.getAttribute("aria-describedby")),
+  );
+  await expect.element(button).toHaveAccessibleDescription(TEXT);
+});
+
 describe.each([
   ["a link is added", "", WITH_GUIDE, true],
   ["the link is cleared", WITH_GUIDE, "", false],

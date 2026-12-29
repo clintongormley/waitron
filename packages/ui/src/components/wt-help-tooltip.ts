@@ -114,9 +114,21 @@ export class WtHelpTooltip extends LitElement {
   @query("[popover]") private popup!: HTMLElement;
 
   readonly #help = new HelpModeController(this);
+  #hasText = false;
   private stopWatchingAnchor?: () => void;
 
+  constructor() {
+    super();
+    new MutationObserver(() => this.requestUpdate()).observe(this, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  }
+
   override willUpdate(): void {
+    // Any element counts as text: it may draw its words in its own shadow root.
+    this.#hasText = this.childElementCount > 0 || this.textContent.trim() !== "";
     // Only the help-mode CSS reads this attribute, so it follows the switch alone.
     this.toggleAttribute("data-help-on", this.#help.on);
   }
@@ -213,7 +225,7 @@ export class WtHelpTooltip extends LitElement {
     // only the text is the tooltip. The box stays one element in both shapes: a removed popover
     // closes without a toggle event, which would leave `open` and the document listeners behind.
     const guide = this.guideHref !== "" && this.guideLabel !== "";
-    const describedBy = guide ? this.textId : this.tooltipId;
+    const describedBy = !guide ? this.tooltipId : this.#hasText ? this.textId : nothing;
     return html`
       <button
         type="button"
@@ -233,8 +245,11 @@ export class WtHelpTooltip extends LitElement {
       >
         ${
           guide
-            ? html`<div id=${this.textId} role="tooltip"><slot></slot></div>
-                <a
+            ? html`${
+                  this.#hasText
+                    ? html`<div id=${this.textId} role="tooltip"><slot></slot></div>`
+                    : nothing
+                }<a
                   part="guide"
                   href=${this.guideHref}
                   target="_blank"

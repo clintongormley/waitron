@@ -64,6 +64,23 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.reply-too-large": "Erantzunak tamaina-muga gainditu du.",
   "aeat_certificate.diagnosis.cancelled": "Egiaztapena bertan behera utzi da.",
   "aeat_certificate.diagnosis.unknown": "Egiaztapenak ez du emaitza zehatzik eman.",
+  "aeat_certificate.validate.title": "Balioztatu ziurtagiria",
+  "aeat_certificate.validate.run": "Balioztatu",
+  "aeat_certificate.validate.again": "Balioztatu berriro",
+  "aeat_certificate.validate.valid": "Baliozkoa",
+  "aeat_certificate.validate.not_valid": "Ez da baliozkoa",
+  "aeat_certificate.validate.not_checked": "Ezin izan da egiaztatu",
+  "aeat_certificate.validate.test_unreachable":
+    "Waitron ezin izan da AEATren proba-zerbitzuarekin harremanetan jarri.",
+  "aeat_certificate.validate.cannot_submit":
+    "Ziurtagiri honekin ezin dira zure IFZri dagozkion erregistroak aurkeztu.",
+  "aeat_certificate.validate.other_taxpayer": "Ziurtagiri hau beste IFZ batena da.",
+  "aeat_certificate.validate.revision_changed": "Instalatutako ziurtagiria aldatu egin da.",
+  "aeat_certificate.validate.sign_in": "Hasi saioa sistema kudeatzeko baimenarekin",
+  "aeat_certificate.validate.authority":
+    "Hasi saioa ziurtagiri hau aztertzeko. Saioa hastean, kontrol-paneleko kontua alda daiteke.",
+  "aeat_certificate.validate.missing_authority": "Kontu honek ezin ditu ziurtagiriak aztertu.",
+
   "aeat_certificate.title": "AEATren ziurtagiria",
   "aeat_certificate.load_error": "Ezin izan da AEATren ziurtagiria kargatu.",
   "aeat_certificate.help_label": "Laguntza: AEATren ziurtagiria",
@@ -145,13 +162,11 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Ziurtagiri honen IFZa {nif} da, eta ez {taxpayerNif}.",
   "aeat_certificate.refused.unreachable": "Waitron ezin izan da AEATrekin harremanetan jarri.",
   "aeat_certificate.refused.closed":
-    "AEATk konexioa itxi du. Baliteke ziurtagiri hau baztertu izana.",
+    "AEATk ez du erantzun. Baliteke ziurtagiri hau baztertu izana.",
   "aeat_certificate.refused.not_accepted": "AEATk ez du ziurtagiri hau onartu.",
   "aeat_certificate.refused.aeat_refused":
     "AEATk ziurtagiri hau baztertu du {taxpayerNif} IFZrako ({codigo}).",
-  "aeat_certificate.refused.aeat_fault":
-    "AEATk errore batekin erantzun du: {faultCode} {faultReason}.",
-  "aeat_certificate.refused.aeat_http": "AEATk HTTP {status} errorearekin erantzun du.",
+  "aeat_certificate.refused.aeat_fault": "AEATk errore batekin erantzun du.",
   "aeat_certificate.refused.check_failed": "Eragiketak huts egin du, saiatu berriro.",
   "nav.fiscal_filing": "AEATri bidaltzea",
   "fiscal_filing.title": "AEATri bidaltzea",
