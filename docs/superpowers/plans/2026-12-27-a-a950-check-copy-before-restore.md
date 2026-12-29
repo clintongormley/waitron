@@ -39,7 +39,8 @@ already under way.
   upgrade by hand is refused too, although its copy lost nothing. Keep remains, unless the upgrade changes
   the producer.
   **29 December 2026:** the copy is now also checked before the new version is put in place. If that
-  check fails, Keep is refused and Restore opens the old version on its untouched data.
+  check fails, Keep is refused, and Restore starts the old version on its untouched data. The attempt
+  stays held if that version does not become healthy.
 - After a failed check of the new version, an automatic upgrade has no other way on. Nor has an upgrade by
   hand that changes the producer, or whose restore had begun. The box stays closed until the copy is
   repaired. An upgrade by hand whose restore had not begun then also needs Restore run again.

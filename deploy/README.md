@@ -371,9 +371,11 @@ If a final stopped-copy check fails, the box stays stopped. Read `sudo bash wait
 `sudo bash waitron.sh restore` to return to the stopped copy, or `sudo bash waitron.sh keep`
 to start the candidate despite the failed checks. Keep refuses an upgrade to a numbered release
 that has a change of software producer to make, and still uses the ordinary boot guards.
-Before the new version is put in place, the copy itself must hold `trading.env`, `venue.db` and
-`node.db`, and both databases must open. If it does not, only Restore works: it opens the old version
-on its untouched data.
+On a box that has been set up, the copy itself must hold `trading.env`, `venue.db` and `node.db`, and
+both databases must open, before the new version is put in place. If it does not, Keep is refused.
+Restore then puts nothing back and starts the old version again. If the old version does not become
+healthy, for example because it shows the recovery page, Restore reports that and the attempt stays
+held.
 Restore puts back the copied data, Compose configuration and old images; the host clock
 service, the host's USB drive module, AppArmor policy and retained upgrade runtime stay updated. An interrupted restore
 starts again from its copy. On a box that has been set up, Restore first checks that the copy still holds
@@ -473,8 +475,9 @@ the same version meets again at every start: `provisioning.database_ahead`,
 `provisioning.schema_mismatch`, `migrations.set_missing`, `migrations.incomplete`,
 `sif.producer_unset`, `sif.producer_invalid`, `sif.producer_changed` and `software_producer.invalid`.
 A build without a release number, such as one that stops with `server.unreleased_build`, still tries
-again after those five minutes. A different version starts at once, unless Waitron stopped itself while
-trading (next section). The same version tries once more after the machine restarts. If you corrected a setting, restart the machine or ask for a new start from the
+again after those five minutes. A version with a different release number starts at once, as does a
+change between a numbered release and a build without a number, unless Waitron stopped itself while
+trading (next section). The same numbered version tries once more after the machine restarts. If you corrected a setting, restart the machine or ask for a new start from the
 box's terminal:
 
 ```bash
@@ -748,8 +751,10 @@ A box that shows the recovery page cannot sell, settle a bill or confirm a backu
 waits for none of these. It asks the page itself, and waits as usual if the answer is anything else,
 if Waitron stopped itself while trading (`append_only.triggers_changed`), or if another part of Waitron still holds the data
 (`provisioning.database_holder_stalled`). The hours, the pause and Waitron Cloud's pause still apply.
-If the box opens again, or anything is sold, paid or ordered before the stop is complete, the old
-version stays.
+If the box opens again, or a sale is recorded, or an order or payment dated after the installer's look
+appears before the stop is complete, the old version stays. If the clock went back, an order or payment
+can carry an earlier time and not stop the upgrade. It is kept, because the box copies its data after
+the stop.
 
 The installer checks the offer again after the migration trial. It asks the running server to
 confirm a current backup outside the box, as for a manual upgrade. With no remote backup configured,
