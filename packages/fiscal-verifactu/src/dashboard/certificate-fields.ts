@@ -3,8 +3,8 @@ import { createRef, ref } from "lit/directives/ref.js";
 import "@waitron/ui/src/components/wt-file-input.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { detailRow, EMPTY_REQUIRED } from "@waitron/ui";
-import { currentLocale } from "@waitron/dashboard-kit";
-import type { AeatCertificateClient, CertificateRead } from "./client.js";
+import { currentLocale, type TaxDetails } from "@waitron/dashboard-kit";
+import type { AeatCertificateClient, CertificateCheck, CertificateRead } from "./client.js";
 import { day } from "./dates.js";
 import { CERTIFICATE_MAX_BYTES } from "../certificate-limits.js";
 import { certificatePasswordVisibility, t } from "./strings.js";
@@ -39,6 +39,42 @@ export class CertificateFields {
 
   #opened?: Extract<CertificateRead, { outcome: "read" }>;
 
+  #valid?: { file: File | null; taxId: string; legalName?: string };
+
+  validFor({ taxId, legalName }: TaxDetails): boolean {
+    const valid = this.#valid;
+    return (
+      valid !== undefined &&
+      valid.file === this.draft.file &&
+      valid.taxId === taxId &&
+      (valid.legalName === undefined || valid.legalName === legalName)
+    );
+  }
+
+  async check(
+    client: AeatCertificateClient,
+    details: TaxDetails,
+    signal: AbortSignal,
+  ): Promise<CertificateCheck | undefined> {
+    this.#valid = undefined;
+    const draft = this.draft;
+    const { taxId, legalName } = details;
+    // A check without a file asks the box to use the installed certificate.
+    if (draft.file && !this.#opened) return;
+    const file = draft.file && !this.#opened?.installed ? await this.value() : undefined;
+    if (signal.aborted || draft !== this.draft) return;
+    const answer = await client.check({ taxId, legalName }, file, signal);
+    if (signal.aborted || draft !== this.draft) return;
+    if (answer.reason === "valid") {
+      this.#valid = {
+        file: draft.file,
+        taxId,
+        legalName: answer.nameBound ? legalName : undefined,
+      };
+    }
+    return answer;
+  }
+
   async read(
     client: AeatCertificateClient,
     signal: AbortSignal,
@@ -53,6 +89,7 @@ export class CertificateFields {
   }
 
   clear(): void {
+    this.#valid = undefined;
     this.#opened = undefined;
     this.draft = { file: null, passphrase: "" };
     this.#passphrase.value?.maskPassword();

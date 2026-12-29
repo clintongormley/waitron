@@ -142,3 +142,83 @@ it("drops a read reply after the account clears the file", async () => {
   draw(fields);
   expect(host.textContent).not.toContain("Deli");
 });
+
+const details = { legalName: "Deli", taxId: "B12345674" };
+
+it("keeps Valid for a company name edit but never another tax ID or file", async () => {
+  const fields = new CertificateFields();
+  draw(fields);
+  await fill(3);
+  const request = vi
+    .fn<DashboardRequest>()
+    .mockResolvedValueOnce(answer)
+    .mockResolvedValue({ reason: "valid" });
+  const client = new AeatCertificateClient(request as DashboardRequest);
+  const signal = new AbortController().signal;
+  await fields.read(client, signal);
+  expect(await fields.check(client, details, signal)).toEqual({ reason: "valid" });
+  expect(request.mock.calls[1]?.[2]).toEqual({
+    ...details,
+    pfxBase64: btoa("xxx"),
+    passphrase: "secret",
+  });
+  expect(fields.validFor({ ...details, legalName: "Deli SL" })).toBe(true);
+  expect(fields.validFor({ ...details, taxId: "12345678Z" })).toBe(false);
+  await userEvent.upload(native("wt-file-input"), new File(["next"], "other.p12"));
+  expect(fields.validFor(details)).toBe(false);
+  await fields.check(client, details, signal);
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("checks a changed tax ID with the installed certificate and respects a name-bound answer", async () => {
+  const fields = new CertificateFields();
+  const request = vi
+    .fn<DashboardRequest>()
+    .mockResolvedValueOnce({ reason: "valid", nameBound: true })
+    .mockResolvedValueOnce({ reason: "not_accepted" });
+  const client = new AeatCertificateClient(request as DashboardRequest);
+  const signal = new AbortController().signal;
+  await fields.check(client, details, signal);
+  expect(request.mock.calls[0]?.[2]).toEqual(details);
+  expect(fields.validFor(details)).toBe(true);
+  expect(fields.validFor({ ...details, legalName: "Other" })).toBe(false);
+  await fields.check(client, details, signal);
+  expect(fields.validFor(details)).toBe(false);
+});
+
+it("Back drops even a successful check that answers afterwards", async () => {
+  const fields = new CertificateFields();
+  const pending = held();
+  const request = vi.fn<DashboardRequest>().mockReturnValue(pending.promise);
+  const controller = new AbortController();
+  const check = fields.check(
+    new AeatCertificateClient(request as DashboardRequest),
+    details,
+    controller.signal,
+  );
+  await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+  controller.abort();
+  pending.resolve({ reason: "valid" });
+  expect(await check).toBeUndefined();
+  expect(fields.validFor(details)).toBe(false);
+});
+
+it("does not resend an already installed file or keep a check across an account change", async () => {
+  const fields = new CertificateFields();
+  draw(fields);
+  await fill(3);
+  const pending = held();
+  const request = vi
+    .fn<DashboardRequest>()
+    .mockResolvedValueOnce({ ...answer, installed: true })
+    .mockReturnValueOnce(pending.promise);
+  const client = new AeatCertificateClient(request as DashboardRequest);
+  const signal = new AbortController().signal;
+  await fields.read(client, signal);
+  const check = fields.check(client, details, signal);
+  await vi.waitFor(() => expect(request.mock.calls[1]?.[2]).toEqual(details));
+  fields.clear();
+  pending.resolve({ reason: "valid" });
+  expect(await check).toBeUndefined();
+  expect(fields.validFor(details)).toBe(false);
+});
