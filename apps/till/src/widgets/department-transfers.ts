@@ -505,10 +505,16 @@ export class TillDepartmentTransfers extends LitElement {
             ? ["zoneId", "tableId"].includes(field)
             : field === "reason")
       ) {
-        this.fieldRefusal = { field, message };
+        const refusal = { field, message };
+        this.fieldRefusal = refusal;
         void this.updateComplete.then(async () => {
           await focusFirstInvalid(this.renderRoot);
           if (field === "tableId") {
+            // The new message can make the buttons sticky. Let the row measure its bottom gap first.
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            );
+            if (this.fieldRefusal !== refusal) return;
             this.renderRoot.querySelector("[data-transfer-actions]")?.scrollIntoView({
               block: "nearest",
               behavior: "instant",
