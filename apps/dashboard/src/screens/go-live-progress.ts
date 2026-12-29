@@ -1,11 +1,10 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { TickingClock, baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { progressWord } from "@waitron/ui/src/i18n/progress-words.js";
 import { progressSteps, progressStepsStyles } from "@waitron/ui/src/progress-steps.js";
 import { isRecoveryAnswer } from "@waitron/ui/src/recovery-answer.js";
-import { createWaitCountdown, formatRemaining } from "@waitron/ui/src/wait-countdown.js";
 import type { DashboardApi } from "../api/client.js";
 import type { GoLiveView } from "../api/servers-api.js";
 import { codeOf } from "../i18n/codes.js";
@@ -21,8 +20,7 @@ export type GoLiveEnded =
 
 const ASK_EVERY_MS = 2_000;
 const LONG_RESTART_MS = 60_000;
-const SHORT_WAIT_MS = 300_000;
-const STEPS = ["checking", "waiting", "saving", "restarting"] as const;
+const STEPS = ["checking", "saving", "restarting"] as const;
 type Step = (typeof STEPS)[number];
 /** Preparation is back and knows of no run: the box restarted before live was saved. */
 export const UNKNOWN: GoLiveError = { code: "server.internal", params: {} };
@@ -33,7 +31,7 @@ export async function startFailed(api: DashboardApi, error: unknown): Promise<bo
   return isRecoveryAnswer(await api.getRecoveryStatus().catch(() => undefined));
 }
 
-/** The four steps, the first `reached` of them done. `long`: the one it is on takes longer. */
+/** The three steps, the first `reached` of them done. `long`: the one it is on takes longer. */
 export function goLiveSteps(reached: number, long = false) {
   const steps = STEPS.map((name, at) => {
     const state = at < reached ? "done" : at === reached ? "working" : "waiting";
@@ -63,15 +61,6 @@ export class GoLiveProgress extends LitElement {
       p {
         margin: 0 0 var(--wt-space-3);
       }
-      .wait {
-        margin-block-start: var(--wt-space-5);
-      }
-      [role="timer"] {
-        display: block;
-        font-size: var(--wt-font-size-xl);
-        font-weight: var(--wt-font-weight-bold);
-        font-variant-numeric: tabular-nums;
-      }
       [role="status"] {
         ${visuallyHiddenStyles}
       }
@@ -86,11 +75,11 @@ export class GoLiveProgress extends LitElement {
   /** The steps that the last change finished. */
   @state() private finished: readonly Step[] = [];
   @state() private longRestart = false;
-  #longWait = false;
+  /** The last answer said that the box is stopping, so silence now is its restart. */
+  #stopping = false;
   #restartingSince = 0;
   #over = false;
   readonly #asking = new TickingClock(this, ASK_EVERY_MS, undefined, { startOnConnect: false });
-  readonly #left = createWaitCountdown(this, () => undefined);
 
   constructor() {
     super();
@@ -111,14 +100,13 @@ export class GoLiveProgress extends LitElement {
   }
 
   async #ask(): Promise<void> {
-    const asked = performance.now();
     try {
       const run = await this.api.getGoLive();
       if (!this.isConnected) return;
       const stopped = run.shutdown.goLive === true;
       const { error: failed = UNKNOWN, pressed } = run;
       if (run.status === "failed") this.#end({ failed, stopped, pressed });
-      else if (run.status !== "idle") this.#show(run, performance.now() - asked);
+      else if (run.status !== "idle") this.#show(run);
       else {
         const page = await this.api.getGoLivePage(true);
         if (!this.isConnected) return;
@@ -128,8 +116,7 @@ export class GoLiveProgress extends LitElement {
     } catch (error) {
       if (!this.isConnected) return;
       if (lacksTheRight(codeOf(error))) return this.#end({ refused: true });
-      // A sleeping phone asks nothing while the box saves.
-      if (this.step === "saving" || this.#left.remainingMs === 0) this.#reach("restarting");
+      if (this.#stopping) this.#reach("restarting");
       const over = await startFailed(this.api, error);
       if (!this.isConnected) return;
       if (over) {
@@ -149,14 +136,9 @@ export class GoLiveProgress extends LitElement {
     );
   }
 
-  /** `tookMs`: how long the box's answer was on its way, at most. */
-  #show({ status, step = "checking", remainingMs }: GoLiveView, tookMs = 0): void {
+  #show({ status, step = "checking", shutdown }: GoLiveView): void {
+    this.#stopping = shutdown.goLive === true;
     this.#reach(status === "saved" ? "restarting" : step);
-    if (this.step !== "waiting" || remainingMs === undefined) return;
-    this.#longWait ||= remainingMs > SHORT_WAIT_MS;
-    const more = remainingMs - (this.#left.remainingMs ?? Infinity);
-    // An answer's own time on the way must not make the figure jump back.
-    if (more < -1_000 || more > 1_000 + tookMs) this.#left.start(remainingMs);
   }
 
   #reach(step: Step): void {
@@ -164,7 +146,6 @@ export class GoLiveProgress extends LitElement {
     this.finished = STEPS.slice(STEPS.indexOf(this.step), STEPS.indexOf(step));
     this.step = step;
     if (step === "restarting") this.#restartingSince = performance.now();
-    if (step !== "waiting") this.#left.stop();
   }
 
   #announced(): string {
@@ -176,21 +157,9 @@ export class GoLiveProgress extends LitElement {
   }
 
   override render() {
-    const left = this.#left.remainingMs;
     return html`${goLiveSteps(STEPS.indexOf(this.step), this.longRestart)}
       <p role="status">${this.#announced()}</p>
-      <p>${t(this.longRestart ? "go_live.restart_long_keep" : "go_live.keep_open")}</p>
-      ${
-        left === undefined
-          ? nothing
-          : html`<div class="wait">
-              <p>${t(this.#longWait ? "go_live.wait_long" : "go_live.wait_short")}</p>
-              <p>
-                ${t("go_live.continues_in")}
-                <span role="timer">${formatRemaining(left)}</span>
-              </p>
-            </div>`
-      }`;
+      <p>${t(this.longRestart ? "go_live.restart_long_keep" : "go_live.keep_open")}</p>`;
   }
 }
 

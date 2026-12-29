@@ -19,12 +19,9 @@ afterEach(() => {
 });
 
 const shutdown = { phase: "idle" };
-const at = (step: GoLiveView["step"], remainingMs?: number): GoLiveView => ({
-  status: "running",
-  step,
-  remainingMs,
-  shutdown,
-});
+const at = (step: GoLiveView["step"]): GoLiveView => ({ status: "running", step, shutdown });
+/** The box has begun to stop, so it answers nothing once it restarts. */
+const stopping: GoLiveView = { ...at("saving"), shutdown: { phase: "checking", goLive: true } };
 const saved: GoLiveView = { status: "saved", shutdown };
 const idle: GoLiveView = { status: "idle", shutdown };
 const lost = { code: "connection.failed" };
@@ -75,104 +72,57 @@ async function follow(from: GoLiveView = at("checking")) {
       ),
     said: () => root.querySelector("[role=status]")!.textContent!.trim(),
     text: () => root.textContent!.replace(/\s+/g, " "),
-    timer: () => root.querySelector("[role=timer]")?.textContent!.trim(),
   };
 }
 
 const LAST = ["waiting Setting up the live restaurant", "waiting Restarting the box"];
-const CHECKING = [
-  "working Checking your certificate with the tax agency",
-  "waiting Getting new invoice numbers",
-  ...LAST,
-];
-const WAITING = ["done Certificate checked", "working Getting new invoice numbers", ...LAST];
+const CHECKING = ["working Checking your certificate with the tax agency", ...LAST];
 const SAVING = [
   "done Certificate checked",
-  "done New invoice numbers ready",
   "working Setting up the live restaurant",
   "waiting Restarting the box",
 ];
-const RESTARTING = [...SAVING.slice(0, 2), "done Live restaurant set up"];
+const RESTARTED = [SAVING[0]!, "done Live restaurant set up", "working Restarting the box"];
 
 it("draws each step from the box's answers, and reads each step's end once, never the list", async () => {
   const m = await follow();
   expect(m.steps()).toEqual(CHECKING);
   expect(m.said()).toBe("");
   expect(m.text()).toContain("Keep this page open.");
-  await m.next(at("waiting", 102_000));
-  expect(m.steps()).toEqual(WAITING);
-  expect(m.said()).toBe("Done: Certificate checked");
   await m.next(at("saving"));
   expect(m.steps()).toEqual(SAVING);
-  expect(m.said()).toBe("Done: New invoice numbers ready");
-  expect(m.timer()).toBeUndefined();
+  expect(m.said()).toBe("Done: Certificate checked");
   await m.next(saved);
-  expect(m.steps()).toEqual([...RESTARTING, "working Restarting the box"]);
+  expect(m.steps()).toEqual(RESTARTED);
   expect(m.said()).toBe("Done: Live restaurant set up");
   expect(m.el.shadowRoot!.querySelector("[role=status] ol, [aria-live] ol")).toBeNull();
   expect(m.ended).not.toHaveBeenCalled();
 });
 
 it.each([
-  [at("checking"), CHECKING],
-  [at("waiting", 60_000), WAITING],
-  // The phone slept over the end of the wait.
-  [at("waiting", 3_000), [...RESTARTING, "working Restarting the box"]],
-  [at("saving"), [...RESTARTING, "working Restarting the box"]],
-  [saved, [...RESTARTING, "working Restarting the box"]],
-])("asks again after a lost answer: %o", async (from, drawn) => {
+  [at("checking"), CHECKING, ""],
+  // It may still be waiting for its invoice code, for minutes.
+  [at("saving"), SAVING, "Done: Certificate checked"],
+  [stopping, RESTARTED, "Done: Live restaurant set up"],
+  [saved, RESTARTED, "Done: Certificate checked. Done: Live restaurant set up"],
+])("asks again after a lost answer: %o", async (from, drawn, said) => {
   const m = await follow(from);
-  await m.next({ lost });
-  await m.next({ lost });
+  for (let lostAnswers = 0; lostAnswers < 5; lostAnswers++) await m.next({ lost });
   expect(m.steps()).toEqual(drawn);
+  expect(m.said()).toBe(said);
   expect(m.ended).not.toHaveBeenCalled();
   await m.next(at("saving"));
   expect(m.steps()).toEqual(SAVING);
 });
 
-it("counts the time left between the answers, and follows one that says otherwise", async () => {
-  const m = await follow(at("waiting", 102_000));
-  expect(m.text()).toContain(
-    "The box needs a short wait before it can generate new invoice numbers.",
-  );
-  expect(m.text()).toContain("Continues in 1:42");
-  await m.pass(1_000);
-  expect(m.timer()).toBe("1:41");
-  m.box.now = at("waiting", 100_900);
-  await m.pass(1_000);
-  expect(m.timer()).toBe("1:40");
-  m.box.now = at("waiting", 40_000);
-  await m.pass(2_000);
-  expect(m.timer()).toBe("0:40");
-  m.box.now = { lost };
-  await m.pass(2_000);
-  expect(m.timer()).toBe("0:38");
-  let answer!: (view: GoLiveView) => void;
-  m.api.getGoLive.mockImplementationOnce(() => new Promise((done) => (answer = done)));
-  await m.pass(5_200);
-  answer(at("waiting", 36_000));
-  await m.pass(0);
-  expect(m.timer()).toBe("0:33");
-  await m.next(at("waiting", 60_000));
-  expect(m.timer()).toBe("1:00");
-});
-
-it("calls a wait of over five minutes no short one, to its end", async () => {
-  const m = await follow(at("waiting", 300_001));
-  for (const left of [299_000, 100_000]) {
-    await m.next(at("waiting", left));
-    expect(m.text()).toContain("The box needs to wait before it can generate new invoice numbers.");
-  }
-});
-
 it("says after a minute that the restart takes longer, and goes on until the box is back", async () => {
-  const m = await follow(at("saving"));
+  const m = await follow(stopping);
   await m.pass(90_000);
   await m.next({ lost });
   await m.pass(56_000);
   expect(m.text()).toContain("Keep this page open.");
   await m.pass(6_000);
-  expect(m.steps()[3]).toBe("working Restarting is taking longer than expected.");
+  expect(m.steps()[2]).toBe("working Restarting is taking longer than expected.");
   const keep =
     "Keep the box on and this page open. When the box is back, the page continues or says that the restart failed.";
   expect(m.said()).toBe(`In progress: Restarting is taking longer than expected. ${keep}`);
@@ -218,7 +168,7 @@ it.each([
   // Saved and gone between two questions.
   ["the live box", idle, { live: true }],
 ] as const)("ends once, and asks no more: %s", async (_with, answer, detail) => {
-  const m = await follow(at("waiting", 1_000));
+  const m = await follow(at("saving"));
   m.box.page = { live: true };
   await m.next(answer);
   await m.pass(60_000);

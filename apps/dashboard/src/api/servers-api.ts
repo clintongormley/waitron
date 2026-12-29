@@ -300,9 +300,7 @@ export type GoLivePage =
 export interface GoLiveView {
   status: "idle" | "running" | "failed" | "saved";
   /** While it runs. */
-  step?: "checking" | "waiting" | "saving";
-  /** While it waits. */
-  remainingMs?: number;
+  step?: "checking" | "saving";
   error?: { code: string; params: object };
   /** Beside `error`: Preparation at the press. No revision when the box could not read it. */
   pressed?: { legalName: string; taxId: string; certificateRevision?: string | null };

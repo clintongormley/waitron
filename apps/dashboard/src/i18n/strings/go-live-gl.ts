@@ -57,8 +57,6 @@ export const galicianGoLive = {
   "go_live.running_title": "Pasando a En servizo",
   "go_live.checking": "Comprobando o teu certificado coa Axencia Tributaria",
   "go_live.checking_done": "Certificado comprobado",
-  "go_live.waiting": "Obtendo os números de factura novos",
-  "go_live.waiting_done": "Números de factura novos listos",
   "go_live.saving": "Configurando o restaurante En servizo",
   "go_live.saving_done": "Restaurante En servizo configurado",
   "go_live.restarting": "Reiniciando o servidor",
@@ -67,11 +65,6 @@ export const galicianGoLive = {
   "go_live.restart_long_keep":
     "Deixa o servidor acendido e esta páxina aberta. Cando volva o servidor, a páxina continúa soa ou avisa de que o reinicio fallou.",
   "go_live.keep_open": "Mantén esta páxina aberta.",
-  "go_live.wait_short":
-    "O servidor necesita unha breve espera antes de poder xerar os números de factura novos.",
-  "go_live.wait_long":
-    "O servidor necesita agardar antes de poder xerar os números de factura novos.",
-  "go_live.continues_in": "Continúa dentro de",
   "go_live.is_live": "{name} xa está En servizo",
   "go_live.next_pack": "Seguinte: paquete de recuperación",
   "go_live.to_dashboard": "Vai ao Panel",

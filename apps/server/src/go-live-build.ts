@@ -66,8 +66,8 @@ export interface LiveBuildDeps {
   log: Logger;
   now: () => Date;
   testClock?: ModuleOperationHost["testClock"];
-  /** Told of each wait for a name: how long as it begins, and undefined once it ends. */
-  onWait?: (remainingMs: number | undefined) => void;
+  /** Told once the tax agency's test is over. */
+  onChecked?: () => void;
   /** Set only by a test: waits out the count before a name may be chosen. */
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
@@ -230,8 +230,7 @@ async function chooseNames(
         break;
       }
       const { remainingMs } = waiting as { remainingMs: number };
-      deps.onWait?.(remainingMs);
-      await wait(remainingMs, signal).finally(() => deps.onWait?.(undefined));
+      await wait(remainingMs, signal);
     }
   }
   return owner;
@@ -318,6 +317,7 @@ export async function prepareLive(
       );
     if (status !== "accepted" && status !== "not-applicable")
       throw new AppError("go_live.refused", { reason: "fiscal_test", status, rejectionCodes });
+    deps.onChecked?.();
     const owner = await chooseNames(deps, host, claimed, venue.fiscalTerritory, signal);
     return {
       ...{ folder, practiceNodeId, nodeId, close },

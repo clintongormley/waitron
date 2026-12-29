@@ -8025,7 +8025,8 @@ or how many bytes Free up space would free. A run ended by the engine's full-dis
 `ENOSPC` fails as `space_low`, at first without the bytes, which are filled in once counted; the
 engine's codes 10 and 14, which a full disk can also raise, stay unknown errors. The log
 gets no name, amount or table. While a run is on,
-`GET /api/box/go-live` also gives its step: `checking`, `waiting` with the time left, or `saving`.
+`GET /api/box/go-live` also gives its step: `checking`, or `saving` once the tax agency's test is
+over, which covers the wait for a new installation name.
 The shutdown status carries `goLive: true` while the stop is a Go live's. A run checks that practice may go live, has `prepareLive` build and wait while practice sells, stops
 practice, checks again and that its details are unchanged since the press, calls `finish()`, then has the caller
 keep the result (`save`). If any step fails, practice sells again without a restart, unless the

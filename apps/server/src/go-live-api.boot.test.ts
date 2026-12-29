@@ -346,7 +346,7 @@ it("makes the live restaurant after one press, and answers the press first", LON
     expect(await taken()).toBe(503);
     pages.push(await page(owner), await page(waiter));
     expect(pages).toEqual(Array(4).fill(pageSays({ running: true })));
-    expect(followed).toMatchObject(pageSays({ status: "running", step: "waiting" }));
+    expect(followed).toMatchObject(pageSays({ status: "running", step: "saving" }));
     bars.push(await bar(waiter));
     expect(bars).toEqual(Array(2).fill({ stopped: false, goingLive: true }));
   });
@@ -370,7 +370,7 @@ it("makes the live restaurant after one press, and answers the press first", LON
   expect((await started("venue")).lines).toEqual([]);
 });
 
-it("says how far a run is, and how long it still waits when asked", LONG, async () => {
+it("says how far a run is when asked, and nothing of a wait", LONG, async () => {
   const gate = () => {
     let open!: () => void;
     const opened = new Promise<void>((resolve) => (open = resolve));
@@ -395,15 +395,12 @@ it("says how far a run is, and how long it still waits when asked", LONG, async 
     try {
       expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
       await vi.waitFor(() => expect(asked).toBeGreaterThan(30_000), 30_000);
-      const waiting = (remainingMs: number) => running({ step: "waiting", remainingMs });
-      expect(await read(owner)).toEqual(waiting(asked));
-      clock.advance(30_000);
-      expect(await read(owner)).toEqual(waiting(asked - 30_000));
-      clock.advance(asked);
-      expect(await read(owner)).toEqual(waiting(0));
+      const waiting = running({ step: "saving" });
+      expect(await read(owner)).toEqual(waiting);
+      clock.advance(asked + 30_000);
       waited.open();
       await vi.waitFor(() => expect(held.timeAsked).toBeDefined());
-      expect(await read(owner)).toEqual(running({ step: "checking" }));
+      expect(await read(owner)).toEqual(waiting);
       compared.open();
       const saving = running({ step: "saving" }, { phase: "checking", goLive: true });
       await vi.waitFor(async () => expect(await read(owner)).toEqual(saving), 30_000);

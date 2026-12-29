@@ -268,20 +268,22 @@ describe("the press", () => {
 describe("while it runs", () => {
   const drawn = ({ find }: Mounted) =>
     find("dashboard-go-live-progress")?.shadowRoot?.querySelector("[data-state=working]");
-  const waiting = { ...goLiveChecking, step: "waiting" as const, remainingMs: 38_000 };
+  const saving = { ...goLiveChecking, step: "saving" as const };
 
   it("takes the form's place after the press, and the heading says so and has the focus", async () => {
-    const m = await opened(undefined, async () => waiting);
+    const m = await opened(undefined, async () => saving);
     await userEvent.click(tick(m));
     await userEvent.click(button(m));
-    await vi.waitFor(() => expect(drawn(m)?.textContent).toContain("Getting new invoice numbers"));
+    await vi.waitFor(() =>
+      expect(drawn(m)?.textContent).toContain("Setting up the live restaurant"),
+    );
     expect(button(m)).toBeNull();
     expect(m.find("h1").textContent).toBe("Going live");
     await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
   });
 
   it.each([
-    [waiting, goLivePage, false],
+    [saving, goLivePage, false],
     [{ ...goLiveIdle, status: "saved" as const }, goLivePage, false],
     // It began between the page's two reads.
     [goLiveIdle, { running: true }, true],

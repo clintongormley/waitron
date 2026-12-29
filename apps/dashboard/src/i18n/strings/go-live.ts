@@ -60,8 +60,6 @@ export const englishGoLive = {
   "go_live.running_title": "Going live",
   "go_live.checking": "Checking your certificate with the tax agency",
   "go_live.checking_done": "Certificate checked",
-  "go_live.waiting": "Getting new invoice numbers",
-  "go_live.waiting_done": "New invoice numbers ready",
   "go_live.saving": "Setting up the live restaurant",
   "go_live.saving_done": "Live restaurant set up",
   "go_live.restarting": "Restarting the box",
@@ -70,9 +68,6 @@ export const englishGoLive = {
   "go_live.restart_long_keep":
     "Keep the box on and this page open. When the box is back, the page continues or says that the restart failed.",
   "go_live.keep_open": "Keep this page open.",
-  "go_live.wait_short": "The box needs a short wait before it can generate new invoice numbers.",
-  "go_live.wait_long": "The box needs to wait before it can generate new invoice numbers.",
-  "go_live.continues_in": "Continues in",
   "go_live.is_live": "{name} is live",
   "go_live.next_pack": "Next: recovery pack",
   "go_live.to_dashboard": "Go to Dashboard",
@@ -137,8 +132,6 @@ export const spanishGoLive = {
   "go_live.running_title": "Pasando a En vivo",
   "go_live.checking": "Comprobando tu certificado con Hacienda",
   "go_live.checking_done": "Certificado comprobado",
-  "go_live.waiting": "Obteniendo los números de factura nuevos",
-  "go_live.waiting_done": "Números de factura nuevos listos",
   "go_live.saving": "Configurando el restaurante En vivo",
   "go_live.saving_done": "Restaurante En vivo configurado",
   "go_live.restarting": "Reiniciando el servidor",
@@ -147,11 +140,6 @@ export const spanishGoLive = {
   "go_live.restart_long_keep":
     "Deja el servidor encendido y esta página abierta. Cuando vuelva el servidor, la página sigue sola o avisa de que el reinicio ha fallado.",
   "go_live.keep_open": "Mantén esta página abierta.",
-  "go_live.wait_short":
-    "El servidor necesita una breve espera antes de poder generar los números de factura nuevos.",
-  "go_live.wait_long":
-    "El servidor necesita esperar antes de poder generar los números de factura nuevos.",
-  "go_live.continues_in": "Sigue en",
   "go_live.is_live": "{name} ya está En vivo",
   "go_live.next_pack": "Siguiente: paquete de recuperación",
   "go_live.to_dashboard": "Ir al Panel",
@@ -218,8 +206,6 @@ export const catalanGoLive = {
   "go_live.running_title": "Passant a En servei",
   "go_live.checking": "S’està comprovant el teu certificat amb l’Agència Tributària",
   "go_live.checking_done": "Certificat comprovat",
-  "go_live.waiting": "S’estan obtenint els números de factura nous",
-  "go_live.waiting_done": "Números de factura nous a punt",
   "go_live.saving": "S’està configurant el restaurant En servei",
   "go_live.saving_done": "Restaurant En servei configurat",
   "go_live.restarting": "S’està reiniciant el servidor",
@@ -228,11 +214,6 @@ export const catalanGoLive = {
   "go_live.restart_long_keep":
     "Deixa el servidor encès i aquesta pàgina oberta. Quan torni el servidor, la pàgina continua sola o avisa que el reinici ha fallat.",
   "go_live.keep_open": "Mantén aquesta pàgina oberta.",
-  "go_live.wait_short":
-    "El servidor necessita una espera breu abans de poder generar els números de factura nous.",
-  "go_live.wait_long":
-    "El servidor necessita esperar abans de poder generar els números de factura nous.",
-  "go_live.continues_in": "Continua d’aquí a",
   "go_live.is_live": "{name} ja està En servei",
   "go_live.next_pack": "Següent: paquet de recuperació",
   "go_live.to_dashboard": "Ves al Tauler",
@@ -258,5 +239,4 @@ export const valencianGoLive = {
   "go_live.restart_long_keep":
     "Deixa el servidor encés i esta pàgina oberta. Quan torne el servidor, la pàgina continua sola o avisa que el reinici ha fallat.",
   "go_live.keep_open": "Mantín esta pàgina oberta.",
-  "go_live.continues_in": "Continua d’ací a",
 } satisfies Partial<Record<StringKey, string>>;

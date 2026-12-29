@@ -62,8 +62,6 @@ export const basqueGoLive = {
   "go_live.running_title": "«Zerbitzuan» modura pasatzen",
   "go_live.checking": "Zure ziurtagiria Zerga Agentziarekin egiaztatzen",
   "go_live.checking_done": "Ziurtagiria egiaztatuta",
-  "go_live.waiting": "Faktura-zenbaki berriak lortzen",
-  "go_live.waiting_done": "Faktura-zenbaki berriak prest",
   "go_live.saving": "«Zerbitzuan» moduko jatetxea konfiguratzen",
   "go_live.saving_done": "«Zerbitzuan» moduko jatetxea konfiguratuta",
   "go_live.restarting": "Waitron zerbitzaria berrabiarazten",
@@ -72,11 +70,6 @@ export const basqueGoLive = {
   "go_live.restart_long_keep":
     "Utzi Waitron zerbitzaria piztuta eta orri hau irekita. Zerbitzaria itzultzen denean, orriak berez jarraituko du edo berrabiarazteak huts egin duela esango du.",
   "go_live.keep_open": "Eduki orri hau irekita.",
-  "go_live.wait_short":
-    "Waitron zerbitzariak itxaronaldi labur bat behar du faktura-zenbaki berriak sortu ahal izateko.",
-  "go_live.wait_long":
-    "Waitron zerbitzariak itxaron egin behar du faktura-zenbaki berriak sortu ahal izateko.",
-  "go_live.continues_in": "Jarraitzeko falta den denbora",
   "go_live.is_live": "{name} «Zerbitzuan» moduan dago orain",
   "go_live.next_pack": "Hurrengoa: berreskuratze-paketea",
   "go_live.to_dashboard": "Joan Kontrol-panelera",

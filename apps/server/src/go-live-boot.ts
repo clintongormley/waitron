@@ -40,7 +40,7 @@ import { refuseGoLive, type GoLiveRefused } from "./go-live-refused.js";
 import { createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
 import { restartAfterResponse } from "./restart-after-response.js";
 
-export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onWait"> & {
+export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onChecked"> & {
   /** Undefined on a box with no Cloud address. */
   cloud: Pick<CloudConnection, "status"> | undefined;
   /** Undefined where the tax agency takes no certificate. */
@@ -92,11 +92,10 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
   const cloud = deps.cloud ?? NO_CLOUD;
   const steady = deps.testClock?.monotonic ?? steadyNow;
   const clock = goLiveClock(steady, deps.testClock?.wall ?? Date.now, deps.readBoot);
-  let waitEnds: number | undefined;
+  let checked = false;
   const goLive = createGoLive({
     ...{ ...deps, cloud },
-    onWait: (remainingMs) =>
-      (waitEnds = remainingMs === undefined ? undefined : steady() + remainingMs),
+    onChecked: () => (checked = true),
   });
   const saved = createGoLiveKeep(config, log);
   const folder = join(config.stateDir, GO_LIVE_DIR);
@@ -161,13 +160,9 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     if (run.status === "running" || run.status === "saved") return { running: true };
     return config.onboardingIntent === "live" ? { live: true } : undefined;
   };
-  /** Where a run is. `saving` starts when practice begins to stop, and covers the last checks too. */
-  const progress = (): { step?: string; remainingMs?: number } => {
-    if (run.status !== "running") return {};
-    if (shutdown.status().goLive) return { step: "saving" };
-    if (waitEnds === undefined) return { step: "checking" };
-    return { step: "waiting", remainingMs: Math.max(0, waitEnds - steady()) };
-  };
+  /** Where a run is. `saving` covers the wait for an invoice code and the last checks too. */
+  const progress = () =>
+    run.status === "running" ? { step: checked ? "saving" : "checking" } : {};
   return {
     known,
     /** Restarts the wait for an invoice code, but never during a run. */
@@ -267,6 +262,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       // Two presses at once can both have looked.
       refuseWhileRunning();
       run = { status: "running" };
+      checked = false;
       const { legalName, taxId } = request.before.venue;
       const card = readCertificate().catch(() => undefined);
       void goLive.run(request, keep, clock.take(request.sessionId)).then(

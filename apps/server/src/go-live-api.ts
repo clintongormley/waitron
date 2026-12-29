@@ -90,10 +90,10 @@ export function mountGoLiveApi(
       const { known } = await authorizeRead(c);
       const view = goLive.view();
       if (!known) return c.json(view);
-      const { status, step, remainingMs, shutdown } = view;
+      const { status, step, shutdown } = view;
       const { phase, goLive: own } = shutdown;
       return c.json({
-        ...{ status, step, remainingMs },
+        ...{ status, step },
         shutdown: own ? { phase, goLive: own } : { phase: "idle" },
       });
     }),
