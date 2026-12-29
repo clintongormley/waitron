@@ -5691,6 +5691,14 @@ it.each(["0.00", "2.00", "3.00", "7.00"])(
   },
 );
 
+async function refreshGuestBill() {
+  const bill = () => document.querySelector("customer-menu-page")!.table?.bill;
+  const before = bill();
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(bill).not.toBe(before);
+  return bill();
+}
+
 it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", async (state) => {
   const { key, read, respond, show, order } = await payFirstBasket();
   const charges: unknown[] = [];
@@ -5726,15 +5734,14 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
   if (state === "sent")
     await expect.element(paid.getByText("Sent to the kitchen", { exact: true })).toBeVisible();
   else await expect.element(paid).toHaveTextContent("Paid €7.00");
-  const customer = document.querySelector("customer-menu-page")!;
+  await refreshGuestBill();
   read.mockImplementation(async (url, init) => {
     if (url !== "/_order/api/table/first") return respond(url, init);
     const view = await (await respond(url, init)).json();
     view.bill.paid = "7.00";
     return Response.json(view);
   });
-  document.dispatchEvent(new Event("visibilitychange"));
-  await expect.poll(() => customer.table?.bill?.paid).toBe("7.00");
+  expect((await refreshGuestBill())?.paid).toBe("7.00");
   if (state === "sent") expect(paid.element()).toMatchTextContent("Sent to the kitchen");
   await page.getByRole("button", { name: "Back to our order" }).click();
   await expect
@@ -6374,18 +6381,10 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
         const view = await (await original(url, init)).json();
         if (outcome.startsWith("sent then") && view.bill && reloaded) {
           const paid = changed && outcome === "sent then paid";
-          const dish = {
-            lineId: "pepper",
-            name: "Roast pepper",
-            quantity: 1,
-            cancelledQuantity: 0,
-            choices: [],
-            setMenu: null,
-            price: "7.00",
-            mine: true,
-            money: "owed",
-            state: changed && !paid ? "served" : "preparing",
-          };
+          const portion = { quantity: 1, cancelledQuantity: 0, choices: [], setMenu: null };
+          const pepper = { ...portion, lineId: "pepper", name: "Roast pepper", price: "7.00" };
+          const state = changed && !paid ? "served" : "preparing";
+          const dish = { ...pepper, mine: true, money: "owed", state };
           Object.assign(view.bill, {
             total: "7.00",
             paid: paid ? "3.00" : "0.00",
@@ -6447,7 +6446,9 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
                 ? "declined"
                 : rechecks[outcome]
                   ? "refused"
-                  : outcome.split(" then ")[0]
+                  : outcome.startsWith("sent then")
+                    ? "sent"
+                    : outcome
               : "waiting",
           submissionId,
           reason: rechecks[outcome]?.[0],
@@ -6807,9 +6808,7 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       if (outcome.startsWith("sent then")) {
         const bill = () => document.querySelector("customer-menu-page")!.table?.bill;
         await expect.poll(() => bill()?.total).toBe("7.00");
-        const before = bill();
-        document.dispatchEvent(new Event("visibilitychange"));
-        await expect.poll(bill).not.toBe(before);
+        await refreshGuestBill();
         expect(menuPage().getByText("Sent", { exact: true }).query()).toBeVisible();
         changed = true;
         document.dispatchEvent(new Event("visibilitychange"));

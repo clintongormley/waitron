@@ -116,10 +116,10 @@ export function watchAvailability(
             view?.ordering.state === "open"
           )
             page.orderOutcome = undefined;
-          if (page.orderOutcome === "dish.sent" && !page.checkout?.active) {
+          if (page.orderOutcome === "dish.sent") {
             const bill = JSON.stringify(view?.bill);
-            if (acceptedBill !== undefined && acceptedBill !== bill) clearOutcome(page);
-            else acceptedBill = bill;
+            acceptedBill ??= bill;
+            if (acceptedBill !== bill && !page.checkout?.active) clearOutcome(page);
           }
           page.table = view;
           if (selected || !view || view.movedAlone) page.chooseBill = false;
