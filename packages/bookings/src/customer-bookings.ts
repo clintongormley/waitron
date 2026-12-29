@@ -1,6 +1,12 @@
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { CustomerBookings } from "@waitron/module";
-import { advanceStatus, bookingsWhere, updateBooking, withPayments } from "./bookings.js";
+import {
+  advanceStatus,
+  bookingsWhere,
+  pendingReaderPayment,
+  updateBooking,
+  withPayments,
+} from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
@@ -38,6 +44,7 @@ export const BOOKINGS_CUSTOMERS: CustomerBookings = {
       )!,
     );
   },
+  pendingReaderPayment,
   withPayments,
   change: updateBooking,
   async cancel(tx, id, core) {
