@@ -13,7 +13,7 @@ import type {
 } from "../api/give-back-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
-import type { RepaidPart } from "./payment-taken.js";
+import type { ReceiptRefundStatus } from "./payment-taken.js";
 import type { StringKey } from "../i18n/strings.js";
 import { REASON_MAX, moneyPlus, typedMoney } from "../state/bill-payment.js";
 import { money, sumOf, refusalLines, refundFoot, type RefundFoot } from "./give-back-result.js";
@@ -101,13 +101,6 @@ function tippedExtra(view: GiveBackView) {
   const first = [label, hint] as const;
   const detail = positive(overpaid) ? [first, [other, money(overpaid)] as const] : undefined;
   return { label, hint, detail, title: detail ? `${label} · ${other}` : label };
-}
-
-/** What the receipt says of a refund of its bill's extra. */
-export interface ReceiptRefundStatus {
-  error?: string;
-  said?: string;
-  repaid?: RepaidPart[];
 }
 
 /** What the refund is for. Check again, while a card refund waits, is pinned with any refusal. */

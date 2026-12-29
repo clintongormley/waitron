@@ -27,7 +27,7 @@ import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import { receiptPrinterOf } from "../widgets/give-back-steps.js";
 import "../widgets/give-back-dialog.js";
-import type { ReceiptRefundStatus } from "../widgets/give-back-form.js";
+import type { ReceiptRefundStatus } from "../widgets/payment-taken.js";
 import type { GiveBackCloseDetail, GiveBackFill } from "../widgets/give-back-dialog.js";
 import { GiveBackSession } from "../state/give-back.js";
 import {

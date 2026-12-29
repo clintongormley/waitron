@@ -335,7 +335,7 @@ import "./widgets/payments-paused-dialog.js";
 import { BillRefunds } from "./screens/till-bill-refund.js";
 import { refundFromRefusal, type BillRefundRefusal } from "./screens/refund-from-refusal.js";
 import { withoutDrawer } from "./widgets/refund-payout.js";
-import type { ReceiptRefundStatus } from "./widgets/give-back-form.js";
+import type { ReceiptRefundStatus } from "./widgets/payment-taken.js";
 import { shownRefundOutcome, type BillRefundOutcome } from "./screens/refund-outcome.js";
 import type { ShellAffordance } from "./widgets/till-shell.js";
 import type { StoredLines } from "./widgets/basket.js";

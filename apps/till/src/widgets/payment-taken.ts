@@ -16,6 +16,13 @@ export interface RepaidPart {
   amount: string;
 }
 
+/** What the receipt says of a refund of its bill's extra. */
+export interface ReceiptRefundStatus {
+  error?: string;
+  said?: string;
+  repaid?: RepaidPart[];
+}
+
 /** What a refund just did: the amount given back, how, and whether it was keyed on a separate card
  * terminal; a card refund may still be waiting for its provider, or have failed. */
 export interface RefundNotice {
