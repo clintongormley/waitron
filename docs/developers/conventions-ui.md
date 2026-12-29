@@ -1539,7 +1539,9 @@ sent to Waitron.” once Cloud has accepted a report of that failure
 time-out. It opens `/` only as said below, because a visit to `/` restarts the five minutes after which the box
 tries again. Each served page names its start in `<meta name="waitron-start">`, and that address names
 the start that answers in `X-Waitron-Recovery`. When the two differ, or the header is missing, the page
-opens `/` in its own language, or `/box-screen` in the box's own browser. It asks again after a network
+opens `/` in its own language, keeping `&report` if another failed start answers while Technical details
+is open. Without that header it opens `/box-screen` if the box's screen answers, or keeps the restart
+page's `recover` address if present. It asks again after a network
 error or an answer of 500 or more that has no `X-Waitron-Waiting`. It stays while a password or the
 reset word is typed, and once a reset is accepted, which has its own wait
 (`apps/setup/src/screens/recovery-reset.ts`).

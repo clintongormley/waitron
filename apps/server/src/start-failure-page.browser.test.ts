@@ -132,11 +132,14 @@ it("keeps the open address when a language is chosen, and through the report", a
   expect(asked()).toEqual(["box-language", "go-back"]);
 });
 
-it.each(["gl-ES", "ca-ES", "ca-ES-valencia"])(
-  "uses the shared date in %s even across midnight",
-  async (locale) => {
-    const lastFailureAt = "2026-10-10T02:30:00Z";
-    const timeZone = "America/New_York";
+it.each([
+  ["gl-ES", "America/New_York", "2026-10-10T02:30:00Z"],
+  ["ca-ES", "America/New_York", "2026-10-10T02:30:00Z"],
+  ["ca-ES-valencia", "America/New_York", "2026-10-10T02:30:00Z"],
+  ["es-ES", "Europe/Madrid", "2026-01-10T23:30:00Z"],
+])(
+  "uses the shared date in %s even across midnight in %s",
+  async (locale, timeZone, lastFailureAt) => {
     const { page } = await open(
       "/?report&box-language=" + locale,
       { state: { ...FRESH, lastFailureAt } },
