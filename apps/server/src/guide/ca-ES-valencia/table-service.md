@@ -427,7 +427,7 @@ s’oferix més d’un idioma per a una còpia, **Idioma** comença en l’idiom
 Prem **Imprimix a {printer}**. El botó o el gest Enrere del navegador tanca el full
 i deixa el tiquet obert. Les teues tries valen només per a eixa impressió: la impressora d’este
 dispositiu no canvia. Si l’original no s’ha imprés, s’imprimix; si no, s’imprimix una còpia. En un
-compte, el tiquet original només s’imprimix en la impressora de tiquets d’este dispositiu. Les dos versions d’una factura completa conserven les dades del client registrades.
+compte, el tiquet original només s’imprimix en la impressora de tiquets d’este dispositiu. Si l’original d’un tiquet espera una impressora desactivada, o una que al cap d’un minut no l’ha arreplegat, el full mostra les altres impressores de tiquets. L’original ix llavors per la que tries, i ja no per la primera. Les dos versions d’una factura completa conserven les dades del client registrades.
 
 Si és possible que una factura completa vinculada a un compte s’haja imprés, obri-la en **Comptes**
 i comprova primer la impressora d’oficina indicada. Si no s’ha imprés, tria **Torna a imprimir**. La

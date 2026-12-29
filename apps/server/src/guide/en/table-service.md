@@ -430,7 +430,7 @@ more than one language is offered for a copy, **Language** starts on the receipt
 Press **Print on {printer}**. Your browser's Back button or gesture closes the sheet
 and keeps the receipt open. Your choices apply to that print only: this device's
 printer stays the same. If the original has not printed, it prints; otherwise a copy prints. On a
-bill, the original receipt prints only on this device's receipt printer. Both versions of a full invoice keep the recorded customer details.
+bill, the original receipt prints only on this device's receipt printer. If a receipt's original is waiting for a printer that is switched off, or that has not taken it after a minute, the sheet lists the other receipt printers instead. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
 
 If a full invoice linked to a bill may have printed, open it in **Bills**
 and check the named office printer first. If it did not print, choose **Print it again**. The

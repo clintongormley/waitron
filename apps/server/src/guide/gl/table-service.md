@@ -479,7 +479,9 @@ Preme **Imprime en {printer}**. Co botón ou xesto de retroceso do navegador pec
 deixas o tícket aberto. O que escollas só vale para esa impresión. A impresora do dispositivo
 segue a ser a mesma. Se aínda non se imprimiu o orixinal, imprímese agora. Se xa se imprimiu,
 sae unha copia. O tícket orixinal dunha conta só se imprime na impresora de tíckets deste
-dispositivo. As dúas versións da factura completa conservan os datos rexistrados do cliente.
+dispositivo. Se o orixinal dun tícket agarda por unha impresora desactivada, ou por unha que pasado
+un minuto non o recolleu, a ficha mostra as demais impresoras de tíckets. O orixinal sae entón pola
+que escollas, e xa non pola primeira. As dúas versións da factura completa conservan os datos rexistrados do cliente.
 
 Se hai dúbidas de se xa se imprimiu unha factura completa vinculada a unha conta, ábrea en **Contas** e comproba primeiro a impresora de oficina que se indica. Se a factura non saíu,
 escolle **Volve imprimir**. Na xanela verás o que sucede a continuación. Para enviala a outra

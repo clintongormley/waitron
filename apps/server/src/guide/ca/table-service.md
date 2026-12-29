@@ -426,7 +426,7 @@ hi ha més d’una llengua disponible per a la còpia, a **Idioma** hi ha selecc
 Prem **Imprimeix a {printer}**. El botó o el gest de tornar enrere del navegador tanca la finestra
 i deixa el tiquet obert. Les opcions s’apliquen a aquesta impressió. La impressora del dispositiu
 es manté. Si l’original encara no s’ha imprès, s’imprimeix. Si ja s’ha imprès, surt una còpia. En un
-compte, el tiquet original només s’imprimeix a la impressora de tiquets d’aquest dispositiu. Totes dues versions d’una factura completa conserven les dades del client registrades.
+compte, el tiquet original només s’imprimeix a la impressora de tiquets d’aquest dispositiu. Si l’original d’un tiquet espera una impressora desactivada, o una que al cap d’un minut no l’ha recollit, la finestra mostra les altres impressores de tiquets. L’original surt llavors per la que triïs, i ja no per la primera. Totes dues versions d’una factura completa conserven les dades del client registrades.
 
 Si és possible que ja s’hagi imprès una factura completa vinculada a un compte, obre-la a **Comptes**
 i comprova primer la impressora d’oficina que hi consta. Si no s’ha imprès, tria **Torna a imprimir**. La
