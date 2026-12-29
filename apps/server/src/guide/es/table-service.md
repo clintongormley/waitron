@@ -473,7 +473,7 @@ no imprimen nada.
 Para una factura completa antigua sin cuenta, una corrección de factura o una factura de anulación, ábrela en **Cuentas** y
 elige **Imprimir otra vez**, y luego una impresora A4 para el formato de factura o, cuando se haya
 completado un original, una impresora de tickets para una copia compacta. Una corrección de factura, una factura de anulación o una factura completa hecha a partir de
-un ticket o emitida con **Emitir factura nueva** también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o
+un ticket o emitida a un nuevo cliente también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o
 **Volver a enviar el correo** si falló, salvo que el servidor de correo haya rechazado la dirección.
 Si uno de estos documentos no ha llegado a su cliente, también puede salir por la impresora de tickets. Mientras siga en cola para la impresora de oficina
 o el correo, pulsa **Imprimir en {printer} en su lugar**, que nombra la impresora de tickets. Si
@@ -495,7 +495,7 @@ la factura se haya impreso, revisa la impresora antes de volver a enviarla.
 
 En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abrir esa factura. Los
 demás avisos de factura no tienen botón, y tampoco el de una factura completa hecha a partir de un
-ticket o emitida con **Emitir factura nueva**: cuando uno dice que la factura no ha llegado a su cliente,
+ticket o emitida a un nuevo cliente: cuando uno dice que la factura no ha llegado a su cliente,
 ábrela en **Cuentas** en una caja para imprimirla o enviarla por correo. También aparece un
 aviso si el correo de un ticket falla o puede que no haya llegado, si no había
 impresora para él, si la impresora no pudo imprimir el ticket de una cuenta que quedó sin
