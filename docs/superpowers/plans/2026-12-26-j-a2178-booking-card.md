@@ -9,6 +9,10 @@ Use the bill’s reader, Stop and recovery for a booking without a bill. On Dash
 at 08:59 and requested the split below at 09:08 (J’s `questions.md`). Hold PR 1 until
 part 1b lands and the checks below pass. PR 1 resets test venues. The owner lands all three PRs.
 
+**29 December, 13:58.** The owner approved the revised drawing with **Advance payment**
+as the only kind (J’s `questions.md`, watcher 13:58, #7810). This supersedes the choice
+below. Leave the payment kind out of the reader request, saved document and replay check.
+
 <details><summary>Current design, pieces used and review evidence</summary>
 
 - **Current design.** Owner, 26 Dec 13:04, “Yes, build it (Recommended)”

@@ -12,7 +12,8 @@ import {
   tillSessions,
 } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { addDay } from "@waitron/shared";
+import { failAttempting, insertAttempting } from "@waitron/payments";
+import { addDay, decimal } from "@waitron/shared";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import * as pinCheck from "./pin-check-ahead.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
@@ -301,6 +302,39 @@ it("refuses to change or cancel a booking whose guests have sat down, and leaves
     .from(workingOrders)
     .where(eq(workingOrders.id, party.tabId));
   expect(bill!.status).toBe("open");
+});
+
+it("shows an unanswered reader charge and refuses cancellation until it declines", async () => {
+  const bookingId = await book();
+  const submissionId = randomUUID();
+  const key = { provider: "stripe", paymentRef: randomUUID() };
+  await inTx(venue, (tx) =>
+    insertAttempting(tx, {
+      ...key,
+      bookingId,
+      submissionId,
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      requestedBy: venue.operatorId,
+      amount: decimal("40.00"),
+      bookingDocument: {
+        bookingDate: day,
+        partySize: 4,
+        tableId: terrace,
+        invoice: { kind: "ticket" },
+        delivery: { medium: "print", printerId: venue.printerId },
+      },
+    }),
+  );
+  expect((await read(bookingId)).json.booking).toHaveProperty("pendingReaderPayment", {
+    submissionId,
+    amount: "40.00",
+  });
+  expect(await cancel(bookingId)).toEqual(refused(409, "booking.payments_changed"));
+  expect((await stored(bookingId)).status).toBe("booked");
+  await inTx(venue, (tx) => failAttempting(tx, key));
+  expect((await read(bookingId)).json.booking).not.toHaveProperty("pendingReaderPayment");
+  expect((await cancel(bookingId)).status).toBe(204);
 });
 
 it("refuses to cancel while a payment waits, also one paid since the read, and credits nothing", async () => {

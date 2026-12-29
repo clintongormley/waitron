@@ -181,9 +181,10 @@ export async function prepareBookingReaderPayment(
   return { tableId, bookingDate, partySize };
 }
 
-async function refusePendingReaderPayment(tx: Transaction, bookingId: string) {
+export async function pendingBookingReaderPayment(tx: Transaction, bookingId: string) {
+  if (!(await tableExists(tx, "payments"))) return;
   const [pending] = await tx
-    .select({ id: payments.id })
+    .select({ submissionId: payments.bookingSubmissionId, amount: payments.amount })
     .from(payments)
     .where(
       and(
@@ -192,7 +193,13 @@ async function refusePendingReaderPayment(tx: Transaction, bookingId: string) {
         inArray(payments.state, ["attempting", "captured", "partially_refunded"]),
       ),
     );
-  if (pending) throw new AppError("booking.payments_changed", {});
+  if (pending)
+    return { submissionId: pending.submissionId!, amount: centsToDecimal(pending.amount) };
+}
+
+export async function refusePendingReaderPayment(tx: Transaction, bookingId: string) {
+  if (await pendingBookingReaderPayment(tx, bookingId))
+    throw new AppError("booking.payments_changed", {});
 }
 
 type BookingReaderRequest = Pick<
@@ -628,7 +635,7 @@ export function bookingAdvanceServices(
     readBookingPaymentDelivery: async (tx, tableId) =>
       readBookingPaymentDelivery(tx, deps, (await receiptFacts(tx, tableId)).departmentId),
     issueBookingAdvance: async (tx, req) => {
-      if (await tableExists(tx, "payments")) await refusePendingReaderPayment(tx, req.bookingId);
+      await refusePendingReaderPayment(tx, req.bookingId);
       return issueBookingAdvance(tx, deps, fromDashboard(), req);
     },
     describeAdvances: (tx, saleIds) => describeAdvances(tx, deps, fromDashboard(), saleIds),

@@ -11,7 +11,12 @@ import {
 import { MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
-import { bookingAdvanceServices, exactBooking } from "./booking-advance.js";
+import {
+  bookingAdvanceServices,
+  exactBooking,
+  pendingBookingReaderPayment,
+  refusePendingReaderPayment,
+} from "./booking-advance.js";
 import { bookingTableOffLayout } from "./booking-floor-layout.js";
 import { bookingsForDay } from "./floor-booking-warnings.js";
 import { bookingTime } from "./floor-booking-move-api.js";
@@ -130,6 +135,7 @@ export function mountTillBookingApi(
       const answer = await deps.db.withReadTransaction(async (tx) => {
         const { seat, booking } = await found(tx, session, id);
         const [paid] = await seat.withPayments(tx, [booking], core);
+        const pendingReaderPayment = await pendingBookingReaderPayment(tx, id);
         const { bookingDate, bookingTime, partySize, contactName, contactPhone, notes } = booking;
         const { tableId, tableName, status } = booking;
         return {
@@ -145,6 +151,7 @@ export function mountTillBookingApi(
             tableName,
             status,
             payments: paid!.payments,
+            ...(pendingReaderPayment && { pendingReaderPayment }),
           },
           authorizers: await listActivePersonsWithPermission(tx, "booking.manage"),
         };
@@ -164,7 +171,10 @@ export function mountTillBookingApi(
       manage(
         c,
         () => ({}),
-        (tx, seat, id) => seat.cancel(tx, id, core),
+        async (tx, seat, id) => {
+          await refusePendingReaderPayment(tx, id);
+          await seat.cancel(tx, id, core);
+        },
       ),
     ),
   );
