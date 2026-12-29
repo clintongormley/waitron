@@ -298,18 +298,19 @@ export function mountBackupRecoveryPackMakeApi(
       await receiptAdmission.withAdmission(() =>
         deps.turns(() =>
           withTransaction(deps.db, async (tx) => {
+            let keyNumber: number;
             try {
-              await checkTypedMasterKey(tx, typed);
+              keyNumber = (await checkTypedMasterKey(tx, typed)).current.number;
             } catch (error) {
               if (isAppError(error) && error.code === "promotion.break_glass_invalid")
                 throw new AppError("promotion.break_glass_invalid", {});
               throw error;
             }
             const { doc, revision } = await readSettings(tx, RECOVERY_PACK_SETTINGS);
-            if (!doc.pending) return;
+            // A Preparation page left open through a Go live reports practice's pack here.
+            if (!doc.pending || doc.carriedKey === keyNumber) return;
             if (!("number" in doc)) return removePackRecord(tx);
-            const record = { ...doc };
-            delete record.pending;
+            const { pending: _pending, carriedKey: _carriedKey, ...record } = doc;
             await saveSettings(tx, RECOVERY_PACK_SETTINGS, {
               doc: record,
               expectedRevision: revision,
