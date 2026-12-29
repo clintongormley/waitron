@@ -70,7 +70,6 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.kind.representante": "Representant",
   "aeat_certificate.dialog.title": "Canvia les dades fiscals",
   "aeat_certificate.dialog.use_holder": "Fes servir aquest nom i aquest NIF",
-  "aeat_certificate.dialog.answer_lost": "Waitron ja no té la resposta de l’AEAT.",
   "aeat_certificate.dialog.demo": "El NIF no es pot canviar en Demostració.",
   "aeat_certificate.dialog.changed_id": "El NIF canvia de {a} a {b}.",
   "aeat_certificate.dialog.file_label": "Fitxer del certificat (.pfx o .p12)",
