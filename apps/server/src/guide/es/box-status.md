@@ -6,6 +6,8 @@ disco. También es donde se libera espacio cuando el disco del servidor se llena
 reinicia Waitron en el servidor cuando una alerta lo indica. Para leer el
 registro del servidor, usa **Diagnóstico**.
 
+Abre **Vender** para comprobar las ventas, los envíos a Hacienda, las impresoras y los lectores de tarjetas. En **Servidor** tienes las copias, el reloj, el disco, la red y los botones para reiniciar y apagar. En **Actualizaciones** puedes consultar la **Versión de Waitron** y configurar las actualizaciones automáticas. El punto de cada pestaña indica el problema más urgente.
+
 ## Abre la página {#open}
 
 En la pantalla del servidor, el panel muestra **Abrir en el teléfono** al guardar o elegir un archivo o imprimir desde el navegador. Conecta el teléfono a la misma red, escanea el código, inicia sesión y repite la acción en el teléfono. Para abrir un enlace externo, basta con escanear el código. Las impresoras de Waitron siguen imprimiendo como siempre.
@@ -66,7 +68,7 @@ Cada parte tiene una fila con un punto de color:
 Cada fila muestra los avisos de esa parte. Las filas **Copia continua**, **Servidor de reserva**,
 **Impresoras** y **Lectores de tarjetas** tienen un botón **Ir a …**, como **Ir a Copias de seguridad**,
 que abre su propia página cuando puedes abrirla, y un aviso que tiene su propia página añade un botón
-para esa página. Los avisos que no corresponden a ninguna fila se cuentan bajo las filas, junto a
+para esa página. Los avisos que no corresponden a ninguna fila se cuentan encima de las pestañas, junto a
 **Ver todos los avisos**.
 
 En **Hacienda**, selecciona **caso** donde aparezca en una incidencia o en el resumen de un solo
@@ -108,11 +110,11 @@ Cuando no pasa nada, cada fila dice:
   hasta que quedan libres unos 24 MB y el servidor ha vuelto a apartar los 8 MB.
   Si ves **Disco sin bloquear**, quien robe el disco podrá leer todo lo que hay en él.
 
-Consulta **Última actualización ofrecida** para ver cuándo terminó el intento y si el servidor
+Consulta **Versión de Waitron** para ver cuándo terminó el intento y si el servidor
 instaló la versión ofrecida o volvió a la anterior.
 Antes de la primera actualización automática, esta fila solo aparece mientras hay un aviso sobre una o el permiso sigue vigente.
 Si recibes un correo sobre una actualización revertida,
-abre **Sistema → Estado del servidor** y consulta esta fila.
+abre **Sistema → Estado del servidor → Actualizaciones** y consulta esta fila.
 
 Si una actualización espera una copia, comprueba la versión y la hora de la última copia
 confirmada fuera de este servidor. Si solo ves la versión, se desconoce la hora de la copia.
@@ -138,7 +140,7 @@ se han podido hacer, la página avisa de que puede no mostrar todos los problema
 
 ## Configura el horario nocturno de actualización {#automatic-upgrades}
 
-En **Sistema → Estado del servidor**, elige **Actualizaciones automáticas**. Introduce las horas
+En **Sistema → Estado del servidor → Actualizaciones**, elige **Actualizaciones automáticas**. Introduce las horas
 de inicio y fin en la hora local del establecimiento, con al menos 60 minutos entre ambas. La
 hora de fin puede ser después de medianoche.
 
@@ -163,7 +165,7 @@ guarda. Elige **Cancelar** para conservar los ajustes guardados.
 ## Consultar la red {#network}
 
 Cuando tu servidor puede informar de su red, **Red** muestra la conexión por cable y su dirección,
-el nombre de la Wi-Fi actual y el de la Wi-Fi guardada. Pulsa **Buscar redes Wi-Fi**, elige tu red,
+el nombre de la Wi-Fi actual y el de la Wi-Fi guardada. Pulsa **Conectar a una Wi-Fi**, elige tu red,
 introduce su contraseña y pulsa **Conectar**. Las redes con seguridad no compatible aparecen,
 pero no se pueden seleccionar.
 
@@ -275,7 +277,7 @@ servicio de hora.
 
 Esta página no puede borrar otros archivos ni trasladar tus datos a un disco mayor.
 
-Si la campana dice **Copia no hecha**, abre **Estado del servidor** y revisa **Espacio en disco**.
+Si la campana dice **Copia no hecha**, abre **Estado del servidor → Servidor** y revisa **Espacio en disco**.
 Pulsa **Liberar** si está disponible, o sal sin pulsarlo para no hacer la limpieza. Liberar espacio
 no inicia una copia. Si no basta, **Liberar** no puede borrar otros archivos por ti; conserva la
 base de datos, la clave de cifrado de copias y las copias guardadas.
@@ -283,7 +285,7 @@ base de datos, la clave de cifrado de copias y las copias guardadas.
 ## Cuando el servidor no tiene espacio {#out-of-space}
 
 Cuando el disco está lleno, los dispositivos TPV muestran **Disco lleno.
-Waitron no puede funcionar.** En Estado del servidor, **Ventas** y **Espacio en disco** se ponen
+Waitron no puede funcionar.** En Estado del servidor, **Vender → Ventas** y **Servidor → Espacio en disco** se ponen
 en rojo.
 
 Si ves la ventana roja en el panel, pulsa **Abrir Estado del servidor**. Si ves **Iniciar sesión
@@ -297,7 +299,7 @@ Después de pulsar **Liberar**, esta página y la campana de avisos del mismo pa
 el servidor en ese momento. Una campana abierta en otro ordenador se pone al día en un minuto, más o
 menos.
 
-Si **Liberar** no libera bastante, sigue la línea del final de la página sobre cómo ganar más
+Si **Liberar** no libera bastante, sigue la línea de la pestaña **Servidor** sobre cómo ganar más
 espacio.
 
 Si **Configurar conexión segura** avisa del espacio en disco, libera espacio primero.
@@ -306,7 +308,7 @@ Reinstalar deja el servidor como nuevo y pierde su contenido salvo que restaures
 
 ## Reinicia el servidor {#restart}
 
-**Reiniciar el servidor** reinicia Waitron en el servidor sin apagarlo. Ninguna caja
+Abre la pestaña **Servidor**. **Reiniciar el servidor** reinicia Waitron en el servidor sin apagarlo. Ninguna caja
 puede vender hasta que Waitron vuelva a arrancar, así que la página lo pregunta antes: elige
 **Reiniciar** para seguir o **Parar** para dejarlo. Úsalo cuando una alerta lo indique. La página
 se pone al día sola cuando vuelve el servidor.
@@ -545,7 +547,7 @@ proveedor.
 
 ## Apagar este servidor {#shutdown}
 
-En un servidor principal sin servidor de reserva y que no envía copias a Waitron Cloud, puedes apagarlo si las copias de seguridad están activadas y tienes al menos un destino guardado. Si tienes una clave de copia numerada y no hay ajustes de copia guardados, puedes descargar la copia. Abre **Estado del servidor** y elige **Apagar este servidor**. Introduce tu contraseña de administrador cuando se te pida. Si necesitas una contraseña, créala primero en **Configuración de la cuenta**. Pide a las personas de la lista que fichen la salida antes de continuar. Para imprimir otra copia del paquete de recuperación, que tiene la clave maestra que necesitarás para restaurar, elige **Imprimir el paquete de recuperación** y escribe la clave maestra, si tienes el permiso **Gestionar el sistema**.
+En un servidor principal sin servidor de reserva y que no envía copias a Waitron Cloud, puedes apagarlo si las copias de seguridad están activadas y tienes al menos un destino guardado. Si tienes una clave de copia numerada y no hay ajustes de copia guardados, puedes descargar la copia. Abre **Estado del servidor → Servidor** y elige **Apagar este servidor**. Introduce tu contraseña de administrador cuando se te pida. Si necesitas una contraseña, créala primero en **Configuración de la cuenta**. Pide a las personas de la lista que fichen la salida antes de continuar. Para imprimir otra copia del paquete de recuperación, que tiene la clave maestra que necesitarás para restaurar, elige **Imprimir el paquete de recuperación** y escribe la clave maestra, si tienes el permiso **Gestionar el sistema**.
 
 En un servidor principal con un servidor de reserva vinculado, elige **Transferir al servidor de reserva** para abrir la página **Servidores** y transferir el servicio. Elige **Comprobar y apagar** para pausar las ventas hasta que un administrador vuelva a abrir el servidor principal después de encenderlo de nuevo. Deja ambos servidores encendidos mientras Waitron comprueba la copia final y envía la última actualización al servidor de reserva. Si la comprobación se pausa, lee el motivo y elige **Volver a comprobar**. Mientras el servidor principal esté apagado, el de reserva puede indicar que no consigue conectarse a él.
 

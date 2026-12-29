@@ -46,7 +46,13 @@ export const catalanBoxStatus = {
   "box_status.network.copy_unsafe":
     "No s’ha pogut comprovar que es pugui escriure a la unitat d’arrencada o a la ubicació de la còpia.",
   "box_status.network.scan_failed": "No s’han pogut carregar les xarxes Wi‑Fi.",
-  "box_status.network.scan": "Cerca xarxes Wi-Fi",
+  "box_status.network.cable": "Connectat per cable",
+  "box_status.network.by_wifi": "Connectat a {name} per Wi-Fi",
+  "box_status.network.address": "Adreça · {address}",
+  "box_status.network.saved_as": "Wi-Fi desada · {name}",
+  "box_status.network.after_restart":
+    "És possible que el servidor no es connecti a aquesta Wi-Fi després de reiniciar-se.",
+  "box_status.network.scan": "Connecta a una Wi-Fi",
   "box_status.network.scan_again": "Torna a cercar",
   "box_status.network.join": "Connecta",
   "box_status.network.password": "Contrasenya de la Wi-Fi",
@@ -57,16 +63,16 @@ export const catalanBoxStatus = {
   "box_status.network.recovery":
     "Si la pàgina perd la connexió amb el servidor, connecta un cable de xarxa o torna a connectar-t’hi des de la pantalla del servidor.",
   "box_status.network.unknown": "No se sap quin ha estat el resultat de la sol·licitud.",
-  "box_status.network.wired": "Connexió per cable",
-  "box_status.network.wifi": "Wi-Fi actual",
-  "box_status.network.saved": "Wi-Fi desada",
   "box_status.network.disconnected": "Sense connexió",
-  "box_status.network.no_address": "No s’ha indicat l’adreça",
-  "box_status.network.not_reported": "Sense dades",
   "box_status.network.failed": "No s’ha pogut carregar la xarxa.",
   "box_status.network.guide": "Guia de xarxa",
   "box_status.legend":
     "Actualitzat {time} · ambre: requereix atenció, tot continua funcionant · vermell: hi ha alguna cosa que no es pot desar o cobrar",
+  "box_status.tabs": "Parts del servidor",
+  "box_status.tab.selling": "Vendre",
+  "box_status.tab.box": "Servidor",
+  "box_status.tab.upgrades": "Actualitzacions",
+  "box_status.shutting_down": "Apagant el servidor",
   "box_status.part.sales": "Vendes",
   "box_status.part.tax": "Hisenda",
   "box_status.part.bucket": "Còpia contínua",
@@ -82,7 +88,7 @@ export const catalanBoxStatus = {
   "box_status.part.readers": "Lectors de targetes",
   "box_status.part.clock": "Rellotge",
   "box_status.part.disk": "Espai al disc",
-  "box_status.part.upgrade": "Última actualització oferta",
+  "box_status.part.upgrade": "Versió de Waitron",
   "box_status.upgrade_settings.title": "Actualitzacions automàtiques",
   "box_status.upgrade_settings.start": "Hora d’inici",
   "box_status.upgrade_settings.end": "Hora de finalització",
@@ -263,6 +269,7 @@ export const catalanBoxStatus = {
   "box_status.shutdown.retry_check": "Torna a comprovar",
   "box_status.shutdown.download_what":
     "Waitron posa la feina en pausa i comprova una còpia de seguretat final en aquest servidor perquè la puguis descarregar.",
+  "box_status.shutdown.checked": "Waitron ha comprovat la còpia de seguretat en aquest servidor.",
   "box_status.shutdown.download":
     "Waitron ha comprovat la còpia de seguretat en aquest servidor. Descarrega-la abans d’apagar-lo.",
   "box_status.shutdown.download_backup": "Descarrega la còpia comprovada",
@@ -312,8 +319,7 @@ export const catalanBoxStatus = {
     "Waitron es reinicia al servidor. Les caixes deixen de vendre fins que torni a estar en marxa.",
   "box_status.restart.stop": catalanServers["servers.handover_stop"],
   "box_status.restart.confirm": "Reinicia",
-  "box_status.restart.done":
-    "El servidor s’està reiniciant. Aquesta pàgina s’actualitza tota sola quan torna a estar disponible.",
+  "box_status.restart.done": "El servidor s’està reiniciant.",
   "box_status.restart.read_only":
     "Aquest servidor només conserva una còpia de lectura d’un altre servidor i no es pot reiniciar des d’aquí.",
   "box_status.restart_help_label": "Quan cal reiniciar el servidor",
@@ -363,11 +369,13 @@ export const valencianBoxStatus = {
   "box_status.network.copy_io": "No s’ha pogut escriure la còpia per a l’arrancada.",
   "box_status.network.copy_unverified":
     "No s’ha pogut comprovar la còpia escrita per a l’arrancada.",
-  "box_status.network.scan": "Busca xarxes Wi-Fi",
+  "box_status.network.saved_as": "Wi-Fi guardada · {name}",
+  "box_status.network.after_restart":
+    "És possible que el servidor no es connecte a esta Wi-Fi després de reiniciar-se.",
+  "box_status.network.scan": "Connecta a una Wi-Fi",
   "box_status.network.scan_again": "Torna a buscar",
   "box_status.network.warning":
     "Si canvies la Wi-Fi, esta pàgina pot perdre la connexió amb el servidor.",
-  "box_status.network.saved": "Wi-Fi guardada",
   "box_status.upgrade_settings.hours_help":
     "Usa l’hora del local en format HH:MM. Si deixes les dos hores en blanc, el servidor no instal·la les actualitzacions que rep.",
   "box_status.upgrade_settings.save_unavailable":
@@ -388,6 +396,7 @@ export const valencianBoxStatus = {
     "S’està comprovant la còpia contínua després de la còpia de seguretat final. Deixa el servidor encés.",
   "box_status.shutdown.download_what":
     "Waitron posa la faena en pausa i comprova una còpia de seguretat final en este servidor perquè la pugues descarregar.",
+  "box_status.shutdown.checked": "Waitron ha comprovat la còpia de seguretat en este servidor.",
   "box_status.shutdown.download":
     "Waitron ha comprovat la còpia de seguretat en este servidor. Descarrega-la abans d’apagar-lo.",
   "box_status.shutdown.backup_saved": "He guardat la còpia",
@@ -490,8 +499,7 @@ export const valencianBoxStatus = {
   "box_status.restart.what":
     "Waitron es reinicia al servidor. Les caixes deixen de vendre fins que torne a estar en marxa.",
   "box_status.restart.stop": valencianServers["servers.handover_stop"],
-  "box_status.restart.done":
-    "El servidor s’està reiniciant. Esta pàgina s’actualitza tota sola quan torna a estar disponible.",
+  "box_status.restart.done": "El servidor s’està reiniciant.",
   "box_status.restart.read_only":
     "Este servidor només conserva una còpia de lectura d’un altre servidor i no es pot reiniciar des d’ací.",
   "box_status.restart_help":

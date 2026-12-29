@@ -474,7 +474,7 @@ describe("the full-disk window's button", () => {
     await expect
       .poll(() => el.shadowRoot!.querySelector("dashboard-box-status-screen"))
       .not.toBeNull();
-    expect(location.pathname).toBe("/box-status");
+    expect(location.pathname).toBe("/box-status/view/box/row/disk");
     await el.updateComplete;
     expect(diskScreen(el)).toBeNull();
   });
@@ -537,7 +537,7 @@ describe("the full-disk window's button", () => {
     await expect
       .poll(() => el.shadowRoot!.querySelector("dashboard-box-status-screen"))
       .not.toBeNull();
-    expect(location.pathname).toBe("/box-status");
+    expect(location.pathname).toBe("/box-status/view/box/row/disk");
     expect(diskScreen(el)).toBeNull();
     expect(api.logout).not.toHaveBeenCalled();
   });

@@ -5,6 +5,8 @@ la còpia contínua, les impressores, els lectors de targetes, el rellotge i l�
 Aquí pots alliberar espai si el disc s’omple. Quan un avís ho demana, un responsable o un
 administrador pot reiniciar Waitron des d’aquí. Per llegir el registre, obre **Diagnòstics**.
 
+Obre **Vendre** per comprovar les vendes, els enviaments a Hisenda, les impressores i els lectors de targetes. A **Servidor** tens les còpies, el rellotge, el disc, la xarxa i els botons per reiniciar i apagar. A **Actualitzacions** pots consultar la **Versió de Waitron** i configurar les actualitzacions automàtiques. El punt de cada pestanya indica el problema més urgent.
+
 ## Com obrir la pàgina {#open}
 
 A la pantalla del servidor, el tauler mostra **Obre-ho al telèfon** quan deses o tries un fitxer o imprimeixes des del navegador. Connecta el telèfon a la mateixa xarxa, escaneja el codi, inicia la sessió i repeteix l’acció al telèfon. Per obrir un enllaç extern, només cal escanejar el codi. Les impressores de Waitron imprimeixen com sempre.
@@ -62,7 +64,7 @@ Cada fila té un punt de color.
 Cada fila mostra els avisos corresponents. A **Còpia contínua**, **Servidor de reserva**,
 **Impressores** i **Lectors de targetes**, si tens accés a la pàgina, hi trobaràs un botó per
 obrir-la, com ara **Ves a Còpies de seguretat**. Els avisos amb pàgina pròpia també tenen un
-botó per obrir-la. Sota les files, al costat de **Mostra tots els avisos**, veuràs quants
+botó per obrir-la. Damunt de les pestanyes, al costat de **Mostra tots els avisos**, veuràs quants
 avisos queden fora de les files.
 
 A **Hisenda**, tria **cas** quan aparegui en una incidència o al resum d’un sol cas obert.
@@ -109,11 +111,11 @@ Quan tot va bé, veuràs aquestes dades.
   reservar els 8 MB.
   Si veus **Disc sense bloquejar**, qui robi el disc podrà llegir tot el que hi ha.
 
-Consulta **Última actualització oferta** per saber quan ha acabat l’intent i si el servidor ha
+Consulta **Versió de Waitron** per saber quan ha acabat l’intent i si el servidor ha
 instal·lat la versió oferta o ha tornat a l’anterior.
 Abans de la primera actualització automàtica, aquesta fila només apareix mentre hi ha un avís sobre una actualització o el permís continua vigent.
 Si reps un correu que t’avisa que s’ha
-tornat a la versió anterior, obre **Sistema → Estat del servidor** i comprova aquesta fila.
+tornat a la versió anterior, obre **Sistema → Estat del servidor → Actualitzacions** i comprova aquesta fila.
 
 Si una actualització espera una còpia, comprova la versió i l’hora de l’última còpia
 confirmada fora d’aquest servidor. Si només veus la versió, no se sap l’hora de la còpia.
@@ -139,7 +141,7 @@ la pàgina t’avisa que hi pot faltar algun problema.
 
 ## Horari nocturn de les actualitzacions {#automatic-upgrades}
 
-A **Sistema → Estat del servidor**, tria **Actualitzacions automàtiques**. Introdueix l’hora
+A **Sistema → Estat del servidor → Actualitzacions**, tria **Actualitzacions automàtiques**. Introdueix l’hora
 d’inici i la de finalització en l’hora local del restaurant. Deixa almenys 60 minuts entre
 les dues hores. Pots acabar després de mitjanit.
 
@@ -165,7 +167,7 @@ en blanc i desa els canvis. **Cancel·la** conserva la configuració anterior.
 ## Comprova la xarxa {#network}
 
 Quan el servidor pot informar de la connexió, **Xarxa** mostra la connexió per cable i la seva
-adreça, el nom de la Wi-Fi actual i el de la Wi-Fi desada. Tria **Cerca xarxes Wi-Fi**,
+adreça, el nom de la Wi-Fi actual i el de la Wi-Fi desada. Tria **Connecta a una Wi-Fi**,
 selecciona la xarxa, introdueix la contrasenya i prem **Connecta**. Les xarxes amb un tipus
 de seguretat no admès apareixen a la llista, però no les pots seleccionar.
 
@@ -279,7 +281,7 @@ Això només s’aplica als canvis que fa el servidor mateix, no als que fa el s
 
 Des d’aquesta pàgina no pots eliminar altres fitxers ni traslladar les dades a un disc més gran.
 
-Si la campana indica que no s’ha fet una còpia, obre **Estat del servidor** i comprova **Espai
+Si la campana indica que no s’ha fet una còpia, obre **Estat del servidor → Servidor** i comprova **Espai
 al disc**. Prem **Allibera** si està disponible o surt sense prémer-lo per deixar els fitxers
 com estan. Alliberar espai no inicia cap còpia. Si no n’hi ha prou, conserva la base de dades,
 la clau de xifratge i les còpies desades.
@@ -287,7 +289,7 @@ la clau de xifratge i les còpies desades.
 ## Quan el servidor es queda sense espai {#out-of-space}
 
 Quan el disc és ple, les caixes avisen que Waitron no pot funcionar. A **Estat del servidor**,
-les files **Vendes** i **Espai al disc** es posen en vermell.
+les files **Vendre → Vendes** i **Servidor → Espai al disc** es posen en vermell.
 
 A la finestra vermella del tauler, tria **Obre Estat del servidor**. Si veus **Inicia la sessió
 com a responsable**, prem el botó per identificar-te. Durant l’aturada també pots obrir
@@ -297,7 +299,7 @@ Prem **Allibera**. Quan hi torna a haver prou espai, les caixes poden tornar a d
 sense reiniciar res. La pàgina i la campana del mateix tauler tornen a consultar el servidor
 de seguida. En un altre ordinador, la campana oberta s’actualitza en un minut aproximadament.
 
-Si encara falta espai, segueix la indicació que hi ha al peu de la pàgina.
+Si encara falta espai, segueix la indicació que hi ha a la pestanya **Servidor**.
 
 Si reps un avís d’espai en configurar la connexió segura, allibera espai primer. Torna a
 comprovar l’espai amb el botó de la pàgina i segueix les instruccions de connexió.
@@ -306,7 +308,7 @@ una còpia de seguretat.
 
 ## Com reiniciar el servidor {#restart}
 
-**Reinicia el servidor** torna a engegar Waitron sense apagar el servidor. Totes les caixes
+Obre la pestanya **Servidor**. **Reinicia el servidor** torna a engegar Waitron sense apagar el servidor. Totes les caixes
 deixen de vendre fins que Waitron torna a funcionar. Per això, la pàgina et demana confirmació.
 Tria **Reinicia** per continuar o **Atura** per deixar-ho com està. Fes-ho quan t’ho indiqui
 un avís. La pàgina s’actualitza tota sola quan torna el servidor.
@@ -544,7 +546,7 @@ Si el servidor principal funciona sol i no envia còpies a Waitron Cloud, pots a
 còpies activades i almenys una destinació desada. Si tens una clau de còpia numerada i cap
 configuració de còpies desada, pots descarregar la còpia.
 
-Obre **Estat del servidor** i tria **Apaga aquest servidor**. Introdueix la contrasenya
+Obre **Estat del servidor → Servidor** i tria **Apaga aquest servidor**. Introdueix la contrasenya
 d’administrador quan te la demani. Si no en tens, defineix-ne una abans a **Configuració del
 compte**.
 Demana a les persones de la llista que registrin la sortida abans de continuar.

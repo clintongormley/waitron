@@ -1,3 +1,4 @@
+import { boxHealthSample } from "./screens/box-status.test-helpers.js";
 import { PHONE_NETWORK } from "@waitron/shared/src/i18n/link-labels.js";
 import { qrSvg } from "@waitron/shared/src/qr.js";
 import { WAITRON_CHOICES } from "@waitron/ui-core/theme";
@@ -10108,7 +10109,7 @@ describe("alerts in the shell", () => {
         permissions: ["system.manage", "venue.view"],
       }),
       getBoxNetwork: vi.fn().mockRejectedValue({ code: "box_host.unavailable" }),
-      getBoxHealth: vi.fn(() => new Promise(() => undefined)),
+      getBoxHealth: vi.fn().mockResolvedValue(boxHealthSample()),
       listAlerts: vi.fn().mockResolvedValue({
         visible: true,
         alerts: [
@@ -10132,7 +10133,16 @@ describe("alerts in the shell", () => {
     goTo.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("dashboard-box-status-screen")).not.toBeNull();
-    expect(location.pathname).toBe("/box-status");
+    const box = el.shadowRoot!.querySelector("dashboard-box-status-screen")!;
+    const name = box.shadowRoot!.querySelector<HTMLElement>("[data-test=row-disk] .name")!;
+    await expect.poll(() => box.shadowRoot!.activeElement).toBe(name);
+    name.blur();
+    const scroll = vi.spyOn(name, "scrollIntoView");
+    firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!.click();
+    await flush(el);
+    expect(box.shadowRoot!.activeElement).toBe(name);
+    expect(scroll).toHaveBeenCalled();
+    expect(location.pathname).toBe("/box-status/view/box/row/disk");
   });
 
   it("does not open the Alerts screen for a staff session", async () => {

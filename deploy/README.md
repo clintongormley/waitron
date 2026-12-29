@@ -673,7 +673,7 @@ sudo journalctl -u waitron-upgrade.service
 The timer wakes every half hour. While Waitron is running and the time is within the saved hours, it
 runs [`install-offered-upgrade`](#rehearsing-an-offered-install), which may take up to 60 minutes. A
 deferred attempt exits with status 75, which the service does not count as a failure. The timer
-tries again in half an hour unless it deferred for a failed backup. In that case it waits until the next night. In **System → Box status → Automatic upgrades**, set the hours in the venue’s
+tries again in half an hour unless it deferred for a failed backup. In that case it waits until the next night. In **System → Box status → Upgrades → Automatic upgrades**, set the hours in the venue’s
 local time. The default is 03:00–05:00. Turning off **Allow automatic installation** keeps the saved
 hours and installs nothing. Clearing both hours also stops installation.
 
@@ -744,11 +744,11 @@ and is no longer true: it cancels that email, and then the box stays on the new 
 The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back`, `not-opened` or `upgraded`.
 `not-opened` means that the new version did not open and the box stays on it. Every result except `none`
 and `upgraded` includes a reason. After `not-opened`, if the server itself did not start properly,
-**Last offered upgrade** and the bell say so for up to 14 days, once Waitron opens. After that, the
+**Waitron version** and the bell say so for up to 14 days, once Waitron opens. After that, the
 row says that the box was upgraded. There is no warning if the server was already not healthy before
 the upgrade and is still running, or if only the print agent is not healthy; the row then says only
 that the box was upgraded. If a copy fails partway, the result is `rolled-back`. If the installer
-cannot prepare or complete an attempt, it prints an error. Check **Last offered upgrade** in **Box
+cannot prepare or complete an attempt, it prints an error. Check **Waitron version** in **Box
 status** for the most recent completed offered upgrade or rollback.
 
 After a rollback, the box defers that version with `version-returned` and waits for a newer one. An

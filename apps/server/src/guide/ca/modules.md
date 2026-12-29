@@ -50,7 +50,7 @@ Per tornar a afegir lectors, tria **Desactivats** o **Tots**, tria **Activa** i 
 ## Activa o desactiva Reserves {#bookings-state}
 
 Com a administrador, tria **Desactiva** o **Activa** al menú de la fila de Reserves i confirma.
-**Pendent de reinici** indica que s’ha desat el canvi. Obre **Estat del servidor** a Sistema
+**Pendent de reinici** indica que s’ha desat el canvi. Obre **Estat del servidor → Servidor** a Sistema
 i tria **Reinicia el servidor** quan puguis interrompre el servei. Les caixes es tornen a connectar.
 Revisa els enviaments a les estacions que el reinici hagi interromput i torna’ls a enviar.
 Les reserves desades es conserven al servidor encara que desactivis Reserves.
@@ -146,7 +146,7 @@ de la reserva no està pendent, la reserva passa sola a **Completada**.
 ## Activa o desactiva Pagaments o les normes laborals espanyoles {#module-state}
 
 Com a administrador, tria **Desactiva** o **Activa** al menú de la fila del mòdul i confirma.
-**Pendent de reinici** indica que s’ha desat la tria. Obre **Estat del servidor** a Sistema
+**Pendent de reinici** indica que s’ha desat la tria. Obre **Estat del servidor → Servidor** a Sistema
 i tria **Reinicia el servidor** quan puguis interrompre el servei. Revisa els enviaments a les
 estacions que el reinici hagi interromput i torna’ls a enviar.
 

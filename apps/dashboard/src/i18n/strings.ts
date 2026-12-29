@@ -5403,7 +5403,12 @@ export const en = {
   "box_status.network.copy_unsafe":
     "The boot drive or its copy location could not be verified for writing.",
   "box_status.network.scan_failed": "Wi-Fi networks could not be loaded.",
-  "box_status.network.scan": "Scan Wi-Fi",
+  "box_status.network.cable": "Connected by cable",
+  "box_status.network.by_wifi": "Connected to {name} by Wi-Fi",
+  "box_status.network.address": "Address · {address}",
+  "box_status.network.saved_as": "Saved Wi-Fi · {name}",
+  "box_status.network.after_restart": "The box may not connect to this Wi-Fi after a restart.",
+  "box_status.network.scan": "Connect to Wi-Fi",
   "box_status.network.scan_again": "Scan again",
   "box_status.network.join": "Join",
   "box_status.network.password": "Wi-Fi password",
@@ -5413,17 +5418,17 @@ export const en = {
   "box_status.network.recovery":
     "If the page loses the box, connect a network cable or use the box’s local screen to reconnect.",
   "box_status.network.unknown": "The request’s outcome is unknown.",
-  "box_status.network.wired": "Wired",
-  "box_status.network.wifi": "Current Wi-Fi",
-  "box_status.network.saved": "Saved Wi-Fi",
   "box_status.network.disconnected": "Not connected",
-  "box_status.network.no_address": "Address not reported",
-  "box_status.network.not_reported": "Not reported",
   "box_status.network.failed": "The network could not be loaded.",
   "box_status.network.guide": "Network guide",
 
   "box_status.legend":
     "Updated {time} · amber: needs attention, everything still works · red: something can't be saved or paid",
+  "box_status.tabs": "Parts of the box",
+  "box_status.tab.selling": "Selling",
+  "box_status.tab.box": "Box",
+  "box_status.tab.upgrades": "Upgrades",
+  "box_status.shutting_down": "Shutting down",
   "box_status.part.sales": "Sales",
   "box_status.part.tax": "Tax agency",
   "box_status.part.bucket": "Continuous copy",
@@ -5438,7 +5443,7 @@ export const en = {
   "box_status.part.readers": "Card readers",
   "box_status.part.clock": "Clock",
   "box_status.part.disk": "Disk space",
-  "box_status.part.upgrade": "Last offered upgrade",
+  "box_status.part.upgrade": "Waitron version",
   "box_status.upgrade_settings.title": "Automatic upgrades",
   "box_status.upgrade_settings.start": "Start time",
   "box_status.upgrade_settings.end": "End time",
@@ -5604,6 +5609,7 @@ export const en = {
   "box_status.shutdown.retry_check": "Retry check",
   "box_status.shutdown.download_what":
     "Waitron pauses work and checks a final backup on this box for you to download.",
+  "box_status.shutdown.checked": "Waitron checked the backup on this box.",
   "box_status.shutdown.download":
     "Waitron checked the backup on this box. Download it before switching off.",
   "box_status.shutdown.download_backup": "Download checked backup",
@@ -5649,8 +5655,7 @@ export const en = {
     "Waitron restarts on the box. Every till stops selling until it has started again.",
   "box_status.restart.stop": "Stop",
   "box_status.restart.confirm": "Restart",
-  "box_status.restart.done":
-    "The box is restarting. This page catches up by itself once it is back.",
+  "box_status.restart.done": "The box is restarting.",
   "box_status.restart.read_only":
     "This box only keeps a read-only copy of another box, so it can't be restarted from here.",
   "box_status.restart_help_label": "When to restart the box",
@@ -11083,7 +11088,13 @@ export const es: Record<StringKey, string> = {
   "box_status.network.copy_unsafe":
     "No se ha podido verificar la unidad de arranque o la ubicación de la copia para escribir.",
   "box_status.network.scan_failed": "No se han podido cargar las redes Wi‑Fi.",
-  "box_status.network.scan": "Buscar redes Wi-Fi",
+  "box_status.network.cable": "Conectado por cable",
+  "box_status.network.by_wifi": "Conectado a {name} por Wi-Fi",
+  "box_status.network.address": "Dirección · {address}",
+  "box_status.network.saved_as": "Wi-Fi guardada · {name}",
+  "box_status.network.after_restart":
+    "Puede que el servidor no se conecte a esta Wi-Fi después de reiniciarse.",
+  "box_status.network.scan": "Conectar a una Wi-Fi",
   "box_status.network.scan_again": "Buscar de nuevo",
   "box_status.network.join": "Conectar",
   "box_status.network.password": "Contraseña Wi-Fi",
@@ -11093,17 +11104,17 @@ export const es: Record<StringKey, string> = {
   "box_status.network.recovery":
     "Si la página pierde el servidor, conecta un cable de red o usa la pantalla local del servidor para volver a conectarlo.",
   "box_status.network.unknown": "No se conoce el resultado de la solicitud.",
-  "box_status.network.wired": "Cable",
-  "box_status.network.wifi": "Wi-Fi actual",
-  "box_status.network.saved": "Wi-Fi guardada",
   "box_status.network.disconnected": "Sin conexión",
-  "box_status.network.no_address": "Dirección no indicada",
-  "box_status.network.not_reported": "No indicado",
   "box_status.network.failed": "No se ha podido cargar la red.",
   "box_status.network.guide": "Guía de red",
 
   "box_status.legend":
     "Actualizado {time} · ámbar: necesita atención, todo sigue funcionando · rojo: algo no se puede guardar o cobrar",
+  "box_status.tabs": "Partes del servidor",
+  "box_status.tab.selling": "Vender",
+  "box_status.tab.box": "Servidor",
+  "box_status.tab.upgrades": "Actualizaciones",
+  "box_status.shutting_down": "Apagando el servidor",
   "box_status.part.sales": "Ventas",
   "box_status.part.tax": "Hacienda",
   "box_status.part.bucket": "Copia continua",
@@ -11119,7 +11130,7 @@ export const es: Record<StringKey, string> = {
   "box_status.part.readers": "Lectores de tarjetas",
   "box_status.part.clock": "Reloj",
   "box_status.part.disk": "Espacio en disco",
-  "box_status.part.upgrade": "Última actualización ofrecida",
+  "box_status.part.upgrade": "Versión de Waitron",
   "box_status.upgrade_settings.title": "Actualizaciones automáticas",
   "box_status.upgrade_settings.start": "Hora de inicio",
   "box_status.upgrade_settings.end": "Hora de fin",
@@ -11300,6 +11311,7 @@ export const es: Record<StringKey, string> = {
   "box_status.shutdown.retry_check": "Volver a comprobar",
   "box_status.shutdown.download_what":
     "Waitron pausa el trabajo y comprueba en este servidor una última copia de seguridad que podrás descargar.",
+  "box_status.shutdown.checked": "Waitron ha comprobado la copia de seguridad en este servidor.",
   "box_status.shutdown.download":
     "Waitron ha comprobado la copia de seguridad en este servidor. Descárgala antes de apagarlo.",
   "box_status.shutdown.download_backup": "Descargar la copia comprobada",
@@ -11347,8 +11359,7 @@ export const es: Record<StringKey, string> = {
     "Waitron se reinicia en el servidor. Ninguna caja puede vender hasta que vuelva a arrancar.",
   "box_status.restart.stop": "Parar",
   "box_status.restart.confirm": "Reiniciar",
-  "box_status.restart.done":
-    "El servidor se está reiniciando. Esta página se pone al día sola cuando vuelva.",
+  "box_status.restart.done": "El servidor se está reiniciando.",
   "box_status.restart.read_only":
     "Este servidor solo guarda una copia de solo lectura de otro servidor, así que no se puede reiniciar desde aquí.",
   "box_status.restart_help_label": "Cuándo reiniciar el servidor",

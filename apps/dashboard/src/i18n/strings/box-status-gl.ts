@@ -45,7 +45,13 @@ export const galicianBoxStatus = {
   "box_status.network.copy_unsafe":
     "Non se puido comprobar que a unidade de arranque ou a localización da copia admitan escritura.",
   "box_status.network.scan_failed": "Non se puideron cargar as redes wifi.",
-  "box_status.network.scan": "Busca redes wifi",
+  "box_status.network.cable": "Conectado por cable",
+  "box_status.network.by_wifi": "Conectado a {name} por wifi",
+  "box_status.network.address": "Enderezo · {address}",
+  "box_status.network.saved_as": "Wifi gardada · {name}",
+  "box_status.network.after_restart":
+    "É posible que o servidor non se conecte a esta wifi despois de reiniciarse.",
+  "box_status.network.scan": "Conecta a unha wifi",
   "box_status.network.scan_again": "Volve buscar",
   "box_status.network.join": "Conecta",
   "box_status.network.password": "Contrasinal da wifi",
@@ -56,16 +62,16 @@ export const galicianBoxStatus = {
   "box_status.network.recovery":
     "Se a páxina perde a conexión co servidor, conecta un cable de rede ou usa a pantalla do servidor para volver conectar.",
   "box_status.network.unknown": "Non se coñece o resultado da solicitude.",
-  "box_status.network.wired": "Conexión por cable",
-  "box_status.network.wifi": "Wifi actual",
-  "box_status.network.saved": "Wifi gardada",
   "box_status.network.disconnected": "Sen conexión",
-  "box_status.network.no_address": "Non se indicou o enderezo",
-  "box_status.network.not_reported": "Sen datos",
   "box_status.network.failed": "Non se puido cargar a rede.",
   "box_status.network.guide": "Guía da rede",
   "box_status.legend":
     "Actualizado {time} · ámbar: necesita atención, todo segue funcionando · vermello: algo non se pode gardar ou cobrar",
+  "box_status.tabs": "Partes do servidor",
+  "box_status.tab.selling": "Vender",
+  "box_status.tab.box": "Servidor",
+  "box_status.tab.upgrades": "Actualizacións",
+  "box_status.shutting_down": "Apagando o servidor",
   "box_status.part.sales": "Vendas",
   "box_status.part.tax": "Axencia Tributaria",
   "box_status.part.bucket": "Copia continua",
@@ -81,7 +87,7 @@ export const galicianBoxStatus = {
   "box_status.part.readers": galicianSignInAndShell["nav.payments"],
   "box_status.part.clock": "Reloxo",
   "box_status.part.disk": "Espazo no disco",
-  "box_status.part.upgrade": "Última actualización ofrecida",
+  "box_status.part.upgrade": "Versión de Waitron",
   "box_status.upgrade_settings.title": "Actualizacións automáticas",
   "box_status.upgrade_settings.start": "Hora de inicio",
   "box_status.upgrade_settings.end": "Hora de remate",
@@ -260,6 +266,7 @@ export const galicianBoxStatus = {
   "box_status.shutdown.retry_check": galicianServers["servers.join_check_again"],
   "box_status.shutdown.download_what":
     "Waitron pon o traballo en pausa e comproba neste servidor unha última copia de seguridade que poderás descargar.",
+  "box_status.shutdown.checked": "Waitron comprobou a copia de seguridade neste servidor.",
   "box_status.shutdown.download":
     "Waitron comprobou a copia de seguridade neste servidor. Descárgaa antes de apagalo.",
   "box_status.shutdown.download_backup": "Descarga a copia comprobada",
@@ -305,8 +312,7 @@ export const galicianBoxStatus = {
     "Waitron reiníciase no servidor. Os puntos de venda deixan de vender ata que o servidor volva estar listo.",
   "box_status.restart.stop": galicianServers["servers.handover_stop"],
   "box_status.restart.confirm": "Reinicia",
-  "box_status.restart.done":
-    "O servidor está a reiniciarse. A páxina actualízase automaticamente cando o servidor volve estar dispoñible.",
+  "box_status.restart.done": "O servidor estase a reiniciar.",
   "box_status.restart.read_only":
     "Este servidor só garda unha copia de só lectura doutro servidor e non se pode reiniciar desde aquí.",
   "box_status.restart_help_label": "Cando reiniciar o servidor",

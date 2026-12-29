@@ -52,7 +52,7 @@ Para volver engadir lectores, escolle **Desactivado** ou **Todos**, preme **Acti
 ## Activa ou desactiva Reservas {#bookings-state}
 
 Como administrador, escolle **Desactiva** ou **Activa** no menú da fila de Reservas e confirma.
-**Á espera do reinicio** indica que o cambio quedou gardado. Abre **Estado do servidor**
+**Á espera do reinicio** indica que o cambio quedou gardado. Abre **Estado do servidor → Servidor**
 en Sistema e escolle **Reinicia o servidor** cando poidas interromper o servizo.
 Os puntos de venda volven conectarse. Comproba e repite os envíos ás estacións que interrompese
 o reinicio. As reservas gardadas consérvanse neste servidor aínda que desactives Reservas.
@@ -156,7 +156,7 @@ non ten ningún outro pagamento pendente, pasa automaticamente a **Completada**.
 ## Activa ou desactiva Pagamentos ou a normativa laboral española {#module-state}
 
 Como administrador, escolle **Desactiva** ou **Activa** no menú da fila do módulo e confirma.
-**Á espera do reinicio** indica que a elección quedou gardada. Abre **Estado do servidor**
+**Á espera do reinicio** indica que a elección quedou gardada. Abre **Estado do servidor → Servidor**
 en Sistema e escolle **Reinicia o servidor** cando poidas interromper o servizo.
 Comproba e repite os envíos ás estacións que interrompese o reinicio.
 

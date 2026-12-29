@@ -1323,7 +1323,10 @@ What each element sends, and what its code does not show at a glance:
   ask to leave unsaved changes. `wt-tab-change` carries `{ value }`. Set `leading` and add a
   decorative node to `leading-<key>` for a leading icon or station dot. The strip marks that node with
   `data-edge="left"` or `data-edge="right"` when it passes into the fade or beyond the strip.
-  Keep the node’s size when hiding its contents. `detail` adds muted text,
+  Keep the node’s size when hiding its contents. For the kitchen and Box status, include
+  `tabMarkStyles` from [tab-marks.ts](../../packages/ui/src/tab-marks.ts), put the leading dot
+  in a `.tab-dot-slot` on `wt-tabs.station-tabs` and render `tabEdges()` once inside the strip.
+  The kitchen passes its flashing class for the most urgent warning. `detail` adds muted text,
   and `accessibleLabel` can supply a name with the detail and any visual warning. Use
   `--wt-tabs-weight` and `--wt-tabs-selected-weight` when a design calls for different weights.
   The selected weight also sizes the hidden copy that reserves the label width.

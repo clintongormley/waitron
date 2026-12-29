@@ -13,6 +13,7 @@ import { alertMessage } from "../i18n/alerts.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
+  alertButtonTemplates,
   areaLabel,
   filingCaseLink,
   formatAlertTime,
@@ -312,3 +313,37 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     }
   },
 );
+
+it.each([
+  ["clock.sync_off", "box-status", "/box-status/view/box/row/clock", "Go to Box status"],
+  ["storage.disk_full", "box-status", "/box-status/view/box/row/disk", "Go to Box status"],
+  ["upgrade.waiting", "box-status", "/box-status/view/upgrades/row/upgrade", "Go to Box status"],
+  ["job.failing", "box-status", "/box-status/view/box", "Go to Box status"],
+  [
+    "bill.closed_at_day_end",
+    "orders",
+    "/orders/closed/box/from/2026-12-28/to/2026-12-28",
+    "See the bills",
+  ],
+])("opens the right destination for %s by link and by plain click", (code, screen, path, label) => {
+  setLocale("en");
+  const host = document.createElement("div");
+  const alert = {
+    ...filingSummaryAlert("one"),
+    code,
+    screen,
+    area: "box",
+    params: { businessDay: "2026-12-28" },
+  };
+  render(
+    alertButtonTemplates(alert, { screen, incidentId: null, diagnostics: false }, false),
+    host,
+  );
+  const button = host.querySelector("wt-button")!;
+  expect(button.href).toBe(path);
+  expect(button.textContent?.trim()).toBe(label);
+  const clicked = vi.fn();
+  host.addEventListener("wt-alert-go-to", clicked);
+  button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(clicked.mock.calls[0]?.[0].detail).toEqual({ screen, path });
+});

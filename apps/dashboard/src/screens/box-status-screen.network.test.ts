@@ -46,7 +46,9 @@ it("shows wired and ordinary UTF-8 Wi-Fi names despite a failed health read", as
   await vi.waitFor(() => expect(card(el)?.textContent).toContain("192.0.2.8"));
   expect(card(el)!.textContent).toContain("Guest’s Wi-Fi");
   expect(card(el)!.textContent).toContain("Bar");
-  expect(card(el)!.querySelector("a")?.getAttribute("href")).toBe("/help/en/box-status#network");
+  expect(card(el)!.querySelector("wt-help-tooltip")?.getAttribute("guide-href")).toBe(
+    "/help/en/box-status#network",
+  );
 });
 
 it.each(["en", "es"])(
@@ -64,15 +66,11 @@ it.each(["en", "es"])(
     );
     await vi.waitFor(() =>
       expect(card(el)?.textContent).toContain(
-        locale === "en" ? "Address not reported" : es["box_status.network.no_address"],
+        locale === "en" ? "Connected by cable" : es["box_status.network.cable"],
       ),
     );
-    expect(card(el)!.textContent).toContain(
-      locale === "en" ? "Not connected" : es["box_status.network.disconnected"],
-    );
-    expect(card(el)!.textContent).toContain(
-      locale === "en" ? "Not reported" : es["box_status.network.not_reported"],
-    );
+    expect(card(el)!.querySelector(".detail")).toBeNull();
+    expect(card(el)!.querySelector("[data-test=wifi-forget]")).toBeNull();
   },
 );
 
@@ -101,7 +99,9 @@ it("shows loading, hides stale observations on failure and recovers independentl
   expect(card(el)!.textContent).not.toContain("PRIVATE");
   read.mockResolvedValue({ ...observation, wired: { connected: false, address: null } });
   client.liveData.refresh();
-  await vi.waitFor(() => expect(card(el)?.textContent).toContain("Not connected"));
+  await vi.waitFor(() =>
+    expect(card(el)?.textContent).toContain("Connected to Guest’s Wi-Fi by Wi-Fi"),
+  );
   expect(card(el)!.textContent).not.toContain("could not be loaded");
   expect(el.shadowRoot!.querySelector("[data-test=load-error]")).not.toBeNull();
 });
@@ -404,11 +404,11 @@ it("leaves focus the person moved when the retried network loads", async () => {
   await expect.poll(() => read).toHaveBeenCalledTimes(2);
   el.requestUpdate();
   await el.updateComplete;
-  const guide = card(el)!.querySelector<HTMLElement>("a")!;
-  guide.focus();
+  const heading = el.shadowRoot!.querySelector<HTMLElement>("h1")!;
+  heading.focus();
   answer(observation);
   await vi.waitFor(() => expect(card(el)?.textContent).toContain("192.0.2.8"));
-  expect(el.shadowRoot!.activeElement).toBe(guide);
+  expect(el.shadowRoot!.activeElement).toBe(heading);
 });
 
 it("moves focus from the network's Try again to the page heading when the box turns out to have no network to show", async () => {

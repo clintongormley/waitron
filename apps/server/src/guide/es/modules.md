@@ -49,7 +49,7 @@ credenciales están guardadas; es independiente de **Habilitado**.
 ## Activar o desactivar Reservas {#bookings-state}
 
 Como administrador, elige **Desactivar** o **Activar** en el menú de la fila de Reservas y confirma.
-**Pendiente de reinicio** indica que el cambio está guardado. Abre **Estado del servidor** en Sistema y elige **Reiniciar el servidor**
+**Pendiente de reinicio** indica que el cambio está guardado. Abre **Estado del servidor → Servidor** en Sistema y elige **Reiniciar el servidor**
 cuando puedas pausar el servicio. Las cajas se reconectan; comprueba y repite cualquier envío a la estación interrumpido por el reinicio.
 Las reservas guardadas permanecen en este servidor cuando Reservas está desactivado.
 
@@ -141,7 +141,7 @@ de la reserva sigue pendiente, la reserva pasa a **Completada** por sí sola.
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}
 
 Como administrador, elige **Desactivar** o **Activar** en el menú de la fila del módulo y confirma.
-**Pendiente de reinicio** indica que tu elección está guardada. Abre **Estado del servidor** en Sistema
+**Pendiente de reinicio** indica que tu elección está guardada. Abre **Estado del servidor → Servidor** en Sistema
 y elige **Reiniciar el servidor** cuando puedas pausar el servicio. Comprueba y repite cualquier envío a la estación interrumpido por el reinicio.
 
 Antes de desactivar Pagos, desactiva todos los proveedores de tarjeta; elimina sus lectores primero.

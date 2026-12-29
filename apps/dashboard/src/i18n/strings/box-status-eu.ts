@@ -43,7 +43,13 @@ export const basqueBoxStatus = {
   "box_status.network.copy_unsafe":
     "Ezin izan da egiaztatu abioko unitatean edo kopiaren kokapenean idatz daitekeen.",
   "box_status.network.scan_failed": "Ezin izan dira wifi-sareak kargatu.",
-  "box_status.network.scan": "Bilatu wifi-sareak",
+  "box_status.network.cable": "Kable bidez konektatuta",
+  "box_status.network.by_wifi": "{name} sarera wifi bidez konektatuta",
+  "box_status.network.address": "Helbidea · {address}",
+  "box_status.network.saved_as": "Gordetako wifi-sarea · {name}",
+  "box_status.network.after_restart":
+    "Baliteke zerbitzaria wifi-sare honetara ez konektatzea berrabiarazi ondoren.",
+  "box_status.network.scan": "Konektatu wifi-sare batera",
   "box_status.network.scan_again": "Bilatu berriro",
   "box_status.network.join": "Konektatu",
   "box_status.network.password": "Wifi-sarearen pasahitza",
@@ -54,16 +60,16 @@ export const basqueBoxStatus = {
   "box_status.network.recovery":
     "Orriak zerbitzariarekiko konexioa galtzen badu, konektatu sare-kable bat edo erabili zerbitzariaren pantaila berriro konektatzeko.",
   "box_status.network.unknown": "Ez dakigu eskaeraren emaitza.",
-  "box_status.network.wired": "Kable bidez",
-  "box_status.network.wifi": "Uneko wifi-sarea",
-  "box_status.network.saved": "Gordetako wifi-sarea",
   "box_status.network.disconnected": "Konektatu gabe",
-  "box_status.network.no_address": "Ez da helbiderik jakinarazi",
-  "box_status.network.not_reported": "Ez da jakinarazi",
   "box_status.network.failed": "Ezin izan da sarea kargatu.",
   "box_status.network.guide": "Sarearen gida",
   "box_status.legend":
     "Eguneratuta: {time} · laranja: arreta behar du, denak funtzionatzen jarraitzen du · gorria: zerbait ezin da gorde edo kobratu",
+  "box_status.tabs": "Zerbitzariaren atalak",
+  "box_status.tab.selling": "Saltzea",
+  "box_status.tab.box": "Zerbitzaria",
+  "box_status.tab.upgrades": "Eguneratzeak",
+  "box_status.shutting_down": "Zerbitzaria itzaltzen",
   "box_status.part.sales": "Salmentak",
   "box_status.part.tax": "Zerga Agentzia",
   "box_status.part.bucket": "Etengabeko kopia",
@@ -79,7 +85,7 @@ export const basqueBoxStatus = {
   "box_status.part.readers": basqueSignInAndShell["nav.payments"],
   "box_status.part.clock": "Erlojua",
   "box_status.part.disk": "Diskoko lekua",
-  "box_status.part.upgrade": "Eskainitako azken eguneratzea",
+  "box_status.part.upgrade": "Waitronen bertsioa",
   "box_status.upgrade_settings.title": "Eguneratze automatikoak",
   "box_status.upgrade_settings.start": "Hasiera-ordua",
   "box_status.upgrade_settings.end": "Amaiera-ordua",
@@ -259,6 +265,8 @@ export const basqueBoxStatus = {
   "box_status.shutdown.retry_check": basqueServers["servers.join_check_again"],
   "box_status.shutdown.download_what":
     "Waitronek lana eten eta azken segurtasun-kopia bat egiaztatzen du Waitron zerbitzari honetan, deskarga dezazun.",
+  "box_status.shutdown.checked":
+    "Waitronek Waitron zerbitzari honetako segurtasun-kopia egiaztatu du.",
   "box_status.shutdown.download":
     "Waitronek Waitron zerbitzari honetako segurtasun-kopia egiaztatu du. Deskargatu itzali aurretik.",
   "box_status.shutdown.download_backup": "Deskargatu egiaztatutako segurtasun-kopia",
@@ -308,8 +316,7 @@ export const basqueBoxStatus = {
     "Waitron zerbitzarian berrabiaraziko da. Salmenta-puntuko terminal guztiek saltzeari utziko diote zerbitzaria berriro prest egon arte.",
   "box_status.restart.stop": basqueServers["servers.handover_stop"],
   "box_status.restart.confirm": "Berrabiarazi",
-  "box_status.restart.done":
-    "Waitron zerbitzaria berrabiarazten ari da. Berriro erabilgarri dagoenean orri hau automatikoki eguneratuko da.",
+  "box_status.restart.done": "Zerbitzaria berrabiarazten ari da.",
   "box_status.restart.read_only":
     "Waitron zerbitzari honek beste zerbitzari baten irakurtzeko soilik den kopia bat gordetzen du eta ezin da hemendik berrabiarazi.",
   "box_status.restart_help_label": "Noiz berrabiarazi Waitron zerbitzaria",

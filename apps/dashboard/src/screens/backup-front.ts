@@ -18,7 +18,7 @@ import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { openHere } from "../navigation.js";
+import { boxStatusAddress, openHere } from "../navigation.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { goToLabel } from "../widgets/alert-format.js";
 import "../widgets/backup-download.js";
@@ -290,9 +290,12 @@ export class BackupFrontPage extends LitElement {
       screen,
     } = onKeysPage ? { ...opens, page: "keys" as const, ask: false } : opens;
     const query = page === "pack" && ask ? "?recovery-pack=make" : "";
-    const address = page ? `/backup/view/${page}${query}` : screen && `/${screen}`;
+    const path = screen === "box-status" ? boxStatusAddress("disk") : undefined;
+    const address = path ?? (page ? `/backup/view/${page}${query}` : screen && `/${screen}`);
     const go = openHere(() =>
-      page ? this.#open(page, ask) : this.#send("wt-alert-go-to", { screen }),
+      page
+        ? this.#open(page, ask)
+        : this.#send("wt-alert-go-to", path ? { screen, path } : { screen }),
     );
     const restart = () => void this.#press(block, "restart", () => this.api.restartStream());
     return html`<wt-button
