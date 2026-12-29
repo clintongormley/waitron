@@ -12,6 +12,9 @@ export type NavGroupId = string;
 
 export type PermissionSignInTitle =
   | "permission_sign_in.cloud"
+  | "permission_sign_in.install_certificate"
+  | "permission_sign_in.replace_certificate"
+  | "permission_sign_in.read_certificate"
   | "permission_sign_in.certificate"
   | "permission_sign_in.filing"
   | "permission_sign_in.print"

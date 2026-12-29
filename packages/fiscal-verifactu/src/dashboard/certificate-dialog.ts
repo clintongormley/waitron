@@ -20,6 +20,8 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import {
   codeMessage,
   codeOf,
+  refusedPermission,
+  signInInPlace,
   subscribeLocale,
   type DashboardPermissionContinuation,
   type TaxDetails,
@@ -52,6 +54,25 @@ const VAULT_MAY_HAVE_CHANGED = new Set([
   "connection.failed",
   "server.internal",
 ]);
+
+export const TAX_WINDOW = "tax-details";
+
+export function certificateAccess(
+  auth: DashboardPermissionContinuation | undefined,
+  revision: string | null,
+  draft?: object,
+) {
+  if (!auth || auth.snapshot().permissions.includes("system.manage")) return true;
+  void signInInPlace(
+    auth,
+    "system.manage",
+    revision === null
+      ? "permission_sign_in.install_certificate"
+      : "permission_sign_in.replace_certificate",
+    { key: TAX_WINDOW, value: "file", draft },
+  );
+  return false;
+}
 
 type Draft = CertificateDraft & Partial<TaxDetails>;
 const same = (a: Draft, b: Draft) =>
@@ -217,6 +238,37 @@ export class AeatCertificateDialog extends LitElement {
         return;
       }
     }
+    const saving = details && this.#fields.canSave(details, window.saved, this.revision);
+    const auth = this.permissionContinuation;
+    const ask = (permission: string) =>
+      signInInPlace(
+        auth!,
+        permission,
+        saving
+          ? "permission_sign_in.save"
+          : details
+            ? "permission_sign_in.certificate"
+            : "permission_sign_in.read_certificate",
+        {
+          key: TAX_WINDOW,
+          value: details && !this.#opened ? "details" : "file",
+          draft: this.#scope?.id,
+        },
+      );
+    if (auth) {
+      const { permissions } = auth.snapshot();
+      if (
+        (!saving || (this.#opened && !this.#opened.installed)) &&
+        !permissions.includes("system.manage")
+      ) {
+        await ask("system.manage");
+        return;
+      }
+      if (saving && !permissions.includes("venue.configure")) {
+        await ask("venue.configure");
+        return;
+      }
+    }
     const operation = (this.#operation = new AbortController());
     const { signal } = operation;
     this.busy = true;
@@ -230,7 +282,7 @@ export class AeatCertificateDialog extends LitElement {
           this.#opened = read;
           this.step = "details";
         }
-      } else if (this.#fields.canSave(details, window.saved, this.revision)) {
+      } else if (saving) {
         const body = await this.#fields.saveBody(details, window.saved, this.revision, signal);
         if (!body || signal.aborted) return;
         if (body.certificate) {
@@ -265,6 +317,12 @@ export class AeatCertificateDialog extends LitElement {
       }
     } catch (error) {
       if (signal.aborted) return;
+      const permission = refusedPermission(error);
+      if (auth && (permission === "system.manage" || permission === "venue.configure")) {
+        if (this.step === "result" && !saving) this.step = "details";
+        await ask(permission);
+        return;
+      }
       const code = codeOf(error);
       if (VAULT_MAY_HAVE_CHANGED.has(code)) {
         this.dispatchEvent(
@@ -331,7 +389,26 @@ export class AeatCertificateDialog extends LitElement {
                 ${checking ? html`<p><dashboard-status-dot tone="busy"></dashboard-status-dot>${t("aeat_certificate.dialog.busy")}</p>` : null}
                 ${answerView(answer ?? null)}`
             : html` ${facts ? certificateFacts(facts, this.savedCard!.timeZone, initial && installed?.stage === "expired") : null}
-              ${initial ? html`<wt-button data-test="choose-certificate" variant="secondary" ?disabled=${this.busy} @click=${() => (this.step = "file")}>${t(this.revision === null ? "aeat_certificate.install" : "aeat_certificate.replace")}</wt-button>` : null}
+              ${
+                initial
+                  ? html`<wt-button
+                      data-test="choose-certificate"
+                      variant="secondary"
+                      ?disabled=${this.busy}
+                      @click=${() => {
+                        if (
+                          certificateAccess(
+                            this.permissionContinuation,
+                            this.revision,
+                            this.#scope?.id,
+                          )
+                        )
+                          this.step = "file";
+                      }}
+                      >${t(this.revision === null ? "aeat_certificate.install" : "aeat_certificate.replace")}</wt-button
+                    >`
+                  : null
+              }
               ${detailFields({
                 ...window,
                 details,

@@ -36,6 +36,8 @@ beforeEach(() => {
   document.body.append(app);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
+  auth.change();
   app.remove();
   setLocale(locale);
 });
@@ -166,4 +168,36 @@ it("a new account can choose its own file while the previous account's request i
   await dialog.updateComplete;
   expect(file.disabled).toBe(false);
   expect(query<HTMLElementTagNameMap["wt-form-actions"]>(dialog, "wt-form-actions").error).toBe("");
+});
+
+it("asks again when Continue loses permission and carries no file or password", async () => {
+  const dialog = await editor();
+  const signIn = vi.spyOn(auth.hook, "signIn");
+  dialog.client = new AeatCertificateClient(async () => {
+    throw { code: "authorization.not_permitted", params: { permission: "system.manage" } };
+  });
+  await fill(dialog);
+  await userEvent.click(query(dialog, "[data-test=certificate-save]"));
+  await vi.waitFor(() => expect(signIn).toHaveBeenCalledOnce());
+  const attempt = signIn.mock.calls[0]![0];
+  expect(attempt.permission).toBe("system.manage");
+  expect(attempt.handOver?.value).toBe("file");
+  expect(query<HTMLElementTagNameMap["wt-input"]>(dialog, "wt-input").value).toBe(
+    "PRIVATE_PASSPHRASE",
+  );
+});
+
+it("asks for venue configuration to save a name alone", async () => {
+  await app.updateComplete;
+  app.handle.changeTaxDetails!();
+  const card = query(app, "dashboard-aeat-certificate-card");
+  const signIn = vi.spyOn(auth.hook, "signIn");
+  await vi.waitFor(() => expect(query(card, "dashboard-aeat-certificate-dialog")).not.toBeNull());
+  const dialog = query(card, "dashboard-aeat-certificate-dialog");
+  await userEvent.fill(query(query(dialog, "wt-input"), "input"), "Other");
+  await userEvent.click(query(dialog, "[data-test=certificate-save]"));
+  expect(signIn.mock.calls[0]?.[0]).toMatchObject({
+    permission: "venue.configure",
+    title: "permission_sign_in.save",
+  });
 });
