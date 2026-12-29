@@ -140,7 +140,7 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
     },
   },
   seating: {
-    async read(tx, now, tableId) {
+    async read(tx, now, tableId, waitingTotal) {
       const { date, time } = await venueWallClockAt(tx, now);
       const [booking] = await tx
         .select({
@@ -156,7 +156,8 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         .limit(1);
       if (booking === undefined || clockMinutes(booking.time) > clockMinutes(time) + 30)
         return null;
-      return { ...booking, time: booking.time.slice(0, 5) };
+      const paid = waitingTotal && (await waitingTotal(await bookingSaleIds(tx, booking.id)));
+      return { ...booking, time: booking.time.slice(0, 5), ...(paid && { paid }) };
     },
     async open(tx, now, tableId, bookingId, seat) {
       const { date } = await venueWallClockAt(tx, now);

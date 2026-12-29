@@ -653,6 +653,9 @@ async function prepaidTable() {
 
 it("seats a booking with both payments on its open bill exactly once", async () => {
   const { a, bookingId, first, second } = await prepaidTable();
+  expect(await (await readSeatBooking(a)).json()).toMatchObject({
+    booking: { id: bookingId, paid: "10.00" },
+  });
   const seat = () => post(`/api/tables/${a}/seat`, { bookingId });
   const answer = await seat();
   expect(answer.status, await answer.clone().text()).toBe(200);
