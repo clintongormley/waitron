@@ -64,6 +64,11 @@ export const englishGoLive = {
   "go_live.step_done": "Done:",
   "go_live.step_working": "In progress:",
   "go_live.step_waiting": "Not started:",
+  "go_live.is_live": "{name} is live",
+  "go_live.next_pack": "Next: recovery pack",
+  "go_live.to_dashboard": "Go to Dashboard",
+  "go_live.pack_unsaved":
+    "The recovery pack has not been downloaded, printed or copied. You need it to open your backups.",
 };
 
 export const spanishGoLive = {
@@ -130,6 +135,11 @@ export const spanishGoLive = {
   "go_live.step_done": "Hecho:",
   "go_live.step_working": "En curso:",
   "go_live.step_waiting": "Pendiente:",
+  "go_live.is_live": "{name} ya está En vivo",
+  "go_live.next_pack": "Siguiente: paquete de recuperación",
+  "go_live.to_dashboard": "Ir al Panel",
+  "go_live.pack_unsaved":
+    "El paquete de recuperación no se ha descargado, impreso ni copiado. Lo necesitas para abrir tus copias de seguridad.",
 };
 
 export const catalanGoLive = {
@@ -176,7 +186,7 @@ export const catalanGoLive = {
   "go_live.see_space": "Mostra què ocupa espai",
   "go_live.open_venue_settings": "Obre Ajustos del local",
   "go_live.sign_in_administrator": "Inicia la sessió com a administrador per passar a En servei",
-  "go_live.running_title": "S’està passant a En servei",
+  "go_live.running_title": "Passant a En servei",
   "go_live.checking": "S’està comprovant el teu certificat amb l’Agència Tributària",
   "go_live.checking_done": "Certificat comprovat",
   "go_live.waiting": "S’estan obtenint els números de factura nous",
@@ -197,6 +207,11 @@ export const catalanGoLive = {
   "go_live.step_done": "Fet:",
   "go_live.step_working": "En curs:",
   "go_live.step_waiting": "Pendent:",
+  "go_live.is_live": "{name} ja està En servei",
+  "go_live.next_pack": "Següent: paquet de recuperació",
+  "go_live.to_dashboard": "Ves al Tauler",
+  "go_live.pack_unsaved":
+    "El paquet de recuperació no s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
 };
 
 export const valencianGoLive = {
@@ -211,4 +226,6 @@ export const valencianGoLive = {
     "Deixa el servidor encés i esta pàgina oberta. Quan torne el servidor, la pàgina continua sola o avisa que el reinici ha fallat.",
   "go_live.keep_open": "Mantín esta pàgina oberta.",
   "go_live.continues_in": "Continua d’ací a",
+  "go_live.pack_unsaved":
+    "El paquet de recuperació no s’ha descarregat, imprés ni copiat. El necessites per a obrir les còpies de seguretat.",
 } satisfies Partial<Record<StringKey, string>>;
