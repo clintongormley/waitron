@@ -145,7 +145,9 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
     );
     await settle(el);
     expect(field.error).toBe("");
-    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    field
+      .shadowRoot!.querySelector("input")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
     await settle(el);
     expect(field.error).not.toBe("");
     await expectNoA11yViolations(el);

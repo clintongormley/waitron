@@ -4669,9 +4669,11 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
         applyAdjustment: vi.fn(() => new Promise((resolve) => (sent = resolve))),
       });
       const confirm = confirmSheet(el);
-      const field = inSheet(el, 'wt-price-input[name="amount"]')!;
+      const input = inSheet(el, 'wt-price-input[name="amount"]')!.shadowRoot!.querySelector(
+        "input",
+      )!;
       const enter = (repeat = false) =>
-        field.dispatchEvent(
+        input.dispatchEvent(
           new KeyboardEvent("keydown", {
             key: "Enter",
             repeat,

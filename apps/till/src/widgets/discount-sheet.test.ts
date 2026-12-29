@@ -144,6 +144,10 @@ async function tap(el: TillDiscountSheet, choice: string | HTMLElement) {
   await userEvent.click(page.elementLocator(control!));
   await settle(el);
 }
+function pressEnter(field: HTMLElement, init: KeyboardEventInit = {}) {
+  const event = { key: "Enter", bubbles: true, composed: true, cancelable: true, ...init };
+  field.shadowRoot!.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", event));
+}
 /** The host's answer to the last `adjust-preview`: busy while it is read, then the preview. */
 async function answer(el: TillDiscountSheet, read: AdjustmentPreview | null, refusal?: string) {
   el.busy = true;
@@ -288,14 +292,7 @@ it("Enter marks a missing note and picking the reason again starts fresh", async
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Noted"]');
   const field = find<HTMLElementTagNameMap["wt-input"]>(el, "wt-input")!;
-  field.shadowRoot!.querySelector("input")!.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: "Enter",
-      bubbles: true,
-      composed: true,
-      cancelable: true,
-    }),
-  );
+  pressEnter(field);
   await settle(el);
   expect(field.error).toBe(EMPTY_REQUIRED);
   expect(field.matches(":focus-within")).toBe(true);
@@ -399,9 +396,7 @@ it("€ shows its typed field at once, and Enter sends it as one press", async (
   );
   await settle(el);
   expect(previews).toEqual([]);
-  field.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }),
-  );
+  pressEnter(field);
   await settle(el);
   expect(previews).toEqual([
     { action: "discount_amount", reasonId: "Regular", note: null, amount: "3", oneTap: true },
@@ -446,8 +441,7 @@ it.each([
     await tap(el, name === "amount" ? discountKindRadio(el, "amount") : "[data-quick-more]");
     const field = await type(el, name, value);
     const enter = async (repeat: boolean) => {
-      const init = { key: "Enter", repeat, bubbles: true, composed: true, cancelable: true };
-      field.dispatchEvent(new KeyboardEvent("keydown", init));
+      pressEnter(field, { repeat });
       await settle(el);
     };
     await enter(false);
@@ -458,6 +452,33 @@ it.each([
     await enter(false);
     expect(confirms).toEqual([{ reasonId: "Regular", note: null, ...action }]);
     expect(previews).toHaveLength(1);
+  },
+);
+
+it.each(["ctrlKey", "altKey", "metaKey", "shiftKey", "isComposing"])(
+  "Enter with %s on a typed amount asks nothing and takes nothing off, and a plain Enter still does",
+  async (held) => {
+    const { el, previews, confirms } = await mount({ target: single });
+    await tap(el, '[data-reason="Regular"]');
+    await tap(el, discountKindRadio(el, "amount"));
+    const field = await type(el, "amount", "3");
+    const sent: { previews: number; confirms: number }[] = [];
+    const enter = async (init?: KeyboardEventInit) => {
+      pressEnter(field, init);
+      await settle(el);
+      sent.push({ previews: previews.length, confirms: confirms.length });
+    };
+    await enter({ [held]: true });
+    await enter();
+    await answer(el, preview({ reduction: "2.99" }));
+    await enter({ [held]: true });
+    await enter();
+    expect(sent).toEqual([
+      { previews: 0, confirms: 0 },
+      { previews: 1, confirms: 0 },
+      { previews: 1, confirms: 0 },
+      { previews: 1, confirms: 1 },
+    ]);
   },
 );
 
@@ -495,9 +516,7 @@ it("a typed value fails its own check under the field, and asks nothing", async 
     new CustomEvent("wt-change", { detail: { value: "101" }, bubbles: true, composed: true }),
   );
   await settle(el);
-  field.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }),
-  );
+  pressEnter(field);
   await settle(el);
   expect(previews).toEqual([]);
   expect(field.error).toBe(t("adjust.percent_invalid"));
@@ -591,9 +610,7 @@ it("Enter checks a blank amount and switching to a typed percentage starts fresh
   await tap(el, discountKindRadio(el, "amount"));
   expect(disabled(el)).toBe(false);
   const field = find<HTMLElement & { error: string }>(el, 'wt-price-input[name="amount"]')!;
-  field.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }),
-  );
+  pressEnter(field);
   await settle(el);
   expect(field.error).toBe(EMPTY_REQUIRED);
   expect(disabled(el)).toBe(true);
@@ -652,14 +669,7 @@ describe("the button's amount on a 390 px phone", () => {
       new CustomEvent("wt-change", { detail: { value: "5" }, bubbles: true, composed: true }),
     );
     await settle(el);
-    field.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Enter",
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      }),
-    );
+    pressEnter(field);
     await answer(el, preview({ reduction: "5.00" }));
     expect(buttonText(el)).toBe("Take €5.00 off 1 Croquettes");
     expect(off(el)).toBeNull();
@@ -989,14 +999,7 @@ describe("a tile chosen by keyboard keeps focus while its preview is read and af
       new CustomEvent("wt-change", { detail: { value: "15" }, bubbles: true, composed: true }),
     );
     await settle(el);
-    field().dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Enter",
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      }),
-    );
+    pressEnter(field());
     await settle(el);
     expect(previews).toHaveLength(2);
     find(el, "[data-quick-more]")!.focus();
@@ -1441,14 +1444,7 @@ describe("the approval step", () => {
       new CustomEvent("wt-change", { detail: { value: "3" }, bubbles: true, composed: true }),
     );
     await settle(el);
-    field.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Enter",
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      }),
-    );
+    pressEnter(field);
     await answer(el, preview({ reduction: "3.00", nominalValue: "3.00" }));
     const before = buttonText(el);
     await tap(el, "[data-discount-confirm]");
