@@ -2398,10 +2398,7 @@ En tancar-lo, tria com lliurar el tiquet o la factura.
 
 ## Aplica el pagament d’una reserva a un compte {#booking-payment}
 
-De vegades una empresa paga una reserva abans del dia per transferència bancària. Un encarregat registra el
-pagament a la reserva ([Registra el pagament d’una reserva](modules.md#booking-payment-record)) i
-Waitron emet el tiquet o la factura completa per a l’empresa en aquell moment. El dia de la reserva els diners
-ja s’han cobrat i afegeixes el pagament al compte de la taula.
+Abans d’asseure el grup des de la reserva, comprova quant ha pagat. Waitron afegeix el pagament al compte automàticament. Si els comensals fan una comanda de 17,50 € des del mòbil i ja han pagat 10,00 €, el mòbil els demana 7,50 €.
 
 Mentre hi ha un pagament de reserva pendent d’aplicar, **Cobra** mostra **Posa el pagament d’una reserva en aquest compte** a dalt. Hi trobaràs els
 pagaments de les reserves d’avui i d’ahir que estan confirmades o ja assegudes i que encara no s’han utilitzat en
@@ -2425,8 +2422,7 @@ Suposa que l’empresa ha pagat 10,00 € en reservar.
 Afegir el pagament no mou efectiu i per això no torna a comptar al tancament de caixa del dia.
 Si un altre terminal ja ha fet servir el pagament, Waitron rebutja el segon intent.
 
-Quan cap altre pagament de la reserva no està pendent, la reserva passa sola a **Completada**
-([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
+Si se’n van sense demanar res, tria **Tanca la taula** per retornar el pagament o conservar-lo com a propina.
 
 **Retorna una part del pagament.** Quan l’empresa ha pagat més del que ha arribat a la taula, pots
 retornar la diferència en efectiu, o triar **Fora de Waitron** si l’envies tu, per exemple per

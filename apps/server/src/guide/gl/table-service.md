@@ -2589,11 +2589,7 @@ Ao pechala, escolle como entregar o tícket ou a factura.
 
 ## Usa o pagamento dunha reserva nunha conta {#booking-payment}
 
-Ás veces unha empresa paga a reserva por transferencia bancaria antes do día da comida.
-Un responsable rexistra o pagamento na reserva
-([Rexistrar o pagamento dunha reserva](modules.md#booking-payment-record)) e Waitron emítelle
-á empresa o tícket ou a factura completa nese momento. O día da comida, como os cartos xa se
-recibiron, engades o pagamento á conta da mesa para non cobralo outra vez.
+Antes de sentar o grupo desde a reserva, comproba canto pagou. Waitron engade o pagamento á conta automaticamente. Se os comensais fan un pedido de 17,50 € desde o móbil e xa pagaron 10,00 €, o móbil pídelles 7,50 €.
 
 Se hai algún pagamento de reserva pendente de usar, na parte superior de **Cobra** verás
 **Poñer o pagamento dunha reserva nesta conta**. Aparecen os pagamentos aínda sen usar de reservas de hoxe e de
@@ -2619,8 +2615,7 @@ Supoñamos que a empresa pagou 10,00 € ao reservar.
 Engadir o pagamento non move efectivo e por iso non volve contar no peche de caixa do día.
 Se outro punto de venda xa usou o pagamento, Waitron rexeita o segundo intento.
 
-Se a reserva non ten ningún outro pagamento pendente, pasa automaticamente ao estado
-**Completada** ([Rexistrar o pagamento dunha reserva](modules.md#booking-payment-record)).
+Se marchan sen pedir nada, escolle **Pecha a mesa** para devolver o pagamento ou deixalo de propina.
 
 **Devolve parte do pagamento.** Se a empresa pagou máis do que chegou á mesa, podes devolver a
 diferenza en efectivo, ou escoller **Fóra de Waitron** se a envías ti, por exemplo por transferencia

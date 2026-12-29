@@ -67,8 +67,7 @@ Un administrador sen contrasinal non pode usar esta opción de recuperación.
 
 Se unha empresa paga a reserva antes do día reservado, rexistra o pagamento
 na reserva. Waitron emite decontado o tícket ou a factura completa da empresa e imprímeo ou
-envíao por correo, segundo escollas. O día da reserva, o persoal engade
-o pagamento á conta da mesa para non cobralo outra vez
+envíao por correo, segundo escollas. Cando sentas o grupo desde a reserva, Waitron engade o pagamento á conta
 ([Usa o pagamento dunha reserva nunha conta](table-service.md#booking-payment)).
 Precisas **Xestiona reservas**, que as persoas responsables teñen por defecto.
 
@@ -147,8 +146,7 @@ en vez da do orixinal. Os títulos das columnas dependen do idioma do local.
 - O que devolviches figura en **Devolto ao cliente (EUR)**, **Devuelto al cliente (EUR)**
   ou **Refunded to the customer (EUR)**.
 
-Cando unha conta usa o pagamento dunha reserva **Reservada** ou **Sentada** e a reserva
-non ten ningún outro pagamento pendente, pasa automaticamente a **Completada**.
+Ao pechar a conta, complétase a reserva. Para devolver o pagamento, abre a conta no punto de venda.
 
 ## Activa ou desactiva Pagamentos ou a normativa laboral española {#module-state}
 
