@@ -427,7 +427,7 @@ s’oferix més d’un idioma per a una còpia, **Idioma** comença en l’idiom
 Prem **Imprimix a {printer}**. El botó o el gest Enrere del navegador tanca el full
 i deixa el tiquet obert. Les teues tries valen només per a eixa impressió: la impressora d’este
 dispositiu no canvia. Si l’original no s’ha imprés, s’imprimix; si no, s’imprimix una còpia. En un
-compte, el tiquet original normalment només s’imprimix en la impressora de tiquets d’este dispositiu. Si al cap d’un minut cap impressora no ha arreplegat l’original d’un tiquet, el full mostra les altres impressores de tiquets. L’original ix llavors per la que tries, i ja no per la primera. Les dos versions d’una factura completa conserven les dades del client registrades.
+compte, el tiquet original normalment només s’imprimix en la impressora de tiquets d’este dispositiu. Si al cap d’un minut cap impressora no ha arreplegat l’original d’un tiquet, o no es pot connectar amb la seua, el full mostra les altres impressores de tiquets. L’original ix llavors per la que tries, i ja no per la primera. Les dos versions d’una factura completa conserven les dades del client registrades.
 
 Si és possible que una factura completa vinculada a un compte s’haja imprés, obri-la en **Comptes**
 i comprova primer la impressora d’oficina indicada. Si no s’ha imprés, tria **Torna a imprimir**. La
@@ -459,7 +459,7 @@ falla, comprova la destinació que indica **Torna a provar d’imprimir l’orig
 Si el correu està configurat, des de **Comptes** també pots enviar per correu un tiquet o una factura
 completa que no haja arribat al client, inclosos els propis d’un comensal, si s’hi oferix l’enviament
 per correu. També ho pots fer si el document encara espera una impressora de tiquets desactivada o si, al cap
-d’un minut, cap impressora de tiquets no l’ha arreplegat. El correu
+d’un minut, cap impressora de tiquets no l’ha arreplegat o no es pot connectar amb la seua. El correu
 cancel·la la impressió pendent, de manera que no eixirà més tard. **Comptes** mostra **No s’ha lliurat.** en un tiquet
 així, llevat que n’haja fallat la impressió. També pot aparéixer en **Avisos** del tauler.
 

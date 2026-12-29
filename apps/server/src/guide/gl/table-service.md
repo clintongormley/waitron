@@ -480,7 +480,7 @@ deixas o tícket aberto. O que escollas só vale para esa impresión. A impresor
 segue a ser a mesma. Se aínda non se imprimiu o orixinal, imprímese agora. Se xa se imprimiu,
 sae unha copia. O tícket orixinal dunha conta normalmente só se imprime na impresora de tíckets deste
 dispositivo. Se pasado un minuto ningunha impresora recolleu o orixinal dun
-tícket, a ficha mostra as demais impresoras de tíckets. O orixinal sae entón pola
+tícket, ou non se pode conectar coa súa, a ficha mostra as demais impresoras de tíckets. O orixinal sae entón pola
 que escollas, e xa non pola primeira. As dúas versións da factura completa conservan os datos rexistrados do cliente.
 
 Se hai dúbidas de se xa se imprimiu unha factura completa vinculada a unha conta, ábrea en **Contas** e comproba primeiro a impresora de oficina que se indica. Se a factura non saíu,
@@ -518,7 +518,7 @@ tíckets que se indica.
 Se o correo está configurado, desde **Contas** tamén podes enviar por correo un tícket ou unha factura
 completa que non chegou ao cliente, incluídos os propios dun comensal, se alí se ofrece o envío por
 correo. Tamén podes facelo se o documento aínda agarda por unha impresora de tíckets desactivada ou
-se, pasado un minuto, ningunha impresora de tíckets o recolleu. O
+se, pasado un minuto, ningunha impresora de tíckets o recolleu ou non se pode conectar coa súa. O
 correo cancela a impresión pendente, así que non sairá máis tarde. **Contas** mostra **Non se entregou.**
 nun tícket así, agás se fallou a súa impresión. Tamén pode aparecer en **Avisos** do panel de control.
 

@@ -2402,7 +2402,7 @@ as the original the first time staff print it from **Find a bill**, though it wa
 not delivered. When the box never learned whether the email arrived, it prints **DUPLICADO**, except for a full invoice.
 
 **Source update, 2026-12-29 (A2011).** For (d), when a receipt's original waits at a switched-off
-printer, or no printer has taken it after a minute, printing it from **Find a bill** on another printer
+printer, or after a minute no printer has taken it or its printer cannot be reached, printing it from **Find a bill** on another printer
 moves the original there, unmarked, and ends the waiting print. If its last try failed for
 a reason other than not connecting, the first paper may be out, so the new one prints **DUPLICADO**.
 

@@ -36,7 +36,7 @@ import {
   switchToReceipt,
 } from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState, readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
-import { originalsEmailMayEnd, owesFirstPaper } from "./owed-receipts.js";
+import { neverConnected, originalsEmailMayEnd, owesFirstPaper } from "./owed-receipts.js";
 import { reprintJobOn } from "./print-job-reprint.js";
 import {
   deliveryTracked,
@@ -471,10 +471,7 @@ export function mountTransactionReceiptApi(
         // After any other failure the paper may be out, so only a copy may follow.
         const reachedNoPrinter = or(
           isNull(printJobs.lastDeliveryFailure),
-          inArray(printJobs.lastDeliveryFailure, [
-            "print_job.could_not_connect",
-            "print_job.connection_refused",
-          ]),
+          neverConnected(printJobs),
         );
         const [stuck] = await tx
           .select({ id: printJobs.id })

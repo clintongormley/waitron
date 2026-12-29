@@ -34,10 +34,11 @@ first print of a receipt or correction listed as not delivered is its original (
 of a correction whose first print gave up, and a document that is listed, or whose original still waits at a stuck printer,
 prints as a copy, marked DUPLICADO, from the bill's own Reprint and the dashboard's Orders. A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
 arrive can hold two. At a printer that is switched on, neither an email nor
-**Print again** at another printer can replace a print queued under a minute ago, or one an
-agent has already taken or tried (`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`). A network printer with no
-power counts as tried, since the agent takes its jobs and fails to connect: **Print again** elsewhere then gives a copy, marked DUPLICADO.
-Only a print's last failure is kept: one that stopped halfway, then could not connect, at a printer since switched off moves as an
+**Print again** at another printer can replace a print queued under a minute ago, one being printed, or one whose
+last try reached the printer or failed for an unknown reason (`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`):
+**Print again** elsewhere then gives a copy, marked DUPLICADO. A print that never connects gives up after its
+fifth try, about two minutes after the first; from then on it no longer counts as waiting.
+Only a print's last failure is kept: one that stopped halfway, then could not connect, moves as an
 original though its first paper may be out.
 A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
 `apps/server/src/owed-receipts.ts`), except one an old box returns, which is listed as soon as its records are back,

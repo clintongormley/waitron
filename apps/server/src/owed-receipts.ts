@@ -275,10 +275,18 @@ export async function movablePrintsOf(tx: Transaction, saleId: string): Promise<
   return rows.map(({ id }) => id);
 }
 
-const NEVER_HANDED_OUT_AFTER_MS = 60_000;
+const STUCK_AFTER_MS = 60_000;
+
+/** The job's last try never connected to its printer, so that try left no paper. */
+export const neverConnected = (jobs: Record<"lastDeliveryFailure", SQLiteColumn>): SQL =>
+  inArray(jobs.lastDeliveryFailure, [
+    "print_job.could_not_connect",
+    "print_job.connection_refused",
+  ]);
 
 /** The original receipt prints of `saleIds` that an email may end, no agent holding them: each waits
- * on a printer switched off, or has been queued a while and never handed out. Print again on another
+ * on a printer switched off, or was asked for a while ago and was never handed out or has just
+ * failed to connect. Print again on another
  * printer ends one too, for a receipt that stands. */
 export async function originalsEmailMayEnd(
   tx: Transaction,
@@ -296,11 +304,10 @@ export async function originalsEmailMayEnd(
         or(
           movable(tx, waitingPrint),
           and(
-            eq(waitingPrint.status, "queued"),
-            isNull(waitingPrint.claimedAt),
-            lt(
-              waitingPrint.createdAt,
-              new Date(Date.now() - NEVER_HANDED_OUT_AFTER_MS).toISOString(),
+            lt(waitingPrint.createdAt, new Date(Date.now() - STUCK_AFTER_MS).toISOString()),
+            or(
+              and(eq(waitingPrint.status, "queued"), isNull(waitingPrint.claimedAt)),
+              and(eq(waitingPrint.status, "failed"), neverConnected(waitingPrint)),
             ),
           ),
         ),

@@ -430,7 +430,7 @@ more than one language is offered for a copy, **Language** starts on the receipt
 Press **Print on {printer}**. Your browser's Back button or gesture closes the sheet
 and keeps the receipt open. Your choices apply to that print only: this device's
 printer stays the same. If the original has not printed, it prints; otherwise a copy prints. On a
-bill, the original receipt normally prints only on this device's receipt printer. If no printer has taken a receipt's original after a minute, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
+bill, the original receipt normally prints only on this device's receipt printer. If, after a minute, no printer has taken a receipt's original or its printer cannot be reached, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
 
 If a full invoice linked to a bill may have printed, open it in **Bills**
 and check the named office printer first. If it did not print, choose **Print it again**. The
@@ -462,7 +462,7 @@ fails, check the destination named by **Retry original** or choose the named rec
 
 If email is set up, you can also email a receipt or full invoice that did not reach its customer, a
 guest's own included, from **Bills**, if sending by email is offered there. That covers one still waiting for
-a receipt printer that is switched off, or one no receipt printer has taken after a minute. The email cancels the waiting print, so it does not
+a receipt printer that is switched off, or one that, after a minute, no receipt printer has taken or whose printer cannot be reached. The email cancels the waiting print, so it does not
 come out later. **Bills** says **Not delivered.** on such a receipt, unless its print failed. It may
 also be listed under **Alerts** on the dashboard.
 

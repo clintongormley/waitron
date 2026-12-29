@@ -450,7 +450,7 @@ navegador cierra la hoja y deja el ticket abierto. Lo que eliges vale solo
 para esa impresión: la impresora de este dispositivo no cambia. Si el original no se ha impreso, se
 imprime; si no, se imprime una copia. En una cuenta, el ticket original normalmente solo se imprime en la impresora
 de tickets de este dispositivo. Si al cabo de un minuto ninguna
-impresora ha recogido el original de un ticket, la hoja muestra las demás
+impresora ha recogido el original de un ticket, o no se puede conectar con la suya, la hoja muestra las demás
 impresoras de tickets. El original sale entonces por la que elijas, y ya no por la primera. Ambas versiones de una factura
 completa conservan los datos del cliente registrados.
 
@@ -485,7 +485,7 @@ indicada en su lugar.
 Si el correo está configurado, desde **Cuentas** también puedes enviar por correo un ticket o una
 factura completa que no ha llegado a su cliente, incluidos los propios de un comensal, si ahí se
 ofrece el envío por correo. También sirve para un documento que sigue esperando a una impresora de
-tickets desactivada o que, pasado un minuto, ninguna impresora de tickets ha recogido. El correo cancela la impresión pendiente, así que no saldrá más tarde. **Cuentas** muestra
+tickets desactivada o que, pasado un minuto, ninguna impresora de tickets ha recogido o con cuya impresora no se puede conectar. El correo cancela la impresión pendiente, así que no saldrá más tarde. **Cuentas** muestra
 **No se ha entregado.** en un ticket así, salvo que haya fallado su impresión. También puede aparecer en
 **Avisos** del panel.
 

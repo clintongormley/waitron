@@ -426,7 +426,7 @@ hi ha més d’una llengua disponible per a la còpia, a **Idioma** hi ha selecc
 Prem **Imprimeix a {printer}**. El botó o el gest de tornar enrere del navegador tanca la finestra
 i deixa el tiquet obert. Les opcions s’apliquen a aquesta impressió. La impressora del dispositiu
 es manté. Si l’original encara no s’ha imprès, s’imprimeix. Si ja s’ha imprès, surt una còpia. En un
-compte, el tiquet original normalment només s’imprimeix a la impressora de tiquets d’aquest dispositiu. Si al cap d’un minut cap impressora no ha recollit l’original d’un tiquet, la finestra mostra les altres impressores de tiquets. L’original surt llavors per la que triïs, i ja no per la primera. Totes dues versions d’una factura completa conserven les dades del client registrades.
+compte, el tiquet original normalment només s’imprimeix a la impressora de tiquets d’aquest dispositiu. Si al cap d’un minut cap impressora no ha recollit l’original d’un tiquet, o no es pot connectar amb la seva, la finestra mostra les altres impressores de tiquets. L’original surt llavors per la que triïs, i ja no per la primera. Totes dues versions d’una factura completa conserven les dades del client registrades.
 
 Si és possible que ja s’hagi imprès una factura completa vinculada a un compte, obre-la a **Comptes**
 i comprova primer la impressora d’oficina que hi consta. Si no s’ha imprès, tria **Torna a imprimir**. La
@@ -458,7 +458,7 @@ falla, comprova la destinació que indica **Torna a provar d’imprimir l’orig
 Si el correu està configurat, des de **Comptes** també pots enviar per correu un tiquet o una factura
 completa que no hagi arribat al client, inclosos els propis d’un comensal, si s’hi ofereix l’enviament
 per correu. També ho pots fer si el document encara espera una impressora de tiquets desactivada o si, al cap
-d’un minut, cap impressora de tiquets no l’ha recollit. El correu
+d’un minut, cap impressora de tiquets no l’ha recollit o no es pot connectar amb la seva. El correu
 cancel·la la impressió pendent, de manera que no sortirà més tard. **Comptes** mostra **No s’ha lliurat.** en un tiquet
 així, tret que n’hagi fallat la impressió. També pot aparèixer a **Avisos** del tauler.
 
