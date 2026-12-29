@@ -27,6 +27,7 @@ import {
   openPage,
   resolvedDates,
 } from "../test/find-bill-fixtures.js";
+import type { WtCombobox } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { formatClockTime, formatMoney, formatRecentMinute } from "@waitron/shared";
@@ -38,7 +39,7 @@ import {
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
-import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillApi } from "./api/client.js";
 import type { HeldOrderSummary } from "./api/orders-api.js";
@@ -1535,16 +1536,19 @@ describe("A737 Find a bill page", () => {
       print: object,
       email: boolean,
       undelivered: boolean,
+      others: (typeof BAR_PRINTER)[] = [],
+      own: typeof BAR_PRINTER | null = BAR_PRINTER,
     ) => {
       const status = {
         ...delivery(current, email),
+        ...(print === queued ? { originalPrinterId: BAR_PRINTER.id } : {}),
         originalCompleted: false,
         ...(undelivered ? { undelivered } : {}),
       };
       const reprintTransaction = vi.fn().mockResolvedValue(undefined);
       const { el, view } = await open({
         getDeviceEquipment: vi.fn().mockResolvedValue({
-          roles: [roleOf("receipt", BAR_PRINTER, [BAR_PRINTER])],
+          roles: [roleOf("receipt", own, [BAR_PRINTER, ...others])],
         }),
         getTransactionReceipt: vi.fn().mockResolvedValue({
           ...saleResult,
@@ -1603,17 +1607,38 @@ describe("A737 Find a bill page", () => {
       expect(box.textContent).toContain(t("invoice.print_failed"));
       expect(box.textContent).not.toContain(t(no));
     });
-    it("prints a copy from Print again while a payer's own receipt waits", async () => {
-      const opened = await openUndelivered(payersOwn, waitingPrint, queued, false, true);
-      await printAgain(opened.el);
-      expect(opened.reprintTransaction).toHaveBeenCalledExactlyOnceWith(
-        "sale-9",
-        undefined,
-        BAR_PRINTER.id,
-      );
-    });
-    it("offers no copy of a bill's receipt whose first paper still waits", async () => {
-      const { el, root } = await openUndelivered("bill-7", waitingPrint, queued, false, true);
+    const terrace = { ...BAR_PRINTER, id: "terrace", name: "Terrace" };
+    const patio = { ...BAR_PRINTER, id: "patio", name: "Patio" };
+    it.each([
+      ["a bill's receipt", "bill-7", BAR_PRINTER, waitingPrint, "Patio", "Terrace"],
+      ["a payer's own receipt", payersOwn, BAR_PRINTER, waitingPrint, "Patio", "Terrace"],
+      ["a receipt sent elsewhere", "bill-7", terrace, waitingPrint, "Terrace", "Patio"],
+      ["a receipt from a phone", "bill-7", null, waitingPrint, "Patio", "Terrace"],
+      ["a receipt whose email failed", "bill-7", BAR_PRINTER, refusedEmail, "Patio", "Terrace"],
+    ] as const)(
+      "Print again moves %s from a stuck printer, which it never lists, to another",
+      async (_, bill, own, current, first, second) => {
+        const others = [terrace, patio];
+        const opened = await openUndelivered(bill, current, queued, false, true, others, own);
+        const { el, root, reprintTransaction } = opened;
+        await userEvent.click(root.querySelector<HTMLElement>("[data-test=reprint]")!);
+        await flush(el);
+        const box = root.querySelector<WtCombobox>("wt-combobox[name=printerId]")!;
+        expect(box.options.map(({ label }) => label)).toEqual([first, second]);
+        const button = root.querySelector<HTMLElement>("[data-print-again]")!;
+        expect(button.textContent!.trim()).toBe(fill(t("invoice.print_on"), { printer: first }));
+        await userEvent.click(button);
+        await vi.waitFor(() => expect(reprintTransaction).toHaveBeenCalledOnce());
+        expect(reprintTransaction).toHaveBeenCalledWith("sale-9", undefined, first.toLowerCase());
+      },
+    );
+    it.each([
+      ["a bill's receipt", "bill-7", true, []],
+      ["a payer's own receipt", payersOwn, true, []],
+      ["a receipt queued seconds ago", "bill-7", false, [patio]],
+    ])("offers no copy of %s whose first paper still waits", async (_, bill, stuck, others) => {
+      const opened = await openUndelivered(bill, waitingPrint, queued, false, stuck, others);
+      const { el, root } = opened;
       await userEvent.click(root.querySelector<HTMLElement>("[data-test=reprint]")!);
       await flush(el);
       expect(root.querySelector("wt-combobox[name=printerId]")).toBeNull();

@@ -35,8 +35,9 @@ import {
   retryEmailDelivery,
   switchToReceipt,
 } from "./invoice-delivery-actions.js";
-import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
-import { owesFirstPaper } from "./owed-receipts.js";
+import { readInvoiceDeliveryState, readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
+import { originalsEmailMayEnd, owesFirstPaper } from "./owed-receipts.js";
+import { reprintJobOn } from "./print-job-reprint.js";
 import {
   deliveryTracked,
   isUndeliveredAdvance,
@@ -467,6 +468,17 @@ export function mountTransactionReceiptApi(
             ? own
             : await offeredReceiptPrinter(tx, session.device, printerId);
         if (printer === undefined) throw new AppError("receipt.no_printer", {});
+        const [stuck] = await originalsEmailMayEnd(tx, [id]);
+        if (
+          stuck !== undefined &&
+          (await readReceiptEmailDeliveries(tx, id, { emailAvailable: false })).undelivered
+        ) {
+          const layOut = saleReceiptLayout(deps.backend, cfg);
+          // Its printer has collected nothing, so it counts as out of reach even if an agent sees it.
+          const seen = () => false;
+          await reprintJobOn(tx, layOut, stuck, printer.id, session.personId, undefined, { seen });
+          return;
+        }
         let copy: { jobId: string } | undefined;
         if (ticket.invoiceType === "R1" || ticket.invoiceType === "R4") {
           await expireInvoiceDeliveryClaims(tx);

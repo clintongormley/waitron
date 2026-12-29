@@ -371,6 +371,7 @@ function foundView(
   read: Partial<{ failed: boolean }> = {},
   designation: "original" | "duplicate" | null = "duplicate",
   ticket: Partial<{
+    historical: boolean;
     receiptCopiesOnly: boolean;
     result: { invoiceType: "F1" | "F2" | "R1" };
     deliveries: InvoiceDeliveryStatus;
@@ -486,15 +487,25 @@ it.each([
   expect(root.querySelector(".print-again-content")!.textContent).toContain(words);
 });
 
-it("says the printers could not be read, and Retry reads them again", async () => {
-  const { view, opened: read } = foundView(undefined, { failed: true });
-  const { root } = await opened(view);
-  const notice = root.querySelector("[data-test=receipt-printers-unread]")!;
-  expect(notice.textContent).toContain("The receipt printers could not be loaded.");
-  read.mockClear();
-  await userEvent.click(notice.querySelector("wt-button")!);
-  expect(read).toHaveBeenCalledOnce();
-});
+const stuckAtBar = {
+  historical: true,
+  deliveries: { ...deliveryOf("queued"), undelivered: true as const, originalPrinterId: "bar" },
+};
+it.each([
+  ["a copy", "duplicate", {}],
+  ["an original stuck at a printer", "original", stuckAtBar],
+] as const)(
+  "says for %s the printers could not be read, and Retry reads them again",
+  async (_, designation, ticket) => {
+    const { view, opened: read } = foundView(undefined, { failed: true }, designation, ticket);
+    const { root } = await opened(view);
+    const notice = root.querySelector("[data-test=receipt-printers-unread]")!;
+    expect(notice.textContent).toContain("The receipt printers could not be loaded.");
+    read.mockClear();
+    await userEvent.click(notice.querySelector("wt-button")!);
+    expect(read).toHaveBeenCalledOnce();
+  },
+);
 
 it("draws Print as the filled primary button with its printer icon, in both themes", async () => {
   for (const theme of ["light", "dark"] as const) {

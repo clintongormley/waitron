@@ -90,7 +90,8 @@ export interface InvoiceDeliveryStatus {
   undelivered?: true;
   /**
    * The printer of the original that was sent, else of the newest original attempt; null when that
-   * attempt was an email, or there is none.
+   * attempt was an email, or there is none. For an `undelivered` receipt, the printer its print
+   * waits at, though an email was tried since.
    */
   originalPrinterId: string | null;
   actions: {
@@ -519,6 +520,7 @@ function deliveryStatus(
     !emailBusy &&
     !rows.some((row) => row.designation === "original" && row.status === "unknown") &&
     (busy || rows.some((row) => row.medium === "receipt" && row.printJobId === null));
+  const waitsAt = undelivered ? jobs.find(inFlight)?.printerId : undefined;
   const receiptRetryable = receipt.status !== "not_queued" && receipt.canRetry && !receiptWithdrawn;
   const latest = rows[0];
   const canRetryOriginal =
@@ -553,7 +555,7 @@ function deliveryStatus(
     current,
     originalCompleted,
     ...(undelivered ? { undelivered } : {}),
-    originalPrinterId: original?.printerId ?? null,
+    originalPrinterId: waitsAt ?? original?.printerId ?? null,
     actions: {
       retryOriginal: retryMedium === null ? null : { medium: retryMedium },
       ...(retryA4 === undefined ? {} : { retryA4 }),
