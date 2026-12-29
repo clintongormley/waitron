@@ -89,6 +89,18 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason: "a receipt with ANY corrective, its replacement included, is credited, never cancelled",
   },
   {
+    file: "packages/fiscal-verifactu/src/refused-versions.ts",
+    fragment: "join sales s on s.corrects_sale_id = invoice.id",
+    lines: 1,
+    reason: "finds the paper that put a refusal right; it adds up no money",
+  },
+  {
+    file: "packages/fiscal-verifactu/src/refused-versions.ts",
+    fragment: "(s.replaces_original = 1 and s.corrects_sale_id = r.sale_id)",
+    lines: 1,
+    reason: "finds the replacement that put a refusal right; it adds up no money",
+  },
+  {
     file: "packages/reporting/src/vat-movements.ts",
     fragment: "left join sales o on o.id = root.corrects_sale_id",
     lines: 1,

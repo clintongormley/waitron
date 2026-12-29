@@ -30,11 +30,11 @@ import type { FacturaParams, LineaParams, Operacion } from "./errors.js";
 import {
   openAcceptedWithErrorsCase,
   openFilingCase,
-  type FilingCase,
   type FilingCaseCause,
 } from "./filing-cases.js";
 import { keepAnswerBeforeClearing } from "./history.js";
 import { altasOfIdentity, currentAltaRefused, identityOf } from "./refused-current-alta.js";
+import { closePutRightCases } from "./refused-versions.js";
 import { decodeRegistroRow, fromRegistroRow, toAeatDate } from "./registro-row.js";
 import type { Entorno, RegistroRow } from "./registro-row.js";
 import { AGENCY_FAULT_CODES, letsLaterRecordsGo } from "./sent-again.js";
@@ -1243,10 +1243,12 @@ async function settleAcceptedWithErrors(
     result,
   );
   await openAcceptedWithErrorsCase(tx, { registroId: row.id, ...original, csv, now });
+  await closePutRightCases(tx, now, row.id);
   result.recordsAccepted += 1;
 }
 
-/** The case a person decides, opened in the same transaction as the outcome. */
+/** Opens the record's case in the same transaction as the outcome, and ends it at once where another
+ * box already put the record right. */
 async function openCase(
   tx: Transaction,
   row: DueRow,
@@ -1254,8 +1256,8 @@ async function openCase(
   linea: RespuestaLinea,
   csv: string | null,
   now: Date,
-): Promise<FilingCase> {
-  return openFilingCase(tx, {
+): Promise<void> {
+  await openFilingCase(tx, {
     registroId: row.id,
     cause,
     evidence: {
@@ -1265,6 +1267,7 @@ async function openCase(
     },
     now,
   });
+  await closePutRightCases(tx, now, row.id);
 }
 
 type UnknownAnswer = Omit<ErrorParams["fiscal.estado_desconocido"], "registroId" | "csv">;
