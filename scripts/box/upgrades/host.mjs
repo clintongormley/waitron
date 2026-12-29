@@ -254,7 +254,7 @@ async function appIsRunning(compose, run) {
 export async function showsFailurePage(compose, run) {
   // Ending `docker exec` may leave the script running, so it also ends itself.
   const script =
-    'setTimeout(()=>process.exit(1),8000).unref();require("node:https").get({host:"127.0.0.1",port:Number(process.env.WAITRON_HTTP_PORT||443),path:"/recovery-api/status",rejectUnauthorized:false},(s)=>{if(s.statusCode===200)s.pipe(process.stdout);else s.resume()})';
+    'setTimeout(()=>process.exit(),8000).unref();require("node:https").get({host:"127.0.0.1",port:Number(process.env.WAITRON_HTTP_PORT||443),path:"/recovery-api/status",rejectUnauthorized:false},(s)=>{let b="";s.on("data",(c)=>(b+=c)).on("end",()=>{if(s.statusCode===200)process.stdout.write(b)})})';
   const args = [...compose, "exec", "-T", "app", "node", "-e", script];
   try {
     const { stdout } = await run("docker", args, undefined, { timeout: 10_000 });
@@ -388,8 +388,9 @@ export async function checkInstalledUpgradeQuiet(boxDirectory, run = command, no
   if (!(await appIsRunning(compose, run))) throw new Error("app is stopped");
   const state = await installedStateDirectory(boxDirectory, run);
   await assertSingleBox(state);
-  if (await showsFailurePage(compose, run)) return true;
-  assertUpgradeQuiet(state, now);
+  const page = await showsFailurePage(compose, run);
+  assertUpgradeQuiet(state, now, page);
+  return page || undefined;
 }
 
 /** Once live has opened, only an upgrade can repair it. An upgrade cut off part way is recovered

@@ -3766,6 +3766,7 @@ describe("a chosen version that does not open", () => {
       ["the switch", (box) => writeFileSync(`${box.root}.upgrade-settings.json`, paused), "paused"],
       ["Cloud's pause", ({ docker }) => (docker.held = true), "release-unavailable"],
       ["a spare", (box) => box.sql(spare), "paired upgrades are not available"],
+      ["a missing table", (box) => box.sql("drop table working_orders"), "no such table"],
     ])("still waits for %s", async (_, act, why) => {
       const box = await pageBox();
       act(box);
