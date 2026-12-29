@@ -386,7 +386,7 @@ describe("the public cancellation read and command", () => {
     await payCash(p.billId, "26.00");
     return p;
   }
-  it("reopens a paid bill once for one portion and corrects once at refund", async () => {
+  it("reopens a paid bill once for one portion and corrects once at Close after the refund", async () => {
     const p = await paidFixture();
     const body = await bodyFor(p, { quantity: "1" });
     const before = await frozen();

@@ -842,7 +842,7 @@ async function issueAdvanceBill(
   const advance = await billOfAdvance(tx, correction.originalSaleId);
   if (advance === undefined) return;
   await issueHeldBill(tx, deps, cfg, advance.workingOrderId, operatorId, {
-    correctionOpenedAt: correction.createdAt,
+    endingCorrection: true,
   });
 }
 

@@ -429,8 +429,11 @@ function fitted(
   return lines.filter(({ reduction }) => reduction !== 0);
 }
 
-// A refund or tip from a previous close cannot excuse a new discount.
-async function returnedOrKept(tx: Transaction, billId: string, since: string): Promise<boolean> {
+export async function returnedOrKept(
+  tx: Transaction,
+  billId: string,
+  since: string,
+): Promise<boolean> {
   const payments = await tx
     .select({ id: billPayments.id, method: billPayments.method, state: billPayments.state })
     .from(billPayments)

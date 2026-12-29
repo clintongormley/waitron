@@ -1,3 +1,4 @@
+import { pressClose } from "./exactly-paid-fixture.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./trading-admission.js";
 import { readBillEditState } from "../bill-editing.js";
@@ -369,6 +370,9 @@ export async function settleCancelledCash(venue: AdjustmentVenue, billId: string
       .innerJoin(tenders, eq(tenders.id, refunds.tenderId))
       .where(eq(tenders.saleId, receipt!.id)),
   ).toEqual([{ applied: decimalToCents(decimal(amount)), state: "completed" }]);
+  expect(await statusOf(venue, billId)).toBe("open");
+  const closed = await pressClose(venue, venue.cookie.manager, billId);
+  expect(closed.status, JSON.stringify(closed.json)).toBe(200);
   expect(await statusOf(venue, billId)).toBe("settled");
   return venue.db
     .select({ total: sales.total })

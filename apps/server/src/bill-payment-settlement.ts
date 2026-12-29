@@ -42,7 +42,7 @@ import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
 import { ZERO } from "./bill-allocation.js";
 import { type Attestation, attestationColumns } from "./payment-attestation.js";
-import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
+import { crystalliseBillDiscounts, returnedOrKept } from "./bill-discounts-crystallise.js";
 import {
   settlingPayments,
   partPaymentTenders,
@@ -659,7 +659,7 @@ export async function issueHeldBill(
   cfg: TradingContext & Pick<DeviceRequestConfig | CustomerPaymentConfig, "origin">,
   workingOrderId: string,
   operatorId: string | undefined,
-  options: Pick<IssueOptions, "paymentUnderWay"> & { correctionOpenedAt?: string } = {},
+  options: Pick<IssueOptions, "paymentUnderWay"> & { endingCorrection?: true } = {},
 ): Promise<TillSaleResult | null> {
   // Issuing would settle the bill before staff could send the waiting order.
   if (await billHasUnsent(tx, workingOrderId)) return null;
@@ -673,12 +673,11 @@ export async function issueHeldBill(
         latest === undefined || row.receivedAt! >= latest.receivedAt! ? row : latest,
       undefined,
     );
-  // Ending a correction releases a payment that arrived during it. A bill already
-  // balanced by a refund or tip still waits for staff to close it.
+  // A card captured before the correction can arrive during recovery. Only a
+  // later refund or kept tip leaves the balanced bill waiting for staff.
   if (
-    options.correctionOpenedAt !== undefined &&
-    !hasBookingPayment(rows) &&
-    (!completing || completing.receivedAt! < options.correctionOpenedAt)
+    options.endingCorrection &&
+    (await returnedOrKept(tx, workingOrderId, completing?.receivedAt ?? ""))
   )
     return null;
   const staff = completing?.source === "customer" ? undefined : completing;

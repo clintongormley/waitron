@@ -366,7 +366,7 @@ describe("cancelling several sent dishes of one bill", () => {
     expect(after.records).toBe(before.records);
   });
 
-  it("reopens a paid bill once for two removals and corrects once at refund", async () => {
+  it("reopens a paid bill once for two removals and corrects once at Close after the refund", async () => {
     const bill = await sent(["Pizza", "Burger", "Water"]);
     await start(...bill.ids);
     expect((await cashPayment(venue, venue.cookie.staff, bill.billId, "23.00")).status).toBe(200);

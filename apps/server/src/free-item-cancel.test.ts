@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { specTillApp } from "./testing/spec-till-app.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
@@ -258,6 +259,8 @@ async function refundPortions(t: Ticket, amount: string) {
     { overpaid: true, withoutPin: true },
   );
   expect(result.json).toMatchObject({ refund: { state: "completed", appliedAmount: amount } });
+  const closed = await pressClose(venue, venue.cookie.manager, t.billId);
+  expect(closed.status, JSON.stringify(closed.json)).toBe(200);
 }
 
 async function corrections(t: Ticket) {
@@ -857,6 +860,8 @@ describe("a free set menu on a takeaway ticket", () => {
         { overpaid: true, drawer: "none" },
       );
       expect(refund.status, JSON.stringify(refund.json)).toBe(200);
+      const closed = await pressClose({ db, app }, cookie, t.billId);
+      expect(closed.status, JSON.stringify(closed.json)).toBe(200);
       const [receipt] = await db.select().from(sales).where(eq(sales.workingOrderId, t.billId));
       const corrections = await db
         .select()
