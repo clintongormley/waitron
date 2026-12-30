@@ -5847,7 +5847,9 @@ An extras item's `maxQuantity` keeps an explicit null as no cap on that item, wh
 defaults to one (`parseExtraListInput`, `packages/menu/src/extra-contract.ts`); the case
 `defaults an absent item maximum to one and preserves an explicit null` pins both. The setup
 request's `taxpayerDomicile` reads an explicit null the same as an absent field, as no registered
-business address, which a demo sends (`parseVenueDetails`, `apps/server/src/setup-provision-input.ts`); the case
+business address (`parseVenueDetails`, `apps/server/src/setup-provision-input.ts`). The setup wizard
+and developer setup use the venue address for a new demo. The server still accepts either form of
+a missing address for Demo. The case
 `provisions a demo whose taxpayer domicile is %s, as no address`, run for absent and for null, pins
 both. Prepare and Live refuse it absent, null, empty or blank, pinned by
 `refuses %s with a taxpayer domicile that is %s before provisioning`. Measured 2026-10-12: widening

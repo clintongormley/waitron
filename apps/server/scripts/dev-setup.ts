@@ -28,7 +28,7 @@ import {
 import { hashPassword, hashPin } from "@waitron/identity";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { makeNewMasterKey, planVenue, type MadeMasterKey } from "@waitron/provisioning";
-import { getCountryPack } from "@waitron/country-packs";
+import { getCountryPack, joinRegisteredAddress } from "@waitron/country-packs";
 import { parseModuleConfig } from "@waitron/module";
 import { nodeId as brandNodeId, readVariable } from "@waitron/shared";
 import { ALL_MODULES } from "../src/modules.js";
@@ -223,6 +223,16 @@ async function provisionVenue(
         country: preset.country,
         taxId: identity.taxId,
         legalName: identity.legalName,
+        taxpayerDomicile: joinRegisteredAddress(
+          {
+            street: preset.addressLine1,
+            line2: preset.addressLine2 ?? "",
+            postalCode: preset.postalCode,
+            city: preset.city,
+            province,
+          },
+          pack,
+        ),
         name: preset.venueName,
         fiscalTerritory: DEV_VENUE_TERRITORY,
         invoiceLocales: [receiptLocale],
