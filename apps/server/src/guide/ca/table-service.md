@@ -2386,7 +2386,7 @@ En tancar-lo, tria com lliurar el tiquet o la factura.
 
 ## Aplica el pagament d’una reserva a un compte {#booking-payment}
 
-Abans d’asseure el grup des de la reserva, comprova quant ha pagat. Waitron afegeix el pagament al compte automàticament. Si els comensals fan una comanda de 17,50 € des del mòbil i ja han pagat 10,00 €, el mòbil els demana 7,50 €.
+Abans d’asseure el grup des de la reserva, comprova quant ha pagat. Waitron afegeix el pagament al compte automàticament. Si els comensals fan una comanda de 17,50 € des del mòbil i ja han pagat 10,00 €, el mòbil els demana 7,50 € ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
 
 Mentre hi ha un pagament de reserva pendent d’aplicar, **Cobra** mostra **Posa el pagament d’una reserva en aquest compte** a dalt. Hi trobaràs els
 pagaments de les reserves d’avui i d’ahir que estan confirmades o ja assegudes i que encara no s’han utilitzat en
@@ -2400,7 +2400,7 @@ a la cuina, Waitron et pregunta primer per les al·lèrgies si encara no has res
 
 Si el pagament cobreix el compte, Waitron envia de seguida a la cuina els plats pendents de pagament. El compte continua obert.
 
-Suposa que l’empresa ha pagat 10,00 € en reservar.
+Suposa que una empresa ha pagat 10,00 € en reservar.
 
 - Si l’àpat costa 14,00 €, cobra els 4,00 € pendents a **Cobra**.
 - Si costa 10,00 €, el compte continua obert. Tanca’l quan acabin els comensals.

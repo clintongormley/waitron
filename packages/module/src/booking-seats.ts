@@ -89,7 +89,12 @@ export interface DescribedAdvance {
   /** The bill that took it off, by its table's name as the bill's receipt names it (null when that
    * names none); null when no bill took it. What has gone back from it there is `refunded` in cash and
    * `refundedOutside` outside Waitron. */
-  usedOn: { table: string | null; refunded?: Decimal; refundedOutside?: Decimal } | null;
+  usedOn: {
+    table: string | null;
+    countsOnOpenBill?: true;
+    refunded?: Decimal;
+    refundedOutside?: Decimal;
+  } | null;
 }
 
 /** A waiting payment as the person's confirmation named it. */
