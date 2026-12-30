@@ -156,32 +156,36 @@ export class HoursEdit {
       }
       ${hoursFields(this.draft, this.cutover, error, (edge, value) => this.change({ [edge]: value }))}
       ${error ? nothing : html`<strong>${this.preview(day, periods)}</strong>`}
-      <wt-form-actions slot="footer">
-        <wt-button
-          slot="cancel"
-          variant="secondary"
-          @click=${(e: Event) => void (e.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("cancel")}
-          >${t("hours.cancel")}</wt-button
-        >
-        ${
-          this.adding
-            ? nothing
-            : html`<wt-button
-                slot="cancel"
-                variant="danger"
-                data-test="delete-hours"
-                @click=${() => submit(true)}
-                >${t("paint.delete")}</wt-button
-              >`
-        }
-        <wt-button
-          variant=${disabled ? "secondary" : "primary"}
-          ?disabled=${disabled}
-          data-test="apply-hours"
-          @click=${() => submit(false)}
-          >${t(this.adding ? "paint.add" : "hours.save")}</wt-button
-        >
-      </wt-form-actions>
+      ${this.draftActions(disabled, submit)}
     </wt-modal>`;
+  }
+
+  private draftActions(disabled: boolean, submit: (remove: boolean) => void) {
+    return html`<wt-form-actions slot="footer">
+      <wt-button
+        slot="cancel"
+        variant="secondary"
+        @click=${(e: Event) => void (e.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("cancel")}
+        >${t("hours.cancel")}</wt-button
+      >
+      ${
+        this.adding
+          ? nothing
+          : html`<wt-button
+              slot="cancel"
+              variant="danger"
+              data-test="delete-hours"
+              @click=${() => submit(true)}
+              >${t("paint.delete")}</wt-button
+            >`
+      }
+      <wt-button
+        variant=${disabled ? "secondary" : "primary"}
+        ?disabled=${disabled}
+        data-test="apply-hours"
+        @click=${() => submit(false)}
+        >${t(this.adding ? "paint.add" : "hours.save")}</wt-button
+      >
+    </wt-form-actions>`;
   }
 }
