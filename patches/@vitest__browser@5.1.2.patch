@@ -12,3 +12,9 @@ index 9bf09b868df8b466a0aa941b936c421a2d5ac760..43972edf23e84aa68b67a12162c20277
  	const dir = dirname(testPath);
  	const base = basename(testPath);
  	if (config.browser.screenshotDirectory) {
+@@ -3319,1 +3322,4 @@
+-				}, provider.getCommandsContext(sessionId));
++				// The outer page can resize before Playwright knows the new frame's name.
++				}, command === "__vitest_viewport"
++					? { page: provider.getCommandsContext(sessionId).page }
++					: provider.getCommandsContext(sessionId));
