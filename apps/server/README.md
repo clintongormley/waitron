@@ -279,8 +279,10 @@ A replaced main box is normally reset from the new main box: **Wipe and remove**
 box ([guide](src/guide/en/servers.md#old-box-returns)). Ordered before its invoice records and working hours are
 all back, the order accepts the loss: the old box tries once more to send them, then sets its databases
 aside instead of deleting them.
-A box that never receives the reset order — one removed from the venue, or one whose order stayed
-on a main box that was itself replaced — is reset from a terminal with
+
+Removing or clearing the old box leaves an outstanding wipe available from the box that ordered it.
+Use a terminal if the old main was removed without an order, the box that
+ordered the wipe was itself replaced, or the old main missed a required return confirmation. Run
 `sudo bash waitron.sh reset --force-production` (see
 [`deploy/README.md`](../../deploy/README.md#resetting-a-box)), which wipes it back to setup's
 first page.
