@@ -836,6 +836,17 @@ it.each(["unused", "cash", "printed", "changed"])(
       );
     const original = links();
     expect(original).toHaveLength(2);
+    const { json } = await read(id);
+    expect(json.booking).toMatchObject({ payments: expect.any(Array) });
+    expect((json.booking as { move?: unknown }).move).toEqual(
+      state === "unused"
+        ? {
+            fromOrderId: source.tabId,
+            fromRevision: body.fromRevision,
+            payments: expect.arrayContaining(payments),
+          }
+        : undefined,
+    );
     if (state !== "unused") {
       expect(await move()).toEqual(
         state === "printed"

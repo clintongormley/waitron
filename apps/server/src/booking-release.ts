@@ -1,8 +1,10 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { billAdvances, billPayments, type Transaction } from "@waitron/db";
-import type { CustomerBookings } from "@waitron/module";
-import { AppError } from "@waitron/shared";
+import type { CustomerBookings, CustomerBookingPayment } from "@waitron/module";
+import { AppError, centsToDecimal } from "@waitron/shared";
 
+import { checkZones } from "./zone-access.js";
+import { advanceOwnGroups } from "./advance-own-groups.js";
 import { advancesUsedElsewhere } from "./booking-advance-left.js";
 
 export async function bookingReleaseDetail(
@@ -38,4 +40,51 @@ export async function bookingReleaseDetail(
   )
     throw new AppError("booking.payments_changed", {});
   return { bookingId, payments };
+}
+
+export async function bookingMove(
+  tx: Transaction,
+  session: Parameters<typeof checkZones>[1],
+  payments: CustomerBookingPayment[],
+) {
+  if (payments.some((p) => p.waiting)) return;
+  const ids = payments.filter((p) => p.usedOn?.countsOnOpenBill).map((p) => p.saleId);
+  if (!ids.length || (await advancesUsedElsewhere(tx, ids)).size) return;
+  const { rows } = await tx.execute<{
+    id: string;
+    revision: number;
+    sale: string;
+    applied: number;
+  }>(sql`
+    select o.id, o.revision, a.advance_sale_id sale, p.applied
+    from bill_advances a join bill_payments p on p.id = a.bill_payment_id
+    join working_orders o on o.id = p.working_order_id
+    left join sale_reissues r on r.original_sale_id = a.advance_sale_id
+    where a.advance_sale_id in (${sql.join(
+      ids.map((id) => sql`${id}`),
+      sql`, `,
+    )})
+      and o.status = 'open' and o.before_restore = 0 and o.reopened_from is null
+      and not exists (select 1 from bill_reopenings where working_order_id = o.id)
+      and not exists (select 1 from sales where working_order_id = o.id)
+      and p.tip = 0 and p.held = 0 and p.state = 'received'
+      and (select count(*) from bill_payments where working_order_id = o.id
+        and state in ('pending','received')) = ${ids.length}
+      and not exists (select 1 from refunds where bill_payment_id = p.id
+        or (sale_id in (a.advance_sale_id, r.invoice_sale_id) and state = 'pending'))
+      and not exists (select 1 from invoice_corrections where state = 'open'
+        and original_sale_id in (a.advance_sale_id, r.invoice_sale_id))
+      and not exists (select 1 from sale_lines where deducts_sale_id = a.advance_sale_id)`);
+  const first = rows[0];
+  if (!first || rows.length !== ids.length || rows.some((row) => row.id !== first.id)) return;
+  try {
+    await checkZones(tx, session, [{ orderId: first.id }]);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "service_zone.not_allowed") return;
+    throw error;
+  }
+  const own = await advanceOwnGroups(tx, ids);
+  const group = rows.map((row) => ({ saleId: row.sale, left: centsToDecimal(row.applied) }));
+  if (group.some((p) => own.get(p.saleId)?.gross !== p.left)) return;
+  return { fromOrderId: first.id, fromRevision: first.revision, payments: group };
 }

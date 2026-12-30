@@ -13,6 +13,7 @@ import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { assignBookingPayments, isBookingPaymentDay } from "./booking-choice.js";
+import { bookingMove } from "./booking-release.js";
 import { bookingTableOffLayout } from "./booking-floor-layout.js";
 import { bookingsForDay } from "./floor-booking-warnings.js";
 import { bookingTime } from "./floor-booking-move-api.js";
@@ -137,6 +138,7 @@ export function mountTillBookingApi(
         const [paid] = await seat.withPayments(tx, [booking], core);
         const { bookingDate, bookingTime, partySize, contactName, contactPhone, notes } = booking;
         const { tableId, tableName, status } = booking;
+        const paymentDay = await isBookingPaymentDay(tx, deps.clock.now().instant, booking);
         return {
           booking: {
             id,
@@ -149,7 +151,8 @@ export function mountTillBookingApi(
             tableId,
             tableName,
             status,
-            paymentDay: await isBookingPaymentDay(tx, deps.clock.now().instant, booking),
+            paymentDay,
+            move: paymentDay ? await bookingMove(tx, session, paid!.payments) : undefined,
             payments: paid!.payments,
           },
           authorizers: await listActivePersonsWithPermission(tx, "booking.manage"),
