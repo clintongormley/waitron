@@ -179,18 +179,16 @@ describe("till-schedule-screen", () => {
 
   it("names an off-roster swap requester by the name sent with the swap", async () => {
     const api = stubApi({
-      listMySwaps: vi
-        .fn()
-        .mockResolvedValue([
-          {
-            ...swaps[0],
-            id: "sw-x",
-            requestedByPersonId: "ghost",
-            otherPersonName: "Alex",
-            toShiftId: null,
-            toShift: null,
-          },
-        ]),
+      listMySwaps: vi.fn().mockResolvedValue([
+        {
+          ...swaps[0],
+          id: "sw-x",
+          requestedByPersonId: "ghost",
+          otherPersonName: "Alex",
+          toShiftId: null,
+          toShift: null,
+        },
+      ]),
     });
     const { el } = await mount(api);
     const row = root(el).querySelector(".swap");
