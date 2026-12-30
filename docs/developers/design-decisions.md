@@ -280,6 +280,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - Floor jobs list (no frame for this rule): Owner, 6 Dec 16:19 (desk `done/20261206-1609-h-floor-all-zones-grouping.md`).
 - Floor jobs list (no frame for this rule): (A1988 §3, approved 9 Dec; the owner: "the counters show alerts from table areas")
 - Floor jobs list (no frame for this rule): Owner, 12 Dec 10:43, "Approve, land it (Recommended)" (desk `done/20261211-2256-f-a1988-counter-jobs.md`; pictures `~/waitron-campaign-f/receipts/a1988-counter-preparation-alerts/pictures-1024-fix/`).
+- Reopen bill in a bill's ⋮, and Close on a reopened bill that still owes or is overpaid (A2531, A1950, #7862): reopen, a discount and Refund after the meal, with no new button: owner, 26 Dec 2026 22:54. The menu row alone and no blue note: owner, 28 Dec 2026 16:32. One button, Close, then Pay's receipt step, and nothing for it in the menu: owner, 30 Dec 2026 12:55; Send keeps its number, 12:56; the drawing, 13:42, "Yes, build it as drawn (Recommended)". A printed bill reopens with no question, Close closes at once when nothing changed, and a till that may not print can press Close and prints nothing: owner, 30 Dec 2026 21:26, "Yes, land it (Recommended)", with the three named (desk `done/20261230-2120-l-a1950-7862.md`). Not owner decisions: closing an overpaid bill this way and Pay's window kept, the watcher, 29 Dec 2026 20:49; the page's figure, and closing with no printer assigned, lane P's drawing; the rest, lane L's and lane C's builds and lane P's reads.
 
 ## Dashboard
 
