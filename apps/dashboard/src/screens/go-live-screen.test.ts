@@ -323,7 +323,7 @@ describe("the press", () => {
       await vi.waitFor(() => expect(m.find(".business").textContent).toContain(name));
       await vi.waitFor(() => expect(button(m).loading).toBe(false));
       expect(redLine(m)).toBe(
-        "Going live did not start. The restaurant's details changed in the meantime.",
+        "Going live did not start. The restaurant’s details changed in the meantime.",
       );
       expect(tick(m).getAttribute("aria-invalid")).not.toBe("true");
       await userEvent.click(tick(m));
@@ -642,7 +642,7 @@ describe("stopped when the page opens", () => {
       return read();
     };
     const button = m.find("[data-test=set-clock]");
-    expect(button?.textContent?.trim()).toBe("Use this device's time");
+    expect(button?.textContent?.trim()).toBe("Use this device’s time");
     await userEvent.click(button);
     await vi.waitFor(() => expect(choice(m).textContent!.trim()).toBe("Confirm the time"));
     expect(m.el.shadowRoot!.textContent).not.toContain("Nothing has changed");
@@ -756,7 +756,7 @@ describe("stopped when the page opens", () => {
 
   it("keeps rejected times rejected if sign-in is cancelled on Check again", async () => {
     const { m } = await checkClock(31_000);
-    expect(choice(m).textContent!.trim()).toBe("Use this device's time");
+    expect(choice(m).textContent!.trim()).toBe("Use this device’s time");
     const check = vi.fn().mockRejectedValue({ code: "management_session.proof_required" });
     m.el.api.goLiveClockChallenge = check;
     await userEvent.click(checkAgain(m));

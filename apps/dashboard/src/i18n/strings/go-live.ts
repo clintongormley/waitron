@@ -6,7 +6,7 @@ export const TABLE_LABEL = /^(table|mesa|taula)(?![\p{L}\p{N}])/iu;
 export const englishGoLive = {
   "go_live.no_internet": "the box is not connected to the internet.",
   "go_live.connect": "Connect the box to the internet",
-  "go_live.set_time": "Use this device's time",
+  "go_live.set_time": "Use this device’s time",
   "go_live.time_wrong": "The two times do not match.",
   "go_live.time_intro":
     "The box could not check its time over the internet. If both times are right, confirm them to carry on.",
@@ -31,7 +31,7 @@ export const englishGoLive = {
   "go_live.cannot_start": "Going live cannot start. {cause} Nothing has changed.",
   "go_live.failed": "Going live failed because {cause}",
   "go_live.details_changed":
-    "Going live did not start. The restaurant's details changed in the meantime.",
+    "Going live did not start. The restaurant’s details changed in the meantime.",
   "go_live.cancelled": "it was cancelled.",
   "go_live.changed_address": "somebody changed the restaurant’s address.",
   "go_live.changed_legal_name": "somebody changed the legal name.",

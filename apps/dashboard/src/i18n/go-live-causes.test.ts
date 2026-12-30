@@ -89,7 +89,7 @@ setup.provisioning_secret_required {"module":"fiscal-verifactu"} | the certifica
 
 const BEFORE_ONLY = `
 go_live.refused {"reason":"cancelled"} | Request unsuccessful, please try again. | No se pudo completar la solicitud. Inténtalo de nuevo. | try_again
-go_live.refused {"reason":"details_changed","field":"address"} | Going live did not start. The restaurant's details changed in the meantime. | El paso a En vivo no ha empezado. Los datos del restaurante han cambiado entretanto. | -
+go_live.refused {"reason":"details_changed","field":"address"} | Going live did not start. The restaurant’s details changed in the meantime. | El paso a En vivo no ha empezado. Los datos del restaurante han cambiado entretanto. | -
 `;
 
 const action = (name: string | undefined) => (name === "-" ? undefined : name);
