@@ -1320,6 +1320,11 @@ stays open:
   with no alert (run, on `main` too).
 - When both boxes took the 10.00 wine off and gave the same 10.00 deposit or payment on account back, the bill
   closes with nothing more filed, and the agency keeps 10.00 where 20.00 is right. Alerts says so.
+- A payment on account given back is two corrections. If the old box's records stop coming between the two and staff
+  reopen and pay here meanwhile, 10.00 is filed again: 30.00 where 20.00 is right, with no alert (run, on `main` too;
+  sending both together would probably cure it, not tried).
+- After two switches, a bill open at the first, whose wine the middle box took off and whose 10.00 it gave back:
+  Pay here asks 10.00 the guest does not owe and takes it. 20.00 stays filed, which is right (run, on `main` too).
 - When both boxes took the same 12.00 salad off a 37.00 bill, 12.00 is filed twice (A2469). The bill then
   closes at 13.00 with 25.00 of food on it. Alerts says more than one box corrected the sale on the receipt.
 - Money given back on such a bill is counted once only when both boxes took the same line off whole, or when the
