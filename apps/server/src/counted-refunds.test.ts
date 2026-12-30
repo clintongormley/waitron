@@ -10,6 +10,7 @@ import { inTx } from "./testing/bill-venue.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { payments } from "@waitron/payments";
+import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { send } from "./testing/bill-venue.js";
 import { expect, it, beforeEach, vi } from "vitest";
@@ -278,13 +279,26 @@ it.each(["cash", "tip"])("refuses %s if SumUp lists the refund", async (way) => 
   expect(s.rows().map((r) => r.state)).toEqual(["completed"]);
   expect(alerts()).toEqual([]);
 });
+it("alerts managers when a refund arrives after the difference was kept as a tip", async () => {
+  const s = await counted();
+  expect((await s.keep()).status).toBe(200);
+  s.show();
+  await s.recover();
+  expect(alerts()).toEqual(["bill.refund_found"]);
+  expect((await balanceOf(at.venue, s.id)).json.outstanding).toBe("10.00");
+});
 it("permits cash during an outage and records the late refund only once", async () => {
   const s = await counted();
   s.down.add(s.first.providerPaymentRef!);
   expect((await s.refund(true)).status).toBe(200);
   s.down.clear();
   s.show();
+  const returnedAt = new Date(Date.parse(s.first.sentAt!) + 30000).toISOString();
+  s.events[0]!.timestamp = returnedAt;
   await s.recover();
+  expect(at.venue.db.select().from(paymentRefunds).all()).toMatchObject([
+    { providerRefundRef: "first", createdAt: returnedAt },
+  ]);
   expect(await s.daily()).toEqual([]);
   expect(s.rows().map((r) => r.state)).toEqual(["completed", "completed"]);
   expect(alerts()).toEqual(["bill.refund_found"]);
