@@ -4287,6 +4287,30 @@ describe("dashboard-app", () => {
   );
 
   describe("Users item addresses", () => {
+    it.each([true, false])(
+      "shows the Users staff roles column when staffing is enabled (%s)",
+      async (enabled) => {
+        history.replaceState(null, "", "/staff");
+        const api = stubApi({
+          getMe: vi
+            .fn()
+            .mockResolvedValue({
+              ...venueViewer(["person.manage"]),
+              modules: enabled ? ["staffing"] : [],
+            }),
+          listStaff: vi.fn().mockResolvedValue(people),
+        });
+        const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+        await flush(el);
+        const table = () =>
+          staff(el)
+            ?.shadowRoot?.querySelector("dashboard-staff-list")
+            ?.shadowRoot?.querySelector("wt-data-table");
+        await expect.poll(() => table()?.columns.some((c) => c.key === "role")).toBe(true);
+        expect(table()!.columns.some((c) => c.key === "staffRoles")).toBe(enabled);
+      },
+    );
+
     async function mountUsers() {
       history.replaceState(null, "", "/staff");
       const save = deferred<void>();

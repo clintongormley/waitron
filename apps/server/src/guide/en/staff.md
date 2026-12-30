@@ -11,7 +11,7 @@ Remove a chosen filter with **✕** on its tag below the toolbar. When two or mo
 
 Search and column sorting cover everyone who matches your filters. Use **Previous page** and **Next page** to move through the results, 50 people at a time.
 
-To group people by the work they do, sort by **Staff roles**. To see surnames, open **Customise columns** and select **Last name, first name**.
+On a computer, to see surnames, open **Customise columns** and show **Last name, first name**.
 
 ## Names and contact details {#staff-details}
 

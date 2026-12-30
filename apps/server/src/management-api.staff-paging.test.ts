@@ -84,6 +84,7 @@ it("sorts the entire Users list by staff roles in name order before choosing the
     await seedPersons(tx, [
       ...Array.from({ length: 50 }, (_, i) => ({ displayName: "User " + i, jobRoles: [team] })),
       { displayName: "User Z", jobRoles: [team, bar] },
+      { displayName: "Other", lastNames: "Lake", jobRoles: [] },
       { displayName: "User A", jobRoles: [] },
     ]);
   });
@@ -96,5 +97,8 @@ it("sorts the entire Users list by staff roles in name order before choosing the
     { displayName: "User A", staffRoleNames: [] },
     { displayName: "User Z", staffRoleNames: ["Bar", "Team"] },
   ]);
+  expect(await (await send("search=Lake")).json()).toMatchObject({
+    rows: [{ displayName: "Other" }],
+  });
   expect((await read("descending"))[0]).toMatchObject({ staffRoleNames: ["Team"] });
 });

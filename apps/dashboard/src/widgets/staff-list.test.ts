@@ -330,6 +330,23 @@ describe("staff-list", () => {
           .replaceAll("\u00a0", " "),
       )
       .toBe(t("person.job_roles") + ": Bar, Host · ada@x.com");
+    el.staffingEnabled = false;
+    await el.updateComplete;
+    expect(table.columns.some((c) => c.key === "staffRoles")).toBe(false);
+  });
+
+  it("keeps a saved choice to show surnames and hide phone numbers", async () => {
+    localStorage.setItem(
+      "waitron.staff.table:columns",
+      JSON.stringify({ legalName: true, telephone: false }),
+    );
+    const { el } = await mountWidget<StaffList>("dashboard-staff-list", { people });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const checked = (key: string) =>
+      table.shadowRoot!.querySelector<HTMLInputElement>(`input[data-column="${key}"]`)!.checked;
+    expect(checked("legalName")).toBe(true);
+    expect(checked("telephone")).toBe(false);
   });
 
   it("shows legal names and phone in the administrative columns", async () => {

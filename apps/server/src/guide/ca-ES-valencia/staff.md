@@ -12,7 +12,7 @@ Trau un filtre triat amb la **✕** de la seua etiqueta, sota la barra d’eines
 
 La cerca i l’ordenació per columnes abasten totes les persones que coincidixen amb els filtres. Usa **Pàgina anterior** i **Pàgina següent** per a recórrer els resultats, de 50 en 50.
 
-Per a agrupar les persones per la faena que fan, ordena per **Rols de personal**. Per a vore els cognoms, obri **Personalitza les columnes** i selecciona **Cognoms, nom**.
+A l’ordinador, per a vore els cognoms, obri **Personalitza les columnes** i mostra **Cognoms, nom**.
 
 ## Noms i dades de contacte {#staff-details}
 
