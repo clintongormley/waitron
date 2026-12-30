@@ -265,6 +265,7 @@ export const NEEDS_APPROVER = new Set(["authorization.not_permitted"]);
 export type Step =
   | {
       kind: "terminal";
+      retry: boolean;
       ask: GiveBackAsk;
       needs: GiveBackRight[];
       confirmed: boolean;
@@ -275,7 +276,6 @@ export type Step =
       way: string;
       cashInstead?: true;
       needs: GiveBackRight[];
-      /** What the server answered last, when it answered. */
       refusal: { code: string; params: Record<string, unknown> } | null;
       /** The press's ids, so Send again takes only that press's answer; null when unread. */
       ids: GiveBackSubmissionIds | null;
@@ -309,7 +309,7 @@ export type Step =
     };
 
 export function terminalRequest(ask: GiveBackAsk, needs: GiveBackRight[], confirmed = false): Step {
-  return { kind: "terminal", ask, needs, confirmed, attempted: false };
+  return { kind: "terminal", ask, needs, confirmed, retry: confirmed, attempted: false };
 }
 
 export type Done = Extract<Step, { kind: "done" }>;
@@ -336,7 +336,6 @@ export const sentNow = (ask: SentNow) =>
     decimal(ask.leftUnderWay ?? "0.00"),
   );
 
-/** The separate terminal's step (picture g): staff give the money back there, then confirm. */
 export function terminalStep(
   ask: SentNow,
   state: {
@@ -939,6 +938,8 @@ export const readRefusalOf = (error: unknown): ReturnType<typeof refusalOf> =>
     : refusalOf(error, false);
 
 export function savedStep(saved: SavedGiveBack | null): Step | null {
+  if (saved?.sent?.manualConfirmed && saved.sent.firstSendRefused)
+    return terminalRequest(saved.sent, saved.sent.needs, true);
   if (saved?.sent) return { ...lostFor(saved.sent), before: givenBefore(saved) };
   if (!saved?.rest) return null;
   const { way, amount, waitFor, given: before, request, left } = saved.rest;

@@ -3859,6 +3859,9 @@ describe("sending", () => {
         .shadowRoot!.querySelector("input")!
         .click();
       await el.updateComplete;
+      expect(text(root(el).querySelector("[data-terminal]"))).toContain(
+        "Refund €10.00 on that terminal now",
+      );
       const held = holding();
       const reads = api.readGiveBack.mock.calls.length;
       record()!.click();
@@ -3885,6 +3888,42 @@ describe("sending", () => {
         expect(retry.submissionIds).not.toEqual(first.submissionIds);
         expect(retry).toEqual({ ...first, submissionIds: retry.submissionIds });
       }
+    },
+  );
+
+  it.each(["Back", "reopen", "approvers"])(
+    "returns to the paid terminal step after %s",
+    async (route) => {
+      const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
+      const approvalNeeded = route === "approvers";
+      answering(api, { manual: true, needs: approvalNeeded ? ["sale.refund"] : [] });
+      if (approvalNeeded) api.listApprovers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      else api.giveBack.mockRejectedValueOnce({ code: "clock.unconfirmed", status: 409 });
+      let el = await press(api, "card-1", "10");
+      const tick = () =>
+        root(el).querySelector("wt-switch[name=terminal-done]")?.shadowRoot?.querySelector("input");
+      await vi.waitFor(() => expect(tick()).toBeTruthy());
+      tick()!.click();
+      await el.updateComplete;
+      const record = () => root(el).querySelector<HTMLElement>("[data-record]")!;
+      record().click();
+      await vi.waitFor(() => expect(bottom(el)).not.toBe(""));
+      if (route === "Back") {
+        root(el).querySelector<HTMLElement>("[data-terminal-back]")!.click();
+        await el.updateComplete;
+        submit(el).click();
+      } else {
+        cleanupWidgets();
+        el = (await mount(api)).el;
+      }
+      await vi.waitFor(() => expect(tick()?.checked).toBe(true));
+      expect(text(root(el).querySelector("[data-terminal]"))).not.toContain("on that terminal now");
+      record().click();
+      if (approvalNeeded) await approve(el);
+      await vi.waitFor(() =>
+        expect(outcomeText(el)).toContain("€10.00 refunded on the separate card terminal"),
+      );
+      expect(new GiveBackSession(SCOPE, api).read("sale-1")).toBeNull();
     },
   );
 

@@ -326,15 +326,8 @@ export class TillGiveBackDialog extends LitElement {
   }
   #back(): void {
     const proceed = this.cancelCollectionId ? this.#findBill : () => this.#toChoice();
-    if (!this.#scope!.isDirty()) {
-      proceed();
-      return;
-    }
-    void this.#leave!.request({
-      scopes: [this],
-      reason: "navigation",
-      proceed,
-    });
+    if (!this.#scope!.isDirty()) return proceed();
+    void this.#leave!.request({ scopes: [this], reason: "navigation", proceed });
   }
   #toChoice(): void {
     this.purpose = null;
@@ -406,6 +399,8 @@ export class TillGiveBackDialog extends LitElement {
     this.#feedback.press();
     this.changedWhileChecking = false;
     this.sendRefusal = null;
+    const pending = this.#saved();
+    if (pending?.sent?.manualConfirmed) return void (this.step = savedStep(pending));
     const cash = this.draft.way === "cash";
     if (cash && !this.#drawer.valid(this.api)) return;
     if (this.#errors().size > 0) {
@@ -580,7 +575,11 @@ export class TillGiveBackDialog extends LitElement {
     }
     if (step?.kind === "lost" && step.terminal)
       this.step = terminalRequest(step.terminal, step.needs, true);
-    else if (step?.kind !== "terminal" || !step.confirmed) this.step = null;
+    else if (step?.kind === "terminal" && step.confirmed) {
+      this.step = { ...step, retry: true };
+      if (refusal.code === "approvers")
+        this.session.keepTerminal(this.saleId, step.ask, step.needs);
+    } else this.step = null;
     if (refusal.code === "drawer.assignment_changed") return void this.#drawer.load(this.api, true);
     this.sendRefusal = read ? { ...refusal, reading: true } : refusal;
     if (read) void this.#showChanged(refusal, read);
@@ -820,7 +819,7 @@ export class TillGiveBackDialog extends LitElement {
           ...step,
           sending: this.sending,
           refused: this.sendRefusal,
-          recordOnly: step.confirmed,
+          recordOnly: step.retry && step.confirmed,
           fullInvoice: this.fullInvoice,
           view: this.view,
         },
