@@ -15,7 +15,8 @@ lists what it checks and what it does not.
 
 `@waitron/ui-core` owns the button, input, textarea, card, icon, spinner, icon button, banner, status badge, status dot, disclosure,
 form actions, error summary, dialog, modal, delete dialog, placeholder, failed-read notice and selection bar, plus theme tokens, common styles (the filled field box,
-`fieldStyles`, among them), the tick box drawing (`tickBox`), the styles of a menu's choices (`actionChoiceStyles`), the style that keeps
+`fieldStyles`, among them), the detail list (`detailRow` and `detailListStyles`), the tick box drawing (`tickBox`),
+the styles of a menu's choices (`actionChoiceStyles`), the style that keeps
 Cancel first in a row of buttons that wraps (`choicesBesideClose`) and keyboard helpers.
 Waitron's `@waitron/ui` keeps its existing root and deep component imports as re-exports.
 For a date and time in Cloud, import `formatRecentMinute` from `@waitron/ui-core`. It calls the shared formatter with your locale, time zone and optional reference time.
@@ -3567,7 +3568,8 @@ than `TOUCH_DRAG_MS` and moved less than 2 × `SLOP_PX`.
 
 ### Facts beside their labels
 
-Import `detailRow` and `detailListStyles` from `@waitron/ui-core/detail-list` or `@waitron/ui`.
+In Waitron, import `detailRow` and `detailListStyles` from `@waitron/ui`. In Cloud, use
+`@waitron-io/ui-core/detail-list` once your installed release includes it.
 Include `detailListStyles` with your screen styles and draw each fact with
 `detailRow(label, value)` inside `<dl class="details">`. The label column takes its widest label
 and is muted (`--wt-color-text-muted`); the value takes the rest and wraps anywhere, so a long
