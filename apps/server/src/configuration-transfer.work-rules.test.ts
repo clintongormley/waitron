@@ -129,6 +129,8 @@ it("refuses a file whose profiles or terms the box could not have written, namin
       bundle.modules,
     );
   expect(() => check({})).not.toThrow();
+  // Contracts made before terms existed have none.
+  expect(() => check({ employment_terms: [] })).not.toThrow();
 
   /** The file with its table's first row changed; `again` adds a changed copy under another id. */
   const edit = (table: string, change: Record<string, unknown>, again = false) => {
@@ -139,6 +141,10 @@ it("refuses a file whose profiles or terms the box could not have written, namin
         : [{ ...first, ...change }, ...rest],
     };
   };
+  for (const minutes of [0, 10080])
+    expect(() => check(edit("employment_terms", { minutes_per_week: minutes }))).not.toThrow();
+  expect(() => check(edit("employment_terms", { profile_id: null }))).not.toThrow();
+
   const cases: [ConfigurationBundle["tables"], string][] = [
     [
       edit("rule_profile_versions", { figures: JSON.stringify({ ...figures, siesta: 1 }) }),
@@ -164,17 +170,36 @@ it("refuses a file whose profiles or terms the box could not have written, namin
       "employment_terms.employment_id",
     ],
     [edit("rule_profile_versions", { starts_on: "2026-2-5" }), "rule_profile_versions.starts_on"],
-    [edit("employment_terms", { starts_on: "2026-12-30 " }), "employment_terms.starts_on"],
+    [edit("employment_terms", { starts_on: "2026-12-30 " }, true), "employment_terms.starts_on"],
+    [edit("employment_terms", { starts_on: "2025-12-31" }), "employment_terms.starts_on"],
+    [edit("employment_terms", { starts_on: "2026-01-02" }), "employment_terms.starts_on"],
+    [edit("employment_terms", { full_time: 2 }), "employment_terms.full_time"],
+    [edit("employment_terms", { full_time: true }), "employment_terms.full_time"],
     [edit("employment_terms", { minutes_per_week: 1200.5 }), "employment_terms.minutes_per_week"],
     [edit("employment_terms", { minutes_per_week: "1200.5" }), "employment_terms.minutes_per_week"],
+    [edit("employment_terms", { minutes_per_week: -1 }), "employment_terms.minutes_per_week"],
+    [edit("employment_terms", { minutes_per_week: 10081 }), "employment_terms.minutes_per_week"],
+    [edit("employment_terms", { profile_id: crypto.randomUUID() }), "employment_terms.profile_id"],
+    [
+      edit("rule_profile_versions", { profile_id: crypto.randomUUID() }),
+      "rule_profile_versions.profile_id",
+    ],
+    [
+      edit("rule_profiles", { name: "Bar", name_folded: "bar" }, true),
+      "rule_profile_versions.profile_id",
+    ],
+    [edit("rule_profiles", { revision: 0 }), "rule_profiles.revision"],
+    [edit("rule_profiles", { revision: 1.5 }), "rule_profiles.revision"],
+    [edit("rule_profiles", { name: "", name_folded: "" }), "rule_profiles.name"],
+    [edit("rule_profiles", { name: "Kitchen " }), "rule_profiles.name"],
     [edit("rule_profiles", { name_folded: "other" }), "rule_profiles.name_folded"],
     [
       edit("rule_profiles", { name: "KITCHEN", name_folded: "kitchen" }, true),
       "rule_profiles.name_folded",
     ],
   ];
-  for (const [tables, field] of cases)
-    expect(() => check(tables), field).toThrow(
-      expect.objectContaining({ code: "setup.request_invalid", params: { field } }),
-    );
+  for (const [index, [tables, field]] of cases.entries())
+    expect
+      .soft(() => check(tables), `case ${index}: ${field}`)
+      .toThrow(expect.objectContaining({ code: "setup.request_invalid", params: { field } }));
 });

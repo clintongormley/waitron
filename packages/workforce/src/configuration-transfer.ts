@@ -31,7 +31,7 @@ function checkRules(
   }
 }
 
-function checkDay(table: string, value: unknown): void {
+function checkDay(table: string, value: unknown): asserts value is string {
   if (typeof value !== "string" || !isCalendarDate(value)) refuse(`${table}.starts_on`);
 }
 
@@ -45,30 +45,52 @@ function refuseRepeated(table: string, rows: readonly Row[], columns: readonly s
   }
 }
 
+function isWholeNumber(value: unknown, from: number, to: number): boolean {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= from && value <= to;
+}
+
 function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): void {
   const profiles = tables.rule_profiles ?? [];
-  for (const { name, name_folded: folded } of profiles)
-    if (typeof name !== "string" || folded !== foldForUniqueness(name))
-      refuse("rule_profiles.name_folded");
+  for (const { name, name_folded: folded, revision } of profiles) {
+    if (typeof name !== "string" || name === "" || name !== name.trim())
+      refuse("rule_profiles.name");
+    if (folded !== foldForUniqueness(name)) refuse("rule_profiles.name_folded");
+    if (!isWholeNumber(revision, 1, Infinity)) refuse("rule_profiles.revision");
+  }
   refuseRepeated("rule_profiles", profiles, ["name_folded"]);
+  const profileIds = new Set(profiles.map(({ id }) => id));
 
   const versions = tables.rule_profile_versions ?? [];
-  for (const { starts_on: startsOn, figures } of versions) {
+  for (const { profile_id: profile, starts_on: startsOn, figures } of versions) {
+    if (!profileIds.has(profile)) refuse("rule_profile_versions.profile_id");
     checkDay("rule_profile_versions", startsOn);
     checkRules("rule_profile_versions", "figures", figures, parseRuleFigures);
   }
   refuseRepeated("rule_profile_versions", versions, ["profile_id", "starts_on"]);
+  if (new Set(versions.map((version) => version.profile_id)).size < profileIds.size)
+    refuse("rule_profile_versions.profile_id");
 
-  const contracts = new Set((tables.employments ?? []).map(({ id }) => id));
+  const contractStarts = new Map(
+    (tables.employments ?? []).map(({ id, start_date: startDate }) => [id, startDate]),
+  );
+  const firstTerms = new Map<unknown, string>();
   const terms = tables.employment_terms ?? [];
-  for (const { employment_id: contract, differences, ...term } of terms) {
+  for (const { employment_id: contract, starts_on: startsOn, ...term } of terms) {
     // `afterImport` deletes terms without a contract, so the foreign key would not notice.
-    if (!contracts.has(contract)) refuse("employment_terms.employment_id");
-    checkDay("employment_terms", term.starts_on);
-    if (!Number.isInteger(term.minutes_per_week)) refuse("employment_terms.minutes_per_week");
-    checkRules("employment_terms", "differences", differences, parseRuleDifferences);
+    if (!contractStarts.has(contract)) refuse("employment_terms.employment_id");
+    checkDay("employment_terms", startsOn);
+    if (term.full_time !== 0 && term.full_time !== 1) refuse("employment_terms.full_time");
+    if (!isWholeNumber(term.minutes_per_week, 0, 10080))
+      refuse("employment_terms.minutes_per_week");
+    if (term.profile_id !== null && !profileIds.has(term.profile_id))
+      refuse("employment_terms.profile_id");
+    checkRules("employment_terms", "differences", term.differences, parseRuleDifferences);
+    const first = firstTerms.get(contract);
+    if (first === undefined || startsOn < first) firstTerms.set(contract, startsOn);
   }
   refuseRepeated("employment_terms", terms, ["employment_id", "starts_on"]);
+  for (const [contract, first] of firstTerms)
+    if (first !== contractStarts.get(contract)) refuse("employment_terms.starts_on");
 }
 
 export const WORKFORCE_CONFIGURATION_TRANSFER = {
