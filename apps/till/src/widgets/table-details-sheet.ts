@@ -279,7 +279,7 @@ export class TillTableDetailsSheet extends LitElement {
       ${row("allergy", "allergy.title", allergy)}
       ${kitchenNoteActionRow(party.kitchenNote.note, (_, action) => choose(action), this.billBusy)}
       ${row("guests", "table.action_guests", party.guestCount)}
-      ${row("name", "table.action_name", party.name)}
+      ${row("name", "table.action_name", party.name)} ${row("booking", "found_booking.title")}
       ${billRequestRow(requested, this.billBusy, (_, checked) => this.requestPartyBill?.(party, checked), true)}
       ${row("move", "table.action_move_to_table")}
       ${offersLayoutJoin ? nothing : row("join", "table.action_join")}

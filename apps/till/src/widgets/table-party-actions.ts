@@ -41,6 +41,7 @@ const actionIcons: Partial<Record<StringKey, string>> = {
   "table.move_station_heading": "menu-move",
   "table.action_move_dishes": "menu-open",
   "table.action_move_to_table": "menu-open",
+  "found_booking.title": "calendar",
   "table.action_name": "table-tag",
   "counter.cancel_collection": "menu-undo",
   "counter.cancel_order": "menu-cancel",

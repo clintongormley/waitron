@@ -9,7 +9,6 @@ import type { GuestShare } from "./guest-share.js";
 import { guestBillPanel, type GuestBillActions, type GuestPayState } from "./bill-pay-guest.js";
 import { amountPay } from "./amount-pay.js";
 import type { PayWay } from "./bill-pay-confirmation.js";
-import type { BookingTakeOff } from "./booking-payments-pay.js";
 import {
   itemsField,
   itemsReceiptWarning,
@@ -76,7 +75,6 @@ export interface EntryOptions extends ChargeOptions {
   quietMethod(method: "cash" | "manual"): void;
   requestClose(): void;
   sharePay(): boolean;
-  takeOffAction(): BookingTakeOff;
   quietTip(): boolean;
   rowOpen(): boolean;
   selectedAmount(): PayAmountName | null;
@@ -230,7 +228,7 @@ export class BillPayEntry {
   }
 
   quietPay(): TemplateResult {
-    const busy = this.pay.busy || this.opts.takeOffAction().sending;
+    const busy = this.pay.busy;
     const devices = () =>
       payDeviceSheet(this.pay, busy || this.pay.confirmationLocked, (open) =>
         this.opts.setRowOpen(open),
@@ -473,10 +471,6 @@ export class BillPayEntry {
         else this.opts.requestClose();
       },
       equipment: devices(),
-      above:
-        sharePay || reviewItems || reviewingAmount
-          ? nothing
-          : this.opts.takeOffAction().list(this.pay.balance, busy),
       amount:
         waiting && this.pay.balance
           ? this.opts.money(this.pay.balance.reserved)

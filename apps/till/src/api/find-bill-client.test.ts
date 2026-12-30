@@ -361,3 +361,19 @@ it("sends the source revision and corrected group when moving", async () => {
     submissionId: "s",
   });
 });
+
+it("sends a table choice without inventing a list of waiting payments", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response({ workingOrderId: "bill" }));
+  const target = {
+    partyId: "party",
+    expectedPartyRevision: 4,
+    previousBookingId: "old",
+    fromTableId: "t9",
+    paid: null,
+  };
+  await new TillApi("", fetcher).assignBookingPayments({ id: "next" }, target, "submit");
+  expect(JSON.parse(String(fetcher.mock.calls[0]![1]?.body))).toEqual({
+    ...target,
+    submissionId: "submit",
+  });
+});

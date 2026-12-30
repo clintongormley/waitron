@@ -29,7 +29,7 @@ import {
 } from "../widgets/table-party-actions.js";
 
 export type TablePartyAction =
-  "allergy" | "kitchen-note" | "guests" | "name" | "move" | "join" | "split-table";
+  "allergy" | "kitchen-note" | "guests" | "name" | "booking" | "move" | "join" | "split-table";
 
 function orderMenuTable(
   tables: readonly TableState[],
@@ -144,7 +144,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
           ? note
           : html` ${row("allergy", "allergy.title", allergySummary(allergy))} ${note}
             ${row("guests", "table.action_guests", party.guestCount)}
-            ${row("name", "table.action_name", party.name)}
+            ${row("name", "table.action_name", party.name)} ${row("booking", "found_booking.title")}
             ${billRequestRow(requested, commandBusy, requestBill)}`
       }
       ${row("move", "table.action_move_to_table")} ${row("join", "table.action_join")}

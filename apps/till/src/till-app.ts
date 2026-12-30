@@ -151,6 +151,7 @@ import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
 import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
 import { tillAppSheets } from "./till-app-styles.js";
 import type { FindBillCloseDetail, FindBillPayDetail } from "./widgets/find-bill-dialog.js";
+import { TableBookingPicker } from "./widgets/table-booking-picker.js";
 import { payWholeAfterAnswer } from "./state/payment-allergy.js";
 import { sendWholePayment } from "./state/whole-payment.js";
 import { WholeBillPay } from "./state/whole-bill-pay.js";
@@ -5889,6 +5890,7 @@ export class TillApp extends TillStartup {
       tipsEnabled: () => this.tipsEnabled,
     };
   }
+  readonly #bookingPicker = new TableBookingPicker(this.viewOptions);
   readonly #payViews = new TillPayViews(this.viewOptions);
   readonly #bodies = new TillScreenBodies(this.viewOptions, this.#payViews);
   #canChooseKitchenDevice(): boolean {
@@ -6122,7 +6124,7 @@ export class TillApp extends TillStartup {
       ${this.leave.confirmation()} ${this.#transfers.renderCopy()}
       ${this.#waitingKitchenNote.renderWaitingKitchenNote()}
       ${this.#ownTime.renderAttendanceEditors()} ${this.#ownTime.renderClockOut()}
-      ${this.#tableAllergy.render()} ${this.#heldOrderMove.render()}
+      ${this.#bookingPicker.render()} ${this.#tableAllergy.render()} ${this.#heldOrderMove.render()}
       ${
         conflicts !== null && conflicts.current()
           ? keyed(
@@ -6318,6 +6320,7 @@ export class TillApp extends TillStartup {
         @split-table-leave=${() => this.#tableSplit.leaveSplitRead()}
         @split-table=${(event: Event) => void this.#tableReads.ownBillsChange(() => this.#tableSplit.onSplitTable(event))}
         @split-refusal-declined=${(event: Event) => this.#tableSplit.onSplitRefusalDeclined(event)}
+        @choose-booking=${() => this.#bookingPicker.open()}
         @name-party=${(event: Event) => void this.#tableBillActions.onNameParty(event)}
         @name-bill=${(event: Event) => void this.#tableBillActions.onNameBill(event)}
         @guests-party=${(event: Event) => void this.#tableBillActions.onGuestsParty(event)}

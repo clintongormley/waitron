@@ -1,3 +1,4 @@
+import { formMessage, formMessageStyles } from "@waitron/ui";
 import type { FloorBookingChoice } from "@waitron/module";
 import { formatMoney, searchBy } from "@waitron/shared";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
@@ -8,6 +9,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { trackDialog } from "./track-dialog.js";
 
 export const bookingPickerStyles = [
+  formMessageStyles,
   emptyReadMessageStyles,
   css`
     .booking-search,
@@ -40,6 +42,7 @@ export function bookingPicker(
   query: string,
   search: (value?: string) => void,
   choose: (booking: FloorBookingChoice) => void,
+  extra?: { clear?: unknown; notice: unknown; refusal: string; busy: boolean },
 ) {
   const found = searchBy(query, choices, (b) => [b.name, b.phone, b.tableLabel, b.time].join(" "));
   const title = t("seat.which");
@@ -71,11 +74,14 @@ export function bookingPicker(
         ></wt-input>
       </div>
       ${
-        found.length
+        extra?.notice ??
+        (found.length || extra?.clear
           ? html`<div class="booking-rows">
+              ${extra?.clear}
               ${found.map(
                 (b) =>
                   html`<wt-answer-row
+                    ?disabled=${extra?.busy}
                     .label=${b.name}
                     .description=${[b.time, fill(t(b.partySize === 1 ? "seat.booking_guests_one" : "seat.booking_guests_many"), { n: String(b.partySize) }), b.tableLabel ?? t("department_transfer.no_table")].join(" · ")}
                     .amount=${b.paid ? fill(t("table.split_bill_part_paid"), { amount: formatMoney(b.paid, currentLocale()) }) : ""}
@@ -83,8 +89,9 @@ export function bookingPicker(
                   ></wt-answer-row>`,
               )}
             </div>`
-          : emptyReadMessage(t(choices.length ? "find_page.none" : "seat.empty"))
+          : emptyReadMessage(t(choices.length ? "find_page.none" : "seat.empty")))
       }
+      ${extra?.refusal ? html`<div class="booking-search">${formMessage(extra.refusal)}</div>` : null}
     </wt-full-screen-panel>
   </wt-dialog>`;
 }
