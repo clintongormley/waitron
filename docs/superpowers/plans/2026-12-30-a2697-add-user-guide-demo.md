@@ -63,7 +63,7 @@ The steps before this one add a sentence for each control as they land. This par
   - how you give time off: plan fewer hours; nothing has to be marked;
   - what happens in a month that ends short: the hours come off what is owed, and otherwise are to be made up; by when; that they lapse, and that Waitron takes nothing off pay; that the month's end is only foreseen once the rota is published up to it;
   - Pay or time off?, Add to payroll…, and that Waitron pays nobody;
-  - holidays left, and carrying them into the next year;
+  - holidays left, that days not taken go into the next year by themselves, that they are not simply lost, and that they cannot be paid while somebody still works there;
   - somebody who leaves.
 - **Download for payroll** `{#payroll-download}`: what the file has, that its hours are in decimals (12 h 20 min is 12.33), what "so far" means, and that it holds no pay.
 - **Close monthly hours** names the payroll download and what still changes after closing.
