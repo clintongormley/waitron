@@ -65,6 +65,13 @@ it("links the monthly close date to Venue settings for an editor", async () => {
   await record(m.root);
   expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("5 Feb 05:00");
   expect(m.root.textContent).toContain("Month closes");
+  m.host.style.setProperty("--wt-font-size-sm", "13px");
+  m.host.style.setProperty("--wt-color-primary-text", "rgb(4, 5, 6)");
+  const closing = m.root.querySelector("[data-month-close]")!;
+  expect(getComputedStyle(closing).fontSize).toBe("13px");
+  const link = closing.querySelector("wt-button")!;
+  await link.updateComplete;
+  expect(getComputedStyle(link.shadowRoot!.querySelector("a")!).color).toBe("rgb(4, 5, 6)");
   expect(getComputedStyle(m.root.querySelector("[data-month-close]")!).borderTopWidth).toBe("0px");
   expect(m.root.textContent).toContain("The holiday calendar is incomplete.");
   expect(m.root.querySelector("[name=closeGraceDays]")).toBeNull();
@@ -768,4 +775,19 @@ it("marks a closed month with its actual day even on closing day, without Change
   expect(line.textContent).toContain("Month closed 1 Feb 06:30");
   expect(line.querySelector('wt-icon[name="padlock"]')).toBeTruthy();
   expect(line.querySelector("[href]")).toBeNull();
+});
+
+it("includes the year when the closing day was last year", async () => {
+  const m = await mountManagerHours({
+    monthClose: {
+      graceDays: 3,
+      canEdit: true,
+      scheduledCloseAt: "2025-12-04T04:00:00Z",
+      closedAt: "2025-12-04T04:00:00Z",
+      holidayCoverageComplete: true,
+      timeZone: "Europe/Madrid",
+    },
+  });
+  await record(m.root);
+  expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("4 Dec 2025 05:00");
 });
