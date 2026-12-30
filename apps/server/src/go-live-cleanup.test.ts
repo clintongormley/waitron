@@ -261,7 +261,7 @@ it.each<[string, string, () => Promise<string>, string[]]>([
   ]);
 });
 
-it("removes the slots a new key's confirmation could not, once its pack is saved", async () => {
+it("removes the slots a new key's confirmation left, once its pack is saved", async () => {
   await newKey();
   await pend({ pending: true, carriedKey: 1 });
   const slot = await takenKey(2);
