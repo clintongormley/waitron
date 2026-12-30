@@ -197,12 +197,15 @@ files:
 
 Separate pull request for the Find a bill choice above, as directed by the watcher on 30 December at 03:24. The till test checks that choosing a parked or sent €60 Counter bill from Bills or Seat opens that order with €20 left to pay after a €40 payment. The server test checks the assignment, retry and kitchen state. The watcher’s 06:46 direction on 30 December includes sent orders without receipts, live row states and the Bills refusal box. Keep the bottom bar covered and omit the single-option Bills filter. Closed bills stay with I2c.
 
+The watcher cleared lane N’s two findings on 30 December at 09:00. Open the selected Counter order even when another saved order is on screen, both on a direct press in Bills and after applying a payment. Check that grouped results leave the bill choice open, a lost reply only retries the same bill and a restricted till cannot apply money at another counter.
+
 ```
 Land-check:
-product: 352-352
-tests: 322-322
+product: 352-360
+tests: 322-450
 files:
 - apps/server/src/booking-choice.ts
+- apps/server/src/find-bill-bills.test.ts
 - apps/server/src/find-bill-bills.ts
 - apps/server/src/find-bill-page.ts
 - apps/server/src/guide/ca-ES-valencia/table-service.md
@@ -221,6 +224,7 @@ files:
 - apps/till/src/screens/till-find-bill-screen.ts
 - apps/till/src/screens/till-floor-screen.ts
 - apps/till/src/screens/till-floor-table-dialogs.ts
+- apps/till/src/till-app.ts
 - apps/till/src/till-app-parties.test.ts
 - apps/till/src/till-screen-bodies.ts
 - apps/till/src/widgets/booking-payment-choice.ts
@@ -311,6 +315,8 @@ The range above retains the exception pending L’s answer. With L’s agreement
 </details>
 
 ## I2b · From the table (01–08)
+
+When deciding when a booking finishes, include lane N’s 30 December 08:56 case. Staff apply €10 to a reopened bill, give it back in cash and close the bill. N found that the booking stayed Booked or Seated at both a table and the Counter. The watcher assigned this question here at 09:00.
 
 - [ ] `seat-dialog`, `floor-today-seat-api`. Share **Which booking?** (`booking-picker.ts`) across Seat and both menus. List today’s unseated bookings by time, including late arrivals. Include yesterday’s until business day end. Search name, phone, table and time. Show guests and paid amount. Test retry, empty and freeing the previous table only on confirmation.
 - [ ] `till-app-table-service`, `till-booking-api`. Save immediately on the displayed bill or first open bill from Tables. Keep headcount and name, filling a blank once. Refuse printed-to-pay or busy bills inline. Refresh stale choices. Reuse I3 for another bill, replacement or **No booking**. Restore Booked without a table, retaining party name. Explain refunded or tipped money (§11).
