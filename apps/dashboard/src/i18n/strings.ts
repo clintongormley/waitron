@@ -3066,7 +3066,9 @@ export const en = {
   "servers.standing.removed": "Removed",
   "servers.remove": "Remove from venue",
   "servers.remove_title": "Remove this box from the venue?",
-  "servers.remove_explanation": "Take this box off the venue. Nothing on the box itself changes.",
+  "servers.remove_explanation": "Take this box off the venue.",
+  "servers.remove_unchanged": "Nothing on the box itself changes.",
+  "servers.wipe_stands": "This does not cancel the wipe you requested.",
   "servers.declare_explanation":
     "Confirm that this spare is switched off, and that nobody is restoring this venue from a backup or switching it to another box right now.",
   "servers.declare_switched_off": "This spare is switched off",
@@ -8762,8 +8764,9 @@ export const es: Record<StringKey, string> = {
   "servers.standing.removed": "Retirado",
   "servers.remove": "Retirar del local",
   "servers.remove_title": "¿Retirar este servidor del local?",
-  "servers.remove_explanation":
-    "Retira este servidor del local. No cambia nada en el propio servidor.",
+  "servers.remove_explanation": "Retira este servidor del local.",
+  "servers.remove_unchanged": "No cambia nada en el propio servidor.",
+  "servers.wipe_stands": "Esto no cancela el borrado que solicitaste.",
   "servers.declare_explanation":
     "Confirma que este servidor de reserva está apagado y que nadie está restaurando este local desde una copia de seguridad ni pasándolo a otro servidor en este momento.",
   "servers.declare_switched_off": "Este servidor de reserva está apagado",

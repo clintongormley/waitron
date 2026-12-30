@@ -56,8 +56,10 @@ export const basqueServers = {
   "servers.standing.removed": "Kenduta",
   "servers.remove": "Kendu lokaletik",
   "servers.remove_title": "Waitron zerbitzari hau lokaletik kendu nahi duzu?",
-  "servers.remove_explanation":
-    "Waitron zerbitzari hau lokaletik kenduko da. Zerbitzariaren beraren datuak eta ezarpenak bere horretan geratuko dira.",
+  "servers.remove_explanation": "Waitron zerbitzari hau lokaletik kenduko da.",
+  "servers.remove_unchanged":
+    "Zerbitzariaren beraren datuak eta ezarpenak bere horretan geratuko dira.",
+  "servers.wipe_stands": "Honek ez du eskatu duzun ezabatzea bertan behera uzten.",
   "servers.declare_explanation":
     "Berretsi ordezko Waitron zerbitzari hau itzalita dagoela eta oraintxe inor ez dela ari lokala segurtasun-kopia batetik leheneratzen edo beste zerbitzari batera aldatzen.",
   "servers.declare_switched_off": "Ordezko Waitron zerbitzari hau itzalita dago",

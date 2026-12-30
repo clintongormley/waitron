@@ -576,6 +576,8 @@ describe("servers screen removal", () => {
     expect(el.shadowRoot!.querySelector("[data-test=remove-address]")!.textContent!.trim()).toBe(
       "https://standby.venue.example:8443",
     );
+    expect(dialog(el).textContent).toContain("Nothing on the box itself changes.");
+    expect(dialog(el).textContent).not.toContain(t("servers.wipe_stands"));
     expect(api.removeServer).not.toHaveBeenCalled();
 
     vi.mocked(api.listServers).mockResolvedValue({ ...afterRemoval, spare: null });
@@ -917,6 +919,29 @@ describe("servers screen clearing", () => {
     await flush(el);
   }
 
+  it.each(["remove", "clear"] as const)(
+    "warns that %s does not cancel an ordered wipe",
+    async (action) => {
+      const id = action === "remove" ? FORMER : REMOVED;
+      const nodes = listing.nodes.map((row) =>
+        row.nodeId === id
+          ? { ...row, removable: action === "remove", reset: "ordered" as const }
+          : row,
+      );
+      const el = await mount(
+        stubApi({ listServers: vi.fn().mockResolvedValue({ ...listing, nodes }) }),
+      );
+      if (action === "remove") await openRemove(el, id);
+      else await openClear(el, id);
+      const warning = deletion(el, action).querySelector(
+        `[data-test=${action}-warning]`,
+      )!.textContent!;
+      expect(warning).toContain("This does not cancel the wipe you requested.");
+      expect(warning).not.toContain("Nothing on the box itself changes.");
+      if (action === "clear") expect(warning).toContain(t("servers.clear_explanation"));
+    },
+  );
+
   it("offers Clear, in a row menu, only on the rows the server marks clearable", async () => {
     const el = await mount(clearApi());
     expect(rowMenu(el, REMOVED)!.querySelector(`[data-test="clear-${REMOVED}"]`)).not.toBeNull();
@@ -962,6 +987,7 @@ describe("servers screen clearing", () => {
     expect(body).toContain(t("servers.no_address"));
     expect(body).not.toContain("44444444");
     expect(body).toContain(t("servers.clear_explanation"));
+    expect(body).not.toContain(t("servers.wipe_stands"));
     expect(api.clearServer).not.toHaveBeenCalled();
 
     vi.mocked(api.listServers).mockResolvedValue({ ...afterClearing, spare: null });
