@@ -30,15 +30,15 @@ Se sobre os botóns do editor ves que cambiou o inicio da xornada comercial, pec
 
 No editor do día especial, escolle o departamento e marca **Pechado** debaixo da data. Ese departamento pechará todo o día e os demais manterán os seus horarios. Se pintas todo o día como Pechado, tamén se marca a caixa. Desmárcaa antes de pintar outro horario.
 
-Para pechar todos os departamentos, marca **Pecha todo o local** debaixo desa data. Desmarca esta caixa para cambiar o peche dun só departamento.
+No móbil, preme o resumo para revisar as datas ou cambiar **Cada ano**. Se hai varias datas, escolle unha na tira. Para pechar todos os departamentos nesa data, marca **Pecha todo o local** enriba do selector de departamento. Desmarca a caixa para editar cada departamento por separado.
 
-En **+ Engade datas…**, un cadrado verde azulado sinala cada data seleccionada. Antes de gardar, comproba cantas datas aparecen sobre **Garda**. No móbil, preme **Engade un nome** nun día novo ou toca o resumo sobre a cuadrícula para ver a lista completa ou cambiar o nome, as datas ou a opción **Cada ano**.
+Preme un horario marcado con ↳ no móbil ou fai clic nun bloque atenuado nunha pantalla máis grande para cambiar o horario da temporada só nesa data. Elimina un período para pechar esa franxa. Elimina o peche para recuperar o horario habitual. Para desfacer todos os cambios desa área e data, escolle **⋮** e logo **Segue a tempada**.
 
 Se un peche de día completo che impide cambiar o inicio da xornada comercial do local, desmarca os peches indicados e garda. Cambia a hora de inicio e volve pintar os peches.
 
 ## Pinta o peche dunha zona {#zone-closures}
 
-No móbil, na semana habitual, escolle a zona baixo o departamento. Escolle un día e preme **Engade horas de peche**.
+No móbil, na semana habitual, escolle a zona baixo o departamento. Escolle un día e preme **Engade horas de peche**. Nun día especial, preme **Engade un horario** e escolle **Aberto** ou **Pechado**.
 
 Na semana habitual ou nun día especial, escolle un **Departamento** e despois unha **Zona**. O texto baixo cada zona indica se segue o horario do departamento. Pinta como **Pechado** todo o tramo en que a zona vai estar pechada, aínda que pase da hora de peche actual do departamento.
 

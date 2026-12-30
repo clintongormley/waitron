@@ -57,12 +57,11 @@ import {
 import type { AddDates, RemoveDates } from "./add-dates-calendar.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import type { PaintChange, PaintColumn, PaintPeriod } from "./paint-grid.js";
-import { paintKeyboardHint, paintRow, paintRowStyles } from "./paint-row.js";
+import { paintRow, paintRowStyles } from "./paint-row.js";
 import {
   painterZonePicker,
   painterZonePickerStyles,
   watchPainterZoneStrips,
-  zoneBrushHint,
 } from "./painter-zone-picker.js";
 import { painterViewSwitch, type PainterAlternate } from "./painter-parts.js";
 import { PeriodEditing } from "./period-editing.js";
@@ -305,6 +304,29 @@ export class SpecialDayPainter extends LitElement {
   /** A period id, {@link ZONE_OPEN}, `null` for Closed, or `undefined` for the first period. */
   @state() private chosen: string | null | undefined = undefined;
   @state() private editing?: HoursEdit;
+  private readonly changeHours = (
+    date: string,
+    _start: string,
+    addition?: Paint,
+    existing?: Paint,
+  ) => {
+    const hour = addition ?? existing;
+    const department = this.department();
+    if (!hour || !department || this.editing || this.saving || this.readOnly) return;
+    const zone = this.zone(department);
+    const owner = zone ? zoneKey(zone.id) : departmentKey(department.id);
+    this.editing = new HoursEdit(
+      this,
+      this.scope?.id,
+      this.seeded + "/" + owner,
+      date,
+      hour,
+      this.columnCutover(date),
+      () => this.closeHours(),
+      !!addition,
+      true,
+    );
+  };
   private closeHours() {
     this.editing?.dispose();
     this.editing = undefined;
@@ -1432,7 +1454,6 @@ export class SpecialDayPainter extends LitElement {
       return phoneArea({ ...area, days: (owner, id) => (ready ? days(owner, id) : []) });
     return painterZonePicker({
       ...area,
-      readOnly: this.readOnly,
       zoneDays: (id) => (ready ? days(department, id) : undefined),
     });
   }
@@ -1531,7 +1552,7 @@ export class SpecialDayPainter extends LitElement {
       aria-label=${t("painter.help")}
       guide-href=${guideHref("opening-hours")}
       guide-label=${t("painter.guide")}
-      >${t(phoneDate ? "special.phone_explain" : zone ? "special.zone_explain" : "special.explain")}</wt-help-tooltip
+      >${t(zone ? "special.zone_explain" : phoneDate ? "special.phone_explain" : "special.explain")}</wt-help-tooltip
     >`;
     if (phoneDate && department) {
       if (this.seasonPending || this.seasonFailed) return notices;
@@ -1540,22 +1561,9 @@ export class SpecialDayPainter extends LitElement {
           <painter-day-list
             .rows=${[{ name: t("hours.closed"), muted: true }]}
           ></painter-day-list>`;
-      const cutover = this.columnCutover(phoneDate);
+
       const changes = this.draft.paint.get(owner!)?.get(phoneDate) ?? [];
       const periods = zone ? this.zonePeriods(department) : this.periods.pots(department);
-      const edit = (hour: Paint, adding = false) => {
-        this.editing = new HoursEdit(
-          this,
-          this.scope?.id,
-          this.seeded + "/" + owner,
-          phoneDate,
-          hour,
-          cutover,
-          () => this.closeHours(),
-          adding,
-          true,
-        );
-      };
       return phoneHours({
         date: phoneDate,
         department,
@@ -1572,7 +1580,10 @@ export class SpecialDayPainter extends LitElement {
         ),
         season: this.underlay(department, zone?.id).get(phoneDate) ?? [],
         chosen: this.effectiveChosen(department, !!zone),
-        edit: locked ? undefined : edit,
+        edit: locked
+          ? undefined
+          : (hour, adding) =>
+              this.changeHours(phoneDate, hour.startsAt, adding ? hour : undefined, hour),
         clear: () => this.setHours(owner!, phoneDate, []),
         copy:
           this.draft.dates.length > 1
@@ -1635,7 +1646,6 @@ export class SpecialDayPainter extends LitElement {
               this.chosen = id;
             },
             newPeriod: zone ? undefined : () => this.periods.open(department),
-            after: zone ? zoneBrushHint(department.name, zone.name) : undefined,
             disabled: stopped,
           })
     }${
@@ -1653,6 +1663,7 @@ export class SpecialDayPainter extends LitElement {
             .closedAllDay=${shut}
             .paintable=${zone ? ZONE_PAINTABLE : undefined}
             .cutover=${this.model.dayCutover}
+            .changeHours=${this.changeHours}
             followSeason
             .copyRefusal=${this.copyRefusal}
             .readOnly=${this.readOnly || stopped}
@@ -1889,16 +1900,7 @@ export class SpecialDayPainter extends LitElement {
     const editable = !this.readOnly && !this.loading && !this.loadFailed;
     const locked = !editable || this.saving;
     const stored = this.specialDayId !== null && !this.loading && !this.loadFailed;
-    const dates = this.draft.dates.map(({ date }) => date);
-    const coverage = format(dates.length === 1 ? "special.covers_one" : "special.covers", {
-      count: String(dates.length),
-      dates: formatDateRuns(dates),
-    });
-    const hint =
-      editable && !this.offered && dates.length > 0 && this.department()
-        ? paintKeyboardHint()
-        : nothing;
-    const scrollHint = this.phone.matches && this.adding;
+    const phoneDatePicker = this.phone.matches && this.adding;
     const refusal = this.refused?.field === "repeatsYearly" ? undefined : this.refused;
     const notice = bottomMessage(this.notice, this.vacated ? t("special.replacement_pending") : "");
     return html`<painter-frame
@@ -1963,11 +1965,8 @@ export class SpecialDayPainter extends LitElement {
               </div>`
             : nothing
         }
-        ${scrollHint ? nothing : hint}
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
-        ${editable && !this.offered && dates.length ? html`<p slot="coverage" data-test="covers" title=${coverage}>${coverage}</p>` : nothing}
-        <div class="body" ?data-date-picker=${scrollHint}>
-          ${scrollHint ? hint : nothing}
+        <div class="body" ?data-date-picker=${phoneDatePicker}>
           ${
             this.phone.matches
               ? html`

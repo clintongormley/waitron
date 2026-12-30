@@ -117,8 +117,6 @@ const en = {
   "special.add_name": "Add a name",
   "special.edit": "Edit special day",
   "special.dates": "Dates",
-  "special.covers_one": "Changes 1 date: {dates}",
-  "special.covers": "Changes {count} dates: {dates}",
   "special.add_dates": "+ Add dates…",
   "special.remove_date": "Remove {date}",
   "special.no_dates": "Add dates to paint them.",
@@ -149,9 +147,9 @@ const en = {
   "special.phone_explain":
     "Hours marked ↳ come from the season. Change one and it applies to this date only. Close the whole venue closes every department.",
   "special.explain":
-    "Each date starts with its season's usual hours, shown faded. Drag down a day to paint the hours you want instead, or drag over a block to replace it. Paint Closed to shut part of a day, or tick Closed under a date to close this department all day. Close the whole venue is separate.",
+    "Faded hours come from the season. Paint over them to change this date only. Close the whole venue closes every department.",
   "special.zone_explain":
-    "The department's hours and this zone's usual closures are shown faded. Drag down a day with Open or Closed to change that part of the day. Paint the whole day Closed to close this zone all day. Close the whole venue is separate.",
+    "This zone starts from its department's hours and its own usual closing times. Add Open or Closed to change part of the day.",
   "season.seasons": "Seasons",
   "season.chip": "{name} · {from} – {to}",
   "season.options": "{label}, options",
@@ -285,15 +283,9 @@ const en = {
   "painter.zone_own": "own hours",
   "painter.zone_opens": "opens {time}",
   "painter.zone_closes": "closes {time}",
-  "painter.zone_hint":
-    "A zone opens with its department. Paint {closed} over the times this zone shuts early or opens late.",
-  "painter.zone_shorter": "{zone}’s hours can only be shorter than {department}’s.",
   "painter.paint": "Paint:",
   "painter.new_period": "Add period",
   "painter.edit_period": "Edit {name}",
-  "painter.hint": "Drag over a block to replace it",
-  "painter.keyboard_keys":
-    "Keyboard: {Tab} to a day, {Enter} to add hours, {←}{→}{↑}{↓} between blocks, {Shift} + {↑}{↓} to move the end, {Delete} to remove.",
   "painter.help": "Help: Painting hours",
   "painter.guide": "Opening hours guide",
   "painter.explain":
@@ -1203,8 +1195,6 @@ const es: Record<keyof typeof en, string> = {
   "special.add_name": "Añadir un nombre",
   "special.edit": "Editar día especial",
   "special.dates": "Fechas",
-  "special.covers_one": "Cambia 1 fecha: {dates}",
-  "special.covers": "Cambia {count} fechas: {dates}",
   "special.add_dates": "+ Añadir fechas…",
   "special.remove_date": "Quitar {date}",
   "special.no_dates": "Añade fechas para pintarlas.",
@@ -1237,9 +1227,9 @@ const es: Record<keyof typeof en, string> = {
   "special.phone_explain":
     "Las horas marcadas con ↳ vienen de la temporada. Si las cambias, solo cambia esta fecha. Cerrar todo el establecimiento cierra todos los departamentos.",
   "special.explain":
-    "Cada fecha empieza con el horario habitual de su temporada, en tenue. Arrastra por un día para pintar el horario que quieras, o sobre un bloque para sustituirlo. Pinta Cerrado para cerrar parte del día, o marca Cerrado bajo una fecha para cerrar este departamento todo el día. Cerrar todo el establecimiento es una opción aparte.",
+    "Las horas atenuadas vienen de la temporada. Pinta encima para cambiar solo esta fecha. Cerrar todo el establecimiento cierra todos los departamentos.",
   "special.zone_explain":
-    "El horario del departamento y los cierres habituales de esta zona aparecen en tenue. Arrastra por un día con Abierto o Cerrado para cambiar ese tramo. Pinta todo el día como Cerrado para cerrar esta zona todo el día. Cerrar todo el establecimiento es una opción aparte.",
+    "Esta zona sigue el horario de su departamento y sus propios cierres habituales. Añade Abierto o Cerrado para cambiar una parte del día.",
   "season.seasons": "Temporadas",
   "season.chip": "{name} · {from} – {to}",
   "season.options": "{label}, opciones",
@@ -1375,15 +1365,9 @@ const es: Record<keyof typeof en, string> = {
   "painter.zone_own": "horario propio",
   "painter.zone_opens": "abre a las {time}",
   "painter.zone_closes": "cierra a las {time}",
-  "painter.zone_hint":
-    "Una zona abre con su departamento. Pinta {closed} en las horas en que cierra antes o abre más tarde.",
-  "painter.zone_shorter": "El horario de {zone} solo puede ser más corto que el de {department}.",
   "painter.paint": "Pintar:",
   "painter.new_period": "Añadir periodo",
   "painter.edit_period": "Editar {name}",
-  "painter.hint": "Arrastra sobre un bloque para sustituirlo",
-  "painter.keyboard_keys":
-    "Teclado: {Tab} para ir a un día, {Intro} para añadir horas, {←}{→}{↑}{↓} para moverte entre bloques, {Mayús} + {↑}{↓} para mover el final y {Supr} para eliminar.",
   "painter.help": "Ayuda: Pintar horarios",
   "painter.guide": "Guía de horarios",
   "painter.explain":
@@ -2545,8 +2529,6 @@ const ca = {
   "special.add_name": "Afegeix un nom",
   "special.edit": "Edita el dia especial",
   "special.dates": "Dates",
-  "special.covers_one": "Canvia 1 data: {dates}",
-  "special.covers": "Canvia {count} dates: {dates}",
   "special.add_dates": "+ Afegeix dates…",
   "special.remove_date": "Treu {date}",
   "special.no_dates": "Afegeix dates per pintar-ne els horaris.",
@@ -2579,9 +2561,9 @@ const ca = {
   "special.phone_explain":
     "Les hores marcades amb ↳ venen de la temporada. Si les canvies, només canvia aquesta data. Tanca tot el local tanca tots els departaments.",
   "special.explain":
-    "Cada data mostra de fons l’horari habitual de la temporada. Arrossega el cursor cap avall en un dia per pintar-hi l’horari que vols o sobre un bloc per substituir-lo. Pinta amb Tancat per tancar una part del dia o marca Tancat sota una data per tancar aquest departament tot el dia. Tanca tot el local és una opció a part.",
+    "Les hores atenuades venen de la temporada. Pinta-hi a sobre per canviar només aquesta data. Tanca tot el local tanca tots els departaments.",
   "special.zone_explain":
-    "De fons es veuen els horaris del departament i els tancaments habituals d’aquesta zona. Arrossega el cursor cap avall en un dia amb Obert o Tancat per canviar aquella franja. Pinta tot el dia amb Tancat per tancar aquesta zona tot el dia. Tanca tot el local és una opció a part.",
+    "Aquesta zona segueix l’horari del seu departament i els seus tancaments habituals. Afegeix Obert o Tancat per canviar una part del dia.",
   "season.seasons": "Temporades",
   "season.chip": "{name} · {from} – {to}",
   "season.options": "{label}, opcions",
@@ -2716,15 +2698,9 @@ const ca = {
   "painter.zone_own": "horari propi",
   "painter.zone_opens": "obre a les {time}",
   "painter.zone_closes": "tanca a les {time}",
-  "painter.zone_hint":
-    "Una zona obre amb el departament. Pinta amb {closed} les franges en què la zona tanca abans o obre més tard.",
-  "painter.zone_shorter": "L’horari de {zone} només pot ser més curt que el de {department}.",
   "painter.paint": "Pinta:",
   "painter.new_period": "Afegeix un període",
   "painter.edit_period": "Edita {name}",
-  "painter.hint": "Arrossega sobre un bloc per substituir-lo",
-  "painter.keyboard_keys":
-    "Teclat: {Tab} per anar a un dia, {Intro} per afegir horaris, {←}{→}{↑}{↓} per passar d’un bloc a l’altre, {Maj} + {↑}{↓} per moure el final i {Supr} per eliminar.",
   "painter.help": "Ajuda per pintar horaris",
   "painter.guide": "Guia dels horaris d’obertura",
   "painter.explain":
@@ -3474,9 +3450,9 @@ const valencian = {
   "special.phone_explain":
     "Les hores marcades amb ↳ venen de la temporada. Si les canvies, només canvia esta data. Tanca tot el local tanca tots els departaments.",
   "special.explain":
-    "Cada data mostra de fons l’horari habitual de la temporada. Arrossega el cursor cap avall en un dia per pintar-hi l’horari que vols o sobre un bloc per substituir-lo. Pinta amb Tancat per tancar una part del dia o marca Tancat sota una data per tancar este departament tot el dia. Tanca tot el local és una opció a part.",
+    "Les hores atenuades venen de la temporada. Pinta-hi damunt per canviar només esta data. Tanca tot el local tanca tots els departaments.",
   "special.zone_explain":
-    "De fons es veuen els horaris del departament i els tancaments habituals d’esta zona. Arrossega el cursor cap avall en un dia amb Obert o Tancat per canviar aquella franja. Pinta tot el dia amb Tancat per tancar esta zona tot el dia. Tanca tot el local és una opció a part.",
+    "Esta zona seguix l’horari del seu departament i els seus tancaments habituals. Afig Obert o Tancat per canviar una part del dia.",
   "season.set_hours": "Definix l’horari",
   "season.add": "Afig una temporada",
   "season.name_taken": "Una altra temporada ja té este nom.",
@@ -3502,8 +3478,6 @@ const valencian = {
   "paint.search_time": "Busca una hora",
   "paint.no_time_matches": "Cap hora coincidix",
   "painter.zone_opens": "obri a les {time}",
-  "painter.zone_hint":
-    "Una zona obri amb el departament. Pinta amb {closed} les franges en què la zona tanca abans o obri més tard.",
   "painter.new_period": "Afig un període",
   "painter.explain":
     "Fes clic en un bloc per a canviar-ne l’horari. Arrossega cap avall en un dia per a pintar el període triat. Amb el teclat: Retorn afig hores, Maj + ↑ ↓ mou el final del bloc i Supr l’elimina.",
@@ -3737,15 +3711,9 @@ const gl = {
   "painter.zone_own": "horario propio",
   "painter.zone_opens": "abre ás {time}",
   "painter.zone_closes": "pecha ás {time}",
-  "painter.zone_hint":
-    "A zona abre co seu departamento. Pinta con «{closed}» as horas nas que a zona pecha antes ou abre máis tarde.",
-  "painter.zone_shorter": "O horario de {zone} só pode ser máis curto ca o de {department}.",
   "painter.paint": "Pinta:",
   "painter.new_period": "Engade un período",
   "painter.edit_period": "Edita {name}",
-  "painter.hint": "Arrastra sobre un bloque para substituílo",
-  "painter.keyboard_keys":
-    "Teclado: {Tab} para ir a un día, {Intro} para engadir un horario, {←}{→}{↑}{↓} para pasar dun bloque a outro, {Maiús} + {↑}{↓} para mover o final e {Supr} para eliminar.",
   "painter.help": "Axuda para pintar horarios",
   "painter.guide": "Guía do horario de apertura",
   "painter.explain":
@@ -4570,8 +4538,6 @@ const gl = {
   "special.add_name": "Engade un nome",
   "special.edit": "Edita día especial",
   "special.dates": "Datas",
-  "special.covers_one": "Cambia 1 data: {dates}",
-  "special.covers": "Cambia {count} datas: {dates}",
   "special.add_dates": "+ Engade datas…",
   "special.remove_date": "Retira {date}",
   "special.no_dates": "Engade datas para marcar os horarios.",
@@ -4603,9 +4569,9 @@ const gl = {
   "special.phone_explain":
     "As horas marcadas con ↳ veñen da temporada. Se as cambias, só cambia esta data. Pechar todo o local pecha todos os departamentos.",
   "special.explain":
-    "Cada data parte do horario habitual da súa temporada, que se amosa atenuado. Arrastra cara abaixo nun día para marcar outro horario ou sobre un bloque para substituílo. Marca Pechado para pechar parte do día ou selecciona Pechado debaixo da data para pechar o departamento todo o día. Pechar todo o local é unha opción á parte.",
+    "As horas atenuadas veñen da temporada. Pinta por riba para cambiar só esta data. Pechar todo o local pecha todos os departamentos.",
   "special.zone_explain":
-    "O horario do departamento e os peches habituais desta zona amósanse atenuados. Arrastra cara abaixo nun día con Aberto ou Pechado para cambiar esa franxa. Marca todo o día como Pechado para pechar a zona todo o día. Pechar todo o local é unha opción á parte.",
+    "Esta zona segue o horario do seu departamento e os seus peches habituais. Engade Aberto ou Pechado para cambiar parte do día.",
   "season.seasons": "Temporadas",
   "season.chip": "{name} · {from} – {to}",
   "season.options": "{label}, opcións",
@@ -5496,16 +5462,9 @@ const eu = {
   "painter.zone_own": "bere ordutegia",
   "painter.zone_opens": "irekiera: {time}",
   "painter.zone_closes": "itxiera: {time}",
-  "painter.zone_hint":
-    "Eremua sailarekin batera irekitzen da. Margotu «{closed}» eremua lehenago ixten edo geroago irekitzen den tarteetan.",
-  "painter.zone_shorter":
-    "«{zone}» eremuaren ordutegia «{department}» sailarena baino laburragoa soilik izan daiteke.",
   "painter.paint": "Margotu:",
   "painter.new_period": "Gehitu zerbitzu-tartea",
   "painter.edit_period": "Editatu {name}",
-  "painter.hint": "Arrastatu bloke baten gainean hura ordezteko",
-  "painter.keyboard_keys":
-    "Teklatua: {Tab} egun batera joateko, {Intro} orduak gehitzeko, {←}{→}{↑}{↓} bloke batetik bestera joateko, {Maius} + {↑}{↓} amaiera mugitzeko eta {Supr} ezabatzeko.",
   "painter.help": "Laguntza: ordutegia margotzea",
   "painter.guide": "Ordutegien gida",
   "painter.explain":
@@ -5652,8 +5611,6 @@ const eu = {
   "special.add_name": "Gehitu izena",
   "special.edit": "Editatu egun berezia",
   "special.dates": "Datak",
-  "special.covers_one": "Data bat aldatuko da: {dates}",
-  "special.covers": "{count} data aldatuko dira: {dates}",
   "special.add_dates": "+ Gehitu datak…",
   "special.remove_date": "Kendu {date}",
   "special.no_dates": "Gehitu datak ordutegia margotzeko.",
@@ -5686,9 +5643,9 @@ const eu = {
   "special.phone_explain":
     "↳ ikurra duten orduak sasoikoak dira. Aldaketek data honetan bakarrik dute eragina. «Itxi lokal osoa» aukerak sail guztiak ixten ditu.",
   "special.explain":
-    "Data bakoitzean, sasoiko ohiko ordutegia lausotuta ageri da. Arrastatu beherantz egunaren gainean beste ordutegi bat margotzeko, edo bloke baten gainean hura ordezteko. Margotu «Itxita» egunaren zati bat ixteko, edo markatu «Itxita» dataren azpian saila egun osoan ixteko. «Itxi lokal osoa» aparteko aukera da.",
+    "Ordu lausoak sasoikoak dira. Margotu haien gainean data hau bakarrik aldatzeko. «Itxi lokal osoa» aukerak sail guztiak ixten ditu.",
   "special.zone_explain":
-    "Sailaren ordutegia eta eremu honetako ohiko itxierak lausotuta ageri dira. Hautatu «Irekita» edo «Itxita» eta arrastatu beherantz egunaren zati hori aldatzeko. Eremua egun osoan ixteko, margotu egun osoa «Itxita» aukerarekin. «Itxi lokal osoa» aparteko aukera da.",
+    "Eremu honek bere sailaren ordutegia eta bere ohiko itxierak ditu abiapuntu. Gehitu «Irekita» edo «Itxita» egunaren zati bat aldatzeko.",
   "season.seasons": "Sasoiak",
   "season.chip": "{name} · {from} – {to}",
   "season.options": "{label}, aukerak",

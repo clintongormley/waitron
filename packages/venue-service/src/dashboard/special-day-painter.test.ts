@@ -1362,7 +1362,7 @@ it("shows the whole date picker while keeping Save in view on a short phone", as
     await settle(painter);
     await details.whenSettled();
     expect(painter.shadowRoot!.querySelector("add-dates-calendar")).not.toBeNull();
-    const hint = part(painter, "hint")!;
+
     const scroller = painter.shadowRoot!.querySelector<HTMLElement>(".body")!;
     const calendar = painter.shadowRoot!.querySelector("add-dates-calendar")!;
     await expect
@@ -1372,11 +1372,11 @@ it("shows the whole date picker while keeping Save in view on a short phone", as
       scroller.getBoundingClientRect().top - 1,
     );
     scroller.scrollTop = 0;
-    const top = hint.getBoundingClientRect().top;
+    const top = calendar.getBoundingClientRect().top;
     const save = saveButton(painter).getBoundingClientRect().top;
     scroller.scrollTop = 100;
     expect(scroller.scrollTop).toBe(100);
-    expect(hint.getBoundingClientRect().top).toBeLessThan(top);
+    expect(calendar.getBoundingClientRect().top).toBeLessThan(top);
     expect(saveButton(painter).getBoundingClientRect().top).toBe(save);
   } finally {
     await page.viewport(...previous);
@@ -1413,9 +1413,7 @@ it("folds a stored day's details on a phone and opens them for a name refusal", 
     expect(button.textContent).toContain("Christmas dinners · 14–⁠15 Dec, 25 Dec · every year");
     expect(lines(button.querySelector('slot[name="heading"]')!)).toHaveLength(1);
     await expect.poll(() => name.checkVisibility()).toBe(false);
-    expect(part(painter, "covers")!.textContent!.trim()).toBe(
-      "Changes 3 dates: 14–⁠15 Dec, 25 Dec",
-    );
+    expect(part(painter, "covers")).toBeNull();
     await userEvent.click(button);
     await expect.poll(() => name.checkVisibility()).toBe(true);
     await typeName(painter, "Dinner");

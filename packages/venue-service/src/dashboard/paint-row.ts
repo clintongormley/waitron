@@ -6,15 +6,6 @@ import type { CalendarColour } from "../hours-types.js";
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 
-export function paintKeyboardHint() {
-  const keyCaps = t("painter.keyboard_keys")
-    .split(/(\{[^}]+\})/)
-    .map((part) => (part.startsWith("{") ? html`<kbd>${part.slice(1, -1)}</kbd>` : part));
-  return html`<p slot="hint" class="keyboard-hint" data-test="hint">
-    ${t("painter.hint")}. ${keyCaps}
-  </p>`;
-}
-
 /** A paint chip: a period, or `id: null` for Closed. */
 export interface PaintPot {
   id: string | null;
@@ -26,24 +17,6 @@ export interface PaintPot {
 
 /** The row of paint chips above a painter's grid; the host also takes `periodColourStyles`. */
 export const paintRowStyles = css`
-  .keyboard-hint {
-    margin: var(--wt-space-1) 0 0;
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    line-height: 1.45;
-  }
-  .keyboard-hint kbd {
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
-    border-block-end-width: var(--wt-field-line-width-active);
-    border-radius: var(--wt-radius-sm);
-    padding-inline: var(--wt-space-1);
-    background: var(--wt-color-bg);
-    color: var(--wt-color-text);
-    font: inherit;
-    font-weight: var(--wt-font-weight-bold);
-    margin-inline: calc(var(--wt-space-1) / 4);
-  }
-
   .paint {
     position: relative;
     display: flex;
@@ -153,7 +126,6 @@ export function paintRow(options: {
   newPeriod?: () => void;
   newLabel?: string;
   newTestId?: string;
-  after?: TemplateResult;
   /** Nothing can be painted yet: every button is disabled and the chips are drawn quiet. */
   disabled?: boolean;
   slot?: string;
@@ -204,7 +176,7 @@ export function paintRow(options: {
           : nothing
       }
     </div>
-    ${options.help ?? nothing}${options.after ?? nothing}
+    ${options.help ?? nothing}
   </div>`;
 }
 

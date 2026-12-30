@@ -8,6 +8,18 @@ import { t } from "./strings.js";
 export const byStart = (cutover: string) => (a: Paint, b: Paint) =>
   stepSpan(a, cutover)[0] - stepSpan(b, cutover)[0];
 
+export function inheritedHours(
+  season: readonly Paint[],
+  changes: readonly Paint[],
+  cutover: string,
+) {
+  // Keep the boundary even when a change names the same period as the season.
+  return changes.reduce<readonly Paint[]>(
+    (remaining, change) => paintStretch(remaining, { ...change, periodId: null }, cutover, true),
+    season,
+  );
+}
+
 export function specialRows(
   season: readonly Paint[],
   changes: readonly Paint[],
@@ -17,11 +29,7 @@ export function specialRows(
   edit?: (hour: Paint) => void,
   add?: (start: string, end: string) => void,
 ): PainterDayRow[] {
-  // Keep the boundary even when a change names the same period as the season.
-  const inherited = changes.reduce<readonly Paint[]>(
-    (remaining, change) => paintStretch(remaining, { ...change, periodId: null }, cutover, true),
-    season,
-  );
+  const inherited = inheritedHours(season, changes, cutover);
   const hours = [...inherited, ...changes].sort(byStart(cutover));
   const rows: PainterDayRow[] = [];
   for (const [index, hour] of hours.entries()) {

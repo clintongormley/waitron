@@ -130,20 +130,16 @@ async function setPaint(el: SpecialDayPainter, date: LocalDate, day: Paint[]) {
 }
 const clear = (el: SpecialDayPainter, date: LocalDate) => setPaint(el, date, []);
 
-it("shows the keyboard hint and saves paint added to one special date", async () => {
+it("saves hours added by keyboard to one special date", async () => {
   const { painter, writes } = await mount();
-  const hint = painter.shadowRoot!.querySelector<HTMLElement>('[slot="hint"] kbd')!;
-  expect(hint?.checkVisibility()).toBe(true);
-  expect(hint.textContent).toBe("Tab");
   chip(painter, "paint-p2").click();
   await settle(painter);
   const root = grid(painter).shadowRoot!;
   root.querySelector<HTMLElement>(`.day[data-column="${DEC_14}"]`)!.focus();
   await userEvent.keyboard("{Enter}");
-  const add = [...root.querySelectorAll(".add-hours:popover-open wt-button")].find(
-    (button) => button.textContent?.trim() === "Add",
-  )!;
-  await userEvent.click(add);
+  const add = part(painter, "apply-hours");
+  expect(add).not.toBeNull();
+  await userEvent.click(add!);
   await settle(painter);
   expect(saveButton(painter).disabled).toBe(false);
   await save(painter, writes);

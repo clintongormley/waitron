@@ -259,17 +259,6 @@ export class SeasonPainter extends LitElement {
         !!addition,
       );
   };
-  private async focusHours(key: string, block?: Paint) {
-    await this.updateComplete;
-    const grid = this.renderRoot.querySelector("paint-grid");
-    if (grid) return grid.focusHours(key, block?.startsAt);
-    const list = this.renderRoot.querySelector("painter-day-list");
-    await list?.updateComplete;
-    const row = list?.shadowRoot?.querySelector<HTMLElement>(
-      `button[data-starts="${block?.startsAt}"]`,
-    );
-    (row ?? this.renderRoot.querySelector<HTMLElement>("[data-test=add-hours]"))?.focus();
-  }
   private closeHours() {
     this.editing?.dispose();
     this.editing = undefined;
@@ -741,9 +730,7 @@ export class SeasonPainter extends LitElement {
       slot: "row",
       zoneId: this.zone(department)?.id,
       disabled: this.saving,
-      readOnly: this.readOnly,
       pick: (value) => this.pick(value),
-      hideHint: true,
       zoneDays: (id) => this.weekDays(department, id),
     });
   }
@@ -925,11 +912,7 @@ export class SeasonPainter extends LitElement {
         this.periods.pots(department),
         !!zone,
         () => this.periods.open(department),
-        (day, block) => {
-          const column = this.editing!.key;
-          this.paint(key, { key: column, day });
-          void this.focusHours(column, block);
-        },
+        (day) => this.paint(key, { key: this.editing!.key, day }),
       )}
       ${this.periods.render(false, this.editing ? t("hours.save") : undefined)}`;
   }

@@ -30,15 +30,15 @@ Si el editor avisa encima de los botones de un cambio en el inicio del día de t
 
 En el editor del día especial, elige el departamento y marca **Cerrado** bajo la fecha. Se cierra ese departamento todo el día y los demás conservan su propio horario. Pintar todo el día como Cerrado también marca esta casilla. Desmárcala antes de pintar un horario nuevo.
 
-Para cerrar todos los departamentos, usa la casilla separada **Cerrar todo el establecimiento** bajo esa fecha. Desmárcala para cambiar el cierre de un departamento.
+En el móvil, pulsa el resumen para revisar las fechas o cambiar **Cada año**. Si hay varias fechas, elige una en la tira. Para cerrar todos los departamentos en esa fecha, marca **Cerrar todo el establecimiento** encima del selector de departamento. Desmarca la casilla para editar cada departamento por separado.
 
-En **Añadir fechas**, un cuadro turquesa marca una fecha seleccionada. Antes de guardar, revisa el número de fechas encima de **Guardar**. En el móvil, usa **Añadir un nombre** en un día nuevo o pulsa el resumen encima de la cuadrícula para ver la lista completa o cambiar el nombre, las fechas o **Cada año**.
+Pulsa un horario marcado con ↳ en el móvil o haz clic en un bloque atenuado en una pantalla más grande para cambiar el horario de la temporada solo en esa fecha. Elimina un período para cerrar esa franja. Elimina el cierre para recuperar el horario habitual. Para deshacer todos los cambios de esa área y fecha, elige **⋮** y luego **Seguir la temporada**.
 
 Si un cierre de día completo impide cambiar la hora de inicio del día del establecimiento, desmarca los cierres indicados y guarda. Cambia la hora de inicio y vuelve a pintar los cierres.
 
 ## Pintar el cierre de una zona {#zone-closures}
 
-En el móvil, en la semana estándar, elige la zona debajo de su departamento. Elige un día y pulsa **Añadir horas de cierre**.
+En el móvil, en la semana estándar, elige la zona debajo de su departamento. Elige un día y pulsa **Añadir horas de cierre**. En un día especial, pulsa **Añadir horas** y elige **Abierto** o **Cerrado**.
 
 En la semana estándar o en un día especial, elige un **Departamento** y luego una **Zona**. El texto debajo de cada zona indica si su horario es distinto. Pinta todo el tramo de **Cerrado** de la zona, aunque termine después del cierre actual de su departamento.
 

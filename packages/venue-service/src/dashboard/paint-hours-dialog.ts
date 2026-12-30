@@ -46,6 +46,17 @@ export class HoursEdit {
     );
   };
 
+  private async focusHours(key: string, block?: Paint) {
+    await this.host.updateComplete;
+    const grid = this.host.renderRoot.querySelector("paint-grid");
+    if (grid) return grid.focusHours(key, block?.startsAt);
+    const list = this.host.renderRoot.querySelector("painter-day-list");
+    await list?.updateComplete;
+    const row = list?.shadowRoot?.querySelector<HTMLElement>(
+      `button[data-starts="${block?.startsAt}"]`,
+    );
+    (row ?? this.host.renderRoot.querySelector<HTMLElement>("[data-test=add-hours]"))?.focus();
+  }
   dispose() {
     this.leave.scope.dispose();
   }
@@ -99,7 +110,7 @@ export class HoursEdit {
     periods: readonly PaintPot[],
     zone: boolean,
     addPeriod: () => void,
-    apply: (next: Paint[], focus?: Paint) => void,
+    apply: (next: Paint[]) => void,
   ) {
     const selected = periods.find((p) => p.id === this.draft.periodId);
     const index = day.findIndex((p) => samePaint([p], [this.original]));
@@ -121,8 +132,9 @@ export class HoursEdit {
       if ((!this.special && !this.adding && index < 0) || (!remove && disabled)) return;
       const next = remove ? rest : changed;
       const near = next.find((p) => stepSpan(p, this.cutover)[1] > start) ?? next.at(-1);
-      apply(next, near);
+      apply(next);
       this.close();
+      void this.focusHours(this.key, near);
     };
     const title = this.adding
       ? closedOnly
