@@ -6851,6 +6851,79 @@ describe("a handheld's zones", () => {
     }
   });
 
+  it.each(["accepted", "withdrawn"] as const)(
+    "opens Earlier from a decline and an older %s request",
+    async (status) => {
+      await pageAt(390, 844);
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      try {
+        const stream = liveReadFixture();
+        const request = {
+          ...pendingTransfer,
+          id: "sent-1",
+          summary: {
+            orderNumber: 11,
+            tabLabel: "Marta",
+            sourceDepartmentName: "Bar",
+            destinationDepartmentName: "Restaurant",
+          },
+        };
+        const older = {
+          ...request,
+          id: "sent-2",
+          tabId: "second",
+          summary: { ...request.summary, orderNumber: 12, tabLabel: "Nora", tableLabel: "Table 3" },
+        };
+        const sent = vi.fn(async () => ({ requests: [request, older] }));
+        const { el } = await mountHandheld(
+          selection(["garden"], "garden"),
+          "phone-portrait",
+          { ...transferApi, listDepartmentSentTransfers: sent, readLiveEvents: stream.read },
+          ["payment.take"],
+        );
+        await vi.waitFor(() => expect(sent).toHaveBeenCalled());
+        asPage(el.parentElement!, el);
+        holdPressClock();
+        sent.mockResolvedValue({
+          requests: [
+            { ...older, status, resolvedAt: "2026-12-30T09:00:00Z" },
+            {
+              ...request,
+              status: "declined",
+              reason: "Closing",
+              resolvedAt: "2026-12-30T09:01:00Z",
+            },
+          ],
+        });
+        stream.event("change", JSON.stringify([{ type: "department_transfer_requests" }]));
+        await vi.advanceTimersByTimeAsync(8001);
+        const toast = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+          "[data-transfer-confirmation]",
+        )!;
+        expect(toast.open).toBe(true);
+        expect(toast.message.replaceAll("\u00a0", " ")).toBe(
+          "Restaurant declined No. 11 · Marta: Closing",
+        );
+        const more = toast.querySelector<HTMLElement>('[slot="action"]')!;
+        expect(more.textContent?.trim()).toBe(
+          status === "accepted" ? "1 more answer" : "1 more transfer",
+        );
+        const panel = el.shadowRoot!.querySelector("till-department-transfers")!;
+        expect(panel.shadowRoot!.querySelector(".notices")).toBeNull();
+        pastEarlyPress(400);
+        more.click();
+        await vi.waitFor(() =>
+          expect(panel.shadowRoot!.querySelector("wt-disclosure")?.open).toBe(true),
+        );
+        expect(panel.shadowRoot!.querySelectorAll("[data-sent]")).toHaveLength(2);
+        expect(el.shadowRoot!.querySelector("[data-transfer-confirmation][open]")).toBeNull();
+      } finally {
+        vi.useRealTimers();
+        await resetPage();
+      }
+    },
+  );
+
   it.each(["here", "elsewhere", "after retry", "from More"])(
     "counts a sent request after three minutes without another read and removes it on withdrawal %s",
     checkWithdrawal,
@@ -7031,15 +7104,25 @@ describe("a handheld's zones", () => {
           listIncomingDepartmentTransfers: vi.fn(async () => ({
             receiving: true,
             count: 1,
-            requests: [pendingTransfer],
+            requests: [
+              {
+                ...pendingTransfer,
+                summary: {
+                  orderNumber: 11,
+                  tabLabel: "Marta",
+                  sourceDepartmentName: "Bar",
+                  destinationDepartmentName: "Restaurant",
+                },
+              },
+            ],
           })),
         },
         ["payment.take"],
       );
       const notice = () =>
-        el
-          .shadowRoot!.querySelector("till-department-transfers")!
-          .shadowRoot!.querySelector("[data-notification=incoming-deli]");
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+          "[data-transfer-confirmation][open]",
+        );
       await vi.waitFor(() => {
         const list = floor(el) ?? counter(el)?.shadowRoot?.querySelector("till-counter-floor");
         expect(list?.shadowRoot?.querySelector("[data-transfer-job=incoming-deli]")).toBeVisible();
@@ -7048,6 +7131,18 @@ describe("a handheld's zones", () => {
       if (room === "bar") {
         await page.getByRole("button", { name: "New order", exact: true }).click();
         await vi.waitFor(() => expect(notice()).toBeVisible());
+        expect(notice()!.message.replaceAll("\u00a0", " ")).toBe(
+          "Move request from Bar: No. 11 · Marta",
+        );
+        const open = notice()!.querySelector<HTMLElement>('[slot="action"]')!;
+        expect(open.textContent?.trim()).toBe("Open");
+        pastEarlyPress(400);
+        open.click();
+        await vi.waitFor(() =>
+          expect(el.shadowRoot!.querySelector("till-department-transfers")?.entry?.requestId).toBe(
+            "incoming-deli",
+          ),
+        );
       }
     } finally {
       await resetPage();
@@ -7109,6 +7204,7 @@ describe("a handheld's zones", () => {
                 : [],
         }));
         const stream = liveReadFixture();
+        if (state === "answered") sent.mockResolvedValueOnce({ requests: [] });
         const room = state === "saved bill" ? "bar" : "garden";
         const { el } = await mountHandheld(
           selection([room], room),
@@ -7121,6 +7217,10 @@ describe("a handheld's zones", () => {
           },
           ["payment.take"],
         );
+        if (state === "answered") {
+          await vi.waitFor(() => expect(sent).toHaveBeenCalled());
+          stream.event("change", JSON.stringify([{ type: "department_transfer_requests" }]));
+        }
         if (state === "failed refresh") {
           await expect.poll(() => incoming.mock.calls.length).toBe(1);
           incoming.mockRejectedValue(new Error("Server down"));
@@ -7188,8 +7288,14 @@ describe("a handheld's zones", () => {
           await slidIn(slideOf(transfers).sheet);
           await page.getByRole("button", { name: "Close", exact: true }).click();
           await expect.poll(() => transfers.open).toBe(false);
-          await page.elementLocator(transfers.shadowRoot!.querySelector("[data-dismiss]")!).click();
-          await expect.poll(() => transfers.shadowRoot!.querySelector("[data-dismiss]")).toBeNull();
+          const notice = () =>
+            el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+              "[data-transfer-confirmation][open]",
+            );
+          expect(notice()?.message).toContain("Closing");
+          pastEarlyPress(400);
+          await page.elementLocator(notice()!.shadowRoot!.querySelector(".close")!).click();
+          await expect.poll(notice).toBeNull();
           await userEvent.click(menu.shadowRoot!.querySelector("button")!);
           await slidIn(actionSheetPart(menu.shadowRoot!));
           await entry.click();

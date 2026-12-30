@@ -1,3 +1,4 @@
+import { transferNotice } from "./department-transfer-notice.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { TillApi } from "../api/client.js";
@@ -132,9 +133,7 @@ describe("A765 visible order table names", () => {
         error: undefined,
       },
     });
-    expect(el.shadowRoot!.querySelector("[data-notification=transfer]")!.textContent).toContain(
-      tableLabel,
-    );
+    expect(transferNotice(transfer)).toContain(tableLabel);
     expect(el.shadowRoot!.querySelector("wt-answer-row")!.label).toContain(tableLabel);
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-view]")!);
     await vi.waitFor(() =>

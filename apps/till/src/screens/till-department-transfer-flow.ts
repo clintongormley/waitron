@@ -1,5 +1,6 @@
+import { transferNotice } from "../widgets/department-transfer-notice.js";
 import type { OrderSheetInsets } from "./table-action-panel-placement.js";
-import { fill, t } from "../i18n/t.js";
+import { countText, fill, t } from "../i18n/t.js";
 import { transferOrderName, type TransferSource } from "./counter-transfer-menu.js";
 import { html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
@@ -111,6 +112,16 @@ export class TillDepartmentTransferFlow {
       changed: () => {
         const previous = this.snapshot;
         const next = monitor.snapshot;
+        if (
+          this.#confirmation &&
+          next.notifications.some(
+            (row) =>
+              !previous?.notifications.some(
+                (old) => old.id === row.id && old.status === row.status,
+              ),
+          )
+        )
+          this.#confirmation = "";
         this.snapshot = next;
         this.#updateJobs();
         if (!this.#signedIn || !monitor.running) return;
@@ -219,6 +230,7 @@ export class TillDepartmentTransferFlow {
   }
 
   readonly open = (event: CustomEvent<TransferEntry | TransferSource | null>) => {
+    this.#earlier = false;
     const source = event.detail;
     const pending =
       source && "tabId" in source
@@ -260,32 +272,38 @@ export class TillDepartmentTransferFlow {
     this.#bounds = rect;
   }
 
-  #renderNotice(snapshot: TransferSnapshot) {
-    const withdrawals = this.#confirmation
+  #earlier = false;
+  #renderNotice(snapshot: TransferSnapshot, jobsVisible: boolean) {
+    const rows = this.#confirmation
       ? []
       : snapshot.notifications
-          .filter((row) => row.status === "withdrawn" && (row.summary || row.localOrderLabel))
+          .filter((row) =>
+            row.status === "pending"
+              ? !jobsVisible
+              : row.status !== "withdrawn" || row.summary || row.localOrderLabel,
+          )
           .sort(
             (a, b) =>
               Date.parse(b.resolvedAt ?? b.createdAt) - Date.parse(a.resolvedAt ?? a.createdAt),
           );
-    const withdrawal = withdrawals[0];
-    const remaining = withdrawals.length - 1;
-    const label = transferOrderName(withdrawal?.summary) ?? withdrawal?.localOrderLabel;
-    const message = label
-      ? fill(t("department_transfer.withdrawn_order"), { order: label })
-      : this.#confirmation;
+    const newest = rows[0];
+    const remaining = rows.length - 1;
+    const message = newest ? transferNotice(newest) : this.#confirmation;
+    const answer = (row: DepartmentTransfer) =>
+      row.status === "accepted" || row.status === "declined";
+    const more = rows.every(answer) ? "more_answers" : "more_transfers";
     return keyed(
-      withdrawal ? withdrawal.id + ":" + remaining : message,
+      newest ? [newest.id, message, remaining, more].join(":") : message,
       html`<wt-toast
         ${ref(this.#watchNotice)}
         data-transfer-confirmation
         tone="info"
         .message=${message}
+        .duration=${newest && newest.status !== "withdrawn" ? 0 : 8000}
         .open=${!!message}
         close-label=${t("department_transfer.close")}
         @wt-close=${() => {
-          if (withdrawal) this.#monitor?.dismiss(withdrawal.id);
+          if (newest) this.#monitor?.dismiss(newest.id);
           else this.#confirmation = "";
           this.#options.host.requestUpdate();
         }}
@@ -296,11 +314,22 @@ export class TillDepartmentTransferFlow {
                 variant="secondary"
                 @click=${() => {
                   this.#queue = true;
-                  for (const row of withdrawals) this.#monitor?.dismiss(row.id);
+                  this.#earlier = rows.some(answer);
+                  for (const row of rows) this.#monitor?.dismiss(row.id);
                 }}
-                >${remaining === 1 ? t("department_transfer.more_transfers_one") : fill(t("department_transfer.more_transfers"), { n: String(remaining) })}</wt-button
+                >${countText(remaining, `department_transfer.${more}`, `department_transfer.${more}_one`)}</wt-button
               >`
-            : nothing
+            : newest?.status === "pending"
+              ? html`<wt-button
+                  slot="action"
+                  variant="secondary"
+                  @click=${() => {
+                    this.#queue = { requestId: newest.id };
+                    this.#monitor?.dismiss(newest.id);
+                  }}
+                  >${t("department_transfer.open_request")}</wt-button
+                >`
+              : nothing
         }</wt-toast
       >`,
     );
@@ -318,7 +347,7 @@ export class TillDepartmentTransferFlow {
         : undefined;
     return this.snapshot === undefined
       ? nothing
-      : html`${this.#renderNotice(this.snapshot)}
+      : html`${this.#renderNotice(this.snapshot, jobsVisible)}
           <till-department-transfers
             .currentTabId=${order?.tabId}
             .orderInsets=${this.#options.orderInsets}
@@ -347,7 +376,7 @@ export class TillDepartmentTransferFlow {
             }}
             @refresh-transfers=${() => this.#monitor?.refresh()}
             .api=${this.#options.host.api}
-            .jobsVisible=${jobsVisible}
+            .earlier=${this.#queue === true && this.#earlier}
             .snapshot=${this.snapshot}
             .showLateSendPrompt=${this.#options.presentLateSend}
             .open=${this.#queue !== false}
@@ -357,10 +386,6 @@ export class TillDepartmentTransferFlow {
               else if (detail?.message) this.#confirmation = detail.message;
               this.#queue = false;
               this.#options.host.requestUpdate();
-            }}
-            @dismiss-transfer=${(event: CustomEvent<{ requestId: string }>) => {
-              event.stopPropagation();
-              this.#monitor?.dismiss(event.detail.requestId);
             }}
           ></till-department-transfers>`;
   }

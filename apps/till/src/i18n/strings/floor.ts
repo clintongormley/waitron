@@ -42,6 +42,16 @@ export const catalanFloor = {
   "departure.left_unpaid": "Sense pagar",
   "department_transfer.move_request": "Sol·licitud de traspàs de {department}",
   "department_transfer.sent_to": "Sol·licitud enviada a {department}: {order}",
+  "department_transfer.move_request_order": "Sol·licitud de traspàs de {department}: {order}",
+  "department_transfer.open_request": "Obre",
+  "department_transfer.accepted_order": "Sol·licitud acceptada per {department}: {order}",
+  "department_transfer.accepted_order_more":
+    "Sol·licitud acceptada per {department}: {order}. {more}",
+  "department_transfer.declined_order": "Sol·licitud rebutjada per {department}: {order}",
+  "department_transfer.declined_order_more":
+    "Sol·licitud rebutjada per {department}: {order}. {more}",
+  "department_transfer.more_answers": "{n} respostes més",
+  "department_transfer.more_answers_one": "1 resposta més",
   "department_transfer.withdrawn_order": "Sol·licitud retirada: {order}",
   "department_transfer.more_transfers_one": "1 sol·licitud més",
   "department_transfer.more_transfers": "{n} sol·licituds més",
@@ -492,6 +502,16 @@ export const galicianFloor = {
   "counter.floor_ready": "Listos para entregar",
   "department_transfer.move_request": "Solicitude de traspaso de {department}",
   "department_transfer.sent_to": "Solicitude enviada a {department}: {order}",
+  "department_transfer.move_request_order": "Solicitude de traspaso de {department}: {order}",
+  "department_transfer.open_request": "Abrir",
+  "department_transfer.accepted_order": "Solicitude aceptada por {department}: {order}",
+  "department_transfer.accepted_order_more":
+    "Solicitude aceptada por {department}: {order}. {more}",
+  "department_transfer.declined_order": "Solicitude rexeitada por {department}: {order}",
+  "department_transfer.declined_order_more":
+    "Solicitude rexeitada por {department}: {order}. {more}",
+  "department_transfer.more_answers": "{n} respostas máis",
+  "department_transfer.more_answers_one": "1 resposta máis",
   "department_transfer.withdrawn_order": "Solicitude retirada: {order}",
   "department_transfer.more_transfers_one": "1 solicitude máis",
   "department_transfer.more_transfers": "{n} solicitudes máis",

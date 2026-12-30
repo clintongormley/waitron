@@ -39,6 +39,17 @@ export const basqueFloor = {
   "counter.floor_ready": "Emateko prest",
   "department_transfer.move_request": "Eskualdaketa-eskaera · Jatorria: {department}",
   "department_transfer.sent_to": "Eskualdaketa-eskaera bidalita · {department}: {order}",
+  "department_transfer.move_request_order":
+    "Eskualdaketa-eskaera · Jatorria: {department} · {order}",
+  "department_transfer.open_request": "Ireki",
+  "department_transfer.accepted_order": "Eskualdaketa-eskaera onartuta · {department}: {order}",
+  "department_transfer.accepted_order_more":
+    "Eskualdaketa-eskaera onartuta · {department}: {order}. {more}",
+  "department_transfer.declined_order": "Eskualdaketa-eskaera baztertuta · {department}: {order}",
+  "department_transfer.declined_order_more":
+    "Eskualdaketa-eskaera baztertuta · {department}: {order}. {more}",
+  "department_transfer.more_answers": "Beste {n} erantzun",
+  "department_transfer.more_answers_one": "Beste erantzun 1",
   "department_transfer.withdrawn_order": "Eskualdaketa-eskaera erretiratuta: {order}",
   "department_transfer.more_transfers_one": "Beste eskualdaketa-eskaera 1",
   "department_transfer.more_transfers": "Beste {n} eskualdaketa-eskaera",

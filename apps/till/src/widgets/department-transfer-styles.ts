@@ -42,10 +42,6 @@ export const departmentTransferStyles = css`
   :host {
     display: block;
   }
-  .notices {
-    padding: var(--wt-space-3) var(--wt-space-4);
-    border-bottom: 1px solid var(--wt-color-border);
-  }
   ul {
     list-style: none;
     padding: 0;

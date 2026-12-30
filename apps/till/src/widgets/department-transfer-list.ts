@@ -61,6 +61,7 @@ export function departmentTransferList(
   snapshot: TransferSnapshot,
   sent: DepartmentTransfer[],
   actions: {
+    earlier: boolean;
     view(id: string): void;
     withdraw(row: DepartmentTransfer): void;
     disabled: boolean;
@@ -103,7 +104,7 @@ export function departmentTransferList(
     ${
       history.length === 0
         ? nothing
-        : html`<wt-disclosure .heading=${t("department_transfer.earlier")}>
+        : html`<wt-disclosure .open=${actions.earlier} .heading=${t("department_transfer.earlier")}>
             <ul>
               ${history.map((row) =>
                 received.has(row)

@@ -1,3 +1,4 @@
+import { transferNotice } from "./department-transfer-notice.js";
 import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -100,19 +101,12 @@ for (const locale of ["en-GB", "es-ES"]) {
             },
             theme,
           );
-          const check = (selector: string, number: number, label: string) => {
-            const text = el.shadowRoot!.querySelector(selector)?.textContent;
-            expect(text).toContain(`${locale === "es-ES" ? "Cuenta" : "Tab"} ${number}`);
-            expect(text).toContain(label);
-            expect(text).toContain("Deli counter / Mostrador");
-            expect(text).toContain("Restaurant desk / Restaurante");
-          };
-          check("[data-notification=incoming-1]", 12, incoming.summary.tabLabel);
-          check("[data-notification=sent-1]", 34, sent.summary.tabLabel);
-          await expectNoA11yViolations(host);
-          await page.screenshot({
-            path: `../../__screenshots__/w101-transfer-summaries/${locale}-${theme}-${width}-notices.png`,
-          });
+          expect(el.shadowRoot!.querySelector(".notices")).toBeNull();
+          expect(transferNotice(incoming)).toContain(incoming.summary.sourceDepartmentName);
+          expect(transferNotice(incoming)).toContain(incoming.summary.tabLabel);
+          expect(transferNotice(sent)).toContain(sent.summary.destinationDepartmentName);
+          expect(transferNotice(sent)).toContain(sent.summary.tabLabel);
+          expect(transferNotice(sent)).toContain(sent.reason);
           el.open = true;
           await el.updateComplete;
           await el.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
@@ -205,21 +199,11 @@ for (const locale of ["en-GB", "es-ES"]) {
           error: undefined,
         },
       });
-      const chips = (selector: string) =>
-        [...el.shadowRoot!.querySelectorAll<HTMLElement>(`${selector} [data-count]`)].map(
-          (chip) => [chip.dataset.count, chip.textContent],
-        );
-      const expected = [
-        ["ordered", words["order_counts.items"].replace("{n}", "5")],
-        ["unsent", words["order_counts.unsent_one"]],
-        ["waiting", words["order_counts.waiting"].replace("{n}", "2")],
-        ["ready", words["order_counts.ready_one"]],
-      ];
-      expect(chips("[data-notification=incoming-1]")).toEqual(expected);
-      expect(el.shadowRoot!.querySelector("[data-notification=sent-1] .counts")).toBeNull();
       el.open = true;
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("wt-answer-row")?.description).toContain(expected[0]![1]);
+      expect(el.shadowRoot!.querySelector("wt-answer-row")?.description).toContain(
+        words["order_counts.items"].replace("{n}", "5"),
+      );
       expect(el.shadowRoot!.querySelector("[data-sent=sent-1] .counts")).toBeNull();
     } finally {
       setLocale(previous);

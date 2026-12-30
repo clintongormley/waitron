@@ -1,3 +1,4 @@
+import { usePressClock, pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 import { asPage } from "../test/page-layout.js";
 import { counterOrderAfterCard, parkedAtCounter } from "../test/till-app-shared.js";
 import { balanceOf } from "../test/bill-pay-app.js";
@@ -5624,6 +5625,15 @@ describe("till-app logout while a request is waiting for the server", () => {
 });
 
 describe("department transfers across operator lifetimes", () => {
+  usePressClock();
+  const transferToast = (el: TillApp) =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+      "[data-transfer-confirmation][open]",
+    );
+  function dismissToast(el: TillApp) {
+    pastEarlyPress(400);
+    transferToast(el)!.shadowRoot!.querySelector<HTMLButtonElement>(".close")!.click();
+  }
   const request = {
     id: "request-1",
     tabId: "tab-1",
@@ -5792,18 +5802,15 @@ describe("department transfers across operator lifetimes", () => {
     const { el } = await mountApp({ ...desk.calls, acceptDepartmentTransfer: accept });
     desk.calls.listDepartmentSentTransfers.mockResolvedValueOnce({ requests: [] });
     await signIn(el);
-    expect(transferRoot(el)?.querySelector("[data-notification=sent-1]")).toBeNull();
+    expect(transferToast(el)?.message ?? "").not.toContain("Closing");
     desk.refresh();
     counter(el)!.openBasket("basket");
     await vi.waitFor(() =>
-      expect(transferRoot(el)?.querySelectorAll("[data-notification]").length).toBe(2),
+      expect(transferToast(el)?.textContent).toContain(t("department_transfer.more_transfers_one")),
     );
-    transferRoot(el)!
-      .querySelector<HTMLElement>("[data-notification=request-1] [data-dismiss]")!
-      .click();
-    await vi.waitFor(() =>
-      expect(transferRoot(el)?.querySelector("[data-notification=request-1]")).toBeNull(),
-    );
+    expect(transferToast(el)?.message).toContain(t("department_transfer.incoming_notice"));
+    dismissToast(el);
+    await vi.waitFor(() => expect(transferToast(el)?.message).toContain("Closing"));
     expect(pendingCount(el)?.textContent).toContain("1");
     await openTransfers(el);
     expect(transferRoot(el)?.querySelectorAll("[data-incoming]").length).toBe(1);
@@ -5813,7 +5820,7 @@ describe("department transfers across operator lifetimes", () => {
     await signIn(el);
     counter(el)!.openBasket("basket");
     await vi.waitFor(() =>
-      expect(transferRoot(el)?.querySelector("[data-notification=request-1]")).not.toBeNull(),
+      expect(transferToast(el)?.message).toContain(t("department_transfer.incoming_notice")),
     );
   });
 
@@ -5838,19 +5845,13 @@ describe("department transfers across operator lifetimes", () => {
     const { el } = await mountApp(desk.calls);
     desk.calls.listDepartmentSentTransfers.mockResolvedValueOnce({ requests: [] });
     await signIn(el);
-    expect(transferRoot(el)?.querySelector("[data-notification=sent-1]")).toBeNull();
+    expect(transferToast(el)?.message ?? "").not.toContain("Closing");
     desk.refresh();
-    await vi.waitFor(() =>
-      expect(transferRoot(el)?.querySelector("[data-notification=sent-1]")?.textContent).toContain(
-        "Closing",
-      ),
-    );
-    transferRoot(el)!
-      .querySelector<HTMLElement>("[data-notification=sent-1] [data-dismiss]")!
-      .click();
+    await vi.waitFor(() => expect(transferToast(el)?.message).toContain("Closing"));
+    dismissToast(el);
     await openTransfers(el);
     expect(transferRoot(el)?.querySelector("[data-sent=sent-1]")?.textContent).toContain("Closing");
-    expect(transferRoot(el)?.querySelector("[data-notification=sent-1]")).toBeNull();
+    expect(transferToast(el)?.message ?? "").not.toContain("Closing");
   });
 
   it("opening an incoming request reads current lines and outstanding kitchen work without accepting", async () => {
@@ -6155,22 +6156,34 @@ describe("department transfers across operator lifetimes", () => {
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
         "wt-toast[data-transfer-confirmation]",
       );
-    expect(confirmation()?.open).toBe(false);
+    expect(confirmation()?.message).toBe(t("department_transfer.incoming_notice"));
     expect(
       transferRoot(el)?.querySelector<HTMLElementTagNameMap["wt-menu-row"]>("wt-menu-row[data-ask]")
         ?.busy,
     ).toBe(true);
     reply();
-    await vi.waitFor(() => expect(confirmation()?.open).toBe(true));
+    await vi.waitFor(() => expect(confirmation()?.message).toContain("Request sent"));
+    expect(confirmation()?.open).toBe(true);
     expect(confirmation()?.message).toBe("Request sent to Restaurant: No. 11 · Ana's lunch");
     expect(transferPanel(el)).toHaveProperty("open", false);
     waiting.mockResolvedValue([]);
     sent.mockResolvedValue({
-      requests: [{ ...row, status: "accepted", currentDepartmentId: "restaurant" }],
+      requests: [
+        {
+          ...row,
+          status: "accepted",
+          currentDepartmentId: "restaurant",
+          resolvedAt: new Date().toISOString(),
+          summary: { ...transferSummary, tableLabel: "Table 3" },
+        },
+      ],
     });
     desk.refresh();
     await vi.waitFor(() => expect(c.counterWaiting).toHaveLength(0));
     expect(transferRoot(el)?.querySelector("[data-ask]")).toBeNull();
+    expect(confirmation()?.message.replaceAll("\u00a0", " ")).toBe(
+      "Restaurant accepted No. 11 · Lunch: Table 3",
+    );
   });
 
   it("requests the selected source tab from the actual shell and reloads its durable sender status", async () => {
@@ -6727,7 +6740,7 @@ describe("department transfers across operator lifetimes", () => {
     const { el } = await mountApp(transfers().calls);
     await signIn(el);
     await counterTransferRows(el);
-    const notice = () => transferRoot(el)?.querySelector("[data-notification=request-1]");
+    const notice = () => transferToast(el);
     await vi.waitFor(() => expect(notice()).toBeNull());
     counter(el)!.openBasket("basket");
     await vi.waitFor(() => expect(notice()).not.toBeNull());

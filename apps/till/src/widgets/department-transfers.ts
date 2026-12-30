@@ -4,7 +4,6 @@ import {
   askSheet,
   departmentTransferList,
   REMINDER_MS,
-  transferSummary,
   withdrawalSheet,
   transferMessage,
   type TransferEntry,
@@ -91,7 +90,7 @@ export class TillDepartmentTransfers extends LitElement {
   @property({ attribute: false }) floorZones: readonly Pick<FloorZone, "id" | "closed">[] = [];
   @property({ attribute: false }) serviceZones: ServiceZoneSummary[] = [];
   @property({ type: Boolean }) open = false;
-  @property({ attribute: false }) jobsVisible = false;
+  @property({ attribute: false }) earlier = false;
   @property({ attribute: false }) entry?: TransferEntry;
   @property({ attribute: false }) currentTabId?: string;
   @property({ attribute: false })
@@ -861,9 +860,6 @@ export class TillDepartmentTransfers extends LitElement {
         },
       );
     }
-    const notices = snapshot.notifications.filter(
-      (row) => row.status !== "withdrawn" && (!this.jobsVisible || row.status !== "pending"),
-    );
     const dialog = this.allergy;
     const list = this.open
       ? html`
@@ -880,6 +876,7 @@ export class TillDepartmentTransfers extends LitElement {
             this.selected !== undefined
               ? nothing
               : departmentTransferList(snapshot, this.#senderRows(), {
+                  earlier: this.earlier,
                   view: (id) => void this.#view(id),
                   withdraw: (row) => {
                     this.actionError = "";
@@ -923,28 +920,6 @@ export class TillDepartmentTransfers extends LitElement {
               }}
             ></till-party-allergy-dialog>`
           : nothing
-      }
-      ${
-        notices.length === 0
-          ? nothing
-          : html`<section class="notices" aria-label=${t("department_transfer.notifications")}>
-              <ul aria-live="polite">
-                ${notices.map(
-                  (row) =>
-                    html`<li data-notification=${row.id}>
-                      ${transferSummary(
-                        row,
-                        snapshot.incoming.some((incoming) => incoming.id === row.id),
-                      )}<wt-button
-                        data-dismiss
-                        variant="secondary"
-                        @click=${() => this.#emit("dismiss-transfer", { requestId: row.id })}
-                        >${t("department_transfer.dismiss")}</wt-button
-                      >
-                    </li>`,
-                )}
-              </ul>
-            </section>`
       }
       ${
         !this.open

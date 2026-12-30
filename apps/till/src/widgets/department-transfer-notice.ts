@@ -1,3 +1,5 @@
+import type { DepartmentTransfer } from "../api/department-transfers-api.js";
+import { transferOrderName } from "../screens/counter-transfer-menu.js";
 import { html, nothing } from "lit";
 import { fill, t } from "../i18n/t.js";
 import { trackDialog } from "./track-dialog.js";
@@ -40,4 +42,28 @@ export function transferLocalCopy(
       ></wt-form-actions
     >
   </wt-dialog>`;
+}
+
+export function transferNotice(row: DepartmentTransfer) {
+  const { summary, status, reason } = row;
+  const order =
+    transferOrderName(
+      summary && status === "accepted" ? { ...summary, tableLabel: undefined } : summary,
+    ) ??
+    row.localOrderLabel ??
+    "";
+  if (status === "withdrawn") return fill(t("department_transfer.withdrawn_order"), { order });
+  if (status === "pending")
+    return summary
+      ? fill(t("department_transfer.move_request_order"), {
+          department: summary.sourceDepartmentName,
+          order,
+        })
+      : t("department_transfer.incoming_notice");
+  if (!summary) return [t(`department_transfer.${status}`), reason].filter(Boolean).join(": ");
+  const more = status === "accepted" ? summary.tableLabel : reason;
+  return fill(
+    t(more ? `department_transfer.${status}_order_more` : `department_transfer.${status}_order`),
+    { department: summary.destinationDepartmentName, order, more: more ?? "" },
+  );
 }
