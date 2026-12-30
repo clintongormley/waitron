@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { codeMessage, setLocale } from "@waitron/dashboard-kit";
 import { droppedNotice } from "./painter-parts.js";
-import { countWords, holderNames, peopleNeeded, STAFFING_STRINGS, tf } from "./strings.js";
+import { countWords, holderNames, peopleNeeded, STAFFING_STRINGS, t, tf } from "./strings.js";
 
 afterEach(() => setLocale("en"));
 
@@ -108,4 +108,8 @@ it("calls a staff role a rol in Spanish, as its page does", () => {
     expect(STAFFING_STRINGS.es[key]).toMatch(/\brol(es)?\b/);
     expect(STAFFING_STRINGS.es[key]).not.toContain("puesto");
   }
+});
+
+it.each(Object.keys(STAFFING_STRINGS))("matches the shift card in %s", (locale) => {
+  expect(countWords("over", 1, locale)).toBe("1 " + t("staffing.rota.over", locale));
 });

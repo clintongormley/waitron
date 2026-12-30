@@ -634,6 +634,11 @@ export class RotaView extends LitElement {
     this.#go(step(this.week, days));
   }
   readonly #swipe = new HorizontalSwipe((by) => {
+    const grid = this.renderRoot.querySelector("rota-day");
+    const marked =
+      this.renderRoot.querySelector<HTMLElement>("[data-count-target]") ??
+      grid?.shadowRoot?.querySelector<HTMLElement>("[data-count-target]");
+    marked?.blur();
     const next = step(this.day, by);
     if (next >= this.week && next <= step(this.week, 6)) this.day = next;
     else {
@@ -781,6 +786,10 @@ export class RotaView extends LitElement {
       this.narrow ? "rota-day" : show.kind === "everyone" ? "rota-by-person" : "rota-by-area",
     )!;
     await grid.updateComplete;
+    if (this.narrow) {
+      const foot = this.renderRoot.querySelector<HTMLElement>(".foot");
+      grid.style.setProperty("--rota-foot-height", `${foot?.offsetHeight ?? 0}px`);
+    }
     if (grid.focusTarget(next)) this.#stepped[kind] = next;
   }
   #labour() {

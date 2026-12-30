@@ -1172,6 +1172,28 @@ const dayHead = (root: ShadowRoot, day: string) =>
   root.querySelector<HTMLElement>(`th[data-day-head="${day}"]`)!;
 
 describe("the Rota's count buttons and day headers", () => {
+  it("shows a counted shift clear of the pinned first column", async () => {
+    await useViewport(640, 800);
+    const el = await mount(undefined, "600px");
+    const root = area(el).shadowRoot!;
+    root.querySelector(".scroll")!.scrollLeft = 300;
+    await userEvent.click(countButton(el, "partly"));
+    const card = root.querySelector("[data-slot=part]")!;
+    expect(card.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      root.querySelector("th")!.getBoundingClientRect().right + 4,
+    );
+  });
+
+  it("shows a counted shift above the pinned Publish bar", async () => {
+    await useViewport(390, 700);
+    const el = await mount(undefined, "358px", { area: "everyone" });
+    await userEvent.click(countButton(el, "over"));
+    const card = q(el, "rota-day")!.shadowRoot!.querySelector("[data-shift=over]")!;
+    expect(card.getBoundingClientRect().bottom + 4).toBeLessThanOrEqual(
+      q(el, "[data-test=foot]")!.getBoundingClientRect().top,
+    );
+  });
+
   it("a mouse click outlines the shift until another click", async () => {
     const el = await mount();
     const card = area(el).shadowRoot!.querySelector<HTMLElement>("[data-shift=over]")!;
@@ -1662,8 +1684,9 @@ describe("the Rota on a phone", () => {
     expect(getComputedStyle(strip(el)[4]!).outlineStyle).toBe("solid");
     expect(strip(el)[4]!.getAttribute("aria-pressed")).toBe("true");
     expect(day(el).businessDay).toBe("2026-12-04");
-    unfilled.click();
+    await userEvent.click(unfilled);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(strip(el)[5]));
+    expect(getComputedStyle(strip(el)[4]!).outlineStyle).toBe("none");
     expect(day(el).businessDay).toBe("2026-12-05");
     unfilled.click();
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(strip(el)[4]));
@@ -1838,6 +1861,14 @@ describe("the Rota on a phone", () => {
       await userEvent.click(strip(el)[n]!);
       await el.updateComplete;
     }
+    it("swiping away clears the previous day's count outline", async () => {
+      const el = await phone(undefined, { area: "everyone" });
+      await userEvent.click(countButton(el, "unfilled"));
+      expect(getComputedStyle(strip(el)[4]!).outlineStyle).toBe("solid");
+      await commands.touchGesture({ at, moveBy: { x: -150, y: 0 } });
+      await vi.waitFor(() => expect(shown(el)).toBe("2026-12-05"));
+      expect(getComputedStyle(strip(el)[4]!).outlineStyle).toBe("none");
+    });
     it("a swipe left shows the next day and a swipe right the day before", async () => {
       const el = await phone();
       await on(el, 1);

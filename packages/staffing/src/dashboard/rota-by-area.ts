@@ -66,6 +66,8 @@ export class RotaByArea extends LitElement {
         min-width: 0;
       }
       .scroll {
+        --first-column: calc(var(--wt-tap-min) * 3);
+        scroll-padding-inline-start: var(--first-column);
         overflow: auto;
         max-width: 100%;
         border: 1px solid var(--wt-color-border);
@@ -99,7 +101,7 @@ export class RotaByArea extends LitElement {
       thead th:first-child {
         position: sticky;
         inset-inline-start: 0;
-        width: calc(var(--wt-tap-min) * 3);
+        width: var(--first-column);
         z-index: 1;
       }
       .card {
@@ -166,6 +168,10 @@ export class RotaByArea extends LitElement {
           var(--wt-field-line-width-active) solid var(--wt-color-focus)
         );
         outline-offset: var(--wt-focus-offset);
+      }
+      [data-count-target] {
+        scroll-margin: var(--wt-space-1);
+        scroll-margin-bottom: calc(var(--wt-space-1) + var(--rota-foot-height, 0px));
       }
       :focus[data-count-target] {
         outline: var(--wt-state-outline);
