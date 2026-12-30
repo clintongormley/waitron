@@ -184,7 +184,7 @@ function requireBodyObject(v: unknown): Record<string, unknown> {
 }
 
 /** The waiting payments the confirmation named; `[]` when it asked nothing. */
-function requirePayments(v: unknown): ConfirmedAdvance[] {
+export function requirePayments(v: unknown): ConfirmedAdvance[] {
   const invalid = () => new AppError("management.request_invalid", { field: "payments" });
   if (!Array.isArray(v)) throw invalid();
   return v.map((entry: unknown) => {
