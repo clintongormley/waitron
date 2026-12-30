@@ -59,11 +59,9 @@ function menuDishes({ lines, copies }: BillMenus): GroupingLine[] {
   );
 }
 
-/**
- * Changes when a set menu, or a dish one can hold, comes, goes, moves, is priced again or is held
- * as it is; when the bill records another set menu, takes a share of another bill's discount or is
- * reopened once paid; and when the venue's invoice languages change.
- */
+/** Changes when a set menu, or a dish one can hold, comes, goes, moves, is priced again or is held as
+ * it is; when the bill records another set menu, takes a share of another bill's discount or is
+ * reopened once paid; and when the venue's invoice languages change. */
 async function standing(tx: Transaction, billId: string, menus: BillMenus): Promise<string> {
   const reopened = await tx
     .select({ id: billReopenings.id })
@@ -119,8 +117,7 @@ export async function readKeptRun(
     : null;
 }
 
-/** The run a cancel on the bill now belongs to: its last one, or one starting here. Null when
- * neither: no discount is on a set menu, or the bill holds a share of another bill's. */
+/** The run a cancel on the bill now belongs to: its last one, or one starting here. */
 export async function openCancelRun(
   tx: Transaction,
   billId: string,
