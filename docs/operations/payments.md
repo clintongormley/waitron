@@ -34,6 +34,11 @@ Choose **Record confirmed outcome**, select the confirmed result, enter the
 provider-confirmation note and manager PIN, then save. Recording a confirmed result describes
 what happened at the provider; it is not a request to take or refund money.
 
+If you record a card refund as **Not refunded**, the box keeps checking for a week
+from the time it sent the request. If the provider gives the pending refund a number,
+the box keeps checking daily after that week. A late confirmation changes the recorded
+outcome. Check the bill before giving cash back, as the guest could receive both refunds.
+
 ## Resolve a held payment with a different amount
 
 Use [Resolve a held card payment](../../apps/server/src/guide/en/modules.md#resolve-held-payment)
