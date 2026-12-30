@@ -128,6 +128,18 @@ export function tipRow(balance: BillMoneyBalance, locale: string) {
     : nothing;
 }
 
+export function phoneRefundDue(balance: BillMoneyBalance) {
+  return !balance.cancelled &&
+    compareDecimal(decimal(balance.outstanding), decimal("0")) > 0 &&
+    balance.payments.some((p) => p.state === "received" && p.held)
+    ? overpaidOf(balance)
+    : null;
+}
+
+export function paidTowardsBill(balance: BillMoneyBalance) {
+  return subtractDecimal(paidOnBill(balance), decimal(phoneRefundDue(balance) ?? "0"));
+}
+
 export function billPayBalance(
   balance: BillMoneyBalance | null,
   locale: string,
@@ -141,7 +153,7 @@ export function billPayBalance(
     <div data-pay-total>${billTotalPair(words["bill_pay.total"], balance.total, locale)}</div>
     ${alreadyRefundedRow(balance, locale)} ${tipRow(balance, locale)}
     <div data-pay-received>
-      ${billTotalPair(words["bill_pay.paid"], paidOnBill(balance), locale)}
+      ${billTotalPair(words["bill_pay.paid"], paidTowardsBill(balance), locale)}
     </div>
     ${
       reservedOf(balance) === null
@@ -152,14 +164,18 @@ export function billPayBalance(
     }
     ${
       over === null
-        ? compareDecimal(decimal(balance.outstanding), decimal("0")) <= 0
-          ? nothing
-          : html`<div data-last data-pay-outstanding>
-              ${billTotalPair(words["bill_pay.outstanding"], balance.outstanding, locale)}
-            </div>`
+        ? nothing
         : html`<div data-last data-pay-overpaid>
             ${billTotalPair(overpaidLabel ?? words["bill_pay.overpaid"], over, locale)}
           </div>`
+    }
+    ${
+      (over === null || phoneRefundDue(balance)) &&
+      compareDecimal(decimal(balance.outstanding), decimal("0")) > 0
+        ? html`<div data-last data-pay-outstanding>
+            ${billTotalPair(words["bill_pay.outstanding"], balance.outstanding, locale)}
+          </div>`
+        : nothing
     }
   </dl>`;
 }

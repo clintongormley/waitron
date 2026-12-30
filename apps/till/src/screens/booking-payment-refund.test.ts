@@ -516,13 +516,12 @@ it.each([
 describe("in the payments of an unpaid bill", () => {
   const takenOffBy = { saleId: "table-sale", invoiceNumber: "A/45" };
   async function openPayments(refundable: string, reopened: Partial<BillBalance> = {}, taken = {}) {
+    const invoice = "takenOffBy" in taken ? { invoiceNumber: "A/45" } : {};
+    const bill = billOf({ hasPayments: true, ...invoice });
+    if (reopened.outstanding) bill.outstanding = reopened.outstanding;
     const api = stubApi({
       getTill: vi.fn().mockResolvedValue(orderTakingTill),
-      getPartyBills: vi
-        .fn()
-        .mockResolvedValue([
-          billOf({ hasPayments: true, ...("takenOffBy" in taken && { invoiceNumber: "A/45" }) }),
-        ]),
+      getPartyBills: vi.fn().mockResolvedValue([bill]),
       getBillBalance: vi.fn().mockResolvedValue(
         balanceOf({
           received: "10.00",
@@ -596,6 +595,9 @@ describe("in the payments of an unpaid bill", () => {
       ],
     });
     const root = tableOrder(el).shadowRoot!;
+    expect.soft(text(root.querySelector("[data-bill-received]"))).toContain("€10.00");
+    expect.soft(root.querySelector("[data-keep-as-tip]")).toBeNull();
+    expect(text(root.querySelector('[data-foot="pay"]'))).toContain("€14.00");
     expect(text(root.querySelector("[data-bill-totals]"))).toContain("Still to pay");
     expect(text(root.querySelector("[data-bill-totals]"))).toContain("€14.00");
     expect(text(root.querySelector(".bill-order-totals"))).toContain(

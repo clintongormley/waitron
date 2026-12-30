@@ -347,7 +347,10 @@ export class TableOrderPaySummary {
       balance.payments.some((payment) => payment.method === "booking_advance")
     )
       return false;
-    return this.#overpaidHere() === null;
+    return (
+      this.#overpaidHere() === null ||
+      (balance?.status === "open" && compareDecimal(decimal(balance.outstanding), decimal("0")) > 0)
+    );
   }
 
   /** Also when new dishes leave a paid bill paid. */

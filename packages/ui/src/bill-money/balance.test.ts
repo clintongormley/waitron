@@ -157,3 +157,13 @@ it("labels the amount owed to a guest in the guest's words", () => {
   render(ui.billPayBalance({ ...bill, overpaid: "19.00" }, "en-GB", "To be returned"), root);
   expect(root.querySelector("[data-pay-overpaid] dt")?.textContent).toBe("To be returned");
 });
+
+it("separates the sold-out refund from money paid towards food", () => {
+  const booking = { ...payment, tip: "0.00" };
+  const phone = { ...booking, applied: "0.00", held: "20.00" };
+  const food = { ...bill, total: "24.00", outstanding: "14.00" };
+  const root = show({ ...food, received: "30.00", overpaid: "20.00", payments: [booking, phone] });
+  expect.soft(root.querySelector("[data-pay-received] dd")?.textContent).toBe("€10.00");
+  expect(root.querySelector("[data-pay-overpaid] dd")?.textContent).toBe("€20.00");
+  expect(root.querySelector("[data-pay-outstanding] dd")?.textContent).toBe("€14.00");
+});

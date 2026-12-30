@@ -492,7 +492,7 @@ it("quotes without a submission id, refuses a stale total on send and hides refu
   await expect(send(stale)).rejects.toMatchObject({
     reply: { status: 409, error: { code: "order.changed", params: changed } },
   });
-  await pendingRefund(seat.tabId, v);
+  await staffRefund(seat.tabId, v);
   expect(await check(body)).toEqual(quote);
   await expect(send(body)).rejects.toHaveProperty("reply", {
     status: 409,
@@ -501,19 +501,21 @@ it("quotes without a submission id, refuses a stale total on send and hides refu
   expect(await firedTicketLineIds(seat.partyId)).toEqual([]);
 });
 
-async function pendingRefund(tabId: string, v: Venue) {
+async function staffRefund(tabId: string, v: Venue, full = false) {
   const billPaymentId = await seedCashWithTip(db, tabId, ALEX);
   await db.insert(refunds).values({
     billPaymentId,
     ...billRefundFields(db, v.cfg.nodeId, billPaymentId),
     submissionId: randomUUID(),
     fingerprint: "refund",
-    appliedAmount: 400,
-    reason: "Awaiting outcome",
+    appliedAmount: full ? 1000 : 400,
+    tipAmount: full ? 100 : 0,
+    reason: "Returned",
     authorizedBy: ALEX,
     requestedBy: ALEX,
     ...v.cfg.origin,
-    state: "pending",
+    state: full ? "completed" : "pending",
+    ...(full && { completedAt: at.toISOString() }),
   });
 }
 
@@ -2988,8 +2990,8 @@ it("charges only the balance after using the remaining booking credit on a secon
   expect(await db.select().from(sales)).toMatchObject([{ total: 1000 }, { total: 2800 }]);
 });
 
-it("reserves a separate bill once the first round uses all the booking credit", async () => {
-  const { visit, deps, id, basket, billId } = await prepaidCheckout(800);
+it.each([false, true])("starts a new bill after credit runs out (draft %s)", async (draft) => {
+  const { visit, deps, id, basket, billId, partyId, v } = await prepaidCheckout(800);
   await withdrawTableOrder(deps, visit.pass, id, true);
   const order = { ...basket, table: { bill: { billId }, party: null }, submissionId: randomUUID() };
   const send = { ...deps, serving: () => true };
@@ -3001,6 +3003,15 @@ it("reserves a separate bill once the first round uses all the booking credit", 
       expectedTotal: "8.00",
     }),
   ).toMatchObject({ table: { bill: { billId } } });
+  if (draft)
+    await inTx((tx) =>
+      saveDraftForTest(tx, partyId, ALEX, {
+        billId,
+        draftId: null,
+        revision: 0,
+        lines: [line(v, "cold")],
+      }),
+    );
   expect(await placeTableOrder(send, visit.pass, order)).toMatchObject({ state: "pay" });
   expect(
     await inTx((tx) => reserveApprovedOrder(tx, deps, visit.pass, order.submissionId)),
@@ -3708,7 +3719,7 @@ it("lifts a decline when staff finish the table", async () => {
 
 it("keeps the order waiting while a refund is underway", async () => {
   const { seat, id, v, deps, visit } = await heldAtSeat();
-  await pendingRefund(seat.tabId, v);
+  await staffRefund(seat.tabId, v);
   expect(await accept(deps, seat.tableId, id)).toMatchObject({
     error: { code: "bill.refund_in_progress" },
   });
@@ -4346,3 +4357,43 @@ it.each([false, true])(
     });
   },
 );
+
+it.each(["failed", "refunded", "received"])(
+  "checks staff money before using credit (%s)",
+  async (state) => {
+    const { visit, billId, pay, v } = await prepaidCheckout();
+    if (state === "failed") {
+      const id = await seedPendingCardPayment(db, billId);
+      await db
+        .update(billPayments)
+        .set({ state: "failed", failedAt: at.toISOString() })
+        .where(eq(billPayments.id, id));
+    } else if (state === "refunded") await staffRefund(billId, v, true);
+    if (state === "received") {
+      await seedCashWithTip(db, billId, ALEX);
+      expect(await pay(visit.pass, "0.00", "30.00")).toMatchObject({
+        payment: { amount: "30.00" },
+      });
+      return;
+    }
+    expect(await pay(visit.pass, "0.00", "30.00")).toMatchObject({
+      status: 409,
+      error: { code: "payment.amount_changed" },
+    });
+    expect(await pay(visit.pass, "0.00", "20.00")).toMatchObject({ payment: { amount: "20.00" } });
+  },
+);
+
+it("keeps the seated bill name when a covered order asks for a new name", async () => {
+  const { visit, deps, id, basket, billId } = await prepaidCheckout();
+  await withdrawTableOrder(deps, visit.pass, id, true);
+  await inTx((tx) => VENUE_SERVICE.setBillName(tx, billId, "Mia"));
+  const result = await placeTableOrder({ ...deps, serving: () => true }, visit.pass, {
+    ...basket,
+    submissionId: randomUUID(),
+    table: { bill: { newBill: { knownSeated: true, name: "Leo" } }, party: null },
+    dishes: basket.dishes.slice(1),
+    expectedTotal: "8.00",
+  });
+  expect(result).toMatchObject({ table: { bill: { billId, name: "Mia" } } });
+});

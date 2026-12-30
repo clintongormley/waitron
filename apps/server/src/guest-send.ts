@@ -816,7 +816,11 @@ async function sendQuoted(
       { ...deps.cfg, origin: { source: "customer", deviceId: null } },
       partyId,
     ));
-  if (order.billName) await VENUE_SERVICE.setBillName(tx, billId, order.billName);
+  if (
+    order.billName &&
+    (!existing || !(await VENUE_SERVICE.readBillIdentities(tx, [billId])).get(billId)?.name)
+  )
+    await VENUE_SERVICE.setBillName(tx, billId, order.billName);
   const { ids: lineIds } = await placeQuoted(tx, deps, order, partyId, billId);
   if (covered && (await releasePaidTableRound(tx, deps.cfg, billId)))
     refuse(409, "order.changed", order.quote);

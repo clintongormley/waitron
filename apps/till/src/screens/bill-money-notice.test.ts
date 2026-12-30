@@ -438,3 +438,23 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-overpaid], [data-give-back], [data-keep-as-tip]")).toBeNull();
   });
 });
+
+it("keeps the phone refund apart when adding an €8 draft to €24 of food", () => {
+  overpaid({
+    draftTotal: "32.00",
+    balance: balance({
+      total: "24.00",
+      received: "30.00",
+      outstanding: "14.00",
+      overpaid: "20.00",
+      payments: [
+        card("10.00"),
+        cardPaymentOf({ id: "phone", entry: "online", applied: "0.00", held: "20.00" }),
+      ],
+    }),
+  });
+  expect(text(host.querySelector("[data-bill-received]"))).toContain("€10.00");
+  expect(text(host)).toContain("€22.00");
+  expect(text(host)).toContain("Phone payment for sold-out dishes");
+  expect(text(host)).toContain("€20.00");
+});

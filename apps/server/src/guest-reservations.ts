@@ -10,6 +10,7 @@ import {
   workingOrderLines,
   orderDrafts,
   billPayments,
+  refunds,
   guestTableOrders,
   type Transaction,
 } from "@waitron/db";
@@ -194,6 +195,16 @@ function roundSeatCriteria(
   const joinedBill =
     selected && "billId" in selected ? bodyId(selected.billId, "billId") : undefined;
 
+  const fullyReturned = exists(
+    tx
+      .select({ id: refunds.billPaymentId })
+      .from(refunds)
+      .where(and(eq(refunds.billPaymentId, billPayments.id), eq(refunds.state, "completed")))
+      .groupBy(refunds.billPaymentId)
+      .having(
+        sql`sum(${refunds.appliedAmount}) = ${billPayments.applied} and sum(${refunds.tipAmount}) = ${billPayments.tip}`,
+      ),
+  );
   const bill = workingOrders;
   return and(
     eq(bill.partyId, partyId),
@@ -221,14 +232,19 @@ function roundSeatCriteria(
             eq(billPayments.workingOrderId, bill.id),
             or(ne(billPayments.method, "booking_advance"), ne(billPayments.state, "received")),
             or(
-              isNull(billPayments.phoneId),
               not(
                 or(
                   eq(billPayments.state, "failed"),
                   and(
                     eq(billPayments.state, "received"),
-                    eq(billPayments.applied, 0),
-                    gt(billPayments.held, 0),
+                    or(
+                      and(
+                        isNotNull(billPayments.phoneId),
+                        eq(billPayments.applied, 0),
+                        gt(billPayments.held, 0),
+                      ),
+                      and(isNull(billPayments.phoneId), fullyReturned),
+                    ),
                   ),
                 )!,
               ),

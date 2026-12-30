@@ -1,6 +1,6 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-button.js";
-import { keepableOverpaid } from "@waitron/ui";
+import { keepableOverpaid, phoneRefundDue, paidTowardsBill } from "@waitron/ui";
 import {
   compareDecimal,
   type Decimal,
@@ -12,7 +12,7 @@ import {
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { cancelledRefundAmount, moneyPlus, paidOnBill } from "../state/bill-payment.js";
+import { cancelledRefundAmount, moneyPlus } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf, refundableOverpaid } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
@@ -145,11 +145,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const back = pending ? null : refundableOverpaid(balance);
   const whole = balance.overpaidInAdvances && balance.overpaid;
   const shownExcess = pending ? null : (full ?? whole ?? excess);
-  const phoneRefund =
-    shownExcess !== null &&
-    difference > 0 &&
-    balance.status === "open" &&
-    balance.payments.some((p) => p.entry === "online" && p.held !== undefined);
+  const phoneRefund = balance.status === "open" ? phoneRefundDue(balance) : null;
   const refundPending = balance.payments.some(({ refunds }) =>
     refunds.some(({ state }) => state === "pending"),
   );
@@ -158,12 +154,15 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const reason = refundPending
     ? codeMessage("bill.refund_in_progress")
     : overpaidChoiceReason(balance, payments);
-  const keep = notice.takesPayment && !refundPending && !pending ? keepableOverpaid(balance) : null;
+  const keep =
+    notice.takesPayment && !phoneRefund && !refundPending && !pending
+      ? keepableOverpaid(balance)
+      : null;
   return html`<div class="bill-order-totals" ?data-overpaid=${shownExcess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
       ${alreadyRefundedRow(balance)} ${tipRow(balance)}
-      ${paid ? html`<div data-bill-received>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>` : nothing}
+      ${paid ? html`<div data-bill-received>${billTotalPair(t("bill_pay.paid"), paidTowardsBill(balance))}</div>` : nothing}
       ${pending ? html`<div>${billTotalPair(t(countedPaid(balance) ? "bill_pay.counted_pending" : "bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
         shownExcess !== null && !phoneRefund
@@ -173,7 +172,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
             : nothing
       }
     </dl>
-    ${phoneRefund ? html`<p class="bill-money-notice">${t("table.sold_out_phone")}</p>` : nothing}
+    ${phoneRefund ? html`<p class="bill-money-notice">${t("table.sold_out_phone")} ${draftTotal === undefined ? nothing : formatMoney(decimal(phoneRefund), currentLocale())}</p>` : nothing}
     ${outcome}
     ${
       notice.balance && !held && (back !== null || keep !== null) && draftTotal === undefined
