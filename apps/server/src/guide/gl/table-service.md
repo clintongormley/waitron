@@ -605,7 +605,7 @@ Escolle a impresora e preme **Imprime en {printer}** ou **Imprime unha copia en 
 dun tícket, imprímese o orixinal se non consta que se imprimise ningún enteiro e é seguro que non chegou por correo;
 se non, sae unha copia marcada. Tamén pode saír unha copia marcada se a conta segue sen pagar, ou se
 o orixinal aínda non se enviou ou está pendente de imprimir.
-A marca **A4** identifica as impresoras de oficina. Antes de ir recoller unha factura completa,
+A marca **A4** identifica as impresoras de oficina. Antes de ir recoller un tícket ou unha factura completa,
 mira no aviso de abaixo a que impresora foi. O navegador lembra por separado a última impresora
 aceptada para Tícket e para Factura. Se xa non está dispoñible, escolle outra. Se só hai unha
 dispoñible ao abrir a lista, xa aparece seleccionada. Escolle **Actualiza as impresoras** se a

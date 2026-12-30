@@ -28,6 +28,14 @@ const readPanel = (el: OrderReprintDialog) =>
 const unreachablePanel = (el: OrderReprintDialog) =>
   el.shadowRoot!.querySelector("[data-test=printers-read-error] [data-stage=unreachable]");
 
+const printNotice = (el: OrderReprintDialog) => {
+  const queued = vi.fn<(message: string) => void>();
+  el.addEventListener("order-print-queued", (event) =>
+    queued((event as CustomEvent<string>).detail),
+  );
+  return queued;
+};
+
 const row: OrderRowDto = {
   kind: "bill",
   id: "bill-1",
@@ -107,6 +115,7 @@ it("prints a receipt on the selected printer and says where it went", async () =
     api,
     row,
   });
+  const queued = printNotice(el);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-combobox")?.options).toHaveLength(2),
   );
@@ -121,7 +130,7 @@ it("prints a receipt on the selected printer and says where it went", async () =
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
   await vi.waitFor(() => expect(api.reprintOrder).toHaveBeenCalledWith("bill-1", "printer-2"));
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain("Receipt A/12 queued for Kitchen."),
+    expect(queued).toHaveBeenCalledExactlyOnceWith("Receipt A/12 queued for Kitchen."),
   );
 });
 
@@ -140,6 +149,7 @@ it("says the invoice the box printed and the printer it was sent to, though anot
     api,
     row: { ...row, invoiceNumber: "A/7" },
   });
+  const queued = printNotice(el);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-combobox")?.options).toHaveLength(2),
   );
@@ -153,9 +163,8 @@ it("says the invoice the box printed and the printer it was sent to, though anot
   );
   finish(QUEUED);
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain("Receipt A/12 queued for Bar printer."),
+    expect(queued).toHaveBeenCalledExactlyOnceWith("Receipt A/12 queued for Bar printer."),
   );
-  expect(el.shadowRoot!.textContent).not.toContain("queued for Kitchen");
 });
 
 it("puts a bill label holding the invoice placeholder, and a printer name holding a replacement pattern, in as written", async () => {
@@ -169,13 +178,14 @@ it("puts a bill label holding the invoice placeholder, and a printer name holdin
     api,
     row: { ...row, orderNumber: null, label: "Terrace {invoice} $&" },
   });
+  const queued = printNotice(el);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
   );
   expect(el.shadowRoot!.textContent).toContain("Bill Terrace {invoice} $&, invoice A/12");
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain("Receipt A/12 queued for Bar printer $&."),
+    expect(queued).toHaveBeenCalledExactlyOnceWith("Receipt A/12 queued for Bar printer $&."),
   );
 });
 
@@ -196,15 +206,12 @@ it.each([
     api,
     row,
   });
+  const queued = printNotice(el);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
   );
   printButton(el).click();
-  await vi.waitFor(() =>
-    expect(
-      [...el.shadowRoot!.querySelectorAll("p[role=status]")].map((line) => line.textContent),
-    ).toEqual([message]),
-  );
+  await vi.waitFor(() => expect(queued).toHaveBeenCalledExactlyOnceWith(message));
 });
 
 it("keeps a refused print open and shows the printer refusal under its control", async () => {
@@ -879,13 +886,6 @@ it("frames the sentence that no printer is available, clear of Refresh printers"
 });
 
 describe("printing a full invoice", () => {
-  const printNotice = (el: OrderReprintDialog) => {
-    const queued = vi.fn<(message: string) => void>();
-    el.addEventListener("order-print-queued", (event) =>
-      queued((event as CustomEvent<string>).detail),
-    );
-    return queued;
-  };
   const BAR_PRINTER = { id: "printer-1", name: "Bar printer", kind: "receipt" as const };
   const OFFICE_PRINTER = { id: "page-1", name: "Office printer", kind: "a4" as const };
   const KITCHEN_PRINTER = { id: "printer-2", name: "Kitchen printer", kind: "receipt" as const };

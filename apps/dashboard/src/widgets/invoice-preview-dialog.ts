@@ -35,6 +35,9 @@ export class InvoicePreviewDialog extends LitElement {
       .paper {
         padding: 1px;
       }
+      wt-toast[open] {
+        margin-block-end: var(--wt-space-3);
+      }
     `,
   ];
 
@@ -166,6 +169,16 @@ export class InvoicePreviewDialog extends LitElement {
             : firstReadNotice(this.readView, copy, () => this.#load(id), true)
         }
         <wt-form-actions slot="footer" .error=${this.downloadError}>
+          <wt-toast
+            slot="above"
+            .open=${this.printNotice !== ""}
+            .message=${this.printNotice}
+            close-label=${t("action.close")}
+            @wt-close=${(event: Event) => {
+              event.stopPropagation();
+              this.printNotice = "";
+            }}
+          ></wt-toast>
           <wt-button
             slot="cancel"
             variant="secondary"
@@ -196,15 +209,6 @@ export class InvoicePreviewDialog extends LitElement {
             >${t("orders.download_pdf")}</wt-button
           >
         </wt-form-actions>
-        <wt-toast
-          .open=${this.printNotice !== ""}
-          .message=${this.printNotice}
-          close-label=${t("action.close")}
-          @wt-close=${(event: Event) => {
-            event.stopPropagation();
-            this.printNotice = "";
-          }}
-        ></wt-toast>
       </wt-modal>
       <dashboard-order-reprint-dialog
         .api=${this.api}

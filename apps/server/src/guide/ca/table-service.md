@@ -538,7 +538,7 @@ Tria la impressora i prem **Imprimeix a {printer}** o **Imprimeix una còpia a {
 d’un tiquet, s’imprimeix l’original si no consta que se n’hagi imprès cap de sencer i és segur que no ha arribat per
 correu; si no, surt una còpia marcada. També pot sortir una còpia marcada si el compte encara no s’ha
 pagat, o si l’original encara no s’ha enviat o està pendent d’imprimir. **A4** identifica una
-impressora d’oficina. Abans d’anar a buscar una factura completa, mira l’avís del peu de la pantalla per saber a quina impressora
+impressora d’oficina. Abans d’anar a buscar un tiquet o una factura completa, mira l’avís del peu de la pantalla per saber a quina impressora
 s’ha enviat. Aquest navegador recorda per separat l’última impressora acceptada per a Tiquet i per a Factura.
 Si la impressora no està disponible, tria’n una altra. Quan obres la llista d’impressores, si només n’hi ha una de disponible,
 ja està seleccionada.
