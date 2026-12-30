@@ -66,6 +66,18 @@ function isWorkerTime(time: TimeEntryRecord): boolean {
   );
 }
 
+/** The day editor reopens added shifts in clock order, even when dinner was entered first. */
+export function proposedArrivalIds(item: CorrectionItem) {
+  return item.changes
+    .flatMap(({ target, at }, i) =>
+      "missingKind" in target && target.missingKind === "in"
+        ? [{ at: Date.parse(at), id: item.requestEntryIds[i]! }]
+        : [],
+    )
+    .sort((a, b) => a.at - b.at)
+    .map(({ id }) => id);
+}
+
 export function originalRequestId(
   id: string,
   receipts: ReadonlyMap<string, AttendanceCommandPayload>,

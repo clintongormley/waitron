@@ -21,6 +21,7 @@ import {
 import {
   projectCorrectionItems,
   originalRequestId,
+  proposedArrivalIds,
   readAttendanceRevision,
   commandDate,
 } from "./attendance-responses.js";
@@ -516,10 +517,12 @@ export async function executeAttendanceCommand(
         replacementSource?.status === "waiting-worker"
           ? replacementSource.changes
           : replacementSource?.workerVersion?.changes;
-      const arrivals =
-        replacementSource?.requestEntryIds
-          .filter((_, i) => targetOf(replacementSource!.changes[i]!) === "in")
-          .slice(0, requested?.filter((change) => targetOf(change) === "in").length ?? 0) ?? [];
+      const arrivals = replacementSource
+        ? proposedArrivalIds(replacementSource).slice(
+            0,
+            requested?.filter((change) => targetOf(change) === "in").length ?? 0,
+          )
+        : [];
       const savedAssignments = await savedTipAssignments(tx, arrivals);
       for (const [index, change] of payload.changes.entries()) {
         if (!("missingKind" in change.target) || change.target.missingKind !== "in") continue;

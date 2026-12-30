@@ -192,6 +192,7 @@ it("quotes the manager once on the last declined time for a break-only request",
 
 it("shows a missing lunch finish and both dinner edits beside the recorded times", () => {
   const host = document.createElement("ul");
+  const time = (hour: string) => "2026-10-13T" + hour + ":00:00Z";
   const item = attendanceItem({
     changes: [
       { target: { missingKind: "out" }, at: "2026-10-13T12:00:00Z", offsetMinutes: 120 },
@@ -199,18 +200,8 @@ it("shows a missing lunch finish and both dinner edits beside the recorded times
       { target: { entryId: "end" }, at: "2026-10-13T20:30:00Z", offsetMinutes: 120 },
     ],
     history: [
-      attendanceEntry({
-        entryId: "start",
-        entryKind: "in",
-        eventAt: "2026-10-13T16:00:00Z",
-        offsetMinutes: 120,
-      }),
-      attendanceEntry({
-        entryId: "end",
-        entryKind: "out",
-        eventAt: "2026-10-13T20:00:00Z",
-        offsetMinutes: 120,
-      }),
+      attendanceEntry({ entryId: "start", entryKind: "in", eventAt: time("16") }),
+      attendanceEntry({ entryId: "end", entryKind: "out", eventAt: time("20") }),
     ],
   });
   render(questionAttendanceProposal("en-GB", item, "Europe/Madrid"), host);

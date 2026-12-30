@@ -1978,3 +1978,39 @@ it("matches an open clock-in at month end to tomorrow's published shift", async 
   ]);
   expect((await managerMonth("2026-02-01")).days[0]?.comparison).toBeUndefined();
 });
+
+it("keeps lunch in Bar and dinner in Deli when dinner was entered first", async () => {
+  await shift("2026-01-04");
+  await listWorker();
+  await listWorker("2026-01-05", "bar", "Bar");
+  const date = "2026-01-05";
+  const at = (hour: number) => date + "T" + hour + ":00:00Z";
+  const pair = (hour: number) =>
+    (["in", "out"] as const).map((missingKind, i) => ({
+      target: { missingKind },
+      at: at(hour + i),
+      offsetMinutes: 0,
+    }));
+  const tip = (hour: number, id: string) => ({
+    entryId: Date.parse(at(hour)),
+    changes: [{ at: 0, departments: [id] }],
+  });
+  const base = { action: "propose" as const, personId: f.personId, date, reason: "Forgot both" };
+  const first = await send(
+    { ...base, changes: [...pair(18), ...pair(12)], tipEdits: [tip(18, "deli"), tip(12, "bar")] },
+    f.manager,
+  );
+  const day = await f.run((tx) =>
+    api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
+  );
+  expect
+    .soft(day.items[0]?.proposedTips)
+    .toEqual([tip(12, "bar").changes, tip(18, "deli").changes]);
+  const next = await send(
+    { ...base, replaces: first.commandId, changes: [...pair(12), ...pair(18)] },
+    f.manager,
+  );
+  const result = await send({ action: "accept", itemId: next.commandId });
+  const saved = await f.run((tx) => savedTipAssignments(tx, result.entryIds));
+  expect(saved.get(result.entryIds[0]!)?.[0]?.departments).toEqual(["bar"]);
+});
