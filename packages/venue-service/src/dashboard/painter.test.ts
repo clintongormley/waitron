@@ -27,6 +27,7 @@ describe("@waitron/venue-service/painter", () => {
     expect({ ...painter }).toEqual({
       PainterFrame,
       PainterDayStrip,
+      PainterDayList: expect.any(Function),
       stepAt,
       stepMinuteAt,
       clockAt,

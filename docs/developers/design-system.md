@@ -2964,7 +2964,12 @@ Pass `days` with a key, a short label, a spoken name including the hours and a l
 blocks. Count each block’s start and end in minutes from the business day’s start.
 Set `selected` to the current key. When you receive `day-pick`, use `event.detail` as the new key.
 
-In `painter-frame`, set `dirty` when the draft changes. Set `invalid` after a failed check to keep Save disabled until the fields are valid. Pass a failed Save in `refusal` and information such as dropped edits in `notice`.
+Import `PainterDayList` from the same package and pass `rows` in business-day order.
+Give each row a `name` and, for part of a day, `times`. Use `colour` for a period,
+`striped` for a zone closure and `muted` for background hours. Supply `open` only
+when the person can change that row. It turns the whole row into a button with a chevron.
+
+In `painter-frame`, set `phoneList` while showing the day list to keep the actions in the footer. In read-only mode the footer offers Close. Set `dirty` when the draft changes. Set `invalid` after a failed check to keep Save disabled until the fields are valid. Pass a failed Save in `refusal` and information such as dropped edits in `notice`.
 For a failed read, put `firstReadNotice` in the header’s `hint` slot, as in `special-day-painter`. The frame draws the refusal with `formMessage` under the
 top bar or, when the buttons move to the phone footer, directly above them.
 

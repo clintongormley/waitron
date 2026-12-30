@@ -16,8 +16,8 @@ import "@waitron/ui/src/components/wt-icon.js";
 import { SPECIAL_DAY_LINE, seasonTintStyles } from "./season-tint.js";
 import { t } from "./strings.js";
 
-export function watchPainterPhone(host: ReactiveControllerHost): MediaQueryList {
-  const query = matchMedia("(width < 720px)");
+export function watchPainterPhone(host: ReactiveControllerHost, sideways = false): MediaQueryList {
+  const query = matchMedia(sideways ? "(width < 720px), (height < 480px)" : "(width < 720px)");
   const update = () => host.requestUpdate();
   host.addController({
     hostConnected: () => query.addEventListener("change", update),
@@ -222,10 +222,10 @@ export class PainterFrame extends LitElement {
   @property() notice = "";
   @property() refusal = "";
   @property() band: PainterBand = "";
-  /** Nothing can be changed, so only ✕ is offered. */
   @property({ type: Boolean }) readOnly = false;
   @property({ type: Boolean }) phoneFooter = false;
 
+  @property({ type: Boolean }) phoneList = false;
   private readonly phone = watchPainterPhone(this);
 
   /** The `actions` slot holds something, which takes the heading's room on a phone. */
@@ -253,7 +253,12 @@ export class PainterFrame extends LitElement {
   }
 
   private actions() {
-    if (this.readOnly) return nothing;
+    if (this.readOnly)
+      return this.phoneList
+        ? html`<wt-button variant="secondary" @click=${() => this.close("cancel")}
+            >${t("painter.close")}</wt-button
+          >`
+        : nothing;
     const action = saveActionState({ isDirty: () => this.dirty });
     return html`<div class="actions">
       <wt-button
@@ -281,7 +286,7 @@ export class PainterFrame extends LitElement {
   }
 
   override render() {
-    const footer = this.phoneFooter && this.phone.matches && !this.readOnly;
+    const footer = this.phoneList || (this.phoneFooter && this.phone.matches && !this.readOnly);
     const coverage = html`<slot class="coverage" name="coverage"></slot>`;
     return html`<wt-modal
       size="full"

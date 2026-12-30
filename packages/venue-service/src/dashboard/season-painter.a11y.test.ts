@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import { registerIcons, setHelpMode } from "@waitron/ui";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import type { SeasonPainter } from "./season-painter.js";
@@ -10,7 +10,9 @@ import "./season-painter.js";
 
 registerIcons({ close: "M3 3l10 10M13 3L3 13" });
 
-afterEach(() => {
+const initialViewport = [window.innerWidth, window.innerHeight] as const;
+afterEach(async () => {
+  await page.viewport(...initialViewport);
   setHelpMode(false);
   cleanup();
   setLocale("en");
@@ -25,7 +27,12 @@ describe.each(["light", "dark"] as const)("season painter (%s)", (theme) => {
     "period dialog",
     "read-only",
     "read-only zone",
+    "read-only phone",
+    "read-only sideways",
   ])("%s", async (state) => {
+    const phone = state === "read-only phone";
+    const sideways = state === "read-only sideways";
+    await page.viewport(phone ? 360 : sideways ? 844 : 1280, phone ? 800 : sideways ? 390 : 900);
     await mountThemed(`<season-painter></season-painter>`, theme);
     const painter = host.querySelector<SeasonPainter>("season-painter")!;
     painter.api = painterApi();
@@ -34,7 +41,19 @@ describe.each(["light", "dark"] as const)("season painter (%s)", (theme) => {
     painter.departmentId = "d1";
     painter.open = true;
     painter.readOnly = state.startsWith("read-only");
-    await settle(painter);
+    if (phone || sideways) {
+      await painter.updateComplete;
+      const list = painter.shadowRoot!.querySelector("painter-day-list")!;
+      await list.updateComplete;
+      expect(list.shadowRoot!.textContent).toContain("Lunch");
+      const strip = painter.shadowRoot!.querySelector("painter-day-strip")!;
+      const box = list.getBoundingClientRect();
+      expect(
+        sideways
+          ? box.left >= strip.getBoundingClientRect().right
+          : box.top >= strip.getBoundingClientRect().bottom,
+      ).toBe(true);
+    } else await settle(painter);
     if (state === "painting help") {
       setHelpMode(true);
       const help = painter.shadowRoot!.querySelector("wt-help-tooltip")!;

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens, captureAppLinks, setHelpMode } from "@waitron/ui";
@@ -23,6 +23,13 @@ import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import "./season-painter.js";
 
 let painter: SeasonPainter | undefined;
+const initialViewport = [window.innerWidth, window.innerHeight] as const;
+beforeAll(async () => {
+  await page.viewport(1280, 900);
+});
+afterAll(async () => {
+  await page.viewport(...initialViewport);
+});
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   setHelpMode(false);
@@ -1410,4 +1417,58 @@ it("✎ opens the period dialog with the department's Floor plan field", async (
       "[name=floorPlanSetId]",
     )!;
   expect(plan.options.map((option) => option.label)).toEqual(["Inherit: House", "House", "Late"]);
+});
+
+it("reads one day at a time on a phone, including gaps and zone closures, without editing", async () => {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  const { painter } = await mount({
+    model: withDays(painterModel(), "d1", {
+      1: [slot("p1", "13:00", "16:00"), slot("p2", "19:00", "01:00")],
+      2: [slot("p1", "12:00", "18:00")],
+    }),
+  });
+  try {
+    await page.viewport(390, 844);
+    painter.readOnly = true;
+    await painter.updateComplete;
+    const root = painter.shadowRoot!;
+    const strip = () => root.querySelector("painter-day-strip");
+    const list = () => root.querySelector("painter-day-list")!;
+    await expect.poll(() => strip()?.days.length).toBe(7);
+    expect(root.querySelector("paint-grid")).toBeNull();
+    expect(chip(painter, "week-summary")).toBeNull();
+    const footer = frame(painter).shadowRoot!.querySelector(".footer");
+    expect(footer?.textContent?.trim()).toBe("Close");
+    expect(footer!.querySelector('[data-test="save"]')).toBeNull();
+    expect(strip()!.days[0]!.name).toContain("Monday");
+    expect(strip()!.days[0]!.blocks[1]).toMatchObject({ start: 780, end: 1140, colour: "red" });
+    expect(list().rows.map(({ name, times }) => [name, times])).toEqual([
+      ["Lunch", "13:00–16:00"],
+      ["Closed", "16:00–19:00"],
+      ["Dinner", "19:00–01:00"],
+    ]);
+    const days = strip()!.shadowRoot!.querySelectorAll("wt-choice-tile");
+    days[1]!.click();
+    await painter.updateComplete;
+    const area = root.querySelector("wt-combobox")!;
+    expect(area.options.map(({ value }) => value)).toEqual(["d1", "zone:z1", "zone:z2"]);
+    area.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "zone:z2" } }));
+    await painter.updateComplete;
+    expect(list().rows.map(({ name, times }) => [name, times])).toEqual([
+      ["Lunch", "12:00–15:00"],
+      ["Closed", "15:00–17:00"],
+      ["Lunch", "17:00–18:00"],
+    ]);
+    expect(list().shadowRoot!.querySelector("button")).toBeNull();
+    days[2]!.click();
+    await painter.updateComplete;
+    expect(list().shadowRoot!.textContent!.trim()).toBe("Closed");
+    await page.viewport(844, 390);
+    await expect.poll(() => strip()?.selected).toBe("3");
+    await page.viewport(768, 900);
+    await expect.poll(() => grid(painter)?.readOnly).toBe(true);
+    expect(painter.zoneId).toBe("z2");
+  } finally {
+    await page.viewport(...previous);
+  }
 });
