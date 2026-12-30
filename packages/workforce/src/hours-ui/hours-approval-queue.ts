@@ -39,6 +39,36 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-icon.js";
 
+import "@waitron/ui/src/components/wt-count-badge.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
+
+export const approvalHeadingStyles = css`
+  h2.approval-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    min-block-size: var(--wt-space-6);
+    margin: 0;
+    padding: 0;
+    font-size: var(--wt-font-size-lg);
+    font-weight: var(--wt-font-weight-bold);
+    color: var(--wt-color-text);
+    letter-spacing: normal;
+    text-transform: none;
+  }
+`;
+
+export function approvalHeading(id: string, title: string, count: number) {
+  return html`<h2
+    class="approval-heading"
+    tabindex="-1"
+    id=${id}
+    aria-label=${count ? `${title}, ${count}` : title}
+  >
+    ${title}${count ? html`<wt-count-badge .count=${count}></wt-count-badge>` : nothing}
+  </h2>`;
+}
+
 type StringKey = keyof typeof hoursViewEnglish;
 type Named = { personId: string; displayName: string };
 export type ApprovalDecision = "approve" | "decline";
@@ -97,6 +127,16 @@ export function canEdit(viewerId: string, item: CorrectionItem): boolean {
   );
 }
 
+function requestCount(
+  viewerId: string,
+  lookups: AttendanceLookups | null,
+  items: CorrectionItem[],
+): number {
+  return items.filter(
+    (item) => canEdit(viewerId, item) || canSettle(viewerId, lookups, item, "approve"),
+  ).length;
+}
+
 export function approvalCount(
   viewerId: string,
   lookups: AttendanceLookups | null,
@@ -104,9 +144,7 @@ export function approvalCount(
 ): number {
   return (
     queue.finishedDays.filter((day) => canApproveDay(viewerId, lookups, day.personId)).length +
-    queue.items.filter(
-      (item) => canEdit(viewerId, item) || canSettle(viewerId, lookups, item, "approve"),
-    ).length
+    requestCount(viewerId, lookups, queue.items)
   );
 }
 
@@ -253,6 +291,7 @@ export class HoursApprovalQueue extends LitElement {
   static override styles = [
     baseStyles,
     detailListStyles,
+    approvalHeadingStyles,
     firstReadNoticeStyles,
     emptyReadMessageStyles,
     css`
@@ -479,6 +518,7 @@ export class HoursApprovalQueue extends LitElement {
     this.firstRead = "quiet";
   }
 
+  @property() dashboardHours = "";
   @property() dashboardEmpty = "";
   @property({ type: Boolean }) reading = false;
   @property({ type: Boolean }) busy = false;
@@ -600,6 +640,7 @@ export class HoursApprovalQueue extends LitElement {
       canSettle(this.personId, this.lookups, item, action);
     const editHref = this.requestEditHref?.(item, date);
     return html`<article ?data-disputed=${disputed}>
+      ${this.dashboard && disputed ? html`<div><wt-lozenge tone="warning" wrap>${this.#t("hours.disputed")}</wt-lozenge></div>` : nothing}
       <header>
         <strong>${name}</strong><time datetime=${date}>${this.#shortDate(date)}</time>
       </header>
@@ -748,14 +789,21 @@ export class HoursApprovalQueue extends LitElement {
     this.#names = new Map(
       this.lookups?.people.map(({ personId, displayName }) => [personId, displayName]),
     );
-    const { items = [], finishedDays = [] } = this.queue ?? {};
+    const { items = [], finishedDays: days = [] } = this.queue ?? {};
+    const finishedDays = this.dashboard
+      ? [...days].sort((a, b) => a.date.localeCompare(b.date))
+      : days;
     const asked = items.filter((item) => item.status === "waiting-manager");
     const disputed = items.filter((item) => item.status === "disputed");
+    if (this.dashboard) {
+      asked.push(...disputed);
+      asked.sort((a, b) => workerDate(a).localeCompare(workerDate(b)));
+    }
     const eligible = finishedDays.filter((day) =>
       canApproveDay(this.personId, this.lookups, day.personId),
     );
     const blocked = this.busy || this.reading || this.recovery !== null;
-    const empty = asked.length + disputed.length + finishedDays.length === 0;
+    const empty = !asked.length && !disputed.length && !finishedDays.length;
     const rowRefusal = this.dashboard ? html`<slot name="row-refusal"></slot>` : nothing;
     return html`<div class="list" aria-busy=${this.reading}>
       ${!this.queue || (this.dashboard && empty) ? rowRefusal : nothing}
@@ -786,7 +834,7 @@ export class HoursApprovalQueue extends LitElement {
         asked.length
           ? html`<section aria-labelledby="asked">
               <header>
-                <h2 id="asked">${this.#t("hours.asked")} · ${asked.length}</h2>
+                ${this.dashboard ? approvalHeading("asked", this.dashboardHours, requestCount(this.personId, this.lookups, asked)) : html`<h2 id="asked">${this.#t("hours.asked")} · ${asked.length}</h2>`}
                 ${rowRefusal}
               </header>
               ${asked.map((item) => this.#item(item, blocked))}
@@ -794,7 +842,7 @@ export class HoursApprovalQueue extends LitElement {
           : nothing
       }
       ${
-        disputed.length
+        !this.dashboard && disputed.length
           ? html`<section aria-labelledby="disputed">
               <header>
                 <h2 id="disputed">${this.#t("hours.disputed")} · ${disputed.length}</h2>
@@ -814,7 +862,7 @@ export class HoursApprovalQueue extends LitElement {
         this.queue && (!this.dashboard || finishedDays.length)
           ? html`<section data-finished-days aria-labelledby="finished">
               <header>
-                <h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>
+                ${this.dashboard ? approvalHeading("finished", this.#t("hours.finished"), eligible.length) : html`<h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>`}
                 ${!asked.length && !disputed.length ? rowRefusal : nothing}
                 ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
               </header>

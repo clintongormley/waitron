@@ -480,6 +480,34 @@ export class HoursApprovalScreen extends LitElement {
     );
     const screen = html`<div class="screen" ?hidden=${editor.open}>
       <h1>${t("nav.approvals")}</h1>
+      ${editor.staleNotice()}
+      ${failed || !this.failedEdit ? nothing : dashboardReadNotice(this.failedEdit.error, this.failedEdit.retry, t("attendance.corrections_load_failed"), disabled)}
+      ${outage && !hoursFailure ? dashboardReadNotice(outage.error, () => this.#retryFailed(), t("approvals.load_failed"), commands.busy) : nothing}
+      <workforce-hours-approval-queue
+        ?data-read-error=${!!hoursFailure}
+        dashboard
+        .finishedDayHref=${({ personId, date }: FinishedAttendanceDay) => hoursDayAddress("approvals", personId, date)}
+        .requestEditHref=${(item: CorrectionItem, date: string) => hoursDayAddress("approvals", item.personId, date, item.id)}
+        .locale=${currentLocale()}
+        .personId=${this.lookups?.viewer.personId ?? ""}
+        .lookups=${this.lookups}
+        .queue=${this.lookups ? this.queue : null}
+        .dashboardHours=${t("hours.tab")}
+        .dashboardEmpty=${!failed && !this.failedEdit && (!schedule || schedule.empty) ? t("approvals.empty") : ""}
+        .reading=${(!this.lookups || !this.queue) && !hoursFailure}
+        .busy=${commands.busy || editor.open}
+        .recovery=${commands.recovery}
+        .retryRead=${() => this.#retryFailed()}
+        .readError=${hoursFailure ? failed!.message : ""}
+        .readUnreachable=${!!hoursFailure && failed!.unreachable}
+      >
+        <slot
+          slot="schedule"
+          @schedule-read=${() => this.requestUpdate()}
+          @slotchange=${() => this.requestUpdate()}
+        ></slot>
+        ${this.#listRefusals.render(this.addressRefusal || commands.actionError, t("action.close"), "row-refusal")}
+      </workforce-hours-approval-queue>
       <div class="chooser">
         ${editor.picker({
           personId: this.personId,
@@ -499,33 +527,6 @@ export class HoursApprovalScreen extends LitElement {
           openDay: () => void this.#edit(this.personId, this.date, "picker"),
         })}
       </div>
-      ${editor.staleNotice()}
-      ${failed || !this.failedEdit ? nothing : dashboardReadNotice(this.failedEdit.error, this.failedEdit.retry, t("attendance.corrections_load_failed"), disabled)}
-      ${outage && !hoursFailure ? dashboardReadNotice(outage.error, () => this.#retryFailed(), t("approvals.load_failed"), commands.busy) : nothing}
-      <workforce-hours-approval-queue
-        ?data-read-error=${!!hoursFailure}
-        dashboard
-        .finishedDayHref=${({ personId, date }: FinishedAttendanceDay) => hoursDayAddress("approvals", personId, date)}
-        .requestEditHref=${(item: CorrectionItem, date: string) => hoursDayAddress("approvals", item.personId, date, item.id)}
-        .locale=${currentLocale()}
-        .personId=${this.lookups?.viewer.personId ?? ""}
-        .lookups=${this.lookups}
-        .queue=${this.lookups ? this.queue : null}
-        .dashboardEmpty=${!failed && !this.failedEdit && (!schedule || schedule.empty) ? t("approvals.empty") : ""}
-        .reading=${(!this.lookups || !this.queue) && !hoursFailure}
-        .busy=${commands.busy || editor.open}
-        .recovery=${commands.recovery}
-        .retryRead=${() => this.#retryFailed()}
-        .readError=${hoursFailure ? failed!.message : ""}
-        .readUnreachable=${!!hoursFailure && failed!.unreachable}
-      >
-        <slot
-          slot="schedule"
-          @schedule-read=${() => this.requestUpdate()}
-          @slotchange=${() => this.requestUpdate()}
-        ></slot>
-        ${this.#listRefusals.render(this.addressRefusal || commands.actionError, t("action.close"), "row-refusal")}
-      </workforce-hours-approval-queue>
     </div>`;
     return html`${screen}
     ${editor.dialog(t("nav.approvals"), { retryRead: () => this.#retryEditor() })}`;

@@ -474,14 +474,14 @@ the department changes take effect immediately and the worker gets the proposed 
 Download the accountant’s workbook again if the correction affects a month you already sent.
 
 In the dashboard, open **Team** and choose **Approvals**. If you also manage the rota, you’ll see shift swaps and absences here too.
-Choose **Approve** or **Decline** on a request under **Asked to change**. Under **Disputed**, compare
+Choose **Approve** or **Decline** on a request under **Hours**. For a request marked **Disputed**, compare
 the proposed times with the worker’s reply, then choose the button with the worker’s name, such as
 **Take Ana’s time**, when it is available. To change the times, choose **Edit** on a request or
 dispute, or open a row under **Finished days**. The whole day opens: change the times, add a reason
 and check the new worked total, then choose **Save and send to** the worker. The worker can accept
 or disagree at their next sign-in.
 
-If **Hours** or **Approvals** fails to load, choose **Try again** below the filters.
+If **Hours** or **Approvals** fails to load, choose **Try again**.
 If you see **Try again** in a correction after sending it, it checks whether the box received
 your proposal without sending it again.
 

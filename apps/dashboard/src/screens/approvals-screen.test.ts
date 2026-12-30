@@ -105,6 +105,27 @@ it("names both swap partners and a suspended absence requester without reading t
   expect(panelCount(el)).toBe(0);
 });
 
+it("orders swaps and absences by the day affected and shows the employee’s note", async () => {
+  const api = stubApi({
+    listPendingSwaps: async () => [
+      swap,
+      { ...swap, id: "early", fromShift: { ...swap.fromShift, startsAt: "2026-12-05T18:00:00Z" } },
+    ],
+    listPendingAbsences: async () => [
+      absence,
+      { ...absence, id: "early", startsOn: "2026-03-01", note: null },
+    ],
+  });
+  const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+  await flush(el);
+  expect(
+    [...el.shadowRoot!.querySelectorAll("li[data-test]")].map((row) =>
+      row.getAttribute("data-test"),
+    ),
+  ).toEqual(["swap-early", "swap-sw1", "absence-early", "absence-ab1"]);
+  expect(find(el, "[data-test=absence-ab1]")?.textContent).toContain("«trip»");
+});
+
 describe("approvals-screen", () => {
   it("keeps shift details readable beside actions and the pause explanation on a phone", async ({
     onTestFinished,

@@ -482,14 +482,14 @@ els departaments s’actualitzen al moment i la persona rep les hores proposades
 Torna a baixar el fitxer per a la gestoria si la correcció afecta un mes que ja has enviat.
 
 Al tauler, obre **Equip** i tria **Aprovacions**. Si també gestiones el quadrant, hi veuràs els canvis de torn i les absències.
-Tria **Aprova** o **Rebutja** en una sol·licitud a **Canvis demanats**. A **En desacord**, compara
+Tria **Aprova** o **Rebutja** en una sol·licitud a **Hores**. Si hi veus **En desacord**, compara
 les hores proposades amb la resposta de la persona treballadora i després tria el botó amb el seu nom, com ara
 **Accepta l’hora de Ana**, quan estigui disponible. Per canviar les hores, tria **Edita** en una sol·licitud o
 un desacord, o obre una fila a **Jornades acabades**. S’obre tota la jornada: canvia les hores, afegeix un motiu
 i comprova el nou total treballat; després tria **Desa i envia a** la persona treballadora. La persona pot acceptar-ho
 o indicar-ne el desacord el proper cop que iniciï la sessió.
 
-Si **Hores** o **Aprovacions** no es carrega, tria **Torna-ho a provar** sota els filtres.
+Si **Hores** o **Aprovacions** no es carrega, tria **Torna-ho a provar**.
 Si veus **Torna-ho a provar** en una correcció després d’enviar-la, el botó comprova si el servidor ha rebut
 la teva proposta sense tornar-la a enviar.
 

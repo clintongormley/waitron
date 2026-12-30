@@ -10,7 +10,11 @@ import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { formatDateRange } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
-import "@waitron/ui/src/components/wt-count-badge.js";
+import {
+  approvalHeading,
+  approvalHeadingStyles,
+  hoursText,
+} from "@waitron/dashboard-modules/hours-ui";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -51,19 +55,13 @@ export class ApprovalsScreen extends LitElement {
     ListRefusalActions.styles,
     dashboardReadNoticeStyles,
     emptyReadMessageStyles,
+    approvalHeadingStyles,
     css`
       :host {
         display: block;
       }
       h1 {
         margin: 0 0 var(--wt-space-4);
-        color: var(--wt-color-text);
-      }
-      h2 {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
         color: var(--wt-color-text);
       }
       .load-error {
@@ -261,12 +259,6 @@ export class ApprovalsScreen extends LitElement {
     </div>`;
   }
 
-  #heading(id: string, title: string, count: number) {
-    return html`<h2 id=${id} aria-label=${count ? `${title}, ${count}` : title}>
-      ${title}${count ? html`<wt-count-badge .count=${count}></wt-count-badge>` : nothing}
-    </h2>`;
-  }
-
   override render(): TemplateResult {
     return html`
       ${this.embedded ? nothing : html`<h1>${t("approvals.title")}</h1>`}
@@ -279,8 +271,12 @@ export class ApprovalsScreen extends LitElement {
   }
 
   #renderQueues(): TemplateResult {
-    const swaps = this.swaps ?? [];
-    const absences = this.absences ?? [];
+    const swaps = [...(this.swaps ?? [])].sort(
+      (a, b) => Date.parse(a.fromShift.startsAt) - Date.parse(b.fromShift.startsAt),
+    );
+    const absences = [...(this.absences ?? [])].sort((a, b) =>
+      a.startsOn.localeCompare(b.startsOn),
+    );
     const swapsPanel = this.#renderQueuePanel(
       "listPendingSwaps",
       "approvals.swaps_failed",
@@ -301,7 +297,7 @@ export class ApprovalsScreen extends LitElement {
           swapsPanel !== nothing ||
           (this.errorKey && this.#refusedQueue === "listPendingSwaps")
             ? html`<section class="queue" aria-labelledby="swaps-h">
-                ${this.#heading("swaps-h", t("approvals.swaps_title"), swaps.filter((swap) => !swap.paused).length)}
+                ${approvalHeading("swaps-h", t("approvals.swaps_title"), swaps.filter((swap) => !swap.paused).length)}
                 ${swapsPanel}
                 ${this.#listRefusals.render(this.#refusedQueue === "listPendingSwaps" && this.errorKey ? codeMessage(this.errorKey) : null, t("action.close"))}
                 ${
@@ -357,7 +353,7 @@ export class ApprovalsScreen extends LitElement {
           absencesPanel !== nothing ||
           (this.errorKey && this.#refusedQueue === "listPendingAbsences")
             ? html`<section class="queue" aria-labelledby="absences-h">
-                ${this.#heading("absences-h", t("approvals.absences_title"), absences.length)}
+                ${approvalHeading("absences-h", t("approvals.absences_title"), absences.length)}
                 ${absencesPanel}
                 ${this.#listRefusals.render(this.#refusedQueue === "listPendingAbsences" && this.errorKey ? codeMessage(this.errorKey) : null, t("action.close"))}
                 ${
@@ -378,6 +374,7 @@ export class ApprovalsScreen extends LitElement {
                                   ],
                                   " · ",
                                 )}
+                                ${a.note ? html`<div>${hoursText(currentLocale(), "hours.quoted_reason", { reason: a.note })}</div>` : nothing}
                                 ${absenceShifts(a.preview, "remove")}${absenceShifts(a.preview, "keep")}
                               </div>
                               <span class="actions">

@@ -469,7 +469,10 @@ take-the-worker's-time buttons, and **Finished days** with each day's worked tot
 **Approve all**. Use the same cards to compare each shift and its breaks with the request and
 the published rota. On disputes, the clocked hours come first, followed by the manager’s
 proposal, the worker’s reply and the rota. It reads nothing and sends events. Pass `readError` and set `readUnreachable` for a
-connection failure. The dashboard supplies `finishedDayHref` so eligible Finished days rows
+connection failure. On the dashboard, pass the translated **Hours** label in `dashboardHours` to group
+requests and disputes by date. The till keeps separate headings. Use `approvalHeading` and
+`approvalHeadingStyles` for the dashboard’s counts of decisions the viewer can make.
+The dashboard supplies `finishedDayHref` so eligible Finished days rows
 open the worker’s day over **Approvals**, with the shared `rowLinkChevron`. The dashboard’s
 `row-refusal` slot floats a saved-link refusal below the first list heading. Close returns focus
 to **Approvals**. Use the dashboard’s `schedule` slot for shift swaps and absences before **Finished days**.

@@ -502,14 +502,14 @@ los departamentos se actualizan al momento y la persona recibe las horas propues
 Vuelve a descargar el archivo para la asesoría si la corrección afecta a un mes que ya enviaste.
 
 En el panel, abre **Equipo** y elige **Aprobaciones**. Si también gestionas el cuadrante, verás los cambios de turno y las ausencias. Pulsa
-**Aprobar** o **Rechazar** en una solicitud de **Cambios solicitados**. En **En desacuerdo**, compara
+**Aprobar** o **Rechazar** en una solicitud de **Horas**. Si aparece la marca **En desacuerdo**, compara
 las horas propuestas con la respuesta de la persona y pulsa **Aceptar la hora de** la persona si está
 disponible. Para cambiar las horas, pulsa **Editar** en una solicitud o un desacuerdo, o abre una
 fila en **Días terminados**. Se abre toda la jornada: cambia las horas, indica el motivo, comprueba
 el nuevo total y pulsa **Guardar y enviar a** la persona. Podrá aceptar el cambio o indicar su
 desacuerdo la próxima vez que inicie sesión.
 
-Si no se carga **Horas** o **Aprobaciones**, pulsa **Reintentar** debajo de los filtros.
+Si no se carga **Horas** o **Aprobaciones**, pulsa **Reintentar**.
 Si aparece **Reintentar** en una corrección después de enviarla, pulsa el botón para comprobar
 si el servidor recibió tu propuesta sin volver a enviarla.
 

@@ -99,6 +99,24 @@ async function mount(
 const labels = (root: ShadowRoot) =>
   [...root.querySelectorAll("wt-button")].map((button) => button.textContent?.trim());
 
+it("interleaves disputed hours by date on Dashboard and keeps ineligible days out of the count", async () => {
+  const { root } = await mount(
+    {
+      items: [requested, { ...disputed, date: "2026-10-11", personId: "colleague" }],
+      finishedDays: [
+        { ...other, times: [...times] },
+        { ...own, times: [] },
+      ],
+    },
+    { dashboard: true },
+  );
+  const cards = root.querySelectorAll("article");
+  expect(cards[0]!.querySelector("wt-lozenge[tone=warning]")?.textContent).toBe("Disputed");
+  expect(cards[1]!.textContent).toContain("Javier Torres");
+  expect(root.querySelector(".finished li")?.textContent).toContain("Marta Ruiz");
+  expect([...root.querySelectorAll("wt-count-badge")].map((b) => b.count)).toEqual([2, 1]);
+});
+
 it("shows each finished day's worked total and offers only the eligible days to approve", async () => {
   const queue = {
     items: [],
