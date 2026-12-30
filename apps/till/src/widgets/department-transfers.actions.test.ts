@@ -1637,3 +1637,27 @@ it.each(["placed", "settled"] as const)(
     else expect(writes).toEqual([]);
   },
 );
+
+it.each(["accept", "decline"])(
+  "rereads after server.internal on %s and keeps the choice",
+  async (action) => {
+    const { el } = await mount("server.internal", [], {});
+    const refresh = vi.fn();
+    el.addEventListener("refresh-transfers", refresh);
+    const field = action === "accept" ? "destination" : "reason";
+    const value = action === "accept" ? "zone:terrace" : "Closing soon";
+    if (action === "decline") {
+      click(el, "[data-decline]");
+      await el.updateComplete;
+    }
+    await change(el, field, value);
+    click(el, "[data-save-transfer]");
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("wt-form-actions")?.error)
+      .toBe("Request unsuccessful, please try again.");
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement & { value: string }>(`[name=${field}]`)?.value,
+    ).toBe(value);
+  },
+);

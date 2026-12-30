@@ -27,7 +27,11 @@ const json = (value: unknown, status = 200) =>
     headers: { "content-type": "application/json" },
   });
 afterEach(cleanupWidgets);
-async function mount(rows: DepartmentTransfer[] = [], refused = false) {
+async function mount(
+  rows: DepartmentTransfer[] = [],
+  refused = false,
+  silent?: (signal: AbortSignal | undefined) => void,
+) {
   const calls: { url: string; method: string; body: unknown }[] = [];
   const api = new TillApi("", async (url, init) => {
     calls.push({
@@ -35,6 +39,10 @@ async function mount(rows: DepartmentTransfer[] = [], refused = false) {
       method: String(init?.method),
       body: init?.body ? JSON.parse(String(init.body)) : null,
     });
+    if (init?.method === "POST" && silent) {
+      silent(init.signal ?? undefined);
+      return new Promise<Response>(() => {});
+    }
     if (init?.method === "POST")
       return refused
         ? json(
@@ -457,3 +465,35 @@ it("a request whose destinations cannot reach the box, under a list that cannot 
   await vi.waitFor(() => expect(button(ask).disabled).toBe(false));
   expect(reads()).toBe(2);
 });
+
+it.each(["send", "withdraw"])(
+  "rereads after a silent %s and leaves the choice available",
+  async (action) => {
+    let signal: AbortSignal | undefined;
+    const { el } = await mount(action === "send" ? [] : [sent], false, (received) => {
+      signal = received;
+    });
+    const button = action === "send" ? ask : "[data-withdraw-transfer]";
+    if (action === "send") await begin(el);
+    else await openWithdrawal(el);
+    const refresh = vi.fn();
+    el.addEventListener("refresh-transfers", refresh);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      click(el, button);
+      expect(signal).toBeInstanceOf(AbortSignal);
+      await vi.advanceTimersByTimeAsync(150_000);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+        "The box did not answer.",
+      );
+      expect(signal?.aborted).toBe(true);
+      expect(refresh).toHaveBeenCalledOnce();
+      expect(
+        el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(button)?.disabled,
+      ).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
