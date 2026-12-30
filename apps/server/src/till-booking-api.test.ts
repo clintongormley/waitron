@@ -1170,7 +1170,7 @@ it.each(["completed", "pending"])("Cancel to card survives a lost %s reply", asy
     expect(result.json).toMatchObject({ replayed, parts: [{ state }], refusal: null });
     if (state === "pending") {
       const [refund] = await suite.db.select().from(refunds);
-      expect(result.json.underWay.legs).toMatchObject([{ state, id: refund!.id }]);
+      expect(result.json).toMatchObject({ underWay: { legs: [{ state, id: refund!.id }] } });
     }
     expect((await stored(id)).status).toBe("cancelled");
   }

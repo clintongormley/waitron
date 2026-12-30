@@ -426,7 +426,8 @@ Si un pagament amb targeta indica **Encara sense resposta**, prem **Comprova-ho 
 de cancel·lar la reserva. Així consultes el pagament original sense tornar-lo a cobrar.
 
 Si el client ha pagat per avançat, **Cancel·la la reserva** mostra quant queda després de les devolucions.
-Tria **Quedar-se** per conservar aquest import o **Retornar…** per tornar-lo a la targeta original o en efectiu
+Tria **Quedar-se** per conservar aquest import o **Retornar…** per tornar-lo a la targeta original
+si un sol pagament al datàfon de Waitron cobreix l’import i aquest dispositiu permet cobrar amb targeta, en efectiu
 o registrar una devolució feta fora de Waitron. Amb **Enrere**, la reserva no canvia
 ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
 

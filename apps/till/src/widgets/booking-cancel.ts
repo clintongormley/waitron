@@ -18,7 +18,9 @@ import {
 import { rememberRefundDrawer } from "@waitron/ui/src/bill-money/cash-from.js";
 
 import type { FoundBooking } from "../api/find-bill-types.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { filingReceiptNote } from "../screens/receipt-printer-note.js";
+import { receiptPrinterOf } from "./give-back-steps.js";
+import { currentLocale, elsewhereText, fill, t } from "../i18n/t.js";
 import {
   refundResult,
   refundResultStyles,
@@ -78,6 +80,8 @@ export class BookingCancel {
   private submissionId = crypto.randomUUID();
   private checking?: string | undefined;
   private failed = false;
+  private recorded = false;
+  unanswered = false;
   private choices: { id: string; name: string }[] = [];
   private drawer: RefundDrawer;
   private draft?: BookingRefundDraft;
@@ -87,7 +91,8 @@ export class BookingCancel {
   ) {
     this.drawer = new RefundDrawer(host);
   }
-  receiptFailed() {
+  finish() {
+    this.checking = this.pending?.id;
     this.step = "done";
     this.host.requestUpdate();
   }
@@ -97,11 +102,14 @@ export class BookingCancel {
   get lostReply(): "bill_refund.unconfirmed" | undefined {
     return this.step === "refund" ? "bill_refund.unconfirmed" : undefined;
   }
+  get hasRefund() {
+    return this.draft || this.booking.payments.some((p) => p.pendingRefund);
+  }
   get heading() {
-    if (this.checking) return t("give_back.result_waiting");
+    if (this.checking || this.pending) return t("give_back.result_waiting");
     if (this.failed) return t("give_back.result_failed");
     return this.done
-      ? t(this.draft ? "give_back.refunded" : "found_booking.cancelled")
+      ? t(this.hasRefund ? "give_back.refunded" : "found_booking.cancelled")
       : fill(bookingWords(currentLocale())["payment.cancel_heading"], {
           name: this.booking.contactName,
         });
@@ -139,7 +147,10 @@ export class BookingCancel {
         ? [assigned]
         : []);
     const waiting = this.booking.payments.filter((p) => p.waiting);
-    const card = waiting.length === 1 ? waiting[0]!.originalCard : undefined;
+    const card =
+      waiting.length === 1 && devices?.capabilities.includes("integrated-card-payment")
+        ? waiting[0]!.originalCard
+        : undefined;
     const defaults = bookingRefundDefaults(waiting, this.choices);
     this.draft = {
       ...defaults,
@@ -160,20 +171,27 @@ export class BookingCancel {
     );
   }
   get pending() {
-    return this.booking.payments.find((p) => p.pendingRefund)?.pendingRefund;
+    return this.done
+      ? undefined
+      : this.booking.payments.find((p) => p.pendingRefund)?.pendingRefund;
   }
   readonly send = async (override?: OverrideConfirmDetail) => {
     this.refusal = "";
     const { id, payments } = this.booking;
-    if (this.checking) {
-      const answer = await this.host.api.retryTenderRefund(this.checking, override);
-      if (answer.state !== "pending") this.checking = undefined;
+    const check = this.checking ?? this.pending?.id;
+    const reason = (why?: "provider_balance_unavailable") =>
+      why ? " " + t("refund.provider_balance_unavailable") : "";
+    if (check) {
+      const answer = await this.host.api.retryTenderRefund(check, override);
+      this.unanswered = answer.state === "pending";
+      if (!this.unanswered) this.checking = undefined;
+      this.recorded = !!answer.filedCorrection;
       this.failed = answer.state === "failed";
+      if (this.failed)
+        this.refusal = answer.returned
+          ? elsewhereText(answer.returned)
+          : codeMessage("give_back.refund_failed") + reason(answer.refusalReason);
       this.host.requestUpdate();
-      return;
-    }
-    if (this.pending) {
-      await this.host.api.retryTenderRefund(this.pending.id, override);
       return;
     }
     if (this.step === "ask")
@@ -195,10 +213,22 @@ export class BookingCancel {
         return;
       }
       if (result.refusal) {
-        this.refusal = codeMessage(result.refusal.code);
+        this.refusal =
+          codeMessage(result.refusal.code, currentLocale(), result.refusal.params) +
+          reason(result.refusalReason);
         this.submissionId = crypto.randomUUID();
         return result;
       }
+      const part = result.parts[0]!;
+      this.recorded = part.state === "completed";
+      const device = this.host.devices;
+      this.refusal = filingReceiptNote(
+        part.receiptPrint,
+        receiptPrinterOf(
+          !!device?.capabilities.includes("print-receipt"),
+          device?.equipment ?? null,
+        ),
+      );
       this.checking = result.underWay?.legs.find((leg) => leg.state === "pending")?.id;
     }
     if (method === "cash") rememberRefundDrawer(drawer);
@@ -217,7 +247,10 @@ export class BookingCancel {
     back: () => void,
     mayLeave: (reason: LeaveReason) => Promise<boolean>,
     refund: () => void,
-    send: (reason: string, rights: typeof correctionRights | typeof refundRights) => void,
+    send: (
+      reason: string,
+      rights: typeof correctionRights | typeof refundRights | readonly ["sale.refund"],
+    ) => void,
   ) {
     const windowFor = (contents: TemplateResult) =>
       html`<wt-dialog
@@ -232,33 +265,6 @@ export class BookingCancel {
       >
         ${contents}
       </wt-dialog>`;
-    if (this.pending) {
-      const check = t("give_back.check_again");
-      return windowFor(
-        html`<div class="body">
-            <p>
-              ${fill(t("give_back.pending"), { amount: formatMoney(this.pending.amount, currentLocale()) })}
-            </p>
-          </div>
-          <wt-form-actions slot="footer" .error=${error} ?stacked=${phone}>
-            <wt-button
-              slot="cancel"
-              variant="secondary"
-              data-booking-back
-              ?disabled=${busy}
-              @click=${back}
-              >${t("action.back")}</wt-button
-            >
-            <wt-button
-              data-booking-check
-              variant="primary"
-              ?loading=${busy}
-              @click=${() => send(check, refundRights)}
-              >${check}</wt-button
-            >
-          </wt-form-actions>`,
-      );
-    }
     const name = this.booking.contactName;
     const words = bookingWords(currentLocale());
     const { amount, balance, paidLine } = bookingAdvance(
@@ -267,45 +273,59 @@ export class BookingCancel {
       currentLocale(),
     );
     const draft = this.draft;
-    if (this.done) {
-      const way = draft?.method || "outside_waitron";
+    if (this.done || this.pending) {
+      const waiting = this.checking || this.pending;
+      const sum = this.pending ? formatMoney(this.pending.amount, currentLocale()) : amount;
+      const way = draft?.method || "card";
       const check = t("give_back.check_again");
       const result = html`<div class="body">
           ${
-            !draft
+            !this.hasRefund
               ? nothing
               : refundResult({
                   title: "give_back.refunded",
-                  heading: this.checking
-                    ? fill(t("give_back.pending"), { amount })
+                  heading: waiting
+                    ? fill(t("give_back.waiting_amount"), { amount: sum })
                     : this.failed
-                      ? t("give_back.nothing_refunded")
+                      ? amount
                       : refundedHeading([
-                          { amount: balance, way, card: refundCardDigits(draft.card?.last4) },
+                          {
+                            amount: balance,
+                            way,
+                            card: refundCardDigits(draft?.card?.last4),
+                          },
                         ]),
-                  mark: !this.checking && !this.failed,
+                  mark: this.recorded || (!!draft && way !== "card"),
                   now: way === "cash" ? [cashToHandOver(balance)] : [],
-                  details: [t("found_booking.cancelled")],
+                  details: [
+                    waiting
+                      ? this.unanswered
+                        ? t("give_back.pending_unanswered")
+                        : fill(t("give_back.pending"), { amount: sum })
+                      : nothing,
+                    this.done ? t("found_booking.cancelled") : nothing,
+                  ],
                 })
           }
         </div>
         <wt-form-actions slot="footer" .error=${error} ?stacked=${phone}
           ><wt-button
             slot="cancel"
-            ?data-outcome=${!draft}
+            ?data-outcome=${!this.hasRefund}
             variant="secondary"
-            data-booking-results
+            ?data-booking-results=${this.done}
+            ?data-booking-back=${!this.done}
             ?disabled=${busy}
             @click=${back}
-            >${t("floor.bills")}</wt-button
+            >${t(this.done ? "floor.bills" : "action.back")}</wt-button
           >
           ${
-            this.checking
+            waiting
               ? html`<wt-button
                   data-booking-check
                   variant="primary"
                   ?loading=${busy}
-                  @click=${() => send(check, refundRights)}
+                  @click=${() => send(check, ["sale.refund"])}
                   >${check}</wt-button
                 >`
               : nothing

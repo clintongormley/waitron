@@ -1781,11 +1781,11 @@ export const ALERT_MESSAGES: Readonly<
       refundFailed: {
         mode: "replace",
         en: "The card refund of {amount:money} for a booking did not go through.",
-        es: "No se pudo devolver el pago de {amount:money} de una reserva a la tarjeta.",
-        "ca-ES": "No s’ha pogut retornar el pagament de {amount:money} d’una reserva a la targeta.",
+        es: "No se completó la devolución a la tarjeta de {amount:money} de una reserva.",
+        "ca-ES": "No s’ha completat la devolució a la targeta de {amount:money} d’una reserva.",
         "ca-ES-valencia":
-          "No s’ha pogut tornar el pagament de {amount:money} d’una reserva a la targeta.",
-        "gl-ES": "Non se puido devolver o pagamento de {amount:money} dunha reserva á tarxeta.",
+          "No s’ha completat la devolució a la targeta de {amount:money} d’una reserva.",
+        "gl-ES": "Non se completou a devolución á tarxeta de {amount:money} dunha reserva.",
         "eu-ES": "Ezin izan da erreserba baten {amount:money} ordainketa txartelera itzuli.",
       },
     },
