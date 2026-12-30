@@ -20,6 +20,8 @@ Only seasons enable the new window, phone breakpoint, resize handles and hold in
 
 Each PR · Watch named cases fail then pass, one run at a time (`pnpm exec vitest run --maxWorkers=2`, headless Chromium). Replace instructions at every width with linked Help in six languages (`strings.ts`). Rewrite five guides (en, es, ca, ca-ES-valencia, gl) and run `apps/server/src/guide-content.test.ts`. Before pushing send P both themes at 1440/768/390/360 including Spanish at 360. P alone edits DESIGN.md (14:29). Include `Design rule change:` in each PR and file its section with P’s pass at the gate.
 
+Watcher clearance, 30 December 14:47. Stop if PR 1 exceeds 1,450 added product lines and split the wide window, handles and hold into their own PR after the phone layout. Lane J owns entry scrolling and Today in A2670. Rebase on that work before PR 4.
+
 ## PR 1 · Season hours and zones · 01–07, 09–10, 16–19, 90–91, 95–96
 
 `season-painter.test.ts` · Below 720 px wide **or** 480 high, show one area picker, seven spoken day buttons and one list, two columns sideways. Tap rows or prefilled gaps, never paint. Whole-day Closed stays fixed. Zones edit closures only (“Change closed hours on Monday”), no Add when the department is closed. Copy starts disabled. Refusals reveal and mark day and row. Read-only shows Close alone.
@@ -96,9 +98,9 @@ files:
 - docs/developers/design-system.md
 ```
 
-## PR 4 · Month and Week header, Today and F11 · 13–15
+## PR 4 · Month and Week header and F11 · 13–15
 
-`season-chips.test.ts`, `opening-hours-screen.test.ts` · Below 720 px wide, swipe one phone row from the current season without changing Week. Move key below days. Keep Top/Bottom and existing day box (14b). Open at top. Only Today scrolls to the day or Year’s current month, even within the same period. Remove `scrollOnEntry`, `scrollMonth` and `yearScrollMonth` and reverse entry-scroll assertions. Keep navigation in `calendar-navigation.ts` and shrink `opening-hours-screen.ts`. `opening-hours-week.test.ts` · At 1280 show Lunch and Dinner alone when times won’t fit. Remove A2671. Real phones stay with A720.
+`season-chips.test.ts`, `opening-hours-screen.test.ts` · Below 720 px wide, swipe one phone row from the current season without changing Week. Move key below days. Keep Top/Bottom and existing day box (14b). Keep navigation in `calendar-navigation.ts` and shrink `opening-hours-screen.ts`. `opening-hours-week.test.ts` · At 1280 show Lunch and Dinner alone when times won’t fit. Remove A2671. Real phones stay with A720.
 
 ```text
 Land-check:

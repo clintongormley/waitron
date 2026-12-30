@@ -104,9 +104,16 @@ it("reveals a late-arriving brush on a phone and clears its saved notice on the 
     painter.model = model;
     await settle(painter);
     expect(grid(painter).chosen).toBe("brunch");
-    expect(chip(painter, "period-saved")?.textContent?.trim()).toBe(
-      "Brunch is saved. Drag across the week to give it hours, then Save. Other seasons keep their own weeks: use ‹ › to set them too.",
-    );
+    expect(chip(painter, "period-saved")?.textContent?.trim()).toBe("Brunch is saved.");
+    for (const locale of ["es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const) {
+      setLocale(locale);
+      painter.requestUpdate();
+      await painter.updateComplete;
+      expect(chip(painter, "period-saved")?.textContent?.trim()).toMatch(/^[^.]*Brunch[^.]*\.$/);
+    }
+    setLocale("en");
+    painter.requestUpdate();
+    await painter.updateComplete;
     const brush = chip(painter, "paint-brunch")!;
     const strip = brush.closest(".pots")!;
     await expect

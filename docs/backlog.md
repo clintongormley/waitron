@@ -395,6 +395,10 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 ### Service periods, opening hours and departments
 
+- **A2671. Edit the Calendar on a phone.** Choose one day at a time for season hours,
+  special days and Staffing. Move instructions into Help and shorten the Month and Week header.
+  [Calendar plan](superpowers/plans/2026-12-30-a2671-calendar-phone.md)
+
 - **A2523. Show the ordering tabs when guests can order.** Show Online table
   orders and Online collection on the department page only when guests can
   use the corresponding service.

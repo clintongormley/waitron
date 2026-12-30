@@ -2959,6 +2959,11 @@ follows it too (A762 plan, Decision 10). Nothing guards it across screens. A sec
 directly before that line, or let the row take the full width while it has a message. The sign-in screens put their own way in outside `wt-form-actions`; see
 "Dashboard authentication".
 
+For a row of day buttons, import `PainterDayStrip` from `@waitron/venue-service/painter`.
+Pass `days` with a key, a short label, a spoken name including the hours and a list of coloured
+blocks. Count each block’s start and end in minutes from the business day’s start.
+Set `selected` to the current key. When you receive `day-pick`, use `event.detail` as the new key.
+
 In `painter-frame`, set `dirty` when the draft changes. Set `invalid` after a failed check to keep Save disabled until the fields are valid. Pass a failed Save in `refusal` and information such as dropped edits in `notice`.
 For a failed read, put `firstReadNotice` in the header’s `hint` slot, as in `special-day-painter`. The frame draws the refusal with `formMessage` under the
 top bar or, when the buttons move to the phone footer, directly above them.

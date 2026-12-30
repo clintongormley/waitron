@@ -850,8 +850,7 @@ const en = {
   "period.hours_in_now": "Hours in {season} (now)",
   "period.no_hours": "No hours yet.",
   "period.set_hours": "Set hours",
-  "period.saved_in_week":
-    "{name} is saved. Drag across the week to give it hours, then Save. Other seasons keep their own weeks: use ‹ › to set them too.",
+  "period.saved_in_week": "{name} is saved.",
   "period.hours_vary": "Varies by day",
   "period.every_day": "Every day",
   "period.open_in_season": "{period} in {season}",
@@ -1947,8 +1946,7 @@ const es: Record<keyof typeof en, string> = {
   "period.hours_in_now": "Horario en {season} (ahora)",
   "period.no_hours": "Sin horario.",
   "period.set_hours": "Poner horario",
-  "period.saved_in_week":
-    "{name} se ha guardado. Arrastra por la semana para marcar su horario y pulsa Guardar. Las demás temporadas tienen su propio horario: usa ‹ › para fijarlo también.",
+  "period.saved_in_week": "{name} se ha guardado.",
   "period.hours_vary": "Varía según el día",
   "period.every_day": "Todos los días",
   "period.open_in_season": "{period} en {season}",
@@ -2936,8 +2934,7 @@ const ca = {
   "period.hours_in_now": "Horari de {season} (ara)",
   "period.no_hours": "Encara no hi ha horari.",
   "period.set_hours": "Defineix l’horari",
-  "period.saved_in_week":
-    "S’ha desat {name}. Arrossega el cursor per la setmana per assignar-hi horaris i prem Desa. Les altres temporades mantenen la seva setmana. Fes servir ‹ › per configurar-les també.",
+  "period.saved_in_week": "S’ha desat {name}.",
   "period.hours_vary": "Varia segons el dia",
   "period.every_day": "Cada dia",
   "period.open_in_season": "{period} a {season}",
@@ -3542,8 +3539,7 @@ const valencian = {
   "period.add_button": "Afig un període",
   "period.add": "Afig un període",
   "period.set_hours": "Definix l’horari",
-  "period.saved_in_week":
-    "S’ha guardat {name}. Arrossega el cursor per la setmana per assignar-hi horaris i prem Guarda. Les altres temporades mantenen la seua setmana. Fes servir ‹ › per configurar-les també.",
+  "period.saved_in_week": "S’ha guardat {name}.",
   "period.calendar_before": "Definix l’horari de cada període al ",
   "period.explain":
     "Un període és un servei, com ara el dinar. Tria’n les cartes ací. Per definir-ne l’horari, pinta’l al Calendari a la setmana de cada temporada.",
@@ -4048,8 +4044,7 @@ const gl = {
   "period.hours_in_now": "Horario de {season} (agora)",
   "period.no_hours": "Aínda non hai horario.",
   "period.set_hours": "Define o horario",
-  "period.saved_in_week":
-    "Gardouse {name}. Arrastra sobre a semana para darlle un horario e preme en «Garda». Cada temporada ten a súa propia semana. Usa ‹ › para configurar as demais.",
+  "period.saved_in_week": "Gardouse {name}.",
   "period.hours_vary": "Varía segundo o día",
   "period.every_day": "Todos os días",
   "period.open_in_season": "{period} en {season}",
@@ -5763,8 +5758,7 @@ const eu = {
   "period.hours_in_now": "Ordutegia ({season}, orain)",
   "period.no_hours": "Oraindik ez dago ordutegirik.",
   "period.set_hours": "Ezarri ordutegia",
-  "period.saved_in_week":
-    "{name} gorde da. Arrastatu astean zehar ordutegia ezartzeko eta sakatu «Gorde». Beste sasoiek beren asteak dituzte. Erabili ‹ › haien ordutegiak ere ezartzeko.",
+  "period.saved_in_week": "{name} gorde da.",
   "period.hours_vary": "Egunaren arabera aldatzen da",
   "period.every_day": "Egunero",
   "period.open_in_season": "{period} ({season})",
