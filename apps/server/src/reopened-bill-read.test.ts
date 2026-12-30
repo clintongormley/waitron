@@ -822,6 +822,61 @@ describe("a finished table's reopened bill in the lists", () => {
     expect(one).toMatchObject({ tables: [table], paid: "45.00", offTable: { paidAt } });
   });
 
+  it.each(["at its table", "of a finished table", "of the Counter"])(
+    "is found by what it was paid as and by what it is now, in its receipt's place, %s",
+    async (where) => {
+      let billId: string;
+      if (where === "of the Counter") {
+        billId = await placedIssuedBill(venue, TORTE);
+        await payInCash(venue, billId, "18.00");
+        await inTx(venue, (tx) => handOverOrder(tx, venue.cfg, billId));
+        await reopen(billId);
+        ok(await billDiscount(billId, "3.00"));
+      } else {
+        billId = (await (where === "at its table" ? paidTable() : finished())).tabId;
+        await reopen(billId);
+        ok(await discountDish(billId, "Octopus", "9.50"));
+      }
+      const saleId = saleOf(billId);
+      const totals = where === "of the Counter" ? ["18.00", "15.00"] : ["48.00", "38.50"];
+      const found = async (type: string, q: string) => {
+        const { rows } = ok(
+          await get(`/api/transactions?type=${type}&preset=any&q=${q}`),
+        ) as unknown as { rows: { saleId?: string; bill?: { workingOrderId: string } }[] };
+        return rows
+          .filter((row) => row.saleId === saleId || row.bill?.workingOrderId === billId)
+          .map((row) => (row.bill ? "the open bill" : "its receipt"));
+      };
+      for (const type of ["bills", "all", "open"]) {
+        for (const total of totals)
+          expect.soft(await found(type, total), `${type} ${total}`).toEqual(["the open bill"]);
+        expect.soft(await found(type, "47.99"), `${type} 47.99`).toEqual([]);
+      }
+    },
+  );
+
+  it("is found by its corrected receipt's total once reopened again", async () => {
+    const bill = await finished();
+    await reopen(bill.tabId);
+    ok(await discountDish(bill.tabId, "Octopus", "9.50"));
+    await changeThenPress(venue, bill.tabId, async () =>
+      ok(await refundOverpaid(bill.tabId, bill.cardId, "9.50")),
+    );
+    await reopen(bill.tabId);
+    ok(await discountDish(bill.tabId, "Croquettes", "1.00"));
+    for (const total of ["48.00", "38.50", "37.50"]) {
+      const { rows } = ok(
+        await get(`/api/transactions?type=bills&preset=any&q=${total}`),
+      ) as unknown as { rows: { bill?: { workingOrderId: string } }[] };
+      expect
+        .soft(
+          rows.some((row) => row.bill?.workingOrderId === bill.tabId),
+          total,
+        )
+        .toBe(true);
+    }
+  });
+
   it("says a corrected receipt is due once it is changed and exactly paid", async () => {
     const bill = await finished();
     ok(await refund(bill.tabId, bill.cardId, "9.50"));

@@ -23,6 +23,7 @@ import {
   idSet,
   amountSearchCents,
   readMixedTransactions,
+  reclosedTotal,
   type FoundSales,
 } from "./find-bill-transactions.js";
 import type { CustomerSearchHits } from "./customer-search-list.js";
@@ -141,6 +142,14 @@ export async function readOpenPage(
     return false;
   });
   const amount = amountSearchCents(query.q)?.cents;
+  if (amount !== undefined) {
+    // An open bill hides its receipt, so what that receipt says was paid finds the bill.
+    const { rows } = await tx.execute<{ id: string }>(sql`
+      select br.working_order_id as id from bill_reopenings br
+      join sales original on original.working_order_id = br.working_order_id
+      where original.total = ${amount} or ${reclosedTotal} = ${amount}`);
+    for (const { id } of rows) visits.add(id);
+  }
   const progress =
     query.status === "preparing" || query.status === "ready" || query.status === "parked"
       ? await readOrderProgress(

@@ -246,7 +246,7 @@ type TransactionColumn = keyof typeof columnsOf;
 // A payment taken after reopening can have no tender on the original receipt.
 const reclosed = sql`exists(select 1 from bill_reopenings br
   where br.working_order_id = original.working_order_id and br.closed_at is not null)`;
-const reclosedTotal = sql`(select v.restated_total from bill_reopenings br
+export const reclosedTotal = sql`(select v.restated_total from bill_reopenings br
   join sales v on v.id = br.corrective_sale_id
   where br.working_order_id = original.working_order_id and v.restated_total is not null
   order by br.rowid desc limit 1)`;
