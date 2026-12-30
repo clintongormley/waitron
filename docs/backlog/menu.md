@@ -654,6 +654,8 @@ _2026-11-25: Piece 3, the server ([plan](../superpowers/plans/2026-11-24-a1515-3
 
 _2026-11-27: The owner replaced rule C: a comp or discount is held on the bill, on the whole bill, a dish, an extra or a set menu, can be removed until the invoice is made, and is written into the lines only then ([design](../superpowers/specs/2026-11-27-discounts-as-bill-lines-design.md); [build plan A1621](../superpowers/plans/2026-11-27-a1621-discounts-as-bill-lines.md)). 3c is dropped; the design's section 11 says which parts of 3a, 3b1 and 3b2 stay._
 
+_2026-12-30 (A2616): a cancel no longer always leaves the cheapest set menus: it leaves alone a discounted one that lost no dish ([design, section 6.7](../superpowers/specs/2026-11-27-discounts-as-bill-lines-design.md))._
+
 _2026-12-01: [Overpaid open bills PR 1](../superpowers/plans/2026-12-01-overpaid-open-bills-pr1.md)
 replaces the part-paid cancel refusal and C's "refund first" rule for open-bill edits. An advance
 still has to be covered. The till's obsolete cancel prompt is removed in Overpaid Bills PR 4._
