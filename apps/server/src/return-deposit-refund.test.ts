@@ -625,6 +625,56 @@ it.each(EARLY)("frees the table after Reopen and Print when the old box %s", asy
   expect(await filed()).toBe("15.00");
 });
 
+/** This box has 5.00 of the 10.00 kept as a tip, or given back outside Waitron, on a 5.00 meal. */
+const MORE_THAN_THE_MEAL = {
+  kept: (now: AdvanceVenue, billId: string) => keepAsTip(now, billId, "5.00"),
+  "given back": async (now: AdvanceVenue, billId: string) => {
+    const { id } = (await on(now).onAdvance.balance(billId)).payments[0]!;
+    return on(now).settled.refund(billId, id, "5.00", { overpaid: true, outside: true });
+  },
+};
+it.each([
+  ["kept", "closed"],
+  ["kept", "open"],
+  ["given back", "closed"],
+  ["given back", "open"],
+] as const)(
+  "files the meal once when 5.00 of a payment was %s here and the old box gave it all back, the bill %s",
+  async (rest, state) => {
+    const old = await provisionOldBox(main.db);
+    const party = { dishes: ["Small plate"], amount: "10.00", invoice: "ticket" } as const;
+    const { billId, advanceSaleId: mia } = await bookedParty(old, "Set dinner", party);
+    const now = await takeOverOnCopy(old);
+    await answerNotPaid(now, billId);
+    await takeOff(now, billId, mia);
+    const { ok, onAdvance, settled, reopen, billOf } = on(now);
+    ok(await MORE_THAN_THE_MEAL[rest](now, billId));
+    if (state === "closed") await close(now, billId);
+    await givenBack({ old, billId, mia, other: "" });
+    expect(await returnedTo(now, old)).not.toContain(false);
+    if (state === "closed") await reopen(billId);
+
+    // The meal's 5.00, and the 5.00 of the payment that left twice.
+    expect(await onAdvance.balance(billId)).toMatchObject({
+      outstanding: "10.00",
+      payments: [{ left: "-5.00" }],
+    });
+    const bill = await inTx(now.venue, (tx) => readFindBill(tx, billId));
+    expect(bill).toMatchObject({ stillOwed: "10.00" });
+    await settled.pay(billId, "cash", "10.00");
+    expect(billOf(billId).status).toBe("settled");
+    expect(await onAdvance.balance(billId)).toMatchObject({ outstanding: "0.00" });
+    const records = fiscalRecordCount(now.venue);
+    const agency = standInAgency();
+    await agency.file(now);
+    expect(agency.holds(now)).toBe("5.00");
+
+    await reopen(billId);
+    await close(now, billId);
+    expect(fiscalRecordCount(now.venue)).toBe(records);
+  },
+);
+
 const CLOSED = { deposit: "10.00", by: "cash", cash: "5.00" };
 it.each([
   ["2.00 went back", CLOSED, "2.00", null, ["cash 3.00", "cash 10.00"], "13.00", "2.00"],
