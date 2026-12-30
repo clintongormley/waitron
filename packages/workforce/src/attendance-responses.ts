@@ -133,6 +133,8 @@ export function projectCorrectionItems(
     let edit = receipts.get(id);
     while (edit?.action === "propose" && edit.replaces && !disputed.has(edit.replaces)) {
       const previous = receipts.get(edit.replaces);
+      if (!previous && requestById.get(edit.replaces)?.extension?.direction === "manager_proposal")
+        replacements.add(edit.replaces);
       if (previous?.action !== "propose") break;
       replacements.add(edit.replaces);
       edit = previous;

@@ -1181,23 +1181,27 @@ it("withdraws only my waiting change from the open day and keeps the reason in H
     { ...mine, id: "yesterday", date: "2026-01-04", reason: "Overnight" },
   ];
   const day = await openDay(m.root);
-  expect.soft(day.querySelectorAll("[data-withdraw]")).toHaveLength(2);
-  expect(day.querySelector("[data-withdraw]")?.closest("article")?.textContent).toContain(
-    "Late finish",
-  );
-  expect(day.querySelector("[data-withdraw]")?.textContent?.trim()).toBe("Withdraw change");
-  const action = day.querySelector("[data-withdraw]")!.parentElement!;
-  expect(getComputedStyle(action).marginBlockStart).toBe("12px");
+  const buttons = day.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("[data-withdraw]");
+  const pressed = buttons[0]!;
+  expect.soft(buttons).toHaveLength(2);
+  expect(pressed.closest("article")?.textContent).toContain("Late finish");
+  expect(pressed.textContent?.trim()).toBe("Withdraw change");
+  expect(getComputedStyle(pressed.parentElement!).marginBlockStart).toBe("12px");
   hours.pending.items[1] = { ...mine, status: "withdrawn" };
   const save = deferred<void>();
   m.hold("POST", save.promise);
+  pressed.focus();
   await click(day, "[data-withdraw]");
-  await expect
-    .poll(() => day.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-withdraw]")?.loading)
-    .toBe(true);
-  expect
-    .soft(day.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("[data-withdraw]")[1]?.loading)
-    .toBe(false);
+  await expect.poll(() => pressed.loading).toBe(true);
+  expect.soft(day.activeElement).toBe(pressed);
+  expect.soft(buttons[1]!.loading).toBe(false);
+  expect.soft(buttons[1]!.disabled).toBe(true);
+  const dialog = m.root.querySelector("workforce-hours-day-dialog")!;
+  dialog.busy = false;
+  await dialog.updateComplete;
+  dialog.busy = true;
+  await dialog.updateComplete;
+  expect.soft(pressed.loading).toBe(false);
   save.resolve();
   await expect
     .poll(() => m.root.querySelector("wt-toast")?.message)

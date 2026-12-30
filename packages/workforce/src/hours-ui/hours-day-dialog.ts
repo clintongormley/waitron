@@ -280,6 +280,7 @@ export class HoursDayDialog extends LitElement {
     super.disconnectedCallback();
   }
   override willUpdate(changed: PropertyValues): void {
+    if (changed.has("busy") && !this.busy) this.#withdrawing = undefined;
     const view = this.#view();
     // An unread day keeps its last placement, so a question that moved up during a read stays held.
     if (view) {
@@ -498,7 +499,7 @@ export class HoursDayDialog extends LitElement {
                     variant="secondary"
                     data-withdraw
                     .loading=${this.busy && this.#withdrawing === item.id}
-                    .disabled=${this.busy || this.blocked || this.reading || this.actionFailure}
+                    .disabled=${(this.busy && this.#withdrawing !== item.id) || this.blocked || this.reading || this.actionFailure}
                     @click=${() => {
                       this.#withdrawing = item.id;
                       this.manager!.withdraw!(item);

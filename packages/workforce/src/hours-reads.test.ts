@@ -2058,7 +2058,7 @@ it.each([false, true])("keeps departments in clock order (remove lunch %s)", asy
   expect(saved.get(result.entryIds[0]!)?.[0]?.departments).toEqual([remove ? "deli" : "bar"]);
 });
 
-it("reads only the latest boundary after withdrawing a revised finish", async () => {
+it.each(["dated", "undated", "employee"])("reads after withdrawal: %s", async (kind) => {
   const { end } = await shift();
   const proposal = {
     action: "propose" as const,
@@ -2067,23 +2067,23 @@ it("reads only the latest boundary after withdrawing a revised finish", async ()
     reason: "Later finish",
     changes: [{ target: { entryId: end }, at: "2026-01-05T18:00:00Z", offsetMinutes: 0 }],
   };
-  const first = await send(proposal, f.manager);
-  const last = await send({ ...proposal, replaces: first.commandId, reason: "Checked" }, f.manager);
+  const first =
+    kind === "employee"
+      ? await send({ ...proposal, action: "request", questionId: null })
+      : await send(kind === "dated" ? proposal : { ...proposal, date: undefined }, f.manager);
+  const replaces = kind === "undated" ? first.entryIds[0]! : first.commandId;
+  const last = await send({ ...proposal, replaces, reason: "Checked" }, f.manager);
   const latest = await shift("2026-03-02");
-  const outstanding = () =>
-    f.run((tx) =>
-      recordReads.readOutstandingHoursEntries(tx, {
-        personId: f.personId,
-        questionWindows: [],
-        questionEntryIds: [],
-      }),
-    );
+  const scope = { personId: f.personId, questionWindows: [], questionEntryIds: [] };
+  const outstanding = () => f.run((tx) => recordReads.readOutstandingHoursEntries(tx, scope));
   expect((await outstanding()).map((e) => e.entryId)).toContain(end);
   await send(
     { ...proposal, withdraw: true, replaces: last.commandId, changes: [], reason: "" },
     f.manager,
   );
-  expect((await outstanding()).map((e) => e.entryId)).toEqual([latest.end]);
+  const ids = (await outstanding()).map((e) => e.entryId);
+  if (kind === "employee") expect(ids).toContain(first.entryIds[0]);
+  else expect(ids).toEqual([latest.end]);
   const getHours = () => read({ kind: "month", date: "2026-03-02" });
   await expectFullHistoryResult(await getHours(), getHours);
 });

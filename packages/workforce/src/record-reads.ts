@@ -248,14 +248,16 @@ export async function readOutstandingHoursEntries(
     select 1 from time_entries request indexed by time_entries_person_event_idx
     where request.person_id = ${personId} and request.entry_kind = 'correction'
       and request.correction_status = 'requested'
-      and request.correction_direction in ('worker_request', 'manager_proposal')
-      and request.id not in (
-        select member.value from attendance_answers edit
-        join attendance_answers prior on prior.id = json_extract(edit.input, '$.replaces')
-          and prior.person_id = edit.person_id and prior.action = 'propose'
-        cross join json_each(prior.entry_ids) member
-        where edit.person_id = ${personId} and edit.action = 'propose'
-      )
+      and (request.correction_direction = 'worker_request' or (
+        request.correction_direction = 'manager_proposal' and request.id not in (
+          select member.value from attendance_answers edit
+          left join attendance_answers prior on prior.id = json_extract(edit.input, '$.replaces')
+            and prior.person_id = edit.person_id
+          -- A single undated change is addressed by entry id, a day by command id.
+          cross join json_each(coalesce(prior.entry_ids, json_array(json_extract(edit.input, '$.replaces')))) member
+          where edit.person_id = ${personId} and edit.action = 'propose' and member.value is not null
+        )
+      ))
       and ${hasNoApprovedReplacement(sql`request.corrects_entry_id`, sql`request.person_id`)}
       and not exists (
         select 1 from time_entries decision indexed by time_entries_person_event_idx
