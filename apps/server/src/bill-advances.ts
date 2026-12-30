@@ -301,7 +301,6 @@ export async function readBillAdvances(
         then ${spentOnReopeningSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`)}
         else 0 end`,
       deducted: deductedHereSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`),
-      // The money can have stayed with that box, as a charge for not coming.
       takenBackThere: sql<number>`${sales.total} + (select coalesce(sum(c.total), 0) from sales c
         join returned_rows b on b.row_id = c.id
         where ${correctivesOf(sql`c`, sql`${sales.id}`)}) = 0`.mapWith(Boolean),
@@ -416,6 +415,8 @@ export async function readBillAdvances(
       advance.method === "booking_advance" && compareDecimal(gross, ZERO) === 0 && !advance.deducted
         ? (givenBack?.returned ?? 0)
         : 0;
+    // That box took the receipt back and gave no money back: a charge for not coming.
+    const keptAsCharge = advance.takenBackThere && (givenBack?.returned ?? 0) === 0;
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       ...(advance.method === "booking_advance" && {
@@ -432,7 +433,7 @@ export async function readBillAdvances(
       },
       // A backed-out advance can still pay the invoice that took it off, even at zero credit.
       left:
-        advance.spentElsewhere || advance.takenBackThere
+        advance.spentElsewhere || keptAsCharge
           ? ZERO
           : compareDecimal(gross, ZERO) === 0
           ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack))
