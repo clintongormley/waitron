@@ -146,8 +146,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   refundNeeds?: RefundNeeds;
   /** Its refunds, those given back from the tender it became included. */
   refunds: BillRefundView[];
-  /** What is left of it to refund: its applied money and its tip, less every refund not failed;
-   * nothing for a booking's payment that kept the difference. */
+  /** What is left of it to refund: its applied money and its tip, less every refund not failed. */
   refundable: { applied: Decimal; tip: Decimal };
   /** Includes the remaining tip. A payment can return its own held share plus later excess. */
   refundableWithoutOwing: Decimal;

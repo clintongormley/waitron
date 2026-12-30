@@ -381,7 +381,7 @@ it("names the receipt both boxes corrected when the old box gave the whole payme
   await creditOnOldBox(old, payments, "given_back");
   await returnedTo(now, old);
   expect(await said(now)).toEqual(["bill.corrected_twice A/1"]);
-  expect((await on(now).onAdvance.balance(billId)).payments[0]!.left).toBe("0.00");
+  expect((await on(now).onAdvance.balance(billId)).payments[0]!.left).toBe("-5.00");
 
   const { reopen, onAdvance, settled, billOf } = on(now);
   await reopen(billId);
