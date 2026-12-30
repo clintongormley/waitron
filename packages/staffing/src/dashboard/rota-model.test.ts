@@ -639,3 +639,24 @@ it("keeps the whole week for someone working in the area and includes holders of
   expect(people[0]!.plannedMinutes).toBe(2280);
   expect(ana.staffRoleIds).toEqual(["head"]);
 });
+
+it("keeps all roles after the first shift without erasing its one area", () => {
+  const read = rotaWeek();
+  for (const d of read.days) d.areas = [];
+  read.shifts = read.shifts.slice(0, 1);
+  const model = rotaModel(read, { kind: "everyone" }, "role");
+  expect(model.roles.map((r) => r.id)).toEqual(["head", "sous"]);
+  expect([...model.roleAreas.get("head")!.keys()]).toEqual(["station:kitchen"]);
+  expect(model.roleAreas.get("sous")!.size).toBe(0);
+});
+
+it("includes people needed only on closed days in the chosen area", () => {
+  const read = rotaWeek();
+  read.days[0]!.areas.push({
+    area: read.areas[1]!.area,
+    match: { slots: [], over: [], closedRoleIds: ["head"] },
+  });
+  expect(
+    peopleInOrder(read, chosenShow(read, "department:restaurant")).map((p) => p.personId),
+  ).toEqual(["ana", "marc"]);
+});

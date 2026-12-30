@@ -43,6 +43,7 @@ function roleAreas(read: RotaWeek, show: Show) {
       for (const id of match.closedRoleIds ?? []) add(id, area, closed);
       for (const { slot } of match.slots) add(slot.staffRoleId, area);
     }
+  const hasNeeds = areas.size > 0 || closed.size > 0;
   const days = new Set(read.days.map((d) => d.businessDay));
   const active = new Set(read.areas.map((a) => areaKey(a.area)));
   for (const shift of read.shifts)
@@ -54,8 +55,8 @@ function roleAreas(read: RotaWeek, show: Show) {
     )
       add(shift.staffRoleId, shift.area);
   for (const [id, fallback] of closed) if (!areas.has(id)) areas.set(id, fallback);
-  if (show.kind === "everyone" && !areas.size && read.areas.length)
-    for (const role of read.staffRoles) areas.set(role.id, new Map());
+  if (show.kind === "everyone" && !hasNeeds && read.areas.length)
+    for (const role of read.staffRoles) if (!areas.has(role.id)) areas.set(role.id, new Map());
   return areas;
 }
 
@@ -92,7 +93,10 @@ export function isClosed(read: RotaWeek, show: Show, businessDay: string): boole
 export function peopleShown(read: RotaWeek, show: Show) {
   if (show.kind === "everyone") return read.people;
   const roles = new Set(
-    matchesFor(read, show).flatMap((m) => m.slots.map(({ slot }) => slot.staffRoleId)),
+    matchesFor(read, show).flatMap((m) => [
+      ...(m.closedRoleIds ?? []),
+      ...m.slots.map(({ slot }) => slot.staffRoleId),
+    ]),
   );
   const days = new Set(read.days.map((d) => d.businessDay));
   const working = new Set(
