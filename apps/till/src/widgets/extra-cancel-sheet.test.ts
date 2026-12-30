@@ -294,12 +294,6 @@ it("Back from the stop returns to the reasons, or to few words for a reason need
   expect(events).toEqual([]);
 });
 
-const booked = {
-  code: "advance.exceeds_bill" as const,
-  advances: "10.00",
-  mealTotal: "5.00",
-  reason: "finish",
-};
 it.each([
   [
     "adjustment.action_not_allowed",
@@ -311,11 +305,10 @@ it.each([
   ["management.request_invalid", "Mistake", "reasons", "Request unsuccessful, please try again."],
   ["bill.paid", "Mistake", "reasons", codeMessage("bill.paid")],
   ["management.request_invalid", "Other", "few-words", "Request unsuccessful, please try again."],
-  ["advance.exceeds_bill", "Mistake", "reasons", codeMessage("advance.exceeds_bill", "en", booked)],
 ] as const)(
   "the refusal %s after %s shows on the %s step as the sheet's alert",
   async (code, picked, step, words) => {
-    const { el } = await mount({ refusalBooking: booked });
+    const { el } = await mount();
     await tap(el, `[data-reason="${picked}"]`);
     if (picked === "Other") {
       await type(el, "cold");

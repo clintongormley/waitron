@@ -1165,17 +1165,12 @@ describe("till-app: a refused adjustment", () => {
     expect(sheetMessage(el)).toBe(codeMessage("adjustment_reason.not_found"));
   });
 
-  it.each([
-    [new TypeError("Failed to fetch"), "Request unsuccessful, please try again."],
-    [
-      { code: "advance.exceeds_bill", advances: "10.00", mealTotal: "5.00" },
-      "The booking's payment (€10.00) is more than this bill would come to (€5.00).",
-    ],
-  ])("shows a refused preview above the action: %s", async (refused, said) => {
+  it("shows a refused preview above the action", async () => {
+    const refused = new TypeError("Failed to fetch");
     const { el } = await mountApp({ previewAdjustment: vi.fn().mockRejectedValue(refused) });
     const order = await openTable4(el);
     await previewComp(el, order);
-    expect(sheetMessage(el)).toBe(said);
+    expect(sheetMessage(el)).toBe("Request unsuccessful, please try again.");
   });
 
   it("gives up reading the approvers at the time limit, and says so above the action", async () => {

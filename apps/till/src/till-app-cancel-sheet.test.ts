@@ -1711,15 +1711,10 @@ describe("a table's dish cancel", () => {
       .toBe("Bill 2: This order already has a card payment in progress.");
   });
 
-  it("returns from the reason to a single keep option for a started and an unsent dish blocked by a booking", async () => {
+  it("returns from the reason to a single keep option for a started and an unsent dish the box refuses to take off", async () => {
     const cancelItems = vi
       .fn()
-      .mockRejectedValueOnce({
-        code: "advance.exceeds_bill",
-        advances: "10.00",
-        mealTotal: "5.00",
-        status: 409,
-      })
+      .mockRejectedValueOnce({ code: "bill.dish_holds_goodwill", status: 409 })
       .mockResolvedValue({ revision: 4 });
     const { el } = await selectedWineAndWater(cancelItems, (water) => {
       water.context.stage = "not_started";
@@ -1728,7 +1723,9 @@ describe("a table's dish cancel", () => {
     });
     await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
     await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
-    await expect.poll(() => sheetRefusal(stepSheet(el))).toContain("€5.00");
+    await expect
+      .poll(() => sheetRefusal(stepSheet(el)))
+      .toBe(codeMessage("bill.dish_holds_goodwill"));
     await tapInSheet(el, '[data-answer="cancel.paid_still_charge"]');
     await tapInSheet(el, "[data-no-reason]");
     expect(cancelItems.mock.calls[1]![1]).toMatchObject({ outcome: "keep_charge" });

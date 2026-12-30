@@ -21,8 +21,6 @@ export function refusalField(
     case "adjustment.quantity_invalid":
     case "adjustment.weighed_partial":
       return partial ? "quantity" : null;
-    case "advance.exceeds_bill":
-      return kind === "cancel" && partial ? "quantity" : null;
     default:
       return null;
   }
