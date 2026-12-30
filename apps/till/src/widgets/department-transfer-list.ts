@@ -138,7 +138,7 @@ function answer(row: DepartmentTransfer) {
     <time datetime=${time}>${orderAge(time, Date.now())}</time>`;
 }
 
-function guardPress(element?: Element) {
+export function guardPress(element?: Element) {
   if (!(element instanceof HTMLElement)) return;
   const until = performance.now() + FOOT_PRESS_GUARD_MS;
   holdPressesWhileBusy(element, () => performance.now() < until);

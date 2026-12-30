@@ -40,6 +40,8 @@ export const basqueFloor = {
   "department_transfer.move_request": "Eskualdaketa-eskaera · Jatorria: {department}",
   "department_transfer.sent_to": "Eskualdaketa-eskaera bidalita · {department}: {order}",
   "department_transfer.withdrawn_order": "Eskualdaketa-eskaera erretiratuta: {order}",
+  "department_transfer.more_transfers_one": "Beste eskualdaketa-eskaera 1",
+  "department_transfer.more_transfers": "Beste {n} eskualdaketa-eskaera",
   "department_transfer.sent_ago": "{order} · bidalita {ago}",
   "department_transfer.unanswered": "{department}: erantzunik ez",
   "department_transfer.incoming_notice": "Jasotzeko kontu-eskualdaketa",

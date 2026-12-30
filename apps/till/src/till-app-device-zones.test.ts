@@ -6851,7 +6851,7 @@ describe("a handheld's zones", () => {
     }
   });
 
-  it.each(["here", "elsewhere", "after retry"])(
+  it.each(["here", "elsewhere", "after retry", "from More"])(
     "counts a sent request after three minutes without another read and removes it on withdrawal %s",
     checkWithdrawal,
   );
@@ -6879,7 +6879,8 @@ describe("a handheld's zones", () => {
         createdAt: new Date().toISOString(),
         summary: { ...request.summary, orderNumber: 12, tabLabel: "Nora" },
       };
-      const requests = where === "elsewhere" ? [older, request] : [request];
+      const requests =
+        where === "elsewhere" || where === "from More" ? [older, request] : [request];
       const sent = vi.fn(async () => ({ requests }));
       const { el } = await mountHandheld(
         selection(["garden"], "garden"),
@@ -6976,6 +6977,21 @@ describe("a handheld's zones", () => {
       expect(
         controls.getBoundingClientRect().top - confirmation()!.getBoundingClientRect().bottom,
       ).toBeGreaterThanOrEqual(8);
+      if (where === "from More") {
+        const more = confirmation()!.querySelector<HTMLElement>('wt-button[slot="action"]');
+        expect(more?.textContent?.trim()).toBe("1 more transfer");
+        pastEarlyPress(399);
+        more!.click();
+        await panel.updateComplete;
+        expect(panel.open).toBe(false);
+        pastEarlyPress(1);
+        more!.click();
+        await vi.waitFor(() => expect(panel.open).toBe(true));
+        expect(panel.shadowRoot!.querySelectorAll("[data-sent]")).toHaveLength(2);
+        expect(confirmation()?.open).toBe(false);
+        expect(shell(el).transferCount).toBe(1);
+        return;
+      }
       await vi.advanceTimersByTimeAsync(8000);
       if (where === "elsewhere") {
         expect(confirmation()?.message.replaceAll("\u00a0", " ")).toBe(

@@ -2,6 +2,7 @@ import type { OrderSheetInsets } from "./table-action-panel-placement.js";
 import { fill, t } from "../i18n/t.js";
 import { transferOrderName, type TransferSource } from "./counter-transfer-menu.js";
 import { html, nothing } from "lit";
+import { ref } from "lit/directives/ref.js";
 import { keyed } from "lit/directives/keyed.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { TillApi } from "../api/client.js";
@@ -16,7 +17,11 @@ import {
   DepartmentTransferMonitor,
   type TransferSnapshot,
 } from "../state/department-transfer-monitor.js";
-import { REMINDER_MS, type TransferEntry } from "../widgets/department-transfer-list.js";
+import {
+  guardPress,
+  REMINDER_MS,
+  type TransferEntry,
+} from "../widgets/department-transfer-list.js";
 import { transferLocalCopy } from "../widgets/department-transfers.js";
 
 // Only basket recovery needs answers from before this business day.
@@ -234,21 +239,24 @@ export class TillDepartmentTransferFlow {
       : nothing;
   }
   #renderNotice(snapshot: TransferSnapshot) {
-    const withdrawal = this.#confirmation
-      ? undefined
+    const withdrawals = this.#confirmation
+      ? []
       : snapshot.notifications
           .filter((row) => row.status === "withdrawn" && (row.summary || row.localOrderLabel))
           .sort(
             (a, b) =>
               Date.parse(b.resolvedAt ?? b.createdAt) - Date.parse(a.resolvedAt ?? a.createdAt),
-          )[0];
+          );
+    const withdrawal = withdrawals[0];
+    const remaining = withdrawals.length - 1;
     const label = transferOrderName(withdrawal?.summary) ?? withdrawal?.localOrderLabel;
     const message = label
       ? fill(t("department_transfer.withdrawn_order"), { order: label })
       : this.#confirmation;
     return keyed(
-      withdrawal?.id,
+      withdrawal ? withdrawal.id + ":" + remaining : message,
       html`<wt-toast
+        ${ref(guardPress)}
         data-transfer-confirmation
         tone="info"
         .message=${message}
@@ -259,7 +267,20 @@ export class TillDepartmentTransferFlow {
           else this.#confirmation = "";
           this.#options.host.requestUpdate();
         }}
-      ></wt-toast>`,
+        >${
+          remaining > 0
+            ? html`<wt-button
+                slot="action"
+                variant="secondary"
+                @click=${() => {
+                  this.#queue = true;
+                  for (const row of withdrawals) this.#monitor?.dismiss(row.id);
+                }}
+                >${remaining === 1 ? t("department_transfer.more_transfers_one") : fill(t("department_transfer.more_transfers"), { n: String(remaining) })}</wt-button
+              >`
+            : nothing
+        }</wt-toast
+      >`,
     );
   }
   renderQueue(jobsVisible: boolean) {
