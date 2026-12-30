@@ -72,6 +72,7 @@ import {
   sameDraft,
 } from "./found-booking-dialog-draft.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
+import { refusalOf } from "../state/bill-payment.js";
 import { codeMessage } from "../i18n/codes.js";
 import { hoursText } from "@waitron/workforce/hours-strings";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
@@ -97,6 +98,7 @@ const RESULTS_CHANGED = new Set([
   "booking.invalid_transition",
   "booking.not_found",
   "booking.payments_changed",
+  "bill.refund_confirmed",
   "server.internal",
   "service_zone.not_allowed",
 ]);
@@ -207,9 +209,9 @@ export class TillFoundBookingDialog extends LitElement {
     }
   }
 
-  #refuse(code: string): void {
+  #refuse(code: string, error?: unknown): void {
     if (RESULTS_CHANGED.has(code)) this.#changed = true;
-    this.refusal = codeMessage(code);
+    this.refusal = codeMessage(code, undefined, error ? refusalOf(error) : undefined);
   }
 
   #close(): void {
@@ -340,13 +342,13 @@ export class TillFoundBookingDialog extends LitElement {
       if (code === "drawer.assignment_changed" && this.cancelStep)
         return this.cancelStep.refund(true);
       const over = code === "booking.invalid_transition";
-      if (over || code === "booking.payments_changed") {
+      if (over || code === "booking.payments_changed" || code === "bill.refund_confirmed") {
         this.cancelStep = undefined;
         await this.#read();
       }
       if (over) this.closed = true;
       if (this.closed) this.#endDraft();
-      this.#refuse(code);
+      this.#refuse(code, error);
       if (isNetworkFailure(error))
         this.refusal = t(this.cancelStep?.lostReply ?? "deferred_close.unanswered");
     } finally {

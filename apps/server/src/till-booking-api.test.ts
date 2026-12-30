@@ -1632,7 +1632,9 @@ it("checks for a late card return before paying outside on till Cancel", async (
   expect(await suite.db.select().from(refunds)).toMatchObject([
     { state: "completed", providerRefundRef: "late" },
   ]);
-  expect(result).toEqual(refused(409, "give_back.changed", { saleId }));
+  expect(result).toEqual(
+    refused(409, "bill.refund_confirmed", { provider: "fake", money: "40.00" }),
+  );
   expect((await stored(id)).status).toBe("booked");
 });
 
@@ -1662,7 +1664,7 @@ it("allows cash after a booking card refund check times out", async () => {
     });
     await vi.waitFor(() => expect(lookup).toHaveBeenCalled());
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(await attempt).toMatchObject({ status: 409, json: { code: "bill.refund_in_progress" } });
+    expect(await attempt).toEqual(refused(409, "bill.refund_not_sent", { provider: "fake" }));
     const cash = post(`/api/invoice-corrections/${invoiceCorrectionId}/cash`, {
       amount: "40.00",
       cashInstead: true,
